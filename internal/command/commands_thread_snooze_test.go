@@ -3,17 +3,16 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 func TestThreadSnooze(t *testing.T) {
@@ -25,7 +24,7 @@ func TestThreadSnooze(t *testing.T) {
 	busy := live(v1.ThreadStatus_THREAD_STATUS_BUSY, "working")
 	far := time.Date(2099, time.January, 2, 15, 4, 0, 0, time.UTC)
 	farMsg := "snoozed thread drv (s5) until " + far.In(time.Local).Format("Mon Jan 2 2006 3:04 PM")
-	snoozeFar := &v1.SnoozeThreadRequest{Id: "s5", Until: timestamppb.New(far)}
+	snoozeFar := command.SnoozeThreadParams{ID: "s5", Until: far}
 
 	tests := []struct {
 		name       string
@@ -44,7 +43,7 @@ func TestThreadSnooze(t *testing.T) {
 		wantUntil time.Duration
 	}{
 		{name: "an idle thread snoozes without asking", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"until": "2099-01-02T15:04:00Z"},
-			current: idle, wantMsg: farMsg, wantReqs: []any{&v1.SnoozeThreadRequest{Id: "s5", Until: timestamppb.New(far), ByThreadId: "s5"}}},
+			current: idle, wantMsg: farMsg, wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Until: far, ByThreadID: "s5"}}},
 		{name: "a duration is from now", args: map[string]string{"id": "s5", "until": "90m"},
 			current: idle, wantUntil: 90 * time.Minute},
 		{name: "a finished turn snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
@@ -65,12 +64,12 @@ func TestThreadSnooze(t *testing.T) {
 			current: &v1.Thread{Name: "drv", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_IDLE, BackgroundAgentsRunning: 2, BackgroundShellsRunning: 1},
 			wantMsg: farMsg, wantReqs: []any{snoozeFar}},
 		{name: "save puts an idle thread away without asking", args: map[string]string{"id": "s5", "save": "true"},
-			current: idle, wantMsg: "saved thread drv (s5) for later", wantReqs: []any{&v1.SnoozeThreadRequest{Id: "s5", Save: true}}},
+			current: idle, wantMsg: "saved thread drv (s5) for later", wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Save: true}}},
 		{name: "save does not ask while Claude works", args: map[string]string{"id": "s5", "save": "true"}, current: busy,
-			wantMsg: "saved thread drv (s5) for later", wantReqs: []any{&v1.SnoozeThreadRequest{Id: "s5", Save: true}}},
+			wantMsg: "saved thread drv (s5) for later", wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Save: true}}},
 		{name: "save does not ask while Claude waits on an answer", args: map[string]string{"id": "s5", "save": "true"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "question: Which one?"),
-			wantMsg: "saved thread drv (s5) for later", wantReqs: []any{&v1.SnoozeThreadRequest{Id: "s5", Save: true}}},
+			wantMsg: "saved thread drv (s5) for later", wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Save: true}}},
 		{name: "save and until together", args: map[string]string{"id": "s5", "save": "true", "until": "1h"}, current: busy,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
 		{name: "nothing to snooze until", args: map[string]string{"id": "s5"}, current: busy,
@@ -82,13 +81,13 @@ func TestThreadSnooze(t *testing.T) {
 		// Until an event.
 		{name: "until a pull request event", args: map[string]string{"id": "s5", "until-pr": "#812", "on": "merged"}, current: busy,
 			wantMsg:  "snoozed thread drv (s5) until merged on #812",
-			wantReqs: []any{&v1.SnoozeThreadRequest{Id: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "merged"}}}},
+			wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "merged"}}}},
 		{name: "until checks finish by default", args: map[string]string{"id": "s5", "until-pr": "acme/web#812"}, current: idle,
-			wantReqs: []any{&v1.SnoozeThreadRequest{Id: "s5", Event: &v1.SnoozeEvent{PullRequest: "acme/web#812"}}}},
+			wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Event: &v1.SnoozeEvent{PullRequest: "acme/web#812"}}}},
 		{name: "a thread snoozing itself until an event", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"until-pr": "#812", "on": "checks-done"},
-			current: busy, wantReqs: []any{&v1.SnoozeThreadRequest{Id: "s5", ByThreadId: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "checks-done"}}}},
+			current: busy, wantReqs: []any{command.SnoozeThreadParams{ID: "s5", ByThreadID: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "checks-done"}}}},
 		{name: "until a plugin's wake source", args: map[string]string{"id": "s5", "until-plugin": "hello/tick", "arg": "every=1h\nn=2"}, current: idle,
-			wantReqs: []any{&v1.SnoozeThreadRequest{Id: "s5", Event: &v1.SnoozeEvent{Plugin: "hello/tick", Args: map[string]string{"every": "1h", "n": "2"}}}}},
+			wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Event: &v1.SnoozeEvent{Plugin: "hello/tick", Args: map[string]string{"every": "1h", "n": "2"}}}}},
 		{name: "an event and a time", args: map[string]string{"id": "s5", "until-pr": "#1", "until": "1h"}, current: idle,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
 		{name: "an event and save", args: map[string]string{"id": "s5", "until-plugin": "a/b", "save": "true"}, current: idle,
@@ -133,7 +132,7 @@ func TestThreadSnooze(t *testing.T) {
 			if tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 			}
-			snoozes := slices.DeleteFunc(slices.Clone(got), func(m any) bool { _, ok := m.(*v1.SnoozeThreadRequest); return !ok })
+			snoozes := slices.DeleteFunc(slices.Clone(got), func(m any) bool { _, ok := m.(command.SnoozeThreadParams); return !ok })
 			if tt.wantAsk != "" && len(snoozes) > 0 {
 				t.Error("snoozed without the confirmation")
 			}
@@ -141,7 +140,7 @@ func TestThreadSnooze(t *testing.T) {
 				if len(snoozes) != 1 {
 					t.Fatalf("snooze requests = %v", snoozes)
 				}
-				until := snoozes[0].(*v1.SnoozeThreadRequest).GetUntil().AsTime()
+				until := snoozes[0].(command.SnoozeThreadParams).Until
 				if until.Before(before.Add(tt.wantUntil)) || until.After(time.Now().Add(tt.wantUntil)) {
 					t.Errorf("until = %v, want now + %v", until, tt.wantUntil)
 				}
@@ -187,7 +186,7 @@ func TestThreadSnoozeEvents(t *testing.T) {
 	if res.Message != want {
 		t.Errorf("message =\n%s\nwant\n%s", res.Message, want)
 	}
-	if got := b.Requests(); !slices.EqualFunc(got, []any{&v1.SnoozeEventsRequest{Id: "s5"}, &v1.SnoozeEventsRequest{Id: "s5"}}, commandtest.Equal) {
+	if got := b.Requests(); !slices.EqualFunc(got, []any{commandtest.SnoozeEvents{ID: "s5"}, commandtest.SnoozeEvents{ID: "s5"}}, commandtest.Equal) {
 		t.Errorf("requests = %v", got)
 	}
 }

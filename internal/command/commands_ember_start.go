@@ -12,7 +12,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -214,11 +213,11 @@ func checkTaskBranch(ctx context.Context, d EmberDeps, id, branch string) error 
 	if d.Thread == nil {
 		return connect.NewError(connect.CodeUnimplemented, errors.New("no thread store to find the worker's worktree"))
 	}
-	res, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: t.ThreadID}))
+	res, err := d.Thread.Get(ctx, t.ThreadID, false)
 	if err != nil {
 		return fmt.Errorf("the worker %s of task %s: %w", t.ThreadID, t.ID, err)
 	}
-	wt := res.Msg.GetThread().GetWorktreePath()
+	wt := res.GetWorktreePath()
 	if wt == "" {
 		return InvalidArg("branch", "the worker %s of task %s has no worktree", t.ThreadID, t.ID)
 	}

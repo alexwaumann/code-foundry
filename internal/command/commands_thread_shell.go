@@ -5,8 +5,6 @@ import (
 	"strconv"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
@@ -15,9 +13,9 @@ import (
 // the ports they listen on, thread.shell.stop stops one (the thread info card's stop square
 // on a server row).
 
-// ShellBackend is the slice of ThreadService thread.shell.stop needs.
+// ShellBackend is what thread.shell.stop needs of internal/api's Thread.
 type ShellBackend interface {
-	StopShell(context.Context, *connect.Request[v1.StopThreadShellRequest]) (*connect.Response[v1.StopThreadShellResponse], error)
+	StopShell(ctx context.Context, threadID, taskID string) (*v1.Thread, error)
 }
 
 func threadShellStopCmd(b ThreadBackend, idArg ArgSpec) Command {
@@ -37,11 +35,11 @@ func threadShellStopCmd(b ThreadBackend, idArg ArgSpec) Command {
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.StopShell(ctx, connect.NewRequest(&v1.StopThreadShellRequest{ThreadId: a.String("id"), TaskId: a.String("task")}))
+			res, err := b.StopShell(ctx, a.String("id"), a.String("task"))
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: "stopping background shell " + a.String("task") + " of thread " + threadLabel(res.Msg.GetThread()), JSON: publicrecord.Thread(res.Msg.GetThread())}, nil
+			return Result{Message: "stopping background shell " + a.String("task") + " of thread " + threadLabel(res), JSON: publicrecord.Thread(res)}, nil
 		},
 	}
 }

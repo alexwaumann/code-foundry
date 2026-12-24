@@ -9,7 +9,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
@@ -118,8 +117,8 @@ func TestEmberRequestStartsWorker(t *testing.T) {
 		t.Fatalf("start = %+v, detail = %+v", start, detail)
 	}
 	for _, msg := range workers.Requests() {
-		if create, ok := msg.(*v1.CreateThreadRequest); ok {
-			if create.GetRequestId() != start.Task.ID || !slices.Equal(create.GetLabels(), []string{"ember", start.Task.ID}) {
+		if create, ok := msg.(command.CreateThreadParams); ok {
+			if create.RequestID != start.Task.ID || !slices.Equal(create.Labels, []string{"ember", start.Task.ID}) {
 				t.Fatalf("worker should only carry its task id: %v", create)
 			}
 			return

@@ -6,6 +6,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -21,12 +22,12 @@ func (h *Thread) McpStatus(ctx context.Context, req *connect.Request[v1.McpStatu
 }
 
 // McpReconnect reconnects one server and returns the servers checked afterwards.
-func (h *Thread) McpReconnect(ctx context.Context, req *connect.Request[v1.McpReconnectRequest]) (*connect.Response[v1.McpReconnectResponse], error) {
-	res, err := h.store.McpReconnect(ctx, req.Msg.GetThreadId(), req.Msg.GetServerName())
+func (h *Thread) McpReconnect(ctx context.Context, threadID, serverName string) (*command.McpReconnectResult, error) {
+	res, err := h.store.McpReconnect(ctx, threadID, serverName)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.McpReconnectResponse{Status: mcpStatusToProto(res.Status), Error: res.Error}), nil
+	return &command.McpReconnectResult{Status: mcpStatusToProto(res.Status), Error: res.Error}, nil
 }
 
 var mcpServerStatuses = map[string]v1.McpServerStatus{

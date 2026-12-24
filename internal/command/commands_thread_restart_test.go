@@ -3,13 +3,13 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 // thread.restart asks only when the restart cuts something off: a turn (interrupted) or
@@ -19,8 +19,8 @@ func TestThreadRestart(t *testing.T) {
 	live := func(status v1.ThreadStatus, reason string) *v1.Thread {
 		return &v1.Thread{Name: "drv", State: connected, Status: status, StatusReason: reason, PluginEnvStale: true, PluginEnvChange: "Hello removed CF_HELLO"}
 	}
-	get := &v1.GetThreadRequest{Id: "s5"}
-	restart := &v1.RestartThreadRequest{Id: "s5"}
+	get := commandtest.GetThread{ID: "s5"}
+	restart := commandtest.RestartThread{ID: "s5"}
 	const interrupted = "Restart Claude for drv? The conversation continues; the current turn is interrupted."
 	tests := []struct {
 		name      string
@@ -81,7 +81,7 @@ func TestThreadRestart(t *testing.T) {
 			if tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 			}
-			if tt.wantAsk != "" && slices.ContainsFunc(got, func(m any) bool { _, ok := m.(*v1.RestartThreadRequest); return ok }) {
+			if tt.wantAsk != "" && slices.ContainsFunc(got, func(m any) bool { _, ok := m.(commandtest.RestartThread); return ok }) {
 				t.Error("restarted without the confirmation")
 			}
 		})

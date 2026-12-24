@@ -200,8 +200,8 @@ func TestSpaceRemoveArchivesTheSidebarsThreads(t *testing.T) {
 	f.must(t, fromCLI, "space.remove", map[string]string{"space": "Main", "archive": "true"}, command.Confirmed(true))
 	var archived []string
 	for _, r := range f.thread.Requests() {
-		if a, ok := r.(*v1.ArchiveThreadRequest); ok {
-			archived = append(archived, a.GetId())
+		if a, ok := r.(commandtest.ArchiveThread); ok {
+			archived = append(archived, a.ID)
 		}
 	}
 	slices.Sort(archived)

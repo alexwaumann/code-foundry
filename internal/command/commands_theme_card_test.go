@@ -45,10 +45,10 @@ func newCardEnv(t *testing.T) cardEnv {
 }
 
 // cardRequests are the ShowTheme requests the fake got.
-func (e cardEnv) cardRequests() []*v1.ShowThreadThemeRequest {
-	var out []*v1.ShowThreadThemeRequest
+func (e cardEnv) cardRequests() []commandtest.ShowThreadTheme {
+	var out []commandtest.ShowThreadTheme
 	for _, m := range e.cards.Requests() {
-		if r, ok := m.(*v1.ShowThreadThemeRequest); ok {
+		if r, ok := m.(commandtest.ShowThreadTheme); ok {
 			out = append(out, r)
 		}
 	}
@@ -152,8 +152,8 @@ func TestThemeSaveCardAndToast(t *testing.T) {
 					t.Fatalf("step %d: %d card requests, want 1", i, len(reqs))
 				case s.card:
 					r := reqs[0]
-					c := r.GetTheme()
-					if r.GetThreadId() != "s-5f963f4547cc" || c.GetTheme().GetId() != "ocean-dusk" || c.GetTheme().GetFrom() != "catppuccin-mocha" ||
+					c := r.Theme
+					if r.ThreadID != "s-5f963f4547cc" || c.GetTheme().GetId() != "ocean-dusk" || c.GetTheme().GetFrom() != "catppuccin-mocha" ||
 						c.GetTheme().GetCreatedBy() != "s-5f963f4547cc" || len(c.GetTheme().GetOverrides()) != 2 || c.GetApplied() != s.apply || c.GetPrevious() != s.prev ||
 						c.GetPreviousVersion() != wantVer || c.GetPreviousGone() {
 						t.Errorf("step %d: card %v, want applied %v previous %q %q", i, r, s.apply, s.prev, wantVer)

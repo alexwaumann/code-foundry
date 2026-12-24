@@ -5,11 +5,11 @@ import (
 	"slices"
 	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
 // current is Current (default: a CONNECTED thread) with id, a copy.
@@ -24,43 +24,49 @@ func (s *Thread) current(id string) *v1.Thread {
 
 // Label returns Current with the labels edited: clear, then remove, then add (sorted,
 // deduplicated; no validation).
-func (s *Thread) Label(_ context.Context, r *connect.Request[v1.LabelThreadRequest]) (*connect.Response[v1.LabelThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Label(_ context.Context, p command.LabelThreadParams) (*v1.Thread, error) {
+	if err := s.do(p); err != nil {
 		return nil, err
 	}
-	cur := s.current(r.Msg.GetId())
+	cur := s.current(p.ID)
 	var labels []string
-	if !r.Msg.GetClear() {
-		labels = slices.DeleteFunc(slices.Clone(cur.GetLabels()), func(l string) bool { return slices.Contains(r.Msg.GetRemove(), l) })
+	if !p.Clear {
+		labels = slices.DeleteFunc(slices.Clone(cur.GetLabels()), func(l string) bool { return slices.Contains(p.Remove, l) })
 	}
-	labels = append(labels, r.Msg.GetAdd()...)
+	labels = append(labels, p.Add...)
 	slices.Sort(labels)
 	cur.Labels = slices.Compact(labels)
-	return connect.NewResponse(&v1.LabelThreadResponse{Thread: cur}), nil
+	return cur, nil
 }
 
 // Report returns Current with the report set, report_at at unix ms 1; a summary over
 // 1000 characters is cut like the store's (thread.CutReportSummary, without the trim).
-func (s *Thread) Report(_ context.Context, r *connect.Request[v1.ReportThreadRequest]) (*connect.Response[v1.ReportThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Report(_ context.Context, p command.ReportThreadParams) (*command.ReportThreadResult, error) {
+	if err := s.do(p); err != nil {
 		return nil, err
 	}
-	cur := s.current(r.Msg.GetId())
-	summary, cutFrom := []rune(r.Msg.GetSummary()), 0
+	cur := s.current(p.ID)
+	summary, cutFrom := []rune(p.Summary), 0
 	if len(summary) > 1000 {
 		summary, cutFrom = append(summary[:999:999], '…'), len(summary)
 	}
-	cur.ReportStatus, cur.ReportSummary, cur.ReportData = r.Msg.GetStatus(), string(summary), r.Msg.GetData()
+	cur.ReportStatus, cur.ReportSummary, cur.ReportData = p.Status, string(summary), p.Data
 	cur.ReportAt = timestamppb.New(time.UnixMilli(1))
-	return connect.NewResponse(&v1.ReportThreadResponse{Thread: cur, SummaryCutFrom: int32(cutFrom)}), nil
+	return &command.ReportThreadResult{Thread: cur, SummaryCutFrom: cutFrom}, nil
+}
+
+// SetThreadBudget is a call of Thread.SetBudget.
+type SetThreadBudget struct {
+	ID        string
+	BudgetUSD float64
 }
 
 // SetBudget returns Current with the budget set.
-func (s *Thread) SetBudget(_ context.Context, r *connect.Request[v1.SetThreadBudgetRequest]) (*connect.Response[v1.SetThreadBudgetResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) SetBudget(_ context.Context, id string, budgetUSD float64) (*v1.Thread, error) {
+	if err := s.do(SetThreadBudget{id, budgetUSD}); err != nil {
 		return nil, err
 	}
-	cur := s.current(r.Msg.GetId())
-	cur.BudgetUsd = r.Msg.GetBudgetUsd()
-	return connect.NewResponse(&v1.SetThreadBudgetResponse{Thread: cur}), nil
+	cur := s.current(id)
+	cur.BudgetUsd = budgetUSD
+	return cur, nil
 }

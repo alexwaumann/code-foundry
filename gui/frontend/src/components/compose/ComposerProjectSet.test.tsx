@@ -376,7 +376,7 @@ describe("the composer's project set", () => {
     expect(text()).toContain("2 of 2 projects are already being edited by another running thread.");
     expect(screen.getByTestId("composer-collision-new-branch")).toBeTruthy();
     // After the Create the daemon's hints repeat the lines shown above: no toast says them again.
-    // (CreateThreadResponse.hints, in lib/collisionHints hintLine's words.)
+    // (thread.new's warnings, in lib/collisionHints hintLine's words.)
     const hints = ["sketches @ main is also open in Busy one"];
     daemon.handlers.set("thread.new", () => ({ message: "", resultJson: JSON.stringify({ thread: { id: "s-new-1" }, reused: false }), warnings: hints }));
     await sendPrompt("Pair on the parser");

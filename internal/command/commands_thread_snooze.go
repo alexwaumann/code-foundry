@@ -1,14 +1,10 @@
 package command
 
 import (
-	"cmp"
 	"context"
 	"reflect"
 	"strings"
 	"time"
-
-	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
@@ -71,21 +67,24 @@ func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 				}
 				return snoozeThreads(ctx, b, c, ids, req), nil
 			}
-			req.Id = ids[0]
-			req.ByThreadId = askingThread(c)
-			res, err := b.Snooze(ctx, connect.NewRequest(req))
+			req.ID = ids[0]
+			req.ByThreadID = askingThread(c)
+			res, err := b.Snooze(ctx, req)
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
+			s := res.Thread
 			if ev := s.GetSnoozeEvent(); ev != nil {
 				return Result{Message: "snoozed thread " + threadLabel(s) + " until " + ev.GetWaitingFor(), JSON: oneThread(s.GetId())}, nil
 			}
 			if s.GetSavedAt() != nil {
 				return Result{Message: "saved thread " + threadLabel(s) + " for later", JSON: oneThread(s.GetId())}, nil
 			}
-			until := cmp.Or(s.GetSnoozedUntil(), req.GetUntil())
-			return Result{Message: "snoozed thread " + threadLabel(s) + " until " + formatSnoozeTime(until.AsTime(), now, time.Local), JSON: oneThread(s.GetId())}, nil
+			until := req.Until
+			if t := s.GetSnoozedUntil(); t != nil {
+				until = t.AsTime()
+			}
+			return Result{Message: "snoozed thread " + threadLabel(s) + " until " + formatSnoozeTime(until, now, time.Local), JSON: oneThread(s.GetId())}, nil
 		},
 	}
 }
@@ -96,34 +95,34 @@ var snoozeConditions = []string{"checks-done", "checks-passed", "checks-failed",
 
 // snoozeRequest is the request thread.snooze's args ask for: until parsed for now in the
 // local zone, or save, or an event (until-pr or until-plugin). Exactly one must be given.
-func snoozeRequest(a Args, now time.Time) (*v1.SnoozeThreadRequest, error) {
-	req := &v1.SnoozeThreadRequest{Id: a.String("id")}
+func snoozeRequest(a Args, now time.Time) (SnoozeThreadParams, error) {
+	req := SnoozeThreadParams{ID: a.String("id")}
 	save, hasUntil := a.Bool("save"), a.Has("until")
 	ev, err := snoozeEvent(a)
 	if err != nil {
-		return nil, err
+		return SnoozeThreadParams{}, err
 	}
 	if ev != nil {
 		if save || hasUntil {
-			return nil, InvalidArg("until-pr", "give one of until, save, until-pr or until-plugin")
+			return SnoozeThreadParams{}, InvalidArg("until-pr", "give one of until, save, until-pr or until-plugin")
 		}
 		req.Event = ev
 		return req, nil
 	}
 	switch {
 	case save && hasUntil:
-		return nil, InvalidArg("until", "give until or save, not both")
+		return SnoozeThreadParams{}, InvalidArg("until", "give until or save, not both")
 	case save:
 		req.Save = true
 		return req, nil
 	case !hasUntil:
-		return nil, InvalidArg("until", "give until (%s), save, until-pr or until-plugin", SnoozeUntilHelp)
+		return SnoozeThreadParams{}, InvalidArg("until", "give until (%s), save, until-pr or until-plugin", SnoozeUntilHelp)
 	}
 	t, err := parseSnoozeUntil(a.String("until"), now, time.Local)
 	if err != nil {
-		return nil, InvalidArg("until", "%v", err)
+		return SnoozeThreadParams{}, InvalidArg("until", "%v", err)
 	}
-	req.Until = timestamppb.New(t)
+	req.Until = t
 	return req, nil
 }
 
@@ -151,17 +150,17 @@ func snoozeEvent(a Args) (*v1.SnoozeEvent, error) {
 
 // snoozeThreads is thread.snooze given ids: each is snoozed until the same time or saved
 // for later, as req says, past one that fails (eachThread).
-func snoozeThreads(ctx context.Context, b ThreadBackend, c Context, ids []string, req *v1.SnoozeThreadRequest) Result {
+func snoozeThreads(ctx context.Context, b ThreadBackend, c Context, ids []string, req SnoozeThreadParams) Result {
 	verb, tail := "snoozed", " until the event"
 	switch {
-	case req.GetSave():
+	case req.Save:
 		verb, tail = "saved", " for later"
-	case req.GetUntil() != nil:
-		tail = " until " + formatSnoozeTime(req.GetUntil().AsTime(), time.Now(), time.Local)
+	case !req.Until.IsZero():
+		tail = " until " + formatSnoozeTime(req.Until, time.Now(), time.Local)
 	}
 	res := eachThread(ctx, ids, verb, func(ctx context.Context, id string) error {
-		one := &v1.SnoozeThreadRequest{Id: id, Until: req.GetUntil(), Save: req.GetSave(), Event: req.GetEvent(), ByThreadId: askingThread(c)}
-		_, err := b.Snooze(ctx, connect.NewRequest(one))
+		one := SnoozeThreadParams{ID: id, Until: req.Until, Save: req.Save, Event: req.Event, ByThreadID: askingThread(c)}
+		_, err := b.Snooze(ctx, one)
 		return err
 	})
 	return afterCount(res, verb, tail)

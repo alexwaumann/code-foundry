@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
@@ -86,23 +85,22 @@ func TestAnAgentCannotSayWhoItIs(t *testing.T) {
 // A request that names the thread that asks is answered as that of an agent's token, for each
 // handler that takes one; without a token it is the one named.
 func TestTheAskerIsTheTokens(t *testing.T) {
-	until := timestamppb.New(time.Now().Add(time.Hour))
-	type client = codefoundryv1connect.ThreadServiceClient
+	until := time.Now().Add(time.Hour)
 	for name, tt := range map[string]struct {
-		do func(ctx context.Context, c client, by string) error
+		do func(ctx context.Context, h *Thread, by string) error
 		// The store's record of the call when the thread asks it of itself, and otherwise.
 		self, other string
 	}{
-		"archive": {func(ctx context.Context, c client, by string) error {
-			_, err := c.Archive(ctx, connect.NewRequest(&v1.ArchiveThreadRequest{Id: "s-1", Archived: true, ByThreadId: by}))
+		"archive": {func(ctx context.Context, h *Thread, by string) error {
+			_, err := h.Archive(ctx, "s-1", true, by)
 			return err
 		}, "PutAwaySelf s-1 archive", "Archive s-1 true"},
-		"snooze": {func(ctx context.Context, c client, by string) error {
-			_, err := c.Snooze(ctx, connect.NewRequest(&v1.SnoozeThreadRequest{Id: "s-1", Save: true, ByThreadId: by}))
+		"snooze": {func(ctx context.Context, h *Thread, by string) error {
+			_, err := h.Snooze(ctx, command.SnoozeThreadParams{ID: "s-1", Save: true, ByThreadID: by})
 			return err
 		}, "PutAwaySelf s-1 save", "SaveForLater s-1"},
-		"snooze until": {func(ctx context.Context, c client, by string) error {
-			_, err := c.Snooze(ctx, connect.NewRequest(&v1.SnoozeThreadRequest{Id: "s-1", Until: until, ByThreadId: by}))
+		"snooze until": {func(ctx context.Context, h *Thread, by string) error {
+			_, err := h.Snooze(ctx, command.SnoozeThreadParams{ID: "s-1", Until: until, ByThreadID: by})
 			return err
 		}, "PutAwaySelf s-1 snooze", "Snooze s-1 "},
 	} {
@@ -122,8 +120,7 @@ func TestTheAskerIsTheTokens(t *testing.T) {
 				b := bus.New()
 				fake := threadtest.New(b)
 				fake.Put(thread.Thread{ID: "s-1"})
-				srv := asIf(t, c.by, NewThread(fake, b).Route())
-				if err := tt.do(t.Context(), codefoundryv1connect.NewThreadServiceClient(srv.Client(), srv.URL), c.named); err != nil {
+				if err := tt.do(capability.WithCaller(t.Context(), c.by), NewThread(fake, b), c.named); err != nil {
 					t.Fatal(err)
 				}
 				if calls := fake.Calls(); len(calls) == 0 || !strings.HasPrefix(calls[0], c.want) {
@@ -136,13 +133,12 @@ func TestTheAskerIsTheTokens(t *testing.T) {
 		b := bus.New()
 		fake := threadtest.New(b)
 		fake.Put(thread.Thread{ID: "s-1"})
-		srv := asIf(t, capability.Caller{Agent: true, Thread: "s-2"}, NewThread(fake, b).Route())
-		res, err := codefoundryv1connect.NewThreadServiceClient(srv.Client(), srv.URL).Send(t.Context(),
-			connect.NewRequest(&v1.SendThreadMessageRequest{ThreadId: "s-1", Text: "hi", ByThreadId: "s-ember", Reply: v1.ReplyMark_REPLY_MARK_NONE}))
+		ctx := capability.WithCaller(t.Context(), capability.Caller{Agent: true, Thread: "s-2"})
+		res, err := NewThread(fake, b).Send(ctx, command.SendThreadMessageParams{ThreadID: "s-1", Text: "hi", ByThreadID: "s-ember", Reply: v1.ReplyMark_REPLY_MARK_NONE})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := res.Msg.GetItem().GetUserMessage().GetSentByThreadId(); got != "s-2" {
+		if got := res.GetUserMessage().GetSentByThreadId(); got != "s-2" {
 			t.Errorf("sent by %q, want the token's s-2", got)
 		}
 	})

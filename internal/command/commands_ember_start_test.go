@@ -122,18 +122,18 @@ func TestEmberTaskStart(t *testing.T) {
 		cancel    bool  // the request's ctx ends while the worker starts
 		wantErr   error // errors.Is, or an *ArgError for command.ErrInvalidArgs
 		wantMsg   string
-		check     func(t *testing.T, req *v1.CreateThreadRequest)
+		check     func(t *testing.T, req command.CreateThreadParams)
 		wantTasks []ember.Task // the board after the call (nil: tasks unchanged)
 	}{
 		{
 			name: "Ember's worker in a new worktree", emberID: "s-ember",
 			args:    map[string]string{"title": " Add install section ", "project": "p-1", "prompt": "Write it, push, report.", "brief": "README install"},
 			wantMsg: "started task " + newID + " with thread s1 in /worktrees/s1",
-			check: func(t *testing.T, req *v1.CreateThreadRequest) {
-				if req.GetNewWorktree() == nil || req.GetNewWorktree().GetBaseRef() != "" || req.GetProjectId() != "p-1" || req.GetName() != "Add install section" ||
-					req.GetInitialPrompt() != "Write it, push, report." || req.GetBrief() != "README install" || req.GetCreatedBy() != "s-ember" ||
-					!req.GetNotify() || req.GetRequestId() != newID || !slices.Equal(req.GetLabels(), []string{"ember", newID}) ||
-					req.GetModel() != "" || req.GetEffort() != "" || req.GetBudgetUsd() != 0 {
+			check: func(t *testing.T, req command.CreateThreadParams) {
+				if req.NewWorktree == nil || req.NewWorktree.GetBaseRef() != "" || req.ProjectID != "p-1" || req.Name != "Add install section" ||
+					req.InitialPrompt != "Write it, push, report." || req.Brief != "README install" || req.CreatedBy != "s-ember" ||
+					!req.Notify || req.RequestID != newID || !slices.Equal(req.Labels, []string{"ember", newID}) ||
+					req.Model != "" || req.Effort != "" || req.BudgetUSD != 0 {
 					t.Errorf("create = %v", req)
 				}
 			},
@@ -144,9 +144,9 @@ func TestEmberTaskStart(t *testing.T) {
 			args: map[string]string{"title": "Second piece", "project": "notes", "prompt": "Go.", "created-by": "s-lead", "labels": "docs, ember",
 				"budget": "$2.50", "base": "origin/cf/first", "parent": "t-00000009", "detail": "after the first"},
 			wantMsg: "started task " + newID + " with thread s1 in /worktrees/s1",
-			check: func(t *testing.T, req *v1.CreateThreadRequest) {
-				if req.GetCreatedBy() != "s-lead" || !slices.Equal(req.GetLabels(), []string{"ember", newID, "docs"}) || req.GetBudgetUsd() != 2.5 ||
-					req.GetNewWorktree().GetBaseRef() != "origin/cf/first" {
+			check: func(t *testing.T, req command.CreateThreadParams) {
+				if req.CreatedBy != "s-lead" || !slices.Equal(req.Labels, []string{"ember", newID, "docs"}) || req.BudgetUSD != 2.5 ||
+					req.NewWorktree.GetBaseRef() != "origin/cf/first" {
 					t.Errorf("create = %v", req)
 				}
 			},
@@ -156,9 +156,9 @@ func TestEmberTaskStart(t *testing.T) {
 			name: "the settings' model stays a default, for the worker-model hook", emberID: "s-ember", modelDflt: "claude-sonnet-5-5[1m]",
 			args:    map[string]string{"title": "x", "project": "p-1", "prompt": "Go."},
 			wantMsg: "started task " + newID + " with thread s1",
-			check: func(t *testing.T, req *v1.CreateThreadRequest) {
-				if req.GetModel() != "claude-sonnet-5-5[1m]" || !req.GetModelDefaulted() {
-					t.Errorf("model = %q, defaulted %v", req.GetModel(), req.GetModelDefaulted())
+			check: func(t *testing.T, req command.CreateThreadParams) {
+				if req.Model != "claude-sonnet-5-5[1m]" || !req.ModelDefaulted {
+					t.Errorf("model = %q, defaulted %v", req.Model, req.ModelDefaulted)
 				}
 			},
 			wantTasks: []ember.Task{{ID: newID, Title: "x", State: ember.StateDoing, ThreadID: "s1"}},
@@ -167,8 +167,8 @@ func TestEmberTaskStart(t *testing.T) {
 			name: "a lead in the project's checkout", emberID: "s-ember",
 			args:    map[string]string{"title": "Lead: validation", "project": "p-1", "prompt": "You are a lead.", "new-worktree": "false"},
 			wantMsg: "started task " + newID + " with thread s1 in ",
-			check: func(t *testing.T, req *v1.CreateThreadRequest) {
-				if req.GetNewWorktree() != nil {
+			check: func(t *testing.T, req command.CreateThreadParams) {
+				if req.NewWorktree != nil {
 					t.Errorf("create = %v", req)
 				}
 			},
@@ -183,9 +183,9 @@ func TestEmberTaskStart(t *testing.T) {
 			name: "--task starts a planned todo piece: its title names the worker, the outcome goes", emberID: "s-ember", tasks: planned,
 			args:    map[string]string{"task": "t-0000000a", "project": "p-1", "prompt": "Go.", "base": "origin/cf/first"},
 			wantMsg: "started task t-0000000a with thread s1 in /worktrees/s1",
-			check: func(t *testing.T, req *v1.CreateThreadRequest) {
-				if req.GetName() != "Second piece" || req.GetRequestId() != "t-0000000a" || !slices.Equal(req.GetLabels(), []string{"ember", "t-0000000a"}) ||
-					req.GetNewWorktree().GetBaseRef() != "origin/cf/first" || req.GetCreatedBy() != "s-ember" {
+			check: func(t *testing.T, req command.CreateThreadParams) {
+				if req.Name != "Second piece" || req.RequestID != "t-0000000a" || !slices.Equal(req.Labels, []string{"ember", "t-0000000a"}) ||
+					req.NewWorktree.GetBaseRef() != "origin/cf/first" || req.CreatedBy != "s-ember" {
 					t.Errorf("create = %v", req)
 				}
 			},
@@ -256,9 +256,9 @@ func TestEmberTaskStart(t *testing.T) {
 			if tt.wantErr == nil && !strings.HasPrefix(res.Message, tt.wantMsg) {
 				t.Errorf("message = %q, want %q…", res.Message, tt.wantMsg)
 			}
-			var creates []*v1.CreateThreadRequest
+			var creates []command.CreateThreadParams
 			for _, m := range threads.Requests() {
-				if c, ok := m.(*v1.CreateThreadRequest); ok {
+				if c, ok := m.(command.CreateThreadParams); ok {
 					creates = append(creates, c)
 				}
 			}

@@ -7,10 +7,7 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -18,21 +15,14 @@ import (
 // A running thread's slash commands: thread.commands prints what the
 // composer's "/" offers.
 
-// SlashBackend is the slice of ThreadService thread.commands needs, in generated Connect
-// signatures. The API handler, any ThreadServiceHandler and a ThreadServiceClient
-// satisfy it.
+// SlashBackend is what thread.commands needs of internal/api's Thread.
 type SlashBackend interface {
-	SlashCommands(context.Context, *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error)
+	SlashCommands(ctx context.Context, threadID string) ([]*v1.SlashCommand, error)
 }
-
-var (
-	_ SlashBackend = codefoundryv1connect.ThreadServiceHandler(nil)
-	_ SlashBackend = codefoundryv1connect.ThreadServiceClient(nil)
-)
 
 // RegisterSlash registers thread.commands.
 func RegisterSlash(r *Registry, b SlashBackend) error {
-	return r.Register(Command{
+	return r.RegisterAll(needs(b, Command{
 		Name:      "thread.commands",
 		JSON:      reflect.TypeFor[pageapi.SlashCommandList](),
 		NoPalette: true,
@@ -45,14 +35,14 @@ func RegisterSlash(r *Registry, b SlashBackend) error {
 		Args:         []ArgSpec{{Name: "id", Type: String, Required: true, Positional: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}},
 		When:         hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.SlashCommands(ctx, connect.NewRequest(&v1.SlashCommandsRequest{ThreadId: a.String("id")}))
+			res, err := b.SlashCommands(ctx, a.String("id"))
 			if err != nil {
 				return Result{}, err
 			}
 			// The text and --json (as thread.commands reads it) of one answer.
-			return Result{Message: FormatSlashCommands(res.Msg.GetCommands()), JSON: pageapi.SlashCommandList{Items: publicrecord.SlashCommands(res.Msg.GetCommands())}}, nil
+			return Result{Message: FormatSlashCommands(res), JSON: pageapi.SlashCommandList{Items: publicrecord.SlashCommands(res)}}, nil
 		},
-	})
+	})...)
 }
 
 // FormatSlashCommands is thread.commands' table: NAME, ARGS, DESCRIPTION (its first

@@ -7,8 +7,6 @@ import (
 	"reflect"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
@@ -98,9 +96,9 @@ func noProjectAlone(a Args) error {
 // createdMessage is the first part of what thread.new and thread.new-like say about the
 // thread req made (res): where it runs, its projects, workspace and mode, and what the
 // placement did with the primary. Project ids are named through name.
-func createdMessage(req *v1.CreateThreadRequest, res *v1.CreateThreadResponse, name func(string) string) string {
-	s := res.GetThread()
-	if req.GetBackgroundSetup() {
+func createdMessage(req CreateThreadParams, res *CreateThreadResult, name func(string) string) string {
+	s := res.Thread
+	if req.BackgroundSetup {
 		return "created thread " + threadLabel(s) + "; it is being set up" // nothing is placed yet
 	}
 	msg := "created thread " + threadLabel(s) + " in " + s.GetWorktreePath()
@@ -110,22 +108,22 @@ func createdMessage(req *v1.CreateThreadRequest, res *v1.CreateThreadResponse, n
 	if s.GetWorkspaceId() != "" {
 		msg += " (workspace " + s.GetWorkspaceId() + ")"
 	}
-	if req.GetNoProject() || (req.GetLikeThreadId() != "" && len(s.GetProjectIds()) == 0 && s.GetProjectId() == "" && s.GetWorkspaceId() == "") {
+	if req.NoProject || (req.LikeThreadID != "" && len(s.GetProjectIds()) == 0 && s.GetProjectId() == "" && s.GetWorkspaceId() == "") {
 		msg += " (no project)" // also a like of a thread without one
 	}
 	switch {
-	case res.GetMadeWorktree() && res.GetMadeBranch() && s.GetBaseRef() != "":
+	case res.MadeWorktree && res.MadeBranch && s.GetBaseRef() != "":
 		msg += " (new worktree from " + s.GetBaseRef() + ")"
-	case res.GetMadeWorktree():
+	case res.MadeWorktree:
 		msg += " (new worktree on existing branch " + s.GetBranch() + ")"
-	case res.GetExistingWorktree() && res.GetSharedWith() != "":
-		msg += " (worktree " + s.GetWorktreePath() + ", shared with " + res.GetSharedWith() + ")"
-	case res.GetExistingWorktree():
+	case res.ExistingWorktree && res.SharedWith != "":
+		msg += " (worktree " + s.GetWorktreePath() + ", shared with " + res.SharedWith + ")"
+	case res.ExistingWorktree:
 		msg += " (existing worktree)"
 	case s.GetCreatedWorktree():
 		msg += " (worktrees on " + s.GetBranch() + ")" // the primary is a folder
 	}
-	if res.GetWorktreeModeDropped() {
+	if res.WorktreeModeDropped {
 		msg += " (no worktrees: none of its projects has git, so it runs in their folders)"
 	}
 	return msg
@@ -149,7 +147,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		opt(&o)
 	}
 	idArg := ArgSpec{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}
-	return r.RegisterAll(
+	return r.RegisterAll(needs(b,
 		Command{
 			Name:  "thread.new",
 			JSON:  reflect.TypeFor[ThreadCreated](),
@@ -205,16 +203,16 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				} else if a.String("project") == "" && a.Path("worktree") == "" && ws == "" && len(projects) == 0 && a.String("like") == "" {
 					unplaced = true
 				}
-				req := &v1.CreateThreadRequest{
-					ProjectId: a.String("project"), WorktreePath: a.Path("worktree"), Model: a.String("model"),
+				req := CreateThreadParams{
+					ProjectID: a.String("project"), WorktreePath: a.Path("worktree"), Model: a.String("model"),
 					Effort: a.String("effort"), Name: a.String("name"), InitialPrompt: a.String("prompt"),
 					ComposerPrompt: a.String("composer-prompt"), PermissionMode: threadPermissionModes[a.String("permission")],
-					WorkspaceId: ws, NoProject: a.Bool("no-project"),
-					ProjectIds: projects, LikeThreadId: a.String("like"), NewBranch: a.Bool("new-branch"),
+					WorkspaceID: ws, NoProject: a.Bool("no-project"),
+					ProjectIDs: projects, LikeThreadID: a.String("like"), NewBranch: a.Bool("new-branch"),
 					CreatedBy: a.String("created-by"), Brief: a.String("brief"), Labels: splitList(a.String("labels")),
-					Notify: a.Bool("notify") || a.String("notify-group") != "", NotifyGroup: a.String("notify-group"), RequestId: a.String("key"),
+					Notify: a.Bool("notify") || a.String("notify-group") != "", NotifyGroup: a.String("notify-group"), RequestID: a.String("key"),
 					NotifyRepeat:    a.Bool("notify-repeat"),
-					BackgroundSetup: a.Bool("background-setup"), DraftJson: a.String("draft-json"),
+					BackgroundSetup: a.Bool("background-setup"), DraftJSON: a.String("draft-json"),
 					// A model or effort from the settings' default, not chosen: a resident's
 					// worker defaults may replace it.
 					ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
@@ -226,7 +224,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					placed := false
 					if !a.Blank("created-by") {
 						var err error
-						if placed, err = callerPlacement(ctx, b, c, req); err != nil {
+						if placed, err = callerPlacement(ctx, b, c, &req); err != nil {
 							return Result{}, err
 						}
 					}
@@ -236,7 +234,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					if !placed {
 						return Result{}, InvalidArg("worktree", "a worktree, project, or workspace is required (or no-project)")
 					}
-					if req.GetNoProject() {
+					if req.NoProject {
 						if err := noProjectAlone(a); err != nil {
 							return Result{}, InvalidArg("project", "the thread this runs in has no project, so the new thread has none either; name a project for a worktree or branch")
 						}
@@ -253,7 +251,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					if err != nil {
 						return Result{}, err
 					}
-					req.BudgetUsd = usd
+					req.BudgetUSD = usd
 				}
 				fromOrigin, err := baseFromOrigin(a)
 				if err != nil {
@@ -282,23 +280,23 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if req.Attachments, err = stageAttachments(ctx, b, a); err != nil {
 					return Result{}, err
 				}
-				res, err := b.Create(ctx, connect.NewRequest(req))
+				res, err := b.Create(ctx, req)
 				if err != nil {
 					return Result{}, err
 				}
-				s := res.Msg.GetThread()
-				if res.Msg.GetReused() {
+				s := res.Thread
+				if res.Reused {
 					return Result{Message: "thread " + threadLabel(s) + " in " + s.GetWorktreePath() +
-						" was created earlier for request id " + req.GetRequestId() + "; nothing new started", JSON: ThreadCreated{Thread: publicrecord.Thread(s), Reused: true}}, nil
+						" was created earlier for request id " + req.RequestID + "; nothing new started", JSON: ThreadCreated{Thread: publicrecord.Thread(s), Reused: true}}, nil
 				}
 				focusCreated(e, a, s)
-				msg := createdMessage(req, res.Msg, r.projectNamer(ctx))
+				msg := createdMessage(req, res, r.projectNamer(ctx))
 				// Collision hints, never a refusal: printed on stderr.
-				warnings := res.Msg.GetHints()
+				warnings := res.Hints
 				if w := o.sentFrom(ctx, c, a.String("compose"), s.GetId()); w != "" {
 					warnings = append(warnings, "thread "+s.GetId()+" was made, but "+w)
 				}
-				if req.GetNotify() {
+				if req.Notify {
 					msg += "; " + notifyLine(req)
 				}
 				return Result{Message: msg, JSON: ThreadCreated{Thread: publicrecord.Thread(s)}, Warnings: warnings}, nil
@@ -320,8 +318,8 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					return Result{}, err
 				}
 				archived := false
-				if res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: a.String("id")})); err == nil {
-					archived = res.Msg.GetThread().GetArchivedAt() != nil
+				if res, err := b.Get(ctx, a.String("id"), false); err == nil {
+					archived = res.GetArchivedAt() != nil
 				}
 				tab, err := o.focusThreadTab(ctx, a.String("id"), archived)
 				if err != nil {
@@ -347,11 +345,11 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 			Args: []ArgSpec{idArg, {Name: "name", Type: String, Required: true, Positional: true, Description: "New name"}},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Rename(ctx, connect.NewRequest(&v1.RenameThreadRequest{Id: a.String("id"), Name: a.String("name")}))
+				res, err := b.Rename(ctx, a.String("id"), a.String("name"))
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "renamed thread " + threadLabel(res.Msg.GetThread())}, nil
+				return Result{Message: "renamed thread " + threadLabel(res)}, nil
 			},
 		},
 		Command{
@@ -364,11 +362,11 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 			Args:        []ArgSpec{idArg},
 			When:        hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.RegenerateName(ctx, connect.NewRequest(&v1.RegenerateNameRequest{Id: a.String("id")}))
+				res, err := b.RegenerateName(ctx, a.String("id"))
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "renamed thread " + threadLabel(res.Msg.GetThread()), JSON: publicrecord.Thread(res.Msg.GetThread())}, nil
+				return Result{Message: "renamed thread " + threadLabel(res), JSON: publicrecord.Thread(res)}, nil
 			},
 		},
 		Command{
@@ -384,11 +382,10 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 			}, createdFocusArg},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Fork(ctx, connect.NewRequest(&v1.ForkThreadRequest{Id: a.String("id"), Name: a.String("name"), At: a.String("at")}))
+				s, err := b.Fork(ctx, a.String("id"), a.String("name"), a.String("at"))
 				if err != nil {
 					return Result{}, err
 				}
-				s := res.Msg.GetThread()
 				focusCreated(e, a, s)
 				return Result{Message: "forked " + a.String("id") + " into " + threadLabel(s), JSON: publicrecord.Thread(s)}, nil
 			},
@@ -426,7 +423,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					return removeThreads(ctx, b, ids), nil
 				}
 				id := ids[0]
-				if _, err := b.Remove(ctx, connect.NewRequest(&v1.RemoveThreadRequest{Id: id})); err != nil {
+				if err := b.Remove(ctx, id); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "removed thread " + id, JSON: oneThread(id)}, nil
@@ -462,5 +459,5 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		threadProjectRemove(b, idArg),
 		threadPRLink(b, idArg),
 		threadReseedCmd(b, idArg),
-	)
+	)...)
 }

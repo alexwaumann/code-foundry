@@ -7,7 +7,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
@@ -256,18 +255,18 @@ func (l layout) renameThread(ctx context.Context, thread, name string, auto bool
 		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("this daemon cannot rename threads"))
 	}
 	if auto {
-		res, err := l.thread.RegenerateName(ctx, connect.NewRequest(&v1.RegenerateNameRequest{Id: thread}))
+		res, err := l.thread.RegenerateName(ctx, thread)
 		if err != nil {
 			return Result{}, err
 		}
-		return Result{Message: "renamed thread " + threadLabel(res.Msg.GetThread()), JSON: res.Msg.GetThread()}, nil
+		return Result{Message: "renamed thread " + threadLabel(res), JSON: res}, nil
 	}
 	if name == "" {
 		return Result{}, InvalidArg("name", "a thread's tab is the thread: give a name, or --auto to generate one")
 	}
-	res, err := l.thread.Rename(ctx, connect.NewRequest(&v1.RenameThreadRequest{Id: thread, Name: name}))
+	res, err := l.thread.Rename(ctx, thread, name)
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Message: "renamed thread " + threadLabel(res.Msg.GetThread()), JSON: res.Msg.GetThread()}, nil
+	return Result{Message: "renamed thread " + threadLabel(res), JSON: res}, nil
 }

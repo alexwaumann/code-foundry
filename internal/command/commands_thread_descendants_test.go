@@ -175,7 +175,7 @@ func TestThreadArchiveDescendants(t *testing.T) {
 	ids := func(list ...string) []any {
 		var out []any
 		for _, id := range list {
-			out = append(out, &v1.ArchiveThreadRequest{Id: id, Archived: true})
+			out = append(out, commandtest.ArchiveThread{ID: id, Archived: true})
 		}
 		return out
 	}
@@ -219,7 +219,7 @@ func TestThreadArchiveDescendants(t *testing.T) {
 			threads:  tree(func(ts []*v1.Thread) { ts[2], ts[3] = archived(ts[2]), archived(ts[3]) }),
 			args:     map[string]string{"descendants-of": "s-0rch00000000", "archived": "false"},
 			wantMsg:  "unarchived 2 threads: s-a10000000000, s-a20000000000",
-			wantReqs: []any{&v1.ArchiveThreadRequest{Id: "s-a10000000000"}, &v1.ArchiveThreadRequest{Id: "s-a20000000000"}}},
+			wantReqs: []any{commandtest.ArchiveThread{ID: "s-a10000000000"}, commandtest.ArchiveThread{ID: "s-a20000000000"}}},
 		{name: "not with ids", threads: quiet, confirmed: true,
 			args: map[string]string{"descendants-of": "s-0rch00000000", "ids": "s-a10000000000"}, wantErr: true},
 		{name: "include-root alone", threads: quiet, confirmed: true,
@@ -231,7 +231,7 @@ func TestThreadArchiveDescendants(t *testing.T) {
 			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.archive", tt.args, command.Confirmed(tt.confirmed))
 			var archives []any
 			for _, r := range fake.Requests() {
-				if r, ok := r.(*v1.ArchiveThreadRequest); ok {
+				if r, ok := r.(commandtest.ArchiveThread); ok {
 					archives = append(archives, r)
 				}
 			}

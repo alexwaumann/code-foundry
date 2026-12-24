@@ -10,7 +10,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -30,14 +29,14 @@ func (oneProject) Get(ctx context.Context, id string) (*v1.Project, error) {
 
 // oneThread has the thread s-1, which works in the checkout /w.
 type oneThread struct {
-	codefoundryv1connect.UnimplementedThreadServiceHandler
+	ThreadReads
 }
 
-func (oneThread) Get(_ context.Context, q *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
-	if q.Msg.GetId() != "s-1" {
+func (oneThread) Get(_ context.Context, id string, withDetail bool) (*v1.Thread, error) {
+	if id != "s-1" {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("no such thread"))
 	}
-	return connect.NewResponse(&v1.GetThreadResponse{Thread: &v1.Thread{Id: "s-1", ProjectId: "p-1", WorktreePath: "/w"}}), nil
+	return &v1.Thread{Id: "s-1", ProjectId: "p-1", WorktreePath: "/w"}, nil
 }
 
 // What the tab is asked for: only what the page named, "" for a param to take away.

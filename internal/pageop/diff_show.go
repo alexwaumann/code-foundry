@@ -6,9 +6,6 @@ import (
 	"fmt"
 	"strings"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -87,8 +84,8 @@ func (d Deps) worksIn(ctx context.Context, thread pageapi.Thread, worktree strin
 	if thread == "" {
 		return false
 	}
-	res, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: string(thread)}))
-	return err == nil && res.Msg.GetThread().GetWorktreePath() == worktree
+	res, err := d.Thread.Get(ctx, string(thread), false)
+	return err == nil && res.GetWorktreePath() == worktree
 }
 
 // sideParam is a side as the Diff tab's param has it (gui/frontend/src/surfaces/diffTarget.ts),

@@ -26,7 +26,7 @@ func TestCheckoutsToProtoOperation(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			res := checkoutsToProto(thread.ThreadCheckouts{Checkouts: []thread.Checkout{tt.c}})
-			st := res.GetCheckouts()[0].GetStatus()
+			st := res.Checkouts[0].GetStatus()
 			if (st != nil) != tt.wantStatus {
 				t.Fatalf("status %v, want present %v", st, tt.wantStatus)
 			}

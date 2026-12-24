@@ -11,6 +11,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
@@ -174,30 +175,28 @@ func (h *Thread) watchGone(ctx context.Context, id string) error {
 }
 
 // Send sends a user message.
-func (h *Thread) Send(ctx context.Context, req *connect.Request[v1.SendThreadMessageRequest]) (*connect.Response[v1.SendThreadMessageResponse], error) {
-	m := req.Msg
-	it, err := h.store.Send(ctx, m.GetThreadId(), thread.Message{Text: m.GetText(), Attachments: m.GetAttachments(), ComposerText: m.GetComposerText(),
-		ByThreadID: asker(ctx, m.GetByThreadId()), NoNotify: m.GetNoNotify(), Reply: replyFromProto[m.GetReply()]})
+func (h *Thread) Send(ctx context.Context, p command.SendThreadMessageParams) (*v1.ThreadItem, error) {
+	it, err := h.store.Send(ctx, p.ThreadID, thread.Message{Text: p.Text, Attachments: p.Attachments, ComposerText: p.ComposerText,
+		ByThreadID: asker(ctx, p.ByThreadID), NoNotify: p.NoNotify, Reply: replyFromProto[p.Reply]})
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.SendThreadMessageResponse{Item: itemToProto(it)}), nil
+	return itemToProto(it), nil
 }
 
 // Compact sends /compact to the thread.
-func (h *Thread) Compact(ctx context.Context, req *connect.Request[v1.CompactThreadRequest]) (*connect.Response[v1.CompactThreadResponse], error) {
-	it, err := h.store.Compact(ctx, req.Msg.GetThreadId())
+func (h *Thread) Compact(ctx context.Context, threadID string) (*v1.ThreadItem, error) {
+	it, err := h.store.Compact(ctx, threadID)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.CompactThreadResponse{Item: itemToProto(it)}), nil
+	return itemToProto(it), nil
 }
 
 // Respond answers a pending request.
-func (h *Thread) Respond(ctx context.Context, req *connect.Request[v1.RespondThreadRequest]) (*connect.Response[v1.RespondThreadResponse], error) {
-	m := req.Msg
-	d := thread.Decision{Answers: m.GetAnswers(), Message: m.GetMessage(), Interrupt: m.GetInterrupt()}
-	switch m.GetDecision() {
+func (h *Thread) Respond(ctx context.Context, p command.RespondThreadParams) (*v1.ThreadItem, error) {
+	d := thread.Decision{Answers: p.Answers, Message: p.Message, Interrupt: p.Interrupt}
+	switch p.Decision {
 	case v1.ThreadDecision_THREAD_DECISION_ALLOW:
 		d.Allow = true
 	case v1.ThreadDecision_THREAD_DECISION_ALLOW_FOR_SESSION:
@@ -206,48 +205,48 @@ func (h *Thread) Respond(ctx context.Context, req *connect.Request[v1.RespondThr
 	default:
 		return nil, connect.NewError(connect.CodeInvalidArgument, errDecision)
 	}
-	it, err := h.store.Respond(ctx, m.GetThreadId(), m.GetRequestId(), d)
+	it, err := h.store.Respond(ctx, p.ThreadID, p.RequestID, d)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.RespondThreadResponse{Item: itemToProto(it)}), nil
+	return itemToProto(it), nil
 }
 
 var errDecision = errors.New("a decision is required: allow, allow for session, or deny")
 
 // Interrupt stops the running turn.
-func (h *Thread) Interrupt(ctx context.Context, req *connect.Request[v1.InterruptThreadRequest]) (*connect.Response[v1.InterruptThreadResponse], error) {
-	if err := h.store.Interrupt(ctx, req.Msg.GetThreadId(), asker(ctx, req.Msg.GetByThreadId())); err != nil {
-		return nil, threadError(err)
+func (h *Thread) Interrupt(ctx context.Context, threadID, byThreadID string) error {
+	if err := h.store.Interrupt(ctx, threadID, asker(ctx, byThreadID)); err != nil {
+		return threadError(err)
 	}
-	return connect.NewResponse(&v1.InterruptThreadResponse{}), nil
+	return nil
 }
 
 // SetModel switches the model.
-func (h *Thread) SetModel(ctx context.Context, req *connect.Request[v1.SetThreadModelRequest]) (*connect.Response[v1.SetThreadModelResponse], error) {
-	s, err := h.store.SetModel(ctx, req.Msg.GetThreadId(), req.Msg.GetModel())
+func (h *Thread) SetModel(ctx context.Context, threadID, model string) (*v1.Thread, error) {
+	s, err := h.store.SetModel(ctx, threadID, model)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.SetThreadModelResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // SetPermissionMode switches the permission mode.
-func (h *Thread) SetPermissionMode(ctx context.Context, req *connect.Request[v1.SetThreadPermissionModeRequest]) (*connect.Response[v1.SetThreadPermissionModeResponse], error) {
-	s, err := h.store.SetPermissionMode(ctx, req.Msg.GetThreadId(), thread.PermissionMode(req.Msg.GetPermissionMode()))
+func (h *Thread) SetPermissionMode(ctx context.Context, threadID string, permissionMode v1.PermissionMode) (*v1.Thread, error) {
+	s, err := h.store.SetPermissionMode(ctx, threadID, thread.PermissionMode(permissionMode))
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.SetThreadPermissionModeResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // SetEffort changes the effort (a restart with --resume, now or after the turn).
-func (h *Thread) SetEffort(ctx context.Context, req *connect.Request[v1.SetThreadEffortRequest]) (*connect.Response[v1.SetThreadEffortResponse], error) {
-	s, err := h.store.SetEffort(ctx, req.Msg.GetThreadId(), req.Msg.GetEffort())
+func (h *Thread) SetEffort(ctx context.Context, threadID, effort string) (*v1.Thread, error) {
+	s, err := h.store.SetEffort(ctx, threadID, effort)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.SetThreadEffortResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // ---- mapping ----------------------------------------------------------------------

@@ -3,9 +3,6 @@ package command
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
@@ -30,13 +27,10 @@ func threadRunIn(b ThreadBackend, idArg ArgSpec) Command {
 			if a.String("project") == "" && a.Path("worktree") == "" {
 				return Result{}, InvalidArg("project", "name the checkout: a project or a checkout path")
 			}
-			res, err := b.RunIn(ctx, connect.NewRequest(&v1.RunInThreadRequest{
-				Id: a.String("id"), ProjectId: a.String("project"), WorktreePath: a.Path("worktree"),
-			}))
+			s, err := b.RunIn(ctx, a.String("id"), a.String("project"), a.Path("worktree"))
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			msg := "thread " + threadLabel(s) + " runs in " + s.GetWorktreePath()
 			if p := s.GetPendingWorktreePath(); p != "" {
 				msg = "thread " + threadLabel(s) + " moves to " + p + " once it is idle"
@@ -58,11 +52,10 @@ func runElsewhere(b ThreadBackend) func(Context) bool {
 		if c.ActiveView == "" {
 			return true
 		}
-		res, err := b.Get(context.Background(), connect.NewRequest(&v1.GetThreadRequest{Id: c.ActiveThreadID}))
+		t, err := b.Get(context.Background(), c.ActiveThreadID, false)
 		if err != nil {
 			return false
 		}
-		t := res.Msg.GetThread()
 		places := len(t.GetProjectIds())
 		if t.GetWorkspaceId() != "" {
 			places++

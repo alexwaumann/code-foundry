@@ -6,8 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
@@ -17,9 +15,31 @@ import (
 // agent's epochs. An agent and daemon verb (NoPalette: the palette does not list it).
 // Also the resident marks of thread.list and thread.get's session line.
 
-// ReseedBackend is the slice of ThreadService thread.reseed needs.
+// ReseedThreadParams is what Thread.Reseed takes.
+type ReseedThreadParams struct {
+	ID string
+	// Appended to Claude's system prompt on every spawn of the thread from now on (after
+	// the app's own line and a workspace's); at most 64 KiB, no NUL. Empty: none.
+	SystemPromptAppend string
+	// Absolute directories passed as --add-dir on every spawn from now on (missing ones
+	// are skipped at spawn). Empty: none.
+	AddDirs []string
+	// Prepended, with a blank line, to the first message of the fresh session; at most
+	// 256 KiB, no NUL. Empty: none.
+	Prefix string
+}
+
+// ReseedThreadResult is what Thread.Reseed gives.
+type ReseedThreadResult struct {
+	// epoch is the new one; ReseedPending is set when the stop waits for the turn.
+	Thread *v1.Thread
+	// Claude was running and stopped at once for the reseed.
+	Stopped bool
+}
+
+// ReseedBackend is what thread.reseed needs of internal/api's Thread.
 type ReseedBackend interface {
-	Reseed(context.Context, *connect.Request[v1.ReseedThreadRequest]) (*connect.Response[v1.ReseedThreadResponse], error)
+	Reseed(context.Context, ReseedThreadParams) (*ReseedThreadResult, error)
 }
 
 func threadReseedCmd(b ThreadBackend, idArg ArgSpec) Command {
@@ -52,23 +72,23 @@ func threadReseedCmd(b ThreadBackend, idArg ArgSpec) Command {
 				}
 				dirs = append(dirs, d)
 			}
-			res, err := b.Reseed(ctx, connect.NewRequest(&v1.ReseedThreadRequest{
-				Id: a.String("id"), SystemPromptAppend: a.String("system-prompt"), AddDirs: dirs, Prefix: a.String("prefix"),
-			}))
+			res, err := b.Reseed(ctx, ReseedThreadParams{
+				ID: a.String("id"), SystemPromptAppend: a.String("system-prompt"), AddDirs: dirs, Prefix: a.String("prefix"),
+			})
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
+			s := res.Thread
 			msg := "reseeded thread " + threadLabel(s) + " (epoch " + strconv.Itoa(int(s.GetEpoch())) + "); "
 			switch {
-			case res.Msg.GetStopped(): // reseed_pending stays set until the process is gone
+			case res.Stopped: // reseed_pending stays set until the process is gone
 				msg += "stopped Claude; the next message starts the new session"
 			case s.GetReseedPending():
 				msg += "Claude stops when its turn ends; the next message starts the new session"
 			default:
 				msg += "the next message starts the new session"
 			}
-			return Result{Message: msg, JSON: ThreadReseeded{Thread: publicrecord.Thread(s), Stopped: res.Msg.GetStopped()}}, nil
+			return Result{Message: msg, JSON: ThreadReseeded{Thread: publicrecord.Thread(s), Stopped: res.Stopped}}, nil
 		},
 	}
 }

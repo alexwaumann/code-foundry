@@ -171,7 +171,7 @@ func (h filledHealth) Version(context.Context, *connect.Request[v1.VersionReques
 // countedThread is a thread service with one thread. A filled one has no end: a thread's items
 // have items.
 type countedThread struct {
-	codefoundryv1connect.UnimplementedThreadServiceHandler
+	pageop.ThreadReads
 	*filled
 }
 
@@ -180,9 +180,9 @@ func (t countedThread) List(context.Context, *connect.Request[v1.ListThreadsRequ
 	return connect.NewResponse(&v1.ListThreadsResponse{Threads: []*v1.Thread{{Id: "t"}}}), nil
 }
 
-func (t countedThread) Get(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
+func (t countedThread) Get(ctx context.Context, id string, withDetail bool) (*v1.Thread, error) {
 	t.count("thread")
-	return connect.NewResponse(&v1.GetThreadResponse{Thread: &v1.Thread{Id: "t"}}), nil
+	return &v1.Thread{Id: "t"}, nil
 }
 
 // filledDeps are deps() with those services.

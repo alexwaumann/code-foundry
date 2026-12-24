@@ -2,11 +2,11 @@ package command_test
 
 import (
 	"context"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"testing"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 // thread.new --key sends the key; a reused thread prints so, focuses nothing and
@@ -21,7 +21,7 @@ func TestThreadNewRequestID(t *testing.T) {
 			t.Fatal(err)
 		}
 		reqs := b.Requests()
-		want := &v1.CreateThreadRequest{ProjectId: "r1", Name: "fix", RequestId: "k1", PermissionMode: v1.PermissionMode_PERMISSION_MODE_AUTO}
+		want := command.CreateThreadParams{ProjectID: "r1", Name: "fix", RequestID: "k1", PermissionMode: v1.PermissionMode_PERMISSION_MODE_AUTO}
 		if len(reqs) != 1 || !commandtest.Equal(reqs[0], want) {
 			t.Errorf("requests = %v", reqs)
 		}

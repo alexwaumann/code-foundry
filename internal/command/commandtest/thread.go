@@ -10,7 +10,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
@@ -19,8 +18,9 @@ import (
 // Current (default: a CONNECTED thread with the requested id). List returns Current
 // and Others (Cascade with archive_cascade_of).
 type Thread struct {
-	// The conversation RPCs (ListItems, Send, ...) are unimplemented.
-	codefoundryv1connect.UnimplementedThreadServiceHandler
+	// The rest of the conversation (ListItems, Respond, Wait, ...) is a test's own to give: a
+	// call of what neither has is a nil dereference.
+	command.ThreadBackend
 	Calls
 	Err     error
 	Current *v1.Thread
@@ -48,7 +48,7 @@ type Thread struct {
 	Reused bool
 	Hints  []string
 	// CheckoutsResp is Checkouts' answer (nil: an empty one for the requested thread).
-	CheckoutsResp *v1.ThreadCheckoutsResponse
+	CheckoutsResp *command.ThreadCheckoutsResult
 	// Attached is what AttachArtifact was asked, Visuals ShowVisual (thread_artifact.go). CardShown,
 	// CardEarlier and TakenOff are the first one's answer.
 	Attached    []command.AttachArtifactParams
@@ -72,7 +72,7 @@ type Thread struct {
 	// when absent): the hidden threads archiving it takes along.
 	Cascade map[string][]*v1.Thread
 	// MoveErr, when set, is Move's error for a request (after it is recorded).
-	MoveErr func(*v1.MoveThreadRequest) error
+	MoveErr func(command.MoveThreadParams) error
 	// StopWaitingErr is StopWaiting's error, after the call is recorded.
 	StopWaitingErr error
 	// SentOrdinal is the ordinal of the item Send answers with (the message's item
@@ -80,7 +80,7 @@ type Thread struct {
 	SentOrdinal int64
 	// Placement, when set, gives Create's made_worktree, made_branch, existing_worktree, shared_with
 	// and worktree_mode_dropped (else made_worktree and made_branch are new_worktree's presence).
-	Placement *v1.CreateThreadResponse
+	Placement *command.CreateThreadResult
 	// Owners is PullRequestOwner's answer by thread id (absent: the thread itself).
 	Owners map[string]string
 	// GetErrs and SendErrs are Get's and Send's errors by thread id (after the call is
@@ -106,35 +106,34 @@ func (s *Thread) StageAttachment(_ context.Context, r *connect.Request[v1.StageA
 	return connect.NewResponse(&v1.StageAttachmentResponse{Path: "/staged" + r.Msg.GetPath()}), s.Err
 }
 
-func (s *Thread) Create(_ context.Context, r *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Create(_ context.Context, params command.CreateThreadParams) (*command.CreateThreadResult, error) {
+	if err := s.do(params); err != nil {
 		return nil, err
 	}
-	m := r.Msg
 	out := &v1.Thread{
-		Id: "s1", ProjectId: m.GetProjectId(), WorktreePath: m.GetWorktreePath(), Model: m.GetModel(), Effort: m.GetEffort(),
-		Name: m.GetName(), State: v1.ThreadState_THREAD_STATE_STARTING, PermissionMode: m.GetPermissionMode(),
-		WorkspaceId: m.GetWorkspaceId(), CreatedBy: m.GetCreatedBy(), Brief: m.GetBrief(), Labels: m.GetLabels(),
-		BudgetUsd: m.GetBudgetUsd(),
+		Id: "s1", ProjectId: params.ProjectID, WorktreePath: params.WorktreePath, Model: params.Model, Effort: params.Effort,
+		Name: params.Name, State: v1.ThreadState_THREAD_STATE_STARTING, PermissionMode: params.PermissionMode,
+		WorkspaceId: params.WorkspaceID, CreatedBy: params.CreatedBy, Brief: params.Brief, Labels: params.Labels,
+		BudgetUsd: params.BudgetUSD,
 	}
-	if nw := m.GetNewWorktree(); nw != nil {
+	if nw := params.NewWorktree; nw != nil {
 		out.WorktreePath, out.CreatedWorktree, out.BaseRef, out.Branch = "/worktrees/s1", true, nw.GetBaseRef(), nw.GetBranch()
 	}
-	if m.GetNoProject() {
+	if params.NoProject {
 		out.WorktreePath = "/home"
 	}
-	ids := slices.Clone(m.GetProjectIds())
+	ids := slices.Clone(params.ProjectIDs)
 	if out.ProjectId != "" {
 		ids = append(ids, out.ProjectId)
 	}
 	slices.Sort(ids)
 	out.ProjectIds = slices.Compact(ids)
-	res := &v1.CreateThreadResponse{Thread: out, Reused: s.Reused, Hints: s.Hints, MadeWorktree: m.GetNewWorktree() != nil, MadeBranch: m.GetNewWorktree() != nil}
+	res := &command.CreateThreadResult{Thread: out, Reused: s.Reused, Hints: s.Hints, MadeWorktree: params.NewWorktree != nil, MadeBranch: params.NewWorktree != nil}
 	if p := s.Placement; p != nil {
-		res.MadeWorktree, res.MadeBranch, res.ExistingWorktree, res.SharedWith = p.GetMadeWorktree(), p.GetMadeBranch(), p.GetExistingWorktree(), p.GetSharedWith()
-		res.WorktreeModeDropped = p.GetWorktreeModeDropped()
+		res.MadeWorktree, res.MadeBranch, res.ExistingWorktree, res.SharedWith = p.MadeWorktree, p.MadeBranch, p.ExistingWorktree, p.SharedWith
+		res.WorktreeModeDropped = p.WorktreeModeDropped
 	}
-	return connect.NewResponse(res), nil
+	return res, nil
 }
 
 // ListPrompts records the request and returns no prompts.
@@ -153,23 +152,33 @@ func (s *Thread) Search(_ context.Context, r *connect.Request[v1.SearchThreadsRe
 	return connect.NewResponse(&v1.SearchThreadsResponse{}), nil
 }
 
+// ThreadCheckouts is a call of Thread.Checkouts.
+type ThreadCheckouts struct {
+	ID, Cwd string
+}
+
 // Checkouts returns CheckoutsResp (an empty answer for the requested thread when nil).
-func (s *Thread) Checkouts(_ context.Context, r *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Checkouts(_ context.Context, id, cwd string) (*command.ThreadCheckoutsResult, error) {
+	if err := s.do(ThreadCheckouts{id, cwd}); err != nil {
 		return nil, err
 	}
 	if s.CheckoutsResp != nil {
-		return connect.NewResponse(s.CheckoutsResp), nil
+		return s.CheckoutsResp, nil
 	}
-	return connect.NewResponse(&v1.ThreadCheckoutsResponse{Thread: &v1.Thread{Id: r.Msg.GetId()}}), nil
+	return &command.ThreadCheckoutsResult{Thread: &v1.Thread{Id: id}}, nil
+}
+
+// ForkThread is a call of Thread.Fork.
+type ForkThread struct {
+	ID, Name, At string
 }
 
 // Fork returns thread "s2" with ParentId set.
-func (s *Thread) Fork(_ context.Context, r *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Fork(_ context.Context, id, name, at string) (*v1.Thread, error) {
+	if err := s.do(ForkThread{id, name, at}); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.ForkThreadResponse{Thread: &v1.Thread{Id: "s2", ParentId: r.Msg.GetId(), Name: r.Msg.GetName()}}), nil
+	return &v1.Thread{Id: "s2", ParentId: id, Name: name}, nil
 }
 
 // List returns Current, if set, then Others; created_by "user" leaves out the threads a
@@ -199,98 +208,130 @@ func (s *Thread) List(_ context.Context, r *connect.Request[v1.ListThreadsReques
 }
 
 // Send records the request and answers with the message's item.
-func (s *Thread) Send(_ context.Context, r *connect.Request[v1.SendThreadMessageRequest]) (*connect.Response[v1.SendThreadMessageResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Send(_ context.Context, p command.SendThreadMessageParams) (*v1.ThreadItem, error) {
+	if err := s.do(p); err != nil {
 		return nil, err
 	}
-	if err := s.SendErrs[r.Msg.GetThreadId()]; err != nil {
+	if err := s.SendErrs[p.ThreadID]; err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.SendThreadMessageResponse{Item: &v1.ThreadItem{Id: "i-sent", Ordinal: s.SentOrdinal}}), nil
+	return &v1.ThreadItem{Id: "i-sent", Ordinal: s.SentOrdinal}, nil
+}
+
+// GetThread is a call of Thread.Get.
+type GetThread struct {
+	ID         string
+	WithDetail bool
 }
 
 // Get returns the thread in Others with the requested id, if any; else Current with
 // that id.
-func (s *Thread) Get(_ context.Context, r *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Get(_ context.Context, id string, withDetail bool) (*v1.Thread, error) {
+	if err := s.do(GetThread{id, withDetail}); err != nil {
 		return nil, err
 	}
-	if err := s.GetErrs[r.Msg.GetId()]; err != nil {
+	if err := s.GetErrs[id]; err != nil {
 		return nil, err
 	}
 	cur := &v1.Thread{State: v1.ThreadState_THREAD_STATE_CONNECTED}
-	if i := slices.IndexFunc(s.Others, func(o *v1.Thread) bool { return o.GetId() == r.Msg.GetId() }); i >= 0 {
+	if i := slices.IndexFunc(s.Others, func(o *v1.Thread) bool { return o.GetId() == id }); i >= 0 {
 		cur = proto.CloneOf(s.Others[i])
 	} else if s.Current != nil {
 		cur = proto.CloneOf(s.Current)
 	}
-	cur.Id = r.Msg.GetId()
-	return connect.NewResponse(&v1.GetThreadResponse{Thread: cur}), nil
+	cur.Id = id
+	return cur, nil
+}
+
+// RenameThread is a call of Thread.Rename.
+type RenameThread struct {
+	ID, Name string
 }
 
 // Rename echoes the new name.
-func (s *Thread) Rename(_ context.Context, r *connect.Request[v1.RenameThreadRequest]) (*connect.Response[v1.RenameThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Rename(_ context.Context, id, name string) (*v1.Thread, error) {
+	if err := s.do(RenameThread{id, name}); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.RenameThreadResponse{Thread: &v1.Thread{Id: r.Msg.GetId(), Name: r.Msg.GetName()}}), nil
+	return &v1.Thread{Id: id, Name: name}, nil
+}
+
+// RegenerateName is a call of Thread.RegenerateName.
+type RegenerateName struct {
+	ID string
 }
 
 // RegenerateName records the request and answers with the thread named
 // RegeneratedName, as the utility model would.
-func (s *Thread) RegenerateName(_ context.Context, r *connect.Request[v1.RegenerateNameRequest]) (*connect.Response[v1.RegenerateNameResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) RegenerateName(_ context.Context, id string) (*v1.Thread, error) {
+	if err := s.do(RegenerateName{id}); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.RegenerateNameResponse{Thread: &v1.Thread{Id: r.Msg.GetId(), Name: RegeneratedName, AutoNamed: true}}), nil
+	return &v1.Thread{Id: id, Name: RegeneratedName, AutoNamed: true}, nil
 }
 
 // RegeneratedName is the name the fake's RegenerateName answers with.
 const RegeneratedName = "Regenerated name"
 
+// RemoveThread is a call of Thread.Remove.
+type RemoveThread struct {
+	ID string
+}
+
 // Remove records the request; it fails for an id in FailIDs.
-func (s *Thread) Remove(_ context.Context, r *connect.Request[v1.RemoveThreadRequest]) (*connect.Response[v1.RemoveThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
-		return nil, err
+func (s *Thread) Remove(_ context.Context, id string) error {
+	if err := s.do(RemoveThread{id}); err != nil {
+		return err
 	}
-	if err := s.FailIDs[r.Msg.GetId()]; err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&v1.RemoveThreadResponse{}), nil
+	return s.FailIDs[id]
+}
+
+// PinThread is a call of Thread.Pin.
+type PinThread struct {
+	ID         string
+	Pinned     bool
+	ByThreadID string
 }
 
 // Pin returns Current (default: a CONNECTED thread) with the requested id and pin.
-func (s *Thread) Pin(_ context.Context, r *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Pin(_ context.Context, id string, pinned bool, byThreadID string) (*v1.Thread, error) {
+	if err := s.do(PinThread{id, pinned, byThreadID}); err != nil {
 		return nil, err
 	}
 	cur := &v1.Thread{State: v1.ThreadState_THREAD_STATE_CONNECTED}
 	if s.Current != nil {
 		cur = proto.CloneOf(s.Current)
 	}
-	cur.Id, cur.Pinned = r.Msg.GetId(), r.Msg.GetPinned()
-	return connect.NewResponse(&v1.PinThreadResponse{Thread: cur}), nil
+	cur.Id, cur.Pinned = id, pinned
+	return cur, nil
+}
+
+// ArchiveThread is a call of Thread.Archive.
+type ArchiveThread struct {
+	ID         string
+	Archived   bool
+	ByThreadID string
 }
 
 // Archive returns Current (default: a CONNECTED thread) with the requested id:
 // archiving disconnects and unpins it and sets archived_at (kept when already set);
 // unarchiving clears archived_at. It fails for an id in FailIDs.
-func (s *Thread) Archive(_ context.Context, r *connect.Request[v1.ArchiveThreadRequest]) (*connect.Response[v1.ArchiveThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Archive(_ context.Context, id string, archived bool, byThreadID string) (*command.ArchiveThreadResult, error) {
+	if err := s.do(ArchiveThread{id, archived, byThreadID}); err != nil {
 		return nil, err
 	}
-	if err := s.FailIDs[r.Msg.GetId()]; err != nil {
+	if err := s.FailIDs[id]; err != nil {
 		return nil, err
 	}
 	cur := &v1.Thread{State: v1.ThreadState_THREAD_STATE_CONNECTED}
 	if s.Current != nil {
 		cur = proto.CloneOf(s.Current)
 	}
-	cur.Id = r.Msg.GetId()
-	if s.Deferred && r.Msg.GetArchived() && r.Msg.GetByThreadId() == cur.Id {
-		return connect.NewResponse(&v1.ArchiveThreadResponse{Thread: cur, Deferred: true}), nil
+	cur.Id = id
+	if s.Deferred && archived && byThreadID == cur.Id {
+		return &command.ArchiveThreadResult{Thread: cur, Deferred: true}, nil
 	}
-	if !r.Msg.GetArchived() {
+	if !archived {
 		cur.ArchivedAt = nil
 	} else {
 		cur.State, cur.Pinned = v1.ThreadState_THREAD_STATE_DISCONNECTED, false
@@ -298,26 +339,29 @@ func (s *Thread) Archive(_ context.Context, r *connect.Request[v1.ArchiveThreadR
 			cur.ArchivedAt = timestamppb.New(time.UnixMilli(1))
 		}
 	}
-	return connect.NewResponse(&v1.ArchiveThreadResponse{Thread: cur}), nil
+	return &command.ArchiveThreadResult{Thread: cur}, nil
 }
 
 // Snooze returns Current (default: a CONNECTED thread) with the requested id:
 // snoozing unarchives it and sets snoozed_until to the request's until, or saved_at with
 // save, its state and pin left as they are; neither clears both.
-func (s *Thread) Snooze(_ context.Context, r *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Snooze(_ context.Context, p command.SnoozeThreadParams) (*command.SnoozeThreadResult, error) {
+	if err := s.do(p); err != nil {
 		return nil, err
 	}
 	cur := &v1.Thread{State: v1.ThreadState_THREAD_STATE_CONNECTED}
 	if s.Current != nil {
 		cur = proto.CloneOf(s.Current)
 	}
-	cur.Id = r.Msg.GetId()
-	cur.SnoozedUntil, cur.SavedAt, cur.SnoozeEvent = r.Msg.GetUntil(), nil, nil
-	if r.Msg.GetSave() {
+	cur.Id = p.ID
+	cur.SnoozedUntil, cur.SavedAt, cur.SnoozeEvent = nil, nil, nil
+	if !p.Until.IsZero() {
+		cur.SnoozedUntil = timestamppb.New(p.Until)
+	}
+	if p.Save {
 		cur.SavedAt = timestamppb.New(time.UnixMilli(1))
 	}
-	if ev := r.Msg.GetEvent(); ev != nil {
+	if ev := p.Event; ev != nil {
 		cur.SavedAt = timestamppb.New(time.UnixMilli(1))
 		cur.SnoozeEvent = &v1.ThreadSnoozeEvent{Kind: "pull_request", Target: ev.GetPullRequest(), Condition: ev.GetCondition(),
 			WaitingFor: ev.GetCondition() + " on " + ev.GetPullRequest()}
@@ -328,51 +372,55 @@ func (s *Thread) Snooze(_ context.Context, r *connect.Request[v1.SnoozeThreadReq
 	if cur.SnoozedUntil != nil || cur.SavedAt != nil {
 		cur.ArchivedAt = nil
 	}
-	return connect.NewResponse(&v1.SnoozeThreadResponse{Thread: cur}), nil
+	return &command.SnoozeThreadResult{Thread: cur}, nil
+}
+
+// SnoozeEvents is a call of Thread.SnoozeEvents.
+type SnoozeEvents struct {
+	ID string
 }
 
 // SnoozeEvents returns Events (default: none).
-func (s *Thread) SnoozeEvents(_ context.Context, r *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) SnoozeEvents(_ context.Context, id string) (*v1.SnoozeEventsResponse, error) {
+	if err := s.do(SnoozeEvents{id}); err != nil {
 		return nil, err
 	}
 	if s.Events != nil {
-		return connect.NewResponse(proto.CloneOf(s.Events)), nil
+		return proto.CloneOf(s.Events), nil
 	}
-	return connect.NewResponse(&v1.SnoozeEventsResponse{}), nil
+	return &v1.SnoozeEventsResponse{}, nil
 }
 
 // Move echoes the request on Current (default: a DISCONNECTED thread without a project):
 // the project (or the workspace's "<workspace>-1") as the primary, in the worktree given,
 // else /worktrees/<project> (new_worktree: branch "cf/1" unless given, made_worktree and
 // made_branch), else /projects/<project>.
-func (s *Thread) Move(_ context.Context, r *connect.Request[v1.MoveThreadRequest]) (*connect.Response[v1.MoveThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) Move(_ context.Context, p command.MoveThreadParams) (*command.MoveThreadResult, error) {
+	if err := s.do(p); err != nil {
 		return nil, err
 	}
 	if s.MoveErr != nil {
-		if err := s.MoveErr(r.Msg); err != nil {
+		if err := s.MoveErr(p); err != nil {
 			return nil, err
 		}
 	}
-	m := r.Msg
 	cur := &v1.Thread{State: v1.ThreadState_THREAD_STATE_DISCONNECTED}
 	if s.Current != nil {
 		cur = proto.CloneOf(s.Current)
 	}
-	cur.Id = m.GetId()
-	primary := m.GetProjectId()
-	if w := m.GetWorkspaceId(); w != "" {
+	cur.Id = p.ID
+	primary := p.ProjectID
+	if w := p.WorkspaceID; w != "" {
 		cur.WorkspaceId = w
 		if primary == "" {
 			primary = w + "-1"
 		}
 	}
 	cur.ProjectId, cur.ProjectIds = primary, []string{primary}
-	res := &v1.MoveThreadResponse{Thread: cur, Hints: s.Hints}
-	switch nw := m.GetNewWorktree(); {
-	case m.GetWorktreePath() != "":
-		cur.WorktreePath = m.GetWorktreePath()
+	res := &command.MoveThreadResult{Thread: cur, Hints: s.Hints}
+	switch nw := p.NewWorktree; {
+	case p.WorktreePath != "":
+		cur.WorktreePath = p.WorktreePath
 	case nw != nil:
 		cur.WorktreePath, cur.Branch, cur.BaseRef, cur.CreatedWorktree = "/worktrees/"+primary, "cf/1", nw.GetBaseRef(), true
 		if nw.GetBranch() != "" {
@@ -382,29 +430,34 @@ func (s *Thread) Move(_ context.Context, r *connect.Request[v1.MoveThreadRequest
 	default:
 		cur.WorktreePath = "/projects/" + primary
 	}
-	return connect.NewResponse(res), nil
+	return res, nil
+}
+
+// RunInThread is a call of Thread.RunIn.
+type RunInThread struct {
+	ID, ProjectID, WorktreePath string
 }
 
 // RunIn returns Current (default: a CONNECTED thread in workspace "w-1") with the
 // requested id. A disconnected thread runs in the target at once; a live one gets it
 // as pending_worktree_path. The target is worktree_path, else /worktrees/<project_id>.
-func (s *Thread) RunIn(_ context.Context, r *connect.Request[v1.RunInThreadRequest]) (*connect.Response[v1.RunInThreadResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) RunIn(_ context.Context, id, projectID, worktreePath string) (*v1.Thread, error) {
+	if err := s.do(RunInThread{id, projectID, worktreePath}); err != nil {
 		return nil, err
 	}
 	cur := &v1.Thread{State: v1.ThreadState_THREAD_STATE_CONNECTED, WorkspaceId: "w-1"}
 	if s.Current != nil {
 		cur = proto.CloneOf(s.Current)
 	}
-	cur.Id = r.Msg.GetId()
-	path := r.Msg.GetWorktreePath()
+	cur.Id = id
+	path := worktreePath
 	if path == "" {
-		path = "/worktrees/" + r.Msg.GetProjectId()
+		path = "/worktrees/" + projectID
 	}
 	if cur.GetState() == v1.ThreadState_THREAD_STATE_DISCONNECTED {
 		cur.WorktreePath = path
 	} else {
 		cur.PendingWorktreePath = path
 	}
-	return connect.NewResponse(&v1.RunInThreadResponse{Thread: cur}), nil
+	return cur, nil
 }

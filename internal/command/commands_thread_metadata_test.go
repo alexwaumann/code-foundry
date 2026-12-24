@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
@@ -14,6 +13,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 func TestThreadMetadataCommands(t *testing.T) {
@@ -36,13 +36,13 @@ func TestThreadMetadataCommands(t *testing.T) {
 		{name: "new with metadata", cmd: "thread.new",
 			args:    map[string]string{"project": "r1", "created-by": "s-parent", "brief": "say hi", "labels": "test, b", "budget": "5.00"},
 			wantMsg: "created thread s1 in ",
-			wantReqs: []any{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto, CreatedBy: "s-parent", Brief: "say hi",
-				Labels: []string{"test", "b"}, BudgetUsd: 5}}},
+			wantReqs: []any{command.CreateThreadParams{ProjectID: "r1", PermissionMode: auto, CreatedBy: "s-parent", Brief: "say hi",
+				Labels: []string{"test", "b"}, BudgetUSD: 5}}},
 		// The active thread is the one the user views in the GUI: never the creator.
 		{name: "new never takes the creator from the context", cmd: "thread.new", ctx: command.Context{ActiveThreadID: "s-viewed", ActiveProjectID: "r1"},
-			wantReqs: []any{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto}}},
+			wantReqs: []any{command.CreateThreadParams{ProjectID: "r1", PermissionMode: auto}}},
 		{name: "new with a $ budget", cmd: "thread.new", args: map[string]string{"project": "r1", "budget": "$0.25"},
-			wantReqs: []any{&v1.CreateThreadRequest{ProjectId: "r1", PermissionMode: auto, BudgetUsd: 0.25}}},
+			wantReqs: []any{command.CreateThreadParams{ProjectID: "r1", PermissionMode: auto, BudgetUSD: 0.25}}},
 		{name: "new with a bad budget", cmd: "thread.new", args: map[string]string{"project": "r1", "budget": "five"}, wantErr: command.ErrInvalidArgs},
 		{name: "new with a negative budget", cmd: "thread.new", args: map[string]string{"project": "r1", "budget": "-1"}, wantErr: command.ErrInvalidArgs},
 
@@ -50,34 +50,34 @@ func TestThreadMetadataCommands(t *testing.T) {
 			args:     map[string]string{"add": "x,y", "remove": "test"},
 			current:  &v1.Thread{Name: "child", Labels: []string{"test"}},
 			wantMsg:  "labels of thread child (s-me): x, y",
-			wantReqs: []any{&v1.LabelThreadRequest{Id: "s-me", Add: []string{"x", "y"}, Remove: []string{"test"}}}},
+			wantReqs: []any{command.LabelThreadParams{ID: "s-me", Add: []string{"x", "y"}, Remove: []string{"test"}}}},
 		{name: "label clear", cmd: "thread.label", args: map[string]string{"id": "s-2", "clear": "true"},
 			current:  &v1.Thread{Labels: []string{"a"}},
 			wantMsg:  "labels of thread s-2: none",
-			wantReqs: []any{&v1.LabelThreadRequest{Id: "s-2", Clear: true}}},
+			wantReqs: []any{command.LabelThreadParams{ID: "s-2", Clear: true}}},
 
 		{name: "report on the context thread", cmd: "thread.report", ctx: inThread,
 			args:     map[string]string{"status": "done", "summary": "all good", "data": `{"n":1}`},
 			wantMsg:  "reported done on thread s-me: all good",
-			wantReqs: []any{&v1.ReportThreadRequest{Id: "s-me", Status: done, Summary: "all good", Data: `{"n":1}`}}},
+			wantReqs: []any{command.ReportThreadParams{ID: "s-me", Status: done, Summary: "all good", Data: `{"n":1}`}}},
 		{name: "report on another thread", cmd: "thread.report", ctx: inThread, args: map[string]string{"id": "s-9", "status": "blocked"},
 			wantMsg:  "reported blocked on thread s-9",
-			wantReqs: []any{&v1.ReportThreadRequest{Id: "s-9", Status: v1.ThreadReportStatus_THREAD_REPORT_STATUS_BLOCKED}}},
+			wantReqs: []any{command.ReportThreadParams{ID: "s-9", Status: v1.ThreadReportStatus_THREAD_REPORT_STATUS_BLOCKED}}},
 		{name: "report says a long summary was cut", cmd: "thread.report", ctx: inThread,
 			args: map[string]string{"status": "done", "summary": strings.Repeat("x", 1200)},
 			wantMsg: "reported done on thread s-me (the summary had 1200 characters and was cut to 1000; details belong in --data): " +
 				strings.Repeat("x", 999) + "…",
-			wantReqs: []any{&v1.ReportThreadRequest{Id: "s-me", Status: done, Summary: strings.Repeat("x", 1200)}}},
+			wantReqs: []any{command.ReportThreadParams{ID: "s-me", Status: done, Summary: strings.Repeat("x", 1200)}}},
 		{name: "report needs a status", cmd: "thread.report", ctx: inThread, args: map[string]string{"summary": "x"}, wantErr: command.ErrInvalidArgs},
 		{name: "report refuses an unknown status", cmd: "thread.report", ctx: inThread, args: map[string]string{"status": "meh"}, wantErr: command.ErrInvalidArgs},
 
 		{name: "budget", cmd: "thread.budget", ctx: inThread, args: map[string]string{"usd": "0.0001"},
 			current:  &v1.Thread{CostUsd: 0.25},
 			wantMsg:  "budget of thread s-me: $0.0001 (spent $0.25)",
-			wantReqs: []any{&v1.SetThreadBudgetRequest{Id: "s-me", BudgetUsd: 0.0001}}},
+			wantReqs: []any{commandtest.SetThreadBudget{ID: "s-me", BudgetUSD: 0.0001}}},
 		{name: "budget 0 removes it", cmd: "thread.budget", ctx: inThread, args: map[string]string{"usd": "0"},
 			wantMsg:  "removed the budget of thread s-me (spent $0.00)",
-			wantReqs: []any{&v1.SetThreadBudgetRequest{Id: "s-me"}}},
+			wantReqs: []any{commandtest.SetThreadBudget{ID: "s-me"}}},
 		{name: "budget refuses words", cmd: "thread.budget", ctx: inThread, args: map[string]string{"usd": "lots"}, wantErr: command.ErrInvalidArgs},
 
 		{name: "get prints the metadata", cmd: "thread.get", args: map[string]string{"id": "s-2"},
@@ -88,7 +88,7 @@ func TestThreadMetadataCommands(t *testing.T) {
 			others: []*v1.Thread{{Id: "s-1", Name: "Parent"}},
 			wantMsg: "thread child (s-2)\nstatus: needs attention (budget reached)\nworktree: /wt\ncreated by: Parent (s-1)\nbrief: say hi\n" +
 				"labels: a, b\nreport: done: all good\nreport data: {\"n\":1}\ncost: $1.50 of a $5.00 budget",
-			wantReqs: []any{&v1.GetThreadRequest{Id: "s-2", WithDetail: true}, &v1.GetThreadRequest{Id: "s-1"}}},
+			wantReqs: []any{commandtest.GetThread{ID: "s-2", WithDetail: true}, commandtest.GetThread{ID: "s-1"}}},
 		// The creator is resolved by its id: its current name, the recorded one only
 		// once it is removed.
 		{name: "get shows a renamed creator's current name", cmd: "thread.get", args: map[string]string{"id": "s-2"},

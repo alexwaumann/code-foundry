@@ -8,8 +8,6 @@ import (
 	"log/slog"
 
 	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // A pull request a command opens (pr.create, which also answers with the branch's open
@@ -40,7 +38,7 @@ func linkCallerPR(ctx context.Context, b PullRequestLinkBackend, uctx Context, u
 	if b == nil || id == "" || url == "" {
 		return "", nil
 	}
-	res, err := b.LinkPullRequest(ctx, connect.NewRequest(&v1.LinkThreadPullRequestRequest{Id: id, PullRequest: url}))
+	res, err := b.LinkPullRequest(ctx, LinkThreadPullRequestParams{ID: id, PullRequest: url})
 	if err != nil {
 		slog.Warn("link the opened pull request to the calling thread", "thread", id, "pr", url, "err", err)
 		msg := err.Error()
@@ -49,8 +47,8 @@ func linkCallerPR(ctx context.Context, b PullRequestLinkBackend, uctx Context, u
 		}
 		return fmt.Sprintf("could not link %s to thread %s: %s", url, id, msg), &ThreadLink{ThreadID: id, URL: url, Error: msg}
 	}
-	l, th := res.Msg.GetLink(), res.Msg.GetThread()
-	link := &ThreadLink{ThreadID: cmp.Or(th.GetId(), id), Linked: res.Msg.GetLinked(), Repo: l.GetSlug(), Number: l.GetNumber(), URL: cmp.Or(l.GetUrl(), url)}
+	l, th := res.Link, res.Thread
+	link := &ThreadLink{ThreadID: cmp.Or(th.GetId(), id), Linked: res.Linked, Repo: l.GetSlug(), Number: l.GetNumber(), URL: cmp.Or(l.GetUrl(), url)}
 	if !link.Linked {
 		return fmt.Sprintf("thread %s already has %s#%d linked", threadLabel(th), l.GetSlug(), l.GetNumber()), link
 	}

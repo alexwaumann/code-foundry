@@ -211,14 +211,14 @@ type memoryThreads struct {
 	err     error
 }
 
-func (f memoryThreads) Get(_ context.Context, req *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
-	if s, ok := f.threads[req.Msg.GetId()]; ok {
-		return connect.NewResponse(&v1.GetThreadResponse{Thread: s}), nil
+func (f memoryThreads) Get(_ context.Context, id string, withDetail bool) (*v1.Thread, error) {
+	if s, ok := f.threads[id]; ok {
+		return s, nil
 	}
 	if f.err != nil {
 		return nil, f.err
 	}
-	return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("thread %s not found", req.Msg.GetId()))
+	return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("thread %s not found", id))
 }
 
 // A change from a thread another thread started is refused; one from the user's own

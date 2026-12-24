@@ -3,8 +3,6 @@ package api
 import (
 	"context"
 	"errors"
-	"fmt"
-	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -12,6 +10,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
@@ -27,29 +26,28 @@ func optionalBool(b *bool) *bool {
 }
 
 // Create spawns claude in a worktree.
-func (h *Thread) Create(ctx context.Context, req *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error) {
-	m := req.Msg
+func (h *Thread) Create(ctx context.Context, p command.CreateThreadParams) (*command.CreateThreadResult, error) {
 	o := thread.CreateOptions{
-		ProjectID: m.GetProjectId(), WorktreePath: m.GetWorktreePath(), Model: m.GetModel(), Effort: m.GetEffort(),
-		Name: m.GetName(), InitialPrompt: m.GetInitialPrompt(), ComposerPrompt: m.GetComposerPrompt(), PermissionMode: thread.PermissionMode(m.GetPermissionMode()),
-		Attachments: m.GetAttachments(), WorkspaceID: m.GetWorkspaceId(), NoProject: m.GetNoProject(),
-		CreatedBy: m.GetCreatedBy(), Brief: m.GetBrief(), Labels: m.GetLabels(), BudgetUSD: m.GetBudgetUsd(), Notify: m.GetNotify() || m.GetNotifyGroup() != "", NotifyGroup: m.GetNotifyGroup(),
-		NotifyRepeat:   m.GetNotifyRepeat(),
-		ModelDefaulted: m.GetModelDefaulted(), EffortDefaulted: m.GetEffortDefaulted(),
-		SystemPromptAppend: m.GetSystemPromptAppend(),
-		ProjectIDs:         m.GetProjectIds(), Like: m.GetLikeThreadId(), NewBranch: m.GetNewBranch(), CheckoutMode: m.GetCheckoutMode(),
-		BackgroundSetup: m.GetBackgroundSetup(), DraftJSON: m.GetDraftJson(),
+		ProjectID: p.ProjectID, WorktreePath: p.WorktreePath, Model: p.Model, Effort: p.Effort,
+		Name: p.Name, InitialPrompt: p.InitialPrompt, ComposerPrompt: p.ComposerPrompt, PermissionMode: thread.PermissionMode(p.PermissionMode),
+		Attachments: p.Attachments, WorkspaceID: p.WorkspaceID, NoProject: p.NoProject,
+		CreatedBy: p.CreatedBy, Brief: p.Brief, Labels: p.Labels, BudgetUSD: p.BudgetUSD, Notify: p.Notify || p.NotifyGroup != "", NotifyGroup: p.NotifyGroup,
+		NotifyRepeat:   p.NotifyRepeat,
+		ModelDefaulted: p.ModelDefaulted, EffortDefaulted: p.EffortDefaulted,
+		SystemPromptAppend: p.SystemPromptAppend,
+		ProjectIDs:         p.ProjectIDs, Like: p.LikeThreadID, NewBranch: p.NewBranch, CheckoutMode: p.CheckoutMode,
+		BackgroundSetup: p.BackgroundSetup, DraftJSON: p.DraftJSON,
 	}
-	if nw := m.GetNewWorktree(); nw != nil {
+	if nw := p.NewWorktree; nw != nil {
 		o.NewWorktree = &thread.NewWorktree{BaseRef: nw.GetBaseRef(), Branch: nw.GetBranch(), BaseFromOrigin: optionalBool(nw.BaseFromOrigin)}
 	}
 	var report thread.CreateReport
 	o.Report = &report
-	s, reused, err := h.store.CreateOnce(ctx, m.GetRequestId(), o)
+	s, reused, err := h.store.CreateOnce(ctx, p.RequestID, o)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	res := &v1.CreateThreadResponse{Thread: threadToProto(s), Reused: reused}
+	res := &command.CreateThreadResult{Thread: threadToProto(s), Reused: reused}
 	// A background setup that makes worktrees has placed nothing yet, so there is nothing to
 	// say about it; one that runs in a checkout has its place already.
 	if !reused && (!o.BackgroundSetup || s.WorktreePath != "") {
@@ -59,16 +57,16 @@ func (h *Thread) Create(ctx context.Context, req *connect.Request[v1.CreateThrea
 		res.MadeWorktree, res.ExistingWorktree, res.SharedWith = report.MadeWorktree, report.ExistingWorktree, report.SharedWith
 		res.WorktreeModeDropped, res.MadeBranch = report.DroppedWorktreeMode, report.MadeBranch
 	}
-	return connect.NewResponse(res), nil
+	return res, nil
 }
 
 // Fork continues a thread's conversation in a new thread.
-func (h *Thread) Fork(ctx context.Context, req *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
-	s, err := h.store.Fork(ctx, req.Msg.GetId(), thread.ForkOptions{Name: req.Msg.GetName(), At: req.Msg.GetAt()})
+func (h *Thread) Fork(ctx context.Context, id, name, at string) (*v1.Thread, error) {
+	s, err := h.store.Fork(ctx, id, thread.ForkOptions{Name: name, At: at})
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.ForkThreadResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // List returns every thread, and the retired usage ledger; with a filter, the threads
@@ -110,118 +108,112 @@ func (h *Thread) List(ctx context.Context, req *connect.Request[v1.ListThreadsRe
 }
 
 // Get returns one thread.
-func (h *Thread) Get(ctx context.Context, req *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
-	s, err := h.store.Get(ctx, req.Msg.GetId())
+func (h *Thread) Get(ctx context.Context, id string, withDetail bool) (*v1.Thread, error) {
+	s, err := h.store.Get(ctx, id)
 	if err != nil {
 		return nil, threadError(err)
 	}
 	p := threadToProto(s)
-	if req.Msg.GetWithDetail() {
+	if withDetail {
 		if err := h.addDetail(ctx, s, p); err != nil {
 			return nil, threadError(err)
 		}
 	}
-	return connect.NewResponse(&v1.GetThreadResponse{Thread: p}), nil
+	return p, nil
 }
 
 // Rename sets a user-chosen name.
-func (h *Thread) Rename(ctx context.Context, req *connect.Request[v1.RenameThreadRequest]) (*connect.Response[v1.RenameThreadResponse], error) {
-	s, err := h.store.Rename(ctx, req.Msg.GetId(), req.Msg.GetName())
+func (h *Thread) Rename(ctx context.Context, id, name string) (*v1.Thread, error) {
+	s, err := h.store.Rename(ctx, id, name)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.RenameThreadResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // RegenerateName names the thread again by its overall task and returns it renamed.
-func (h *Thread) RegenerateName(ctx context.Context, req *connect.Request[v1.RegenerateNameRequest]) (*connect.Response[v1.RegenerateNameResponse], error) {
-	s, err := h.store.RegenerateName(ctx, req.Msg.GetId())
+func (h *Thread) RegenerateName(ctx context.Context, id string) (*v1.Thread, error) {
+	s, err := h.store.RegenerateName(ctx, id)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.RegenerateNameResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // Pin sets or clears the user's pin.
-func (h *Thread) Pin(ctx context.Context, req *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error) {
-	s, err := h.store.Pin(askedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId(), req.Msg.GetPinned())
+func (h *Thread) Pin(ctx context.Context, id string, pinned bool, byThreadID string) (*v1.Thread, error) {
+	s, err := h.store.Pin(askedBy(ctx, byThreadID), id, pinned)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.PinThreadResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // Archive archives (closing it and its shells, unpinning) or unarchives a thread.
-func (h *Thread) Archive(ctx context.Context, req *connect.Request[v1.ArchiveThreadRequest]) (*connect.Response[v1.ArchiveThreadResponse], error) {
-	if req.Msg.GetArchived() && bySelf(asker(ctx, req.Msg.GetByThreadId()), req.Msg.GetId()) {
-		s, deferred, err := h.store.PutAwaySelf(ctx, req.Msg.GetId(), thread.PutAway{Kind: thread.PutAwayArchive})
+func (h *Thread) Archive(ctx context.Context, id string, archived bool, byThreadID string) (*command.ArchiveThreadResult, error) {
+	if archived && bySelf(asker(ctx, byThreadID), id) {
+		s, deferred, err := h.store.PutAwaySelf(ctx, id, thread.PutAway{Kind: thread.PutAwayArchive})
 		if err != nil {
 			return nil, threadError(err)
 		}
-		return connect.NewResponse(&v1.ArchiveThreadResponse{Thread: threadToProto(s), Deferred: deferred}), nil
+		return &command.ArchiveThreadResult{Thread: threadToProto(s), Deferred: deferred}, nil
 	}
 	// Who asks: a group's wake names a member archived by anyone but its subscriber.
-	s, err := h.store.Archive(askedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId(), req.Msg.GetArchived())
+	s, err := h.store.Archive(askedBy(ctx, byThreadID), id, archived)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.ArchiveThreadResponse{Thread: threadToProto(s)}), nil
+	return &command.ArchiveThreadResult{Thread: threadToProto(s)}, nil
 }
 
-// Snooze snoozes a thread until req.until (closing it and its shells, unpinning,
-// unarchiving), saves it for later (req.save: the same with no wake time), or unsnoozes
+// Snooze snoozes a thread until p.Until (closing it and its shells, unpinning,
+// unarchiving), saves it for later (p.Save: the same with no wake time), or unsnoozes
 // it (neither). A thread doing either to itself goes through snoozeSelf.
-func (h *Thread) Snooze(ctx context.Context, req *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error) {
-	self := bySelf(asker(ctx, req.Msg.GetByThreadId()), req.Msg.GetId())
-	if ev := req.Msg.GetEvent(); ev != nil {
-		return h.snoozeUntilEvent(ctx, req.Msg) // thread_snooze_event.go
+func (h *Thread) Snooze(ctx context.Context, p command.SnoozeThreadParams) (*command.SnoozeThreadResult, error) {
+	self := bySelf(asker(ctx, p.ByThreadID), p.ID)
+	if ev := p.Event; ev != nil {
+		return h.snoozeUntilEvent(ctx, p) // thread_snooze_event.go
 	}
-	if req.Msg.GetSave() {
-		if req.Msg.GetUntil() != nil {
+	if p.Save {
+		if !p.Until.IsZero() {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("give until or save, not both"))
 		}
 		if self {
-			return h.snoozeSelf(ctx, req.Msg.GetId(), thread.PutAway{Kind: thread.PutAwaySave})
+			return h.snoozeSelf(ctx, p.ID, thread.PutAway{Kind: thread.PutAwaySave})
 		}
-		s, err := h.store.SaveForLater(askedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId())
+		s, err := h.store.SaveForLater(askedBy(ctx, p.ByThreadID), p.ID)
 		if err != nil {
 			return nil, threadError(err)
 		}
-		return connect.NewResponse(&v1.SnoozeThreadResponse{Thread: threadToProto(s)}), nil
+		return &command.SnoozeThreadResult{Thread: threadToProto(s)}, nil
 	}
-	var until time.Time
-	if t := req.Msg.GetUntil(); t != nil {
-		if err := t.CheckValid(); err != nil {
-			return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("until: %w", err))
-		}
-		until = t.AsTime()
-		if self {
-			return h.snoozeSelf(ctx, req.Msg.GetId(), thread.PutAway{Kind: thread.PutAwaySnooze, Until: until})
-		}
+	until := p.Until.UTC()
+	if self && !until.IsZero() {
+		return h.snoozeSelf(ctx, p.ID, thread.PutAway{Kind: thread.PutAwaySnooze, Until: until})
 	}
-	s, err := h.store.Snooze(askedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId(), until)
+	s, err := h.store.Snooze(askedBy(ctx, p.ByThreadID), p.ID, until)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.SnoozeThreadResponse{Thread: threadToProto(s)}), nil
+	return &command.SnoozeThreadResult{Thread: threadToProto(s)}, nil
 }
 
 // ClearSnoozeEnded turns a woken thread idle at its prompt (internal/store/thread/snooze.go).
-func (h *Thread) ClearSnoozeEnded(ctx context.Context, req *connect.Request[v1.ClearSnoozeEndedRequest]) (*connect.Response[v1.ClearSnoozeEndedResponse], error) {
-	s, cleared, err := h.store.ClearSnoozeEnded(ctx, req.Msg.GetId())
+func (h *Thread) ClearSnoozeEnded(ctx context.Context, id string) (*command.ClearSnoozeEndedResult, error) {
+	s, cleared, err := h.store.ClearSnoozeEnded(ctx, id)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.ClearSnoozeEndedResponse{Thread: threadToProto(s), Cleared: cleared}), nil
+	return &command.ClearSnoozeEndedResult{Thread: threadToProto(s), Cleared: cleared}, nil
 }
 
 // MarkUnread puts an idle thread back into "finished" (internal/store/thread/unread.go).
-func (h *Thread) MarkUnread(ctx context.Context, req *connect.Request[v1.MarkUnreadRequest]) (*connect.Response[v1.MarkUnreadResponse], error) {
-	s, err := h.store.MarkUnread(ctx, req.Msg.GetId())
+func (h *Thread) MarkUnread(ctx context.Context, id string) (*v1.Thread, error) {
+	s, err := h.store.MarkUnread(ctx, id)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.MarkUnreadResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // bySelf reports whether a request about thread id comes from that thread (by is empty
@@ -229,30 +221,29 @@ func (h *Thread) MarkUnread(ctx context.Context, req *connect.Request[v1.MarkUnr
 func bySelf(by, id string) bool { return by != "" && by == id }
 
 // snoozeSelf is a thread snoozing itself: mid-turn that waits for the turn's end.
-func (h *Thread) snoozeSelf(ctx context.Context, id string, p thread.PutAway) (*connect.Response[v1.SnoozeThreadResponse], error) {
+func (h *Thread) snoozeSelf(ctx context.Context, id string, p thread.PutAway) (*command.SnoozeThreadResult, error) {
 	s, deferred, err := h.store.PutAwaySelf(ctx, id, p)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.SnoozeThreadResponse{Thread: threadToProto(s), Deferred: deferred}), nil
+	return &command.SnoozeThreadResult{Thread: threadToProto(s), Deferred: deferred}, nil
 }
 
 // Remove forgets a thread, closing it first if needed.
-func (h *Thread) Remove(ctx context.Context, req *connect.Request[v1.RemoveThreadRequest]) (*connect.Response[v1.RemoveThreadResponse], error) {
-	if err := h.store.Remove(ctx, req.Msg.GetId()); err != nil {
-		return nil, threadError(err)
+func (h *Thread) Remove(ctx context.Context, id string) error {
+	if err := h.store.Remove(ctx, id); err != nil {
+		return threadError(err)
 	}
-	return connect.NewResponse(&v1.RemoveThreadResponse{}), nil
+	return nil
 }
 
 // RunIn moves a workspace thread to another member worktree.
-func (h *Thread) RunIn(ctx context.Context, req *connect.Request[v1.RunInThreadRequest]) (*connect.Response[v1.RunInThreadResponse], error) {
-	m := req.Msg
-	s, err := h.store.RunIn(ctx, m.GetId(), thread.RunInTarget{ProjectID: m.GetProjectId(), WorktreePath: m.GetWorktreePath()})
+func (h *Thread) RunIn(ctx context.Context, id, projectID, worktreePath string) (*v1.Thread, error) {
+	s, err := h.store.RunIn(ctx, id, thread.RunInTarget{ProjectID: projectID, WorktreePath: worktreePath})
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.RunInThreadResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // threadListEventToProto converts a bus event (or a *thread.Snapshot) to the wire event.

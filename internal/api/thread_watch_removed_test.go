@@ -15,7 +15,7 @@ import (
 // error a new WatchThread gets (the GUI's runStream then stops for good); archiving or
 // removing another thread does not.
 func TestWatchThreadEndsOnRemoval(t *testing.T) {
-	fake, c := newThreadServer(t)
+	fake, _, c := newThreadServer(t)
 	fake.Put(thread.Thread{ID: "s1", State: thread.StateConnected})
 	fake.Put(thread.Thread{ID: "s2", State: thread.StateConnected})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

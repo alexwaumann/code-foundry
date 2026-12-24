@@ -7,8 +7,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -59,7 +57,7 @@ func (d ViewDeps) composerStageCommand() Command {
 				return Result{}, InvalidArg("thread", "needs a thread: pass its id as thread (--thread in the CLI, or run it inside a thread)")
 			}
 			if d.Thread != nil {
-				if _, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id})); err != nil {
+				if _, err := d.Thread.Get(ctx, id, false); err != nil {
 					return Result{}, err
 				}
 			}

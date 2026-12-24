@@ -104,8 +104,8 @@ func TestThreadRemoveIDs(t *testing.T) {
 			}
 			var removed []string
 			for _, r := range fake.Requests() {
-				if r, ok := r.(*v1.RemoveThreadRequest); ok {
-					removed = append(removed, r.GetId())
+				if r, ok := r.(commandtest.RemoveThread); ok {
+					removed = append(removed, r.ID)
 				}
 			}
 			if fmt.Sprint(removed) != fmt.Sprint(tt.wantIDs) {
@@ -187,7 +187,7 @@ func TestThreadRemoveIDsConfirm(t *testing.T) {
 				t.Errorf("label = %q, want Remove", ce.Label)
 			}
 			for _, r := range fake.Requests() {
-				if _, ok := r.(*v1.RemoveThreadRequest); ok {
+				if _, ok := r.(commandtest.RemoveThread); ok {
 					t.Fatal("removed before confirming")
 				}
 			}
@@ -213,10 +213,10 @@ func TestThreadArchiveIDs(t *testing.T) {
 	}{
 		{name: "idle threads archive without asking", threads: quiet, args: map[string]string{"ids": "11112222,99990000"},
 			wantMsg:  "archived 2 threads: s-aaaa11112222, s-eeee99990000",
-			wantReqs: []any{&v1.ArchiveThreadRequest{Id: "s-aaaa11112222", Archived: true}, &v1.ArchiveThreadRequest{Id: "s-eeee99990000", Archived: true}}},
+			wantReqs: []any{commandtest.ArchiveThread{ID: "s-aaaa11112222", Archived: true}, commandtest.ArchiveThread{ID: "s-eeee99990000", Archived: true}}},
 		{name: "archived=false unarchives each without asking", threads: append([]*v1.Thread{busy}, quiet...),
 			args: map[string]string{"ids": "11112222,33334444", "archived": "false"}, wantMsg: "unarchived 2 threads: s-aaaa11112222, s-bbbb33334444",
-			wantReqs: []any{&v1.ArchiveThreadRequest{Id: "s-aaaa11112222"}, &v1.ArchiveThreadRequest{Id: "s-bbbb33334444"}}},
+			wantReqs: []any{commandtest.ArchiveThread{ID: "s-aaaa11112222"}, commandtest.ArchiveThread{ID: "s-bbbb33334444"}}},
 		{name: "one busy among several asks, naming it", threads: append([]*v1.Thread{busy}, quiet...), args: map[string]string{"ids": "11112222,33334444,99990000"},
 			wantAsk: "Archive 3 threads? 1 of them is busy: two (Claude is still working). Archiving ends its turn or stops its background work."},
 		{name: "two busy", threads: append([]*v1.Thread{busy, shells}, quiet...), args: map[string]string{"ids": "11112222,33334444,55556666"},
@@ -227,8 +227,8 @@ func TestThreadArchiveIDs(t *testing.T) {
 		{name: "confirmed, a failure does not stop the rest", threads: append([]*v1.Thread{busy}, quiet...), confirmed: true,
 			args: map[string]string{"ids": "11112222,33334444,99990000"}, fail: map[string]error{"s-aaaa11112222": errors.New("boom")},
 			wantMsg: "archived 2 threads: s-bbbb33334444, s-eeee99990000\nfailed on 1 thread:\n  s-aaaa11112222: boom", wantExit: 1,
-			wantReqs: []any{&v1.ArchiveThreadRequest{Id: "s-aaaa11112222", Archived: true},
-				&v1.ArchiveThreadRequest{Id: "s-bbbb33334444", Archived: true}, &v1.ArchiveThreadRequest{Id: "s-eeee99990000", Archived: true}}},
+			wantReqs: []any{commandtest.ArchiveThread{ID: "s-aaaa11112222", Archived: true},
+				commandtest.ArchiveThread{ID: "s-bbbb33334444", Archived: true}, commandtest.ArchiveThread{ID: "s-eeee99990000", Archived: true}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -237,7 +237,7 @@ func TestThreadArchiveIDs(t *testing.T) {
 			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.archive", tt.args, command.Confirmed(tt.confirmed))
 			var archives []any
 			for _, r := range fake.Requests() {
-				if r, ok := r.(*v1.ArchiveThreadRequest); ok {
+				if r, ok := r.(commandtest.ArchiveThread); ok {
 					archives = append(archives, r)
 				}
 			}

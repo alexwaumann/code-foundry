@@ -41,56 +41,56 @@ func threadMove(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			res, err := b.Move(ctx, connect.NewRequest(req))
+			res, err := b.Move(ctx, req)
 			if to := strings.TrimSpace(a.String("to")); err != nil && connect.CodeOf(err) == connect.CodeNotFound &&
-				req.GetWorkspaceId() == "" && to != "" && !strings.Contains(err.Error(), "thread") {
+				req.WorkspaceID == "" && to != "" && !strings.Contains(err.Error(), "thread") {
 				// No project answers to it: a workspace (the daemon resolves workspace names).
-				req.ProjectId, req.WorkspaceId = "", to
-				if res, err = b.Move(ctx, connect.NewRequest(req)); connect.CodeOf(err) == connect.CodeNotFound && !strings.Contains(err.Error(), "thread") {
+				req.ProjectID, req.WorkspaceID = "", to
+				if res, err = b.Move(ctx, req); connect.CodeOf(err) == connect.CodeNotFound && !strings.Contains(err.Error(), "thread") {
 					return Result{}, connect.NewError(connect.CodeNotFound, fmt.Errorf("no project or workspace %q (code-foundry project list, workspace list)", to))
 				}
 			}
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: movedMessage(res.Msg, r.projectNamer(ctx)), JSON: publicrecord.Thread(res.Msg.GetThread()), Warnings: res.Msg.GetHints()}, nil
+			return Result{Message: movedMessage(res, r.projectNamer(ctx)), JSON: publicrecord.Thread(res.Thread), Warnings: res.Hints}, nil
 		},
 	}
 }
 
 // moveRequest is thread.move's request: to is the project (Run tries it as a workspace
 // when no project answers to it), or with workspace the primary.
-func (r *Registry) moveRequest(ctx context.Context, a Args) (*v1.MoveThreadRequest, error) {
-	req := &v1.MoveThreadRequest{Id: a.String("id"), ProjectId: a.String("project"), WorkspaceId: a.String("workspace"), WorktreePath: a.Path("worktree")}
+func (r *Registry) moveRequest(ctx context.Context, a Args) (MoveThreadParams, error) {
+	req := MoveThreadParams{ID: a.String("id"), ProjectID: a.String("project"), WorkspaceID: a.String("workspace"), WorktreePath: a.Path("worktree")}
 	if to := strings.TrimSpace(a.String("to")); to != "" {
 		switch {
-		case req.ProjectId != "":
-			return nil, InvalidArg("project", "give the project once: as the positional place or as project")
-		case req.WorkspaceId != "":
-			req.ProjectId = to // the workspace's primary
+		case req.ProjectID != "":
+			return MoveThreadParams{}, InvalidArg("project", "give the project once: as the positional place or as project")
+		case req.WorkspaceID != "":
+			req.ProjectID = to // the workspace's primary
 		default:
 			// A project's name or path becomes its id; anything else goes as it is, and a
 			// project the daemon does not know is tried as a workspace (Run).
-			req.ProjectId = to
+			req.ProjectID = to
 			if res := r.refResolver(ProjectID); res != nil {
 				id, err := res(ctx, "to", to)
 				if err != nil {
-					return nil, err
+					return MoveThreadParams{}, err
 				}
-				req.ProjectId = id
+				req.ProjectID = id
 			}
 		}
 	}
-	if req.ProjectId == "" && req.WorkspaceId == "" && req.WorktreePath == "" {
-		return nil, InvalidArg("to", "name the project or workspace to move the thread to")
+	if req.ProjectID == "" && req.WorkspaceID == "" && req.WorktreePath == "" {
+		return MoveThreadParams{}, InvalidArg("to", "name the project or workspace to move the thread to")
 	}
 	switch {
 	case a.Bool("new-worktree"):
 		req.NewWorktree = &v1.NewWorktree{BaseRef: a.String("base"), Branch: a.String("branch")}
 	case a.String("base") != "":
-		return nil, InvalidArg("base", "--base only applies with --new-worktree")
+		return MoveThreadParams{}, InvalidArg("base", "--base only applies with --new-worktree")
 	case a.String("branch") != "":
-		return nil, InvalidArg("branch", "--branch only applies with --new-worktree")
+		return MoveThreadParams{}, InvalidArg("branch", "--branch only applies with --new-worktree")
 	case a.Given("new-worktree"):
 		req.CheckoutMode = true // =false: the project's folder
 	}
@@ -99,8 +99,8 @@ func (r *Registry) moveRequest(ctx context.Context, a Args) (*v1.MoveThreadReque
 
 // movedMessage is what thread.move says: where the thread runs now and in what
 // checkout, or where it goes once its turn ends.
-func movedMessage(res *v1.MoveThreadResponse, name func(string) string) string {
-	s := res.GetThread()
+func movedMessage(res *MoveThreadResult, name func(string) string) string {
+	s := res.Thread
 	if mv := s.GetPendingMove(); mv != nil {
 		return "thread " + threadLabel(s) + " moves to " + mv.GetWorktreePath() + " once its turn ends"
 	}
@@ -112,13 +112,13 @@ func movedMessage(res *v1.MoveThreadResponse, name func(string) string) string {
 	}
 	msg += "in " + s.GetWorktreePath()
 	switch {
-	case res.GetMadeWorktree() && res.GetMadeBranch() && s.GetBaseRef() != "":
+	case res.MadeWorktree && res.MadeBranch && s.GetBaseRef() != "":
 		msg += " (new worktree on " + s.GetBranch() + " from " + s.GetBaseRef() + ")"
-	case res.GetMadeWorktree():
+	case res.MadeWorktree:
 		msg += " (new worktree on existing branch " + s.GetBranch() + ")"
-	case res.GetExistingWorktree() && res.GetSharedWith() != "":
-		msg += " (worktree on " + s.GetBranch() + ", shared with " + res.GetSharedWith() + ")"
-	case res.GetExistingWorktree():
+	case res.ExistingWorktree && res.SharedWith != "":
+		msg += " (worktree on " + s.GetBranch() + ", shared with " + res.SharedWith + ")"
+	case res.ExistingWorktree:
 		msg += " (existing worktree on " + s.GetBranch() + ")"
 	}
 	return msg

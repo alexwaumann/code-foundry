@@ -7,7 +7,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -36,12 +35,12 @@ type SubscriptionFailure struct {
 // one that fails (a one-shot that fired meanwhile), and the failures exit 1, as the bulk
 // thread verbs do (eachThread).
 func unsubscribeEach(ctx context.Context, b SubscriptionBackend, ids []string) (Result, error) {
-	list, err := b.ListSubscriptions(ctx, connect.NewRequest(&v1.ListThreadSubscriptionsRequest{}))
+	list, err := b.ListSubscriptions(ctx, "")
 	if err != nil {
 		return Result{}, err
 	}
-	known := make(map[string]bool, len(list.Msg.GetSubscriptions()))
-	for _, s := range list.Msg.GetSubscriptions() {
+	known := make(map[string]bool, len(list))
+	for _, s := range list {
 		known[s.GetId()] = true
 	}
 	var missing []string
@@ -60,15 +59,15 @@ func unsubscribeEach(ctx context.Context, b SubscriptionBackend, ids []string) (
 	out := UnsubscribeResult{Removed: []pageapi.ThreadSubscription{}, Failed: []SubscriptionFailure{}}
 	var lines []string
 	for _, id := range ids {
-		res, err := b.Unsubscribe(ctx, connect.NewRequest(&v1.UnsubscribeThreadRequest{SubscriptionId: id}))
+		res, err := b.Unsubscribe(ctx, UnsubscribeThreadParams{SubscriptionID: id})
 		if err != nil {
 			out.Failed = append(out.Failed, SubscriptionFailure{ID: id, Error: err.Error()})
 			continue
 		}
-		for _, s := range res.Msg.GetRemoved() {
+		for _, s := range res {
 			lines = append(lines, "removed "+subscriptionLine(s))
 		}
-		out.Removed = append(out.Removed, publicrecord.Subscriptions(res.Msg.GetRemoved())...)
+		out.Removed = append(out.Removed, publicrecord.Subscriptions(res)...)
 	}
 	if len(out.Failed) == 0 {
 		return Result{Message: strings.Join(lines, "\n"), JSON: out}, nil

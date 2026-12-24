@@ -11,28 +11,22 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A thread's subagent runs: thread.agents prints them; the GUI shows them on the
 // thread info card.
 
-// AgentsBackend is the slice of ThreadService the subagent view's commands need (the runs
-// come with the items snapshot), in generated Connect signatures. thread.agents prints its read.
+// AgentsBackend is what the subagent view's commands need of internal/api's Thread (the runs
+// come with the items snapshot). thread.agents prints its read.
 type AgentsBackend interface {
 	ListItems(context.Context, *connect.Request[v1.ListThreadItemsRequest]) (*connect.Response[v1.ListThreadItemsResponse], error)
 }
 
-var (
-	_ AgentsBackend = codefoundryv1connect.ThreadServiceHandler(nil)
-	_ AgentsBackend = codefoundryv1connect.ThreadServiceClient(nil)
-)
-
 // RegisterAgents registers thread.agents and the subagent view's
 // thread.agent.open and thread.agent.up (commands_agents_view.go).
 func RegisterAgents(r *Registry, b AgentsBackend, e Emitter) error {
-	if err := r.RegisterAll(agentViewCommands(b, e)...); err != nil {
+	if err := r.RegisterAll(needs(b, agentViewCommands(b, e)...)...); err != nil {
 		return err
 	}
 	return r.RegisterAll(

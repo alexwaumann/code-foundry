@@ -4,8 +4,6 @@ import (
 	"context"
 	"reflect"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
@@ -18,19 +16,25 @@ import (
 // turn or a pending question (interrupted), background agents or shells (stopped), a
 // report Claude is about to make.
 
-// RestartBackend is the slice of ThreadService thread.restart needs.
+// RestartThreadResult is what Thread.Restart gives.
+type RestartThreadResult struct {
+	Thread *v1.Thread
+	// False when Claude was not running for the thread (nothing to restart).
+	Restarted bool
+}
+
+// RestartBackend is what thread.restart needs of internal/api's Thread.
 type RestartBackend interface {
-	Restart(context.Context, *connect.Request[v1.RestartThreadRequest]) (*connect.Response[v1.RestartThreadResponse], error)
+	Restart(ctx context.Context, id string) (*RestartThreadResult, error)
 }
 
 // threadRestartConfirm is thread.restart's confirmation for this call, "" when it cuts
 // nothing off (or the thread is unknown: Run reports it).
 func threadRestartConfirm(ctx context.Context, b ThreadBackend, a Args) string {
-	res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: a.String("id")}))
+	s, err := b.Get(ctx, a.String("id"), false)
 	if err != nil {
 		return ""
 	}
-	s := res.Msg.GetThread()
 	q := "Restart Claude for " + threadNameOrID(s) + "? The conversation continues"
 	if midTurn(s) != "" {
 		return q + "; the current turn is interrupted."
@@ -64,16 +68,16 @@ func threadRestartCmd(b ThreadBackend, idArg ArgSpec) Command {
 			return threadRestartConfirm(ctx, b, a)
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.Restart(ctx, connect.NewRequest(&v1.RestartThreadRequest{Id: a.String("id")}))
+			res, err := b.Restart(ctx, a.String("id"))
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
+			s := res.Thread
 			msg := "restarting Claude for thread " + threadLabel(s) + "; the conversation continues"
-			if !res.Msg.GetRestarted() {
+			if !res.Restarted {
 				msg = "Claude is not running for thread " + threadLabel(s) + "; its next message starts it with the current environment"
 			}
-			return Result{Message: msg, JSON: ThreadRestarted{Thread: publicrecord.Thread(s), Restarted: res.Msg.GetRestarted()}}, nil
+			return Result{Message: msg, JSON: ThreadRestarted{Thread: publicrecord.Thread(s), Restarted: res.Restarted}}, nil
 		},
 	}
 }

@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"testing"
 
@@ -12,12 +11,13 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 func TestThreadUnread(t *testing.T) {
 	idle := &v1.Thread{Name: "drv", Status: v1.ThreadStatus_THREAD_STATUS_IDLE, StatusReason: "at prompt"}
 	busy := &v1.Thread{Name: "drv", Status: v1.ThreadStatus_THREAD_STATUS_BUSY, StatusReason: "working"}
-	mark := &v1.MarkUnreadRequest{Id: "s5"}
+	mark := commandtest.MarkUnread{ID: "s5"}
 	inView := command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s5"}
 
 	tests := []struct {
@@ -127,8 +127,8 @@ func TestThreadUnreadIDs(t *testing.T) {
 			}
 			var ids []string
 			for _, r := range fake.Requests() {
-				if r, ok := r.(*v1.MarkUnreadRequest); ok {
-					ids = append(ids, r.GetId())
+				if r, ok := r.(commandtest.MarkUnread); ok {
+					ids = append(ids, r.ID)
 				}
 			}
 			if !slices.Equal(ids, tt.wantIDs) {

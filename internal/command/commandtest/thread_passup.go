@@ -3,16 +3,19 @@ package commandtest
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 )
+
+// PassUpQuestion is a call of Thread.PassUp.
+type PassUpQuestion struct {
+	LeadThreadID, WorkerID, RequestID string
+}
 
 // PassUp records the request and answers Current as the worker; PassUpAsk says it was a
 // thread ask, PassUpPermission a permission prompt.
-func (s *Thread) PassUp(_ context.Context, r *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error) {
-	if err := s.do(r.Msg); err != nil {
+func (s *Thread) PassUp(_ context.Context, leadThreadID, workerID, requestID string) (*command.PassUpQuestionResult, error) {
+	if err := s.do(PassUpQuestion{leadThreadID, workerID, requestID}); err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.PassUpQuestionResponse{Worker: s.current(r.Msg.GetWorkerId()), ThreadAsk: s.PassUpAsk, Permission: s.PassUpPermission, Question: "Which?"}), nil
+	return &command.PassUpQuestionResult{Worker: s.current(workerID), ThreadAsk: s.PassUpAsk, Permission: s.PassUpPermission, Question: "Which?"}, nil
 }

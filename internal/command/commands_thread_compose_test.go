@@ -5,9 +5,6 @@ import (
 	"errors"
 	"testing"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
@@ -127,11 +124,11 @@ type closingCompose struct {
 	tab   string
 }
 
-func (c closingCompose) Create(ctx context.Context, r *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error) {
+func (c closingCompose) Create(ctx context.Context, p command.CreateThreadParams) (*command.CreateThreadResult, error) {
 	if _, err := c.store.Apply(ctx, &core.CloseTab{Tab: c.tab}, layoutstore.ApplyOptions{}); err != nil {
 		return nil, err
 	}
-	return c.Thread.Create(ctx, r)
+	return c.Thread.Create(ctx, p)
 }
 
 // A composer tab closed while its thread was made: the send still succeeds (an error would have

@@ -14,10 +14,8 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/durationpb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/model"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
@@ -27,39 +25,339 @@ import (
 // Threads: the thread.* commands drive a thread's Claude, which runs headless, and read
 // the conversation the daemon records as items.
 
-// ThreadBackend is the slice of ThreadService the thread.* commands need, in generated
-// Connect signatures. The API handler, any ThreadServiceHandler, and a
-// ThreadServiceClient satisfy it.
+// RespondThreadParams is what Thread.Respond takes.
+type RespondThreadParams struct {
+	ThreadID  string
+	RequestID string
+	Decision  v1.ThreadDecision
+	// A question's answers (required to allow one): question -> chosen label(s).
+	Answers map[string]string
+	// DENY: the user's reason. Claude sees it inside Claude Code's own rejection text
+	// ("The user doesn't want to proceed with this tool use. … the user said: <message>");
+	// without one, the plain rejection ("… STOP what you are doing and wait for the user to
+	// tell you how to proceed."). A question is denied (skipped) the same way.
+	Message string
+	// DENY: also stop the turn.
+	Interrupt bool
+}
+
+// WaitThreadParams is what Thread.Wait takes.
+type WaitThreadParams struct {
+	ID    string
+	Until v1.ThreadWaitCondition
+	// How long to wait. Zero: until the call is cancelled.
+	Timeout time.Duration
+	// An item of the thread (its id, or its ordinal in decimal): the condition counts
+	// only once Claude has reacted after that item, that is once a top-level turn end,
+	// error, permission request or question item follows it. Waiting with after set to a
+	// message just sent therefore never returns for the status of the turn before it.
+	// NOT_FOUND for an id that is not the thread's. Empty: the thread's latest top-level
+	// user message (a wake message included), so a wait right after a send is race-free;
+	// no check for a thread with no message.
+	After string
+	// The thread waiting, when a thread is. A thread it created that asks it something
+	// (Ask) while it waits ends the wait: its wake would queue behind this very call.
+	ByThreadID string
+}
+
+// WaitThreadResult is what Thread.Wait gives.
+type WaitThreadResult struct {
+	// The thread when the condition held, or when the timeout passed.
+	Thread *v1.Thread
+	// The timeout passed before the condition held; thread is the current record.
+	TimedOut bool
+	// The thread was removed, before the wait or while it waited (a thread being removed
+	// meets no condition): thread is unset and this is what is known of it.
+	Removed *v1.RemovedThread
+	// A thread ByThreadID created asked it something: the wait ended early, and thread
+	// is the waited-on thread as it is now, its condition not met.
+	Asked *v1.ThreadAsk
+	// What the thread said last in its latest turn, as a wake's LastMessage carries it:
+	// its last top-level assistant text, cut at 16 Ki characters with a note saying where
+	// the rest is. Set only when the condition held and the thread is idle by the IDLE
+	// condition's rule (no pending prompt or question), and that turn said something.
+	LastMessage string
+}
+
+// SendThreadMessageParams is what Thread.Send takes.
+type SendThreadMessageParams struct {
+	ThreadID string
+	// As typed; "@cf-file://<project id>/<path>" tags become absolute paths for Claude.
+	Text string
+	// StageAttachment paths.
+	Attachments []string
+	// The composer's text (UserMessageItem.ComposerText), kept on the item for display.
+	ComposerText string
+	// The thread that sends it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the user.
+	// Kept on the item, so prompt history (ListPrompts) leaves the message out. Only the
+	// user's message (none) ends a snooze; a thread's leaves the thread snoozed, and is
+	// FAILED_PRECONDITION on an archived thread it did not create.
+	ByThreadID string
+	// A send ByThreadID to a thread whose --notify subscription from it ended (the thread
+	// finished) subscribes it again the same way, armed on this message; true opts out
+	// (thread send --notify=false, and --wait, which waits instead), and a wanted reply sets
+	// up no wake for its answer.
+	NoNotify bool
+	// Required when ByThreadID is another thread than ThreadID (INVALID_ARGUMENT
+	// without): WANTED when the sender needs the answer (woken by it), NONE for an
+	// instruction, a hand-off or information (the receiver does not confirm or report back;
+	// no --notify renewal). Ignored on the user's messages.
+	Reply v1.ReplyMark
+}
+
+// ArchiveThreadResult is what Thread.Archive gives.
+type ArchiveThreadResult struct {
+	Thread *v1.Thread
+	// The thread asked this of itself mid-turn: it is archived when the turn ends, so
+	// thread is as it is now.
+	Deferred bool
+}
+
+// CancelThreadSetupResult is what Thread.CancelSetup gives.
+type CancelThreadSetupResult struct {
+	Thread *v1.Thread
+	// Worktrees the setup made that stayed for the work in them; a thread sharing one is not
+	// counted.
+	KeptWorktrees []string
+}
+
+// MoveThreadParams is what Thread.Move takes.
+type MoveThreadParams struct {
+	ID string
+	// The project (id or name); with WorkspaceID the primary: a member, or "workspace"
+	// for the workspace's folder (default: the workspace's default primary).
+	ProjectID string
+	// An existing checkout of the project to run in (in place).
+	WorktreePath string
+	// The workspace (id or name): its members are the thread's projects.
+	WorkspaceID string
+	// A new worktree: on a new branch named from the conversation (BaseRef, the
+	// composer's "Branch from"), or on an existing branch (branch; BaseRef ignored),
+	// made when missing.
+	NewWorktree *v1.NewWorktree
+	// The project's folder (each member's own checkout), no worktree. Not with
+	// NewWorktree. Neither, nor WorktreePath: threads.DefaultWorktree decides.
+	CheckoutMode bool
+}
+
+// MoveThreadResult is what Thread.Move gives.
+type MoveThreadResult struct {
+	// The thread: moved, or with PendingMove set while a running turn holds the move.
+	Thread *v1.Thread
+	// What the placement did with the primary, as CreateThreadResult's fields.
+	MadeWorktree     bool
+	MadeBranch       bool
+	ExistingWorktree bool
+	SharedWith       string
+	// Collision hints, as CreateThreadResult.hints.
+	Hints []string
+}
+
+// CreateThreadParams is what Thread.Create takes.
+type CreateThreadParams struct {
+	ProjectID    string
+	WorktreePath string
+	Model        string
+	Effort       string
+	// Optional explicit name; disables auto-naming.
+	Name string
+	// Optional first prompt, sent as the thread's first user message once Claude has
+	// started (attachments as image or document blocks).
+	InitialPrompt  string
+	PermissionMode v1.PermissionMode
+	// When set, Create makes a new worktree for the thread before claude starts and
+	// WorktreePath is ignored. The branch is cf/<slug>, the slug of the explicit name,
+	// else of the title named from InitialPrompt (bounded wait), else cf/<thread id>.
+	NewWorktree *v1.NewWorktree
+	// Paths returned by StageAttachment, appended to InitialPrompt.
+	Attachments []string
+	// Workspace (id or name) the thread references (Thread.WorkspaceID): its instructions
+	// and skills reach the thread. Without ProjectIDs its members are the set. The primary
+	// is ProjectID, else the workspace's DefaultPrimary, else the first member;
+	// "workspace" as ProjectID (or as the default) runs the thread in the workspace's
+	// managed dir, or its root when it has one, with every member as an --add-dir.
+	WorkspaceID string
+	// The composer's text of InitialPrompt, kept on the first user message for display
+	// (ThreadItem UserMessageItem.ComposerText).
+	ComposerPrompt string
+	// When set, the thread has no project: it runs in the daemon's home directory with an
+	// empty ProjectID and WorkspaceID (see the ownership rule on Thread). Exclusive with
+	// ProjectID, WorktreePath, NewWorktree and WorkspaceID
+	// (InvalidArgument). RunIn refuses such a thread; Fork keeps its cwd.
+	NoProject bool
+	// The thread whose agent asks for this one (Thread.CreatedBy); it must exist
+	// (INVALID_ARGUMENT otherwise). The CLI sends $CODE_FOUNDRY_THREAD; the GUI never
+	// sets it. The daemon writes a "Created by <name> · brief: <brief>" note as the new
+	// thread's first item.
+	CreatedBy string
+	// Thread.brief: trimmed, at most 500 characters (INVALID_ARGUMENT otherwise).
+	Brief string
+	// Thread.labels: each validated (lowercased first), then deduplicated and sorted.
+	Labels []string
+	// Thread.BudgetUSD; 0 for none, never negative.
+	BudgetUSD float64
+	// With CreatedBy: also subscribe the creator to the new thread, condition SETTLED,
+	// repeat (Thread.Subscribe), so the creator's agent is woken when the new thread
+	// settles, until a wake reports it finished a turn: then the subscription ends, and the
+	// creator's next send to it subscribes it again (SendThreadMessageParams.NoNotify;
+	// ThreadSubscription.args "until": "finished"). INVALID_ARGUMENT without CreatedBy.
+	Notify bool
+	// Implies notify: the creator's wake waits until every thread of this group settled, and
+	// comes at once for one that failed or needs it.
+	NotifyGroup string
+	// With notify: the subscription does not end when the thread finishes; it wakes the
+	// creator each time the thread settles until it is archived (Ember's workers).
+	NotifyRepeat bool
+	// An idempotency key (at most 128 characters): a Create with a key its creator
+	// (CreatedBy, or the user when empty) already used within the last 24 hours returns
+	// the thread that first Create made (CreateThreadResult.reused) and starts nothing;
+	// the repeat's other fields are ignored. A Create still making the thread for the
+	// key is waited for. Persisted (a removed thread forgets its key).
+	RequestID string
+	// model (effort) was filled from the user's settings, not chosen: the CLI's thread.new
+	// without --model (--effort) sets it. A thread Ember (or a thread below it) creates then
+	// runs on Ember's worker model (effort) instead, as with an empty one. An explicit model
+	// always wins.
+	ModelDefaulted  bool
+	EffortDefaulted bool
+	// Appended to Claude's system prompt on every spawn of the thread (Thread's own append,
+	// as ReseedThreadParams.SystemPromptAppend sets it): context the model needs that is
+	// not the user's words, so it stays out of the first message (theme.ask's "the user
+	// asked on the Themes page"). At most 64 KiB, no NUL. Empty: none.
+	SystemPromptAppend string
+	// The project set (id, name when unique, or an absolute path inside one; with
+	// NewWorktree "<project>:<base ref>" gives that member its own base). ProjectID,
+	// when set, is the primary and must be in it; otherwise the first listed is. Every
+	// member's checkout is derived (Thread): with NewWorktree, a worktree on one new
+	// branch in every git member, made in parallel (one failure fails the Create, naming
+	// the project). Empty: ProjectID's alone, or a copied thread's (LikeThreadID, or the
+	// creating thread, or WorkspaceID's members). Not with NoProject.
+	ProjectIDs []string
+	// Copy the project set, branch, primary, workspace reference and mode from this
+	// thread ("New thread on this branch"): ProjectIDs narrows the set, ProjectID picks
+	// the primary (it must be in the set), NewWorktree or NewBranch branches off,
+	// CheckoutMode leaves worktree mode. Without it, a Create with CreatedBy copies the
+	// same from its creator unless ProjectID or WorktreePath name a place outside the
+	// creator's set.
+	LikeThreadID string
+	// With LikeThreadID (or a creating thread with a project): a new branch for the same
+	// set, in worktree mode, named as NewWorktree's.
+	NewBranch bool
+	// Run every member in its own checkout even when the copied thread is in worktree mode
+	// (thread new --new-worktree=false). Not with NewWorktree or NewBranch.
+	CheckoutMode bool
+	// Return as soon as the thread exists, its message in the timeline, and do the slow
+	// part (naming, fetches, worktrees, starting Claude) in the background: Thread.setup
+	// follows it, and a failure is the thread's (setup FAILED, status ERROR), not this
+	// call's. Refusals that need no slow work still fail the call, with no thread made.
+	// The reply's hints and made_*, ExistingWorktree, SharedWith and
+	// WorktreeModeDropped are empty: they are not known yet. Without it the call waits
+	// for the same work and a failure leaves no thread behind.
+	BackgroundSetup bool
+	// The composer's draft, opaque to the daemon and kept with the setup until it ends, so
+	// a failed setup can hand it back. At most 1 MiB. Set by the GUI.
+	DraftJSON string
+}
+
+// CreateThreadResult is what Thread.Create gives.
+type CreateThreadResult struct {
+	Thread *v1.Thread
+	// The RequestID was seen before: thread is the one made then; nothing new started.
+	Reused bool
+	// Collision hints, one line each, never a refusal: a member checkout another thread
+	// that is not archived also has ("<name> @ <branch> is also open in <thread>"), or in
+	// worktree mode a plain-folder member another thread also works in ("<name> is a
+	// folder, not a repo: thread <thread> also works there"). The CLI prints them on
+	// stderr.
+	Hints []string
+	// What the placement did with the primary, for the CLI's summary (not set when
+	// reused). MadeWorktree: this create made the primary's worktree (from
+	// thread.BaseRef). ExistingWorktree: it existed and is reused; SharedWith is then
+	// another thread that is not archived with it as a checkout ("<name> (<id>)"), empty
+	// when none. Neither: the primary is not a worktree (a folder, a workspace's folder,
+	// a checkout-mode checkout).
+	MadeWorktree     bool
+	ExistingWorktree bool
+	SharedWith       string
+	// The copied thread works in worktrees, but the projects given have no git, so this
+	// one runs in their folders (checkout mode).
+	WorktreeModeDropped bool
+	// With MadeWorktree: its branch was made too (from thread.BaseRef); false: an
+	// existing branch, local or origin's, was checked out.
+	MadeBranch bool
+}
+
+// DiscardThreadSetupResult is what Thread.DiscardSetup gives.
+type DiscardThreadSetupResult struct {
+	// CreateThreadParams.DraftJSON, as it came.
+	DraftJSON string
+	// Why the setup failed; empty after a cancel.
+	Error string
+	// The first message; unset for a thread created without one.
+	First *v1.ThreadSetupMessage
+	// The messages sent behind it, in order.
+	Queued []*v1.ThreadSetupMessage
+	// As CancelThreadSetupResult.KeptWorktrees.
+	KeptWorktrees []string
+}
+
+// SnoozeThreadParams is what Thread.Snooze takes.
+type SnoozeThreadParams struct {
+	ID string
+	// When the thread wakes; must be in the future. Zero (without save) unsnoozes.
+	Until time.Time
+	// Save the thread for later: a snooze with no wake time (Thread.SavedAt). Not with
+	// until (INVALID_ARGUMENT).
+	Save bool
+	// The thread that asks for it, as ArchiveThreadParams.ByThreadID. A snooze is never
+	// deferred: it cuts nothing off. A thread may unsnooze, or snooze an archived thread (which
+	// unarchives it), only when it created that thread (FAILED_PRECONDITION otherwise).
+	ByThreadID string
+	// Snooze until an event instead of a time: the snooze ends when it happens, or when it
+	// can no longer happen. Not with until or save (INVALID_ARGUMENT). An event that already
+	// happened is FAILED_PRECONDITION.
+	Event *v1.SnoozeEvent
+}
+
+// SnoozeThreadResult is what Thread.Snooze gives.
+type SnoozeThreadResult struct {
+	Thread *v1.Thread
+	// Always false since a snooze stops nothing; it was true when a thread snoozing
+	// itself mid-turn waited for the turn's end.
+	Deferred bool
+}
+
+// ThreadBackend is what the thread.* commands need of internal/api's Thread.
 type ThreadBackend interface {
 	// The lifecycle (commands_thread_lifecycle.go and the thread.pin, thread.archive,
 	// thread.snooze and thread.run-in files).
-	Create(context.Context, *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error)
-	Fork(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error)
+	Create(context.Context, CreateThreadParams) (*CreateThreadResult, error)
+	Fork(ctx context.Context, id, name, at string) (*v1.Thread, error)
 	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
-	Get(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
-	Rename(context.Context, *connect.Request[v1.RenameThreadRequest]) (*connect.Response[v1.RenameThreadResponse], error)
-	RegenerateName(context.Context, *connect.Request[v1.RegenerateNameRequest]) (*connect.Response[v1.RegenerateNameResponse], error)
-	Remove(context.Context, *connect.Request[v1.RemoveThreadRequest]) (*connect.Response[v1.RemoveThreadResponse], error)
-	RetrySetup(context.Context, *connect.Request[v1.RetryThreadSetupRequest]) (*connect.Response[v1.RetryThreadSetupResponse], error)
-	CancelSetup(context.Context, *connect.Request[v1.CancelThreadSetupRequest]) (*connect.Response[v1.CancelThreadSetupResponse], error)
-	DiscardSetup(context.Context, *connect.Request[v1.DiscardThreadSetupRequest]) (*connect.Response[v1.DiscardThreadSetupResponse], error)
-	RunIn(context.Context, *connect.Request[v1.RunInThreadRequest]) (*connect.Response[v1.RunInThreadResponse], error)
-	Move(context.Context, *connect.Request[v1.MoveThreadRequest]) (*connect.Response[v1.MoveThreadResponse], error)
-	Pin(context.Context, *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error)
-	Archive(context.Context, *connect.Request[v1.ArchiveThreadRequest]) (*connect.Response[v1.ArchiveThreadResponse], error)
-	Snooze(context.Context, *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error)
-	SnoozeEvents(context.Context, *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error)
+	Get(ctx context.Context, id string, withDetail bool) (*v1.Thread, error)
+	Rename(ctx context.Context, id, name string) (*v1.Thread, error)
+	RegenerateName(ctx context.Context, id string) (*v1.Thread, error)
+	Remove(ctx context.Context, id string) error
+	RetrySetup(ctx context.Context, id, byThreadID string) (*v1.Thread, error)
+	CancelSetup(ctx context.Context, id string) (*CancelThreadSetupResult, error)
+	DiscardSetup(ctx context.Context, id string) (*DiscardThreadSetupResult, error)
+	RunIn(ctx context.Context, id, projectID, worktreePath string) (*v1.Thread, error)
+	Move(context.Context, MoveThreadParams) (*MoveThreadResult, error)
+	Pin(ctx context.Context, id string, pinned bool, byThreadID string) (*v1.Thread, error)
+	Archive(ctx context.Context, id string, archived bool, byThreadID string) (*ArchiveThreadResult, error)
+	Snooze(context.Context, SnoozeThreadParams) (*SnoozeThreadResult, error)
+	SnoozeEvents(ctx context.Context, id string) (*v1.SnoozeEventsResponse, error)
 	// The conversation.
 	ListItems(context.Context, *connect.Request[v1.ListThreadItemsRequest]) (*connect.Response[v1.ListThreadItemsResponse], error)
-	Send(context.Context, *connect.Request[v1.SendThreadMessageRequest]) (*connect.Response[v1.SendThreadMessageResponse], error)
-	Compact(context.Context, *connect.Request[v1.CompactThreadRequest]) (*connect.Response[v1.CompactThreadResponse], error)
-	Respond(context.Context, *connect.Request[v1.RespondThreadRequest]) (*connect.Response[v1.RespondThreadResponse], error)
-	Interrupt(context.Context, *connect.Request[v1.InterruptThreadRequest]) (*connect.Response[v1.InterruptThreadResponse], error)
-	SetModel(context.Context, *connect.Request[v1.SetThreadModelRequest]) (*connect.Response[v1.SetThreadModelResponse], error)
-	SetPermissionMode(context.Context, *connect.Request[v1.SetThreadPermissionModeRequest]) (*connect.Response[v1.SetThreadPermissionModeResponse], error)
-	SetEffort(context.Context, *connect.Request[v1.SetThreadEffortRequest]) (*connect.Response[v1.SetThreadEffortResponse], error)
+	Send(context.Context, SendThreadMessageParams) (*v1.ThreadItem, error)
+	Compact(ctx context.Context, threadID string) (*v1.ThreadItem, error)
+	Respond(context.Context, RespondThreadParams) (*v1.ThreadItem, error)
+	Interrupt(ctx context.Context, threadID, byThreadID string) error
+	SetModel(ctx context.Context, threadID, model string) (*v1.Thread, error)
+	SetPermissionMode(ctx context.Context, threadID string, permissionMode v1.PermissionMode) (*v1.Thread, error)
+	SetEffort(ctx context.Context, threadID, effort string) (*v1.Thread, error)
 	// Wait backs thread.wait (commands_thread_wait.go).
-	Wait(context.Context, *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error)
+	Wait(context.Context, WaitThreadParams) (*WaitThreadResult, error)
 	// McpBackend backs thread.mcp and thread.mcp-reconnect (commands_mcp.go).
 	McpBackend
 	// SlashBackend backs thread.commands (commands_slash.go).
@@ -109,11 +407,6 @@ type ThreadBackend interface {
 	MessageBackend
 }
 
-var (
-	_ ThreadBackend = codefoundryv1connect.ThreadServiceHandler(nil)
-	_ ThreadBackend = codefoundryv1connect.ThreadServiceClient(nil)
-)
-
 // threadRecord is the --json of a command that prints a thread, as thread.get does.
 var threadRecord = reflect.TypeFor[pageapi.ThreadSummary]()
 
@@ -135,10 +428,12 @@ var threadDecisions = map[string]v1.ThreadDecision{
 // thread.subscribe, thread.unsubscribe and thread.subscriptions.
 func RegisterThread(r *Registry, b ThreadBackend) error {
 	idArg := ArgSpec{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}
-	r.SetIDLister(ThreadID, threadIDs(b))
-	r.SetIDFallback(ThreadID, removedThreadIDs(b))
-	r.SetIDLister(SubscriptionID, subscriptionIDs(b))
-	return r.RegisterAll(
+	if b != nil {
+		r.SetIDLister(ThreadID, threadIDs(b))
+		r.SetIDFallback(ThreadID, removedThreadIDs(b))
+		r.SetIDLister(SubscriptionID, subscriptionIDs(b))
+	}
+	return r.RegisterAll(needs(b,
 		Command{
 			Name:      "thread.send",
 			JSON:      reflect.TypeFor[ThreadSent](),
@@ -191,18 +486,18 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.Send(ctx, connect.NewRequest(&v1.SendThreadMessageRequest{
-					ThreadId: a.String("id"), Text: a.String("text"), Attachments: attachments,
-					ComposerText: a.String("composer-text"), ByThreadId: by,
+				res, err := b.Send(ctx, SendThreadMessageParams{
+					ThreadID: a.String("id"), Text: a.String("text"), Attachments: attachments,
+					ComposerText: a.String("composer-text"), ByThreadID: by,
 					NoNotify: !a.Bool("notify") || a.Bool("wait"), Reply: replyMarks[reply],
-				}))
+				})
 				if r, ok := removedFrom(err); ok {
 					return Result{}, removedError(r, "") // exit 1, not a usage error
 				}
 				if err != nil {
 					return Result{}, err
 				}
-				id, item := a.String("id"), res.Msg.GetItem()
+				id, item := a.String("id"), res
 				sent := "sent to thread " + id
 				n := item.GetOrdinal()
 				if n > 0 {
@@ -285,8 +580,8 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					}
 					return Result{}, InvalidArg("request", "thread %s has no request %s%s", id, req, pendingIDs(snap.GetPending()))
 				}
-				msg := &v1.RespondThreadRequest{
-					ThreadId: id, RequestId: pending.GetRequestId(), Decision: decision,
+				msg := RespondThreadParams{
+					ThreadID: id, RequestID: pending.GetRequestId(), Decision: decision,
 					// Trimmed: a reason piped in (--message -) ends with a newline.
 					Message: strings.TrimSpace(a.String("message")), Interrupt: a.Bool("interrupt"),
 				}
@@ -299,7 +594,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 						return Result{}, err
 					}
 				}
-				res, err := b.Respond(ctx, connect.NewRequest(msg))
+				res, err := b.Respond(ctx, msg)
 				if c := connect.CodeOf(err); c == connect.CodeNotFound || c == connect.CodeFailedPrecondition {
 					// Resolved between the read above and the answer (another answer, Claude
 					// withdrew it, the thread closed): read again and say so as above.
@@ -313,8 +608,8 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				line := fmt.Sprintf("%s: %s", pending.GetSummary(), describeRequest(res.Msg.GetItem()))
-				if q := res.Msg.GetItem().GetQuestion(); q != nil && len(q.GetAnswers()) > 0 {
+				line := fmt.Sprintf("%s: %s", pending.GetSummary(), describeRequest(res))
+				if q := res.GetQuestion(); q != nil && len(q.GetAnswers()) > 0 {
 					line = answeredLine(q.GetAnswers())
 				}
 				// What still waits on an answer, so a caller answering one request sees the
@@ -323,12 +618,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				// (no view in its context) gives the thread respondSettle to react first;
 				// the GUI shows the next prompt itself and does not wait.
 				if uctx.ActiveView == "" {
-					_, _ = b.Wait(ctx, connect.NewRequest(&v1.WaitThreadRequest{
-						Id: id, Until: v1.ThreadWaitCondition_THREAD_WAIT_CONDITION_ATTENTION,
-						After: res.Msg.GetItem().GetId(), Timeout: durationpb.New(respondSettle),
-					}))
+					_, _ = b.Wait(ctx, WaitThreadParams{
+						ID: id, Until: v1.ThreadWaitCondition_THREAD_WAIT_CONDITION_ATTENTION,
+						After: res.GetId(), Timeout: respondSettle,
+					})
 				}
-				out := ThreadResponded{Item: publicrecord.Item(res.Msg.GetItem(), true), Pending: []pageapi.PendingRequest{}}
+				out := ThreadResponded{Item: publicrecord.Item(res, true), Pending: []pageapi.PendingRequest{}}
 				if after, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id})); err == nil {
 					snap := after.Msg.GetSnapshot()
 					line += "; " + stillPending(snap.GetPending(), pending.GetRequestId())
@@ -350,7 +645,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// Inside a thread the stopped thread's next message names the thread that
 				// stopped it, not the user.
-				if _, err := b.Interrupt(ctx, connect.NewRequest(&v1.InterruptThreadRequest{ThreadId: a.String("id"), ByThreadId: uctx.SenderThread()})); err != nil {
+				if err := b.Interrupt(ctx, a.String("id"), uctx.SenderThread()); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "interrupted thread " + a.String("id")}, nil
@@ -370,11 +665,10 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.SetModel(ctx, connect.NewRequest(&v1.SetThreadModelRequest{ThreadId: a.String("id"), Model: a.String("model")}))
+				s, err := b.SetModel(ctx, a.String("id"), a.String("model"))
 				if err != nil {
 					return Result{}, err
 				}
-				s := res.Msg.GetThread()
 				return Result{Message: "thread " + threadLabel(s) + " uses " + model.Label(s.GetModel()), JSON: publicrecord.Thread(s)}, nil
 			},
 		},
@@ -390,13 +684,10 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.SetPermissionMode(ctx, connect.NewRequest(&v1.SetThreadPermissionModeRequest{
-					ThreadId: a.String("id"), PermissionMode: threadPermissionModes[a.String("permission")],
-				}))
+				s, err := b.SetPermissionMode(ctx, a.String("id"), threadPermissionModes[a.String("permission")])
 				if err != nil {
 					return Result{}, err
 				}
-				s := res.Msg.GetThread()
 				return Result{Message: "thread " + threadLabel(s) + " runs " + a.String("permission"), JSON: publicrecord.Thread(s)}, nil
 			},
 		},
@@ -413,11 +704,10 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 			},
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.SetEffort(ctx, connect.NewRequest(&v1.SetThreadEffortRequest{ThreadId: a.String("id"), Effort: a.String("effort")}))
+				s, err := b.SetEffort(ctx, a.String("id"), a.String("effort"))
 				if err != nil {
 					return Result{}, err
 				}
-				s := res.Msg.GetThread()
 				msg := "thread " + threadLabel(s) + " restarts with reasoning " + s.GetEffort()
 				switch {
 				case s.GetEffortPending() && onTurn(s):
@@ -433,7 +723,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		threadSubscribe(b),
 		threadUnsubscribe(b),
 		threadSubscriptions(r, b),
-	)
+	)...)
 }
 
 // respondArgs refuses thread.respond's args that do not say what to answer, or how: nothing is
@@ -476,11 +766,11 @@ func listed(lines []string) string {
 
 // threadName is the name of thread id, "" when it has none or cannot be read.
 func threadName(ctx context.Context, b ThreadBackend, id string) string {
-	res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
+	res, err := b.Get(ctx, id, false)
 	if err != nil {
 		return ""
 	}
-	return res.Msg.GetThread().GetName()
+	return res.GetName()
 }
 
 // sendNext is what thread.send tells its caller to do next about message n to thread
@@ -522,11 +812,11 @@ func answerSubscription(ctx context.Context, b SubscriptionBackend, by, id strin
 	if by == "" || by == id {
 		return ""
 	}
-	res, err := b.ListSubscriptions(ctx, connect.NewRequest(&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: by}))
+	res, err := b.ListSubscriptions(ctx, by)
 	if err != nil {
 		return ""
 	}
-	for _, s := range res.Msg.GetSubscriptions() {
+	for _, s := range res {
 		if s.GetTarget() == v1.ThreadSubscriptionTarget_THREAD_SUBSCRIPTION_TARGET_THREAD && s.GetTargetId() == id &&
 			slices.Contains(answerConditions, s.GetCondition()) {
 			return s.GetId()

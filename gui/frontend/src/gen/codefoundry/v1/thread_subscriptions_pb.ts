@@ -4,15 +4,15 @@
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Duration, Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_duration, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file codefoundry/v1/thread_subscriptions.proto.
  */
 export const file_codefoundry_v1_thread_subscriptions: GenFile = /*@__PURE__*/
-  fileDesc("Ciljb2RlZm91bmRyeS92MS90aHJlYWRfc3Vic2NyaXB0aW9ucy5wcm90bxIOY29kZWZvdW5kcnkudjEijwQKElRocmVhZFN1YnNjcmlwdGlvbhIKCgJpZBgBIAEoCRIcChRzdWJzY3JpYmVyX3RocmVhZF9pZBgCIAEoCRI4CgZ0YXJnZXQYAyABKA4yKC5jb2RlZm91bmRyeS52MS5UaHJlYWRTdWJzY3JpcHRpb25UYXJnZXQSEQoJdGFyZ2V0X2lkGAQgASgJEj4KCWNvbmRpdGlvbhgFIAEoDjIrLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN1YnNjcmlwdGlvbkNvbmRpdGlvbhIOCgZyZXBlYXQYBiABKAgSLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZmlyZWRfY291bnQYCCABKAMSMQoNbGFzdF9maXJlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPc3Vic2NyaWJlcl9uYW1lGAogASgJEhMKC3RhcmdldF9uYW1lGAsgASgJEhUKDXRhcmdldF9zdGF0dXMYDCABKAkSOgoEYXJncxgUIAMoCzIsLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN1YnNjcmlwdGlvbi5BcmdzRW50cnkSDAoEbm90ZRgVIAEoCRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASLyAwoWU3Vic2NyaWJlVGhyZWFkUmVxdWVzdBIcChRzdWJzY3JpYmVyX3RocmVhZF9pZBgBIAEoCRIYChB0YXJnZXRfdGhyZWFkX2lkGAIgASgJEhUKDXRhcmdldF9ydW5faWQYAyABKAkSGwoTdGFyZ2V0X3B1bGxfcmVxdWVzdBgGIAEoCRIVCg10YXJnZXRfcGx1Z2luGAogASgJEi0KCXRhcmdldF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoMdGFyZ2V0X2V2ZXJ5GA0gASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uEj4KCWNvbmRpdGlvbhgEIAEoDjIrLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN1YnNjcmlwdGlvbkNvbmRpdGlvbhIOCgZyZXBlYXQYBSABKAgSPgoEYXJncxgLIAMoCzIwLmNvZGVmb3VuZHJ5LnYxLlN1YnNjcmliZVRocmVhZFJlcXVlc3QuQXJnc0VudHJ5EgwKBG5vdGUYDiABKAkSEwoLYmVmb3JlX3NlbmQYDyABKAgSFQoNYWZ0ZXJfb3JkaW5hbBgQIAEoAxorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKFAQoXU3Vic2NyaWJlVGhyZWFkUmVzcG9uc2USOAoMc3Vic2NyaXB0aW9uGAEgASgLMiIuY29kZWZvdW5kcnkudjEuVGhyZWFkU3Vic2NyaXB0aW9uEg0KBWZpcmVkGAIgASgIEg8KB2V4aXN0ZWQYAyABKAgSEAoId2FybmluZ3MYBCADKAkizAEKGFVuc3Vic2NyaWJlVGhyZWFkUmVxdWVzdBIXCg9zdWJzY3JpcHRpb25faWQYASABKAkSHAoUc3Vic2NyaWJlcl90aHJlYWRfaWQYAiABKAkSGAoQdGFyZ2V0X3RocmVhZF9pZBgDIAEoCRIVCg10YXJnZXRfcnVuX2lkGAQgASgJEhsKE3RhcmdldF9wdWxsX3JlcXVlc3QYBSABKAkSFQoNdGFyZ2V0X3BsdWdpbhgKIAEoCRIUCgx0YXJnZXRfdGltZXIYCyABKAgiUAoZVW5zdWJzY3JpYmVUaHJlYWRSZXNwb25zZRIzCgdyZW1vdmVkGAEgAygLMiIuY29kZWZvdW5kcnkudjEuVGhyZWFkU3Vic2NyaXB0aW9uImkKGVRocmVhZFN1YnNjcmlwdGlvbnNDaGFuZ2USEQoJdGhyZWFkX2lkGAEgASgJEjkKDXN1YnNjcmlwdGlvbnMYAiADKAsyIi5jb2RlZm91bmRyeS52MS5UaHJlYWRTdWJzY3JpcHRpb24iPgoeTGlzdFRocmVhZFN1YnNjcmlwdGlvbnNSZXF1ZXN0EhwKFHN1YnNjcmliZXJfdGhyZWFkX2lkGAEgASgJIlwKH0xpc3RUaHJlYWRTdWJzY3JpcHRpb25zUmVzcG9uc2USOQoNc3Vic2NyaXB0aW9ucxgBIAMoCzIiLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN1YnNjcmlwdGlvbiqSAgoYVGhyZWFkU3Vic2NyaXB0aW9uVGFyZ2V0EioKJlRIUkVBRF9TVUJTQ1JJUFRJT05fVEFSR0VUX1VOU1BFQ0lGSUVEEAASJQohVEhSRUFEX1NVQlNDUklQVElPTl9UQVJHRVRfVEhSRUFEEAESKQolVEhSRUFEX1NVQlNDUklQVElPTl9UQVJHRVRfQUNUSU9OX1JVThACEisKJ1RIUkVBRF9TVUJTQ1JJUFRJT05fVEFSR0VUX1BVTExfUkVRVUVTVBADEiUKIVRIUkVBRF9TVUJTQ1JJUFRJT05fVEFSR0VUX1BMVUdJThAEEiQKIFRIUkVBRF9TVUJTQ1JJUFRJT05fVEFSR0VUX1RJTUVSEAUqwgYKG1RocmVhZFN1YnNjcmlwdGlvbkNvbmRpdGlvbhItCilUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9VTlNQRUNJRklFRBAAEikKJVRIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX1NFVFRMRUQQARImCiJUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9JRExFEAISKwonVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fQVRURU5USU9OEAMSJwojVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fRVJST1IQBBIuCipUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9ESVNDT05ORUNURUQQBRIqCiZUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9GSU5JU0hFRBAGEi0KKVRIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX0NIRUNLU19ET05FEAcSLworVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fQ0hFQ0tTX0ZBSUxFRBAIEi8KK1RIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX0NIRUNLU19QQVNTRUQQCRIoCiRUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9SRVZJRVcQChIpCiVUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9DT01NRU5UEAsSMgouVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fUkVWSUVXX1JFUVVFU1RFRBAMEi0KKVRIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX0hFQURfUFVTSEVEEA0SKAokVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fTUVSR0VEEA4SKAokVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fQ0xPU0VEEA8SKQolVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fQ0hBTkdFRBAQEicKI1RIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX0ZJUkVEEBRC0AEKEmNvbS5jb2RlZm91bmRyeS52MUIYVGhyZWFkU3Vic2NyaXB0aW9uc1Byb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_google_protobuf_duration, file_google_protobuf_timestamp]);
+  fileDesc("Ciljb2RlZm91bmRyeS92MS90aHJlYWRfc3Vic2NyaXB0aW9ucy5wcm90bxIOY29kZWZvdW5kcnkudjEijwQKElRocmVhZFN1YnNjcmlwdGlvbhIKCgJpZBgBIAEoCRIcChRzdWJzY3JpYmVyX3RocmVhZF9pZBgCIAEoCRI4CgZ0YXJnZXQYAyABKA4yKC5jb2RlZm91bmRyeS52MS5UaHJlYWRTdWJzY3JpcHRpb25UYXJnZXQSEQoJdGFyZ2V0X2lkGAQgASgJEj4KCWNvbmRpdGlvbhgFIAEoDjIrLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN1YnNjcmlwdGlvbkNvbmRpdGlvbhIOCgZyZXBlYXQYBiABKAgSLgoKY3JlYXRlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEwoLZmlyZWRfY291bnQYCCABKAMSMQoNbGFzdF9maXJlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFwoPc3Vic2NyaWJlcl9uYW1lGAogASgJEhMKC3RhcmdldF9uYW1lGAsgASgJEhUKDXRhcmdldF9zdGF0dXMYDCABKAkSOgoEYXJncxgUIAMoCzIsLmNvZGVmb3VuZHJ5LnYxLlRocmVhZFN1YnNjcmlwdGlvbi5BcmdzRW50cnkSDAoEbm90ZRgVIAEoCRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJpChlUaHJlYWRTdWJzY3JpcHRpb25zQ2hhbmdlEhEKCXRocmVhZF9pZBgBIAEoCRI5Cg1zdWJzY3JpcHRpb25zGAIgAygLMiIuY29kZWZvdW5kcnkudjEuVGhyZWFkU3Vic2NyaXB0aW9uKpICChhUaHJlYWRTdWJzY3JpcHRpb25UYXJnZXQSKgomVEhSRUFEX1NVQlNDUklQVElPTl9UQVJHRVRfVU5TUEVDSUZJRUQQABIlCiFUSFJFQURfU1VCU0NSSVBUSU9OX1RBUkdFVF9USFJFQUQQARIpCiVUSFJFQURfU1VCU0NSSVBUSU9OX1RBUkdFVF9BQ1RJT05fUlVOEAISKwonVEhSRUFEX1NVQlNDUklQVElPTl9UQVJHRVRfUFVMTF9SRVFVRVNUEAMSJQohVEhSRUFEX1NVQlNDUklQVElPTl9UQVJHRVRfUExVR0lOEAQSJAogVEhSRUFEX1NVQlNDUklQVElPTl9UQVJHRVRfVElNRVIQBSrCBgobVGhyZWFkU3Vic2NyaXB0aW9uQ29uZGl0aW9uEi0KKVRIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX1VOU1BFQ0lGSUVEEAASKQolVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fU0VUVExFRBABEiYKIlRIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX0lETEUQAhIrCidUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9BVFRFTlRJT04QAxInCiNUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9FUlJPUhAEEi4KKlRIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX0RJU0NPTk5FQ1RFRBAFEioKJlRIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX0ZJTklTSEVEEAYSLQopVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fQ0hFQ0tTX0RPTkUQBxIvCitUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9DSEVDS1NfRkFJTEVEEAgSLworVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fQ0hFQ0tTX1BBU1NFRBAJEigKJFRIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX1JFVklFVxAKEikKJVRIUkVBRF9TVUJTQ1JJUFRJT05fQ09ORElUSU9OX0NPTU1FTlQQCxIyCi5USFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9SRVZJRVdfUkVRVUVTVEVEEAwSLQopVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fSEVBRF9QVVNIRUQQDRIoCiRUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9NRVJHRUQQDhIoCiRUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9DTE9TRUQQDxIpCiVUSFJFQURfU1VCU0NSSVBUSU9OX0NPTkRJVElPTl9DSEFOR0VEEBASJwojVEhSRUFEX1NVQlNDUklQVElPTl9DT05ESVRJT05fRklSRUQQFELQAQoSY29tLmNvZGVmb3VuZHJ5LnYxQhhUaHJlYWRTdWJzY3JpcHRpb25zUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.ThreadSubscription
@@ -108,7 +108,7 @@ export type ThreadSubscription = Message<"codefoundry.v1.ThreadSubscription"> & 
   args: { [key: string]: string };
 
   /**
-   * Why the subscriber asked to be woken (SubscribeThreadRequest.note); its wake
+   * Why the subscriber asked to be woken (thread.subscribe's note); its wake
    * carries it. "" for none.
    *
    * @generated from field: string note = 21;
@@ -122,237 +122,6 @@ export type ThreadSubscription = Message<"codefoundry.v1.ThreadSubscription"> & 
  */
 export const ThreadSubscriptionSchema: GenMessage<ThreadSubscription> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_thread_subscriptions, 0);
-
-/**
- * @generated from message codefoundry.v1.SubscribeThreadRequest
- */
-export type SubscribeThreadRequest = Message<"codefoundry.v1.SubscribeThreadRequest"> & {
-  /**
-   * The subscriber thread.
-   *
-   * @generated from field: string subscriber_thread_id = 1;
-   */
-  subscriberThreadId: string;
-
-  /**
-   * Exactly one target: a thread id, an action run id, a pull request, a plugin's
-   * wake source ("<plugin>/<source>"), or a timer (target_at or target_every).
-   *
-   * @generated from field: string target_thread_id = 2;
-   */
-  targetThreadId: string;
-
-  /**
-   * @generated from field: string target_run_id = 3;
-   */
-  targetRunId: string;
-
-  /**
-   * "owner/name#123" or a github.com pull request URL.
-   *
-   * @generated from field: string target_pull_request = 6;
-   */
-  targetPullRequest: string;
-
-  /**
-   * @generated from field: string target_plugin = 10;
-   */
-  targetPlugin: string;
-
-  /**
-   * A one-shot timer: fires once at this time (after now; INVALID_ARGUMENT otherwise).
-   *
-   * @generated from field: google.protobuf.Timestamp target_at = 12;
-   */
-  targetAt?: Timestamp | undefined;
-
-  /**
-   * A repeating timer: fires every interval (at least one minute) from now until
-   * unsubscribed; repeat is implied.
-   *
-   * @generated from field: google.protobuf.Duration target_every = 13;
-   */
-  targetEvery?: Duration | undefined;
-
-  /**
-   * UNSPECIFIED: SETTLED for a thread, FINISHED for a run, CHECKS_DONE for a pull
-   * request, FIRED for a plugin or a timer. A run takes only FINISHED (or SETTLED); a
-   * thread SETTLED to DISCONNECTED; a pull request CHECKS_DONE to CHANGED; a plugin and a
-   * timer only FIRED (or SETTLED) (INVALID_ARGUMENT otherwise).
-   *
-   * @generated from field: codefoundry.v1.ThreadSubscriptionCondition condition = 4;
-   */
-  condition: ThreadSubscriptionCondition;
-
-  /**
-   * Ignored for a run and a timer (target_at fires once, target_every repeats).
-   *
-   * @generated from field: bool repeat = 5;
-   */
-  repeat: boolean;
-
-  /**
-   * A plugin target's args, by the source's arg names. An arg with a context defaults
-   * to the subscriber's (its id, pull request or project); a required one without a
-   * value is INVALID_ARGUMENT naming it.
-   *
-   * @generated from field: map<string, string> args = 11;
-   */
-  args: { [key: string]: string };
-
-  /**
-   * Why: kept on the subscription (on one line, at most 200 characters; longer is
-   * INVALID_ARGUMENT), carried by its wake (a timer's header and JSON, the others'
-   * JSON) and listed. Subscribing again with a note replaces the note.
-   *
-   * @generated from field: string note = 14;
-   */
-  note: string;
-
-  /**
-   * A thread target only (INVALID_ARGUMENT otherwise; before_send and after_ordinal
-   * exclusive). pr.task's forward subscribes before it sends, so a refusal is known
-   * before the message promises a wake, then arms the subscription with the sent
-   * message's ordinal. before_send: the subscription never fires until a Subscribe with
-   * the same subscriber, target and condition gives after_ordinal. after_ordinal: the
-   * target meets the condition only once a turn that took in the message with this
-   * ordinal (or a later one) ended (Thread's handled ordinal), or on a pending request
-   * asked after it; at once when that already happened. The same subscription existing:
-   * before_send leaves it unchanged; an unarmed one is armed; an armed one waits for
-   * the later ordinal; any other keeps its repeat flag and gate, and the note goes on
-   * its next wake only (added to that wake's note, not stored). Neither is kept across
-   * a daemon restart (the subscription then fires on the next transition).
-   *
-   * @generated from field: bool before_send = 15;
-   */
-  beforeSend: boolean;
-
-  /**
-   * @generated from field: int64 after_ordinal = 16;
-   */
-  afterOrdinal: bigint;
-};
-
-/**
- * Describes the message codefoundry.v1.SubscribeThreadRequest.
- * Use `create(SubscribeThreadRequestSchema)` to create a new message.
- */
-export const SubscribeThreadRequestSchema: GenMessage<SubscribeThreadRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_thread_subscriptions, 1);
-
-/**
- * @generated from message codefoundry.v1.SubscribeThreadResponse
- */
-export type SubscribeThreadResponse = Message<"codefoundry.v1.SubscribeThreadResponse"> & {
-  /**
-   * The subscription; for a one-shot that fired at once, as it was when it fired (it
-   * is no longer listed).
-   *
-   * @generated from field: codefoundry.v1.ThreadSubscription subscription = 1;
-   */
-  subscription?: ThreadSubscription | undefined;
-
-  /**
-   * The target already met the condition: the wake was sent at once.
-   *
-   * @generated from field: bool fired = 2;
-   */
-  fired: boolean;
-
-  /**
-   * The same subscription (subscriber, target, condition) existed: it is returned, with
-   * repeat updated, and nothing fired.
-   *
-   * @generated from field: bool existed = 3;
-   */
-  existed: boolean;
-
-  /**
-   * Why this subscription may not fire, one line each: a pull request whose state could
-   * not be checked, a closed one, a stopped thread, a plugin that is not running. A wake
-   * that cannot fire is refused (FAILED_PRECONDITION) instead.
-   *
-   * @generated from field: repeated string warnings = 4;
-   */
-  warnings: string[];
-};
-
-/**
- * Describes the message codefoundry.v1.SubscribeThreadResponse.
- * Use `create(SubscribeThreadResponseSchema)` to create a new message.
- */
-export const SubscribeThreadResponseSchema: GenMessage<SubscribeThreadResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_thread_subscriptions, 2);
-
-/**
- * @generated from message codefoundry.v1.UnsubscribeThreadRequest
- */
-export type UnsubscribeThreadRequest = Message<"codefoundry.v1.UnsubscribeThreadRequest"> & {
-  /**
-   * By id; or, without it, every subscription of subscriber_thread_id to the target.
-   *
-   * @generated from field: string subscription_id = 1;
-   */
-  subscriptionId: string;
-
-  /**
-   * @generated from field: string subscriber_thread_id = 2;
-   */
-  subscriberThreadId: string;
-
-  /**
-   * @generated from field: string target_thread_id = 3;
-   */
-  targetThreadId: string;
-
-  /**
-   * @generated from field: string target_run_id = 4;
-   */
-  targetRunId: string;
-
-  /**
-   * @generated from field: string target_pull_request = 5;
-   */
-  targetPullRequest: string;
-
-  /**
-   * "<plugin>/<source>": every subscription of the subscriber to it, whatever its args.
-   *
-   * @generated from field: string target_plugin = 10;
-   */
-  targetPlugin: string;
-
-  /**
-   * Every timer subscription of the subscriber.
-   *
-   * @generated from field: bool target_timer = 11;
-   */
-  targetTimer: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.UnsubscribeThreadRequest.
- * Use `create(UnsubscribeThreadRequestSchema)` to create a new message.
- */
-export const UnsubscribeThreadRequestSchema: GenMessage<UnsubscribeThreadRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_thread_subscriptions, 3);
-
-/**
- * @generated from message codefoundry.v1.UnsubscribeThreadResponse
- */
-export type UnsubscribeThreadResponse = Message<"codefoundry.v1.UnsubscribeThreadResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.ThreadSubscription removed = 1;
-   */
-  removed: ThreadSubscription[];
-};
-
-/**
- * Describes the message codefoundry.v1.UnsubscribeThreadResponse.
- * Use `create(UnsubscribeThreadResponseSchema)` to create a new message.
- */
-export const UnsubscribeThreadResponseSchema: GenMessage<UnsubscribeThreadResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_thread_subscriptions, 4);
 
 /**
  * A thread's wake subscriptions, whole (ThreadEvent.subscriptions).
@@ -376,47 +145,7 @@ export type ThreadSubscriptionsChange = Message<"codefoundry.v1.ThreadSubscripti
  * Use `create(ThreadSubscriptionsChangeSchema)` to create a new message.
  */
 export const ThreadSubscriptionsChangeSchema: GenMessage<ThreadSubscriptionsChange> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_thread_subscriptions, 5);
-
-/**
- * @generated from message codefoundry.v1.ListThreadSubscriptionsRequest
- */
-export type ListThreadSubscriptionsRequest = Message<"codefoundry.v1.ListThreadSubscriptionsRequest"> & {
-  /**
-   * Empty: every thread's subscriptions.
-   *
-   * @generated from field: string subscriber_thread_id = 1;
-   */
-  subscriberThreadId: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ListThreadSubscriptionsRequest.
- * Use `create(ListThreadSubscriptionsRequestSchema)` to create a new message.
- */
-export const ListThreadSubscriptionsRequestSchema: GenMessage<ListThreadSubscriptionsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_thread_subscriptions, 6);
-
-/**
- * @generated from message codefoundry.v1.ListThreadSubscriptionsResponse
- */
-export type ListThreadSubscriptionsResponse = Message<"codefoundry.v1.ListThreadSubscriptionsResponse"> & {
-  /**
-   * By subscriber, then creation time. A one-shot goes when it fires, but a wake about
-   * a lead whose team still works is held: it stays listed until its wake goes out, and
-   * Unsubscribe by id drops it.
-   *
-   * @generated from field: repeated codefoundry.v1.ThreadSubscription subscriptions = 1;
-   */
-  subscriptions: ThreadSubscription[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListThreadSubscriptionsResponse.
- * Use `create(ListThreadSubscriptionsResponseSchema)` to create a new message.
- */
-export const ListThreadSubscriptionsResponseSchema: GenMessage<ListThreadSubscriptionsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_thread_subscriptions, 7);
+  messageDesc(file_codefoundry_v1_thread_subscriptions, 1);
 
 /**
  * ThreadSubscriptionTarget is what a subscription watches.

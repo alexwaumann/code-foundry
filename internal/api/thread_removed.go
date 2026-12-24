@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -43,10 +44,10 @@ func removedError(err error) *connect.Error {
 
 // removedResponse is Wait's answer for a removed thread id; nil when the store does not
 // remember it.
-func (h *Thread) removedResponse(id string) *connect.Response[v1.WaitThreadResponse] {
+func (h *Thread) removedResponse(id string) *command.WaitThreadResult {
 	r, ok := h.store.Removed(id)
 	if !ok {
 		return nil
 	}
-	return connect.NewResponse(&v1.WaitThreadResponse{Removed: removedToProto(r)})
+	return &command.WaitThreadResult{Removed: removedToProto(r)}
 }

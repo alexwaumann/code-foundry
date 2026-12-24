@@ -19,9 +19,19 @@ import (
 // listened to, so the words never say they are. Ember's thread refuses it (the store):
 // its wakes run its board.
 
-// StopWaitingBackend is the slice of ThreadService thread.stop-waiting needs.
+// StopThreadWaitingResult is what Thread.StopWaiting gives.
+type StopThreadWaitingResult struct {
+	// After the wakes went; the shells stop in the background.
+	Thread *v1.Thread
+	// The subscriptions it removed, and any wake held for the thread.
+	Removed []*v1.ThreadSubscription
+	// The shells it is stopping.
+	StoppedShells []*v1.BackgroundShell
+}
+
+// StopWaitingBackend is what thread.stop-waiting needs of internal/api's Thread.
 type StopWaitingBackend interface {
-	StopWaiting(context.Context, *connect.Request[v1.StopThreadWaitingRequest]) (*connect.Response[v1.StopThreadWaitingResponse], error)
+	StopWaiting(ctx context.Context, threadID string) (*StopThreadWaitingResult, error)
 }
 
 // stopWaitingConfirm asks about shells, naming them.
@@ -34,19 +44,19 @@ func stopWaitingConfirm(shells []*v1.BackgroundShell) string {
 }
 
 // StopWaitingMessage says what a stop did and what still runs.
-func StopWaitingMessage(res *v1.StopThreadWaitingResponse) string {
+func StopWaitingMessage(res *StopThreadWaitingResult) string {
 	var did []string
-	if n := len(res.GetRemoved()); n > 0 {
+	if n := len(res.Removed); n > 0 {
 		did = append(did, "removed "+plural(n, "wake"))
 	}
-	if n := len(res.GetStoppedShells()); n > 0 {
+	if n := len(res.StoppedShells); n > 0 {
 		did = append(did, "stopping "+plural(n, "background shell"))
 	}
-	msg := "thread " + threadLabel(res.GetThread()) + " had nothing to stop"
+	msg := "thread " + threadLabel(res.Thread) + " had nothing to stop"
 	if len(did) > 0 {
-		msg = "thread " + threadLabel(res.GetThread()) + ": " + strings.Join(did, ", ")
+		msg = "thread " + threadLabel(res.Thread) + ": " + strings.Join(did, ", ")
 	}
-	if n := int(res.GetThread().GetBackgroundAgentsRunning()); n > 0 {
+	if n := int(res.Thread.GetBackgroundAgentsRunning()); n > 0 {
 		msg += "; " + plural(n, "subagent") + " still running"
 	}
 	return msg
@@ -84,19 +94,19 @@ func canStopWaiting(b ThreadBackend) func(Context) bool {
 		if c.ActiveView == "" {
 			return true
 		}
-		res, err := b.Get(context.Background(), connect.NewRequest(&v1.GetThreadRequest{Id: c.ActiveThreadID}))
-		return err == nil && res.Msg.GetThread().GetKind() != v1.ThreadKind_THREAD_KIND_RESIDENT
+		res, err := b.Get(context.Background(), c.ActiveThreadID, false)
+		return err == nil && res.GetKind() != v1.ThreadKind_THREAD_KIND_RESIDENT
 	}
 }
 
 func threadStopWaitingCmd(b ThreadBackend, idArg ArgSpec) Command {
 	// A resident thread refuses in Run (the store's rule), so it is not asked first.
 	shells := func(ctx context.Context, a Args) []*v1.BackgroundShell {
-		res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: a.String("id")}))
-		if err != nil || res.Msg.GetThread().GetKind() == v1.ThreadKind_THREAD_KIND_RESIDENT {
+		res, err := b.Get(ctx, a.String("id"), false)
+		if err != nil || res.GetKind() == v1.ThreadKind_THREAD_KIND_RESIDENT {
 			return nil // Run reports it
 		}
-		return res.Msg.GetThread().GetBackgroundShells()
+		return res.GetBackgroundShells()
 	}
 	return Command{
 		Name:    "thread.stop-waiting",
@@ -133,12 +143,12 @@ func threadStopWaitingCmd(b ThreadBackend, idArg ArgSpec) Command {
 					}
 				}
 			}
-			res, err := b.StopWaiting(ctx, connect.NewRequest(&v1.StopThreadWaitingRequest{ThreadId: a.String("id")}))
+			res, err := b.StopWaiting(ctx, a.String("id"))
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: StopWaitingMessage(res.Msg), JSON: StoppedWaiting{Thread: publicrecord.Thread(res.Msg.GetThread()),
-				Removed: publicrecord.Subscriptions(res.Msg.GetRemoved()), StoppedShells: publicrecord.Shells(res.Msg.GetStoppedShells())}}, nil
+			return Result{Message: StopWaitingMessage(res), JSON: StoppedWaiting{Thread: publicrecord.Thread(res.Thread),
+				Removed: publicrecord.Subscriptions(res.Removed), StoppedShells: publicrecord.Shells(res.StoppedShells)}}, nil
 		},
 	}
 }

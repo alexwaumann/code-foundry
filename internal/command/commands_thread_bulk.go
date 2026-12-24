@@ -283,7 +283,7 @@ func removedAlongText(hidden, working int) string {
 // removeThreads is thread.remove given ids.
 func removeThreads(ctx context.Context, b ThreadBackend, ids []string) Result {
 	return eachThread(ctx, ids, "removed", func(ctx context.Context, id string) error {
-		_, err := b.Remove(ctx, connect.NewRequest(&v1.RemoveThreadRequest{Id: id}))
+		err := b.Remove(ctx, id)
 		return err
 	})
 }
@@ -300,8 +300,8 @@ func archiveThreads(ctx context.Context, b ThreadBackend, c Context, ids []strin
 	}
 	var later []string
 	res := eachThread(ctx, ids, verb, func(ctx context.Context, id string) error {
-		r, err := b.Archive(ctx, connect.NewRequest(&v1.ArchiveThreadRequest{Id: id, Archived: archived, ByThreadId: askingThread(c)}))
-		if err == nil && r.Msg.GetDeferred() {
+		r, err := b.Archive(ctx, id, archived, askingThread(c))
+		if err == nil && r.Deferred {
 			later = append(later, id)
 		}
 		return err

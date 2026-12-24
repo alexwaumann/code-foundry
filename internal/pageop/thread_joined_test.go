@@ -3,16 +3,15 @@ package pageop_test
 import (
 	"context"
 	"fmt"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -24,7 +23,7 @@ import (
 // joined answers with what the thread store has from other stores, which its fake has not:
 // how a subscription's target is doing, and a project's name.
 type joined struct {
-	codefoundryv1connect.ThreadServiceHandler
+	pageop.ThreadReads
 	runs *actiontest.Fake
 	mu   sync.Mutex
 	says map[string]string
@@ -36,14 +35,14 @@ func (j *joined) set(id, text string) {
 	j.says[id] = text
 }
 
-func (j *joined) ListSubscriptions(ctx context.Context, q *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error) {
-	res, err := j.ThreadServiceHandler.ListSubscriptions(ctx, q)
+func (j *joined) ListSubscriptions(ctx context.Context, subscriberThreadID string) ([]*v1.ThreadSubscription, error) {
+	res, err := j.ThreadReads.ListSubscriptions(ctx, subscriberThreadID)
 	if err != nil {
 		return nil, err
 	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	for _, s := range res.Msg.GetSubscriptions() {
+	for _, s := range res {
 		if r, ok := j.runs.Snapshot().Run(s.GetTargetId()); ok && r.Finished() {
 			s.TargetStatus = fmt.Sprintf("exited %d", r.ExitCode)
 		}
@@ -54,14 +53,14 @@ func (j *joined) ListSubscriptions(ctx context.Context, q *connect.Request[v1.Li
 	return res, nil
 }
 
-func (j *joined) Checkouts(ctx context.Context, q *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error) {
-	res, err := j.ThreadServiceHandler.Checkouts(ctx, q)
+func (j *joined) Checkouts(ctx context.Context, id, cwd string) (*command.ThreadCheckoutsResult, error) {
+	res, err := j.ThreadReads.Checkouts(ctx, id, cwd)
 	if err != nil {
 		return nil, err
 	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	for _, c := range res.Msg.GetCheckouts() {
+	for _, c := range res.Checkouts {
 		if name, ok := j.says[c.GetProjectId()]; ok {
 			c.ProjectName = name
 		}
@@ -76,7 +75,7 @@ func TestWhatOtherStoresSayOfAThread(t *testing.T) {
 		d := threadDeps()
 		runs := actiontest.New(d.Bus)
 		d.Actions = runs
-		j := &joined{ThreadServiceHandler: d.Thread, runs: runs, says: map[string]string{}}
+		j := &joined{ThreadReads: d.Thread, runs: runs, says: map[string]string{}}
 		d.Thread = j
 		const lead, worker, stranger = "s-0000000000a1", "s-0000000000b2", "s-0000000000c3"
 		one := func(id, name string, change ...func(*thread.Thread)) {

@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"testing"
 	"time"
@@ -13,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 func TestThreadArchive(t *testing.T) {
@@ -22,10 +22,10 @@ func TestThreadArchive(t *testing.T) {
 	}
 	busy := live(v1.ThreadStatus_THREAD_STATUS_BUSY, "working")
 	archivedAt := timestamppb.New(time.UnixMilli(42))
-	get := &v1.GetThreadRequest{Id: "s5"}
+	get := commandtest.GetThread{ID: "s5"}
 	cascade := &v1.ListThreadsRequest{Filter: &v1.ThreadFilter{ArchiveCascadeOf: "s5"}}
-	archive := &v1.ArchiveThreadRequest{Id: "s5", Archived: true}
-	unarchive := &v1.ArchiveThreadRequest{Id: "s5"}
+	archive := commandtest.ArchiveThread{ID: "s5", Archived: true}
+	unarchive := commandtest.ArchiveThread{ID: "s5"}
 	const working = "Archive thread drv? Claude is still working; archiving ends the turn."
 	const waiting = "Archive thread drv? Claude is waiting on your answer; archiving ends the turn."
 
@@ -141,7 +141,7 @@ func TestThreadArchive(t *testing.T) {
 			if tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 			}
-			if tt.wantAsk != "" && slices.ContainsFunc(got, func(m any) bool { _, ok := m.(*v1.ArchiveThreadRequest); return ok }) {
+			if tt.wantAsk != "" && slices.ContainsFunc(got, func(m any) bool { _, ok := m.(commandtest.ArchiveThread); return ok }) {
 				t.Error("archived without the confirmation")
 			}
 		})

@@ -9,7 +9,6 @@ package codefoundryv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
-	durationpb "google.golang.org/protobuf/types/known/durationpb"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
@@ -248,7 +247,7 @@ type ThreadSubscription struct {
 	// thread target's: "group" (thread new --notify-group) and "until": "finished" (a
 	// --notify subscription, which ends with the wake reporting its thread finished).
 	Args map[string]string `protobuf:"bytes,20,rep,name=args,proto3" json:"args,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Why the subscriber asked to be woken (SubscribeThreadRequest.note); its wake
+	// Why the subscriber asked to be woken (thread.subscribe's note); its wake
 	// carries it. "" for none.
 	Note          string `protobuf:"bytes,21,opt,name=note,proto3" json:"note,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -383,391 +382,6 @@ func (x *ThreadSubscription) GetNote() string {
 	return ""
 }
 
-type SubscribeThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The subscriber thread.
-	SubscriberThreadId string `protobuf:"bytes,1,opt,name=subscriber_thread_id,json=subscriberThreadId,proto3" json:"subscriber_thread_id,omitempty"`
-	// Exactly one target: a thread id, an action run id, a pull request, a plugin's
-	// wake source ("<plugin>/<source>"), or a timer (target_at or target_every).
-	TargetThreadId string `protobuf:"bytes,2,opt,name=target_thread_id,json=targetThreadId,proto3" json:"target_thread_id,omitempty"`
-	TargetRunId    string `protobuf:"bytes,3,opt,name=target_run_id,json=targetRunId,proto3" json:"target_run_id,omitempty"`
-	// "owner/name#123" or a github.com pull request URL.
-	TargetPullRequest string `protobuf:"bytes,6,opt,name=target_pull_request,json=targetPullRequest,proto3" json:"target_pull_request,omitempty"`
-	TargetPlugin      string `protobuf:"bytes,10,opt,name=target_plugin,json=targetPlugin,proto3" json:"target_plugin,omitempty"`
-	// A one-shot timer: fires once at this time (after now; INVALID_ARGUMENT otherwise).
-	TargetAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=target_at,json=targetAt,proto3" json:"target_at,omitempty"`
-	// A repeating timer: fires every interval (at least one minute) from now until
-	// unsubscribed; repeat is implied.
-	TargetEvery *durationpb.Duration `protobuf:"bytes,13,opt,name=target_every,json=targetEvery,proto3" json:"target_every,omitempty"`
-	// UNSPECIFIED: SETTLED for a thread, FINISHED for a run, CHECKS_DONE for a pull
-	// request, FIRED for a plugin or a timer. A run takes only FINISHED (or SETTLED); a
-	// thread SETTLED to DISCONNECTED; a pull request CHECKS_DONE to CHANGED; a plugin and a
-	// timer only FIRED (or SETTLED) (INVALID_ARGUMENT otherwise).
-	Condition ThreadSubscriptionCondition `protobuf:"varint,4,opt,name=condition,proto3,enum=codefoundry.v1.ThreadSubscriptionCondition" json:"condition,omitempty"`
-	// Ignored for a run and a timer (target_at fires once, target_every repeats).
-	Repeat bool `protobuf:"varint,5,opt,name=repeat,proto3" json:"repeat,omitempty"`
-	// A plugin target's args, by the source's arg names. An arg with a context defaults
-	// to the subscriber's (its id, pull request or project); a required one without a
-	// value is INVALID_ARGUMENT naming it.
-	Args map[string]string `protobuf:"bytes,11,rep,name=args,proto3" json:"args,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Why: kept on the subscription (on one line, at most 200 characters; longer is
-	// INVALID_ARGUMENT), carried by its wake (a timer's header and JSON, the others'
-	// JSON) and listed. Subscribing again with a note replaces the note.
-	Note string `protobuf:"bytes,14,opt,name=note,proto3" json:"note,omitempty"`
-	// A thread target only (INVALID_ARGUMENT otherwise; before_send and after_ordinal
-	// exclusive). pr.task's forward subscribes before it sends, so a refusal is known
-	// before the message promises a wake, then arms the subscription with the sent
-	// message's ordinal. before_send: the subscription never fires until a Subscribe with
-	// the same subscriber, target and condition gives after_ordinal. after_ordinal: the
-	// target meets the condition only once a turn that took in the message with this
-	// ordinal (or a later one) ended (Thread's handled ordinal), or on a pending request
-	// asked after it; at once when that already happened. The same subscription existing:
-	// before_send leaves it unchanged; an unarmed one is armed; an armed one waits for
-	// the later ordinal; any other keeps its repeat flag and gate, and the note goes on
-	// its next wake only (added to that wake's note, not stored). Neither is kept across
-	// a daemon restart (the subscription then fires on the next transition).
-	BeforeSend    bool  `protobuf:"varint,15,opt,name=before_send,json=beforeSend,proto3" json:"before_send,omitempty"`
-	AfterOrdinal  int64 `protobuf:"varint,16,opt,name=after_ordinal,json=afterOrdinal,proto3" json:"after_ordinal,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SubscribeThreadRequest) Reset() {
-	*x = SubscribeThreadRequest{}
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SubscribeThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SubscribeThreadRequest) ProtoMessage() {}
-
-func (x *SubscribeThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SubscribeThreadRequest.ProtoReflect.Descriptor instead.
-func (*SubscribeThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_subscriptions_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *SubscribeThreadRequest) GetSubscriberThreadId() string {
-	if x != nil {
-		return x.SubscriberThreadId
-	}
-	return ""
-}
-
-func (x *SubscribeThreadRequest) GetTargetThreadId() string {
-	if x != nil {
-		return x.TargetThreadId
-	}
-	return ""
-}
-
-func (x *SubscribeThreadRequest) GetTargetRunId() string {
-	if x != nil {
-		return x.TargetRunId
-	}
-	return ""
-}
-
-func (x *SubscribeThreadRequest) GetTargetPullRequest() string {
-	if x != nil {
-		return x.TargetPullRequest
-	}
-	return ""
-}
-
-func (x *SubscribeThreadRequest) GetTargetPlugin() string {
-	if x != nil {
-		return x.TargetPlugin
-	}
-	return ""
-}
-
-func (x *SubscribeThreadRequest) GetTargetAt() *timestamppb.Timestamp {
-	if x != nil {
-		return x.TargetAt
-	}
-	return nil
-}
-
-func (x *SubscribeThreadRequest) GetTargetEvery() *durationpb.Duration {
-	if x != nil {
-		return x.TargetEvery
-	}
-	return nil
-}
-
-func (x *SubscribeThreadRequest) GetCondition() ThreadSubscriptionCondition {
-	if x != nil {
-		return x.Condition
-	}
-	return ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_UNSPECIFIED
-}
-
-func (x *SubscribeThreadRequest) GetRepeat() bool {
-	if x != nil {
-		return x.Repeat
-	}
-	return false
-}
-
-func (x *SubscribeThreadRequest) GetArgs() map[string]string {
-	if x != nil {
-		return x.Args
-	}
-	return nil
-}
-
-func (x *SubscribeThreadRequest) GetNote() string {
-	if x != nil {
-		return x.Note
-	}
-	return ""
-}
-
-func (x *SubscribeThreadRequest) GetBeforeSend() bool {
-	if x != nil {
-		return x.BeforeSend
-	}
-	return false
-}
-
-func (x *SubscribeThreadRequest) GetAfterOrdinal() int64 {
-	if x != nil {
-		return x.AfterOrdinal
-	}
-	return 0
-}
-
-type SubscribeThreadResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The subscription; for a one-shot that fired at once, as it was when it fired (it
-	// is no longer listed).
-	Subscription *ThreadSubscription `protobuf:"bytes,1,opt,name=subscription,proto3" json:"subscription,omitempty"`
-	// The target already met the condition: the wake was sent at once.
-	Fired bool `protobuf:"varint,2,opt,name=fired,proto3" json:"fired,omitempty"`
-	// The same subscription (subscriber, target, condition) existed: it is returned, with
-	// repeat updated, and nothing fired.
-	Existed bool `protobuf:"varint,3,opt,name=existed,proto3" json:"existed,omitempty"`
-	// Why this subscription may not fire, one line each: a pull request whose state could
-	// not be checked, a closed one, a stopped thread, a plugin that is not running. A wake
-	// that cannot fire is refused (FAILED_PRECONDITION) instead.
-	Warnings      []string `protobuf:"bytes,4,rep,name=warnings,proto3" json:"warnings,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SubscribeThreadResponse) Reset() {
-	*x = SubscribeThreadResponse{}
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SubscribeThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SubscribeThreadResponse) ProtoMessage() {}
-
-func (x *SubscribeThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SubscribeThreadResponse.ProtoReflect.Descriptor instead.
-func (*SubscribeThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_subscriptions_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *SubscribeThreadResponse) GetSubscription() *ThreadSubscription {
-	if x != nil {
-		return x.Subscription
-	}
-	return nil
-}
-
-func (x *SubscribeThreadResponse) GetFired() bool {
-	if x != nil {
-		return x.Fired
-	}
-	return false
-}
-
-func (x *SubscribeThreadResponse) GetExisted() bool {
-	if x != nil {
-		return x.Existed
-	}
-	return false
-}
-
-func (x *SubscribeThreadResponse) GetWarnings() []string {
-	if x != nil {
-		return x.Warnings
-	}
-	return nil
-}
-
-type UnsubscribeThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// By id; or, without it, every subscription of subscriber_thread_id to the target.
-	SubscriptionId     string `protobuf:"bytes,1,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
-	SubscriberThreadId string `protobuf:"bytes,2,opt,name=subscriber_thread_id,json=subscriberThreadId,proto3" json:"subscriber_thread_id,omitempty"`
-	TargetThreadId     string `protobuf:"bytes,3,opt,name=target_thread_id,json=targetThreadId,proto3" json:"target_thread_id,omitempty"`
-	TargetRunId        string `protobuf:"bytes,4,opt,name=target_run_id,json=targetRunId,proto3" json:"target_run_id,omitempty"`
-	TargetPullRequest  string `protobuf:"bytes,5,opt,name=target_pull_request,json=targetPullRequest,proto3" json:"target_pull_request,omitempty"`
-	// "<plugin>/<source>": every subscription of the subscriber to it, whatever its args.
-	TargetPlugin string `protobuf:"bytes,10,opt,name=target_plugin,json=targetPlugin,proto3" json:"target_plugin,omitempty"`
-	// Every timer subscription of the subscriber.
-	TargetTimer   bool `protobuf:"varint,11,opt,name=target_timer,json=targetTimer,proto3" json:"target_timer,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UnsubscribeThreadRequest) Reset() {
-	*x = UnsubscribeThreadRequest{}
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UnsubscribeThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UnsubscribeThreadRequest) ProtoMessage() {}
-
-func (x *UnsubscribeThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UnsubscribeThreadRequest.ProtoReflect.Descriptor instead.
-func (*UnsubscribeThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_subscriptions_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *UnsubscribeThreadRequest) GetSubscriptionId() string {
-	if x != nil {
-		return x.SubscriptionId
-	}
-	return ""
-}
-
-func (x *UnsubscribeThreadRequest) GetSubscriberThreadId() string {
-	if x != nil {
-		return x.SubscriberThreadId
-	}
-	return ""
-}
-
-func (x *UnsubscribeThreadRequest) GetTargetThreadId() string {
-	if x != nil {
-		return x.TargetThreadId
-	}
-	return ""
-}
-
-func (x *UnsubscribeThreadRequest) GetTargetRunId() string {
-	if x != nil {
-		return x.TargetRunId
-	}
-	return ""
-}
-
-func (x *UnsubscribeThreadRequest) GetTargetPullRequest() string {
-	if x != nil {
-		return x.TargetPullRequest
-	}
-	return ""
-}
-
-func (x *UnsubscribeThreadRequest) GetTargetPlugin() string {
-	if x != nil {
-		return x.TargetPlugin
-	}
-	return ""
-}
-
-func (x *UnsubscribeThreadRequest) GetTargetTimer() bool {
-	if x != nil {
-		return x.TargetTimer
-	}
-	return false
-}
-
-type UnsubscribeThreadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Removed       []*ThreadSubscription  `protobuf:"bytes,1,rep,name=removed,proto3" json:"removed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *UnsubscribeThreadResponse) Reset() {
-	*x = UnsubscribeThreadResponse{}
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UnsubscribeThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UnsubscribeThreadResponse) ProtoMessage() {}
-
-func (x *UnsubscribeThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UnsubscribeThreadResponse.ProtoReflect.Descriptor instead.
-func (*UnsubscribeThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_subscriptions_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *UnsubscribeThreadResponse) GetRemoved() []*ThreadSubscription {
-	if x != nil {
-		return x.Removed
-	}
-	return nil
-}
-
 // A thread's wake subscriptions, whole (ThreadEvent.subscriptions).
 type ThreadSubscriptionsChange struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -779,7 +393,7 @@ type ThreadSubscriptionsChange struct {
 
 func (x *ThreadSubscriptionsChange) Reset() {
 	*x = ThreadSubscriptionsChange{}
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +405,7 @@ func (x *ThreadSubscriptionsChange) String() string {
 func (*ThreadSubscriptionsChange) ProtoMessage() {}
 
 func (x *ThreadSubscriptionsChange) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +418,7 @@ func (x *ThreadSubscriptionsChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadSubscriptionsChange.ProtoReflect.Descriptor instead.
 func (*ThreadSubscriptionsChange) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_subscriptions_proto_rawDescGZIP(), []int{5}
+	return file_codefoundry_v1_thread_subscriptions_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ThreadSubscriptionsChange) GetThreadId() string {
@@ -821,103 +435,11 @@ func (x *ThreadSubscriptionsChange) GetSubscriptions() []*ThreadSubscription {
 	return nil
 }
 
-type ListThreadSubscriptionsRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty: every thread's subscriptions.
-	SubscriberThreadId string `protobuf:"bytes,1,opt,name=subscriber_thread_id,json=subscriberThreadId,proto3" json:"subscriber_thread_id,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
-}
-
-func (x *ListThreadSubscriptionsRequest) Reset() {
-	*x = ListThreadSubscriptionsRequest{}
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListThreadSubscriptionsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListThreadSubscriptionsRequest) ProtoMessage() {}
-
-func (x *ListThreadSubscriptionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListThreadSubscriptionsRequest.ProtoReflect.Descriptor instead.
-func (*ListThreadSubscriptionsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_subscriptions_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *ListThreadSubscriptionsRequest) GetSubscriberThreadId() string {
-	if x != nil {
-		return x.SubscriberThreadId
-	}
-	return ""
-}
-
-type ListThreadSubscriptionsResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// By subscriber, then creation time. A one-shot goes when it fires, but a wake about
-	// a lead whose team still works is held: it stays listed until its wake goes out, and
-	// Unsubscribe by id drops it.
-	Subscriptions []*ThreadSubscription `protobuf:"bytes,1,rep,name=subscriptions,proto3" json:"subscriptions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListThreadSubscriptionsResponse) Reset() {
-	*x = ListThreadSubscriptionsResponse{}
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListThreadSubscriptionsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListThreadSubscriptionsResponse) ProtoMessage() {}
-
-func (x *ListThreadSubscriptionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_subscriptions_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListThreadSubscriptionsResponse.ProtoReflect.Descriptor instead.
-func (*ListThreadSubscriptionsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_subscriptions_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *ListThreadSubscriptionsResponse) GetSubscriptions() []*ThreadSubscription {
-	if x != nil {
-		return x.Subscriptions
-	}
-	return nil
-}
-
 var File_codefoundry_v1_thread_subscriptions_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_thread_subscriptions_proto_rawDesc = "" +
 	"\n" +
-	")codefoundry/v1/thread_subscriptions.proto\x12\x0ecodefoundry.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb2\x05\n" +
+	")codefoundry/v1/thread_subscriptions.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb2\x05\n" +
 	"\x12ThreadSubscription\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
 	"\x14subscriber_thread_id\x18\x02 \x01(\tR\x12subscriberThreadId\x12@\n" +
@@ -939,49 +461,10 @@ const file_codefoundry_v1_thread_subscriptions_proto_rawDesc = "" +
 	"\x04note\x18\x15 \x01(\tR\x04note\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa0\x05\n" +
-	"\x16SubscribeThreadRequest\x120\n" +
-	"\x14subscriber_thread_id\x18\x01 \x01(\tR\x12subscriberThreadId\x12(\n" +
-	"\x10target_thread_id\x18\x02 \x01(\tR\x0etargetThreadId\x12\"\n" +
-	"\rtarget_run_id\x18\x03 \x01(\tR\vtargetRunId\x12.\n" +
-	"\x13target_pull_request\x18\x06 \x01(\tR\x11targetPullRequest\x12#\n" +
-	"\rtarget_plugin\x18\n" +
-	" \x01(\tR\ftargetPlugin\x127\n" +
-	"\ttarget_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\btargetAt\x12<\n" +
-	"\ftarget_every\x18\r \x01(\v2\x19.google.protobuf.DurationR\vtargetEvery\x12I\n" +
-	"\tcondition\x18\x04 \x01(\x0e2+.codefoundry.v1.ThreadSubscriptionConditionR\tcondition\x12\x16\n" +
-	"\x06repeat\x18\x05 \x01(\bR\x06repeat\x12D\n" +
-	"\x04args\x18\v \x03(\v20.codefoundry.v1.SubscribeThreadRequest.ArgsEntryR\x04args\x12\x12\n" +
-	"\x04note\x18\x0e \x01(\tR\x04note\x12\x1f\n" +
-	"\vbefore_send\x18\x0f \x01(\bR\n" +
-	"beforeSend\x12#\n" +
-	"\rafter_ordinal\x18\x10 \x01(\x03R\fafterOrdinal\x1a7\n" +
-	"\tArgsEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xad\x01\n" +
-	"\x17SubscribeThreadResponse\x12F\n" +
-	"\fsubscription\x18\x01 \x01(\v2\".codefoundry.v1.ThreadSubscriptionR\fsubscription\x12\x14\n" +
-	"\x05fired\x18\x02 \x01(\bR\x05fired\x12\x18\n" +
-	"\aexisted\x18\x03 \x01(\bR\aexisted\x12\x1a\n" +
-	"\bwarnings\x18\x04 \x03(\tR\bwarnings\"\xbb\x02\n" +
-	"\x18UnsubscribeThreadRequest\x12'\n" +
-	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x120\n" +
-	"\x14subscriber_thread_id\x18\x02 \x01(\tR\x12subscriberThreadId\x12(\n" +
-	"\x10target_thread_id\x18\x03 \x01(\tR\x0etargetThreadId\x12\"\n" +
-	"\rtarget_run_id\x18\x04 \x01(\tR\vtargetRunId\x12.\n" +
-	"\x13target_pull_request\x18\x05 \x01(\tR\x11targetPullRequest\x12#\n" +
-	"\rtarget_plugin\x18\n" +
-	" \x01(\tR\ftargetPlugin\x12!\n" +
-	"\ftarget_timer\x18\v \x01(\bR\vtargetTimer\"Y\n" +
-	"\x19UnsubscribeThreadResponse\x12<\n" +
-	"\aremoved\x18\x01 \x03(\v2\".codefoundry.v1.ThreadSubscriptionR\aremoved\"\x82\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x82\x01\n" +
 	"\x19ThreadSubscriptionsChange\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12H\n" +
-	"\rsubscriptions\x18\x02 \x03(\v2\".codefoundry.v1.ThreadSubscriptionR\rsubscriptions\"R\n" +
-	"\x1eListThreadSubscriptionsRequest\x120\n" +
-	"\x14subscriber_thread_id\x18\x01 \x01(\tR\x12subscriberThreadId\"k\n" +
-	"\x1fListThreadSubscriptionsResponse\x12H\n" +
-	"\rsubscriptions\x18\x01 \x03(\v2\".codefoundry.v1.ThreadSubscriptionR\rsubscriptions*\x92\x02\n" +
+	"\rsubscriptions\x18\x02 \x03(\v2\".codefoundry.v1.ThreadSubscriptionR\rsubscriptions*\x92\x02\n" +
 	"\x18ThreadSubscriptionTarget\x12*\n" +
 	"&THREAD_SUBSCRIPTION_TARGET_UNSPECIFIED\x10\x00\x12%\n" +
 	"!THREAD_SUBSCRIPTION_TARGET_THREAD\x10\x01\x12)\n" +
@@ -1024,42 +507,27 @@ func file_codefoundry_v1_thread_subscriptions_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_thread_subscriptions_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_codefoundry_v1_thread_subscriptions_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_codefoundry_v1_thread_subscriptions_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_codefoundry_v1_thread_subscriptions_proto_goTypes = []any{
-	(ThreadSubscriptionTarget)(0),           // 0: codefoundry.v1.ThreadSubscriptionTarget
-	(ThreadSubscriptionCondition)(0),        // 1: codefoundry.v1.ThreadSubscriptionCondition
-	(*ThreadSubscription)(nil),              // 2: codefoundry.v1.ThreadSubscription
-	(*SubscribeThreadRequest)(nil),          // 3: codefoundry.v1.SubscribeThreadRequest
-	(*SubscribeThreadResponse)(nil),         // 4: codefoundry.v1.SubscribeThreadResponse
-	(*UnsubscribeThreadRequest)(nil),        // 5: codefoundry.v1.UnsubscribeThreadRequest
-	(*UnsubscribeThreadResponse)(nil),       // 6: codefoundry.v1.UnsubscribeThreadResponse
-	(*ThreadSubscriptionsChange)(nil),       // 7: codefoundry.v1.ThreadSubscriptionsChange
-	(*ListThreadSubscriptionsRequest)(nil),  // 8: codefoundry.v1.ListThreadSubscriptionsRequest
-	(*ListThreadSubscriptionsResponse)(nil), // 9: codefoundry.v1.ListThreadSubscriptionsResponse
-	nil,                                     // 10: codefoundry.v1.ThreadSubscription.ArgsEntry
-	nil,                                     // 11: codefoundry.v1.SubscribeThreadRequest.ArgsEntry
-	(*timestamppb.Timestamp)(nil),           // 12: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),             // 13: google.protobuf.Duration
+	(ThreadSubscriptionTarget)(0),     // 0: codefoundry.v1.ThreadSubscriptionTarget
+	(ThreadSubscriptionCondition)(0),  // 1: codefoundry.v1.ThreadSubscriptionCondition
+	(*ThreadSubscription)(nil),        // 2: codefoundry.v1.ThreadSubscription
+	(*ThreadSubscriptionsChange)(nil), // 3: codefoundry.v1.ThreadSubscriptionsChange
+	nil,                               // 4: codefoundry.v1.ThreadSubscription.ArgsEntry
+	(*timestamppb.Timestamp)(nil),     // 5: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_thread_subscriptions_proto_depIdxs = []int32{
-	0,  // 0: codefoundry.v1.ThreadSubscription.target:type_name -> codefoundry.v1.ThreadSubscriptionTarget
-	1,  // 1: codefoundry.v1.ThreadSubscription.condition:type_name -> codefoundry.v1.ThreadSubscriptionCondition
-	12, // 2: codefoundry.v1.ThreadSubscription.created_at:type_name -> google.protobuf.Timestamp
-	12, // 3: codefoundry.v1.ThreadSubscription.last_fired_at:type_name -> google.protobuf.Timestamp
-	10, // 4: codefoundry.v1.ThreadSubscription.args:type_name -> codefoundry.v1.ThreadSubscription.ArgsEntry
-	12, // 5: codefoundry.v1.SubscribeThreadRequest.target_at:type_name -> google.protobuf.Timestamp
-	13, // 6: codefoundry.v1.SubscribeThreadRequest.target_every:type_name -> google.protobuf.Duration
-	1,  // 7: codefoundry.v1.SubscribeThreadRequest.condition:type_name -> codefoundry.v1.ThreadSubscriptionCondition
-	11, // 8: codefoundry.v1.SubscribeThreadRequest.args:type_name -> codefoundry.v1.SubscribeThreadRequest.ArgsEntry
-	2,  // 9: codefoundry.v1.SubscribeThreadResponse.subscription:type_name -> codefoundry.v1.ThreadSubscription
-	2,  // 10: codefoundry.v1.UnsubscribeThreadResponse.removed:type_name -> codefoundry.v1.ThreadSubscription
-	2,  // 11: codefoundry.v1.ThreadSubscriptionsChange.subscriptions:type_name -> codefoundry.v1.ThreadSubscription
-	2,  // 12: codefoundry.v1.ListThreadSubscriptionsResponse.subscriptions:type_name -> codefoundry.v1.ThreadSubscription
-	13, // [13:13] is the sub-list for method output_type
-	13, // [13:13] is the sub-list for method input_type
-	13, // [13:13] is the sub-list for extension type_name
-	13, // [13:13] is the sub-list for extension extendee
-	0,  // [0:13] is the sub-list for field type_name
+	0, // 0: codefoundry.v1.ThreadSubscription.target:type_name -> codefoundry.v1.ThreadSubscriptionTarget
+	1, // 1: codefoundry.v1.ThreadSubscription.condition:type_name -> codefoundry.v1.ThreadSubscriptionCondition
+	5, // 2: codefoundry.v1.ThreadSubscription.created_at:type_name -> google.protobuf.Timestamp
+	5, // 3: codefoundry.v1.ThreadSubscription.last_fired_at:type_name -> google.protobuf.Timestamp
+	4, // 4: codefoundry.v1.ThreadSubscription.args:type_name -> codefoundry.v1.ThreadSubscription.ArgsEntry
+	2, // 5: codefoundry.v1.ThreadSubscriptionsChange.subscriptions:type_name -> codefoundry.v1.ThreadSubscription
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_thread_subscriptions_proto_init() }
@@ -1073,7 +541,7 @@ func file_codefoundry_v1_thread_subscriptions_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_thread_subscriptions_proto_rawDesc), len(file_codefoundry_v1_thread_subscriptions_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   10,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -115,7 +115,7 @@ func TestPRCreateLinksCallingThread(t *testing.T) {
 				}
 				return
 			}
-			want := &v1.LinkThreadPullRequestRequest{Id: "s-c", PullRequest: url}
+			want := command.LinkThreadPullRequestParams{ID: "s-c", PullRequest: url}
 			if len(reqs) != 1 || !commandtest.Equal(reqs[0], want) {
 				t.Errorf("link requests = %v, want %v", reqs, want)
 			}

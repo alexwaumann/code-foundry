@@ -4,9 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -25,16 +22,16 @@ type threadCheckouts struct{ Deps }
 func (threadCheckouts) Normalize(a *pageapi.ThreadIDArgs) error { return needID(&a.ID) }
 
 func (p threadCheckouts) Read(ctx context.Context, a pageapi.ThreadIDArgs) (out pageapi.ThreadCheckoutList, err error) {
-	res, err := answer(p.Thread.Checkouts(ctx, connect.NewRequest(&v1.ThreadCheckoutsRequest{Id: a.ID})))
+	res, err := plain(p.Thread.Checkouts(ctx, a.ID, ""))
 	if err != nil {
 		return out, err
 	}
 	out = pageapi.ThreadCheckoutList{
-		WorkspaceID: res.GetWorkspaceId(), WorkspaceName: res.GetWorkspaceName(), WorkspaceDir: res.GetWorkspaceDir(),
-		DirMissing: res.GetWorkspaceDirMissing(), Strays: res.GetWorkspaceStrays(),
+		WorkspaceID: res.WorkspaceID, WorkspaceName: res.WorkspaceName, WorkspaceDir: res.WorkspaceDir,
+		DirMissing: res.WorkspaceDirMissing, Strays: res.WorkspaceStrays,
 	}
 	runs := p.Actions.Snapshot().Runs
-	for _, c := range res.GetCheckouts() {
+	for _, c := range res.Checkouts {
 		checkout := pageapi.ThreadCheckoutDetails{
 			ProjectID: c.GetProjectId(), ProjectName: c.GetProjectName(), Path: c.GetPath(), Primary: c.GetPrimary(), Git: c.GetGit(), Missing: c.GetMissing(),
 			Own: c.GetWorktreeMode(), CreatedBranch: c.GetCreatedBranch(), Moved: c.GetMoved(), Instructions: c.GetInstructions(),

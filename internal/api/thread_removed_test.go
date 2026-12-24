@@ -9,13 +9,14 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
 // A wait on a thread being removed does not take its closing snapshot for idle: it
 // answers removed once the thread is gone, as does a wait, a get or a list after.
 func TestThreadRemovedWaitGetList(t *testing.T) {
-	fake, c := newThreadServer(t)
+	fake, h, c := newThreadServer(t)
 	report := thread.Report{Status: thread.ReportDone, Summary: "c6b0cb6", At: time.Unix(1_800_000_000, 0)}
 	fake.Put(thread.Thread{ID: "s-c", Name: "child", CreatedBy: "s-p", Labels: []string{"e4"}, State: thread.StateConnected,
 		Status: thread.StatusBusy, StatusReason: "working", Report: report})
@@ -23,12 +24,12 @@ func TestThreadRemovedWaitGetList(t *testing.T) {
 	defer cancel()
 
 	type answer struct {
-		res *connect.Response[v1.WaitThreadResponse]
+		res *command.WaitThreadResult
 		err error
 	}
 	done := make(chan answer, 1)
 	go func() {
-		res, err := c.Wait(ctx, connect.NewRequest(&v1.WaitThreadRequest{Id: "s-c"}))
+		res, err := h.Wait(ctx, command.WaitThreadParams{ID: "s-c"})
 		done <- answer{res, err}
 	}()
 	time.Sleep(20 * time.Millisecond)
@@ -51,18 +52,18 @@ func TestThreadRemovedWaitGetList(t *testing.T) {
 		}
 	}
 	a := <-done
-	if a.err != nil || a.res.Msg.GetThread() != nil {
+	if a.err != nil || a.res.Thread != nil {
 		t.Fatalf("Wait = %v, %v; want removed", a.res, a.err)
 	}
-	check("wait during", a.res.Msg.GetRemoved())
+	check("wait during", a.res.Removed)
 
-	res, err := c.Wait(ctx, connect.NewRequest(&v1.WaitThreadRequest{Id: "s-c"}))
+	res, err := h.Wait(ctx, command.WaitThreadParams{ID: "s-c"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	check("wait after", res.Msg.GetRemoved())
+	check("wait after", res.Removed)
 
-	_, err = c.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: "s-c"}))
+	_, err = h.Get(ctx, "s-c", false)
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeNotFound || len(ce.Details()) != 1 {
 		t.Fatalf("Get = %v, want NOT_FOUND with a detail", err)
@@ -88,7 +89,7 @@ func TestThreadRemovedWaitGetList(t *testing.T) {
 			t.Errorf("%s: List = %v, %v; want %d removed", tt.name, res, err, tt.want)
 		}
 	}
-	if _, err := c.Wait(ctx, connect.NewRequest(&v1.WaitThreadRequest{Id: "s-nope"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := h.Wait(ctx, command.WaitThreadParams{ID: "s-nope"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("Wait on an unknown id = %v", err)
 	}
 }

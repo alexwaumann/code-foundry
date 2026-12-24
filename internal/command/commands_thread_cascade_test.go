@@ -87,14 +87,14 @@ func TestThreadArchiveHiddenChildren(t *testing.T) {
 			case tt.wantAsk != "" && (!errors.As(err, &ce) || ce.Message != tt.wantAsk):
 				t.Fatalf("err = %v,\nwant the confirmation %q", err, tt.wantAsk)
 			}
-			archived := slices.ContainsFunc(b.Requests(), func(m any) bool { _, ok := m.(*v1.ArchiveThreadRequest); return ok })
+			archived := slices.ContainsFunc(b.Requests(), func(m any) bool { _, ok := m.(commandtest.ArchiveThread); return ok })
 			if archived != (tt.wantAsk == "") {
 				t.Errorf("archive requested = %v, want %v", archived, tt.wantAsk == "")
 			}
 			// The command archives the root (or the ids) only: the daemon cascades.
 			for _, m := range b.Requests() {
-				if r, ok := m.(*v1.ArchiveThreadRequest); ok && strings.HasPrefix(r.GetId(), "k") && !strings.Contains(args["ids"], r.GetId()) {
-					t.Errorf("the command archived the hidden child %s itself", r.GetId())
+				if r, ok := m.(commandtest.ArchiveThread); ok && strings.HasPrefix(r.ID, "k") && !strings.Contains(args["ids"], r.ID) {
+					t.Errorf("the command archived the hidden child %s itself", r.ID)
 				}
 			}
 		})

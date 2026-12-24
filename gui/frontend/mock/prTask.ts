@@ -100,7 +100,7 @@ export interface PrTaskDeps {
   /** Creates the head branch's worktree in project, tracking origin/<head>. */
   addWorktree(project: TaskProject, branch: string, head: string): TaskWorktree;
   thread(id: string): { id: string; name: string; linkedPullRequests: readonly TaskLink[] } | undefined;
-  /** ThreadService.LinkPullRequest with review: links ref ("owner/name#N") to thread id as a review of headSha. */
+  /** thread.pr.link with review: links ref ("owner/name#N") to thread id as a review of headSha. */
   linkReview(id: string, ref: string, headSha: string): void;
   /** A note in the thread's conversation (no turn). */
   addNote(id: string, text: string): void;
@@ -110,7 +110,7 @@ export interface PrTaskDeps {
   startThread(projectId: string, path: string, model: string, effort: string, prompt: string): { id: string; name: string; createdBy: string };
   /** thread.send's path, from thread by ("" for the user); the message item's ordinal. */
   send(id: string, text: string, by: string): number;
-  /** A forward's wake (SubscribeThreadRequest with before_send): the subscription made ("" when one existed), or why there is none. */
+  /** A forward's wake (SubscribeThreadParams with BeforeSend): the subscription made ("" when one existed), or why there is none. */
   forwardWake(subscriber: string, target: string, note: string): { made: string } | { refused: string };
   /** Unsubscribe by id. */
   dropWake(id: string): void;

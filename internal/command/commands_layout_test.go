@@ -389,8 +389,8 @@ func TestLayoutSpaces(t *testing.T) {
 	res := f.must(t, fromCLI, "space.remove", map[string]string{"space": "Main", "archive": "true"}, command.Confirmed(true))
 	var archived []string
 	for _, r := range f.thread.Requests() {
-		if a, ok := r.(*v1.ArchiveThreadRequest); ok {
-			archived = append(archived, a.GetId())
+		if a, ok := r.(commandtest.ArchiveThread); ok {
+			archived = append(archived, a.ID)
 		}
 	}
 	slices.Sort(archived)
@@ -627,7 +627,7 @@ func TestTabRenameThreadAndAutoName(t *testing.T) {
 	for _, r := range f.thread.Requests() {
 		kinds = append(kinds, fmt.Sprintf("%T", r))
 	}
-	if want := []string{"*codefoundryv1.RenameThreadRequest", "*codefoundryv1.RegenerateNameRequest"}; !slices.Equal(kinds, want) {
+	if want := []string{"commandtest.RenameThread", "commandtest.RegenerateName"}; !slices.Equal(kinds, want) {
 		t.Errorf("thread calls %v, want %v", kinds, want)
 	}
 	f.must(t, fromCLI, "tab.auto-name", map[string]string{"tab": "t-term"})

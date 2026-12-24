@@ -12,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -25,8 +26,8 @@ import (
 // the thread's item events; or once the thread's setup stopped, since no turn reads the
 // message until someone tries the setup again. A status at a request that was already
 // answered does not count (answeredRequest).
-func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error) {
-	id, until := req.Msg.GetId(), req.Msg.GetUntil()
+func (h *Thread) Wait(ctx context.Context, params command.WaitThreadParams) (*command.WaitThreadResult, error) {
+	id, until := params.ID, params.Until
 	if id == "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("a thread id is required"))
 	}
@@ -34,7 +35,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 		return res, nil
 	}
 	var expired <-chan time.Time
-	if d := req.Msg.GetTimeout().AsDuration(); d > 0 {
+	if d := params.Timeout; d > 0 {
 		t := time.NewTimer(d)
 		defer t.Stop()
 		expired = t.C
@@ -49,7 +50,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 	if !ok {
 		return h.waitGone(id, "not found")
 	}
-	after, reacted, err := h.reactedAfter(ctx, id, req.Msg.GetAfter())
+	after, reacted, err := h.reactedAfter(ctx, id, params.After)
 	if err != nil {
 		return nil, threadError(err)
 	}
@@ -58,7 +59,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 		itemsC = nil
 	}
 	var dropped, itemsDropped uint64
-	by, since := asker(ctx, req.Msg.GetByThreadId()), time.Now()
+	by, since := asker(ctx, params.ByThreadID), time.Now()
 	for {
 		p := threadToProto(cur)
 		if (reacted || cur.SetupStopped()) && threadWaitMet(until, cur) {
@@ -67,7 +68,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 				return nil, threadError(err)
 			}
 			if !answered {
-				return connect.NewResponse(&v1.WaitThreadResponse{Thread: p, LastMessage: h.lastSaid(ctx, cur)}), nil
+				return &command.WaitThreadResult{Thread: p, LastMessage: h.lastSaid(ctx, cur)}, nil
 			}
 			// Its new status follows within the debounce: wait for the update.
 		}
@@ -75,7 +76,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 		case <-ctx.Done():
 			return nil, threadError(ctx.Err())
 		case <-expired:
-			return connect.NewResponse(&v1.WaitThreadResponse{Thread: p, TimedOut: true}), nil
+			return &command.WaitThreadResult{Thread: p, TimedOut: true}, nil
 		case ev, open := <-itemsC:
 			if !open {
 				return nil, errDaemonStopping()
@@ -106,7 +107,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 				}
 				for _, t := range h.store.Snapshot().Threads {
 					if asked := askedOf(t, by, since); asked != nil {
-						return connect.NewResponse(&v1.WaitThreadResponse{Thread: threadToProto(cur), Asked: asked}), nil
+						return &command.WaitThreadResult{Thread: threadToProto(cur), Asked: asked}, nil
 					}
 				}
 				continue
@@ -117,7 +118,7 @@ func (h *Thread) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadReq
 					cur = e.Thread
 				}
 				if asked := askedOf(e.Thread, by, since); asked != nil {
-					return connect.NewResponse(&v1.WaitThreadResponse{Thread: threadToProto(cur), Asked: asked}), nil
+					return &command.WaitThreadResult{Thread: threadToProto(cur), Asked: asked}, nil
 				}
 			case thread.Removed:
 				if e.ID == id {
@@ -170,7 +171,7 @@ func (h *Thread) answeredRequest(ctx context.Context, t thread.Thread) (bool, er
 
 // waitGone is Wait's answer for a thread that is not in the store: the removed one
 // (removed set), or NOT_FOUND "thread <id> <what>" when the store does not remember it.
-func (h *Thread) waitGone(id, what string) (*connect.Response[v1.WaitThreadResponse], error) {
+func (h *Thread) waitGone(id, what string) (*command.WaitThreadResult, error) {
 	if res := h.removedResponse(id); res != nil {
 		return res, nil
 	}

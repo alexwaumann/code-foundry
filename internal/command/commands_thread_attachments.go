@@ -9,7 +9,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// AttachmentBackend is the slice of ThreadService that takes a message's files.
+// AttachmentBackend is, of internal/api's Thread, what takes a message's files.
 type AttachmentBackend interface {
 	StageAttachment(context.Context, *connect.Request[v1.StageAttachmentRequest]) (*connect.Response[v1.StageAttachmentResponse], error)
 }

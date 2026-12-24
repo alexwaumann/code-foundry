@@ -17,10 +17,10 @@ import (
 // (commands_view_open.go), and no intent goes to the windows. A model in a thread can show
 // the user something without taking over what the user looks at; --focus takes them there.
 
-// ThreadGetter reads one thread (ThreadService.Get). The item verbs check that the thread
+// ThreadGetter reads one thread (Thread.Get). The item verbs check that the thread
 // exists, and the surfaces that it has something to show.
 type ThreadGetter interface {
-	Get(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
+	Get(ctx context.Context, id string, withDetail bool) (*v1.Thread, error)
 }
 
 // cliThread is a CLI call that names a thread (--thread, --context-thread or
@@ -93,11 +93,11 @@ func itemThread(ctx context.Context, t ThreadGetter, id string) (*v1.Thread, err
 	if t == nil {
 		return &v1.Thread{Id: id}, nil
 	}
-	res, err := t.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
+	res, err := t.Get(ctx, id, false)
 	if err != nil {
 		return nil, err
 	}
-	if th := res.Msg.GetThread(); th != nil {
+	if th := res; th != nil {
 		return th, nil
 	}
 	return &v1.Thread{Id: id}, nil

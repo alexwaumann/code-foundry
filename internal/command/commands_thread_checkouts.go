@@ -4,20 +4,37 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"reflect"
 	"slices"
 	"strings"
 	"text/tabwriter"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
+// ThreadCheckoutsResult is what Thread.Checkouts gives.
+type ThreadCheckoutsResult struct {
+	Thread *v1.Thread
+	// One per project in the thread's set, in project id order.
+	Checkouts []*v1.ThreadCheckout
+	// The thread's workspace reference (Thread.WorkspaceID) and its name; empty without
+	// one (the name also when the workspace is gone).
+	WorkspaceID   string
+	WorkspaceName string
+	// Where the workspace's CLAUDE.md, AGENTS.md and .claude/skills are written and read:
+	// a rooted workspace's RootPath, else its managed dir (Workspace.ManagedDir).
+	WorkspaceDir string
+	// WorkspaceDir is a rooted workspace's root and it is not a folder now.
+	WorkspaceDirMissing bool
+	// Real files or folders in a rooted workspace's managed dir where a link to the
+	// root's goes: not what the workspace's threads follow (the root's are).
+	WorkspaceStrays []string
+}
+
 // CheckoutsBackend backs thread.checkouts.
 type CheckoutsBackend interface {
-	Checkouts(context.Context, *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error)
+	Checkouts(ctx context.Context, id, cwd string) (*ThreadCheckoutsResult, error)
 }
 
 // threadCheckouts is thread.checkouts: a thread's project set and where each member
@@ -44,11 +61,11 @@ func threadCheckouts(r *Registry, b CheckoutsBackend) Command {
 			}
 			if id == "" {
 				// Which thread holds cwd. What it has is shown from the read below.
-				res, err := b.Checkouts(ctx, connect.NewRequest(&v1.ThreadCheckoutsRequest{Cwd: a.Path("cwd")}))
+				res, err := b.Checkouts(ctx, "", a.Path("cwd"))
 				if err != nil {
 					return Result{}, err
 				}
-				id = res.Msg.GetThread().GetId()
+				id = res.Thread.GetId()
 			}
 			// One read, which the text shows and --json is.
 			list, err := readOnce[pageapi.ThreadCheckoutList](ctx, r, uctx, "thread.checkouts", a, map[string]any{"id": id})

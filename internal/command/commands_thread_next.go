@@ -4,9 +4,6 @@ import (
 	"context"
 	"slices"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
@@ -61,29 +58,28 @@ func (p putAwayNext) closeFirst(ctx context.Context, id string) {
 }
 
 // Archive implements ThreadBackend.
-func (p putAwayNext) Archive(ctx context.Context, req *connect.Request[v1.ArchiveThreadRequest]) (*connect.Response[v1.ArchiveThreadResponse], error) {
-	if req.Msg.GetArchived() {
-		p.closeFirst(ctx, req.Msg.GetId())
+func (p putAwayNext) Archive(ctx context.Context, id string, archived bool, byThreadID string) (*ArchiveThreadResult, error) {
+	if archived {
+		p.closeFirst(ctx, id)
 	}
-	return p.ThreadBackend.Archive(ctx, req)
+	return p.ThreadBackend.Archive(ctx, id, archived, byThreadID)
 }
 
 // Remove implements ThreadBackend.
-func (p putAwayNext) Remove(ctx context.Context, req *connect.Request[v1.RemoveThreadRequest]) (*connect.Response[v1.RemoveThreadResponse], error) {
-	p.closeFirst(ctx, req.Msg.GetId())
-	return p.ThreadBackend.Remove(ctx, req)
+func (p putAwayNext) Remove(ctx context.Context, id string) error {
+	p.closeFirst(ctx, id)
+	return p.ThreadBackend.Remove(ctx, id)
 }
 
 // Snooze implements ThreadBackend. A snooze that fails after its layout part wakes the thread
 // in the layout again: its tab goes back where it was, beside the next thread.
-func (p putAwayNext) Snooze(ctx context.Context, req *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error) {
-	m := req.Msg
-	id := m.GetId()
-	if (m.GetUntil() == nil && !m.GetSave() && m.GetEvent() == nil) || !p.open(id) {
-		return p.ThreadBackend.Snooze(ctx, req)
+func (p putAwayNext) Snooze(ctx context.Context, params SnoozeThreadParams) (*SnoozeThreadResult, error) {
+	id := params.ID
+	if (params.Until.IsZero() && !params.Save && params.Event == nil) || !p.open(id) {
+		return p.ThreadBackend.Snooze(ctx, params)
 	}
 	_, err := p.l.apply(ctx, &core.SnoozeThread{Thread: id, Next: p.next}, p.keep)
-	res, serr := p.ThreadBackend.Snooze(ctx, req)
+	res, serr := p.ThreadBackend.Snooze(ctx, params)
 	if serr != nil && err == nil {
 		_, _ = p.l.apply(context.WithoutCancel(ctx), &core.SetSnoozed{Thread: id}, p.keep)
 	}

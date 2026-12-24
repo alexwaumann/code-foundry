@@ -11,8 +11,6 @@ import (
 	"strings"
 
 	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // file.export saves a file a page made (an Export button's CSV) into its thread's checkout.
@@ -81,7 +79,7 @@ func RegisterFileExport(r *Registry, d FileExportDeps) error {
 	if d.Files == nil {
 		d.Files = noFileExports{}
 	}
-	return r.Register(Command{
+	return r.RegisterAll(needs(d.Thread, Command{
 		Name:  "file.export",
 		Title: "Export File",
 		Description: fmt.Sprintf("Save a file into a thread's checkout (its working directory): for a page's Export button, since a page cannot download. "+
@@ -131,7 +129,7 @@ func RegisterFileExport(r *Registry, d FileExportDeps) error {
 			return exportStamp(c.target)
 		},
 		Run: d.runExport,
-	})
+	})...)
 }
 
 func (d FileExportDeps) runExport(ctx context.Context, uctx Context, a Args) (Result, error) {
@@ -207,11 +205,11 @@ func (d FileExportDeps) exportPlace(ctx context.Context, a Args) (dir, rel strin
 	if id == "" {
 		return "", "", InvalidArg("thread", "needs a thread whose checkout to save in (--thread, or run it inside a thread)")
 	}
-	res, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
+	res, err := d.Thread.Get(ctx, id, false)
 	if err != nil {
 		return "", "", err
 	}
-	dir = res.Msg.GetThread().GetWorktreePath()
+	dir = res.GetWorktreePath()
 	if dir == "" {
 		// Its worktree is still being made, or its setup failed before it was.
 		return "", "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("thread %s has no checkout yet", id))

@@ -2055,7 +2055,7 @@ type CompareWorktreeRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	// The worktree, as GetWorktreeDetail takes it. A thread with several checkouts is
-	// several worktrees: one call each (ThreadService.Checkouts lists them).
+	// several worktrees: one call each (thread.checkouts lists them).
 	Path string      `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	Base *DiffSource `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
 	Head *DiffSource `protobuf:"bytes,4,opt,name=head,proto3" json:"head,omitempty"`

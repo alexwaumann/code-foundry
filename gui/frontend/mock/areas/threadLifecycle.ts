@@ -17,7 +17,6 @@ import {
   ListThreadsResponseSchema,
   RemovedThreadSchema,
   SnoozeEventsResponseSchema,
-  ThreadCheckoutsResponseSchema,
   ThreadSchema,
   ThreadState,
   ThreadStatus,
@@ -130,7 +129,7 @@ function msg(w: World, s: MockThread): Thread {
 
 // ---- thread.new (commands_thread_lifecycle.go) ------------------------------------------
 
-/** What Create was asked, as thread.new builds CreateThreadRequest. */
+/** What Create was asked, as thread.new builds CreateThreadParams. */
 interface CreateAsk {
   project: string;
   worktree: string;
@@ -150,9 +149,9 @@ interface CreateAsk {
   notifyRepeat: boolean;
   requestId: string;
   backgroundSetup: boolean;
-  /** CreateThreadRequest.permission_mode as sent (the RPC only): checked like the store's. */
+  /** CreateThreadParams.PermissionMode as sent: checked like the store's. */
   permissionMode?: number;
-  /** CreateThreadRequest.system_prompt_append (the RPC only): its size checked. */
+  /** CreateThreadParams.SystemPromptAppend: its size checked. */
   systemPromptAppend?: string;
   /** The rest of thread.new's args, as World.newThread reads them. */
   rest: Args;
@@ -284,7 +283,7 @@ function placedFacts(w: World, s: MockThread, before: { paths: Set<string>; bran
   };
 }
 
-/** CreateThreadResponse. */
+/** CreateThreadResult. */
 interface Created {
   s: MockThread;
   reused: boolean;
@@ -1082,7 +1081,7 @@ export const commands: AreaCommands = (w) => {
         // No id and no cwd: the active thread (the palette's, or a thread's own CLI).
         let id = trimSpace(a.id ?? "") || (a.cwd ? "" : (c?.activeThreadId ?? ""));
         // Which thread holds cwd; what it has is shown from the one read below.
-        if (!id) id = create(ThreadCheckoutsResponseSchema, B.checkouts(w, "", a.cwd ?? "")).thread?.id ?? "";
+        if (!id) id = B.checkouts(w, "", a.cwd ?? "").threadId;
         const list = (await readFor(w, "thread.checkouts", { id })) as ThreadCheckoutList;
         return result(formatCheckouts(id, list, a.cwd ?? ""), list);
       },
@@ -1220,126 +1219,6 @@ async function guard<T>(f: () => T | Promise<T>): Promise<T> {
 }
 
 export const threadService: AreaService<typeof ThreadService> = (w) => ({
-  create: (req) =>
-    guard(async () => {
-      const ask: CreateAsk = {
-        project: req.projectId,
-        worktree: req.worktreePath,
-        workspace: req.workspaceId,
-        projects: [...req.projectIds],
-        like: req.likeThreadId,
-        noProject: req.noProject,
-        newBranch: req.newBranch,
-        checkoutMode: req.checkoutMode,
-        createdBy: req.createdBy,
-        brief: req.brief,
-        labels: [...req.labels],
-        ...(req.budgetUsd !== 0 ? { budgetUsd: req.budgetUsd } : {}),
-        notify: req.notify || req.notifyGroup !== "",
-        notifyGroup: req.notifyGroup,
-        notifyRepeat: req.notifyRepeat,
-        requestId: req.requestId,
-        backgroundSetup: req.backgroundSetup,
-        permissionMode: req.permissionMode,
-        systemPromptAppend: req.systemPromptAppend,
-        rest: {
-          ...(["", "supervised", "accept-edits", "auto"][req.permissionMode] ? { permission: ["", "supervised", "accept-edits", "auto"][req.permissionMode] } : {}),
-          ...(req.model ? { model: req.model } : {}),
-          ...(req.effort ? { effort: req.effort } : {}),
-          ...(req.name ? { name: req.name } : {}),
-          ...(req.initialPrompt ? { prompt: req.initialPrompt } : {}),
-          ...(req.composerPrompt ? { "composer-prompt": req.composerPrompt } : {}),
-          ...(req.attachments.length > 0 ? { attachments: req.attachments.join("\n") } : {}),
-          ...(req.backgroundSetup ? { "background-setup": "true" } : {}),
-          ...(req.draftJson ? { "draft-json": req.draftJson } : {}),
-          ...(req.newWorktree?.baseFromOrigin !== undefined ? { "base-from-origin": req.newWorktree.baseFromOrigin ? "yes" : "no" } : {}),
-          focus: "false",
-        },
-      };
-      if (req.newWorktree || req.newBranch) ask.newWorktree = { base: req.newWorktree?.baseRef ?? "", branch: req.newWorktree?.branch ?? "" };
-      const r = await createThread(w, ask);
-      return {
-        thread: w.threadMsg(r.s),
-        reused: r.reused,
-        hints: r.hints,
-        madeWorktree: r.facts.madeWorktree,
-        madeBranch: r.facts.madeBranch,
-        existingWorktree: r.facts.existingWorktree,
-        sharedWith: r.facts.sharedWith,
-        worktreeModeDropped: r.facts.worktreeModeDropped,
-      };
-    }),
-  fork: (req) => guard(() => ({ thread: w.threadMsg(B.fork(w, req.id, req.name, req.at)) })),
   list: (req) => guard(() => (req.filter ? listResponse(w, req.filter, "") : { threads: [...w.threads.values()].map((s) => w.threadMsg(s)), retiredUsage: retiredUsage(w.retired) })),
-  get: (req) => guard(() => ({ thread: B.getThread(w, req.id, req.withDetail) })),
-  rename: (req) => guard(() => ({ thread: w.threadMsg(B.rename(w, req.id, req.name)) })),
-  regenerateName: (req) => guard(async () => ({ thread: w.threadMsg(await B.regenerateName(w, req.id)) })),
-  pin: (req) => guard(() => ({ thread: w.threadMsg(B.pin(w, req.id, req.pinned, req.byThreadId)) })),
-  archive: (req) =>
-    guard(() => {
-      const r = B.archive(w, req.id, req.archived, req.byThreadId);
-      return { thread: w.threadMsg(r.s), deferred: r.deferred };
-    }),
-  snooze: (req) =>
-    guard(() => {
-      if (req.save && req.until) throw new ConnectError("give until or save, not both", Code.InvalidArgument);
-      const ev = req.event;
-      const ask: B.SnoozeAsk = ev ? { event: { pullRequest: ev.pullRequest, condition: ev.condition, plugin: ev.plugin, args: { ...ev.args } } } : req.save ? { save: true } : req.until ? { until: timestampDate(req.until) } : {};
-      return { thread: w.threadMsg(B.snooze(w, req.id, ask, req.byThreadId)) };
-    }),
-  clearSnoozeEnded: (req) =>
-    guard(() => {
-      const r = B.clearSnoozeEnded(w, req.id);
-      return { thread: w.threadMsg(r.s), cleared: r.cleared };
-    }),
-  snoozeEvents: (req) => guard(() => B.snoozeEvents(w, req.id)),
-  markUnread: (req) => guard(() => ({ thread: w.threadMsg(B.markUnread(w, req.id)) })),
-  remove: (req) =>
-    guard(() => {
-      B.remove(w, req.id);
-      return {};
-    }),
-  runIn: (req) => guard(() => ({ thread: w.threadMsg(B.runIn(w, req.id, req.projectId, req.worktreePath)) })),
-  retrySetup: (req) => guard(() => ({ thread: w.threadMsg(B.retrySetup(w, req.id, "")) })),
-  cancelSetup: (req) =>
-    guard(() => {
-      const r = B.cancelSetup(w, req.id);
-      return { thread: w.threadMsg(r.s), keptWorktrees: r.kept };
-    }),
-  discardSetup: (req) =>
-    guard(() => {
-      const d = JSON.parse(B.discardSetup(w, req.id).json) as { draftJson?: string; error?: string; first?: { text: string; composerText?: string; attachments?: string[] }; queued?: { text: string; composerText?: string; attachments?: string[] }[]; keptWorktrees?: string[] };
-      return { draftJson: d.draftJson ?? "", error: d.error ?? "", ...(d.first ? { first: d.first } : {}), queued: d.queued ?? [], keptWorktrees: d.keptWorktrees ?? [] };
-    }),
-  addProject: (req) => guard(() => ({ thread: w.threadMsg(B.addProject(w, req.id, req.project)) })),
-  removeProject: (req) => guard(() => ({ thread: w.threadMsg(B.removeProject(w, req.id, req.project)) })),
-  setWorkspace: (req) => guard(() => ({ thread: w.threadMsg(B.setWorkspace(w, req.id, req.workspace)) })),
-  checkouts: (req) => guard(() => B.checkouts(w, req.id, req.cwd)),
   checkPlacement: (req) => guard(() => B.checkPlacement(w, req.projectIds, req.branch, req.checkoutMode)),
-  label: (req) => guard(() => ({ thread: w.threadMsg(B.label(w, req.id, req.add, req.remove, req.clear)) })),
-  reseed: (req) =>
-    guard(() => {
-      B.cleanSeed(req.systemPromptAppend, req.addDirs, req.prefix);
-      const r = B.reseed(w, req.id, req.prefix);
-      return { thread: r.t, stopped: r.stopped };
-    }),
-  restart: (req) =>
-    guard(() => {
-      const r = B.restart(w, req.id);
-      return { thread: w.threadMsg(r.s), restarted: r.restarted };
-    }),
-  pullRequestOwner: (req) => guard(() => ({ ownerThreadId: B.pullRequestOwner(w, req.id, req.repoSlugs, req.number) })),
-  stopShell: (req) => guard(() => ({ thread: w.threadMsg(B.stopShell(w, req.threadId, req.taskId)) })),
-  move: (req) =>
-    guard(async () => {
-      const r = await storeMove(w, {
-        id: req.id,
-        project: req.projectId,
-        workspace: req.workspaceId,
-        worktree: req.worktreePath,
-        checkoutMode: req.checkoutMode,
-        ...(req.newWorktree ? { newWorktree: { base: req.newWorktree.baseRef, branch: req.newWorktree.branch } } : {}),
-      });
-      return { thread: w.threadMsg(r.s), ...r.facts, hints: r.hints };
-    }),
 });

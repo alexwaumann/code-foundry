@@ -5,9 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -29,7 +27,7 @@ func TestWaitEndsWithTheSetup(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fake, c := newThreadServer(t)
+			fake, h, _ := newThreadServer(t)
 			fake.Put(running)
 			fake.PutItems("s1", thread.Item{ID: "u1", Ordinal: 1, Kind: thread.KindUserMessage, Text: "hi", Queued: true})
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -38,12 +36,12 @@ func TestWaitEndsWithTheSetup(t *testing.T) {
 				fake.Put(tt.then)
 			}
 			type answer struct {
-				res *connect.Response[v1.WaitThreadResponse]
+				res *command.WaitThreadResult
 				err error
 			}
 			done := make(chan answer, 1)
 			go func() {
-				res, err := c.Wait(ctx, connect.NewRequest(&v1.WaitThreadRequest{Id: "s1", After: "u1"}))
+				res, err := h.Wait(ctx, command.WaitThreadParams{ID: "s1", After: "u1"})
 				done <- answer{res, err}
 			}()
 			if !tt.early {
@@ -58,8 +56,8 @@ func TestWaitEndsWithTheSetup(t *testing.T) {
 			if a.err != nil {
 				t.Fatalf("the wait did not end: %v", a.err)
 			}
-			if got := a.res.Msg.GetThread().GetStatusReason(); got != tt.then.StatusReason || a.res.Msg.GetTimedOut() {
-				t.Errorf("answer = %+v, want status reason %q", a.res.Msg, tt.then.StatusReason)
+			if got := a.res.Thread.GetStatusReason(); got != tt.then.StatusReason || a.res.TimedOut {
+				t.Errorf("answer = %+v, want status reason %q", a.res, tt.then.StatusReason)
 			}
 		})
 	}

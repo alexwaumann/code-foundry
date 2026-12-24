@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
@@ -17,23 +18,23 @@ import (
 
 // snoozeUntilEvent is Snooze with an event. A thread asking it of itself needs no deferral:
 // a snooze cuts nothing off.
-func (h *Thread) snoozeUntilEvent(ctx context.Context, m *v1.SnoozeThreadRequest) (*connect.Response[v1.SnoozeThreadResponse], error) {
-	if m.GetUntil() != nil || m.GetSave() {
+func (h *Thread) snoozeUntilEvent(ctx context.Context, m command.SnoozeThreadParams) (*command.SnoozeThreadResult, error) {
+	if !m.Until.IsZero() || m.Save {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("give an event, until or save, not two"))
 	}
-	ev := m.GetEvent()
-	s, err := h.store.SnoozeUntilEvent(askedBy(ctx, m.GetByThreadId()), m.GetId(), thread.EventSnooze{
+	ev := m.Event
+	s, err := h.store.SnoozeUntilEvent(askedBy(ctx, m.ByThreadID), m.ID, thread.EventSnooze{
 		PullRequest: ev.GetPullRequest(), Condition: publicvalue.Stored(ev.GetCondition(), thread.SnoozeConditions), Plugin: ev.GetPlugin(), Args: maps.Clone(ev.GetArgs()),
 	})
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.SnoozeThreadResponse{Thread: threadToProto(s)}), nil
+	return &command.SnoozeThreadResult{Thread: threadToProto(s)}, nil
 }
 
 // SnoozeEvents lists what a thread can be snoozed until now.
-func (h *Thread) SnoozeEvents(ctx context.Context, req *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error) {
-	evs, err := h.store.SnoozeEvents(ctx, req.Msg.GetId())
+func (h *Thread) SnoozeEvents(ctx context.Context, id string) (*v1.SnoozeEventsResponse, error) {
+	evs, err := h.store.SnoozeEvents(ctx, id)
 	if err != nil {
 		return nil, threadError(err)
 	}
@@ -45,7 +46,7 @@ func (h *Thread) SnoozeEvents(ctx context.Context, req *connect.Request[v1.Snooz
 	for _, p := range evs.Plugins {
 		out.Plugins = append(out.Plugins, &v1.SnoozePluginEvent{Target: p.Target, Title: p.Title, PluginName: p.PluginName, Args: maps.Clone(p.Args)})
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
 // snoozeEventToProto maps Thread.SnoozeEvent; nil stays nil.

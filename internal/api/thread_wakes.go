@@ -5,11 +5,11 @@ import (
 	"slices"
 	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -93,14 +93,14 @@ func (f *wakeFeed) read() *v1.ThreadEvent {
 }
 
 // StopWaiting removes everything that would wake a thread.
-func (h *Thread) StopWaiting(ctx context.Context, req *connect.Request[v1.StopThreadWaitingRequest]) (*connect.Response[v1.StopThreadWaitingResponse], error) {
-	res, err := h.store.StopWaiting(ctx, req.Msg.GetThreadId())
+func (h *Thread) StopWaiting(ctx context.Context, threadID string) (*command.StopThreadWaitingResult, error) {
+	res, err := h.store.StopWaiting(ctx, threadID)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	out := &v1.StopThreadWaitingResponse{Thread: threadToProto(res.Thread), StoppedShells: backgroundShellsToProto(res.Shells)}
+	out := &command.StopThreadWaitingResult{Thread: threadToProto(res.Thread), StoppedShells: backgroundShellsToProto(res.Shells)}
 	for _, s := range res.Removed {
 		out.Removed = append(out.Removed, subscriptionToProto(s))
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }

@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -11,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 // thread.pr.link: the request (the active thread by default), the message for a new
@@ -28,9 +28,9 @@ func TestThreadPRLink(t *testing.T) {
 		wantCode connect.Code
 	}{
 		{name: "the active thread, by URL", ctx: command.Context{ActiveThreadID: "s-c"}, args: map[string]string{"pr": "https://github.com/o/r/pull/7"}, current: has,
-			wantReq: &v1.LinkThreadPullRequestRequest{Id: "s-c", PullRequest: "https://github.com/o/r/pull/7"}, wantMsg: "linked o/r#7 to thread fix (s-c)"},
+			wantReq: command.LinkThreadPullRequestParams{ID: "s-c", PullRequest: "https://github.com/o/r/pull/7"}, wantMsg: "linked o/r#7 to thread fix (s-c)"},
 		{name: "already linked: a quiet success", args: map[string]string{"id": "s-c", "pr": "O/R#5"}, current: has,
-			wantReq: &v1.LinkThreadPullRequestRequest{Id: "s-c", PullRequest: "O/R#5"}, wantMsg: "thread fix (s-c) already has o/r#5 linked"},
+			wantReq: command.LinkThreadPullRequestParams{ID: "s-c", PullRequest: "O/R#5"}, wantMsg: "thread fix (s-c) already has o/r#5 linked"},
 		{name: "not a pull request passes through", args: map[string]string{"id": "s-c", "pr": "https://github.com/o/r/issues/1"}, current: has,
 			wantCode: connect.CodeInvalidArgument},
 		{name: "no thread in the GUI", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"pr": "o/r#1"}, wantErr: command.ErrUnavailable},

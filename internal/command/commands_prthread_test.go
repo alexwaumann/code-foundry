@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -98,8 +97,8 @@ func TestPullRequestThreadCommands(t *testing.T) {
 		uctx    command.Context
 		setup   func(*prThreadFixture)
 		wantReq []any // gh, project and gitops requests, in call order
-		// wantThread checks the CreateThreadRequest (prompt by prefix and contents).
-		wantThread   *v1.CreateThreadRequest
+		// wantThread checks the CreateThreadParams (prompt by prefix and contents).
+		wantThread   command.CreateThreadParams
 		wantPrompt   string
 		wantInPrompt []string
 		wantMsg      string
@@ -110,14 +109,14 @@ func TestPullRequestThreadCommands(t *testing.T) {
 		{name: "explain in the main worktree with model and effort, not refreshed", cmd: "pr.explain",
 			args:       map[string]string{"repo": "o/r", "number": "7", "model": "claude-haiku-5-5[1m]", "effort": "medium"},
 			wantReq:    []any{detail(false), list},
-			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/src/r", Model: "claude-haiku-5-5[1m]", Effort: "medium"},
+			wantThread: command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/src/r", Model: "claude-haiku-5-5[1m]", Effort: "medium"},
 			wantPrompt: "Explain this pull request.\n\nThe pull request is #7, titled `Fix it`",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "ask in the active worktree of the clone, not refreshed", cmd: "pr.ask",
 			args:       map[string]string{"repo": "O/R", "number": "7", "question": "/why?"},
 			uctx:       command.Context{ActiveWorktreePath: "/wt/topic"},
 			wantReq:    []any{&v1.GetPullRequestDetailRequest{RepoSlug: "O/R", Number: 7}, list},
-			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/topic"},
+			wantThread: command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/wt/topic"},
 			wantPrompt: "Question about PR #7:\n/why?\n\nThe pull request is #7",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "ask needs a question", cmd: "pr.ask",
@@ -132,7 +131,7 @@ func TestPullRequestThreadCommands(t *testing.T) {
 		{name: "explain with an explicit worktree skips the project list", cmd: "pr.explain",
 			args:       map[string]string{"repo": "o/r", "number": "7", "worktree": "/some/where"},
 			wantReq:    []any{detail(false)},
-			wantThread: &v1.CreateThreadRequest{WorktreePath: "/some/where"},
+			wantThread: command.CreateThreadParams{WorktreePath: "/some/where"},
 			wantPrompt: "Explain this pull request.",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "explain: no clone registered", cmd: "pr.explain",
@@ -158,7 +157,7 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			args:       map[string]string{"repo": "o/r", "number": "7"},
 			setup:      addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it", Status: &v1.GitStatus{Upstream: "origin/fix/it", Behind: 2, Dirty: true}}),
 			wantReq:    []any{detail(true), list},
-			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix-it"},
+			wantThread: command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/wt/fix-it"},
 			wantPrompt: "Fix the actionable findings on PR #7",
 			wantInPrompt: []string{
 				"\nBefore changing anything, make sure the checkout is up to date with `origin/fix/it`",
@@ -169,7 +168,7 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			args:         map[string]string{"repo": "o/r", "number": "7", "worktree": "/wt/topic/"},
 			setup:        func(f *prThreadFixture) { f.project.Projects[0].Worktrees[1].Status = &v1.GitStatus{Dirty: true} },
 			wantReq:      []any{detail(true), list},
-			wantThread:   &v1.CreateThreadRequest{WorktreePath: "/wt/topic"},
+			wantThread:   command.CreateThreadParams{WorktreePath: "/wt/topic"},
 			wantPrompt:   "Fix the actionable findings on PR #7",
 			wantInPrompt: []string{"\nThe checkout has uncommitted changes; do not discard them.\n"},
 			wantMsg:      "Started thread s1 for PR #7"},
@@ -179,13 +178,13 @@ func TestPullRequestThreadCommands(t *testing.T) {
 				f.project.Err = connect.NewError(connect.CodeUnavailable, errors.New("daemon busy"))
 			},
 			wantReq:    []any{detail(true), list},
-			wantThread: &v1.CreateThreadRequest{WorktreePath: "/wt/topic"},
+			wantThread: command.CreateThreadParams{WorktreePath: "/wt/topic"},
 			wantPrompt: "Fix the actionable findings on PR #7",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "fix fetches the head branch from origin, then creates its worktree", cmd: "pr.fix.findings",
 			args:       map[string]string{"repo": "o/r", "number": "7"},
 			wantReq:    []any{detail(true), list, fetch, create},
-			wantThread: &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/fix/it"},
+			wantThread: command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/wt/fix/it"},
 			wantPrompt: "Fix the actionable findings on PR #7",
 			wantMsg:    "Started thread s1 for PR #7"},
 		{name: "fix: a failed fetch stops before creating a worktree", cmd: "pr.fix.findings",
@@ -218,7 +217,7 @@ func TestPullRequestThreadCommands(t *testing.T) {
 				}
 			},
 			wantReq:      []any{detail(true), list, fetch, create, list},
-			wantThread:   &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/other-run"},
+			wantThread:   command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/wt/other-run"},
 			wantPrompt:   "Fix the actionable findings on PR #7",
 			wantInPrompt: []string{"\nThe checkout is 1 commit behind its upstream.\n"},
 			wantMsg:      "Started thread s1 for PR #7"},
@@ -236,7 +235,7 @@ func TestPullRequestThreadCommands(t *testing.T) {
 				addWorktree(&v1.Worktree{Path: "/wt/pr-7", Branch: "pr-7", Head: "c0ffee"})(f)
 			},
 			wantReq:      []any{detail(true), list},
-			wantThread:   &v1.CreateThreadRequest{ProjectId: "r1", WorktreePath: "/wt/pr-7"},
+			wantThread:   command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/wt/pr-7"},
 			wantPrompt:   "Fix the actionable findings on PR #7",
 			wantInPrompt: []string{"on the contributor's fork (for example with `gh pr checkout 7`)"},
 			wantMsg:      "Started thread s1 for PR #7"},
@@ -293,17 +292,17 @@ func TestPullRequestThreadCommands(t *testing.T) {
 			if len(sessReqs) != 1 {
 				t.Fatalf("thread requests = %v", sessReqs)
 			}
-			got := proto.CloneOf(sessReqs[0].(*v1.CreateThreadRequest))
-			if !strings.HasPrefix(got.GetInitialPrompt(), tt.wantPrompt) {
-				t.Errorf("prompt = %q, want prefix %q", got.GetInitialPrompt(), tt.wantPrompt)
+			got := sessReqs[0].(command.CreateThreadParams)
+			if !strings.HasPrefix(got.InitialPrompt, tt.wantPrompt) {
+				t.Errorf("prompt = %q, want prefix %q", got.InitialPrompt, tt.wantPrompt)
 			}
 			for _, want := range tt.wantInPrompt {
-				if !strings.Contains(got.GetInitialPrompt(), want) {
-					t.Errorf("prompt = %q, want it to contain %q", got.GetInitialPrompt(), want)
+				if !strings.Contains(got.InitialPrompt, want) {
+					t.Errorf("prompt = %q, want it to contain %q", got.InitialPrompt, want)
 				}
 			}
 			got.InitialPrompt = ""
-			if !proto.Equal(got, tt.wantThread) {
+			if !commandtest.Equal(got, tt.wantThread) {
 				t.Errorf("create = %v, want %v", got, tt.wantThread)
 			}
 			if res.Message != tt.wantMsg {
@@ -356,8 +355,8 @@ func TestPullRequestThreadsMarkDefaultedModel(t *testing.T) {
 				if len(reqs) != 1 {
 					t.Fatalf("thread requests = %v", reqs)
 				}
-				r, ok := reqs[0].(*v1.CreateThreadRequest)
-				if !ok || r.GetModel() == "" || r.GetEffort() == "" || r.GetModelDefaulted() != tt.modelDef || r.GetEffortDefaulted() != tt.effortDef {
+				r, ok := reqs[0].(command.CreateThreadParams)
+				if !ok || r.Model == "" || r.Effort == "" || r.ModelDefaulted != tt.modelDef || r.EffortDefaulted != tt.effortDef {
 					t.Errorf("request = %v, want model defaulted %v, effort defaulted %v", reqs[0], tt.modelDef, tt.effortDef)
 				}
 			})
@@ -376,7 +375,7 @@ func TestPRAskThreadStandsWhenAReadFails(t *testing.T) {
 	}
 	created := 0
 	for _, req := range f.thread.Requests() {
-		if _, ok := req.(*v1.CreateThreadRequest); ok {
+		if _, ok := req.(command.CreateThreadParams); ok {
 			created++
 		}
 	}

@@ -211,11 +211,10 @@ func resetPlace(ctx context.Context, threads ThreadBackend, old *v1.Terminal) (s
 		}
 		return home, labels, nil
 	case labels[termlabel.Thread] != "" && threads != nil:
-		res, err := threads.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: labels[termlabel.Thread]}))
+		th, err := threads.Get(ctx, labels[termlabel.Thread], false)
 		if err != nil {
 			return "", nil, err
 		}
-		th := res.Msg.GetThread()
 		if th.GetWorktreePath() == "" {
 			return "", nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("thread %s has no checkout yet", th.GetId()))
 		}

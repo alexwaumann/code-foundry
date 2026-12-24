@@ -18,14 +18,14 @@ import (
 func TestThreadReportStale(t *testing.T) {
 	t0 := time.Date(2026, 10, 19, 12, 0, 0, 0, time.UTC)
 	for _, detail := range []bool{true, false} {
-		fake, c := newThreadServer(t)
+		fake, h, c := newThreadServer(t)
 		fake.Put(thread.Thread{ID: "s-1", State: thread.StateConnected, Status: thread.StatusBusy, TurnStartedAt: t0.Add(time.Minute),
 			Report: thread.Report{Status: thread.ReportDone, Summary: "ok", At: t0}})
-		res, err := c.Get(context.Background(), connect.NewRequest(&v1.GetThreadRequest{Id: "s-1", WithDetail: detail}))
+		res, err := h.Get(context.Background(), "s-1", detail)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if p := res.Msg.GetThread(); !p.GetReportStale() || !p.GetTurnStartedAt().AsTime().Equal(t0.Add(time.Minute)) {
+		if p := res; !p.GetReportStale() || !p.GetTurnStartedAt().AsTime().Equal(t0.Add(time.Minute)) {
 			t.Errorf("with_detail %v: report_stale %v, turn_started_at %v; want true at %v", detail, p.GetReportStale(), p.GetTurnStartedAt(), t0.Add(time.Minute))
 		}
 		list, err := c.List(context.Background(), connect.NewRequest(&v1.ListThreadsRequest{}))
@@ -65,14 +65,14 @@ func TestThreadGetDetailPending(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			fake, c := newThreadServer(t)
+			fake, h, _ := newThreadServer(t)
 			fake.Put(thread.Thread{ID: "s-1", State: thread.StateConnected, Status: tt.status, StatusReason: tt.reason})
 			fake.PutItems("s-1", tt.items...)
-			res, err := c.Get(context.Background(), connect.NewRequest(&v1.GetThreadRequest{Id: "s-1", WithDetail: tt.detail}))
+			res, err := h.Get(context.Background(), "s-1", tt.detail)
 			if err != nil {
 				t.Fatal(err)
 			}
-			p := res.Msg.GetThread().GetPending()
+			p := res.GetPending()
 			if tt.want == "" {
 				if p != nil {
 					t.Errorf("pending = %v, want none", p)

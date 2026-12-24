@@ -12,26 +12,28 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 )
 
-func newThreadServer(t *testing.T) (*threadtest.Fake, codefoundryv1connect.ThreadServiceClient) {
+func newThreadServer(t *testing.T) (*threadtest.Fake, *Thread, codefoundryv1connect.ThreadServiceClient) {
 	t.Helper()
 	b := bus.New()
 	fake := threadtest.New(b)
-	route := NewThread(fake, b).Route()
+	h := NewThread(fake, b)
+	route := h.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return fake, codefoundryv1connect.NewThreadServiceClient(srv.Client(), srv.URL)
+	return fake, h, codefoundryv1connect.NewThreadServiceClient(srv.Client(), srv.URL)
 }
 
 func TestThreadWatchSendRespond(t *testing.T) {
-	fake, c := newThreadServer(t)
+	fake, h, c := newThreadServer(t)
 	fake.Put(thread.Thread{ID: "s1", State: thread.StateConnected})
 	fake.Put(thread.Thread{ID: "d1", State: thread.StateDisconnected})
 	fake.PutItems("s1",
@@ -83,26 +85,26 @@ func TestThreadWatchSendRespond(t *testing.T) {
 		t.Errorf("watchers = %d", fake.Watchers("s1"))
 	}
 
-	res, err := c.Send(ctx, connect.NewRequest(&v1.SendThreadMessageRequest{ThreadId: "s1", Text: "more", Attachments: []string{"/att/2.png"},
-		ComposerText: "![a.png](cf-attachment://0) more"}))
+	res, err := h.Send(ctx, command.SendThreadMessageParams{ThreadID: "s1", Text: "more", Attachments: []string{"/att/2.png"},
+		ComposerText: "![a.png](cf-attachment://0) more"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if um := res.Msg.GetItem().GetUserMessage(); um.GetText() != "more" || um.GetComposerText() != "![a.png](cf-attachment://0) more" {
-		t.Errorf("sent item %v", res.Msg.GetItem())
+	if um := res.GetUserMessage(); um.GetText() != "more" || um.GetComposerText() != "![a.png](cf-attachment://0) more" {
+		t.Errorf("sent item %v", res)
 	}
-	if ev := next().GetAppended(); ev.GetItem().GetId() != res.Msg.GetItem().GetId() || ev.GetSeq() != 4 {
+	if ev := next().GetAppended(); ev.GetItem().GetId() != res.GetId() || ev.GetSeq() != 4 {
 		t.Errorf("appended %v", ev)
 	}
 
-	if _, err := c.Respond(ctx, connect.NewRequest(&v1.RespondThreadRequest{ThreadId: "s1", RequestId: "r1"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := h.Respond(ctx, command.RespondThreadParams{ThreadID: "s1", RequestID: "r1"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("respond without a decision: %v", err)
 	}
-	rr, err := c.Respond(ctx, connect.NewRequest(&v1.RespondThreadRequest{ThreadId: "s1", RequestId: "r1", Decision: v1.ThreadDecision_THREAD_DECISION_ALLOW_FOR_SESSION}))
+	rr, err := h.Respond(ctx, command.RespondThreadParams{ThreadID: "s1", RequestID: "r1", Decision: v1.ThreadDecision_THREAD_DECISION_ALLOW_FOR_SESSION})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p := rr.Msg.GetItem().GetPermission(); p.GetState() != v1.ThreadRequestState_THREAD_REQUEST_STATE_ALLOWED || p.GetDecision() != "allow_session" {
+	if p := rr.GetPermission(); p.GetState() != v1.ThreadRequestState_THREAD_REQUEST_STATE_ALLOWED || p.GetDecision() != "allow_session" {
 		t.Errorf("resolved %v", p)
 	}
 	if ev := next().GetUpdated(); ev.GetItem().GetId() != "perm-r1" {
@@ -111,31 +113,31 @@ func TestThreadWatchSendRespond(t *testing.T) {
 	if ev := next().GetPending(); ev == nil || len(ev.GetPending()) != 0 {
 		t.Errorf("pending %v", ev)
 	}
-	if _, err := c.Respond(ctx, connect.NewRequest(&v1.RespondThreadRequest{ThreadId: "s1", RequestId: "r1", Decision: v1.ThreadDecision_THREAD_DECISION_DENY})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := h.Respond(ctx, command.RespondThreadParams{ThreadID: "s1", RequestID: "r1", Decision: v1.ThreadDecision_THREAD_DECISION_DENY}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("respond twice: %v", err)
 	}
-	if _, err := c.Interrupt(ctx, connect.NewRequest(&v1.InterruptThreadRequest{ThreadId: "s1"})); err != nil {
+	if err := h.Interrupt(ctx, "s1", ""); err != nil {
 		t.Fatal(err)
 	}
-	ms, err := c.SetModel(ctx, connect.NewRequest(&v1.SetThreadModelRequest{ThreadId: "s1", Model: "sonnet"}))
-	if err != nil || ms.Msg.GetThread().GetModel() != "sonnet" {
+	ms, err := h.SetModel(ctx, "s1", "sonnet")
+	if err != nil || ms.GetModel() != "sonnet" {
 		t.Fatalf("set model %v %v", ms, err)
 	}
-	if _, err := c.SetPermissionMode(ctx, connect.NewRequest(&v1.SetThreadPermissionModeRequest{ThreadId: "s1"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := h.SetPermissionMode(ctx, "s1", 0); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("set default mode: %v", err)
 	}
-	if _, err := c.SetPermissionMode(ctx, connect.NewRequest(&v1.SetThreadPermissionModeRequest{ThreadId: "s1", PermissionMode: v1.PermissionMode_PERMISSION_MODE_ACCEPT_EDITS})); err != nil {
+	if _, err := h.SetPermissionMode(ctx, "s1", v1.PermissionMode_PERMISSION_MODE_ACCEPT_EDITS); err != nil {
 		t.Fatal(err)
 	}
-	es, err := c.SetEffort(ctx, connect.NewRequest(&v1.SetThreadEffortRequest{ThreadId: "s1", Effort: "xhigh"}))
-	if err != nil || es.Msg.GetThread().GetEffort() != "xhigh" {
+	es, err := h.SetEffort(ctx, "s1", "xhigh")
+	if err != nil || es.GetEffort() != "xhigh" {
 		t.Fatalf("set effort %v %v", es, err)
 	}
-	if _, err := c.SetEffort(ctx, connect.NewRequest(&v1.SetThreadEffortRequest{ThreadId: "s1", Effort: "huge"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := h.SetEffort(ctx, "s1", "huge"); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("bad effort: %v", err)
 	}
 	// A message starts a stopped thread.
-	if res, err := c.Send(ctx, connect.NewRequest(&v1.SendThreadMessageRequest{ThreadId: "d1", Text: "x"})); err != nil || res.Msg.GetItem().GetUserMessage().GetText() != "x" {
+	if res, err := h.Send(ctx, command.SendThreadMessageParams{ThreadID: "d1", Text: "x"}); err != nil || res.GetUserMessage().GetText() != "x" {
 		t.Errorf("send to a stopped thread: %v, %v", res, err)
 	}
 	if s, _ := fake.Get(ctx, "d1"); s.State != thread.StateConnected {

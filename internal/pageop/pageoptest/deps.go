@@ -37,7 +37,7 @@ func Deps() pageop.Deps {
 	return pageop.Deps{
 		Bus: b, Git: projecttest.NewGitStatuses(b),
 		Files: &fsx.Reader{Refused: none, Sweep: func() func(string) bool { return none }}, Links: &preview.PageLinks{},
-		Gh: noGitHub{}, PullRequests: noPullRequests{}, Thread: codefoundryv1connect.UnimplementedThreadServiceHandler{},
+		Gh: noGitHub{}, PullRequests: noPullRequests{}, Thread: noThreads{},
 		Threads: pageop.NewThreads(threadtest.New(b), pageop.ThreadMessages{}),
 		Project: noProjects{}, Workspace: noWorkspaces{},
 		ReadWorkspaceFolders: func(context.Context, string) error { return nil },
@@ -74,6 +74,30 @@ func (noProjects) Get(context.Context, string) (*v1.Project, error) {
 
 func (noProjects) List(context.Context) ([]*v1.Project, error) {
 	return nil, errors.New("no projects")
+}
+
+type noThreads struct {
+	codefoundryv1connect.UnimplementedThreadServiceHandler
+}
+
+func (noThreads) Get(context.Context, string, bool) (*v1.Thread, error) {
+	return nil, errors.New("no thread")
+}
+
+func (noThreads) Checkouts(context.Context, string, string) (*command.ThreadCheckoutsResult, error) {
+	return nil, errors.New("no thread")
+}
+
+func (noThreads) SlashCommands(context.Context, string) ([]*v1.SlashCommand, error) {
+	return nil, errors.New("no thread")
+}
+
+func (noThreads) ListSubscriptions(context.Context, string) ([]*v1.ThreadSubscription, error) {
+	return nil, errors.New("no threads")
+}
+
+func (noThreads) SnoozeEvents(context.Context, string) (*v1.SnoozeEventsResponse, error) {
+	return nil, errors.New("no thread")
 }
 
 type noWorkspaces struct{}

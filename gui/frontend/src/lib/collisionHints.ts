@@ -1,7 +1,7 @@
 /**
  * Collision hints: before a thread starts, the members it would share with another running thread
  * (lib/thread isRunningThread). Hints, never blockers; the daemon says the same after the Create
- * (CreateThreadResponse.hints), over every thread that is not archived. Pure, over the threads and
+ * (thread.new's warnings), over every thread that is not archived. Pure, over the threads and
  * projects the GUI knows. The composer shows them as one banner (collisionBanner) and a line per
  * project (collisionTip).
  *

@@ -96,7 +96,7 @@ const ReasonWakeLimit = "wake limit"
 // "budget reached", "wake limit"). A waiting thread (idle "waiting on N child threads",
 // "waiting on 1 shell": its child threads or its own background work will wake it,
 // waiting.go) is idle, not attention. The
-// ThreadService.Wait conditions are the same. A thread being removed (Thread.Removing)
+// Thread.Wait conditions are the same. A thread being removed (Thread.Removing)
 // meets none: its closing snapshot is not a thread that settled.
 func Meets(c Condition, t Thread) bool {
 	if t.Removing {

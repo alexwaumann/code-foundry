@@ -1,18 +1,16 @@
 /**
  * Messages, requests and a thread's settings: thread.send, .compact, .interrupt, .respond,
- * .message.cancel and .resend, .set-model, .set-mode and .set-effort, and their RPCs
+ * .message.cancel and .resend, .set-model, .set-mode and .set-effort
  * (internal/command/commands_thread.go, commands_thread_compact.go,
  * commands_thread_message.go; internal/api/thread.go, thread_cancel.go).
  */
 import { randomBytes } from "node:crypto";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { create } from "@bufbuild/protobuf";
-import { PermissionMode, RemovedThreadSchema, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { RemovedThreadSchema, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import {
   ReplyMark,
-  ThreadDecision,
   ThreadRelation,
-  type SendThreadMessageRequest,
 } from "../../../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionCondition, ThreadSubscriptionTarget } from "../../../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { verb, type CommandEntry } from "../../command";
@@ -80,13 +78,13 @@ export function sentText(to: string, toName: string, rel: ThreadRelation, wanted
 }
 
 /**
- * ThreadService.Send: the store's Send (MockThreadLogs.send), then afterSend for a message
+ * thread.send: the store's Send (MockThreadLogs.send), then afterSend for a message
  * from another thread: the sender's --notify renewed (renotify) unless it wants no reply
  * and answers nothing; the receiver's open questions to the sender answered (their
  * reply-waits go); the sender's note (not for a message to its own worker); and, for a
  * wanted reply it is not told to skip, a reply-wait on the receiver, armed with the message.
  */
-export function sendMessage(world: World, req: Pick<SendThreadMessageRequest, "threadId" | "text" | "attachments" | "composerText" | "byThreadId" | "noNotify" | "reply">): ItemInit {
+export function sendMessage(world: World, req: { threadId: string; text: string; attachments: string[]; composerText: string; byThreadId: string; noNotify: boolean; reply: ReplyMark }): ItemInit {
   const id = req.threadId;
   const reply = req.reply === ReplyMark.WANTED ? "wanted" : req.reply === ReplyMark.NONE ? "none" : "";
   const by = trimSpace(req.byThreadId);
@@ -122,32 +120,6 @@ function modelLabel(value: string): string {
 function notRunning(world: World, id: string): boolean {
   const st = world.thread(id).state;
   return st === ThreadState.DISCONNECTED || st === ThreadState.CLOSING;
-}
-
-/** respondDecision: the RPC's decision as the store's words; the RPC refuses UNSPECIFIED. */
-function decisionWord(d: ThreadDecision): "allow" | "allow-session" | "deny" {
-  switch (d) {
-    case ThreadDecision.ALLOW:
-      return "allow";
-    case ThreadDecision.ALLOW_FOR_SESSION:
-      return "allow-session";
-    case ThreadDecision.DENY:
-      return "deny";
-  }
-  throw new ConnectError("a decision is required: allow, allow for session, or deny", Code.InvalidArgument);
-}
-
-/** The RPC's permission mode as thread.new's word; the store refuses any other. */
-function permissionWord(mode: PermissionMode): string {
-  switch (mode) {
-    case PermissionMode.SUPERVISED:
-      return "supervised";
-    case PermissionMode.ACCEPT_EDITS:
-      return "accept-edits";
-    case PermissionMode.AUTO:
-      return "auto";
-  }
-  throw new CommandError("invalid", `invalid argument: permission mode ${String(mode)} (want supervised, accept edits or auto)`);
 }
 
 /** messageItemID: ref's item id, or the item whose ordinal #N (or N) names. */
@@ -401,8 +373,7 @@ export function formatGoDuration(ms: number): string {
  * setLive (conversation.go): a starting process gets the setting once it answered the
  * handshake; a thread still being set up is refused at once (apply's refusal).
  */
-async function liveSetting(world: World, id: string, apply: () => void, check?: () => void): Promise<void> {
-  check?.(); // the store checks the value before it looks the thread up
+async function liveSetting(world: World, id: string, apply: () => void): Promise<void> {
   const s = world.thread(id);
   if (s.state === ThreadState.STARTING && s.setup?.phase !== ThreadSetupPhase.RUNNING) await world.untilStarted(id);
   apply();
@@ -414,51 +385,3 @@ async function interruptStarted(world: World, id: string): Promise<void> {
   if (s.setup?.phase === ThreadSetupPhase.RUNNING) return;
   await world.untilStarted(id);
 }
-
-/** The ThreadService RPCs of messages, requests and settings. */
-export function messageRpcs(world: World) {
-  const logs = world.logs;
-  return {
-    send: (req: SendThreadMessageRequest) => ({ item: sendMessage(world, req) }),
-    compact: (req: { threadId: string }) => ({ item: logs.compact(req.threadId) }),
-    interrupt: async (req: { threadId: string; byThreadId: string }) => {
-      await interruptStarted(world, req.threadId);
-      logs.interrupt(req.threadId, req.byThreadId);
-      return {};
-    },
-    respond: (req: { threadId: string; requestId: string; decision: ThreadDecision; answers: Record<string, string>; message: string; interrupt: boolean }) => {
-      const decision = decisionWord(req.decision);
-      return { item: logs.respond(req.threadId, req.requestId, decision, req.answers, req.message, req.interrupt) };
-    },
-    cancelMessage: (req: { threadId: string; itemId: string }) => ({ item: logs.cancelMessage(req.threadId, req.itemId) }),
-    resendMessage: (req: { threadId: string; itemId: string }) => {
-      const r = logs.resendMessage(req.threadId, req.itemId);
-      return { item: r.item, goneAttachments: r.gone };
-    },
-    setModel: async (req: { threadId: string; model: string }) => {
-      await liveSetting(
-        world,
-        req.threadId,
-        () => {
-          logs.setModel(req.threadId, req.model);
-        },
-        () => {
-          logs.checkModel(req.model);
-        },
-      );
-      return { thread: threadOf(world, req.threadId) };
-    },
-    setPermissionMode: async (req: { threadId: string; permissionMode: PermissionMode }) => {
-      const word = permissionWord(req.permissionMode);
-      await liveSetting(world, req.threadId, () => {
-        logs.setPermission(req.threadId, word);
-      });
-      return { thread: threadOf(world, req.threadId) };
-    },
-    setEffort: (req: { threadId: string; effort: string }) => {
-      logs.setEffort(req.threadId, req.effort);
-      return { thread: threadOf(world, req.threadId) };
-    },
-  };
-}
-

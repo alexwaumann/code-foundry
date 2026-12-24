@@ -5,24 +5,19 @@ import (
 	"fmt"
 	"log/slog"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
 // Theme cards: theme.save run from a thread puts a card in that thread's conversation
-// (ThreadService.ShowTheme) and, when the save changed what a slot shows, a toast in
+// (Thread.ShowTheme) and, when the save changed what a slot shows, a toast in
 // every window with Undo and Edit. The thread is how most users edit a theme: the model
 // saves, the app switches, the next message adjusts it.
 
-// ThemeCardShower appends a theme item to a thread (ThreadService.ShowTheme).
+// ThemeCardShower appends a theme item to a thread (Thread.ShowTheme).
 type ThemeCardShower interface {
-	ShowTheme(context.Context, *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error)
+	ShowTheme(ctx context.Context, threadID string, theme *v1.ThemeItem) (*v1.ThreadItem, error)
 }
-
-var _ ThemeCardShower = codefoundryv1connect.ThreadServiceHandler(nil)
 
 // Toast links (UiIntent.Notify.link, the GUI's stores/notifyLinks.ts).
 const (
@@ -44,9 +39,9 @@ func showThemeCard(ctx context.Context, d ThemeDeps, by string, f theme.File, ap
 		undo = themeUndo{}
 	}
 	if d.Cards != nil {
-		_, err := d.Cards.ShowTheme(ctx, connect.NewRequest(&v1.ShowThreadThemeRequest{ThreadId: by, Theme: &v1.ThemeItem{
+		_, err := d.Cards.ShowTheme(ctx, by, &v1.ThemeItem{
 			Theme: theme.ToProto(f, ""), Applied: applied, Previous: undo.id, PreviousVersion: undo.version, PreviousGone: undo.gone,
-		}}))
+		})
 		if err != nil {
 			slog.Warn("theme: card not shown", "thread", by, "theme", f.ID, "err", err)
 			warnings = append(warnings, fmt.Sprintf("the theme is saved, but its card was not added to thread %s: %v", by, err))

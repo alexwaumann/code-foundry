@@ -16,13 +16,11 @@
  */
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { ThreadKind, ThreadState, ThreadWaitCondition, type BackgroundShellSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { ReplyMark, StopThreadWaitingResponseSchema } from "../../../src/gen/codefoundry/v1/thread_pb";
+import { ThreadKind, ThreadState, ThreadWaitCondition, BackgroundShellSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { ReplyMark } from "../../../src/gen/codefoundry/v1/thread_pb";
 import {
   ThreadSubscriptionCondition,
   ThreadSubscriptionTarget,
-  type SubscribeThreadRequest,
-  type UnsubscribeThreadRequest,
 } from "../../../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import type { GhEvent_PullRequestChangedSchema } from "../../../src/gen/codefoundry/v1/gh_pb";
 import { type MessageInitShape } from "@bufbuild/protobuf";
@@ -1043,7 +1041,7 @@ function arm(world: World, row: WakeInit, ordinal: number, note: string): Result
 }
 
 /**
- * ThreadService.Subscribe (Manager.Subscribe): exactly one target; the subscriber must be a
+ * Manager.Subscribe: exactly one target; the subscriber must be a
  * thread that is not archived; a thread target not itself, there and not archived, and not
  * subscribed to the subscriber already (a loop); a pull request one GitHub knows that can
  * still meet the condition; a plugin source the plugin declares, its args checked and
@@ -1054,15 +1052,29 @@ function arm(world: World, row: WakeInit, ordinal: number, note: string): Result
  */
 export function subscribe(
   world: World,
-  req: Pick<SubscribeThreadRequest, "subscriberThreadId" | "targetThreadId" | "targetRunId" | "targetPullRequest" | "targetPlugin" | "targetAt" | "targetEvery" | "args" | "condition" | "repeat" | "note"> &
-    Partial<Pick<SubscribeThreadRequest, "beforeSend" | "afterOrdinal">>,
+  req: {
+    subscriberThreadId: string;
+    targetThreadId: string;
+    targetRunId: string;
+    targetPullRequest: string;
+    targetPlugin: string;
+    /** When a one-shot timer fires, and how often a repeating one does, in milliseconds. */
+    targetAt?: number;
+    targetEvery?: number;
+    args: Record<string, string>;
+    condition: ThreadSubscriptionCondition;
+    repeat: boolean;
+    note: string;
+    beforeSend?: boolean;
+    afterOrdinal?: bigint;
+  },
   own: { group?: string; endsOnFinish?: boolean; beforeSend?: boolean; replyWait?: string } = {},
 ): Result {
   const st = live(world);
   // subscribeTarget: the target's kind and id and the condition with its default.
   const [thread, run, pr, plugin] = [trimSpace(req.targetThreadId), trimSpace(req.targetRunId), trimSpace(req.targetPullRequest), trimSpace(req.targetPlugin)];
-  const atMs = req.targetAt ? Number(req.targetAt.seconds) * 1000 + Math.floor(req.targetAt.nanos / 1e6) : 0;
-  const everyMs = req.targetEvery ? Number(req.targetEvery.seconds) * 1000 + Math.trunc(req.targetEvery.nanos / 1e6) : 0;
+  const atMs = req.targetAt ?? 0;
+  const everyMs = req.targetEvery ?? 0;
   const timer = req.targetAt !== undefined || everyMs !== 0;
   const beforeSend = own.beforeSend || (req.beforeSend ?? false);
   const afterOrdinal = Number(req.afterOrdinal ?? 0n);
@@ -1386,8 +1398,8 @@ function replyWaitFired(world: World, row: WakeInit): void {
   closeAsks(world, row.subscriberThreadId ?? "", row.targetId ?? "", "turn ended");
 }
 
-/** ThreadService.Unsubscribe (Manager.Unsubscribe): by id (a held wake's too), or every subscription of a subscriber to a target. */
-export function unsubscribe(world: World, req: Pick<UnsubscribeThreadRequest, "subscriptionId" | "subscriberThreadId" | "targetThreadId" | "targetRunId" | "targetPullRequest" | "targetPlugin" | "targetTimer">): WakeInit[] {
+/** thread.unsubscribe (Manager.Unsubscribe): by id (a held wake's too), or every subscription of a subscriber to a target. */
+export function unsubscribe(world: World, req: { subscriptionId: string; subscriberThreadId: string; targetThreadId: string; targetRunId: string; targetPullRequest: string; targetPlugin: string; targetTimer: boolean }): WakeInit[] {
   const id = trimSpace(req.subscriptionId);
   if (id !== "") {
     const row = allSubscriptions(world).find((s) => s.id === id);
@@ -1439,7 +1451,7 @@ export function unsubscribe(world: World, req: Pick<UnsubscribeThreadRequest, "s
 }
 
 /**
- * ThreadService.ListSubscriptions: one thread's (NotFound for an unknown one), or every
+ * thread.subscriptions: one thread's (NotFound for an unknown one), or every
  * thread's, with the held wakes whose subscription is gone; each target described as it is now.
  */
 export function listSubscriptions(world: World, subscriber: string): WakeInit[] {
@@ -1497,7 +1509,7 @@ const shellIds = (shells: readonly ShellInit[]) =>
     .sort(byGo)
     .join(",");
 
-/** ThreadService.StopWaiting (stop_waiting.go): its wakes go, its shells stop; the resident thread refuses. */
+/** Manager.StopWaiting (stop_waiting.go): its wakes go, its shells stop; the resident thread refuses. */
 export function stopWaiting(world: World, id: string) {
   const s = world.thread(id);
   const t = world.threadMsg(s);
@@ -1567,8 +1579,8 @@ export function subscriptionCommands(world: World): CommandEntry[] {
             "give exactly one target: thread (a thread id), run (an action run id), pr (owner/name#123 or a pull request URL), plugin (<plugin>/<source>; code-foundry plugin wakes lists them), or a timer (at or every)",
           );
         }
-        let targetAt: { seconds: bigint; nanos: number } | undefined;
-        let targetEvery: { seconds: bigint; nanos: number } | undefined;
+        let targetAt: number | undefined;
+        let targetEvery: number | undefined;
         if (a.at) {
           const raw = trimSpace(a.at);
           let at = /^\d{4}-\d\d-\d\dT/.test(raw) ? new Date(raw) : undefined;
@@ -1577,12 +1589,12 @@ export function subscriptionCommands(world: World): CommandEntry[] {
             if (ms === undefined || ms <= 0) throw new CommandError("invalid", `${goQuote(raw)} is neither an RFC 3339 time (2026-10-20T09:00:00-05:00) nor a duration from now (30m, 2h)`);
             at = new Date(Date.now() + ms);
           }
-          targetAt = { seconds: BigInt(Math.floor(at.getTime() / 1000)), nanos: 0 };
+          targetAt = Math.floor(at.getTime() / 1000) * 1000;
         }
         if (a.every) {
           const ms = parseGoDuration(trimSpace(a.every));
           if (ms === undefined || ms < 60_000) throw new CommandError("invalid", `${goQuote(a.every)} is not a duration of at least 1m (30m, 2h)`);
-          targetEvery = { seconds: BigInt(Math.floor(ms / 1000)), nanos: 0 };
+          targetEvery = Math.floor(ms / 1000) * 1000;
         }
         const args = parseWakeArgs(a.arg ?? "");
         const note = fields(a.note ?? "").join(" ");
@@ -1597,8 +1609,8 @@ export function subscriptionCommands(world: World): CommandEntry[] {
           targetRunId: a.run ?? "",
           targetPullRequest: a.pr ?? "",
           targetPlugin: a.plugin ?? "",
-          targetAt: targetAt as SubscribeThreadRequest["targetAt"],
-          targetEvery: targetEvery as SubscribeThreadRequest["targetEvery"],
+          targetAt,
+          targetEvery,
           args,
           condition: cond,
           repeat: a.repeat === "true",
@@ -1686,8 +1698,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
           }
         }
         const res = stopWaiting(world, id);
-        const m = publicJson(StopThreadWaitingResponseSchema, res);
-        const shells = (Array.isArray(m.stoppedShells) ? (m.stoppedShells as Record<string, unknown>[]) : []).map((sh) => ({ ...sh, ports: Array.isArray(sh.ports) ? sh.ports : [] }));
+        const shells = res.stoppedShells.map((sh) => publicJson(BackgroundShellSchema, sh)).map((sh) => ({ ...sh, ports: Array.isArray(sh.ports) ? sh.ports : [] }));
         // StoppedWaiting: the thread as thread.get reads it, and lists never left out.
         return plainResult(stopWaitingMessage(res), { thread: threadRecord(res.thread), removed: res.removed.map(subscriptionRecord), stoppedShells: shells });
       },
@@ -1698,17 +1709,4 @@ export function subscriptionCommands(world: World): CommandEntry[] {
 /** A subscription as the store returns it from Subscribe and Unsubscribe: only a listing names its subscriber and target (subscriptions.go). */
 function bare(s: WakeInit): WakeInit {
   return { ...s, subscriberName: "", targetName: "", targetStatus: "" };
-}
-
-/** The ThreadService RPCs of subscriptions. */
-export function subscriptionRpcs(world: World) {
-  return {
-    subscribe: (req: SubscribeThreadRequest) => {
-      const res = subscribe(world, req);
-      return { ...res, subscription: bare(res.subscription) };
-    },
-    unsubscribe: (req: UnsubscribeThreadRequest) => ({ removed: unsubscribe(world, req).map(bare) }),
-    listSubscriptions: (req: { subscriberThreadId: string }) => ({ subscriptions: listSubscriptions(world, req.subscriberThreadId) }),
-    stopWaiting: (req: { threadId: string }) => stopWaiting(world, req.threadId),
-  };
 }

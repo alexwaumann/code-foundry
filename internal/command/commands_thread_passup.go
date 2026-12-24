@@ -2,11 +2,9 @@ package command
 
 import (
 	"context"
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"reflect"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
@@ -21,9 +19,23 @@ import (
 // above the lead) and that the lead hands it on rather than answering. "escalate" reads as
 // a problem, "forward" names no direction, "ask-user" would read as the lead's own question.
 
-// PassUpBackend is the slice of ThreadService thread.pass-up needs.
+// PassUpQuestionResult is what Thread.PassUp gives.
+type PassUpQuestionResult struct {
+	Worker *v1.Thread
+	// The question was the worker's thread ask (it keeps working); else its question tool's
+	// prompt or its permission prompt (it waits).
+	ThreadAsk bool
+	// Its first question's text.
+	Question string
+	// The question item on the lead, which the user answers (Respond on the lead).
+	Item *v1.ThreadItem
+	// It was the worker's permission prompt: item is a permission request.
+	Permission bool
+}
+
+// PassUpBackend is what thread.pass-up needs of internal/api's Thread.
 type PassUpBackend interface {
-	PassUp(context.Context, *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error)
+	PassUp(ctx context.Context, leadThreadID, workerID, requestID string) (*PassUpQuestionResult, error)
 }
 
 // PassUpRule is what a lead is told about a worker's question, in the skill, the help and
@@ -50,24 +62,22 @@ func threadPassUpCmd(b ThreadBackend) Command {
 		},
 		When: hasThreadOrCLI,
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			res, err := b.PassUp(ctx, connect.NewRequest(&v1.PassUpQuestionRequest{
-				LeadThreadId: uctx.SenderThread(), WorkerId: a.String("id"), RequestId: a.String("request"),
-			}))
+			res, err := b.PassUp(ctx, uctx.SenderThread(), a.String("id"), a.String("request"))
 			if err != nil {
 				return Result{}, err
 			}
-			w := res.Msg.GetWorker()
+			w := res.Worker
 			what := "question"
-			if res.Msg.GetPermission() {
+			if res.Permission {
 				what = "permission prompt"
 			}
 			msg := "passed thread " + threadLabel(w) + "'s " + what + " up to the user; keep working. "
-			if res.Msg.GetThreadAsk() {
+			if res.ThreadAsk {
 				msg += "It goes on with its assumption; the user's answer reaches it as your message, and you are woken with the answer"
 			} else {
 				msg += "It waits on the answer, which reaches it as if the user had answered it there; you are woken with the answer"
 			}
-			return Result{Message: msg, JSON: PassedUp{Thread: publicrecord.Thread(w), Question: res.Msg.GetQuestion(), Item: publicrecord.Item(res.Msg.GetItem(), true), Permission: res.Msg.GetPermission(), ThreadAsk: res.Msg.GetThreadAsk()}}, nil
+			return Result{Message: msg, JSON: PassedUp{Thread: publicrecord.Thread(w), Question: res.Question, Item: publicrecord.Item(res.Item, true), Permission: res.Permission, ThreadAsk: res.ThreadAsk}}, nil
 		},
 	}
 }

@@ -422,7 +422,7 @@ message ResolvedDiffSource {
 message CompareWorktreeRequest {
   string project_id = 1;
   // The worktree, as GetWorktreeDetail takes it. A thread with several checkouts is
-  // several worktrees: one call each (ThreadService.Checkouts lists them).
+  // several worktrees: one call each (thread.checkouts lists them).
   string path = 2;
   DiffSource base = 3;
   DiffSource head = 4;

@@ -3,9 +3,8 @@ package api
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -26,37 +25,37 @@ func setupToProto(s *thread.Setup) *v1.ThreadSetup {
 }
 
 // RetrySetup runs a failed or cancelled setup again.
-func (h *Thread) RetrySetup(ctx context.Context, req *connect.Request[v1.RetryThreadSetupRequest]) (*connect.Response[v1.RetryThreadSetupResponse], error) {
-	s, err := h.store.RetrySetup(askedBy(ctx, req.Msg.GetByThreadId()), req.Msg.GetId())
+func (h *Thread) RetrySetup(ctx context.Context, id, byThreadID string) (*v1.Thread, error) {
+	s, err := h.store.RetrySetup(askedBy(ctx, byThreadID), id)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.RetryThreadSetupResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // CancelSetup stops a running setup and removes what it made.
-func (h *Thread) CancelSetup(ctx context.Context, req *connect.Request[v1.CancelThreadSetupRequest]) (*connect.Response[v1.CancelThreadSetupResponse], error) {
-	s, kept, err := h.store.CancelSetup(ctx, req.Msg.GetId())
+func (h *Thread) CancelSetup(ctx context.Context, id string) (*command.CancelThreadSetupResult, error) {
+	s, kept, err := h.store.CancelSetup(ctx, id)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.CancelThreadSetupResponse{Thread: threadToProto(s), KeptWorktrees: kept}), nil
+	return &command.CancelThreadSetupResult{Thread: threadToProto(s), KeptWorktrees: kept}, nil
 }
 
 // DiscardSetup undoes a send whose setup did not finish.
-func (h *Thread) DiscardSetup(ctx context.Context, req *connect.Request[v1.DiscardThreadSetupRequest]) (*connect.Response[v1.DiscardThreadSetupResponse], error) {
-	d, err := h.store.DiscardSetup(ctx, req.Msg.GetId())
+func (h *Thread) DiscardSetup(ctx context.Context, id string) (*command.DiscardThreadSetupResult, error) {
+	d, err := h.store.DiscardSetup(ctx, id)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	res := &v1.DiscardThreadSetupResponse{DraftJson: d.DraftJSON, Error: d.Error, KeptWorktrees: d.Kept}
+	res := &command.DiscardThreadSetupResult{DraftJSON: d.DraftJSON, Error: d.Error, KeptWorktrees: d.Kept}
 	if d.First != nil {
 		res.First = setupMessageToProto(*d.First)
 	}
 	for _, q := range d.Queued {
 		res.Queued = append(res.Queued, setupMessageToProto(q))
 	}
-	return connect.NewResponse(res), nil
+	return res, nil
 }
 
 func setupMessageToProto(m thread.SetupMessage) *v1.ThreadSetupMessage {

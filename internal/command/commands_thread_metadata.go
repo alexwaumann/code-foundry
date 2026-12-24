@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
@@ -21,12 +19,51 @@ import (
 // defaults to the context thread, so an agent acts on its own thread unless it names
 // another.
 
-// MetadataBackend is the slice of ThreadService the metadata commands need.
+// LabelThreadParams is what Thread.Label takes.
+type LabelThreadParams struct {
+	ID string
+	// Removes every label first.
+	Clear bool
+	// Labels to add (validated like CreateThreadParams.labels).
+	Add []string
+	// Labels to remove; a label not on the thread is ignored. Removes go before adds, so
+	// a label in both add and remove is on the thread after.
+	Remove []string
+}
+
+// ReportThreadParams is what Thread.Report takes.
+type ReportThreadParams struct {
+	ID string
+	// Required (not UNSPECIFIED).
+	Status v1.ThreadReportStatus
+	// Trimmed; a longer one than 1000 characters is cut to 1000, its last one "…"
+	// (ReportThreadResult.SummaryCutFrom says so).
+	Summary string
+	// A JSON object, at most 16 KiB once compacted; empty for none.
+	Data string
+}
+
+// ReportThreadResult is what Thread.Report gives.
+type ReportThreadResult struct {
+	Thread *v1.Thread
+	// The summary's length in characters when it was cut to 1000; 0 when it was kept whole.
+	SummaryCutFrom int
+}
+
+// AskThreadResult is what Thread.Ask gives.
+type AskThreadResult struct {
+	// The thread it asked.
+	Creator *v1.Thread
+	// The same question moments ago: nothing was sent.
+	Repeated bool
+}
+
+// MetadataBackend is what the metadata commands need of internal/api's Thread.
 type MetadataBackend interface {
-	Label(context.Context, *connect.Request[v1.LabelThreadRequest]) (*connect.Response[v1.LabelThreadResponse], error)
-	Report(context.Context, *connect.Request[v1.ReportThreadRequest]) (*connect.Response[v1.ReportThreadResponse], error)
-	Ask(context.Context, *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error)
-	SetBudget(context.Context, *connect.Request[v1.SetThreadBudgetRequest]) (*connect.Response[v1.SetThreadBudgetResponse], error)
+	Label(context.Context, LabelThreadParams) (*v1.Thread, error)
+	Report(context.Context, ReportThreadParams) (*ReportThreadResult, error)
+	Ask(ctx context.Context, id, question, assuming string) (*AskThreadResult, error)
+	SetBudget(ctx context.Context, id string, budgetUSD float64) (*v1.Thread, error)
 }
 
 // ThreadReportStatuses are thread.report's status values.
@@ -198,14 +235,13 @@ func threadGet(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
 		Args:         []ArgSpec{idArg},
 		When:         hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: a.String("id"), WithDetail: true}))
+			s, err := b.Get(ctx, a.String("id"), true)
 			if gone, ok := removedFrom(err); ok {
 				return Result{}, removedError(gone, "")
 			}
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			names, err := creatorNames(ctx, b, s)
 			if err != nil {
 				return Result{}, err
@@ -234,13 +270,12 @@ func threadLabelCmd(b ThreadBackend, idArg ArgSpec) Command {
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.Label(ctx, connect.NewRequest(&v1.LabelThreadRequest{
-				Id: a.String("id"), Add: splitList(a.String("add")), Remove: splitList(a.String("remove")), Clear: a.Bool("clear"),
-			}))
+			s, err := b.Label(ctx, LabelThreadParams{
+				ID: a.String("id"), Add: splitList(a.String("add")), Remove: splitList(a.String("remove")), Clear: a.Bool("clear"),
+			})
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			return Result{Message: "labels of thread " + threadLabel(s) + ": " + labelList(s), JSON: publicrecord.Thread(s)}, nil
 		},
 	}
@@ -272,15 +307,15 @@ func threadReportCmd(b ThreadBackend, idArg ArgSpec) Command {
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.Report(ctx, connect.NewRequest(&v1.ReportThreadRequest{
-				Id: a.String("id"), Status: threadReportStatuses[a.String("status")], Summary: a.String("summary"), Data: a.String("data"),
-			}))
+			res, err := b.Report(ctx, ReportThreadParams{
+				ID: a.String("id"), Status: threadReportStatuses[a.String("status")], Summary: a.String("summary"), Data: a.String("data"),
+			})
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
+			s := res.Thread
 			msg := "reported " + reportStatusName(s.GetReportStatus()) + " on thread " + threadLabel(s)
-			if n := res.Msg.GetSummaryCutFrom(); n > 0 {
+			if n := res.SummaryCutFrom; n > 0 {
 				msg += fmt.Sprintf(" (the summary had %d characters and was cut to 1000; details belong in --data)", n)
 			}
 			if s.GetReportSummary() != "" {
@@ -309,16 +344,16 @@ func threadAskCmd(b ThreadBackend, idArg ArgSpec) Command {
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.Ask(ctx, connect.NewRequest(&v1.AskThreadRequest{Id: a.String("id"), Question: a.String("question"), Assuming: a.String("assuming")}))
+			res, err := b.Ask(ctx, a.String("id"), a.String("question"), a.String("assuming"))
 			if err != nil {
 				return Result{}, err
 			}
-			msg := "asked thread " + threadLabel(res.Msg.GetCreator()) + "; keep working on your assumption. If it is right you will not hear back; " +
+			msg := "asked thread " + threadLabel(res.Creator) + "; keep working on your assumption. If it is right you will not hear back; " +
 				"if it is wrong you get an answer. " + AskAnswerRule
-			if res.Msg.GetRepeated() {
-				msg = "you just asked thread " + threadLabel(res.Msg.GetCreator()) + " that; nothing was sent"
+			if res.Repeated {
+				msg = "you just asked thread " + threadLabel(res.Creator) + " that; nothing was sent"
 			}
-			return Result{Message: msg, JSON: publicrecord.Thread(res.Msg.GetCreator())}, nil
+			return Result{Message: msg, JSON: publicrecord.Thread(res.Creator)}, nil
 		},
 	}
 }
@@ -342,11 +377,10 @@ func threadBudgetCmd(b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			res, err := b.SetBudget(ctx, connect.NewRequest(&v1.SetThreadBudgetRequest{Id: a.String("id"), BudgetUsd: usd}))
+			s, err := b.SetBudget(ctx, a.String("id"), usd)
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			spent := "spent " + formatUSD(s.GetCostUsd())
 			if s.GetBudgetUsd() == 0 {
 				return Result{Message: fmt.Sprintf("removed the budget of thread %s (%s)", threadLabel(s), spent), JSON: publicrecord.Thread(s)}, nil

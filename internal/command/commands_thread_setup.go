@@ -6,8 +6,6 @@ import (
 	"reflect"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
@@ -40,11 +38,10 @@ func threadSetupRetry(b ThreadBackend, idArg ArgSpec) Command {
 			return "It runs the actions set to run when a thread's worktree is made.", nil
 		},
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-			res, err := b.RetrySetup(ctx, connect.NewRequest(&v1.RetryThreadSetupRequest{Id: a.String("id"), ByThreadId: askingThread(c)}))
+			s, err := b.RetrySetup(ctx, a.String("id"), askingThread(c))
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			return Result{Message: "trying the setup of thread " + threadLabel(s) + " again; thread wait follows it", JSON: publicrecord.Thread(s)}, nil
 		},
 	}
@@ -62,12 +59,12 @@ func threadSetupCancel(b ThreadBackend, idArg ArgSpec) Command {
 		Args:         []ArgSpec{positional(idArg)},
 		When:         hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.CancelSetup(ctx, connect.NewRequest(&v1.CancelThreadSetupRequest{Id: a.String("id")}))
+			res, err := b.CancelSetup(ctx, a.String("id"))
 			if err != nil {
 				return Result{}, err
 			}
-			msg := "canceled the setup of thread " + threadLabel(res.Msg.GetThread()) + keptClause(res.Msg.GetKeptWorktrees())
-			return Result{Message: msg, JSON: SetupCanceled{Thread: publicrecord.Thread(res.Msg.GetThread()), KeptWorktrees: orEmpty(res.Msg.GetKeptWorktrees())}}, nil
+			msg := "canceled the setup of thread " + threadLabel(res.Thread) + keptClause(res.KeptWorktrees)
+			return Result{Message: msg, JSON: SetupCanceled{Thread: publicrecord.Thread(res.Thread), KeptWorktrees: orEmpty(res.KeptWorktrees)}}, nil
 		},
 	}
 }
@@ -84,29 +81,29 @@ func threadSetupDiscard(b ThreadBackend, idArg ArgSpec) Command {
 		Args:         []ArgSpec{positional(idArg)},
 		When:         hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.DiscardSetup(ctx, connect.NewRequest(&v1.DiscardThreadSetupRequest{Id: a.String("id")}))
+			res, err := b.DiscardSetup(ctx, a.String("id"))
 			if err != nil {
 				return Result{}, err
 			}
 			msg := "discarded thread " + a.String("id")
-			if n := len(res.Msg.GetQueued()); n > 0 {
+			if n := len(res.Queued); n > 0 {
 				msg += fmt.Sprintf(", with %s behind its first", plural(n, "queued message"))
 			}
-			return Result{Message: msg + keptClause(res.Msg.GetKeptWorktrees()), JSON: setupDiscarded(res.Msg)}, nil
+			return Result{Message: msg + keptClause(res.KeptWorktrees), JSON: setupDiscarded(res)}, nil
 		},
 	}
 }
 
-func setupDiscarded(m *v1.DiscardThreadSetupResponse) SetupDiscarded {
+func setupDiscarded(m *DiscardThreadSetupResult) SetupDiscarded {
 	msg := func(m *v1.ThreadSetupMessage) SetupMessage {
 		return SetupMessage{Text: m.GetText(), ComposerText: m.GetComposerText(), Attachments: orEmpty(m.GetAttachments())}
 	}
-	out := SetupDiscarded{DraftJSON: m.GetDraftJson(), Error: m.GetError(), Queued: []SetupMessage{}, KeptWorktrees: orEmpty(m.GetKeptWorktrees())}
-	if f := m.GetFirst(); f != nil {
+	out := SetupDiscarded{DraftJSON: m.DraftJSON, Error: m.Error, Queued: []SetupMessage{}, KeptWorktrees: orEmpty(m.KeptWorktrees)}
+	if f := m.First; f != nil {
 		first := msg(f)
 		out.First = &first
 	}
-	for _, q := range m.GetQueued() {
+	for _, q := range m.Queued {
 		out.Queued = append(out.Queued, msg(q))
 	}
 	return out

@@ -62,7 +62,7 @@ func (r ReportedThread) reportStatus() string {
 
 // RegisterThreadReports registers thread.reports.
 func RegisterThreadReports(r *Registry, b ThreadBackend) error {
-	return r.Register(Command{
+	return r.RegisterAll(needs(b, Command{
 		Name:      "thread.reports",
 		JSON:      reflect.TypeFor[ReportedThreadList](),
 		NoPalette: true,
@@ -113,7 +113,7 @@ func RegisterThreadReports(r *Registry, b ThreadBackend) error {
 			}
 			return Result{Message: msg, JSON: out}, nil
 		},
-	})
+	})...)
 }
 
 // resolveCreatedBy is a created-by filter as ThreadFilter takes it: "" and "user" as

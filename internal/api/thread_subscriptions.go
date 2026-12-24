@@ -3,9 +3,8 @@ package api
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -92,55 +91,47 @@ func deliveryOf(it thread.Item) v1.MessageDelivery {
 }
 
 // Subscribe makes a wake subscription.
-func (h *Thread) Subscribe(ctx context.Context, req *connect.Request[v1.SubscribeThreadRequest]) (*connect.Response[v1.SubscribeThreadResponse], error) {
-	m := req.Msg
+func (h *Thread) Subscribe(ctx context.Context, p command.SubscribeThreadParams) (*command.SubscribeThreadResult, error) {
 	o := thread.SubscribeOptions{
-		SubscriberID: m.GetSubscriberThreadId(), TargetThreadID: m.GetTargetThreadId(), TargetRunID: m.GetTargetRunId(),
-		TargetPullRequest: m.GetTargetPullRequest(), TargetPlugin: m.GetTargetPlugin(), Args: m.GetArgs(),
-		Condition: subscriptionConditions[m.GetCondition()], Repeat: m.GetRepeat(), Note: m.GetNote(),
-	}
-	if m.GetTargetAt() != nil {
-		o.TargetAt = m.GetTargetAt().AsTime()
-	}
-	o.BeforeSend, o.AfterOrdinal = m.GetBeforeSend(), m.GetAfterOrdinal()
-	if m.GetTargetEvery() != nil {
-		o.TargetEvery = m.GetTargetEvery().AsDuration()
+		SubscriberID: p.SubscriberThreadID, TargetThreadID: p.TargetThreadID, TargetRunID: p.TargetRunID,
+		TargetPullRequest: p.TargetPullRequest, TargetPlugin: p.TargetPlugin, Args: p.Args,
+		Condition: subscriptionConditions[p.Condition], Repeat: p.Repeat, Note: p.Note,
+		TargetAt: p.TargetAt.UTC(), TargetEvery: p.TargetEvery, BeforeSend: p.BeforeSend, AfterOrdinal: p.AfterOrdinal,
 	}
 	res, err := h.store.Subscribe(ctx, o)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.SubscribeThreadResponse{
+	return &command.SubscribeThreadResult{
 		Subscription: subscriptionToProto(res.Subscription), Fired: res.Fired, Existed: res.Existed, Warnings: res.Warnings,
-	}), nil
+	}, nil
 }
 
 // Unsubscribe removes subscriptions by id or by subscriber and target.
-func (h *Thread) Unsubscribe(ctx context.Context, req *connect.Request[v1.UnsubscribeThreadRequest]) (*connect.Response[v1.UnsubscribeThreadResponse], error) {
-	m := req.Msg
+func (h *Thread) Unsubscribe(ctx context.Context, p command.UnsubscribeThreadParams) ([]*v1.ThreadSubscription, error) {
 	gone, err := h.store.Unsubscribe(ctx, thread.UnsubscribeOptions{
-		ID: m.GetSubscriptionId(), SubscriberID: m.GetSubscriberThreadId(), TargetThreadID: m.GetTargetThreadId(), TargetRunID: m.GetTargetRunId(),
-		TargetPullRequest: m.GetTargetPullRequest(), TargetPlugin: m.GetTargetPlugin(), TargetTimer: m.GetTargetTimer(),
+		ID: p.SubscriptionID, SubscriberID: p.SubscriberThreadID, TargetThreadID: p.TargetThreadID, TargetRunID: p.TargetRunID,
+		TargetPullRequest: p.TargetPullRequest, TargetPlugin: p.TargetPlugin, TargetTimer: p.TargetTimer,
 	})
 	if err != nil {
 		return nil, threadError(err)
 	}
-	out := &v1.UnsubscribeThreadResponse{}
+	var out []*v1.ThreadSubscription
 	for _, s := range gone {
-		out.Removed = append(out.Removed, subscriptionToProto(s))
+		out = append(out, subscriptionToProto(s))
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
 // ListSubscriptions lists a subscriber's subscriptions, or every thread's.
-func (h *Thread) ListSubscriptions(ctx context.Context, req *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error) {
-	subs, err := h.store.Subscriptions(ctx, req.Msg.GetSubscriberThreadId())
+func (h *Thread) ListSubscriptions(ctx context.Context, subscriberThreadID string) ([]*v1.ThreadSubscription, error) {
+	subs, err := h.store.Subscriptions(ctx, subscriberThreadID)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	out := &v1.ListThreadSubscriptionsResponse{}
+	var out []*v1.ThreadSubscription
 	for _, s := range subs {
-		out.Subscriptions = append(out.Subscriptions, subscriptionToProto(s))
+		out = append(out, subscriptionToProto(s))
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }

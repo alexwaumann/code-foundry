@@ -17,7 +17,7 @@ import (
 )
 
 func TestThreadSetupRPCs(t *testing.T) {
-	fake, c := newThreadServer(t)
+	fake, h, _ := newThreadServer(t)
 	fake.Put(thread.Thread{ID: "s1"})
 	fake.KeptWorktrees = []string{"/w/kept"}
 	fake.SetupDraft = thread.SetupDraft{DraftJSON: `{"d":1}`, Error: "git says no", Kept: []string{"/w/kept"},
@@ -25,26 +25,26 @@ func TestThreadSetupRPCs(t *testing.T) {
 		Queued: []thread.SetupMessage{{Text: "and y"}, {Text: "and z", Attachments: []string{"/b.png"}}}}
 	ctx := context.Background()
 
-	retried, err := c.RetrySetup(ctx, connect.NewRequest(&v1.RetryThreadSetupRequest{Id: "s1"}))
-	if err != nil || retried.Msg.GetThread().GetId() != "s1" {
+	retried, err := h.RetrySetup(ctx, "s1", "")
+	if err != nil || retried.GetId() != "s1" {
 		t.Fatalf("RetrySetup = %+v, %v", retried, err)
 	}
-	cancelled, err := c.CancelSetup(ctx, connect.NewRequest(&v1.CancelThreadSetupRequest{Id: "s1"}))
-	if err != nil || cancelled.Msg.GetThread().GetId() != "s1" || !slices.Equal(cancelled.Msg.GetKeptWorktrees(), []string{"/w/kept"}) {
+	cancelled, err := h.CancelSetup(ctx, "s1")
+	if err != nil || cancelled.Thread.GetId() != "s1" || !slices.Equal(cancelled.KeptWorktrees, []string{"/w/kept"}) {
 		t.Fatalf("CancelSetup = %+v, %v", cancelled, err)
 	}
-	discarded, err := c.DiscardSetup(ctx, connect.NewRequest(&v1.DiscardThreadSetupRequest{Id: "s1"}))
+	discarded, err := h.DiscardSetup(ctx, "s1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := discarded.Msg
-	if m.GetDraftJson() != `{"d":1}` || m.GetError() != "git says no" || !slices.Equal(m.GetKeptWorktrees(), []string{"/w/kept"}) {
+	m := discarded
+	if m.DraftJSON != `{"d":1}` || m.Error != "git says no" || !slices.Equal(m.KeptWorktrees, []string{"/w/kept"}) {
 		t.Errorf("DiscardSetup = %+v", m)
 	}
-	if f := m.GetFirst(); f.GetText() != "do x" || f.GetComposerText() != "do <x>" || !slices.Equal(f.GetAttachments(), []string{"/a.png"}) {
+	if f := m.First; f.GetText() != "do x" || f.GetComposerText() != "do <x>" || !slices.Equal(f.GetAttachments(), []string{"/a.png"}) {
 		t.Errorf("first %+v", f)
 	}
-	if q := m.GetQueued(); len(q) != 2 || q[1].GetText() != "and z" || !slices.Equal(q[1].GetAttachments(), []string{"/b.png"}) {
+	if q := m.Queued; len(q) != 2 || q[1].GetText() != "and z" || !slices.Equal(q[1].GetAttachments(), []string{"/b.png"}) {
 		t.Errorf("queued %+v", q)
 	}
 	if !slices.Equal(fake.Calls(), []string{"RetrySetup s1", "CancelSetup s1", "DiscardSetup s1"}) {
@@ -52,15 +52,15 @@ func TestThreadSetupRPCs(t *testing.T) {
 	}
 	for name, call := range map[string]func() error{
 		"retry": func() error {
-			_, err := c.RetrySetup(ctx, connect.NewRequest(&v1.RetryThreadSetupRequest{Id: "gone"}))
+			_, err := h.RetrySetup(ctx, "gone", "")
 			return err
 		},
 		"cancel": func() error {
-			_, err := c.CancelSetup(ctx, connect.NewRequest(&v1.CancelThreadSetupRequest{Id: "gone"}))
+			_, err := h.CancelSetup(ctx, "gone")
 			return err
 		},
 		"discard": func() error {
-			_, err := c.DiscardSetup(ctx, connect.NewRequest(&v1.DiscardThreadSetupRequest{Id: "gone"}))
+			_, err := h.DiscardSetup(ctx, "gone")
 			return err
 		},
 	} {
