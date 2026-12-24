@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/paths"
@@ -56,7 +57,13 @@ type Floor struct {
 	temps []string // temp folders, as spelled and resolved (fsx.TempRoots)
 	homes []string // config homes known up front
 	creds []string // trees no grant may read
+	// renamed are the config home's artifacts folder by its old name and its own, in each
+	// spelling of the home (renamedFolder).
+	renamed []renamed
 }
+
+// renamed is a folder of the config home (to) that had the name from, which is now a link to it.
+type renamed struct{ from, to string }
 
 // NewFloor returns the floor for home (resolved, fsx.HomeRoot) and the config home p.
 func NewFloor(home string, p paths.Paths) Floor { return newFloor(home, p, credentialPaths) }
@@ -72,6 +79,12 @@ func PageFiles(home string, p paths.Paths, temps []string) *fsx.Reader {
 
 func newFloor(home string, p paths.Paths, creds []string) Floor {
 	f := Floor{home: home, homes: []string{realPath(p.Home())}}
+	for _, h := range []string{filepath.Clean(p.Home()), f.homes[0]} {
+		r := renamed{filepath.Join(h, filepath.Base(p.PagesLink())), filepath.Join(h, filepath.Base(p.Artifacts()))}
+		if p.Home() != "" && !slices.Contains(f.renamed, r) {
+			f.renamed = append(f.renamed, r)
+		}
+	}
 	if def := realPath(filepath.Join(home, paths.DirName)); def != f.homes[0] {
 		f.homes = append(f.homes, def)
 	}
@@ -113,12 +126,12 @@ func (f Floor) isTempRoot(d string) bool {
 // checkouts are a config home's trees of the user's own work, the ones a write may reach.
 func checkouts(h paths.Paths) []string { return []string{h.Worktrees(), h.Projects()} }
 
-// readable are a config home's trees that may be read: its checkouts, the pages threads
-// write to show (paths.Pages), and the versions kept of artifacts (paths.ArtifactVersions),
-// which are copies of files that were readable where they were, so that an earlier version
-// opens as the file did.
+// readable are a config home's trees that may be read: its checkouts, the artifacts threads make
+// (paths.Artifacts) by its name and by the link with its old name (paths.PagesLink), and the
+// versions kept of artifacts (paths.ArtifactVersions), which are copies of files that were
+// readable where they were, so that an earlier version opens as the file did.
 func readable(h paths.Paths) []string {
-	return append(checkouts(h), h.Pages(), h.ArtifactVersions())
+	return append(checkouts(h), h.Artifacts(), h.PagesLink(), h.ArtifactVersions())
 }
 
 // inHome reports whether p lies in the config home root outside its open trees.
@@ -244,4 +257,28 @@ func (f Floor) ScopeOK(dir string) bool {
 		}
 	}
 	return true
+}
+
+// inFolder is p with the artifacts folder's old name (paths.PagesLink), a link since 1.0.0,
+// replaced by its own: a grant serves the folder itself, since one in a temp folder follows no
+// link on the way (open.go).
+func (f Floor) inFolder(p string) string {
+	for _, r := range f.renamed {
+		if rest, ok := strings.CutPrefix(p, r.from); ok && (rest == "" || rest[0] == '/') {
+			return r.to + rest
+		}
+	}
+	return p
+}
+
+// byOldName is p in the artifacts folder by the name the folder had before 1.0.0: a page grant's
+// id is derived from that (derive), so a page keeps the origin it had, and what WebKit keeps for
+// it, whichever of the two names it is opened by.
+func (f Floor) byOldName(p string) string {
+	for _, r := range f.renamed {
+		if rest, ok := strings.CutPrefix(p, r.to); ok && (rest == "" || rest[0] == '/') {
+			return r.from + rest
+		}
+	}
+	return p
 }

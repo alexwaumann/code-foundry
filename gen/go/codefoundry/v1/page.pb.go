@@ -31,7 +31,7 @@ const (
 	// The thread's Claude wrote or edited it (Write, Edit, MultiEdit), the last it did
 	// with the page.
 	PageOwnerSource_PAGE_OWNER_SOURCE_WRITTEN PageOwnerSource = 2
-	// It lies in the thread's pages directory (<home>/pages/<thread id>/), and the thread
+	// It lies in the thread's folder of artifacts (<home>/artifacts/<thread id>/), and the thread
 	// neither showed nor wrote it.
 	PageOwnerSource_PAGE_OWNER_SOURCE_PAGES_DIRECTORY PageOwnerSource = 3
 )

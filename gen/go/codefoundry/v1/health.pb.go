@@ -166,7 +166,7 @@ type VersionResponse struct {
 	// Go toolchain version the daemon was built with.
 	GoVersion string `protobuf:"bytes,3,opt,name=go_version,json=goVersion,proto3" json:"go_version,omitempty"`
 	// Absolute path of the first-run welcome page the daemon places at every start
-	// (<home>/pages/welcome.html); the GUI's zero-projects composer names it.
+	// (<home>/artifacts/welcome.html); the GUI's zero-projects composer names it.
 	WelcomePage   string `protobuf:"bytes,4,opt,name=welcome_page,json=welcomePage,proto3" json:"welcome_page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

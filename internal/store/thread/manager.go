@@ -123,12 +123,17 @@ type Options struct {
 	// (paths.Tmp; childcontext.go): made at every spawn, removed with the thread and,
 	// for threads that are gone, at New. Empty: threads keep the daemon's TMPDIR.
 	TmpRoot string
-	// PagesRoot is the artifacts folder (paths.Pages; childcontext.go), with a directory for
+	// PagesRoot is the artifacts folder (paths.Artifacts; childcontext.go), with a directory for
 	// each thread, by its id: made at every spawn and given to claude as paths.EnvPages. Every
 	// thread gets the whole folder as --add-dir, since it may link and edit what another made.
 	// The artifact store removes a gone thread's directory, once no artifact is in it. Empty:
 	// none.
 	PagesRoot string
+	// PagesLink is the link with the artifacts folder's old name (paths.PagesLink), which threads
+	// from before 1.0.0 were told and go on writing to. Claude allows a path whose every
+	// spelling is in a folder it was given, so while the link is there it is an --add-dir too, and
+	// a page by its path is attached as one in the folder (checkPage).
+	PagesLink string
 	// PageStorageRoot holds a directory per thread id with what the thread's pages kept
 	// before v0.26.0 (paths.PageStorage). Removed with the thread; New leaves it alone.
 	PageStorageRoot string
@@ -1276,6 +1281,9 @@ func (m *Manager) claudeCommand(ctx context.Context, s Thread, l launch, g grant
 	}
 	if pages != "" {
 		sa.addDirs = append(sa.addDirs, m.opts.PagesRoot)
+		if m.opts.PagesLink != "" && isLink(m.opts.PagesLink) {
+			sa.addDirs = append(sa.addDirs, m.opts.PagesLink)
+		}
 	}
 	// The workspace's managed dir, then every other member's checkout (checkouts.go).
 	if ws.addDir != "" {

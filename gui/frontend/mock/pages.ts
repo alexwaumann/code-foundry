@@ -4,7 +4,7 @@
  *
  * Every thread that showed the file (an html item in its log: artifact.attach, a scripted thread's
  * card) or opened it with page.open owns it, and the thread whose pages directory
- * (~/.code-foundry/pages/<id>/) holds it; that thread first, then by when each first showed
+ * (~/.code-foundry/artifacts/<id>/) holds it; that thread first, then by when each first showed
  * it. A page a thread wrote or that lies in its pages directory is trusted as it is made, one a
  * thread only showed is not. A page's storage is its file's, whichever thread it acts for. Tests
  * script the rest with POST /__mock/page (mock/server.ts): an owner (`owner=s-1&how=written`,
@@ -32,8 +32,8 @@ import { pageCheckError, type MockShots } from "./shots";
 type PageAccessInit = MessageInitShape<typeof PageAccessSchema>;
 type PageEventInit = MessageInitShape<typeof PageEventSchema>;
 
-/** The pages root: each thread's pages directory is under it, the welcome page directly in it. */
-export const PAGES_ROOT = `${HOME}/.code-foundry/pages`;
+/** The artifacts folder (paths.Artifacts): each thread's folder is under it, the welcome page directly in it. */
+export const PAGES_ROOT = `${HOME}/.code-foundry/artifacts`;
 
 /** Where the daemon places the first-run welcome page (internal/skills welcome.go), which it trusts at every start. */
 export const WELCOME_PAGE = `${PAGES_ROOT}/welcome.html`;

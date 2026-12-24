@@ -153,7 +153,7 @@ type Deps struct {
 	// PageCheck backs page.check (internal/api's Page.CheckPage); nil registers it failing with
 	// Unimplemented.
 	PageCheck command.PageChecker
-	// PagesRoot is the threads' pages directories' folder (ViewDeps.PagesRoot).
+	// PagesRoot is the artifacts folder (ViewDeps.PagesRoot).
 	PagesRoot string
 	// PageInBrowser opens a page in the user's browser (ViewDeps.PageInBrowser), PageExport makes
 	// one into one file for page.export; nil: those fail with Unimplemented.

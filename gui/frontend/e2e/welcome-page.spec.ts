@@ -10,7 +10,7 @@ import { paneWith, stripTabs, threadTabOpen } from "./shell-surfaces";
  * rewritten (a page outside every project).
  */
 
-const PAGE = "/Users/dev/.code-foundry/pages/welcome.html";
+const PAGE = "/Users/dev/.code-foundry/artifacts/welcome.html";
 const THREAD = "s-welcome";
 const DEMO = "s-welcome-demo";
 const inner = (page: Page) => page.frameLocator('[data-testid="file-html-frame"]');

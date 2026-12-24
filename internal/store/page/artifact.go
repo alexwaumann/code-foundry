@@ -28,7 +28,9 @@ type artifactService struct {
 
 // artifactRecord is the trust in one canonical path. It says nothing about
 // the file's bytes, so no edit, replacement or deletion touches it. Records
-// from before also name a file and its digest, which are ignored.
+// from before also name a file and its digest, which are ignored, and say
+// "settled" and "bridge": the update to 1.0.0 wrote what older versions kept
+// apart from them into them (internal/upgrade), and nothing reads those since.
 type artifactRecord struct {
 	// ID is a public identifier, never a bearer credential.
 	ID string `json:"id"`
@@ -36,9 +38,6 @@ type artifactRecord struct {
 	Manual bool `json:"manual,omitempty"`
 	// Suspended is the user's revocation. Only the user lifts it.
 	Suspended bool `json:"suspended,omitempty"`
-	// Settled: this record is the whole decision. Without it, what the user answered
-	// before trust was the only question still counts (olderTrust).
-	Settled bool `json:"settled,omitempty"`
 	// Ordinary: the page was created since no new self-contained pages are taken, so it is an
 	// ordinary one, whatever its first line says. A record without it is of a page from before, or
 	// one that the user trusted.
@@ -46,8 +45,6 @@ type artifactRecord struct {
 	// UpdateDismissed is the number of the contract (bridge.Contract) of which the user last said
 	// that the page works as it is, although it was written for an earlier one. 0: never.
 	UpdateDismissed int `json:"update_dismissed,omitempty"`
-	// Bridge is that older answer for a page trusted by hand. It is only read.
-	Bridge answer `json:"bridge,omitempty"`
 	// Binding is part of every document ID and changes when the user trusts
 	// the page again, so a view from before the revocation never resumes.
 	Binding     string                     `json:"document_id,omitempty"`
@@ -144,8 +141,10 @@ func (s *Store) record(ctx context.Context, real string) (dir, key string, doc a
 		return "", "", doc, ErrUnverifiedArtifact
 	}
 	doc, err = readArtifact(dir)
-	if err == nil && !doc.Settled && !doc.Suspended {
-		doc, err = s.olderTrust(ctx, real, dir, key, doc)
+	if err == nil && doc.ID == "" && s.pagesThread(real) != "" {
+		// A page in a thread's own pages directory is trusted by its place, without a record.
+		doc.ID = contentDigest("page:" + real)
+		doc.Revision = contentDigest("revision:" + doc.ID)
 	}
 	return dir, key, doc, err
 }
@@ -222,7 +221,7 @@ func (s *Store) recordCreation(ctx context.Context, real string) (bool, error) {
 		return false, err
 	}
 	if doc.ID == "" {
-		doc = artifactRecord{ID: rand.Text(), Settled: true, Ordinary: true, Binding: rand.Text(), Revision: rand.Text()}
+		doc = artifactRecord{ID: rand.Text(), Ordinary: true, Binding: rand.Text(), Revision: rand.Text()}
 		return true, s.saveArtifact(dir, key, doc)
 	}
 	// A page in a thread's own pages directory is trusted by its place, without a record. A new
@@ -231,19 +230,15 @@ func (s *Store) recordCreation(ctx context.Context, real string) (bool, error) {
 	if err != nil || known {
 		return false, err
 	}
-	doc.Settled, doc.Ordinary = true, true
+	doc.Ordinary = true
 	return false, s.saveArtifact(dir, key, doc)
 }
 
-// known says whether anything was decided or recorded of the page at real before now: a record, an
-// answer of the user or a thread that showed or wrote it. doc is what record gave. Called with
-// storeMu held.
+// known says whether anything was decided or recorded of the page at real before now: a record or
+// a thread that showed or wrote it. doc is what record gave. Called with storeMu held.
 func (s *Store) known(ctx context.Context, real, dir string, doc artifactRecord) (bool, error) {
 	kept, err := readArtifact(dir)
 	if err != nil || kept.ID != "" || doc.Manual || doc.Suspended {
-		return true, err
-	}
-	if said, err := s.olderAnswer(ctx, real); err != nil || said != unanswered {
 		return true, err
 	}
 	claims, err := s.claims(ctx, real)

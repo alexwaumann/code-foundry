@@ -67,7 +67,7 @@ enum PageOwnerSource {
   // The thread's Claude wrote or edited it (Write, Edit, MultiEdit), the last it did
   // with the page.
   PAGE_OWNER_SOURCE_WRITTEN = 2;
-  // It lies in the thread's pages directory (<home>/pages/<thread id>/), and the thread
+  // It lies in the thread's folder of artifacts (<home>/artifacts/<thread id>/), and the thread
   // neither showed nor wrote it.
   PAGE_OWNER_SOURCE_PAGES_DIRECTORY = 3;
 }

@@ -49,7 +49,7 @@ func installSkills(ctx context.Context, log *slog.Logger, dir, pagesDir string, 
 	log.Info("skills installed", "dir", dir, "files", len(files))
 }
 
-// placeWelcome writes the build's first-run welcome page to <home>/pages/welcome.html
+// placeWelcome writes the build's first-run welcome page to <home>/artifacts/welcome.html
 // (skills.PlaceWelcome), after the thread store's start-up cleanup of that root, which
 // leaves files alone. A failure is logged: a first run's thread then copies the page from
 // the pages skill instead (reference/welcome.md). The page is trusted at every start, not

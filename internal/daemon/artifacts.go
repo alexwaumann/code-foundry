@@ -20,7 +20,7 @@ import (
 // is in: the thread it is named after may be gone long before.
 func openArtifacts(ctx context.Context, log *slog.Logger, p paths.Paths, st *stores, files *fsx.Reader, pages *page.Store, events *bus.Bus) (*artifact.Store, error) {
 	s, err := artifact.New(ctx, artifact.Options{
-		DB: st.db, Root: p.Pages(), Versions: p.ArtifactVersions(), Files: files, Bus: events, Log: log.With("store", "artifact"),
+		DB: st.db, Root: p.Artifacts(), Versions: p.ArtifactVersions(), Files: files, Bus: events, Log: log.With("store", "artifact"),
 		CheckPage: func(path string) error {
 			_, err := pages.Resolve(path)
 			return pageError(err)

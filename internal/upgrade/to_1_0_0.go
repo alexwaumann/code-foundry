@@ -21,6 +21,14 @@ var to100 = []Step{
 		Does: "Threads start on Opus 5.5 where the settings still name an older default",
 		Run:  defaultModel,
 	},
+	// Required: the stores of 1.0.0 open the artifacts folder. Without the move they would take
+	// the user's pages for none, make a new folder beside them, and find what hangs on their paths
+	// no longer. A failure puts everything back, and stops the start with the reason.
+	{
+		To: "1.0.0", Name: "artifacts-folder", Required: true,
+		Does: "Your pages move to the artifacts folder, with their trust, what they stored and their keys, and the old path still leads there",
+		Run:  artifactsFolder, // artifacts.go
+	},
 	// One step for each area of the 1.0.0 names, with that area's table, so that a home that ran
 	// an earlier area's step on a tip build still gets the next area's.
 	{

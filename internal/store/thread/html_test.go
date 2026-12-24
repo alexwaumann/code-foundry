@@ -33,9 +33,14 @@ func TestCheckPage(t *testing.T) {
 	if err := os.Symlink(far, link); err != nil {
 		t.Fatal(err)
 	}
-	// The pages root outside home, as with a CODE_FOUNDRY_HOME beside the user's.
-	pages := filepath.Join(root, "cf-home", "pages")
+	// The artifacts folder outside home, as with a CODE_FOUNDRY_HOME beside the user's, and the
+	// link with its old name that the update to 1.0.0 left.
+	pages := filepath.Join(root, "cf-home", "artifacts")
 	if err := os.MkdirAll(filepath.Join(pages, "t-1"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	old := filepath.Join(root, "cf-home", "pages")
+	if err := os.Symlink("artifacts", old); err != nil {
 		t.Fatal(err)
 	}
 	own := write(filepath.Join(pages, "t-1", "own.html"))
@@ -48,15 +53,16 @@ func TestCheckPage(t *testing.T) {
 		{"under home", inHome, nil, ""},
 		{"in a checkout", inCwd, nil, ""},
 		{"a thread's folder of artifacts, outside home", own, nil, ""},
+		{"by the folder's old name", filepath.Join(old, "t-1", "own.html"), nil, ""},
 		{"a relative path", "docs/page.html", ErrInvalidArgument, "is not an absolute path"},
-		{"outside home", far, ErrInvalidArgument, "pages directory ($CODE_FOUNDRY_PAGES)"},
+		{"outside home", far, ErrInvalidArgument, "folder of artifacts ($CODE_FOUNDRY_PAGES)"},
 		{"a symlink out of home", link, ErrInvalidArgument, "links outside your home directory"},
 		{"a directory", filepath.Join(cwd, "docs", "dir.html"), ErrInvalidArgument, "is a directory, not a file"},
 		{"missing", filepath.Join(cwd, "gone.html"), ErrNotFound, "no file at "},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := checkPage(home, pages, tt.path)
+			err := checkPage(home, []string{pages, old}, tt.path)
 			if !errors.Is(err, tt.wantErr) || err != nil && !strings.Contains(err.Error(), tt.wantMsg) {
 				t.Errorf("err = %v, want %v that says %q", err, tt.wantErr, tt.wantMsg)
 			}

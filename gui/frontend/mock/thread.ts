@@ -1615,8 +1615,8 @@ export class MockThreadLogs {
       // follows the save (Undo back to Catppuccin Mocha).
       it({ case: "userMessage", value: { text: "Make me a dark theme that feels like a tide pool at night. Teal accent, keep the sidebar quieter than Mocha.", attachments: [] } }, { at: ago(2) });
       tool("Bash", { command: "code-foundry theme get catppuccin-mocha" }, { output: '{\n  "id": "catppuccin-mocha", …' }, { at: ago(1, 55) });
-      tool("Write", { file_path: "/Users/dev/.code-foundry/pages/s-r1/ocean-dusk.json", content: '{ "id": "ocean-dusk", … }' }, { output: "File created successfully" }, { at: ago(1, 50) });
-      tool("Bash", { command: "code-foundry theme save --file ~/.code-foundry/pages/s-r1/ocean-dusk.json --apply" }, { output: "saved Ocean Dusk (ocean-dusk), a dark theme\napplied: dark theme = Ocean Dusk (ocean-dusk)" }, { at: ago(1, 45) });
+      tool("Write", { file_path: "/Users/dev/.code-foundry/artifacts/s-r1/ocean-dusk.json", content: '{ "id": "ocean-dusk", … }' }, { output: "File created successfully" }, { at: ago(1, 50) });
+      tool("Bash", { command: "code-foundry theme save --file ~/.code-foundry/artifacts/s-r1/ocean-dusk.json --apply" }, { output: "saved Ocean Dusk (ocean-dusk), a dark theme\napplied: dark theme = Ocean Dusk (ocean-dusk)" }, { at: ago(1, 45) });
       const card = this.world.themeCard("ocean-dusk");
       if (card) it({ case: "theme", value: { theme: card, applied: true, previous: "catppuccin-mocha" } }, { at: ago(1, 45) });
       it(

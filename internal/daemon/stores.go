@@ -375,8 +375,10 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 		WorktreeRoot: p.Worktrees(),
 		// Each thread's TMPDIR is <home>/tmp/<thread id> (childcontext.go).
 		TmpRoot: p.Tmp(),
-		// And the pages it shows go in <home>/pages/<thread id> (childcontext.go).
-		PagesRoot: p.Pages(),
+		// And the artifacts it makes go in <home>/artifacts/<thread id> (childcontext.go). The
+		// link with the folder's old name, on a home from before 1.0.0, is the same folder.
+		PagesRoot: p.Artifacts(),
+		PagesLink: p.PagesLink(),
 		// What a thread's pages kept in <home>/page-storage/<thread id> before v0.26.0 goes with it.
 		PageStorageRoot: p.PageStorage(),
 		// Wake subscriptions to action runs read them here (wake.go).

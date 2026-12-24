@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/pagestorage"
+	"github.com/alexwaumann/code-foundry/internal/paths"
 )
 
 // errNotPutBack is a failed step whose files could not be put back. It stops the start, also
@@ -48,16 +49,11 @@ func (h *Home) Backup(ctx context.Context, path string) error {
 		return fmt.Errorf("back up: %w", err)
 	}
 	b := &h.backups
-	if b.dir == "" {
-		all := filepath.Join(h.Paths.Upgrades(), "backups")
-		if err := os.MkdirAll(all, 0o700); err != nil {
-			return fmt.Errorf("back up: %w", err)
-		}
-		if b.dir, err = os.MkdirTemp(all, b.name+"-*"); err != nil {
-			return fmt.Errorf("back up: %w", err)
-		}
+	dir, err := b.folder(h.Paths)
+	if err != nil {
+		return fmt.Errorf("back up: %w", err)
 	}
-	to := filepath.Join(b.dir, rel)
+	to := filepath.Join(dir, rel)
 	if _, err := os.Lstat(to); err == nil {
 		return nil // the first copy is the state before the step
 	}
@@ -70,6 +66,43 @@ func (h *Home) Backup(ctx context.Context, path string) error {
 	b.copies = append(b.copies, backup{real: real, copy: to})
 	h.Log.Info("upgrade: kept a copy", "path", path, "copy", to)
 	return nil
+}
+
+// BackupDB keeps a copy of the database as it is now, beside the step's other copies, for a user
+// who misses something. Backup cannot copy it: the open database has pages in its log that its
+// file does not. Nothing puts it back: a step changes the database in one transaction, which
+// either happens or does not.
+func (h *Home) BackupDB(ctx context.Context) error {
+	dir, err := h.backups.folder(h.Paths)
+	if err != nil {
+		return fmt.Errorf("back up the database: %w", err)
+	}
+	to := filepath.Join(dir, filepath.Base(h.Paths.DB()))
+	if _, err := os.Lstat(to); err == nil {
+		return nil
+	}
+	if _, err := h.DB.ExecContext(ctx, `VACUUM INTO ?`, to); err != nil {
+		return fmt.Errorf("back up the database: %w", err)
+	}
+	h.Log.Info("upgrade: kept a copy", "path", h.Paths.DB(), "copy", to)
+	return nil
+}
+
+// folder is the folder of this attempt's copies, made on first use.
+func (b *backups) folder(p paths.Paths) (string, error) {
+	if b.dir != "" {
+		return b.dir, nil
+	}
+	all := filepath.Join(p.Upgrades(), "backups")
+	if err := os.MkdirAll(all, 0o700); err != nil {
+		return "", err
+	}
+	dir, err := os.MkdirTemp(all, b.name+"-*")
+	if err != nil {
+		return "", err
+	}
+	b.dir = dir
+	return dir, nil
 }
 
 // Replace gives the file at path new contents in one step, so that a kill leaves the old or the

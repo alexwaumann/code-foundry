@@ -100,7 +100,7 @@ func (g *Grants) Grant(dir string) (string, error) {
 	if !g.floor.ScopeOK(dir) {
 		return "", fmt.Errorf("%w: %s", ErrGuarded, dir)
 	}
-	return g.mint(entry{dir: dir})
+	return g.mint(entry{dir: g.floor.inFolder(dir)})
 }
 
 // GrantFile returns the id that serves file (absolute, cleaned) and nothing else, for a
@@ -109,6 +109,7 @@ func (g *Grants) GrantFile(file string) (string, error) {
 	if g.floor.Guarded(file) || !g.floor.reaches(file) {
 		return "", fmt.Errorf("%w: %s", ErrGuarded, file)
 	}
+	file = g.floor.inFolder(file)
 	return g.mint(entry{dir: filepath.Dir(file), file: file})
 }
 
@@ -120,7 +121,7 @@ func (g *Grants) mint(e entry) (string, error) {
 	}
 	b := make([]byte, 16)
 	if g.key != nil && !e.media {
-		b = derive(g.key, e)
+		b = derive(g.key, entry{dir: g.floor.byOldName(e.dir), file: g.floor.byOldName(e.file)})
 	} else if _, err := rand.Read(b); err != nil {
 		return "", fmt.Errorf("preview: mint grant: %w", err)
 	}

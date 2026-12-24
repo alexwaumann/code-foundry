@@ -42,6 +42,22 @@ type CredentialStatus struct {
 
 const markerPrefix = "credential-"
 
+// keychainFile names, in a page's storage directory, the owner of its Keychain items when that is
+// not the directory's name: the name the directory had when they were saved, before the update to
+// 1.0.0 moved the page (internal/upgrade). Items are never renamed, so the directory keeps the name.
+const keychainFile = "keychain"
+
+// keychainOwner is the owner under which the Keychain items of the page with storage dir are kept.
+func keychainOwner(dir string) string {
+	if b, err := os.ReadFile(filepath.Join(dir, keychainFile)); err == nil && storageName.Match(b) {
+		return string(b)
+	}
+	return filepath.Base(dir)
+}
+
+// storageName is the name of a page's storage directory (storageDir).
+var storageName = regexp.MustCompile(`^[0-9a-f]{32}$`)
+
 var credentialKey = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 var credentialRef = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
@@ -98,7 +114,7 @@ func (s *Store) ArtifactCredential(ctx context.Context, q ArtifactCredentialRequ
 		if err := pagestorage.WriteAtomic(filepath.Join(dir, markerPrefix+ref), nil); err != nil {
 			return CredentialStatus{}, err
 		}
-		if err := s.o.Credentials.Set(ctx, filepath.Base(dir), ref, *q.Value); err != nil {
+		if err := s.o.Credentials.Set(ctx, keychainOwner(dir), ref, *q.Value); err != nil {
 			s.discardCredential(ctx, dir, ref)
 			return CredentialStatus{}, errors.New("could not save artifact credential")
 		}
@@ -155,7 +171,7 @@ func (s *Store) fetchCredential(ctx context.Context, q ArtifactCredentialRequest
 		return err == nil && d == dir && g == grant
 	}
 	response, err := s.o.Services.BearerJSON(ctx, "artifact:"+q.ArtifactID, grant.Origin, *q.FetchURL, func(ctx context.Context) (string, error) {
-		value, ok, err := s.o.Credentials.Get(ctx, filepath.Base(dir), grant.Ref)
+		value, ok, err := s.o.Credentials.Get(ctx, keychainOwner(dir), grant.Ref)
 		if err != nil || !ok || !current(ctx) {
 			return "", ErrRefused
 		}
@@ -194,7 +210,7 @@ func (s *Store) discardCredential(ctx context.Context, dir, ref string) bool {
 	}
 	cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer stop()
-	if err := s.o.Credentials.Delete(cleanup, filepath.Base(dir), ref); err != nil {
+	if err := s.o.Credentials.Delete(cleanup, keychainOwner(dir), ref); err != nil {
 		s.o.Log.Warn("artifact Keychain cleanup pending")
 		return false
 	}

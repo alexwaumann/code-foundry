@@ -296,6 +296,61 @@ func TestArtifactCredentialEdit(t *testing.T) {
 	}
 }
 
+// The keys of a page whose storage directory was renamed, by the update to 1.0.0 that moved the
+// pages, are under the name that it had: they are read, replaced and swept there.
+func TestArtifactCredentialKeptUnderAnotherName(t *testing.T) {
+	for _, tt := range []struct{ name, file, owner string }{
+		{"named", "0123456789abcdef0123456789abcdef", "0123456789abcdef0123456789abcdef"},
+		{"not a name", "../other", ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e, k, q := credentialFixture(t)
+			ctx := t.Context()
+			dir := e.s.storageDir(q.Path)
+			e.put(filepath.Join(dir, keychainFile), tt.file)
+			owner := tt.owner
+			if owner == "" {
+				owner = filepath.Base(dir)
+			}
+			value := "first"
+			q.Value = &value
+			saved, err := e.s.ArtifactCredential(ctx, q)
+			if err != nil {
+				t.Fatal(err)
+			}
+			doc, err := readArtifact(dir)
+			ref := doc.Credentials[q.Key]
+			if err != nil {
+				t.Fatal(err)
+			}
+			if k.values[owner+"/"+ref] != value || len(k.values) != 1 {
+				t.Fatalf("saved as %v", k.values)
+			}
+			second := "second"
+			q.Value, q.Revision = &second, saved.Revision
+			if _, err := e.s.ArtifactCredential(ctx, q); err != nil {
+				t.Fatal(err)
+			}
+			doc, err = readArtifact(dir)
+			ref = doc.Credentials[q.Key]
+			if err != nil {
+				t.Fatal(err)
+			}
+			if k.values[owner+"/"+ref] != second || len(k.values) != 1 {
+				t.Fatalf("replaced as %v", k.values)
+			}
+			// A key whose save was cut short is swept under the same name.
+			stray := strings.Repeat("e", 64)
+			k.values[owner+"/"+stray] = "stray"
+			e.put(filepath.Join(dir, markerPrefix+stray), "")
+			e.s.Sweep(ctx)
+			if _, ok := k.values[owner+"/"+stray]; ok || len(k.values) != 1 {
+				t.Fatalf("after the sweep: %v", k.values)
+			}
+		})
+	}
+}
+
 // A page in a pages directory has no record until something is saved for it.
 func TestArtifactCredentialPagesDirectory(t *testing.T) {
 	e := newEnv(t)

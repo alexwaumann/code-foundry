@@ -276,3 +276,9 @@ func workspaceError(what string, err error) error {
 	}
 	return classified{kind: kind, err: fmt.Errorf("%s: %w", what, err)}
 }
+
+// isLink reports whether path is a symbolic link.
+func isLink(path string) bool {
+	fi, err := os.Lstat(path)
+	return err == nil && fi.Mode()&os.ModeSymlink != 0
+}

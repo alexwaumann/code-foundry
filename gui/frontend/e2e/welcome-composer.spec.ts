@@ -10,7 +10,7 @@ test.beforeEach(async () => {
   await mockPost("empty");
 });
 
-const PAGE = "/Users/dev/.code-foundry/pages/welcome.html";
+const PAGE = "/Users/dev/.code-foundry/artifacts/welcome.html";
 const PROMPT = `I just installed Code Foundry and have no projects yet. This is the welcome tutorial: open the page ${PAGE} in a tab beside this conversation and walk me through it.`;
 
 const heading = (page: Page) => page.getByTestId("composer-heading");
