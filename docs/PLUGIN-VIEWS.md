@@ -15,12 +15,12 @@ decision is Settled.
 | 1b. [The internal API](PLUGIN-INTERNAL.md) | Settled: 67 internal names, and about 33 RPCs instead of 264 |
 | 2. Views | Settled |
 | 3. File editing | Settled |
-| 4. Asking the user | Settled, except for how it looks |
+| 4. Asking the user | Settled |
 | 5, 6. Built-in plugins, deleting the originals | Settled |
-| 7. Menus and dialogs of plugins | Settled |
-| 8. Artifacts and names | Settled, except for the UI, which is drawn next |
+| 7. Menus and dialogs of plugins | Settled, except for how dialogs look: on hold |
+| 8. Artifacts and names | Settled |
 | 11. One-time code to remove | Settled |
-| 12. Build order | Settled. Stage 1 is being built |
+| 12. Build order | Settled. Stage 1 is being built: [where it stands](#where-it-stands-2026-12-24) |
 | 9. Gaps, and when to close them | Settled as the work of stage 2 |
 | 10. Ember's side chats | Part of 1.0.0, designed after stage 3 |
 
@@ -192,7 +192,7 @@ is deleted in the same step. Code that core still uses moves out first. Ember ge
 `project` and `artifact`, in the same Plugins submenu. A plugin without a backend can have an item too: it opens one of the
 plugin's views with the clicked thing. That is one more field on the item, and no new idea.
 
-**Dialogs (settled).** Two forms of one action, `dialog.show`, for a plugin's view and its backend:
+**Dialogs (what they do is settled, how they look is not).** Two forms of one action, `dialog.show`, for a plugin's view and its backend:
 
 - **Title, text and buttons.** Any number of buttons, each with an id, a label and one of the app's own looks (`primary`,
   `secondary`, `outline`, `ghost`, `destructive`). The text is Markdown. The answer is the id, or nothing if the user closed it.
@@ -253,7 +253,7 @@ artifact's record, found by its id:
 | Field | |
 | --- | --- |
 | `id`, `kind`, `title`, `description`, `icon` | `kind` is `page`, `document` or `images` |
-| `file` | the one file (for images, files) that every linked thread edits |
+| `files` | the one file that every linked thread edits. For images, several |
 | `threads` | the ones that link it. A project's artifacts are those of its threads |
 | `saved`, `current`, `versions` | a version has its number, time, size, and the thread that made it. The version menu shows the number and the time |
 | trust, stored data, keys | by id, so moving the file loses nothing |
@@ -279,7 +279,7 @@ artifact's record, found by its id:
 | `artifact.attach` | adds a card for it to a thread, and links it |
 | `artifact.list` | of a thread, a project, or the saved ones. With `artifact`, that one with its versions |
 | `artifact.open` | opens one, or an earlier version of it. `page.open` stays for an HTML file by its path |
-| `artifact.save`, with `off` | puts it in the library, or takes it out |
+| `artifact.save` | puts it in the library, or with `saved=false` takes it out |
 | `artifact.edit` | title, description, icon, or which version is current |
 | `thread.artifact.link` | links one to a thread, or takes it off, as `thread.pr.link` does |
 
@@ -364,8 +364,8 @@ Each step is a few pull requests by workers. Steps in one stage run side by side
 | --- | --- | --- |
 | **0. Clearing** | The security fix (done), unused RPCs, one-time code | |
 | **1. Foundations** | **Names:** keys and palette rows carry arguments, then the 200 names, one area at a time, with the user's own keys translated | |
-| | **Requests:** the queue, the sandbox check, a command in a terminal of its own, and the answer that wakes the thread | a look at sketches |
-| | **Dialogs:** one frame, used by the app's own dialogs first. It ends the double question on a merge | a look at sketches |
+| | **Requests:** the queue, the sandbox check, a command in a terminal of its own, and the answer that wakes the thread | the card is approved |
+| | **Dialogs:** one frame, used by the app's own dialogs first. It ends the double question on a merge. **On hold**: their look is not settled, so do not build them yet | more sketches |
 | | **Artifacts:** record, links, versions, actions, and the move of the pages | the UI, drawn meanwhile |
 | **2. The daemon decides** | The gaps of section 9 that the built-in views need, and the rest of the window's reads by name | |
 | | Every public action can be called from a plugin's view | |
@@ -377,3 +377,20 @@ Each step is a few pull requests by workers. Steps in one stage run side by side
 
 Names come first because every later step adds or uses some. Ember's side chats come before 1.0.0, since they change Ember's API and
 Ember is then on for everybody.
+
+### Where it stands (2026-12-24)
+
+| Step | Done | Left |
+| --- | --- | --- |
+| One-time code | #1430, #1432, #1434. Steps have their place: `internal/upgrade` (#1436) | `olderTrust`, with the move of the pages |
+| Unused RPCs | 264 to 179 (#1433, #1439) | The threads' 50: branch `refactor/thread-commands-without-rpcs`, written, with `scripts/wip-compare/README.md` on what is left |
+| Names | Keys and rows with arguments, the table of old names, and the guide for each area (#1437) | Window: branch `refactor/window-names`, with what is left in its commit message. Then Work, Code, GitHub, Artifacts and plugins, App |
+| Requests | Nothing on main | Branch `feat/request-queue-commands`: the daemon's half of the first pull request works in tests. The card, the mock, terminal reads, output files, the rest of the 20 actions, and a try with real threads. Its migration becomes 0077 |
+| Artifacts | Record, links and actions (#1438) | Versions and saving, the move of the pages, the tag in the composer: designed in a comment on #1438. Then the UI |
+| Dialogs | | On hold |
+
+**The keys that a user has changed are translated by one upgrade step for each area.** A step runs once on a home, so a single step
+would miss the areas that land after it on a tip build.
+
+**One UI test fails now and then**: `snooze-event.spec.ts:35`, about one run in eight, also before this stage. The thread's
+menu is open, but its Snooze submenu does not open on hover; why is not known yet. Everything else in `make gui-e2e` passes on `9a90e64889`.
