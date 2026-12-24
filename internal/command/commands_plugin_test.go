@@ -89,7 +89,7 @@ func TestPluginCommands(t *testing.T) {
 			if tt.confirmed {
 				opts = append(opts, command.Confirmed(true))
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args, opts...)
+			res, err := reg.Invoke(context.Background(), command.Context{Origin: command.OriginCLI}, tt.cmd, tt.args, opts...)
 			if tt.wantErr != "" {
 				var ce *command.ConfirmError
 				if errors.As(err, &ce) {

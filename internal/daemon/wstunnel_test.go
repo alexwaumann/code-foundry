@@ -33,10 +33,10 @@ const tunnelToken = "daemon-secret"
 // tunnelRig is the three listeners as Run composes them, on real sockets. The ports are
 // bound first: each origin and Host below names them.
 type tunnelRig struct {
-	apiPort, pagesPort int
-	api, pages, unix   string // ws:// URLs' roots; unix's host is a placeholder
-	unixClient         *http.Client
-	scoped, revoked    string
+	apiPort, pagesPort      int
+	api, pages, unix        string // ws:// URLs' roots; unix's host is a placeholder
+	unixClient              *http.Client
+	scoped, revoked, thread string
 	// reached counts the calls that got past auth to the Connect handler.
 	reached atomic.Int64
 }
@@ -74,6 +74,7 @@ func newTunnelRig(t *testing.T, level slog.Level, devOrigins func(pagesPort int)
 	mux.Handle(path, attach)
 
 	caps := capability.NewRegistry(nil)
+	r.thread = caps.ThreadToken("s-1")
 	var err error
 	if r.scoped, _, err = caps.Issue(capability.Scope{Search: "q-0123456789ab"}, time.Minute); err != nil {
 		t.Fatal(err)
@@ -180,9 +181,10 @@ func (r *tunnelRig) tokens() []struct {
 		want        int
 	}{
 		{"daemon token", tunnelToken, http.StatusOK},
-		// A scoped token reaches no stream: requireBearer's AllowProcedure, on the path
-		// without /stream.
+		// Neither reaches this stream: requireBearer's AllowProcedure and AllowThread, on the
+		// path without /stream.
 		{"scoped token", r.scoped, http.StatusForbidden},
+		{"a thread's token", r.thread, http.StatusForbidden},
 		{"revoked scoped token", r.revoked, http.StatusUnauthorized},
 		{"wrong token", "not-the-token", http.StatusUnauthorized},
 		{"no token", "", http.StatusUnauthorized},
@@ -255,7 +257,9 @@ func TestTunnelBoundary(t *testing.T) {
 }
 
 // checkTunnelToken opens d, sends token in the head, and reads the outcome: a failed check
-// comes back as the head's status, since a browser cannot read a failed upgrade's.
+// comes back as the head's status, since a browser cannot read a failed upgrade's. A token that
+// does not open this procedure (403) gets a Connect error as the stream's end, and such a
+// stream's status is 200.
 func checkTunnelToken(ctx context.Context, t *testing.T, name string, r *tunnelRig, d wstunneltest.Dial, token string, want int) {
 	t.Helper()
 	before := r.reached.Load()
@@ -278,8 +282,15 @@ func checkTunnelToken(ctx context.Context, t *testing.T, name string, r *tunnelR
 		t.Errorf("%s: %v", name, err)
 		return
 	}
-	if head.Status != want {
-		t.Errorf("%s: head status %d, want %d", name, head.Status, want)
+	status := want
+	if want == http.StatusForbidden {
+		status = http.StatusOK
+		if f, err := c.ReadFrame(ctx); err != nil || !f.Contains(connect.CodePermissionDenied.String()) {
+			t.Errorf("%s: %s, %v, want permission_denied as the stream's end", name, f.Payload, err)
+		}
+	}
+	if head.Status != status {
+		t.Errorf("%s: head status %d, want %d", name, head.Status, status)
 	}
 	if code := c.ReadClose(ctx); code != websocket.StatusNormalClosure {
 		t.Errorf("%s: close %v, want 1000", name, code)

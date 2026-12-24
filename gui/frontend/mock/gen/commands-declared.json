@@ -1160,6 +1160,9 @@
     "plugin.secrets.delete": {
       "confirm": "Delete secret {key} of plugin {name} from the Keychain?",
       "confirmLabel": "Delete",
+      "computed": [
+        "confirmIf"
+      ],
       "args": {
         "key": {
           "required": true

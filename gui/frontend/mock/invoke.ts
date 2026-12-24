@@ -151,6 +151,11 @@ export function fromWindow(ctx: UiContext | undefined): boolean {
   return (ctx?.origin ?? CallOrigin.UNSPECIFIED) === CallOrigin.UNSPECIFIED && Boolean(ctx?.activeView);
 }
 
+/** Context.ByUser of a Run's context: the window's own controls, or a CLI that no thread runs. */
+export function byUser(ctx: UiContext | undefined): boolean {
+  return fromWindow(ctx) || (ctx?.origin === CallOrigin.CLI && !callerThread(ctx));
+}
+
 /**
  * Internal.refusal (internal.go): why a command that is not the caller's to run is refused;
  * undefined for a public one. The mock has no tokens: the window is a call with the app's origin

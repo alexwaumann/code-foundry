@@ -312,7 +312,7 @@ list, err := h.Secrets().List(ctx) // names and set times, never values
   them.
 - A page has the user type one in the native credential editor above.
 - The user sees and deletes them with `code-foundry plugin secrets list|delete <name>`
-  (and in Settings). Disabling the plugin keeps them; `uninstall --purge` deletes them.
+  (and in Settings); a thread, a page and a plugin cannot. Disabling the plugin keeps them; `uninstall --purge` deletes them.
 
 When somebody else saves or deletes one, a running plugin gets `secret/changed` `{key}`, with
 `deleted: true` when it is gone (`Plugin.OnSecretChanged`; not for its own `Set` and

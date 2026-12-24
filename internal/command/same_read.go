@@ -72,13 +72,12 @@ func readAs[R any](ctx context.Context, r *Registry, uctx Context, name string, 
 	if err != nil {
 		return out, false, fmt.Errorf("%s: %w", name, err)
 	}
-	// The thread a read names is the one whose agent asks; the user in a window that shows a
-	// thread is no thread's agent, and reads what the user may (Context.FromUser).
-	thread := uctx.CallerThreadID
-	if uctx.FromUser() {
-		thread = ""
+	q := DataRequest{Resource: name, ArgsJSON: string(js)}
+	if !uctx.FromUser() {
+		// The user in a window that shows a thread is no thread's agent, and reads what the user may.
+		q.ThreadID, q.By = uctx.ActiveThreadID, Asker{Agent: uctx.Agent, Thread: uctx.CallerThreadID}
 	}
-	raw, err := b.ReadData(ctx, DataRequest{Resource: name, ArgsJSON: string(js), ThreadID: thread})
+	raw, err := b.ReadData(ctx, q)
 	if err != nil {
 		return out, false, err
 	}

@@ -14,8 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Like the settings' user-only check, this uses the origin and caller the client
-// reports. Only the resident itself can use these verbs from within a thread.
+// Only the resident itself can use these verbs from within a thread.
 func emberMemoryAccess(c Context, store EmberBackend) error {
 	return emberPrivateAccess(c, store, "memory")
 }

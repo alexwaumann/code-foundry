@@ -237,7 +237,7 @@ func (h *Events) Watch(ctx context.Context, req *connect.Request[v1.WatchEventsR
 	defer beat.Stop()
 	return h.stream(ctx, selectSources(h.sources(), req.Msg.GetSources()), since, streamOut{
 		// Before the first send: a GUI that sees an event knows SetClientState will find it.
-		joined: func() func() { return h.joinClient(req.Msg) },
+		joined: func() func() { return h.joinClient(ctx, req.Msg) },
 		send: func(_ v1.EventSource, ev *v1.Event, _ bool) error {
 			beat.Reset()
 			return stream.Send(ev)

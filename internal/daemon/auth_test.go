@@ -10,8 +10,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/capability"
 )
 
-// Who a request is from is read from its token alone. On the Unix socket, which lets in who can
-// open it, a token only names a thread, and the window's says nothing.
+// Who a request is from is read from its token alone, and one of a Claude that the daemon
+// started is never the user's. On the Unix socket, which lets in who can open it, a token only
+// names a thread, and the window's says nothing.
 func TestCallerByToken(t *testing.T) {
 	caps, gone := capability.NewRegistry(nil), capability.NewRegistry(nil)
 	search, revoke, err := caps.Issue(capability.Scope{Search: "q-1"}, time.Minute)
@@ -25,7 +26,7 @@ func TestCallerByToken(t *testing.T) {
 		got = capability.CallerFromContext(r.Context())
 		scope, _ = capability.FromContext(r.Context())
 	})
-	window, thread := capability.Caller{Window: true}, capability.Caller{Thread: "s-1"}
+	window, thread, agent := capability.Caller{Window: true}, capability.Caller{Agent: true, Thread: "s-1"}, capability.Caller{Agent: true}
 	for _, tt := range []struct {
 		name, token  string
 		tcp          int
@@ -35,7 +36,8 @@ func TestCallerByToken(t *testing.T) {
 		{"the window's", "secret", http.StatusOK, window, capability.Caller{}, ""},
 		{"a thread's", caps.ThreadToken("s-1"), http.StatusOK, thread, thread, ""},
 		{"a thread's of a daemon that is gone", gone.ThreadToken("s-1"), http.StatusUnauthorized, capability.Caller{}, capability.Caller{}, ""},
-		{"a search's", search, http.StatusOK, capability.Caller{}, capability.Caller{}, "q-1"},
+		{"a Claude's of no thread", caps.ThreadToken(""), http.StatusOK, agent, agent, ""},
+		{"a search's", search, http.StatusOK, agent, capability.Caller{}, "q-1"},
 		{"none", "", http.StatusUnauthorized, capability.Caller{}, capability.Caller{}, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

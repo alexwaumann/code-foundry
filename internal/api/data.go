@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -65,19 +66,23 @@ func saying(err *connect.Error, code pageapi.ErrorCode) *connect.Error {
 
 // ReadData answers data.read.
 func (h *Data) ReadData(ctx context.Context, q command.DataRequest) (json.RawMessage, error) {
-	got := h.source.ReadData(ctx, plugin.DataCall{Resource: q.Resource, Args: q.ArgsJSON, Select: q.Select, Thread: q.ThreadID})
+	got := h.source.ReadData(ctx, plugin.DataCall{Resource: q.Resource, Args: q.ArgsJSON, Select: q.Select, Thread: q.ThreadID, By: q.By})
 	if got.Err != nil {
 		return nil, dataFailure(got.Err)
 	}
 	return got.Data, nil
 }
 
-// Watch follows a resource until the caller goes.
+// Watch follows a resource until the caller goes. The thread that a request names is the one it
+// is about; who asks is the thread of its token, as for data.read.
 func (h *Data) Watch(ctx context.Context, req *connect.Request[v1.WatchDataRequest], stream *connect.ServerStream[v1.WatchDataResponse]) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	q := req.Msg
-	ch, err := h.source.WatchData(ctx, plugin.DataCall{Resource: q.Resource, Args: q.ArgsJson, Select: q.Select, Thread: q.ThreadId})
+	ch, err := h.source.WatchData(ctx, plugin.DataCall{
+		Resource: q.Resource, Args: q.ArgsJson, Select: q.Select, Thread: q.ThreadId,
+		By: command.Asker{Agent: capability.CallerFromContext(ctx).Agent, Thread: asker(ctx, q.ThreadId)},
+	})
 	if err != nil {
 		return dataFailure(err)
 	}

@@ -25,7 +25,7 @@ type DictationVocabulary interface {
 }
 
 // WatchVocabulary sends the word list, then again after every change, and heartbeats. Only the app's
-// window gets it: a thread's token opens this service too, and its agent is not to read the names.
+// window gets it: neither an agent nor another process of the user's is to read the names.
 func (h *Dictation) WatchVocabulary(ctx context.Context, _ *connect.Request[v1.WatchDictationVocabularyRequest], stream *connect.ServerStream[v1.DictationVocabulary]) error {
 	if !capability.CallerFromContext(ctx).Window {
 		return connect.NewError(connect.CodePermissionDenied, errors.New("the vocabulary is shown in Settings → Dictation only"))

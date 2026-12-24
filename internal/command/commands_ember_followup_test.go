@@ -107,12 +107,13 @@ func TestEmberFollowUpAccess(t *testing.T) {
 		resident bool
 	}{
 		{"worker", command.Context{Origin: command.OriginCLI, ActiveThreadID: "other"}, false},
-		{"worker with view", command.Context{Origin: command.OriginCLI, ActiveThreadID: "other", ActiveView: "thread"}, false},
+		{"worker that names Ember", command.Context{ActiveThreadID: id, ActiveView: "thread"}.ByAgent("other"), false},
+		{"worker that names no thread", command.Context{}.ByAgent("other"), false},
 		{"page", command.Context{Origin: command.OriginPage, ActiveThreadID: id, ActiveView: "thread"}, false},
 		{"plugin", command.Context{Origin: command.OriginPlugin, ActiveThreadID: id, ActiveView: "thread"}, false},
 		{"unknown", command.Context{Origin: command.OriginUnknown}, false},
 		{"resident", command.Context{Origin: command.OriginCLI, ActiveThreadID: id}, true},
-		{"resident with view", command.Context{Origin: command.OriginCLI, ActiveThreadID: id, ActiveView: "thread"}, true},
+		{"resident that names no thread", command.Context{ActiveView: "thread"}.ByAgent(id), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			deny := func(verb string, args map[string]string) {

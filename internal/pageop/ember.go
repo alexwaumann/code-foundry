@@ -149,7 +149,7 @@ func utc(t time.Time) time.Time {
 type emberPrivate struct{ Deps }
 
 func (p emberPrivate) CheckThread(id string) error {
-	if id == p.Ember.Snapshot().Status.ThreadID {
+	if id != "" && id == p.Ember.Snapshot().Status.ThreadID {
 		return nil
 	}
 	return pageapi.Errorf(pageapi.Invalid, "only the user and Ember can read this at the command line, not another thread")

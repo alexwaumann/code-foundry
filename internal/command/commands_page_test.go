@@ -81,6 +81,8 @@ func TestPageTrustCommand(t *testing.T) {
 		{command.Context{Origin: command.OriginPage, ActiveView: "file"}, false},
 		{command.Context{Origin: command.OriginPlugin, ActiveView: "file"}, false},
 		{command.Context{Origin: command.OriginCLI, ActiveThreadID: "t-1"}, false},
+		{command.Context{}.ByAgent("t-1"), false}, // with --context-thread=
+		{command.Context{}.ByAgent(""), false},    // a Claude of no thread
 		{command.Context{}, false},
 	} {
 		b.Pages = map[string]page.Access{"/board.html": {Path: "/board.html", TrustRevision: "seen"}}

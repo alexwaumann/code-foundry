@@ -177,7 +177,7 @@ func (h *Thread) watchGone(ctx context.Context, id string) error {
 func (h *Thread) Send(ctx context.Context, req *connect.Request[v1.SendThreadMessageRequest]) (*connect.Response[v1.SendThreadMessageResponse], error) {
 	m := req.Msg
 	it, err := h.store.Send(ctx, m.GetThreadId(), thread.Message{Text: m.GetText(), Attachments: m.GetAttachments(), ComposerText: m.GetComposerText(),
-		ByThreadID: m.GetByThreadId(), NoNotify: m.GetNoNotify(), Reply: replyFromProto[m.GetReply()]})
+		ByThreadID: asker(ctx, m.GetByThreadId()), NoNotify: m.GetNoNotify(), Reply: replyFromProto[m.GetReply()]})
 	if err != nil {
 		return nil, threadError(err)
 	}
@@ -217,7 +217,7 @@ var errDecision = errors.New("a decision is required: allow, allow for session, 
 
 // Interrupt stops the running turn.
 func (h *Thread) Interrupt(ctx context.Context, req *connect.Request[v1.InterruptThreadRequest]) (*connect.Response[v1.InterruptThreadResponse], error) {
-	if err := h.store.Interrupt(ctx, req.Msg.GetThreadId(), req.Msg.GetByThreadId()); err != nil {
+	if err := h.store.Interrupt(ctx, req.Msg.GetThreadId(), asker(ctx, req.Msg.GetByThreadId())); err != nil {
 		return nil, threadError(err)
 	}
 	return connect.NewResponse(&v1.InterruptThreadResponse{}), nil

@@ -228,9 +228,14 @@ func callerContext(c *v1.UiContext) command.Context {
 }
 
 // identified is uctx with who the caller is, by the token of its request (internal/capability).
+// This is the one place where a call that came in gets that, so whatever a command checks of
+// who asks, now or later, an agent's call cannot answer with a claim.
 func identified(ctx context.Context, uctx command.Context) command.Context {
 	by := capability.CallerFromContext(ctx)
-	uctx.Window, uctx.Thread = by.Window, by.Thread
+	if by.Agent {
+		uctx = uctx.ByAgent(by.Thread)
+	}
+	uctx.Window = by.Window
 	if s, ok := capability.FromContext(ctx); ok {
 		uctx.Search = s.Search
 	}

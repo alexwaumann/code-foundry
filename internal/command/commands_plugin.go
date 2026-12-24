@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -280,13 +281,17 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			Name:         "plugin.secrets.list",
 			JSON:         reflect.TypeFor[PluginSecretList](),
 			NoPalette:    true,
+			NoIndex:      true,
 			ReadOnly:     true,
 			Title:        "List Plugin Secrets",
-			Description:  "List the names of the secrets a plugin keeps in the Keychain (service code-foundry-plugin), never their values.",
+			Description:  "List the names of the secrets a plugin keeps in the Keychain (service code-foundry-plugin), never their values. Only for the app or a CLI outside a thread.",
 			Category:     "Plugin",
 			NoKeybinding: true,
 			Args:         []ArgSpec{nameArg},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				if err := secretsAccess(uctx); err != nil {
+					return Result{}, err
+				}
 				res, err := b.ListSecrets(ctx, connect.NewRequest(&v1.ListPluginSecretsRequest{Name: a.String("name")}))
 				if err != nil {
 					return Result{}, err
@@ -312,13 +317,19 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 			Name:         "plugin.secrets.delete",
 			JSON:         NoJSON,
 			NoPalette:    true,
+			NoIndex:      true,
 			Title:        "Delete Plugin Secret",
-			Description:  "Delete one of a plugin's secrets from the Keychain.",
+			Description:  "Delete one of a plugin's secrets from the Keychain. Only for the app or a CLI outside a thread.",
 			Category:     "Plugin",
 			Args:         []ArgSpec{nameArg, {Name: "key", Type: String, Required: true, Positional: true, Description: "Secret name (plugin secrets list)"}},
 			Confirm:      "Delete secret {key} of plugin {name} from the Keychain?",
 			ConfirmLabel: "Delete",
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			// Who may not is told so, not asked: Run refuses.
+			ConfirmIf: func(_ context.Context, uctx Context, _ Args) bool { return uctx.ByUser() },
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				if err := secretsAccess(uctx); err != nil {
+					return Result{}, err
+				}
 				if _, err := b.DeleteSecret(ctx, connect.NewRequest(&v1.DeletePluginSecretRequest{Name: a.String("name"), Key: a.String("key")})); err != nil {
 					return Result{}, err
 				}
@@ -330,6 +341,15 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 		pluginSkillCmd(r, b, true),
 		pluginSkillCmd(r, b, false),
 	)
+}
+
+// secretsAccess refuses everybody but the user a plugin's secrets, by name too: they are what the
+// user gave to that plugin.
+func secretsAccess(uctx Context) error {
+	if !uctx.ByUser() {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("only the user can see or delete a plugin's secrets"))
+	}
+	return nil
 }
 
 // DevPlugin is plugin.dev's JSON: the plugin as plugin.get has it, and the threads of the one it

@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
@@ -46,9 +47,11 @@ type DataCall struct {
 	Args string
 	// Select are the paths of the fields wanted, none for all of them.
 	Select []string
-	// Thread is the one that the caller is in, for a resource that has a thread among its
-	// arguments when Args names none. "" outside of threads.
+	// Thread is the one that the caller is about, for a resource that has a thread among its
+	// arguments when Args names none. "" for none.
 	Thread string
+	// By is who asks: threads are kept from some resources, and one has so many watches.
+	By command.Asker
 }
 
 // ReadData answers a resource once. The daemon's own door has checked who calls; whoever may
@@ -59,7 +62,7 @@ type DataCall struct {
 // neither. So `thread list` of many threads with long reports prints them all, as its --json
 // is the read's.
 func (m *Manager) ReadData(ctx context.Context, c DataCall) ResourceSnapshot {
-	if err := m.checkCaller(c.Resource, c.Thread, false); err != nil {
+	if err := m.checkCaller(c.Resource, c.By, false); err != nil {
 		return ResourceSnapshot{Err: err}
 	}
 	r, err := m.resource(c.Resource, c.call())
@@ -76,10 +79,10 @@ func (m *Manager) ReadData(ctx context.Context, c DataCall) ResourceSnapshot {
 // WatchData gives a resource's value and each later one that is different in what is selected,
 // until ctx ends.
 func (m *Manager) WatchData(ctx context.Context, c DataCall) (<-chan ResourceSnapshot, error) {
-	if err := m.checkCaller(c.Resource, c.Thread, true); err != nil {
+	if err := m.checkCaller(c.Resource, c.By, true); err != nil {
 		return nil, err
 	}
-	return m.watchResource(ctx, c.Resource, c.call(), resourceOwner{caller: "thread:" + c.Thread})
+	return m.watchResource(ctx, c.Resource, c.call(), resourceOwner{caller: fmt.Sprintf("agent %t, thread %q", c.By.Agent, c.By.Thread)})
 }
 
 func (c DataCall) call() pageCall {
@@ -90,9 +93,9 @@ func (c DataCall) call() pageCall {
 	return pageCall{args: args, fields: c.Select, thread: c.Thread, pageless: true}
 }
 
-// checkCaller refuses what only a page can read, what is no resource at all, and what the caller's
-// thread may not have. thread is "" for a caller in none.
-func (m *Manager) checkCaller(name, thread string, watch bool) error {
+// checkCaller refuses what only a page can read, what is no resource at all, and what a thread
+// that asks may not have. The zero by is in no thread.
+func (m *Manager) checkCaller(name string, by command.Asker, watch bool) error {
 	op, ok := m.operations[name]
 	if !ok {
 		return fmt.Errorf("%w: there is no resource %q", ErrInvalidArgument, name)
@@ -100,8 +103,8 @@ func (m *Manager) checkCaller(name, thread string, watch bool) error {
 	if err := op.CheckCaller(watch); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidArgument, err)
 	}
-	if g := m.providers[name].guard; g != nil && thread != "" {
-		return g.CheckThread(thread)
+	if g := m.providers[name].guard; g != nil && by != (command.Asker{}) {
+		return g.CheckThread(by.Thread)
 	}
 	return nil
 }
@@ -215,7 +218,7 @@ func (a *actor) dataCall(method string, params json.RawMessage) (string, pageCal
 	if err != nil {
 		return "", pageCall{}, err
 	}
-	if err := a.m.checkCaller(p.Resource, "", method == hostkit.MethodDataWatch); err != nil {
+	if err := a.m.checkCaller(p.Resource, command.Asker{}, method == hostkit.MethodDataWatch); err != nil {
 		return "", pageCall{}, dataError(err)
 	}
 	return p.Resource, DataCall{Args: string(p.Args), Select: p.Select}.call(), nil

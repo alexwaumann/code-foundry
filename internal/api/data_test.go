@@ -71,7 +71,7 @@ func TestWatchData(t *testing.T) {
 	if got, err := watch(); err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %q %v, want %q", got, err, want)
 	}
-	if want := (plugin.DataCall{Resource: "pr.viewer", Args: "{}", Select: []string{"n"}, Thread: "s-1"}); !reflect.DeepEqual(f.asked, want) {
+	if want := (plugin.DataCall{Resource: "pr.viewer", Args: "{}", Select: []string{"n"}, Thread: "s-1", By: command.Asker{Thread: "s-1"}}); !reflect.DeepEqual(f.asked, want) {
 		t.Errorf("asked %+v, want %+v", f.asked, want)
 	}
 	f.err = pageapi.Errorf(pageapi.Invalid, "no such field")

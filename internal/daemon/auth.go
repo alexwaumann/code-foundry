@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 
+	"connectrpc.com/connect"
+
 	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/wstunnel"
 )
@@ -55,8 +57,9 @@ func writeFileAtomic(path string, data []byte, perm os.FileMode) error {
 // requireBearer rejects requests whose Authorization header carries neither token, nor a
 // thread's token, nor a live scoped token of caps (internal/capability: agent search's run).
 // The request's context says whose it was (capability.Caller): token is the app's window. A
-// scoped token reaches only the procedures its scope allows (403 for any other path), with
-// the scope in the context for the command handler's check.
+// thread's token reaches only the procedures that the CLI needs in a thread
+// (capability.AllowThread), and a scoped one those its scope allows, with the scope in the
+// context for the command handler's check; any other path is refused (refuse).
 func requireBearer(token string, caps *capability.Registry, next http.Handler) http.Handler {
 	want := []byte(token)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -66,15 +69,16 @@ func requireBearer(token string, caps *capability.Registry, next http.Handler) h
 			return
 		}
 		if id, thread := caps.Thread(got); ok && thread {
-			next.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Thread: id})))
+			serveThread(w, r, id, next)
 			return
 		}
 		if s, live := caps.Lookup(got); ok && live {
 			if !s.AllowProcedure(r.URL.Path) {
-				http.Error(w, "forbidden: "+capability.ErrDenied.Error(), http.StatusForbidden)
+				refuse(w, r, capability.ErrDenied)
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(capability.WithScope(r.Context(), s)))
+			ctx := capability.WithCaller(r.Context(), capability.Caller{Agent: true})
+			next.ServeHTTP(w, r.WithContext(capability.WithScope(ctx, s)))
 			return
 		}
 		w.Header().Set("WWW-Authenticate", `Bearer realm="code-foundry"`)
@@ -82,15 +86,33 @@ func requireBearer(token string, caps *capability.Registry, next http.Handler) h
 	})
 }
 
+// serveThread serves a request with the token of the thread called id: with next, if a thread's
+// token opens it.
+func serveThread(w http.ResponseWriter, r *http.Request, id string, next http.Handler) {
+	if err := capability.AllowThread(r.URL.Path); err != nil {
+		refuse(w, r, err)
+		return
+	}
+	next.ServeHTTP(w, r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Agent: true, Thread: id})))
+}
+
+// refuse answers a request whose token does not open its path with PermissionDenied and err's
+// words, in the protocol of the request: a Connect client reads no words from a plain 403.
+func refuse(w http.ResponseWriter, r *http.Request, err error) {
+	_ = connect.NewErrorWriter().Write(w, r, connect.NewError(connect.CodePermissionDenied, err)) // the client is gone
+}
+
 // nameThread is the Unix socket's handler. Who can open the socket needs no token; a thread's
-// token in the environment of an action run says which thread asks (capability.Caller). Any
-// other token is ignored: it may be of a daemon that is gone, or of another home. The daemon's
-// own is not looked for here, so nothing on the socket is the window.
+// token in the environment of an action run says which thread asks (capability.Caller), and
+// opens there what it does on the loopback listener. Any other token is ignored: it may be of a
+// daemon that is gone, or of another home. The daemon's own is not looked for here, so nothing on
+// the socket is the window.
 func nameThread(caps *capability.Registry, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer "); ok {
 			if id, thread := caps.Thread(got); thread {
-				r = r.WithContext(capability.WithCaller(r.Context(), capability.Caller{Thread: id}))
+				serveThread(w, r, id, next)
+				return
 			}
 		}
 		next.ServeHTTP(w, r)

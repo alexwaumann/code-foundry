@@ -18,6 +18,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -181,7 +182,7 @@ func TestEmberReads(t *testing.T) {
 // At the command line another thread's agent gets no more than Ember's status and tasks, as from
 // the ember commands, and nobody but the user what was said before a reset.
 func TestEmberKeepsThreadsOut(t *testing.T) {
-	d, _ := emberDeps(t)
+	d, f := emberDeps(t)
 	m := manager(t, d)
 	everyone, hers, users := []string{"", "s-other", emberThread}, []string{"", emberThread}, []string{""}
 	for op, want := range map[string][]string{
@@ -196,7 +197,7 @@ func TestEmberKeepsThreadsOut(t *testing.T) {
 		}[op]
 		var got []string
 		for _, id := range everyone {
-			if told(m.ReadData(t.Context(), plugin.DataCall{Resource: op, Args: args, Thread: id}))[0] == '{' {
+			if told(m.ReadData(t.Context(), plugin.DataCall{Resource: op, Args: args, Thread: emberThread, By: command.Asker{Thread: id}}))[0] == '{' {
 				got = append(got, id)
 			}
 		}
@@ -204,8 +205,17 @@ func TestEmberKeepsThreadsOut(t *testing.T) {
 			t.Errorf("%s is for %q, want %q", op, got, want)
 		}
 	}
-	if _, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "ember.request.list", Thread: "s-other"}); err == nil {
-		t.Error("another thread may watch what it may not read")
+	for _, by := range []command.Asker{{Thread: "s-other"}, {Agent: true, Thread: "s-other"}, {Agent: true}} {
+		if _, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "ember.request.list", Thread: emberThread, By: by}); err == nil {
+			t.Errorf("%+v may watch what it may not read", by)
+		}
+	}
+	// An agent of no thread is not Ember before Ember has a thread either.
+	none := *f.snap.Load()
+	none.Status.ThreadID = ""
+	f.snap.Store(&none)
+	if got := m.ReadData(t.Context(), plugin.DataCall{Resource: "ember.memory.list", By: command.Asker{Agent: true}}); got.Err == nil {
+		t.Error("an agent of no thread reads Ember's memory")
 	}
 }
 

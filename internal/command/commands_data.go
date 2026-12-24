@@ -21,8 +21,20 @@ type DataRequest struct {
 	ArgsJSON string
 	// Select are the paths of the fields wanted, none for all of them.
 	Select []string
-	// ThreadID is the caller's thread, for a resource that takes one when ArgsJSON names none.
+	// ThreadID is the thread that the caller is about, for a resource that takes one when
+	// ArgsJSON names none.
 	ThreadID string
+	// By is who asks, for a resource that threads are kept from.
+	By Asker
+}
+
+// Asker is who reads. The zero one is the user, or a page or a plugin that is about no thread.
+type Asker struct {
+	// Agent: a Claude that the daemon started, which is never the user, also when it is of no
+	// thread (Context.Agent).
+	Agent bool
+	// Thread is the thread that asks.
+	Thread string
 }
 
 // DataBackend reads the resources that pages and plugins read (pluginsdk/pageapi).
@@ -93,7 +105,8 @@ func RegisterData(r *Registry, b DataBackend) error {
 					return Result{}, Failed(errors.New("this host has no data to read"))
 				}
 				data, err := b.ReadData(ctx, DataRequest{Resource: a.String("resource"), ArgsJSON: a.String("args"),
-					Select: SelectPaths(a.String("select")), ThreadID: uctx.ActiveThreadID})
+					Select: SelectPaths(a.String("select")), ThreadID: uctx.ActiveThreadID,
+					By: Asker{Agent: uctx.Agent, Thread: uctx.CallerThreadID}})
 				if err != nil {
 					return Result{}, err
 				}

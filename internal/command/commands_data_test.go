@@ -93,7 +93,7 @@ func TestDataRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []command.DataRequest{{Resource: "pr.detail", ArgsJSON: `{"number":7}`, Select: []string{"a.b", "c", "d"}, ThreadID: "s-1"}}
+	want := []command.DataRequest{{Resource: "pr.detail", ArgsJSON: `{"number":7}`, Select: []string{"a.b", "c", "d"}, ThreadID: "s-1", By: command.Asker{Thread: "s-1"}}}
 	if !reflect.DeepEqual(b.asked, want) {
 		t.Errorf("asked %+v, want %+v", b.asked, want)
 	}

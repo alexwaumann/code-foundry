@@ -127,7 +127,8 @@ type Namer[A any] interface{ Names(args A) bool }
 
 // ThreadGuard is for the Reader of something that the user's threads are kept from at the command
 // line, such as another agent's private notes. CheckThread is an error for the agent of a thread
-// that may not have it. Pages, plugins and the user, who is in no thread, are never asked about.
+// that may not have it, "" for an agent of none. Pages, plugins and the user, who is in no
+// thread, are never asked about.
 type ThreadGuard interface{ CheckThread(thread string) error }
 
 // OneShot provides a read that cannot be watched.

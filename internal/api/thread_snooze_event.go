@@ -22,7 +22,7 @@ func (h *Thread) snoozeUntilEvent(ctx context.Context, m *v1.SnoozeThreadRequest
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("give an event, until or save, not two"))
 	}
 	ev := m.GetEvent()
-	s, err := h.store.SnoozeUntilEvent(thread.AskedBy(ctx, m.GetByThreadId()), m.GetId(), thread.EventSnooze{
+	s, err := h.store.SnoozeUntilEvent(askedBy(ctx, m.GetByThreadId()), m.GetId(), thread.EventSnooze{
 		PullRequest: ev.GetPullRequest(), Condition: publicvalue.Stored(ev.GetCondition(), thread.SnoozeConditions), Plugin: ev.GetPlugin(), Args: maps.Clone(ev.GetArgs()),
 	})
 	if err != nil {
