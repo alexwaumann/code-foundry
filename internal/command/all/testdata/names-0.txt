@@ -1,0 +1,343 @@
+action.add --name --command --icon --in-terminal --on-worktree-create --project --here
+action.edit --action --name --command --icon --in-terminal --on-worktree-create --position --project --here
+action.last --thread --project --here
+action.list --project
+action.remove --action --project --here
+action.run --action --background --terminal --wait --here
+action.runs --project
+action.stop --run
+action.wait --run
+app.relaunch
+app.restart
+app.update
+app.update.check
+app.version
+composer.history
+composer.new --space --pane --beside --project --workspace --like --focus
+composer.stage --text --thread
+daemon.capabilities --group
+daemon.restart
+daemon.status
+daemon.version
+data.list --resource --paths
+data.read --resource --args --select
+data.watch --resource --args --select
+dictation.allow
+dictation.download
+dictation.download.cancel
+dictation.remove
+dictation.start
+dictation.status
+dictation.stop --session --flush
+dictation.toggle
+dictation.vocabulary.add --term --misheard
+dictation.vocabulary.edit --term --spelling --misheard
+dictation.vocabulary.remove --term
+editor.list --refresh
+ember.board --from --to --limit
+ember.disable
+ember.enable
+ember.followup.act --id --revision --action --at --text --choices
+ember.followup.decide --id --approve
+ember.followup.list --id --request --state --project --title --exclude --zone --day --from --to --move-to
+ember.followup.propose --item --changes
+ember.memory.add --text --kind --project --source
+ember.memory.edit --id --text --kind --project
+ember.memory.forget --id
+ember.memory.list
+ember.recall --query --from --to --limit --around --after
+ember.remember --fact
+ember.request.add --id --title
+ember.request.get --id
+ember.request.link --id --task --item --decision
+ember.request.list --query --from --to --limit
+ember.request.messages --query --from --to --limit --after
+ember.reseed
+ember.status
+ember.task.add --title --detail --parent --thread --state --request
+ember.task.cancel --id --why
+ember.task.done --id --outcome --branch
+ember.task.get --id
+ember.task.list --all
+ember.task.revise --receipt
+ember.task.start --title --task --project --prompt --detail --parent --request --brief --labels --budget --base --new-worktree --created-by
+ember.task.update --id --title --detail --state --thread --outcome
+ember.task.versions --id
+file.export --path --text --base64 --thread
+file.find
+file.find.text
+file.search
+file.search.next
+file.search.previous
+git.fetch --worktree
+git.pull --worktree --rebase
+git.push --worktree --force-with-lease
+layout.get --space
+memory.add --text
+memory.clear
+memory.get
+memory.remove --entry --id
+notification.act --id --action
+notification.clear
+notification.dismiss --id
+notification.list --closed --after --all
+notification.post --title --body --level --key --thread --time-sensitive --show-at
+notification.seen --id
+notification.snooze --id --until
+notification.withdraw --key
+notifications.test --volume
+page.check --path --thread --width --settle --shot
+page.find
+page.find.next
+page.find.previous
+page.get --path
+page.trust.set --path --etag --action
+pane.close --pane
+pane.collapse --pane --on
+pane.focus --pane --focus
+pane.focus.down --pane --focus
+pane.focus.left --pane --focus
+pane.focus.right --pane --focus
+pane.focus.up --pane --focus
+pane.fullscreen --pane --on --focus
+pane.move --pane --beside --edge --into --index --outer --space --frac --focus
+pane.move.down --pane
+pane.move.left --pane
+pane.move.right --pane
+pane.move.up --pane
+pane.resize --split --sizes
+pane.split --pane --tab --edge --frac --focus
+plugin.act --name --surface --thread --repo --number --item --file --worktree --project --action --request --invoke --args --version --settle --quiet
+plugin.browse --refresh
+plugin.copy --name --as --dir
+plugin.dev --path --watch --build --force --follow
+plugin.disable --name
+plugin.enable --name
+plugin.environment --name
+plugin.install --ref --enable --force --refresh
+plugin.list
+plugin.logs --name --limit --before --after --follow
+plugin.menu --thread --repo --number
+plugin.new --name --dir --template --frontend --owner
+plugin.open --name --surface --thread --repo --number --item --pane --focus
+plugin.reload
+plugin.restart --name
+plugin.secrets.delete --name --key
+plugin.secrets.list --name
+plugin.skills.disable --name --skill
+plugin.skills.enable --name --skill
+plugin.surface --name --surface --thread --repo --number --item --file --worktree --project --settle --model --read --args --version --select --watch --design --shot --width --height
+plugin.uninstall --name --purge
+plugin.update --name --check --refresh
+plugin.wakes --name
+pr.ask --repo --number --question --worktree --model --effort --focus
+pr.auto-merge --repo --number --method --on --head-sha
+pr.checkbox --repo --number --index --checked --text
+pr.checks --repo --number --thread
+pr.close --repo --number
+pr.comment --repo --number --body
+pr.create --worktree --title --body --draft --base
+pr.draft --repo --number
+pr.explain --repo --number --worktree --model --effort --focus
+pr.fix.findings --repo --number --worktree --model --effort --focus
+pr.goto
+pr.merge --repo --number --method --delete-branch --head-sha
+pr.open --worktree
+pr.ready --repo --number
+pr.refresh --repo --number
+pr.reopen --repo --number
+pr.revert --repo --number
+pr.review --repo --number --verdict --body --head-sha
+pr.review.request --repo --number --login --kind --requested
+pr.task --repo --number --kind --thread --worktree --model --effort --focus --clone
+project.add --path
+project.add-workspace --folder
+project.branch.delete --project --branch --force --remote
+project.clone --repo
+project.create --name
+project.delete --project
+project.files.include --project --patterns
+project.git.init --project
+project.github.publish --project --owner --name --visibility
+project.list
+project.refresh --project
+project.rename --project --name
+project.unregister --project
+project.worktree.cleanup --project --path
+project.worktree.new --project --branch --base --fetch --base-from-origin
+project.worktree.remove --project --path --delete-branch --force
+search.agent --question
+search.clear
+search.forget --id
+search.get --id
+search.open --id
+search.promote --id
+search.recent
+search.stop --id
+settings.file
+settings.get --keys
+settings.reset --key
+settings.reveal
+settings.set --key --value
+skill.disable --name --kind
+skill.enable --name --kind
+skill.install --name --kind
+skill.refresh
+skill.remove --name
+skill.search --query --tier --kind --limit --after --refresh
+skill.setup --name
+skill.uninstall --name --kind
+skill.update --name --kind --check
+space.list
+space.move --space --index
+space.new --name --focus
+space.remove --space --to --archive
+space.rename --space --name
+space.switch --space --index --focus
+tab.auto-name --tab
+tab.close --tab
+tab.close-others --tab
+tab.closes-with-thread --tab --on
+tab.focus --tab --focus
+tab.keep --tab
+tab.list --space --thread
+tab.move --tab --pane --index --split --edge --outer --space --frac --focus
+tab.next --pane --focus
+tab.previous --pane --focus
+tab.rename --tab --name --auto
+tab.reopen --space --focus
+terminal.close --id
+terminal.cycle --tab --focus
+terminal.find
+terminal.find.next
+terminal.find.previous
+terminal.kill --id
+terminal.list --plugin
+terminal.new --thread --cwd --argv --run --here --quick --pane --focus
+terminal.new-free --argv --run --pane
+terminal.open --id --pane --focus
+terminal.quick --thread --open --height --focus
+terminal.remove --id
+terminal.rerun --id --command
+terminal.reset --id
+theme.ask --description --pair --model --effort --permission --focus
+theme.check --id
+theme.delete --theme --file
+theme.duplicate --theme --name
+theme.edit --theme
+theme.get --id
+theme.list
+theme.pick --slot
+theme.reset --slot
+theme.restore --theme --version
+theme.save --file --data --apply --replace
+theme.set-dark --theme
+theme.set-light --theme
+theme.set-scheme --scheme
+thread.agent.open --run --id
+thread.agent.up
+thread.agents --id
+thread.archive --id --ids --archived --descendants-of --include-root
+thread.ask --id --question --assuming
+thread.budget --id --usd
+thread.checkouts --id --cwd
+thread.close --id
+thread.commands --id
+thread.compact --id
+thread.find
+thread.find.next
+thread.find.previous
+thread.finished.next
+thread.focus --id
+thread.fork --id --name --at --focus
+thread.get --id
+thread.goto
+thread.info --id --open
+thread.interrupt --id
+thread.label --id --add --remove --clear
+thread.list --ids --all --archived --snoozed --pinned --status --state --project --workspace --labels --sidebar --created-by --descendants-of --plugin --resident --limit
+thread.look --title --body --id --requested
+thread.mcp --id --refresh --full
+thread.mcp-reconnect --id --server
+thread.message.cancel --message --id
+thread.message.resend --message --id
+thread.move --id --to --project --workspace --worktree --new-worktree --base --branch
+thread.move.open --id
+thread.needs.next
+thread.new --project --worktree --workspace --projects --like --new-branch --model --effort --permission --new-worktree --base --base-from-origin --branch --name --prompt --attachments --no-project --created-by --brief --labels --budget --notify --notify-repeat --notify-group --focus --key
+thread.new-like --id --project --model --effort --permission --prompt --attachments --name --focus
+thread.next
+thread.open --id --pane --index --split --edge --outer --focus --preview --beside
+thread.pass-up --id --request
+thread.pin --id --pinned
+thread.pr.link --id --pr
+thread.previous
+thread.project.add --id --project
+thread.project.remove --id --project
+thread.prompts --id --projects --query --limit
+thread.read --id --limit --before --after --role --full
+thread.regenerate-name --id
+thread.remove --id --ids
+thread.rename --id --name
+thread.report --id --status --summary --data
+thread.reports --created-by --labels --status --archived --all --full --limit --descendants-of
+thread.reseed --id --system-prompt --add-dir --prefix
+thread.respond --id --decision --request --answer --message --interrupt
+thread.restart --id
+thread.run-in --id --project --worktree
+thread.search --query --projects --children --subagents --plugin --all --limit --per-thread
+thread.send --id --text --attachments --wait --for --notify --reply
+thread.set-effort --id --effort
+thread.set-mode --id --permission
+thread.set-model --id --model
+thread.setup.cancel --id
+thread.setup.discard --id
+thread.setup.retry --id
+thread.shell.stop --task --id
+thread.snooze --id --ids --until --save --until-pr --on --until-plugin --arg
+thread.snooze.default --id --to
+thread.snooze.events --id
+thread.space.move --id --ids --space
+thread.stop-waiting --id
+thread.subscribe --id --thread --run --pr --plugin --arg --at --every --until --repeat --note
+thread.subscriptions --id --all
+thread.unread --id --ids
+thread.unsnooze --id --ids
+thread.unsubscribe --subscription --id --thread --run --pr --plugin --timers
+thread.usage --id --agent --since --all
+thread.wait --id --until --for --after
+thread.workspace --id --workspace
+ui.focus.project --project --worktree
+ui.notify --title --body --level
+ui.palette.open --query
+ui.presence --thread
+view.back
+view.forward
+view.help --focus
+view.inline --path --title --description --icon --thumbnail --panel --again --thread
+view.open.diff --path --base --head --scope --title --note --hide --thread --focus --pane
+view.open.file --path --line --edit --note --thread --focus --pane
+view.open.gallery --title --images --thread --focus --pane
+view.open.mcp --thread --focus --pane
+view.open.page --path --title --thread --focus --pane
+view.open.pr --number --repo --thread --focus --pane
+view.open.url --url
+view.projects --focus --project --workspace --pane
+view.pullrequests --focus --pane
+view.settings --focus --page --setting
+view.thread-diff --tab --focus
+view.thread-info
+view.usage --focus
+view.visual --html --title --thread
+workspace.add-project --project --workspace
+workspace.list
+workspace.new --name --projects --root --primary
+workspace.open.editor --workspace --app
+workspace.remove --workspace
+workspace.remove-project --project --workspace
+workspace.rename --workspace --name
+workspace.reveal --workspace
+workspace.set-primary --primary --workspace
+workspace.set-root --root --workspace
+worktree.open.editor --worktree --file --line --app
+worktree.reveal --worktree --file

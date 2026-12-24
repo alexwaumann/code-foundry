@@ -66,6 +66,8 @@ export interface DeclaredCommand {
   /** The funcs the Go Command sets, which follow state and so are the mock entry's to supply. */
   computed?: ("when" | "whyUnavailable" | "title" | "confirm" | "confirmLabel" | "confirmIf" | "confirmBind" | "callDetail")[];
   args?: Record<string, DeclaredArg>;
+  /** The Go Rows with something beyond the listing, by their call (cmd/mockgen DeclaredRow). */
+  rows?: Record<string, { noKeybinding?: boolean; keybindingsYield?: boolean; computed?: ("when" | "title")[] }>;
 }
 
 const declared = read("commands-declared.json") as unknown as {
@@ -108,11 +110,6 @@ export const STATIC_SETTING_FIELDS: readonly SettingField[] = schema.fields.filt
 /** settings.Pages in order; the keybindings page's sections follow the commands registered now. */
 export const SETTING_PAGES: readonly SettingPage[] = schema.pages;
 
-/** command.Command.NoKeybinding: a chord is no use for it, so it has no keybinding field. A plugin's command is bindable. */
-export function noKeybinding(name: string): boolean {
-  return declared.commands[name]?.noKeybinding ?? false;
-}
-
 /** One group of daemon.capabilities' index (command.CapabilityRow). */
 export interface CapabilityRow {
   name: string;
@@ -145,6 +142,9 @@ export const DATA = read("data-resources.json") as unknown as {
 
 /** The host facts a plugin's when clause may name (plugin.HostFactNames), sorted. */
 export const HOST_FACTS = read("plugin-facts.json") as string[];
+
+/** What the daemon says of a command's name from before 1.0.0, or of an argument's (command.WhyGone). */
+export const RENAMED = read("renamed.json") as Record<string, string>;
 
 /** The names a manifest may not use, and hostkit.NameRule for the others (cmd/mockgen pluginNames). */
 export const PLUGIN_NAMES = read("plugin-names.json") as unknown as { rule: string; reserved: string[]; reservedArgs: string[] };

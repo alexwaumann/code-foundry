@@ -2,7 +2,7 @@ import type { LayoutState } from "@/stores/layout";
 
 type GateState = Pick<LayoutState, "loaded" | "spaceOrder" | "currentSpaceId" | "spaces" | "panes">;
 
-/** Per command, what the layout must hold for the daemon not to refuse it. */
+/** Per call, what the layout must hold for the daemon not to refuse it. */
 const gates: Readonly<Record<string, (s: GateState) => boolean>> = {
   // "The last space stays" (space.remove's refusal).
   "space.remove": (s) => s.spaceOrder.length >= 2,
@@ -15,7 +15,7 @@ const gates: Readonly<Record<string, (s: GateState) => boolean>> = {
  * refuses Remove Space on the last space and Split Pane on a pane with one tab, so the palette
  * does not offer them there. Before the layout has loaded nothing is hidden (it is not known).
  */
-export function layoutAllows(name: string, s: GateState): boolean {
-  const gate = gates[name];
+export function layoutAllows(call: string, s: GateState): boolean {
+  const gate = gates[call];
   return !gate || !s.loaded || gate(s);
 }

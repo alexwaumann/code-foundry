@@ -1,0 +1,107 @@
+package command
+
+import (
+	"fmt"
+	"maps"
+	"slices"
+)
+
+// renamed is what the names from before 1.0.0 are called now: old name -> the call to make
+// instead, as a person writes it, with <what the caller fills in>. An argument that has another
+// name now is "name --old-argument" -> "name --argument".
+//
+// It is looked up whenever a name is not there, for as long as somebody can still have the old
+// one: threads that were open during the update, skills, scripts, saved project actions. The
+// keys that a user has changed go through it as well (settings.RenameKeybindings), and `make
+// check` finds the names of it that are left in the frontend, the skills and the docs
+// (cmd/namelint). Whoever renames a command adds its line under its area, which keeps the lines
+// of areas that are worked on side by side apart. A command that is there under its old name but
+// lost an argument has a line for that; internal/command/all's test knows the names of 0.x and
+// says which has none.
+var renamed = map[string]string{
+	// Work: thread, composer, ember, search, memory, usage.
+
+	// Code: project, workspace, worktree, git, file, diff, action, terminal.
+
+	// GitHub: pr.
+
+	// Artifacts and plugins: artifact, page, plugin, skill, mcp.
+
+	// Window: space, pane, tab, layout, help, url.
+
+	// App: settings, theme, dictation, notification, app, daemon.
+}
+
+// gone are the names from before 1.0.0 that nothing took the place of, and why: "`x` is gone:
+// <why>".
+var gone = map[string]string{
+	// Work: thread, composer, ember, search, memory, usage.
+
+	// Code: project, workspace, worktree, git, file, diff, action, terminal.
+
+	// GitHub: pr.
+
+	// Artifacts and plugins: artifact, page, plugin, skill, mcp.
+
+	// Window: space, pane, tab, layout, help, url.
+
+	// App: settings, theme, dictation, notification, app, daemon.
+}
+
+// Renamed is the call that name, a command from before 1.0.0, is now ("pane.focus.left" ->
+// "pane.focus left"); false for any other.
+func Renamed(name string) (call string, ok bool) {
+	call, ok = renamed[name]
+	return call, ok
+}
+
+// OldNames are the names that WhyGone knows of, sorted: commands, and arguments of commands
+// ("thread.send --id").
+func OldNames() []string {
+	return slices.Sorted(func(yield func(string) bool) {
+		for _, table := range []map[string]string{renamed, gone} {
+			for name := range table {
+				if !yield(name) {
+					return
+				}
+			}
+		}
+	})
+}
+
+// WhyGone says what became of name, a command from before 1.0.0 or an argument of one
+// ("thread.send --id"): "`pane.focus.left` is now `pane.focus left`". "" for a name that it does
+// not know.
+func WhyGone(name string) string {
+	if call, ok := renamed[name]; ok {
+		return fmt.Sprintf("`%s` is now `%s`", name, call)
+	}
+	if why, ok := gone[name]; ok {
+		return fmt.Sprintf("`%s` is gone: %s", name, why)
+	}
+	return ""
+}
+
+// RenamedError is Invoke's failure for a name from before 1.0.0. It says the call to make
+// instead, and matches ErrUnknownCommand: trying the old one again does not help.
+type RenamedError struct {
+	Name, Why string
+}
+
+func (e *RenamedError) Error() string { return e.Why }
+
+func (e *RenamedError) Unwrap() error { return ErrUnknownCommand }
+
+// renamedArg is the failure of a call that gives an argument by its name from before 1.0.0, nil
+// for one that does not.
+func renamedArg(name string, specs []ArgSpec, raw map[string]string) error {
+	for _, arg := range slices.Sorted(maps.Keys(raw)) {
+		if slices.ContainsFunc(specs, func(s ArgSpec) bool { return s.Name == arg }) {
+			continue
+		}
+		if why := WhyGone(name + " --" + arg); why != "" {
+			return InvalidArg(arg, "%s", why)
+		}
+	}
+	return nil
+}

@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/command.proto.
  */
 export const file_codefoundry_v1_command: GenFile = /*@__PURE__*/
-  fileDesc("Chxjb2RlZm91bmRyeS92MS9jb21tYW5kLnByb3RvEg5jb2RlZm91bmRyeS52MSKnAgoJVWlDb250ZXh0EhoKEmFjdGl2ZV90ZXJtaW5hbF9pZBgBIAEoCRIYChBhY3RpdmVfdGhyZWFkX2lkGAIgASgJEhkKEWFjdGl2ZV9wcm9qZWN0X2lkGAMgASgJEhwKFGFjdGl2ZV93b3JrdHJlZV9wYXRoGAQgASgJEhMKC2FjdGl2ZV92aWV3GAUgASgJEhsKE2FjdGl2ZV93b3Jrc3BhY2VfaWQYBiABKAkSKgoGb3JpZ2luGAggASgOMhouY29kZWZvdW5kcnkudjEuQ2FsbE9yaWdpbhIRCglwYWdlX3BhdGgYCSABKAkSGwoTYWN0aXZlX3B1bGxfcmVxdWVzdBgKIAEoCUoECAcQCFIXYWN0aXZlX3Nlc3Npb25fcmVuZGVyZWQiygIKB0FyZ1NwZWMSDAoEbmFtZRgBIAEoCRIlCgR0eXBlGAIgASgOMhcuY29kZWZvdW5kcnkudjEuQXJnVHlwZRIQCghyZXF1aXJlZBgDIAEoCBITCgtkZXNjcmlwdGlvbhgEIAEoCRITCgtlbnVtX3ZhbHVlcxgFIAMoCRIVCg1kZWZhdWx0X3ZhbHVlGAYgASgJEhIKCnBvc2l0aW9uYWwYByABKAgSFgoOZGVmYXVsdF90b19jd2QYCCABKAgSHQoVZGVmYXVsdF90b190aHJlYWRfZW52GAkgASgIEhUKDWZpbGVfb3Jfc3RkaW4YCiABKAgSEgoKcmVwZWF0YWJsZRgLIAEoCBIKCgJpZBgMIAEoCBIVCg1jb250ZXh0X2JvdW5kGA0gASgIEgwKBHJlc3QYDiABKAgSEAoIaW50ZXJuYWwYDyABKAgihgIKB0NvbW1hbmQSDAoEbmFtZRgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIQCghjYXRlZ29yeRgEIAEoCRIlCgRhcmdzGAUgAygLMhcuY29kZWZvdW5kcnkudjEuQXJnU3BlYxITCgtrZXliaW5kaW5ncxgGIAMoCRIRCglhdmFpbGFibGUYByABKAgSHQoVcmVxdWlyZXNfY29uZmlybWF0aW9uGAggASgIEhEKCXJlYWRfb25seRgJIAEoCBISCgpub19wYWxldHRlGAogASgIEhAKCG5vX2luZGV4GAsgASgIEhAKCGludGVybmFsGAwgASgIIl4KE0xpc3RDb21tYW5kc1JlcXVlc3QSKgoHY29udGV4dBgBIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLlVpQ29udGV4dBIbChNpbmNsdWRlX3VuYXZhaWxhYmxlGAIgASgIIkEKFExpc3RDb21tYW5kc1Jlc3BvbnNlEikKCGNvbW1hbmRzGAEgAygLMhcuY29kZWZvdW5kcnkudjEuQ29tbWFuZCIlChVNaXNzaW5nQ29tbWFuZFJlcXVlc3QSDAoEbmFtZRgBIAEoCSIoChZNaXNzaW5nQ29tbWFuZFJlc3BvbnNlEg4KBnJlYXNvbhgBIAEoCSLbAQoUSW52b2tlQ29tbWFuZFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIqCgdjb250ZXh0GAIgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0EjwKBGFyZ3MYAyADKAsyLi5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVxdWVzdC5BcmdzRW50cnkSEQoJY29uZmlybWVkGAQgASgIEgsKA3llcxgFIAEoCBorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJ7ChVJbnZva2VDb21tYW5kUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCRITCgtyZXN1bHRfanNvbhgCIAEoCRIRCglleGl0X2NvZGUYAyABKAUSEAoId2FybmluZ3MYBCADKAkSFwoPbGF5b3V0X3JldmlzaW9uGAUgASgDIvsCChRDb25maXJtYXRpb25SZXF1aXJlZBIPCgdjb21tYW5kGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDQoFdGl0bGUYAyABKAkSPAoEYXJncxgEIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLkNvbmZpcm1hdGlvblJlcXVpcmVkLkFyZ3NFbnRyeRI3CghkZWNsaW5lZBgFIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXNwb25zZRI8CgRiaW5kGAYgAygLMi4uY29kZWZvdW5kcnkudjEuQ29uZmlybWF0aW9uUmVxdWlyZWQuQmluZEVudHJ5EhUKDWNvbmZpcm1fbGFiZWwYByABKAkSDAoEdG9uZRgIIAEoCRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARorCglCaW5kRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIuCg1Db21tYW5kRmFpbGVkEg8KB2NvbW1hbmQYASABKAkSDAoEY29kZRgCIAEoCSpsCgpDYWxsT3JpZ2luEhsKF0NBTExfT1JJR0lOX1VOU1BFQ0lGSUVEEAASFAoQQ0FMTF9PUklHSU5fUEFHRRABEhYKEkNBTExfT1JJR0lOX1BMVUdJThACEhMKD0NBTExfT1JJR0lOX0NMSRADKoMBCgdBcmdUeXBlEhgKFEFSR19UWVBFX1VOU1BFQ0lGSUVEEAASEwoPQVJHX1RZUEVfU1RSSU5HEAESEQoNQVJHX1RZUEVfQk9PTBACEhAKDEFSR19UWVBFX0lOVBADEhEKDUFSR19UWVBFX0VOVU0QBBIRCg1BUkdfVFlQRV9QQVRIEAUymgIKDkNvbW1hbmRTZXJ2aWNlElMKBExpc3QSIy5jb2RlZm91bmRyeS52MS5MaXN0Q29tbWFuZHNSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuTGlzdENvbW1hbmRzUmVzcG9uc2UiABJXCgZJbnZva2USJC5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXNwb25zZSIAEloKB01pc3NpbmcSJS5jb2RlZm91bmRyeS52MS5NaXNzaW5nQ29tbWFuZFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5NaXNzaW5nQ29tbWFuZFJlc3BvbnNlIgBCxAEKEmNvbS5jb2RlZm91bmRyeS52MUIMQ29tbWFuZFByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM");
+  fileDesc("Chxjb2RlZm91bmRyeS92MS9jb21tYW5kLnByb3RvEg5jb2RlZm91bmRyeS52MSKnAgoJVWlDb250ZXh0EhoKEmFjdGl2ZV90ZXJtaW5hbF9pZBgBIAEoCRIYChBhY3RpdmVfdGhyZWFkX2lkGAIgASgJEhkKEWFjdGl2ZV9wcm9qZWN0X2lkGAMgASgJEhwKFGFjdGl2ZV93b3JrdHJlZV9wYXRoGAQgASgJEhMKC2FjdGl2ZV92aWV3GAUgASgJEhsKE2FjdGl2ZV93b3Jrc3BhY2VfaWQYBiABKAkSKgoGb3JpZ2luGAggASgOMhouY29kZWZvdW5kcnkudjEuQ2FsbE9yaWdpbhIRCglwYWdlX3BhdGgYCSABKAkSGwoTYWN0aXZlX3B1bGxfcmVxdWVzdBgKIAEoCUoECAcQCFIXYWN0aXZlX3Nlc3Npb25fcmVuZGVyZWQiygIKB0FyZ1NwZWMSDAoEbmFtZRgBIAEoCRIlCgR0eXBlGAIgASgOMhcuY29kZWZvdW5kcnkudjEuQXJnVHlwZRIQCghyZXF1aXJlZBgDIAEoCBITCgtkZXNjcmlwdGlvbhgEIAEoCRITCgtlbnVtX3ZhbHVlcxgFIAMoCRIVCg1kZWZhdWx0X3ZhbHVlGAYgASgJEhIKCnBvc2l0aW9uYWwYByABKAgSFgoOZGVmYXVsdF90b19jd2QYCCABKAgSHQoVZGVmYXVsdF90b190aHJlYWRfZW52GAkgASgIEhUKDWZpbGVfb3Jfc3RkaW4YCiABKAgSEgoKcmVwZWF0YWJsZRgLIAEoCBIKCgJpZBgMIAEoCBIVCg1jb250ZXh0X2JvdW5kGA0gASgIEgwKBHJlc3QYDiABKAgSEAoIaW50ZXJuYWwYDyABKAgi+gEKCkNvbW1hbmRSb3cSDAoEY2FsbBgBIAEoCRIyCgRhcmdzGAIgAygLMiQuY29kZWZvdW5kcnkudjEuQ29tbWFuZFJvdy5BcmdzRW50cnkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEAoIY2F0ZWdvcnkYBSABKAkSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEhIKCm5vX3BhbGV0dGUYCCABKAgSCwoDYXNrGAkgAygJGisKCUFyZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIrACCgdDb21tYW5kEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkSJQoEYXJncxgFIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1NwZWMSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEh0KFXJlcXVpcmVzX2NvbmZpcm1hdGlvbhgIIAEoCBIRCglyZWFkX29ubHkYCSABKAgSEgoKbm9fcGFsZXR0ZRgKIAEoCBIQCghub19pbmRleBgLIAEoCBIQCghpbnRlcm5hbBgMIAEoCBIoCgRyb3dzGA0gAygLMhouY29kZWZvdW5kcnkudjEuQ29tbWFuZFJvdyJeChNMaXN0Q29tbWFuZHNSZXF1ZXN0EioKB2NvbnRleHQYASABKAsyGS5jb2RlZm91bmRyeS52MS5VaUNvbnRleHQSGwoTaW5jbHVkZV91bmF2YWlsYWJsZRgCIAEoCCJBChRMaXN0Q29tbWFuZHNSZXNwb25zZRIpCghjb21tYW5kcxgBIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkNvbW1hbmQiJQoVTWlzc2luZ0NvbW1hbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkiOQoWTWlzc2luZ0NvbW1hbmRSZXNwb25zZRIOCgZyZWFzb24YASABKAkSDwoHcmVuYW1lZBgCIAEoCCLbAQoUSW52b2tlQ29tbWFuZFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIqCgdjb250ZXh0GAIgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0EjwKBGFyZ3MYAyADKAsyLi5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVxdWVzdC5BcmdzRW50cnkSEQoJY29uZmlybWVkGAQgASgIEgsKA3llcxgFIAEoCBorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJ7ChVJbnZva2VDb21tYW5kUmVzcG9uc2USDwoHbWVzc2FnZRgBIAEoCRITCgtyZXN1bHRfanNvbhgCIAEoCRIRCglleGl0X2NvZGUYAyABKAUSEAoId2FybmluZ3MYBCADKAkSFwoPbGF5b3V0X3JldmlzaW9uGAUgASgDIvsCChRDb25maXJtYXRpb25SZXF1aXJlZBIPCgdjb21tYW5kGAEgASgJEg8KB21lc3NhZ2UYAiABKAkSDQoFdGl0bGUYAyABKAkSPAoEYXJncxgEIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLkNvbmZpcm1hdGlvblJlcXVpcmVkLkFyZ3NFbnRyeRI3CghkZWNsaW5lZBgFIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXNwb25zZRI8CgRiaW5kGAYgAygLMi4uY29kZWZvdW5kcnkudjEuQ29uZmlybWF0aW9uUmVxdWlyZWQuQmluZEVudHJ5EhUKDWNvbmZpcm1fbGFiZWwYByABKAkSDAoEdG9uZRgIIAEoCRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARorCglCaW5kRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIuCg1Db21tYW5kRmFpbGVkEg8KB2NvbW1hbmQYASABKAkSDAoEY29kZRgCIAEoCSpsCgpDYWxsT3JpZ2luEhsKF0NBTExfT1JJR0lOX1VOU1BFQ0lGSUVEEAASFAoQQ0FMTF9PUklHSU5fUEFHRRABEhYKEkNBTExfT1JJR0lOX1BMVUdJThACEhMKD0NBTExfT1JJR0lOX0NMSRADKoMBCgdBcmdUeXBlEhgKFEFSR19UWVBFX1VOU1BFQ0lGSUVEEAASEwoPQVJHX1RZUEVfU1RSSU5HEAESEQoNQVJHX1RZUEVfQk9PTBACEhAKDEFSR19UWVBFX0lOVBADEhEKDUFSR19UWVBFX0VOVU0QBBIRCg1BUkdfVFlQRV9QQVRIEAUymgIKDkNvbW1hbmRTZXJ2aWNlElMKBExpc3QSIy5jb2RlZm91bmRyeS52MS5MaXN0Q29tbWFuZHNSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuTGlzdENvbW1hbmRzUmVzcG9uc2UiABJXCgZJbnZva2USJC5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVxdWVzdBolLmNvZGVmb3VuZHJ5LnYxLkludm9rZUNvbW1hbmRSZXNwb25zZSIAEloKB01pc3NpbmcSJS5jb2RlZm91bmRyeS52MS5NaXNzaW5nQ29tbWFuZFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5NaXNzaW5nQ29tbWFuZFJlc3BvbnNlIgBCxAEKEmNvbS5jb2RlZm91bmRyeS52MUIMQ29tbWFuZFByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM");
 
 /**
  * UiContext describes what the caller is looking at. The daemon never guesses it.
@@ -202,6 +202,75 @@ export const ArgSpecSchema: GenMessage<ArgSpec> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_command, 1);
 
 /**
+ * CommandRow is one more call of a command that a key, a palette row or a menu makes: the
+ * command with these arguments, under its own title ("Focus Pane Left": `pane.focus left`).
+ *
+ * @generated from message codefoundry.v1.CommandRow
+ */
+export type CommandRow = Message<"codefoundry.v1.CommandRow"> & {
+  /**
+   * The call as a person writes it. It names the row's keybinding in the settings
+   * ("keybindings.pane.focus left").
+   *
+   * @generated from field: string call = 1;
+   */
+  call: string;
+
+  /**
+   * @generated from field: map<string, string> args = 2;
+   */
+  args: { [key: string]: string };
+
+  /**
+   * Title, description, category, keybindings, available and no_palette are the row's, as
+   * those of a Command are of the call without arguments.
+   *
+   * @generated from field: string title = 3;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string description = 4;
+   */
+  description: string;
+
+  /**
+   * @generated from field: string category = 5;
+   */
+  category: string;
+
+  /**
+   * @generated from field: repeated string keybindings = 6;
+   */
+  keybindings: string[];
+
+  /**
+   * @generated from field: bool available = 7;
+   */
+  available: boolean;
+
+  /**
+   * @generated from field: bool no_palette = 8;
+   */
+  noPalette: boolean;
+
+  /**
+   * The arguments that the user is asked for when a key or the palette runs the row, besides
+   * the required ones that it does not give. A value in args is the choice highlighted.
+   *
+   * @generated from field: repeated string ask = 9;
+   */
+  ask: string[];
+};
+
+/**
+ * Describes the message codefoundry.v1.CommandRow.
+ * Use `create(CommandRowSchema)` to create a new message.
+ */
+export const CommandRowSchema: GenMessage<CommandRow> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_command, 2);
+
+/**
  * @generated from message codefoundry.v1.Command
  */
 export type Command = Message<"codefoundry.v1.Command"> & {
@@ -291,6 +360,14 @@ export type Command = Message<"codefoundry.v1.Command"> & {
    * @generated from field: bool internal = 12;
    */
   internal: boolean;
+
+  /**
+   * Further calls of the command with a title and a chord of their own. A command that has
+   * some is asked for no optional argument but those that a row's ask names.
+   *
+   * @generated from field: repeated codefoundry.v1.CommandRow rows = 13;
+   */
+  rows: CommandRow[];
 };
 
 /**
@@ -298,7 +375,7 @@ export type Command = Message<"codefoundry.v1.Command"> & {
  * Use `create(CommandSchema)` to create a new message.
  */
 export const CommandSchema: GenMessage<Command> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 2);
+  messageDesc(file_codefoundry_v1_command, 3);
 
 /**
  * @generated from message codefoundry.v1.ListCommandsRequest
@@ -320,7 +397,7 @@ export type ListCommandsRequest = Message<"codefoundry.v1.ListCommandsRequest"> 
  * Use `create(ListCommandsRequestSchema)` to create a new message.
  */
 export const ListCommandsRequestSchema: GenMessage<ListCommandsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 3);
+  messageDesc(file_codefoundry_v1_command, 4);
 
 /**
  * @generated from message codefoundry.v1.ListCommandsResponse
@@ -337,7 +414,7 @@ export type ListCommandsResponse = Message<"codefoundry.v1.ListCommandsResponse"
  * Use `create(ListCommandsResponseSchema)` to create a new message.
  */
 export const ListCommandsResponseSchema: GenMessage<ListCommandsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 4);
+  messageDesc(file_codefoundry_v1_command, 5);
 
 /**
  * @generated from message codefoundry.v1.MissingCommandRequest
@@ -354,7 +431,7 @@ export type MissingCommandRequest = Message<"codefoundry.v1.MissingCommandReques
  * Use `create(MissingCommandRequestSchema)` to create a new message.
  */
 export const MissingCommandRequestSchema: GenMessage<MissingCommandRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 5);
+  messageDesc(file_codefoundry_v1_command, 6);
 
 /**
  * @generated from message codefoundry.v1.MissingCommandResponse
@@ -367,6 +444,14 @@ export type MissingCommandResponse = Message<"codefoundry.v1.MissingCommandRespo
    * @generated from field: string reason = 1;
    */
   reason: string;
+
+  /**
+   * The command has another name now, which reason says: the call was wrong, and waiting or
+   * enabling something does not help.
+   *
+   * @generated from field: bool renamed = 2;
+   */
+  renamed: boolean;
 };
 
 /**
@@ -374,7 +459,7 @@ export type MissingCommandResponse = Message<"codefoundry.v1.MissingCommandRespo
  * Use `create(MissingCommandResponseSchema)` to create a new message.
  */
 export const MissingCommandResponseSchema: GenMessage<MissingCommandResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 6);
+  messageDesc(file_codefoundry_v1_command, 7);
 
 /**
  * @generated from message codefoundry.v1.InvokeCommandRequest
@@ -416,7 +501,7 @@ export type InvokeCommandRequest = Message<"codefoundry.v1.InvokeCommandRequest"
  * Use `create(InvokeCommandRequestSchema)` to create a new message.
  */
 export const InvokeCommandRequestSchema: GenMessage<InvokeCommandRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 7);
+  messageDesc(file_codefoundry_v1_command, 8);
 
 /**
  * @generated from message codefoundry.v1.InvokeCommandResponse
@@ -466,7 +551,7 @@ export type InvokeCommandResponse = Message<"codefoundry.v1.InvokeCommandRespons
  * Use `create(InvokeCommandResponseSchema)` to create a new message.
  */
 export const InvokeCommandResponseSchema: GenMessage<InvokeCommandResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 8);
+  messageDesc(file_codefoundry_v1_command, 9);
 
 /**
  * ConfirmationRequired is the error detail of an Invoke that needs confirmation.
@@ -552,7 +637,7 @@ export type ConfirmationRequired = Message<"codefoundry.v1.ConfirmationRequired"
  * Use `create(ConfirmationRequiredSchema)` to create a new message.
  */
 export const ConfirmationRequiredSchema: GenMessage<ConfirmationRequired> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 9);
+  messageDesc(file_codefoundry_v1_command, 10);
 
 /**
  * CommandFailed is the error detail of an Invoke whose command could not do what it was
@@ -583,7 +668,7 @@ export type CommandFailed = Message<"codefoundry.v1.CommandFailed"> & {
  * Use `create(CommandFailedSchema)` to create a new message.
  */
 export const CommandFailedSchema: GenMessage<CommandFailed> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 10);
+  messageDesc(file_codefoundry_v1_command, 11);
 
 /**
  * CallOrigin says what asked for a command when it is not what the context looks like. A
@@ -708,7 +793,8 @@ export const CommandService: GenService<{
    * Missing says why a command that List does not have is not there, when the daemon knows:
    * one of a plugin that is installed but does not run ("Hello is disabled: enable it in
    * Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
-   * it before they call a name unknown. Invoke answers such a name with the same words.
+   * it before they call a name unknown. Invoke answers such a name with the same words. It
+   * also knows the names that commands had before 1.0.0, and what they are called now.
    *
    * @generated from rpc codefoundry.v1.CommandService.Missing
    */

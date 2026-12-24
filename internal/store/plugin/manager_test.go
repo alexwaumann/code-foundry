@@ -94,7 +94,8 @@ func testManifest(name string) pluginsdk.Manifest {
 	return pluginsdk.Manifest{
 		Name: name, DisplayName: "Test " + name, Version: "0.1.0", Protocol: pluginsdk.ProtocolVersion, Exec: []string{"bin/plugin"},
 		Commands: []pluginsdk.CommandSpec{
-			{Name: "greet", Title: "Greet", Args: []pluginsdk.ArgSpec{{Name: "name", Positional: true}}},
+			{Name: "greet", Title: "Greet", Args: []pluginsdk.ArgSpec{{Name: "name", Positional: true}},
+				Rows: []pluginsdk.CommandRow{{Args: map[string]string{"name": "Ada"}, Title: "Greet Ada"}}},
 			{Name: "env", Title: "Env"},
 			{Name: "send", Title: "Send", Args: []pluginsdk.ArgSpec{{Name: "text", Required: true}}},
 			{Name: "archive", Title: "Archive"},
@@ -212,6 +213,8 @@ func TestEnableConsentCommandsAndHost(t *testing.T) {
 	}
 	if lst, _ := e.reg.Get("plugin.hello.greet"); lst.Category != "Test hello" {
 		t.Errorf("category %q", lst.Category)
+	} else if len(lst.Rows) != 1 || lst.Rows[0].Call() != "plugin.hello.greet Ada" || lst.Rows[0].Title != "Greet Ada" {
+		t.Errorf("rows %+v", lst.Rows)
 	}
 
 	r, err = e.invoke("plugin.hello.send", map[string]string{"text": "hi"}, command.Context{ActiveThreadID: "t-1"})

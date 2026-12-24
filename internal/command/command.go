@@ -65,6 +65,9 @@ type Command struct {
 	// has a use for (internal.go). The user's palette, menus and keys in the window have it
 	// as any other. Public, the zero value, is everybody's.
 	Internal Internal
+	// Rows are further calls of the command that a key, the palette or a menu makes, each with
+	// its own arguments, title and chord (row.go).
+	Rows []Row
 	// CallDetail, when set, adds what the call alone does not show to the question an
 	// unnamed caller's call is (Context.Unnamed), such as the command line of the action it
 	// names. Its error is the call's.
@@ -410,6 +413,9 @@ func (c *Command) validate() error {
 	}
 	if c.NoKeybinding && len(c.Keybindings) > 0 {
 		return invalid("NoKeybinding with default keybindings")
+	}
+	if err := c.validateRows(); err != nil {
+		return invalid("%v", err)
 	}
 	if err := validateConfirm(c.Confirm, c.Args); err != nil {
 		return invalid("%v", err)

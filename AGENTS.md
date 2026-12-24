@@ -17,8 +17,8 @@ check that is wrong for a case is changed, with the reason beside it, rather tha
 ```
 make build      # ./bin/code-foundry, with code-foundry-dictate and code-foundry-rg beside it
 make gui-build  # the GUI, gui/bin/Code Foundry, which ./bin/code-foundry gui launches
-make check      # Go: format, vet, staticcheck, cmd/contractlint, cmd/codelint, tests. Frontend: types,
-                # lint, tests, unless the branch touches none of scripts/frontend-inputs.txt (CHECK_ALL=1)
+make check      # Go: format, vet, staticcheck, cmd/contractlint, cmd/codelint, cmd/namelint, tests. Frontend:
+                # types, lint, tests, unless the branch touches none of scripts/frontend-inputs.txt (CHECK_ALL=1)
 make gui-e2e    # Playwright against the mock daemon; neither check nor the sweep runs it
 make gen        # after a change in proto/
 make mockgen    # after a change to a command, a setting or a page operation

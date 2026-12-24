@@ -45,7 +45,8 @@ func (r *Registry) SetLogger(log *slog.Logger) { r.log = log }
 // Overrides adjust registered commands without re-registering them. The daemon sets
 // them from the user's settings.
 type Overrides struct {
-	// Keybindings replaces a command's default chords. An empty slice unbinds it.
+	// Keybindings replaces the default chords of a command, by its name, or of one of its rows,
+	// by its call ("pane.focus left"). An empty slice unbinds it.
 	Keybindings map[string][]string
 	// ArgDefaults replaces arg defaults: command name -> arg name -> default. A value
 	// that does not parse for the arg is ignored; "" removes the default.
@@ -65,6 +66,14 @@ func (r *Registry) effective(c *Command) Command {
 	out := *c
 	if kb, ok := r.ov.Keybindings[c.Name]; ok {
 		out.Keybindings = slices.Clone(kb)
+	}
+	if slices.ContainsFunc(c.Rows, func(row Row) bool { _, ok := r.ov.Keybindings[row.call]; return ok }) {
+		out.Rows = slices.Clone(c.Rows)
+		for i, row := range out.Rows {
+			if kb, ok := r.ov.Keybindings[row.call]; ok {
+				out.Rows[i].Keybindings = slices.Clone(kb)
+			}
+		}
 	}
 	if slices.ContainsFunc(c.Args, func(a ArgSpec) bool { return a.EnumFunc != nil }) {
 		out.Args = slices.Clone(c.Args)
@@ -104,6 +113,7 @@ func (r *Registry) Register(cmd Command) error {
 	}
 	cmd.Args = slices.Clone(cmd.Args)
 	cmd.Keybindings = slices.Clone(cmd.Keybindings)
+	cmd.Rows = cmd.ownRows()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if _, ok := r.cmds[cmd.Name]; ok {
@@ -131,6 +141,9 @@ type Listed struct {
 	// user's overrides against these: given the overridden chords, a reset would put a
 	// command back on its override (an unbound one on nothing).
 	DefaultKeybindings []string
+	// Calls are the command and its Rows, which each have a title, chords and a place in the
+	// palette of their own.
+	Calls []Call
 }
 
 // List returns the commands available in uctx, or all commands with Available filled
@@ -162,6 +175,7 @@ func (r *Registry) list(uctx Context, includeUnavailable, internal bool) []Liste
 					l.Title = t
 				}
 			}
+			l.Calls = callsOf(c, l.Command, uctx, l.Title, avail)
 			out = append(out, l)
 		}
 	}
@@ -184,7 +198,7 @@ func (r *Registry) Get(name string) (Command, bool) {
 }
 
 // Invoke validates raw args against the command's specs, checks availability, and runs
-// it. Errors wrap ErrUnknownCommand, ErrInvalidArgs (*ArgError), or ErrUnavailable (an
+// it. Errors wrap ErrUnknownCommand (a *RenamedError for a name from before 1.0.0), ErrInvalidArgs (*ArgError), or ErrUnavailable (an
 // *AbsentError for a name that is not registered but whose owner says why, or that is
 // internal and not the caller's); anything else comes from Run. Checks run in this order: name, arg syntax, id
 // suffixes (resolve.go), availability (with explicit context-bound args overlaid,
@@ -200,6 +214,9 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 	if !ok {
 		if why := r.WhyAbsent(name); why != "" {
 			return Result{}, &AbsentError{Name: name, Why: why}
+		}
+		if why := WhyGone(name); why != "" {
+			return Result{}, &RenamedError{Name: name, Why: why}
 		}
 		return Result{}, fmt.Errorf("%w %q", ErrUnknownCommand, name)
 	}
@@ -218,6 +235,9 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	raw, err := r.ownArgs(c, uctx, raw)
 	if err != nil {
 		return Result{}, fmt.Errorf("%s: %w", name, err)
+	}
+	if err := renamedArg(name, c.Args, raw); err != nil {
+		return Result{}, err
 	}
 	args, eff, err := parseArgs(c.Args, raw, uctx)
 	if err != nil {
@@ -257,7 +277,7 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 				msg = m
 			}
 		}
-		ce := &ConfirmError{Command: name, Title: c.Title, Message: msg, Label: c.ConfirmLabel, Tone: c.ConfirmTone}
+		ce := &ConfirmError{Command: name, Title: c.titleFor(args), Message: msg, Label: c.ConfirmLabel, Tone: c.ConfirmTone}
 		if c.DynamicConfirmLabel != nil {
 			if l := c.DynamicConfirmLabel(ctx, eff, args); l != "" {
 				ce.Label = l
@@ -334,6 +354,7 @@ func (r *Registry) ReplacePrefix(prefix string, cmds []Command) error {
 		}
 		c.Args = slices.Clone(c.Args)
 		c.Keybindings = slices.Clone(c.Keybindings)
+		c.Rows = c.ownRows()
 		next[c.Name] = &c
 	}
 	if len(errs) > 0 {

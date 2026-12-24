@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -275,10 +274,14 @@ func (s *Store) Update(_ context.Context, partial map[string]string) (*Snapshot,
 		known[f.Key] = true
 	}
 	var bad []Issue
-	next := maps.Clone(s.raw)
+	partial, next := sameKeys(s.cmds, partial), sameKeys(s.cmds, s.raw)
 	for k, v := range partial {
 		if !known[k] && !(s.cmds == nil && isKeybindingKey(k)) {
-			bad = append(bad, Issue{k, "unknown setting"})
+			msg := "unknown setting"
+			if isKeybindingKey(k) {
+				msg = unknownCall(s.cmds, strings.TrimPrefix(k, keybindingKeyPrefix))
+			}
+			bad = append(bad, Issue{k, msg})
 			continue
 		}
 		if v == "" {

@@ -223,6 +223,14 @@ CommandResult.JSON json.RawMessage `json:"json,omitempty"`
 	JSON is what the CLI prints with --json.
 CommandResult.Message string `json:"message,omitempty"`
 	Message is what the CLI prints and the palette shows as a toast.
+type CommandRow struct
+	CommandRow is one more palette row of a command: the command with these arguments.
+CommandRow.Args map[string]string `json:"args"`
+	Args are what the row gives, by name, as strings: "true", "failed".
+CommandRow.Description string `json:"description,omitempty"`
+	Description says what the row does, when that is not what the command's says.
+CommandRow.Title string `json:"title"`
+	Title is the row's title, in at most MaxTitle characters.
 type CommandSpec struct
 	CommandSpec declares one plugin command.
 CommandSpec.Args []ArgSpec `json:"args,omitempty"`
@@ -235,6 +243,8 @@ CommandSpec.Menus []pageapi.PluginMenu `json:"menus,omitempty"`
 	Menus are the app's menus that offer the command for the item they belong to: a thread's (MenuThread) or a pull request's (MenuPR).
 CommandSpec.Name string `json:"name"`
 	Name is one or more dotted kebab-case segments ("greet", "run.rerun-failed").
+CommandSpec.Rows []CommandRow `json:"rows,omitempty"`
+	Rows offer the command again with some of its arguments given, each in a palette row that can have a key of its own: "Show Failed Runs" beside "Show Runs".
 CommandSpec.TimeoutSeconds int `json:"timeoutSeconds,omitempty"`
 	TimeoutSeconds bounds one invocation (default 30, at most 600).
 CommandSpec.Title string `json:"title"`

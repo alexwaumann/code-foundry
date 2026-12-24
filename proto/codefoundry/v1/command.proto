@@ -15,7 +15,8 @@ service CommandService {
   // Missing says why a command that List does not have is not there, when the daemon knows:
   // one of a plugin that is installed but does not run ("Hello is disabled: enable it in
   // Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
-  // it before they call a name unknown. Invoke answers such a name with the same words.
+  // it before they call a name unknown. Invoke answers such a name with the same words. It
+  // also knows the names that commands had before 1.0.0, and what they are called now.
   rpc Missing(MissingCommandRequest) returns (MissingCommandResponse) {}
 }
 
@@ -110,6 +111,26 @@ message ArgSpec {
   bool internal = 15;
 }
 
+// CommandRow is one more call of a command that a key, a palette row or a menu makes: the
+// command with these arguments, under its own title ("Focus Pane Left": `pane.focus left`).
+message CommandRow {
+  // The call as a person writes it. It names the row's keybinding in the settings
+  // ("keybindings.pane.focus left").
+  string call = 1;
+  map<string, string> args = 2;
+  // Title, description, category, keybindings, available and no_palette are the row's, as
+  // those of a Command are of the call without arguments.
+  string title = 3;
+  string description = 4;
+  string category = 5;
+  repeated string keybindings = 6;
+  bool available = 7;
+  bool no_palette = 8;
+  // The arguments that the user is asked for when a key or the palette runs the row, besides
+  // the required ones that it does not give. A value in args is the choice highlighted.
+  repeated string ask = 9;
+}
+
 message Command {
   // Dotted, stable identifier, e.g. "terminal.new", "project.add".
   string name = 1;
@@ -140,6 +161,9 @@ message Command {
   // The command is the app's own: List has it for the window alone, which keeps it from the
   // pages it shows, and Invoke refuses it from anybody else.
   bool internal = 12;
+  // Further calls of the command with a title and a chord of their own. A command that has
+  // some is asked for no optional argument but those that a row's ask names.
+  repeated CommandRow rows = 13;
 }
 
 message ListCommandsRequest {
@@ -159,6 +183,9 @@ message MissingCommandResponse {
   // What the command needs to be there, and what to do about it; empty when the daemon knows
   // nothing of the name.
   string reason = 1;
+  // The command has another name now, which reason says: the call was wrong, and waiting or
+  // enabling something does not help.
+  bool renamed = 2;
 }
 
 message InvokeCommandRequest {

@@ -1,9 +1,11 @@
 package pluginsdk
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -94,6 +96,19 @@ type CommandSpec struct {
 	// of the matching context (thread, pr), which the host fills with the item clicked.
 	// Where its when clause does not hold for that item the menu leaves it out.
 	Menus []pageapi.PluginMenu `json:"menus,omitempty"`
+	// Rows offer the command again with some of its arguments given, each in a palette row that
+	// can have a key of its own: "Show Failed Runs" beside "Show Runs".
+	Rows []CommandRow `json:"rows,omitempty"`
+}
+
+// CommandRow is one more palette row of a command: the command with these arguments.
+type CommandRow struct {
+	// Args are what the row gives, by name, as strings: "true", "failed".
+	Args map[string]string `json:"args"`
+	// Title is the row's title, in at most MaxTitle characters.
+	Title string `json:"title"`
+	// Description says what the row does, when that is not what the command's says.
+	Description string `json:"description,omitempty"`
 }
 
 // Menus a command can be offered in.
@@ -231,6 +246,7 @@ const (
 	maxDisplayName    = 60
 	maxDescription    = 300
 	maxCommands       = 100
+	maxRows           = 20
 	maxSurfaces       = 20
 	defaultTimeout    = 30
 	maxTimeoutSeconds = 600
@@ -265,6 +281,7 @@ func parseManifest(data []byte) (Manifest, []string, error) {
 		if json.Unmarshal(raw["commands"], &cmds) == nil {
 			for i, c := range cmds {
 				warnings = append(warnings, unknownInList(fmt.Sprintf("commands[%d].args", i), c["args"], ArgSpec{})...)
+				warnings = append(warnings, unknownInList(fmt.Sprintf("commands[%d].rows", i), c["rows"], CommandRow{})...)
 			}
 		}
 	}
@@ -311,7 +328,9 @@ func jsonFieldNames(schema any) []string {
 	case Manifest:
 		return []string{"name", "displayName", "version", "description", "protocol", "minHostVersion", "exec", "sessionEnv", "background", "commands", "surfaces", "wakes", "skills"}
 	case CommandSpec:
-		return []string{"name", "title", "description", "when", "confirm", "timeoutSeconds", "args", "menus"}
+		return []string{"name", "title", "description", "when", "confirm", "timeoutSeconds", "args", "menus", "rows"}
+	case CommandRow:
+		return []string{"args", "title", "description"}
 	case ArgSpec:
 		return []string{"name", "type", "description", "required", "enum", "default", "positional", "context"}
 	case SurfaceSpec:
@@ -409,6 +428,7 @@ func (m Manifest) validate() error {
 			}
 		}
 		validateMenus(f, c, bad)
+		validateRows(f, c, bad)
 	}
 	if len(m.Surfaces) > maxSurfaces {
 		bad("surfaces", "more than %d", maxSurfaces)
@@ -471,6 +491,48 @@ func validateMenus(f string, c CommandSpec, bad func(field, format string, a ...
 			}
 		}
 		seen[menu] = true
+	}
+}
+
+// validateRows checks a command's rows: a title, and at least one argument that the command has
+// and that takes the value.
+func validateRows(f string, c CommandSpec, bad func(field, format string, a ...any)) {
+	if len(c.Rows) > maxRows {
+		bad(f+".rows", "more than %d", maxRows)
+	}
+	for i, r := range c.Rows {
+		rf := fmt.Sprintf("%s.rows[%d]", f, i)
+		if r.Title == "" || utf8.RuneCountInString(r.Title) > MaxTitle {
+			bad(rf+".title", "required, at most %d characters", MaxTitle)
+		}
+		if len(r.Args) == 0 {
+			bad(rf+".args", "required: a row without arguments is the command itself")
+		}
+		if slices.ContainsFunc(c.Rows[:i], func(o CommandRow) bool { return maps.Equal(o.Args, r.Args) }) {
+			bad(rf+".args", "the same as those of another row")
+		}
+		for _, name := range slices.Sorted(maps.Keys(r.Args)) {
+			at := slices.IndexFunc(c.Args, func(a ArgSpec) bool { return a.Name == name })
+			if at < 0 {
+				bad(rf+".args", "unknown arg %q", name)
+				continue
+			}
+			if err := c.Args[at].takes(r.Args[name]); err != nil {
+				bad(rf+".args", "%s: %v", name, err)
+			}
+		}
+	}
+}
+
+// takes reports whether v is a value of a in a row, where a yes or no is "true" or "false".
+func (a ArgSpec) takes(v string) error {
+	switch t := cmp.Or(a.Type, ArgString); {
+	case v == "":
+		return errors.New("empty value")
+	case t == ArgBool && v != "true" && v != "false":
+		return fmt.Errorf("want true or false, got %q", v)
+	default:
+		return hostkit.CheckArg(string(t), a.Enum, v)
 	}
 }
 

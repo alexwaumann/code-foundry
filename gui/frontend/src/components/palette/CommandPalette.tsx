@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { ChevronRight, CornerDownLeft } from "lucide-react";
-import type { CommandView, UiContextView } from "@/api/command";
+import { callOf, type CommandView, type UiContextView } from "@/api/command";
 import { errorMessage } from "@/api/stream";
 import { entryPath } from "@/palette/paths";
 import { PathSuggestions, PickFolderButton } from "./pathCompletion";
@@ -28,18 +28,19 @@ import { takePaletteRestore, useUiStore } from "@/stores/ui";
 import { cn } from "@/lib/utils";
 
 function CommandRow({ c, onPick }: { c: CommandView; onPick: (c: CommandView) => void }) {
+  const call = callOf(c);
   return (
     <CommandItem
-      value={c.name}
+      value={call}
       keywords={[c.title, c.category]}
       onSelect={() => {
         onPick(c);
       }}
-      data-command={c.name}
+      data-command={call}
     >
       <span className="truncate">{c.title}</span>
       {promptedArgs(c).length > 0 && <ChevronRight className="size-3.5 text-cf-text-muted" aria-label="asks for input" />}
-      <span className="truncate text-caption">{c.name}</span>
+      <span className="truncate text-caption">{call}</span>
       {c.keybindings[0] && <CommandShortcut>{formatChord(c.keybindings[0])}</CommandShortcut>}
     </CommandItem>
   );
@@ -110,18 +111,18 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
     // Closed already (a second Enter or click while it animates out): this opening has acted.
     if (!useUiStore.getState().palette.open) return;
     // thread.new: the project picker replaces the model/effort prompts.
-    if (presentInPalette(c.name)) {
+    if (presentInPalette(callOf(c))) {
       close();
       return;
     }
     const p = startPrompt(c);
     if (p.specs.length === 0) {
       // Commands with their own UI (e.g. the update dialog) present themselves.
-      if (presentCommand(c.name)) {
+      if (presentCommand(callOf(c))) {
         close();
         return;
       }
-      invoke(c, {});
+      invoke(c, p.values);
       return;
     }
     enterPrompt(p);
@@ -136,7 +137,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   // the prompted args do not depend on the context, so there is never one to run from here.
   // What was typed while the list loaded was the prompt's answer: the query stays.
   if (pendingCommand && (!initialContext || fresh)) {
-    const c = commands.find((x) => x.name === pendingCommand && isStartable(x));
+    const c = commands.find((x) => callOf(x) === pendingCommand && isStartable(x));
     if (c) {
       setPendingCommand(null);
       const p = startPrompt(c);
@@ -155,7 +156,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
         if (name) submit(name === "__submit" ? query : name);
         return;
       }
-      const c = available.find((x) => x.name === name);
+      const c = available.find((x) => callOf(x) === name);
       if (!c) return;
       pendingEnter.current = false;
       pick(c);
@@ -190,7 +191,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
 
   const spec = prompt?.specs[prompt.index];
   // A live pick list (palette/liveArgs) is read once, when its step opens.
-  const live = useMemo(() => (prompt && spec ? liveChoices(prompt.command.name, spec.name) : null), [prompt, spec]);
+  const live = useMemo(() => (prompt && spec ? liveChoices(callOf(prompt.command), spec.name) : null), [prompt, spec]);
   const choices = live ? live.map((c) => c.value) : spec ? argChoices(spec) : null;
   const isPath = spec?.type === "path";
   const changeQuery = (v: string) => {
@@ -236,7 +237,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   return (
     <Command
       // Remount per step so cmdk's highlight starts on a valid item (the default choice).
-      key={prompt ? `${prompt.command.name}:${String(prompt.index)}` : "commands"}
+      key={prompt ? `${callOf(prompt.command)}:${String(prompt.index)}` : "commands"}
       defaultValue={prompt ? initialSelection(prompt, choices) : undefined}
       loop
       // Commands are ranked here (rankCommands); cmdk filters the arg choices.
@@ -300,14 +301,14 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
             {searching ? (
               <CommandGroup heading="Results">
                 {ranked.map((c) => (
-                  <CommandRow key={c.name} c={c} onPick={pick} />
+                  <CommandRow key={callOf(c)} c={c} onPick={pick} />
                 ))}
               </CommandGroup>
             ) : (
               groups.map(([category, list]) => (
                 <CommandGroup key={category} heading={category}>
                   {list.map((c) => (
-                    <CommandRow key={c.name} c={c} onPick={pick} />
+                    <CommandRow key={callOf(c)} c={c} onPick={pick} />
                   ))}
                 </CommandGroup>
               ))

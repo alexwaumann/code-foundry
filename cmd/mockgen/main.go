@@ -80,14 +80,7 @@ func run(ctx context.Context, out string) error {
 	}
 	defer st.Close()
 	listed := reg.Declared()
-	infos := make([]settings.CommandInfo, len(listed))
-	for i, l := range listed {
-		infos[i] = settings.CommandInfo{
-			Name: l.Name, Title: l.Title, Description: l.Description, Category: l.Category, Keybindings: l.DefaultKeybindings,
-			NoKeybinding: l.NoKeybinding, KeybindingsYield: l.KeybindingsYield,
-		}
-	}
-	st.SetCommands(infos)
+	st.SetCommands(settings.CommandInfos(listed))
 	schema, err := api.NewSettings(st).GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{}))
 	if err != nil {
 		return err
@@ -122,8 +115,18 @@ func run(ctx context.Context, out string) error {
 		writeJSON(filepath.Join(out, "capabilities.json"), caps),
 		writeJSON(filepath.Join(out, "data-resources.json"), data),
 		writeJSON(filepath.Join(out, "plugin-facts.json"), plugin.HostFactNames()),
+		writeJSON(filepath.Join(out, "renamed.json"), renamed()),
 		writeJSON(filepath.Join(out, "plugin-names.json"), pluginNames{hostkit.NameRule, hostkit.ReservedNames(), hostkit.ReservedArgNames()}),
 	)
+}
+
+// renamed is what the daemon says of each name from before 1.0.0 (command.WhyGone).
+func renamed() map[string]string {
+	out := map[string]string{}
+	for _, name := range command.OldNames() {
+		out[name] = command.WhyGone(name)
+	}
+	return out
 }
 
 // pluginNames are the names that a manifest may not use, and the rule for the others.
@@ -342,6 +345,16 @@ type DeclaredCommand struct {
 	// "callDetail".
 	Computed []string               `json:"computed,omitempty"`
 	Args     map[string]DeclaredArg `json:"args,omitempty"`
+	// Rows are the Command's rows that have something to say, by their call.
+	Rows map[string]DeclaredRow `json:"rows,omitempty"`
+}
+
+// DeclaredRow is one row's part: only what the listing does not send.
+type DeclaredRow struct {
+	NoKeybinding     bool `json:"noKeybinding,omitempty"`
+	KeybindingsYield bool `json:"keybindingsYield,omitempty"`
+	// Computed names the funcs the Row sets: "when", "title".
+	Computed []string `json:"computed,omitempty"`
 }
 
 // DeclaredArg is one arg's part: only args with something to say are listed.
@@ -424,6 +437,22 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 				}
 				d.Args[a.Name] = da
 			}
+		}
+		for _, r := range c.Rows {
+			dr := DeclaredRow{NoKeybinding: r.NoKeybinding, KeybindingsYield: r.KeybindingsYield}
+			if r.DynamicTitle != nil {
+				dr.Computed = append(dr.Computed, "title")
+			}
+			if r.When != nil {
+				dr.Computed = append(dr.Computed, "when")
+			}
+			if !dr.NoKeybinding && !dr.KeybindingsYield && dr.Computed == nil {
+				continue
+			}
+			if d.Rows == nil {
+				d.Rows = map[string]DeclaredRow{}
+			}
+			d.Rows[r.Call()] = dr
 		}
 		out.Commands[c.Name] = d
 	}

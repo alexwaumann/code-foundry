@@ -6,6 +6,7 @@ import type { SettingField } from "../../src/gen/codefoundry/v1/settings_pb";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
+import { RENAMED } from "../gen";
 import { callerIsUser, goQuote } from "../invoke";
 import type { SettingsSnapshotInit } from "../settings";
 import { parseTyped, publicSetting, typed } from "../settingValue";
@@ -45,7 +46,9 @@ function settingChange(world: World, ctx: UiContext | undefined, f: Field): void
 
 /** The field of key, or the daemon's refusal of a key it does not know. */
 function field(world: World, key: string): Field {
-  const f = world.settings.fields().find((x) => x.key === key);
+  const f = world.settings.fields().find((x) => x.key === world.settings.keyOf(key));
+  const renamed = key.startsWith("keybindings.") ? RENAMED[key.slice("keybindings.".length)] : undefined;
+  if (!f && renamed) throw new CommandError("invalid", renamed);
   if (!f) throw new CommandError("invalid", `unknown setting ${goQuote(key)} (run \`code-foundry settings get\` to list them)`);
   return f as Field;
 }
@@ -71,8 +74,10 @@ export function settingsCommands(world: World): CommandEntry[] {
   return [
     verb("settings.get", {
       run: async (_ctx, a) => {
-        const keys = (a.keys ?? "").split("\n").filter((k) => k.trim() !== "");
-        for (const k of keys) if (!world.settings.fields().some((x) => x.key === k)) throw new CommandError("invalid", `unknown setting ${goQuote(k)} (run \`code-foundry settings get\` to list them)`);
+        const keys = (a.keys ?? "")
+          .split("\n")
+          .filter((k) => k.trim() !== "")
+          .map((k) => field(world, k).key);
         const one = keys.length === 1 ? (keys[0] ?? "") : "";
         const warnings = settingsWarnings(world.settings.snapshot(), one);
         const vals = (await world.operationResult("settings.get", keys.length ? { keys } : {})) as { items: { key: string; value?: unknown; hidden?: boolean }[] };
@@ -84,8 +89,8 @@ export function settingsCommands(world: World): CommandEntry[] {
     }),
     verb("settings.set", {
       run: (ctx, a) => {
-        const key = a.key ?? "";
-        const f = field(world, key);
+        const f = field(world, a.key ?? "");
+        const { key } = f;
         settingChange(world, ctx, f);
         const snap = world.settings.update({ [key]: parseTyped(key, f.type, a.value ?? "") });
         return out(`${key} = ${shown(f, snap)}${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));
@@ -93,8 +98,8 @@ export function settingsCommands(world: World): CommandEntry[] {
     }),
     verb("settings.reset", {
       run: (ctx, a) => {
-        const key = a.key ?? "";
-        const f = field(world, key);
+        const f = field(world, a.key ?? "");
+        const { key } = f;
         settingChange(world, ctx, f);
         const snap = world.settings.update({ [key]: "" });
         return out(`${key} = ${shown(f, snap)} (default)${restartNote(f)}`, settingJson(world, key), settingsWarnings(snap, ""));

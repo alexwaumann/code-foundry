@@ -8,6 +8,7 @@
  * chord runs, never by the chord: a rebinding moves the allowance with its command, and a command
  * the user bound to an allowed chord is refused.
  */
+import { callOf } from "@/api/command";
 import { useCommandsStore } from "@/stores/commands";
 import { useLayoutStore } from "@/stores/layout";
 import { normalizeChord } from "./chord";
@@ -93,9 +94,9 @@ function commandAllowed(name: string, paneId: string): boolean {
  */
 export function frameChordAllowed(chord: string, paneId: string | null): boolean {
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
-  if (chord === "escape") return c === undefined || ESCAPE_COMMANDS.has(c.name) || (paneId !== null && commandAllowed(c.name, paneId));
+  if (chord === "escape") return c === undefined || ESCAPE_COMMANDS.has(callOf(c)) || (paneId !== null && commandAllowed(callOf(c), paneId));
   if (paneId === null) return false;
   // A view action wins over any command bound to its chord: only the listed ones (not zoom).
   if (isViewActionChord(chord)) return FRAME_VIEW_CHORDS.has(chord);
-  return c !== undefined && commandAllowed(c.name, paneId);
+  return c !== undefined && commandAllowed(callOf(c), paneId);
 }

@@ -63,7 +63,11 @@ func DeclaredCommands(reg *command.Registry) *v1.ListCommandsResponse {
 
 // Missing says why a command that List does not have is not there, "" when nothing knows.
 func (h *Command) Missing(_ context.Context, req *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error) {
-	return connect.NewResponse(&v1.MissingCommandResponse{Reason: h.reg.WhyAbsent(req.Msg.GetName())}), nil
+	if why := h.reg.WhyAbsent(req.Msg.GetName()); why != "" {
+		return connect.NewResponse(&v1.MissingCommandResponse{Reason: why}), nil
+	}
+	why := command.WhyGone(req.Msg.GetName())
+	return connect.NewResponse(&v1.MissingCommandResponse{Reason: why, Renamed: why != ""}), nil
 }
 
 // Invoke runs a command.
@@ -314,6 +318,16 @@ func commandToProto(c command.Listed) *v1.Command {
 			Internal:           a.Internal != command.Public,
 		}
 	}
+	var rows []*v1.CommandRow
+	for i, r := range c.Calls {
+		if i == 0 {
+			continue // the command itself
+		}
+		rows = append(rows, &v1.CommandRow{
+			Call: r.Call, Args: r.Args, Title: r.Title, Description: r.Description, Category: r.Category,
+			Keybindings: r.Keybindings, Available: r.Available, NoPalette: r.NoPalette, Ask: r.Ask,
+		})
+	}
 	return &v1.Command{
 		Name:                 c.Name,
 		Title:                c.Title,
@@ -327,5 +341,6 @@ func commandToProto(c command.Listed) *v1.Command {
 		NoPalette:            c.NoPalette,
 		NoIndex:              c.NoIndex,
 		Internal:             c.Internal != command.Public,
+		Rows:                 rows,
 	}
 }

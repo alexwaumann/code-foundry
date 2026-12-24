@@ -538,11 +538,11 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       const spec = cmds.find((c) => c.name === verb);
       // A name that is no command says so, not that it needs a click (the daemon would say the
       // same after one), unless the daemon knows why it is not there: a command of a plugin that
-      // is disabled or needs an update says what to do. No list (the daemon did not answer)
+      // is disabled or needs an update says what to do, and one that was renamed its new name. No list (the daemon did not answer)
       // leaves the name to the daemon.
       if (cmds.length > 0 && !spec) {
-        const why = await missingCommand(verb).catch(() => "");
-        answer(forDoc, id, verb, why ? failed("unavailable", why) : unknownVerb(verb));
+        const { why, renamed } = await missingCommand(verb).catch(() => ({ why: "", renamed: false }));
+        answer(forDoc, id, verb, why ? failed(renamed ? "invalid" : "unavailable", why) : unknownVerb(verb));
         return;
       }
       if (!present && !spec?.readOnly) {

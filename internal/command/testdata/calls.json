@@ -1,0 +1,18 @@
+{
+  "args": [
+    { "name": "pane", "type": "string", "id": "pane", "positional": true },
+    { "name": "direction", "type": "enum", "enum": ["left", "right"], "positional": true },
+    { "name": "focus", "type": "bool" },
+    { "name": "size", "type": "int" },
+    { "name": "title", "type": "string" }
+  ],
+  "calls": [
+    { "call": "x.do", "args": {} },
+    { "call": "x.do left", "args": { "direction": "left" }, "also": ["x.do --direction left", "x.do --direction=left", "  x.do   left "] },
+    { "call": "x.do p-3k2j", "args": { "pane": "p-3k2j" }, "also": ["x.do --pane p-3k2j"] },
+    { "call": "x.do p-3k2j left", "args": { "pane": "p-3k2j", "direction": "left" }, "also": ["x.do left p-3k2j", "x.do left --pane=p-3k2j"] },
+    { "call": "x.do left --focus", "args": { "direction": "left", "focus": "true" }, "also": ["x.do --focus left", "x.do left --focus=true"] },
+    { "call": "x.do --focus=false --size 3", "args": { "focus": "false", "size": "3" }, "also": ["x.do --size 3 --focus=false"] }
+  ],
+  "unreadable": ["x.do left right up", "x.do --direction up", "x.do --nope", "x.do --size", "x.do left --direction right"]
+}

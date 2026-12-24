@@ -11,7 +11,9 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { SettingType, type SettingField, type SettingFieldSchema, type SettingsSnapshotSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { CommandError } from "./errors";
 import { listSetting, settingList } from "../src/lib/settingList";
-import { declaredCommand, noKeybinding, SETTING_GROUPS, SETTING_PAGES, STATIC_SETTING_FIELDS } from "./gen";
+import { callName, sameCall } from "./call";
+import { callsOf, type CmdDef } from "./command";
+import { RENAMED, SETTING_GROUPS, SETTING_PAGES, STATIC_SETTING_FIELDS } from "./gen";
 import { MODELS } from "./models";
 import { FIXTURE_REGISTRY } from "./pluginRegistry";
 import { goQuote } from "./invoke";
@@ -21,15 +23,6 @@ type FieldInit = MessageInitShape<typeof SettingFieldSchema> & { key: string; ty
 /** A SettingPage init, kept plain so pages() can spread it. */
 type PageInit = { id: string; title: string; description?: string; sections?: { id: string; title: string; description?: string }[] };
 export type SettingsSnapshotInit = MessageInitShape<typeof SettingsSnapshotSchema>;
-
-export interface MockCommandInfo {
-  name: string;
-  title: string;
-  category: string;
-  description: string;
-  keybindings: string[];
-  noPalette?: boolean;
-}
 
 export const PATH = "/Users/dev/.code-foundry/settings.toml";
 
@@ -90,9 +83,13 @@ export class SettingsValidation extends Error {
   }
 }
 
-/** A keybinding field's command: what resolveKeybindings reads (settings.CommandInfo). */
+/** A keybinding field's call: a command, or one of its rows (settings.CommandInfo). */
 interface BindInfo {
+  /** The call as a person writes it. */
   name: string;
+  title: string;
+  category: string;
+  description: string;
   keybindings: string[];
   noKeybinding: boolean;
   yield: boolean;
@@ -130,7 +127,7 @@ export class MockSettings {
   private published: SettingsSnapshotInit | undefined;
 
   constructor(
-    private readonly commands: () => MockCommandInfo[],
+    private readonly commands: () => CmdDef[],
     private readonly publish: (snap: SettingsSnapshotInit) => void,
   ) {
     this.reset();
@@ -154,16 +151,38 @@ export class MockSettings {
     };
   }
 
-  /** settings.CommandInfo of every command registered now. */
+  /** settings.CommandInfos of every command registered now. */
   private bindInfo(): BindInfo[] {
-    return this.commands().map((c) => ({ name: c.name, keybindings: c.keybindings, noKeybinding: noKeybinding(c.name), yield: declaredCommand(c.name)?.keybindingsYield ?? false }));
+    return this.commands().flatMap(callsOf).map((c) => ({
+      name: c.call, title: c.title, category: c.category, description: c.description, keybindings: c.keybindings,
+      noKeybinding: c.noKeybinding ?? false, yield: c.keybindingsYield ?? false,
+    }));
   }
 
-  /** Bindable commands sorted like the palette: by category, then title. */
-  private bindable(): MockCommandInfo[] {
-    return this.commands()
-      .filter((c) => !noKeybinding(c.name))
+  /** Bindable calls sorted like the palette: by category, then title. */
+  private bindable(): BindInfo[] {
+    return this.bindInfo()
+      .filter((c) => !c.noKeybinding)
       .sort((a, b) => cmp(a.category, b.category) || cmp(a.title, b.title));
+  }
+
+  /** sameKeys: every keybinding key in the one spelling; of two for one call, the one that has it counts. */
+  private sameKeys(raw: Record<string, string>): Record<string, string> {
+    const cmds = new Map(this.commands().map((c) => [c.name, c]));
+    const out: Record<string, string> = {};
+    for (const [k, v] of Object.entries(raw)) {
+      const same = this.keyOf(k, cmds);
+      if (same !== k && raw[same]) continue;
+      out[same] = v;
+    }
+    return out;
+  }
+
+  /** A setting's key as the fields have it: a keybinding's call may be spelled in another way. */
+  keyOf(k: string, cmds = new Map(this.commands().map((c) => [c.name, c]))): string {
+    if (!k.startsWith(KEYBINDING_PREFIX)) return k;
+    const call = k.slice(KEYBINDING_PREFIX.length);
+    return KEYBINDING_PREFIX + sameCall(cmds.get(callName(call)), call);
   }
 
   /** fieldsFor: the static fields with the theme slots' choices, the user's themes first. */
@@ -222,7 +241,7 @@ export class MockSettings {
   /** resolveThemes: every field resolved, keybindings included; issues sorted by key, then message. */
   private resolve(raw: Record<string, string>): Resolved {
     const r = this.resolveStatic(raw);
-    const kb = resolveKeybindings(raw, this.bindInfo());
+    const kb = resolveKeybindings(this.sameKeys(raw), this.bindInfo());
     for (const [name, c] of Object.entries(kb.over)) r.accepted[`${KEYBINDING_PREFIX}${name}`] = c;
     const keybindings: Record<string, string> = { ...kb.over };
     for (const name of kb.yielded) keybindings[name] = KEYBINDING_NONE;
@@ -250,11 +269,11 @@ export class MockSettings {
     return this.resolve(this.raw).values;
   }
 
-  /** Effective chords by command (Registry.SetOverrides of settings.Keybindings); [] when unbound. */
+  /** Effective chords by call (Registry.SetOverrides of settings.Keybindings); [] when unbound. */
   keybindings(): Record<string, string[]> {
     const kb = this.resolve(this.raw).keybindings;
     const out: Record<string, string[]> = {};
-    for (const c of this.commands()) {
+    for (const c of this.bindInfo()) {
       const o = kb[c.name];
       out[c.name] = o === undefined ? c.keybindings : o === KEYBINDING_NONE ? [] : [o];
     }
@@ -276,10 +295,11 @@ export class MockSettings {
     if (this.loadError) throw new CommandError("unavailable", `settings file has a syntax error: ${this.loadError}; fix ${PATH} by hand first`);
     const known = new Set(this.fields().map((f) => f.key));
     const bad: Issue[] = [];
-    const next = { ...this.raw };
+    partial = this.sameKeys(partial);
+    const next = this.sameKeys(this.raw);
     for (const [k, v] of Object.entries(partial)) {
       if (!known.has(k)) {
-        bad.push({ key: k, message: "unknown setting" });
+        bad.push({ key: k, message: k.startsWith(KEYBINDING_PREFIX) ? unknownCall(this.bindInfo(), k.slice(KEYBINDING_PREFIX.length)) : "unknown setting" });
         continue;
       }
       if (v === "") Reflect.deleteProperty(next, k);
@@ -383,6 +403,15 @@ function yieldTo(c: BindInfo, over: Record<string, string>, taken: Map<string, s
   return chords.filter((ch) => !taken.get(ch));
 }
 
+/** unknownCall: why a keybinding for a call that is not there is refused. */
+function unknownCall(cmds: BindInfo[], call: string): string {
+  if (RENAMED[call]) return RENAMED[call];
+  const name = callName(call);
+  const rows = cmds.filter((c) => callName(c.name) === name && !c.noKeybinding).map((c) => goQuote(c.name));
+  if (name === call || rows.length === 0) return `unknown command ${goQuote(call)}`;
+  return `${goQuote(call)} cannot have a keybinding: want one of ${rows.join(", ")}`;
+}
+
 /**
  * resolveKeybindings: each override parses (or is "none"), names a registered bindable
  * command and collides with no other command's effective chord; a rejected one is an
@@ -399,7 +428,7 @@ function resolveKeybindings(raw: Record<string, string>, cmds: BindInfo[]): { ov
     const name = k.slice(KEYBINDING_PREFIX.length);
     const ci = known.get(name);
     if (!ci) {
-      issues.push({ key: k, message: `unknown command ${goQuote(name)}` });
+      issues.push({ key: k, message: unknownCall(cmds, name) });
       continue;
     }
     if (ci.noKeybinding) {

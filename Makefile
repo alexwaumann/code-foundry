@@ -235,6 +235,7 @@ go-lint: gui-dist-stub ghostty-vt whisper-cpp
 	go vet -tags mcp ./gui
 	go run ./cmd/contractlint
 	go run ./cmd/codelint
+	go run ./cmd/namelint
 	export GOTOOLCHAIN="$$(go env GOVERSION)" && cd pluginsdk && go vet ./... && "$$(cd .. && go tool -n staticcheck)" ./...
 
 ## sdk-api: write what the packages of pluginsdk/ export to pluginsdk/api/*.txt, after a change that

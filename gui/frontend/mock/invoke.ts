@@ -12,7 +12,7 @@ import { createHash } from "node:crypto";
 import { ArgType, CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { ArgDef } from "./command";
 import { CommandError, wrapError } from "./errors";
-import { ID_KINDS, MIN_ID_SUFFIX, type DeclaredArg, type DeclaredCommand } from "./gen";
+import { ID_KINDS, MIN_ID_SUFFIX, RENAMED, type DeclaredArg, type DeclaredCommand } from "./gen";
 import { trimSpace } from "./goStrings";
 import { HOME } from "./filesystem";
 
@@ -286,7 +286,7 @@ function parseValue(spec: ArgDef, v: string): string {
  */
 export function parseArgs(command: string, specs: ArgDef[], declared: DeclaredCommand | undefined, raw: Record<string, string>, ctx: UiContext | undefined): { args: ParsedArgs; eff: UiContext | undefined } {
   for (const name of Object.keys(raw).sort()) {
-    if (!specs.some((s) => s.name === name)) throw new CommandError("invalid", `${command}: unknown argument ${goQuote(name)}`);
+    if (!specs.some((s) => s.name === name)) throw new CommandError("invalid", RENAMED[`${command} --${name}`] ?? `${command}: unknown argument ${goQuote(name)}`);
   }
   const values: Record<string, string> = {};
   const given = new Set<string>();

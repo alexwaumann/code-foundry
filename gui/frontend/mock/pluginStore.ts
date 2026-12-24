@@ -37,6 +37,7 @@ import {
   type SurfaceActRequest,
   type SurfaceRef,
 } from "../src/gen/codefoundry/v1/plugin_pb";
+import { formatCall } from "./call";
 import type { ArgDef, CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
@@ -2131,6 +2132,7 @@ export class MockPlugins {
             description: c.description,
             keybindings: [],
             args,
+            rows: c.rows?.map((r) => ({ call: formatCall(`plugin.${p.name}.${c.name}`, args, r.args), args: r.args, title: r.title, description: r.description ?? c.description, category: cat, keybindings: [] })),
             ...(when ? { whyUnavailable: (ctx: UiContext | undefined) => this.evalWhen(when, ctx).reason } : {}),
           },
           declared: { ...(c.confirm ? { confirm: c.confirm } : {}), args: declArgs } satisfies DeclaredCommand,

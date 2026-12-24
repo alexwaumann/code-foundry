@@ -148,6 +148,31 @@ describe("what the palette lists", () => {
   });
 });
 
+describe("a command's rows", () => {
+  const args = [arg("edge", { type: "enum", required: false, enumValues: ["left", "right"] })];
+  const row0 = (title: string, given: Record<string, string>, asks: string[] = [], keybindings: string[] = []) =>
+    cmd("x.go", title, { call: `x.go ${Object.values(given).join(" ")}`, given, asks, args, keybindings });
+
+  it("list by title, chord and call; one runs with what it gives, one that asks starts from its own", async () => {
+    listed.commands = [cmd("x.go", "Go", { args, asks: [], noPalette: true }), row0("Go Left", { edge: "left" }, [], ["cmd+alt+l"]), row0("Go to an Edge", { edge: "right" }, ["edge"])];
+    await openPalette();
+    expect(row("x.go")).toBeNull();
+    expect(row("x.go left")?.textContent).toBe("Go Leftx.go left⌥⌘L");
+    await type("go left");
+    await enter();
+    expect(invocationsOf("x.go").map((i) => i.args)).toEqual([{ edge: "left" }]);
+
+    await openPalette();
+    await type("go to an edge");
+    await enter();
+    const options = within(palette() as HTMLElement).getAllByRole("option");
+    expect(options.find((o) => o.getAttribute("aria-selected") === "true")?.textContent).toBe("rightdefault");
+    fireEvent.click(options[0] as HTMLElement);
+    await settle();
+    expect(invocationsOf("x.go").at(-1)?.args).toEqual({ edge: "left" });
+  });
+});
+
 describe("arg prompts", () => {
   it("required args are asked inline, then the command runs in the context the palette opened in; enum args list their values, the default highlighted", async () => {
     act(() => {

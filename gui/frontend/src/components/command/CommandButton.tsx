@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { callOf } from "@/api/command";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { isStartable, startCommandNamed, viewActionChord } from "@/keys/bindings";
@@ -9,7 +10,7 @@ import { useCommandChord, useCommandsStore } from "@/stores/commands";
 type ButtonProps = ComponentProps<typeof Button>;
 
 interface CommandButtonProps {
-  /** Registry command name, e.g. "thread.new". */
+  /** The command's name, "thread.new", or the call of one of its rows. */
   command: string;
   /** The button's icon; omit it when `children` draws the whole content. */
   icon?: LucideIcon;
@@ -67,7 +68,7 @@ export function CommandButton({
   current,
   "data-testid": testId,
 }: CommandButtonProps) {
-  const commandTitle = useCommandsStore((s) => s.commands.find((c) => c.name === command && isStartable(c))?.title ?? null);
+  const commandTitle = useCommandsStore((s) => s.commands.find((c) => callOf(c) === command && isStartable(c))?.title ?? null);
   const bound = useCommandChord(command);
   if (commandTitle === null && whenUnavailable === "hide") return null;
   const name = tooltip ?? commandTitle ?? command;

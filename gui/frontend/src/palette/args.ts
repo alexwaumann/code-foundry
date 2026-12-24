@@ -1,15 +1,20 @@
-import type { ArgSpecView, CommandView } from "@/api/command";
+import { callOf, type ArgSpecView, type CommandView } from "@/api/command";
 import { liveArgOf } from "./liveArgs";
 
 /**
  * Args the palette prompts for: required ones, plus enums (a pick list costs one Enter on
  * the highlighted default, and is how thread.new offers model/effort from its ArgSpec),
  * plus the one a live pick list asks for (palette/liveArgs: Switch Space's space, Delete
- * Theme's theme). Other optional args take daemon defaults.
+ * Theme's theme). Other optional args take daemon defaults. Of a command with rows the rows
+ * say which optional args are asked (command.Row.Ask), and one a row gives is not asked but
+ * where it says so, with what it gives as the default.
  */
 export function promptedArgs(c: CommandView): ArgSpecView[] {
-  const live = liveArgOf(c.name);
-  return c.args.filter((a) => a.required || a.type === "enum" || a.name === live);
+  const live = liveArgOf(callOf(c));
+  const given = c.given ?? {};
+  return c.args
+    .filter((a) => (a.required && !(a.name in given)) || (c.asks ? c.asks.includes(a.name) : a.type === "enum") || a.name === live)
+    .map((a) => (a.name in given ? { ...a, defaultValue: given[a.name] ?? "" } : a));
 }
 
 /** Pick-list value for "leave this optional arg unset" (an enum without a default). */
@@ -69,7 +74,7 @@ export interface ArgPrompt {
 export type ArgStep = { kind: "next"; prompt: ArgPrompt } | { kind: "done"; values: Record<string, string> } | { kind: "error"; error: string };
 
 export function startPrompt(command: CommandView): ArgPrompt {
-  return { command, specs: promptedArgs(command), index: 0, values: {} };
+  return { command, specs: promptedArgs(command), index: 0, values: { ...command.given } };
 }
 
 /** Applies the input for the current arg and advances. */

@@ -5193,7 +5193,7 @@
           "name": "key",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "Setting key, e.g. \"appearance.font_size\"",
+          "description": "Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" for the chord of a command",
           "positional": true
         },
         {
@@ -5411,7 +5411,7 @@
           "name": "key",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "Setting key, e.g. \"appearance.font_size\"",
+          "description": "Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" for the chord of a command",
           "positional": true
         }
       ],

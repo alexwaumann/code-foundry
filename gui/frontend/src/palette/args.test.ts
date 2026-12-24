@@ -68,6 +68,26 @@ describe("optional enum prompts (thread.new model/effort)", () => {
   });
 });
 
+describe("a command with rows", () => {
+  const args = [
+    arg({ name: "tab" }),
+    arg({ name: "edge", type: "enum", required: false, enumValues: ["left", "right"] }),
+    arg({ name: "scope", type: "enum", required: false, enumValues: ["all", "one"] }),
+  ];
+
+  it("is asked for what it requires and a row does not give, and for an optional arg only where the row says so", () => {
+    expect(promptedArgs(cmd({ args, asks: [] })).map((a) => a.name)).toEqual(["tab"]);
+    expect(promptedArgs(cmd({ args, call: "c t-1", given: { tab: "t-1" }, asks: [] }))).toEqual([]);
+    expect(promptedArgs(cmd({ args, call: "c --edge right", given: { tab: "t-1", edge: "right" }, asks: ["edge"] })).map((a) => [a.name, a.defaultValue])).toEqual([["edge", "right"]]);
+  });
+
+  it("sends what the row gives with what was picked", () => {
+    const p = startPrompt(cmd({ args, given: { tab: "t-1", edge: "right" }, asks: ["edge"] }));
+    expect(submitArg(p, "left")).toEqual({ kind: "done", values: { tab: "t-1", edge: "left" } });
+    expect(submitArg(p, "")).toEqual({ kind: "done", values: { tab: "t-1", edge: "right" } });
+  });
+});
+
 describe("live pick-list prompts (palette/liveArgs)", () => {
   const optional = (name: string) => arg({ name, required: false });
 

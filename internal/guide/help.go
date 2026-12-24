@@ -59,8 +59,29 @@ func WriteHelp(w io.Writer, cmd *v1.Command, style HelpStyle) {
 		fmt.Fprintln(tw, "\nAsks for confirmation: --yes confirms (required without a terminal).")
 	}
 	_ = tw.Flush()
-	if kb := cmd.GetKeybindings(); len(kb) > 0 {
-		fmt.Fprintf(w, "\nKeybindings: %s\n", strings.Join(kb, ", "))
+	writeKeybindings(w, cmd)
+}
+
+// writeKeybindings writes the chords of cmd, and of its calls that have their own.
+func writeKeybindings(w io.Writer, cmd *v1.Command) {
+	own := strings.Join(cmd.GetKeybindings(), ", ")
+	var rows []string
+	for _, r := range cmd.GetRows() {
+		if kb := r.GetKeybindings(); len(kb) > 0 {
+			rows = append(rows, fmt.Sprintf("  %s\t%s\n", r.GetCall(), strings.Join(kb, ", ")))
+		}
+	}
+	switch {
+	case len(rows) > 0:
+		if own != "" {
+			rows = append([]string{fmt.Sprintf("  %s\t%s\n", cmd.GetName(), own)}, rows...)
+		}
+		fmt.Fprintln(w, "\nKeybindings:")
+		tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+		fmt.Fprint(tw, strings.Join(rows, ""))
+		_ = tw.Flush()
+	case own != "":
+		fmt.Fprintf(w, "\nKeybindings: %s\n", own)
 	}
 }
 

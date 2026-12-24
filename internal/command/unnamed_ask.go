@@ -42,7 +42,7 @@ func (c *Command) unnamedQuestion(ctx context.Context, uctx Context, a Args) err
 	if err := c.unnamedAskFits(msg); err != nil {
 		return err
 	}
-	return &ConfirmError{Command: c.Name, Title: c.Title, Message: msg, Label: "Allow"}
+	return &ConfirmError{Command: c.Name, Title: c.titleFor(a), Message: msg, Label: "Allow"}
 }
 
 // unnamedConfirm is a Confirm command's question to an unnamed caller: its own words, in

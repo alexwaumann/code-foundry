@@ -38,12 +38,7 @@ func realSources(t *testing.T) skills.Sources {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var infos []settings.CommandInfo
-	for _, l := range reg.List(command.Context{}, true) {
-		infos = append(infos, settings.CommandInfo{Name: l.Name, Title: l.Title, Description: l.Description,
-			Category: l.Category, Keybindings: l.Keybindings, NoKeybinding: l.NoKeybinding})
-	}
-	st, err := settingstest.New(ctx, t.TempDir(), nil, infos)
+	st, err := settingstest.New(ctx, t.TempDir(), nil, settings.CommandInfos(reg.List(command.Context{}, true)))
 	if err != nil {
 		t.Fatal(err)
 	}

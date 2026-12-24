@@ -421,7 +421,8 @@ func checkBranchPrefix(v string) error {
 	return nil
 }
 
-// KeybindingKey is the settings key of a command's keybinding override.
+// KeybindingKey is the settings key of the keybinding override of a command, or of one of its
+// rows by its call ("pane.focus left").
 func KeybindingKey(command string) string { return keybindingKeyPrefix + command }
 
 // staticFields are every field except the per-command keybindings, in display order:
@@ -996,19 +997,39 @@ func fieldsFor(themes theme.Set) []Field {
 	return out
 }
 
-// CommandInfo is what the keybinding fields need to know about a registry command.
+// CommandInfo is what the keybinding fields need to know about a call of a registry command:
+// the command itself, or one of its rows (command.Row).
 type CommandInfo struct {
+	// Name is the call as a person writes it, "tab.close" or "pane.focus left", and what the
+	// settings call its keybinding.
 	Name        string
 	Title       string
 	Description string
 	Category    string
 	Keybindings []string
-	// NoKeybinding: a chord is no use for the command (command.Command.NoKeybinding).
+	// NoKeybinding: a chord is no use for the call (command.Command.NoKeybinding).
 	// It gets no keybinding field, and an override for it is rejected.
 	NoKeybinding bool
 	// KeybindingsYield: its default chords give way to an override that binds one of them
 	// to another command (command.Command.KeybindingsYield).
 	KeybindingsYield bool
+	// Args are the command's arguments, to read a call that is spelled in another way.
+	Args []command.ArgSpec
+}
+
+// CommandInfos are the calls of listed commands, each with its default chords and not those that
+// the user's overrides gave it: the store applies the overrides itself.
+func CommandInfos(listed []command.Listed) []CommandInfo {
+	out := make([]CommandInfo, 0, len(listed))
+	for _, l := range listed {
+		for _, c := range l.Calls {
+			out = append(out, CommandInfo{
+				Name: c.Call, Title: c.Title, Description: c.Description, Category: c.Category, Keybindings: c.DefaultKeybindings,
+				NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield, Args: l.Args,
+			})
+		}
+	}
+	return out
 }
 
 // sortCommands sorts commands by category, then title, like the palette.
@@ -1029,7 +1050,7 @@ func categorySection(category string) string {
 	return strings.ReplaceAll(strings.ToLower(strings.TrimSpace(category)), " ", "-")
 }
 
-// keybindingFields returns one Keybinding field per bindable command, sorted by
+// keybindingFields returns one Keybinding field per bindable call, sorted by
 // category then title like the palette. Each is in the keybindings page's section for
 // its category, titled with the command's title less a "<Category>: " prefix.
 func keybindingFields(cmds []CommandInfo) []Field {

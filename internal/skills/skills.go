@@ -266,7 +266,8 @@ func keybindingsReference(w io.Writer, src Sources) {
 	header(w, "Keybindings", "settings schema", src)
 	fmt.Fprint(w, `
 Each is a setting: change it with `+"`code-foundry settings set <key> <chord>`"+` (`+"`none`"+` to unbind), return it to
-the default with `+"`code-foundry settings reset <key>`"+`.
+the default with `+"`code-foundry settings reset <key>`"+`. A key with a space in it, for a command with arguments,
+goes in quotes.
 `)
 	keys, _ := splitKeybindings(src.Settings)
 	guide.WriteSettings(w, src.SettingGroups, keys)

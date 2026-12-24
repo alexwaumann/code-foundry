@@ -56,6 +56,8 @@ func TestAssignPositionalsRest(t *testing.T) {
 	str := v1.ArgType_ARG_TYPE_STRING
 	key := &v1.ArgSpec{Name: "key", Type: str, Positional: true}
 	text := &v1.ArgSpec{Name: "text", Type: str, Positional: true, Rest: true}
+	pane := &v1.ArgSpec{Name: "pane", Type: str, Id: true, Positional: true}
+	side := &v1.ArgSpec{Name: "side", Type: v1.ArgType_ARG_TYPE_ENUM, EnumValues: []string{"left", "right"}, Positional: true}
 	for _, tt := range []struct {
 		name  string
 		specs []*v1.ArgSpec
@@ -67,6 +69,9 @@ func TestAssignPositionalsRest(t *testing.T) {
 			want: []string{"always open PRs as drafts"}},
 		{name: "after an earlier positional", specs: []*v1.ArgSpec{key, text}, words: []string{"k", "a", "b"}, want: []string{"k", "a b"}},
 		{name: "no words", specs: []*v1.ArgSpec{text}, words: nil, want: []string{""}},
+		{name: "a choice goes past an id", specs: []*v1.ArgSpec{pane, side}, words: []string{"left"}, want: []string{"", "left"}},
+		{name: "an id and a choice", specs: []*v1.ArgSpec{pane, side}, words: []string{"p-1", "left"}, want: []string{"p-1", "left"}},
+		{name: "no choice of it is the id", specs: []*v1.ArgSpec{pane, side}, words: []string{"up"}, want: []string{"up", ""}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var stderr bytes.Buffer
