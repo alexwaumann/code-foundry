@@ -159,17 +159,16 @@ function savedArtifact(world: World, a: Args, adopt: boolean): MockArtifact | un
 
 const goesWhenUnsaved = (rec: MockArtifact) => !!rec.saved && rec.links.length === 0;
 
-/** deletingWhat: after "deleted", what else goes and what stays. */
-function deletingWhat(world: World, id: string): string {
+/** deletingWhat: after "deleted", what else goes, and in a sentence of its own what stays. */
+function deletingWhat(world: World, id: string): [what: string, left: string] {
   let d;
-  try { d = world.artifacts.deleting(id); } catch { return ""; }
+  try { d = world.artifacts.deleting(id); } catch { return ["", ""]; }
   const parts: string[] = [];
   if (d.files.length === 1) parts.push(", with its file");
   else if (d.files.length > 1) parts.push(`, with its ${String(d.files.length)} files`);
   if (d.versions === 1) parts.push(" and its one version");
   else if (d.versions > 1) parts.push(` and its ${String(d.versions)} versions`);
-  if (d.left.length > 0) parts.push(`. ${d.left.join(", ")} stays where it is`);
-  return parts.join("");
+  return [parts.join(""), d.left.length > 0 ? ` ${d.left.join(", ")} stays where it is.` : ""];
 }
 
 function saveVerb(world: World) {
@@ -183,7 +182,9 @@ function saveVerb(world: World) {
     },
     confirm: (_ctx, a) => {
       const rec = tryFind(a);
-      return rec ? `Take ${titleOf(rec)} out of the library? No thread links it, so it is deleted${deletingWhat(world, rec.id)}.` : "";
+      if (!rec) return "";
+      const [what, left] = deletingWhat(world, rec.id);
+      return `Take ${titleOf(rec)} out of the library? No thread links it, so it is deleted${what}.${left}`;
     },
     run: (ctx, a) => {
       const saved = a.saved !== "false";
@@ -206,7 +207,8 @@ function deleteVerb(world: World) {
     confirm: (_ctx, a) => {
       try {
         const rec = world.artifacts.get(a.artifact ?? "");
-        return `Delete ${titleOf(rec)}${deletingWhat(world, rec.id)}?`;
+        const [what, left] = deletingWhat(world, rec.id);
+        return `Delete ${titleOf(rec)}${what}?${left}`;
       } catch { return ""; }
     },
     run: (_ctx, a) => {

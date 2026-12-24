@@ -113,7 +113,8 @@ func artifactSaveCommand(b ArtifactBackend) Command {
 			if err != nil || rec == nil {
 				return ""
 			}
-			return fmt.Sprintf("Take %s out of the library? No thread links it, so it is deleted%s.", rec.Title(), deletingWhat(b, rec.ID))
+			what, left := deletingWhat(b, rec.ID)
+			return fmt.Sprintf("Take %s out of the library? No thread links it, so it is deleted%s.%s", rec.Title(), what, left)
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			saved := a.Bool("saved")
@@ -143,11 +144,12 @@ func artifactSaveCommand(b ArtifactBackend) Command {
 	}
 }
 
-// deletingWhat says, after "deleted", what else deleting an artifact deletes and what it leaves.
-func deletingWhat(b ArtifactBackend, id string) string {
+// deletingWhat says, after "deleted", what else deleting an artifact deletes, and in a sentence of
+// its own what it leaves.
+func deletingWhat(b ArtifactBackend, id string) (what, left string) {
 	d, err := b.Deleting(id)
 	if err != nil {
-		return ""
+		return "", ""
 	}
 	var parts []string
 	switch n := len(d.Files); {
@@ -164,9 +166,9 @@ func deletingWhat(b ArtifactBackend, id string) string {
 		parts = append(parts, fmt.Sprintf(" and its %d versions", d.Versions))
 	}
 	if len(d.Left) > 0 {
-		parts = append(parts, ". "+strings.Join(d.Left, ", ")+" stays where it is")
+		left = " " + strings.Join(d.Left, ", ") + " stays where it is."
 	}
-	return strings.Join(parts, "")
+	return strings.Join(parts, ""), left
 }
 
 // artifactDeleteCommand is artifact.delete.
@@ -188,7 +190,8 @@ func artifactDeleteCommand(b ArtifactBackend) Command {
 			if err != nil {
 				return ""
 			}
-			return fmt.Sprintf("Delete %s%s?", rec.Title(), deletingWhat(b, rec.ID))
+			what, left := deletingWhat(b, rec.ID)
+			return fmt.Sprintf("Delete %s%s?%s", rec.Title(), what, left)
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			d, err := b.Delete(ctx, a.String("artifact"))
