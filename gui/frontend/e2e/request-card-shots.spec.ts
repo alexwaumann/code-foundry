@@ -30,6 +30,19 @@ async function askToRead(id: string): Promise<void> {
   await mockPost(`request?thread=${id}&command=data.read&resource=terminal.text&args=${args}&reason=${encodeURIComponent("To see why the release you started has failed.")}`);
 }
 
+/** Thread `id`'s own CLI calls `command` with `args` (POST /__mock/request). */
+async function call(id: string, command: string, args: Record<string, string>, reason: string): Promise<void> {
+  await mockPost(`request?${new URLSearchParams({ thread: id, command, ...args, reason }).toString()}`);
+}
+
+/** The installs and links that ask (mock/pluginAsks.ts), each with the title its card has. */
+const INSTALLS = [
+  { name: "install", command: "plugin.install", args: { ref: "octo-tools/deps-radar@v1.1.0", enable: "true" }, reason: "to flag the advisory in the new dependency", title: "Install the plugin octo-tools/deps-radar@v1.1.0?" },
+  { name: "enable", command: "plugin.enable", args: { name: "acme-data" }, reason: "to query the warehouse for the report", title: "Enable the plugin Acme Data 1.2.0?" },
+  { name: "dev-build", command: "plugin.dev", args: { path: "/Users/dev/src/code-foundry/plugins/examples/hello", watch: "true" }, reason: "to rebuild the plugin as I change it", title: "Run the build of the plugin Hello 0.1.0 outside the sandbox?" },
+  { name: "skill", command: "skill.install", args: { name: "dbt-model" }, reason: "to scaffold the model the right way", title: "Install the skill dbt-model?" },
+] as const;
+
 test.beforeEach(async () => {
   await resetMock();
   await infoCardOff();
@@ -75,6 +88,25 @@ for (const scheme of ["dark", "light"] as const) {
       await openRowThread(page, "s-wl-lead");
       await expect(threadPaneOf(page, "s-wl-lead").getByTestId("thread-permission")).toContainText("asks.");
       await shot(page, "worker");
+    });
+
+    for (const c of INSTALLS) {
+      test(`a request to ${c.name.replace("-", " ")}`, async ({ page }) => {
+        await call("s-3", c.command, c.args, c.reason);
+        await openApp(page);
+        await openRowThread(page, "s-3");
+        await expect(threadPaneOf(page, "s-3").getByTestId("thread-permission")).toContainText(c.title);
+        await shot(page, c.name);
+      });
+    }
+
+    test("before: a thread out of the sandbox starts a plugin's build without a card", async ({ page }) => {
+      await mockPost("sandbox?thread=s-3&on=false");
+      await call("s-3", "plugin.dev", INSTALLS[2].args, INSTALLS[2].reason);
+      await openApp(page);
+      await openRowThread(page, "s-3");
+      await expect(threadPaneOf(page, "s-3").getByTestId("thread-permission")).toHaveCount(0);
+      await shot(page, "install-before");
     });
 
     test("the rows after a yes and a no", async ({ page }) => {
