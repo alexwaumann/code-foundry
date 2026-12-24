@@ -67,11 +67,11 @@ export function SidebarNewThread() {
   return <MenuRow command="thread.new" icon={Plus} label="New thread" current={current} testId="sidebar-new-thread" />;
 }
 
-/** Pull Requests (view.pullrequests), current while the focused tab is the page; the count of pull requests that need the viewer's review. */
+/** Pull Requests (pr.dashboard.open), current while the focused tab is the page; the count of pull requests that need the viewer's review. */
 export function SidebarPullRequests() {
   const current = useUiStore((s) => s.selection.kind === "view" && s.selection.name === "pullrequests");
   const count = useNeedsReviewCount();
-  return <MenuRow command="view.pullrequests" icon={GitPullRequest} label="Pull Requests" current={current} count={count} countLabel={toReview} spaced testId="nav-pullrequests" />;
+  return <MenuRow command="pr.dashboard.open" icon={GitPullRequest} label="Pull Requests" current={current} count={count} countLabel={toReview} spaced testId="nav-pullrequests" />;
 }
 
 /** Projects (view.projects), current while the focused tab is one of its pages (the index, a project's, a workspace's). */

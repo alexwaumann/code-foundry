@@ -43,8 +43,10 @@ func showing(t *testing.T, d pageop.Deps, ops ...string) *shownPage {
 	p := &shownPage{t: t, w: w, names: ops, shows: map[string]string{}}
 	var start []plugin.PageWatch
 	for i, op := range ops {
-		name, args, _ := strings.Cut(op, " ")
-		start = append(start, plugin.PageWatch{ID: uint64(i + 1), Resource: name, ArgsJSON: args})
+		// `pr.get {…} select pullRequest` selects that field, as a page that draws only it.
+		call, fields, _ := strings.Cut(op, " select ")
+		name, args, _ := strings.Cut(call, " ")
+		start = append(start, plugin.PageWatch{ID: uint64(i + 1), Resource: name, ArgsJSON: args, Select: strings.Fields(fields)})
 	}
 	if err := m.ChangePageWatches("page", start, nil); err != nil {
 		t.Fatal(err)
@@ -169,6 +171,12 @@ func (g *oneRecord) PullRequestDetail(context.Context, string, int) (*v1.PullReq
 	return &v1.PullRequestDetail{PullRequest: now}, now, nil
 }
 
+func (g *oneRecord) GetViewer(context.Context, *connect.Request[v1.GetViewerRequest]) (*connect.Response[v1.GetViewerResponse], error) {
+	return connect.NewResponse(&v1.GetViewerResponse{}), nil
+}
+
+func (g *oneRecord) PollLists(context.Context) error { return nil }
+
 func (g *oneRecord) PullRequestSummary(context.Context, string, int) (*v1.PullRequest, error) {
 	return g.pr(), nil
 }
@@ -193,7 +201,7 @@ func TestPullRequestChangesInOneMessage(t *testing.T) {
 		d := deps()
 		g := &oneRecord{title: "title 0", behind: 30 * time.Millisecond}
 		d.Gh, d.PullRequests = g, g
-		p := showing(t, d, `pr.get {"repo":"o/r","number":7}`, `pr.dashboard {}`, `pr.detail {"repo":"o/r","number":7}`)
+		p := showing(t, d, `pr.get {"repo":"o/r","number":7} select pullRequest`, `pr.list {}`, `pr.get {"repo":"o/r","number":7}`)
 		for n := range 5 {
 			title := fmt.Sprint("title ", n+1)
 			g.rename(d.Bus, title)

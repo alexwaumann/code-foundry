@@ -105,7 +105,7 @@ function Task({ request, detail, kind }: { request: ThreadRequest; detail: PullR
   if (!verb || !readiness.rows.some(r => r.task === kind)) {
     return <Prompt request={request} heading="Task unavailable" choices={[]} description="Check the latest pull request status and your access." />;
   }
-  const menu = kind === "review-request" ? reviewMenu(routing.review) : taskMenu(kind, verb, routing.tasks);
+  const menu = kind === "review" ? reviewMenu(routing.review) : taskMenu(kind, verb, routing.tasks);
   const choices = menu.items.map(({ target, text, hint }) => ({
     id: JSON.stringify([detail.pullRequest.headSha, target]), label: target.kind === "open" ? "Open " + target.name : text,
     hint, submit: target.kind === "open" ? "Open thread" : target.kind === "new" ? "Start thread" : "Send task",

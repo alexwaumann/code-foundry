@@ -37,7 +37,7 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 		Args: []ArgSpec{slug, number,
 			{Name: "method", Type: Enum, Enum: []string{"merge", "squash", "rebase"}, Required: true, Description: "How to merge: a merge commit, squash, or rebase"},
 			{Name: "delete-branch", Type: Bool, Description: "Delete the head branch on GitHub (origin) after the merge; never a fork's, the default or the base branch, nor local branches or worktrees. Open pull requests based on it are moved to the merged one's base first; if one cannot be, the branch stays"},
-			{Name: "head-sha", Type: String, Required: true, Description: "Merge only if the head is still this commit (full SHA): refused when the pull request changed since you looked"},
+			{Name: "head", Type: String, Required: true, Description: "Merge only if the head is still this commit (full SHA): refused when the pull request changed since you looked"},
 		},
 		Confirm:      "Merge #{number} in {repo} with {method}?",
 		ConfirmLabel: "Merge",
@@ -62,7 +62,7 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 			n := a.Int("number")
 			res, err := b.MergePullRequest(ctx, MergePullRequestParams{
 				RepoSlug: a.String("repo"), Number: n, Method: method, DeleteBranch: a.Bool("delete-branch"),
-				ExpectedHeadSHA: a.String("head-sha"),
+				ExpectedHeadSHA: a.String("head"),
 			})
 			if err != nil {
 				return Result{}, err
@@ -81,7 +81,7 @@ func mergeCommand(b GhBackend, slug, number ArgSpec) Command {
 
 // mergeConfirm is "Merge #N “<title>” into <base> in <owner/name> with <method>?", plus
 // the branch it deletes: the title and repository say which pull request when a page
-// asks. The daemon refuses any head but head-sha, so the cached copy will do. Empty (the
+// asks. The daemon refuses any head but --head, so the cached copy will do. Empty (the
 // static Confirm instead) when the args are bad or the detail cannot be read.
 func mergeConfirm(ctx context.Context, b GhBackend, a Args) string {
 	words, ok := mergeMethodWords[a.String("method")]

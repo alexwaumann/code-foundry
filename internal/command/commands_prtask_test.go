@@ -129,7 +129,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantReq:  []any{detail("A/B", true), list},
 			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "project b looks like a clone of A/B (its origin is …/a/b.git) but its origin is not a github.com URL"},
 		{name: "not recognised: an origin naming GitHub's current name is refused too",
-			args: args("old/b", "review-request"),
+			args: args("old/b", "review"),
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.RepoSlug = "a/b"
 				f.project.Projects = append(f.project.Projects, &v1.Project{Id: "p-b", Path: "/src/b", OriginPath: "/git/a/b"})
@@ -165,7 +165,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantCode:   connect.CodeUnavailable,
 			wantErrMsg: "cloned a/b into /cf/projects/a/b, which stays a project: fetch origin/fix/it: network down"},
 		{name: "not a project: a failed thread start after the clone says the clone stays",
-			args: args("a/b", "review-request"),
+			args: args("a/b", "review"),
 			setup: func(f *prThreadFixture) {
 				fork(f)
 				f.clone = &v1.Project{Id: "p-new", Path: "/cf/projects/a/b"}
@@ -177,8 +177,8 @@ func TestPullRequestTask(t *testing.T) {
 			wantPrompt: "Review PR `a/b#7`",
 			wantCode:   connect.CodeResourceExhausted,
 			wantErrMsg: "cloned a/b into /cf/projects/a/b, which stays a project: start thread: too many threads"},
-		{name: "not a project: a fork's review-request clones, then reads off the head in the main worktree",
-			args: args("a/b", "review-request"),
+		{name: "not a project: a fork's review clones, then reads off the head in the main worktree",
+			args: args("a/b", "review"),
 			setup: func(f *prThreadFixture) {
 				fork(f)
 				f.clone = &v1.Project{Id: "p-new", Path: "/cf/projects/a/b", GithubSlug: "a/b", Worktrees: []*v1.Worktree{
@@ -193,8 +193,8 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:      "Cloned a/b and started thread s1 for PR #7",
 			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "p-new", WorktreePath: "/cf/projects/a/b", Cloned: true, ReviewHeadSHA: "c0ffee"},
 			wantFocus:    true},
-		{name: "clone=false: not a project, a review-request starts with no project, nothing cloned, still linked as a review",
-			args:         args("a/b", "review-request", "clone", "false"),
+		{name: "clone=false: not a project, a review starts with no project, nothing cloned, still linked as a review",
+			args:         args("a/b", "review", "clone", "false"),
 			setup:        func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadSha = "beef01" },
 			wantReq:      []any{detail("a/b", false), list},
 			wantThread:   []any{command.CreateThreadParams{NoProject: true}, review("s1", "a/b", "beef01")},
@@ -204,7 +204,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantJSON:     command.PRTaskResult{ThreadID: "s1", ReviewHeadSHA: "beef01"},
 			wantFocus:    true},
 		{name: "clone=false: with a clone it changes nothing, the head gets its worktree",
-			args:       args("o/r", "review-request", "clone", "false", "focus", "false"),
+			args:       args("o/r", "review", "clone", "false", "focus", "false"),
 			setup:      func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadSha = "beef01" },
 			wantReq:    []any{detail("o/r", false), list, fetch("/src/r"), create("r1")},
 			wantThread: []any{command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/wt/fix/it"}, review("s1", "o/r", "beef01")},
@@ -212,16 +212,16 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:    "Started thread s1 for PR #7",
 			wantJSON:   command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/wt/fix/it", CreatedWorktree: true, ReviewHeadSHA: "beef01"}},
 		{name: "clone=false: refused for a push task, before the read", args: args("a/b", "checks", "clone", "false"),
-			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "--clone=false is for review-request"},
-		{name: "clone=false and thread together", args: args("o/r", "review-request", "thread", "s-lead0000001", "clone", "false"),
+			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "--clone=false is for review"},
+		{name: "clone=false and thread together", args: args("o/r", "review", "thread", "s-lead0000001", "clone", "false"),
 			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "clone is for a new thread"},
 		{name: "fork: a push task without the head checked out is refused, as fix.findings",
-			args:     args("o/r", "review"),
+			args:     args("o/r", "changes"),
 			setup:    fork,
 			wantReq:  []any{detail("o/r", true), list},
 			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "`gh pr checkout 7`"},
 		{name: "fork: a push task runs where the head is checked out",
-			args: args("o/r", "review"),
+			args: args("o/r", "changes"),
 			setup: func(f *prThreadFixture) {
 				fork(f)
 				addWorktree(&v1.Worktree{Path: "/wt/pr-7", Branch: "pr-7", Head: "c0ffee"})(f)
@@ -233,8 +233,8 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:      "Started thread s1 for PR #7",
 			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/wt/pr-7"},
 			wantFocus:    true},
-		{name: "review-request: a fork without a worktree runs off the head in the main worktree, not refreshed",
-			args:         args("o/r", "review-request"),
+		{name: "review: a fork without a worktree runs off the head in the main worktree, not refreshed",
+			args:         args("o/r", "review"),
 			setup:        fork,
 			wantReq:      []any{detail("o/r", false), list},
 			wantThread:   []any{command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/src/r"}, review("s1", "o/r", "c0ffee")},
@@ -243,8 +243,8 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:      "Started thread s1 for PR #7",
 			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/src/r", ReviewHeadSHA: "c0ffee"},
 			wantFocus:    true},
-		{name: "review-request: a same-repository head gets its worktree, and the thread the pull request as a review of the head",
-			args:         args("o/r", "review-request"),
+		{name: "review: a same-repository head gets its worktree, and the thread the pull request as a review of the head",
+			args:         args("o/r", "review"),
 			setup:        func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadSha = "beef01" },
 			wantReq:      []any{detail("o/r", false), list, fetch("/src/r"), create("r1")},
 			wantThread:   []any{command.CreateThreadParams{ProjectID: "r1", WorktreePath: "/wt/fix/it"}, review("s1", "o/r", "beef01")},
@@ -253,8 +253,8 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:      "Started thread s1 for PR #7",
 			wantJSON:     command.PRTaskResult{ThreadID: "s1", ProjectID: "r1", WorktreePath: "/wt/fix/it", CreatedWorktree: true, ReviewHeadSHA: "beef01"},
 			wantFocus:    true},
-		{name: "review-request: a failed review link does not fail the command; the message and JSON say why",
-			args: args("o/r", "review-request", "worktree", "/wt/topic"),
+		{name: "review: a failed review link does not fail the command; the message and JSON say why",
+			args: args("o/r", "review", "worktree", "/wt/topic"),
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.HeadSha = "beef01"
 				f.thread.LinkErr = connect.NewError(connect.CodeUnavailable, errors.New("database is locked"))
@@ -282,7 +282,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:      "Sent to Lead (s-lead0000001) (#12); wait with: code-foundry thread wait s-lead0000001 --after 12",
 			wantJSON:     command.PRTaskResult{ThreadID: "s-lead0000001", Sent: true, Ordinal: 12}},
 		{name: "thread: from a thread's CLI the message is that thread's, and its subscription is the hint",
-			args: args("o/r", "review-request", "thread", "s-other000001"),
+			args: args("o/r", "review", "thread", "s-other000001"),
 			uctx: command.Context{ActiveThreadID: "s-lead0000001"},
 			setup: func(f *prThreadFixture) {
 				f.thread.SentOrdinal = 3
@@ -305,7 +305,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:      "Sent to s-other000001 (#3); you are subscribed (w-1): end your turn; it wakes you",
 			wantJSON:     command.PRTaskResult{ThreadID: "s-other000001", Sent: true, Ordinal: 3}},
 		{name: "thread: a re-review after a push is scoped to the change since the head it reviewed, and records the new head",
-			args: args("o/r", "review-request", "thread", "s-rev00000001"),
+			args: args("o/r", "review", "thread", "s-rev00000001"),
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
 				f.thread.Others = []*v1.Thread{reviewer("s-rev00000001", "aaaaaaa1111111111")}
@@ -328,7 +328,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:         "Sent to s-rev00000001",
 			wantJSON:        command.PRTaskResult{ThreadID: "s-rev00000001", Sent: true, ReviewHeadSHA: "bbbbbbb2222222222", ReviewedSince: "aaaaaaa1111111111"}},
 		{name: "thread: a review again at the head it reviewed is a full review",
-			args: args("o/r", "review-request", "thread", "s-rev00000001"),
+			args: args("o/r", "review", "thread", "s-rev00000001"),
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.HeadSha = "AAAAAAA1111111111"
 				f.thread.Others = []*v1.Thread{reviewer("s-rev00000001", "aaaaaaa1111111111")}
@@ -345,7 +345,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:         "Sent to s-rev00000001",
 			wantJSON:        command.PRTaskResult{ThreadID: "s-rev00000001", Sent: true, ReviewHeadSHA: "AAAAAAA1111111111"}},
 		{name: "thread: a review link without a recorded head, or a plain link, gets a full review",
-			args: args("o/r", "review-request", "thread", "s-rev00000001"),
+			args: args("o/r", "review", "thread", "s-rev00000001"),
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
 				r := reviewer("s-rev00000001", "")
@@ -365,7 +365,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:         "Sent to s-rev00000001",
 			wantJSON:        command.PRTaskResult{ThreadID: "s-rev00000001", Sent: true, ReviewHeadSHA: "bbbbbbb2222222222"}},
 		{name: "thread: a failed send records no review",
-			args: args("o/r", "review-request", "thread", "s-rev00000001"),
+			args: args("o/r", "review", "thread", "s-rev00000001"),
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
 				f.thread.Others = []*v1.Thread{reviewer("s-rev00000001", "aaaaaaa1111111111")}
@@ -380,7 +380,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantPrompt: "Follow-up task: re-review PR `o/r#7`",
 			wantCode:   connect.CodeFailedPrecondition, wantErrMsg: "thread is starting"},
 		{name: "thread: forwarded, the owner's last reviewed head scopes the re-review and the owner is marked, not the sender",
-			args: args("o/r", "review-request", "thread", "s-lead0000001"),
+			args: args("o/r", "review", "thread", "s-lead0000001"),
 			uctx: command.Context{Window: true, ActiveView: "thread"},
 			setup: func(f *prThreadFixture) {
 				f.gh.Detail.PullRequest.HeadSha = "bbbbbbb2222222222"
@@ -442,7 +442,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantMsg:      "Sent to Kid (s-kid00000001) for Lead (s-lead0000001) (#4); wait with: code-foundry thread wait s-kid00000001 --after 4",
 			wantJSON:     command.PRTaskResult{ThreadID: "s-kid00000001", ViaThreadID: "s-lead0000001", Sent: true, Ordinal: 4}},
 		{name: "thread: forwarded from an agent's CLI, the message is the caller's and says so",
-			args: args("o/r", "review-request", "thread", "s-lead0000001"),
+			args: args("o/r", "review", "thread", "s-lead0000001"),
 			uctx: command.Context{ActiveThreadID: "s-ember000001"},
 			setup: func(f *prThreadFixture) {
 				f.thread.Owners, f.thread.SentOrdinal = map[string]string{"s-lead0000001": "s-kid00000001"}, 6
@@ -633,7 +633,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantJSON:   command.PRTaskResult{ThreadID: "s1", WorktreePath: "/some/where"},
 			wantFocus:  true},
 		{name: "worktree: a list failure only loses the status; a review there reads off the head",
-			args: args("o/r", "review-request", "worktree", "/wt/topic"),
+			args: args("o/r", "review", "worktree", "/wt/topic"),
 			setup: func(f *prThreadFixture) {
 				f.project.Err = connect.NewError(connect.CodeUnavailable, errors.New("busy"))
 			},
@@ -645,7 +645,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantJSON:     command.PRTaskResult{ThreadID: "s1", WorktreePath: "/wt/topic"},
 			wantFocus:    true},
 		{name: "worktree: a review in a registered worktree on the head reads it there",
-			args:         args("o/r", "review-request", "worktree", "/wt/fix-it"),
+			args:         args("o/r", "review", "worktree", "/wt/fix-it"),
 			setup:        addWorktree(&v1.Worktree{Path: "/wt/fix-it", Branch: "fix/it"}),
 			wantReq:      []any{detail("o/r", false), list},
 			wantThread:   []any{command.CreateThreadParams{WorktreePath: "/wt/fix-it"}, review("s1", "o/r", "")},
@@ -660,7 +660,7 @@ func TestPullRequestTask(t *testing.T) {
 			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "model is for a new thread"},
 		{name: "effort and thread together", args: args("o/r", "checks", "thread", "s-lead0000001", "effort", "low"),
 			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "effort is for a new thread"},
-		{name: "focus and thread together", args: args("o/r", "review-request", "thread", "s-lead0000001", "focus", "false"),
+		{name: "focus and thread together", args: args("o/r", "review", "thread", "s-lead0000001", "focus", "false"),
 			wantReq: []any{}, wantErr: command.ErrInvalidArgs, wantErrMsg: "focus is for a new thread"},
 		{name: "an unknown kind", args: args("o/r", "rebase"), wantReq: []any{}, wantErr: command.ErrInvalidArgs},
 		{name: "a bad number", args: map[string]string{"repo": "o/r", "number": "0", "kind": "checks"},

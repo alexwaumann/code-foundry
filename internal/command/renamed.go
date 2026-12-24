@@ -25,6 +25,21 @@ var renamed = map[string]string{
 	// Code: project, workspace, worktree, git, file, diff, action, terminal.
 
 	// GitHub: pr.
+	"pr.ask":                   "pr.task <repo> <number> ask --text <question>",
+	"pr.auto-merge --head-sha": "pr.auto-merge --head",
+	"pr.checks":                "pr.get",
+	"pr.explain":               "pr.task <repo> <number> explain",
+	"pr.fix.findings":          "pr.task <repo> <number> findings",
+	"pr.merge --head-sha":      "pr.merge --head",
+	"pr.ready":                 "pr.draft --draft=false",
+	"pr.refresh":               "pr.get --fresh",
+	"pr.reopen":                "pr.close --closed=false",
+	"pr.review --head-sha":     "pr.review --head",
+	"pr.review.request":        "pr.request-review",
+	"thread.pr.link --id":      "thread.pr.link --thread",
+	"thread.pr.link --pr":      "thread.pr.link <repo> <number>",
+	"view.open.pr":             "pr.open",
+	"view.pullrequests":        "pr.dashboard.open",
 
 	// Artifacts and plugins: artifact, page, plugin, skill, mcp.
 	"view.inline":    "artifact.attach",

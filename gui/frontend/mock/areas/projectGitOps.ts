@@ -481,7 +481,8 @@ function outside(world: World, ctx: UiContext | undefined): boolean {
   return path !== "" && !worktreeAt(world, path);
 }
 
-export function gitOpsCommands(world: World): CommandEntry[] {
+/** What the git and GitHub commands of a worktree need of it (commands_gitops.go). */
+function remoteRules(world: World) {
   const hasWorktree = (ctx: UiContext | undefined) => (ctx?.activeWorktreePath ?? "") !== "";
   const localOnly = (ctx: UiContext | undefined) => {
     const p = projectFor(world, ctx);
@@ -497,6 +498,29 @@ export function gitOpsCommands(world: World): CommandEntry[] {
     return "";
   };
   const whyNoGitHub = (ctx: UiContext | undefined) => whyNoRemote(ctx) || (hasWorktree(ctx) && slug(ctx) === "" ? "repository is not on GitHub" : "");
+  return { hasWorktree, hasRemote, hasGitHub, whyNoRemote, whyNoGitHub };
+}
+
+/**
+ * GitOpsDeps.GitHubCheck: why the worktree's branch has no pull request to open on GitHub, as
+ * the error pr.open --browser gives; null when it has one to look for. The browser row is there
+ * only then.
+ */
+export function gitHubRefusal(world: World, ctx: UiContext | undefined): CommandError | null {
+  const at = ctx?.activeWorktreePath ?? "";
+  if (!at) return new CommandError("invalid", "needs a worktree whose branch's pull request to open, or the pull request's number");
+  if (outside(world, ctx)) return new CommandError("invalid", `${at} is not inside a registered project: run it inside a project's worktree, or pass --worktree`);
+  const { hasGitHub, whyNoGitHub } = remoteRules(world);
+  return hasGitHub(ctx) ? null : new CommandError("unavailable", `pr.open: not available in this context: ${whyNoGitHub(ctx)}`);
+}
+
+/** pr.open --browser with no number: the branch's pull request of the worktree, on GitHub. */
+export async function openBranchPullRequest(world: World, worktree: string): Promise<InvokeOut> {
+  return gitOpResult(await openPROp(world, worktree));
+}
+
+export function gitOpsCommands(world: World): CommandEntry[] {
+  const { hasWorktree, hasRemote, hasGitHub, whyNoRemote, whyNoGitHub } = remoteRules(world);
   // guard: a git.* or pr.* command's worktree must be in a project.
   const guarded =
     (run: (ctx: UiContext | undefined, args: Record<string, string>) => Promise<InvokeOut>) =>
@@ -524,7 +548,6 @@ export function gitOpsCommands(world: World): CommandEntry[] {
         return { message: `${out.message}\n${linked.line}`, resultJson: JSON.stringify(json) };
       }),
     }),
-    verb("pr.open", { when: hasGitHub, whyUnavailable: whyNoGitHub, run: guarded(async (_ctx, a) => gitOpResult(await openPROp(world, a.worktree ?? ""))) }),
     verb("worktree.open.editor", {
       when: hasWorktree,
       run: async (_ctx, a) => {

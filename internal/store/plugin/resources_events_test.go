@@ -9,7 +9,6 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // gatedReads are reads that take state when they start, then block until the test receives
@@ -19,7 +18,7 @@ type gatedReads struct {
 	gate                   chan struct{}
 }
 
-func (g *gatedReads) read(ctx context.Context, _ pageapi.PRBranchArgs) (value, error) {
+func (g *gatedReads) read(ctx context.Context, _ onBranchArgs) (value, error) {
 	g.calls.Add(1)
 	v := value{N: g.state.Load()}
 	select {

@@ -482,7 +482,7 @@ describe("custom plugin pages", () => {
     vi.mocked(callFrontend).mockClear();
     const page = {
       key: "ui/index.html", title: "Page", html, preferencesId: "binding", actions: ["click"],
-      bundle: { entry: "ui/index.html", packageSession: "host-only", assets: {}, reads: ["pr.viewer"], commands: ["thread.pin"] },
+      bundle: { entry: "ui/index.html", packageSession: "host-only", assets: {}, reads: ["pr.list"], commands: ["thread.pin"] },
     };
     await send(pageAt(2, page));
     const doc = mount();
@@ -496,9 +496,9 @@ describe("custom plugin pages", () => {
     expect(pagePreferences).toHaveBeenCalledTimes(1);
     expect(callFrontend).not.toHaveBeenCalled();
     expect(lastPost()?.data).toMatchObject({ type: "cf:view:response", id: 2, result: { ok: false, code: "unavailable" } });
-    receive(doc, { type: "cf:view:watchResource", version: 2, id: 3, command: "pr.viewer", args: {} });
+    receive(doc, { type: "cf:view:watchResource", version: 2, id: 3, command: "pr.list", args: {} });
     await tick();
-    expect(watchDaemon.started()).toMatchObject([{ id: 3, resource: "pr.viewer" }]);
+    expect(watchDaemon.started()).toMatchObject([{ id: 3, resource: "pr.list" }]);
     receive(doc, { type: "cf:view:unwatchResource", id: 3 });
     expect(watchDaemon.streams[0]?.signal.aborted).toBe(true);
     publish.mockClear();
@@ -1145,12 +1145,12 @@ describe("custom plugin pages", () => {
     const { streams } = watchDaemon;
     watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: { authenticated: false } } });
     const page = { key: "global", title: "Board", html, preferencesId: "current",
-      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.viewer"], commands: ["thread.archive"] } };
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.list"], commands: ["thread.archive"] } };
     await send(pageAt(2, page));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    const msg = { type: "cf:view:watchResource", id: 6, command: "pr.viewer", version: 2, args: {}, binding: "forged" };
+    const msg = { type: "cf:view:watchResource", id: 6, command: "pr.list", version: 2, args: {}, binding: "forged" };
     receive(doc, { ...msg, command: "thread.archive" }, true);
     receive(doc, { ...msg, version: 1 });
     expect(streams).toEqual([]);
@@ -1159,7 +1159,7 @@ describe("custom plugin pages", () => {
     await tick();
     expect(streams).toHaveLength(1);
     expect(streams[0]?.page).toEqual({ instance: INSTANCE, binding: "current", version: 2 });
-    expect(watchDaemon.started()).toEqual([{ id: 6, resource: "pr.viewer", argsJson: "{}" }]);
+    expect(watchDaemon.started()).toEqual([{ id: 6, resource: "pr.list", argsJson: "{}" }]);
     expect(lastPost()?.data).toEqual({ type: "cf:view:resource", values: [{ id: 6, result: { ok: true, data: { authenticated: false } } }] });
     const read = vi.mocked(callFrontend);
     read.mockClear().mockImplementationOnce(() => new Promise(() => {}));
@@ -1187,7 +1187,7 @@ describe("custom plugin pages", () => {
     await tick();
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.branch"], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.list"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       pageAt(2, page),
@@ -1205,21 +1205,21 @@ describe("custom plugin pages", () => {
       await tick();
       return answers().filter(m => m.id === id).map(m => m.result);
     };
-    expect(await call("read", 1, "pr.branch")).toEqual([{ ok: false, code: "changed", error: "head changed" }]);
-    expect(await call("watchResource", 2, "pr.branch")).toEqual([{ ok: false, error: "offline", code: "unavailable" }]);
+    expect(await call("read", 1, "pr.list")).toEqual([{ ok: false, code: "changed", error: "head changed" }]);
+    expect(await call("watchResource", 2, "pr.list")).toEqual([{ ok: false, error: "offline", code: "unavailable" }]);
     expect(await call("invoke", 3, "thread.pin")).toEqual([{ ok: false, code: "changed", error: "head changed" }]);
     const select = ["headSha"];
-    await call("read", 7, "pr.branch", select);
-    await call("watchResource", 8, "pr.branch", select);
+    await call("read", 7, "pr.list", select);
+    await call("watchResource", 8, "pr.list", select);
     await call("invoke", 9, "thread.pin", select);
     expect(vi.mocked(callFrontend).mock.calls.map(([request]) => request.select)).toEqual([undefined, undefined, select, undefined]);
     expect(watchDaemon.started().map(watch => watch.select)).toEqual([undefined, select]);
     const unread = { ok: false, code: "invalid", error: "select is a list of paths to fields" };
-    expect(await call("read", 10, "pr.branch", "headSha")).toEqual([unread]);
-    expect(await call("watchResource", 11, "pr.branch", [1])).toEqual([unread]);
+    expect(await call("read", 10, "pr.list", "headSha")).toEqual([unread]);
+    expect(await call("watchResource", 11, "pr.list", [1])).toEqual([unread]);
     const refused = (what: string) => [{ ok: false, code: "invalid", error: `this plugin has no ${what} for its pages` }];
-    expect(await call("read", 4, "pr.viewer")).toEqual(refused('read "pr.viewer"'));
-    expect(await call("watchResource", 5, "pr.viewer")).toEqual(refused('read "pr.viewer"'));
+    expect(await call("read", 4, "pr.get")).toEqual(refused('read "pr.get"'));
+    expect(await call("watchResource", 5, "pr.get")).toEqual(refused('read "pr.get"'));
     expect(await call("invoke", 6, "thread.archive")).toEqual(refused('action "thread.archive"'));
   });
 
@@ -1231,21 +1231,21 @@ describe("custom plugin pages", () => {
     watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: {} } });
     const model = (version: number) => pageAt(version, { key: "board", html, preferencesId: "bound", packaged: true, model: version,
       actions: ["next"], details: { labels: {}, requests: ["save"] },
-      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.viewer"], commands: ["thread.pin"] } });
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.list"], commands: ["thread.pin"] } });
     await send(model(2));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
-    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", reads: ["pr.viewer"], commands: ["thread.pin"] }); });
+    await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", reads: ["pr.list"], commands: ["thread.pin"] }); });
     const call = (type: string, id: number, command: string) => { receive(doc, { type: "cf:view:" + type, id, command, version: 2, args: {} }, true); };
-    call("watchResource", 1, "pr.viewer");
+    call("watchResource", 1, "pr.list");
     await tick();
     await send(model(3));
     // The page has not drawn the model yet that the window has.
-    call("read", 2, "pr.viewer");
+    call("read", 2, "pr.list");
     call("invoke", 3, "thread.pin");
-    receive(doc, { type: "cf:view:prefetch", id: 4, command: "pr.viewer", version: 2, args: {} });
+    receive(doc, { type: "cf:view:prefetch", id: 4, command: "pr.list", version: 2, args: {} });
     await tick();
-    expect(api.mock.calls.map(([{ command, version, binding }]) => [command, version, binding])).toEqual([["pr.viewer", 3, "bound"], ["thread.pin", 3, "bound"]]);
+    expect(api.mock.calls.map(([{ command, version, binding }]) => [command, version, binding])).toEqual([["pr.list", 3, "bound"], ["thread.pin", 3, "bound"]]);
     expect(watchDaemon.streams).toHaveLength(1);
     expect(watchDaemon.streams[0]?.signal.aborted).toBe(false);
     // What it asks of its backend is about the model that it shows.
@@ -1269,7 +1269,7 @@ describe("custom plugin pages", () => {
     const { streams } = watchDaemon;
     watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: {} } });
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.viewer"], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["pr.list"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       pageAt(2, page),
@@ -1277,7 +1277,7 @@ describe("custom plugin pages", () => {
     const id = mount();
     receive(id, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    const msg = { type: "cf:view:watchResource", id: 6, command: "pr.viewer", version: 2, args: {} };
+    const msg = { type: "cf:view:watchResource", id: 6, command: "pr.list", version: 2, args: {} };
     receive(id, msg);
     await tick();
     vi.useFakeTimers();
@@ -1382,7 +1382,7 @@ describe("custom plugin pages", () => {
     const api = vi.mocked(callFrontend).mockClear().mockResolvedValue({ ok: true, exitCode: 0, asked: false, message: "", data: {} });
     const { streams } = watchDaemon;
     const page = { key: "custom", title: "Dashboard", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: ["pr.viewer"], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, backgroundOwner: "hello", reads: ["pr.list"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       pageAt(2, page),
@@ -1390,7 +1390,7 @@ describe("custom plugin pages", () => {
     const id = mount();
     receive(id, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
-    const msg = { type: "cf:view:watchResource", id: 10, command: "pr.viewer", version: 2, args: {} };
+    const msg = { type: "cf:view:watchResource", id: 10, command: "pr.list", version: 2, args: {} };
     receive(id, msg);
     await tick();
     vi.useFakeTimers();

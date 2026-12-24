@@ -615,7 +615,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
           respond(result);
           if (!result.ok) return;
           if (msg.type !== "cf:view:invoke") return;
-          if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.show")) {
+          if (inHostTab && command === "pr.revert" && page.bundle?.commands?.includes("pr.open")) {
             void followRevert(request, given, result.data, controller.signal);
           }
         }, (err: unknown) => {

@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// Review links: a thread handed a pull request to review (pr.task review-request) has it
+// Review links: a thread handed a pull request to review (pr.task review) has it
 // linked as a review (Role LinkReview), with the pull request's head commit at the
 // hand-off (ReviewHeadSHA) and its time (ReviewedAt). The role is orthogonal to the
 // link's source: a link the thread already had keeps its row and gains the role, and a
@@ -53,6 +53,10 @@ func (m *Manager) LinkReviewPullRequest(ctx context.Context, id, ref, headSHA st
 		m.commitLocked(rec, false)
 		m.log.Info("pull request marked as a review", "thread", id, "pr", l.URL, "head", l.ReviewHeadSHA)
 		return rec.s, l, false, nil
+	}
+	// Handing it the review is asking for the link, also one that was taken off.
+	if err := m.clearOffLocked(rec, l.URL); err != nil {
+		return Thread{}, LinkedPullRequest{}, false, err
 	}
 	l.LinkedAt, l.Role, l.ReviewHeadSHA, l.ReviewedAt = now, LinkReview, headSHA, now
 	added := m.addLinksLocked(rec, []LinkedPullRequest{l})

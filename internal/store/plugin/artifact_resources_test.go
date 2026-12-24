@@ -11,7 +11,7 @@ import (
 func TestArtifactReads(t *testing.T) {
 	e := newEnv(t, nil)
 	m := e.start()
-	for _, name := range []string{"pr.close", "pr.show", "thread.send", "thread.open", "page.get", "companion.status", "pr.unknown"} {
+	for _, name := range []string{"pr.close", "pr.open", "thread.send", "thread.open", "page.get", "companion.status", "pr.unknown"} {
 		if got := m.ReadArtifactResource(t.Context(), name, "{}"); !errors.Is(got.Err, plugin.ErrInvalidArgument) || got.Data != nil {
 			t.Errorf("read %s: %+v", name, got)
 		}
@@ -22,7 +22,7 @@ func TestArtifactReads(t *testing.T) {
 		}
 	}
 	// A declared read that nothing answers is the app's mistake, not the page's.
-	if got := m.ReadArtifactResource(t.Context(), "pr.viewer", "{}"); !errors.Is(got.Err, plugin.ErrFailedPrecondition) || got.Data != nil {
+	if got := m.ReadArtifactResource(t.Context(), "pr.list", "{}"); !errors.Is(got.Err, plugin.ErrFailedPrecondition) || got.Data != nil {
 		t.Errorf("a read without a provider: %+v", got)
 	}
 }

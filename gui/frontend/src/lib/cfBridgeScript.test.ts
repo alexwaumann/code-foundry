@@ -164,7 +164,7 @@ describe("bridge.js", () => {
 
   it("goes on after a run once what its listeners draw of the values before it is there", async () => {
     const h = load({ userActivation: { isActive: true } });
-    h.ready({ reads: ["pr.viewer"] });
+    h.ready({ reads: ["pr.list"] });
     const task = (run: () => void) => {
       const { port1, port2 } = new MessageChannel();
       port1.onmessage = () => { port1.close(); run(); };
@@ -172,7 +172,7 @@ describe("bridge.js", () => {
     };
     const log: string[] = [];
     // As React does with a setState: one task to draw in, and from there one for the effects.
-    h.cf.watch("pr.viewer", {}, () => { task(() => { log.push("drawn"); task(() => { log.push("effects"); }); }); });
+    h.cf.watch("pr.list", {}, () => { task(() => { log.push("drawn"); task(() => { log.push("effects"); }); }); });
     const done = h.cf.run("thread.pin").then((r) => { log.push(r.ok ? r.message ?? "" : r.error); });
     await flush();
     h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: h.sent("cf:watch")[0]?.id, result: { ok: true, data: {} } }] });
@@ -843,18 +843,18 @@ describe("bridge.js: cf.read and cf.watch", () => {
 
   it("reads through the app once it said hello, and gives its answer, a failure too", async () => {
     const h = load();
-    const read = h.cf.read("pr.detail", { repo: "o/r", number: 7, gone: undefined }, { select: ["number", "title"] });
+    const read = h.cf.read("pr.get", { repo: "o/r", number: 7, gone: undefined }, { select: ["number", "title"] });
     await flush();
     expect(h.sent("cf:read")).toEqual([]);
     h.ready({ });
     await flush();
     const [m] = h.sent("cf:read");
-    expect(m).toMatchObject({ name: "pr.detail", args: { repo: "o/r", number: 7 }, select: ["number", "title"], nonce: N });
+    expect(m).toMatchObject({ name: "pr.get", args: { repo: "o/r", number: 7 }, select: ["number", "title"], nonce: N });
     expect(m?.args).not.toHaveProperty("gone");
     h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: m?.id, result: ok({ number: 7, title: "Fix" }) }] });
     await expect(read).resolves.toEqual(ok({ number: 7, title: "Fix" }));
 
-    const other = h.cf.read("pr.detail");
+    const other = h.cf.read("pr.get");
     await flush();
     const last = h.sent("cf:read").at(-1);
     expect(last).toMatchObject({ args: {} });
@@ -867,7 +867,7 @@ describe("bridge.js: cf.read and cf.watch", () => {
 
   it("keeps 6 reads at the app, the rest waiting for a place, which an action always finds", async () => {
     const h = open();
-    const reads = Array.from({ length: 10 }, (_, number) => h.cf.read("pr.detail", { number }));
+    const reads = Array.from({ length: 10 }, (_, number) => h.cf.read("pr.get", { number }));
     await flush();
     expect(h.sent("cf:read")).toHaveLength(6);
     h.nav.userActivation = { isActive: true };
@@ -883,8 +883,8 @@ describe("bridge.js: cf.read and cf.watch", () => {
   it("shares one watch at the app between the parts of a page that ask for the same", async () => {
     const h = open();
     const [a, b, c] = [vi.fn(), vi.fn(), vi.fn()];
-    const stopA = h.cf.watch("pr.detail", { repo: "o/r", number: 7 }, a, { select: ["title", "number"] });
-    const stopB = h.cf.watch("pr.detail", { number: 7, repo: "o/r" }, b, { select: ["number", "title", "number"] });
+    const stopA = h.cf.watch("pr.get", { repo: "o/r", number: 7 }, a, { select: ["title", "number"] });
+    const stopB = h.cf.watch("pr.get", { number: 7, repo: "o/r" }, b, { select: ["number", "title", "number"] });
     await flush();
     expect(h.sent("cf:watch")).toHaveLength(1);
     h.answer(h.sent("cf:watch")[0], ok({ title: "One" }));
@@ -893,7 +893,7 @@ describe("bridge.js: cf.read and cf.watch", () => {
     expect(b.mock.calls).toEqual(a.mock.calls);
 
     // One that comes later has the latest value, and not before watch returned.
-    const stopC = h.cf.watch("pr.detail", { repo: "o/r", number: 7 }, c, { select: ["number", "title"] });
+    const stopC = h.cf.watch("pr.get", { repo: "o/r", number: 7 }, c, { select: ["number", "title"] });
     expect(c).not.toHaveBeenCalled();
     await flush();
     expect(c.mock.calls).toEqual([[ok({ title: "Two" })]]);
@@ -906,7 +906,7 @@ describe("bridge.js: cf.read and cf.watch", () => {
     expect(h.sent("cf:unwatch")).toEqual([]);
     // One that comes back in the same task, as React's StrictMode does, keeps the watch.
     stopC();
-    const stopD = h.cf.watch("pr.detail", { repo: "o/r", number: 7 }, c, { select: ["number", "title"] });
+    const stopD = h.cf.watch("pr.get", { repo: "o/r", number: 7 }, c, { select: ["number", "title"] });
     await flush();
     expect(h.sent("cf:unwatch")).toEqual([]);
     stopD();
@@ -917,12 +917,12 @@ describe("bridge.js: cf.read and cf.watch", () => {
   it("asks apart for other fields, and once for none and an empty list, which are the whole value", async () => {
     const h = open();
     const none = () => {};
-    h.cf.watch("pr.dashboard", {}, none);
-    h.cf.watch("pr.dashboard", undefined, none, { select: [] });
-    h.cf.watch("pr.dashboard", {}, none, { select: ["polledAt"] });
-    h.cf.watch("pr.dashboard", { projects: true }, none);
+    h.cf.watch("pr.list", {}, none);
+    h.cf.watch("pr.list", undefined, none, { select: [] });
+    h.cf.watch("pr.list", {}, none, { select: ["polledAt"] });
+    h.cf.watch("pr.list", { relation: "project" }, none);
     await flush();
-    expect(h.sent("cf:watch").map((m) => [m.args, m.select])).toEqual([[{}, undefined], [{}, ["polledAt"]], [{ projects: true }, undefined]]);
+    expect(h.sent("cf:watch").map((m) => [m.args, m.select])).toEqual([[{}, undefined], [{}, ["polledAt"]], [{ relation: "project" }, undefined]]);
   });
 
   it("starts a failed watch again for the next that asks, and the first hears it too", async () => {
@@ -946,12 +946,12 @@ describe("bridge.js: cf.read and cf.watch", () => {
     const h = open();
     const latest: Record<string, unknown> = {};
     const seen: unknown[] = [];
-    const follow = (name: string, select: string[]) => h.cf.watch("pr.detail", {}, (r: Result) => {
+    const follow = (name: string, select: string[]) => h.cf.watch("pr.get", {}, (r: Result) => {
       latest[name] = r;
-      h.cf.watch("pr.detail", {}, (now: unknown) => { seen.push([name, now]); }, { select: ["title"] });
+      h.cf.watch("pr.get", {}, (now: unknown) => { seen.push([name, now]); }, { select: ["title"] });
     }, { select });
     follow("state", ["state"]);
-    h.cf.watch("pr.detail", {}, (r: Result) => { latest.title = r; }, { select: ["title"] });
+    h.cf.watch("pr.get", {}, (r: Result) => { latest.title = r; }, { select: ["title"] });
     await flush();
     const [state, title] = h.sent("cf:watch").map((m) => m.id);
     const say = (text: string) => { h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: state, result: ok({ state: text }) }, { id: title, result: ok({ title: text }) }] }); };
@@ -1029,14 +1029,14 @@ describe("bridge.js: cf.read and cf.watch", () => {
 
   it("takes a thousand different watches, and another once one stopped", async () => {
     const h = open();
-    const stops = Array.from({ length: 1000 }, (_, number) => h.cf.watch("pr.detail", { number }, () => {}));
+    const stops = Array.from({ length: 1000 }, (_, number) => h.cf.watch("pr.get", { number }, () => {}));
     const extra = vi.fn();
-    h.cf.watch("pr.detail", { number: 1000 }, extra);
+    h.cf.watch("pr.get", { number: 1000 }, extra);
     await flush();
     expect(extra.mock.calls).toEqual([[{ ok: false, code: "too-many", error: expect.stringContaining("1000 watches") as unknown }]]);
     expect(h.sent("cf:watch")).toHaveLength(1000);
     stops[0]?.();
-    h.cf.watch("pr.detail", { number: 1000 }, extra);
+    h.cf.watch("pr.get", { number: 1000 }, extra);
     await flush();
     expect(extra).toHaveBeenCalledOnce();
     expect(h.sent("cf:watch")).toHaveLength(1001);
@@ -1046,24 +1046,24 @@ describe("bridge.js: cf.read and cf.watch", () => {
     const h = open();
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const heard = vi.fn();
-    h.cf.watch("pr.viewer", {}, () => {
+    h.cf.watch("pr.list", {}, () => {
       throw new Error("mine");
     });
-    h.cf.watch("pr.viewer", {}, heard);
+    h.cf.watch("pr.list", {}, heard);
     await flush();
     h.answer(h.sent("cf:watch")[0], ok({ login: "me" }));
     expect(heard).toHaveBeenCalledOnce();
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
-    expect(() => h.cf.watch("pr.viewer", {}, undefined)).toThrow(TypeError);
+    expect(() => h.cf.watch("pr.list", {}, undefined)).toThrow(TypeError);
   });
 
   it("outside the app, says why there is nothing", async () => {
     const h = load({ embedded: false });
     const heard = vi.fn();
-    h.cf.watch("pr.viewer", {}, heard);
+    h.cf.watch("pr.list", {}, heard);
     const none = { ok: false, code: "unavailable", error: "this page is not shown in Code Foundry" };
-    await expect(h.cf.read("pr.viewer")).resolves.toEqual(none);
+    await expect(h.cf.read("pr.list")).resolves.toEqual(none);
     expect(heard.mock.calls).toEqual([[none]]);
   });
 });

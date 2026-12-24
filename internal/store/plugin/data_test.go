@@ -21,7 +21,7 @@ import (
 // The "values" plugin watches the text of test.branch from its Init on, and has commands for
 // the rest of what a backend does with the app's resources.
 
-var topic = pageapi.PRBranchArgs{Repo: "o/r", Branch: "topic"}
+var topic = onBranchArgs{Repo: "o/r", Branch: "topic"}
 
 func init() {
 	extraHelpers["values"] = func() int {
@@ -83,9 +83,9 @@ func dataPlugin() pluginsdk.Plugin {
 				var out []string
 				_, err := pluginsdk.Read(ctx, h, onBranch, topic, "txet")
 				out = append(out, fmt.Sprintf("%s %v", pageapi.CodeOf(err), err))
-				_, err = pluginsdk.Read(ctx, h, onBranch, pageapi.PRBranchArgs{Repo: "o/r", Branch: "-b"})
+				_, err = pluginsdk.Read(ctx, h, onBranch, onBranchArgs{Repo: "o/r", Branch: "-b"})
 				out = append(out, fmt.Sprintf("%s %v", pageapi.CodeOf(err), err))
-				_, err = pluginsdk.Read(ctx, h, onBranch, pageapi.PRBranchArgs{Repo: "o/r", Branch: "gone"})
+				_, err = pluginsdk.Read(ctx, h, onBranch, onBranchArgs{Repo: "o/r", Branch: "gone"})
 				out = append(out, fmt.Sprintf("%s %v", pageapi.CodeOf(err), err))
 				_, err = pluginsdk.Read(ctx, h, pageapi.NewRead[pageapi.None, value]("test.unknown", pageapi.AnyPage), pageapi.None{})
 				out = append(out, fmt.Sprintf("%s %v", pageapi.CodeOf(err), err))

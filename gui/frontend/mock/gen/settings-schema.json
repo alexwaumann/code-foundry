@@ -1966,16 +1966,6 @@
       "section": "project"
     },
     {
-      "key": "keybindings.pr.ask",
-      "title": "Ask About Pull Request",
-      "description": "Start a thread that answers a question about a pull request without changing code.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "pr.ask",
-      "page": "keybindings",
-      "section": "pull-request"
-    },
-    {
       "key": "keybindings.pr.auto-merge",
       "title": "Auto-merge Pull Request",
       "description": "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--on=false).",
@@ -1988,7 +1978,7 @@
     {
       "key": "keybindings.pr.close",
       "title": "Close Pull Request",
-      "description": "Close an open pull request without merging it (GitHub's Close pull request button); pr.reopen reopens it.",
+      "description": "Close an open pull request without merging it (GitHub's Close pull request button), or open a closed one that was not merged again (--closed=false).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "pr.close",
@@ -2008,7 +1998,7 @@
     {
       "key": "keybindings.pr.draft",
       "title": "Convert Pull Request to Draft",
-      "description": "Convert an open pull request to a draft; reviewers are not asked again until it is marked ready.",
+      "description": "Convert an open pull request to a draft, so that reviewers are not asked again until it is ready, or mark a draft ready for review (--draft=false, GitHub's Ready for review button).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "pr.draft",
@@ -2026,42 +2016,12 @@
       "section": "pull-request"
     },
     {
-      "key": "keybindings.pr.explain",
-      "title": "Explain Pull Request",
-      "description": "Start a thread that walks through a pull request for a first-time reviewer.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "pr.explain",
-      "page": "keybindings",
-      "section": "pull-request"
-    },
-    {
-      "key": "keybindings.pr.fix.findings",
-      "title": "Fix Pull Request Findings",
-      "description": "Start a thread on the pull request's branch that fixes its unresolved review comments and failing checks.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "pr.fix.findings",
-      "page": "keybindings",
-      "section": "pull-request"
-    },
-    {
       "key": "keybindings.pr.task",
       "title": "Hand Pull Request Task to Thread",
-      "description": "Have a thread handle one of a pull request's open items: fix failing checks, address requested changes or unresolved conversations, resolve conflicts, bring the branch up to date, or review someone's pull request (read-only). With thread it is sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
+      "description": "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings (fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, or bring the branch up to date. With thread they are sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "pr.task",
-      "page": "keybindings",
-      "section": "pull-request"
-    },
-    {
-      "key": "keybindings.pr.ready",
-      "title": "Mark Pull Request Ready for Review",
-      "description": "Mark a draft pull request ready for review (GitHub's Ready for review button).",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "pr.ready",
       "page": "keybindings",
       "section": "pull-request"
     },
@@ -2076,42 +2036,22 @@
       "section": "pull-request"
     },
     {
-      "key": "keybindings.pr.open",
+      "key": "keybindings.pr.open --browser",
       "title": "Open Pull Request in Browser",
       "description": "Open the current branch's pull request on GitHub.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "pr.open",
+      "placeholder": "pr.open --browser",
       "page": "keybindings",
       "section": "pull-request"
     },
     {
-      "key": "keybindings.pr.refresh",
-      "title": "Refresh Pull Request",
-      "description": "Fetch a pull request's detail from GitHub now instead of from the daemon's cache.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "pr.refresh",
-      "page": "keybindings",
-      "section": "pull-request"
-    },
-    {
-      "key": "keybindings.pr.reopen",
-      "title": "Reopen Pull Request",
-      "description": "Reopen a closed pull request that was not merged (GitHub's Reopen pull request button).",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "pr.reopen",
-      "page": "keybindings",
-      "section": "pull-request"
-    },
-    {
-      "key": "keybindings.pr.review.request",
+      "key": "keybindings.pr.request-review",
       "title": "Request Review",
       "description": "Request a review on a pull request from a user or team, or withdraw the request (--requested=false).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "pr.review.request",
+      "placeholder": "pr.request-review",
       "page": "keybindings",
       "section": "pull-request"
     },
@@ -2513,7 +2453,7 @@
     {
       "key": "keybindings.thread.pr.link",
       "title": "Link Pull Request to Thread",
-      "description": "Link a GitHub pull request to a thread by hand, like Claude's links (never removed).",
+      "description": "Link a pull request to a thread by hand. --linked=false takes it off for good: only a link by hand brings it back.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.pr.link",
@@ -3036,12 +2976,12 @@
       "section": "view"
     },
     {
-      "key": "keybindings.view.pullrequests",
+      "key": "keybindings.pr.dashboard.open",
       "title": "Show Pull Requests",
       "description": "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "view.pullrequests",
+      "placeholder": "pr.dashboard.open",
       "page": "keybindings",
       "section": "view"
     },

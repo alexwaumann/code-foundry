@@ -215,7 +215,7 @@ func TestRules(t *testing.T) {
 		}},
 		"a type and an operation": {declare: []func(*loader){read[pageapi.None, GetThingResponse]("thing.getIt")}, want: []string{
 			`GetThingResponse is named for the call that gives it; name it for what it is, like PullRequest (type-name)`,
-			`the operation "thing.getIt" is not words separated by dots; write it like pr.review.request (operation-name)`,
+			`the operation "thing.getIt" is not words separated by dots; write it like thread.pr.link (operation-name)`,
 		}},
 		"paged right": {declare: []func(*loader){
 			read[afterArgs, listPage]("thing.list"), read[afterArgs, nestedPage]("thing.closed"), read[offsetArgs, textPart]("thing.read"),

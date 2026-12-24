@@ -332,7 +332,7 @@ async function step(page: Page, r: Rng): Promise<string> {
     if (size) await page.setViewportSize(size);
     return `window ${String(size?.width)}x${String(size?.height)}`;
   }
-  await run(page, "view.pullrequests", {});
+  await run(page, "pr.dashboard.open", {});
   return "the Pull Requests page";
 }
 

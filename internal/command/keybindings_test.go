@@ -28,7 +28,8 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"notification.act", "notification.clear", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
 		"page.check", "page.export", "page.get", "page.open", "page.trust", "page.update.dismiss",
 		"plugin.act", "plugin.browse", "plugin.environment", "plugin.list", "plugin.logs", "plugin.menu", "plugin.copy", "plugin.new", "plugin.open", "plugin.reload", "plugin.secrets.list", "plugin.skills.disable", "plugin.skills.enable", "plugin.surface", "plugin.wakes",
-		"pr.checks", "project.list", "request.answer", "request.list",
+		"pr.close --closed=false", "pr.draft --draft=false", "pr.get", "pr.get --fresh", "pr.list", "pr.open",
+		"pr.task --kind ask", "pr.task --kind explain", "pr.task --kind findings", "project.list", "request.answer", "request.list",
 		"search.agent", "search.clear", "search.find", "search.forget", "search.get", "search.open-hit", "search.promote", "search.recent", "search.report", "search.seen", "search.stop",
 		"settings.get", "settings.file", "settings.reset", "settings.set",
 		"skill.search",
@@ -36,7 +37,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.checkouts", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.list", "thread.look", "thread.mcp", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.stop-waiting", "thread.unsnooze",
 		"thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait",
 		"ui.focus.project", "ui.notify", "ui.palette.open", "ui.presence",
-		"thread.usage", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "view.open.pr", "url.open",
+		"thread.usage", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "url.open",
 		"workspace.list", "editor.list",
 		"layout.get", "layout.threads-open-as.preview", "pane.focus", "pane.move", "pane.resize", "space.move", "space.rename", "space.focus", "tab.focus", "tab.move", "thread.open", "thread.space.move",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",
@@ -259,7 +260,7 @@ func TestRetiredChords(t *testing.T) {
 			t.Errorf("ValidateBinding(%q) = %q, %v; want it free", c, got, err)
 		}
 	}
-	for _, name := range []string{"view.pullrequests", "view.projects", "thread.previous", "thread.next", "thread.rename"} {
+	for _, name := range []string{"pr.dashboard.open", "view.projects", "thread.previous", "thread.next", "thread.rename"} {
 		c, ok := f.reg.Get(name)
 		if !ok {
 			t.Fatalf("%s not registered", name)

@@ -271,10 +271,14 @@ type Thread struct {
 	// LinkedPullRequests are the pull requests Claude linked to the conversation
 	// (pr-link transcript records; prlink.go) and those of the threads it created,
 	// transitively (prlink_children.go), and the pull requests whose head is a branch
-	// the thread works on (prlink_branch.go), one per URL, in first-seen order. Never
-	// shrinks. Persisted. Copy on write: a new slice replaces the old one, the backing
-	// array is never written, so snapshots may share it.
+	// the thread works on (prlink_branch.go), one per URL, in first-seen order. Only a
+	// link taken off by hand leaves (prlink_off.go). Persisted. Copy on write: a new slice
+	// replaces the old one, the backing array is never written, so snapshots may share it.
 	LinkedPullRequests []LinkedPullRequest
+	// PullRequestsOff are the URLs of the pull requests taken off the thread by hand
+	// (thread.pr.link --linked=false; prlink_off.go): no source links them again, only a
+	// link by hand. Persisted, not on the API. Copy on write like LinkedPullRequests.
+	PullRequestsOff []string
 	// Usage is the token counters of the thread (usage.go), one bucket per (model,
 	// tier, speed, UTC day), sorted by Day, Model, Tier, Speed: the sum over every
 	// transcript in Transcripts and every run in AgentRuns. Only ever replaced by a
@@ -711,7 +715,7 @@ type Store interface {
 	RemoveProject(ctx context.Context, id, ref string) (Thread, error)
 	// LinkPullRequest links a GitHub pull request (a URL or "owner/name#123") to the
 	// thread by hand (LinkManual): deduplicated by URL like every link, copied up the
-	// CreatedBy chain, never removed. It returns the link as the thread has it and
+	// CreatedBy chain, removed only by hand. It returns the link as the thread has it and
 	// whether it was new; one the thread has is a quiet success (prlink_manual.go).
 	LinkPullRequest(ctx context.Context, id, ref string) (Thread, LinkedPullRequest, bool, error)
 	// LinkReviewPullRequest links the pull request to the thread as a review of headSHA
@@ -719,6 +723,9 @@ type Store interface {
 	// daemon's removal, and given the head and the time of this hand-off; the copies up
 	// the CreatedBy chain carry no role (prlink_review.go).
 	LinkReviewPullRequest(ctx context.Context, id, ref, headSHA string) (Thread, LinkedPullRequest, bool, error)
+	// UnlinkPullRequest takes the pull request off the thread, and keeps it off: only a link
+	// by hand or a review links it again (prlink_off.go). It reports whether the thread had it.
+	UnlinkPullRequest(ctx context.Context, id, ref string) (Thread, bool, error)
 	// PullRequestOwner is the thread whose own link the thread's link to the pull
 	// request (number, any of slugs) is: id itself when the link is its own, it has
 	// none, or the chain of child copies breaks; else the created thread the copies lead

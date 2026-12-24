@@ -76,7 +76,7 @@ func TestWatchWhileTheHostIsBusy(t *testing.T) {
 		}
 
 		ctx, cancel := context.WithCancel(t.Context())
-		updates, err := Watch(ctx, h, pageapi.PRViewer, pageapi.None{})
+		updates, err := Watch(ctx, h, pageapi.PRList, pageapi.PRListArgs{})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -10,40 +10,43 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// closeCommand is pr.close (closed true: confirmed, naming the pull request) or
-// pr.reopen. The daemon refuses closing what is not
-// open, reopening what is open or merged, and a viewer GitHub does not let do it; these
-// only shape the request.
-func closeCommand(b GhBackend, slug, number ArgSpec, closed bool) Command {
-	c := Command{
-		Name:        "pr.reopen",
+// closeCommand is pr.close: --closed (the default) closes, confirmed and naming the pull
+// request; --closed=false opens it again, without a question, as GitHub's button does. The daemon
+// refuses closing what is not open, reopening what is open or merged, and a viewer GitHub does
+// not let do it; this only shapes the request.
+func closeCommand(b GhBackend, slug, number ArgSpec) Command {
+	return Command{
+		Name:        "pr.close",
 		NoPalette:   true,
-		Title:       "Reopen Pull Request",
-		Description: "Reopen a closed pull request that was not merged (GitHub's Reopen pull request button).",
+		Title:       "Close Pull Request",
+		Description: "Close an open pull request without merging it (GitHub's Close pull request button), or open a closed one that was not merged again (--closed=false).",
 		Category:    "Pull Request",
 		JSON:        NoJSON,
-		Args:        []ArgSpec{slug, number},
+		Args: []ArgSpec{slug, number,
+			{Name: "closed", Type: Bool, Default: "true", Description: "Close it (default), or open it again (false)"},
+		},
+		// The row names the call, so that what the app says of it, a failure's toast for one, keeps
+		// the title it had as a command of its own. A key gives no number, so none runs it.
+		Rows:         []Row{{Args: map[string]string{"closed": "false"}, Title: "Reopen Pull Request", NoPalette: true, NoKeybinding: true}},
+		Confirm:      "Close #{number} in {repo} without merging it?",
+		ConfirmLabel: "Close pull request",
+		// Only closing asks, and a request Run would refuse for its args is refused without a
+		// question.
+		ConfirmIf: func(_ context.Context, _ Context, a Args) bool {
+			return a.Bool("closed") && checkPullRequestArgs(a) == nil
+		},
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string { return closeConfirm(ctx, b, a) },
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			if err := checkPullRequestArgs(a); err != nil {
+				return Result{}, err
+			}
+			res, err := b.SetPullRequestClosed(ctx, a.String("repo"), a.Int("number"), a.Bool("closed"))
+			if err != nil {
+				return Result{}, err
+			}
+			return Result{Message: res.Message}, nil
+		},
 	}
-	if closed {
-		c.Name, c.Title = "pr.close", "Close Pull Request"
-		c.Description = "Close an open pull request without merging it (GitHub's Close pull request button); pr.reopen reopens it."
-		c.Confirm = "Close #{number} in {repo} without merging it?"
-		c.ConfirmLabel = "Close pull request"
-		// A request Run would refuse for its args is refused without a question.
-		c.ConfirmIf = func(_ context.Context, _ Context, a Args) bool { return checkPullRequestArgs(a) == nil }
-		c.DynamicConfirm = func(ctx context.Context, _ Context, a Args) string { return closeConfirm(ctx, b, a) }
-	}
-	c.Run = func(ctx context.Context, _ Context, a Args) (Result, error) {
-		if err := checkPullRequestArgs(a); err != nil {
-			return Result{}, err
-		}
-		res, err := b.SetPullRequestClosed(ctx, a.String("repo"), a.Int("number"), closed)
-		if err != nil {
-			return Result{}, err
-		}
-		return Result{Message: res.Message}, nil
-	}
-	return c
 }
 
 // closeConfirm is "Close #N “<title>” in <owner/name> without merging it? It can be

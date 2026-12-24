@@ -156,7 +156,7 @@ func operationPagesOf(t *testing.T, service func(*Gh) pageop.GitHub) *operationP
 	p.closeTab = closeTab
 	p.mounted = p.mount(tab, "main", command.Context{})
 	doc := p.pages.artifact(t, "branch.html", "<!-- cf:artifact v1 -->branch")
-	p.file = &v1.ArtifactResourceQuery{Path: doc.Path, ArtifactId: doc.ArtifactID, DocumentId: doc.DocumentID, Resource: "pr.branch"}
+	p.file = &v1.ArtifactResourceQuery{Path: doc.Path, ArtifactId: doc.ArtifactID, DocumentId: doc.DocumentID, Resource: "pr.list"}
 	return p
 }
 
@@ -171,7 +171,7 @@ func (p *operationPages) mount(ctx context.Context, surface string, in command.C
 		select {
 		case ev := <-views:
 			if v := ev.View; v != nil && v.Frontend != nil {
-				return &v1.CallFrontendRequest{Instance: key, Version: v.Version, Binding: v.PreferencesID, Command: "pr.branch", ReadOnly: true}
+				return &v1.CallFrontendRequest{Instance: key, Version: v.Version, Binding: v.PreferencesID, Command: "pr.list", ReadOnly: true}
 			}
 		case <-time.After(5 * time.Second):
 			p.t.Fatal("the plugin's page did not open")
@@ -227,7 +227,13 @@ func told(m interface {
 // watch follows the operation as each kind of page. next returns the next update of each.
 func (p *operationPages) watch(ctx context.Context, args string) (next func() [2]string) {
 	p.t.Helper()
-	mounted, file := p.followMounted(ctx, p.mounted.Command, args), p.followFile(ctx, p.file.Resource, args)
+	return p.watchSelecting(ctx, args)
+}
+
+// watchSelecting is watch of the fields.
+func (p *operationPages) watchSelecting(ctx context.Context, args string, fields ...string) (next func() [2]string) {
+	p.t.Helper()
+	mounted, file := p.followMounted(ctx, p.mounted.Command, args, fields...), p.followFile(ctx, p.file.Resource, args, fields...)
 	return func() [2]string { p.t.Helper(); return [2]string{mounted(), file()} }
 }
 
@@ -296,9 +302,8 @@ func (p *operationPages) follow(ctx context.Context, session string, w *v1.PageW
 
 const featureOne = `{"repo":"o/r","branch":"Feature/One"}`
 
-// branchStates are what the GitHub store can hold for a branch. The JSON of each, in
-// internal/pageop/testdata, was written by the daemon as it was before pr.branch had a
-// provider.
+// branchStates are what the GitHub store can hold for a branch. What pr.list gives of each is
+// in internal/pageop/testdata/pr.list, as branch-<state>.json (TestPageReads).
 func branchStates() map[string]*gh.BranchPullRequests {
 	at := time.Date(2026, 12, 14, 9, 30, 15, 120_000_000, time.UTC)
 	full := gh.PullRequest{
@@ -322,34 +327,11 @@ func branchStates() map[string]*gh.BranchPullRequests {
 
 func branchFixture(t *testing.T, name string) string {
 	t.Helper()
-	raw, err := os.ReadFile(filepath.Join("..", "pageop", "testdata", "pr.branch", name+".json"))
+	raw, err := os.ReadFile(filepath.Join("..", "pageop", "testdata", "pr.list", "branch-"+name+".json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return string(raw)
-}
-
-// pr.branch gives both kinds of page the bytes it gave them before it had a provider.
-func TestBranchOperationPayloads(t *testing.T) {
-	for name, state := range branchStates() {
-		t.Run(name, func(t *testing.T) {
-			p := newOperationPages(t)
-			want := branchFixture(t, name)
-			if state != nil {
-				p.gh.SetBranchPullRequests(*state)
-			}
-			data, errs := p.read(featureOne)
-			if data != [2]string{want, want} {
-				t.Errorf("read %q %v, want %s", data, errs, want)
-			}
-			if got := p.watch(t.Context(), featureOne)(); got != [2]string{want, want} {
-				t.Errorf("watch %q, want %s", got, want)
-			}
-			if err := plugintest.CheckResult(pageapi.PRBranch.Operation, []byte(want), false); err != nil {
-				t.Error(err)
-			}
-		})
-	}
 }
 
 // Both pages follow the branch, however they spell it, and only that branch.
@@ -389,11 +371,11 @@ func failureCode(t *testing.T, err error) string {
 func TestBranchOperationErrors(t *testing.T) {
 	p := newOperationPages(t)
 	for args, text := range map[string]string{
-		`{"repo":"nowhere","branch":"b"}`:         "repo must be owner/name",
-		`{"repo":"o/r","branch":" "}`:             "expected a branch name",
-		`{"repo":"o/r","branch":"a\nb"}`:          "expected a branch name",
-		`{"repo":"o/r"}`:                          `pr.branch needs "branch"`,
-		`{"repo":"o/r","branch":"b","number":12}`: `pr.branch does not accept "number"`,
+		`{"repo":"nowhere","branch":"b"}`:                   "repo must be owner/name",
+		`{"repo":"o/r","branch":"a\nb"}`:                    "expected a branch name",
+		`{"branch":"b"}`:                                    "a branch is one of a repo: give repo too",
+		`{"repo":"o/r","branch":"b","relation":"authored"}`: "a branch's pull requests are of any relation: give no relation with branch",
+		`{"repo":"o/r","branch":"b","number":12}`:           `pr.list does not accept "number"`,
 	} {
 		_, errs := p.read(args)
 		for _, err := range errs {
@@ -476,10 +458,10 @@ func TestBranchOperationNeedsTrust(t *testing.T) {
 	}
 }
 
-// A poll that finds nothing new still moves the dashboard's fetchedAt. A page that follows
+// A poll that finds nothing new still moves the list's fetchedAt. A page that follows
 // all of it hears that, as it always did, and one that selected only its rows' fields does
 // not: the next it hears of is a row that changed.
-func TestDashboardSelection(t *testing.T) {
+func TestListSelection(t *testing.T) {
 	p := newOperationPages(t)
 	at := time.Date(2026, 12, 14, 9, 30, 0, 0, time.UTC)
 	poll := func(minute int, title string) {
@@ -489,22 +471,23 @@ func TestDashboardSelection(t *testing.T) {
 		})
 	}
 	rows := func(title string) string {
-		return `{"authored":{"items":[{"number":7,"title":"` + title + `","checks":{"state":"success"}}]}}`
+		return `{"items":[{"number":7,"title":"` + title + `","checks":{"state":"success"}}]}`
 	}
-	fields := []string{"authored.items.title", "authored.items.number", "authored.items.checks.state"}
+	fields := []string{"items.title", "items.number", "items.checks.state"}
+	const authored = `{"relation":"authored"}`
 	poll(0, "First")
 	ctx := t.Context()
-	all := []func() string{p.followMounted(ctx, "pr.dashboard", "{}"), p.followFile(ctx, "pr.dashboard", "{}")}
-	some := []func() string{p.followMounted(ctx, "pr.dashboard", "{}", fields...), p.followFile(ctx, "pr.dashboard", "{}", fields...)}
+	all := []func() string{p.followMounted(ctx, "pr.list", authored), p.followFile(ctx, "pr.list", authored)}
+	some := []func() string{p.followMounted(ctx, "pr.list", authored, fields...), p.followFile(ctx, "pr.list", authored, fields...)}
 	// Without a selection each poll is heard, its fetchedAt with it.
 	wantAll := func(minute int) {
 		t.Helper()
 		for _, next := range all {
-			var got pageapi.Dashboard
+			var got pageapi.PullRequestList
 			if err := json.Unmarshal([]byte(next()), &got); err != nil {
 				t.Fatal(err)
 			}
-			if want := at.Add(time.Duration(minute) * time.Minute); !got.FetchedAt.Equal(want) || len(got.Authored.Items) != 1 {
+			if want := at.Add(time.Duration(minute) * time.Minute); !got.FetchedAt.Equal(want) || len(got.Items) != 1 {
 				t.Fatalf("without a selection: %+v, want the poll of %v", got, want)
 			}
 		}
@@ -527,15 +510,15 @@ func TestDashboardSelection(t *testing.T) {
 	wantAll(4)
 	wantSome("Second")
 
-	p.mounted.Command, p.mounted.Select = "pr.dashboard", fields
-	p.file.Resource, p.file.Select = "pr.dashboard", fields
-	if data, errs := p.read("{}"); data != [2]string{rows("Second"), rows("Second")} {
+	p.mounted.Command, p.mounted.Select = "pr.list", fields
+	p.file.Resource, p.file.Select = "pr.list", fields
+	if data, errs := p.read(authored); data != [2]string{rows("Second"), rows("Second")} {
 		t.Errorf("read %q %v", data, errs)
 	}
-	p.mounted.Select, p.file.Select = []string{"authored.nmber"}, []string{"authored.nmber"}
-	_, errs := p.read("{}")
+	p.mounted.Select, p.file.Select = []string{"items.nmber"}, []string{"items.nmber"}
+	_, errs := p.read(authored)
 	for _, err := range errs {
-		if err == nil || err.Error() != `invalid_argument: pr.dashboard has no field "authored.nmber" to select` || failureCode(t, err) != "invalid" {
+		if err == nil || err.Error() != `invalid_argument: pr.list has no field "items.nmber" to select` || failureCode(t, err) != "invalid" {
 			t.Errorf("a path that is not declared: %v", err)
 		}
 	}

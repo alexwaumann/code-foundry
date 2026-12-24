@@ -33,7 +33,7 @@ it("lists the resources a caller without a page can read, and what each takes", 
 
 it("reads a resource with the fields selected", async () => {
   const args = JSON.stringify({ repo, number: 142 });
-  expect((await run(new World(), "data.read", { resource: "pr.detail", args, select: "pullRequest.number,pullRequest.repo" })).data)
+  expect((await run(new World(), "data.read", { resource: "pr.get", args, select: "pullRequest.number,pullRequest.repo" })).data)
     .toEqual({ pullRequest: { number: 142, repo } });
 });
 
@@ -65,7 +65,7 @@ it("watches a resource", async () => {
   const watch = (resource: string, argsJson = "") =>
     (service.watch as (req: unknown, ctx: Pick<HandlerContext, "signal">) => AsyncIterable<object>)(create(WatchDataRequestSchema, { resource, argsJson, select: ["account.login"] }), { signal: stop.signal });
   const got: object[] = [];
-  for await (const m of watch("pr.viewer")) { got.push(m); if (got.length === 2) stop.abort(); }
+  for await (const m of watch("pr.list")) { got.push(m); if (got.length === 2) stop.abort(); }
   expect(got).toEqual([{ heartbeat: {} }, { dataJson: JSON.stringify({ account: { login: world.gh.dashboard.viewer.login } }) }]);
   const refused = async () => { for await (const m of watch("thread.search")) void m; };
   expect(await failure(refused())).toEqual({ text: "thread.search cannot be watched, only read", code: "invalid" });

@@ -28,14 +28,14 @@ var inParts = []string{"rpc Filesystem.SearchText"}
 
 // covered is what public resources give, all of it, by the resources that do.
 var covered = map[string][]string{
-	"rpc Gh.GetBranchPullRequests":         {"pr.branch"},
-	"rpc Gh.GetBranchesPullRequests":       {"pr.branch"},
-	"rpc Gh.GetDashboard":                  {"pr.dashboard"},
-	"rpc Gh.GetPullRequestDetail":          {"pr.detail"},
+	"rpc Gh.GetBranchPullRequests":         {"pr.list"},
+	"rpc Gh.GetBranchesPullRequests":       {"pr.list"},
+	"rpc Gh.GetDashboard":                  {"pr.list"},
+	"rpc Gh.GetPullRequestDetail":          {"pr.get"},
 	"rpc Gh.GetPullRequestDiff":            {"pr.diff"}, // the patch between two commits is always the same
 	"rpc Gh.GetPullRequestFile":            {"pr.file", "pr.image"},
 	"rpc Gh.GetRepoActivity":               {"repo.activity"},
-	"rpc Gh.GetViewer":                     {"pr.viewer"},
+	"rpc Gh.GetViewer":                     {"pr.list"},
 	"rpc Gh.ListReviewerCandidates":        {"pr.reviewers"},
 	"rpc Filesystem.ReadFile":              {"file.read", "file.stat"},
 	"rpc Project.CompareWorktree":          {"git.compare"},
@@ -97,18 +97,18 @@ var covered = map[string][]string{
 	"topic artifact.Changed":             {"artifact.list"},
 	"verb artifact.list":                 {"artifact.list"},
 	"topic action.RunOutput":             {"action.run.output"},
-	"topic gh.BranchPullRequestsUpdated": {"pr.branch"},
-	"topic gh.DashboardUpdated":          {"pr.dashboard"},
-	"topic gh.Polled":                    {"pr.dashboard"},
-	// What was asked of a review is in reviewRequests, and of the user in the dashboard's
-	// reviewRequested. Each other change it names is a field whose value before the watcher has,
+	"topic gh.BranchPullRequestsUpdated": {"pr.list"},
+	"topic gh.DashboardUpdated":          {"pr.list"},
+	"topic gh.Polled":                    {"pr.list"},
+	// What was asked of a review is in reviewRequests, and of the user in the list of
+	// pr.list relation review-requested. Each other change it names is a field whose value before the watcher has,
 	// and one that appeared is a row that was not there.
-	"topic gh.PullRequestChanged":       {"pr.get", "pr.dashboard", "pr.branch"},
-	"topic gh.PullRequestDetailUpdated": {"pr.detail"},
-	"topic gh.PullRequestUpdated":       {"pr.get", "pr.checks"},
+	"topic gh.PullRequestChanged":       {"pr.get", "pr.list"},
+	"topic gh.PullRequestDetailUpdated": {"pr.get"},
+	"topic gh.PullRequestUpdated":       {"pr.get"},
 	"topic gh.PullRequestLanded":        {"pr.get"},
 	"topic gh.RepoActivityUpdated":      {"repo.activity"},
-	"topic gh.ViewerUpdated":            {"pr.viewer"},
+	"topic gh.ViewerUpdated":            {"pr.list"},
 	"topic project.CheckoutChanged":     {"git.changes", "git.refs"},
 	"topic project.GitStatusChanged":    {"git.worktrees", "git.worktree"},
 	"topic project.FileWritten":         {"file.stat"},
@@ -159,7 +159,8 @@ var covered = map[string][]string{
 	"verb action.list":            {"action.list", "action.runs"},
 	"verb action.runs":            {"action.list", "action.runs"},
 	"verb action.wait":            {"action.run.get", "action.run.output"},
-	"verb pr.checks":              {"pr.checks", "pr.get"},
+	"verb pr.get":                 {"pr.get"},
+	"verb pr.list":                {"pr.list"},
 	"verb project.list":           {"project.list", "git.worktrees"},
 	"verb thread.agents":          {"thread.get"},
 	"verb thread.checkouts":       {"thread.checkouts"},
@@ -200,7 +201,7 @@ var records = map[string]record{
 		without:  map[string]string{"bundleId": "the app that was asked for"},
 	},
 	"PullRequest": {
-		resource: "pr.get",
+		resource: "pr.get", at: "pullRequest",
 		as: map[string]string{
 			"repoSlug": "repo", "nodeId": "id", "author": "author.login", "isCrossRepository": "crossRepository",
 			"headRepoSlug": "head.repo", "headRef": "head.branch", "headSha": "head.sha", "baseRef": "base.branch", "baseSha": "base.sha",
@@ -210,7 +211,7 @@ var records = map[string]record{
 		},
 	},
 	"PullRequestDetail": {
-		resource: "pr.detail",
+		resource: "pr.get",
 		as: map[string]string{
 			"nodeId": "pullRequest.id", "commits": "commit.commits.items", "commitCount": "commit.commits.total",
 			"checks": "commit.checks.items", "checksTruncated": "commit.checks.more",
@@ -222,24 +223,24 @@ var records = map[string]record{
 			"lastError": "error", "fetchFailed": "error",
 		},
 	},
-	"PullRequestLabel": {resource: "pr.detail", at: "labels.items"},
+	"PullRequestLabel": {resource: "pr.get", at: "labels.items"},
 	"PullRequestReviewer": {
-		resource: "pr.detail", at: "reviewers.items",
+		resource: "pr.get", at: "reviewers.items",
 		as: map[string]string{"isTeam": "kind", "isBot": "bot"},
 	},
 	"PullRequestComment": {
-		resource: "pr.detail", at: "comments.items",
+		resource: "pr.get", at: "comments.items",
 		as: map[string]string{"author": "author.login", "authorIsBot": "author.bot", "authorAvatarUrl": "author.avatarUrl"},
 	},
 	"PullRequestReviewThread": {
-		resource: "pr.detail", at: "reviewThreads.items",
+		resource: "pr.get", at: "reviewThreads.items",
 		as: map[string]string{"isResolved": "resolved", "isOutdated": "outdated", "comments": "comments.items", "commentsTruncated": "comments.more"},
 	},
 	"PullRequestCommit": {
-		resource: "pr.detail", at: "commit.commits.items",
+		resource: "pr.get", at: "commit.commits.items",
 		as: map[string]string{"headline": "subject", "authorLogin": "author.login", "authorName": "author.name"},
 	},
-	"CheckRun": {resource: "pr.detail", at: "commit.checks.items", as: map[string]string{"completedAt": "endedAt"}},
+	"CheckRun": {resource: "pr.get", at: "commit.checks.items", as: map[string]string{"completedAt": "endedAt"}},
 	"DefaultBranchStatus": {
 		resource: "repo.activity", at: "defaultBranch",
 		as: map[string]string{"rollup": "checks", "lastError": "error", "sha": "commit.sha", "headline": "commit.subject", "committedAt": "commit.committedAt"},

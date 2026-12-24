@@ -34,14 +34,14 @@ func TestAPageNamesTheCommit(t *testing.T) {
 				t.Run(tc.cmd+" "+who+" "+name, func(t *testing.T) {
 					reg, be := newPullRequestRegistry(t)
 					_, err := reg.Invoke(t.Context(), uctx, tc.cmd, args, opts...)
-					if !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), "head-sha") || len(be.Requests()) > 0 {
+					if !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), "head") || len(be.Requests()) > 0 {
 						t.Errorf("%v, and GitHub was asked %v", err, be.Requests())
 					}
 				})
 			}
 		}
 		named := maps.Clone(args)
-		named["head-sha"] = strings.Repeat("a", 40)
+		named["head"] = strings.Repeat("a", 40)
 		calls := map[string]struct {
 			uctx command.Context
 			args map[string]string

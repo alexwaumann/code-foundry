@@ -84,7 +84,7 @@ request was merged in the app too, unless fetching is turned off.
 
 Reading and watching start no Git command, so a page can watch every project it shows.
 The result has no threads and no pull requests. For the pull requests
-of a branch ask "pr.branch" with the project's `repo`. The threads of a checkout are
+of a branch ask "pr.list" with the project's `repo` and the `branch`. The threads of a checkout are
 those of "thread.list" that have its path among their `checkouts`:
 
 ```js
@@ -135,7 +135,7 @@ return <>
   view, and shows on its row why one could not be, with Retry.
 - `more` is true while a list of over 2000 files is still coming. `totals` has all of them.
 
-For a pull request, give the head and base commits that `commit` of "pr.detail" has:
+For a pull request, give the head and base commits that `commit` of "pr.get" has:
 
 ```jsx
 const { data, error } = usePullRequestDiff(headSha ? { repo, number, headSha, baseSha } : null)
@@ -316,7 +316,7 @@ To show what one commit changed, compare `{ kind: "ref", ref: c.parents[0] }` wi
 nothing to compare with.
 
 A commit has the same `sha`, `subject`, `author` (`name`, `email`, `login`), `authoredAt` and
-`committedAt` here, in "pr.detail" and in "repo.activity", so one component shows any of them.
+`committedAt` here, in "pr.get" and in "repo.activity", so one component shows any of them.
 What the source does not have is left out: git knows no `login`, and GitHub's commits come
 without `email` and `authoredAt`.
 

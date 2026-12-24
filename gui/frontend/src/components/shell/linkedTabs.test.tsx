@@ -125,7 +125,7 @@ describe("the pane's + menu", () => {
     for (const [item, verb] of [
       ["new-thread", "composer.new"],
       ["terminal", "terminal.new-free"],
-      ["prs", "view.pullrequests"],
+      ["prs", "pr.dashboard.open"],
       ["projects", "view.projects"],
     ] as const) {
       const menu = openPlus("p-2");
@@ -252,7 +252,7 @@ describe("a thread's surfaces (Open ▸ and the + submenu)", () => {
     setThreads(thread({ linkedPullRequests: [{ slug: "o/api", number: 13, url: "", linkedAt: null, role: "none" as const, reviewHeadSha: "", reviewedAt: null }] }));
     fireEvent.click(within(items("s-1", "p-1")).getByText("PR #13"));
     await settle();
-    expect(runs).toEqual([{ name: "view.open.pr", args: { number: "13", thread: "s-1", pane: "p-1" }, thread: "" }]);
+    expect(runs).toEqual([{ name: "pr.open", args: { number: "13", thread: "s-1", pane: "p-1" }, thread: "" }]);
   });
 });
 

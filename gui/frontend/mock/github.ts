@@ -4,7 +4,7 @@
  * world.ts's projects.
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
-import { timestampFromDate, type Timestamp } from "@bufbuild/protobuf/wkt";
+import { timestampFromDate, timestampMs, type Timestamp } from "@bufbuild/protobuf/wkt";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import {
   CheckConclusion,
@@ -39,7 +39,7 @@ export interface PrInit {
   state: PullRequestState;
   draft?: boolean;
   headRef: string;
-  /** The head commit; the merge button sends it as pr.merge's head-sha. */
+  /** The head commit; the merge button sends it as pr.merge's head. */
   headSha?: string;
   baseSha?: string;
   isCrossRepository?: boolean;
@@ -250,7 +250,7 @@ export class GhWorld {
     const gp = "alexwaumann/ghostty-playground";
     const sidebarPr = this.pr(cf, 142, "feat(gui): virtualized sidebar tree with thread rows", {
       headRef: "feat/sidebar",
-      // The merge button sends it as pr.merge's head-sha; the mock refuses another.
+      // The merge button sends it as pr.merge's head; the mock refuses another.
       headSha: "5eb1d0a142000000000000000000000000000000",
       reviewDecision: ReviewDecision.APPROVED,
       // Ready to merge (mock/prDetail.ts): approved, checks passing, no conflicts.
@@ -812,6 +812,16 @@ export class GhWorld {
     this.detailRequested.delete(path);
     this.detailComputed.delete(path);
     this.detailStale.delete(path);
+  }
+
+  /** Gh.PollLists (pr.list --fresh): a poll now, though at most one every 10 s (freshPollFloor), whoever asks. */
+  pollLists(): void {
+    const at = this.dashboard.fetchedAt;
+    if (this.cold || (at && Date.now() - timestampMs(at) < 10_000)) return;
+    this.count("Refresh");
+    this.dashboard = { ...this.dashboard, fetchedAt: timestampFromDate(new Date()) };
+    this.publishGh({ event: { case: "dashboardUpdated", value: { fetchedAt: this.dashboard.fetchedAt } } });
+    this.publishGh(this.polledEvent());
   }
 
   // ---- controls (POST /__mock/gh/...) -------------------------------------------------

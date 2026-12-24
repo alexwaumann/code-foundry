@@ -14,13 +14,13 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// Prompts for the threads pr.ask, pr.explain and pr.fix.findings start. Pure functions
+// Prompts for the threads that pr.task ask, explain and findings start. Pure functions
 // of the pull request detail.
 
 const (
 	// maxPRText caps every pull-request-sourced string in a prompt (runes).
 	maxPRText = 1000
-	// maxFindings caps the items pr.fix.findings lists: failing checks first, then
+	// maxFindings caps the items pr.task findings lists: failing checks first, then
 	// review threads, then review remarks.
 	maxFindings = 20
 	// maxFindingsBytes caps the bytes of the listed findings; an item that would pass it
@@ -54,7 +54,7 @@ func prPromptInfo(pr *v1.PullRequest) PRPromptInfo {
 	}
 }
 
-// PRCheckout is what pr.fix.findings knows about the worktree the thread starts in
+// PRCheckout is what pr.task findings knows about the worktree the thread starts in
 // (from its last status refresh). The zero value says nothing.
 type PRCheckout struct {
 	// Behind is how many commits the upstream has that HEAD lacks.
@@ -136,7 +136,7 @@ func prContextLines(pr PRPromptInfo) []string {
 	}
 }
 
-// AskPRPrompt is pr.ask's first message: a fixed lead line, the user's question, a
+// AskPRPrompt is pr.task ask's first message: a fixed lead line, the user's question, a
 // blank line, the pull request's context, and the answer-only instruction. The lead
 // line keeps a question that starts with "/", "!" or "#" from switching Claude Code
 // into a slash command, bash mode or memory mode.
@@ -146,7 +146,7 @@ func AskPRPrompt(pr PRPromptInfo, question string) string {
 	return strings.Join(lines, "\n")
 }
 
-// ExplainPRPrompt is pr.explain's first message.
+// ExplainPRPrompt is pr.task explain's first message.
 func ExplainPRPrompt(pr PRPromptInfo) string {
 	lines := append([]string{"Explain this pull request.", ""}, prContextLines(pr)...)
 	lines = append(lines,
@@ -156,7 +156,7 @@ func ExplainPRPrompt(pr PRPromptInfo) string {
 	return strings.Join(lines, "\n")
 }
 
-// failingConclusions are the check conclusions pr.fix.findings lists: the failure-like
+// failingConclusions are the check conclusions pr.task findings lists: the failure-like
 // ones of internal/store/gh's bucketOf (ERROR is a commit status state, which maps to
 // FAILURE).
 var failingConclusions = []v1.CheckConclusion{
@@ -310,7 +310,7 @@ func fixFindings(d *v1.PullRequestDetail) (checks, threads, remarks []finding, t
 	return checks, threads, remarks, truncated
 }
 
-// FixFindingsPRPrompt is pr.fix.findings' first message. It lists at most maxFindings
+// FixFindingsPRPrompt is pr.task findings' first message. It lists at most maxFindings
 // items in at most maxFindingsBytes, taken in priority order: failing checks (cheap
 // and few), then review threads, then review remarks. co describes the checkout.
 func FixFindingsPRPrompt(d *v1.PullRequestDetail, co PRCheckout) string {

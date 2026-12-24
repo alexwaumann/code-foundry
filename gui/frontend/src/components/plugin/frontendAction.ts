@@ -15,7 +15,7 @@ export async function runFrontendCall(req: FrontendCall, signal: AbortSignal, pr
 
 // A PR provider follows a successful revert in the same repository. The
 // original gesture covers only the PR the daemon actually created. The
-// separate pr.show call checks the live installation and navigation grant.
+// separate pr.open call checks the live installation and navigation grant.
 export async function followRevert(request: Omit<FrontendCall, "command" | "readOnly">, args: object, result: unknown, signal: AbortSignal) {
   // The pull request of the tab, as its instance names it (target.go), whatever the page's model is.
   const [, repo, number] = /\/pr:(?:[0-9a-f]{12}:)?([^/:#]+\/[^/#]+)#(\d+)$/.exec(request.instance) ?? [];
@@ -25,5 +25,5 @@ export async function followRevert(request: Omit<FrontendCall, "command" | "read
   const argsJson = JSON.stringify({ repo, number: result.number });
   // A navigation failure must never turn a completed write into a retry.
   // The page retains the result and its manual link.
-  await callFrontend({ ...request, command: "pr.show", readOnly: false, argsJson }, signal).catch(() => {});
+  await callFrontend({ ...request, command: "pr.open", readOnly: false, argsJson }, signal).catch(() => {});
 }

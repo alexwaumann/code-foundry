@@ -28,7 +28,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 	file := `[keybindings]
 "view.bottom.toggle" = "cmd+j"
 "thread.previous" = "cmd+shift+["
-"view.pullrequests" = "cmd+shift+w"
+"pr.dashboard.open" = "cmd+shift+w"
 "view.panel.gone" = "cmd+y"
 "view.panel.toggle" = "cmd+shift+e"
 "view.panel.expand" = "cmd+shift+x"
@@ -60,7 +60,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 		"view.panel.new-tab": `unknown command "view.panel.new-tab"`,
 		"view.panel.split":   `unknown command "view.panel.split"`,
 		"thread.previous":    "cmd+shift+[ is already bound to tab.focus previous",
-		"view.pullrequests":  "cmd+shift+w is already bound to pane.close",
+		"pr.dashboard.open":  "cmd+shift+w is already bound to pane.close",
 		"view.panel.gone":    `unknown command "view.panel.gone"`,
 		"thread.rename":      "unknown key",
 		"view.projects":      "cmd+ctrl+1 is reserved by the app",
@@ -96,7 +96,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 		"pane.close":         {"cmd+shift+w"},
 		// Rejected overrides leave the command on its own default (none, since the shell).
 		"thread.previous":   nil,
-		"view.pullrequests": nil,
+		"pr.dashboard.open": nil,
 		"view.projects":     nil,
 		// A free retired chord may be bound again; an unrelated override applies.
 		"help.open":  {"cmd+alt+\\"},

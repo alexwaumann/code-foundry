@@ -89,7 +89,7 @@ var rules = []rule{
 	{name: "operation-name", check: func(c contract, r report) {
 		for _, op := range c.operations {
 			if !operationName.MatchString(op.name) {
-				r(op.decl, "the operation %q is not words separated by dots; write it like pr.review.request", op.name)
+				r(op.decl, "the operation %q is not words separated by dots; write it like thread.pr.link", op.name)
 			}
 		}
 	}},
@@ -566,8 +566,12 @@ func sameArgs(c contract, r report) {
 			continue
 		}
 		flags := map[string]flagged{}
+		// A command line that takes the caller's thread or worktree in an argument of its own
+		// may leave out what that names (pr.open's repo, from the thread); a page names it.
+		fromContext := false
 		for _, a := range v.args {
 			flags[right(a.member)] = a
+			fromContext = fromContext || a.cliOnly && a.filled
 		}
 		for _, arg := range c.operations[i].args {
 			name := right(arg)
@@ -576,6 +580,9 @@ func sameArgs(c contract, r report) {
 			if !ok || flag.cliOnly {
 				r(v.decl, "%s has no --%s, which the page operation of that name takes; add it", v.name, name)
 				continue
+			}
+			if fromContext && flag.optional {
+				flag.filled = true
 			}
 			if why := differ(flag, arg); why != "" {
 				r(v.decl, "%s: --%s %s; make them the same", v.name, name, why)
@@ -626,9 +633,16 @@ func results(c contract, r report) {
 			continue
 		}
 		for _, op := range c.operations {
-			if op.name == v.name && bare(op.result) != bare(v.json) {
-				r(v.decl, "the --json of %s is %s, and the page operation of that name gives %s; give that", v.name, v.json, op.result)
+			if op.name != v.name || bare(op.result) == bare(v.json) {
+				continue
 			}
+			// An operation where the user picks the thread (pick) gives the page nothing: which
+			// thread took the work is between the user and the app. The command names its thread,
+			// so it may say where the work went.
+			if picks := slices.ContainsFunc(op.args, func(m member) bool { return right(m) == "pick" }); picks && bare(op.result) == reflect.TypeFor[pageapi.None]() {
+				continue
+			}
+			r(v.decl, "the --json of %s is %s, and the page operation of that name gives %s; give that", v.name, v.json, op.result)
 		}
 	}
 }

@@ -192,18 +192,6 @@
     "plugin.menu": {
       "result": "PluginMenuList"
     },
-    "pr.branch": {
-      "result": "BranchPullRequests"
-    },
-    "pr.checks": {
-      "result": "PullRequestChecks"
-    },
-    "pr.dashboard": {
-      "result": "Dashboard"
-    },
-    "pr.detail": {
-      "result": "PullRequestDetail"
-    },
     "pr.diff": {
       "result": "DiffPart"
     },
@@ -214,13 +202,19 @@
       "result": "PullRequestFile"
     },
     "pr.get": {
-      "result": "PullRequest"
+      "result": "PullRequestDetail"
     },
     "pr.image": {
       "result": "PullRequestImage"
     },
+    "pr.list": {
+      "result": "PullRequestList"
+    },
     "pr.merge": {
       "result": "MergeOutcome"
+    },
+    "pr.open": {
+      "result": "NavigationResult"
     },
     "pr.revert": {
       "result": "RevertOutcome"
@@ -230,12 +224,6 @@
     },
     "pr.reviewers": {
       "result": "ReviewerCandidates"
-    },
-    "pr.show": {
-      "result": "NavigationResult"
-    },
-    "pr.viewer": {
-      "result": "Viewer"
     },
     "project.get": {
       "result": "ProjectSummary"
@@ -980,24 +968,6 @@
         }
       ]
     },
-    "BranchPullRequests": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "PullRequest[]"
-        },
-        {
-          "name": "fetchedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "error",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
     "BuiltinCommands": {
       "fields": [
         {
@@ -1655,82 +1625,6 @@
         {
           "name": "welcomePage",
           "type": "string"
-        }
-      ]
-    },
-    "Dashboard": {
-      "fields": [
-        {
-          "name": "account",
-          "type": "Account",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "authenticated",
-          "type": "boolean"
-        },
-        {
-          "name": "disabled",
-          "type": "boolean"
-        },
-        {
-          "name": "authored",
-          "type": "PullRequests"
-        },
-        {
-          "name": "reviewRequested",
-          "type": "PullRequests"
-        },
-        {
-          "name": "reviewed",
-          "type": "PullRequests"
-        },
-        {
-          "name": "recentlyMerged",
-          "type": "PullRequests"
-        },
-        {
-          "name": "stats",
-          "type": "ActivityStats",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "fetchedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "error",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "trackedRepos",
-          "type": "string[]"
-        },
-        {
-          "name": "projectOpen",
-          "type": "ProjectPullRequests",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "projectMerged",
-          "type": "ProjectPullRequests",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "projectsFetchedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "projectsError",
-          "type": "string",
-          "optional": true
         }
       ]
     },
@@ -5452,27 +5346,6 @@
         }
       ]
     },
-    "ProjectPullRequests": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "PullRequest[]"
-        },
-        {
-          "name": "more",
-          "type": "boolean"
-        },
-        {
-          "name": "total",
-          "type": "number"
-        },
-        {
-          "name": "searchUrl",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
     "ProjectRefs": {
       "fields": [
         {
@@ -5803,42 +5676,6 @@
         }
       ]
     },
-    "PullRequestChecks": {
-      "fields": [
-        {
-          "name": "repo",
-          "type": "string"
-        },
-        {
-          "name": "number",
-          "type": "number"
-        },
-        {
-          "name": "url",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "headSha",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "checks",
-          "type": "Checks"
-        },
-        {
-          "name": "fetchedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "error",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
     "PullRequestComment": {
       "fields": [
         {
@@ -6082,6 +5919,61 @@
         }
       ]
     },
+    "PullRequestList": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "PullRequest[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "total",
+          "type": "number"
+        },
+        {
+          "name": "searchUrl",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "account",
+          "type": "Account",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "authenticated",
+          "type": "boolean"
+        },
+        {
+          "name": "disabled",
+          "type": "boolean"
+        },
+        {
+          "name": "trackedRepos",
+          "type": "string[]"
+        },
+        {
+          "name": "stats",
+          "type": "ActivityStats",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "fetchedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "PullRequestReviewThread": {
       "fields": [
         {
@@ -6211,22 +6103,6 @@
         "open",
         "closed",
         "merged"
-      ]
-    },
-    "PullRequests": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "PullRequest[]"
-        },
-        {
-          "name": "more",
-          "type": "boolean"
-        },
-        {
-          "name": "total",
-          "type": "number"
-        }
       ]
     },
     "QuestionAnswer": {
@@ -9985,30 +9861,6 @@
         {
           "name": "createdAt",
           "type": "time",
-          "optional": true
-        }
-      ]
-    },
-    "Viewer": {
-      "fields": [
-        {
-          "name": "account",
-          "type": "Account",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "authenticated",
-          "type": "boolean"
-        },
-        {
-          "name": "fetchedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "error",
-          "type": "string",
           "optional": true
         }
       ]

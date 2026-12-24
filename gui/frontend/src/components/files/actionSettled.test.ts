@@ -27,7 +27,7 @@ const kinds: Record<string, () => Page> = {
     const page = new ArtifactResources({ path: "/a.html", artifactId: "a", documentId: "d" }, { id: "p", post, press: () => 1 } as unknown as PageHandle, vi.fn());
     return {
       posts,
-      watch: () => { page.receive({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.viewer", args: {} }); },
+      watch: () => { page.receive({ type: "cf:view:watchResource", id: 1, version: 1, command: "pr.list", args: {} }); },
       act: () => { page.receive({ type: "cf:view:invoke", id: 2, version: 1, command: "thread.pin", args: { id: "t-1", pinned: true } }); },
       cancel: () => { page.receive({ type: "cf:view:cancelInvoke", id: 2 }); },
       hide: () => { page.setHidden(true, false); },
@@ -41,7 +41,7 @@ const kinds: Record<string, () => Page> = {
     });
     return {
       posts,
-      watch: () => { host.receive({ cf: 1, type: "cf:watch", id: "w", name: "pr.viewer", args: {} }); },
+      watch: () => { host.receive({ cf: 1, type: "cf:watch", id: "w", name: "pr.list", args: {} }); },
       act: () => { host.receive({ cf: 1, type: "cf:run", id: "r", verb: "thread.snooze", args: {} }); },
       cancel: () => { host.receive({ cf: 1, type: "cf:cancel", id: "r" }); },
     };
@@ -121,7 +121,7 @@ it("does not hold the answer of a verb in a frame that only reads", async () => 
   watchDaemon.settle = () => new Promise(() => {});
   const posts: string[] = [];
   const host = createBridgeHost({ page: { kind: "trusted", path: "/a.html", thread: "" }, pageName: "a.html", resources: framedResources, userPresent: () => false, post: m => { posts.push(m.type); } });
-  host.receive({ cf: 1, type: "cf:watch", id: "w", name: "pr.viewer", args: {} });
+  host.receive({ cf: 1, type: "cf:watch", id: "w", name: "pr.list", args: {} });
   await vi.waitFor(() => { expect(watchDaemon.started()).toHaveLength(1); });
   host.receive({ cf: 1, type: "cf:run", id: "r", verb: "layout.get", args: {} });
   await vi.waitFor(() => { expect(posts).toEqual(["cf:result"]); });

@@ -26,6 +26,12 @@ import (
 // These tests hold the host to its contract with operations of their own, whatever
 // pluginsdk/pageapi declares.
 
+// onBranchArgs name a branch, as pr.list's do.
+type onBranchArgs struct {
+	Repo   string `json:"repo" doc:"owner/name"`
+	Branch string `json:"branch" doc:"The head branch."`
+}
+
 // value is what their reads return.
 type value struct {
 	N    int32  `json:"n,omitempty"`
@@ -34,7 +40,7 @@ type value struct {
 
 var (
 	// onBranch is a watch, of anything a page names.
-	onBranch = pageapi.NewWatch[pageapi.PRBranchArgs, value]("test.branch", pageapi.AnyPage)
+	onBranch = pageapi.NewWatch[onBranchArgs, value]("test.branch", pageapi.AnyPage)
 	// onThread is a watch of one thread.
 	onThread = pageapi.NewWatch[threadArgs, value]("test.thread", pageapi.LinkedThread)
 	// anyThread is a watch of a thread that a page names, or else of its tab's.
@@ -117,14 +123,14 @@ func testOps(t *testing.T, providers func(*bus.Bus) []plugin.Provider) *env {
 	})
 }
 
-type branchRead = func(context.Context, pageapi.PRBranchArgs) (value, error)
+type branchRead = func(context.Context, onBranchArgs) (value, error)
 
 // withBranches has test.branch, which follows touched.
 func withBranches(t *testing.T, read branchRead) *env {
 	t.Helper()
 	return testOps(t, func(b *bus.Bus) []plugin.Provider {
-		return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
-			normalize: func(a *pageapi.PRBranchArgs) error {
+		return []plugin.Provider{plugin.Watched(onBranch, fake[onBranchArgs]{
+			normalize: func(a *onBranchArgs) error {
 				a.Repo = strings.ToLower(a.Repo)
 				if strings.HasPrefix(a.Branch, "-") {
 					return errors.New("expected a branch name")
@@ -132,7 +138,7 @@ func withBranches(t *testing.T, read branchRead) *env {
 				return nil
 			},
 			read: read,
-			changes: func(a pageapi.PRBranchArgs) []plugin.Change {
+			changes: func(a onBranchArgs) []plugin.Change {
 				return []plugin.Change{plugin.On(b, func(e touched) bool { return e.branch == a.Branch })}
 			},
 		})}
@@ -145,7 +151,7 @@ func (e *env) touch(branch string) int { return bus.Publish(e.m.Bus(), touched{b
 
 // numbered are reads that return 1, 2, 3 and so on.
 func numbered(calls *atomic.Int32) branchRead {
-	return func(context.Context, pageapi.PRBranchArgs) (value, error) { return value{N: calls.Add(1)}, nil }
+	return func(context.Context, onBranchArgs) (value, error) { return value{N: calls.Add(1)}, nil }
 }
 
 func (e *env) follow(ctx context.Context, name, args string) <-chan plugin.ResourceSnapshot {
@@ -192,7 +198,7 @@ func following(q plugin.FrontendCall, name, args string) plugin.FrontendCall {
 func TestProviderArguments(t *testing.T) {
 	e := testOps(t, func(*bus.Bus) []plugin.Provider {
 		return []plugin.Provider{
-			plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{normalize: func(a *pageapi.PRBranchArgs) error {
+			plugin.Watched(onBranch, fake[onBranchArgs]{normalize: func(a *onBranchArgs) error {
 				a.Repo = strings.ToLower(a.Repo)
 				if a.Branch == "-b" {
 					return errors.New("expected a branch name")
@@ -366,7 +372,7 @@ func TestProviderOfAThread(t *testing.T) {
 func TestWatchIsShared(t *testing.T) {
 	var calls atomic.Int32
 	started, canceled := make(chan struct{}, 1), make(chan struct{})
-	e := withBranches(t, func(ctx context.Context, a pageapi.PRBranchArgs) (value, error) {
+	e := withBranches(t, func(ctx context.Context, a onBranchArgs) (value, error) {
 		n := calls.Add(1)
 		if n == 3 {
 			started <- struct{}{}
@@ -453,7 +459,7 @@ func TestWatchRefusedBeforeTheValue(t *testing.T) {
 func TestWatchChangeDuringFirstRead(t *testing.T) {
 	var calls atomic.Int32
 	started, finish := make(chan struct{}), make(chan struct{})
-	e := withBranches(t, func(context.Context, pageapi.PRBranchArgs) (value, error) {
+	e := withBranches(t, func(context.Context, onBranchArgs) (value, error) {
 		n := calls.Add(1)
 		if n == 1 {
 			close(started)
@@ -494,9 +500,9 @@ func TestReadErrorCodes(t *testing.T) {
 	var fail, refuse error
 	var data value
 	e := testOps(t, func(*bus.Bus) []plugin.Provider {
-		return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
-			normalize: func(*pageapi.PRBranchArgs) error { return refuse },
-			read:      func(context.Context, pageapi.PRBranchArgs) (value, error) { return data, fail },
+		return []plugin.Provider{plugin.Watched(onBranch, fake[onBranchArgs]{
+			normalize: func(*onBranchArgs) error { return refuse },
+			read:      func(context.Context, onBranchArgs) (value, error) { return data, fail },
 		})}
 	})
 	e.start()
@@ -529,8 +535,8 @@ func TestReadErrorCodes(t *testing.T) {
 func TestCommandLineReadsWhole(t *testing.T) {
 	long := value{N: 7, Text: strings.Repeat("a", 17<<20)}
 	e := testOps(t, func(*bus.Bus) []plugin.Provider {
-		return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
-			read: func(context.Context, pageapi.PRBranchArgs) (value, error) { return long, nil },
+		return []plugin.Provider{plugin.Watched(onBranch, fake[onBranchArgs]{
+			read: func(context.Context, onBranchArgs) (value, error) { return long, nil },
 		})}
 	})
 	e.start()
@@ -599,7 +605,7 @@ func TestTooManyCalls(t *testing.T) {
 func TestReadTimeLimit(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var canceled atomic.Int32
-		e := withBranches(t, func(ctx context.Context, _ pageapi.PRBranchArgs) (value, error) {
+		e := withBranches(t, func(ctx context.Context, _ onBranchArgs) (value, error) {
 			<-ctx.Done()
 			canceled.Add(1)
 			return value{}, ctx.Err()
@@ -632,7 +638,7 @@ func TestReadTimeLimit(t *testing.T) {
 func TestReadTimeLimitWithoutTheLine(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		github := make(chan struct{}, 1)
-		e := withBranches(t, func(ctx context.Context, _ pageapi.PRBranchArgs) (value, error) {
+		e := withBranches(t, func(ctx context.Context, _ onBranchArgs) (value, error) {
 			turn := slowread.InLine(ctx)
 			select {
 			case github <- struct{}{}:
@@ -673,7 +679,7 @@ func TestUnavailableIsTriedAgain(t *testing.T) {
 				var calls atomic.Int32
 				var fail atomic.Bool
 				fail.Store(true)
-				e := withBranches(t, func(context.Context, pageapi.PRBranchArgs) (value, error) {
+				e := withBranches(t, func(context.Context, onBranchArgs) (value, error) {
 					n := calls.Add(1)
 					if fail.Load() {
 						return value{}, tc.fail
@@ -729,9 +735,9 @@ func TestChangeThatCannotStart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var reads, starts atomic.Int32
 		e := testOps(t, func(b *bus.Bus) []plugin.Provider {
-			return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
+			return []plugin.Provider{plugin.Watched(onBranch, fake[onBranchArgs]{
 				read: numbered(&reads),
-				changes: func(pageapi.PRBranchArgs) []plugin.Change {
+				changes: func(onBranchArgs) []plugin.Change {
 					return []plugin.Change{plugin.On[touched](b, nil), plugin.From(func(context.Context, func()) error {
 						if starts.Add(1) <= 2 {
 							return errors.New("no such folder")
@@ -783,14 +789,14 @@ func TestProviderPanics(t *testing.T) {
 		var log syncBuffer
 		var reads atomic.Int32
 		e := testOps(t, func(b *bus.Bus) []plugin.Provider {
-			return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
-				normalize: func(*pageapi.PRBranchArgs) error { boom("normalize"); return nil },
-				read: func(ctx context.Context, a pageapi.PRBranchArgs) (value, error) {
+			return []plugin.Provider{plugin.Watched(onBranch, fake[onBranchArgs]{
+				normalize: func(*onBranchArgs) error { boom("normalize"); return nil },
+				read: func(ctx context.Context, a onBranchArgs) (value, error) {
 					n := reads.Add(1)
 					boom("read")
 					return value{N: n}, nil
 				},
-				changes: func(pageapi.PRBranchArgs) []plugin.Change {
+				changes: func(onBranchArgs) []plugin.Change {
 					boom("changes")
 					return []plugin.Change{
 						plugin.From(func(context.Context, func()) error { boom("start"); return nil }),
@@ -877,8 +883,8 @@ func changing(t *testing.T, changes func(*bus.Bus) []plugin.Change) (e *env, rea
 	t.Helper()
 	var n atomic.Int32
 	e = testOps(t, func(b *bus.Bus) []plugin.Provider {
-		return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
-			read: numbered(&n), changes: func(pageapi.PRBranchArgs) []plugin.Change { return changes(b) },
+		return []plugin.Provider{plugin.Watched(onBranch, fake[onBranchArgs]{
+			read: numbered(&n), changes: func(onBranchArgs) []plugin.Change { return changes(b) },
 		})}
 	})
 	e.start()
@@ -1033,7 +1039,7 @@ func TestLooked(t *testing.T) {
 
 // The store refuses to start with providers it could not serve.
 func TestProvidersOfAStore(t *testing.T) {
-	branch := plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{})
+	branch := plugin.Watched(onBranch, fake[onBranchArgs]{})
 	for name, providers := range map[string][]plugin.Provider{
 		"two for one read":                    {branch, branch},
 		"one for a read that is not declared": {plugin.OneShot(once, fake[moodArgs]{})},

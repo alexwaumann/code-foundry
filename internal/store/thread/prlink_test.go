@@ -295,7 +295,7 @@ func TestSaveAndLoadLinks(t *testing.T) {
 	if err := saveLinks(ctx, db, "s-nope", []LinkedPullRequest{l(1)}); err == nil {
 		t.Error("saveLinks for an unknown thread = nil error (foreign key)")
 	}
-	got, err := loadLinks(ctx, db)
+	got, _, err := loadLinks(ctx, db)
 	if err != nil {
 		t.Fatal(err)
 	}

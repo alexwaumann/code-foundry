@@ -317,7 +317,7 @@ function IssueCard({ row, d, prRef, tabKey, viewer, routing }: { row: ReadinessR
   const expandable = checks && (listed.length < d.checks.length || d.checksTruncated);
   const open = useChecksOpen(tabKey) && expandable;
   const task = row.task !== null && verb !== null;
-  const review = row.task === "review-request" && verb !== null;
+  const review = row.task === "review" && verb !== null;
   const menu = useMemo(() => (row.task === null || verb === null ? null : review ? reviewMenu(routing.review) : taskMenu(row.task, verb, routing.tasks)), [row.task, verb, review, routing]);
   const reviewThread = review && routing.review.state !== "none";
   const approve = row.action?.kind === "approve-workflow" ? row.action.url : null;

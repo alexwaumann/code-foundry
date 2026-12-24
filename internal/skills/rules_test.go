@@ -55,12 +55,12 @@ var rules = []rule{
 	{file: entryFile, description: true,
 		says: []string{"version", "model", "effort", "usage", "cost", "worktree", "file", "diff", "html", "chart", "theme", "preference", "remember", `\bprs?\b`}},
 	{file: entryFile, says: []string{
-		`never .{0,30}skill or command names`, "memory add", `thread usage`, `view\.open\.file`, `view\.open\.diff`, `view\.open\.pr`,
+		`never .{0,30}skill or command names`, "memory add", `thread usage`, `view\.open\.file`, `view\.open\.diff`, `pr\.open`,
 		`pr\.create`, `project\.github\.publish`, "--focus", `\.html`, `threads\.default_worktree`, "/model"}},
 	{file: helpFile, says: []string{
 		// A "show me" is a tab beside the thread (it was "your own side panel"),
 		// with no presence check and no notification.
-		`a tab beside you`, "--focus", `view\.open\.file`, `view\.open\.diff`, `view\.open\.pr`, `do not ui\.notify`, `ui\.presence`,
+		`a tab beside you`, "--focus", `view\.open\.file`, `view\.open\.diff`, `pr\.open`, `do not ui\.notify`, `ui\.presence`,
 		`daemon\.capabilities --group panel`, "no window shows",
 		// Settings by the names the user sees, and nothing run before they say yes.
 		"settings page label", "user says yes"}},

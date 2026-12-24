@@ -63,7 +63,7 @@ func (s *shelf) set(f func(*shelf)) {
 	f(s)
 }
 
-func (s *stock) read(ctx context.Context, a pageapi.PRBranchArgs) (value, error) {
+func (s *stock) read(ctx context.Context, a onBranchArgs) (value, error) {
 	shelf := s.shelves[a.Branch]
 	shelf.mu.Lock()
 	shelf.reads++
@@ -110,7 +110,7 @@ func after(d time.Duration) <-chan struct{} {
 	return over
 }
 
-func (s *stock) changes(a pageapi.PRBranchArgs) []plugin.Change {
+func (s *stock) changes(a onBranchArgs) []plugin.Change {
 	shelf := s.shelves[a.Branch]
 	concerns := func(things string) bool {
 		s.deaf.Lock()
@@ -147,8 +147,8 @@ func stocked(t *testing.T, shelves map[string]*shelf) *stock {
 	e := testOps(t, func(b *bus.Bus) []plugin.Provider {
 		s.bus = b
 		return []plugin.Provider{
-			plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{read: s.read, changes: s.changes}),
-			plugin.Watched(elsewhere, fake[pageapi.PRBranchArgs]{read: s.read, changes: s.changes}),
+			plugin.Watched(onBranch, fake[onBranchArgs]{read: s.read, changes: s.changes}),
+			plugin.Watched(elsewhere, fake[onBranchArgs]{read: s.read, changes: s.changes}),
 		}
 	})
 	e.opts.Operations = append(e.opts.Operations, stocking.Operation, shelving.Operation)
@@ -174,7 +174,7 @@ func (s *stock) commit(things string, events ...bus.Event) {
 
 var (
 	// elsewhere is the shelves through another read, which no action of the stock changes.
-	elsewhere = pageapi.NewWatch[pageapi.PRBranchArgs, value]("test.elsewhere", pageapi.AnyPage)
+	elsewhere = pageapi.NewWatch[onBranchArgs, value]("test.elsewhere", pageapi.AnyPage)
 	// stocking is an action that changes the shelves as test.branch shows them.
 	stocking = pageapi.NewAction[pageapi.None, pageapi.None]("test.stock", pageapi.AnyPage, onBranch.Name)
 	// shelving is an action that changes no read.
@@ -586,9 +586,9 @@ func TestNobodyPilesUpUnderAFlood(t *testing.T) {
 	var b *bus.Bus
 	e := testOps(t, func(on *bus.Bus) []plugin.Provider {
 		b = on
-		return []plugin.Provider{plugin.Watched(onBranch, fake[pageapi.PRBranchArgs]{
-			read: func(context.Context, pageapi.PRBranchArgs) (value, error) { return value{}, nil },
-			changes: func(pageapi.PRBranchArgs) []plugin.Change {
+		return []plugin.Provider{plugin.Watched(onBranch, fake[onBranchArgs]{
+			read: func(context.Context, onBranchArgs) (value, error) { return value{}, nil },
+			changes: func(onBranchArgs) []plugin.Change {
 				return []plugin.Change{plugin.On(b, func(drop) bool {
 					if flood.Load() { // the next one is there before anybody can hear again
 						bus.Publish(b, drop{})

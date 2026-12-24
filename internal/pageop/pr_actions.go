@@ -13,16 +13,13 @@ import (
 
 func init() {
 	for _, p := range []plugin.Provider{
-		plugin.ByCommand(pageapi.PRRefresh, normalizeTarget, nil),
-		plugin.ByCommand(pageapi.PRReady, normalizeTarget, nil),
-		plugin.ByCommand(pageapi.PRDraft, normalizeTarget, nil),
-		plugin.ByCommand(pageapi.PRClose, normalizeTarget, nil),
-		plugin.ByCommand(pageapi.PRReopen, normalizeTarget, nil),
+		plugin.ByCommand(pageapi.PRDraft, func(a *pageapi.PRDraftArgs) error { return normalizeTarget(&a.PullRequestTarget) }, nil),
+		plugin.ByCommand(pageapi.PRClose, func(a *pageapi.PRCloseArgs) error { return normalizeTarget(&a.PullRequestTarget) }, nil),
 		plugin.ByCommand(pageapi.PRRevert, normalizeTarget, nil),
 		plugin.ByCommand(pageapi.PRMerge, prMerge, nil),
 		plugin.ByCommand(pageapi.PRAutoMerge, prAutoMerge, nil),
 		plugin.ByCommand(pageapi.PRReview, prReview, nil),
-		plugin.ByCommand(pageapi.PRReviewRequest, prReviewRequest, nil),
+		plugin.ByCommand(pageapi.PRRequestReview, prRequestReview, nil),
 		plugin.ByCommand(pageapi.PRComment, prComment, nil),
 		plugin.ByCommand(pageapi.PRCheckbox, prCheckbox, nil),
 	} {
@@ -33,7 +30,7 @@ func init() {
 // prMerge: a page merges, and reviews, the commit that it has shown.
 func prMerge(a *pageapi.PRMergeArgs) error {
 	if !gh.IsCommitSHA(a.HeadSHA) {
-		return errors.New("pr.merge needs the full headSha shown in the review")
+		return errors.New("pr.merge needs the full head shown in the review")
 	}
 	return normalizeTarget(&a.PullRequestTarget)
 }
@@ -41,16 +38,16 @@ func prMerge(a *pageapi.PRMergeArgs) error {
 func prAutoMerge(a *pageapi.PRAutoMergeArgs) error {
 	switch off, given := a.On != nil && !*a.On, a.Method != "" || a.HeadSHA != ""; {
 	case off && given:
-		return errors.New("omit method and headSha when turning off auto-merge")
+		return errors.New("omit method and head when turning off auto-merge")
 	case !off && (a.Method == "" || !gh.IsCommitSHA(a.HeadSHA)):
-		return errors.New("pr.auto-merge needs a method and the full headSha shown in the review")
+		return errors.New("pr.auto-merge needs a method and the full head shown in the review")
 	}
 	return normalizeTarget(&a.PullRequestTarget)
 }
 
 func prReview(a *pageapi.PRReviewArgs) error {
 	if !gh.IsCommitSHA(a.HeadSHA) {
-		return errors.New("pr.review needs the full headSha shown in the review")
+		return errors.New("pr.review needs the full head shown in the review")
 	}
 	if a.Verdict != "approve" || strings.TrimSpace(a.Body) != "" {
 		body, err := gh.NormalizeComment(a.Body)
@@ -62,7 +59,7 @@ func prReview(a *pageapi.PRReviewArgs) error {
 	return normalizeTarget(&a.PullRequestTarget)
 }
 
-func prReviewRequest(a *pageapi.PRReviewRequestArgs) error {
+func prRequestReview(a *pageapi.PRRequestReviewArgs) error {
 	return normalizeTarget(&a.PullRequestTarget)
 }
 

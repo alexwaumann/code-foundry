@@ -86,6 +86,24 @@ func (h *Gh) PullRequestDetail(ctx context.Context, slug string, number int) (d 
 	return fullPullRequestToProto(slug, &full), h.summary(full.Now), nil
 }
 
+// freshPollFloor is how long a poll stays fresh enough for pr.list --fresh: a page that asks in
+// a loop polls GitHub at most once in that time, as the read costs no gesture.
+const freshPollFloor = 10 * time.Second
+
+// PollLists polls GitHub now and waits for the answer: what pr.list --fresh asks for. A poll
+// that ended moments ago is fresh enough.
+func (h *Gh) PollLists(ctx context.Context) error {
+	if at := h.store.Snapshot().Poll.FetchedAt; !at.IsZero() && time.Since(at) < freshPollFloor {
+		return nil
+	}
+	// Refresh waits for the poll when it is given a repository, which it only checks: every
+	// poll is of all of them.
+	if err := h.store.Refresh(ctx, "code-foundry/poll"); err != nil {
+		return ghError(err)
+	}
+	return nil
+}
+
 // summary is p as the lists have it, named as the local repository is.
 func (h *Gh) summary(p gh.PullRequest) *v1.PullRequest {
 	return searchPullRequestsToProto(localRepos(h.store.Snapshot(), []gh.PullRequest{p}), nil)[0]

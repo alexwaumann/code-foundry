@@ -31,23 +31,24 @@ func (o onePullRequest) PullRequestDetail(context.Context, string, int) (*v1.Pul
 	return o.detail, o.now, nil
 }
 
-// detailAndSummary are pr.detail and pr.get of it.
+// detailAndSummary are pr.get of it, and its pullRequest alone as a page that selects only that
+// reads it.
 func detailAndSummary(t *testing.T, o onePullRequest) (pageapi.PullRequestDetail, pageapi.PullRequest) {
 	t.Helper()
 	d := deps()
 	d.PullRequests = o
 	m := manager(t, d)
 	const target = `{"repo":"o/r","number":7}`
-	res := m.ReadArtifactResource(t.Context(), "pr.detail", target)
+	res := m.ReadArtifactResource(t.Context(), "pr.get", target)
 	// Not with every field: a person has what GitHub told of them, and of a pull request's author
 	// that is the login. That none of the message's is missing is TestEveryFieldIsPublic's.
-	if err := plugintest.CheckResult(pageapi.PRDetail.Operation, res.Data, false); err != nil || res.Err != nil {
+	if err := plugintest.CheckResult(pageapi.PRGet.Operation, res.Data, false); err != nil || res.Err != nil {
 		t.Errorf("%v %v", err, res.Err)
 	}
-	return value[pageapi.PullRequestDetail](t, res), value[pageapi.PullRequest](t, m.ReadArtifactResource(t.Context(), "pr.get", target))
+	return value[pageapi.PullRequestDetail](t, res), value[pageapi.PullRequestDetail](t, m.ReadArtifactResource(t.Context(), "pr.get", target, "pullRequest")).PullRequest
 }
 
-// pullRequest is pr.get's value, also after a push. What was read of the commit before it then
+// pullRequest is what pr.get's row part reads, also after a push. What was read of the commit before it then
 // stays under that commit's name.
 func TestPullRequestDetail(t *testing.T) {
 	was, is := strings.Repeat("a", 40), strings.Repeat("b", 40)
@@ -86,8 +87,8 @@ func TestPullRequestDetail(t *testing.T) {
 	}
 }
 
-// A pull request without checks that changed a moment ago may still get them, which its detail
-// and pr.checks say alike; the commit before a push gets no more.
+// A pull request without checks that changed a moment ago may still get them, which pr.get says
+// whichever part is read; the commit before a push gets no more.
 func TestPullRequestDetailChecksMayAppear(t *testing.T) {
 	changed := time.Now().Add(-10 * time.Second).UTC()
 	stored := &v1.PullRequestDetail{PullRequest: &v1.PullRequest{RepoSlug: "o/r", Number: 7, HeadSha: strings.Repeat("a", 40),

@@ -33,16 +33,16 @@ const pr = (number: number) => ({ repo: "o/r", number });
 
 it("reads after a dwell that nothing ended: the page, its way out of view, or the page's own limit", async () => {
   const p = page();
-  const left = p.ask("pr.detail", pr(1));
+  const left = p.ask("pr.get", pr(1));
   p.ask("git.worktrees", { projectId: "p" });
   p.end(left);
   await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS - 1);
   expect(p.read).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(p.read.mock.calls).toEqual([["git.worktrees", '{"projectId":"p"}']]);
-  p.ask("pr.detail", pr(2));
+  p.ask("pr.get", pr(2));
   p.prefetches.stop();
-  await p.rest("pr.detail", pr(3), false);
+  await p.rest("pr.get", pr(3), false);
   expect(p.read).toHaveBeenCalledOnce();
   expect(p.refused()).toEqual([]);
 });
@@ -56,23 +56,23 @@ it("tells the page's author what cannot be prefetched, and asks for none of it",
 
 it("counts each operation for itself, and all that run together", async () => {
   const p = page();
-  for (let n = 0; n < 30; n++) await p.rest("pr.detail", pr(n));
+  for (let n = 0; n < 30; n++) await p.rest("pr.get", pr(n));
   expect(p.read).toHaveBeenCalledTimes(PREFETCH_MAX_PER_WINDOW);
   p.read.mockImplementation(() => new Promise(() => {}));
   await p.rest("pr.diff", { ...pr(1), headSha: "a" });
   await p.rest("git.worktrees");
   expect(p.read).toHaveBeenCalledTimes(PREFETCH_MAX_PER_WINDOW + PREFETCH_MAX_CONCURRENT);
-  await p.rest("pr.viewer");
+  await p.rest("pr.list");
   expect(p.read).toHaveBeenCalledTimes(PREFETCH_MAX_PER_WINDOW + PREFETCH_MAX_CONCURRENT);
 });
 
 it("does not ask again for what the daemon keeps", async () => {
   const p = page();
-  await p.rest("pr.detail", pr(1));
-  await p.rest("pr.detail", pr(1));
+  await p.rest("pr.get", pr(1));
+  await p.rest("pr.get", pr(1));
   expect(p.read).toHaveBeenCalledOnce();
   await vi.advanceTimersByTimeAsync(PREFETCH_KEPT_MS);
-  await p.rest("pr.detail", pr(1));
+  await p.rest("pr.get", pr(1));
   expect(p.read).toHaveBeenCalledTimes(2);
 });
 
@@ -82,7 +82,7 @@ it("a failure stops its operation for a while, but not one that is only about it
   for (const commit of ["a", "b", "c", "d"]) await p.rest("git.commit", { commit });
   expect(p.read.mock.calls.map(([, args]) => args)).toEqual(['{"commit":"a"}', '{"commit":"b"}', '{"commit":"c"}']);
   expect(p.refused()).toEqual(["no such commit"]);
-  await p.rest("pr.detail", pr(1));
+  await p.rest("pr.get", pr(1));
   expect(p.read).toHaveBeenCalledTimes(4);
   await vi.advanceTimersByTimeAsync(PREFETCH_BACKOFF_MS);
   await p.rest("git.commit", { commit: "d" });
@@ -93,10 +93,10 @@ it("takes the end of its page for no failure: the click that closed it was quick
   const p = page();
   let fail!: (err: Error) => void;
   p.read.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
-  await p.rest("pr.detail", pr(1));
+  await p.rest("pr.get", pr(1));
   p.prefetches.stop();
   fail(failure("failed"));
-  await p.rest("pr.detail", pr(2));
+  await p.rest("pr.get", pr(2));
   expect(p.read).toHaveBeenCalledTimes(2);
   expect(p.refused()).toEqual([]);
 });

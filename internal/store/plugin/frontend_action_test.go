@@ -11,7 +11,6 @@ import (
 	"testing"
 	"time"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -62,13 +61,13 @@ func testFrontendPRActions(t *testing.T, backend bool) {
 		{"pr.checkbox", target + `,"index":-1,"text":"a","checked":true}`},
 		{"pr.checkbox", target + `,"index":1,"text":"a","checked":"true"}`},
 		{"pr.merge", target + `,"method":"squash"}`},
-		{"pr.merge", target + `,"method":"rebase","headSha":"short"}`},
-		{"pr.review", target + `,"verdict":"approve","headSha":"short"}`},
-		{"pr.review", target + `,"verdict":"approve","headSha":""}`},
+		{"pr.merge", target + `,"method":"rebase","head":"short"}`},
+		{"pr.review", target + `,"verdict":"approve","head":"short"}`},
+		{"pr.review", target + `,"verdict":"approve","head":""}`},
 		{"pr.auto-merge", target + `,"method":"squash","on":false}`},
 		{"pr.auto-merge", target + `,"on":true}`},
-		{"pr.review", target + `,"verdict":"request-changes","headSha":"` + strings.Repeat("a", 40) + `"}`},
-		{"pr.review.request", target + `,"kind":"bot","login":"ada"}`},
+		{"pr.review", target + `,"verdict":"request-changes","head":"` + strings.Repeat("a", 40) + `"}`},
+		{"pr.request-review", target + `,"kind":"bot","login":"ada"}`},
 		{"pr.comment", target + `,"body":"  "}`},
 	} {
 		call(req, false, tc.command, tc.args, bad)
@@ -80,14 +79,13 @@ func testFrontendPRActions(t *testing.T, backend bool) {
 		{"pr.checkbox", target + `,"index":0,"text":"task","checked":true}`},
 		{"pr.checkbox", target + `,"index":1,"text":"","checked":false}`},
 		{"pr.checkbox", target + `,"index":2,"checked":false}`}, // an empty task: the text left out
-		{"pr.review.request", target + `,"login":"ada","requested":false}`},
-		{"pr.review", target + `,"verdict":"comment","body":"please check","headSha":"` + strings.Repeat("a", 40) + `"}`},
+		{"pr.request-review", target + `,"login":"ada","requested":false}`},
+		{"pr.review", target + `,"verdict":"comment","body":"please check","head":"` + strings.Repeat("a", 40) + `"}`},
 		{"pr.comment", target + `,"body":"@local-file"}`},
 		{"pr.auto-merge", target + `,"on":false}`},
-		{"pr.ready", target + "}"},
+		{"pr.draft", target + `,"draft":false}`},
 		{"pr.draft", target + "}"},
-		{"pr.reopen", target + "}"},
-		{"pr.refresh", target + "}"},
+		{"pr.close", target + `,"closed":false}`},
 	} {
 		r := call(req, false, tc.command, tc.args, nil)
 		want := ""
@@ -99,7 +97,7 @@ func testFrontendPRActions(t *testing.T, backend bool) {
 		}
 	}
 	got := gh.Requests()
-	if len(got) != 11 {
+	if len(got) != 10 {
 		t.Fatal(got)
 	}
 	if box := got[0].(command.SetPullRequestCheckboxParams); box.Index != 0 || !box.Checked || box.Text != "task" || box.RepoSlug != "org/repo" || box.Number != 7 {
@@ -108,7 +106,7 @@ func testFrontendPRActions(t *testing.T, backend bool) {
 	if box := got[2].(command.SetPullRequestCheckboxParams); box.Index != 2 || box.Text != "" {
 		t.Fatal(box)
 	}
-	if got[3].(command.SetReviewRequestParams).Requested || got[4].(command.SubmitPullRequestReviewParams).Body != "please check" || got[4].(command.SubmitPullRequestReviewParams).ExpectedHeadSHA != strings.Repeat("a", 40) || got[5].(commandtest.AddPullRequestComment).Body != "@local-file" || !got[10].(*v1.GetPullRequestDetailRequest).Refresh {
+	if got[3].(command.SetReviewRequestParams).Requested || got[4].(command.SubmitPullRequestReviewParams).Body != "please check" || got[4].(command.SubmitPullRequestReviewParams).ExpectedHeadSHA != strings.Repeat("a", 40) || got[5].(commandtest.AddPullRequestComment).Body != "@local-file" {
 		t.Fatal(got)
 	}
 }
@@ -118,7 +116,7 @@ func TestPageReviewBodyBudget(t *testing.T) {
 	req, _, _, call := e.frontendCalls()
 	req.Interactive = true
 	const target = `{"repo":"o/r","number":7,`
-	review := target + `"headSha":"` + strings.Repeat("a", 40) + `",`
+	review := target + `"head":"` + strings.Repeat("a", 40) + `",`
 	emoji := strings.Repeat("🧪", 65536)
 	escaped := strings.Repeat("<", 65536)
 	body, err := json.Marshal(escaped)
@@ -149,7 +147,7 @@ func TestFrontendConfirmation(t *testing.T) {
 	denied := plugin.ErrFailedPrecondition
 	const target = `{"repo":"owner/repo","number":7}`
 	const other = `{"repo":"owner/repo","number":8}`
-	const merge = `{"repo":"owner/repo","number":7,"headSha":"abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd","method":"squash","deleteBranch":true}`
+	const merge = `{"repo":"owner/repo","number":7,"head":"abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd","method":"squash","deleteBranch":true}`
 	ask := call(board, false, "pr.merge", merge, nil)
 	q := ask.Confirmation
 	if !ask.Asked || q == nil || q.ID == "" || q.Caller != "demo" || q.Tone != "success" || !strings.Contains(q.Message, "#7") {
@@ -216,7 +214,7 @@ func TestPageLifecycleResults(t *testing.T) {
 	req.Interactive = true
 	gh.Merge = &command.MergePullRequestResult{Message: "Accepted, still open", SHA: "private"}
 	const target = `{"repo":"owner/repo","number":7}`
-	const merge = `{"repo":"owner/repo","number":7,"method":"merge","headSha":"abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd"}`
+	const merge = `{"repo":"owner/repo","number":7,"method":"merge","head":"abcdabcdabcdabcdabcdabcdabcdabcdabcdabcd"}`
 	for _, tc := range []struct{ name, args, want string }{
 		{"pr.merge", merge, `{"merged":false,"branchDeleted":false}`},
 		{"pr.revert", target, `{"number":99}`},

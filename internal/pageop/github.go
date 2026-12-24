@@ -45,7 +45,7 @@ func normalizeRevision(r *pageapi.PullRequestRevision) error {
 	return nil
 }
 
-// pullRequest is pr.detail's value: the GitHub store's copy, without asking GitHub if it has
+// pullRequest is pr.get's value: the GitHub store's copy, without asking GitHub if it has
 // one.
 func (d Deps) pullRequest(ctx context.Context, t pageapi.PullRequestTarget) (*v1.GetPullRequestDetailResponse, error) {
 	return answer(d.Gh.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{RepoSlug: t.Repo, Number: t.Number})))

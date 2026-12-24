@@ -214,7 +214,7 @@ func loadThreads(ctx context.Context, db *sql.DB) ([]Thread, error) {
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("thread: load: %w", err)
 	}
-	links, err := loadLinks(ctx, db)
+	links, off, err := loadLinks(ctx, db)
 	if err != nil {
 		return nil, err
 	}
@@ -236,7 +236,7 @@ func loadThreads(ctx context.Context, db *sql.DB) ([]Thread, error) {
 	}
 	for i := range out {
 		id := out[i].ID
-		out[i].LinkedPullRequests = links[id]
+		out[i].LinkedPullRequests, out[i].PullRequestsOff = links[id], off[id]
 		out[i].Usage = usage[id]
 		out[i].Transcripts = transcripts[id]
 		out[i].AgentRuns = runs[id]
@@ -332,18 +332,19 @@ func deleteLinks(ctx context.Context, db *sql.DB, threadID string, urls []string
 // loadLinks returns every thread's linked pull requests in first-seen (insertion)
 // order, one per URL ignoring case (SamePullRequestURL): rows saved before links were
 // compared that way may hold the same pull request twice in two cases, and the first
-// row is the link. The later row stays on disk, unread.
-func loadLinks(ctx context.Context, db *sql.DB) (map[string][]LinkedPullRequest, error) {
+// row is the link. The later row stays on disk, unread. off are the URLs of the rows
+// that say a pull request was taken off by hand (LinkOff).
+func loadLinks(ctx context.Context, db *sql.DB) (links map[string][]LinkedPullRequest, off map[string][]string, err error) {
 	rows, err := db.QueryContext(ctx, `SELECT p.thread_id, p.slug, p.number, p.url, p.linked_at, p.source, p.via_thread_id, p.head,
 			r.thread_id IS NOT NULL, coalesce(r.head_sha, ''), coalesce(r.reviewed_at, 0)
 		FROM thread_pull_requests p
 		LEFT JOIN thread_pull_request_reviews r ON r.thread_id = p.thread_id AND r.url = p.url
 		ORDER BY p.thread_id, p.rowid`)
 	if err != nil {
-		return nil, fmt.Errorf("thread: load links: %w", err)
+		return nil, nil, fmt.Errorf("thread: load links: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
-	out := map[string][]LinkedPullRequest{}
+	out, off := map[string][]LinkedPullRequest{}, map[string][]string{}
 	for rows.Next() {
 		var id string
 		var l LinkedPullRequest
@@ -352,9 +353,13 @@ func loadLinks(ctx context.Context, db *sql.DB) (map[string][]LinkedPullRequest,
 		var review bool
 		var reviewedAt int64
 		if err := rows.Scan(&id, &l.Slug, &l.Number, &l.URL, &at, &source, &l.ViaThreadID, &l.Head, &review, &l.ReviewHeadSHA, &reviewedAt); err != nil {
-			return nil, fmt.Errorf("thread: load links: %w", err)
+			return nil, nil, fmt.Errorf("thread: load links: %w", err)
 		}
 		l.LinkedAt, l.Source = fromMillis(at), LinkSource(source)
+		if l.Source == LinkOff {
+			off[id] = append(off[id], l.URL)
+			continue
+		}
 		if review && l.Source != LinkChild {
 			l.Role, l.ReviewedAt = LinkReview, fromMillis(reviewedAt)
 		} else {
@@ -366,9 +371,9 @@ func loadLinks(ctx context.Context, db *sql.DB) (map[string][]LinkedPullRequest,
 		out[id] = append(out[id], l)
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("thread: load links: %w", err)
+		return nil, nil, fmt.Errorf("thread: load links: %w", err)
 	}
-	return out, nil
+	return out, off, nil
 }
 
 // labelsJSON is the labels column: a JSON array, "[]" for none.

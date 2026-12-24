@@ -23,14 +23,19 @@ export interface Answer {
 }
 
 function task(value: string): value is TaskKind {
-  return value === "checks" || value === "review" || value === "conversations" || value === "conflicts" || value === "behind" || value === "review-request";
+  return value === "checks" || value === "changes" || value === "conversations" || value === "conflicts" || value === "behind" || value === "review";
 }
+
+/** pr.task's kinds that start a thread of their own, and the dialog that asks for each. */
+const ownThread: Readonly<Record<string, "ask" | "explain" | "fix">> = { ask: "ask", explain: "explain", findings: "fix" };
 
 function threadIntent({ caller, thread }: PageQuestion): ThreadIntent {
   if (thread?.repo && thread.number > 0) {
     const { operation } = thread, pr = { slug: thread.repo, number: thread.number };
     if (operation === "task" && task(thread.task)) return { pr, caller, operation, kind: thread.task };
-    if (operation === "link" || operation === "ask" || operation === "explain" || operation === "fix") return { pr, caller, operation };
+    const own = operation === "task" ? ownThread[thread.task] : undefined;
+    if (own) return { pr, caller, operation: own };
+    if (operation === "link") return { pr, caller, operation };
   }
   throw new Error("Invalid thread action");
 }

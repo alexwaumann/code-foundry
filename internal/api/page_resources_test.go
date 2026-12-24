@@ -59,7 +59,7 @@ func TestArtifactResourceDelivery(t *testing.T) {
 	srv := httptest.NewServer(h.Route().Handler)
 	defer srv.Close()
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
-	q := &v1.ArtifactResourceQuery{Path: path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Resource: "pr.viewer", ArgsJson: "{}"}
+	q := &v1.ArtifactResourceQuery{Path: path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Resource: "pr.list", ArgsJson: "{}"}
 	// retrust stops trusting the page and trusts it again: what ran is over, and the page
 	// loads as another document.
 	retrust := func() {
@@ -98,7 +98,7 @@ func TestArtifactResourceDelivery(t *testing.T) {
 	}
 	<-provider.reading
 	q.Prefetch = true
-	if res, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: q})); err != nil || res.Msg.DataJson != "" || !slices.Equal(provider.ahead, []string{"pr.viewer{}"}) {
+	if res, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: q})); err != nil || res.Msg.DataJson != "" || !slices.Equal(provider.ahead, []string{"pr.list{}"}) {
 		t.Fatalf("prefetched %v: %v %v", provider.ahead, res, err)
 	}
 	q.Prefetch = false
@@ -116,7 +116,7 @@ func TestFramedPageResources(t *testing.T) {
 	defer srv.Close()
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
 	query := func(view string) *v1.ArtifactResourceQuery {
-		return &v1.ArtifactResourceQuery{Path: path, Resource: "pr.viewer", ArgsJson: "{}", ViewId: view}
+		return &v1.ArtifactResourceQuery{Path: path, Resource: "pr.list", ArgsJson: "{}", ViewId: view}
 	}
 	read := func() error {
 		_, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: query("")}))

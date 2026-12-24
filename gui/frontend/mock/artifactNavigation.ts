@@ -39,11 +39,8 @@ function showDiff(world: World, a: Args): Destination {
 export const navigations: Readonly<Record<string, (world: World, args: Args) => Destination>> = {
   "file.open": openFile,
   "diff.show": showDiff,
-  "pr.show": (world, a) => openTab(world, "pullrequest", "#" + String(a.number), target(a)),
+  "pr.open": (world, a) => openTab(world, "pullrequest", "#" + String(a.number), target(a)),
   "pr.diff.show": (world, a) => openTab(world, "prdiff", "Diff #" + String(a.number), { ...target(a), ...(a.path ? { path: String(a.path), seq: String(Date.now()) } : {}) }),
-  "pr.thread.link": toThread("link"),
-  "pr.thread.ask": toThread("ask"),
-  "pr.thread.explain": toThread("explain"),
-  "pr.thread.fix": toThread("fix"),
-  "pr.thread.task": toThread("task"),
+  "thread.pr.link": toThread("link"),
+  "pr.task": toThread("task"),
 };

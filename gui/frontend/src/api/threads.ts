@@ -428,7 +428,7 @@ export interface LinkedPullRequestView {
   linkedAt: number | null;
   /**
    * "review" when the thread was handed the pull request to review (pr.task
-   * review-request); a parent's copy of a child's link never is.
+   * review); a parent's copy of a child's link never is.
    */
   role: LinkedPullRequestRoleView;
   /** For a review: the head commit at the latest hand-off ("" when not known); "" otherwise. */

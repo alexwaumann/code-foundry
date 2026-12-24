@@ -53,21 +53,21 @@ func TestArtifactActions(t *testing.T) {
 		{"terminal.new", "{}", map[string]string{"focus": "true"}},
 		{"terminal.new", `{"run":"make","focus":false}`, map[string]string{"run": "make", "focus": "false"}},
 		{"terminal.new", `{"thread":"s-abc","cwd":"/w/lib"}`, map[string]string{"thread": "s-abc", "cwd": "/w/lib", "focus": "true"}},
-		{"pr.refresh", target + "}", pr(nil)},
-		{"pr.review", target + `,"headSha":"` + sha + `","verdict":"approve"}`, pr(map[string]string{"head-sha": sha, "verdict": "approve"})},
-		{"pr.review", target + `,"headSha":"` + sha + `","verdict":"comment","body":" <why> "}`, pr(map[string]string{"head-sha": sha, "verdict": "comment", "body": "<why>"})},
+		{"pr.review", target + `,"head":"` + sha + `","verdict":"approve"}`, pr(map[string]string{"head": sha, "verdict": "approve"})},
+		{"pr.review", target + `,"head":"` + sha + `","verdict":"comment","body":" <why> "}`, pr(map[string]string{"head": sha, "verdict": "comment", "body": "<why>"})},
 		{"pr.comment", target + `,"body":"A comment"}`, pr(map[string]string{"body": "A comment"})},
-		{"pr.review.request", target + `,"kind":"user","login":"ada","requested":true}`, pr(map[string]string{"kind": "user", "login": "ada", "requested": "true"})},
+		{"pr.request-review", target + `,"kind":"user","login":"ada","requested":true}`, pr(map[string]string{"kind": "user", "login": "ada", "requested": "true"})},
 		// Left out is not false: the command asks for the review.
-		{"pr.review.request", target + `,"login":"ada","kind":""}`, pr(map[string]string{"login": "ada"})},
-		{"pr.review.request", target + `,"login":"ada","requested":false}`, pr(map[string]string{"login": "ada", "requested": "false"})},
-		{"pr.close", target + "}", pr(nil)}, {"pr.reopen", target + "}", pr(nil)},
-		{"pr.draft", target + "}", pr(nil)}, {"pr.ready", target + "}", pr(nil)},
+		{"pr.request-review", target + `,"login":"ada","kind":""}`, pr(map[string]string{"login": "ada"})},
+		{"pr.request-review", target + `,"login":"ada","requested":false}`, pr(map[string]string{"login": "ada", "requested": "false"})},
+		// Left out closes, and marks as a draft; false reopens, and marks as ready.
+		{"pr.close", target + "}", pr(nil)}, {"pr.close", target + `,"closed":false}`, pr(map[string]string{"closed": "false"})},
+		{"pr.draft", target + "}", pr(nil)}, {"pr.draft", target + `,"draft":false}`, pr(map[string]string{"draft": "false"})},
 		{"pr.revert", target + "}", pr(nil)},
 		{"pr.checkbox", target + `,"index":0,"text":"","checked":false}`, pr(map[string]string{"index": "0", "checked": "false"})},
-		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":false}`, pr(map[string]string{"head-sha": sha, "method": "merge"})},
-		{"pr.merge", target + `,"headSha":"` + sha + `","method":"merge","deleteBranch":true}`, pr(map[string]string{"head-sha": sha, "method": "merge", "delete-branch": "true"})},
-		{"pr.auto-merge", target + `,"headSha":"` + sha + `","method":"squash"}`, pr(map[string]string{"head-sha": sha, "method": "squash"})},
+		{"pr.merge", target + `,"head":"` + sha + `","method":"merge","deleteBranch":false}`, pr(map[string]string{"head": sha, "method": "merge"})},
+		{"pr.merge", target + `,"head":"` + sha + `","method":"merge","deleteBranch":true}`, pr(map[string]string{"head": sha, "method": "merge", "delete-branch": "true"})},
+		{"pr.auto-merge", target + `,"head":"` + sha + `","method":"squash"}`, pr(map[string]string{"head": sha, "method": "squash"})},
 		{"pr.auto-merge", target + `,"on":false}`, pr(map[string]string{"on": "false"})},
 		// Left out keeps the text, and empty takes it away.
 		{"artifact.edit", `{"artifact":"a-1","title":"The plan","icon":""}`, map[string]string{"artifact": "a-1", "title": "The plan", "icon": ""}},
@@ -104,7 +104,7 @@ func TestArtifactActions(t *testing.T) {
 	}
 	reg.name = ""
 	for _, tc := range []struct{ name, raw string }{
-		{"pr.viewer", "{}"}, {"pr.thread.ask", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
+		{"pr.list", "{}"}, {"pr.task", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
 		{"plugin.enable", `{"name":"demo"}`}, {"surface.open", `{"surface":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
 		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"ids":"s-a,s-b"}`},

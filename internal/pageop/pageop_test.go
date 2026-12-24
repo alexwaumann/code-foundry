@@ -64,8 +64,8 @@ func TestAnotherMessageIsFound(t *testing.T) {
 		message proto.Message
 		want    string
 	}{
-		{pageapi.PRBranch.Operation, &v1.GetViewerResponse{}, "pr.branch"},
-		{pageapi.PRViewer.Operation, &v1.GetBranchPullRequestsResponse{}, "pr.viewer"},
+		{pageapi.PRList.Operation, &v1.GetViewerResponse{}, "pr.list"},
+		{pageapi.PRGet.Operation, &v1.GetBranchPullRequestsResponse{}, "pr.get"},
 	} {
 		if err := plugintest.CheckMessage(tc.op, tc.message); err == nil || !strings.HasPrefix(err.Error(), tc.want) {
 			t.Errorf("%s as a %T: %v", tc.op.Name, tc.message, err)
@@ -73,8 +73,8 @@ func TestAnotherMessageIsFound(t *testing.T) {
 	}
 	all := providers(t, deps())
 	for i, p := range all {
-		if p.Operation() == pageapi.PRBranch.Operation {
-			all[i] = plugin.WatchedMessage(pageapi.PRBranch, wrongMessage{})
+		if p.Operation() == pageapi.PRList.Operation {
+			all[i] = plugin.WatchedMessage(pageapi.PRList, wrongMessage{})
 		}
 	}
 	if err := plugintest.CheckProviders(all); err == nil {
@@ -84,9 +84,9 @@ func TestAnotherMessageIsFound(t *testing.T) {
 
 type wrongMessage struct{}
 
-func (wrongMessage) Normalize(*pageapi.PRBranchArgs) error        { return nil }
-func (wrongMessage) Changes(pageapi.PRBranchArgs) []plugin.Change { return nil }
-func (wrongMessage) Read(context.Context, pageapi.PRBranchArgs) (*v1.GetViewerResponse, error) {
+func (wrongMessage) Normalize(*pageapi.PRListArgs) error        { return nil }
+func (wrongMessage) Changes(pageapi.PRListArgs) []plugin.Change { return nil }
+func (wrongMessage) Read(context.Context, pageapi.PRListArgs) (*v1.GetViewerResponse, error) {
 	return nil, nil
 }
 

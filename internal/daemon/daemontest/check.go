@@ -140,7 +140,7 @@ func Run(t *testing.T, github func(*gh.Options), actions []Action) {
 	d := Start(t, github)
 	w := &world{Daemon: d, t: t, page: openPage(t, d), ids: map[string]string{"Root": d.Root}, opened: map[string]string{}}
 	// What the daemon finds out on its own soon after it starts.
-	first := `pr.viewer has not authenticated`
+	first := `pr.list has not authenticated`
 	if github != nil {
 		first = `notification.list {"closed":50} has review-requested`
 	}

@@ -157,8 +157,8 @@ type SubmitPullRequestReviewResult struct {
 }
 
 // GhBackend is what the pull request detail panel's commands need of internal/api's Gh
-// (pr.revert, pr.merge, pr.review.request, pr.refresh, pr.review, pr.comment, pr.ready,
-// pr.draft, pr.auto-merge, pr.checkbox, pr.close, pr.reopen). Reads the panel shows
+// (pr.revert, pr.merge, pr.request-review, pr.review, pr.comment, pr.draft, pr.auto-merge,
+// pr.checkbox, pr.close). Reads the panel shows
 // (GetPullRequestDetail without refresh, ListReviewerCandidates) stay RPCs.
 type GhBackend interface {
 	GetPullRequestDetail(context.Context, *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error)
@@ -174,10 +174,9 @@ type GhBackend interface {
 }
 
 // RegisterPullRequest registers pr.revert, pr.merge (commands_pr_merge.go),
-// pr.review.request, pr.refresh, pr.review and pr.comment (commands_pr_review.go), and
-// pr.ready, pr.draft, pr.auto-merge and pr.checkbox (commands_pr_state.go), and pr.close and pr.reopen
-// (commands_pr_close.go): the pull request detail
-// panel's actions. b nil registers them failing with Unimplemented. They have no When: the pull request is named by its args
+// pr.request-review, pr.review and pr.comment (commands_pr_review.go), and pr.draft,
+// pr.auto-merge and pr.checkbox (commands_pr_state.go), and pr.close (commands_pr_close.go): the
+// pull request detail panel's actions. b nil registers them failing with Unimplemented. They have no When: the pull request is named by its args
 // (the GUI's detail panel passes them, the CLI takes them as flags or words), never by
 // context, so they hold in any context. Without the args Invoke fails with
 // ErrInvalidArgs, not ErrUnavailable. link links the pull request pr.revert opens to the
@@ -220,7 +219,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 			},
 		},
 		Command{
-			Name:        "pr.review.request",
+			Name:        "pr.request-review",
 			NoPalette:   true,
 			Title:       "Request Review",
 			Description: "Request a review on a pull request from a user or team, or withdraw the request (--requested=false).",
@@ -255,34 +254,6 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 					msg = fmt.Sprintf("Withdrew the review request for %s on #%d", login, n)
 				}
 				return Result{Message: msg}, nil
-			},
-		},
-		Command{
-			Name:        "pr.refresh",
-			NoPalette:   true,
-			Title:       "Refresh Pull Request",
-			Description: "Fetch a pull request's detail from GitHub now instead of from the daemon's cache.",
-			Category:    "Pull Request",
-			JSON:        NoJSON,
-			Args:        []ArgSpec{slug, number},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				if err := checkPullRequestArgs(a); err != nil {
-					return Result{}, err
-				}
-				n := a.Int("number")
-				res, err := b.GetPullRequestDetail(ctx, connect.NewRequest(&v1.GetPullRequestDetailRequest{
-					RepoSlug: a.String("repo"), Number: int32(n), Refresh: true,
-				}))
-				if err != nil {
-					return Result{}, err
-				}
-				d := res.Msg.GetDetail()
-				if e := d.GetLastError(); e != "" {
-					// The daemon answered with its cached copy: the refresh itself failed.
-					return Result{}, connect.NewError(connect.CodeUnavailable,
-						fmt.Errorf("refresh #%d failed, the cached copy is unchanged: %s", n, e))
-				}
-				return Result{Message: fmt.Sprintf("Refreshed #%d: %s", n, d.GetPullRequest().GetTitle())}, nil
 			},
 		},
 	)...)

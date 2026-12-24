@@ -104,7 +104,7 @@ func TestFullPullRequestChecksPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := names(FullPullRequest{Checks: c.Checks}); got != "page-2,check" || !c.ChecksTruncated || c.LastError != d.LastError {
-		t.Errorf("pr.checks: checks %s truncated %v lastError %q", got, c.ChecksTruncated, c.LastError)
+		t.Errorf("checks: checks %s truncated %v lastError %q", got, c.ChecksTruncated, c.LastError)
 	}
 
 	// A push cannot seed the shared cache with another commit's checks.

@@ -34,12 +34,12 @@
  * dashboards or branches list gets a minimal detail built from its summary, so any row
  * the GUI shows can open the panel.
  *
- * The panel's actions are commands (pr.revert, pr.merge, pr.review.request, pr.review,
- * pr.comment, pr.refresh, pr.ready, pr.draft, pr.auto-merge; see commands()), like the daemon's; the RPCs they wrap are served too. Every open pull
+ * The panel's actions are commands (pr.revert, pr.merge, pr.request-review, pr.review,
+ * pr.comment, pr.get --fresh, pr.draft, pr.auto-merge; see commands()), like the daemon's; the RPCs they wrap are served too. Every open pull
  * request allows all three merge methods; every repository's default branch is main.
- * pr.merge and pr.review refuse a head-sha other than the fixture's head. pr.refresh answers
- * with the detail (protojson), as the daemon does. POST /__mock/gh/pr-fail?command=pr.refresh
- * makes that command's next run fail (UNAVAILABLE, like a refresh GitHub refused);
+ * pr.merge and pr.review refuse a head other than the fixture's head. pr.get --fresh answers
+ * with the detail, as the daemon does. POST /__mock/gh/pr-fail?command=pr.get
+ * makes its next --fresh fail (UNAVAILABLE, like a refresh GitHub refused);
  * ?command=pr.merge fails the next merge like a moved head (FAILED_PRECONDITION);
  * ?command=pr.review fails the next review as unconfirmed (UNAVAILABLE; the same text
  * of the same commit then gets that error for 2 minutes, like the daemon's write memo). A review or comment is posted as the viewer: it joins the comments, the viewer's
@@ -49,18 +49,18 @@
  *
  * Task boxes (pr.checkbox; SetPullRequestCheckbox): see setCheckbox.
  *
- * Draft and auto-merge (pr.ready, pr.draft, pr.auto-merge; SetPullRequestDraft and
+ * Draft and auto-merge (pr.draft, also --draft=false, and pr.auto-merge; SetPullRequestDraft and
  * SetPullRequestAutoMerge), with the daemon's refusals (FAILED_PRECONDITION; no write
  * access is PERMISSION_DENIED): not open, already so, a draft with auto-merge, a method
- * the repository disallows, a head-sha other than the fixture's head. Every repository
+ * the repository disallows, a head other than the fixture's head. Every repository
  * allows auto-merge (auto_merge_allowed) except other-org/lib (#77, #81): turning it on
  * there is refused as the repository not allowing it. A pull request whose merge state
  * is clean (#142, #146) is refused like GitHub's "clean status" (merge it instead);
- * #145 is a draft, so it needs pr.ready first; #147 (checks failing, blocked) takes
+ * #145 is a draft, so it needs pr.draft --draft=false first; #147 (checks failing, blocked) takes
  * auto-merge. A change flips the fixture (draft, auto_merge_enabled and
  * auto_merge_method) and announces it.
  *
- * Close and reopen (pr.close, which asks first naming the pull request, and pr.reopen;
+ * Close and reopen (pr.close, which asks first naming the pull request, and pr.close --closed=false;
  * SetPullRequestClosed), with the daemon's refusals: closing what is not open
  * (FAILED_PRECONDITION), reopening what is open or merged (FAILED_PRECONDITION), and a
  * viewer GitHub would not let (PERMISSION_DENIED: #140, read access on someone else's).
@@ -284,7 +284,7 @@ export class PrDetailWorld {
   /** Revert and merge outcomes, kept for gh's writeMemoTTL (at: when). */
   private readonly reverts = new Map<string, { at: number; res: { number: number; url: string } }>();
   private readonly merges = new Map<string, { at: number; res: MergeOut; deleteAsked: boolean }>();
-  /** The merge state a pull request had before pr.draft (GitHub's DRAFT replaces it), for pr.ready. */
+  /** The merge state a pull request had before pr.draft (GitHub's DRAFT replaces it), for pr.draft --draft=false. */
   private readonly beforeDraft = new Map<string, MergeStateStatus>();
   /** Review and comment outcomes by write (pull request, kind, trimmed text), like the daemon's write memos. */
   private readonly writeMemos = new Map<string, { at: number; result?: unknown; error?: ConnectError }>();
@@ -295,7 +295,7 @@ export class PrDetailWorld {
   readonly failNext = new Set<string>();
   /** How long GetPullRequestDetail waits, as a daemon with nothing cached does at GitHub (POST /__mock/gh/pr-detail-delay?ms=…). */
   readDelayMs = 0;
-  /** How long pr.ask, pr.explain, pr.fix.findings, pr.merge and pr.review take (POST /__mock/gh/pr-delay?ms=…). */
+  /** How long pr.task, pr.merge and pr.review take (POST /__mock/gh/pr-delay?ms=…). */
   threadDelayMs = 0;
 
   constructor(private readonly h: PrDetailHooks) {
@@ -1147,7 +1147,7 @@ export class PrDetailWorld {
 
   /**
    * Marks a draft ready for review or converts an open pull request to a draft
-   * (SetPullRequestDraft, pr.ready, pr.draft), refused like the daemon: not open, already
+   * (SetPullRequestDraft, pr.draft), refused like the daemon: not open, already
    * so, no write access. A draft takes GitHub's DRAFT merge state and loses auto-merge
    * (pr_draft.go); marked ready it gets its merge state back. The fixture flips, the
    * listed rows follow, and it is announced.
@@ -1196,7 +1196,7 @@ export class PrDetailWorld {
 
   /**
    * pr.merge's question (commands_pr_merge.go mergeConfirm): the title, the commits and head
-   * when no head-sha pins it, the base and repository, the method, and the branch it deletes
+   * when no head pins it, the base and repository, the method, and the branch it deletes
    * (origin's; not a fork's, the default or base). "" (the static question) when the detail
    * cannot be read or has no base.
    */
@@ -1226,7 +1226,7 @@ export class PrDetailWorld {
 
   /**
    * Closes an open pull request or reopens a closed one (SetPullRequestClosed, pr.close,
-   * pr.reopen), refused like the daemon: closing what is not open, reopening what is open
+   * pr.close --closed=false), refused like the daemon: closing what is not open, reopening what is open
    * or merged, or without its base or head branch (missingBranch), and a viewer who may not
    * (closeFields). The fixture's state flips (a closed
    * one loses auto-merge, pr_close.go), the listed rows follow (a closed one leaves the

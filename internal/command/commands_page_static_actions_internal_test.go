@@ -13,18 +13,18 @@ func TestUnknownActions(t *testing.T) {
 		name, page string
 		want       []string
 	}{
-		{"actions with their arguments", bridged + `cf.invoke("thread.archive", {id: t.id, archived: true}); cf.invoke('pr.merge', {repo, number, method: "squash", headSha: pr.head.sha}, {yes: true})`, nil},
+		{"actions with their arguments", bridged + `cf.invoke("thread.archive", {id: t.id, archived: true}); cf.invoke('pr.merge', {repo, number, method: "squash", head: pr.head.sha}, {yes: true})`, nil},
 		{"a verb of cf.run", bridged + `cf.invoke("thread.send", {id, text, reply: "none"})`, []string{`cf.invoke("thread.send") (no such action; a verb goes through cf.run)`}},
 		{"twice", bridged + `cf.invoke("thread.send", {id}); cf.invoke("thread.send", {id, text})`, []string{`cf.invoke("thread.send") (no such action; a verb goes through cf.run)`}},
 		{"a flag of the verb of that name", bridged + `cf.invoke("thread.open", {id: t.id, pane: "p-1"})`, []string{`cf.invoke("thread.open") (does not take pane; it takes id, focus)`}},
 		{"an operation with cf.run", bridged + `cf.run("thread.archive", {id}); cf.run("thread.list").then(show); cf.run("thread.snooze", {id}); app.run("thread.list")`, []string{
 			`cf.run("thread.archive") (an action: use cf.invoke, with its arguments in camelCase)`, `cf.run("thread.list") (a read: use cf.read or cf.watch)`}},
-		{"a flag's own spelling", bridged + "cf.invoke(\n  \"pr.merge\",\n  { repo, number, method: 'merge', \"head-sha\": sha })", []string{`cf.invoke("pr.merge") (does not take head-sha; it takes repo, number, method, headSha, deleteBranch)`}},
+		{"a flag's own spelling", bridged + "cf.invoke(\n  \"pr.merge\",\n  { repo, number, method: 'merge', \"head-sha\": sha })", []string{`cf.invoke("pr.merge") (does not take head-sha; it takes repo, number, method, head, deleteBranch)`}},
 		{"a read", bridged + `cf.invoke("pr.get", {repo, number})`, []string{`cf.invoke("pr.get") (a read: use cf.read or cf.watch)`}},
 		{"a read of the plugins", bridged + `cf.invoke("plugin.menu", {})`, []string{`cf.invoke("plugin.menu") (a read: use cf.read or cf.watch)`}},
 		{"what is inside a value is no argument", bridged + `cf.invoke("composer.stage", {text: fmt({focus: 1, x: [a, b]}, "a, b: c"), /* who, which: */ thread: cf.thread.id, ...more, [key]: 1})`, nil},
 		{"a name or arguments that are not written out", bridged + `cf.invoke(name, {focus: 1}); cf.invoke("thread." + verb, {focus: 1}); cf.invoke("thread.open", args)`, nil},
-		{"no arguments, and a call that does not close", bridged + `cf.invoke("pr.refresh"); cf.invoke("thread.open", {focus: true`, nil},
+		{"no arguments, and a call that does not close", bridged + `cf.invoke("pr.revert"); cf.invoke("thread.open", {focus: true`, nil},
 		{"cfView in a self-contained page, which has no cf.run", self + `cfView.invoke("thread.snooze", {id})`, []string{`cfView.invoke("thread.snooze") (no such action)`}},
 		{"the SDK's view", self + `import { view } from "@cf/view"; view.invoke("thread.open", {id, pane})`, []string{`view.invoke("thread.open") (does not take pane; it takes id, focus)`}},
 		{"a view of the page's own", bridged + `view.invoke("save", {name})`, nil},

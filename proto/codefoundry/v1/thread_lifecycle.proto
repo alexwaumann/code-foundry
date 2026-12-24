@@ -674,7 +674,7 @@ message LinkedPullRequest {
   // child thread's link keeps its time; a branch link has the pull request's creation.
   google.protobuf.Timestamp linked_at = 4;
   // What the link is to the thread: REVIEW when the thread was handed the pull request
-  // to review (pr.task review-request); the copies up the CreatedBy chain carry none.
+  // to review (pr.task review); the copies up the CreatedBy chain carry none.
   LinkedPullRequestRole role = 5;
   // For REVIEW: the pull request's head commit at the latest hand-off ("" when it was
   // not known) and that hand-off's time. Empty and unset otherwise.

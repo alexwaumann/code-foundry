@@ -17,11 +17,11 @@ result's `data` is the action's own, often null.
 
 | Action | Args |
 |---|---|
-| `cf.invoke("pr.merge")` (asks first) | `repo` owner/name, `number`, `method` merge, squash or rebase, `headSha` (needed) the commit whose checks the user sees: in a detail the `headSha` of its commit part, never of its summary; in a list that of the row; `deleteBranch` (open pull requests based on the branch move to the merged one's base first) |
-| `cf.invoke("pr.auto-merge")` (asks first) | `repo`, `number`, `method`, `headSha` as for a merge; or `on` false alone |
-| `cf.invoke("pr.review")` | `repo`, `number`, `verdict` approve, comment or request-changes, `body`, `headSha` as for a merge |
+| `cf.invoke("pr.merge")` (asks first) | `repo` owner/name, `number`, `method` merge, squash or rebase, `head` (needed) the commit whose checks the user sees: in "pr.get" the sha of its commit, never the head of its pullRequest; in a list the head sha of the row; `deleteBranch` (open pull requests based on the branch move to the merged one's base first) |
+| `cf.invoke("pr.auto-merge")` (asks first) | `repo`, `number`, `method`, `head` as for a merge; or `on` false alone |
+| `cf.invoke("pr.review")` | `repo`, `number`, `verdict` approve, comment or request-changes, `body`, `head` as for a merge |
 | `cf.invoke("pr.comment")` | `repo`, `number`, `body` |
-| `cf.invoke("pr.ready")`, `cf.invoke("pr.draft")`, `cf.invoke("pr.reopen")`, `cf.invoke("pr.close")` (asks first), `cf.invoke("pr.refresh")` | `repo`, `number` |
+| `cf.invoke("pr.draft")`, `cf.invoke("pr.close")` (asks first) | `repo`, `number`; `draft` false marks it ready, `closed` false opens it again |
 | `cf.invoke("thread.archive")` (asks when busy) | `id`; any thread; `archived` false unarchives it |
 | `cf.invoke("thread.open")`, `cf.invoke("terminal.open")` | `id`; takes the user there; with `focus` false its tab opens and they stay put |
 | `cf.invoke("terminal.new")` | `thread` an id, or `cwd` a folder in a checkout of a project; `run` a command line typed into the new shell; `focus` false as above |

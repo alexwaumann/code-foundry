@@ -1,6 +1,7 @@
 /**
  * pr.task (internal/command/commands_prtask.go): the pull request panel's "have the
- * thread handle it" actions. With thread the task goes into that thread as a message
+ * thread handle it" actions. ask, explain and findings start a thread of their own
+ * (mock/prThreads.ts). With thread the other kinds go into that thread as a message
  * (thread.send's path: a user message, then a short reply) and nothing is focused;
  * without, a thread starts on the pull request's head branch, its worktree reused or
  * created, after cloning the repository as a project when none is a clone of it
@@ -19,15 +20,14 @@
  * origin names the repository on a host that is not github.com refuses a clone
  * (unrecognisedClone).
  *
- * review-request links the pull request to the thread the task reaches (new, --thread, or
+ * review links the pull request to the thread the task reaches (new, --thread, or
  * the forward's owner) as a review of its head (commands_prtask_review.go): a thread that
  * reviewed an earlier head gets the re-review scoped to the change since. With --clone=false (the
  * bell's Review in new thread, commands_prtask_noclone.go) a repository no project is a clone
  * of gets a thread with no project, in the home directory, rather than a clone.
  *
- * Kept apart from world.ts's pr.ask/pr.explain/pr.fix.findings so a change to those does
- * not touch this. POST /__mock/gh/pr-fail?command=pr.task fails the next run with the
- * daemon's fork refusal; POST /__mock/gh/pr-delay?ms=… delays it too.
+ * POST /__mock/gh/pr-fail?command=pr.task fails the next run with the daemon's fork
+ * refusal; POST /__mock/gh/pr-delay?ms=… delays it too.
  */
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -40,18 +40,22 @@ import { CommandError } from "./errors";
 import { PROJECTS, cloneExists } from "./clone";
 import { callerThread, given } from "./invoke";
 import { COMMIT_SHA, PR_TASK_PROMPTS, WORST_CHECKOUT, type PrCheckout, type PromptDetail } from "./prPrompts";
+import { OWN_KINDS, startOwnPrThread } from "./prThreads";
 
 /** pr.task's kinds, as the daemon's PRTaskKinds. */
-export const PR_TASK_KINDS = ["checks", "review", "conversations", "conflicts", "behind", "review-request"] as const;
+export const PR_TASK_KINDS = ["ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"] as const;
+
+/** The kinds that can go into a thread that is there. */
+type SentKind = Exclude<(typeof PR_TASK_KINDS)[number], (typeof OWN_KINDS)[number]>;
 
 /** The task in a few words, for a forward's note (the daemon's prTask.title). */
-const TITLES: Readonly<Record<(typeof PR_TASK_KINDS)[number], string>> = {
+const TITLES: Readonly<Record<SentKind, string>> = {
+  review: "Review it (read-only)",
   checks: "Fix the failing checks",
-  review: "Address the requested changes",
+  changes: "Address the requested changes",
   conversations: "Address the unresolved conversations",
   conflicts: "Resolve the conflicts",
   behind: "Bring the branch up to date",
-  "review-request": "Review it (read-only)",
 };
 
 /** pr.task's args that only a new thread uses (the daemon's prTaskNewThreadArgs). */
@@ -121,12 +125,6 @@ export interface PrTaskDeps {
   /** POST /__mock/gh/pr-fail and pr-delay. */
   failNext: Set<string>;
   delayMs(): number;
-}
-
-/** What pr.ask, pr.explain and pr.fix.findings (mock/prThreads.ts) need besides: the Thread's protojson. */
-export interface PrThreadDeps extends PrTaskDeps {
-  /** The thread as thread.get has it. */
-  threadJson(id: string): Promise<unknown>;
 }
 
 /** The daemon's MaxPRPromptBytes. */
@@ -271,10 +269,19 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       if (d.delayMs() > 0) await new Promise((r) => setTimeout(r, d.delayMs()));
       const slug = (args.repo ?? "").trim();
       const n = Number(args.number);
-      const kind = args.kind as (typeof PR_TASK_KINDS)[number];
+      const asked = args.kind as (typeof PR_TASK_KINDS)[number];
       // checkPullRequestArgs: the number first, then the slug (the kind is the registry's enum check).
       if (!Number.isInteger(n) || n <= 0) throw new CommandError("invalid", "number must be a positive pull request number");
       if (!slug) throw new CommandError("invalid", "repo is required");
+      if (args.pick === "true") throw new CommandError("invalid", "the user picks the thread in the app's window, from a page's pr.task: name a thread, or leave it out for a new one");
+      if (given(ctx, "text", args) && asked !== "ask") throw new CommandError("invalid", "text is the question of ask");
+      const own = OWN_KINDS.find((k) => k === asked);
+      if (own) {
+        const extra = (["thread", "clone"] as const).find((a) => given(ctx, a, args));
+        if (extra) throw new CommandError("invalid", `${own} starts a thread of its own, so it takes no ${extra}: to ask a thread that is there, thread.send`);
+        return startOwnPrThread(d, ctx, args, own);
+      }
+      const kind = asked as SentKind;
       // Args only a new thread uses are refused with thread before anything is read
       // (Args.Given: the declaration's focus default does not count).
       const threadId = args.thread ?? "";
@@ -282,9 +289,9 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         const extra = NEW_THREAD_ARGS.find((a) => given(ctx, a, args));
         if (extra) throw new CommandError("invalid", `${extra} is for a new thread; with thread the task goes into that thread as it is`);
       }
-      const push = kind !== "review-request";
+      const push = kind !== "review";
       // checkPRTaskNoClone: a push task needs a checkout.
-      if (args.clone === "false" && push) throw new CommandError("invalid", "--clone=false is for review-request: the other tasks push, which needs a checkout");
+      if (args.clone === "false" && push) throw new CommandError("invalid", "--clone=false is for review: the other tasks push, which needs a checkout");
       if (d.failNext.delete("pr.task")) throw forkRefusal(n, slug);
       const detail = readPr(d, slug, n, push);
       const pr = detail.pullRequest;
@@ -295,10 +302,10 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
       // prTaskBy: from a thread's CLI, the message is that thread's.
       const by = ctx?.activeView ? "" : callerThread(ctx);
       const taskPrompt = PR_TASK_PROMPTS[kind] ?? (() => "");
-      // markReview: a review-request links the pull request to the thread it reached as a
+      // markReview: a review links the pull request to the thread it reached as a
       // review of the head; a failed link is a line and a field, never a failure.
       const markReview = (id: string, label: string, result: PrTaskResult, message: string, since: string): { message: string; resultJson: string } => {
-        if (kind !== "review-request") return { message, resultJson: JSON.stringify(result) };
+        if (kind !== "review") return { message, resultJson: JSON.stringify(result) };
         const ref = `${canon}#${String(n)}`;
         const out: PrTaskResult = { ...result, ...(since ? { reviewedSince: since } : {}) };
         try {
@@ -326,7 +333,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         const ownerId = linkOwner(t.id, [slug, canon], n, (id) => d.thread(id)?.linkedPullRequests);
         const owner = ownerId === t.id ? undefined : d.thread(ownerId);
         const to = owner ?? t;
-        const since = kind === "review-request" ? reviewedSince(to, [slug, canon], n, pr.headSha) : "";
+        const since = kind === "review" ? reviewedSince(to, [slug, canon], n, pr.headSha) : "";
         const forwarded = { followUp: true, forwardedFrom: label(t), forwardedByUser: Boolean(ctx?.activeView), reviewedSince: since };
         // The prompt that promises the wake is the longer one: it bounds both.
         if (owner) checkPrPromptSize(n, taskPrompt(detail, forwarded));

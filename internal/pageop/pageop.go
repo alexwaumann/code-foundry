@@ -67,7 +67,7 @@ type Deps struct {
 	// ReadWorkspaceFolders looks at the instructions and skills in a workspace's folder again,
 	// or in all of them for "". The store tells what changed.
 	ReadWorkspaceFolders func(ctx context.Context, id string) error
-	// ThreadPullRequest is the pull request a thread is about, as the command pr.checks
+	// ThreadPullRequest is the pull request a thread is about, as pr.get
 	// finds it.
 	ThreadPullRequest func(ctx context.Context, threadID string) (slug string, number int, ok bool)
 	// Checkout is the registered checkout that holds the file at path, which need not be there,
@@ -158,6 +158,8 @@ type PullRequests interface {
 	PullRequestDetail(ctx context.Context, slug string, number int) (d *v1.PullRequestDetail, now *v1.PullRequest, err error)
 	// PullRequestChecks is Gh.GetPullRequest, which asks GitHub only for what moved.
 	PullRequestChecks(ctx context.Context, repoSlug string, number int) (*command.GetPullRequestResult, error)
+	// PollLists asks GitHub for the lists now, and returns once it has answered.
+	PollLists(ctx context.Context) error
 }
 
 var providers []func(Deps) plugin.Provider

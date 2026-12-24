@@ -50,9 +50,9 @@ export function Requirements({ target, detail, login, actions, writable, links }
   const grants = useView()?.commands;
   const rows = readiness(detail, login).rows;
   const approvals = detail.commit.checks.items.filter(c => checkTone(c) === "approval");
-  const fix = rows.some(r => r.task === "checks") && grants?.includes("pr.thread.task") && writable && !actions.busy;
+  const fix = rows.some(r => r.task === "checks") && grants?.includes("pr.task") && writable && !actions.busy;
   return <div className="requirements">
-    <Runs detail={detail} links={links} fix={fix ? () => void actions.run("checks", () => view.invoke("pr.thread.task", { ...target, kind: "checks" })) : undefined} />
+    <Runs detail={detail} links={links} fix={fix ? () => void actions.run("checks", () => view.invoke("pr.task", { ...target, kind: "checks" })) : undefined} />
     {rows.filter(row => row.check !== "rollup").map(row => {
       const approval = row.check === "approval";
       const request = row.requested;
@@ -68,8 +68,8 @@ export function Requirements({ target, detail, login, actions, writable, links }
         <div className="condition"><strong>{text}</strong>{note && <p className="muted">{note}</p>}</div>
         {row.link && grants?.includes("url.open") && <button className="control" disabled={!!actions.busy}
           onClick={() => links.external(row.link!)}>Approve on GitHub <ExternalLink /></button>}
-        {kind && grants?.includes("pr.thread.task") && <button className="control" disabled={!!actions.busy || !writable}
-          onClick={() => void actions.run(kind, () => view.invoke("pr.thread.task", { ...target, kind }))}>
+        {kind && grants?.includes("pr.task") && <button className="control" disabled={!!actions.busy || !writable}
+          onClick={() => void actions.run(kind, () => view.invoke("pr.task", { ...target, kind }))}>
           {taskLabels[kind]} in new thread
         </button>}
       </section>;

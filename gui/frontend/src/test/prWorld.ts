@@ -424,27 +424,35 @@ function searchRank(c: Candidate, term: string): number | null {
 }
 
 const titles: Record<string, string> = {
-  "pr.refresh": "Refresh Pull Request",
-  "pr.review.request": "Request Review",
+  "pr.get": "Show Pull Request",
+  "pr.request-review": "Request Review",
   "pr.revert": "Revert Pull Request",
   "pr.merge": "Merge Pull Request",
   "pr.review": "Review Pull Request",
   "pr.comment": "Comment on Pull Request",
-  "pr.ask": "Ask About Pull Request",
-  "pr.explain": "Explain Pull Request",
-  "pr.fix.findings": "Fix Pull Request Findings",
-  "pr.ready": "Mark Pull Request Ready for Review",
   "pr.draft": "Convert Pull Request to Draft",
   "pr.auto-merge": "Auto-merge Pull Request",
   "pr.checkbox": "Set Pull Request Task",
   "pr.close": "Close Pull Request",
-  "pr.reopen": "Reopen Pull Request",
   "thread.pr.link": "Link Pull Request to Thread",
   "pr.task": "Hand Pull Request Task to Thread",
 };
 
-/** The pr.* commands as CommandService.List returns them (their titles name a failure's toast). */
-export const PR_COMMANDS: CommandView[] = Object.entries(titles).map(([name, title]) => ({ name, title, description: "", category: "Pull Request", args: [], keybindings: [], available: true }));
+/** The rows that keep the titles of what were commands of their own (commands_pr_close.go and the like). */
+const rows: readonly { name: string; given: Record<string, string>; title: string }[] = [
+  { name: "pr.get", given: { fresh: "true" }, title: "Refresh Pull Request" },
+  { name: "pr.draft", given: { draft: "false" }, title: "Mark Pull Request Ready for Review" },
+  { name: "pr.close", given: { closed: "false" }, title: "Reopen Pull Request" },
+  { name: "pr.task", given: { kind: "ask" }, title: "Ask About Pull Request" },
+  { name: "pr.task", given: { kind: "explain" }, title: "Explain Pull Request" },
+  { name: "pr.task", given: { kind: "findings" }, title: "Fix Pull Request Findings" },
+];
+
+/** The pr.* commands as CommandService.List returns them, with their rows (their titles name a failure's toast). */
+export const PR_COMMANDS: CommandView[] = [
+  ...Object.entries(titles).map(([name, title]) => ({ name, title, description: "", category: "Pull Request", args: [], keybindings: [], available: true })),
+  ...rows.map(({ name, given, title }) => ({ name, call: `${name} ${Object.entries(given).map(([k, v]) => `--${k}=${v}`).join(" ")}`, given, title, description: "", category: "Pull Request", args: [], keybindings: [], available: true })),
+];
 
 const methodWords: Record<string, string> = { merge: "a merge commit", squash: "squash", rebase: "rebase" };
 const reviewVerdicts: Record<string, { state: ReviewStateView; done: string; own?: string }> = {
@@ -622,14 +630,15 @@ class PrWorld {
   install(): void {
     daemon.commands = [...daemon.commands.filter((c) => !c.name.startsWith("pr.") && c.name !== "thread.pr.link"), ...PR_COMMANDS];
     const h = daemon.handlers;
-    h.set("pr.refresh", (inv) => {
+    // pr.get --fresh: what the panel's refresh runs.
+    h.set("pr.get", (inv) => {
       const [, n, d] = this.target(inv);
-      if (this.failNext.delete("pr.refresh")) throw new ConnectError(`refresh #${String(n)} failed, the cached copy is unchanged: github graphql: 502 Bad Gateway`, Code.Unavailable);
-      this.details.set(key(d.pullRequest.repoSlug, n), { ...d, fetchedAtMs: Date.now() });
+      if (inv.args.fresh === "true" && this.failNext.delete("pr.get")) throw new ConnectError(`asking GitHub for #${String(n)} failed, the app's copy is unchanged: github graphql: 502 Bad Gateway`, Code.Unavailable);
+      if (inv.args.fresh === "true") this.details.set(key(d.pullRequest.repoSlug, n), { ...d, fetchedAtMs: Date.now() });
       // No detail in the result: the store reads the (fresh) cache again.
-      return { message: `Refreshed #${String(n)}: ${d.pullRequest.title}`, resultJson: "" };
+      return { message: `${d.pullRequest.repoSlug}#${String(n)} ${d.pullRequest.title}`, resultJson: "" };
     });
-    h.set("pr.review.request", (inv) => {
+    h.set("pr.request-review", (inv) => {
       const [slug, n, d] = this.target(inv);
       const login = (inv.args.login ?? "").trim();
       const requested = inv.args.requested !== "false";
@@ -675,7 +684,7 @@ class PrWorld {
       await this.gate("pr.merge");
       if (pr.state !== "open") throw this.refuse(`pull request #${String(n)} is ${pr.state}, not open`);
       if (this.failNext.delete("pr.merge")) throw this.refuse(`pull request #${String(n)} changed on GitHub since it was loaded (${pr.headRef} has new commits); refresh and review it before merging`);
-      const shown = inv.args["head-sha"] ?? "";
+      const shown = inv.args.head ?? "";
       if (shown !== "" && shown !== pr.headSha) throw this.refuse(`pull request #${String(n)} changed on GitHub since it was loaded (${pr.headRef} has new commits); refresh and review it before merging`);
       const sha = `e2e${String(n).padStart(4, "0")}${"0".repeat(33)}`;
       const merged: PullRequestView = { ...pr, state: "merged", mergedAtMs: Date.now(), updatedAtMs: Date.now(), mergeable: null, mergeState: "" };
@@ -693,7 +702,7 @@ class PrWorld {
       await this.gate("pr.review");
       const body = (inv.args.body ?? "").trim();
       // The daemon's write memo: the same text within 2 minutes gets the first answer.
-      const head = inv.args["head-sha"] ?? d.pullRequest.headSha;
+      const head = inv.args.head ?? d.pullRequest.headSha;
       const memo = `${key(slug, n)}|${inv.args.verdict ?? ""}|${head}|${body}`;
       const was = this.memos.get(memo);
       if (was instanceof ConnectError) throw was;
@@ -713,24 +722,21 @@ class PrWorld {
       this.memos.set(memo, true);
       return { message: v.done.replace("%d", String(n)), resultJson: JSON.stringify({ commitSha: head }) };
     });
-    const startThread = (kind: "pr.ask" | "pr.explain" | "pr.fix.findings") => async (inv: Invocation) => {
-      const [slug, n] = this.target(inv);
-      await this.gate(kind);
-      if (this.failNext.delete(kind)) {
-        throw kind === "pr.fix.findings"
-          ? new ConnectError(`#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out (for example \`gh pr checkout ${String(n)}\` in a worktree) and pass --worktree`, Code.FailedPrecondition)
-          : new ConnectError(`read #${String(n)}: github graphql: 502 Bad Gateway`, Code.Unavailable);
-      }
-      const id = `s-new-${String(this.nextThread++)}`;
-      return { message: `Started thread ${id} for PR #${String(n)}`, resultJson: JSON.stringify({ id }) };
-    };
-    h.set("pr.ask", startThread("pr.ask"));
-    h.set("pr.explain", startThread("pr.explain"));
-    h.set("pr.fix.findings", startThread("pr.fix.findings"));
-    // pr.task (stores/prTasks.ts): --thread sends into that thread, else a new thread starts.
+    // pr.task: ask, explain and findings start a thread of their own (stores/prThreads.ts); the
+    // other kinds go into --thread, else a new thread starts (stores/prTasks.ts).
     h.set("pr.task", async (inv) => {
       const [slug, n] = this.target(inv);
+      const kind = inv.args.kind ?? "";
       await this.gate("pr.task");
+      if (kind === "ask" || kind === "explain" || kind === "findings") {
+        if (this.failNext.delete("pr.task")) {
+          throw kind === "findings"
+            ? new ConnectError(`#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out (for example \`gh pr checkout ${String(n)}\` in a worktree) and pass --worktree`, Code.FailedPrecondition)
+            : new ConnectError(`read #${String(n)}: github graphql: 502 Bad Gateway`, Code.Unavailable);
+        }
+        const id = `s-new-${String(this.nextThread++)}`;
+        return { message: `Started thread ${id} for PR #${String(n)}`, resultJson: JSON.stringify({ threadId: id, sent: false }) };
+      }
       if (this.failNext.delete("pr.task")) throw this.refuse(`#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out and pass --worktree`);
       const to = inv.args.thread ?? "";
       if (this.removedThreads.has(to)) return { message: `thread ${to} was removed at 2026-11-03 10:00\ncost: $0.42`, resultJson: "" };
@@ -740,12 +746,14 @@ class PrWorld {
       const id = `s-new-${String(this.nextThread++)}`;
       return { message: `Started thread ${id} for PR #${String(n)}`, resultJson: JSON.stringify({ threadId: id, sent: false }) };
     });
-    for (const name of ["pr.ready", "pr.draft"]) {
+    // pr.draft, and --draft=false to mark it ready.
+    {
+      const name = "pr.draft";
       h.set(name, async (inv) => {
         await this.gate(name);
         if (this.failNext.delete(name)) throw this.refuse("GitHub said no");
         const [slug, n, d] = this.target(inv);
-        const draft = name === "pr.draft";
+        const draft = inv.args.draft !== "false";
         if (d.pullRequest.state !== "open") throw this.refuse(`pull request #${String(n)} is ${d.pullRequest.state}, not open`);
         if (d.pullRequest.draft === draft) throw this.refuse(`pull request #${String(n)} is already ${draft ? "a draft" : "ready for review"}`);
         this.details.set(key(slug, n), { ...d, pullRequest: { ...d.pullRequest, draft, mergeState: draft ? "draft" : "blocked" }, fetchedAtMs: Date.now() });
@@ -775,10 +783,11 @@ class PrWorld {
       this.details.set(key(slug, n), { ...d, autoMergeEnabled: !off, autoMergeMethod: off ? null : method, fetchedAtMs: Date.now() });
       return { message: off ? `Auto-merge off for #${String(n)}` : `Auto-merge on for #${String(n)}`, resultJson: "" };
     });
-    // pr.close asks first; both refuse like the daemon (the state, then the viewer's permission).
-    for (const name of ["pr.close", "pr.reopen"]) {
+    // pr.close asks first, --closed=false does not; both refuse like the daemon (the state, then the viewer's permission).
+    {
+      const name = "pr.close";
       h.set(name, async (inv) => {
-        const closing = name === "pr.close";
+        const closing = inv.args.closed !== "false";
         const [slug, n, d] = this.target(inv);
         if (closing && !inv.confirmed) throw needsConfirm({ command: name, title: titles[name], message: `Close #${String(n)} “${d.pullRequest.title}” in ${slug} without merging it? It can be reopened later.` });
         await this.gate(name);

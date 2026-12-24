@@ -102,7 +102,7 @@ func TestNotificationEventSource(t *testing.T) {
 // the pages with the repo it runs with.
 func TestNotificationToProtoPresentsKeptActions(t *testing.T) {
 	n := notification.Notification{Source: notification.SourceGitHub, Actions: []notification.Action{{Label: "Open PR",
-		Kind: notification.KindCommand, Command: "view.open.pr", Args: map[string]string{"repo-slug": "acme/web", "number": "7"}}}}
+		Kind: notification.KindCommand, Command: "pr.open", Args: map[string]string{"repo-slug": "acme/web", "number": "7"}}}}
 	got := NotificationToProto(n).GetActions()[0].GetCommand().GetArgs()
 	if !maps.Equal(got, map[string]string{"repo": "acme/web", "number": "7"}) {
 		t.Errorf("args %v", got)

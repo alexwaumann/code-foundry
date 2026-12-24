@@ -1,5 +1,5 @@
 /**
- * Closing and reopening a pull request (pr.close, pr.reopen), and copying its branch name:
+ * Closing and reopening a pull request (pr.close, and pr.close with closed=false), and copying its branch name:
  * the ⋯ menu's actions beside the draft change (prPanel.ts), in their own store so the
  * menu reads one narrow flag. Components call these, never RPCs.
  */
@@ -16,7 +16,7 @@ import { prArgs, settled } from "./prPanel";
 export type PrClosing = "close" | "reopen";
 
 interface PrCloseState {
-  /** pullRequestKey → the pr.close or pr.reopen in flight (until the detail shows it). */
+  /** pullRequestKey → the pr.close in flight, either way (until the detail shows it). */
   closing: Readonly<Record<string, PrClosing>>;
 }
 
@@ -36,7 +36,7 @@ export function canReopenPullRequest(d: PullRequestDetailView): boolean {
 }
 
 /**
- * Runs pr.close or pr.reopen. The daemon asks before it closes (the confirm dialog
+ * Runs pr.close, or pr.close with closed=false. The daemon asks before it closes (the confirm dialog
  * handles it; declining returns false quietly) and toasts its message ("Closed #12")
  * unless `source` is a control that shows the change. Busy (`closing`) until the detail
  * is read again, so the state chip has changed when the item comes back; a failure is
@@ -48,7 +48,7 @@ async function closeOrReopen(ref: PrRef, what: PrClosing, source: CommandSource)
   usePrCloseStore.setState((s) => ({ closing: { ...s.closing, [key]: what } }));
   let ok = false;
   try {
-    ok = await runCommand(what === "close" ? "pr.close" : "pr.reopen", prArgs(ref), undefined, source);
+    ok = await runCommand("pr.close", what === "close" ? prArgs(ref) : { ...prArgs(ref), closed: "false" }, undefined, source);
     return ok;
   } finally {
     pullRequestDetailResource.invalidate(key);
@@ -65,7 +65,7 @@ export function closePullRequest(ref: PrRef, source: CommandSource = {}): Promis
   return closeOrReopen(ref, "close", source);
 }
 
-/** Menu → Reopen pull request: pr.reopen (no confirmation). */
+/** Menu → Reopen pull request: pr.close with closed=false (no confirmation). */
 export function reopenPullRequest(ref: PrRef, source: CommandSource = {}): Promise<boolean> {
   return closeOrReopen(ref, "reopen", source);
 }

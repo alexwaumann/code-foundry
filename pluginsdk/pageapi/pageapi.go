@@ -5,13 +5,13 @@
 //
 // Each declaration is one line, with its arguments and result as Go types:
 //
-//	// PRBranch is pr.branch.
-//	var PRBranch = watch[PRBranchArgs, BranchPullRequests](
-//		"pr.branch", AnyPage, "The user's pull requests for one branch.")
+//	// PRReviewers is pr.reviewers.
+//	var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates](
+//		"pr.reviewers", AnyPage, "Who can be asked to review a pull request.")
 //
-//	type PRBranchArgs struct {
-//		Repo   string `json:"repo"`
-//		Branch string `json:"branch"`
+//	type PRReviewersArgs struct {
+//		PullRequestTarget
+//		Query string `json:"query,omitempty"`
 //	}
 //
 // The JSON tag names the argument, and one without omitempty is required. An optional number
@@ -33,7 +33,7 @@
 //
 // # What stays
 //
-// A plugin in Go names a declaration (PRDetail), its arguments and its result, so all three are
+// A plugin in Go names a declaration (PRGet), its arguments and its result, so all three are
 // under the promise of the module (package pluginsdk), which one major version of it keeps:
 //
 //   - A declared operation stays, with its Go name, its name, its argument and result types and

@@ -30,7 +30,8 @@ async function open() {
 
 it("tells a page in one message what one value changes for all of its watches", async () => {
   const { world: { gh }, next, change } = await open();
-  change([[1, "pr.dashboard"], [2, "pr.dashboard", ["authored.items.title"]], [3, "pr.dashboard", ["account.login"]]]);
+  const authored = '{"relation":"authored"}';
+  change([[1, "pr.list", [], authored], [2, "pr.list", ["items.title"], authored], [3, "pr.list", ["account.login"], authored]]);
   expect((await next()).map(({ id }) => id)).toEqual([1, 2, 3]);
   const rename = (title: string) => {
     gh.dashboard = { ...gh.dashboard, authored: gh.dashboard.authored.slice(0, 1).map(pr => ({ ...pr, title })) };
@@ -38,11 +39,11 @@ it("tells a page in one message what one value changes for all of its watches", 
   };
   rename("Renamed");
   const [whole, title, ...others] = await next();
-  expect(whole?.data).toMatchObject({ authored: { items: [{ title: "Renamed" }] } });
-  expect(title).toEqual({ id: 2, data: { authored: { items: [{ title: "Renamed" }] } } });
+  expect(whole?.data).toMatchObject({ items: [{ title: "Renamed" }] });
+  expect(title).toEqual({ id: 2, data: { items: [{ title: "Renamed" }] } });
   expect(others).toEqual([]);
   // One that starts later begins with the value of the others, and one that ended hears nothing.
-  change([[4, "pr.dashboard", ["authored.items.title"]]], [2]);
+  change([[4, "pr.list", ["items.title"], authored]], [2]);
   expect(await next()).toEqual([{ ...title, id: 4 }]);
   rename("Again");
   expect((await next()).map(({ id }) => id)).toEqual([1, 4]);
@@ -99,13 +100,13 @@ it("has the last value beside a failure for all who watch, and none once the thi
 
 it("refuses a watch alone, has room for a thousand, and ends with the page", async () => {
   const { world, page, next, change, stream } = await open();
-  change([[1, "pr.merge"], [2, "pr.dashboard", ["nope"]], [3, "pr.viewer"]]);
+  change([[1, "pr.merge"], [2, "pr.list", ["nope"]], [3, "pr.list"]]);
   const [first, second] = await next();
   expect([first, second]).toEqual([
     { id: 1, refused: true, code: "invalid", error: "unavailable artifact resource" },
-    { id: 2, refused: true, code: "invalid", error: 'pr.dashboard has no field "nope" to select' },
+    { id: 2, refused: true, code: "invalid", error: 'pr.list has no field "nope" to select' },
   ]);
-  change(Array.from({ length: 1000 }, (_, i) => [i + 10, "pr.viewer"]));
+  change(Array.from({ length: 1000 }, (_, i) => [i + 10, "pr.list"]));
   const values = [...await next(), ...await next()];
   expect(values.filter(v => v.refused)).toMatchObject([{ id: 1009, code: "too-many" }]);
   page.trusted = false;

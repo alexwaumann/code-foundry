@@ -25,8 +25,8 @@ it("waits for the first value of a watch, a read and fonts before measuring a cu
   try {
     run(bridge, Channel, doc, 500, page.addEventListener.bind(page), (cb: FrameRequestCallback) => setTimeout(cb, 10));
     const seen = vi.fn();
-    bridge.cfView.watch("pr.viewer", {}, seen);
-    deliver("snapshot", { capture: true, version: 4, theme: {}, reads: ["thread.list", "pr.viewer"] });
+    bridge.cfView.watch("pr.list", {}, seen);
+    deliver("snapshot", { capture: true, version: 4, theme: {}, reads: ["thread.list", "pr.list"] });
     const rows = bridge.cfView.read("thread.list");
     const id = (type: string) => (send.mock.calls.find(([m]) => (m as { type: string }).type === "cf:view:" + type)?.[0] as { id: number } | undefined)?.id;
     await vi.advanceTimersByTimeAsync(60);

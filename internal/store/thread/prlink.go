@@ -37,6 +37,9 @@ const (
 	LinkChild  LinkSource = "child"  // copied from a thread this thread created
 	LinkBranch LinkSource = "branch" // a pull request whose head is a branch the thread works on
 	LinkManual LinkSource = "manual" // linked by hand (thread.pr.link; prlink_manual.go)
+	// LinkOff is a row that is no link: the pull request was taken off by hand, and stays
+	// off (Thread.PullRequestsOff; prlink_off.go).
+	LinkOff LinkSource = "off"
 )
 
 // LinkedPullRequest is a pull request linked to the thread.
@@ -53,7 +56,7 @@ type LinkedPullRequest struct {
 	// "" for a branch link made before it was recorded (prlink_branch.go resolves those)
 	// and for other sources. Stored, not on the API.
 	Head string
-	// Role is LinkReview when pr.task review-request handed the thread this pull request
+	// Role is LinkReview when pr.task review handed the thread this pull request
 	// to review (prlink_review.go); "" otherwise. Orthogonal to Source, and never on a
 	// child copy (asChildLinks).
 	Role LinkRole

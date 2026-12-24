@@ -9,14 +9,14 @@ import { pageOperations } from "../src/api/pageOperations";
 import { ArtifactResourceQuerySchema, type ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  CheckoutChanges, CommitDetails, DiffPart, Dashboard, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PublishOwners, PullRequestChecks, PullRequestImage, ThreadListResult, ThreadSummary, Worktree,
+  CheckoutChanges, CommitDetails, DiffPart, GitComparison, GitFileVersion, GitHistory, ProjectRefs, ProjectWorktrees, PublishOwners, PullRequestDetail, PullRequestImage, PullRequestList, ThreadListResult, ThreadSummary, Worktree,
 } from "../src/pagelib/operations";
 import { artifactCaller, artifactResource } from "./artifactResources";
 import { MockFiles } from "./files";
 import { HOME } from "./filesystem";
 import { pageReads } from "./pageReads";
 import { watchPageResource } from "./pageResources";
-import { declaredResult } from "./pageResults";
+import { declaredResult, declaredSelection } from "./pageResults";
 import { sampleUsage, type MockUsage } from "./usage";
 import { World } from "./world";
 
@@ -61,19 +61,27 @@ it("answers every read that a trusted page may call", () => {
 
 // The daemon's own results, which its tests hold it to.
 const results = new URL("../../../internal/pageop/testdata/", import.meta.url);
+/** The fields that internal/api's page_reads_test.go selects for a result, where it selects some. */
+const checksPart = ["pullRequest.number", "commit.sha", "commit.checks", "fetchedAt", "error"];
+const selected: Record<string, string[]> = {
+  "pr.get/row.json": ["pullRequest"],
+  "pr.get/checks.json": checksPart,
+  "pr.get/checks-thread.json": checksPart,
+  "pr.get/checks-truncated.json": checksPart,
+};
 it.each(readdirSync(results).flatMap(op => readdirSync(new URL(op + "/", results)).map(file => [op, file] as const)))(
   "writes %s %s as the daemon does", (op, file) => {
     const raw = readFileSync(new URL(`${op}/${file}`, results), "utf8");
-    expect(JSON.stringify(declaredResult(op, JSON.parse(raw)))).toBe(JSON.stringify(JSON.parse(raw)));
+    const select = declaredSelection(op, selected[`${op}/${file}`]);
+    expect(JSON.stringify(select(declaredResult(op, JSON.parse(raw))))).toBe(JSON.stringify(JSON.parse(raw)));
   });
 
 it("gives what is declared and nothing else, with the zero values the daemon writes", () => {
   expect(declaredResult("thread.get", { id: "s", flags: [{ reason: "private" }], seedPending: true, pinned: false, labels: [], createdAt: "2026-01-01T00:00:00.12Z" }))
     .toEqual({ id: "s", projectIds: [], checkouts: [], linkedPullRequests: [], labels: [], createdAt: "2026-01-01T00:00:00.120Z" });
-  expect(declaredResult("pr.checks", { repo: "o/r", number: 7, checks: { items: [{ name: "ci", status: "queued" }] } })).toEqual({
-    repo: "o/r", number: 7,
-    checks: { total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, items: [{ id: "", name: "ci", status: "queued", provider: "" }], more: false },
-  });
+  const detail = declaredResult("pr.get", { commit: { sha: "a", current: true, checks: { items: [{ name: "ci", status: "queued" }] } } }) as PullRequestDetail;
+  expect(detail.commit.checks).toEqual({ total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, items: [{ id: "", name: "ci", status: "queued", provider: "" }], more: false });
+  expect(detail.pullRequest).toMatchObject({ repo: "", number: 0, head: { sha: "" }, review: { requested: { items: [], more: false } } });
   expect(declaredResult("thread.list", {})).toEqual({ items: [], more: false, total: 0, depths: [] });
   // An empty file is not a file that is not there.
   const file = { exists: true, etag: "r", size: 0, binary: false, submodule: false, truncated: false };
@@ -118,16 +126,17 @@ it("refuses arguments as the daemon does", async () => {
     ["thread.list", { limit: 0 }, "limit must be a positive integer"],
     ["thread.list", { status: "asleep" }, 'invalid thread.list argument "status": expected one of ["busy" "idle" "attention" "error"]'],
     ["thread.get", {}, 'thread.get needs a thread'],
-    ["pr.detail", { repo: "nowhere", number }, "repo must be owner/name"],
-    ["pr.detail", { repo, number: 0 }, 'invalid pr.detail argument "number": expected at least 1'],
+    ["pr.get", { repo: "nowhere", number }, "repo must be owner/name"],
+    ["pr.get", { repo, number: 0 }, 'invalid pr.get argument "number": expected at least 1'],
     ["pr.diff", { repo, number, headSha: "HEAD" }, "expected the full pull request head SHA"],
     ["pr.diff", { repo, number, headSha, baseSha: "main" }, "expected the full pull request base SHA"],
     ["pr.diff", { repo, number, headSha, offset: 1 }, "expected no offset and no etag, or the next and the etag of an earlier diff part"],
     ["pr.file", { repo, number, headSha, path: "../x" }, "expected a repository-relative file path"],
     ["pr.image", { repo, number, url: "https://example.com/x.png" }, "expected a GitHub image URL"],
-    ["pr.checks", {}, "name a pull request with repo and number"],
-    ["pr.checks", { repo, "repo-slug": repo, number }, 'pr.checks does not accept "repo-slug"'],
-    ["pr.detail", { "repo-slug": repo, number }, 'pr.detail does not accept "repo-slug"'],
+    ["pr.get", {}, "name a pull request with repo and number, or a thread"],
+    ["pr.get", { repo, "repo-slug": repo, number }, 'pr.get does not accept "repo-slug"'],
+    ["pr.list", { branch: "main" }, "a branch is one of a repo: give repo too"],
+    ["pr.list", { repo, branch: "main", relation: "authored" }, "a branch's pull requests are of any relation: give no relation with branch"],
   ] as const) {
     expect(await failure(op, args), `${op} ${JSON.stringify(args)}`).toEqual({ text, code: "invalid", refused: true });
   }
@@ -135,20 +144,21 @@ it("refuses arguments as the daemon does", async () => {
 
 it("gives a page the fields it selects, in the declared shape", async () => {
   const { read, failure } = trustedPage();
-  const { authored, account } = await read<Dashboard>("pr.dashboard");
-  expect(await read("pr.dashboard", {}, ["account.login", "authored.items.checks.state", "authored.items.number"])).toEqual({
-    account: { login: account?.login }, authored: { items: authored.items.map(({ number, checks }) => ({ number, ...(checks && { checks: { state: checks.state } }) })) },
+  const mine = { relation: "authored" };
+  const { items, account } = await read<PullRequestList>("pr.list", mine);
+  expect(await read("pr.list", mine, ["account.login", "items.checks.state", "items.number"])).toEqual({
+    account: { login: account?.login }, items: items.map(({ number, checks }) => ({ number, ...(checks && { checks: { state: checks.state } }) })),
   });
-  expect(await read("pr.dashboard", {}, ["authored.items.number", "authored"])).toEqual({ authored });
-  expect(await read("pr.dashboard", {}, [])).toHaveProperty("fetchedAt");
+  expect(await read("pr.list", mine, ["items.number", "items"])).toEqual({ items });
+  expect(await read("pr.list", mine, [])).toHaveProperty("fetchedAt");
   for (const [paths, text] of [
-    [["authored.nope"], 'pr.dashboard has no field "authored.nope" to select'],
-    [["authored.items.number.x"], 'pr.dashboard has no field "authored.items.number.x" to select'],
-    [["account", ""], 'pr.dashboard has no field "" to select'],
+    [["items.nope"], 'pr.list has no field "items.nope" to select'],
+    [["items.number.x"], 'pr.list has no field "items.number.x" to select'],
+    [["account", ""], 'pr.list has no field "" to select'],
     [["x".repeat(257)], "a path of select is at most 256 characters"],
     [Array.from({ length: 513 }, () => "account"), "select takes at most 512 fields"],
   ] as const) {
-    expect(await failure("pr.dashboard", {}, paths), paths[0]).toEqual({ text, code: "invalid", refused: true });
+    expect(await failure("pr.list", mine, paths), paths[0]).toEqual({ text, code: "invalid", refused: true });
   }
 });
 
@@ -157,13 +167,13 @@ it("tells a watch only of the fields it selects", async () => {
   const { gh } = world;
   const stop = new AbortController();
   const watch = (select?: string[]) => {
-    const updates = follow(world, query("pr.dashboard", {}, select), stop.signal);
-    return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as Dashboard;
+    const updates = follow(world, query("pr.list", { relation: "authored" }, select), stop.signal);
+    return async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as PullRequestList;
   };
-  const whole = watch(), titles = watch(["authored.items.title"]);
+  const whole = watch(), titles = watch(["items.title"]);
   const before = await whole();
-  const { authored } = await titles();
-  expect(authored.items.length).toBeGreaterThan(1);
+  const { items } = await titles();
+  expect(items.length).toBeGreaterThan(1);
   const next = titles(); // asked before the polls: it hears of each as it comes
   // A poll that found nothing new moves the clock alone, which only the whole value has.
   const poll = async (second: number) => {
@@ -174,7 +184,7 @@ it("tells a watch only of the fields it selects", async () => {
   for (const second of [1, 2, 3]) expect(await poll(second)).toEqual({ ...before, fetchedAt: `2030-01-01T00:00:0${String(second)}Z` });
   gh.dashboard = { ...gh.dashboard, authored: gh.dashboard.authored.map((pr, i) => i ? pr : { ...pr, title: "Renamed" }) };
   await poll(4);
-  expect(await next).toEqual({ authored: { items: [{ title: "Renamed" }, ...authored.items.slice(1)] } });
+  expect(await next).toEqual({ items: [{ title: "Renamed" }, ...items.slice(1)] });
   stop.abort();
 });
 
@@ -186,7 +196,7 @@ it("takes an empty choice of a filter as none", async () => {
 it("tells a page why a read failed", async () => {
   const { failure } = trustedPage();
   const stale = "a".repeat(40);
-  expect(await failure("pr.detail", { repo, number: 99999 })).toEqual({
+  expect(await failure("pr.get", { repo, number: 99999 })).toEqual({
     text: "not found on github: Could not resolve to a PullRequest with the number of 99999.", code: "not-found", refused: false });
   expect(await failure("pr.diff", { repo, number, headSha: stale })).toMatchObject({ code: "changed", refused: false });
   expect(await failure("pr.diff", { repo, number, headSha, baseSha: stale })).toEqual({ text: "pull request base changed, refresh before reading changes", code: "changed", refused: false });
@@ -209,9 +219,9 @@ it("reads threads, checks and patches of the mock's world", async () => {
   expect(used).toMatchObject({ contextTokens: 410_000, contextWindow: 1_000_000, costUsd: expect.any(Number) as number });
   expect((await read<ThreadListResult>("thread.list", { limit: 3 })).items).toContainEqual(used);
 
-  const checks = await read<PullRequestChecks>("pr.checks", { ...withChecks, repo: repo.toUpperCase() });
-  expect(checks).toMatchObject(withChecks);
-  expect(checks.checks.items).toHaveLength(7);
+  const checks = await read<PullRequestDetail>("pr.get", { ...withChecks, repo: repo.toUpperCase() }, ["pullRequest.repo", "pullRequest.number", "commit.checks"]);
+  expect(checks.pullRequest).toEqual(withChecks);
+  expect(checks.commit.checks.items).toHaveLength(7);
 
   const whole = await read<DiffPart>("pr.diff", { repo, number, headSha });
   expect(whole).toMatchObject({ headSha, size: Buffer.byteLength(whole.text ?? "") });

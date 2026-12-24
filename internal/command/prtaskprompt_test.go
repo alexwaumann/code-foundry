@@ -66,7 +66,8 @@ func taskDetail() *v1.PullRequestDetail {
 	}
 }
 
-// Each kind has a builder, and the follow-up of a push task on a fork still has the
+// Each kind has a builder, or starts a thread of its own with its own prompt (ask, explain,
+// findings: prprompt_test.go), and the follow-up of a push task on a fork still has the
 // agent check out the branch.
 func TestPRTaskKinds(t *testing.T) {
 	if len(prTasks) != len(PRTaskKinds) {
@@ -79,6 +80,12 @@ func TestPRTaskKinds(t *testing.T) {
 		if !ok {
 			t.Fatalf("kind %q has no task", k)
 		}
+		if (task.own == nil) == (task.prompt == nil) {
+			t.Fatalf("kind %q: a thread of its own, or a prompt for any thread, one of the two", k)
+		}
+		if task.own != nil {
+			continue
+		}
 		got := task.prompt(d, PRTaskOptions{})
 		if !strings.Contains(got, "PR `o/r#7`, titled `Fix 'it'`, at `https://github.com/o/r/pull/7`.\nThe PR branch is `fix/it` targeting `main`.\n") {
 			t.Errorf("%s does not name the pull request:\n%s", k, got)
@@ -89,7 +96,7 @@ func TestPRTaskKinds(t *testing.T) {
 	}
 }
 
-// Lists are capped like pr.fix.findings': at most maxFindings items, newest first,
+// Lists are capped like pr.task findings': at most maxFindings items, newest first,
 // then how many were left out; one review's inline comments at maxFindings too.
 func TestPRTaskPromptsCap(t *testing.T) {
 	d := &v1.PullRequestDetail{PullRequest: taskPR()}
@@ -137,6 +144,9 @@ func TestPRTaskPromptsWorstCase(t *testing.T) {
 		d.ReviewThreads = append(d.ReviewThreads, &v1.PullRequestReviewThread{Id: huge, Path: huge, Line: 1, IsOutdated: true, Comments: cs})
 	}
 	for _, k := range PRTaskKinds {
+		if prTasks[k].prompt == nil {
+			continue // a thread of its own: prprompt_test.go
+		}
 		d.PullRequest.HeadSha = strings.Repeat("b", 64)
 		for _, o := range []PRTaskOptions{{Checkout: PRCheckout{Behind: 1 << 30, Dirty: true}}, {FollowUp: true}, {OffHead: true},
 			{FollowUp: true, ReviewedSince: strings.Repeat("a", 64), ForwardedFrom: huge}} {
@@ -190,6 +200,9 @@ func TestPRTaskPromptForwarded(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			for _, kind := range PRTaskKinds {
+				if prTasks[kind].prompt == nil {
+					continue // a thread of its own, which nothing is forwarded to
+				}
 				lines := strings.Split(prTasks[kind].prompt(taskDetail(), tt.o), "\n")
 				got := lines[1]
 				if tt.want == "" {

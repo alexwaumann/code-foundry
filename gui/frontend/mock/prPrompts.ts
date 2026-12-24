@@ -1,5 +1,5 @@
 /**
- * The first messages of the threads pr.ask, pr.explain, pr.fix.findings and pr.task start
+ * The first messages of the threads pr.task starts
  * (or, for pr.task, send): the daemon's internal/command/prprompt.go and prtaskprompt.go,
  * line for line. Pure functions of the pull request detail and where the message lands.
  */
@@ -217,7 +217,7 @@ function fixFindings(d: PromptDetail): { checks: Finding[]; threads: Finding[]; 
   return { checks, threads, remarks, truncated };
 }
 
-/** FixFindingsPRPrompt: pr.fix.findings' first message. */
+/** FixFindingsPRPrompt: pr.task findings' first message. */
 export function fixFindingsPrompt(d: PromptDetail, co: PrCheckout): string {
   const pr = prOf(d);
   const found = fixFindings(d);
@@ -272,12 +272,12 @@ export interface PrTaskOptions {
   followUp?: boolean;
   checkout?: PrCheckout;
   offHead?: boolean;
-  /** A new review-request thread with no project, so no checkout (pr.task --clone=false). */
+  /** A new review thread with no project, so no checkout (pr.task --clone=false). */
   noCheckout?: boolean;
   forwardedFrom?: string;
   forwardedByUser?: boolean;
   forwardedNoWake?: boolean;
-  /** review-request's follow-up into a thread that reviewed an earlier head: that head (a re-review of the change since). */
+  /** review's follow-up into a thread that reviewed an earlier head: that head (a re-review of the change since). */
   reviewedSince?: string;
 }
 
@@ -519,10 +519,10 @@ function reviewRequestPrompt(d: PromptDetail, o: PrTaskOptions): string {
 
 /** pr.task's prompt per kind (the daemon's prTasks). */
 export const PR_TASK_PROMPTS: Readonly<Record<string, (d: PromptDetail, o: PrTaskOptions) => string>> = {
+  review: reviewRequestPrompt,
   checks: checksPrompt,
-  review: reviewPrompt,
+  changes: reviewPrompt,
   conversations: conversationsPrompt,
   conflicts: conflictsPrompt,
   behind: behindPrompt,
-  "review-request": reviewRequestPrompt,
 };

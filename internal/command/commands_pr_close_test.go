@@ -13,10 +13,12 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// pr.close and pr.reopen: the request each sends, the confirmation pr.close asks (naming
-// the pull request), and the daemon's refusals passed through.
+// pr.close, and with closed=false reopening: the request each sends, the confirmation closing
+// asks (naming the pull request), which reopening never did, and the daemon's refusals passed
+// through.
 func TestPullRequestCloseCommands(t *testing.T) {
 	args := map[string]string{"repo": "o/r", "number": "142"}
+	reopen := map[string]string{"repo": "o/r", "number": "142", "closed": "false"}
 	closeReq := commandtest.SetPullRequestClosed{RepoSlug: "o/r", Number: 142, Closed: true}
 	getReq := &v1.GetPullRequestDetailRequest{RepoSlug: "o/r", Number: 142}
 	titled := func(title string) func(*commandtest.Gh) {
@@ -48,14 +50,14 @@ func TestPullRequestCloseCommands(t *testing.T) {
 			wantAsk:  "Close #142 in o/r without merging it?"},
 		{name: "close, confirmed", cmd: "pr.close", args: args, confirmed: true,
 			wantReqs: []any{closeReq}, wantMsg: "Closed #142"},
-		{name: "reopen does not ask", cmd: "pr.reopen", args: args,
+		{name: "reopen does not ask", cmd: "pr.close", args: reopen,
 			wantReqs: []any{commandtest.SetPullRequestClosed{RepoSlug: "o/r", Number: 142}}, wantMsg: "Reopened #142"},
 		{name: "not open passes through", cmd: "pr.close", args: args, confirmed: true,
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 is merged, not open"))
 			},
 			wantReqs: []any{closeReq}, wantCode: connect.CodeFailedPrecondition},
-		{name: "merged cannot be reopened passes through", cmd: "pr.reopen", args: args,
+		{name: "merged cannot be reopened passes through", cmd: "pr.close", args: reopen,
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 is merged; a merged pull request cannot be reopened"))
 			},
@@ -66,7 +68,7 @@ func TestPullRequestCloseCommands(t *testing.T) {
 			},
 			wantReqs: []any{closeReq}, wantCode: connect.CodePermissionDenied},
 		{name: "a bad number is refused without asking", cmd: "pr.close", args: map[string]string{"repo": "o/r", "number": "0"}, wantErr: command.ErrInvalidArgs},
-		{name: "a blank slug is refused", cmd: "pr.reopen", args: map[string]string{"repo": " ", "number": "1"}, wantErr: command.ErrInvalidArgs},
+		{name: "a blank slug is refused", cmd: "pr.close", args: map[string]string{"repo": " ", "number": "1", "closed": "false"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

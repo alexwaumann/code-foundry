@@ -1,10 +1,10 @@
 /**
- * Where the review-request task goes (the "Your review is requested" and "Changed since
+ * Where the review task goes (the "Your review is requested" and "Changed since
  * your review" rows), as pure data. Every other task kind keeps taskRouting.
  *
  * A review thread for the pull request is one of the user's own threads (TaskThread.user),
  * not archived (a snoozed one counts), whose link to it has the review role (pr.task
- * review-request made it, #1055). It is on this head when its recorded head equals the pull
+ * review made it, #1055). It is on this head when its recorded head equals the pull
  * request's, both known, case aside. Three states:
  *
  * - none: no review thread. "Review in new thread"; the menu is New thread, then the user's
@@ -49,7 +49,7 @@ const byReview = (a: TaskThread, b: TaskThread): number => b.reviewedAt - a.revi
 export const isReviewThread = (t: TaskThread): boolean => t.user && t.links && !t.archived && t.role === "review";
 
 /**
- * The review-request routing for ref. `headSha` is the pull request's head ("" when not
+ * The review routing for ref. `headSha` is the pull request's head ("" when not
  * known); `threads` the threads that may be targets (those that link ref; others are
  * ignored); `isProject` whether a project is a clone of the repository.
  */
@@ -83,7 +83,7 @@ export interface TaskMenu {
   default: TaskTarget;
 }
 
-/** Every kind but review-request: "Fix in this thread", items "In <name>". */
+/** Every kind but review: "Fix in this thread", items "In <name>". */
 export function taskMenu(kind: TaskKind, verb: string, r: TaskRouting): TaskMenu {
   return { label: buttonLabel(verb, r.default), title: TASK_TITLES[kind], default: r.default, items: r.targets.map((t) => ({ target: t, text: menuLabel(t), hint: menuHint(t) })) };
 }
@@ -94,12 +94,12 @@ const REVIEW_LABELS: Readonly<Record<ReviewState, string>> = {
   current: "Open thread",
 };
 
-/** The review-request button: the state's words; items "New thread", "Open thread", or a thread's name. */
+/** The review button: the state's words; items "New thread", "Open thread", or a thread's name. */
 export function reviewMenu(r: ReviewRouting): TaskMenu {
   const text = (t: TaskTarget): string => (t.kind === "new" ? "New thread" : t.kind === "open" ? "Open thread" : t.kind === "other" ? t.name : "This thread");
   return {
     label: REVIEW_LABELS[r.state],
-    title: r.state === "changed" ? "Review what changed (read-only, nothing is submitted)" : TASK_TITLES["review-request"],
+    title: r.state === "changed" ? "Review what changed (read-only, nothing is submitted)" : TASK_TITLES.review,
     default: r.default,
     items: r.targets.map((t) => ({ target: t, text: text(t), hint: menuHint(t) })),
   };

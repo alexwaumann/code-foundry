@@ -12,25 +12,29 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
 // kept are the files, and the directories (with a "/" after them), that name old commands on
 // purpose.
 var kept = map[string]string{
-	"internal/command/renamed.go":        "the table itself",
-	"internal/command/all/testdata/":     "the names of 0.x",
-	"gui/frontend/mock/gen/renamed.json": "generated from the table",
-	"docs/PLUGIN-ACTIONS.md":             "the list says what each new name replaces",
-	"docs/PLUGIN-INTERNAL.md":            "the list says what each new name replaces",
-	"docs/PLUGIN-VIEWS.md":               "the decisions that led to the new names",
-	"internal/db/migrations/":            "a merged migration is not edited",
-	"CHANGELOG.md":                       "what was released had the old names",
-	"internal/upgrade/":                  "a step turns what an earlier version left into what this one reads",
+	"internal/command/renamed.go":                 "the table itself",
+	"internal/command/all/testdata/":              "the names of 0.x",
+	"gui/frontend/mock/gen/renamed.json":          "generated from the table",
+	"docs/PLUGIN-ACTIONS.md":                      "the list says what each new name replaces",
+	"docs/PLUGIN-INTERNAL.md":                     "the list says what each new name replaces",
+	"docs/PLUGIN-VIEWS.md":                        "the decisions that led to the new names",
+	"internal/db/migrations/":                     "a merged migration is not edited",
+	"CHANGELOG.md":                                "what was released had the old names",
+	"internal/upgrade/":                           "a step turns what an earlier version left into what this one reads",
+	"internal/store/notification/present.go":      "a notification that an earlier version stored names the command it had then",
+	"internal/store/notification/present_test.go": "the notifications that an earlier version stored",
 	"internal/skills/files/code-foundry-pages/reference/earlier-pages.md": "what an earlier page called, beside the call of now",
 	"cmd/namelint/": "the lint's own examples",
 }
@@ -42,7 +46,11 @@ func main() {
 	}
 	old := map[string]string{}
 	for _, name := range command.OldNames() {
-		old[name] = command.WhyGone(name)
+		// pr.checks was a command and is still a fact that a plugin's when clause reads
+		// (pr.checks.provider, ...): a text cannot say which it means, and the fact is current.
+		if !slices.Contains(plugin.HostFactNames(), name) {
+			old[name] = command.WhyGone(name)
+		}
 	}
 	found, err := lint(".", newFinder(old, current))
 	if err != nil {

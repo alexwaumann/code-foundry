@@ -37,6 +37,7 @@ import { Layout, lastOpen, spaceOf, type Edge } from "../layoutcore/model";
 import { openedTab } from "../layoutcore/opened";
 import type { World } from "../world";
 import type { AreaCommands } from "./area";
+import { gitHubRefusal, gitOpResult, openBranchPullRequest, openUrlOp } from "./projectGitOps";
 import * as B from "./lifecycleBackend";
 
 type Ctx = UiContext | undefined;
@@ -1018,6 +1019,11 @@ function placed(c: Commit, focus: boolean, r: PanelResult): void {
 }
 
 /** The result's JSON (PanelResult): its names in Go's field order, the rule left out. */
+/** navigationJson is pageapi.NavigationResult, what pr.open gives as a page's operation does. */
+function navigationJson(r: PanelResult): string {
+  return JSON.stringify({ existing: !!r.existing, focused: !!r.tab_focused });
+}
+
 function panelJson(r: PanelResult): string {
   const names: [keyof PanelResult, string][] = [
     ["windows", "windows"], ["thread", "threadId"], ["tab", "tabId"], ["pane", "paneId"], ["space", "spaceId"], ["existing", "existing"], ["tab_thread", "tabThreadId"],
@@ -1071,6 +1077,23 @@ function prNumber(a: Args): number {
   const n = Number(a.number ?? "0");
   if (!(n > 0)) invalid(`want a pull request number from 1, got ${String(n)}`);
   return n;
+}
+
+/** pr.open --browser (runPROpen): the one named, or without a number the worktree's branch's, on GitHub. No tab opens. */
+async function prInBrowser(world: World, ctx: Ctx, a: Args): Promise<InvokeOut> {
+  if (a.pane !== undefined || a.focus === "true") invalid("--pane and --focus place a tab: --browser opens none");
+  let done: InvokeOut;
+  if (a.number === undefined) {
+    const why = gitHubRefusal(world, { ...ctx, activeWorktreePath: a.worktree ?? "" } as NonNullable<Ctx>);
+    if (why) throw why;
+    done = await openBranchPullRequest(world, a.worktree ?? "");
+  } else {
+    const slugGiven = a.repo !== undefined;
+    const params = a.repo === undefined ? prCheck(world, a.thread || invalid("needs the thread whose pull request it is (--thread, or run it inside a thread), or --repo"), a, slugGiven) : readPR(world, repoSlugArg(a, slugGiven), prNumber(a));
+    done = gitOpResult(await openUrlOp(world, `https://github.com/${params.slug ?? ""}/pull/${params.number ?? ""}`));
+  }
+  // GitHub is not in the app: no tab was open, and none took the focus.
+  return { message: done.message, resultJson: JSON.stringify({ existing: false, focused: false }) };
 }
 
 /** readPR: the tab's params once the gh store can read the pull request. */
@@ -1545,16 +1568,25 @@ function pageWarningsAt(world: World, base: string, path: string): string[] {
 
 function itemCommands(world: World): CommandEntry[] {
   const hasThread = (ctx: Ctx) => Boolean(ctx?.activeThreadId);
+  // pr.open: a pull request's tab, or on GitHub with --browser (commands_pr_open.go).
   const pr = (name: string) =>
     verb(name, {
-      run: (ctx, a) => {
+      rows: { "pr.open --browser": { when: (ctx) => gitHubRefusal(world, ctx) === null } },
+      run: async (ctx, a) => {
+        if (a.browser === "true") return prInBrowser(world, ctx, a);
+        if (a.number === undefined) invalid("needs the pull request's number; on GitHub, --browser opens the branch's");
         // An empty --repo is refused as the daemon refuses one given blank.
         const slugGiven = a.repo !== undefined;
-        if (a.thread) return Promise.resolve(showTab(world, ctx, a, a.thread, "pullrequest", (id) => prCheck(world, id, a, slugGiven)));
+        // Its --json is a page's (pageapi.NavigationResult): the message says where the tab is.
+        if (a.thread) {
+          world.thread(a.thread);
+          const { message, result } = openItem(world, ctx, a, a.thread, "pullrequest", prCheck(world, a.thread, a, slugGiven));
+          return out(message, navigationJson(result));
+        }
         const slug = repoSlugArg(a, slugGiven);
         if (!slug) invalid(`${NEEDS_THREAD}, or --repo for a pull request's tab of no thread`);
         const { message, result } = openItem(world, ctx, a, "", "pullrequest", readPR(world, slug, prNumber(a)));
-        return out(message, panelJson(result));
+        return out(message, navigationJson(result));
       },
     });
   const page = (name: string) =>
@@ -1629,7 +1661,7 @@ function itemCommands(world: World): CommandEntry[] {
         return Promise.resolve({ ...res, ...(warnings.length > 0 ? { warnings } : {}) });
       },
     });
-  return [file("view.open.file"), diff("view.open.diff"), pr("view.open.pr"), page("page.open"), gallery("view.open.gallery")];
+  return [file("view.open.file"), diff("view.open.diff"), pr("pr.open"), page("page.open"), gallery("view.open.gallery")];
 }
 
 /** page.open --browser: the page at its URL on the pages listener, which the mock opens in no browser. */
@@ -1705,7 +1737,7 @@ function viewCommands(world: World): CommandEntry[] {
         return showPage(ctx, a, `settings.${page}`);
       },
     }),
-    verb("view.pullrequests", { run: (ctx, a) => showPageTab(ctx, a, "prs", {}) }),
+    verb("pr.dashboard.open", { run: (ctx, a) => showPageTab(ctx, a, "prs", {}) }),
     verb("view.projects", {
       run: (ctx, a) => {
         const project = a.project ?? "";

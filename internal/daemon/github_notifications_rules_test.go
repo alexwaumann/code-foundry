@@ -242,7 +242,7 @@ func TestGitHubNotificationCards(t *testing.T) {
 		// forward; it never resolves the card.
 		pr, _, _ := parseGhKey(tt.key)
 		want := map[string]string{"repo": "Acme/web", "number": strconv.Itoa(pr.number), "focus": "true"}
-		if a := p.Actions[0]; a.Command != "view.open.pr" || !maps.Equal(a.Args, want) || a.URL != "" || p.Actions[0].Resolves == nil || *p.Actions[0].Resolves {
+		if a := p.Actions[0]; a.Command != "pr.open" || !maps.Equal(a.Args, want) || a.URL != "" || p.Actions[0].Resolves == nil || *p.Actions[0].Resolves {
 			t.Errorf("%s: open %+v", tt.key, p.Actions[0])
 		}
 		if a := p.Actions[1]; a.Kind == notification.KindStart && (a.ProjectID != tt.project || !strings.Contains(a.Prompt, tt.inPrompts)) {
@@ -250,7 +250,7 @@ func TestGitHubNotificationCards(t *testing.T) {
 		}
 		// Review in new thread: the pull request page's task, without cloning a repository
 		// no project is a clone of; it never resolves the card.
-		want = map[string]string{"repo": "Acme/web", "number": strconv.Itoa(pr.number), "kind": "review-request", "clone": "false"}
+		want = map[string]string{"repo": "Acme/web", "number": strconv.Itoa(pr.number), "kind": "review", "clone": "false"}
 		if a := p.Actions[1]; a.Kind == notification.KindCommand && (a.Command != "pr.task" || !maps.Equal(a.Args, want) || a.Resolves == nil || *a.Resolves) {
 			t.Errorf("%s: review %+v", tt.key, a)
 		}

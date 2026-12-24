@@ -121,8 +121,8 @@ func TestArtifactActionWithYes(t *testing.T) {
 	if r, err := first("pr.revert", target, false); err != nil || !r.GetAsked() || ran.Load() != 1 {
 		t.Errorf("without yes: %v %v, ran %d", r, err, ran.Load())
 	}
-	if r, err := first("pr.thread.ask", target, true); err != nil || !r.GetAsked() || r.GetConfirmation().GetId() == "" {
-		t.Errorf("pr.thread.ask: %v %v, want its question", r, err)
+	if r, err := first("pr.task", `{"repo":"org/repo","number":7,"kind":"ask","pick":true}`, true); err != nil || !r.GetAsked() || r.GetConfirmation().GetId() == "" {
+		t.Errorf("pr.task: %v %v, want its question", r, err)
 	}
 }
 

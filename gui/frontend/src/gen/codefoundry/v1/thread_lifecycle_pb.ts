@@ -1384,7 +1384,7 @@ export type LinkedPullRequest = Message<"codefoundry.v1.LinkedPullRequest"> & {
 
   /**
    * What the link is to the thread: REVIEW when the thread was handed the pull request
-   * to review (pr.task review-request); the copies up the CreatedBy chain carry none.
+   * to review (pr.task review); the copies up the CreatedBy chain carry none.
    *
    * @generated from field: codefoundry.v1.LinkedPullRequestRole role = 5;
    */

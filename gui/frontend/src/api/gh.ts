@@ -72,7 +72,7 @@ export interface PullRequestView {
   state: PrStateView;
   draft: boolean;
   headRef: string;
-  /** The head commit (full SHA); "" if unknown. The merge button sends it as pr.merge's head-sha. */
+  /** The head commit (full SHA); "" if unknown. The merge button sends it as pr.merge's head. */
   headSha: string;
   baseRef: string;
   /** The base branch's head commit (full SHA) when GitHub last computed the PR; "" if unknown. */
@@ -210,7 +210,7 @@ export type GhEventView =
   | { kind: "pullRequestChanged"; repoSlug: string; number: number; headRef: string; pullRequest: PullRequestView };
 
 // ---- Pull request detail panel (GetPullRequestDetail, ListReviewerCandidates) ------
-// Reads only. Its actions are daemon commands (pr.revert, pr.review.request, pr.review, pr.refresh):
+// Reads only. Its actions are daemon commands (pr.revert, pr.request-review, pr.review, pr.get --fresh):
 // the GUI invokes them with runCommand, like the palette and the CLI.
 
 /** A submitted review's state; "" when there is none (only requested) or unknown. */
@@ -768,13 +768,13 @@ export function parseMergeResult(resultJson: string): { merged: boolean; branchD
 }
 
 /**
- * The thread id in pr.ask's, pr.explain's or pr.fix.findings' result JSON (the thread as
- * thread.get has it); null when there is none.
+ * The thread id in pr.task's result JSON (threadId: the thread it started or sent to); null
+ * when there is none.
  */
 export function parseThreadResult(resultJson: string): string | null {
   try {
-    const v = JSON.parse(resultJson) as { id?: unknown } | null;
-    return typeof v?.id === "string" && v.id !== "" ? v.id : null;
+    const v = JSON.parse(resultJson) as { threadId?: unknown } | null;
+    return typeof v?.threadId === "string" && v.threadId !== "" ? v.threadId : null;
   } catch {
     return null;
   }

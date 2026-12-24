@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // follower is a page's watches with what it was told last of each.
@@ -127,7 +126,7 @@ func testPageWatches(t *testing.T, backend bool) {
 // with two revisions of the same field.
 func TestPageWatchesAgree(t *testing.T) {
 	var calls atomic.Int32
-	e := withBranches(t, func(context.Context, pageapi.PRBranchArgs) (value, error) {
+	e := withBranches(t, func(context.Context, onBranchArgs) (value, error) {
 		n := calls.Add(1)
 		return value{N: n, Text: fmt.Sprint(n)}, nil
 	})

@@ -17,10 +17,10 @@ const SCRIPT = `
   const pr = { repo: "alexwaumann/code-foundry", number: 145 };
   const checks = { select: ["commit.checks.state"] };
   const show = (id) => (r) => { $(id).textContent = r.ok ? JSON.stringify(r.data) : r.code + ": " + r.error; };
-  cf.watch("pr.detail", pr, (r) => { show("checks")(r); $("heard").textContent = Number($("heard").textContent) + 1; }, checks);
-  cf.watch("pr.detail", { number: pr.number, repo: pr.repo }, show("again"), checks);
+  cf.watch("pr.get", pr, (r) => { show("checks")(r); $("heard").textContent = Number($("heard").textContent) + 1; }, checks);
+  cf.watch("pr.get", { number: pr.number, repo: pr.repo }, show("again"), checks);
   cf.watch("file.stat", { path: ${JSON.stringify(NOTE)} }, show("size"), { select: ["size"] });
-  cf.read("pr.detail", pr, { select: ["pullRequest.number"] }).then(show("read"));
+  cf.read("pr.get", pr, { select: ["pullRequest.number"] }).then(show("read"));
 `;
 
 const write = (path: string, text: string) => mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(text)}`);

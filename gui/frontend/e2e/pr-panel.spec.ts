@@ -402,12 +402,12 @@ test("long conversations and timelines are virtualized in the panel's scroll", a
     .toBe(true);
 });
 
-// ---- Threads about a pull request (pr.ask, pr.explain, pr.fix.findings) ----
+// ---- Threads about a pull request (pr.task ask, explain and findings) ----
 
 const selectedThread = (page: Page) => page.locator('[data-row-kind="thread"][aria-selected="true"]');
 
-async function threadInvocations(name: string): Promise<{ args: Record<string, string>; worktree: string | undefined }[]> {
-  return (await invocations()).filter((i) => i.name === name).map((i) => ({ args: i.args, worktree: i.context?.activeWorktreePath }));
+async function threadInvocations(kind: string): Promise<{ args: Record<string, string>; worktree: string | undefined }[]> {
+  return (await invocations()).filter((i) => i.name === "pr.task" && i.args.kind === kind).map((i) => ({ args: i.args, worktree: i.context?.activeWorktreePath }));
 }
 
 // Explain's spinner while it starts, its args (no worktree from the page) and the started toast: src/components/pr/PullRequestSurface.test.tsx ("Explain this PR").
@@ -428,7 +428,7 @@ test("Explain this PR selects the new thread (the daemon's FocusThread), and the
   await expect(page.getByTestId("pr-menu")).toHaveCount(0);
 });
 
-// The composer under the header, Escape into the panel, Shift+Enter, Enter sending pr.ask with the
+// The composer under the header, Escape into the panel, Shift+Enter, Enter sending pr.task ask with the
 // thread's worktree in the context: src/components/pr/PullRequestSurface.test.tsx ("Ask a question from a thread").
 test("Ask from a thread's panel selects the new thread; back on that thread its panel keeps #145 without the composer", async ({ page }) => {
   // s-1 with #145 as its linked tab beside it.
@@ -441,7 +441,7 @@ test("Ask from a thread's panel selects the new thread; back on that thread its 
   await input.pressSequentially("Why does attach race the first output?");
   await page.keyboard.press("Enter");
   await expect(selectedThread(page)).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
-  expect((await threadInvocations("pr.ask")).map((i) => i.worktree)).toEqual([CF]);
+  expect((await threadInvocations("ask")).map((i) => i.worktree)).toEqual([CF]);
 
   // Back on s-1 and its pull request's tab: #145, without the composer.
   await row(page, "s:s-1").click();
@@ -461,8 +461,8 @@ async function openAsk(page: Page): Promise<void> {
 }
 
 // "Ask from the Pull Requests page sends no worktree; while it starts, Cancel is disabled and Escape does
-// nothing" and "a failed pr.ask is toasted and keeps the question for a retry": src/components/pr/PullRequestSurface.test.tsx
-// ("Ask from the Pull Requests page", "a failed pr.ask").
+// nothing" and "a failed pr.task ask is toasted and keeps the question for a retry": src/components/pr/PullRequestSurface.test.tsx
+// ("Ask from the Pull Requests page", "a failed pr.task ask").
 
 test("choosing Ask again with the composer open focuses it; the menu reopened right after Ask stays open", async ({ page }) => {
   await openPrBesidePage(page, 145);
@@ -579,7 +579,7 @@ test("Review on #139 sits left of Auto-merge; its dialog opens with the comment 
   await page.keyboard.press("Meta+Enter");
   await expect(dialog).toHaveCount(0);
   await expect(page.getByTestId("pr-your-review")).toHaveText("You approved");
-  expect((await invocations()).filter((i) => i.name === "pr.review").map((i) => i.args)).toEqual([{ repo: SLUG, number: "139", verdict: "approve", body: "Read it through.\nShip it.", "head-sha": "139".padEnd(40, "0") }]);
+  expect((await invocations()).filter((i) => i.name === "pr.review").map((i) => i.args)).toEqual([{ repo: SLUG, number: "139", verdict: "approve", body: "Read it through.\nShip it.", head: "139".padEnd(40, "0") }]);
   // Focus is back on the button (now the chip), so the pane's keys keep working.
   await expect(page.getByTestId("pr-your-review")).toBeFocused();
   // Escape cancels.

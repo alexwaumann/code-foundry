@@ -94,7 +94,17 @@ func TestPluginSurfaceCommands(t *testing.T) {
 	}
 }
 
-func TestPullRequestChecks(t *testing.T) {
+// checksDetail is pr.get as the part of it with the checks has it, from what the store has.
+func checksDetail(ctx context.Context, b command.PullRequestChecksBackend, repo string, number int) (pageapi.PullRequestDetail, error) {
+	c, err := command.ReadPullRequestChecks(ctx, b, repo, number)
+	if err != nil {
+		return pageapi.PullRequestDetail{}, err
+	}
+	pr := pageapi.PullRequest{Repo: repo, Number: int32(number), URL: c.PullRequest.GetUrl(), State: "open"}
+	return pageapi.PullRequestDetail{PullRequest: pr, Commit: pageapi.PullRequestAtCommit{SHA: c.PullRequest.GetHeadSha(), Current: true, Checks: c.Checks}, FetchedAt: c.FetchedAt}, nil
+}
+
+func TestPullRequestGet(t *testing.T) {
 	at := time.Date(2026, 10, 18, 9, 0, 0, 0, time.UTC)
 	b := &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{
 		PullRequest: &v1.PullRequest{Url: "https://github.com/o/r/pull/7", HeadSha: "abc"},
@@ -106,22 +116,22 @@ func TestPullRequestChecks(t *testing.T) {
 		},
 	}}
 	reg := newRegistry()
-	if err := command.RegisterPullRequestChecks(reg); err != nil {
+	if err := command.RegisterPullRequestGet(reg); err != nil {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	// The read pr.checks, as internal/pageop has it: a pull request it names, in lower case, or that of a thread.
+	// The read pr.get, as internal/pageop has it: a pull request it names, in lower case, or that of a thread.
 	data := commandtest.WithData(reg)
-	data.AnswerFunc("pr.checks", func(raw json.RawMessage) (any, error) {
-		var a pageapi.PRChecksArgs
+	data.AnswerFunc("pr.get", func(raw json.RawMessage) (any, error) {
+		var a pageapi.PRGetArgs
 		if err := json.Unmarshal(raw, &a); err != nil {
 			return nil, err
 		}
 		switch {
 		case a.Number != nil:
-			return command.ReadPullRequestChecks(ctx, b, strings.ToLower(a.Repo), int(*a.Number))
+			return checksDetail(ctx, b, strings.ToLower(a.Repo), int(*a.Number))
 		case a.Thread == "s-1":
-			return command.ReadPullRequestChecks(ctx, b, "o/r", 7)
+			return checksDetail(ctx, b, "o/r", 7)
 		}
 		return nil, pageapi.Errorf(pageapi.NotFound, "the thread has no pull request")
 	})
@@ -141,7 +151,7 @@ func TestPullRequestChecks(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			n := len(b.Requests())
-			res, err := reg.Invoke(ctx, tt.uctx, "pr.checks", tt.args)
+			res, err := reg.Invoke(ctx, tt.uctx, "pr.get", tt.args)
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Errorf("err = %v, want %q", err, tt.wantErr)
@@ -172,7 +182,7 @@ func TestPullRequestChecks(t *testing.T) {
 
 	// More checks on the commit than the list has.
 	b.Res.ChecksTruncated, b.Res.PullRequest.Checks = true, &v1.CheckRollup{Total: 512}
-	res, err := reg.Invoke(ctx, command.Context{}, "pr.checks", map[string]string{"repo": "o/r", "number": "7"})
+	res, err := reg.Invoke(ctx, command.Context{}, "pr.get", map[string]string{"repo": "o/r", "number": "7"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,13 +220,13 @@ func TestPullRequestChecksText(t *testing.T) {
 			}
 			b := &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: pr, Checks: tt.listed}}
 			reg := newRegistry()
-			if err := command.RegisterPullRequestChecks(reg); err != nil {
+			if err := command.RegisterPullRequestGet(reg); err != nil {
 				t.Fatal(err)
 			}
-			commandtest.WithData(reg).AnswerFunc("pr.checks", func(json.RawMessage) (any, error) {
-				return command.ReadPullRequestChecks(t.Context(), b, "o/r", 7)
+			commandtest.WithData(reg).AnswerFunc("pr.get", func(json.RawMessage) (any, error) {
+				return checksDetail(t.Context(), b, "o/r", 7)
 			})
-			res, err := reg.Invoke(t.Context(), command.Context{}, "pr.checks", map[string]string{"repo": "o/r", "number": "7"})
+			res, err := reg.Invoke(t.Context(), command.Context{}, "pr.get", map[string]string{"repo": "o/r", "number": "7"})
 			if err != nil {
 				t.Fatal(err)
 			}

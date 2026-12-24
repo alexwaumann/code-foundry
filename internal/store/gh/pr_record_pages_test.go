@@ -16,7 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A page that watches the dashboard and one that watches a pull request in it have the same
+// A page that watches the list and one that watches a pull request in it have the same
 // of it after one fast poll, without a regular one, with a higher revision than before. The
 // checks of the detail's commit are the same too.
 func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
@@ -43,13 +43,13 @@ func TestWatchedPagesAgreeAfterAFastPoll(t *testing.T) {
 		}
 		return ch
 	}
-	dashboard, detail := watch("pr.dashboard", `{}`), watch("pr.detail", `{"repo":"o/r","number":1}`)
+	dashboard, detail := watch("pr.list", `{"relation":"authored"}`), watch("pr.get", `{"repo":"o/r","number":1}`)
 	agree := func(passed int32) float64 {
 		t.Helper()
 		counted := func(p pageapi.PullRequest) bool { return p.Checks != nil && p.Checks.Passed == passed }
-		row := until(t, dashboard, func(list pageapi.Dashboard) bool {
-			return len(list.Authored.Items) == 1 && counted(list.Authored.Items[0])
-		}).Authored.Items[0]
+		row := until(t, dashboard, func(list pageapi.PullRequestList) bool {
+			return len(list.Items) == 1 && counted(list.Items[0])
+		}).Items[0]
 		one := until(t, detail, func(one pageapi.PullRequestDetail) bool { return counted(one.PullRequest) })
 		if !reflect.DeepEqual(row, one.PullRequest) || row.Revision == 0 {
 			t.Errorf("with %d passed the dashboard has %+v, the detail %+v", passed, row, one.PullRequest)

@@ -10,7 +10,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// pr.task review-request's hand-off: the thread the review goes to (the new thread, the
+// pr.task review's hand-off: the thread the review goes to (the new thread, the
 // --thread one, or the owner it is forwarded to) gets the pull request linked as a review
 // of its head commit (Thread.LinkPullRequest with review; the store's
 // prlink_review.go). A thread that already reviewed an earlier head gets a re-review

@@ -121,6 +121,17 @@ func (p Provider) Message() proto.Message { return p.message }
 // gets that are not the page's, by their names in the registry.
 func (p Provider) Command() (fixed map[string]string, ok bool) { return p.fixed, p.command }
 
+// Parted is for the Reader of a value whose parts cost apart to read, such as a pull request,
+// whose row the app knows, whose checks are one request and whose conversations another. Part
+// names, from the fields that a call selects, the least part that has them all: "" for the whole
+// value. Calls of one part share a read and a watch, and Normalize has given args, so Part sees
+// them as the read will. ReadPart and ChangesPart are then Read's and Changes' for that part.
+type Parted[A, V any] interface {
+	Part(fields []string) string
+	ReadPart(ctx context.Context, args A, part string) (V, error)
+	ChangesPart(args A, part string) []Change
+}
+
 // Namer is for the Reader of a pageapi.Operation that is Fixed only for some arguments. Names
 // reports that the normalized args name the value itself. The host keeps no answer to others.
 type Namer[A any] interface{ Names(args A) bool }
@@ -217,21 +228,30 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 			return pageRead{}, argumentError(err)
 		}
 		n, ok := r.(Namer[A])
+		key, read, more := keyOf(op, args), r.Read, changes
+		if p, ok := r.(Parted[A, V]); ok {
+			part := p.Part(call.fields)
+			key.args += "\x00" + part // who selects another part reads another value
+			read = func(ctx context.Context, a A) (V, error) { return p.ReadPart(ctx, a, part) }
+			if more != nil {
+				more = func(a A) []Change { return p.ChangesPart(a, part) }
+			}
+		}
 		return pageRead{
-			key:     keyOf(op, args),
+			key:     key,
 			unnamed: ok && !n.Names(args),
 			read: func(ctx context.Context) (json.RawMessage, error) {
-				v, err := r.Read(ctx, args)
+				v, err := read(ctx, args)
 				if err != nil {
 					return nil, err
 				}
 				return encode(v)
 			},
 			changes: func() []Change {
-				if changes == nil {
+				if more == nil {
 					return nil
 				}
-				return changes(args)
+				return more(args)
 			},
 		}, nil
 	}}

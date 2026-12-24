@@ -76,7 +76,7 @@ func TestRenderPluginSkill(t *testing.T) {
 	// cli.md: every plugin verb's help and the debugging helpers, the common flags once,
 	// and no installed plugin's commands.
 	cli := string(files[skills.Plugin+"/reference/cli.md"])
-	for _, verb := range []string{"plugin.dev", "plugin.act", "plugin.secrets.delete", "pr.checks"} {
+	for _, verb := range []string{"plugin.dev", "plugin.act", "plugin.secrets.delete", "pr.get"} {
 		if !strings.Contains(cli, "### "+verb+"\n") {
 			t.Errorf("cli.md lacks %s", verb)
 		}
@@ -96,7 +96,7 @@ func TestRenderPluginSkill(t *testing.T) {
 	host := string(files[skills.Plugin+"/reference/host-commands.md"])
 	threadView := string(files[skills.Plugin+"/reference/host-commands-thread-view.md"])
 	for file, wants := range map[string][]string{
-		host:       {"- `pr.checks", "- `terminal.new", "## Terminal\n", "host-commands-thread-view.md"},
+		host:       {"- `pr.get", "- `terminal.new", "## Terminal\n", "host-commands-thread-view.md"},
 		threadView: {"- `thread.send", "- `view.settings", "## Thread\n", "## View\n", "host-commands.md"},
 	} {
 		for _, want := range wants {
@@ -105,7 +105,7 @@ func TestRenderPluginSkill(t *testing.T) {
 			}
 		}
 	}
-	if strings.Contains(host, "## Thread\n") || strings.Contains(host, "- `thread.send") || strings.Contains(threadView, "- `pr.checks") {
+	if strings.Contains(host, "## Thread\n") || strings.Contains(host, "- `thread.send") || strings.Contains(threadView, "- `pr.get") {
 		t.Error("a category is in both host command files")
 	}
 	if regexp.MustCompile("- `plugin\\.").MatchString(host + threadView) {

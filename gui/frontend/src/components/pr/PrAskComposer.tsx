@@ -6,18 +6,18 @@ import { PanelComposer } from "./PanelComposer";
 
 /** The hint while nothing runs: narrow enough for a 280px panel. */
 export const ASK_KEYS_HINT = "⏎ send · ⇧⏎ newline";
-/** The hint while this composer's pr.ask runs. */
+/** The hint while this composer's pr.task ask runs. */
 export const ASK_SENDING_HINT = "Starting a thread…";
-/** The hint while pr.ask for the same pull request runs from another surface. */
+/** The hint while pr.task ask for the same pull request runs from another surface. */
 export const ASK_ELSEWHERE_HINT = "Already starting a thread for this pull request";
 
 /**
  * Menu → Ask a question: an inline composer under the PR header (PanelComposer). Enter
- * sends the question through pr.ask (startPrThread), Shift+Enter is a newline, Escape
+ * sends the question through pr.task ask (startPrThread), Shift+Enter is a newline, Escape
  * cancels. While its command runs the field is read-only and the composer cannot be
  * cancelled (the thread starts either way); on success the daemon focuses the new
  * thread and the composer closes, handing focus to the panel. A failure is toasted and
- * the text stays. While pr.ask for the same pull request runs from another surface, the
+ * the text stays. While pr.task ask for the same pull request runs from another surface, the
  * Ask button shows that spinner and the hint says so; the text stays editable.
  *
  * focusRequest: bumped by the surface each time Ask a question is chosen, so choosing it
@@ -31,7 +31,7 @@ export function PrAskComposer({ prRef, focusRequest, onClose }: { prRef: PrRef; 
 
   const send = async (): Promise<boolean> => {
     if (sending || !text.trim()) return false;
-    // Another surface's pr.ask for this pull request: startPrThread would send nothing.
+    // Another surface's pr.task ask for this pull request: startPrThread would send nothing.
     if (usePrThreadsStore.getState().starting[startingKey(prRef, "ask")]) return false;
     setSending(true);
     try {

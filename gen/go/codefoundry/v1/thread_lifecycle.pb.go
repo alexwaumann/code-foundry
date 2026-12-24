@@ -2656,7 +2656,7 @@ type LinkedPullRequest struct {
 	// child thread's link keeps its time; a branch link has the pull request's creation.
 	LinkedAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=linked_at,json=linkedAt,proto3" json:"linked_at,omitempty"`
 	// What the link is to the thread: REVIEW when the thread was handed the pull request
-	// to review (pr.task review-request); the copies up the CreatedBy chain carry none.
+	// to review (pr.task review); the copies up the CreatedBy chain carry none.
 	Role LinkedPullRequestRole `protobuf:"varint,5,opt,name=role,proto3,enum=codefoundry.v1.LinkedPullRequestRole" json:"role,omitempty"`
 	// For REVIEW: the pull request's head commit at the latest hand-off ("" when it was
 	// not known) and that hand-off's time. Empty and unset otherwise.

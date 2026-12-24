@@ -24,7 +24,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | Before | Now |
 | --- | --- |
 | `await cf.run(verb, args)` resolved `{text, json, exitCode}` and rejected with `e.code`, `e.message` | `{ok: true, data, message}`: `data` was `json`, `message` was `text`. `{ok: false, code, error}` in place of a rejection, also for a verb that ends with an error (`failed`, its `--json` as `data`) |
-| `cf.run` of an operation: `cf.run("pr.merge", {"repo-slug", "head-sha", …})`, `cf.run("thread.list")` | `cf.invoke("pr.merge", {repo, number, method, headSha})`, `cf.read("thread.list")`: `cf.run` answers `invalid` and names the call; arguments are in camelCase |
+| `cf.run` of an operation: `cf.run("pr.merge", {"repo-slug", "head-sha", …})`, `cf.run("thread.list")` | `cf.invoke("pr.merge", {repo, number, method, head})`, `cf.read("thread.list")`: `cf.run` answers `invalid` and names the call; arguments are in camelCase |
 | `cf.run("thread.open")`, `cf.run("terminal.open")`, `cf.run("terminal.new")` without `focus` | `cf.invoke` of the same with `focus: false`: without it the user is taken there |
 | `cf.run("thread.new")`'s thread; a bare list from `thread.reports` or `data.list` | `{thread, reused}`; `{items}` |
 | `cf.run("space.list")`, `cf.run("tab.list")` | `cf.run("layout.get")`: `spaces`, each with its panes and their tabs in `root` |
@@ -33,9 +33,11 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `result.asked`, `result.exitCode`, `result.reason`, `result.revoked` | Gone: `code` says why a call failed (`errors-and-limits.md`); `declined` is the user's no, `cancelled` the page's own, `timeout` no answer |
 | `cf.on(source, fn)`, `cf.off`, `cf.sources`; `cfView.on`, `useEvent` | `cf.watch(name, args, fn)` (`cfView.watch`, `useResource`): the table below |
 | `cfView.permissions.request(["background.active"])` | `cfView.workInBackground()`; nothing else is asked for |
-| `cfView.prefetchPullRequest(pr)` | `cfView.prefetch("pr.detail", pr)`, and call what it returns to end it |
-| `pr.detail`'s `detail.pullRequest`, `detail.checks`, `detail.commits` | No `detail` around it: `pullRequest`, and the commit's parts in `commit` (`sha`, `checks` with its `items`, `commits.items`) |
+| `cfView.prefetchPullRequest(pr)` | `cfView.prefetch("pr.get", pr)`, and call what it returns to end it |
+| `pr.detail`'s `detail.pullRequest`, `detail.checks`, `detail.commits` | `pr.get`, with no `detail` around it: `pullRequest`, and the commit's parts in `commit` (`sha`, `checks` with its `items`, `commits.items`) |
 | `thread.list`'s `threads`, `thread.prompts`'s `prompts`, `ember.request.messages`'s `messages`, `ember.recall`'s `entries` | `items`, with `more`; Ember's two also `next`, to give back as `after` for the older ones |
+| The reads `pr.viewer`, `pr.dashboard` (its lists `authored`, `reviewRequested`, `reviewed`, `recentlyMerged`, `projectOpen`, `projectMerged`) and `pr.branch`; `pr.detail` and `pr.checks` | `pr.list`, one list a read: `relation` `authored`, `review-requested`, `reviewed`, `merged` or `project` (with a `state`), or `repo` and `branch`; the account is its `account`. `pr.get`: the checks are `commit.checks` |
+| The actions `pr.show`, `pr.refresh`, `pr.ready`, `pr.reopen`, `pr.review.request`, `pr.thread.ask`, `.explain`, `.fix`, `.task`, `.link`; `headSha` of a merge, auto-merge or review | `pr.open`; a read of `pr.get` with `fresh: true`; `pr.draft` with `draft: false`; `pr.close` with `closed: false`; `pr.request-review`; `pr.task` with `kind` `ask`, `explain`, `findings` or a task's kind (`review-request` is now `review`, and `review` `changes`); `thread.pr.link`; `head` |
 | A list named for what is in it: `project.list`'s `projects`, `thread.pending`'s `requests`, `pr.branch`'s `pullRequests`, `repo.search`'s `repositories`, … | `items`, in every read that gives one list |
 | `notification.list`'s `closed`, an array of at most 500 | `{items, more, total, next?}`, there only with `closed`: give `next` back as `after` for the page that follows |
 | `thread.transcript`'s `earlier`, `later` and `revision`, and `before: items[0].id` | `before` and `after`, there when there are more that way: give either back under the same name. `etag` |
@@ -68,7 +70,7 @@ What a `cf.on` source gave has other names too:
 | --- | --- | --- |
 | `thread-list` | `thread.list`: `items` | The last active first, 50 unless you give a `limit`. The archived ones too with `archived: "include"`. `slug` of a linked PR is `repo`, `backgroundShellsRunning` is `background.shellCount`. Usage by model and day is `thread.usage`. |
 | `thread` | `thread.get` with the thread's `id`, and `thread.pending` with it: `items` | `toolName` is `tool`. `question` is `kind`: permission, question or plan. |
-| `gh` | `pr.dashboard`, with `projects: true` for `projectOpen` and `projectMerged`. One PR: `pr.get`, `pr.checks`, `pr.detail` | Each list's rows are in its `items`. `slug` is `repo`, `review` is `review.decision`, `reviewRequests` is `review.requested.items` and `latestReviews` is `review.latest.items`, `mergeState` is `mergeStatus`, `comments` is `commentCount`, `headSha` is `head.sha`. `pr.detail` has the PR in `pullRequest`, and its checks and commits in `commit`. |
+| `gh` | `pr.list`, one list a read (`relation`). One PR: `pr.get` | Each list's rows are in its `items`. `slug` is `repo`, `review` is `review.decision`, `reviewRequests` is `review.requested.items` and `latestReviews` is `review.latest.items`, `mergeState` is `mergeStatus`, `comments` is `commentCount`, `headSha` is `head.sha`. `pr.get` has the PR in `pullRequest`, and its checks and commits in `commit`. |
 | `action` | `action.list`: `items`, and `action.runs`: `items` | `running` is `state`: running, done or failed. |
 | `plugin` | `plugin.list`: `items` | |
 | `terminal` | `terminal.list`: `items` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |
@@ -110,7 +112,7 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.get` (its `id`), `memory.get` and `ember.task.get`; `cf.run` of `layout.get` and `ember.request.get` |
 | `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.environment`, `editor.list`, `skill.search`, `settings.file` |
 | `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.transcript`, of `thread.list` and `terminal.list` with a `plugin` |
-| `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of the dashboard's list |
+| `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of a project list of `pr.list` |
 | `pr.link.copy`, `pr.branch.copy` | `cf.copyText(text)`: the pull request's `url`, its `head.branch` |
 | `search.activity` | `search.recent`: the `state` and `unseen` of its `items` |
 | `ember.reset.review`, `thread.pull-request-owner` | Nothing: only the app has a use for them |

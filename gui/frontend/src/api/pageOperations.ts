@@ -564,17 +564,10 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       number: { type: "number", required: true, min: 1 },
       on: { type: "boolean", required: false },
       method: { type: "string", required: false, values: ["merge", "squash", "rebase"] },
-      headSha: { type: "string", required: false },
+      head: { type: "string", required: false },
     },
     argsLimit: 8192,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get"],
-  }],
-  ["pr.branch", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      repo: { type: "string", required: true },
-      branch: { type: "string", required: true },
-    },
-    argsLimit: 8192,
+    changes: ["pr.get", "pr.list"],
   }],
   ["pr.checkbox", {
     kind: "action", watch: false, needs: "", args: {
@@ -585,22 +578,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       checked: { type: "boolean", required: true },
     },
     argsLimit: 8192,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get"],
-  }],
-  ["pr.checks", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      repo: { type: "string", required: false },
-      number: { type: "number", required: false, min: 1 },
-    },
-    argsLimit: 8192,
+    changes: ["pr.get", "pr.list"],
   }],
   ["pr.close", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
+      closed: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get"],
+    changes: ["pr.get", "pr.list"],
   }],
   ["pr.comment", {
     kind: "action", watch: false, needs: "", args: {
@@ -609,20 +596,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       body: { type: "string", required: true, max: 65536 },
     },
     argsLimit: 401408,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get"],
-  }],
-  ["pr.dashboard", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      projects: { type: "boolean", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["pr.detail", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-    },
-    argsLimit: 8192,
+    changes: ["pr.get", "pr.list"],
   }],
   ["pr.diff", {
     kind: "read", watch: false, prefetch: true, needs: "", args: {
@@ -648,9 +622,10 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
+      draft: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get"],
+    changes: ["pr.get", "pr.list"],
   }],
   ["pr.file", {
     kind: "read", watch: false, prefetch: true, needs: "", args: {
@@ -663,8 +638,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["pr.get", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
+      repo: { type: "string", required: false },
+      number: { type: "number", required: false, min: 1 },
+      fresh: { type: "boolean", required: false },
     },
     argsLimit: 8192,
   }],
@@ -676,61 +652,38 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["pr.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      repo: { type: "string", required: false },
+      branch: { type: "string", required: false },
+      relation: { type: "string", required: false, values: ["authored", "review-requested", "reviewed", "merged", "project"] },
+      state: { type: "string", required: false, values: ["open", "closed", "merged"] },
+      query: { type: "string", required: false, max: 256 },
+      fresh: { type: "boolean", required: false },
+      limit: { type: "number", required: false, min: 1 },
+    },
+    argsLimit: 9728,
+  }],
   ["pr.merge", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       method: { type: "string", required: true, values: ["merge", "squash", "rebase"] },
-      headSha: { type: "string", required: true },
+      head: { type: "string", required: true },
       deleteBranch: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get", "repo.activity"],
+    changes: ["pr.get", "pr.list", "repo.activity"],
   }],
-  ["pr.ready", {
-    kind: "action", watch: false, needs: "", args: {
+  ["pr.open", {
+    kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
     },
     argsLimit: 8192,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get"],
+    changes: [],
   }],
-  ["pr.refresh", {
-    kind: "action", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-    },
-    argsLimit: 8192,
-    changes: ["pr.branch", "pr.checks", "pr.dashboard", "pr.detail", "pr.get"],
-  }],
-  ["pr.reopen", {
-    kind: "action", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-    },
-    argsLimit: 8192,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get"],
-  }],
-  ["pr.revert", {
-    kind: "action", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-    },
-    argsLimit: 8192,
-    changes: ["pr.branch", "pr.dashboard"],
-  }],
-  ["pr.review", {
-    kind: "action", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-      verdict: { type: "string", required: true, values: ["approve", "comment", "request-changes"] },
-      body: { type: "string", required: false, max: 65536 },
-      headSha: { type: "string", required: true },
-    },
-    argsLimit: 401408,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get", "pr.reviewers"],
-  }],
-  ["pr.review.request", {
+  ["pr.request-review", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
@@ -739,7 +692,26 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       requested: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["pr.branch", "pr.dashboard", "pr.detail", "pr.get", "pr.reviewers"],
+    changes: ["pr.get", "pr.list", "pr.reviewers"],
+  }],
+  ["pr.revert", {
+    kind: "action", watch: false, needs: "", args: {
+      repo: { type: "string", required: true },
+      number: { type: "number", required: true, min: 1 },
+    },
+    argsLimit: 8192,
+    changes: ["pr.list"],
+  }],
+  ["pr.review", {
+    kind: "action", watch: false, needs: "", args: {
+      repo: { type: "string", required: true },
+      number: { type: "number", required: true, min: 1 },
+      verdict: { type: "string", required: true, values: ["approve", "comment", "request-changes"] },
+      body: { type: "string", required: false, max: 65536 },
+      head: { type: "string", required: true },
+    },
+    argsLimit: 401408,
+    changes: ["pr.get", "pr.list", "pr.reviewers"],
   }],
   ["pr.reviewers", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -749,58 +721,15 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["pr.show", {
+  ["pr.task", {
     kind: "navigation", watch: false, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
+      kind: { type: "string", required: true, values: ["ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"] },
+      pick: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: [],
-  }],
-  ["pr.thread.ask", {
-    kind: "navigation", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-    },
-    argsLimit: 8192,
-    changes: ["thread.get", "thread.list", "thread.transcript"],
-  }],
-  ["pr.thread.explain", {
-    kind: "navigation", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-    },
-    argsLimit: 8192,
-    changes: ["thread.get", "thread.list", "thread.transcript"],
-  }],
-  ["pr.thread.fix", {
-    kind: "navigation", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-    },
-    argsLimit: 8192,
-    changes: ["thread.get", "thread.list", "thread.transcript"],
-  }],
-  ["pr.thread.link", {
-    kind: "navigation", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-    },
-    argsLimit: 8192,
-    changes: ["thread.get", "thread.list"],
-  }],
-  ["pr.thread.task", {
-    kind: "navigation", watch: false, needs: "", args: {
-      repo: { type: "string", required: true },
-      number: { type: "number", required: true, min: 1 },
-      kind: { type: "string", required: true, values: ["checks", "review", "conversations", "conflicts", "behind", "review-request"] },
-    },
-    argsLimit: 8192,
-    changes: ["thread.get", "thread.list", "thread.transcript"],
-  }],
-  ["pr.viewer", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
-    argsLimit: 8192,
+    changes: ["thread.get", "thread.list", "thread.mcp", "thread.transcript"],
   }],
   ["project.get", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -1072,6 +1001,15 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       checkout: { type: "boolean", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["thread.pr.link", {
+    kind: "navigation", watch: false, needs: "", args: {
+      repo: { type: "string", required: true },
+      number: { type: "number", required: true, min: 1 },
+      pick: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.get", "thread.list"],
   }],
   ["thread.prompts", {
     kind: "read", watch: false, needs: "", args: {

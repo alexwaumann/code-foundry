@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { expect, it } from "vitest";
-import { countsLine } from "./areas/github";
+import { countsLine } from "./prGet";
 import { mayAppear } from "./prRecords";
 
 const none = { total: 0, failed: 0, pending: 0, passed: 0, skipped: 0, items: [] };

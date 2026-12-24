@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect"
@@ -14,14 +15,18 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// pr.task: the pull request panel's "have the thread handle it" actions. It reads the
-// pull request, builds the prompt for the task kind (prtaskprompt.go), and either
-// sends it into an existing thread (--thread, as thread.send: mid-turn when the
-// thread works) or starts a thread for it in the worktree on the pull request's head
+// pr.task: give an agent something to do about a pull request. It reads the pull request and
+// builds the prompt for the kind (prtaskprompt.go, prprompt.go). ask, explain and findings start
+// a thread of their own, as the pull request's menu does (startPRThread). The other kinds, what
+// the readiness rows offer, either go into an existing thread (--thread, as thread.send:
+// mid-turn when the thread works) or start a thread in the worktree on the pull request's head
 // branch, cloning the repository first when no project is a clone of it.
 
 // prTask is one pr.task kind.
 type prTask struct {
+	// own starts a thread of its own (ask, explain, findings), which nothing is sent into;
+	// nil for the kinds below, which can go into a thread.
+	own    func(d PullRequestThreadDeps, ctx context.Context, uctx Context, a Args) (Result, error)
 	prompt func(*v1.PullRequestDetail, PRTaskOptions) string
 	// title is the task in a few words, for a forward's note and wake ("Fix the
 	// failing checks").
@@ -38,16 +43,33 @@ type prTask struct {
 
 // prTasks are pr.task's kinds by name; PRTaskKinds lists them in help order.
 var prTasks = map[string]prTask{
-	"checks":         {prompt: ChecksPRTaskPrompt, title: "Fix the failing checks", push: true},
-	"review":         {prompt: ReviewPRTaskPrompt, title: "Address the requested changes", push: true},
-	"conversations":  {prompt: ConversationsPRTaskPrompt, title: "Address the unresolved conversations", push: true},
-	"conflicts":      {prompt: ConflictsPRTaskPrompt, title: "Resolve the conflicts", push: true},
-	"behind":         {prompt: BehindPRTaskPrompt, title: "Bring the branch up to date", push: true},
-	"review-request": {prompt: ReviewRequestPRTaskPrompt, title: "Review it (read-only)", review: true},
+	"ask": {own: func(d PullRequestThreadDeps, ctx context.Context, uctx Context, a Args) (Result, error) {
+		q := sanitizeQuestion(a.String("text"))
+		if q == "" {
+			return Result{}, InvalidArg("text", "ask needs the question as text")
+		}
+		return d.startPRThread(ctx, uctx, a, prThreadRead, func(d *v1.PullRequestDetail, _ PRCheckout) string {
+			return AskPRPrompt(prPromptInfo(d.GetPullRequest()), q)
+		})
+	}},
+	"explain": {own: func(d PullRequestThreadDeps, ctx context.Context, uctx Context, a Args) (Result, error) {
+		return d.startPRThread(ctx, uctx, a, prThreadRead, func(d *v1.PullRequestDetail, _ PRCheckout) string {
+			return ExplainPRPrompt(prPromptInfo(d.GetPullRequest()))
+		})
+	}},
+	"findings": {own: func(d PullRequestThreadDeps, ctx context.Context, uctx Context, a Args) (Result, error) {
+		return d.startPRThread(ctx, uctx, a, prThreadFix, FixFindingsPRPrompt)
+	}},
+	"review":        {prompt: ReviewRequestPRTaskPrompt, title: "Review it (read-only)", review: true},
+	"checks":        {prompt: ChecksPRTaskPrompt, title: "Fix the failing checks", push: true},
+	"changes":       {prompt: ReviewPRTaskPrompt, title: "Address the requested changes", push: true},
+	"conversations": {prompt: ConversationsPRTaskPrompt, title: "Address the unresolved conversations", push: true},
+	"conflicts":     {prompt: ConflictsPRTaskPrompt, title: "Resolve the conflicts", push: true},
+	"behind":        {prompt: BehindPRTaskPrompt, title: "Bring the branch up to date", push: true},
 }
 
 // PRTaskKinds are pr.task's kind values.
-var PRTaskKinds = []string{"checks", "review", "conversations", "conflicts", "behind", "review-request"}
+var PRTaskKinds = []string{"ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"}
 
 // PRTaskResult is pr.task's result JSON.
 type PRTaskResult struct {
@@ -70,45 +92,78 @@ type PRTaskResult struct {
 	CreatedWorktree bool `json:"createdWorktree,omitempty"`
 	// Cloned: no project was a clone of the repository, so it was cloned first.
 	Cloned bool `json:"cloned,omitempty"`
-	// ReviewHeadSHA is, for review-request, the head commit the thread was linked as a
+	// ReviewHeadSHA is, for review, the head commit the thread was linked as a
 	// review of; "" when the link failed (ReviewLinkError says why) or for another kind.
 	ReviewHeadSHA   string `json:"reviewHeadSha,omitempty"`
 	ReviewLinkError string `json:"reviewLinkError,omitempty"`
-	// ReviewedSince is, for a review-request sent into a thread that reviewed an earlier
+	// ReviewedSince is, for a review sent into a thread that reviewed an earlier
 	// head, that head: the prompt was a re-review of ReviewedSince..ReviewHeadSHA.
 	ReviewedSince string `json:"reviewedSince,omitempty"`
 }
 
 // prTaskCommand is pr.task, registered with the other pull request thread commands.
 func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effort ArgSpec) Command {
+	args := []ArgSpec{slug, number,
+		{Name: "kind", Type: Enum, Enum: PRTaskKinds, Required: true, Positional: true,
+			Description: "ask, explain, review (read-only), findings, checks, changes (requested), conversations (unresolved review threads), conflicts, or behind (update with the base)"},
+		{Name: "text", Type: String, Description: "The question, for ask"},
+		{Name: "pick", Type: Bool, Description: "The user picks the thread in the app's window: what a page's pr.task does"},
+		{Name: "thread", Type: String, ID: ThreadID,
+			Description: "Send the task into this thread (as thread.send: mid-turn while it works) instead of starting one; not for ask, explain and findings. " +
+				"When its link to the pull request came from a thread it created, the task goes to that thread instead, " +
+				"and this one gets a note and one wake when that thread settles" + IDHelp},
+		worktree, model, effort, createdFocusArg, prTaskCloneArg,
+	}
+	// A page gives only the pull request and the kind: the user picks the thread (pick), and
+	// what is said to it and how it runs are between the user and the app.
+	for i, a := range args {
+		if !slices.Contains([]string{"repo", "number", "kind", "pick"}, a.Name) {
+			args[i].CLIOnly = true
+		}
+	}
 	return Command{
 		Name:      "pr.task",
 		JSON:      reflect.TypeFor[PRTaskResult](),
 		NoPalette: true,
 		Title:     "Hand Pull Request Task to Thread",
-		Description: "Have a thread handle one of a pull request's open items: fix failing checks, address requested changes " +
-			"or unresolved conversations, resolve conflicts, bring the branch up to date, or review someone's pull request (read-only). " +
-			"With thread it is sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's " +
+		Description: "Give an agent something to do about a pull request. ask (the question in text), explain (for a first-time reviewer) and findings " +
+			"(fix the unresolved review comments and failing checks) start a thread of their own. The others are what the pull request needs: " +
+			"review it (read-only), fix the failing checks, address the requested changes or the unresolved conversations, resolve conflicts, " +
+			"or bring the branch up to date. With thread they are sent into that thread like thread.send; otherwise a thread starts in the worktree on the pull request's " +
 			"branch (created if needed), cloning the repository as a project first when none is, or in the given worktree.",
 		Category: "Pull Request",
-		Args: []ArgSpec{slug, number,
-			{Name: "kind", Type: Enum, Enum: PRTaskKinds, Required: true, Positional: true,
-				Description: "checks, review (requested changes), conversations (unresolved review threads), conflicts, behind (update with the base), or review-request (review it, read-only)"},
-			{Name: "thread", Type: String, ID: ThreadID,
-				Description: "Send the task into this thread (as thread.send: mid-turn while it works) instead of starting one. " +
-					"When its link to the pull request came from a thread it created, the task goes to that thread instead, " +
-					"and this one gets a note and one wake when that thread settles" + IDHelp},
-			worktree, model, effort, createdFocusArg, prTaskCloneArg,
+		Args:     args,
+		// The kinds that were commands of their own keep their titles, so that a failure's toast
+		// still says what failed. A key gives no number, so none runs them.
+		Rows: []Row{
+			{Args: map[string]string{"kind": "ask"}, Title: "Ask About Pull Request", NoPalette: true, NoKeybinding: true},
+			{Args: map[string]string{"kind": "explain"}, Title: "Explain Pull Request", NoPalette: true, NoKeybinding: true},
+			{Args: map[string]string{"kind": "findings"}, Title: "Fix Pull Request Findings", NoPalette: true, NoKeybinding: true},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			if err := checkPullRequestArgs(a); err != nil {
 				return Result{}, err
 			}
-			task, ok := prTasks[a.String("kind")]
+			kind := a.String("kind")
+			task, ok := prTasks[kind]
 			if !ok {
 				return Result{}, InvalidArg("kind", "kind must be one of %s", strings.Join(PRTaskKinds, ", "))
 			}
+			if a.Bool("pick") {
+				return Result{}, InvalidArg("pick", "the user picks the thread in the app's window, from a page's pr.task: name a thread, or leave it out for a new one")
+			}
+			if a.Given("text") && kind != "ask" {
+				return Result{}, InvalidArg("text", "text is the question of ask")
+			}
 			id := a.String("thread")
+			if task.own != nil {
+				for _, name := range []string{"thread", "clone"} {
+					if a.Given(name) {
+						return Result{}, InvalidArg(name, "%s starts a thread of its own, so it takes no %s: to ask a thread that is there, thread.send", kind, name)
+					}
+				}
+				return task.own(d, ctx, uctx, a)
+			}
 			if err := checkPRTaskArgs(a, id != ""); err != nil {
 				return Result{}, err
 			}
@@ -248,8 +303,8 @@ func (d PullRequestThreadDeps) sentPRTask(ctx context.Context, uctx Context, th,
 // startPRTask starts a thread for the task (routing rules 3 and 4 of the pull request
 // panel): in the worktree on the pull request's head branch, reused or created, after
 // cloning the repository as a project when none is a clone of it. A push task on a
-// fork's pull request needs a worktree with its head checked out (as pr.fix.findings);
-// a review-request without one runs off the head in the main worktree. An explicit
+// fork's pull request needs a worktree with its head checked out (as findings); a review
+// without one runs off the head in the main worktree. An explicit
 // worktree is used as is (nothing is cloned or created).
 func (d PullRequestThreadDeps) startPRTask(ctx context.Context, a Args, s string, n int, task prTask, detail *v1.PullRequestDetail) (Result, error) {
 	// The worst-case checkout bounds the prompt, whatever the worktree turns out to be.
@@ -386,7 +441,7 @@ func originNames(origin, slug string) bool {
 
 // uncloneablePRTask refuses (FailedPrecondition), before slug is cloned as a project, a
 // push task that a fresh clone could not place either: no head branch, or a fork's head
-// (a new clone has no worktree with it checked out). A review-request always fits.
+// (a new clone has no worktree with it checked out). A review always fits.
 func uncloneablePRTask(task prTask, slug string, n int, head prHead) error {
 	switch {
 	case !task.push:

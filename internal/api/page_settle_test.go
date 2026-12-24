@@ -48,7 +48,7 @@ func TestSettledPageHasTheMessage(t *testing.T) {
 			t.Errorf("%s: a page that watches nothing waits for message %d", session, got)
 		}
 		if _, err := p.client.plugin.ChangePageWatches(t.Context(), connect.NewRequest(&v1.ChangePageWatchesRequest{Session: session,
-			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.dashboard", ArgsJson: "{}", Select: []string{"authored.items.title"}}}})); err != nil {
+			Start: []*v1.PageWatch{{Id: 1, Resource: "pr.list", ArgsJson: "{}", Select: []string{"items.title"}}}})); err != nil {
 			t.Fatal(err)
 		}
 		// Until the first value is there, no action waits for it: it will have what the action did.
@@ -88,7 +88,7 @@ func TestPromisedMessageIsSent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := p.manager.ChangePageWatches("page", []plugin.PageWatch{{ID: 1, Resource: "pr.dashboard", ArgsJSON: "{}"}}, nil); err != nil {
+	if err := p.manager.ChangePageWatches("page", []plugin.PageWatch{{ID: 1, Resource: "pr.list", ArgsJSON: "{}"}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	<-w.Changed() // the first value is in the mailbox, and stays there

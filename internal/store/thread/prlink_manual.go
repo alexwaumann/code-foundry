@@ -11,7 +11,8 @@ import (
 // Manual links: a pull request the user (or an agent) links to a thread by hand, from
 // the pull request panel or `thread pr link`. Stored and merged like every other link
 // (LinkManual): deduplicated by URL ignoring case (SamePullRequestURL), first source
-// wins, copied up the CreatedBy chain, and never removed (there is no unlink). The one
+// wins, copied up the CreatedBy chain, and removed only by hand (prlink_off.go), which a
+// link by hand undoes. The one
 // exception to "first source wins": a row the daemon may remove (a branch link, or a
 // child copy, which goes with its branch link) becomes manual, so the user's explicit
 // link stays.
@@ -39,6 +40,9 @@ func (m *Manager) LinkPullRequest(ctx context.Context, id, ref string) (Thread, 
 	}
 	if i := slices.IndexFunc(rec.s.LinkedPullRequests, func(x LinkedPullRequest) bool { return SamePullRequestURL(x.URL, l.URL) }); i >= 0 {
 		return rec.s, m.keepManualLocked(rec, i), false, nil
+	}
+	if err := m.clearOffLocked(rec, l.URL); err != nil {
+		return Thread{}, LinkedPullRequest{}, false, err
 	}
 	l.LinkedAt = m.opts.Now()
 	added := m.addLinksLocked(rec, []LinkedPullRequest{l})

@@ -1,35 +1,42 @@
 /**
- * pr.ask, pr.explain and pr.fix.findings (internal/command/commands_prthread.go): start a
- * thread about a pull request, with its first prompt (the daemon's, prprompt.go, in
- * mock/prPrompts.ts), so it starts on that turn. The worktree rules follow the daemon's
- * pickPRWorktree; a worktree made for a same-repository head is preceded by a fetch of
- * origin/<head> in the main worktree (createPRWorktree), a git op the client sees. The
- * thread is focused unless --focus=false (focusCreated); the result JSON is the Thread.
- * POST /__mock/gh/pr-fail?command=pr.fix.findings (or pr.ask, pr.explain) fails the next
- * run; POST /__mock/gh/pr-delay?ms=… delays them.
+ * pr.task ask, explain and findings (internal/command/commands_prthread.go startPRThread):
+ * start a thread of their own about a pull request, with its first prompt (the daemon's,
+ * prprompt.go, in mock/prPrompts.ts), so it starts on that turn. The worktree rules follow
+ * the daemon's pickPRWorktree; a worktree made for a same-repository head is preceded by a
+ * fetch of origin/<head> in the main worktree (createPRWorktree), a git op the client sees.
+ * The thread is focused unless --focus=false (focusCreated); the result JSON is the daemon's
+ * PRTaskResult. POST /__mock/gh/pr-fail?command=pr.task fails the next run: findings with the
+ * fork refusal, ask and explain with GitHub's 502 while reading the pull request.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
 import { askPrompt, explainPrompt, fixFindingsPrompt, prOf, sanitizeQuestion, WORST_CHECKOUT, type PrCheckout, type PromptDetail } from "./prPrompts";
-import { checkoutOf, checkPrPromptSize, createPrWorktree, readPr, type PrThreadDeps, type TaskWorktree } from "./prTask";
+import { checkoutOf, checkPrPromptSize, createPrWorktree, readPr, type PrTaskDeps, type PrTaskResult, type TaskWorktree } from "./prTask";
 
 type Kind = "read" | "fix";
 
-/** The commands, over the world's deps. */
-export function prThreadCommands(d: PrThreadDeps): CommandEntry[] {
-  const start = async (ctx: UiContext | undefined, a: Record<string, string>, kind: Kind, name: string, prompt: (d: PromptDetail, co: PrCheckout) => string): Promise<InvokeOut> => {
-    // POST /__mock/gh/pr-delay?ms=800: these commands take that long (fetch, worktree, start).
-    if (d.delayMs() > 0) await new Promise((r) => setTimeout(r, d.delayMs()));
+/** The kinds of pr.task that start a thread of their own. */
+export const OWN_KINDS = ["ask", "explain", "findings"] as const;
+
+/** startPRThread: the thread of one of OWN_KINDS, the arguments already checked (pr.task's verb, mock/prTask.ts). */
+export function startOwnPrThread(d: PrTaskDeps, ctx: UiContext | undefined, a: Record<string, string>, own: (typeof OWN_KINDS)[number]): Promise<InvokeOut> {
+  if (own === "ask") {
+    const q = sanitizeQuestion(a.text ?? "");
+    if (q === "") throw new CommandError("invalid", "ask needs the question as text");
+    return start(d, ctx, a, "read", (det) => askPrompt(prOf(det), q));
+  }
+  if (own === "explain") return start(d, ctx, a, "read", (det) => explainPrompt(prOf(det)));
+  return start(d, ctx, a, "fix", fixFindingsPrompt);
+}
+
+async function start(d: PrTaskDeps, ctx: UiContext | undefined, a: Record<string, string>, kind: Kind, prompt: (d: PromptDetail, co: PrCheckout) => string): Promise<InvokeOut> {
     const n = Number(a.number ?? "0");
-    if (!(n > 0)) throw new CommandError("invalid", "number must be a positive pull request number");
-    if ((a.repo ?? "").trim() === "") throw new CommandError("invalid", "repo is required");
     const slug = (a.repo ?? "").trim();
-    // POST /__mock/gh/pr-fail?command=…: the next run fails, codes as the daemon's: the
+    // POST /__mock/gh/pr-fail?command=pr.task: the next run fails, codes as the daemon's: the
     // fork is a FailedPrecondition, a GitHub 502 while reading the pull request Unavailable.
-    if (d.failNext.delete(name)) {
+    if (d.failNext.delete("pr.task")) {
       throw kind === "fix"
         ? new ConnectError(`#${String(n)} comes from a fork and no worktree of ${slug} has its head checked out: check it out (for example \`gh pr checkout ${String(n)}\` in a worktree) and pass --worktree`, Code.FailedPrecondition)
         : new ConnectError(`read #${String(n)}: github graphql: 502 Bad Gateway`, Code.Unavailable);
@@ -59,6 +66,7 @@ export function prThreadCommands(d: PrThreadDeps): CommandEntry[] {
       return null;
     };
     let target: { projectId: string; path: string; wt?: TaskWorktree } | null = null;
+    let created = false;
     if (a.worktree) {
       const owner = d.projects().find((r) => r.worktrees.some((w) => w.path === a.worktree));
       target = { projectId: owner?.id ?? "", path: a.worktree, wt: owner?.worktrees.find((w) => w.path === a.worktree) };
@@ -78,6 +86,7 @@ export function prThreadCommands(d: PrThreadDeps): CommandEntry[] {
         // createPRWorktree: fetch origin/<head>, then the branch tracking it.
         const w = await createPrWorktree(d, first, head, headSha);
         target = { projectId: first.id, path: w.path, wt: w };
+        created = true;
       }
     }
     const defaults = d.defaults();
@@ -85,17 +94,6 @@ export function prThreadCommands(d: PrThreadDeps): CommandEntry[] {
     // focusCreated: --focus (default true), never a thread another thread created.
     if (a.focus !== "false" && !t.createdBy) d.focusThread(t.id);
     const label = t.name ? `${t.name} (${t.id})` : t.id;
-    return { message: `Started thread ${label} for PR #${String(n)}`, resultJson: JSON.stringify(await d.threadJson(t.id)) };
-  };
-  return [
-    verb("pr.ask", {
-      run: (ctx, a) => {
-        const q = sanitizeQuestion(a.question ?? "");
-        if (q === "") throw new CommandError("invalid", "question is required");
-        return start(ctx, a, "read", "pr.ask", (det) => askPrompt(prOf(det), q));
-      },
-    }),
-    verb("pr.explain", { run: (ctx, a) => start(ctx, a, "read", "pr.explain", (det) => explainPrompt(prOf(det))) }),
-    verb("pr.fix.findings", { run: (ctx, a) => start(ctx, a, "fix", "pr.fix.findings", fixFindingsPrompt) }),
-  ];
+    const result: PrTaskResult = { threadId: t.id, sent: false, ...(target.projectId ? { projectId: target.projectId } : {}), worktreePath: target.path, ...(created ? { createdWorktree: true } : {}) };
+    return { message: `Started thread ${label} for PR #${String(n)}`, resultJson: JSON.stringify(result) };
 }

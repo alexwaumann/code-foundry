@@ -88,6 +88,9 @@ type GitOpsDeps struct {
 // noRemote is why remote operations are unavailable in a local-only repository.
 const noRemote = "repository has no remote"
 
+// noGitHub is why pr.* operations are unavailable in a repository whose remote is not GitHub's.
+const noGitHub = "repository is not on GitHub"
+
 // outsideErr is how git.* and pr.* refuse a directory no registered project contains:
 // an *ArgError on --worktree (exit 2), naming the directory and what to do instead.
 func outsideErr(c Context) error {
@@ -135,8 +138,30 @@ func tailLines(s string, n int) string {
 	return strings.TrimSpace(strings.Join(ls, "\n"))
 }
 
-// RegisterGitOps registers git.fetch, git.pull, git.push, pr.create, pr.open,
-// worktree.open.editor, editor.list, worktree.reveal, and url.open.
+// GitHubCheck is why pr.open --browser cannot open the branch's pull request of the context's
+// worktree, nil when it can: the refusals pr.open had as a git command. A directory in no
+// project is a usage mistake (outsideErr); the rest are ErrUnavailable with the reason.
+func (d GitOpsDeps) GitHubCheck(c Context) error {
+	var why string
+	switch {
+	case !hasActiveWorktree(c):
+		return InvalidArg("worktree", "needs a worktree whose branch's pull request to open, or the pull request's number")
+	case d.Outside != nil && d.Outside(c):
+		return outsideErr(c)
+	case d.NotGit.or()(c):
+		why = notGitReason
+	case d.LocalOnly != nil && d.LocalOnly(c):
+		why = noRemote
+	case d.GitHubSlug == nil || d.GitHubSlug(c) == "":
+		why = noGitHub
+	default:
+		return nil
+	}
+	return fmt.Errorf("%w: %s", ErrUnavailable, why)
+}
+
+// RegisterGitOps registers git.fetch, git.pull, git.push, pr.create, worktree.open.editor,
+// editor.list, worktree.reveal, and url.open. pr.open is a view's (commands_pr_open.go).
 func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	b := d.Backend
 	slug := d.GitHubSlug
@@ -178,7 +203,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 		case localOnly(c):
 			return noRemote
 		case slug(c) == "":
-			return "repository is not on GitHub"
+			return noGitHub
 		}
 		return ""
 	}
@@ -276,20 +301,6 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 					r.JSON = PullRequestCreated{GitOperation: op, ThreadLink: link}
 				}
 				return withThreadLink(r, line, link), nil
-			}),
-		},
-		Command{
-			Name:           "pr.open",
-			JSON:           gitOperationJSON,
-			Title:          "Open Pull Request in Browser",
-			Description:    "Open the current branch's pull request on GitHub.",
-			Category:       "Pull Request",
-			Args:           []ArgSpec{cwdWT},
-			When:           hasGitHub,
-			WhyUnavailable: whyNoGitHub,
-			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.OpenPullRequest(ctx, a.Path("worktree"))
-				return gitOperation(opResult(res, err))
 			}),
 		},
 		Command{

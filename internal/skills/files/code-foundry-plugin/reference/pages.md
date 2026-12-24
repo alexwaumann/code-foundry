@@ -123,7 +123,7 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 | `project.list`, `workspace.list` | None. All of the app's. `reads.md` has these and those for one of them. |
 | `git.worktrees` | `{ project }`. A project's checkouts and their Git status, also to watch. See `git.md`. |
 | The other `git.*` reads | One checkout, its diff, files, commits, branches. See `git.md`. |
-| `pr.checks` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. Also to watch. |
+| `pr.get` | `{ repo: "owner/repo", number: 123 }`. Omit both fields to use the linked thread's pull request. Also to watch. |
 
 Every plugin's page has these reads and the commands below, with a backend or without.
 
@@ -165,7 +165,7 @@ On success, `message` says what was done, and `data` is the action's result.
 Most actions give null.
 "pr.merge" can return `{ merged, branchDeleted }`. An accepted merge may
 still be pending. "pr.revert" can return `{ number }`, the new PR in the same
-repository, which the lists, "pr.branch" and "pr.get" usually have by then, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null:
+repository, which "pr.list" and "pr.get" usually have by then, and "pr.review" `{ commitSha }`, the commit reviewed. Handle null:
 the host gives it when it cannot tell how the action went. A missing result field is no reason to retry a write.
 
 The host runs eight calls per page at once and takes 32 per second across the
@@ -183,23 +183,23 @@ calling what a newer app added, check that the snapshot's `reads` or `commands` 
 See [dictation and PR preferences](navigation.md#dictating-text).
 
 A linked thread is optional. Always pass `{ repo, number }` of the PR shown,
-with the additional fields in the same object.
+with the additional fields in the same object. To refresh, read "pr.get" with `fresh: true`.
 
 | Operation | Additional fields |
 | --- | --- |
-| "pr.refresh" | None. Fetches the detail from GitHub, and a watch of "pr.detail" has it. |
-| "pr.ready", "pr.draft" | None. |
-| "pr.close", "pr.reopen", "pr.revert" | None. Close and revert ask to confirm. Revert opens a new PR. |
+| "pr.draft" | None, or `draft: false` to mark it ready for review. |
+| "pr.close" | None, or `closed: false` to open it again. Closing asks to confirm. |
+| "pr.revert" | None. Asks to confirm, and opens a new PR. |
 | "pr.checkbox" | `index` from zero, the exact source `text` after the box, even if empty, and the desired boolean `checked`. |
-| "pr.review.request" | `login`, optional `kind` ("user" or "team") and optional `requested` (false takes the request back). |
+| "pr.request-review" | `login`, optional `kind` ("user" or "team") and optional `requested` (false takes the request back). |
 | "pr.comment" | Nonempty Markdown `body`. |
-| "pr.review" | `verdict` ("approve", "comment" or "request-changes"), full `headSha` and `body` (optional for approval). |
-| "pr.merge" | `method` ("merge", "squash" or "rebase"), full `headSha` and optional boolean `deleteBranch` (open PRs based on the branch move to the merged PR's base first; if one cannot, the branch stays). |
-| "pr.auto-merge" | `method` and full `headSha` to turn it on, only `on: false` to turn it off. |
+| "pr.review" | `verdict` ("approve", "comment" or "request-changes"), full `head` and `body` (optional for approval). |
+| "pr.merge" | `method` ("merge", "squash" or "rebase"), full `head` and optional boolean `deleteBranch` (open PRs based on the branch move to the merged PR's base first; if one cannot, the branch stays). |
+| "pr.auto-merge" | `method` and full `head` to turn it on, only `on: false` to turn it off. |
 
 These three need the commit the user saw when they started: `commit.sha` of
-"pr.detail", whose checks and commits are of it. Not `pullRequest.head.sha`: after a push
-that is the new commit already ([the two parts](reads.md#the-two-parts-of-prdetail)). A review
+"pr.get", whose checks and commits are of it. Not `pullRequest.head.sha`: after a push
+that is the new commit already ([what it asks for](reads.md#what-prget-asks-for)). A review
 of a diff sends the `headSha` of the diff. If the head changed, the call fails: keep what the
 user typed, show fresh detail and let them decide again. Disable the button during its call.
 
@@ -224,7 +224,7 @@ Disk files: `files.md`.
 Open the app's diff with "pr.diff.show" (`navigation.md`), or draw it with
 [`Diff`](git.md#draw-a-diff).
 For source read "pr.diff" for a PR patch or "pr.file" for any file at its
-head, changed or not. Use the full SHAs of `commit` of "pr.detail" (`sha` and `baseSha`): both for the
+head, changed or not. Use the full SHAs of `commit` of "pr.get" (`sha` and `baseSha`): both for the
 patch, the head for a file. On a new target cancel them and discard stale
 results.
 

@@ -14,7 +14,7 @@ const { FOCUS_GRACE_MS, PREPARING_TOAST_DELAY_MS, openStartedThread, prThreadArg
 const { useUiStore } = await import("./ui");
 
 const REF = { slug: "acme/repo", number: 12 };
-const started = (id: string) => ({ message: `Started thread ${id} for PR #12`, resultJson: JSON.stringify({ id, worktreePath: "/w" }) });
+const started = (id: string) => ({ message: `Started thread ${id} for PR #12`, resultJson: JSON.stringify({ threadId: id, sent: false, worktreePath: "/w" }) });
 
 function deferred<T>() {
   let resolve!: (v: T) => void;
@@ -39,10 +39,10 @@ afterEach(() => {
 
 describe("prThreadArgs", () => {
   it.each([
-    ["explain", "", { repo: "acme/repo", number: "12" }],
-    ["fix", "ignored", { repo: "acme/repo", number: "12" }],
-    ["ask", "  why the lock?\nand the retry  ", { repo: "acme/repo", number: "12", question: "why the lock?\nand the retry" }],
-    ["ask", "", { repo: "acme/repo", number: "12", question: "" }],
+    ["explain", "", { repo: "acme/repo", number: "12", kind: "explain" }],
+    ["fix", "ignored", { repo: "acme/repo", number: "12", kind: "findings" }],
+    ["ask", "  why the lock?\nand the retry  ", { repo: "acme/repo", number: "12", kind: "ask", text: "why the lock?\nand the retry" }],
+    ["ask", "", { repo: "acme/repo", number: "12", kind: "ask", text: "" }],
   ] as const)("%s with %j", (kind, question, want) => {
     // No worktree, model or effort: the daemon reads the active worktree from the context
     // and the defaults from settings.
@@ -52,16 +52,16 @@ describe("prThreadArgs", () => {
 
 describe("startPrThread", () => {
   it.each([
-    ["explain", "pr.explain", "", {}],
-    ["fix", "pr.fix.findings", "", {}],
-    ["ask", "pr.ask", "What does this change?", { question: "What does this change?" }],
-  ] as const)("%s runs %s and resolves the new thread's id", async (kind, name, question, extra) => {
+    ["explain", "explain", "", {}],
+    ["fix", "findings", "", {}],
+    ["ask", "ask", "What does this change?", { text: "What does this change?" }],
+  ] as const)("%s runs pr.task %s and resolves the new thread's id", async (kind, task, question, extra) => {
     useUiStore.setState({ selection: { kind: "view", name: "pullrequests" } });
     invokeCommand.mockResolvedValueOnce(started("s-9"));
     await expect(startPrThread(kind, REF, question)).resolves.toBe("s-9");
     // No FocusThread selected it within the grace: the toast with Open.
     vi.advanceTimersByTime(FOCUS_GRACE_MS);
-    expect(invokeCommand).toHaveBeenCalledWith(name, expect.anything(), { repo: "acme/repo", number: "12", ...extra });
+    expect(invokeCommand).toHaveBeenCalledWith("pr.task", expect.anything(), { repo: "acme/repo", number: "12", kind: task, ...extra });
     expect(notify).toHaveBeenCalledTimes(1); // runCommandForResult's own toast is skipped
     const opts = notify.mock.calls[0]?.[0];
     expect(opts).toMatchObject({ level: "success", title: "Thread started", description: "Started thread s-9 for PR #12" });
@@ -120,7 +120,7 @@ describe("startPrThread", () => {
     invokeCommand.mockRejectedValueOnce(new Error("#12 comes from a fork and no worktree of acme/repo has its head checked out"));
     await expect(startPrThread("fix", REF)).resolves.toBeNull();
     expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify.mock.calls[0]?.[0]).toEqual({ level: "error", title: "pr.fix.findings failed", description: "#12 comes from a fork and no worktree of acme/repo has its head checked out" });
+    expect(notify.mock.calls[0]?.[0]).toEqual({ level: "error", title: "pr.task failed", description: "#12 comes from a fork and no worktree of acme/repo has its head checked out" });
     expect(usePrThreadsStore.getState().starting).toEqual({});
   });
 

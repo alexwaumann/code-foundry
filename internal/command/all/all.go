@@ -53,10 +53,10 @@ type Deps struct {
 	// A nil Backend works like Terminal; a nil Link is Thread (pr.create links its pull
 	// request to the calling thread, as pr.revert does with Thread).
 	GitOps command.GitOpsDeps
-	// Gh backs pr.revert, pr.merge, pr.review.request, pr.refresh, pr.review, pr.comment,
-	// pr.ready, pr.draft, pr.auto-merge, pr.checkbox, pr.close and pr.reopen (the pull request detail panel's
-	// actions), and reads the pull request for pr.ask, pr.explain and pr.fix.findings (which also use Project, Thread, GitOps.Backend and Emitter). Nil
-	// works like Terminal.
+	// Gh backs pr.revert, pr.merge, pr.request-review, pr.get, pr.review, pr.comment,
+	// pr.draft, pr.auto-merge, pr.checkbox and pr.close (the pull request detail panel's
+	// actions), and reads the pull request for pr.task (which also uses Project, Thread,
+	// GitOps.Backend and Emitter). Nil works like Terminal.
 	Gh command.GhBackend
 	// Settings backs settings.*, theme.* and notifications.test (the alert volume). Nil works like
 	// Terminal.
@@ -88,7 +88,7 @@ type Deps struct {
 	PluginRegistry command.PluginRegistryBackend
 	// PluginScaffolder backs plugin.new. Nil makes it fail with Unimplemented.
 	PluginScaffolder command.PluginScaffolder
-	// PullRequests backs view.open.pr's check (a nil one works like Terminal).
+	// PullRequests backs pr.open's check (a nil one works like Terminal).
 	PullRequests command.PullRequestChecksBackend
 	// Skills backs skill.* (skill.setup also uses Terminal, Project and Thread). Nil
 	// registers them failing with Unimplemented.
@@ -137,7 +137,7 @@ type Deps struct {
 	FileDiffs command.WorktreeComparer
 	// Layout backs layout.get, space.*, pane.*, tab.*, thread.open and
 	// thread.space.move (which also use Thread). Nil registers them failing with
-	// Unimplemented. The view.open.* verbs, view.pullrequests, view.projects, thread.focus and
+	// Unimplemented. The view.open.* verbs, pr.open, pr.dashboard.open, view.projects, thread.focus and
 	// terminal.open also open their tabs in it; nil: the classic window's intent alone.
 	Layout layoutstore.Store
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
@@ -215,7 +215,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterUpdate(r, command.UpdateDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Daemon: d.Daemon}),
 		command.RegisterView(r, command.ViewDeps{
 			Emitter: d.Emitter, Thread: d.Thread, Viewed: d.Presence.Viewed, Files: d.Files, FileEdits: d.FileEdits, Diffs: d.FileDiffs,
-			Projects: d.Project, PullRequests: d.PullRequests, Attach: d.Attach, Artifacts: d.Artifacts, Settings: d.Settings,
+			Projects: d.Project, PullRequests: d.PullRequests, Browser: browser(d.GitOps.Backend), GitHub: d.GitOps.GitHubCheck, Attach: d.Attach, Artifacts: d.Artifacts, Settings: d.Settings,
 			Workspaces: d.Workspace, Layout: d.Layout, PageShown: d.PageShown, TakesSelfContained: d.TakesSelfContained, PagesRoot: d.PagesRoot,
 			PageInBrowser: d.PageInBrowser,
 		}),
@@ -235,7 +235,8 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Thread),
 		command.RegisterPluginNew(r, d.PluginScaffolder),
 		command.RegisterPluginMenu(r),
-		command.RegisterPullRequestChecks(r),
+		command.RegisterPullRequestGet(r),
+		command.RegisterPullRequestList(r),
 		command.RegisterSkill(r, command.SkillDeps{Skills: d.Skills, Terminal: d.Terminal, Project: d.Project, Thread: d.Thread}),
 		command.RegisterEmber(r, command.EmberDeps{Ember: d.Ember, Settings: d.Settings, Thread: d.Thread}),
 		command.RegisterDictation(r, command.DictationDeps{Dictation: d.Dictation, Status: d.DictationStatus, Emitter: d.Emitter}),
@@ -249,6 +250,14 @@ func Register(r *command.Registry, d Deps) error {
 			Skills: d.Skills, Shipped: d.ShippedSkills, Presence: d.Presence,
 		}),
 	)
+}
+
+// browser is pr.open's way to GitHub: none without git operations.
+func browser(b command.GitOpsBackend) command.PullRequestBrowser {
+	if b == nil {
+		return nil
+	}
+	return b
 }
 
 // deletedWith is Artifacts.DeletedWith, of none without artifacts.

@@ -77,7 +77,7 @@ function RailMenu() {
     <div className="mb-1.5 flex w-7 shrink-0 flex-col items-center rounded-pane border border-cf-divider bg-cf-surface p-px [--wails-draggable:no-drag]" data-testid="rail-menu">
       {/* New thread: the expanded row's command (thread.new), selected while the new-thread composer shows. */}
       <RailCommand command="thread.new" icon={Plus} current={composing} testId="rail-new-thread" />
-      <RailCommand command="view.pullrequests" icon={GitPullRequest} tooltip={pullRequestsTip(toReview)} current={onPrs} testId="rail-pullrequests" />
+      <RailCommand command="pr.dashboard.open" icon={GitPullRequest} tooltip={pullRequestsTip(toReview)} current={onPrs} testId="rail-pullrequests" />
       <RailCommand command="view.projects" icon={Folders} tooltip="Projects" current={onProjects} testId="rail-projects" />
       <RailSearch />
     </div>
