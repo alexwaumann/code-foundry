@@ -114,6 +114,8 @@ test("back and forward go from tab to tab, each where it was left", async ({ pag
   await openShellApp(page);
   const at = (id: string) => page.locator(`[data-testid="shell-tab"][data-tab-id="${id}"]`);
   await at("t-a").click();
+  // Before a page has heard its location, what it sets is dropped: it knows no tab yet.
+  await expect(viewer(page).locator("#now")).toContainText("no file");
   await viewer(page).locator("#file").click();
   await expect(viewer(page).locator("#now")).toContainText("src/next.ts");
   await at("t-b").click();
