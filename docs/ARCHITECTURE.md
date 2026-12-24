@@ -366,17 +366,16 @@ every replacement, and the copies would differ, as they do already.
 | 1.0.0 | pointing: quotes with their file and lines, and images, for any thread. A plugin's question to the user, asked once and answered once. Which threads need the user. Whether the Mac is online |
 | No date | checking a theme's contrast; drawing a page or a view for a check without a window |
 
+### The details
+
+- `PLUGIN-VIEWS.md`: the kinds of view, unsaved text, asking the user, dialogs, menus, artifacts, and
+  the order all of it is built in.
+- `PLUGIN-ACTIONS.md`: every public action and read, with its arguments and whether it asks the user.
+- `PLUGIN-INTERNAL.md`: the names and RPCs that only the app uses.
+
 ### Open questions
 
-None of these is decided. Do not build on an answer.
+Neither is decided. Do not build on an answer.
 
-- The final list of public actions and reads.
-- Which kinds of view there are, and whether the two kinds of diff become one.
-- Where unsaved text is kept, and how much of an editor the file view is.
-- Which settings and actions stay closed to pages and plugins because they decide trust or guard
-  secrets.
-- Whether a view may read a protected file that the user opened in it.
-- Menus for files, worktrees and projects, menu items of a plugin without a backend, and dialogs
-  that a backend opens.
-- The names: artifact, page, visual, plugin, view.
+- How Ember's side chats work. They are part of 1.0.0, and are designed with the user first.
 - How a page looks and is shared outside the app.
