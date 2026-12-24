@@ -384,3 +384,35 @@ func TestPendingResidentSeedRefresh(t *testing.T) {
 		t.Fatalf("user item = %+v, %v", lastUser(items.Items), err)
 	}
 }
+
+// A sandboxed thread gives no --add-dir in a reseed, to itself or another: Claude would reach
+// there outside its sandbox. Without one, and from a thread that said it is not sandboxed, the
+// user or the daemon, it reseeds as before.
+func TestReseedAddDirFromASandbox(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	s := e.stopped("x")
+	free := e.stopped("free")
+	e.m.mu.Lock()
+	e.m.recs[free.ID].unsandboxed = true
+	e.m.mu.Unlock()
+	dir := t.TempDir()
+	for _, tt := range []struct {
+		name string
+		o    ReseedOptions
+		err  error
+	}{
+		{"its own", ReseedOptions{AddDirs: []string{dir}, ByAgent: true, By: s.ID}, ErrPermissionDenied},
+		{"a Claude of no thread", ReseedOptions{AddDirs: []string{dir}, ByAgent: true}, ErrPermissionDenied},
+		{"without one", ReseedOptions{Prefix: "p", ByAgent: true, By: s.ID}, nil},
+		{"not sandboxed", ReseedOptions{AddDirs: []string{dir}, ByAgent: true, By: free.ID}, nil},
+		{"the user's", ReseedOptions{AddDirs: []string{dir}}, nil},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, _, err := e.m.Reseed(e.ctx(), s.ID, tt.o)
+			if !errors.Is(err, tt.err) || (tt.err == nil) != (err == nil) {
+				t.Fatalf("Reseed err = %v, want %v", err, tt.err)
+			}
+		})
+	}
+}
