@@ -9,12 +9,19 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/request"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // queue is a queue with these requests.
-type queue struct{ all []request.Request }
+type queue struct {
+	all []request.Request
+	// free are the "thread terminal" pairs that a thread reads without asking.
+	free map[string]bool
+}
+
+func (q *queue) ReadsFreely(thread string, t terminal.Terminal) bool { return q.free[thread+" "+t.ID] }
 
 func (q *queue) List(id string) (out []request.Request) {
 	for _, r := range q.all {

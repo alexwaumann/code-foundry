@@ -80,13 +80,14 @@ func (m *Manager) WatchFrontendResources(ctx context.Context, req FrontendCall, 
 }
 
 // WatchArtifactResources is WatchFrontendResources for one view of a trusted HTML page. The
-// caller owns the revocable context.
+// caller owns the revocable context, which says who owns the page (WithPageOwners).
 func (m *Manager) WatchArtifactResources(ctx context.Context, session string) (*PageWatches, error) {
+	owners := pageOwners(ctx)
 	return m.resources.page(ctx, session, resourceOwner{}, func(w PageWatch) (pageRead, error) {
 		if !artifactRead(m.operations[w.Resource], true) {
 			return pageRead{}, errNoArtifactResource
 		}
-		return m.watchable(w.Resource, pageCall{args: w.ArgsJSON, fields: w.Select})
+		return m.watchable(w.Resource, pageCall{args: w.ArgsJSON, fields: w.Select, readers: owners})
 	})
 }
 

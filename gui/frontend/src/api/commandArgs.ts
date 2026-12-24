@@ -35,7 +35,7 @@ export interface CommandArgNames {
   "daemon.status": never;
   "daemon.version": never;
   "data.list": "paths" | "resource";
-  "data.read": "args" | "resource" | "select";
+  "data.read": "args" | "reason" | "resource" | "select";
   "data.watch": "args" | "resource" | "select";
   "dictation.allow": never;
   "dictation.download": never;

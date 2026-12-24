@@ -76,6 +76,10 @@ describe("toThreadItemView", () => {
     expect(v({ case: "permission", value: { requestId: "rq-1", toolName: "code-foundry", state: ThreadRequestState.PENDING, app: { action: "terminal.new", summary: "Run jq", note: "Runs in ~.", allowLabel: "Run once", denyLabel: "Deny", inThread: true } } })).toMatchObject({
       request: { requestId: "rq-1", app: { action: "terminal.new", summary: "Run jq", note: "Runs in ~.", allowLabel: "Run once", denyLabel: "Deny", danger: false, inThread: true } },
     });
+    expect(v({ case: "permission", value: { requestId: "rq-2", state: ThreadRequestState.PENDING, app: { action: "terminal.text", terminal: { name: "zsh", folder: "~/src", command: "make release", tail: ["release: tag exists"] } } } })).toMatchObject({
+      request: { app: { action: "terminal.text", terminal: { name: "zsh", folder: "~/src", command: "make release", tail: ["release: tag exists"] } } },
+    });
+    expect(v({ case: "permission", value: { requestId: "rq-1", state: ThreadRequestState.PENDING, app: { action: "terminal.new" } } })).not.toHaveProperty("request.app.terminal");
     expect(v({ case: "permission", value: { requestId: "r", state: ThreadRequestState.PENDING } })).not.toHaveProperty("request.app");
     expect(v({ case: "turnEnd", value: { subtype: "success", durationMs: 1234n, costUsd: 0.5, inputTokens: 3n, errors: ["e"] } })).toMatchObject({ kind: "turnEnd", durationMs: 1234, costUsd: 0.5, inputTokens: 3, errors: ["e"] });
     expect(v({ case: "compaction", value: { trigger: "manual", preTokens: 10n, postTokens: 2n } })).toMatchObject({ kind: "compaction", preTokens: 10, postTokens: 2 });

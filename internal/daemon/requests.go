@@ -12,8 +12,9 @@ import (
 )
 
 // openRequests opens the queue of what threads ask the user for (internal/store/request)
-// between the threads, which show it, and the commands, which ask it and carry it out.
-func openRequests(ctx context.Context, log *slog.Logger, st *stores, commands *command.Registry, token func(thread string) string) (*request.Store, error) {
+// between the threads, which show it, and the commands, which ask it and carry it out. output is
+// where the threads' files of output go (paths.Output).
+func openRequests(ctx context.Context, log *slog.Logger, st *stores, commands *command.Registry, token func(thread string) string, output string) (*request.Store, error) {
 	requests, err := request.New(ctx, request.Options{
 		DB: st.db, Threads: st.thread, Terminals: st.terminal, Bus: st.bus, Log: log.With("store", "request"),
 		// As an action's run of the thread has them: what the command asks of the daemon is the
@@ -33,6 +34,8 @@ func openRequests(ctx context.Context, log *slog.Logger, st *stores, commands *c
 			}
 			return res.Message, err
 		},
+		Sandboxed: st.thread.Sandboxed,
+		Output:    output,
 	})
 	if err != nil {
 		return nil, err

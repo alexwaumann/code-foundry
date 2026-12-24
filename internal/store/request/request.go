@@ -53,7 +53,7 @@ var (
 const MaxWaiting = 10
 
 // Ask is one thing that a thread asks for: what the user is shown, and what a yes carries out,
-// which is one of Run and Call.
+// which is one of Run, Call and Read.
 type Ask struct {
 	// Thread asks, by calling the command Action.
 	Thread string `json:"thread"`
@@ -77,6 +77,11 @@ type Ask struct {
 	Run *Run `json:"run,omitempty"`
 	// Call is a command of the app.
 	Call *Call `json:"call,omitempty"`
+	// Read is a terminal's text, read once (reads.go).
+	Read *Read `json:"read,omitempty"`
+	// Terminal is what the user is shown of the terminal that Read reads. It is the user's own,
+	// so it is in nothing that a thread reads, and not part of what is allowed.
+	Terminal *TerminalView `json:"terminal,omitempty"`
 }
 
 // Run is a command line as it runs: nothing in it is looked up again.
@@ -102,7 +107,8 @@ func (a Ask) digest() string {
 		Action string
 		Run    *Run
 		Call   *Call
-	}{a.Action, a.Run, a.Call}) // strings always encode, and a map's keys are sorted
+		Read   *Read `json:",omitempty"` // left out, so that what was allowed before stays allowed
+	}{a.Action, a.Run, a.Call, a.Read}) // strings always encode, and a map's keys are sorted
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:])
 }
@@ -127,7 +133,9 @@ type Request struct {
 	State State
 	// TerminalID is the terminal that its command runs in, once it does.
 	TerminalID string
-	CreatedAt  time.Time
+	// File is where its command's output goes as it prints, "" for none (output.go).
+	File      string
+	CreatedAt time.Time
 }
 
 // Changed is published when a request came, went or changed.
@@ -157,6 +165,12 @@ type Options struct {
 	// Invoke runs a command of the app for a thread, as the user allowed it, and returns what
 	// it says.
 	Invoke func(ctx context.Context, thread string, c Call) (string, error)
+	// Sandboxed reports whether thread's Claude is in a sandbox, which keeps it from the user's
+	// terminals (reads.go). Nil: every thread is.
+	Sandboxed func(thread string) bool
+	// Output is where each thread has a folder of the whole output that it is told the end of
+	// (output.go), "" for none.
+	Output string
 	Now    func() time.Time
 }
 
@@ -172,6 +186,9 @@ type Store struct {
 	recs   map[string]*rec
 	// allowed is what the user allowed for good, by thread and digest.
 	allowed map[string]map[string]bool
+
+	// outMu serializes the files of output (output.go).
+	outMu sync.Mutex
 }
 
 // rec is a request in memory. Guarded by Store.mu.
@@ -181,6 +198,8 @@ type rec struct {
 	started chan struct{}
 	at      time.Time // when it was carried out
 	outcome *outcome
+	// out is the file that its command prints to, nil for none (sink.go).
+	out *sink
 }
 
 // New loads the queue. Nothing of it is shown or told before Restore and Deliver.
@@ -279,6 +298,9 @@ func (s *Store) Ask(ctx context.Context, a Ask) (Request, error) {
 		return Request{}, fmt.Errorf("%w: %d requests of this thread wait already; end your turn, their answers come by themselves", ErrTooMany, waiting)
 	}
 	x := &rec{r: Request{ID: id, Ask: a, State: Pending, CreatedAt: s.opts.Now().Round(0).Truncate(time.Millisecond)}, started: make(chan struct{})}
+	if a.Run != nil {
+		x.r.File = s.outputPath(a.Thread, id)
+	}
 	allowed := a.InThread && s.allowed[a.Thread][digest]
 	if allowed {
 		x.r.State = Running
@@ -372,7 +394,8 @@ func (s *Store) AnswerAppAsk(ctx context.Context, id string, d thread.Decision) 
 }
 
 // DropAppAsks implements thread.AppAskHooks: thread is being archived or removed. The command
-// that runs for it goes with the thread's other terminals, and wakes nobody.
+// that runs for it goes with the thread's other terminals, and wakes nobody. The files of what
+// it was told go too.
 func (s *Store) DropAppAsks(ctx context.Context, thread string) {
 	s.mu.Lock()
 	n := 0
@@ -385,6 +408,7 @@ func (s *Store) DropAppAsks(ctx context.Context, thread string) {
 	had := len(s.allowed[thread]) > 0
 	delete(s.allowed, thread)
 	s.mu.Unlock()
+	s.dropOutput(thread)
 	if n == 0 && !had {
 		return
 	}
@@ -454,8 +478,12 @@ func (s *Store) forget(id string) {
 
 // appAsk is r for the thread store to show.
 func (r Request) appAsk() thread.AppAsk {
-	return thread.AppAsk{ID: r.ID, ThreadID: r.Thread, At: r.CreatedAt, Title: r.Title, Command: r.Command, Reason: r.Reason,
+	out := thread.AppAsk{ID: r.ID, ThreadID: r.Thread, At: r.CreatedAt, Title: r.Title, Command: r.Command, Reason: r.Reason,
 		App: thread.AppRequest{Action: r.Action, Summary: r.Summary, Note: r.Note, Allow: r.Allow, Deny: r.Deny, Danger: r.Danger, InThread: r.InThread}}
+	if t := r.Terminal; t != nil {
+		out.App.Terminal = &thread.AppTerminal{Name: t.Name, Folder: t.Folder, Command: t.Command, Tail: slices.Clone(t.Tail)}
+	}
+	return out
 }
 
 func newID() (string, error) {

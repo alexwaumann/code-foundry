@@ -6,16 +6,20 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -235,17 +239,41 @@ func (h *Events) Watch(ctx context.Context, req *connect.Request[v1.WatchEventsR
 	// HeartbeatInterval (see heartbeat.proto).
 	beat := newHeartbeat(h.beat)
 	defer beat.Stop()
+	agent := capability.CallerFromContext(ctx).Agent
 	return h.stream(ctx, selectSources(h.sources(), req.Msg.GetSources()), since, streamOut{
 		// Before the first send: a GUI that sees an event knows SetClientState will find it.
 		joined: func() func() { return h.joinClient(ctx, req.Msg) },
 		send: func(_ v1.EventSource, ev *v1.Event, _ bool) error {
 			beat.Reset()
+			if agent {
+				ev = forAgent(ev)
+			}
 			return stream.Send(ev)
 		},
 		beat:            beat.C(),
 		flush:           true,
 		resumeHeartbeat: req.Msg.GetClientKind() == v1.ClientKind_CLIENT_KIND_GUI,
 	})
+}
+
+// forAgent is ev as an agent's stream has it. Of a terminal it has the program that runs, but
+// not the command lines, which hold what the user typed, a secret among the arguments too: a
+// page gets no more (pageop pageTerminal). The event is shared, so a changed one is a copy.
+func forAgent(ev *v1.Event) *v1.Event {
+	t := ev.GetTerminal().GetUpdated()
+	if t == nil || t.GetLastCommand() == "" && t.GetForeground() == programOf(t.GetForeground()) {
+		return ev
+	}
+	out, _ := proto.Clone(ev).(*v1.Event)
+	u := out.GetTerminal().GetUpdated()
+	u.LastCommand, u.Foreground = "", programOf(u.GetForeground())
+	return out
+}
+
+// programOf is the name of the program of a command line.
+func programOf(line string) string {
+	word, _, _ := strings.Cut(strings.TrimSpace(line), " ")
+	return strings.TrimPrefix(filepath.Base(word), "-")
 }
 
 // streamOut is where stream sends: Watch's client, or a plugin's subscription.

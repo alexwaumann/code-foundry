@@ -23,6 +23,17 @@ type userQueue struct {
 	asked   []request.Ask
 	allowed bool // for the thread already
 	err     error
+	// read is the question before a read of a terminal, nil for none.
+	read *request.Ask
+}
+
+func (q *userQueue) ReadAsk(_ context.Context, _, id string) (*request.Ask, error) {
+	if q.read == nil {
+		return nil, nil
+	}
+	a := *q.read
+	a.Read = &request.Read{Terminal: id}
+	return &a, nil
 }
 
 func (q *userQueue) Sandboxed(thread string) bool { return thread != "s-free" }
@@ -97,7 +108,7 @@ func (f askingFixture) ran() int {
 // adding one has the user asked more often. Both are the user's decision
 // (docs/PLUGIN-ACTIONS.md "What asks first").
 var (
-	asksInSandbox = []string{"action.add", "action.edit", "terminal.new", "terminal.new-free", "terminal.rerun"}
+	asksInSandbox = []string{"action.add", "action.edit", "data.read", "terminal.new", "terminal.new-free", "terminal.rerun"}
 	asksAnyThread []string
 )
 

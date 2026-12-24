@@ -7,6 +7,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/request"
+	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -17,6 +18,9 @@ func init() {
 // Requests is the queue of what the user has to allow (internal/store/request).
 type Requests interface {
 	List(thread string) []request.Request
+	// ReadsFreely reports whether thread may have a terminal's text without asking the user
+	// (request/reads.go).
+	ReadsFreely(thread string, t terminal.Terminal) bool
 }
 
 // requestList is the queue.

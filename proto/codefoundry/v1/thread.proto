@@ -377,6 +377,20 @@ message AppRequest {
   bool danger = 6;
   // The user can also allow the same thing for the rest of the thread ("allow_session").
   bool in_thread = 7;
+  // The user's terminal that the thread asks to read. Only the window gets it: it is the
+  // user's own, and in no record that a thread or a page reads.
+  AppRequestTerminal terminal = 8;
+}
+
+// What the user is shown of a terminal that a thread asks to read.
+message AppRequestTerminal {
+  // What runs in it, as its tab says ("zsh"), and the folder it is in.
+  string name = 1;
+  string folder = 2;
+  // The command line that runs in it, or the last one that did; "" when none is known.
+  string command = 3;
+  // Its last lines.
+  repeated string tail = 4;
 }
 
 // A worker's question or permission prompt its lead passed up to the user: the item is on

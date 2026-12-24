@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { expectTerminalText, infoCardOff, mockPost, openApp, resetMock } from "./fixtures";
+import { expectTerminalText, infoCardOff, mockPost, mockUrl, openApp, resetMock } from "./fixtures";
 import { openRowThread, threadPaneOf } from "./shell-threads";
 
 /**
@@ -8,7 +8,9 @@ import { openRowThread, threadPaneOf } from "./shell-threads";
  * what the daemon asks in internal/command and internal/store/request. SHOTS=<dir> saves, in
  * both schemes (WebKit, 1280x800 at 2x): the card on the thread that asked, its confirm step for
  * "Allow in this thread", the card under Needs you (on hover and in the popup), a worker's
- * request on its lead, and the rows after a yes and a no.
+ * request on its lead, the rows after a yes and a no, and a request to read the user's terminal
+ * (sketch r2) with its confirm step, and before: what a thread out of the sandbox gets, the text
+ * without a card, as every thread did until reads asked.
  */
 
 const RUN = "brew install jq";
@@ -17,6 +19,15 @@ const REASON = "to read the JSON that the build prints";
 /** Thread `id`'s own CLI asks to run `run` (POST /__mock/request). */
 async function ask(id: string, run: string, reason = REASON): Promise<void> {
   await mockPost(`request?thread=${id}&command=terminal.new&run=${encodeURIComponent(run)}&reason=${encodeURIComponent(reason)}`);
+}
+
+/** The user's shell where a release failed, and thread `id`'s own CLI reads it (data.read terminal.text). */
+async function askToRead(id: string): Promise<void> {
+  const res = await fetch(`${mockUrl}/__mock/terminal/print?id=t-s1-shell`, { method: "POST", body: "make release\r\ngo build ./...\r\nrelease: tag v1.0.0 already exists\r\n" });
+  expect(res.ok).toBe(true);
+  await mockPost("terminal/facts?id=t-s1-shell&lastCommand=make%20release");
+  const args = encodeURIComponent(JSON.stringify({ id: "t-s1-shell" }));
+  await mockPost(`request?thread=${id}&command=data.read&resource=terminal.text&args=${args}&reason=${encodeURIComponent("To see why the release you started has failed.")}`);
 }
 
 test.beforeEach(async () => {
@@ -82,6 +93,27 @@ for (const scheme of ["dark", "light"] as const) {
       await expect(pane.getByText("denied", { exact: true })).toBeVisible();
       await expectTerminalText(page, "brew install jq: done");
       await shot(page, "rows");
+    });
+
+    test("a request to read the user's terminal, and its confirm step", async ({ page }) => {
+      await askToRead("s-3");
+      await openApp(page);
+      await openRowThread(page, "s-3");
+      const card = threadPaneOf(page, "s-3").getByTestId("thread-permission");
+      await expect(card.getByTestId("thread-request-terminal")).toContainText("release: tag v1.0.0 already exists");
+      await shot(page, "read");
+      await card.getByTestId("thread-permission-allow-session").click();
+      await expect(card.getByTestId("thread-session-scope")).toContainText("read this terminal");
+      await shot(page, "read-confirm");
+    });
+
+    test("before: a thread out of the sandbox reads it without a card", async ({ page }) => {
+      await mockPost("sandbox?thread=s-3&on=false");
+      await askToRead("s-3");
+      await openApp(page);
+      await openRowThread(page, "s-3");
+      await expect(threadPaneOf(page, "s-3").getByTestId("thread-permission")).toHaveCount(0);
+      await shot(page, "read-before");
     });
   });
 }

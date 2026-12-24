@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -20,6 +21,16 @@ type answers[R any] struct{ value R }
 
 func (answers[R]) Normalize(*pageapi.None) error                   { return nil }
 func (a answers[R]) Read(context.Context, pageapi.None) (R, error) { return a.value, nil }
+
+// halves gives a page or a plugin only the first half of its text (CallerGuard).
+type halves struct{ answers[string] }
+
+func (halves) Keep(by command.Asker, _ pageapi.None) (func(string) string, error) {
+	if !by.Outside {
+		return nil, nil
+	}
+	return func(v string) string { return v[:len(v)/2] }, nil
+}
 
 type nowhere struct{}
 
@@ -126,6 +137,32 @@ func TestDeclaredResults(t *testing.T) {
 	}
 	if got, want := reflect.TypeOf(result{}), op.Result(); got != want {
 		t.Errorf("declared %s", want)
+	}
+}
+
+// A caller from whose value CallerGuard takes something reads apart from those who get all of
+// it, so that whoever opens a shared read first does not decide what the others get.
+func TestKeptReadsApart(t *testing.T) {
+	p := OneShot(pageapi.NewRead[pageapi.None, string]("test.kept", pageapi.AnyPage), halves{answers[string]{"abcd"}})
+	keys := map[string]readKey{}
+	for name, call := range map[string]pageCall{
+		"user":  {args: "{}", pageless: true},
+		"page":  {args: "{}"},
+		"agent": {args: "{}", pageless: true, by: command.Asker{Agent: true, Thread: "s-1"}},
+	} {
+		r, err := p.open(call)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := r.read(t.Context())
+		want := map[bool]string{true: `"ab"`, false: `"abcd"`}[name == "page"]
+		if err != nil || string(got) != want {
+			t.Errorf("%s read %s %v, want %s", name, got, err, want)
+		}
+		keys[name] = r.key
+	}
+	if keys["page"] == keys["user"] || keys["user"] != keys["agent"] {
+		t.Errorf("keys %+v: the page shares a read with those who get all of it", keys)
 	}
 }
 

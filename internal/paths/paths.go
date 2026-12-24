@@ -165,6 +165,12 @@ func (p Paths) Claude() string { return filepath.Join(p.home, "claude") }
 // TMPDIR (internal/store/thread childcontext.go). Removed with the thread.
 func (p Paths) Tmp() string { return filepath.Join(p.home, "tmp") }
 
+// Output holds one directory per thread, named by its id, with the whole output of what it was
+// told the end of: a command that the user allowed it, or a terminal it read
+// (internal/store/request output.go). Only the daemon writes there. Removed when the thread is
+// archived or removed.
+func (p Paths) Output() string { return filepath.Join(p.home, "output") }
+
 // Search is agent search's directory (internal/store/search): cwd/, the empty directory
 // every hidden run starts in (its read-only shell commands see nothing), and tmp/<search
 // id>, each run's TMPDIR, removed with its history entry.

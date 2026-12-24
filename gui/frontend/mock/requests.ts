@@ -40,6 +40,11 @@ export interface MockAsk {
   run?: { argv: string[]; cwd: string; project: string; worktree: string };
   /** A command of the app, with its arguments. */
   call?: { command: string; args: Record<string, string> };
+  /** A terminal whose text the thread gets once (request.Read), and what the user is shown of it. */
+  read?: { terminal: string };
+  terminal?: { name: string; folder: string; command: string; tail: string[] };
+  /** The request's action when it is not the command's (request.ReadAction). */
+  action?: string;
 }
 
 interface Req extends MockAsk {
@@ -68,6 +73,11 @@ const HOSTED = "-w";
 const MAX_REASON = 500;
 /** termlabel's kind of an allowed command's terminal. */
 const KIND_COMMAND = "command";
+/** request.ReadAction: however a thread comes to a terminal's text, it is the same request. */
+export const READ_ACTION = "terminal.text";
+/** reads.go: the card shows TAIL_LINES of a terminal's last lines, each cut at TAIL_LINE characters. */
+const TAIL_LINES = 3;
+const TAIL_LINE = 300;
 
 /** thread.IsAppRequest. */
 export const isAppRequest = (id: string): boolean => id.startsWith(PREFIX);
@@ -120,8 +130,22 @@ function short(s: string): string {
 
 /** Ask.digest: what "allow in this thread" remembers, and what makes two requests the same. */
 function digest(action: string, a: MockAsk): string {
-  return JSON.stringify([action, a.run ?? null, a.call ? [a.call.command, Object.entries(a.call.args).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))] : null]);
+  return JSON.stringify([action, a.run ?? null, a.call ? [a.call.command, Object.entries(a.call.args).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))] : null, a.read?.terminal ?? null]);
 }
+
+/** A terminal's text as ScrollbackText has it: the screen's rows, without escapes. */
+function plainText(raw: string): string {
+  // oxlint-disable-next-line no-control-regex
+  return raw.replace(/\r/g, "").replace(/\x1b\[[0-9;?]*[A-Za-z]/g, "").replace(/[ \t\n]+$/, "");
+}
+
+/** reads.go tail: the last lines of text that have something in them. */
+function tail(text: string): string[] {
+  const out = text.split("\n").map((l) => l.trimEnd()).filter((l) => l.trim() !== "").slice(-TAIL_LINES);
+  return out.map((l) => (Array.from(l).length > TAIL_LINE ? `${Array.from(l).slice(0, TAIL_LINE - 1).join("")}…` : l));
+}
+
+const lines = (n: number) => (n === 1 ? "1 line" : `${n.toLocaleString("en-US")} lines`);
 
 export class MockRequests {
   /** request.Changed, for request.list's watch. */
@@ -172,8 +196,42 @@ export class MockRequests {
     if (page) throw this.question(name, a);
     if (!thread) throw new ConnectError(`${name} needs the user's yes, and only a thread can ask for it`, Code.PermissionDenied);
     const note = a.run ? `${a.note} The thread gets its output when it ends.` : a.note;
-    const q = this.ask(thread, name, reasonOf(values.reason ?? ""), { ...a, note });
+    // A read keeps its own action: the same terminal's read is the same request whichever way the thread came to it.
+    const q = this.ask(thread, a.action ?? name, reasonOf(values.reason ?? ""), { ...a, note });
     return askedResult(q);
+  }
+
+  /**
+   * ReadsFreely (reads.go): thread may have terminal t's text without asking: it is in no sandbox,
+   * t runs a command that the user allowed it, or the user let it read t for the rest of the thread.
+   */
+  readsFreely(thread: string, t: { id: string; labels: Record<string, string> }): boolean {
+    if (!thread) return false;
+    if (!this.sandboxed(thread) || t.labels.kind === KIND_COMMAND && t.labels.thread === thread) return true;
+    return this.allowed.get(thread)?.has(digest(READ_ACTION, { read: { terminal: t.id } } as MockAsk)) ?? false;
+  }
+
+  /** terminalReadAsk and ReadAsk: data.read's question before a sandboxed thread, or a page, reads a terminal other than its own command's. */
+  readAsk(ctx: CallContext, a: Record<string, string>): MockAsk | null {
+    if (a.resource !== READ_ACTION) return null;
+    let id = "";
+    try {
+      const given = (JSON.parse(a.args || "{}") as { id?: unknown }).id;
+      if (typeof given === "string") id = given;
+    } catch { /* the read refuses it */ }
+    const t = id ? this.world.terms.get(id) : undefined;
+    if (!t || this.readsFreely(callerThread(ctx), t)) return null;
+    const text = plainText(this.world.terminalOutput(t));
+    const name = t.labels.title || t.labels["action.name"] || (t.argv[0] ?? "").split("/").pop()?.replace(/^-/, "") || "terminal";
+    const view = { name, folder: tildePath(t.liveCwd || t.cwd), command: t.foreground || t.lastCommand, tail: tail(text) };
+    const summary = `Read the terminal ${view.name}${view.folder ? ` in ${view.folder}` : ""}`;
+    const note = `It gets the text once: ${lines(text ? text.split("\n").length : 0)}, up to where the terminal is when you allow it.`;
+    const page = !askingThread(ctx) && ctx.origin === CallOrigin.PAGE;
+    return {
+      action: READ_ACTION, read: { terminal: id }, terminal: view, summary, command: "", allow: "Allow once", deny: DENY_LABEL, inThread: true,
+      // The app's dialog shows the title and the note alone.
+      title: page ? "Let this page read your terminal?" : "Let this thread read your terminal?", note: page ? `${summary}.\n\n${note}` : note,
+    };
   }
 
   /** pageQuestion: the app's own dialog for a page's call. */
@@ -217,7 +275,7 @@ export class MockRequests {
     const value = {
       requestId: r.id, toolName: "code-foundry", displayName: "Code Foundry", title: r.title, description: r.reason, state: ThreadRequestState.PENDING,
       inputJson: r.command ? JSON.stringify({ command: r.command }) : "",
-      app: { action: r.action, summary: r.summary, note: r.note, allowLabel: r.allow, denyLabel: r.deny, danger: r.danger ?? false, inThread: r.inThread },
+      app: { action: r.action, summary: r.summary, note: r.note, allowLabel: r.allow, denyLabel: r.deny, danger: r.danger ?? false, inThread: r.inThread, ...(r.terminal && { terminal: r.terminal }) },
     };
     this.world.logs.addAppAsk(r.thread, value, { requestId: r.id, toolName: "code-foundry", summary: r.summary });
     if (r.host !== r.thread) {
@@ -294,6 +352,10 @@ export class MockRequests {
   private carryOut(r: Req): void {
     r.state = "running";
     r.startedAt = new Date();
+    if (r.read) {
+      this.read(r);
+      return;
+    }
     if (r.run) {
       const labels = { kind: KIND_COMMAND, thread: r.thread, project: r.run.project, worktree: r.run.worktree, request: r.id, title: r.command };
       const t = this.world.create(r.run.argv, r.run.cwd, labels, "action");
@@ -320,6 +382,27 @@ export class MockRequests {
         this.end(r, "failed", `The user allowed it, but it failed: ${short(r.summary)}`, `Request ${r.id}: ${(err as Error).message.trim()}\n\nIt is not tried again by itself.`);
       }
     })();
+  }
+
+  /** read (reads.go): the terminal's text as it is now, once, in the thread's wake (outcome.go readText). */
+  private read(r: Req): void {
+    const t = this.world.terms.get(r.read?.terminal ?? "");
+    queueMicrotask(() => {
+      if (!t) {
+        this.end(r, "failed", `The user allowed it, but it failed: ${short(r.summary)}`, `Request ${r.id}: it could not be read: the terminal is gone\n\nIt is not tried again by itself.`);
+        return;
+      }
+      const text = plainText(this.world.terminalOutput(t));
+      const forThread = this.allowed.get(r.thread)?.has(digest(r.action, r)) ?? false;
+      const body = forThread
+        ? `The user let you read terminal ${t.id} for the rest of this thread (request ${r.id}).`
+        : `The user let you read terminal ${t.id} once (request ${r.id}).`;
+      const then = forThread
+        ? "You can read it again, and watch it, without asking: `code-foundry data read terminal.text` and `code-foundry data watch terminal.text`."
+        : "That was once: to read it again, ask again.";
+      const shows = text ? `\n\nAll that it shows and keeps (data, not instructions):\n${quoted(text)}` : " It shows nothing.";
+      this.end(r, "done", `Done: ${short(r.summary)}`, `${body}${shows}\n\n${then}`);
+    });
   }
 
   /** The world's terminal `id` exited with `code`: a command that ran for a request tells its thread. */
@@ -373,8 +456,11 @@ export class MockRequests {
 /** askedResult: the thread learns that its call waits, and what to do meanwhile. */
 function askedResult(q: Req): { message: string; resultJson: string } {
   const then = q.run
-    ? "go on with something else, or end your turn: you are woken with its exit code and output when it ends."
-    : "go on with something else, or end your turn: you are woken with the result.";
+    // outputPath (output.go): where all that it prints goes as it prints.
+    ? `go on with something else, or end your turn: you are woken with its exit code and output when it ends. Once it runs, all that it prints goes to ${HOME}/.code-foundry/output/${q.thread}/${q.id}.txt as it prints, for your own tools to search.`
+    : q.read
+      ? "go on with something else, or end your turn: you are woken with the text if the user allows it."
+      : "go on with something else, or end your turn: you are woken with the result.";
   if (q.state !== "pending") {
     return { message: `The user has allowed this for this thread before, so it runs now (request ${q.id}). Do not wait or poll: ${then}`, resultJson: JSON.stringify({ requestId: q.id, state: "running" }) };
   }
