@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -444,10 +443,3 @@ func (m *Manager) TellAppAsk(id string, w AppWake, sent func(context.Context)) e
 // Quoted is s with every line marked as data in a wake's body, so that none of it can pass
 // for a line of the app's.
 func Quoted(s string) string { return quoted(s) }
-
-// openAppAsks are the ids of the open requests, for tests.
-func (m *Manager) openAppAsks() []string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return slices.Sorted(maps.Keys(m.asks))
-}

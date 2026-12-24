@@ -10,7 +10,7 @@ import type { ThreadReportStatusView, ThreadStateView, ThreadStatusView } from "
 import { statusLine, type StatusTone } from "./statusLine";
 import { threadBadge } from "./thread";
 import { snoozeTimeShort, startOfDay } from "./snooze";
-import { waitingCount } from "./waiting";
+import { waitingCount, waitsOnUser } from "./waiting";
 import { AGENT_TOOLS, buildRows, buildTurns, EXPLORE_TOOLS, rowTurns, segments, type TimelineItem, type TimelineRow, type WorkNode } from "./threadTimeline";
 import { workerRuns, type WorkerNow } from "./workerRuns";
 
@@ -79,7 +79,8 @@ export function workerWords(th: Pick<WorkerLike, "state" | "status" | "statusRea
     case "settingUp":
       return { text: "Setting up", tone: "sky" };
     case "waiting":
-      // A lead waiting on its children; a bare "waiting" names none (workerBusy).
+      // A worker whose request to the user stands on its lead; a lead waiting on its children; a bare "waiting" names none (workerBusy).
+      if (waitsOnUser(th)) return NEEDS_INPUT;
       return waitingCount(th) > 0 ? { text: "Working", tone: "sky" } : { text: "Idle", tone: "muted" };
     case "input":
     case "question":

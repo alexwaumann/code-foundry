@@ -6,7 +6,7 @@
  * quick terminal's and linked tabs' directory hint is here too (`cwdHint`).
  */
 import { basename, tildify } from "./path";
-import { ACTION_NAME_LABEL, isActionLabels } from "./termlabel";
+import { ACTION_NAME_LABEL, TITLE_LABEL, isActionLabels, isCommandLabels } from "./termlabel";
 
 /** The kinds of command a tab's icon tells apart; components/shell/terminalIcons.ts draws them. */
 export type TerminalIconKind = "shell" | "git" | "package" | "build" | "editor" | "remote" | "container" | "monitor" | "log" | "database" | "python" | "agent" | "run";
@@ -90,7 +90,8 @@ export interface TerminalName {
 /**
  * A terminal tab's name and icon. A manual name sticks, with the icon of what runs. An action
  * run (`$SHELL -lc <command>`, so neither a foreground job nor a shell's name tells it) is named
- * after its action, its name when the run started; the tab draws the action's own icon. Otherwise
+ * after its action, its name when the run started; the tab draws the action's own icon. A command
+ * that the user allowed a thread (`$SHELL -lc <line>` too) is named by its line, also once it ended. Otherwise
  * what runs; idle, its shell and folder. A terminal that is not a shell is named by its own
  * command line.
  */
@@ -98,6 +99,11 @@ export function terminalName({ manual, argv, dir, foreground, labels }: Terminal
   if (labels && isActionLabels(labels)) {
     const name = manual.trim();
     return name ? { name, icon: "run", auto: false } : { name: labels[ACTION_NAME_LABEL] || "Action", icon: "run", auto: true };
+  }
+  if (labels && isCommandLabels(labels) && labels[TITLE_LABEL]) {
+    const line = labels[TITLE_LABEL];
+    const name = manual.trim();
+    return { name: name || line, icon: commandIcon(line), auto: !name };
   }
   const running = foreground.trim();
   const program = argv[0] ?? "";

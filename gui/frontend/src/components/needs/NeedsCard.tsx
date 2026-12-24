@@ -198,7 +198,8 @@ export function NeedsCardBody({ threadId, anchor, read = true, requestId = null 
       <div className={cn("pend", question ? "ask" : "perm")}>
         {head && <div className="pend-h">{head}</div>}
         {body}
-        <Context text={ask.context} />
+        {/* A request of the app's says what it is for itself: the last line Claude wrote is about something else (a worker's, its lead's). */}
+        {!request?.app && <Context text={ask.context} />}
         <div className="acts mt-3" key={pending?.requestId}>
           <GoToThread threadId={threadId} anchor={anchor} requestId={pending?.requestId} />
           {quick ? (

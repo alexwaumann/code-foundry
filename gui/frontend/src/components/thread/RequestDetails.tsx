@@ -56,8 +56,10 @@ export function RequestDetails({ r, threadId, cwd, preview = false, more }: {
   const lines = target?.kind === "command" ? target.text.split("\n").length : 0;
   const raw = str(input, "description") || r.description;
   const description = target?.kind === "path" && (target.text === raw || target.text.endsWith(`/${raw}`)) ? "" : raw;
-  const hint = modeHint(mode, r.toolName);
-  const reason = r.decisionReason || (r.blockedPath ? `Blocked path: ${relPath(r.blockedPath, base)}` : "");
+  // A request of the app's own: no permission mode asked, the sandbox did; the card says what the thread says it is for and what a yes does.
+  const app = r.app;
+  const hint = app ? "" : modeHint(mode, r.toolName);
+  const reason = app ? "" : r.decisionReason || (r.blockedPath ? `Blocked path: ${relPath(r.blockedPath, base)}` : "");
   const why = reason.toLowerCase() === hint.toLowerCase() ? "" : reason;
   return (
     <>
@@ -72,7 +74,7 @@ export function RequestDetails({ r, threadId, cwd, preview = false, more }: {
       </div>
       {passed && (
         <p className="pend-sub text-body-sm text-cf-text-muted" data-testid={preview ? "needs-card-passed-up" : "thread-permission-passed-up"}>
-          {passedUpPermissionLine(askerName(source, name, passed.name), passed)}
+          {passedUpPermissionLine(askerName(source, name, passed.name), passed, !!app)}
         </p>
       )}
       {target && (
@@ -81,7 +83,8 @@ export function RequestDetails({ r, threadId, cwd, preview = false, more }: {
         </div>
       )}
       <PromptDiff r={r} cwd={base} />
-      {description && !preview && <p className="desc selectable">{description}</p>}
+      {description && (!preview || app) && <p className="desc selectable" data-testid={app ? "thread-request-reason" : undefined}>{description}</p>}
+      {app?.note && <p className="desc" data-testid="thread-request-note">{app.note}</p>}
       {(hint || why) && (
         <div className="desc">
           {hint && <span data-testid="thread-permission-hint">{mode === "auto" && why ? "Auto" : hint}</span>}

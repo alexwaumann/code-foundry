@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -142,7 +143,7 @@ func TestAppAskOfAWorker(t *testing.T) {
 	if p := up.PassedUp; p == nil || p.From != w.ID || p.FromName != "Builder" || p.WorkerRequest != "rq-1" || !p.Auto || up.App == nil {
 		t.Errorf("on the lead: %+v, passed up %+v", up, up.PassedUp)
 	}
-	if got := e.snapshot(lead.ID); got.Status != StatusNeedsAttention || !strings.HasPrefix(got.StatusReason, "permission: From Builder: ") {
+	if got := e.snapshot(lead.ID); got.Status != StatusNeedsAttention || !strings.HasPrefix(got.StatusReason, "permission: Builder asks: Run ") {
 		t.Errorf("lead shows %v %q", got.Status, got.StatusReason)
 	}
 	if got := e.snapshot(w.ID); got.Status == StatusNeedsAttention || got.StatusReason != "waiting on the user" {
@@ -283,4 +284,11 @@ func TestSandboxedIsWhatClaudeSays(t *testing.T) {
 	if e := newEnv(t); !e.m.Sandboxed("s-none") {
 		t.Error("a thread that is not there is not sandboxed")
 	}
+}
+
+// openAppAsks are the ids of the open requests, for tests.
+func (m *Manager) openAppAsks() []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Sorted(maps.Keys(m.asks))
 }

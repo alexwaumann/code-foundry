@@ -774,6 +774,10 @@ func requestSummary(it Item) string {
 	out := strings.TrimSpace(name + " " + what)
 	if r.App != nil {
 		out = r.App.Summary
+		// The worker asks the user itself (appask.go): nobody passed it up.
+		if p := r.PassedUp; p != nil {
+			return cmp.Or(p.FromName, p.From) + " asks: " + out
+		}
 	}
 	if p := r.PassedUp; p != nil {
 		return "From " + cmp.Or(p.FromName, p.From) + ": " + out

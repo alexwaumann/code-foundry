@@ -755,7 +755,7 @@ func (x ThreadItemDelta_Field) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ThreadItemDelta_Field.Descriptor instead.
 func (ThreadItemDelta_Field) EnumDescriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{17, 0}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{18, 0}
 }
 
 // One entry of a rendered thread's conversation. The payload's case is the kind.
@@ -1720,7 +1720,11 @@ type ThreadRequestItem struct {
 	Answers map[string]string `protobuf:"bytes,15,rep,name=answers,proto3" json:"answers,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// Set on a lead's question or permission request that is its worker's, passed up to the
 	// user (PassUp).
-	PassedUp      *PassedUpQuestion `protobuf:"bytes,16,opt,name=passed_up,json=passedUp,proto3" json:"passed_up,omitempty"`
+	PassedUp *PassedUpQuestion `protobuf:"bytes,16,opt,name=passed_up,json=passedUp,proto3" json:"passed_up,omitempty"`
+	// Set on a permission request of the app's own, not of Claude: a thread asked the daemon
+	// for something that the user has to allow first. It does not block the thread's turn, and
+	// only the user answers it.
+	App           *AppRequest `protobuf:"bytes,17,opt,name=app,proto3" json:"app,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1867,6 +1871,114 @@ func (x *ThreadRequestItem) GetPassedUp() *PassedUpQuestion {
 	return nil
 }
 
+func (x *ThreadRequestItem) GetApp() *AppRequest {
+	if x != nil {
+		return x.App
+	}
+	return nil
+}
+
+// What a request of the app's own has beside a tool's. The item's title is the question, its
+// description the thread's reason and its input_json {"command": "..."}, or empty when it is
+// not about a command line.
+type AppRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What the thread called, e.g. "terminal.new".
+	Action string `protobuf:"bytes,1,opt,name=action,proto3" json:"action,omitempty"`
+	// It in one line: "Run brew install jq".
+	Summary string `protobuf:"bytes,2,opt,name=summary,proto3" json:"summary,omitempty"`
+	// What comes of a yes.
+	Note string `protobuf:"bytes,3,opt,name=note,proto3" json:"note,omitempty"`
+	// The words on the buttons.
+	AllowLabel string `protobuf:"bytes,4,opt,name=allow_label,json=allowLabel,proto3" json:"allow_label,omitempty"`
+	DenyLabel  string `protobuf:"bytes,5,opt,name=deny_label,json=denyLabel,proto3" json:"deny_label,omitempty"`
+	// The yes is drawn as a warning.
+	Danger bool `protobuf:"varint,6,opt,name=danger,proto3" json:"danger,omitempty"`
+	// The user can also allow the same thing for the rest of the thread ("allow_session").
+	InThread      bool `protobuf:"varint,7,opt,name=in_thread,json=inThread,proto3" json:"in_thread,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AppRequest) Reset() {
+	*x = AppRequest{}
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AppRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AppRequest) ProtoMessage() {}
+
+func (x *AppRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AppRequest.ProtoReflect.Descriptor instead.
+func (*AppRequest) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *AppRequest) GetAction() string {
+	if x != nil {
+		return x.Action
+	}
+	return ""
+}
+
+func (x *AppRequest) GetSummary() string {
+	if x != nil {
+		return x.Summary
+	}
+	return ""
+}
+
+func (x *AppRequest) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+func (x *AppRequest) GetAllowLabel() string {
+	if x != nil {
+		return x.AllowLabel
+	}
+	return ""
+}
+
+func (x *AppRequest) GetDenyLabel() string {
+	if x != nil {
+		return x.DenyLabel
+	}
+	return ""
+}
+
+func (x *AppRequest) GetDanger() bool {
+	if x != nil {
+		return x.Danger
+	}
+	return false
+}
+
+func (x *AppRequest) GetInThread() bool {
+	if x != nil {
+		return x.InThread
+	}
+	return false
+}
+
 // A worker's question or permission prompt its lead passed up to the user: the item is on
 // the lead (a question, or a permission request: the item's kind), and its answer goes to
 // the worker.
@@ -1888,7 +2000,7 @@ type PassedUpQuestion struct {
 
 func (x *PassedUpQuestion) Reset() {
 	*x = PassedUpQuestion{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1900,7 +2012,7 @@ func (x *PassedUpQuestion) String() string {
 func (*PassedUpQuestion) ProtoMessage() {}
 
 func (x *PassedUpQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1913,7 +2025,7 @@ func (x *PassedUpQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PassedUpQuestion.ProtoReflect.Descriptor instead.
 func (*PassedUpQuestion) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{8}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PassedUpQuestion) GetFromThreadId() string {
@@ -1987,7 +2099,7 @@ type TurnEndItem struct {
 
 func (x *TurnEndItem) Reset() {
 	*x = TurnEndItem{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1999,7 +2111,7 @@ func (x *TurnEndItem) String() string {
 func (*TurnEndItem) ProtoMessage() {}
 
 func (x *TurnEndItem) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2012,7 +2124,7 @@ func (x *TurnEndItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TurnEndItem.ProtoReflect.Descriptor instead.
 func (*TurnEndItem) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{9}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TurnEndItem) GetSubtype() string {
@@ -2131,7 +2243,7 @@ type ErrorItem struct {
 
 func (x *ErrorItem) Reset() {
 	*x = ErrorItem{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2143,7 +2255,7 @@ func (x *ErrorItem) String() string {
 func (*ErrorItem) ProtoMessage() {}
 
 func (x *ErrorItem) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2156,7 +2268,7 @@ func (x *ErrorItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ErrorItem.ProtoReflect.Descriptor instead.
 func (*ErrorItem) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{10}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ErrorItem) GetText() string {
@@ -2181,7 +2293,7 @@ type CompactionItem struct {
 
 func (x *CompactionItem) Reset() {
 	*x = CompactionItem{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2193,7 +2305,7 @@ func (x *CompactionItem) String() string {
 func (*CompactionItem) ProtoMessage() {}
 
 func (x *CompactionItem) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2206,7 +2318,7 @@ func (x *CompactionItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompactionItem.ProtoReflect.Descriptor instead.
 func (*CompactionItem) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{11}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CompactionItem) GetTrigger() string {
@@ -2247,7 +2359,7 @@ type CommandOutputItem struct {
 
 func (x *CommandOutputItem) Reset() {
 	*x = CommandOutputItem{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2259,7 +2371,7 @@ func (x *CommandOutputItem) String() string {
 func (*CommandOutputItem) ProtoMessage() {}
 
 func (x *CommandOutputItem) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2272,7 +2384,7 @@ func (x *CommandOutputItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommandOutputItem.ProtoReflect.Descriptor instead.
 func (*CommandOutputItem) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{12}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CommandOutputItem) GetText() string {
@@ -2304,7 +2416,7 @@ type NoteItem struct {
 
 func (x *NoteItem) Reset() {
 	*x = NoteItem{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2316,7 +2428,7 @@ func (x *NoteItem) String() string {
 func (*NoteItem) ProtoMessage() {}
 
 func (x *NoteItem) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2329,7 +2441,7 @@ func (x *NoteItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoteItem.ProtoReflect.Descriptor instead.
 func (*NoteItem) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{13}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *NoteItem) GetText() string {
@@ -2378,7 +2490,7 @@ type ThreadMessageSent struct {
 
 func (x *ThreadMessageSent) Reset() {
 	*x = ThreadMessageSent{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2390,7 +2502,7 @@ func (x *ThreadMessageSent) String() string {
 func (*ThreadMessageSent) ProtoMessage() {}
 
 func (x *ThreadMessageSent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2403,7 +2515,7 @@ func (x *ThreadMessageSent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadMessageSent.ProtoReflect.Descriptor instead.
 func (*ThreadMessageSent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{14}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ThreadMessageSent) GetToThreadId() string {
@@ -2488,7 +2600,7 @@ type ThreadPendingRequest struct {
 
 func (x *ThreadPendingRequest) Reset() {
 	*x = ThreadPendingRequest{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2500,7 +2612,7 @@ func (x *ThreadPendingRequest) String() string {
 func (*ThreadPendingRequest) ProtoMessage() {}
 
 func (x *ThreadPendingRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2513,7 +2625,7 @@ func (x *ThreadPendingRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadPendingRequest.ProtoReflect.Descriptor instead.
 func (*ThreadPendingRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ThreadPendingRequest) GetRequestId() string {
@@ -2583,7 +2695,7 @@ type ThreadItemsSnapshot struct {
 
 func (x *ThreadItemsSnapshot) Reset() {
 	*x = ThreadItemsSnapshot{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2595,7 +2707,7 @@ func (x *ThreadItemsSnapshot) String() string {
 func (*ThreadItemsSnapshot) ProtoMessage() {}
 
 func (x *ThreadItemsSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2608,7 +2720,7 @@ func (x *ThreadItemsSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadItemsSnapshot.ProtoReflect.Descriptor instead.
 func (*ThreadItemsSnapshot) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ThreadItemsSnapshot) GetThreadId() string {
@@ -2682,7 +2794,7 @@ type ThreadItemDelta struct {
 
 func (x *ThreadItemDelta) Reset() {
 	*x = ThreadItemDelta{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2694,7 +2806,7 @@ func (x *ThreadItemDelta) String() string {
 func (*ThreadItemDelta) ProtoMessage() {}
 
 func (x *ThreadItemDelta) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[17]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2707,7 +2819,7 @@ func (x *ThreadItemDelta) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadItemDelta.ProtoReflect.Descriptor instead.
 func (*ThreadItemDelta) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{17}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ThreadItemDelta) GetThreadId() string {
@@ -2763,7 +2875,7 @@ type ThreadItemChange struct {
 
 func (x *ThreadItemChange) Reset() {
 	*x = ThreadItemChange{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2775,7 +2887,7 @@ func (x *ThreadItemChange) String() string {
 func (*ThreadItemChange) ProtoMessage() {}
 
 func (x *ThreadItemChange) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2788,7 +2900,7 @@ func (x *ThreadItemChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadItemChange.ProtoReflect.Descriptor instead.
 func (*ThreadItemChange) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{18}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ThreadItemChange) GetThreadId() string {
@@ -2824,7 +2936,7 @@ type ThreadPending struct {
 
 func (x *ThreadPending) Reset() {
 	*x = ThreadPending{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2836,7 +2948,7 @@ func (x *ThreadPending) String() string {
 func (*ThreadPending) ProtoMessage() {}
 
 func (x *ThreadPending) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2849,7 +2961,7 @@ func (x *ThreadPending) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadPending.ProtoReflect.Descriptor instead.
 func (*ThreadPending) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{19}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ThreadPending) GetThreadId() string {
@@ -2884,7 +2996,7 @@ type ThreadPendingSnapshot struct {
 
 func (x *ThreadPendingSnapshot) Reset() {
 	*x = ThreadPendingSnapshot{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2896,7 +3008,7 @@ func (x *ThreadPendingSnapshot) String() string {
 func (*ThreadPendingSnapshot) ProtoMessage() {}
 
 func (x *ThreadPendingSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2909,7 +3021,7 @@ func (x *ThreadPendingSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadPendingSnapshot.ProtoReflect.Descriptor instead.
 func (*ThreadPendingSnapshot) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{20}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ThreadPendingSnapshot) GetThreads() []*ThreadPending {
@@ -2941,7 +3053,7 @@ type ThreadEvent struct {
 
 func (x *ThreadEvent) Reset() {
 	*x = ThreadEvent{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2953,7 +3065,7 @@ func (x *ThreadEvent) String() string {
 func (*ThreadEvent) ProtoMessage() {}
 
 func (x *ThreadEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2966,7 +3078,7 @@ func (x *ThreadEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadEvent.ProtoReflect.Descriptor instead.
 func (*ThreadEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{21}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ThreadEvent) GetEvent() isThreadEvent_Event {
@@ -3176,7 +3288,7 @@ type McpTool struct {
 
 func (x *McpTool) Reset() {
 	*x = McpTool{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3188,7 +3300,7 @@ func (x *McpTool) String() string {
 func (*McpTool) ProtoMessage() {}
 
 func (x *McpTool) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3201,7 +3313,7 @@ func (x *McpTool) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpTool.ProtoReflect.Descriptor instead.
 func (*McpTool) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{22}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *McpTool) GetName() string {
@@ -3263,7 +3375,7 @@ type McpServer struct {
 
 func (x *McpServer) Reset() {
 	*x = McpServer{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3275,7 +3387,7 @@ func (x *McpServer) String() string {
 func (*McpServer) ProtoMessage() {}
 
 func (x *McpServer) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3288,7 +3400,7 @@ func (x *McpServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpServer.ProtoReflect.Descriptor instead.
 func (*McpServer) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{23}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *McpServer) GetName() string {
@@ -3369,7 +3481,7 @@ type ThreadMcpStatus struct {
 
 func (x *ThreadMcpStatus) Reset() {
 	*x = ThreadMcpStatus{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3381,7 +3493,7 @@ func (x *ThreadMcpStatus) String() string {
 func (*ThreadMcpStatus) ProtoMessage() {}
 
 func (x *ThreadMcpStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3394,7 +3506,7 @@ func (x *ThreadMcpStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadMcpStatus.ProtoReflect.Descriptor instead.
 func (*ThreadMcpStatus) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{24}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ThreadMcpStatus) GetCheckedAt() *timestamppb.Timestamp {
@@ -3439,7 +3551,7 @@ type ThreadMcpChange struct {
 
 func (x *ThreadMcpChange) Reset() {
 	*x = ThreadMcpChange{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3451,7 +3563,7 @@ func (x *ThreadMcpChange) String() string {
 func (*ThreadMcpChange) ProtoMessage() {}
 
 func (x *ThreadMcpChange) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3464,7 +3576,7 @@ func (x *ThreadMcpChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadMcpChange.ProtoReflect.Descriptor instead.
 func (*ThreadMcpChange) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{25}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ThreadMcpChange) GetThreadId() string {
@@ -3540,7 +3652,7 @@ type ThreadAgentRun struct {
 
 func (x *ThreadAgentRun) Reset() {
 	*x = ThreadAgentRun{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3552,7 +3664,7 @@ func (x *ThreadAgentRun) String() string {
 func (*ThreadAgentRun) ProtoMessage() {}
 
 func (x *ThreadAgentRun) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3565,7 +3677,7 @@ func (x *ThreadAgentRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadAgentRun.ProtoReflect.Descriptor instead.
 func (*ThreadAgentRun) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{26}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ThreadAgentRun) GetId() string {
@@ -3728,7 +3840,7 @@ type ThreadAgentsChange struct {
 
 func (x *ThreadAgentsChange) Reset() {
 	*x = ThreadAgentsChange{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3740,7 +3852,7 @@ func (x *ThreadAgentsChange) String() string {
 func (*ThreadAgentsChange) ProtoMessage() {}
 
 func (x *ThreadAgentsChange) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3753,7 +3865,7 @@ func (x *ThreadAgentsChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadAgentsChange.ProtoReflect.Descriptor instead.
 func (*ThreadAgentsChange) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{27}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ThreadAgentsChange) GetThreadId() string {
@@ -3789,7 +3901,7 @@ type ListThreadItemsRequest struct {
 
 func (x *ListThreadItemsRequest) Reset() {
 	*x = ListThreadItemsRequest{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3801,7 +3913,7 @@ func (x *ListThreadItemsRequest) String() string {
 func (*ListThreadItemsRequest) ProtoMessage() {}
 
 func (x *ListThreadItemsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3814,7 +3926,7 @@ func (x *ListThreadItemsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadItemsRequest.ProtoReflect.Descriptor instead.
 func (*ListThreadItemsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{28}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListThreadItemsRequest) GetThreadId() string {
@@ -3843,7 +3955,7 @@ type ListThreadItemsResponse struct {
 
 func (x *ListThreadItemsResponse) Reset() {
 	*x = ListThreadItemsResponse{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3855,7 +3967,7 @@ func (x *ListThreadItemsResponse) String() string {
 func (*ListThreadItemsResponse) ProtoMessage() {}
 
 func (x *ListThreadItemsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3868,7 +3980,7 @@ func (x *ListThreadItemsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadItemsResponse.ProtoReflect.Descriptor instead.
 func (*ListThreadItemsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{29}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListThreadItemsResponse) GetSnapshot() *ThreadItemsSnapshot {
@@ -3904,7 +4016,7 @@ type ThreadItemsQuery struct {
 
 func (x *ThreadItemsQuery) Reset() {
 	*x = ThreadItemsQuery{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3916,7 +4028,7 @@ func (x *ThreadItemsQuery) String() string {
 func (*ThreadItemsQuery) ProtoMessage() {}
 
 func (x *ThreadItemsQuery) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3929,7 +4041,7 @@ func (x *ThreadItemsQuery) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadItemsQuery.ProtoReflect.Descriptor instead.
 func (*ThreadItemsQuery) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{30}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ThreadItemsQuery) GetLast() int32 {
@@ -3981,7 +4093,7 @@ type ThreadItemsPage struct {
 
 func (x *ThreadItemsPage) Reset() {
 	*x = ThreadItemsPage{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3993,7 +4105,7 @@ func (x *ThreadItemsPage) String() string {
 func (*ThreadItemsPage) ProtoMessage() {}
 
 func (x *ThreadItemsPage) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4006,7 +4118,7 @@ func (x *ThreadItemsPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadItemsPage.ProtoReflect.Descriptor instead.
 func (*ThreadItemsPage) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{31}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *ThreadItemsPage) GetThreadId() string {
@@ -4053,7 +4165,7 @@ type WatchThreadRequest struct {
 
 func (x *WatchThreadRequest) Reset() {
 	*x = WatchThreadRequest{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4065,7 +4177,7 @@ func (x *WatchThreadRequest) String() string {
 func (*WatchThreadRequest) ProtoMessage() {}
 
 func (x *WatchThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4078,7 +4190,7 @@ func (x *WatchThreadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchThreadRequest.ProtoReflect.Descriptor instead.
 func (*WatchThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{32}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *WatchThreadRequest) GetThreadId() string {
@@ -4099,7 +4211,7 @@ type McpStatusRequest struct {
 
 func (x *McpStatusRequest) Reset() {
 	*x = McpStatusRequest{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4111,7 +4223,7 @@ func (x *McpStatusRequest) String() string {
 func (*McpStatusRequest) ProtoMessage() {}
 
 func (x *McpStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4124,7 +4236,7 @@ func (x *McpStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpStatusRequest.ProtoReflect.Descriptor instead.
 func (*McpStatusRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{33}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *McpStatusRequest) GetThreadId() string {
@@ -4151,7 +4263,7 @@ type McpStatusResponse struct {
 
 func (x *McpStatusResponse) Reset() {
 	*x = McpStatusResponse{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4163,7 +4275,7 @@ func (x *McpStatusResponse) String() string {
 func (*McpStatusResponse) ProtoMessage() {}
 
 func (x *McpStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4176,7 +4288,7 @@ func (x *McpStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use McpStatusResponse.ProtoReflect.Descriptor instead.
 func (*McpStatusResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{34}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *McpStatusResponse) GetStatus() *ThreadMcpStatus {
@@ -4207,7 +4319,7 @@ type SlashCommand struct {
 
 func (x *SlashCommand) Reset() {
 	*x = SlashCommand{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4219,7 +4331,7 @@ func (x *SlashCommand) String() string {
 func (*SlashCommand) ProtoMessage() {}
 
 func (x *SlashCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4232,7 +4344,7 @@ func (x *SlashCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SlashCommand.ProtoReflect.Descriptor instead.
 func (*SlashCommand) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{35}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SlashCommand) GetName() string {
@@ -4283,7 +4395,7 @@ type ThreadSlashCommandsChange struct {
 
 func (x *ThreadSlashCommandsChange) Reset() {
 	*x = ThreadSlashCommandsChange{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4295,7 +4407,7 @@ func (x *ThreadSlashCommandsChange) String() string {
 func (*ThreadSlashCommandsChange) ProtoMessage() {}
 
 func (x *ThreadSlashCommandsChange) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4308,7 +4420,7 @@ func (x *ThreadSlashCommandsChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadSlashCommandsChange.ProtoReflect.Descriptor instead.
 func (*ThreadSlashCommandsChange) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{36}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *ThreadSlashCommandsChange) GetThreadId() string {
@@ -4340,7 +4452,7 @@ type BuiltinSlashCommandsRequest struct {
 
 func (x *BuiltinSlashCommandsRequest) Reset() {
 	*x = BuiltinSlashCommandsRequest{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4352,7 +4464,7 @@ func (x *BuiltinSlashCommandsRequest) String() string {
 func (*BuiltinSlashCommandsRequest) ProtoMessage() {}
 
 func (x *BuiltinSlashCommandsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4365,7 +4477,7 @@ func (x *BuiltinSlashCommandsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuiltinSlashCommandsRequest.ProtoReflect.Descriptor instead.
 func (*BuiltinSlashCommandsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{37}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{38}
 }
 
 type BuiltinSlashCommandsResponse struct {
@@ -4380,7 +4492,7 @@ type BuiltinSlashCommandsResponse struct {
 
 func (x *BuiltinSlashCommandsResponse) Reset() {
 	*x = BuiltinSlashCommandsResponse{}
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[38]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4392,7 +4504,7 @@ func (x *BuiltinSlashCommandsResponse) String() string {
 func (*BuiltinSlashCommandsResponse) ProtoMessage() {}
 
 func (x *BuiltinSlashCommandsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_proto_msgTypes[38]
+	mi := &file_codefoundry_v1_thread_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4405,7 +4517,7 @@ func (x *BuiltinSlashCommandsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuiltinSlashCommandsResponse.ProtoReflect.Descriptor instead.
 func (*BuiltinSlashCommandsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{38}
+	return file_codefoundry_v1_thread_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *BuiltinSlashCommandsResponse) GetCommands() []*SlashCommand {
@@ -4509,7 +4621,7 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\x06output\x18\x05 \x01(\tR\x06output\x12\x19\n" +
 	"\bis_error\x18\x06 \x01(\bR\aisError\x12\x1f\n" +
 	"\vresult_json\x18\a \x01(\tR\n" +
-	"resultJson\"\xb0\x05\n" +
+	"resultJson\"\xde\x05\n" +
 	"\x11ThreadRequestItem\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\tR\trequestId\x12\x1b\n" +
@@ -4529,10 +4641,22 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\bdecision\x18\r \x01(\tR\bdecision\x12\x18\n" +
 	"\amessage\x18\x0e \x01(\tR\amessage\x12H\n" +
 	"\aanswers\x18\x0f \x03(\v2..codefoundry.v1.ThreadRequestItem.AnswersEntryR\aanswers\x12=\n" +
-	"\tpassed_up\x18\x10 \x01(\v2 .codefoundry.v1.PassedUpQuestionR\bpassedUp\x1a:\n" +
+	"\tpassed_up\x18\x10 \x01(\v2 .codefoundry.v1.PassedUpQuestionR\bpassedUp\x12,\n" +
+	"\x03app\x18\x11 \x01(\v2\x1a.codefoundry.v1.AppRequestR\x03app\x1a:\n" +
 	"\fAnswersEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa7\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc7\x01\n" +
+	"\n" +
+	"AppRequest\x12\x16\n" +
+	"\x06action\x18\x01 \x01(\tR\x06action\x12\x18\n" +
+	"\asummary\x18\x02 \x01(\tR\asummary\x12\x12\n" +
+	"\x04note\x18\x03 \x01(\tR\x04note\x12\x1f\n" +
+	"\vallow_label\x18\x04 \x01(\tR\n" +
+	"allowLabel\x12\x1d\n" +
+	"\n" +
+	"deny_label\x18\x05 \x01(\tR\tdenyLabel\x12\x16\n" +
+	"\x06danger\x18\x06 \x01(\bR\x06danger\x12\x1b\n" +
+	"\tin_thread\x18\a \x01(\bR\binThread\"\xa7\x01\n" +
 	"\x10PassedUpQuestion\x12$\n" +
 	"\x0efrom_thread_id\x18\x01 \x01(\tR\ffromThreadId\x12\x1b\n" +
 	"\tfrom_name\x18\x02 \x01(\tR\bfromName\x12\x1d\n" +
@@ -4835,7 +4959,7 @@ func file_codefoundry_v1_thread_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_thread_proto_enumTypes = make([]protoimpl.EnumInfo, 13)
-var file_codefoundry_v1_thread_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_codefoundry_v1_thread_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
 var file_codefoundry_v1_thread_proto_goTypes = []any{
 	(ArtifactKind)(0),                    // 0: codefoundry.v1.ArtifactKind
 	(MessageDelivery)(0),                 // 1: codefoundry.v1.MessageDelivery
@@ -4858,152 +4982,154 @@ var file_codefoundry_v1_thread_proto_goTypes = []any{
 	(*ThinkingItem)(nil),                 // 18: codefoundry.v1.ThinkingItem
 	(*ToolCallItem)(nil),                 // 19: codefoundry.v1.ToolCallItem
 	(*ThreadRequestItem)(nil),            // 20: codefoundry.v1.ThreadRequestItem
-	(*PassedUpQuestion)(nil),             // 21: codefoundry.v1.PassedUpQuestion
-	(*TurnEndItem)(nil),                  // 22: codefoundry.v1.TurnEndItem
-	(*ErrorItem)(nil),                    // 23: codefoundry.v1.ErrorItem
-	(*CompactionItem)(nil),               // 24: codefoundry.v1.CompactionItem
-	(*CommandOutputItem)(nil),            // 25: codefoundry.v1.CommandOutputItem
-	(*NoteItem)(nil),                     // 26: codefoundry.v1.NoteItem
-	(*ThreadMessageSent)(nil),            // 27: codefoundry.v1.ThreadMessageSent
-	(*ThreadPendingRequest)(nil),         // 28: codefoundry.v1.ThreadPendingRequest
-	(*ThreadItemsSnapshot)(nil),          // 29: codefoundry.v1.ThreadItemsSnapshot
-	(*ThreadItemDelta)(nil),              // 30: codefoundry.v1.ThreadItemDelta
-	(*ThreadItemChange)(nil),             // 31: codefoundry.v1.ThreadItemChange
-	(*ThreadPending)(nil),                // 32: codefoundry.v1.ThreadPending
-	(*ThreadPendingSnapshot)(nil),        // 33: codefoundry.v1.ThreadPendingSnapshot
-	(*ThreadEvent)(nil),                  // 34: codefoundry.v1.ThreadEvent
-	(*McpTool)(nil),                      // 35: codefoundry.v1.McpTool
-	(*McpServer)(nil),                    // 36: codefoundry.v1.McpServer
-	(*ThreadMcpStatus)(nil),              // 37: codefoundry.v1.ThreadMcpStatus
-	(*ThreadMcpChange)(nil),              // 38: codefoundry.v1.ThreadMcpChange
-	(*ThreadAgentRun)(nil),               // 39: codefoundry.v1.ThreadAgentRun
-	(*ThreadAgentsChange)(nil),           // 40: codefoundry.v1.ThreadAgentsChange
-	(*ListThreadItemsRequest)(nil),       // 41: codefoundry.v1.ListThreadItemsRequest
-	(*ListThreadItemsResponse)(nil),      // 42: codefoundry.v1.ListThreadItemsResponse
-	(*ThreadItemsQuery)(nil),             // 43: codefoundry.v1.ThreadItemsQuery
-	(*ThreadItemsPage)(nil),              // 44: codefoundry.v1.ThreadItemsPage
-	(*WatchThreadRequest)(nil),           // 45: codefoundry.v1.WatchThreadRequest
-	(*McpStatusRequest)(nil),             // 46: codefoundry.v1.McpStatusRequest
-	(*McpStatusResponse)(nil),            // 47: codefoundry.v1.McpStatusResponse
-	(*SlashCommand)(nil),                 // 48: codefoundry.v1.SlashCommand
-	(*ThreadSlashCommandsChange)(nil),    // 49: codefoundry.v1.ThreadSlashCommandsChange
-	(*BuiltinSlashCommandsRequest)(nil),  // 50: codefoundry.v1.BuiltinSlashCommandsRequest
-	(*BuiltinSlashCommandsResponse)(nil), // 51: codefoundry.v1.BuiltinSlashCommandsResponse
-	nil,                                  // 52: codefoundry.v1.ThreadRequestItem.AnswersEntry
-	(*timestamppb.Timestamp)(nil),        // 53: google.protobuf.Timestamp
-	(*UserTheme)(nil),                    // 54: codefoundry.v1.UserTheme
-	(*ThreadSubscription)(nil),           // 55: codefoundry.v1.ThreadSubscription
-	(*StreamHeartbeat)(nil),              // 56: codefoundry.v1.StreamHeartbeat
-	(*ThreadSubscriptionsChange)(nil),    // 57: codefoundry.v1.ThreadSubscriptionsChange
-	(*ListThreadsRequest)(nil),           // 58: codefoundry.v1.ListThreadsRequest
-	(*CheckPlacementRequest)(nil),        // 59: codefoundry.v1.CheckPlacementRequest
-	(*StageAttachmentRequest)(nil),       // 60: codefoundry.v1.StageAttachmentRequest
-	(*ReadAttachmentRequest)(nil),        // 61: codefoundry.v1.ReadAttachmentRequest
-	(*ListPromptsRequest)(nil),           // 62: codefoundry.v1.ListPromptsRequest
-	(*SearchThreadsRequest)(nil),         // 63: codefoundry.v1.SearchThreadsRequest
-	(*ListThreadsResponse)(nil),          // 64: codefoundry.v1.ListThreadsResponse
-	(*CheckPlacementResponse)(nil),       // 65: codefoundry.v1.CheckPlacementResponse
-	(*StageAttachmentResponse)(nil),      // 66: codefoundry.v1.StageAttachmentResponse
-	(*ReadAttachmentResponse)(nil),       // 67: codefoundry.v1.ReadAttachmentResponse
-	(*ListPromptsResponse)(nil),          // 68: codefoundry.v1.ListPromptsResponse
-	(*SearchThreadsResponse)(nil),        // 69: codefoundry.v1.SearchThreadsResponse
+	(*AppRequest)(nil),                   // 21: codefoundry.v1.AppRequest
+	(*PassedUpQuestion)(nil),             // 22: codefoundry.v1.PassedUpQuestion
+	(*TurnEndItem)(nil),                  // 23: codefoundry.v1.TurnEndItem
+	(*ErrorItem)(nil),                    // 24: codefoundry.v1.ErrorItem
+	(*CompactionItem)(nil),               // 25: codefoundry.v1.CompactionItem
+	(*CommandOutputItem)(nil),            // 26: codefoundry.v1.CommandOutputItem
+	(*NoteItem)(nil),                     // 27: codefoundry.v1.NoteItem
+	(*ThreadMessageSent)(nil),            // 28: codefoundry.v1.ThreadMessageSent
+	(*ThreadPendingRequest)(nil),         // 29: codefoundry.v1.ThreadPendingRequest
+	(*ThreadItemsSnapshot)(nil),          // 30: codefoundry.v1.ThreadItemsSnapshot
+	(*ThreadItemDelta)(nil),              // 31: codefoundry.v1.ThreadItemDelta
+	(*ThreadItemChange)(nil),             // 32: codefoundry.v1.ThreadItemChange
+	(*ThreadPending)(nil),                // 33: codefoundry.v1.ThreadPending
+	(*ThreadPendingSnapshot)(nil),        // 34: codefoundry.v1.ThreadPendingSnapshot
+	(*ThreadEvent)(nil),                  // 35: codefoundry.v1.ThreadEvent
+	(*McpTool)(nil),                      // 36: codefoundry.v1.McpTool
+	(*McpServer)(nil),                    // 37: codefoundry.v1.McpServer
+	(*ThreadMcpStatus)(nil),              // 38: codefoundry.v1.ThreadMcpStatus
+	(*ThreadMcpChange)(nil),              // 39: codefoundry.v1.ThreadMcpChange
+	(*ThreadAgentRun)(nil),               // 40: codefoundry.v1.ThreadAgentRun
+	(*ThreadAgentsChange)(nil),           // 41: codefoundry.v1.ThreadAgentsChange
+	(*ListThreadItemsRequest)(nil),       // 42: codefoundry.v1.ListThreadItemsRequest
+	(*ListThreadItemsResponse)(nil),      // 43: codefoundry.v1.ListThreadItemsResponse
+	(*ThreadItemsQuery)(nil),             // 44: codefoundry.v1.ThreadItemsQuery
+	(*ThreadItemsPage)(nil),              // 45: codefoundry.v1.ThreadItemsPage
+	(*WatchThreadRequest)(nil),           // 46: codefoundry.v1.WatchThreadRequest
+	(*McpStatusRequest)(nil),             // 47: codefoundry.v1.McpStatusRequest
+	(*McpStatusResponse)(nil),            // 48: codefoundry.v1.McpStatusResponse
+	(*SlashCommand)(nil),                 // 49: codefoundry.v1.SlashCommand
+	(*ThreadSlashCommandsChange)(nil),    // 50: codefoundry.v1.ThreadSlashCommandsChange
+	(*BuiltinSlashCommandsRequest)(nil),  // 51: codefoundry.v1.BuiltinSlashCommandsRequest
+	(*BuiltinSlashCommandsResponse)(nil), // 52: codefoundry.v1.BuiltinSlashCommandsResponse
+	nil,                                  // 53: codefoundry.v1.ThreadRequestItem.AnswersEntry
+	(*timestamppb.Timestamp)(nil),        // 54: google.protobuf.Timestamp
+	(*UserTheme)(nil),                    // 55: codefoundry.v1.UserTheme
+	(*ThreadSubscription)(nil),           // 56: codefoundry.v1.ThreadSubscription
+	(*StreamHeartbeat)(nil),              // 57: codefoundry.v1.StreamHeartbeat
+	(*ThreadSubscriptionsChange)(nil),    // 58: codefoundry.v1.ThreadSubscriptionsChange
+	(*ListThreadsRequest)(nil),           // 59: codefoundry.v1.ListThreadsRequest
+	(*CheckPlacementRequest)(nil),        // 60: codefoundry.v1.CheckPlacementRequest
+	(*StageAttachmentRequest)(nil),       // 61: codefoundry.v1.StageAttachmentRequest
+	(*ReadAttachmentRequest)(nil),        // 62: codefoundry.v1.ReadAttachmentRequest
+	(*ListPromptsRequest)(nil),           // 63: codefoundry.v1.ListPromptsRequest
+	(*SearchThreadsRequest)(nil),         // 64: codefoundry.v1.SearchThreadsRequest
+	(*ListThreadsResponse)(nil),          // 65: codefoundry.v1.ListThreadsResponse
+	(*CheckPlacementResponse)(nil),       // 66: codefoundry.v1.CheckPlacementResponse
+	(*StageAttachmentResponse)(nil),      // 67: codefoundry.v1.StageAttachmentResponse
+	(*ReadAttachmentResponse)(nil),       // 68: codefoundry.v1.ReadAttachmentResponse
+	(*ListPromptsResponse)(nil),          // 69: codefoundry.v1.ListPromptsResponse
+	(*SearchThreadsResponse)(nil),        // 70: codefoundry.v1.SearchThreadsResponse
 }
 var file_codefoundry_v1_thread_proto_depIdxs = []int32{
-	53, // 0: codefoundry.v1.ThreadItem.created_at:type_name -> google.protobuf.Timestamp
-	53, // 1: codefoundry.v1.ThreadItem.updated_at:type_name -> google.protobuf.Timestamp
+	54, // 0: codefoundry.v1.ThreadItem.created_at:type_name -> google.protobuf.Timestamp
+	54, // 1: codefoundry.v1.ThreadItem.updated_at:type_name -> google.protobuf.Timestamp
 	16, // 2: codefoundry.v1.ThreadItem.user_message:type_name -> codefoundry.v1.UserMessageItem
 	17, // 3: codefoundry.v1.ThreadItem.assistant_text:type_name -> codefoundry.v1.AssistantTextItem
 	18, // 4: codefoundry.v1.ThreadItem.thinking:type_name -> codefoundry.v1.ThinkingItem
 	19, // 5: codefoundry.v1.ThreadItem.tool_call:type_name -> codefoundry.v1.ToolCallItem
 	20, // 6: codefoundry.v1.ThreadItem.permission:type_name -> codefoundry.v1.ThreadRequestItem
 	20, // 7: codefoundry.v1.ThreadItem.question:type_name -> codefoundry.v1.ThreadRequestItem
-	22, // 8: codefoundry.v1.ThreadItem.turn_end:type_name -> codefoundry.v1.TurnEndItem
-	23, // 9: codefoundry.v1.ThreadItem.error:type_name -> codefoundry.v1.ErrorItem
-	24, // 10: codefoundry.v1.ThreadItem.compaction:type_name -> codefoundry.v1.CompactionItem
-	25, // 11: codefoundry.v1.ThreadItem.command_output:type_name -> codefoundry.v1.CommandOutputItem
-	26, // 12: codefoundry.v1.ThreadItem.note:type_name -> codefoundry.v1.NoteItem
+	23, // 8: codefoundry.v1.ThreadItem.turn_end:type_name -> codefoundry.v1.TurnEndItem
+	24, // 9: codefoundry.v1.ThreadItem.error:type_name -> codefoundry.v1.ErrorItem
+	25, // 10: codefoundry.v1.ThreadItem.compaction:type_name -> codefoundry.v1.CompactionItem
+	26, // 11: codefoundry.v1.ThreadItem.command_output:type_name -> codefoundry.v1.CommandOutputItem
+	27, // 12: codefoundry.v1.ThreadItem.note:type_name -> codefoundry.v1.NoteItem
 	14, // 13: codefoundry.v1.ThreadItem.html:type_name -> codefoundry.v1.HtmlItem
 	15, // 14: codefoundry.v1.ThreadItem.theme:type_name -> codefoundry.v1.ThemeItem
 	0,  // 15: codefoundry.v1.HtmlItem.kind:type_name -> codefoundry.v1.ArtifactKind
-	54, // 16: codefoundry.v1.ThemeItem.theme:type_name -> codefoundry.v1.UserTheme
+	55, // 16: codefoundry.v1.ThemeItem.theme:type_name -> codefoundry.v1.UserTheme
 	4,  // 17: codefoundry.v1.UserMessageItem.origin:type_name -> codefoundry.v1.MessageOrigin
 	2,  // 18: codefoundry.v1.UserMessageItem.sender_relation:type_name -> codefoundry.v1.ThreadRelation
 	3,  // 19: codefoundry.v1.UserMessageItem.reply:type_name -> codefoundry.v1.ReplyMark
 	1,  // 20: codefoundry.v1.UserMessageItem.delivery:type_name -> codefoundry.v1.MessageDelivery
-	53, // 21: codefoundry.v1.UserMessageItem.read_at:type_name -> google.protobuf.Timestamp
+	54, // 21: codefoundry.v1.UserMessageItem.read_at:type_name -> google.protobuf.Timestamp
 	5,  // 22: codefoundry.v1.ToolCallItem.status:type_name -> codefoundry.v1.ToolCallStatus
 	6,  // 23: codefoundry.v1.ThreadRequestItem.state:type_name -> codefoundry.v1.ThreadRequestState
-	52, // 24: codefoundry.v1.ThreadRequestItem.answers:type_name -> codefoundry.v1.ThreadRequestItem.AnswersEntry
-	21, // 25: codefoundry.v1.ThreadRequestItem.passed_up:type_name -> codefoundry.v1.PassedUpQuestion
-	27, // 26: codefoundry.v1.NoteItem.sent:type_name -> codefoundry.v1.ThreadMessageSent
-	2,  // 27: codefoundry.v1.ThreadMessageSent.relation:type_name -> codefoundry.v1.ThreadRelation
-	3,  // 28: codefoundry.v1.ThreadMessageSent.reply:type_name -> codefoundry.v1.ReplyMark
-	53, // 29: codefoundry.v1.ThreadMessageSent.replied_at:type_name -> google.protobuf.Timestamp
-	13, // 30: codefoundry.v1.ThreadItemsSnapshot.items:type_name -> codefoundry.v1.ThreadItem
-	28, // 31: codefoundry.v1.ThreadItemsSnapshot.pending:type_name -> codefoundry.v1.ThreadPendingRequest
-	37, // 32: codefoundry.v1.ThreadItemsSnapshot.mcp:type_name -> codefoundry.v1.ThreadMcpStatus
-	48, // 33: codefoundry.v1.ThreadItemsSnapshot.commands:type_name -> codefoundry.v1.SlashCommand
-	39, // 34: codefoundry.v1.ThreadItemsSnapshot.agents:type_name -> codefoundry.v1.ThreadAgentRun
-	55, // 35: codefoundry.v1.ThreadItemsSnapshot.subscriptions:type_name -> codefoundry.v1.ThreadSubscription
-	12, // 36: codefoundry.v1.ThreadItemDelta.field:type_name -> codefoundry.v1.ThreadItemDelta.Field
-	13, // 37: codefoundry.v1.ThreadItemChange.item:type_name -> codefoundry.v1.ThreadItem
-	28, // 38: codefoundry.v1.ThreadPending.pending:type_name -> codefoundry.v1.ThreadPendingRequest
-	32, // 39: codefoundry.v1.ThreadPendingSnapshot.threads:type_name -> codefoundry.v1.ThreadPending
-	29, // 40: codefoundry.v1.ThreadEvent.snapshot:type_name -> codefoundry.v1.ThreadItemsSnapshot
-	31, // 41: codefoundry.v1.ThreadEvent.appended:type_name -> codefoundry.v1.ThreadItemChange
-	31, // 42: codefoundry.v1.ThreadEvent.updated:type_name -> codefoundry.v1.ThreadItemChange
-	30, // 43: codefoundry.v1.ThreadEvent.delta:type_name -> codefoundry.v1.ThreadItemDelta
-	32, // 44: codefoundry.v1.ThreadEvent.pending:type_name -> codefoundry.v1.ThreadPending
-	33, // 45: codefoundry.v1.ThreadEvent.pending_snapshot:type_name -> codefoundry.v1.ThreadPendingSnapshot
-	38, // 46: codefoundry.v1.ThreadEvent.mcp:type_name -> codefoundry.v1.ThreadMcpChange
-	49, // 47: codefoundry.v1.ThreadEvent.commands:type_name -> codefoundry.v1.ThreadSlashCommandsChange
-	56, // 48: codefoundry.v1.ThreadEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	40, // 49: codefoundry.v1.ThreadEvent.agents:type_name -> codefoundry.v1.ThreadAgentsChange
-	57, // 50: codefoundry.v1.ThreadEvent.subscriptions:type_name -> codefoundry.v1.ThreadSubscriptionsChange
-	7,  // 51: codefoundry.v1.McpServer.status:type_name -> codefoundry.v1.McpServerStatus
-	35, // 52: codefoundry.v1.McpServer.tools:type_name -> codefoundry.v1.McpTool
-	53, // 53: codefoundry.v1.ThreadMcpStatus.checked_at:type_name -> google.protobuf.Timestamp
-	8,  // 54: codefoundry.v1.ThreadMcpStatus.trigger:type_name -> codefoundry.v1.McpCheckTrigger
-	36, // 55: codefoundry.v1.ThreadMcpStatus.servers:type_name -> codefoundry.v1.McpServer
-	37, // 56: codefoundry.v1.ThreadMcpChange.status:type_name -> codefoundry.v1.ThreadMcpStatus
-	9,  // 57: codefoundry.v1.ThreadAgentRun.status:type_name -> codefoundry.v1.ThreadAgentStatus
-	53, // 58: codefoundry.v1.ThreadAgentRun.started_at:type_name -> google.protobuf.Timestamp
-	53, // 59: codefoundry.v1.ThreadAgentRun.resumed_at:type_name -> google.protobuf.Timestamp
-	53, // 60: codefoundry.v1.ThreadAgentRun.ended_at:type_name -> google.protobuf.Timestamp
-	39, // 61: codefoundry.v1.ThreadAgentsChange.agents:type_name -> codefoundry.v1.ThreadAgentRun
-	43, // 62: codefoundry.v1.ListThreadItemsRequest.query:type_name -> codefoundry.v1.ThreadItemsQuery
-	29, // 63: codefoundry.v1.ListThreadItemsResponse.snapshot:type_name -> codefoundry.v1.ThreadItemsSnapshot
-	44, // 64: codefoundry.v1.ListThreadItemsResponse.page:type_name -> codefoundry.v1.ThreadItemsPage
-	10, // 65: codefoundry.v1.ThreadItemsQuery.role:type_name -> codefoundry.v1.ThreadItemRole
-	13, // 66: codefoundry.v1.ThreadItemsPage.items:type_name -> codefoundry.v1.ThreadItem
-	37, // 67: codefoundry.v1.McpStatusResponse.status:type_name -> codefoundry.v1.ThreadMcpStatus
-	48, // 68: codefoundry.v1.ThreadSlashCommandsChange.commands:type_name -> codefoundry.v1.SlashCommand
-	48, // 69: codefoundry.v1.BuiltinSlashCommandsResponse.commands:type_name -> codefoundry.v1.SlashCommand
-	58, // 70: codefoundry.v1.ThreadService.List:input_type -> codefoundry.v1.ListThreadsRequest
-	59, // 71: codefoundry.v1.ThreadService.CheckPlacement:input_type -> codefoundry.v1.CheckPlacementRequest
-	60, // 72: codefoundry.v1.ThreadService.StageAttachment:input_type -> codefoundry.v1.StageAttachmentRequest
-	61, // 73: codefoundry.v1.ThreadService.ReadAttachment:input_type -> codefoundry.v1.ReadAttachmentRequest
-	41, // 74: codefoundry.v1.ThreadService.ListItems:input_type -> codefoundry.v1.ListThreadItemsRequest
-	62, // 75: codefoundry.v1.ThreadService.ListPrompts:input_type -> codefoundry.v1.ListPromptsRequest
-	63, // 76: codefoundry.v1.ThreadService.Search:input_type -> codefoundry.v1.SearchThreadsRequest
-	45, // 77: codefoundry.v1.ThreadService.WatchThread:input_type -> codefoundry.v1.WatchThreadRequest
-	46, // 78: codefoundry.v1.ThreadService.McpStatus:input_type -> codefoundry.v1.McpStatusRequest
-	50, // 79: codefoundry.v1.ThreadService.BuiltinSlashCommands:input_type -> codefoundry.v1.BuiltinSlashCommandsRequest
-	64, // 80: codefoundry.v1.ThreadService.List:output_type -> codefoundry.v1.ListThreadsResponse
-	65, // 81: codefoundry.v1.ThreadService.CheckPlacement:output_type -> codefoundry.v1.CheckPlacementResponse
-	66, // 82: codefoundry.v1.ThreadService.StageAttachment:output_type -> codefoundry.v1.StageAttachmentResponse
-	67, // 83: codefoundry.v1.ThreadService.ReadAttachment:output_type -> codefoundry.v1.ReadAttachmentResponse
-	42, // 84: codefoundry.v1.ThreadService.ListItems:output_type -> codefoundry.v1.ListThreadItemsResponse
-	68, // 85: codefoundry.v1.ThreadService.ListPrompts:output_type -> codefoundry.v1.ListPromptsResponse
-	69, // 86: codefoundry.v1.ThreadService.Search:output_type -> codefoundry.v1.SearchThreadsResponse
-	34, // 87: codefoundry.v1.ThreadService.WatchThread:output_type -> codefoundry.v1.ThreadEvent
-	47, // 88: codefoundry.v1.ThreadService.McpStatus:output_type -> codefoundry.v1.McpStatusResponse
-	51, // 89: codefoundry.v1.ThreadService.BuiltinSlashCommands:output_type -> codefoundry.v1.BuiltinSlashCommandsResponse
-	80, // [80:90] is the sub-list for method output_type
-	70, // [70:80] is the sub-list for method input_type
-	70, // [70:70] is the sub-list for extension type_name
-	70, // [70:70] is the sub-list for extension extendee
-	0,  // [0:70] is the sub-list for field type_name
+	53, // 24: codefoundry.v1.ThreadRequestItem.answers:type_name -> codefoundry.v1.ThreadRequestItem.AnswersEntry
+	22, // 25: codefoundry.v1.ThreadRequestItem.passed_up:type_name -> codefoundry.v1.PassedUpQuestion
+	21, // 26: codefoundry.v1.ThreadRequestItem.app:type_name -> codefoundry.v1.AppRequest
+	28, // 27: codefoundry.v1.NoteItem.sent:type_name -> codefoundry.v1.ThreadMessageSent
+	2,  // 28: codefoundry.v1.ThreadMessageSent.relation:type_name -> codefoundry.v1.ThreadRelation
+	3,  // 29: codefoundry.v1.ThreadMessageSent.reply:type_name -> codefoundry.v1.ReplyMark
+	54, // 30: codefoundry.v1.ThreadMessageSent.replied_at:type_name -> google.protobuf.Timestamp
+	13, // 31: codefoundry.v1.ThreadItemsSnapshot.items:type_name -> codefoundry.v1.ThreadItem
+	29, // 32: codefoundry.v1.ThreadItemsSnapshot.pending:type_name -> codefoundry.v1.ThreadPendingRequest
+	38, // 33: codefoundry.v1.ThreadItemsSnapshot.mcp:type_name -> codefoundry.v1.ThreadMcpStatus
+	49, // 34: codefoundry.v1.ThreadItemsSnapshot.commands:type_name -> codefoundry.v1.SlashCommand
+	40, // 35: codefoundry.v1.ThreadItemsSnapshot.agents:type_name -> codefoundry.v1.ThreadAgentRun
+	56, // 36: codefoundry.v1.ThreadItemsSnapshot.subscriptions:type_name -> codefoundry.v1.ThreadSubscription
+	12, // 37: codefoundry.v1.ThreadItemDelta.field:type_name -> codefoundry.v1.ThreadItemDelta.Field
+	13, // 38: codefoundry.v1.ThreadItemChange.item:type_name -> codefoundry.v1.ThreadItem
+	29, // 39: codefoundry.v1.ThreadPending.pending:type_name -> codefoundry.v1.ThreadPendingRequest
+	33, // 40: codefoundry.v1.ThreadPendingSnapshot.threads:type_name -> codefoundry.v1.ThreadPending
+	30, // 41: codefoundry.v1.ThreadEvent.snapshot:type_name -> codefoundry.v1.ThreadItemsSnapshot
+	32, // 42: codefoundry.v1.ThreadEvent.appended:type_name -> codefoundry.v1.ThreadItemChange
+	32, // 43: codefoundry.v1.ThreadEvent.updated:type_name -> codefoundry.v1.ThreadItemChange
+	31, // 44: codefoundry.v1.ThreadEvent.delta:type_name -> codefoundry.v1.ThreadItemDelta
+	33, // 45: codefoundry.v1.ThreadEvent.pending:type_name -> codefoundry.v1.ThreadPending
+	34, // 46: codefoundry.v1.ThreadEvent.pending_snapshot:type_name -> codefoundry.v1.ThreadPendingSnapshot
+	39, // 47: codefoundry.v1.ThreadEvent.mcp:type_name -> codefoundry.v1.ThreadMcpChange
+	50, // 48: codefoundry.v1.ThreadEvent.commands:type_name -> codefoundry.v1.ThreadSlashCommandsChange
+	57, // 49: codefoundry.v1.ThreadEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	41, // 50: codefoundry.v1.ThreadEvent.agents:type_name -> codefoundry.v1.ThreadAgentsChange
+	58, // 51: codefoundry.v1.ThreadEvent.subscriptions:type_name -> codefoundry.v1.ThreadSubscriptionsChange
+	7,  // 52: codefoundry.v1.McpServer.status:type_name -> codefoundry.v1.McpServerStatus
+	36, // 53: codefoundry.v1.McpServer.tools:type_name -> codefoundry.v1.McpTool
+	54, // 54: codefoundry.v1.ThreadMcpStatus.checked_at:type_name -> google.protobuf.Timestamp
+	8,  // 55: codefoundry.v1.ThreadMcpStatus.trigger:type_name -> codefoundry.v1.McpCheckTrigger
+	37, // 56: codefoundry.v1.ThreadMcpStatus.servers:type_name -> codefoundry.v1.McpServer
+	38, // 57: codefoundry.v1.ThreadMcpChange.status:type_name -> codefoundry.v1.ThreadMcpStatus
+	9,  // 58: codefoundry.v1.ThreadAgentRun.status:type_name -> codefoundry.v1.ThreadAgentStatus
+	54, // 59: codefoundry.v1.ThreadAgentRun.started_at:type_name -> google.protobuf.Timestamp
+	54, // 60: codefoundry.v1.ThreadAgentRun.resumed_at:type_name -> google.protobuf.Timestamp
+	54, // 61: codefoundry.v1.ThreadAgentRun.ended_at:type_name -> google.protobuf.Timestamp
+	40, // 62: codefoundry.v1.ThreadAgentsChange.agents:type_name -> codefoundry.v1.ThreadAgentRun
+	44, // 63: codefoundry.v1.ListThreadItemsRequest.query:type_name -> codefoundry.v1.ThreadItemsQuery
+	30, // 64: codefoundry.v1.ListThreadItemsResponse.snapshot:type_name -> codefoundry.v1.ThreadItemsSnapshot
+	45, // 65: codefoundry.v1.ListThreadItemsResponse.page:type_name -> codefoundry.v1.ThreadItemsPage
+	10, // 66: codefoundry.v1.ThreadItemsQuery.role:type_name -> codefoundry.v1.ThreadItemRole
+	13, // 67: codefoundry.v1.ThreadItemsPage.items:type_name -> codefoundry.v1.ThreadItem
+	38, // 68: codefoundry.v1.McpStatusResponse.status:type_name -> codefoundry.v1.ThreadMcpStatus
+	49, // 69: codefoundry.v1.ThreadSlashCommandsChange.commands:type_name -> codefoundry.v1.SlashCommand
+	49, // 70: codefoundry.v1.BuiltinSlashCommandsResponse.commands:type_name -> codefoundry.v1.SlashCommand
+	59, // 71: codefoundry.v1.ThreadService.List:input_type -> codefoundry.v1.ListThreadsRequest
+	60, // 72: codefoundry.v1.ThreadService.CheckPlacement:input_type -> codefoundry.v1.CheckPlacementRequest
+	61, // 73: codefoundry.v1.ThreadService.StageAttachment:input_type -> codefoundry.v1.StageAttachmentRequest
+	62, // 74: codefoundry.v1.ThreadService.ReadAttachment:input_type -> codefoundry.v1.ReadAttachmentRequest
+	42, // 75: codefoundry.v1.ThreadService.ListItems:input_type -> codefoundry.v1.ListThreadItemsRequest
+	63, // 76: codefoundry.v1.ThreadService.ListPrompts:input_type -> codefoundry.v1.ListPromptsRequest
+	64, // 77: codefoundry.v1.ThreadService.Search:input_type -> codefoundry.v1.SearchThreadsRequest
+	46, // 78: codefoundry.v1.ThreadService.WatchThread:input_type -> codefoundry.v1.WatchThreadRequest
+	47, // 79: codefoundry.v1.ThreadService.McpStatus:input_type -> codefoundry.v1.McpStatusRequest
+	51, // 80: codefoundry.v1.ThreadService.BuiltinSlashCommands:input_type -> codefoundry.v1.BuiltinSlashCommandsRequest
+	65, // 81: codefoundry.v1.ThreadService.List:output_type -> codefoundry.v1.ListThreadsResponse
+	66, // 82: codefoundry.v1.ThreadService.CheckPlacement:output_type -> codefoundry.v1.CheckPlacementResponse
+	67, // 83: codefoundry.v1.ThreadService.StageAttachment:output_type -> codefoundry.v1.StageAttachmentResponse
+	68, // 84: codefoundry.v1.ThreadService.ReadAttachment:output_type -> codefoundry.v1.ReadAttachmentResponse
+	43, // 85: codefoundry.v1.ThreadService.ListItems:output_type -> codefoundry.v1.ListThreadItemsResponse
+	69, // 86: codefoundry.v1.ThreadService.ListPrompts:output_type -> codefoundry.v1.ListPromptsResponse
+	70, // 87: codefoundry.v1.ThreadService.Search:output_type -> codefoundry.v1.SearchThreadsResponse
+	35, // 88: codefoundry.v1.ThreadService.WatchThread:output_type -> codefoundry.v1.ThreadEvent
+	48, // 89: codefoundry.v1.ThreadService.McpStatus:output_type -> codefoundry.v1.McpStatusResponse
+	52, // 90: codefoundry.v1.ThreadService.BuiltinSlashCommands:output_type -> codefoundry.v1.BuiltinSlashCommandsResponse
+	81, // [81:91] is the sub-list for method output_type
+	71, // [71:81] is the sub-list for method input_type
+	71, // [71:71] is the sub-list for extension type_name
+	71, // [71:71] is the sub-list for extension extendee
+	0,  // [0:71] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_thread_proto_init() }
@@ -5032,8 +5158,8 @@ func file_codefoundry_v1_thread_proto_init() {
 		(*ThreadItem_Html)(nil),
 		(*ThreadItem_Theme)(nil),
 	}
-	file_codefoundry_v1_thread_proto_msgTypes[9].OneofWrappers = []any{}
-	file_codefoundry_v1_thread_proto_msgTypes[21].OneofWrappers = []any{
+	file_codefoundry_v1_thread_proto_msgTypes[10].OneofWrappers = []any{}
+	file_codefoundry_v1_thread_proto_msgTypes[22].OneofWrappers = []any{
 		(*ThreadEvent_Snapshot)(nil),
 		(*ThreadEvent_Appended)(nil),
 		(*ThreadEvent_Updated)(nil),
@@ -5052,7 +5178,7 @@ func file_codefoundry_v1_thread_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_thread_proto_rawDesc), len(file_codefoundry_v1_thread_proto_rawDesc)),
 			NumEnums:      13,
-			NumMessages:   40,
+			NumMessages:   41,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

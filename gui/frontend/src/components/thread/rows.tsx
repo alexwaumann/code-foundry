@@ -250,7 +250,8 @@ function AgentMeta({ run, fallback }: { run: AgentRunView; fallback: string }) {
   );
 }
 
-function approvalLabel(decision: string) {
+function approvalLabel(decision: string, app = false) {
+  if (app) return decision === "allow_session" ? "allowed in this thread" : "allowed";
   return decision === "allow_session" ? "allowed for session" : "allowed once";
 }
 
@@ -529,16 +530,19 @@ const PermissionRow = memo(function PermissionRow({ id }: { id: string }) {
   if (it?.kind !== "permission") return null;
   const r = it.request;
   const waiting = r.state === "pending";
+  // A request of the app's own: what the thread asked for in a line; a withdrawn one went with its thread or worker.
+  const app = r.app;
+  const ended = r.state === "allowed" ? approvalLabel(r.decision, !!app) : app && r.state === "cancelled" ? "withdrawn" : r.state;
   return (
     <Row
       icon={ShieldAlert}
-      label={
+      label={app ? <span className="selectable">{app.summary}</span> : (
         <>
           {waiting ? "Asks to use" : r.decision === "auto_denied" ? "Not allowed:" : "Permission for"} <b>{r.displayName || r.toolName}</b>
           {r.description && <span className="text-cf-text-muted"> {r.description}</span>}
         </>
-      }
-      meta={waiting ? <span className="t-amber">waiting for you</span> : <span className={r.state === "allowed" ? "chip ok" : "chip fail"}>{r.state === "allowed" ? approvalLabel(r.decision) : r.state}</span>}
+      )}
+      meta={waiting ? <span className="t-amber">waiting for you</span> : <span className={r.state === "allowed" ? "chip ok" : "chip fail"}>{ended}</span>}
       testId="thread-permission-row"
     />
   );

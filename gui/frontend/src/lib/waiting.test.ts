@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadView } from "@/api/threads";
 import { isWaiting } from "./thread";
-import { waitingCount, waitingParts } from "./waiting";
+import { waitingCount, waitingParts, waitingText } from "./waiting";
 
 describe("isWaiting / waitingCount", () => {
   it.each<[string, ThreadView["status"], string, boolean, number]>([
@@ -29,7 +29,7 @@ describe("isWaiting / waitingCount", () => {
 });
 
 describe("waitingParts", () => {
-  it.each<[string, { children: number; threads: number; subagents: number; shells: number }]>([
+  it.each<[string, { children: number; threads: number; subagents: number; shells: number; user?: boolean }]>([
     ["waiting on 2 child threads", { children: 2, threads: 0, subagents: 0, shells: 0 }],
     ["waiting on 1 child thread", { children: 1, threads: 0, subagents: 0, shells: 0 }],
     ["waiting on 2 child threads and 1 subagent", { children: 2, threads: 0, subagents: 1, shells: 0 }],
@@ -43,7 +43,12 @@ describe("waitingParts", () => {
     ["waiting", { children: 0, threads: 0, subagents: 0, shells: 0 }],
     ["at prompt", { children: 0, threads: 0, subagents: 0, shells: 0 }],
     ["waiting on 2 goats and 1 subagent", { children: 0, threads: 0, subagents: 1, shells: 0 }],
+    ["waiting on the user", { user: true, children: 0, threads: 0, subagents: 0, shells: 0 }],
+    ["waiting on the user and 1 shell", { user: true, children: 0, threads: 0, subagents: 0, shells: 1 }],
   ])("%s", (reason, want) => {
-    expect(waitingParts(reason)).toEqual(want);
+    expect(waitingParts(reason)).toEqual({ user: false, ...want });
+  });
+  it("says the user as you", () => {
+    expect(waitingText(waitingParts("waiting on the user and 1 shell"))).toBe("Waiting on you and 1 shell");
   });
 });

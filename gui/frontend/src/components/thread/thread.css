@@ -1640,6 +1640,14 @@ html[data-thread-width="full"] {
 .cf-thread .btn.primary:hover {
   background: color-mix(in oklab, var(--cf-accent) 90%, transparent);
 }
+/* The yes of a request that does what cannot be taken back (AppRequest.danger). */
+.cf-thread .btn.danger {
+  background: var(--cf-error);
+  color: var(--cf-error-foreground);
+}
+.cf-thread .btn.danger:hover {
+  background: color-mix(in oklab, var(--cf-error) 90%, transparent);
+}
 .cf-thread .btn.outline {
   border: 1px solid var(--cf-border);
   background: var(--cf-canvas);

@@ -2,8 +2,8 @@
 
 /** Each built-in command's argument names, which api/commandCall.ts checks a call's against. */
 export interface CommandArgNames {
-  "action.add": "command" | "here" | "icon" | "in-terminal" | "name" | "on-worktree-create" | "project";
-  "action.edit": "action" | "command" | "here" | "icon" | "in-terminal" | "name" | "on-worktree-create" | "position" | "project";
+  "action.add": "command" | "here" | "icon" | "in-terminal" | "name" | "on-worktree-create" | "project" | "reason";
+  "action.edit": "action" | "command" | "here" | "icon" | "in-terminal" | "name" | "on-worktree-create" | "position" | "project" | "reason";
   "action.last": "here" | "project" | "thread";
   "action.list": "project";
   "action.remove": "action" | "here" | "project";
@@ -184,6 +184,8 @@ export interface CommandArgNames {
   "project.worktree.cleanup": "path" | "project";
   "project.worktree.new": "base" | "base-from-origin" | "branch" | "fetch" | "project";
   "project.worktree.remove": "delete-branch" | "force" | "path" | "project";
+  "request.answer": "decision" | "id" | "message";
+  "request.list": "thread";
   "search.agent": "question";
   "search.clear": never;
   "search.find": "hits" | "query";
@@ -228,12 +230,12 @@ export interface CommandArgNames {
   "terminal.find.previous": never;
   "terminal.kill": "id";
   "terminal.list": "plugin";
-  "terminal.new": "argv" | "cwd" | "focus" | "here" | "pane" | "quick" | "run" | "thread";
-  "terminal.new-free": "argv" | "pane" | "run";
+  "terminal.new": "argv" | "cwd" | "focus" | "here" | "pane" | "quick" | "reason" | "run" | "thread";
+  "terminal.new-free": "argv" | "pane" | "reason" | "run";
   "terminal.open": "focus" | "id" | "pane";
   "terminal.quick": "focus" | "height" | "open" | "thread";
   "terminal.remove": "id";
-  "terminal.rerun": "command" | "id";
+  "terminal.rerun": "command" | "id" | "reason";
   "terminal.reset": "id";
   "theme.ask": "description" | "effort" | "focus" | "model" | "pair" | "permission";
   "theme.check": "id";

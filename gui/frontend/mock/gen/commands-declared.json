@@ -3525,7 +3525,9 @@
       "noun": "project"
     },
     "request": {
-      "prefix": "rq-",
+      "prefixes": [
+        "rq-"
+      ],
       "noun": "request"
     },
     "run": {

@@ -34,6 +34,13 @@ export const TITLE_LABEL = "title";
  */
 export const KIND_SETUP = "setup";
 export const SKILL_LABEL = "skill";
+/**
+ * A command that a thread asked for and the user allowed (internal/store/request): kind=command,
+ * the owner labels of a shell, request=<the request's id> and title=<the command line> (its
+ * tab's title). Nothing but that command runs in it; it stays in the panel after it exits.
+ */
+export const KIND_COMMAND = "command";
+export const REQUEST_LABEL = "request";
 
 
 /** Whether the labels mark a shell terminal.new started. */
@@ -51,7 +58,12 @@ export function isSetupLabels(labels: Readonly<Record<string, string>>): boolean
   return labels[KIND_LABEL] === KIND_SETUP;
 }
 
-/** Whether a terminal tab shows the terminal: a shell, an action run or a skill's setup (termlabel.IsPanel). */
+/** Whether the labels mark a command that the user allowed a thread (request.answer). */
+export function isCommandLabels(labels: Readonly<Record<string, string>>): boolean {
+  return labels[KIND_LABEL] === KIND_COMMAND;
+}
+
+/** Whether a terminal tab shows the terminal: a shell, an action run, a skill's setup or an allowed command (termlabel.IsPanel). */
 export function isPanelLabels(labels: Readonly<Record<string, string>>): boolean {
-  return isShellLabels(labels) || isActionLabels(labels) || isSetupLabels(labels);
+  return isShellLabels(labels) || isActionLabels(labels) || isSetupLabels(labels) || isCommandLabels(labels);
 }
