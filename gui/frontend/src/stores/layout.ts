@@ -62,8 +62,6 @@ export interface TabEntry extends LayoutTabView {
 export interface LayoutState {
   /** A snapshot has arrived (with the flag on: the daemon has a layout source). */
   loaded: boolean;
-  /** The first-load import of the classic window's panels has run (shell/legacyImport.ts). */
-  legacyImported: boolean;
   /**
    * A newer build wrote the stored layout (LayoutView.newer): the daemon shows what this build
    * understands of it and saves no change until the app is updated (Shell's notice line).
@@ -85,7 +83,6 @@ export interface LayoutState {
 
 const EMPTY: LayoutState = {
   loaded: false,
-  legacyImported: false,
   newerBuild: false,
   rev: 0,
   spaceOrder: [],
@@ -182,7 +179,7 @@ async function resync(): Promise<void> {
   const later = held.sort((a, b) => a.rev - b.rev);
   held = [];
   if (!layout) return;
-  // Never back to an older revision: a snapshot or the import's answer may have moved past it.
+  // Never back to an older revision: a snapshot or a fetched layout may have moved past it.
   if (!confirmed || layout.rev > confirmed.rev) {
     confirmed = layout;
     publish();
@@ -205,28 +202,18 @@ export function applyDelta(l: LayoutView, d: LayoutDeltaView, rev: number): Layo
     currentSpaceId: d.currentSpaceId || l.currentSpaceId,
     defaultSpaceId: d.defaultSpaceId || l.defaultSpaceId,
     threads: [...threads.values()],
-    // The mark is never taken back.
-    legacyImported: Boolean(d.legacyImported) || Boolean(l.legacyImported),
     // Decided when the daemon loaded the layout; only a snapshot says it.
     newer: l.newer,
   };
 }
 
 /**
- * The layout the first-load import answered (api/layout.ts importLegacy): applied as the snapshot
- * it is, so the shell draws from it without waiting for the import's delta (which, coming after,
- * is then skipped as already in).
+ * A layout this window asked for itself while it waited for the stream's (shell/layoutService.ts):
+ * applied as the snapshot it is, unless the stream has brought one as new meanwhile.
  */
-export function applyImportedLayout(layout: LayoutView): void {
-  if (!confirmed || layout.rev > confirmed.rev) {
-    applyLayoutEvent({ kind: "snapshot", rev: layout.rev, layout, clientId: "" });
-    return;
-  }
-  // The stream is ahead of the answer (or level with it): keep what it holds, with the mark.
-  if (layout.legacyImported && !confirmed.legacyImported) {
-    confirmed = { ...confirmed, legacyImported: true };
-    publish();
-  }
+export function applyFetchedLayout(layout: LayoutView): void {
+  if (confirmed && layout.rev <= confirmed.rev) return;
+  applyLayoutEvent({ kind: "snapshot", rev: layout.rev, layout, clientId: "" });
 }
 
 /**
@@ -365,7 +352,6 @@ function flatten(l: LayoutView): LayoutState {
   }
   return {
     loaded: true,
-    legacyImported: Boolean(l.legacyImported),
     newerBuild: (l.newer ?? []).length > 0,
     rev: l.rev,
     spaceOrder: l.spaces.map((s) => s.id),
@@ -404,7 +390,6 @@ function shareRecord<T>(prev: Readonly<Record<string, T>>, next: Record<string, 
 function share(prev: LayoutState, next: LayoutState): LayoutState {
   const out: LayoutState = {
     loaded: next.loaded,
-    legacyImported: next.legacyImported,
     newerBuild: next.newerBuild,
     rev: next.rev,
     spaceOrder: same(prev.spaceOrder, next.spaceOrder) ? prev.spaceOrder : next.spaceOrder,

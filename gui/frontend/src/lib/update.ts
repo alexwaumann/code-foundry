@@ -62,8 +62,7 @@ export function predatesTunnel(daemon: string): boolean {
 }
 
 /**
- * The first release whose daemon has the window layout (LayoutService and its event source, with
- * the first-load import). The window shell cannot draw without it and has no fallback, so a window
+ * The first release whose daemon has the window layout (LayoutService and its event source). The window shell cannot draw without it and has no fallback, so a window
  * on anything older gets the update dialog with Restart now, as on a daemon from before the
  * tunnel.
  */

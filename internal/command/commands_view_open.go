@@ -57,12 +57,9 @@ func (o tabs) open(ctx context.Context, uctx Context, tb *core.Tab, pane string,
 // thread's, or none: a file is one per path), and, when thread's own tab is open in no space,
 // where its tab went instead of beside it. A closed thread's surface goes to its space's
 // focused pane (or, by smart placement, a pane holding tabs of its kind), behind the tab
-// shown there when the call keeps the user's focus; before any window has loaded the layout
-// (the first-load import has not run), the import takes it into the thread's remembered set,
-// so it shows when the thread is opened.
+// shown there when the call keeps the user's focus.
 func (o tabs) where(r *PanelResult, thread string) {
-	snap := o.store.Snapshot()
-	st := snap.State
+	st := o.store.Snapshot().State
 	sp, p, tb := st.FindTab(r.Tab)
 	if tb == nil {
 		if tb = st.OpenedTab(r.Tab); tb != nil {
@@ -77,7 +74,6 @@ func (o tabs) where(r *PanelResult, thread string) {
 	r.ThreadNotOpen = true
 	r.Behind = p.Active != tb.ID
 	r.OtherSpace = sp.ID != st.CurrentSpace
-	r.JoinsSet = !snap.LegacyImported && tb.Thread != "" && st.SpaceOf(tb.Thread) == sp.ID && !holdsThreadTab(sp)
 }
 
 // threadTabOpen reports whether thread's own tab is open in any space.
@@ -88,12 +84,6 @@ func threadTabOpen(st *core.State, thread string) bool {
 		}
 	}
 	return false
-}
-
-// holdsThreadTab reports whether space sp has any thread's tab open (the first-load import
-// leaves such a space as it is).
-func holdsThreadTab(sp *core.Space) bool {
-	return holdsTab(sp, func(tb *core.Tab) bool { return tb.Kind == "thread" })
 }
 
 func holdsTab(sp *core.Space, match func(*core.Tab) bool) bool {
@@ -211,9 +201,6 @@ func (r PanelResult) tabMessage() string {
 		msg = fmt.Sprintf("tab %s (of no thread) is already open in pane %s (nothing new opened)", r.Tab, r.Pane)
 	case r.Existing:
 		msg = fmt.Sprintf("thread %s's tab %s is already open in pane %s (nothing new opened)", r.TabThread, r.Tab, r.Pane)
-	case r.JoinsSet:
-		msg = fmt.Sprintf("thread %s's tab is not open, and no app window has loaded the layout yet: tab %s joins the thread's set of tabs "+
-			"when one does, and shows beside the thread when the thread is opened", r.Thread, r.Tab)
 	case r.ThreadNotOpen:
 		where := "the focused pane of its space"
 		if r.rule == "kind" || r.rule == "kind-any" {

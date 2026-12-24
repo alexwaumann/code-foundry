@@ -127,7 +127,7 @@ export async function emit(intent: Record<string, unknown>): Promise<number> {
 export async function openApp(page: Page): Promise<void> {
   await page.goto(appPath);
   await expect(page.getByTestId("thread-list").locator("[data-row-key]").first()).toBeVisible();
-  // The window's first draw (the layout and the first-load import): the key table acts from then on.
+  // The window's first draw (the layout has arrived): the key table acts from then on.
   await expect(page.locator('[data-testid="shell"][data-shell-mode="shell"]')).toBeVisible();
 }
 

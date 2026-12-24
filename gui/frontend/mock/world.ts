@@ -66,7 +66,7 @@ import { isSetupStopped, SETUP_BRANCH, SETUP_PROMPT, setupDone, setupEnded, setu
 import { HELLO_TERMINAL, HELLO_THREAD, MockPlugins } from "./pluginStore";
 import { MockActions } from "./actions";
 import { shellLine, type ShellStep } from "./shellLine";
-import { MockLayout, panes as layoutPanes, type LegacyInput, type ThreadsOpenAs } from "./layout";
+import { MockLayout, panes as layoutPanes, type ThreadsOpenAs } from "./layout";
 import { layoutCommands } from "./layoutVerbs";
 import { DEFAULT_SHELL, folderOnDisk, openTerminalTab, shellLabels, shellOwner } from "./terminalCommands";
 import { MockMemory } from "./memory";
@@ -1283,8 +1283,7 @@ export class World {
       this.githubCards(opts);
     },
     onScreen: (id) => {
-      // As the daemon's command.ThreadOnScreen: unknown (no window loaded the layout) is not on screen.
-      if (!this.layout.legacyImported) return false;
+      // As the daemon's command.ThreadOnScreen.
       const st = this.layout.state();
       const sp = st.spaces.find((x) => x.id === st.current_space);
       return !!sp && layoutPanes(sp.root).some((p) => (p.tabs ?? []).some((t) => t.kind === "thread" && t.thread === id));
@@ -1306,22 +1305,6 @@ export class World {
       const out: Record<string, string> = {};
       for (const t of this.threads.values()) if (t.createdBy && this.threads.has(t.createdBy)) out[t.id] = t.createdBy;
       return out;
-    },
-    // internal/daemon legacyImport: the threads (not being removed), the registered projects, every installed plugin's surfaces, the terminals.
-    legacyInput: (): Omit<LegacyInput, "panel" | "bottom" | "windowTabs"> => ({
-      threads: [...this.threads.values()].map((t) => ({ id: t.id, archived: t.archivedAt !== null })),
-      projects: new Set(this.projects.keys()),
-      surfaces: new Set(this.plugins.list().flatMap((p) => (p.surfaces ?? []).map((sf) => `plugin.${p.name ?? ""}.${sf.id ?? ""}`))),
-      terminals: [...this.terms.values()].map((t) => ({ id: t.id, labels: { ...t.labels }, startedAt: t.startedAt.getTime(), exited: t.state === TerminalState.EXITED })),
-    }),
-    // termlabel.QuickShell: each shell the import made a thread's quick terminal.
-    quickShells: (quick) => {
-      for (const [thread, id] of Object.entries(quick).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
-        const t = this.terms.get(id);
-        if (!t) continue;
-        t.labels = { ...t.labels, ...shellLabels(thread, t.labels.project ?? "", t.labels.worktree ?? ""), slot: "quick" };
-        this.termEvents.publish({ event: { case: "updated", value: this.terminalMsg(t) } });
-      }
     },
   });
   /** The setting layout.threads_open_as as the daemon reads it (unknown: tabs). */
@@ -1599,11 +1582,6 @@ export class World {
     this.notifications.reset();
     this.themes.reset();
     this.layout.reset();
-    // The world's threads and terminals are a daemon's in use, whose database ran the first-load
-    // import long ago: a reset does not import them again (the import would make a thread's
-    // unshown shell its quick terminal, as internal/layout legacy.go does). The import's own
-    // specs ask for it with POST /__mock/layout/import?imported=0.
-    this.layout.legacyImported = true;
     // The setting is back to its default (Panes, a new home's), which the empty layout already
     // conforms to: the next switch away from it is seen as one.
     this.threadsOpenAsSeen = this.threadsOpenAs();

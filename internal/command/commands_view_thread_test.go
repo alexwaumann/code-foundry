@@ -145,9 +145,7 @@ func panelRegistryWith(t *testing.T, th *commandtest.Thread, d panelDeps) (*comm
 		deps.PullRequests = d.prs
 	}
 	if d.layout == nil {
-		// A layout a window has loaded (the first-load import ran), as a daemon's is once the app opened.
 		d.layout = layouttest.New(nil)
-		d.layout.MarkImported()
 	}
 	deps.Layout = d.layout
 	layouts.Store(reg, d.layout)

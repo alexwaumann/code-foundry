@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -54,11 +53,6 @@ type Manager struct {
 	mu    sync.Mutex
 	state *core.State
 	rev   uint64
-	// imported is the import mark (metaLegacyImport): "" until ImportLegacy ran.
-	imported string
-	// windowTabs are, until the import, the thread tabs a window's command opened
-	// (window.go, core.TrackWindowTabs).
-	windowTabs []string
 	// disk is the state the tables hold (at diskRev); nil: they must be rewritten whole.
 	disk    *core.State
 	diskRev uint64
@@ -136,12 +130,9 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	case len(repairs) > 0:
 		m.log.Warn("layout: repaired the stored layout", "repairs", repairs)
 	}
-	m.state, m.rev, m.imported, m.windowTabs = st, got.rev, got.imported, got.windowTabs
-	if m.imported != "" {
-		m.windowTabs = nil
-	}
+	m.state, m.rev = st, got.rev
 	if got.fresh || len(repairs) > 0 {
-		if err := m.save(ctx, nil, st, m.rev, m.marks()); err != nil {
+		if err := m.save(ctx, nil, st, m.rev); err != nil {
 			return nil, err
 		}
 	}
@@ -171,26 +162,14 @@ func (m *Manager) Apply(ctx context.Context, op core.Op, opts ApplyOptions) (Com
 	if err != nil {
 		return Commit{}, err
 	}
-	marked := m.windowTabs
-	if m.imported == "" {
-		marked = core.TrackWindowTabs(m.windowTabs, prev, next, res, IsWindowCall(ctx))
-	}
 	if Unchanged(prev, next) {
-		if !slices.Equal(marked, m.windowTabs) {
-			// Someone else acted on a tab a window opened: it is arranged now, and kept.
-			m.windowTabs = marked
-			if err := m.flushMarks(context.WithoutCancel(ctx)); err != nil {
-				return Commit{}, err
-			}
-		}
 		return Commit{Rev: m.rev, Result: res}, nil
 	}
-	m.windowTabs = marked
 	rev := m.rev + 1
 	if FocusOnly(prev, next) {
 		m.later()
 	} else {
-		if err := m.save(context.WithoutCancel(ctx), m.disk, next, rev, m.marks()); err != nil {
+		if err := m.save(context.WithoutCancel(ctx), m.disk, next, rev); err != nil {
 			return Commit{}, err
 		}
 		m.disk, m.diskRev = next, rev
@@ -231,45 +210,14 @@ func (m *Manager) creators() map[string]string {
 	return m.opts.Creators()
 }
 
-// ImportLegacy implements Store.
-func (m *Manager) ImportLegacy(ctx context.Context, in core.LegacyInput, opts ApplyOptions) (ImportCommit, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.closed {
-		return ImportCommit{}, ErrClosed
-	}
-	if m.imported != "" {
-		return ImportCommit{Rev: m.rev}, nil
-	}
-	prev := m.state
-	in.WindowTabs = slices.Clone(m.windowTabs)
-	next, res, err := core.ImportLegacy(prev, in, m.opts.IDs)
-	if err != nil {
-		return ImportCommit{}, err
-	}
-	rev := m.rev + 1
-	imported := fmt.Sprintf("done:%d", m.opts.Now().UnixMilli())
-	if err := m.save(context.WithoutCancel(ctx), m.disk, next, rev, marks{imported: imported}); err != nil {
-		return ImportCommit{}, err
-	}
-	m.stopTimer()
-	m.disk, m.diskRev = next, rev
-	m.state, m.rev, m.imported, m.windowTabs = next, rev, imported, nil
-	m.snap.Store(m.snapshot())
-	m.publish(prev, opts.ClientID, ImportOp, core.Result{})
-	return ImportCommit{Rev: rev, Imported: true, Result: res}, nil
-}
-
 // snapshot is the state now as a Snapshot. Callers hold m.mu (or own m, in New).
 func (m *Manager) snapshot() *Snapshot {
-	return &Snapshot{Rev: m.rev, State: m.state, LegacyImported: m.imported != "", Newer: m.newer}
+	return &Snapshot{Rev: m.rev, State: m.state, Newer: m.newer}
 }
 
 // publish announces the commit that took prev to the state now. Callers hold m.mu.
 func (m *Manager) publish(prev *core.State, client, op string, res core.Result) {
-	d := Diff(prev, m.state)
-	d.LegacyImported = m.imported != ""
-	bus.Publish(m.opts.Bus, Event{Rev: m.rev, ClientID: client, Delta: d, Op: op, Result: res, State: m.state})
+	bus.Publish(m.opts.Bus, Event{Rev: m.rev, ClientID: client, Delta: Diff(prev, m.state), Op: op, Result: res, State: m.state})
 }
 
 // later makes sure a write of the state is coming. Callers hold m.mu.
@@ -303,12 +251,7 @@ func (m *Manager) flush(ctx context.Context) error {
 	if m.disk == m.state && m.diskRev == m.rev {
 		return nil
 	}
-	return m.flushMarks(ctx)
-}
-
-// flushMarks writes the state and the import's marks. Callers hold m.mu.
-func (m *Manager) flushMarks(ctx context.Context) error {
-	if err := m.save(ctx, m.disk, m.state, m.rev, m.marks()); err != nil {
+	if err := m.save(ctx, m.disk, m.state, m.rev); err != nil {
 		return err
 	}
 	m.disk, m.diskRev = m.state, m.rev
@@ -317,15 +260,12 @@ func (m *Manager) flushMarks(ctx context.Context) error {
 
 // save writes what changed from prev to next (db.go save), unless a newer build wrote the
 // stored layout: then nothing is written over it.
-func (m *Manager) save(ctx context.Context, prev, next *core.State, rev uint64, mk marks) error {
+func (m *Manager) save(ctx context.Context, prev, next *core.State, rev uint64) error {
 	if len(m.newer) > 0 {
 		return nil
 	}
-	return save(ctx, m.opts.DB, prev, next, rev, mk, m.opts.Now())
+	return save(ctx, m.opts.DB, prev, next, rev, m.opts.Now())
 }
-
-// marks are the import's keys as they are now. Callers hold m.mu.
-func (m *Manager) marks() marks { return marks{imported: m.imported, windowTabs: m.windowTabs} }
 
 // Close writes a focus change still waiting and refuses later Applies.
 func (m *Manager) Close(ctx context.Context) error {

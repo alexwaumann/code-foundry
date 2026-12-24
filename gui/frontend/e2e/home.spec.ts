@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { openApp, resetMock } from "./fixtures";
+import { appPath, mockPost, openApp, resetMock } from "./fixtures";
 
 // The window's home is the new-thread composer on No project, its project picker
 // closed: where the window opens, and where it goes when its selection goes away.
@@ -37,6 +37,25 @@ test("with projects: the window opens on the No project composer, picker closed 
   await expect(page.getByTestId("composer-project-list")).toBeVisible();
   await page.keyboard.press("Escape");
   await expectHome(page);
+});
+
+test("the palette opened before the first draw keeps the keyboard when the composer mounts", async ({ page }) => {
+  // The layout is late: this window's stream starts without one, and it comes once the palette is open.
+  await mockPost("layout/service?off=1");
+  await page.goto(appPath);
+  await expect(page.getByTestId("thread-list").locator("[data-row-key]").first()).toBeVisible();
+  await page.keyboard.press("Meta+n");
+  const palette = page.getByTestId("palette");
+  await expect(palette).toHaveAttribute("data-mode", "projects");
+  await expect(page.getByTestId("shell-empty-space")).toHaveCount(0);
+  await mockPost("layout/service?off=0");
+  await mockPost("layout/newer?on=0"); // sends the layout to the open streams
+  await expect(page.getByTestId("shell-empty-space")).toBeVisible();
+  await page.keyboard.type("foundry");
+  await expect(palette.locator("input")).toHaveValue("foundry");
+  await page.keyboard.press("Meta+1");
+  await expect(palette).toHaveCount(0);
+  await expect(page.getByTestId("composer-project-name")).toHaveText("code-foundry");
 });
 
 // "cmd+[ never goes past home: back from a thread lands on the composer, and again stays there": the

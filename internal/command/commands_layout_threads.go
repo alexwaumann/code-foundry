@@ -60,7 +60,7 @@ func writeThreads(b *strings.Builder, threads map[string]*core.ThreadState, defa
 					fmt.Fprintf(b, " of space %s", rt.Space)
 				}
 			} else {
-				// No pane (the first-load import's records): opening the thread places it fresh.
+				// No pane: opening the thread places it fresh.
 				b.WriteString(", placed fresh beside the thread")
 			}
 			if rt.Fresh != nil {

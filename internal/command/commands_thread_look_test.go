@@ -145,10 +145,6 @@ func TestThreadLookOnScreen(t *testing.T) {
 	}
 
 	apply(&core.OpenThread{Thread: "s-1"})
-	if v := look(); !v.Posted {
-		t.Fatalf("no window has loaded the layout: %+v, want posted", v)
-	}
-	lay.MarkImported()
 	if v := look(); v.Posted || v.Reason != "on-screen" {
 		t.Fatalf("tab in the current space: %+v, want not posted", v)
 	}
@@ -193,22 +189,20 @@ func TestThreadOnScreen(t *testing.T) {
 		return s
 	}
 	tests := []struct {
-		name          string
-		snap          *layout.Snapshot
-		on, wantKnown bool
+		name string
+		snap *layout.Snapshot
+		on   bool
 	}{
-		{"no layout", nil, false, false},
-		{"not imported", &layout.Snapshot{State: st("sp-a", map[string][]string{"sp-a": {"s-1"}})}, false, false},
-		{"its tab in the current space", &layout.Snapshot{LegacyImported: true, State: st("sp-a", map[string][]string{"sp-a": {"s-2", "s-1"}})}, true, true},
-		{"its tab in another space", &layout.Snapshot{LegacyImported: true, State: st("sp-b", map[string][]string{"sp-a": {"s-1"}})}, false, true},
-		{"no tab", &layout.Snapshot{LegacyImported: true, State: st("sp-a", map[string][]string{"sp-a": {"s-2"}})}, false, true},
-		{"only a linked tab", &layout.Snapshot{LegacyImported: true, State: diff("sp-a")}, false, true},
+		{"no layout", nil, false},
+		{"its tab in the current space", &layout.Snapshot{State: st("sp-a", map[string][]string{"sp-a": {"s-2", "s-1"}})}, true},
+		{"its tab in another space", &layout.Snapshot{State: st("sp-b", map[string][]string{"sp-a": {"s-1"}})}, false},
+		{"no tab", &layout.Snapshot{State: st("sp-a", map[string][]string{"sp-a": {"s-2"}})}, false},
+		{"only a linked tab", &layout.Snapshot{State: diff("sp-a")}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			on, known := command.ThreadOnScreen(tt.snap, "s-1")
-			if on != tt.on || known != tt.wantKnown {
-				t.Fatalf("ThreadOnScreen = %v, %v; want %v, %v", on, known, tt.on, tt.wantKnown)
+			if on := command.ThreadOnScreen(tt.snap, "s-1"); on != tt.on {
+				t.Fatalf("ThreadOnScreen = %v, want %v", on, tt.on)
 			}
 		})
 	}

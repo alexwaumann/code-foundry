@@ -66,9 +66,7 @@ type PanelResult struct {
 	// ThreadNotOpen: Thread's own tab is open in no space, so the tab went to its space's
 	// focused pane (Rule "focused") or, by smart placement, to a pane holding tabs of its kind
 	// (Rule "kind" or "kind-any"), not beside it: Behind when it waits behind the tab shown
-	// there, OtherSpace when that space is not the one the user is in. JoinsSet: no window has
-	// loaded the layout yet, and the first load takes the tab into the thread's remembered set
-	// (it shows when the thread is opened).
+	// there, OtherSpace when that space is not the one the user is in.
 	Tab           string `json:"tabId,omitempty"`
 	Pane          string `json:"paneId,omitempty" doc:"Left out while the tab waits for its thread's tab to open."`
 	Space         string `json:"spaceId,omitempty"`
@@ -78,7 +76,6 @@ type PanelResult struct {
 	ThreadNotOpen bool   `json:"threadNotOpen,omitempty" doc:"The thread's own tab is open nowhere, so the tab opened in the focused pane of its space, or with the open tabs of its kind."`
 	Behind        bool   `json:"behind,omitempty" doc:"It waits behind the tab that its pane shows."`
 	OtherSpace    bool   `json:"otherSpace,omitempty" doc:"It is in another space than the one the user is in."`
-	JoinsSet      bool   `json:"joinsSet,omitempty" doc:"No app window has loaded the layout yet: it shows beside the thread once the thread is opened."`
 	TabFocused    bool   `json:"tabFocused,omitempty" doc:"It took the user's focus."`
 }
 

@@ -48,7 +48,7 @@ describe("asking a waiting daemon for the layout", () => {
 
   it("a daemon that has it: its answer is the layout, applied as a snapshot, and a missing mark goes", async () => {
     useLayoutServiceStore.setState({ missing: true });
-    const l = { ...layoutOf([space(pane("p-1", [tab("t-1", "prs")]), "p-1")], 7), legacyImported: true };
+    const l = layoutOf([space(pane("p-1", [tab("t-1", "prs")]), "p-1")], 7);
     expect(await probeLayoutService(() => Promise.resolve(l))).toBe("present");
     expect(useLayoutStore.getState()).toMatchObject({ loaded: true, rev: 7 });
     expect(useLayoutServiceStore.getState().missing).toBe(false);

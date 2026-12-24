@@ -3,8 +3,8 @@
  * localStorage. The layout itself (spaces, panes, tabs, the focused pane) is the daemon's
  * (stores/layout.ts).
  *
- * - `mode`: this window waits for the daemon's layout (and the first-load import), or draws it.
- *   Latched to "shell" by shell/legacyImport.ts when the layout and import stores settle.
+ * - `mode`: this window waits for the daemon's layout, or draws it. Latched to "shell" by
+ *   shell/firstDraw.ts when the layout arrives.
  * - `frame`: the pane grid as last drawn (rectangles in layout px): the direction keys find
  *   neighbours on it (shell/keyPresenters.ts).
  * - `focusRequest`: asks a pane to take the keyboard into its active tab (a key or a command
@@ -54,7 +54,7 @@ export function setShellMode(mode: ShellMode): void {
   if (useShellViewStore.getState().mode !== mode) useShellViewStore.setState({ mode });
 }
 
-/** Whether the shell draws this window (the layout arrived and the first-load import settled). */
+/** Whether the shell draws this window (the layout arrived). */
 export function shellDrawn(): boolean {
   return useShellViewStore.getState().mode === "shell";
 }

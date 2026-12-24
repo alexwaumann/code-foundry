@@ -28,7 +28,7 @@ import { CommandError, wrapError } from "../errors";
 import { SETTING_PAGES } from "../gen";
 import type { InvokeOut } from "../gitops";
 import { goReadValue } from "../goJson";
-import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, fromWindow, givenArg, goQuote } from "../invoke";
+import { askingThread, blankArg, callerIsUser, callerThread, callerUnnamed, givenArg, goQuote } from "../invoke";
 import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
@@ -242,9 +242,9 @@ interface Commit {
 }
 
 /** layout.apply: the op through the store; keep runs it without moving the user's focus. */
-function apply(world: World, ctx: Ctx, op: Op, keep: boolean): Commit {
+function apply(world: World, op: Op, keep: boolean): Commit {
   try {
-    return world.layout.apply(op, "", keep ? { keep_focus: true } : {}, fromWindow(ctx));
+    return world.layout.apply(op, "", keep ? { keep_focus: true } : {});
   } catch (err) {
     throw layoutRpcError(err) as Error;
   }
@@ -545,14 +545,14 @@ function spaceCommands(world: World): CommandEntry[] {
   return [
     verb("space.new", {
       run: (ctx, a) => {
-        const c = apply(world, ctx, { op: "new_space", ...(a.name ? { name: a.name } : {}), switch: wantsFocus(ctx, a) }, false);
+        const c = apply(world, { op: "new_space", ...(a.name ? { name: a.name } : {}), switch: wantsFocus(ctx, a) }, false);
         return layoutResult(ctx, c, `new space ${c.result.space ?? ""} ${goQuote(nameOf(c.result.space ?? ""))}`);
       },
     }),
     verb("space.rename", {
       run: (ctx, a) => {
         const sp = spaceArg(L.state(), ctx, a, "space");
-        const c = apply(world, ctx, { op: "rename_space", space: sp.id, name: a.name ?? "" }, false);
+        const c = apply(world, { op: "rename_space", space: sp.id, name: a.name ?? "" }, false);
         return layoutResult(ctx, c, `space ${sp.id} is ${goQuote(a.name ?? "")}`);
       },
     }),
@@ -585,7 +585,7 @@ function spaceCommands(world: World): CommandEntry[] {
             }
           }
         }
-        const c = apply(world, ctx, { op: "remove_space", space: rm.space.id, ...(rm.to ? { to: rm.to.id } : {}) }, !callerIsUser(ctx));
+        const c = apply(world, { op: "remove_space", space: rm.space.id, ...(rm.to ? { to: rm.to.id } : {}) }, !callerIsUser(ctx));
         let msg = `removed space ${rm.space.id} ${goQuote(rm.space.name)}`;
         if (rm.threads.length > 0) msg += rm.to ? `; ${plural(rm.threads.length, "thread")} moved to ${goQuote(rm.to.name)}` : `; archived ${plural(rm.threads.length, "thread")}`;
         return layoutResult(ctx, c, msg);
@@ -604,7 +604,7 @@ function spaceCommands(world: World): CommandEntry[] {
         } else if (!id) {
           invalid("name a space, or its place with --index");
         }
-        const c = apply(world, ctx, { op: "switch_space", space: id }, false);
+        const c = apply(world, { op: "switch_space", space: id }, false);
         return layoutResult(ctx, c, `switched to space ${id} ${goQuote(nameOf(id))}`);
       },
     }),
@@ -617,7 +617,7 @@ function spaceCommands(world: World): CommandEntry[] {
         const i = Number(a.index);
         if (i < 1 || i > st.spaces.length) invalid(`index ${String(i)}: there are ${String(st.spaces.length)} spaces`);
         order.splice(i - 1, 0, id);
-        const c = apply(world, ctx, { op: "reorder_spaces", order }, false);
+        const c = apply(world, { op: "reorder_spaces", order }, false);
         return layoutResult(ctx, c, `space ${id} is now ${String(i)} of ${String(order.length)}`);
       },
     }),
@@ -646,7 +646,7 @@ function paneCommands(world: World): CommandEntry[] {
     verb("pane.focus", {
       run: (ctx, a) => {
         onlyFocus(ctx, a, "pane.focus");
-        const c = apply(world, ctx, { op: "focus_pane", pane: a.pane ?? "" }, false);
+        const c = apply(world, { op: "focus_pane", pane: a.pane ?? "" }, false);
         return layoutResult(ctx, c, `focused pane ${a.pane ?? ""}`);
       },
     }),
@@ -666,7 +666,7 @@ function paneCommands(world: World): CommandEntry[] {
         } else {
           op = { op: "move_pane", pane, space: a.space };
         }
-        const c = apply(world, ctx, op, !wantsFocus(ctx, a));
+        const c = apply(world, op, !wantsFocus(ctx, a));
         return layoutResult(ctx, c, `moved pane ${pane} (now pane ${c.result.pane ?? ""} in space ${c.result.space ?? ""})`);
       },
     }),
@@ -678,7 +678,7 @@ function paneCommands(world: World): CommandEntry[] {
         else if (!(pane.tabs ?? []).some((t) => t.id === tab)) invalid(`tab ${tab} is not in pane ${pane.id}`);
         if ((pane.tabs ?? []).length < 2) precondition(`pane ${pane.id} has one tab: nothing to split off`);
         const f = frac(a);
-        const c = apply(world, ctx, { op: "move_tab", tab, pane: pane.id, edge: a.edge ?? "right", ...(f ? { frac: f } : {}) }, !wantsFocus(ctx, a));
+        const c = apply(world, { op: "move_tab", tab, pane: pane.id, edge: a.edge ?? "right", ...(f ? { frac: f } : {}) }, !wantsFocus(ctx, a));
         return layoutResult(ctx, c, `split tab ${tab} off pane ${pane.id} into pane ${c.result.pane ?? ""}`);
       },
     }),
@@ -686,7 +686,7 @@ function paneCommands(world: World): CommandEntry[] {
       run: (ctx, a) => {
         const { pane } = paneArg(L.state(), ctx, a, "pane");
         const user = callerIsUser(ctx);
-        const c = apply(world, ctx, { op: "close_pane", pane: pane.id, record: user, ...(a.next ? { next: a.next } : {}) }, !user);
+        const c = apply(world, { op: "close_pane", pane: pane.id, record: user, ...(a.next ? { next: a.next } : {}) }, !user);
         return layoutResult(ctx, c, `closed pane ${pane.id} (${plural(c.result.closed?.length ?? 0, "tab")})${nextMessage(c.result)}`);
       },
     }),
@@ -698,7 +698,7 @@ function paneCommands(world: World): CommandEntry[] {
           if (n === null) invalid(`--sizes ${goQuote(a.sizes ?? "")}: comma-separated numbers`);
           return n;
         });
-        const c = apply(world, ctx, { op: "set_sizes", split: a.split ?? "", sizes }, !callerIsUser(ctx));
+        const c = apply(world, { op: "set_sizes", split: a.split ?? "", sizes }, !callerIsUser(ctx));
         return layoutResult(ctx, c, `resized split ${a.split ?? ""}`);
       },
     }),
@@ -708,7 +708,7 @@ function paneCommands(world: World): CommandEntry[] {
           onlyFocus(ctx, a, `pane.focus.${name}`);
           const { pane, to } = neighbour(ctx, a, side);
           if (!to) return cliOnly(ctx, `no pane ${words} pane ${pane.id}`);
-          const c = apply(world, ctx, { op: "focus_pane", pane: to }, false);
+          const c = apply(world, { op: "focus_pane", pane: to }, false);
           return layoutResult(ctx, c, `focused pane ${to}`);
         },
       }),
@@ -716,7 +716,7 @@ function paneCommands(world: World): CommandEntry[] {
         run: (ctx, a) => {
           const { pane, to } = neighbour(ctx, a, side);
           if (!to) return cliOnly(ctx, `no pane ${words} pane ${pane.id}`);
-          const c = apply(world, ctx, { op: "swap_pane", pane: pane.id, target: to }, !callerIsUser(ctx));
+          const c = apply(world, { op: "swap_pane", pane: pane.id, target: to }, !callerIsUser(ctx));
           return layoutResult(ctx, c, `swapped pane ${pane.id} with ${to}`);
         },
       }),
@@ -726,7 +726,7 @@ function paneCommands(world: World): CommandEntry[] {
         const { sp, pane } = paneArg(L.state(), ctx, a, "pane");
         const collapse = a.on !== undefined ? a.on === "true" : !pane.collapsed;
         if (collapse && !pane.collapsed && lastOpen(sp, pane.id)) precondition(`pane ${pane.id} is the last open pane of its space: it cannot be collapsed`);
-        const c = apply(world, ctx, { op: "set_collapsed", pane: pane.id, collapsed: collapse }, !callerIsUser(ctx));
+        const c = apply(world, { op: "set_collapsed", pane: pane.id, collapsed: collapse }, !callerIsUser(ctx));
         return layoutResult(ctx, c, `${collapse ? "collapsed" : "opened"} pane ${pane.id}`);
       },
     }),
@@ -802,7 +802,7 @@ function tabCommands(world: World): CommandEntry[] {
   const renameTab = (ctx: Ctx, a: Args, name: string, auto: boolean): Promise<InvokeOut> => {
     const { tab } = tabArg(L.state(), ctx, a, "tab");
     if (tab.kind === "thread") return renameThread(world, tab.thread ?? "", name, auto);
-    const c = apply(world, ctx, { op: "rename_tab", tab: tab.id, name }, !callerIsUser(ctx));
+    const c = apply(world, { op: "rename_tab", tab: tab.id, name }, !callerIsUser(ctx));
     return layoutResult(ctx, c, name ? `renamed tab ${tab.id} to ${goQuote(name)}` : `tab ${tab.id} goes by its automatic name`);
   };
   const step = (name: string, by: number) =>
@@ -813,14 +813,14 @@ function tabCommands(world: World): CommandEntry[] {
         const n = tabs.length;
         const i = tabs.findIndex((t) => t.id === pane.active);
         const next = tabs[(((i + by) % n) + n) % n]?.id ?? "";
-        const c = apply(world, ctx, { op: "focus_tab", tab: next }, !wantsFocus(ctx, a));
+        const c = apply(world, { op: "focus_tab", tab: next }, !wantsFocus(ctx, a));
         return layoutResult(ctx, c, `focused tab ${next}`);
       },
     });
   return [
     verb("tab.focus", {
       run: (ctx, a) => {
-        const c = apply(world, ctx, { op: "focus_tab", tab: a.tab ?? "" }, !wantsFocus(ctx, a));
+        const c = apply(world, { op: "focus_tab", tab: a.tab ?? "" }, !wantsFocus(ctx, a));
         return layoutResult(ctx, c, `focused tab ${a.tab ?? ""}`);
       },
     }),
@@ -843,7 +843,7 @@ function tabCommands(world: World): CommandEntry[] {
           invalid(one);
         }
         if (a.edge && !a.split) invalid("--edge goes with --split; an edge of the whole area is --outer");
-        const c = apply(world, ctx, op, !wantsFocus(ctx, a));
+        const c = apply(world, op, !wantsFocus(ctx, a));
         return layoutResult(ctx, c, `moved tab ${a.tab ?? ""} to pane ${c.result.pane ?? ""} in space ${c.result.space ?? ""}`);
       },
     }),
@@ -852,7 +852,7 @@ function tabCommands(world: World): CommandEntry[] {
         const { tab } = tabArg(L.state(), ctx, a, "tab");
         const user = callerIsUser(ctx);
         const op: Op = tab.kind === "thread" ? { op: "close_thread", thread: tab.thread ?? "", record: user, ...(a.next ? { next: a.next } : {}) } : { op: "close_tab", tab: tab.id, record: user };
-        const c = apply(world, ctx, op, !user);
+        const c = apply(world, op, !user);
         let msg = `closed tab ${tab.id}`;
         const kept = c.result.kept?.length ?? 0;
         if (kept > 0) msg += `; ${plural(kept, "linked tab")} of its thread remembered`;
@@ -862,7 +862,7 @@ function tabCommands(world: World): CommandEntry[] {
     verb("tab.reopen", {
       run: (ctx, a) => {
         const sp = spaceArg(L.state(), ctx, a, "space");
-        const c = apply(world, ctx, { op: "reopen_closed", space: sp.id, gone: goneTabs(world, sp) }, !wantsFocus(ctx, a));
+        const c = apply(world, { op: "reopen_closed", space: sp.id, gone: goneTabs(world, sp) }, !wantsFocus(ctx, a));
         const r = c.result;
         if (!r.tab) return cliOnly(ctx, `nothing to reopen in space ${sp.id} ${goQuote(sp.name)}`);
         if (r.existing) return layoutResult(ctx, c, `tab ${r.tab} is open again already: focused it in pane ${r.pane ?? ""}`);
@@ -890,7 +890,7 @@ function tabCommands(world: World): CommandEntry[] {
       run: (ctx, a) => {
         const { pane, tab } = tabArg(L.state(), ctx, a, "tab");
         const user = callerIsUser(ctx);
-        const c = apply(world, ctx, { op: "close_other_tabs", tab: tab.id, record: user }, !user);
+        const c = apply(world, { op: "close_other_tabs", tab: tab.id, record: user }, !user);
         const n = c.result.closed?.length ?? 0;
         if (n === 0) return layoutResult(ctx, c, `pane ${pane.id} has no other tabs`);
         let msg = `closed ${plural(n, "other tab")} in pane ${pane.id}`;
@@ -902,7 +902,7 @@ function tabCommands(world: World): CommandEntry[] {
     verb("tab.keep", {
       run: (ctx, a) => {
         const { tab } = tabArg(L.state(), ctx, a, "tab");
-        const c = apply(world, ctx, { op: "keep_tab", tab: tab.id }, !callerIsUser(ctx));
+        const c = apply(world, { op: "keep_tab", tab: tab.id }, !callerIsUser(ctx));
         return layoutResult(ctx, c, tab.preview ? `kept tab ${tab.id}` : `tab ${tab.id} is no preview: nothing to keep`);
       },
     }),
@@ -918,7 +918,7 @@ function tabCommands(world: World): CommandEntry[] {
         const { tab } = tabArg(L.state(), ctx, a, "tab");
         // Toggle: off now means on next.
         const on = a.on !== undefined ? a.on === "true" : Boolean(tab.stays);
-        const c = apply(world, ctx, { op: "set_closes_with_thread", tab: tab.id, on }, !callerIsUser(ctx));
+        const c = apply(world, { op: "set_closes_with_thread", tab: tab.id, on }, !callerIsUser(ctx));
         return layoutResult(ctx, c, on ? `tab ${tab.id} now closes with its thread` : `tab ${tab.id} now stays open when its thread closes`);
       },
     }),
@@ -942,7 +942,6 @@ interface PanelResult {
   thread_not_open?: boolean;
   behind?: boolean;
   other_space?: boolean;
-  joins_set?: boolean;
   tab_focused?: boolean;
 }
 
@@ -972,8 +971,6 @@ function panelMessage(r: PanelResult): string {
     msg = `tab ${r.tab ?? ""} (of no thread) is already open in pane ${r.pane ?? ""} (nothing new opened)`;
   } else if (r.existing) {
     msg = `thread ${r.tab_thread ?? ""}'s tab ${r.tab ?? ""} is already open in pane ${r.pane ?? ""} (nothing new opened)`;
-  } else if (r.joins_set) {
-    msg = `thread ${r.thread}'s tab is not open, and no app window has loaded the layout yet: tab ${r.tab ?? ""} joins the thread's set of tabs when one does, and shows beside the thread when the thread is opened`;
   } else if (r.thread_not_open) {
     const where = r.rule === "kind" || r.rule === "kind-any" ? "with the open tabs of its kind" : "the focused pane of its space";
     msg = `thread ${r.thread}'s tab is not open, so tab ${r.tab ?? ""} opened in pane ${r.pane ?? ""}, ${where}`;
@@ -996,7 +993,7 @@ function itemTab(kind: string, thread: string, params: Record<string, string>): 
 /** tabs.open: an open_surface op, the user's when FromUser. */
 function openTab(world: World, ctx: Ctx, tab: Tab, pane: string, focus: boolean): Commit {
   try {
-    return world.layout.apply({ op: "open_surface", tab, ...(pane ? { pane } : {}), focus, user: callerIsUser(ctx), by: askingThread(ctx) }, "", focus ? {} : { keep_focus: true }, fromWindow(ctx));
+    return world.layout.apply({ op: "open_surface", tab, ...(pane ? { pane } : {}), focus, user: callerIsUser(ctx), by: askingThread(ctx) }, "", focus ? {} : { keep_focus: true });
   } catch (err) {
     const e = layoutRpcError(err);
     if (e instanceof ConnectError) throw new ConnectError(`could not open its tab: ${e.rawMessage}`, e.code);
@@ -1022,8 +1019,6 @@ function where(world: World, r: PanelResult, thread: string): void {
   r.thread_not_open = true;
   if (hit.pane.active !== hit.tab.id) r.behind = true;
   if (hit.sp.id !== st.current_space) r.other_space = true;
-  const holdsThread = panes(hit.sp.root).some((p) => (p.tabs ?? []).some((t) => t.kind === "thread"));
-  if (!world.layout.legacyImported && hit.tab.thread && (st.threads?.[hit.tab.thread]?.space ?? st.default_space) === hit.sp.id && !holdsThread) r.joins_set = true;
 }
 
 function placed(c: Commit, focus: boolean, r: PanelResult): void {
@@ -1040,7 +1035,7 @@ function placed(c: Commit, focus: boolean, r: PanelResult): void {
 function panelJson(r: PanelResult): string {
   const names: [keyof PanelResult, string][] = [
     ["windows", "windows"], ["thread", "threadId"], ["tab", "tabId"], ["pane", "paneId"], ["space", "spaceId"], ["existing", "existing"], ["tab_thread", "tabThreadId"],
-    ["thread_not_open", "threadNotOpen"], ["behind", "behind"], ["other_space", "otherSpace"], ["joins_set", "joinsSet"], ["tab_focused", "tabFocused"],
+    ["thread_not_open", "threadNotOpen"], ["behind", "behind"], ["other_space", "otherSpace"], ["tab_focused", "tabFocused"],
   ];
   return JSON.stringify(Object.fromEntries(names.filter(([k]) => r[k] !== undefined && (k === "windows" || r[k] !== "")).map(([k, name]) => [name, r[k]])));
 }
@@ -1718,7 +1713,7 @@ function viewCommands(world: World): CommandEntry[] {
         const thread = tab.thread ?? "";
         if (!thread) precondition(`tab ${tab.id} belongs to no thread`);
         if (tab.kind === "diff") {
-          const c = apply(world, ctx, { op: "open_thread", thread, focus: true }, false);
+          const c = apply(world, { op: "open_thread", thread, focus: true }, false);
           return layoutResult(ctx, c, `back to thread ${thread} (tab ${c.result.tab ?? ""})`);
         }
         const t = world.thread(thread);
@@ -1729,7 +1724,7 @@ function viewCommands(world: World): CommandEntry[] {
         const sp = findSpace(st, st.threads?.[thread]?.space ?? st.default_space);
         const open = sp ? panes(sp.root).flatMap((p) => p.tabs ?? []).find((x) => x.key === key)?.id ?? "" : "";
         const op: Op = open ? { op: "focus_tab", tab: open } : { op: "open_surface", tab: want, focus: true, user: callerIsUser(ctx) };
-        const c = apply(world, ctx, op, false);
+        const c = apply(world, op, false);
         return layoutResult(ctx, c, `thread ${thread}'s diff is tab ${open || c.result.tab || ""}`);
       },
     }),
