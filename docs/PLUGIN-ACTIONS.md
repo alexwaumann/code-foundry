@@ -271,10 +271,10 @@ What agents make, and what people add to the app.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `artifact.attach` | **path** (several for images), title, description, icon, again, thread | Add a card for a page, a document or images to a thread, and link it. | `view.inline` |
+| `artifact.attach` | **path** (several for images), artifact, title, description, icon, again, thread | Add a card for a page, a document or images to a thread, and link it. With `artifact`, these files take the place of the ones it had. | `view.inline` |
 | `artifact.list` ᴿ | artifact, thread, project, saved, *list* | What agents have made. With `artifact`, that one with its versions. | **new** |
 | `artifact.open` | **artifact**, version, *place* | Open an artifact, or an earlier version of it. | **new** |
-| `artifact.save` | **artifact** or path, off | Put an artifact in the library, or take it out. It then keeps its last 10 versions. | **new** |
+| `artifact.save` | **artifact** or path, saved | Put an artifact in the library, or take it out. It then keeps its last 10 versions. | **new** |
 | `artifact.edit` | **artifact**, title, description, icon, version | Change what an artifact says of itself, or which version is current. | **new** |
 
 ### page
@@ -341,7 +341,7 @@ Where things are and what is focused.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `pane.focus` | pane or direction | Give a pane the focus (its active tab takes the keyboard). | `pane.focus.left`, `pane.focus.right`, `pane.focus.up`, `pane.focus.down` |
-| `pane.move` | pane, direction or space or *place* | Move a pane. With `direction`, trade places with that neighbour. | `pane.move.left`, `pane.move.right`, `pane.move.up`, `pane.move.down` |
+| `pane.move` | pane, direction or space or into or *place* | Move a pane. With `direction`, trade places with that neighbour. `into` is the pane that gets its tabs. | `pane.move.left`, `pane.move.right`, `pane.move.up`, `pane.move.down` |
 | `pane.resize` | **pane**, **size** | Set the shares of a split's children (layout get prints split ids and their sizes), e.g. |  |
 | `pane.collapse` | pane, on | Collapse a pane to a rail, giving its room to the panes beside it, or open it again (default: the focused pane, toggled). |  |
 | `pane.fullscreen` | pane, on | Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. |  |
@@ -361,7 +361,7 @@ Where things are and what is focused.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `layout.get` ᴿ | space, thread | Spaces, panes, tabs and what is focused. | `space.list`, `tab.list` |
+| `layout.get` ᴿ | space, thread | Spaces, their panes with the tabs in them, and what is focused. | `space.list`, `tab.list` |
 
 ### dialog
 
@@ -379,7 +379,7 @@ Where things are and what is focused.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `help.open` | page, *place* | Open the shortcuts and help. | `view.help` |
+| `help.open` | page | Open the shortcuts and help, which lie over the window and so take no place. | `view.help` |
 
 ### url
 
