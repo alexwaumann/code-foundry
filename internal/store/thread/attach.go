@@ -22,6 +22,8 @@ type Artifacts interface {
 	ThreadProjects(threadID string)
 	// ThreadRemoved: the thread is gone, and has no process any more.
 	ThreadRemoved(threadID string)
+	// TurnEnded: Claude ended a turn of the thread. It may read files for a while.
+	TurnEnded(threadID string)
 }
 
 var _ Artifacts = (*artifact.Store)(nil)
@@ -134,6 +136,20 @@ func (m *Manager) fileWritten(id, path string, replayed bool) {
 	if a := m.artifactStore(); a != nil && !replayed {
 		a.Edited(id, path)
 	}
+}
+
+// turnEnded tells the artifact store that a turn of thread id ended, off the runner's goroutine:
+// it copies the files that the turn changed.
+func (m *Manager) turnEnded(id string) {
+	a := m.artifactStore()
+	if a == nil {
+		return
+	}
+	m.wg.Add(1) // Shutdown waits for it, so the database is open while it writes
+	go func() {
+		defer m.wg.Done()
+		a.TurnEnded(id)
+	}()
 }
 
 // projectsChanged tells the artifact store that thread id got or lost a project.

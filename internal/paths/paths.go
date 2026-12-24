@@ -178,6 +178,11 @@ func (p Paths) Search() string { return filepath.Join(p.home, "search") }
 // floor.go), unlike the rest of the config home.
 func (p Paths) Pages() string { return filepath.Join(p.home, "pages") }
 
+// ArtifactVersions holds the versions of artifacts: <id>/<number>/<position>/<name>, read-only
+// (internal/store/artifact versions.go). Not under Pages, where every thread may write: no thread
+// is given this folder, and the preview route does not serve it.
+func (p Paths) ArtifactVersions() string { return filepath.Join(p.home, "artifact-versions") }
+
 // PageStorage holds one directory per thread, named by its id, with what that thread's
 // pages kept through cf.storage before v0.26.0, which keeps it per page file. Nothing reads
 // it. A directory in it is removed with its thread, since it may hold an API token.

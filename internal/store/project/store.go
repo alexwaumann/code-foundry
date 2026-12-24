@@ -222,6 +222,9 @@ type Git struct {
 	// renameMu serializes Rename's check of the other projects' names and its write.
 	renameMu sync.Mutex
 
+	// removing, when set, is told of a worktree right before it is removed (SetRemoving).
+	removing atomic.Pointer[func(path string)]
+
 	fs               *fsWatcher
 	sched            *scheduler
 	deb              *debouncer    // git's directories, rescans, a known directory going away
@@ -1261,6 +1264,11 @@ func (g *Git) refExists(ctx context.Context, dir, ref string) bool {
 	return err == nil
 }
 
+// SetRemoving has f told of every worktree right before RemoveWorktree removes it, whoever asks:
+// the artifact store keeps what a saved artifact in it holds. f may take its time; it must not
+// call the store back.
+func (g *Git) SetRemoving(f func(path string)) { g.removing.Store(&f) }
+
 // RemoveWorktree implements GitChanges.
 func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) error {
 	st := g.project(opts.ProjectID)
@@ -1278,6 +1286,9 @@ func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) er
 	}
 	if wt.IsMain {
 		return fmt.Errorf("%w: cannot remove the main worktree", ErrInvalidArgument)
+	}
+	if f := g.removing.Load(); f != nil {
+		(*f)(path)
 	}
 	ctx, cancel := context.WithTimeout(ctx, worktreeTimeout)
 	defer cancel()
