@@ -9,7 +9,8 @@ vi.mock("@/pagelib/code/turns", async (original) => {
   const real = await original<typeof import("@/pagelib/code/turns")>();
   return {
     ...real,
-    atOnce: (...args: Parameters<typeof real.atOnce>) => (slow ? null : real.atOnce(...args)),
+    // Without the app's limit in real time, which a pause of the machine can use up: `slow` says which way it goes.
+    atOnce: <T>(steps: Generator<undefined, T>) => (slow ? null : real.atOnce(steps, Infinity)),
     inTurns: (steps: Generator<undefined, unknown>, wanted: () => boolean) =>
       new Promise((done) => {
         finish = () => {
