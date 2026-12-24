@@ -66,11 +66,6 @@ func OpenWith(ctx context.Context, path string, migrations fs.FS) (*sql.DB, erro
 		_ = db.Close()
 		return nil, fmt.Errorf("db: open %s: %w", path, err)
 	}
-	// Its log and shared memory are there now: one that an older version left keeps its mode.
-	if err := private(path); err != nil {
-		_ = db.Close()
-		return nil, err
-	}
 	if err := Migrate(ctx, db, migrations); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -82,13 +77,20 @@ func OpenWith(ctx context.Context, path string, migrations fs.FS) (*sql.DB, erro
 var sidecars = []string{"", "-wal", "-shm", "-journal"}
 
 // private makes the database at path, and what SQLite keeps beside it, readable by the user
-// alone: it holds every thread's words and the app's state. SQLite gives a new log the mode of
-// its database, so a database made here first, empty, at 0600 (an empty file is a new
-// database to SQLite) has private files from the start; one that an older version made at
-// 0644 is changed.
+// alone: it holds every thread's words and the app's state. SQLite gives a new log and shared
+// memory the mode of their database, so a database made here first, empty, at 0600 (an empty
+// file is a new database to SQLite) has private files from the start, and one that an older
+// version made at 0644 is changed with what is beside it. It runs before SQLite opens the
+// file, and opens no file that is there: closing any descriptor of a file drops every lock
+// that this process holds on it, SQLite's too, and SQLite's shared lock is what keeps another
+// process from taking itself for the last one and removing the log under the daemon.
 func private(path string) error {
-	if f, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE, 0o600); err == nil {
-		_ = f.Close()
+	f, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	switch {
+	case err == nil:
+		_ = f.Close() // a file that nothing had open, SQLite included
+	case !errors.Is(err, fs.ErrExist):
+		return fmt.Errorf("db: create %s: %w", path, err)
 	}
 	for _, s := range sidecars {
 		if err := os.Chmod(path+s, 0o600); err != nil && !errors.Is(err, fs.ErrNotExist) {
