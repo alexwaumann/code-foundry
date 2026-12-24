@@ -33,7 +33,7 @@ interface AddProjectState {
   stay: boolean;
 }
 
-/** The New tab's call in flight: project.create, project.github.publish, or none. */
+/** The New tab's call in flight: project.new, project.publish, or none. */
 export type NewProjectBusy = "create" | "publish" | null;
 
 export const useAddProjectStore = create<AddProjectState>()(() => ({ open: false, tab: "local", seq: 0, created: null, busy: null, stay: false }));
@@ -44,8 +44,8 @@ export interface OpenAddProjectOptions {
 }
 
 /**
- * Opens the Add Project dialog (project.add's presenter; project.clone opens it on GitHub,
- * project.create on New), on Local folder unless the caller says. Deferred, so that a
+ * Opens the Add Project dialog (project.add's presenter; project.new opens it on New), on
+ * Local folder unless the caller says. Deferred, so that a
  * palette closing after its presenter ran does not take focus back from the dialog.
  */
 export function openAddProject(tab: AddProjectTab = "local", { stay = false }: OpenAddProjectOptions = {}): void {
@@ -179,20 +179,20 @@ export async function folderOfRepos(path: string): Promise<FolderInfoView | null
   }
 }
 
-/** A workspace project.add-workspace made. */
+/** A workspace that workspace.new --root made. */
 export interface AddedWorkspaceView {
   id: string;
   name: string;
 }
 
 /**
- * Adds a folder of repositories as a workspace (project.add-workspace): each repository
+ * Adds a folder of repositories as a workspace (workspace.new --root): each repository
  * inside becomes a project, and a rooted workspace named after the folder holds them.
  * Errors reject with the daemon's message; nothing is toasted (the dialog shows them).
  */
 export async function addFolderAsWorkspace(path: string): Promise<AddedWorkspaceView> {
   try {
-    const res = await invokeConfirmed("project.add-workspace", { folder: trimSlash(path) });
+    const res = await invokeConfirmed("workspace.new", { root: trimSlash(path) });
     if (!res) throw new Error("cancelled");
     const w = JSON.parse(res.resultJson || "{}") as { id?: string; name?: string };
     if (!w.id) throw new Error(res.message || "the daemon did not say which workspace it made");

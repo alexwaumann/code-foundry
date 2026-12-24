@@ -58,7 +58,8 @@ func TestGitOpsAvailability(t *testing.T) {
 		want bool
 	}{
 		{"git.fetch", command.Context{}, false},
-		{"git.fetch", command.Context{ActiveProjectID: "r"}, false},
+		// A project alone is read again ("Refresh Project Status"), as in a worktree without a remote.
+		{"git.fetch", command.Context{ActiveProjectID: "r"}, true},
 		{"git.fetch", wt, true},
 		{"git.pull", wt, true},
 		{"git.push", wt, true},
@@ -69,7 +70,8 @@ func TestGitOpsAvailability(t *testing.T) {
 		{"pr.create", gh, true},
 		{"url.open", command.Context{}, true},
 		// A local-only repository: nothing that talks to a remote.
-		{"git.fetch", local, false},
+		{"git.fetch", local, true}, // its project is read again
+		{"git.fetch", command.Context{ActiveWorktreePath: "/local"}, false},
 		{"git.pull", local, false},
 		{"git.push", local, false},
 		{"pr.create", local, false},
@@ -77,7 +79,7 @@ func TestGitOpsAvailability(t *testing.T) {
 		{"worktree.reveal", local, true},
 		{"url.open", local, true},
 		// A project without git: only the folder actions.
-		{"git.fetch", plain, false},
+		{"git.fetch", plain, true}, // its project is read again
 		{"git.pull", plain, false},
 		{"pr.create", plain, false},
 		{"worktree.open.editor", plain, true},
@@ -196,7 +198,8 @@ func TestGitOpsCommands(t *testing.T) {
 		{name: "fetch from context", cmd: "git.fetch", ctx: wt, wantReq: commandtest.GitFetch{WorktreePath: "/wt"}},
 		{name: "fetch with explicit worktree needs no context", cmd: "git.fetch", args: map[string]string{"worktree": "~/src/x"},
 			wantReq: commandtest.GitFetch{WorktreePath: "/Users/me/src/x"}},
-		{name: "fetch without worktree", cmd: "git.fetch", wantErr: command.ErrInvalidArgs},
+		// Neither a worktree nor a project: nothing to fetch here (the CLI gives its directory).
+		{name: "fetch without worktree", cmd: "git.fetch", wantErr: command.ErrUnavailable},
 		{name: "pull ff-only", cmd: "git.pull", ctx: wt, wantReq: commandtest.GitPull{WorktreePath: "/wt"}},
 		{name: "pull rebase", cmd: "git.pull", ctx: wt, args: map[string]string{"rebase": "true"}, wantReq: commandtest.GitPull{WorktreePath: "/wt", Rebase: true}},
 		{name: "push", cmd: "git.push", ctx: wt, wantReq: commandtest.GitPush{WorktreePath: "/wt"}},
@@ -348,5 +351,65 @@ func TestEditorList(t *testing.T) {
 	}
 	if want := []string{`{"refresh":true}`, `{}`}; !slices.Equal(asked, want) {
 		t.Errorf("read with %v, want %v", asked, want)
+	}
+}
+
+// git.fetch --project fetches in the project's main checkout when it has a remote, then has its
+// status read again, as the GUI's Refresh does; a fetch that failed still has
+// it read again, and is the command's failure.
+func TestGitFetchProject(t *testing.T) {
+	projects := []*v1.Project{
+		{Id: "r", Name: "app", Path: "/src/app", Git: true, Remotes: []string{"origin"}},
+		{Id: "l", Name: "local", Path: "/src/local", Git: true},
+		{Id: "p", Name: "plain", Path: "/src/plain"},
+	}
+	tests := []struct {
+		name        string
+		ctx         command.Context
+		args        map[string]string
+		fetchErr    error
+		wantGit     []any
+		wantRefresh string
+		wantMsg     string
+		wantErr     bool
+	}{
+		{name: "a remote", args: map[string]string{"project": "r"}, wantRefresh: "r", wantGit: []any{commandtest.GitFetch{WorktreePath: "/src/app"}},
+			wantMsg: "ok; read the status of app again"},
+		{name: "no remote", args: map[string]string{"project": "l"}, wantRefresh: "l", wantMsg: "read the status of local again"},
+		{name: "no git", args: map[string]string{"project": "p"}, wantRefresh: "p", wantMsg: "read the status of plain again"},
+		{name: "the row: the active project", ctx: command.Context{ActiveProjectID: "r"}, args: map[string]string{"project": "active"}, wantRefresh: "r",
+			wantGit: []any{commandtest.GitFetch{WorktreePath: "/src/app"}}, wantMsg: "ok; read the status of app again"},
+		{name: "a worktree without a remote: its project", ctx: command.Context{ActiveProjectID: "l", ActiveWorktreePath: "/src/local"},
+			wantRefresh: "l", wantMsg: "read the status of local again"},
+		{name: "a fetch that fails", args: map[string]string{"project": "r"}, fetchErr: errors.New("no network"), wantRefresh: "r",
+			wantGit: []any{commandtest.GitFetch{WorktreePath: "/src/app"}}, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reg := newRegistry()
+			p := &commandtest.Project{Projects: projects}
+			g := &commandtest.GitOps{Err: tt.fetchErr}
+			if err := command.RegisterProject(reg, p, nil); err != nil {
+				t.Fatal(err)
+			}
+			err := command.RegisterGitOps(reg, command.GitOpsDeps{Backend: g, Projects: p,
+				LocalOnly: func(c command.Context) bool { return c.ActiveWorktreePath == "/src/local" }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			res, err := reg.Invoke(context.Background(), tt.ctx, "git.fetch", tt.args)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("err = %v, want an error %v", err, tt.wantErr)
+			}
+			if !tt.wantErr && res.Message != tt.wantMsg {
+				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
+			}
+			if got := g.Requests(); !slices.EqualFunc(got, tt.wantGit, commandtest.Equal) {
+				t.Errorf("git = %v, want %v", got, tt.wantGit)
+			}
+			if got := p.Requests(); !slices.ContainsFunc(got, func(r any) bool { return commandtest.Equal(r, commandtest.RefreshProject{ID: tt.wantRefresh}) }) {
+				t.Errorf("project requests = %v, want a refresh of %s", got, tt.wantRefresh)
+			}
+		})
 	}
 }

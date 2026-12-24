@@ -21,7 +21,7 @@ var (
 
 // FileMatchArgs are file.match's.
 type FileMatchArgs struct {
-	Checkouts []string `json:"checkouts" doc:"The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first."`
+	Checkouts []string `json:"checkouts" doc:"The paths of the checkouts to look in, as worktree.list gives them, of any projects: 1 to 16. Between equal matches the earlier one is first."`
 	Query     string   `json:"query,omitempty" doc:"Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name."`
 	FilesOnly bool     `json:"filesOnly,omitempty" doc:"No folders."`
 	Limit     int      `json:"limit,omitempty" min:"1" doc:"At most this many, up to 200. 50 if left out."`

@@ -118,16 +118,16 @@ function expectVisibilities(offered: string[], selected: string) {
   expect(screen.getByTestId(`publish-visibility-${selected}`).getAttribute("aria-checked")).toBe("true");
 }
 
-/** The daemon's project.create, project.github.publish, project.delete and project.add-workspace (mock/create.ts, mock/world.ts). */
+/** The daemon's project.new, project.publish, project.delete and workspace.new (mock/create.ts, mock/world.ts). */
 function fakeProjectCommands() {
-  daemon.handlers.set("project.create", (inv) => {
+  daemon.handlers.set("project.new", (inv) => {
     const name = inv.args.name ?? "";
     const id = `repo-${name}`;
     if (useProjectsStore.getState().byId[id]) throw new ConnectError(`${PROJECTS}/${name} already exists`, Code.AlreadyExists);
     fakeDaemon.onAdded({ id, path: `${PROJECTS}/${name}`, name, defaultBranch: "main", githubSlug: "", remotes: [], git: true, worktrees: [] });
     return { message: "", resultJson: JSON.stringify({ id, name, path: `${PROJECTS}/${name}` }) };
   });
-  daemon.handlers.set("project.github.publish", (inv) => {
+  daemon.handlers.set("project.publish", (inv) => {
     if ((inv.args.name ?? "").toLowerCase() === "taken") throw new ConnectError(GH_NAME_TAKEN, Code.Unknown);
     updateProject(inv.args.project ?? "", (p) => ({ ...p, remotes: ["origin"], githubSlug: `${inv.args.owner ?? ""}/${inv.args.name ?? ""}` }));
     return { message: `Published to ${inv.args.owner ?? ""}/${inv.args.name ?? ""}`, resultJson: "" };
@@ -136,8 +136,8 @@ function fakeProjectCommands() {
     removeProject(inv.args.project ?? "");
     return { message: "", resultJson: "" };
   });
-  daemon.handlers.set("project.add-workspace", (inv) => {
-    if (inv.args.folder === "~/mixed") throw new ConnectError("could not add 1 of 2 repositories in /Users/dev/mixed (broken: permission denied)", Code.FailedPrecondition);
+  daemon.handlers.set("workspace.new", (inv) => {
+    if (inv.args.root === "~/mixed") throw new ConnectError("could not add 1 of 2 repositories in /Users/dev/mixed (broken: permission denied)", Code.FailedPrecondition);
     // The repositories inside become projects; a name taken gets " 2" (the daemon's rules).
     for (const n of ["api", "docs-site", "web"]) fakeDaemon.onAdded({ id: `repo-${n}`, path: `/Users/dev/product/${n}`, name: n, defaultBranch: "main", githubSlug: "", remotes: [], git: true, worktrees: [] });
     const taken = Object.values(useWorkspacesStore.getState().byId).some((w) => w.name === "product");
@@ -372,7 +372,7 @@ describe("the Local folder tab: a folder of repos", () => {
     fireEvent.click(asWorkspace);
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    expect(invocationsOf("project.add-workspace").map((i) => i.args)).toEqual([{ folder: "~/product" }]);
+    expect(invocationsOf("workspace.new").map((i) => i.args)).toEqual([{ root: "~/product" }]);
     await waitFor(() => {
       expect(page().getAttribute("data-page")).toBe("workspace");
     });
@@ -397,7 +397,7 @@ describe("the Local folder tab: a folder of repos", () => {
     fireEvent.click(screen.getByTestId("add-project-as-workspace"));
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    expect(invocationsOf("project.add-workspace").map((i) => i.args)).toEqual([{ folder: "~/product" }, { folder: "~/product" }]);
+    expect(invocationsOf("workspace.new").map((i) => i.args)).toEqual([{ root: "~/product" }, { root: "~/product" }]);
     await waitFor(() => {
       expect(screen.getByTestId("page-name").textContent).toBe("product 2");
     });
@@ -409,7 +409,7 @@ describe("the Local folder tab: a folder of repos", () => {
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(register()).toEqual(["register ~/product"]);
-    expect(invocationsOf("project.add-workspace")).toEqual([]);
+    expect(invocationsOf("workspace.new")).toEqual([]);
     await expectRevealed("product");
   });
 
@@ -432,7 +432,7 @@ describe("the Local folder tab: a folder of repos", () => {
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     expect(register()).toEqual(["register ~/product/notes", "register ~/src/new-app"]);
-    expect(invocationsOf("project.add-workspace")).toEqual([]);
+    expect(invocationsOf("workspace.new")).toEqual([]);
   });
 
   it("a repository that cannot be added shows the daemon's error in place", async () => {
@@ -463,7 +463,7 @@ describe("the Local folder tab: a folder of repos", () => {
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "Escape" });
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    expect(invocationsOf("project.add-workspace")).toEqual([]);
+    expect(invocationsOf("workspace.new")).toEqual([]);
   });
 });
 
@@ -612,7 +612,7 @@ describe("the New tab", () => {
     fireEvent.submit(name().form as HTMLFormElement);
     await settle();
     expect(screen.getByTestId("add-project-new-error")).toBeTruthy();
-    expect(invocationsOf("project.create")).toEqual([]);
+    expect(invocationsOf("project.new")).toEqual([]);
 
     fireEvent.change(name(), { target: { value: "my-app" } });
     expect(screen.queryByTestId("add-project-new-error")).toBeNull();
@@ -622,8 +622,8 @@ describe("the New tab", () => {
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     await expectRevealed("my-app");
-    expect(lastInvocation("project.create")?.args).toEqual({ name: "my-app" });
-    expect(lastInvocation("project.github.publish")).toBeUndefined();
+    expect(lastInvocation("project.new")?.args).toEqual({ name: "my-app" });
+    expect(lastInvocation("project.publish")).toBeUndefined();
 
     act(() => {
       openAddProject("new");
@@ -653,8 +653,8 @@ describe("the New tab", () => {
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
     await expectRevealed("octo-app");
-    expect(lastInvocation("project.github.publish")?.args).toEqual({ project: "repo-octo-app", owner: "octo-org", name: "octo-app", visibility: "public" });
-    expect(daemon.invocations.map((i) => i.name).filter((n) => n.startsWith("project."))).toEqual(["project.create", "project.github.publish"]);
+    expect(lastInvocation("project.publish")?.args).toEqual({ project: "repo-octo-app", owner: "octo-org", name: "octo-app", visibility: "public" });
+    expect(daemon.invocations.map((i) => i.name).filter((n) => n.startsWith("project."))).toEqual(["project.new", "project.publish"]);
   });
 
   it("an organization whose policy is unknown offers all three; a choice the next owner allows survives, one it does not falls back", async () => {
@@ -674,7 +674,7 @@ describe("the New tab", () => {
     fireEvent.click(create());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    expect(lastInvocation("project.github.publish")?.args).toMatchObject({ owner: "acme", visibility: "internal" });
+    expect(lastInvocation("project.publish")?.args).toMatchObject({ owner: "acme", visibility: "internal" });
   });
 
   it("a refused publish keeps the project and picker for retry, and Keep local closes on it", async () => {
@@ -697,8 +697,8 @@ describe("the New tab", () => {
     fireEvent.click(create());
     await settle();
     expect(screen.getByTestId("publish-error").textContent).toBe(GH_NAME_TAKEN);
-    expect(invocationsOf("project.create")).toHaveLength(1);
-    expect(invocationsOf("project.github.publish")).toHaveLength(2);
+    expect(invocationsOf("project.new")).toHaveLength(1);
+    expect(invocationsOf("project.publish")).toHaveLength(2);
     fireEvent.click(screen.getByTestId("add-project-keep-local"));
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
@@ -742,7 +742,7 @@ describe("the New tab", () => {
     fireEvent.click(screen.getByTestId("confirm-ok"));
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    expect(daemon.invocations.map((i) => i.name).filter((n) => n.startsWith("project."))).toEqual(["project.create", "project.github.publish", "project.delete"]);
+    expect(daemon.invocations.map((i) => i.name).filter((n) => n.startsWith("project."))).toEqual(["project.new", "project.publish", "project.delete"]);
     expect(lastInvocation("project.delete")).toMatchObject({ args: { project: "repo-taken" }, confirmed: true });
     expect(useProjectsStore.getState().byId["repo-taken"]).toBeUndefined();
     expect(await screen.findByText("Deleted taken")).toBeTruthy();
@@ -860,10 +860,10 @@ describe("the New tab", () => {
   });
 
   it("reopened while a create runs, the new dialog starts fresh and closable; the earlier create's answer does not reach it", async () => {
-    const created = daemon.handlers.get("project.create");
+    const created = daemon.handlers.get("project.new");
     let answer!: () => void;
     daemon.handlers.set(
-      "project.create",
+      "project.new",
       (inv) =>
         new Promise((resolve) => {
           answer = () => {
@@ -890,7 +890,7 @@ describe("the New tab", () => {
     // The earlier tab's create answers, and its publish is refused: none of it shows here.
     answer();
     await settle();
-    expect(invocationsOf("project.github.publish")).toHaveLength(1);
+    expect(invocationsOf("project.publish")).toHaveLength(1);
     expect(screen.getByTestId("add-project-new").getAttribute("data-created")).toBe("");
     expect(screen.queryByTestId("add-project-new-created")).toBeNull();
     expect(useAddProjectStore.getState()).toMatchObject({ created: null, busy: null });
@@ -901,7 +901,7 @@ describe("the New tab", () => {
 describe("the Publish to GitHub dialog", () => {
   it.each(["success", "failure"])("blocks dismissal while busy and ignores a late %s in a new opening", async (outcome) => {
     let finish!: () => void;
-    daemon.handlers.set("project.github.publish", () => new Promise((resolve, reject) => {
+    daemon.handlers.set("project.publish", () => new Promise((resolve, reject) => {
       finish = () => {
         if (outcome === "success") resolve({ message: "", resultJson: "" });
         else reject(new ConnectError("old error"));
@@ -921,7 +921,7 @@ describe("the Publish to GitHub dialog", () => {
     await settle();
     expect(screen.getByTestId("publish-submit")).toHaveProperty("disabled", false);
     fireEvent.click(screen.getByTestId("publish-submit"));
-    expect(invocationsOf("project.github.publish")).toHaveLength(2);
+    expect(invocationsOf("project.publish")).toHaveLength(2);
     first();
     await settle();
     expect(screen.getByTestId("publish-dialog").getAttribute("data-project")).toBe("repo-dot");
@@ -969,7 +969,7 @@ describe("the Publish to GitHub dialog", () => {
     fireEvent.click(screen.getByTestId("publish-submit"));
     await settle();
     expect(screen.queryByTestId("publish-dialog")).toBeNull();
-    expect(lastInvocation("project.github.publish")?.args).toEqual({ project: "repo-sk", owner: "acme", name: "sketchbook", visibility: "private" });
+    expect(lastInvocation("project.publish")?.args).toEqual({ project: "repo-sk", owner: "acme", name: "sketchbook", visibility: "private" });
     // Published: origin on GitHub, so the row no longer offers it.
     expect(within(document.querySelector('[data-nav-key="p:repo-sk"]') as HTMLElement).queryByTestId("index-publish")).toBeNull();
   });

@@ -2,28 +2,14 @@ package pageapi
 
 import "time"
 
-// Projects and workspaces one at a time, and what the app asks before it makes one. Their lists
-// are with the threads.
+// What the app asks before it makes a project. The lists of projects and workspaces are with the
+// threads.
 var (
-	// ProjectGet is project.get.
-	ProjectGet = watch[ProjectGetArgs, ProjectSummary]("project.get", AnyPage, "One project. A watch of it is not woken by the others.")
 	// ProjectInspect is project.inspect.
 	ProjectInspect = read[ProjectInspectArgs, InspectedFolder]("project.inspect", AnyPage, "What adding a folder as a project would add: its Git repository, or the folder as it is. For the latter also the repositories directly in it, which the app offers to add as a workspace.")
 	// ProjectPublishOwners is project.publish-owners.
 	ProjectPublishOwners = read[PublishOwnersArgs, PublishOwners]("project.publish-owners", AnyPage, "The GitHub accounts in which the user can create a repository to publish a project to. It asks GitHub if the app's list is older than 10 minutes.")
-	// WorkspaceGet is workspace.get.
-	WorkspaceGet = watch[WorkspaceGetArgs, WorkspaceSummary]("workspace.get", AnyPage, "One workspace. A watch of it is not woken by the others.")
 )
-
-// ProjectGetArgs are project.get's.
-type ProjectGetArgs struct {
-	ID string `json:"id" doc:"The project's id, as project.list gives it."`
-}
-
-// WorkspaceGetArgs are workspace.get's.
-type WorkspaceGetArgs struct {
-	ID string `json:"id" doc:"The workspace's id, as workspace.list gives it."`
-}
 
 // ProjectInspectArgs are project.inspect's.
 type ProjectInspectArgs struct {

@@ -14,15 +14,17 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 )
 
-// view.projects shows the Projects page's tab; --project or --workspace says which page in the
-// tab's params (a workspace by its id, from its id or name). No intent goes out.
-func TestViewProjectsPage(t *testing.T) {
+// project.open shows the Projects page's tab; --project or --workspace says which page in the
+// tab's params (a workspace by its id, from its id or name). No intent goes out but the row a
+// worktree picks.
+func TestProjectOpen(t *testing.T) {
 	ws := listWorkspaces{ws: []*v1.Workspace{{Id: "w-1", Name: "Platform"}}}
 	tests := []struct {
 		name    string
 		args    map[string]string
 		want    map[string]string
 		wantErr string // "not found", or "arg" for an ArgError
+		intent  *v1.UiIntent
 	}{
 		{name: "no args: the page the window showed last", args: nil, want: nil},
 		{name: "a project", args: map[string]string{"project": "r1"}, want: map[string]string{"project": "r1"}},
@@ -30,6 +32,9 @@ func TestViewProjectsPage(t *testing.T) {
 		{name: "a workspace by name, any case", args: map[string]string{"workspace": "platform"}, want: map[string]string{"workspace": "w-1"}},
 		{name: "an unknown workspace", args: map[string]string{"workspace": "gone"}, wantErr: "not found"},
 		{name: "both", args: map[string]string{"project": "r1", "workspace": "w-1"}, wantErr: "arg"},
+		{name: "a worktree: its row on the project's page", args: map[string]string{"project": "r1", "worktree": "/wt/x"}, want: map[string]string{"project": "r1"},
+			intent: &v1.UiIntent{Intent: &v1.UiIntent_FocusProject_{FocusProject: &v1.UiIntent_FocusProject{ProjectId: "r1", WorktreePath: "/wt/x"}}}},
+		{name: "a worktree without its project", args: map[string]string{"worktree": "/wt/x"}, wantErr: "arg"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -39,7 +44,7 @@ func TestViewProjectsPage(t *testing.T) {
 			if err := command.RegisterView(reg, command.ViewDeps{Emitter: emit, Workspaces: ws, Layout: store}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}, "view.projects", tt.args)
+			res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}, "project.open", tt.args)
 			if tt.wantErr != "" {
 				var ce *connect.Error
 				var ae *command.ArgError
@@ -57,8 +62,8 @@ func TestViewProjectsPage(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := emit.Intents(); len(got) != 0 {
-				t.Fatalf("intents = %v, want none", got)
+			if got := emit.Intents(); tt.intent == nil && len(got) != 0 || tt.intent != nil && (len(got) != 1 || !commandtest.Equal(got[0], tt.intent)) {
+				t.Fatalf("intents = %v, want %v", got, tt.intent)
 			}
 			_, _, tb := store.Snapshot().State.FindTab(res.JSON.(command.PageTabResult).Tab)
 			if tb == nil || tb.Kind != "projects" || !maps.Equal(tb.Params, tt.want) && (len(tb.Params) != 0 || len(tt.want) != 0) {

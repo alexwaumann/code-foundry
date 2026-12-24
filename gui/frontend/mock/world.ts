@@ -124,11 +124,11 @@ export interface MockWorkspace {
   /** Skill folder names in .claude/skills, sorted. */
   skills: string[];
   createdAt: Date;
-  /** Workspace.root_missing: the root folder is gone (POST /__mock/workspace/root-missing); workspace.set-root clears it. */
+  /** Workspace.root_missing: the root folder is gone (POST /__mock/workspace/root-missing); workspace.edit --root clears it. */
   rootMissing?: boolean;
 }
 
-/** One checkout of a thread (thread.checkouts): the path it records and what is checked out there now. */
+/** One checkout of a thread (worktree.list --thread): the path it records and what is checked out there now. */
 interface MockCheckout {
   projectId: string;
   projectName: string;
@@ -534,15 +534,15 @@ export interface MockProject {
   remotes: string[];
   /** Local branches with no worktree (ListRefs lists them too). */
   branches?: string[];
-  /** origin's branches deleted (project.branch.delete --remote): ListRefs leaves them out. */
+  /** origin's branches deleted (git.branch.delete --remote): ListRefs leaves them out. */
   goneRemote?: string[];
   /**
    * false: a project without git (a plain folder). One synthetic main worktree with no
    * branch, head or status; no worktrees, refs, workspaces or git commands until
-   * project.git.init. Absent means git.
+   * git.init. Absent means git.
    */
   git?: boolean;
-  /** The project's own include patterns (project.files.include; mock/includeIgnored.ts). */
+  /** The project's own include patterns (project.edit --include-ignored; mock/includeIgnored.ts). */
   includeIgnored?: string[];
   worktrees: MockWorktree[];
   /** Project.registered_at: when it was added (the seeded ones a month before the mock started). */
@@ -784,7 +784,7 @@ function initialProjects(): MockProject[] {
     },
     {
       // Not a git repository: a plain folder. Its one checkout is the folder itself;
-      // project.git.init makes it a git repository on main with an empty first commit.
+      // git.init makes it a git repository on main with an empty first commit.
       id: "repo-wr",
       path: WR,
       name: "writing",
@@ -1702,7 +1702,7 @@ export class World {
    * thread archived 12 days ago), cf/old-copy (made by the app, 4 uncommitted files, its
    * commits landed, its thread archived 3 weeks ago) and exp/shaders (made outside the app,
    * clean, merged). `withClean`: also cf/usage-polish, made by the app, clean and merged with no
-   * thread (what project.worktree.cleanup removes). POST /__mock/leftovers. Idempotent.
+   * thread (what worktree.cleanup removes). POST /__mock/leftovers. Idempotent.
    */
   addLeftovers(projectRef: string, withClean: boolean): string[] {
     const project = this.projectRef(projectRef);
@@ -1761,7 +1761,7 @@ export class World {
     return "";
   }
 
-  /** ProjectService.CleanupWorktrees: what project.worktree.cleanup removes (dry: only says so) and what it keeps, with why. */
+  /** ProjectService.CleanupWorktrees: what worktree.cleanup removes (dry: only says so) and what it keeps, with why. */
   cleanupWorktrees(projectRef: string, path: string, dry: boolean): { removed: { w: MockWorktree; reason: string; kind: number }[]; skipped: { w: MockWorktree; reason: string }[] } {
     const project = this.projectRef(projectRef);
     // project.Cleanup: its not-git refusal names no project.
@@ -2097,7 +2097,7 @@ export class World {
     return w;
   }
 
-  /** workspace.set-primary. */
+  /** workspace.edit --primary. */
   setWorkspacePrimary(ref: string, primary: string): MockWorkspace {
     const w = this.workspaceRef(ref);
     w.defaultPrimary = this.primaryOf(w, primary);
@@ -2105,7 +2105,7 @@ export class World {
     return w;
   }
 
-  /** workspace.set-root: a rooted workspace's folder moved; its links are made again. */
+  /** workspace.edit --root: a rooted workspace's folder moved; its links are made again. */
   setWorkspaceRoot(ref: string, root: string): MockWorkspace {
     if (!root.trim()) throw new CommandError("invalid", "invalid argument: a root folder is required");
     const clean = cleanRoot(root, this.projects.values());
@@ -3235,7 +3235,7 @@ export class World {
     if (projectId) s.checkoutPaths = { ...s.checkoutPaths, [projectId]: path };
   }
 
-  /** workspace.add-project: nothing on disk changes. */
+  /** workspace.edit --add-project: nothing on disk changes. */
   addWorkspaceProject(workspace: string, projectRef: string): MockWorkspace {
     const project = this.projectRef(projectRef);
     const ws = this.workspaceRef(workspace);
@@ -3264,7 +3264,7 @@ export class World {
     this.actions.stopBackground((r) => r.worktreePath === path);
   }
 
-  /** workspace.remove-project: nothing on disk changes; a default primary that was the project moves (DropMember). */
+  /** workspace.edit --remove-project: nothing on disk changes; a default primary that was the project moves (DropMember). */
   removeWorkspaceProject(workspace: string, projectRef: string): MockWorkspace {
     const ws = this.workspaceRef(workspace);
     dropMember(ws, memberRef(ws, this.projects, projectRef));
@@ -3381,7 +3381,7 @@ export class World {
   }
 
   /**
-   * thread.checkouts (the daemon's CheckoutsOf): per project of the set, by id, the
+   * worktree.list --thread (the daemon's CheckoutsOf): per project of the set, by id, the
    * path the thread records (the primary at its cwd) and what that worktree has checked out
    * now; a member with none recorded is resolved: a plain folder the folder; in worktree
    * mode a git member's worktree on the thread's branch (missing when not made yet, at the
@@ -6239,7 +6239,7 @@ export class World {
   }
 
   /**
-   * project.git.init: a project without git becomes a git repository
+   * git.init: a project without git becomes a git repository
    * on main (the empty "Initial commit"), its folder the main worktree on that branch.
    */
   initGit(id: string): MockProject {
@@ -6255,7 +6255,7 @@ export class World {
 
   // ---- New projects and publishing (mock/create.ts) --------------------------------
 
-  /** Every project's folder (project.create refuses a taken one). */
+  /** Every project's folder (project.new refuses a taken one). */
   projectPaths(): string[] {
     return [...this.projects.values()].map((r) => r.path);
   }
@@ -6265,7 +6265,7 @@ export class World {
     return r && { name: r.name, path: r.path, git: r.git !== false, remotes: r.remotes };
   }
 
-  /** project.delete and project.unregister: the project is gone. */
+  /** project.delete and project.remove: the project is gone. */
   removeProject(id: string): void {
     this.actions.removeProject(id);
     this.projects.delete(id);
@@ -6278,7 +6278,7 @@ export class World {
     }
   }
 
-  /** project.create: a git project on main with its empty first commit, no remote. */
+  /** project.new: a git project on main with its empty first commit, no remote. */
   addCreated(name: string, path: string): { id: string; name: string; path: string } {
     let id = `repo-${name.toLowerCase()}`;
     for (let n = 2; this.projects.has(id); n++) id = `repo-${name.toLowerCase()}-${String(n)}`;
@@ -6310,7 +6310,7 @@ export class World {
     this.projectEvents.publish({ event: { case: "projectUpdated", value: this.projectMsg(project) } });
   }
 
-  /** project.files.include (mock/includeIgnored.ts). */
+  /** project.edit --include-ignored (mock/includeIgnored.ts). */
   setProjectIncludes(id: string, patterns: string[]): void {
     const project = this.projects.get(id);
     if (!project) return;
@@ -6323,7 +6323,7 @@ export class World {
     return this.projects.get(id)?.includeIgnored ?? [];
   }
 
-  /** project.github.publish succeeded: origin on GitHub, main tracking origin/main. */
+  /** project.publish succeeded: origin on GitHub, main tracking origin/main. */
   setOrigin(id: string, slug: string): void {
     const project = this.projects.get(id);
     if (!project) return;

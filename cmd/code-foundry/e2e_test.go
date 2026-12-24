@@ -115,7 +115,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 			"code-foundry: File Viewer is disabled: enable it in Settings → Plugins\n"},
 		{"help for a disabled plugin's command", []string{"help", "plugin", "file-viewer", "show", "file"}, exits(1), "",
 			"code-foundry: File Viewer is disabled: enable it in Settings → Plugins\n"},
-		{"missing required arg", []string{"workspace", "new"}, exits(2), "", `code-foundry workspace.new: missing required argument "name"`},
+		{"missing required arg", []string{"workspace", "new"}, exits(2), "", `code-foundry workspace.new: argument "projects": name at least one project (or a root)`},
 		{"bad enum", []string{"notification.post", "x", "--level", "loud"}, exits(2), "", "want one of info, warning, error, success"},
 		{"missing the active id", []string{"terminal", "kill"}, exits(2), "", "terminal.kill: missing --id (default: the active terminal; there is none)"},
 		{"unknown flag", []string{"notification.post", "--nope"}, exits(2), "", "flag provided but not defined: -nope"},
@@ -137,33 +137,28 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"a flag's name without its dashes", []string{"thread", "subscriptions", "all"}, exits(2), "", "unexpected arguments [all] (did you mean --all?)\n"},
 		{"subscriptions --all", []string{"thread", "subscriptions", "--all"}, nil, "", ""},
 		// Not found: a state, not a usage mistake (exit 1, no pointer to help).
-		{"thread checkouts defaults to the working directory", []string{"thread", "checkouts"}, exits(1), "", "no thread has a checkout holding /work\n"},
-		{"kebab-case verb with a positional", []string{"workspace", "add-project", "api"}, exits(2), "", "code-foundry workspace.add-project: name the workspace"},
-		{"explicit --cwd wins", []string{"thread", "checkouts", "--cwd", "/elsewhere"}, exits(1), "", "no thread has a checkout holding /elsewhere"},
+		{"kebab-case verb with a positional", []string{"thread", "pass-up", "s-nope"}, exits(2), "", "code-foundry thread.pass-up: only a lead passes up"},
 		{"project add prints the CLI hint", []string{"project", "add"}, nil, "code-foundry project add <folder>", ""},
 		{"project add resolves a relative folder against the working directory", []string{"project", "add", "rel"}, exits(2), "",
 			"code-foundry project.add: /work/rel does not exist"},
-		{"project add-workspace needs a folder", []string{"project", "add-workspace"}, exits(2), "",
-			`code-foundry project.add-workspace: missing required argument "folder"`},
-		{"project add-workspace refuses a folder outside home", []string{"project", "add-workspace", "/"}, exits(2), "", "outside your home directory"},
-		{"project clone refuses ssh before the daemon runs gh", []string{"project", "clone", "git@github.com:o/r.git"}, exits(2), "",
-			"code-foundry project.clone: SSH URLs are not supported"},
-		{"project clone needs a project", []string{"project", "clone"}, exits(2), "", "no repository given"},
-		{"project create refuses a dot name", []string{"project", "create", ".hidden"}, exits(2), "",
-			`code-foundry project.create: a project name cannot start with "."`},
+		{"workspace new --root refuses a folder outside home", []string{"workspace", "new", "--root", "/"}, exits(2), "", "outside your home directory"},
+		{"project add --repo refuses ssh before the daemon runs gh", []string{"project", "add", "--repo", "git@github.com:o/r.git"}, exits(2), "",
+			"code-foundry project.add: SSH URLs are not supported"},
+		{"project new refuses a dot name", []string{"project", "new", ".hidden"}, exits(2), "",
+			`code-foundry project.new: a project name cannot start with "."`},
 		// The test daemon's config home is under /tmp, outside the home directory.
-		{"project create keeps projects under home", []string{"project", "create", "demo"}, exits(1), "", "outside your home directory"},
+		{"project new keeps projects under home", []string{"project", "new", "demo"}, exits(1), "", "outside your home directory"},
 		// A project ref written as a relative path is sent absolute (the resolver matches a
 		// path only when absolute); a name is sent as is, and its NotFound reads as a sentence.
-		{"--project . is the working directory", []string{"project", "refresh", "--project", "."}, exits(2), "",
-			"code-foundry project.refresh: /work is not inside a registered project"},
-		{"--project ../x is beside it", []string{"project", "refresh", "--project", "../x"}, exits(2), "",
-			"code-foundry project.refresh: /x is not inside a registered project"},
-		{"an unknown project name", []string{"project", "refresh", "--project", "nope"}, exits(1), "",
-			"code-foundry project.refresh: no project \"nope\"\n"},
+		{"--project . is the working directory", []string{"git", "fetch", "--project", "."}, exits(2), "",
+			"code-foundry git.fetch: /work is not inside a registered project"},
+		{"--project ../x is beside it", []string{"git", "fetch", "--project", "../x"}, exits(2), "",
+			"code-foundry git.fetch: /x is not inside a registered project"},
+		{"an unknown project name", []string{"git", "fetch", "--project", "nope"}, exits(1), "",
+			"code-foundry git.fetch: no project \"nope\"\n"},
 		// The working directory's project (none here): the resolver names the directory.
-		{"project github publish defaults to the working directory", []string{"project", "github", "publish", "--owner", "me", "--visibility", "public"}, exits(2), "",
-			"code-foundry project.github.publish: /work is not inside a registered project (code-foundry project list)\nRun `code-foundry help project.github.publish` for usage.\n"},
+		{"project publish defaults to the working directory", []string{"project", "publish", "--owner", "me", "--visibility", "public"}, exits(2), "",
+			"code-foundry project.publish: /work is not inside a registered project (code-foundry project list)\nRun `code-foundry help project.publish` for usage.\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -190,7 +185,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 	}{
 		{"commands shows availability", []string{"commands"}, `(?m)^Terminal\s+terminal\.kill\s+no\s+Kill Terminal$`},
 		{"commands with context", []string{"commands", "--context-terminal", "t1"}, `(?m)^Terminal\s+terminal\.kill\s+yes\s`},
-		{"project context enables worktree.new", []string{"commands", "--context-project", "r1"}, `(?m)^Project\s+project\.worktree\.new\s+yes\s`},
+		{"project context enables worktree.new", []string{"commands", "--context-project", "r1"}, `(?m)^Project\s+worktree\.new\s+yes\s`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := runCLI(c, tt.args...)

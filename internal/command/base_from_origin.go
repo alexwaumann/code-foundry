@@ -1,6 +1,6 @@
 package command
 
-// baseFromOriginArg is thread.new's and project.worktree.new's --base-from-origin: an
+// baseFromOriginArg is thread.new's and worktree.new's --base-from-origin: an
 // override of projects.base_from_origin for that one new worktree
 // (project.CreateWorktreeOptions.BaseFromOrigin, startpoint.go). The setting is the
 // default for the user's own threads; a thread new from an agent says where it starts

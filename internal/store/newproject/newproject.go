@@ -1,5 +1,5 @@
 // Package newproject starts new projects in the projects directory (the command
-// project.create), publishes git projects to GitHub (project.github.publish) and deletes
+// project.new), publishes git projects to GitHub (project.publish) and deletes
 // projects it made (project.delete: unregister, then remove the folder).
 //
 // Create makes <projects>/<name>, runs the project store's InitRepository there (git init

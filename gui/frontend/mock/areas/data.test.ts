@@ -25,9 +25,9 @@ it("lists the resources a caller without a page can read, and what each takes", 
   const all = await run(world, "data.list", {});
   expect((all.data as { items: { name: string }[] }).items.map((r) => r.name)).not.toContain("file.url");
   expect(all.message).toMatch(/^NAME +WATCH +ARGUMENTS +WHAT\n/);
-  const one = await run(world, "data.list", { resource: "git.worktrees", paths: "true" });
-  expect(one.message).toMatch(/^git\.worktrees \(read and watch\): [^]*\nfields:\n[^]*\n {2}worktrees\.branch\n/);
-  expect((await run(world, "data.list", { paths: "true" })).message).toContain("\n  worktrees.branch\n");
+  const one = await run(world, "data.list", { resource: "worktree.list", paths: "true" });
+  expect(one.message).toMatch(/^worktree\.list \(read and watch\): [^]*\nfields:\n[^]*\n {2}items\.branch\n/);
+  expect((await run(world, "data.list", { paths: "true" })).message).toContain("\n  items.branch\n");
   expect((await failure(run(world, "data.list", { resource: "file.url" }))).text).toContain("only for an open page");
 });
 
@@ -49,7 +49,7 @@ it("takes the caller's thread where the arguments name none", async () => {
 it("says the code of a refusal", async () => {
   const world = new World();
   expect(await failure(run(world, "data.read", { resource: "pr.nothing" }))).toEqual({ text: 'there is no resource "pr.nothing"', code: "invalid" });
-  expect(await failure(run(world, "data.read", { resource: "git.worktrees", args: '{"project":"gone"}' }))).toMatchObject({ code: "not-found" });
+  expect(await failure(run(world, "data.read", { resource: "worktree.list", args: '{"project":"gone"}' }))).toMatchObject({ code: "not-found" });
 });
 
 it("selects only of what plugin.check reads", async () => {

@@ -19,7 +19,7 @@ func cleanWt(branch, path string) *v1.Worktree {
 	return &v1.Worktree{ProjectId: "r1", Branch: branch, Path: path, MergedClean: true, Status: &v1.GitStatus{BaseRef: "origin/main"}}
 }
 
-// cleanupFixture is a registry with project.worktree.cleanup over fakes sharing one call
+// cleanupFixture is a registry with worktree.cleanup over fakes sharing one call
 // log. Project r1 ("proj", origin) has main at /p; r2 ("local") has no remote. dry and
 // real are what the dry and the real cleanup answer.
 func cleanupFixture(t *testing.T, dry, real *v1.CleanupWorktreesResponse) (*command.Registry, *commandtest.Calls, *commandtest.Project, *commandtest.GitOps) {
@@ -58,7 +58,7 @@ func cleanupFixture(t *testing.T, dry, real *v1.CleanupWorktreesResponse) (*comm
 
 const inMain = "branch is in origin/main"
 
-func TestProjectCleanupArgsAndFlow(t *testing.T) {
+func TestWorktreeCleanupArgsAndFlow(t *testing.T) {
 	merged := cleanWt("cf/a", "/wt/a")
 	dry := &v1.CleanupWorktreesResponse{ProjectId: "r1", Removed: []*v1.RemovedWorktree{{Worktree: merged, Reason: inMain, Kind: v1.CleanupKind_CLEANUP_KIND_MERGED}}}
 	tests := []struct {
@@ -80,10 +80,10 @@ func TestProjectCleanupArgsAndFlow(t *testing.T) {
 			wantMsg: "Removed 2 worktrees: cf/a, cf/c",
 		},
 		{
-			name: "repo from the context, one path", ctx: command.Context{ActiveProjectID: "r1"}, args: map[string]string{"path": "/wt/a"},
+			name: "repo from the context", ctx: command.Context{ActiveProjectID: "r1"}, args: map[string]string{},
 			real:    &v1.CleanupWorktreesResponse{ProjectId: "r1", Removed: dry.Removed},
 			wantSeq: []string{"CleanupWorktreesRequest", "ListProjects", "GitFetch", "CleanupWorktreesRequest"},
-			wantReq: &v1.CleanupWorktreesRequest{Project: "r1", Path: "/wt/a"},
+			wantReq: &v1.CleanupWorktreesRequest{Project: "r1"},
 			wantMsg: "Removed 1 worktree: cf/a",
 		},
 		{
@@ -100,7 +100,7 @@ func TestProjectCleanupArgsAndFlow(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, shared, _, _ := cleanupFixture(t, dry, tt.real)
-			res, err := reg.Invoke(context.Background(), tt.ctx, "project.worktree.cleanup", tt.args, command.Confirmed(true))
+			res, err := reg.Invoke(context.Background(), tt.ctx, "worktree.cleanup", tt.args, command.Confirmed(true))
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("err = %v, want it to contain %q", err, tt.wantErr)
@@ -134,7 +134,7 @@ func TestProjectCleanupArgsAndFlow(t *testing.T) {
 
 // With project.* registered too, the project arg takes a path inside the project like
 // every other project arg; the cleanup gets its id.
-func TestProjectCleanupTakesAPath(t *testing.T) {
+func TestWorktreeCleanupTakesAPath(t *testing.T) {
 	project := &commandtest.Project{Projects: []*v1.Project{{Id: "135656834808", Name: "repo", Path: "/src/repo", Worktrees: []*v1.Worktree{{Path: "/src/repo", IsMain: true}}}}}
 	reg := newRegistry()
 	if err := errors.Join(
@@ -143,7 +143,7 @@ func TestProjectCleanupTakesAPath(t *testing.T) {
 	); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := reg.Invoke(context.Background(), command.Context{}, "project.worktree.cleanup", map[string]string{"project": "/src/repo/sub"}, command.Confirmed(true)); err != nil {
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "worktree.cleanup", map[string]string{"project": "/src/repo/sub"}, command.Confirmed(true)); err != nil {
 		t.Fatal(err)
 	}
 	var got []string
@@ -157,10 +157,10 @@ func TestProjectCleanupTakesAPath(t *testing.T) {
 	}
 }
 
-func TestProjectCleanupFetchFailureRemovesNothing(t *testing.T) {
+func TestWorktreeCleanupFetchFailureRemovesNothing(t *testing.T) {
 	reg, shared, _, ops := cleanupFixture(t, &v1.CleanupWorktreesResponse{ProjectId: "r1"}, &v1.CleanupWorktreesResponse{ProjectId: "r1"})
 	ops.Op = &v1.GitOp{Title: "Fetch origin", State: v1.GitOpState_GIT_OP_STATE_FAILED, Summary: "could not read from remote"}
-	_, err := reg.Invoke(context.Background(), command.Context{}, "project.worktree.cleanup", map[string]string{"project": "proj"}, command.Confirmed(true))
+	_, err := reg.Invoke(context.Background(), command.Context{}, "worktree.cleanup", map[string]string{"project": "proj"}, command.Confirmed(true))
 	if err == nil || !strings.Contains(err.Error(), "could not read from remote") {
 		t.Fatalf("err = %v, want the fetch failure", err)
 	}
@@ -173,7 +173,7 @@ func TestProjectCleanupFetchFailureRemovesNothing(t *testing.T) {
 
 // The prompt without --yes lists what would go, each with a short why; nothing about
 // what stays.
-func TestProjectCleanupConfirmListsWhatGoes(t *testing.T) {
+func TestWorktreeCleanupConfirmListsWhatGoes(t *testing.T) {
 	a, b, c := cleanWt("cf/a", "/wt/a"), cleanWt("cf/b", "/wt/b"), cleanWt("cf/c", "/wt/c")
 	removed := []*v1.RemovedWorktree{
 		{Worktree: a, Reason: inMain, Kind: v1.CleanupKind_CLEANUP_KIND_MERGED},
@@ -200,11 +200,6 @@ func TestProjectCleanupConfirmListsWhatGoes(t *testing.T) {
 			want: "Remove the merged worktree cf/b? Its work is already in origin/main. The branch is kept.",
 		},
 		{
-			name: "one path that goes", args: map[string]string{"project": "proj", "path": "/wt/a"},
-			dry:  &v1.CleanupWorktreesResponse{ProjectId: "r1", Removed: removed[:1]},
-			want: "Remove the merged worktree cf/a? Its work is already in origin/main. The branch is kept.",
-		},
-		{
 			name: "nothing removable yet", args: map[string]string{"project": "proj"},
 			dry:  &v1.CleanupWorktreesResponse{ProjectId: "r1"},
 			want: "Fetch proj and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept.",
@@ -213,7 +208,7 @@ func TestProjectCleanupConfirmListsWhatGoes(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, shared, _, _ := cleanupFixture(t, tt.dry, nil)
-			_, err := reg.Invoke(context.Background(), command.Context{}, "project.worktree.cleanup", tt.args)
+			_, err := reg.Invoke(context.Background(), command.Context{}, "worktree.cleanup", tt.args)
 			var ce *command.ConfirmError
 			if !errors.As(err, &ce) {
 				t.Fatalf("err = %v, want a confirmation", err)

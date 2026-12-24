@@ -13,7 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-func TestProjectAddAndClone(t *testing.T) {
+func TestProjectAdd(t *testing.T) {
 	t.Setenv("HOME", "/Users/me")
 	var refs []string
 	clone := func(_ context.Context, ref string, _ func(*v1.CloneProgress)) (*v1.Project, error) {
@@ -45,12 +45,13 @@ func TestProjectAddAndClone(t *testing.T) {
 		{name: "project.add backend error passes through", cmd: "project.add", args: map[string]string{"path": "/tmp"},
 			backendErr: connect.NewError(connect.CodeInvalidArgument, errors.New("/tmp is outside your home directory")),
 			wantErr:    "outside your home directory", wantPath: "/tmp"},
-		{name: "project.clone", cmd: "project.clone", args: map[string]string{"repo": "octo/hello"},
+		{name: "a repository is cloned", cmd: "project.add", args: map[string]string{"repo": "octo/hello"},
 			wantMsg: "cloned hello into /p/octo/hello (r9)", wantRef: "octo/hello"},
-		{name: "project.clone passes a URL through", cmd: "project.clone", args: map[string]string{"repo": "https://github.com/octo/hello.git"},
+		{name: "a URL passes through", cmd: "project.add", args: map[string]string{"repo": "https://github.com/octo/hello.git"},
 			wantRef: "https://github.com/octo/hello.git"},
-		{name: "project.clone needs a repository", cmd: "project.clone", wantErr: "repo"},
-		{name: "project.clone backend error passes through", cmd: "project.clone", args: map[string]string{"repo": "octo/taken"},
+		{name: "a folder and a repository is refused", cmd: "project.add", args: map[string]string{"path": "/Users/me/x", "repo": "octo/hello"},
+			wantInvalid: true},
+		{name: "the clone's error passes through", cmd: "project.add", args: map[string]string{"repo": "octo/taken"},
 			wantErr: "already exists", wantRef: "octo/taken"},
 	}
 	for _, tt := range tests {
@@ -95,10 +96,10 @@ func TestProjectAddAndClone(t *testing.T) {
 		if err := command.RegisterProjectAdd(reg, nil, nil, command.AddProjectDialog{}); err != nil {
 			t.Fatal(err)
 		}
-		for name, args := range map[string]map[string]string{"project.clone": {"repo": "o/r"}, "project.add": {"path": "/Users/me/x"}} {
-			_, err := reg.Invoke(context.Background(), command.Context{}, name, args)
+		for _, args := range []map[string]string{{"repo": "o/r"}, {"path": "/Users/me/x"}} {
+			_, err := reg.Invoke(context.Background(), command.Context{}, "project.add", args)
 			if connect.CodeOf(err) != connect.CodeUnimplemented {
-				t.Fatalf("%s: err = %v", name, err)
+				t.Fatalf("%v: err = %v", args, err)
 			}
 		}
 	})

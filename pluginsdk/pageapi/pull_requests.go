@@ -22,7 +22,7 @@ var (
 	// PRRevert is pr.revert.
 	PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage, changes("pr.list"), "Opens a pull request that reverts a merged one.")
 	// PRMerge is pr.merge.
-	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, changes("pr.get", "pr.list", "repo.activity"), "Merges the pull request if its head is still the commit shown.")
+	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, changes("pr.get", "pr.list", "project.list"), "Merges the pull request if its head is still the commit shown.")
 	// PRAutoMerge is pr.auto-merge.
 	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, changes("pr.get", "pr.list"), "Merges the pull request once its requirements are met, or stops waiting with on: false.")
 	// PRReview is pr.review.

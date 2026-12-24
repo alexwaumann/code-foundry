@@ -34,7 +34,7 @@ type PullRequestThreadDeps struct {
 	// GitOps fetches origin before pr.task creates a worktree.
 	GitOps GitOpsBackend
 	// Clone clones a repository that no project is a clone of, for pr.task (as
-	// project.clone). Nil: pr.task fails there with Unimplemented.
+	// project.add --repo). Nil: pr.task fails there with Unimplemented.
 	Clone CloneFunc
 	// Emitter focuses the new thread, as thread.new does. Required.
 	Emitter Emitter

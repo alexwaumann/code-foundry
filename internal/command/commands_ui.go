@@ -62,7 +62,7 @@ func (r EmitResult) CLIResult(uctx Context) Result {
 	return r.Result()
 }
 
-// RegisterUI registers palette.open, ui.focus.project and terminal.open, which steer connected GUIs through e. They
+// RegisterUI registers palette.open and terminal.open, which steer connected GUIs through e. They
 // need no store and are always available; with no app window open they say so.
 func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 	var o uiOptions
@@ -98,24 +98,5 @@ func RegisterUI(r *Registry, e Emitter, opts ...UIOption) error {
 			},
 		},
 		o.openTerminalCommand(r, e),
-		Command{
-			Name:         "ui.focus.project",
-			JSON:         emitJSON,
-			NoPalette:    true,
-			Title:        "Focus Project",
-			Description:  "Show a project's page in every connected window, with the worktree's row selected when given.",
-			Category:     "View",
-			NoKeybinding: true,
-			Args: []ArgSpec{
-				{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp},
-				{Name: "worktree", Type: Path, Context: ContextWorktree, Description: "Worktree path"},
-			},
-			Run: func(_ context.Context, _ Context, a Args) (Result, error) {
-				return emit(&v1.UiIntent{Intent: &v1.UiIntent_FocusProject_{FocusProject: &v1.UiIntent_FocusProject{
-					ProjectId:    a.String("project"),
-					WorktreePath: a.Path("worktree"),
-				}}}), nil
-			},
-		},
 	)
 }

@@ -59,12 +59,13 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   // The first file shown is the tab's from here on, or the next one to sort above it takes over.
   useEffect(() => { if (!location.path && found) go(at(found)); }, [location.path, found, go]);
 
-  const checkout = useResource("git.worktree", { project: projectId, worktree }, { select: ["head", "branch", "status.base"] });
-  const branch = checkout.data?.status?.base;
-  const local = useResource("git.worktrees", checkout.data && !branch ? { project: projectId } : null, { select: ["defaultBranch"] });
-  const waits = checkout.data ? !branch && !local.data && !local.error : !checkout.error && !error;
+  const checkout = useResource("worktree.list", { project: projectId, worktree }, { select: ["items.head", "items.branch", "items.status.base"] });
+  const row = checkout.data?.items[0];
+  const branch = row?.status?.base;
+  const local = useResource("project.list", row && !branch ? { project: projectId } : null, { select: ["items.defaultBranch"] });
+  const waits = row ? !branch && !local.data && !local.error : !checkout.error && !error;
   const mergeBase = [data?.base, data?.head].find((side) => side?.kind === "merge-base")?.ref
-    ?? (waits ? "…" : baseBranch(checkout.data ?? {}, local.data?.defaultBranch));
+    ?? (waits ? "…" : baseBranch(row ?? {}, local.data?.items[0]?.defaultBranch));
   const names = { base: sideName(base, mergeBase), head: sideName(head, mergeBase), mergeBase };
   const compared = `${names.head} against ${names.base}`;
   const same = `${names.head} and ${names.base} are the same here.`;
@@ -73,7 +74,7 @@ export function Checkout({ model, given }: { model: ViewContext & Required<Pick<
   const hasCommits = !hide.length && !paths;
   const of = visit?.back ?? location;
   // What moves the list: the commit that is checked out, the base branch, and a branch or a tag that is a side.
-  const stamp = checkout.data || checkout.error ? JSON.stringify([checkout.data?.head, branch, !visit && [data?.base, data?.head].map((side) => side?.kind === "ref" && side.commit)]) : null;
+  const stamp = row || checkout.error ? JSON.stringify([row?.head, branch, !visit && [data?.base, data?.head].map((side) => side?.kind === "ref" && side.commit)]) : null;
   const { log, reload: readLog } = useCommits(hasCommits ? { project: projectId, worktree, base: of.base, head: of.head } : null, stamp);
   const commits = log?.items ?? [];
   const pickCommit = useCallback((commit: CheckoutCommit) => {

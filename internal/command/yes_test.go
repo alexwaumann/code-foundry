@@ -169,15 +169,15 @@ func TestYesLeavesUncommittedWorkAsked(t *testing.T) {
 	if err := command.RegisterProject(reg, p, nil); err != nil {
 		t.Fatal(err)
 	}
-	args := map[string]string{"path": "/wt/app-fix"}
+	args := map[string]string{"worktree": "/wt/app-fix"}
 	for name, opt := range map[string]command.InvokeOption{"yes": command.Yes("page"), "--yes": command.Confirmed(true)} {
-		_, err := reg.Invoke(context.Background(), fromPage, "project.worktree.remove", args, opt)
+		_, err := reg.Invoke(context.Background(), fromPage, "worktree.delete", args, opt)
 		if ce := asked(err); ce == nil || !maps.Equal(ce.Args, map[string]string{"force": "true"}) {
 			t.Fatalf("%s: err = %v, want the question about uncommitted work", name, err)
 		}
 	}
 	args["force"] = "true"
-	if _, err := reg.Invoke(context.Background(), fromPage, "project.worktree.remove", args, command.Yes("page")); err != nil {
+	if _, err := reg.Invoke(context.Background(), fromPage, "worktree.delete", args, command.Yes("page")); err != nil {
 		t.Fatal(err)
 	}
 	if want := []bool{false, false, true}; !slices.Equal(removed, want) {

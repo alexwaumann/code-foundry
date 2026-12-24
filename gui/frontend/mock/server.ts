@@ -19,7 +19,7 @@
  *   POST /__mock/reset                            (a new home: layout.threads_open_as unset, so Panes)
  *   ProjectService.SearchGitHub / LookupGitHub / Clone: mock/clone.ts (a project named "fail" fails
  *        to clone; octo-org/already-here's destination exists)
- *   ProjectService.ListPublishOwners, project.create, project.github.publish:
+ *   ProjectService.ListPublishOwners, project.new, project.publish:
  *        mock/create.ts (publishing private to octo-org, or a repository named "taken", fails like gh)
  *   POST /__mock/thread/attention?id=s-1
  *   POST /__mock/thread/status?id=s-1&status=busy|idle|attention[&reason=question: Which color?][&busyTool=Bash make check]
@@ -151,7 +151,7 @@
  *                                                 the app; clean=1 adds cf/usage-polish, clean and merged: World.addLeftovers)
  *   POST /__mock/workspace?name=login&projects=repo-cf,repo-gp[&root=…&primary=…&instructions=CLAUDE.md&skills=a,b]
  *                                                 (a workspace: a saved project set; nothing on disk changes)
- *   POST /__mock/workspace/root-missing?workspace=mono[&missing=false]   (its root folder is gone until workspace.set-root)
+ *   POST /__mock/workspace/root-missing?workspace=mono[&missing=false]   (its root folder is gone until workspace.edit --root)
  *   POST /__mock/set-thread?projects=repo-sk,repo-wr[&project=…|workspace][&workspace=…][&branch=feat/x][&name=…]
  *                                                 (a thread over a project set; a branch: worktree mode, none: in place)
  *   thread.new --like and thread.new-like copy a thread's set, branch, workspace and mode; thread.new's
@@ -190,7 +190,7 @@
  *   POST /__mock/text?project=repo-cf&path=src/a.ts&text=…   (files' contents for text search: path=
  *                                                 then its text=, repeated; reset forgets them)
  *   POST /__mock/text/delay?ms=300               (each SearchText message waits this long; reset: 0)
- *   Include patterns (files.include_ignored, project.files.include, SuggestIncludeIgnored,
+ *   Include patterns (files.include_ignored, project.edit --include-ignored, SuggestIncludeIgnored,
  *        FileMatch.ignored): mock/includeIgnored.ts (every git project has its IGNORED entries; one
  *        whose files POST /__mock/files set has none until this sets them)
  *   POST /__mock/ignored?project=repo-cf&path=.env&dir=dist&file=dist/a.js   (that project's ignored
@@ -1335,7 +1335,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       }
       break;
     case "POST /__mock/workspace/root-missing":
-      // workspace=mono[&missing=false]: its root folder is gone (Workspace.root_missing) until workspace.set-root.
+      // workspace=mono[&missing=false]: its root folder is gone (Workspace.root_missing) until workspace.edit --root.
       try {
         const w = world.workspaceRef(q.get("workspace") ?? "");
         w.rootMissing = q.get("missing") !== "false";

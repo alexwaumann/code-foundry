@@ -24,7 +24,7 @@ function Row({ row }: { row: CleanupRowView }) {
 }
 
 /**
- * project.worktree.cleanup's confirm (stores/cleanupWorktrees.tsx): what goes, one row per
+ * worktree.cleanup's confirm (stores/cleanupWorktrees.tsx): what goes, one row per
  * worktree (branch, and why in a few words: merged, squash-merged, no commits), and that
  * branches stay. No paths and nothing about what stays. With nothing to remove right now
  * it offers the fetch alone (the daemon checks again after it).

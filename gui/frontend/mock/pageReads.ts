@@ -22,15 +22,15 @@ import { isCommitSha, normalizeSlug, prDetailCall } from "./ghRules";
 import { listPublishOwners } from "./create";
 import { asked, gitChanges, gitCompare, gitFile } from "./gitCompare";
 import { detectMime } from "./files";
-import { gitCommit, gitLog, gitRefs } from "./gitLog";
-import { gitWorktree, gitWorktrees } from "./gitWorktrees";
+import { gitBranchList, gitLog } from "./gitLog";
+import { worktreeList } from "./worktreeList";
 import { goQuote } from "./invoke";
 import { fileRead, fileStat } from "./pageFiles";
 import { fileSearchReads } from "./pageFileSearch";
 import { ownReads } from "./pageOwnReads";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import {
-  actionGet, actionLast, actionList, actionRunGet, actionRunOutput, actionRuns, editorIcon, editorList, gitOperationGet, gitOperationOutput, gitOperations,
+  actionGet, actionLast, actionList, actionRunGet, actionRunOutput, actionRuns, editorIcon, editorList,
   terminalGet, terminalList, terminalText,
 } from "./pageServices";
 import { fixturePng } from "./png";
@@ -123,14 +123,12 @@ const reads: Record<string, Answer> = {
     if (!world.pageLinks) throw pageReadFailed("this world has no files");
     return world.pageLinks.url(view, args);
   },
-  "git.worktrees": ({ world, args }) => gitWorktrees(world, text(args.project)),
-  "git.worktree": ({ world, args }) => gitWorktree(world, args as unknown as CheckoutTarget),
+  "worktree.list": ({ world, args }) => worktreeList(world, args),
   "git.changes": ({ world, args }) => gitChanges(world, args as unknown as CheckoutTarget),
   "git.compare": ({ world, args }) => gitCompare(world, args as unknown as ReadTypes["git.compare"][0]),
   "git.file": ({ world, args }) => gitFile(world, args as unknown as ReadTypes["git.file"][0]),
   "git.log": ({ world, args }) => gitLog(world, args as unknown as ReadTypes["git.log"][0]),
-  "git.commit": ({ world, args }) => gitCommit(world, args as unknown as ReadTypes["git.commit"][0]),
-  "git.refs": ({ world, args }) => gitRefs(world, args as unknown as ReadTypes["git.refs"][0]),
+  "git.branch.list": ({ world, args }) => gitBranchList(world, args as unknown as ReadTypes["git.branch.list"][0]),
 
   "pr.list": prListRead,
   "pr.get": prGetRead,
@@ -200,7 +198,6 @@ const reads: Record<string, Answer> = {
     // GitHub is not there to ask, so every image is the same small picture.
     return { mime: "image/png", contents: Buffer.from(fixturePng(24, 24)).toString("base64") };
   },
-  "repo.activity": ({ world, args }) => repoActivityOf(message(GetRepoActivityResponseSchema, world.gh.getRepoActivity(repository(args)))),
   "repo.get": ({ args }) => {
     const [owner = "", name = ""] = repository(args).split("/");
     return repositoryOf(message(GitHubRepositorySchema, lookupGitHub(owner, name).repository));
@@ -228,18 +225,26 @@ const reads: Record<string, Answer> = {
   "terminal.list": ({ world, args }) => terminalList(world, args),
   "terminal.get": ({ world, args }) => terminalGet(world, args as unknown as ReadTypes["terminal.get"][0]),
   "terminal.text": ({ world, args }) => terminalText(world, args as unknown as ReadTypes["terminal.text"][0]),
-  "git.operations": ({ world, args }) => gitOperations(world, args),
-  "git.operation.get": ({ world, args }) => gitOperationGet(world, args as unknown as ReadTypes["git.operation.get"][0]),
-  "git.operation.output": ({ world, args }) => gitOperationOutput(world, args as unknown as ReadTypes["git.operation.output"][0]),
   "editor.list": () => editorList(),
   "editor.icon": ({ args }) => editorIcon(args as unknown as ReadTypes["editor.icon"][0]),
 
-  "project.list": ({ world }) => ({ items: world.projectsInOrder().map((p) => projectSummary(message(ProjectSchema, world.projectMsg(p)))) }),
-  "project.get": ({ world, args }) => {
-    const id = text(args.id), project = world.projects.get(id);
-    if (!id) throw pageReadRefused("expected a project's id");
-    if (!project) throw pageReadFailed(`project not found: ${goQuote(id)}`, "not-found");
-    return projectSummary(message(ProjectSchema, world.projectMsg(project)));
+  "project.list": ({ world, args }) => {
+    const id = text(args.project).trim();
+    const project = id ? world.projects.get(id) : undefined;
+    if (id && !project) throw pageReadFailed(`project not found: ${goQuote(id)}`, "not-found");
+    return {
+      items: (project ? [project] : world.projectsInOrder()).map((p) => {
+        const summary = projectSummary(message(ProjectSchema, world.projectMsg(p)));
+        // The activity of its repository, which the GitHub store's polls find; left out when GitHub cannot tell.
+        const repo = text(summary.repo);
+        if (!repo) return summary;
+        try {
+          return { ...summary, activity: repoActivityOf(message(GetRepoActivityResponseSchema, world.gh.getRepoActivity(repo))) };
+        } catch {
+          return summary;
+        }
+      }),
+    };
   },
   "project.inspect": ({ world, args }) => {
     if (!args.path) throw pageReadRefused("expected a folder's path");
@@ -255,12 +260,10 @@ const reads: Record<string, Answer> = {
       fetchedAt: timestampDate(fetchedAt).toISOString(),
     };
   },
-  "workspace.list": ({ world }) => ({ items: world.workspaceList().map((w) => workspaceRecord(world.workspaceMsg(w))) }),
-  "workspace.get": ({ world, args }) => {
-    const id = text(args.id), workspace = world.workspaces.get(id);
-    if (!id) throw pageReadRefused("expected a workspace's id");
-    if (!workspace) throw pageReadFailed(`no workspace with the id ${goQuote(id)}`, "not-found");
-    return workspaceRecord(world.workspaceMsg(workspace));
+  "workspace.list": ({ world, args }) => {
+    const id = text(args.workspace).trim(), workspace = id ? world.workspaces.get(id) : undefined;
+    if (id && !workspace) throw pageReadFailed(`no workspace with the id ${goQuote(id)}`, "not-found");
+    return { items: (workspace ? [workspace] : world.workspaceList()).map((w) => workspaceRecord(world.workspaceMsg(w))) };
   },
   ...appReads,
 };

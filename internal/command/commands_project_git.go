@@ -9,7 +9,7 @@ import (
 func whyNoWorktree(notGit NotGitFunc) func(Context) string {
 	return func(c Context) string {
 		if !hasActiveWorktree(c) {
-			return "give the worktree with --path"
+			return "give the worktree with --worktree"
 		}
 		return notGit.whyNotGit(c)
 	}
@@ -29,21 +29,21 @@ func worktreeProject(ctx context.Context, b ProjectLister, project, path string)
 	if id, _, ok := ownerWorktree(res, "", realPath(path), ""); ok {
 		return id, nil
 	}
-	return "", InvalidArg("project", "%s is not a worktree of a registered project; give its project with --project "+
-		"(code-foundry project list)", path)
+	return "", InvalidArg("worktree", "%s is not a worktree of a registered project (code-foundry worktree list)", path)
 }
 
-// gitInitCommand is project.git.init: make a project without git a git repository.
+// gitInitCommand is git.init: make a project without git a git repository.
 // Available only for such a project.
 func gitInitCommand(r *Registry, b ProjectBackend, projectArg ArgSpec, notGit NotGitFunc) Command {
 	return Command{
-		Name:  "project.git.init",
+		Name:  "git.init",
 		JSON:  projectJSON,
 		Title: "Initialize Git",
 		Description: "Make a project without git a git repository: git init on the default branch " +
 			"(init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
+		// Under Project in the palette, where it was before 1.0.0.
 		Category: "Project",
-		Args:     []ArgSpec{projectArg},
+		Args:     []ArgSpec{positional(projectArg)},
 		When:     func(c Context) bool { return hasProject(c) && notGit(c) },
 		WhyUnavailable: func(c Context) string {
 			if hasProject(c) && !notGit(c) {

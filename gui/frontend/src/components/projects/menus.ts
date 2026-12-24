@@ -29,7 +29,7 @@ export interface ProjectMenuFacts {
  * Rename, Clean up merged worktrees (git with a remote; the count at the right, disabled at
  * 0), its setup step (Publish to GitHub or Initialize git); Remove project. No icons and no
  * trailing "…" (the app's menu style). No New worktree: worktrees are made by threads and
- * agents (project.worktree.new stays for the CLI and the palette). No New action: Details'
+ * agents (worktree.new stays for the CLI and the palette). No New action: Details'
  * Actions row has it.
  *
  * No success toast where the result shows: Remove project (the row goes; the page goes back

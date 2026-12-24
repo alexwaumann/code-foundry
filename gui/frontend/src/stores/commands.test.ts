@@ -27,9 +27,9 @@ const { commandTitle, invokeConfirmed, runCommand, useCommandsStore } = await im
 const { onBeforeRestart } = await import("./beforeRestart");
 
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "p1", activeWorktreePath: "/w/a", activeView: "projects", activeWorkspaceId: "" };
-const first = new NeedsConfirm({ command: "project.worktree.remove", title: "Remove Worktree", message: "Remove worktree /w/a? This deletes files on disk." });
+const first = new NeedsConfirm({ command: "worktree.delete", title: "Remove Worktree", message: "Remove worktree /w/a? This deletes files on disk." });
 const second = new NeedsConfirm({
-  command: "project.worktree.remove",
+  command: "worktree.delete",
   title: "Delete Uncommitted Work",
   message: "The worktree of cf/a at /w/a has uncommitted work: 2 modified, 1 untracked.",
   args: { force: "true" },
@@ -50,18 +50,18 @@ describe("invokeConfirmed second-stage confirmation", () => {
 
   it("asks twice and merges the second stage's args into the confirmed re-invoke", async () => {
     invokeCommand.mockRejectedValueOnce(first).mockRejectedValueOnce(second).mockResolvedValue(ok);
-    const done = invokeConfirmed("project.worktree.remove", { path: "/w/a", "delete-branch": "true" }, ctx);
+    const done = invokeConfirmed("worktree.delete", { worktree: "/w/a", "delete-branch": "true" }, ctx);
     await answer(first.confirm.message, true);
     await answer(second.confirm.message, true);
     expect(await done).toEqual(ok);
     expect(invokeCommand).toHaveBeenCalledTimes(3);
-    expect(invokeCommand).toHaveBeenNthCalledWith(2, "project.worktree.remove", ctx, { path: "/w/a", "delete-branch": "true" }, undefined, { confirmed: true });
-    expect(invokeCommand).toHaveBeenLastCalledWith("project.worktree.remove", ctx, { path: "/w/a", "delete-branch": "true", force: "true" }, undefined, { confirmed: true });
+    expect(invokeCommand).toHaveBeenNthCalledWith(2, "worktree.delete", ctx, { worktree: "/w/a", "delete-branch": "true" }, undefined, { confirmed: true });
+    expect(invokeCommand).toHaveBeenLastCalledWith("worktree.delete", ctx, { worktree: "/w/a", "delete-branch": "true", force: "true" }, undefined, { confirmed: true });
   });
 
   it("shows the second stage under its own title", async () => {
     invokeCommand.mockRejectedValueOnce(second).mockResolvedValue(ok);
-    const done = invokeConfirmed("project.worktree.remove", { path: "/w/a" }, ctx);
+    const done = invokeConfirmed("worktree.delete", { worktree: "/w/a" }, ctx);
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({ title: "Delete Uncommitted Work", confirmLabel: "Delete Uncommitted Work" });
     });
@@ -74,7 +74,7 @@ describe("invokeConfirmed second-stage confirmation", () => {
     ["with a declined result: that result", { message: "Removed 1 worktree: cf/b", resultJson: "{}" }, { message: "Removed 1 worktree: cf/b", resultJson: "{}" }],
   ])("declining the second stage resolves %s, with no further invoke", async (_, declined, want) => {
     invokeCommand.mockRejectedValueOnce(new NeedsConfirm({ ...second.confirm, ...(declined ? { declined } : {}) }));
-    const done = invokeConfirmed("project.worktree.remove", { path: "/w/a" }, ctx);
+    const done = invokeConfirmed("worktree.delete", { worktree: "/w/a" }, ctx);
     await answer(second.confirm.message, false);
     expect(await done).toEqual(want);
     expect(invokeCommand).toHaveBeenCalledTimes(1);
@@ -212,10 +212,10 @@ describe("yes up front", () => {
   it("goes with the call in place of a question, and leaves the second stage and the window's own guards", async () => {
     const { registerCommandGuard } = await import("./commandGuards");
     const { runCommandForResult } = await import("./commands");
-    const run = () => runCommandForResult("project.worktree.remove", { path: "/w/a" }, { ctx, yes: true, quiet: true });
+    const run = () => runCommandForResult("worktree.delete", { worktree: "/w/a" }, { ctx, yes: true, quiet: true });
     invokeCommand.mockResolvedValue(ok);
     await expect(run()).resolves.toEqual(ok);
-    expect(invokeCommand).toHaveBeenCalledExactlyOnceWith("project.worktree.remove", ctx, { path: "/w/a" }, undefined, { confirmed: false, yes: true });
+    expect(invokeCommand).toHaveBeenCalledExactlyOnceWith("worktree.delete", ctx, { worktree: "/w/a" }, undefined, { confirmed: false, yes: true });
     expect(useConfirmStore.getState().pending).toBeNull();
 
     invokeCommand.mockReset();
@@ -223,10 +223,10 @@ describe("yes up front", () => {
     const done = run();
     await answer(second.confirm.message, true);
     await expect(done).resolves.toEqual(ok);
-    expect(invokeCommand).toHaveBeenLastCalledWith("project.worktree.remove", ctx, { path: "/w/a", force: "true" }, undefined, { confirmed: true, yes: true });
+    expect(invokeCommand).toHaveBeenLastCalledWith("worktree.delete", ctx, { worktree: "/w/a", force: "true" }, undefined, { confirmed: true, yes: true });
 
     invokeCommand.mockReset();
-    const stop = registerCommandGuard("project.worktree.remove", () => Promise.resolve(false));
+    const stop = registerCommandGuard("worktree.delete", () => Promise.resolve(false));
     await expect(run()).resolves.toBeNull();
     expect(invokeCommand).not.toHaveBeenCalled();
     stop();

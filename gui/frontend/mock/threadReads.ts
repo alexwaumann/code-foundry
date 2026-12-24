@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { create } from "@bufbuild/protobuf";
 import {
-  CheckPlacementResponseSchema, ThreadCheckoutSchema, ThreadSchema,
+  CheckPlacementResponseSchema, ThreadSchema,
 } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { BuiltinSlashCommandsResponseSchema, McpStatusResponseSchema, ThreadAgentRunSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { ListPromptsRequestSchema, ListPromptsResponseSchema, PromptScope } from "../src/gen/codefoundry/v1/thread_prompts_pb";
@@ -16,7 +16,6 @@ import { mcpStatusStarted } from "./areas/conversation/mcp";
 import { listSubscriptions } from "./areas/conversation/subscriptions";
 import * as lifecycle from "./areas/lifecycleBackend";
 import { LIST_STATES, LIST_STATUSES, pluginOwner } from "./areas/threadLifecycle";
-import { gitWorktrees } from "./gitWorktrees";
 import { goQuote, resolveId } from "./invoke";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { PageRead } from "./pageReads";
@@ -197,20 +196,6 @@ function usage({ world, args }: PageRead) {
   };
 }
 
-function checkouts({ world, args }: PageRead) {
-  const m = lifecycle.checkouts(world, threadID(args), "");
-  return {
-    workspaceId: m.workspaceId || undefined, workspaceName: m.workspaceName || undefined, workspaceDir: m.workspaceDir || undefined,
-    checkouts: m.checkouts.map((init) => {
-      const c = message(ThreadCheckoutSchema, init);
-      let worktree: unknown;
-      // A project that cannot be read has no list of checkouts.
-      if (c.git) try { worktree = gitWorktrees(world, text(c.projectId)).worktrees.find((w) => w.path === c.path); } catch { /* without it */ }
-      return { ...c, createdWorktree: c.worktreeMode, worktree };
-    }),
-  };
-}
-
 function prompts({ world, args }: PageRead) {
   const threadId = text(args.id).trim(), projectIds = strings(args.projects);
   if (threadId && projectIds.length) throw pageReadRefused("give id or projects, not both");
@@ -272,7 +257,6 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
   },
   "thread.prompts": prompts,
   "thread.search": search,
-  "thread.checkouts": checkouts,
   "thread.placement": ({ world, args }) => {
     if (!strings(args.projects).length) throw pageReadRefused("name at least one project with projects");
     const m = message(CheckPlacementResponseSchema, lifecycle.checkPlacement(world, strings(args.projects), text(args.branch), !!args.checkout));

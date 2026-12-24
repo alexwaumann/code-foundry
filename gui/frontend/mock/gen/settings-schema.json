@@ -1452,7 +1452,7 @@
     {
       "key": "keybindings.git.fetch",
       "title": "Fetch",
-      "description": "Fetch from the remote and prune deleted branches (git fetch --prune).",
+      "description": "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "git.fetch",
@@ -1806,19 +1806,9 @@
       "section": "plugin"
     },
     {
-      "key": "keybindings.project.add-workspace",
-      "title": "Add Folder as Workspace",
-      "description": "Add a folder of git repositories: every repository directly inside it becomes a project (ones already added are reused), and a workspace named after the folder holds them, with the folder as its root (its CLAUDE.md, AGENTS.md and .claude reach the workspace's threads, which start there); when a workspace has that root already, the projects it lacks join it. Refuses a folder that is a git repository, has none inside, or is inside a project.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.add-workspace",
-      "page": "keybindings",
-      "section": "project"
-    },
-    {
       "key": "keybindings.project.add",
       "title": "Add Project",
-      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. Opens the Add Project dialog in the app.",
+      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "project.add",
@@ -1826,32 +1816,22 @@
       "section": "project"
     },
     {
-      "key": "keybindings.project.worktree.cleanup",
+      "key": "keybindings.worktree.cleanup",
       "title": "Clean Up Merged Worktrees",
-      "description": "Fetch, then remove the project's worktrees (or one) whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with project.worktree.remove.",
+      "description": "Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.worktree.cleanup",
+      "placeholder": "worktree.cleanup",
       "page": "keybindings",
       "section": "project"
     },
     {
-      "key": "keybindings.project.clone",
-      "title": "Clone from GitHub",
-      "description": "Clone a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and add it as a project. Refuses when that folder exists.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.clone",
-      "page": "keybindings",
-      "section": "project"
-    },
-    {
-      "key": "keybindings.project.branch.delete",
+      "key": "keybindings.git.branch.delete",
       "title": "Delete Branch",
       "description": "Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.branch.delete",
+      "placeholder": "git.branch.delete",
       "page": "keybindings",
       "section": "project"
     },
@@ -1866,82 +1846,82 @@
       "section": "project"
     },
     {
-      "key": "keybindings.project.files.include",
+      "key": "keybindings.project.edit active",
       "title": "Include Ignored Files in Search",
-      "description": "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
+      "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.files.include",
+      "placeholder": "project.edit active",
       "page": "keybindings",
       "section": "project"
     },
     {
-      "key": "keybindings.project.git.init",
+      "key": "keybindings.git.init",
       "title": "Initialize Git",
       "description": "Make a project without git a git repository: git init on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.git.init",
+      "placeholder": "git.init",
       "page": "keybindings",
       "section": "project"
     },
     {
-      "key": "keybindings.project.create",
+      "key": "keybindings.project.new",
       "title": "New Project",
       "description": "Start an empty project in ~/.code-foundry/projects/<name>: git init on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.create",
+      "placeholder": "project.new",
       "page": "keybindings",
       "section": "project"
     },
     {
-      "key": "keybindings.project.worktree.new",
+      "key": "keybindings.worktree.new",
       "title": "New Worktree",
       "description": "Create a worktree for a branch, creating the branch from base when it does not exist.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.worktree.new",
+      "placeholder": "worktree.new",
       "page": "keybindings",
       "section": "project"
     },
     {
-      "key": "keybindings.project.github.publish",
+      "key": "keybindings.project.publish",
       "title": "Publish to GitHub",
-      "description": "Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is.",
+      "description": "Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.github.publish",
+      "placeholder": "project.publish",
       "page": "keybindings",
       "section": "project"
     },
     {
-      "key": "keybindings.project.refresh",
+      "key": "keybindings.git.fetch --project active",
       "title": "Refresh Project Status",
-      "description": "Re-read git status now, for one project or all of them.",
+      "description": "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.refresh",
+      "placeholder": "git.fetch --project active",
       "page": "keybindings",
       "section": "project"
     },
     {
-      "key": "keybindings.project.unregister",
+      "key": "keybindings.project.remove",
       "title": "Remove Project",
       "description": "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.unregister",
+      "placeholder": "project.remove",
       "page": "keybindings",
       "section": "project"
     },
     {
-      "key": "keybindings.project.worktree.remove",
+      "key": "keybindings.worktree.delete",
       "title": "Remove Worktree",
-      "description": "Remove a worktree from disk, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; --force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; --yes does not answer that question (the command fails as without it), --force does.",
+      "description": "Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; --force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; --yes does not answer that question (the command fails as without it), --force does.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "project.worktree.remove",
+      "placeholder": "worktree.delete",
       "page": "keybindings",
       "section": "project"
     },
@@ -2515,7 +2495,7 @@
     {
       "key": "keybindings.thread.run-in",
       "title": "Run Thread In…",
-      "description": "Move a thread to another of its checkouts (thread checkouts) once it is idle at its prompt (at once when Claude is not running).",
+      "description": "Move a thread to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.run-in",
@@ -2916,12 +2896,12 @@
       "section": "view"
     },
     {
-      "key": "keybindings.view.projects",
+      "key": "keybindings.project.open",
       "title": "Show Projects",
-      "description": "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; --project or --workspace opens that one's page.",
+      "description": "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; --project or --workspace opens that one's page, and --worktree with --project picks the worktree's row there.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "view.projects",
+      "placeholder": "project.open",
       "page": "keybindings",
       "section": "view"
     },
@@ -2979,19 +2959,9 @@
       "section": "view"
     },
     {
-      "key": "keybindings.workspace.add-project",
-      "title": "Add Project to Workspace",
-      "description": "Add a project to a workspace. Nothing on disk changes.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "workspace.add-project",
-      "page": "keybindings",
-      "section": "workspace"
-    },
-    {
       "key": "keybindings.workspace.new",
       "title": "New Workspace",
-      "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). Nothing else is created.",
+      "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "workspace.new",
@@ -3019,16 +2989,6 @@
       "section": "workspace"
     },
     {
-      "key": "keybindings.workspace.remove-project",
-      "title": "Remove Project from Workspace",
-      "description": "Drop a project from a workspace. Nothing on disk changes; threads keep their projects.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "workspace.remove-project",
-      "page": "keybindings",
-      "section": "workspace"
-    },
-    {
       "key": "keybindings.workspace.remove",
       "title": "Remove Workspace",
       "description": "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.",
@@ -3049,22 +3009,12 @@
       "section": "workspace"
     },
     {
-      "key": "keybindings.workspace.set-primary",
-      "title": "Set Workspace Default Primary",
-      "description": "Set where new threads in a workspace start: one of its projects, or workspace (its folder). A project named workspace wins over the keyword.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "workspace.set-primary",
-      "page": "keybindings",
-      "section": "workspace"
-    },
-    {
-      "key": "keybindings.workspace.set-root",
+      "key": "keybindings.workspace.edit active",
       "title": "Set Workspace Root",
-      "description": "Point a workspace with a root at the folder it moved to; its links are made again.",
+      "description": "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "workspace.set-root",
+      "placeholder": "workspace.edit active",
       "page": "keybindings",
       "section": "workspace"
     },

@@ -431,7 +431,7 @@ func TestGitComparisonRefusesWhatLeadsOut(t *testing.T) {
 	for _, ref := range []string{"--output=" + out, "-O" + out, "--upload-pack=touch " + out, "HEAD:a.txt", ":a.txt", "main..index", "^main", "main\n--all", "HEAD@{upstream}x y", "../../x"} {
 		side := `{"kind":"ref","ref":` + quote(ref) + `}`
 		for _, ask := range [][2]string{{"git.compare", `,"base":` + side}, {"git.file", `,"path":"a.txt","source":` + side},
-			{"git.log", `,"base":` + side}, {"git.log", `,"head":` + side}, {"git.commit", `,"commit":` + quote(ref)}} {
+			{"git.log", `,"base":` + side}, {"git.log", `,"head":` + side}, {"git.log", `,"commit":` + quote(ref)}} {
 			if got := r.ask(t, ask[0], ask[1]); !strings.HasPrefix(got, "invalid: ") {
 				t.Errorf("%s with the ref %q: %s", ask[0], ref, got)
 			}
@@ -515,11 +515,11 @@ func TestGitComparisonRunsAndWritesNothing(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.ask(t, "git.log", "")), &log); err != nil || len(log.Items) != 1 {
 		t.Fatalf("git.log: %+v, %v", log, err)
 	}
-	if got := r.ask(t, "git.commit", `,"commit":"`+log.Items[0].SHA+`"`); !strings.HasPrefix(got, "{") {
-		t.Errorf("git.commit: %s", got)
+	if got := r.ask(t, "git.log", `,"commit":"`+log.Items[0].SHA+`"`); !strings.HasPrefix(got, "{") {
+		t.Errorf("git.log of a commit: %s", got)
 	}
-	if res := r.m.ReadArtifactResource(t.Context(), "git.refs", `{"project":"`+r.id+`"}`); res.Err != nil {
-		t.Errorf("git.refs: %v", res.Err)
+	if res := r.m.ReadArtifactResource(t.Context(), "git.branch.list", `{"project":"`+r.id+`"}`); res.Err != nil {
+		t.Errorf("git.branch.list: %v", res.Err)
 	}
 	if ran, err := os.ReadFile(canary); err == nil {
 		t.Errorf("a comparison ran:\n%s", ran)

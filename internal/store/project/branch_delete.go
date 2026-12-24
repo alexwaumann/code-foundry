@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// Deleting a branch whose worktree is gone: once `project worktree remove` ran,
+// Deleting a branch whose worktree is gone: once `worktree delete` ran,
 // --delete-branch had nothing to point at, and an orchestrator told to discard a child's
 // work deleted the branch (and origin's) with raw git behind the daemon's back.
 

@@ -103,8 +103,8 @@ A value from before a change is never used, nor is a failure: that call reads fo
 
 | You can prefetch | |
 | --- | --- |
-| Every read that can be watched | "pr.get", "pr.list", "pr.reviewers", "repo.activity", "project.list", "project.get", "workspace.list", "workspace.get", "git.worktrees", "git.worktree", "git.changes", "git.refs", "file.stat" |
-| Reads of one commit | "pr.diff", "pr.file", "git.commit" |
+| Every read that can be watched | "pr.get", "pr.list", "pr.reviewers", "project.list", "workspace.list", "worktree.list", "git.changes", "git.branch.list", "file.stat" |
+| Reads of one commit | "pr.diff", "pr.file", "git.log" with `commit` |
 
 For "pr.diff" give the `sha` of `commit` of "pr.get" as `headSha`, and its `baseSha`, here and in the read. The
 same head has another patch when its base moves, so with `headSha` alone the app keeps no patch

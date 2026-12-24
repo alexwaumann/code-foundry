@@ -9,7 +9,7 @@ the lead follows.
   code-foundry-orchestrate skill and read its reference/leads.md first; end with a last
   message listing each worker" rather than copying these rules
   into the prompt. A lead only coordinates: give it no new worktree. It never runs
-  `project worktree cleanup`: its parent owns it.
+  `worktree cleanup`: its parent owns it.
 - A lead starts its workers within its first few tool calls: it reads only what it needs
   to write their prompts, plans at the file level (who owns which file, which pieces
   stack with `--base`, plus `--base-from-origin no` while that branch is not pushed),

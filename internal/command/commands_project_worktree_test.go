@@ -11,10 +11,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// project.worktree.remove takes its project from the worktree's path when --project is
-// left out (inside a thread it was "not available in this context"), and says which
-// flag is missing when it cannot.
-func TestProjectWorktreeRemoveProject(t *testing.T) {
+// worktree.delete takes its project from the worktree's path, and says which argument is
+// missing when it cannot.
+func TestWorktreeDeleteProject(t *testing.T) {
 	projects := []*v1.Project{
 		{Id: "r1", Name: "app", Path: "/src/app", Git: true, Worktrees: []*v1.Worktree{{Path: "/src/app"}, {Path: "/wt/app-fix", Branch: "cf/fix"}}},
 		{Id: "r2", Name: "lib", Path: "/src/lib", Git: true, Worktrees: []*v1.Worktree{{Path: "/src/lib"}, {Path: "/wt/lib-fix"}}},
@@ -27,18 +26,16 @@ func TestProjectWorktreeRemoveProject(t *testing.T) {
 		wantErr error
 		wantMsg string // in the error
 	}{
-		{name: "the path names the project", args: map[string]string{"path": "/wt/lib-fix", "delete-branch": "true"},
+		{name: "the path names the project", args: map[string]string{"worktree": "/wt/lib-fix", "delete-branch": "true"},
 			wantReq: command.RemoveWorktreeParams{ProjectID: "r2", Path: "/wt/lib-fix", DeleteBranch: true}},
 		{name: "inside a thread, the context thread does not matter", ctx: command.Context{ActiveThreadID: "s-1"},
-			args: map[string]string{"path": "/wt/app-fix"}, wantReq: command.RemoveWorktreeParams{ProjectID: "r1", Path: "/wt/app-fix"}},
-		{name: "an explicit project is used as given", args: map[string]string{"project": "r9", "path": "/wt/app-fix"},
-			wantReq: command.RemoveWorktreeParams{ProjectID: "r9", Path: "/wt/app-fix"}},
-		{name: "a path no project has", args: map[string]string{"path": "/elsewhere"}, wantErr: command.ErrInvalidArgs,
-			wantMsg: "/elsewhere is not a worktree of a registered project; give its project with --project"},
-		{name: "no path", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"}, wantErr: command.ErrUnavailable,
-			wantMsg: "give the worktree with --path"},
-		{name: "no path from the CLI", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrInvalidArgs,
-			wantMsg: "missing --path (default: the active worktree; there is none)"},
+			args: map[string]string{"worktree": "/wt/app-fix"}, wantReq: command.RemoveWorktreeParams{ProjectID: "r1", Path: "/wt/app-fix"}},
+		{name: "a path no project has", args: map[string]string{"worktree": "/elsewhere"}, wantErr: command.ErrInvalidArgs,
+			wantMsg: "/elsewhere is not a worktree of a registered project"},
+		{name: "no worktree", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"}, wantErr: command.ErrUnavailable,
+			wantMsg: "give the worktree with --worktree"},
+		{name: "no worktree from the CLI", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrInvalidArgs,
+			wantMsg: "missing --worktree (default: the active worktree; there is none)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -47,7 +44,7 @@ func TestProjectWorktreeRemoveProject(t *testing.T) {
 			if err := command.RegisterProject(reg, p, nil); err != nil {
 				t.Fatal(err)
 			}
-			_, err := reg.Invoke(context.Background(), tt.ctx, "project.worktree.remove", tt.args, command.Confirmed(true))
+			_, err := reg.Invoke(context.Background(), tt.ctx, "worktree.delete", tt.args, command.Confirmed(true))
 			if !errors.Is(err, tt.wantErr) || (err != nil && !strings.Contains(err.Error(), tt.wantMsg)) {
 				t.Fatalf("err = %v, want %v with %q", err, tt.wantErr, tt.wantMsg)
 			}

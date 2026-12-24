@@ -141,7 +141,7 @@ describe("the index's project rows", () => {
     expect(usePublishDialogStore.getState()).toMatchObject({ open: true, projectId: "repo-sk" });
     fireEvent.click(inRow(projectRow("repo-wr"), "index-init-git") as HTMLElement);
     await settle();
-    expect(lastInvocation("project.git.init")?.args).toEqual({ project: "repo-wr" });
+    expect(lastInvocation("git.init")?.args).toEqual({ project: "repo-wr" });
     expect(page().getAttribute("data-page")).toBe("index");
     // Once the daemon says so, the folder is a git repository without a remote: Publish, not Initialize git.
     expect(inRow(projectRow("repo-wr"), "index-project")?.getAttribute("data-kind")).toBe("git");
@@ -451,7 +451,7 @@ describe("a project row's context menu", () => {
   });
 
   it("Remove project asks first: Escape keeps it, a yes removes it", async () => {
-    confirmFirst("project.unregister", "Stop tracking project repo-wr?", (inv) => {
+    confirmFirst("project.remove", "Stop tracking project repo-wr?", (inv) => {
       removeProject(inv.context.activeProjectId);
       return { message: "", resultJson: "" };
     });
@@ -468,8 +468,8 @@ describe("a project row's context menu", () => {
     await pick(openRowMenu(projectRow("repo-wr"), "project-row-menu"), "project-unregister");
     fireEvent.click(within(await screen.findByTestId("confirm-dialog")).getByTestId("confirm-ok"));
     await settle();
-    expect(invocationsOf("project.unregister").map((i) => i.confirmed)).toEqual([false, false, true]);
-    expect(lastInvocation("project.unregister")?.context).toMatchObject({ activeProjectId: "repo-wr" });
+    expect(invocationsOf("project.remove").map((i) => i.confirmed)).toEqual([false, false, true]);
+    expect(lastInvocation("project.remove")?.context).toMatchObject({ activeProjectId: "repo-wr" });
     expect(row("p:repo-wr")).toBeNull();
   });
 

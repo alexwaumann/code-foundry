@@ -182,7 +182,7 @@ export async function openAddProjectDialog(page: Page): Promise<void> {
 
 /**
  * Shows the Projects index in a tab: the space's Projects tab (one per space), opened or focused by
- * selecting the index (the selection bridge runs view.projects), in an empty space too.
+ * selecting the index (the selection bridge runs project.open), in an empty space too.
  */
 export async function openProjects(page: Page): Promise<void> {
   await page.evaluate(`__cfModule("/src/stores/ui.ts").then((m) => m.useUiStore.getState().select(m.PROJECTS_INDEX))`);
@@ -359,7 +359,7 @@ export async function dragSelect(page: Page, within: Locator, text: string): Pro
 
 /**
  * A project's page shows (and, for `worktreeBranch`, its cursor is on that checkout's
- * row): where a project just added or ui.focus.project lands
+ * row): where a project just added or project.open --worktree lands
  * (stores/projectsPage.ts showProjectOnProjectsPage).
  */
 export async function expectProjectRevealed(page: Page, name: string, worktreeBranch?: string): Promise<void> {

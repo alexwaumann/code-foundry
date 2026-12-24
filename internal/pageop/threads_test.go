@@ -147,7 +147,7 @@ var threadWatches = []struct {
 	{"thread.commands", `{"id":"s-0000000000a1"}`, []string{"its slash commands"}, 0},
 	{"thread.subscriptions", `{"id":"s-0000000000a1"}`, []string{"its subscriptions"}, 10 * time.Minute},
 	{"thread.subscriptions", `{}`, []string{"its subscriptions", "another's subscriptions"}, 10 * time.Minute},
-	{"thread.checkouts", `{"id":"s-0000000000a1"}`, []string{"the thread", "a workspace", "its project", "its project's checkouts", "its project's setup"}, 0},
+	{"worktree.list", `{"thread":"s-0000000000a1"}`, []string{"the thread", "a workspace", "its project", "its project's checkouts", "its project's setup"}, 0},
 	{"thread.removed", `{}`, []string{"a removed thread"}, 10 * time.Minute},
 }
 
@@ -678,7 +678,6 @@ func TestWrongThreadArguments(t *testing.T) {
 		"thread.agents":             {`{}`},
 		"mcp.list":                  {`{}`},
 		"thread.commands":           {`{}`},
-		"thread.checkouts":          {`{}`},
 		"thread.snooze.events":      {`{}`},
 		"thread.prompts":            {`{"limit":201}`, `{"id":"s-1","projects":["p-1"]}`},
 		"thread.search":             {`{}`, `{"query":"  "}`, `{"query":"a","limit":501}`},
@@ -693,7 +692,7 @@ func TestWrongThreadArguments(t *testing.T) {
 	}
 	for op, args := range map[string]string{
 		"thread.transcript": `{"id":"s-9"}`, "thread.item": `{"id":"s-1","item":"gone"}`, "thread.agents": `{"id":"s-9"}`, "thread.usage": `{"id":"s-9"}`,
-		"thread.pending": `{"id":"s-9"}`, "mcp.list": `{"thread":"s-9"}`, "thread.commands": `{"id":"s-9"}`, "thread.checkouts": `{"id":"s-9"}`,
+		"thread.pending": `{"id":"s-9"}`, "mcp.list": `{"thread":"s-9"}`, "thread.commands": `{"id":"s-9"}`, "worktree.list": `{"thread":"s-9"}`,
 	} {
 		if v := m.ReadArtifactResource(t.Context(), op, args); plugin.ReadErrorCode(v.Err) != pageapi.NotFound {
 			t.Errorf("%s %s: %s %v", op, args, v.Data, v.Err)

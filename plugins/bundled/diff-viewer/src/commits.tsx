@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, ExternalLink } from "@cf/icons";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger, ListBox, Tip } from "@cf/ui";
-import { useResource, view, type CheckoutCommit, type CommitDetails, type DiffSource, type GitHistory } from "@cf/view";
+import { useResource, view, type CheckoutCommit, type DiffSource, type GitHistory } from "@cf/view";
 import { IconButton } from "./buttons.js";
 import { age, commitRows, count, ROW } from "./rows.js";
 import { useNow } from "./useNow.js";
@@ -66,11 +66,12 @@ export function CommitList({ log: { items: commits, total }, current, open, onOp
 
 /** Above the diff of one commit: its message, and the way to it on GitHub. */
 export function CommitBand({ projectId, worktree, sha, commit, onUrl }: { projectId: string; worktree: string; sha: string; commit: CheckoutCommit | undefined; onUrl: (url: string) => void }) {
-  const [details, setDetails] = useState<CommitDetails | null>(null);
-  const slug = useResource("project.get", { id: projectId }, { select: ["repo"] }).data?.repo;
+  const [details, setDetails] = useState<CheckoutCommit | null>(null);
+  const slug = useResource("project.list", { project: projectId }, { select: ["items.repo"] }).data?.items[0]?.repo;
   useEffect(() => {
     const stop = new AbortController();
-    void view.read("git.commit", { project: projectId, worktree, commit: sha }, stop).then((result) => { if (!stop.signal.aborted && result.ok) setDetails(result.data); });
+    // One commit with its whole message: it never changes, so it is read once.
+    void view.read("git.log", { project: projectId, worktree, commit: sha }, stop).then((result) => { if (!stop.signal.aborted && result.ok) setDetails(result.data.items[0] ?? null); });
     return () => stop.abort();
   }, [projectId, worktree, sha]);
   const shown = details ?? commit;

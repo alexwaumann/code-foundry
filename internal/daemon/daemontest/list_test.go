@@ -34,10 +34,11 @@ var nothing = map[reason]string{
 		terminal.cycle terminal.find terminal.find.next terminal.find.previous terminal.open
 		thread.agent.open thread.agent.up thread.find thread.find.next thread.find.previous thread.finished.next
 		thread.focus thread.goto thread.info thread.move.open thread.needs.next thread.next thread.open thread.previous
+		project.open
 		thread.space.move
-		app.open palette.open ui.focus.project
+		app.open palette.open
 		view.back view.forward view.open.diff view.open.gallery
-		view.projects settings.open view.thread-diff view.thread-info view.usage`,
+		settings.open view.thread-diff view.thread-info view.usage`,
 	outside: `
 		editor.open file.reveal pr.open settings.reveal url.open
 		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,
@@ -58,7 +59,7 @@ var elsewhere = []covered{
 	{"dictation.vocabulary.add dictation.vocabulary.remove", "dictation turned on, which starts its engine",
 		"dictation.vocabulary.list", "internal/pageop.TestDictationVocabularyWatch"},
 	{"file.save", "a File tab, whose window saves the file",
-		"file.stat git.changes thread.checkouts", "internal/store/project.TestWrittenFileIsShown"},
+		"file.stat git.changes worktree.list", "internal/store/project.TestWrittenFileIsShown"},
 	{"plugin.search plugin.update", "a plugin registry",
 		"plugin.list plugin.search", "internal/store/plugin.TestRegistryInstallUpdateUninstall"},
 	{"thread.shell.stop", "a process that Claude has left running",

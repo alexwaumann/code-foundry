@@ -34,7 +34,7 @@ type Client struct {
 	Command codefoundryv1connect.CommandServiceClient
 	UI      codefoundryv1connect.UiServiceClient
 	Update  codefoundryv1connect.UpdateServiceClient
-	// Project is for the project.clone CLI verb, which streams ProjectService.Clone itself.
+	// Project is for project.add --repo in the CLI, which streams ProjectService.Clone itself.
 	Project codefoundryv1connect.ProjectServiceClient
 	// Events is for the events CLI verb, which streams EventService.Watch.
 	Events codefoundryv1connect.EventServiceClient

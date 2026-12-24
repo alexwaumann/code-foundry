@@ -393,7 +393,7 @@ type ThreadBackend interface {
 	ReseedBackend
 	// ThemeCardShower backs theme.save's card (commands_theme_card.go).
 	ThemeCardShower
-	// CheckoutsBackend backs thread.checkouts (commands_thread_checkouts.go).
+	// CheckoutsBackend has a thread's checkouts (commands_worktree_list.go).
 	CheckoutsBackend
 	// AttachmentBackend stages the files of thread.send and thread.new
 	// (commands_thread_attachments.go).

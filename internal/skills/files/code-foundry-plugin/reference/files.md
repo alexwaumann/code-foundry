@@ -67,7 +67,7 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
 ## Finding files
 
 Reads only. `checkouts` are the paths of the projects' checkouts to look in, 1 to 16 of any
-projects ("git.worktrees" lists them). They find what the app's own searches find: what Git
+projects ("worktree.list" lists them). They find what the app's own searches find: what Git
 tracks or would track, and the ignored files that the user includes. What "file.stat" refuses
 is left out, and nothing says that it was.
 

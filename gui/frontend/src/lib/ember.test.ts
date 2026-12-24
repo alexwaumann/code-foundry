@@ -281,7 +281,7 @@ describe("workSummary", () => {
     ],
     [
       "the post-merge turn",
-      ["code-foundry ember task edit t-1 --state done; code-foundry thread archive --id s-1 --yes; code-foundry project worktree cleanup --project m"],
+      ["code-foundry ember task edit t-1 --state done; code-foundry thread archive --id s-1 --yes; code-foundry worktree cleanup m --yes"],
       "updated the board, archived 1 thread, cleaned up worktrees",
     ],
     ["changes to two workers", ['code-foundry thread send s-a "x"', "code-foundry thread send --id s-b - <<'EOF'\ny; z\nEOF"], "sent changes to 2 workers"],

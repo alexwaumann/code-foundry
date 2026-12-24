@@ -22,9 +22,10 @@ export function describe(world: World, w: MockWorkspace): string {
   return describeWorkspace({ id: w.id, name: w.name, members: m.members ?? [], defaultPrimary: w.defaultPrimary, rootPath: w.rootPath, rootMissing: w.rootMissing ?? false, managedDir: world.managedDirOf(w) }, projectNamer(world));
 }
 
-/** A command's answer: the message and the workspace as workspace.get has it now. */
+/** A command's answer: the message and the workspace as workspace.list has it now. */
 export async function workspaceOut(world: World, message: string, w: MockWorkspace): Promise<InvokeOut> {
-  return { message, resultJson: JSON.stringify(await world.operationResult("workspace.get", { id: w.id })) };
+  const { items } = (await world.operationResult("workspace.list", { workspace: w.id })) as { items: unknown[] };
+  return { message, resultJson: JSON.stringify(items[0]) };
 }
 
 /** findWorkspace (the reveal and open commands' lookup): id, or name in any case. */
@@ -34,9 +35,10 @@ function findWorkspace(world: World, ref: string): MockWorkspace {
   return w;
 }
 
-/** The workspace arg, else the active workspace. */
+/** The workspace arg (`active` for the active one, a row's), else the active workspace. */
 function wsRef(ctx: UiContext | undefined, args: Record<string, string>): string {
-  const ref = (args.workspace ?? "").trim() || (ctx?.activeWorkspaceId ?? "");
+  const named = (args.workspace ?? "").trim();
+  const ref = (named === "active" ? "" : named) || (ctx?.activeWorkspaceId ?? "");
   if (!ref) throw new CommandError("invalid", "name the workspace (an id or a name)");
   return ref;
 }
@@ -47,7 +49,11 @@ const splitList = (s: string) =>
     .map((p) => p.trim())
     .filter(Boolean);
 
-export function workspaceCommands(world: World): CommandEntry[] {
+/**
+ * The workspace.* commands. addFolder is workspace.new with only a root: the repositories in it
+ * become projects (areas/projects.ts).
+ */
+export function workspaceCommands(world: World, addFolder: (root: string, name: string, primary: string) => Promise<InvokeOut>): CommandEntry[] {
   const name = projectNamer(world);
   const inWorkspaceView = (ctx: UiContext | undefined) => Boolean(ctx?.activeWorkspaceId) || !ctx?.activeView || ctx.activeView === "projects";
   return [
@@ -55,51 +61,57 @@ export function workspaceCommands(world: World): CommandEntry[] {
       run: (_ctx, a) => {
         const members = splitList(a.projects ?? "");
         if (members.length === 0 && !(a.root ?? "")) throw new CommandError("invalid", 'argument "projects": name at least one project (or a root)');
+        if (members.length === 0) return addFolder(a.root ?? "", a.name ?? "", a.primary ?? "");
+        if (!(a.name ?? "").trim()) throw new CommandError("invalid", 'argument "name": name the workspace');
         const w = world.addWorkspace(a.name ?? "", members, { root: a.root ?? "", primary: a.primary ?? "" });
         return workspaceOut(world, `created workspace ${describe(world, w)}`, w);
       },
     }),
     verb("workspace.list", {
-      run: async () => {
-        const list = world.workspaceList();
-        const json = JSON.stringify(await world.operationResult("workspace.list"));
+      run: async (_ctx, a) => {
+        // The read takes an id; a person writes a name too.
+        const ref = (a.workspace ?? "").trim();
+        const list = ref ? [findWorkspace(world, ref)] : world.workspaceList();
+        const json = JSON.stringify(await world.operationResult("workspace.list", ref ? { workspace: list[0]?.id ?? "" } : {}));
         return { message: list.length === 0 ? "no workspaces" : list.map((w) => describe(world, w)).join("\n"), resultJson: json };
       },
     }),
-    verb("workspace.add-project", {
-      run: (ctx, a) => {
-        const w = world.addWorkspaceProject(wsRef(ctx, a), a.project ?? "");
-        return workspaceOut(world, `added ${name(a.project ?? "")} to workspace ${describe(world, w)}`, w);
-      },
-    }),
-    verb("workspace.remove-project", {
+    verb("workspace.edit", {
+      // Only taking a project out asks: nothing else here loses anything.
       confirm: (ctx, a) => {
-        const ref = (a.workspace ?? "").trim() || (ctx?.activeWorkspaceId ?? "");
+        if (!(a["remove-project"] ?? "")) return "";
+        const named = (a.workspace ?? "").trim();
+        const ref = (named === "active" ? "" : named) || (ctx?.activeWorkspaceId ?? "");
         if (!ref) return "";
         const w = [...world.workspaces.values()].find((x) => x.id === ref || x.name.toLowerCase() === ref.toLowerCase());
-        return w ? `Remove ${name(a.project ?? "")} from workspace ${w.name}? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.` : "";
+        return w ? `Remove ${name(a["remove-project"] ?? "")} from workspace ${w.name}? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.` : "";
       },
       run: (ctx, a) => {
-        const w = world.removeWorkspaceProject(wsRef(ctx, a), a.project ?? "");
-        return workspaceOut(world, `removed ${name(a.project ?? "")} from workspace ${describe(world, w)}`, w);
+        const ref = wsRef(ctx, a);
+        const add = a["add-project"] ?? "", rm = a["remove-project"] ?? "", primary = a.primary ?? "", root = a.root ?? "";
+        if (!add && !rm && !primary && !root) throw new CommandError("invalid", "invalid argument: workspace: say what to change: --add-project, --remove-project, --primary or --root");
+        // In this order, stopping at the first refusal.
+        let w: MockWorkspace | undefined;
+        const did: string[] = [];
+        if (add) {
+          w = world.addWorkspaceProject(ref, add);
+          did.push(`added ${name(add)}`);
+        }
+        if (rm) {
+          w = world.removeWorkspaceProject(ref, rm);
+          did.push(`removed ${name(rm)}`);
+        }
+        if (primary) w = world.setWorkspacePrimary(ref, primary);
+        if (root) w = world.setWorkspaceRoot(ref, root);
+        if (!w) throw new CommandError("invalid", "invalid argument: workspace: say what to change");
+        const msg = `workspace ${describe(world, w)}`;
+        return workspaceOut(world, did.length > 0 ? `${did.join(", ")}; ${msg}` : msg, w);
       },
     }),
     verb("workspace.rename", {
       run: (ctx, a) => {
         const w = world.renameWorkspace(wsRef(ctx, a), a.name ?? "");
         return workspaceOut(world, `renamed workspace ${describe(world, w)}`, w);
-      },
-    }),
-    verb("workspace.set-primary", {
-      run: (ctx, a) => {
-        const w = world.setWorkspacePrimary(wsRef(ctx, a), a.primary ?? "");
-        return workspaceOut(world, `workspace ${describe(world, w)}`, w);
-      },
-    }),
-    verb("workspace.set-root", {
-      run: (ctx, a) => {
-        const w = world.setWorkspaceRoot(wsRef(ctx, a), a.root ?? "");
-        return workspaceOut(world, `workspace ${describe(world, w)}`, w);
       },
     }),
     verb("workspace.remove", {

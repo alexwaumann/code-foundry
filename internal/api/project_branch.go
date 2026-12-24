@@ -17,7 +17,7 @@ func (h *Project) WithStacked(stacked gh.Stacked) *Project {
 	return h
 }
 
-// DeleteBranch deletes a branch no worktree has checked out (project.branch.delete). Before
+// DeleteBranch deletes a branch no worktree has checked out (git.branch.delete). Before
 // origin's copy goes, the open pull requests based on it get the default branch as their base,
 // which the branch was just found merged into; when they cannot, nothing is deleted. With force
 // they stay as they are, GitHub closes them, and the answer names them if GitHub tells.

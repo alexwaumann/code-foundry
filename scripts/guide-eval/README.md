@@ -90,7 +90,7 @@ Each round gets its own scratch home, daemon, project and local bare origin unde
    into its run; the shared home writes `git-r<n>.txt` beside the report: the origin's branches,
    every pair's `git merge-tree`, and the state of the project's checkout.
 
-`s1` runs in a workspace made for it (`workspace` in `tasks.json`), so `thread checkouts` has a folder
+`s1` runs in a workspace made for it (`workspace` in `tasks.json`), so `worktree list` has a folder
 to name. `p7` asks for the other model, so the switch is real on either side. Ember is one thread per
 home, one more reason for a home per round.
 

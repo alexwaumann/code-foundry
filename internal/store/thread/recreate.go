@@ -12,8 +12,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// Recreating a removed worktree. A cleanup (project.worktree.cleanup) removes merged
-// worktrees the app made and keeps their branches, and project.worktree.remove removes
+// Recreating a removed worktree. A cleanup (worktree.cleanup) removes merged
+// worktrees the app made and keeps their branches, and worktree.delete removes
 // the one it is given. A thread whose worktree went that way is made whole again when
 // something starts its Claude (a message, running): the worktree is made again at the
 // same path, so Claude's transcript (keyed by the path) is found and --resume keeps its
@@ -260,7 +260,7 @@ func (m *Manager) originHas(ctx context.Context, dir, branch string) bool {
 // RememberHead records w's branch as the last HEAD (Thread.LastHeads) of every thread
 // whose worktree-mode checkout of w's project is at w's path, and of every thread without
 // a branch of its own that runs there (started in an existing worktree): the daemon's cleanups call
-// it right before they remove w (project.CleanupOptions.Removing) and project.worktree.remove
+// it right before they remove w (project.CleanupOptions.Removing) and worktree.delete
 // right after (project.RemoveWorktreeOptions.Removed), since the project snapshot forgets HEAD
 // with the worktree. A detached HEAD, or the created-for branch,
 // drops the entry: the created-for branch is then the one made again. Persisted.

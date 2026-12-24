@@ -150,21 +150,6 @@ func pageReads() []pageReadCase {
 		{op: "pr.get", name: "row", args: target, fields: []string{"pullRequest"}, watch: true, set: func(p *operationPages) {
 			p.gh.SetDashboard(gh.Dashboard{ReviewRequested: []gh.PullRequest{readDetail().PullRequest}, ReviewRequestedTotal: 1, FetchedAt: readAt})
 		}},
-		{op: "repo.activity", name: "untracked", args: `{"repo":"O/R"}`, watch: true},
-		{op: "repo.activity", name: "full", args: `{"repo":"O/R"}`, watch: true, set: func(p *operationPages) {
-			_ = p.gh.Track("o/r")
-			p.gh.SetActivity("o/r", gh.RepoActivity{
-				DefaultBranch: gh.BranchCI{Branch: "main", SHA: readHead, Headline: "Fix <b>", CommittedAt: readAt, FetchedAt: readAt, LastError: "partial",
-					Rollup:  gh.CheckRollup{State: gh.RollupFailure, Total: 2, Passed: 1, Failed: 1},
-					Failing: []gh.CheckRun{{ID: "CR_kwDOAAAAAAAAAAM", CheckRunID: 3, WorkflowRunID: 1, Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure, App: "github-actions"}}},
-				Stats: gh.MonthlyStats{Months: []gh.MonthCount{{Month: "2026-12", Commits: 4, Merged: 2}}, CommitsSource: gh.CommitsFromSearch, FetchedAt: readAt},
-			})
-			merged := readDetail().PullRequest
-			merged.State, merged.MergedAt = gh.PullRequestMerged, readAt
-			other := merged
-			other.Repo = "o/other"
-			p.gh.SetDashboard(gh.Dashboard{RecentlyMerged: []gh.PullRequest{merged, other}, RecentlyMergedTotal: 60, FetchedAt: readAt})
-		}},
 		{op: "repo.get", name: "found", args: `{"repo":"O/R"}`, set: repositories},
 		{op: "repo.search", name: "found", args: `{"query":" o/ "}`, set: repositories},
 		{op: "repo.search", name: "none", args: `{"query":"nothing"}`, set: repositories},
@@ -211,11 +196,35 @@ func pageReads() []pageReadCase {
 			p.projects.Put(project.Project{ID: "p-2", Path: "/src/two", Name: "two"})
 		}},
 		{op: "project.list", name: "none", args: `{}`},
+		// The activity of its repository, which the GitHub store's polls find.
+		{op: "project.list", name: "activity", args: `{"project":"p-1"}`, watch: true, set: func(p *operationPages) {
+			p.projects.Put(project.Project{ID: "p-1", Path: "/src/one", Name: "one", GitHubSlug: "o/r", Git: true})
+			_ = p.gh.Track("o/r")
+			p.gh.SetActivity("o/r", gh.RepoActivity{
+				DefaultBranch: gh.BranchCI{Branch: "main", SHA: readHead, Headline: "Fix <b>", CommittedAt: readAt, FetchedAt: readAt, LastError: "partial",
+					Rollup:  gh.CheckRollup{State: gh.RollupFailure, Total: 2, Passed: 1, Failed: 1},
+					Failing: []gh.CheckRun{{ID: "CR_kwDOAAAAAAAAAAM", CheckRunID: 3, WorkflowRunID: 1, Name: "lint", Status: gh.StatusCompleted, Conclusion: gh.ConclusionFailure, App: "github-actions"}}},
+				Stats: gh.MonthlyStats{Months: []gh.MonthCount{{Month: "2026-12", Commits: 4, Merged: 2}}, CommitsSource: gh.CommitsFromSearch, FetchedAt: readAt},
+			})
+			merged := readDetail().PullRequest
+			merged.State, merged.MergedAt = gh.PullRequestMerged, readAt
+			other := merged
+			other.Repo = "o/other"
+			p.gh.SetDashboard(gh.Dashboard{RecentlyMerged: []gh.PullRequest{merged, other}, RecentlyMergedTotal: 60, FetchedAt: readAt})
+		}},
+		{op: "project.list", name: "record", args: `{}`, fields: []string{"items.name", "items.repo"}, watch: true, set: func(p *operationPages) {
+			p.projects.Put(project.Project{ID: "p-1", Path: "/src/one", Name: "one", GitHubSlug: "o/r", Git: true})
+			_ = p.gh.Track("o/r")
+		}},
 		{op: "workspace.list", name: "full", args: `{}`, watch: true, set: func(p *operationPages) {
 			p.workspaces.Put(workspace.Workspace{ID: "w-1", Name: "Both", RootPath: "/src", Members: []string{"p-1", "p-2"}, DefaultPrimary: "p-1", ManagedDir: "/managed/w-1",
 				CreatedAt: readAt, Instructions: "/managed/w-1/CLAUDE.md", Skills: []string{"deploy"}})
 		}},
 		{op: "workspace.list", name: "none", args: `{}`},
+		{op: "workspace.list", name: "one", args: `{"workspace":"w-2"}`, set: func(p *operationPages) {
+			p.workspaces.Put(workspace.Workspace{ID: "w-1", Name: "Both", CreatedAt: readAt})
+			p.workspaces.Put(workspace.Workspace{ID: "w-2", Name: "Other", Members: []string{"p-1"}, CreatedAt: readAt})
+		}},
 	}...)
 }
 

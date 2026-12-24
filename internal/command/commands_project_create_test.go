@@ -31,26 +31,26 @@ func TestProjectCreateAndPublish(t *testing.T) {
 		wantErr  string
 		wantCall string // the backend request, as text
 	}{
-		{name: "create", cmd: "project.create", args: map[string]string{"name": "demo"},
+		{name: "create", cmd: "project.new", args: map[string]string{"name": "demo"},
 			wantMsg: "created demo in /p/demo (repo-demo)", wantCall: "{demo}"},
-		{name: "create needs a name", cmd: "project.create", wantErr: "name"},
-		{name: "publish with the active project", cmd: "project.github.publish", uctx: command.Context{ActiveProjectID: "r1"},
+		{name: "create needs a name", cmd: "project.new", wantErr: "name"},
+		{name: "publish with the active project", cmd: "project.publish", uctx: command.Context{ActiveProjectID: "r1"},
 			args:     map[string]string{"owner": "alexwaumann", "visibility": "public"},
 			wantMsg:  "published demo to https://github.com/alexwaumann/demo (public)",
 			wantCall: "{r1 alexwaumann REPOSITORY_VISIBILITY_PUBLIC}"},
-		{name: "publish with an explicit project and name", cmd: "project.github.publish",
+		{name: "publish with an explicit project and name", cmd: "project.publish",
 			args:     map[string]string{"project": "r2", "owner": "octo-org", "name": "app", "visibility": "internal"},
 			wantMsg:  "published demo to https://github.com/octo-org/app (internal)",
 			wantCall: "{r2 octo-org app REPOSITORY_VISIBILITY_INTERNAL}"},
-		{name: "publish needs a visibility", cmd: "project.github.publish", uctx: command.Context{ActiveProjectID: "r1"},
+		{name: "publish needs a visibility", cmd: "project.publish", uctx: command.Context{ActiveProjectID: "r1"},
 			args: map[string]string{"owner": "me"}, wantErr: "visibility"},
-		{name: "publish refuses other visibilities", cmd: "project.github.publish", uctx: command.Context{ActiveProjectID: "r1"},
+		{name: "publish refuses other visibilities", cmd: "project.publish", uctx: command.Context{ActiveProjectID: "r1"},
 			args: map[string]string{"owner": "me", "visibility": "secret"}, wantErr: "visibility"},
-		{name: "publish is unavailable without git", cmd: "project.github.publish", uctx: command.Context{ActiveProjectID: "r-plain"},
+		{name: "publish is unavailable without git", cmd: "project.publish", uctx: command.Context{ActiveProjectID: "r-plain"},
 			args: map[string]string{"owner": "me", "visibility": "public"}, wantErr: "project is not a git repository"},
-		{name: "publish is unavailable with origin", cmd: "project.github.publish", uctx: command.Context{ActiveProjectID: "r-origin"},
+		{name: "publish is unavailable with origin", cmd: "project.publish", uctx: command.Context{ActiveProjectID: "r-origin"},
 			args: map[string]string{"owner": "me", "visibility": "public"}, wantErr: "project already has an origin remote"},
-		{name: "gh's error passes through as is", cmd: "project.github.publish", uctx: command.Context{ActiveProjectID: "r1"},
+		{name: "gh's error passes through as is", cmd: "project.publish", uctx: command.Context{ActiveProjectID: "r1"},
 			args: map[string]string{"owner": "me", "visibility": "private"}, err: ghErr,
 			wantErr:  "GraphQL: Name already exists on this account (createRepository)",
 			wantCall: "{r1 me REPOSITORY_VISIBILITY_PRIVATE}"},
@@ -97,23 +97,23 @@ func TestProjectCreateUnconfigured(t *testing.T) {
 	if err := command.RegisterNewProjects(reg, command.NewProjectDeps{}); err != nil {
 		t.Fatal(err)
 	}
-	_, err := reg.Invoke(context.Background(), command.Context{}, "project.create", map[string]string{"name": "x"})
+	_, err := reg.Invoke(context.Background(), command.Context{}, "project.new", map[string]string{"name": "x"})
 	if connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Fatalf("err = %v", err)
 	}
 	// Without predicates, publish is available for any project.
-	if _, ok := reg.Get("project.github.publish"); !ok {
+	if _, ok := reg.Get("project.publish"); !ok {
 		t.Fatal("not registered")
 	}
 	for _, l := range reg.List(command.Context{ActiveProjectID: "r"}, false) {
-		if l.Name == "project.github.publish" {
+		if l.Name == "project.publish" {
 			return
 		}
 	}
-	t.Error("project.github.publish unavailable with a project and no predicates")
+	t.Error("project.publish unavailable with a project and no predicates")
 }
 
-// From the CLI, project.github.publish defaults to the working directory's project (the
+// From the CLI, project.publish defaults to the working directory's project (the
 // CLI sends it as --project; the project ref resolver takes a path inside a worktree), so
 // an agent runs it from its worktree. When, and so the not-git and has-origin reasons,
 // see the project the path resolves to.
@@ -148,7 +148,7 @@ func TestProjectPublishFromWorkingDirectory(t *testing.T) {
 			if err := command.RegisterNewProjects(reg, command.NewProjectDeps{Backend: b, HasOrigin: hasOrigin}); err != nil {
 				t.Fatal(err)
 			}
-			_, err := reg.Invoke(context.Background(), command.Context{}, "project.github.publish",
+			_, err := reg.Invoke(context.Background(), command.Context{}, "project.publish",
 				map[string]string{"project": tt.cwd, "owner": "me", "visibility": "public"})
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
@@ -171,7 +171,7 @@ func TestProjectPublishFromWorkingDirectory(t *testing.T) {
 	}
 }
 
-// Only project.github.publish defaults to the working directory: the other project verbs
+// Only project.publish defaults to the working directory: the other project verbs
 // change or remove what they name, and take it explicitly.
 func TestOnlyPublishDefaultsToTheWorkingDirectory(t *testing.T) {
 	reg := newRegistry()
@@ -191,7 +191,7 @@ func TestOnlyPublishDefaultsToTheWorkingDirectory(t *testing.T) {
 				continue
 			}
 			n++
-			if a.DefaultToCwd != (c.Name == "project.github.publish") {
+			if a.DefaultToCwd != (c.Name == "project.publish") {
 				t.Errorf("%s --project DefaultToCwd = %v", c.Name, a.DefaultToCwd)
 			}
 		}

@@ -58,7 +58,7 @@ describe("the crumb", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(invocationsOf("view.projects").map((i) => i.args)).toEqual([args]);
+    expect(invocationsOf("project.open").map((i) => i.args)).toEqual([args]);
   });
 
   it("a child: the place, then its parent, which opens on a click", () => {

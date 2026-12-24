@@ -7,7 +7,7 @@ import (
 )
 
 // Made worktrees: the project_worktrees table records every worktree CreateWorktree
-// adds (a new thread's or workspace's worktree, a recreated one, project.worktree.new),
+// adds (a new thread's or workspace's worktree, a recreated one, worktree.new),
 // and only a recorded one is Worktree.Managed, so cleanable. Being under the worktrees
 // directory proves nothing: an agent's own `git worktree add` there is not ours. A row
 // goes when the worktree is removed through RemoveWorktree or a reconcile of its

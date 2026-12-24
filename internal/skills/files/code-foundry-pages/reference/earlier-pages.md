@@ -74,7 +74,7 @@ What a `cf.on` source gave has other names too:
 | `action` | `action.list`: `items`, and `action.runs`: `items` | `running` is `state`: running, done or failed. |
 | `plugin` | `plugin.list`: `items` | |
 | `terminal` | `terminal.list`: `items` | `labels` is a list of `name` and `value`. `threadId`, `projectId` and `actionId` are fields now. |
-| `project` | `project.list`: `items`, and `git.worktrees` with a `project`: `worktrees`, `remotes` | `githubSlug` is `repo`. `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
+| `project` | `project.list`: `items`, with `remotes`, and `worktree.list` with a `project`: `items` | `githubSlug` is `repo`. `isMain` is `main`. In `status`, `ahead` and `behind` are in `upstream`, and `baseRef`, `baseAhead`, `baseBehind` are `name`, `ahead`, `behind` of `base`. No `branch`: detached. All counts 0: not dirty. |
 | `workspace` | `workspace.list`: `items` | `members` is `projectIds`. |
 | `settings` | `settings.get`, with the `keys` you need: `items`. Without `keys` it also has `path`, `loadError`, `issues`, `restartPending` | `items` is a list of `key` and `value`, the value a text, a number, a boolean or a list. |
 | `update` | `app.status`: `update` | |
@@ -82,7 +82,7 @@ What a `cf.on` source gave has other names too:
 | `ui` | Nothing. It was removed without a replacement. | |
 
 `cfView.on` and `useEvent` had a plugin's event sources: `threads` is `thread.list`, `gitops` is
-`git.operations`, a project's `git_status` is `git.worktrees` and `git.changes`, and the others are
+the `operations` of `worktree.list`, a project's `git_status` is `worktree.list` and `git.changes`, and the others are
 as above. `event` and `snapshot` are gone: a watch gives the whole value each time. A plugin's
 program watches the same resources with `pluginsdk.Watch`.
 

@@ -145,7 +145,7 @@ export async function* cloneRepo(world: World, rawOwner: string, rawName: string
   }
 }
 
-/** The whole clone, for the project.clone command (no stream): the registered project's message. */
+/** The whole clone, for the project.add --repo command (no stream): the registered project's message. */
 export async function cloneNow(world: World, owner: string, name: string): Promise<ReturnType<World["projectMsg"]>> {
   for await (const ev of cloneRepo(world, owner, name, new AbortController().signal)) {
     if (ev.event?.case === "project") return ev.event.value;

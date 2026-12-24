@@ -28,14 +28,14 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"page.check", "page.export", "page.get", "page.open", "page.trust", "page.update.dismiss",
 		"mcp.list", "plugin.act", "plugin.check", "plugin.list", "plugin.logs", "plugin.menu", "plugin.new", "plugin.open", "plugin.search", "plugin.secrets.list",
 		"pr.close --closed=false", "pr.draft --draft=false", "pr.get", "pr.get --fresh", "pr.list", "pr.open",
-		"pr.task --kind ask", "pr.task --kind explain", "pr.task --kind findings", "project.list", "request.answer", "request.list",
+		"pr.task --kind ask", "pr.task --kind explain", "pr.task --kind findings", "project.edit", "project.list", "request.answer", "request.list",
 		"search.promote", "search.list", "search.record", "search.remove", "search.remove --all", "search.start", "search.report", "search.seen", "search.stop",
 		"settings.get", "settings.reset", "settings.set",
 		"skill.list", "skill.search",
-		"terminal.detach-companion", "terminal.list", "terminal.open", "theme.list", "theme.restore", "theme.save", "thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.checkouts", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.list", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.stop-waiting", "thread.unsnooze",
+		"terminal.detach-companion", "terminal.list", "terminal.open", "theme.list", "theme.restore", "theme.save", "thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.list", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.stop-waiting", "thread.unsnooze",
 		"thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait",
-		"ui.focus.project", "thread.usage", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "url.open",
-		"workspace.list", "editor.list",
+		"thread.usage", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "url.open",
+		"workspace.edit", "workspace.list", "worktree.list", "editor.list",
 		"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "space.rename", "space.focus", "tab.focus", "tab.move", "thread.open", "thread.space.move",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",
 	}
@@ -257,7 +257,7 @@ func TestRetiredChords(t *testing.T) {
 			t.Errorf("ValidateBinding(%q) = %q, %v; want it free", c, got, err)
 		}
 	}
-	for _, name := range []string{"pr.dashboard.open", "view.projects", "thread.previous", "thread.next", "thread.rename"} {
+	for _, name := range []string{"pr.dashboard.open", "project.open", "thread.previous", "thread.next", "thread.rename"} {
 		c, ok := f.reg.Get(name)
 		if !ok {
 			t.Fatalf("%s not registered", name)

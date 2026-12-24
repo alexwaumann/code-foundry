@@ -189,7 +189,7 @@ func TestCreateWorktreeToldItsOwnFetch(t *testing.T) {
 	}
 }
 
-// project.worktree.new on a branch only origin has, not fetched yet, checks out origin's
+// worktree.new on a branch only origin has, not fetched yet, checks out origin's
 // branch rather than making it anew from the base (CreateWorktreeOptions.ProbeOrigin).
 func TestCreateWorktreeProbesOrigin(t *testing.T) {
 	onOrigin := func(t *testing.T, f fixture) string {

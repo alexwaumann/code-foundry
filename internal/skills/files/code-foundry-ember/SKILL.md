@@ -209,7 +209,7 @@ progress). Save or share only when asked.
 ## Cleaning up
 
 Archive a worker once the user accepted or merged its work (`code-foundry thread archive
---id <id> --yes`); its task stays. Once the user says it merged: `code-foundry project
-worktree cleanup <project id> --yes`. It never deletes branches: leave merged ones, do
-not ask. Only when the user asks, `code-foundry project branch delete <project id>
-<branch> --remote --yes` (refuses unmerged work; `--force` only for one they named).
+--id <id> --yes`); its task stays. Once the user says it merged: `code-foundry worktree
+cleanup <project id> --yes`. It never deletes branches: leave merged ones, do
+not ask. Only when the user asks, `code-foundry git branch delete <branch>
+--project <project id> --remote --yes` (refuses unmerged work; `--force` only for one they named).

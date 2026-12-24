@@ -54,7 +54,7 @@ func TestPrefetchable(t *testing.T) {
 		"companion.status", "editor.icon", "editor.list",
 		"ember.archive.read", "ember.recall", "ember.task.version", "ember.task.version.file",
 		"file.directories", "file.ignored", "file.infer", "file.match", "file.match.text", "file.read", "file.url",
-		"git.compare", "git.file", "git.log",
+		"git.compare", "git.file",
 		"pr.image", "project.inspect", "project.publish-owners", "repo.get", "repo.search",
 		"thread.attachment", "thread.commands.builtin", "thread.item", "thread.placement", "thread.prompts", "thread.search", "thread.snooze.events",
 	}

@@ -36,7 +36,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 "view.panel.split" = "cmd+\\"
 "help.open" = "cmd+alt+\\"
 "thread.rename" = "f2+cmd"
-"view.projects" = "cmd+ctrl+1"
+"project.open" = "cmd+ctrl+1"
 "view.usage" = "cmd+shift+k"
 `
 	if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
@@ -63,7 +63,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 		"pr.dashboard.open":  "cmd+shift+w is already bound to pane.close",
 		"view.panel.gone":    `unknown command "view.panel.gone"`,
 		"thread.rename":      "unknown key",
-		"view.projects":      "cmd+ctrl+1 is reserved by the app",
+		"project.open":       "cmd+ctrl+1 is reserved by the app",
 	}
 	for name, want := range wantIssue {
 		if got, ok := issues[name]; !ok || !strings.Contains(got, want) {
@@ -97,7 +97,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 		// Rejected overrides leave the command on its own default (none, since the shell).
 		"thread.previous":   nil,
 		"pr.dashboard.open": nil,
-		"view.projects":     nil,
+		"project.open":      nil,
 		// A free retired chord may be bound again; an unrelated override applies.
 		"help.open":  {"cmd+alt+\\"},
 		"view.usage": {"cmd+shift+k"},

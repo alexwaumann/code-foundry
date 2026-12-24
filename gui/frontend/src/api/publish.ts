@@ -4,8 +4,8 @@ import { daemon, type DaemonConnection } from "./endpoint";
 
 /**
  * ProjectService.ListPublishOwners for the publish picker (the Add Project dialog's New tab
- * and the publish dialog). Creating and publishing go through project.create and
- * project.github.publish (stores/publish.ts).
+ * and the publish dialog). Creating and publishing go through project.new and
+ * project.publish (stores/publish.ts).
  */
 
 const visibilities: Partial<Record<RepositoryVisibility, Visibility>> = {

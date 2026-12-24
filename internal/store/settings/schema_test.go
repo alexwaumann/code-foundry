@@ -156,7 +156,7 @@ func TestEnumOptions(t *testing.T) {
 var testCmds = []CommandInfo{
 	{Name: "thread.new", Title: "New Thread", Category: "Thread", Keybindings: []string{"cmd+n"}},
 	{Name: "terminal.new", Title: "New Terminal", Category: "Terminal", Keybindings: []string{"cmd+t"}},
-	{Name: "project.refresh", Title: "Refresh", Category: "Project"},
+	{Name: "git.fetch", Title: "Refresh", Category: "Project"},
 	{Name: "pr.open", Title: "Open Pull Request", Category: "Pull Request"},
 	{Name: "thread.list", Title: "List Threads", Category: "Thread", NoKeybinding: true},
 	{Name: "app.status", Title: "App Status", Category: "App", NoKeybinding: true},
@@ -202,21 +202,21 @@ func TestResolveKeybindings(t *testing.T) {
 			},
 			wantValue: map[string]string{"keybindings.thread.new": "cmd+n", "keybindings.thread.needs.next": "cmd+shift+n"}},
 		{name: "two overrides on a yielding default's chord drop each other, and it keeps it", cmds: yieldCmds,
-			raw:      map[string]string{"keybindings.thread.new": "cmd+shift+n", "keybindings.project.refresh": "cmd+shift+n"},
+			raw:      map[string]string{"keybindings.thread.new": "cmd+shift+n", "keybindings.git.fetch": "cmd+shift+n"},
 			wantOver: map[string]string{},
 			wantIssue: map[string]string{
-				"keybindings.thread.new":      "cmd+shift+n is already bound to project.refresh",
-				"keybindings.project.refresh": "cmd+shift+n is already bound to thread.new",
+				"keybindings.thread.new": "cmd+shift+n is already bound to git.fetch",
+				"keybindings.git.fetch":  "cmd+shift+n is already bound to thread.new",
 			},
 			wantValue: map[string]string{"keybindings.thread.needs.next": "cmd+shift+n"}},
 		{name: "an unbound yielding command yields nothing", cmds: yieldCmds,
-			raw:       map[string]string{"keybindings.thread.needs.next": "none", "keybindings.project.refresh": "cmd+shift+n"},
-			wantOver:  map[string]string{"thread.needs.next": "none", "project.refresh": "cmd+shift+n"},
+			raw:       map[string]string{"keybindings.thread.needs.next": "none", "keybindings.git.fetch": "cmd+shift+n"},
+			wantOver:  map[string]string{"thread.needs.next": "none", "git.fetch": "cmd+shift+n"},
 			wantValue: map[string]string{"keybindings.thread.needs.next": "none"}},
 		{name: "defaults", cmds: testCmds, wantOver: map[string]string{},
-			wantValue: map[string]string{"keybindings.thread.new": "cmd+n", "keybindings.project.refresh": ""}},
-		{name: "override normalizes", cmds: testCmds, raw: map[string]string{"keybindings.project.refresh": "Alt+Cmd+R"},
-			wantOver: map[string]string{"project.refresh": "cmd+alt+r"}, wantValue: map[string]string{"keybindings.project.refresh": "cmd+alt+r"}},
+			wantValue: map[string]string{"keybindings.thread.new": "cmd+n", "keybindings.git.fetch": ""}},
+		{name: "override normalizes", cmds: testCmds, raw: map[string]string{"keybindings.git.fetch": "Alt+Cmd+R"},
+			wantOver: map[string]string{"git.fetch": "cmd+alt+r"}, wantValue: map[string]string{"keybindings.git.fetch": "cmd+alt+r"}},
 		{name: "NoKeybinding command", cmds: testCmds, raw: map[string]string{"keybindings.thread.list": "cmd+y"},
 			wantOver: map[string]string{}, wantIssue: map[string]string{"keybindings.thread.list": "thread.list cannot have a keybinding"}},
 		{name: "none unbinds", cmds: testCmds, raw: map[string]string{"keybindings.thread.new": "NONE"},
@@ -224,11 +224,11 @@ func TestResolveKeybindings(t *testing.T) {
 		{name: "reserved chord", cmds: testCmds, raw: map[string]string{"keybindings.thread.new": "cmd+k"},
 			wantOver: map[string]string{}, wantIssue: map[string]string{"keybindings.thread.new": "cmd+k is reserved by the app"},
 			wantValue: map[string]string{"keybindings.thread.new": "cmd+n"}},
-		{name: "collides with a default", cmds: testCmds, raw: map[string]string{"keybindings.project.refresh": "cmd+t"},
-			wantOver: map[string]string{}, wantIssue: map[string]string{"keybindings.project.refresh": "cmd+t is already bound to terminal.new"}},
+		{name: "collides with a default", cmds: testCmds, raw: map[string]string{"keybindings.git.fetch": "cmd+t"},
+			wantOver: map[string]string{}, wantIssue: map[string]string{"keybindings.git.fetch": "cmd+t is already bound to terminal.new"}},
 		{name: "unbinding frees the chord", cmds: testCmds,
-			raw:      map[string]string{"keybindings.terminal.new": "none", "keybindings.project.refresh": "cmd+t"},
-			wantOver: map[string]string{"terminal.new": "none", "project.refresh": "cmd+t"}},
+			raw:      map[string]string{"keybindings.terminal.new": "none", "keybindings.git.fetch": "cmd+t"},
+			wantOver: map[string]string{"terminal.new": "none", "git.fetch": "cmd+t"}},
 		{name: "swap", cmds: testCmds,
 			raw:      map[string]string{"keybindings.terminal.new": "cmd+n", "keybindings.thread.new": "cmd+t"},
 			wantOver: map[string]string{"terminal.new": "cmd+n", "thread.new": "cmd+t"}},
@@ -242,9 +242,9 @@ func TestResolveKeybindings(t *testing.T) {
 		{name: "a shared default set by hand", cmds: sharedCmds, raw: map[string]string{"keybindings.page.find": "cmd+f"},
 			wantOver:  map[string]string{"page.find": "cmd+f"},
 			wantValue: map[string]string{"keybindings.page.find": "cmd+f", "keybindings.thread.find": "cmd+f"}},
-		{name: "another command on a shared default", cmds: sharedCmds, raw: map[string]string{"keybindings.project.refresh": "cmd+f"},
+		{name: "another command on a shared default", cmds: sharedCmds, raw: map[string]string{"keybindings.git.fetch": "cmd+f"},
 			wantOver:  map[string]string{},
-			wantIssue: map[string]string{"keybindings.project.refresh": "cmd+f is already bound to page.find, thread.find"}},
+			wantIssue: map[string]string{"keybindings.git.fetch": "cmd+f is already bound to page.find, thread.find"}},
 		{name: "unknown command", cmds: testCmds, raw: map[string]string{"keybindings.nope.nope": "cmd+j"},
 			wantOver: map[string]string{}, wantIssue: map[string]string{"keybindings.nope.nope": `unknown command "nope.nope"`}},
 		{name: "syntax only before commands are known", raw: map[string]string{"keybindings.nope.nope": "cmd+j", "keybindings.x.y": "cmd+q"},
@@ -282,7 +282,7 @@ func TestKeybindingFields(t *testing.T) {
 		keys = append(keys, f.Key)
 	}
 	// Sorted by category, then title; NoKeybinding commands left out.
-	want := []string{"keybindings.project.refresh", "keybindings.pr.open", "keybindings.terminal.new", "keybindings.thread.new"}
+	want := []string{"keybindings.git.fetch", "keybindings.pr.open", "keybindings.terminal.new", "keybindings.thread.new"}
 	if !slices.Equal(keys, want) {
 		t.Fatalf("keys = %v, want %v", keys, want)
 	}

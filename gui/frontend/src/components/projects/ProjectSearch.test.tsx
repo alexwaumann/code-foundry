@@ -7,7 +7,7 @@ import { listSetting } from "@/lib/settingList";
 /**
  * A project page's Search section: the effective include patterns, removing at both levels,
  * the add field's two scopes, refusals in place, and the suggestions. The project's list is
- * the fake daemon's project.files.include (which publishes the project as the daemon's
+ * the fake daemon's project.edit (which publishes the project as the daemon's
  * event does); the setting's is the settings store, whose save lands at once.
  */
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
@@ -45,9 +45,9 @@ beforeEach(() => {
   suggest.mockResolvedValue(NOTHING);
   useSettingsStore.setState({ snapshot: { values: { [KEY]: listSetting([".env*", "CLAUDE.local.md"]) }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });
   updateProject("repo-cf", (p) => ({ ...p, includeIgnored: ["docs/scratch/", ".env*"] }));
-  // The daemon's project.files.include: refuses ../, else sets the list and publishes the project.
-  daemon.handlers.set("project.files.include", (inv) => {
-    const v = inv.args.patterns ?? "";
+  // The daemon's project.edit: refuses ../, else sets the list and publishes the project.
+  daemon.handlers.set("project.edit", (inv) => {
+    const v = inv.args["include-ignored"] ?? "";
     if (v.includes("../")) throw new ConnectError(`invalid argument: ${REFUSED}`, Code.InvalidArgument);
     updateProject(inv.args.project ?? "", (p) => ({ ...p, includeIgnored: v === "" ? [] : v.split(", ") }));
     return { message: "", resultJson: "" };
@@ -84,12 +84,12 @@ describe("the Search section's list", () => {
     expect(rows()).toEqual([".env* all projects", "CLAUDE.local.md all projects", "docs/scratch/"]);
   });
 
-  it("× on the project's own pattern runs project.files.include with the rest, in the project's context", async () => {
+  it("× on the project's own pattern runs project.edit with the rest, in the project's context", async () => {
     view();
     fireEvent.click(screen.getByRole("button", { name: "Remove docs/scratch/" }));
     await settled();
-    const inv = lastInvocation("project.files.include");
-    expect(inv?.args).toEqual({ project: "repo-cf", patterns: ".env*" });
+    const inv = lastInvocation("project.edit");
+    expect(inv?.args).toEqual({ project: "repo-cf", "include-ignored": ".env*" });
     expect(inv?.context).toMatchObject({ activeProjectId: "repo-cf" });
     expect(save.fn).not.toHaveBeenCalled();
   });
@@ -99,7 +99,7 @@ describe("the Search section's list", () => {
     view();
     fireEvent.click(screen.getByRole("button", { name: "Remove docs/scratch/" }));
     await settled();
-    expect(lastInvocation("project.files.include")?.args.patterns).toBe("");
+    expect(lastInvocation("project.edit")?.args["include-ignored"]).toBe("");
     expect(rows()).toEqual([".env* all projects", "CLAUDE.local.md all projects"]);
   });
 
@@ -108,7 +108,7 @@ describe("the Search section's list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove CLAUDE.local.md" }));
     await settled();
     expect(save.fn).toHaveBeenCalledWith({ [KEY]: listSetting([".env*"]) });
-    expect(lastInvocation("project.files.include")).toBeUndefined();
+    expect(lastInvocation("project.edit")).toBeUndefined();
     expect(rows()).toEqual([".env* all projects", "docs/scratch/"]);
   });
 
@@ -127,7 +127,7 @@ describe("the add field", () => {
     fireEvent.focus(field());
     await type("*.log");
     await press({ key: "Enter" });
-    expect(lastInvocation("project.files.include")?.args).toEqual({ project: "repo-cf", patterns: "docs/scratch/, .env*, *.log" });
+    expect(lastInvocation("project.edit")?.args).toEqual({ project: "repo-cf", "include-ignored": "docs/scratch/, .env*, *.log" });
     expect(field().value).toBe("");
     await type("build/");
     await press({ key: "Enter", metaKey: true });
@@ -143,7 +143,7 @@ describe("the add field", () => {
     view();
     await type("CLAUDE.local.md");
     await press({ key: "Enter" });
-    expect(lastInvocation("project.files.include")).toBeUndefined();
+    expect(lastInvocation("project.edit")).toBeUndefined();
     expect(field().value).toBe("");
   });
 
@@ -160,7 +160,7 @@ describe("the add field", () => {
     view();
     await type("a, b");
     await press({ key: "Enter" });
-    expect(lastInvocation("project.files.include")).toBeUndefined();
+    expect(lastInvocation("project.edit")).toBeUndefined();
     expect(screen.getByTestId("include-error").textContent).toBe('pattern "a, b" has a comma, which separates patterns');
   });
 });
@@ -195,7 +195,7 @@ describe("suggestions", () => {
     expect(suggestions()).toEqual([".env | included", "*gui/frontend/test-results/ | 212 files", "node_modules/ | 1,000+ files"]);
     expect(screen.getByTestId("include-hints").textContent).toBe("⏎ add to this project⌘⏎ add for all projects");
     await press({ key: "Enter" });
-    expect(lastInvocation("project.files.include")?.args.patterns).toBe("docs/scratch/, .env*, gui/frontend/test-results/");
+    expect(lastInvocation("project.edit")?.args["include-ignored"]).toBe("docs/scratch/, .env*, gui/frontend/test-results/");
   });
 
   it("↑↓ skip included entries; cmd+Enter adds the pick for all projects", async () => {
@@ -222,7 +222,7 @@ describe("suggestions", () => {
     expect(suggestions()).toEqual(["*[docs/dr]afts/ | 2 files"]);
     expect(screen.getByTestId("include-text-count").textContent).toBe("matches 0 files");
     await press({ key: "Enter" });
-    expect(lastInvocation("project.files.include")?.args.patterns).toBe("docs/scratch/, .env*, docs/drafts/");
+    expect(lastInvocation("project.edit")?.args["include-ignored"]).toBe("docs/scratch/, .env*, docs/drafts/");
   });
 
   it("typed text no suggestion begins (a glob): the matched letters bold, its own count in the field, nothing picked so Enter adds the text; ↓ picks a suggestion", async () => {
@@ -244,7 +244,7 @@ describe("suggestions", () => {
     await press({ key: "ArrowUp" });
     expect(suggestions()).toEqual(["gui/frontend/[test]-results/ | 212 files"]);
     await press({ key: "Enter" });
-    expect(lastInvocation("project.files.include")?.args.patterns).toBe("docs/scratch/, .env*, *test*");
+    expect(lastInvocation("project.edit")?.args["include-ignored"]).toBe("docs/scratch/, .env*, *test*");
   });
 
   it("the sketch's case: gui/frontend/test begins gui/frontend/test-results/, picked, with the text's count", async () => {

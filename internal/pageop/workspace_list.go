@@ -3,6 +3,7 @@ package pageop
 import (
 	"context"
 	"log/slog"
+	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
@@ -15,18 +16,29 @@ func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.WorkspaceList, workspaceList{d}) })
 }
 
-// workspaceList is every workspace.
+// workspaceList is every workspace, or one.
 type workspaceList struct{ Deps }
 
-func (workspaceList) Normalize(*pageapi.None) error { return nil }
-
-func (p workspaceList) Read(ctx context.Context, _ pageapi.None) (pageapi.WorkspaceListResult, error) {
-	list, err := p.workspaces(ctx, "")
-	return WorkspaceListResult(list), err
+func (workspaceList) Normalize(a *pageapi.WorkspaceListArgs) error {
+	a.Workspace = strings.TrimSpace(a.Workspace)
+	return nil
 }
 
-func (p workspaceList) Changes(pageapi.None) []plugin.Change {
-	return []plugin.Change{p.workspaceChange("")}
+func (p workspaceList) Read(ctx context.Context, a pageapi.WorkspaceListArgs) (pageapi.WorkspaceListResult, error) {
+	list, err := p.workspaces(ctx, a.Workspace)
+	if err != nil || a.Workspace == "" {
+		return WorkspaceListResult(list), err
+	}
+	for _, w := range list {
+		if w.GetId() == a.Workspace {
+			return WorkspaceListResult([]*v1.Workspace{w}), nil
+		}
+	}
+	return pageapi.WorkspaceListResult{}, pageapi.Errorf(pageapi.NotFound, "no workspace with the id %q", a.Workspace)
+}
+
+func (p workspaceList) Changes(a pageapi.WorkspaceListArgs) []plugin.Change {
+	return []plugin.Change{p.workspaceChange(a.Workspace)}
 }
 
 // workspaces are all of them. The store does not follow the files in a workspace's folder: it
@@ -54,6 +66,7 @@ func (d Deps) workspaceChange(id string) plugin.Change {
 
 // WorkspaceListResult is what a page gets of several workspaces.
 func WorkspaceListResult(list []*v1.Workspace) (out pageapi.WorkspaceListResult) {
+	out.Items = []pageapi.WorkspaceSummary{}
 	for _, w := range list {
 		out.Items = append(out.Items, WorkspaceSummary(w))
 	}

@@ -109,7 +109,7 @@ function FolderRow({ workspaceId }: { workspaceId: string }) {
 
 /**
  * One member project: kind, name, "starts here" on the default primary, its caption (the
- * GitHub slug, "local only", …); hover: Start here and Remove (workspace.remove-project, which
+ * GitHub slug, "local only", …); hover: Start here and Remove (workspace.edit --remove-project, which
  * asks first: nothing on disk goes). The row tints on hover but opens nothing (a click moves
  * the cursor; a double-click or Enter does nothing); an unregistered one reads "not registered".
  */
@@ -147,7 +147,7 @@ function MemberRow({ workspaceId, projectId, first }: { workspaceId: string; pro
 }
 
 /**
- * "Add project": the registered projects that are not members yet (workspace.add-project). Its list is open
+ * "Add project": the registered projects that are not members yet (workspace.edit --add-project). Its list is open
  * while stores/workspaceAddProject.ts says so, so a menu's Add project (the index row's, the page's ⋯) opens it.
  */
 function AddMember({ workspaceId }: { workspaceId: string }) {

@@ -37,13 +37,13 @@ type Deps struct {
 	TerminalAtPrompt func(ctx context.Context, id string) (bool, error)
 	// Project backs project.*. Nil works like Terminal.
 	Project command.ProjectBackend
-	// NotGit reports a context in a project without git: it gates project.worktree.*,
-	// project.git.init, and (unless GitOps.NotGit is set) git.fetch, git.pull, git.push,
+	// NotGit reports a context in a project without git: it gates worktree.new, .delete and .cleanup,
+	// git.init, and (unless GitOps.NotGit is set) git.fetch, git.pull, git.push,
 	// pr.create and pr.open. Nil: every project is git.
 	NotGit command.NotGitFunc
-	// Clone backs project.clone. Nil makes it fail with Unimplemented.
+	// Clone backs project.add --repo. Nil makes it fail with Unimplemented.
 	Clone command.CloneFunc
-	// Projects backs project.create, project.github.publish and project.delete (its NotGit
+	// Projects backs project.new, project.publish and project.delete (its NotGit
 	// defaults to NotGit). A nil Backend works like Terminal.
 	NewProjects command.NewProjectDeps
 	// Thread backs thread.*, and tells other commands of the thread they run in. Nil works like
@@ -141,7 +141,7 @@ type Deps struct {
 	FileDiffs command.WorktreeComparer
 	// Layout backs layout.get, space.*, pane.*, tab.*, thread.open and
 	// thread.space.move (which also use Thread). Nil registers them failing with
-	// Unimplemented. The view.open.* verbs, pr.open, pr.dashboard.open, view.projects, thread.focus and
+	// Unimplemented. The view.open.* verbs, pr.open, pr.dashboard.open, project.open, thread.focus and
 	// terminal.open also open their tabs in it; nil: the classic window's intent alone.
 	Layout layoutstore.Store
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
@@ -183,14 +183,20 @@ func Register(r *command.Registry, d Deps) error {
 	if d.NewProjects.NotGit == nil {
 		d.NewProjects.NotGit = d.NotGit
 	}
+	if d.GitOps.Projects == nil && d.Project != nil {
+		d.GitOps.Projects = d.Project
+	}
+	dialog := command.AddProjectDialog{Emitter: d.Emitter, Viewed: d.Presence.Viewed}
+	if d.NewProjects.Dialog.Emitter == nil {
+		d.NewProjects.Dialog = dialog
+	}
 	r.SetData(d.Data)
 	return errors.Join(
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),
 		command.RegisterTerminal(r, command.TerminalDeps{Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, IsShell: d.IsShellTerminal, AwaitOutput: d.AwaitTerminalOutput, BracketedPaste: d.TerminalBracketedPaste, AtPrompt: d.TerminalAtPrompt, Layout: d.Layout}),
 		command.RegisterRequest(r, d.Requests),
 		command.RegisterProject(r, d.Project, d.NotGit),
-		command.RegisterProjectAdd(r, d.Project, d.Clone, command.AddProjectDialog{Emitter: d.Emitter, Viewed: d.Presence.Viewed}),
-		command.RegisterProjectAddWorkspace(r, d.Project, d.Workspace),
+		command.RegisterProjectAdd(r, d.Project, d.Clone, dialog),
 		command.RegisterProjectCleanup(r, command.ProjectCleanupDeps{Project: d.Project, GitOps: d.GitOps.Backend, NotGit: d.NotGit}),
 		command.RegisterNewProjects(r, d.NewProjects),
 		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout), command.WithDeletedFiles(d.deletedWith)),
@@ -222,7 +228,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterFileExport(r, command.FileExportDeps{Thread: d.Thread, Files: d.FileExports}),
 		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
-		command.RegisterWorkspace(r, d.Workspace),
+		command.RegisterWorkspace(r, d.Workspace, folders(d.Project)),
 		command.RegisterWorkspaceReveal(r, d.Workspace, d.Reveal),
 		command.RegisterWorkspaceOpen(r, command.WorkspaceOpenDeps{Workspace: d.Workspace, Editors: d.GitOps.Backend}),
 		command.RegisterAction(r, command.ActionDeps{Action: d.Action, Project: d.Project, Thread: d.Thread, Layout: d.Layout}),
@@ -246,6 +252,14 @@ func Register(r *command.Registry, d Deps) error {
 			Skills: d.Skills, Shipped: d.ShippedSkills, Presence: d.Presence,
 		}),
 	)
+}
+
+// folders is workspace.new --root's way to add a folder's repositories: none without projects.
+func folders(p command.ProjectBackend) command.FolderBackend {
+	if p == nil {
+		return nil
+	}
+	return p
 }
 
 // browser is pr.open's way to GitHub: none without git operations.

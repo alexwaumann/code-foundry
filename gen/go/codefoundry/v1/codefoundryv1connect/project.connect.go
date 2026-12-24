@@ -81,7 +81,7 @@ type ProjectServiceClient interface {
 	// dialog adds it: whether it is (or is inside) a git repository, and, when it is not,
 	// the git repositories directly inside it (immediate children with a .git directory or
 	// file; hidden and symlinked children are skipped), sorted by name. A folder of repos
-	// can be added as a rooted workspace instead (the project.add-workspace command).
+	// can be added as a rooted workspace instead (the workspace.new --root command).
 	// InvalidArgument for a path Register would refuse (outside home, not a directory).
 	InspectFolder(context.Context, *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error)
 	// CleanupWorktrees removes worktrees whose work is already in the default branch:
@@ -332,7 +332,7 @@ type ProjectServiceHandler interface {
 	// dialog adds it: whether it is (or is inside) a git repository, and, when it is not,
 	// the git repositories directly inside it (immediate children with a .git directory or
 	// file; hidden and symlinked children are skipped), sorted by name. A folder of repos
-	// can be added as a rooted workspace instead (the project.add-workspace command).
+	// can be added as a rooted workspace instead (the workspace.new --root command).
 	// InvalidArgument for a path Register would refuse (outside home, not a directory).
 	InspectFolder(context.Context, *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error)
 	// CleanupWorktrees removes worktrees whose work is already in the default branch:

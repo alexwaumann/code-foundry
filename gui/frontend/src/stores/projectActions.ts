@@ -21,12 +21,12 @@ export function newTerminalIn(projectId: string, path: string): Promise<boolean>
 }
 
 /**
- * project.worktree.remove, confirmed in the remove-worktree dialog (stores/removeWorktree.ts:
+ * worktree.delete, confirmed in the remove-worktree dialog (stores/removeWorktree.ts:
  * the path that goes, the branch that stays, the uncommitted files that are lost). The path
  * is passed as an arg so the dialog knows the worktree.
  */
 export function removeWorktree(projectId: string, path: string, source: CommandSource = {}): Promise<boolean> {
-  return runCommand("project.worktree.remove", { path }, worktreeContext(projectId, path), source);
+  return runCommand("worktree.delete", { worktree: path }, worktreeContext(projectId, path), source);
 }
 
 /**
@@ -44,13 +44,13 @@ export async function resumeWorktree(projectId: string, path: string, archivedTh
 }
 
 /**
- * project.worktree.cleanup for every merged, clean, unheld worktree of the project
+ * worktree.cleanup for every merged, clean, unheld worktree of the project
  * (confirmed in the cleanup dialog, which lists them). A worktree with uncommitted work is
  * never part of it. The result toast names only what went; from the leftover list's button
  * (`inView`) the rows going are the result, so only "nothing to remove" is toasted.
  */
 export async function cleanupMergedWorktrees(projectId: string, source: CommandSource = {}): Promise<boolean> {
-  const res = await runCommandForResult("project.worktree.cleanup", { project: projectId }, { ctx: projectContext(projectId), quiet: true });
+  const res = await runCommandForResult("worktree.cleanup", { project: projectId }, { ctx: projectContext(projectId), quiet: true });
   if (!res) return false;
   toastCleanupResult(res.resultJson, source);
   return true;
@@ -62,33 +62,28 @@ export function revealProject(projectId: string): Promise<boolean> {
   return runCommand("worktree.reveal", { worktree: main }, worktreeContext(projectId, main));
 }
 
-/** project.unregister (confirmed). */
+/** project.remove (confirmed). */
 export function unregisterProject(projectId: string, source: CommandSource = {}): Promise<boolean> {
-  return runCommand("project.unregister", {}, projectContext(projectId), source);
+  return runCommand("project.remove", {}, projectContext(projectId), source);
 }
 
-/** project.github.publish's presenter for the project: the publish dialog (owner, name, visibility). */
+/** project.publish's presenter for the project: the publish dialog (owner, name, visibility). */
 export function publishProject(projectId: string): void {
   openPublishDialog(projectId);
 }
 
-/** project.git.init: a folder without git becomes a repository with an empty first commit. */
+/** git.init: a folder without git becomes a repository with an empty first commit. */
 export function initGitIn(projectId: string, source: CommandSource = {}): Promise<boolean> {
-  return runCommand("project.git.init", { project: projectId }, projectContext(projectId), source);
+  return runCommand("git.init", { project: projectId }, projectContext(projectId), source);
 }
 
 /**
- * A project header's Refresh: git.fetch in its main worktree when it has a remote (the
- * gitops toasts report it, a failure included), then project.refresh for the project, quietly
- * (its result is the header's freshness). A refresh failure is toasted.
+ * A project header's Refresh: git.fetch --project, which fetches in its main worktree when it
+ * has a remote (the gitops toasts report that, a failure included) and reads the project
+ * again, quietly (its result is the header's freshness). A failure to read it is toasted.
  */
 export async function refreshProject(projectId: string): Promise<void> {
-  const projects = useProjectsStore.getState();
-  const main = mainWorktreePath(projects, projectId);
-  if (main && (projects.byId[projectId]?.remotes.length ?? 0) > 0) {
-    await runCommandForResult("git.fetch", { worktree: main }, { ctx: worktreeContext(projectId, main), quiet: true });
-  }
-  await runCommandForResult("project.refresh", { project: projectId }, { ctx: projectContext(projectId), quiet: true });
+  await runCommandForResult("git.fetch", { project: projectId }, { ctx: projectContext(projectId), quiet: true });
 }
 
 /**

@@ -4,8 +4,6 @@ import "time"
 
 // Repositories of GitHub.
 var (
-	// RepoActivity is repo.activity.
-	RepoActivity = watch[RepoArgs, RepositoryActivity]("repo.activity", AnyPage, "The checks of a repository's default branch, and what the user did in it lately. GitHub is polled for the repositories of the user's projects only: any other has tracked false and only the pull requests merged lately.")
 	// RepoGet is repo.get.
 	RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage, "One repository of GitHub, asked for now.")
 	// RepoSearch is repo.search.
@@ -22,7 +20,7 @@ type RepoSearchArgs struct {
 	Query string `json:"query" doc:"What GitHub's search takes: words, or a qualifier such as org:name."`
 }
 
-// RepositoryActivity is repo.activity's result.
+// RepositoryActivity is what project.list has of a project's repository on GitHub.
 type RepositoryActivity struct {
 	Repo           string               `json:"repo" doc:"owner/name"`
 	Tracked        bool                 `json:"tracked" doc:"The repository of one of the user's projects, which GitHub is polled for."`

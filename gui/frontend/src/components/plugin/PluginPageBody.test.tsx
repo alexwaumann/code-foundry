@@ -285,10 +285,10 @@ it("prefetches for the target in view, and ends that with it", async () => {
   vi.useFakeTimers();
   vi.mocked(callFrontend).mockResolvedValue({} as never);
   const sent = posts().length;
-  const ask = (instance: string, id: number) => { receive(instance, { type: "cf:view:prefetch", id, version: 1, command: "git.commit", args: { commit: String(id) } }); };
+  const ask = (instance: string, id: number) => { receive(instance, { type: "cf:view:prefetch", id, version: 1, command: "git.log", args: { commit: String(id) } }); };
   ask(A, 1);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req)).toEqual([{ instance: A, binding: id(A), version: 1, command: "git.commit", argsJson: '{"commit":"1"}', readOnly: true, prefetch: true }]);
+  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req)).toEqual([{ instance: A, binding: id(A), version: 1, command: "git.log", argsJson: '{"commit":"1"}', readOnly: true, prefetch: true }]);
   ask(A, 2);
   tab.rerender(view(B));
   ask(A, 3);

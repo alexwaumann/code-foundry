@@ -194,7 +194,7 @@ test("Details' Open in Finder: two blocks with a 2px seam, the one under the poi
 
 // The classic window's side panel per page, its sidebar row (back to the last page, then to the index)
 // and the selection history walking the pages are gone: the Projects page is one tab per space, the
-// + menu's Projects runs view.projects without a page (the index, as the daemon's), and cmd+[ walks
+// + menu's Projects runs project.open without a page (the index, as the daemon's), and cmd+[ walks
 // what was focused. Left: the tab keeps the page it shows, and stays the space's one.
 test("the Projects tab keeps its page across a reload; the + menu focuses the space's one tab", async ({ page }) => {
   await openProjectsTab(page);

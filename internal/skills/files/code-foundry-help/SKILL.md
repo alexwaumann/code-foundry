@@ -84,5 +84,5 @@ the code-foundry-pages skill's reference/welcome.md.
   code-foundry-pages skill (`artifact.attach`, with `/cf/v1/theme.css` and `/cf/v1/bridge.js`).
 - Something worth seeing you did on your own (a page, a PR): open it beside you too unless a
   preference says not to, and say so. No `notification.post --toast`: your turn's end alerts them;
-  `app.status --json` only to mention a background window. Page verbs (`view.projects`…)
+  `app.status --json` only to mention a background window. Page verbs (`project.open`…)
   move every window and are refused from a thread no window shows: only when asked, with `--focus`.

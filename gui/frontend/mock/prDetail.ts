@@ -1101,7 +1101,7 @@ export class PrDetailWorld {
   }
 
   /**
-   * origin's branch is deleted without a merge (project.branch.delete --remote): the open pull
+   * origin's branch is deleted without a merge (git.branch.delete --remote): the open pull
    * requests based on it get the base into first or, forced, GitHub closes them. Their numbers.
    */
   branchDeleted(slug: string, branch: string, into: string, force: boolean): number[] {

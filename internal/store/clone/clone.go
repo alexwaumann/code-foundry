@@ -1,5 +1,5 @@
 // Package clone clones GitHub repositories into the projects directory and registers
-// them as projects (ProjectService.Clone, the project.clone command).
+// them as projects (ProjectService.Clone, project.add --repo).
 //
 // A clone runs `gh repo clone <owner>/<name> <projects>/<owner>/<name> -- --progress`,
 // so the user's gh login and git protocol settings apply, and streams gh's and git's

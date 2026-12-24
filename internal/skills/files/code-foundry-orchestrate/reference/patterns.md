@@ -138,13 +138,13 @@ has starts from origin's copy unless the local one is ahead of it, under the def
 ## 2c. A change across several projects
 
 A thread can work in several projects at once (a product's repos), often with a workspace
-that holds their shared instructions and skills. `code-foundry thread checkouts` lists
+that holds their shared instructions and skills. `code-foundry worktree list` lists
 yours: one row per project with its checkout, the branch checked out there now and
 `CLAUDE.md`, then the workspace. The checkouts are the thread's: one you `git switch` to
 another branch stays yours, marked `(moved from <branch>)`.
 
 ```
-code-foundry thread checkouts
+code-foundry worktree list
 # thread s-0a1b2c3d4e5f: worktrees made for branch feat/checkout-v2
 # PROJECT  PATH                                             BRANCH                      INSTRUCTIONS
 # api      ~/.code-foundry/worktrees/acme/api/checkout-v2   feat/checkout-v2 (current)  ~/.code-foundry/worktrees/acme/api/checkout-v2/CLAUDE.md
@@ -211,7 +211,7 @@ it merged, clean up:
 
 ```
 code-foundry thread archive --ids 5e6f --yes
-code-foundry project worktree cleanup 8c3d5e7f9a1b --yes
+code-foundry worktree cleanup 8c3d5e7f9a1b --yes
 ```
 
 ## 4. Open a PR and wait for CI and review
@@ -297,16 +297,16 @@ Only on the user's say-so. Ask first whether to delete the branch too, then:
 
 ```
 code-foundry thread remove --id 5e6f --yes
-code-foundry project worktree remove --path ~/.code-foundry/worktrees/acme/web/build-bump-router --yes
+code-foundry worktree delete ~/.code-foundry/worktrees/acme/web/build-bump-router --yes
 ```
 
 `thread remove` stops a working child itself: no `thread interrupt` first, and the hidden
 threads below it go with it (like `thread archive`). The path
-names the project (`--project` only for a path no project has). Add `--delete-branch
+names the project. Add `--delete-branch
 --force` to the second command when the user said yes: without `--force` a branch with
 commits not in the default branch is kept (the command says so), and a worktree a thread
 or terminal still uses is refused. A pushed branch stays on origin until
-`code-foundry project branch delete <project> <branch> --remote --yes` (`--force` for
+`code-foundry git branch delete <branch> --project <project> --remote --yes` (`--force` for
 unmerged work: without it nothing is deleted), again only on the user's say-so; the same
 command deletes a branch whose worktree is already gone. Never `git worktree remove` or
 raw git branch deletion. A removed child leaves a tombstone: `thread reports --all` lists it as

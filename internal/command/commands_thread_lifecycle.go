@@ -103,7 +103,7 @@ func createdMessage(req CreateThreadParams, res *CreateThreadResult, name func(s
 	}
 	msg := "created thread " + threadLabel(s) + " in " + s.GetWorktreePath()
 	if n := len(s.GetProjectIds()); n > 1 {
-		msg += fmt.Sprintf(" (%d projects: %s; thread checkouts lists them)", n, strings.Join(mapNames(s.GetProjectIds(), name), ", "))
+		msg += fmt.Sprintf(" (%d projects: %s; worktree list lists them)", n, strings.Join(mapNames(s.GetProjectIds(), name), ", "))
 	}
 	if s.GetWorkspaceId() != "" {
 		msg += " (workspace " + s.GetWorkspaceId() + ")"
@@ -432,7 +432,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		threadRunIn(b, idArg),
 		threadMove(r, b, idArg),
 		threadMoveOpen(e, idArg),
-		threadCheckouts(r, b),
+		worktreeList(r),
 		threadPrompts(r, b),
 		threadSearch(r, b),
 		threadPin(b, idArg),

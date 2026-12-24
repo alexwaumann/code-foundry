@@ -11,6 +11,7 @@ func TestFind(t *testing.T) {
 		"pane.focus.right": "`pane.focus.right` is now `pane.focus right`",
 		"tab.next":         "`tab.next` is now `tab.focus next`",
 		"view.help":        "`view.help` is now `help.open`",
+		"git.worktree":     "`git.worktree` is now `worktree.list --worktree <worktree>`",
 		"thread.send --id": "`thread.send --id` is now `thread.send --thread`",
 	}, []string{"pane.focus", "tab.focus", "thread.send", "view.back"})
 	for _, tc := range []struct {
@@ -44,6 +45,8 @@ func TestFind(t *testing.T) {
 		{"a command line in a template literal", "a.ts", "say(`run \\`view help\\` again`)", "`view.help` is now"},
 		{"a command line in a quoted string", "a.ts", "say(\"run `view help` again\")", "`view.help` is now"},
 		{"a command line in a comment of code", "a.ts", "x(); // `view help` shows it", "`view.help` is now"},
+		{"another program's command", "a.go", "// runs `git worktree add` first", ""},
+		{"that command of ours", "a.md", "`code-foundry git worktree --project p`", "`git.worktree` is now"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := strings.Join(f.find(tc.file, tc.text), "\n")

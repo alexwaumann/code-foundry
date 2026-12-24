@@ -72,17 +72,18 @@ it("follows a terminal and what it shows, without the commands that ran in it", 
   expect(JSON.stringify(busy)).not.toContain("s3cret");
 });
 
-it("follows the Git operations and keeps the last of each checkout", async () => {
-  const { world, read, watch } = page();
-  const list = await watch("git.operations", {});
-  const submit = (kind: GitOpKind, path: string) => world.gitops.submit(kind, "It", { path, projectId: "repo-cf", branch: "b" }, () => ({ summary: "fine", output: "$ git\n" }), () => ({ summary: "no remote", output: "" }));
+it("follows the Git operations in a checkout and keeps the last one that ended there", async () => {
+  const { world, watch } = page();
+  const path = world.projects.get("repo-cf")?.path ?? "";
+  const list = await watch("worktree.list", { worktree: path });
+  const operations = (told: ReadTypes["worktree.list"][1] | string | undefined) => (typeof told === "object" ? told.items[0]?.operations : undefined);
+  const submit = (kind: GitOpKind) => world.gitops.submit(kind, "It", { path, projectId: "repo-cf", branch: "b" }, () => ({ summary: "fine", output: "$ git\n" }), () => ({ summary: "no remote", output: "! no remote\n" }));
   world.gitops.failNext.add(GitOpKind.PUSH);
-  const fetched = submit(GitOpKind.FETCH, "/a");
-  void submit(GitOpKind.PUSH, "/a");
-  void submit(GitOpKind.REVEAL, "/a");
-  expect((await list.since()).at(-1)).toMatchObject({ items: [{ kind: "fetch", state: "running" }, { kind: "push", state: "queued" }] });
-  const ended = (await list.since(3000)).at(-1);
-  expect(ended).toMatchObject({ items: [{ kind: "push", state: "failed", summary: "no remote" }] });
-  expect(ended).toHaveProperty("items.length", 1);
-  expect(await read("git.operation.output", { id: (await fetched).id })).toEqual({ text: "$ git\n", truncated: false });
+  void submit(GitOpKind.FETCH);
+  void submit(GitOpKind.PUSH);
+  void submit(GitOpKind.REVEAL);
+  expect(operations((await list.since()).at(-1))).toMatchObject([{ kind: "fetch", state: "running" }, { kind: "push", state: "queued" }]);
+  const ended = operations((await list.since(3000)).at(-1));
+  expect(ended).toMatchObject([{ kind: "push", state: "failed", summary: "no remote", output: { text: "! no remote\n", truncated: false } }]);
+  expect(ended).toHaveLength(1);
 });

@@ -47,7 +47,7 @@ type shellReaperOptions struct {
 //   - A shell is removed as soon as it exits. An action terminal is not: it stays
 //     EXITED so the user can read its output, and the GUI closes it (terminal.close).
 //     The sweep leaves exited action terminals alone too.
-//   - Its worktree is removed (project.WorktreeRemoved, from project.worktree.remove, a
+//   - Its worktree is removed (project.WorktreeRemoved, from worktree.delete, a
 //     workspace removal, or `git worktree remove` outside the app): killed and removed,
 //     but only once the directory is gone. The project store also publishes WorktreeRemoved
 //     for every worktree when a refresh fails (it lists none), and that must not kill

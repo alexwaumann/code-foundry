@@ -14,7 +14,7 @@ import (
 // own failure.
 func failed(code connect.Code, msg string) error {
 	ce := connect.NewError(code, errors.New(msg))
-	if d, err := connect.NewErrorDetail(&v1.CommandFailed{Command: "project.create"}); err == nil {
+	if d, err := connect.NewErrorDetail(&v1.CommandFailed{Command: "project.new"}); err == nil {
 		ce.AddDetail(d)
 	}
 	return ce
@@ -28,35 +28,35 @@ func TestInvokeFailed(t *testing.T) {
 		wantStderr string
 	}{
 		{"caller mistake", connect.NewError(connect.CodeInvalidArgument, errors.New("bad")), exits(2),
-			"code-foundry project.create: bad\nRun `code-foundry help project.create` for usage.\n"},
-		{"a missing arg: exit 2 with the pointer", connect.NewError(connect.CodeInvalidArgument, errors.New("project.create: missing --project (default: the active project; there is none)")),
-			exits(2), "code-foundry project.create: missing --project (default: the active project; there is none)\nRun `code-foundry help project.create` for usage.\n"},
+			"code-foundry project.new: bad\nRun `code-foundry help project.new` for usage.\n"},
+		{"a missing arg: exit 2 with the pointer", connect.NewError(connect.CodeInvalidArgument, errors.New("project.new: missing --project (default: the active project; there is none)")),
+			exits(2), "code-foundry project.new: missing --project (default: the active project; there is none)\nRun `code-foundry help project.new` for usage.\n"},
 		{"a state: exit 1, no pointer", connect.NewError(connect.CodeFailedPrecondition, errors.New("failed precondition: worktree /wt/a is in use: thread s-1; --force removes it anyway")),
-			exits(1), "code-foundry project.create: worktree /wt/a is in use: thread s-1; --force removes it anyway\n"},
-		{"unavailable here: exit 1, no pointer", connect.NewError(connect.CodeFailedPrecondition, errors.New("project.create: not available in this context: project already has an origin remote")),
-			exits(1), "code-foundry project.create: not available in this context: project already has an origin remote\n"},
+			exits(1), "code-foundry project.new: worktree /wt/a is in use: thread s-1; --force removes it anyway\n"},
+		{"unavailable here: exit 1, no pointer", connect.NewError(connect.CodeFailedPrecondition, errors.New("project.new: not available in this context: project already has an origin remote")),
+			exits(1), "code-foundry project.new: not available in this context: project already has an origin remote\n"},
 		{"not found: exit 1, no pointer", connect.NewError(connect.CodeNotFound, errors.New("no thread id ends in \"3ec0\"")),
-			exits(1), "code-foundry project.create: no thread id ends in \"3ec0\"\n"},
+			exits(1), "code-foundry project.new: no thread id ends in \"3ec0\"\n"},
 		{"one line from the tool", connect.NewError(connect.CodeUnknown, errors.New("GraphQL: Name already exists on this account")), exits(1),
-			"code-foundry project.create: GraphQL: Name already exists on this account\n"},
+			"code-foundry project.new: GraphQL: Name already exists on this account\n"},
 		{"several lines from the tool, as is", connect.NewError(connect.CodeUnknown, errors.New("To https://github.com/me/x.git\n ! [rejected] main -> main\nerror: failed to push")),
-			exits(1), "code-foundry project.create failed:\nTo https://github.com/me/x.git\n ! [rejected] main -> main\nerror: failed to push\n"},
+			exits(1), "code-foundry project.new failed:\nTo https://github.com/me/x.git\n ! [rejected] main -> main\nerror: failed to push\n"},
 		{"a plugin's error: its words, exit 1", failed(connect.CodeFailedPrecondition, "no run selected"), exits(1),
-			"code-foundry project.create: no run selected\n"},
-		{"a plugin's invalid argument: exit 1, no help pointer", failed(connect.CodeInvalidArgument, "project.create: unknown run 12"), exits(1),
-			"code-foundry project.create: unknown run 12\n"},
+			"code-foundry project.new: no run selected\n"},
+		{"a plugin's invalid argument: exit 1, no help pointer", failed(connect.CodeInvalidArgument, "project.new: unknown run 12"), exits(1),
+			"code-foundry project.new: unknown run 12\n"},
 		{"a plugin down: exit 1", failed(connect.CodeFailedPrecondition, "not available in this context: plugin x is failed (boom); run `code-foundry plugin restart x`"),
-			exits(1), "code-foundry project.create: not available in this context: plugin x is failed (boom); run `code-foundry plugin restart x`\n"},
+			exits(1), "code-foundry project.new: not available in this context: plugin x is failed (boom); run `code-foundry plugin restart x`\n"},
 		{"a timeout: its words", connect.NewError(connect.CodeDeadlineExceeded, errors.New("timed out after 1m")), exits(124),
-			"code-foundry project.create: timed out after 1m\n"},
+			"code-foundry project.new: timed out after 1m\n"},
 		{"other codes", connect.NewError(connect.CodeInternal, errors.New("took too long\nreally")), exits(1),
-			"code-foundry project.create: took too long\nreally\n"},
+			"code-foundry project.new: took too long\nreally\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			var stderr bytes.Buffer
 			cl := &cli{stderr: &stderr}
-			err := cl.invokeFailed("project.create", tt.err)
+			err := cl.invokeFailed("project.new", tt.err)
 			if !ended(err, tt.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
@@ -83,7 +83,7 @@ func TestUiContextSaysItIsTheCLI(t *testing.T) {
 }
 
 // A context-bound arg that defaults to the working directory gives way to the matching
-// --context-* flag: a worktree path to --context-worktree, project.github.publish's
+// --context-* flag: a worktree path to --context-worktree, project.publish's
 // project (a string) to --context-project.
 func TestContextFlagsOverrideTheWorkingDirectory(t *testing.T) {
 	path := &v1.ArgSpec{Name: "worktree", Type: v1.ArgType_ARG_TYPE_PATH, DefaultToCwd: true, ContextBound: true}

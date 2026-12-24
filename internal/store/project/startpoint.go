@@ -22,7 +22,7 @@ import (
 // branch, and new branches are not fetched from origin; checking out a branch only
 // origin has (CreateWorktree's DWIM case) still fetches it. A branch only origin has
 // that is not fetched yet is found only when the caller asks for it
-// (CreateWorktreeOptions.ProbeOrigin: project.worktree.new; the thread store asks
+// (CreateWorktreeOptions.ProbeOrigin: worktree.new; the thread store asks
 // origin itself); without that, a branch no ref here has is made new from the base.
 
 // baseKind is how startPoint treats a typed base.

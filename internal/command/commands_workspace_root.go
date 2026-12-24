@@ -21,49 +21,29 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// FolderBackend is what project.add-workspace needs of internal/api's Project.
+// FolderBackend is what workspace.new --root needs of internal/api's Project.
 type FolderBackend interface {
 	InspectFolder(context.Context, *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error)
 	Register(context.Context, *connect.Request[v1.RegisterProjectRequest]) (*connect.Response[v1.RegisterProjectResponse], error)
 	List(context.Context) ([]*v1.Project, error)
 }
 
-// addWorkspaceParallel bounds the Registers project.add-workspace runs at once (each
+// addWorkspaceParallel bounds the Registers workspace.new --root runs at once (each
 // reconciles its repository and waits for its status).
 const addWorkspaceParallel = 4
 
 // workspaceNameMax is the workspace store's name limit, in bytes.
 const workspaceNameMax = 100
 
-// RegisterProjectAddWorkspace registers project.add-workspace: the Add Project dialog's
-// "Add as workspace" for a folder of git repositories. Nil backends make it fail with
-// Unimplemented.
-func RegisterProjectAddWorkspace(r *Registry, projects FolderBackend, workspaces WorkspaceBackend) error {
-	return r.RegisterAll(needs(projects, needs(workspaces, Command{
-		Name:  "project.add-workspace",
-		JSON:  workspaceJSON,
-		Title: "Add Folder as Workspace",
-		Description: "Add a folder of git repositories: every repository directly inside it becomes a project (ones already added are reused), " +
-			"and a workspace named after the folder holds them, with the folder as its root (its CLAUDE.md, AGENTS.md and .claude reach " +
-			"the workspace's threads, which start there); when a workspace has that root already, the projects it lacks join it. " +
-			"Refuses a folder that is a git repository, has none inside, or is inside a project.",
-		Category: "Project",
-		Args: []ArgSpec{
-			{Name: "folder", Type: Path, Required: true, Positional: true,
-				Description: "A folder under home whose immediate subfolders are git repositories"},
-		},
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := addFolderAsWorkspace(ctx, projects, workspaces, a.Path("folder"), r.projectNamer(ctx))
-			if w, ok := res.JSON.(*v1.Workspace); err == nil && ok {
-				return workspaceResult(res.Message, w)
-			}
-			return res, err
-		},
-	})...)...)
-}
-
-func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspaces WorkspaceBackend, folder string, name func(string) string) (Result, error) {
-	ins, err := projects.InspectFolder(ctx, connect.NewRequest(&v1.InspectFolderRequest{Path: folder}))
+// addFolderAsWorkspace is workspace.new with only a root: every git repository directly
+// inside req.RootPath becomes a project (ones already added are reused), and a workspace
+// named req.Name, else after the folder, holds them with the folder as its root (its
+// CLAUDE.md, AGENTS.md and .claude reach the workspace's threads, which start there unless
+// req.DefaultPrimary says otherwise). When a workspace has that root already, the projects
+// it lacks join it. It refuses a folder that is a git repository, has none inside, or is
+// inside a project.
+func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspaces WorkspaceBackend, req CreateWorkspaceParams, name func(string) string) (Result, error) {
+	ins, err := projects.InspectFolder(ctx, connect.NewRequest(&v1.InspectFolderRequest{Path: req.RootPath}))
 	if err != nil {
 		return Result{}, err
 	}
@@ -150,7 +130,7 @@ func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspace
 		}
 	}
 	if len(failed) > 0 {
-		slog.WarnContext(ctx, "project.add-workspace: repositories could not be added; no workspace made, the added ones stay",
+		slog.WarnContext(ctx, "workspace.new --root: repositories could not be added; no workspace made, the added ones stay",
 			"folder", dir, "failed", failed, "added", added)
 		msg := fmt.Sprintf("could not add %d of %d repositories in %s (%s); no workspace was made", len(failed), len(children), dir, strings.Join(failed, "; "))
 		if len(added) > 0 {
@@ -170,14 +150,14 @@ func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspace
 			return addToRootedWorkspace(ctx, workspaces, w, ids, added, named)
 		}
 	}
-	wsName := freeWorkspaceName(filepath.Base(dir), func(n string) bool { return taken[strings.ToLower(n)] })
-	// No default primary: the store's for a rooted workspace is its root (a member named
-	// "workspace" would win over the keyword).
+	wsName := cmp.Or(strings.TrimSpace(req.Name), freeWorkspaceName(filepath.Base(dir), func(n string) bool { return taken[strings.ToLower(n)] }))
+	// No default primary unless asked: the store's for a rooted workspace is its root (a
+	// member named "workspace" would win over the keyword).
 	w, err := workspaces.Create(ctx, CreateWorkspaceParams{
-		Name: wsName, Members: ids, RootPath: dir,
+		Name: wsName, Members: ids, RootPath: dir, DefaultPrimary: req.DefaultPrimary,
 	})
 	if err != nil {
-		slog.WarnContext(ctx, "project.add-workspace: the workspace was not made; the projects stay", "folder", dir, "added", added, "err", err)
+		slog.WarnContext(ctx, "workspace.new --root: the workspace was not made; the projects stay", "folder", dir, "added", added, "err", err)
 		return Result{}, err
 	}
 	msg := "created workspace " + describeWorkspace(publicrecord.Workspace(w), named)
@@ -190,7 +170,7 @@ func addFolderAsWorkspace(ctx context.Context, projects FolderBackend, workspace
 	return Result{Message: msg, JSON: w}, nil
 }
 
-// addToRootedWorkspace is add-workspace of a folder a workspace already has as its root:
+// addToRootedWorkspace is workspace.new --root of a folder a workspace already has as its root:
 // the projects it lacks join it (no second workspace for the same folder).
 func addToRootedWorkspace(ctx context.Context, workspaces WorkspaceBackend, w *v1.Workspace, ids, added []string, name func(string) string) (Result, error) {
 	var joined []string
@@ -215,7 +195,7 @@ func addToRootedWorkspace(ctx context.Context, workspaces WorkspaceBackend, w *v
 	return Result{Message: msg, JSON: w}, nil
 }
 
-// freeWorkspaceName is the name project.add-workspace gives a folder's workspace: the
+// freeWorkspaceName is the name workspace.new --root gives a folder's workspace: the
 // folder's name, else "<name> 2", "<name> 3", ... when taken (case-insensitively) or
 // reserved ("workspace" names the primary). Control characters become spaces, and the
 // name is cut on a rune boundary so the suffix fits the store's 100 bytes.

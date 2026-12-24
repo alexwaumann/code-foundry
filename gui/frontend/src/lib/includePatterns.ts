@@ -1,7 +1,7 @@
 /**
  * Include patterns: git-ignored files that file search lists anyway. Two lists: the
  * files.include_ignored setting and each project's own (ProjectView.includeIgnored, set
- * whole through project.files.include). Validation is the daemon's; the GUI only refuses
+ * whole through project.edit --include-ignored). Validation is the daemon's; the GUI only refuses
  * what would silently turn one pattern into several (a comma).
  */
 
@@ -14,7 +14,7 @@ export function parseIncludeSetting(value: string): string[] {
   return [...new Set(settingList(value))];
 }
 
-/** A project's list as project.files.include's patterns arg: comma-separated, "" when empty. */
+/** A project's list as project.edit's include-ignored arg: comma-separated, "" when empty. */
 export function formatPatterns(patterns: readonly string[]): string {
   return typedList(patterns);
 }

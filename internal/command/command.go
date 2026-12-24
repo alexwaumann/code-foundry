@@ -356,8 +356,8 @@ type Result struct {
 }
 
 // NamePattern is the required shape of command names: lowercase dotted segments, at
-// least two, e.g. "terminal.new", "project.worktree.new". Segments after the first may be
-// kebab-case ("workspace.add-project"), which the CLI accepts as a word as it is.
+// least two, e.g. "terminal.new", "git.branch.delete". Segments after the first may be
+// kebab-case ("thread.pass-up"), which the CLI accepts as a word as it is.
 var NamePattern = regexp.MustCompile(`^[a-z]+(\.[a-z][a-z0-9]*(-[a-z0-9]+)*)+$`)
 
 // argNamePattern is the required shape of argument names. Kebab-case, so names map

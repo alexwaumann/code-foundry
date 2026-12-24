@@ -15,8 +15,8 @@ import { useSettingsStore } from "@/stores/settings";
 
 /**
  * New: a name (checked as it is typed, with the folder it becomes), an optional Publish
- * to GitHub step (owner and visibility), and Create. Create runs project.create, then
- * project.github.publish when asked. A refused publish keeps the project (it exists
+ * to GitHub step (owner and visibility), and Create. Create runs project.new, then
+ * project.publish when asked. A refused publish keeps the project (it exists
  * locally) and the picker, with gh's error under it, so another owner or visibility can
  * be tried, or the project kept local.
  */

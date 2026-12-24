@@ -56,7 +56,7 @@ var rules = []rule{
 		says: []string{"version", "model", "effort", "usage", "cost", "worktree", "file", "diff", "html", "chart", "theme", "preference", "remember", `\bprs?\b`}},
 	{file: entryFile, says: []string{
 		`never .{0,30}skill or command names`, "memory add", `thread usage`, `view\.open\.file`, `view\.open\.diff`, `pr\.open`,
-		`pr\.create`, `project\.github\.publish`, "--focus", `\.html`, `threads\.default_worktree`, "/model"}},
+		`pr\.create`, `project\.publish`, "--focus", `\.html`, `threads\.default_worktree`, "/model"}},
 	{file: helpFile, says: []string{
 		// A "show me" is a tab beside the thread (it was "your own side panel"),
 		// with no presence check and no notification.
@@ -105,11 +105,11 @@ var rules = []rule{
 	{file: entryFile, description: true, says: []string{"worktree's changes or prs"}},
 	{file: entryFile, says: []string{"commits since its base", "mcp list", "linkedpullrequests", `thread list --created-by`}},
 	// "Remember for this workspace" went to the app memory, then to the primary repo.
-	{file: scopesRef, says: []string{"memory add", "thread checkouts", "primary checkout", `\.claude/skills/<name>/skill\.md`}},
+	{file: scopesRef, says: []string{"memory add", "worktree list", "primary checkout", `\.claude/skills/<name>/skill\.md`}},
 	{file: entryFile, says: []string{`reference/making-a-theme\.md`}},
 	{file: entryFile, says: []string{`reference/scopes\.md`}},
 	{file: helpFile, says: []string{"workspace new", "workspace list", `\.claude/skills/<name>/skill\.md`}},
-	{file: orchFile, says: []string{"thread checkouts", "--new-worktree", "--new-branch", "one worker per checkout", "--projects", "never a branch"}},
+	{file: orchFile, says: []string{"worktree list", "--new-worktree", "--new-branch", "one worker per checkout", "--projects", "never a branch"}},
 	// The store goes by what is remembered, not by the verb.
 	{file: helpFile, description: true, says: []string{"standing preference"}},
 	{file: helpFile, says: []string{"memory add", "memory list", "your own memory files", "each labelled"}},
@@ -120,7 +120,7 @@ var rules = []rule{
 	{file: helpFile, says: []string{`reference/reading-the-source\.md`}},
 	{file: sourceRef, says: []string{"never answer that from memory", `app\.status --json`, "dev build", `docs/architecture\.md`}},
 	// Round 3: rules read late or not at all from a reference earned their inline place.
-	{file: orchFile, says: []string{`git merge-tree --write-tree`, `git diff origin/<default> --stat`, "--descendants-of", "project branch delete"}},
+	{file: orchFile, says: []string{`git merge-tree --write-tree`, `git diff origin/<default> --stat`, "--descendants-of", "git branch delete"}},
 	{file: orchFile, says: []string{"distinct anchor", `git add -a`, "one line", "from the child's wake"}},
 	{file: wakesFile, says: []string{"without --wait"}},
 	// A child's last message reaches its parent whole, with git's word on the branch.
@@ -147,7 +147,7 @@ var rules = []rule{
 	// Prompts in double quotes ran their backticks in Ember's shell; the worker checklist.
 	{file: emberFile, says: []string{
 		"--prompt - <<'eof'", "never in double quotes", "--budget", `merge-tree --write-tree`, `"no text`, "--state cancelled", "thread unsubscribe",
-		"project branch delete", "pr merge", "thread subscribe --at", `git -c <worktree> log origin/<branch>`, "--branch <branch>",
+		"git branch delete", "pr merge", "thread subscribe --at", `git -c <worktree> log origin/<branch>`, "--branch <branch>",
 		"no new errors", "blocked, not done"},
 		never: []string{`--prompt "`, "every caveat", `ember task edit <task id> --thread`}},
 	// One-shot promises become follow-ups the user approves, not timers Ember sets by itself.

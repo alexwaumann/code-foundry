@@ -434,7 +434,7 @@ func TestResolveChecker(t *testing.T) {
 	}{
 		// Planted mistakes.
 		{"bad verb", "Run `code-foundry thread subscrib --pr a/b#1`.", []string{`no verb "thread subscrib"`}},
-		{"bad verb in a fence", "```\ncode-foundry project worktree cleenup <path>\n```\n", []string{`no verb "project worktree cleenup"`}},
+		{"bad verb in a fence", "```\ncode-foundry worktree cleenup <path>\n```\n", []string{`no verb "worktree cleenup"`}},
 		{"bad verb in an sh fence, wrapped", "```sh\ncode-foundry thread \\\n  nwe --name x\n```\n", []string{`no verb "thread nwe"`}},
 		{"bad verb wrapped in a span", "Run `code-foundry thread\nnwe`, then.", []string{`no verb "thread nwe"`}},
 		{"bad verb in a child's prompt", "```\ncode-foundry thread new --prompt \"Last: code-foundry thread reprot done\"\n```\n", []string{`no verb "thread reprot done"`}},
@@ -454,8 +454,8 @@ func TestResolveChecker(t *testing.T) {
 		{"bad loose flag in prose", "Pass --new-worktre to it.", []string{"no command has --new-worktre"}},
 		// Calls that are right.
 		{"good call", "`code-foundry thread new --name x --notify --json --context-thread y`", nil},
-		{"spaced and dotted", "`code-foundry thread.new`, `code-foundry project worktree cleanup <p> --yes`", nil},
-		{"a group", "`code-foundry thread`, `code-foundry project worktree`", nil},
+		{"spaced and dotted", "`code-foundry thread.new`, `code-foundry worktree cleanup --project <p> --yes`", nil},
+		{"a group", "`code-foundry thread`, `code-foundry worktree`", nil},
 		{"positionals", `` + "`code-foundry thread report done \"it's done\" --data '{\"a\": 1}'`", nil},
 		{"pipe to another tool", "`code-foundry thread list --json | jq --raw-output .`", nil},
 		{"local verbs", "`code-foundry events --json --source thread-list`, `code-foundry guide action`, `code-foundry help thread new`", nil},

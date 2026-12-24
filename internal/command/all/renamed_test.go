@@ -84,9 +84,10 @@ func TestRenamedCallsExist(t *testing.T) {
 	}
 }
 
-// fillers are values to try where a call has a <placeholder>. None stands for a flag that takes none.
+// fillers are values to try where a call has a <placeholder>. None stands for a flag that takes none,
+// and "/x" for a path, which is absolute.
 func fillers(c command.Command) []string {
-	out := []string{"", "x", "1"}
+	out := []string{"", "x", "1", "/x"}
 	for _, a := range c.Args {
 		out = append(out, a.Enum...)
 	}

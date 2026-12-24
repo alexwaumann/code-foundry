@@ -61,8 +61,8 @@ func waitEndpoint(t *testing.T, p paths.Paths) client.Endpoint {
 }
 
 // TestProjectEndToEnd runs the daemon and takes a project through its life over the
-// token-protected loopback listener: Register -> project.list -> project.worktree.new -> dirty
-// file observed on the event stream -> project.worktree.remove -> project.unregister, then a
+// token-protected loopback listener: Register -> project.list -> worktree.new -> dirty
+// file observed on the event stream -> worktree.delete -> project.remove, then a
 // prompt shutdown with the event stream still open.
 func TestProjectEndToEnd(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
@@ -195,7 +195,7 @@ func TestProjectEndToEnd(t *testing.T) {
 	}
 
 	var made struct{ Path string }
-	invoke(&made, "project.worktree.new", map[string]string{"project": id, "branch": "e2e/one"})
+	invoke(&made, "worktree.new", map[string]string{"project": id, "branch": "e2e/one"})
 	wt := made.Path
 	realHome, _ := filepath.EvalSymlinks(home) // /tmp is a symlink; worktree paths are resolved
 	if wt != filepath.Join(realHome, "worktrees", "_local", "proj", "e2e-one") {
@@ -207,16 +207,16 @@ func TestProjectEndToEnd(t *testing.T) {
 	}
 	// Asked for, not left to FSEvents: fseventsd can take over ten seconds on a busy machine.
 	// That a real stream reaches the store is TestStreamSeesNestedEdits'.
-	invoke(nil, "project.refresh", map[string]string{"project": id})
+	invoke(nil, "git.fetch", map[string]string{"project": id})
 	waitFor("worktree_updated dirty", func(ev *v1.ProjectEvent) bool {
 		w := ev.GetWorktreeUpdated()
 		return w.GetPath() == wt && w.GetStatus().GetUntracked() == 1 && w.GetStatus().GetDirty()
 	})
 
-	invoke(nil, "project.worktree.remove", map[string]string{"project": id, "path": wt, "force": "true", "delete-branch": "true"})
+	invoke(nil, "worktree.delete", map[string]string{"worktree": wt, "force": "true", "delete-branch": "true"})
 	waitFor("worktree_removed", func(ev *v1.ProjectEvent) bool { return ev.GetWorktreeRemoved().GetPath() == wt })
 
-	invoke(nil, "project.unregister", map[string]string{"project": id})
+	invoke(nil, "project.remove", map[string]string{"project": id})
 	waitFor("project_removed", func(ev *v1.ProjectEvent) bool { return ev.GetProjectRemovedId() == id })
 
 	// Shutdown must not wait out the 5s graceful timeout for the open event stream.

@@ -46,7 +46,7 @@ type contextFlags struct {
 
 // overrides reports whether an explicit --context-* flag stands in for a context-bound
 // arg that defaults to the working directory: a path arg is the worktree, a string arg
-// the project (project.github.publish).
+// the project (project.publish).
 func (cf *contextFlags) overrides(s *v1.ArgSpec) bool {
 	if s.GetType() == v1.ArgType_ARG_TYPE_PATH {
 		return cf.worktree != ""
@@ -287,7 +287,7 @@ func wantsHelp(args []string) bool {
 }
 
 // groupCommands are the commands whose dotted names start with words as segments
-// (`thread` lists thread.*, `project worktree` project.worktree.*).
+// (`thread` lists thread.*, `git branch` git.branch.*).
 func groupCommands(cmds []*v1.Command, words []string) []*v1.Command {
 	if len(words) == 0 {
 		return nil

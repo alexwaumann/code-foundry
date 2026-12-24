@@ -31,8 +31,6 @@ var (
 	ThreadPrompts = read[ThreadPromptsArgs, PromptList]("thread.prompts", AnyPage, "The messages the user sent, the newest first: in one thread, in the threads of projects, or in all of them.")
 	// ThreadSearch is thread.search.
 	ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", AnyPage, "Searches the names of threads and what was said in them.")
-	// ThreadCheckouts is thread.checkouts.
-	ThreadCheckouts = watch[ThreadIDArgs, ThreadCheckoutList]("thread.checkouts", AnyPage, "The checkouts a thread works in, with what git.worktrees has of each, the instructions in it, and the folder of the thread's workspace. Reading starts no Git command.")
 	// ThreadPlacement is thread.placement.
 	ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage, "Where a new thread in these projects would work, without making anything.")
 	// ThreadRemoved is thread.removed.
@@ -694,31 +692,6 @@ type ThreadHit struct {
 	Snippet         string        `json:"snippet"`
 	Ranges          []TextRange   `json:"ranges" doc:"Where the matches are in snippet."`
 	ParentToolUseID string        `json:"parentToolUseId,omitempty" doc:"Of what a subagent said: the toolUseId of the call that started the subagent."`
-}
-
-// ThreadCheckoutList is thread.checkouts's result.
-type ThreadCheckoutList struct {
-	Checkouts     []ThreadCheckoutDetails `json:"checkouts" doc:"One for each of the thread's projects."`
-	WorkspaceID   string                  `json:"workspaceId,omitempty"`
-	WorkspaceName string                  `json:"workspaceName,omitempty"`
-	WorkspaceDir  string                  `json:"workspaceDir,omitempty" doc:"The folder with the workspace's instructions and skills."`
-	DirMissing    bool                    `json:"workspaceDirMissing,omitempty" doc:"That folder is not there."`
-	Strays        []string                `json:"workspaceStrays" doc:"Files with instructions that the thread does not follow, since those of workspaceDir count."`
-}
-
-// ThreadCheckoutDetails is a checkout that a thread works in.
-type ThreadCheckoutDetails struct {
-	ProjectID     string    `json:"projectId"`
-	ProjectName   string    `json:"projectName,omitempty" doc:"Left out when the project is gone."`
-	Path          string    `json:"path,omitempty" doc:"Left out when it is not known."`
-	Primary       bool      `json:"primary,omitempty" doc:"The thread runs in it."`
-	Git           bool      `json:"git,omitempty" doc:"Left out for a folder that is no Git repository."`
-	Missing       bool      `json:"missing,omitempty" doc:"There is nothing at path."`
-	Own           bool      `json:"createdWorktree,omitempty" doc:"The worktree was made for the thread. When it is missing, the next start makes it again."`
-	CreatedBranch string    `json:"createdBranch,omitempty" doc:"The branch it was made for."`
-	Moved         bool      `json:"moved,omitempty" doc:"Another branch than that one is checked out now."`
-	Instructions  string    `json:"instructions,omitempty" doc:"The path of its CLAUDE.md, if it has one."`
-	Worktree      *Worktree `json:"worktree,omitempty" doc:"What git.worktrees has of it. Left out when that does not list it."`
 }
 
 // ThreadPlacementArgs are thread.placement's.

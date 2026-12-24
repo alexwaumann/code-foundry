@@ -26,7 +26,7 @@ func TestRegisterValidation(t *testing.T) {
 		wantErr string // substring; "" means success
 	}{
 		{"valid", valid(nil), ""},
-		{"three segments", valid(func(c *Command) { c.Name = "project.worktree.new" }), ""},
+		{"three segments", valid(func(c *Command) { c.Name = "worktree.new" }), ""},
 		{"digits after first char", valid(func(c *Command) { c.Name = "a.b2c" }), ""},
 		{"single segment", valid(func(c *Command) { c.Name = "thing" }), "name must match"},
 		{"uppercase", valid(func(c *Command) { c.Name = "Test.thing" }), "name must match"},

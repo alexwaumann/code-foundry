@@ -25,9 +25,9 @@ type cliPresenter func(ctx context.Context, cl *cli, c *client.Client, uctx *v1.
 
 // cliPresenters maps command names to their CLI presentation.
 var cliPresenters = map[string]cliPresenter{
-	// project.clone streams ProjectService.Clone so the clone's progress shows as it runs;
+	// project.add --repo streams ProjectService.Clone so the clone's progress shows as it runs;
 	// Invoke would only answer once it is done.
-	"project.clone": presentClone,
+	"project.add": presentClone,
 	// search.start streams SearchService.Watch so the run's steps and hits show as they
 	// come (search.go).
 	"search.start": presentAgentSearch,
@@ -36,15 +36,22 @@ var cliPresenters = map[string]cliPresenter{
 }
 
 // presents says whether the presenter of name shows this call: search.start --wait=false
-// answers with the running search at once, as Invoke does.
+// answers with the running search at once, as Invoke does, and project.add clones only with a
+// repository alone (with a folder too the daemon refuses it).
 func presents(name string, vals map[string]string) bool {
-	return name != "search.start" || vals["wait"] != "false"
+	switch name {
+	case "search.start":
+		return vals["wait"] != "false"
+	case "project.add":
+		return vals["repo"] != "" && vals["path"] == ""
+	}
+	return true
 }
 
 // presentClone clones vals["repo"] (owner/repo or an https://github.com URL), printing
 // gh's progress to stderr and the result to stdout.
 func presentClone(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContext, vals map[string]string, asJSON bool) error {
-	const name = "project.clone"
+	const name = "project.add"
 	owner, repoName, err := gh.ParseRepoRef(vals["repo"])
 	if err != nil {
 		f := cl.failedWith(name, pageapi.Invalid, strings.TrimPrefix(err.Error(), "invalid argument: "))
@@ -74,7 +81,7 @@ func presentClone(ctx context.Context, cl *cli, c *client.Client, _ *v1.UiContex
 		return errors.New(name + ": the clone ended without a project")
 	}
 	if asJSON {
-		// The project as project.get has it, the record that project.clone declares.
+		// The project as project.list has it, the record that project.add declares.
 		js, err := command.Result{JSON: publicrecord.Project(project)}.EncodeJSON()
 		if err != nil {
 			return fmt.Errorf("encode result: %w", err)

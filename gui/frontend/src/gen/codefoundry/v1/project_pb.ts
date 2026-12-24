@@ -534,7 +534,7 @@ export const RemovedWorktreeSchema: GenMessage<RemovedWorktree> = /*@__PURE__*/
 /**
  * UncommittedWork is the error detail (with FailedPrecondition) of a worktree removal
  * refused only because the worktrees have staged, modified, untracked or conflicted
- * files: project.worktree.remove without force. The worktrees carry their status
+ * files: worktree.delete without force. The worktrees carry their status
  * counts, so a client can ask the user whether to delete that work and retry with force.
  *
  * @generated from message codefoundry.v1.UncommittedWork
@@ -585,7 +585,7 @@ export type ListRefsResponse = Message<"codefoundry.v1.ListRefsResponse"> & {
    * The default branch as a base: "<default branch>", or "origin/<default branch>"
    * when only origin's copy exists. It names the branch, not which copy: what a new
    * worktree starts from is decided per repository at creation
-   * (the base of project.worktree.new), so sending it is the same as sending none.
+   * (the base of worktree.new), so sending it is the same as sending none.
    *
    * @generated from field: string default_ref = 2;
    */
@@ -948,7 +948,7 @@ export type CompareWorktreeRequest = Message<"codefoundry.v1.CompareWorktreeRequ
 
   /**
    * The worktree, as GetWorktreeDetail takes it. A thread with several checkouts is
-   * several worktrees: one call each (thread.checkouts lists them).
+   * several worktrees: one call each (worktree.list --thread lists them).
    *
    * @generated from field: string path = 2;
    */
@@ -2110,7 +2110,7 @@ export const ProjectService: GenService<{
    * dialog adds it: whether it is (or is inside) a git repository, and, when it is not,
    * the git repositories directly inside it (immediate children with a .git directory or
    * file; hidden and symlinked children are skipped), sorted by name. A folder of repos
-   * can be added as a rooted workspace instead (the project.add-workspace command).
+   * can be added as a rooted workspace instead (the workspace.new --root command).
    * InvalidArgument for a path Register would refuse (outside home, not a directory).
    *
    * @generated from rpc codefoundry.v1.ProjectService.InspectFolder

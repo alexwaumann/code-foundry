@@ -20,7 +20,7 @@ type WorktreeCleaner interface {
 	CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error)
 }
 
-// ProjectCleanupDeps are project.worktree.cleanup's dependencies.
+// ProjectCleanupDeps are worktree.cleanup's dependencies.
 type ProjectCleanupDeps struct {
 	// Project resolves the project and removes worktrees (ProjectService.CleanupWorktrees).
 	// Nil makes the command fail with Unimplemented.
@@ -36,7 +36,7 @@ type ProjectCleanupDeps struct {
 // reports what it removed after the fetch).
 const cleanupConfirm = "Fetch {project} and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept."
 
-// RegisterProjectCleanup registers project.worktree.cleanup: reclaim the disk space of
+// RegisterProjectCleanup registers worktree.cleanup: reclaim the disk space of
 // worktrees whose work is already in origin/<default>. A worktree goes only when it is
 // not the main one, made by Code Foundry (recorded when made; a `git worktree add` under
 // its worktrees directory does not count), on a branch, without staged, modified,
@@ -45,17 +45,16 @@ const cleanupConfirm = "Fetch {project} and remove the worktrees Code Foundry ma
 // its changes is), and no thread (but an archived one), running terminal or workspace
 // holds it. The confirmation lists what would go, each with a short why; the result
 // names what went. Nothing about the worktrees kept: a worktree with uncommitted work is
-// never cleaned up (project.worktree.remove deletes it, asking first). It fetches first
+// never cleaned up (worktree.delete deletes it, asking first). It fetches first
 // and the daemon checks again after the fetch; removal is `git worktree remove` without
-// --force, and branches are never deleted. With a path, a worktree that stays fails the
-// command with why.
+// --force, and branches are never deleted.
 func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 	projectB := d.Project
 	ops := d.GitOps
 	notGit := d.NotGit.or()
 	cleanup := func(ctx context.Context, a Args, dry bool) (*v1.CleanupWorktreesResponse, error) {
 		res, err := projectB.CleanupWorktrees(ctx, connect.NewRequest(&v1.CleanupWorktreesRequest{
-			Project: a.String("project"), Path: a.Path("path"), DryRun: dry,
+			Project: a.String("project"), DryRun: dry,
 		}))
 		if err != nil {
 			return nil, err
@@ -63,18 +62,18 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		return res.Msg, nil
 	}
 	return r.RegisterAll(needs(projectB, needs(ops, Command{
-		Name:  "project.worktree.cleanup",
+		Name:  "worktree.cleanup",
 		JSON:  reflect.TypeFor[WorktreeCleanup](),
 		Title: "Clean Up Merged Worktrees",
-		Description: "Fetch, then remove the project's worktrees (or one) whose work is in origin/<default>: " +
+		Description: "Fetch, then remove the project's worktrees whose work is in origin/<default>: " +
 			"made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), " +
 			"no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. " +
 			"Without --yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted " +
-			"work is never cleaned up: remove it with project.worktree.remove.",
+			"work is never cleaned up: remove it with worktree.delete.",
+		// Under Project in the palette, where it was before 1.0.0.
 		Category: "Project",
 		Args: []ArgSpec{
 			{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, Positional: true, Description: ProjectRefHelp},
-			{Name: "path", Type: Path, Positional: true, Description: "One worktree (default: every merged one); fails with why when it stays"},
 		},
 		When:           func(c Context) bool { return hasProject(c) && !notGit(c) },
 		WhyUnavailable: notGit.whyNotGit,
@@ -83,7 +82,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		// Without a dry run's list, the question names the project rather than its id.
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 			if res, err := cleanup(ctx, a, true); err == nil {
-				if p := cleanupPrompt(res, a.Path("path")); p != "" {
+				if p := cleanupPrompt(res); p != "" {
 					return p
 				}
 			}
@@ -91,7 +90,7 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			// The dry run resolves the repository (name or id) and fails early for an
-			// unknown one or path, before anything is fetched.
+			// unknown one, before anything is fetched.
 			dry, err := cleanup(ctx, a, true)
 			if err != nil {
 				return Result{}, err
@@ -174,13 +173,13 @@ func cleanupBase(rm []*v1.RemovedWorktree) string {
 // cleanupPrompt is the confirm prompt from a dry run: the worktrees that would be
 // removed, each with a short why ("Remove 2 merged worktrees? …\n- cf/a (merged)"). ""
 // (the static prompt) when the dry run named nothing.
-func cleanupPrompt(res *v1.CleanupWorktreesResponse, path string) string {
+func cleanupPrompt(res *v1.CleanupWorktreesResponse) string {
 	rm := res.GetRemoved()
 	if len(rm) == 0 {
 		return ""
 	}
 	base := cleanupBase(rm)
-	if path != "" || len(rm) == 1 {
+	if len(rm) == 1 {
 		return fmt.Sprintf("Remove the merged worktree %s? Its work is already in %s. The branch is kept.", worktreeLabel(rm[0].GetWorktree()), base)
 	}
 	var b strings.Builder

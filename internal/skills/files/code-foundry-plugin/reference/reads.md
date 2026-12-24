@@ -21,14 +21,13 @@ code-foundry-pages skill).
 | "pr.list" | `{ relation?, state?, query?, limit? }`, or `{ repo, branch }` | The pull requests that match in `items` (`more`, `total`), and whose lists they are: the signed-in `account`, `authenticated`, `trackedRepos`, `stats` (monthly activity), `disabled`, `fetchedAt` and `error`. `relation` is one list: "authored", "review-requested", "reviewed", "merged" (the last 7 days) or "project" (the user's projects' pull requests that no other list has, with a `searchUrl` in one `state`). Without it, the first four together. `{ repo, branch }` are those whose head is that branch, of any relation. |
 | "pr.get" | `{ repo, number }`, or `{}` for the thread's PR | The PR now (`pullRequest`, as a row of "pr.list" has it: title, state, `head` and `base`, the counts of its `checks`, `review`), the checks, commits and mergeability of one `commit`, and `body`, `labels`, `reviewers`, `comments`, `reviewThreads`, what the user may do (`viewer`, `merging`) and `refreshing`. `review.requested` and `review.latest` are the first 10 `items`, with `more` and GitHub's `total` (left out for a closed PR). [What it asks for](#what-prget-asks-for). |
 | "pr.reviewers" | `{ repo, number, query? }` | `items`: users and teams to ask for a review, those asked already first. `more`: more people match, so ask with more of the name. Limit the search text to 256 UTF-8 bytes. |
-| "repo.activity" | `{ repo }` | The `defaultBranch` with its last `commit` and its `checks`, the user's recently merged PRs and monthly counts. For a repository that no project is of, `tracked` is false and only those PRs are there. |
 | "repo.get" | `{ repo }` | One repository of GitHub and where the app would clone it. Not a watch. |
 | "repo.search" | `{ query }` | `items`: the 20 repositories of GitHub that match best, with `more` and the `total`. Not a watch. |
 
 Take the one that has what you show. They differ in what they ask of GitHub, which allows the
 user only so many requests an hour:
 
-- **None of their own**: "pr.list" and "repo.activity" are what the app polls about once a
+- **None of their own**: "pr.list" and the `activity` of "project.list" are what the app polls about once a
   minute, and so is "pr.get" with `pullRequest` alone selected: that joins the poll while you
   watch it, for up to 100 PRs at a time that are on no list, and asks once for a PR that the app
   has never seen. `fresh: true` asks again now, at most once in 10 seconds for the lists.
@@ -44,7 +43,7 @@ user only so many requests an hour:
 A read that gives one list has it in `items`, whatever is in it. A list that can be cut short is
 `{ items, more, total? }`: `items` are then the first rows, `more` says
 there are others, and `total`, where GitHub counts them, how many: "30 of 112". The lists of
-"pr.list" have `total`; "repo.activity"'s `recentlyMerged` has only `more`, since GitHub does
+"pr.list" have `total`; the `recentlyMerged` of a project's `activity` has only `more`, since GitHub does
 not count them for each repository.
 
 Detail and branch reads take any target available to the signed-in account, even without a
@@ -135,19 +134,18 @@ a longer list watch only the rows in view. One watch more is refused with the co
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "project.list" | `{}` | `items`: each project with its folder, default branch, GitHub repository, and `error` if the folder cannot be read. To watch. |
-| "project.get" | `{ id }` | One of them. To watch. |
-| "workspace.list" | `{}` | `items`: each workspace with its `projectIds`, folders, `instructions` file and `skills`. To watch. |
-| "workspace.get" | `{ id }` | One of them. To watch. |
+| "project.list" | `{ project? }` | `items`: each project with its folder, default branch, GitHub repository and `remotes`, and `error` if the folder cannot be read; with `project` that one only. `activity` has its repository on GitHub: the `defaultBranch` with its last `commit` and its `checks`, the user's recently merged PRs and monthly counts. To watch. |
+| "workspace.list" | `{ workspace? }` | `items`: each workspace with its `projectIds`, folders, `instructions` file and `skills`; with `workspace` that one only. To watch. |
 | "project.inspect" | `{ path }` | What adding a folder would add: `git`, and the `childRepos` in a folder that is none. |
 | "project.publish-owners" | `{ allowStale? }` | The GitHub accounts a project can be published to, with who may see a repository there, and `fetchedAt`, when the app asked GitHub. |
 
 A project's checkouts, changed files and branches are in `git.md`. For a page about one project
-watch "project.get": the others do not wake it. A watch of a
+watch "project.list" with its `project`: the others do not wake it. Select `items.activity` only
+if you show it: the polls of GitHub wake who does. A watch of a
 workspace does not follow the files in its folder: what somebody edits there by hand shows when
 a thread in it next ends a turn. A read always looks.
 
-## Actions, terminals and Git operations
+## Actions and terminals
 
 | Read | Arguments | Data |
 | --- | --- | --- |
@@ -157,11 +155,10 @@ a thread in it next ends a turn. A read always looks.
 | "action.run.output" | `{ id, limit?, before? }` | What a run in the background printed. One that ran in a terminal is `invalid`: its terminal has it. |
 | "terminal.list", "terminal.get" | `{}`, `{ id }` | What each terminal belongs to, its folder, size and `state`, and whether a command runs (`busy`). Which command is left out: it can hold a secret. |
 | "terminal.text" | `{ id, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |
-| "git.operations", "git.operation.get" | `{ project?, worktree? }`, `{ id }` | The app's fetches, pulls, pushes and pull requests that run, and the last that ended in each checkout, with `summary`, which says why one failed. |
-| "git.operation.output" | `{ id }` | The commands it ran and what they printed; `truncated` if only the end is kept. |
 | "editor.list", "editor.icon" | `{}`, `{ app }` | The installed editors, and the icon of one by its `bundleId`. "editor.open" opens a file or a folder in it. These two cannot be watched. |
 
-A list never has output. The two texts come with their newest part, at most about ten times a
+A list never has output, but for the Git operations of "worktree.list" when you select
+`items.operations.output` (`git.md`). The two texts come with their newest part, at most about ten times a
 second while something prints. `before` is there while there is something
 earlier: give it back to read that.
 
@@ -347,7 +344,7 @@ and plugin that wants the same, also where they select other fields. In tests, `
 code-foundry data list                       # every resource, its arguments, whether it can be watched
 code-foundry data list pr.get --paths     # one, with what each argument is and the fields to select
 code-foundry data read pr.get --args '{"repo":"owner/name","number":42}' --select pullRequest.title
-code-foundry data watch git.worktrees --args '{"project":"…"}' --select worktrees.branch
+code-foundry data watch worktree.list --args '{"project":"…"}' --select items.branch
 ```
 
 `data read` prints the JSON. `data watch` prints a line of JSON now and one for each change, until

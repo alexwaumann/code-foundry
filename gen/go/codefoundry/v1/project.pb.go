@@ -1222,7 +1222,7 @@ func (x *RemovedWorktree) GetKind() CleanupKind {
 
 // UncommittedWork is the error detail (with FailedPrecondition) of a worktree removal
 // refused only because the worktrees have staged, modified, untracked or conflicted
-// files: project.worktree.remove without force. The worktrees carry their status
+// files: worktree.delete without force. The worktrees carry their status
 // counts, so a client can ask the user whether to delete that work and retry with force.
 type UncommittedWork struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1319,7 +1319,7 @@ type ListRefsResponse struct {
 	// The default branch as a base: "<default branch>", or "origin/<default branch>"
 	// when only origin's copy exists. It names the branch, not which copy: what a new
 	// worktree starts from is decided per repository at creation
-	// (the base of project.worktree.new), so sending it is the same as sending none.
+	// (the base of worktree.new), so sending it is the same as sending none.
 	DefaultRef string `protobuf:"bytes,2,opt,name=default_ref,json=defaultRef,proto3" json:"default_ref,omitempty"`
 	// Branch short names, local and origin's remote-tracking branches merged by name
 	// ("origin/" stripped, origin/HEAD skipped), the most recent commit first (a name's
@@ -2055,7 +2055,7 @@ type CompareWorktreeRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
 	// The worktree, as GetWorktreeDetail takes it. A thread with several checkouts is
-	// several worktrees: one call each (thread.checkouts lists them).
+	// several worktrees: one call each (worktree.list --thread lists them).
 	Path string      `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	Base *DiffSource `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
 	Head *DiffSource `protobuf:"bytes,4,opt,name=head,proto3" json:"head,omitempty"`

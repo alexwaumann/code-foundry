@@ -36,7 +36,7 @@ const TYPED = "__typed";
  *
  * A folder that is not a git repository but has git repositories directly inside it is
  * not added at once: the tab asks how (FolderChoice), as a workspace of those
- * repositories (project.add-workspace) or as one plain project. Editing the path drops
+ * repositories (workspace.new --root) or as one plain project. Editing the path drops
  * the question.
  */
 export function LocalFolderTab({ active }: { active: boolean }) {

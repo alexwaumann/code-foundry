@@ -75,7 +75,7 @@ func TestWorkspaceSpawnFixes(t *testing.T) {
 }
 
 // A rooted workspace whose root moved: a member thread still starts (without the
-// workspace's files), one in the root is refused naming set-root, thread checkouts says
+// workspace's files), one in the root is refused naming its root, worktree list says
 // the root is missing.
 func TestWorkspaceRootMissing(t *testing.T) {
 	t.Parallel()
@@ -91,7 +91,7 @@ func TestWorkspaceRootMissing(t *testing.T) {
 	if err != nil || tc.WorkspaceDir != gone || !tc.WorkspaceDirMissing {
 		t.Errorf("checkouts = %+v, %v", tc, err)
 	}
-	if _, err := e.m.Create(e.ctx(), CreateOptions{WorkspaceID: "gone"}); !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "set-root") {
+	if _, err := e.m.Create(e.ctx(), CreateOptions{WorkspaceID: "gone"}); !errors.Is(err, ErrFailedPrecondition) || !strings.Contains(err.Error(), "--root <folder>") {
 		t.Errorf("a thread in the missing root = %v", err)
 	}
 }

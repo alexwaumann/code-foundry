@@ -257,7 +257,7 @@ export function describeWorkspace(w: { id: string; name: string; members: readon
   }
   if (w.rootPath) {
     s += `, root ${w.rootPath}`;
-    if (w.rootMissing) s += " (missing: workspace set-root)";
+    if (w.rootMissing) s += " (missing: workspace edit --root)";
   }
   return `${s}, folder ${w.managedDir}`;
 }

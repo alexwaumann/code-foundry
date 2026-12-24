@@ -111,7 +111,7 @@ type Checks struct {
 	MayAppearUntil time.Time `json:"mayAppearUntil,omitzero" doc:"There are no checks, but the open pull request was opened, pushed to or otherwise changed so recently that GitHub may not have listed them: read again then before you take it for one without checks. Left out when there are checks, and once that time has passed."`
 }
 
-// PullRequest is one pull request as the lists have it: the rows of pr.list and repo.activity,
+// PullRequest is one pull request as the lists have it: the rows of pr.list and of project.list's activity,
 // and pullRequest of pr.get.
 type PullRequest struct {
 	Repo   string `json:"repo" doc:"owner/name"`

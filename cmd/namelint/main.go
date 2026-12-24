@@ -49,6 +49,12 @@ var otherThings = map[string]string{
 	"ember.board": "the kind of Ember's tab (internal/layout identity.go), which saved layouts name",
 }
 
+// otherPrograms are old names that, typed with spaces and without code-foundry before them, are
+// the command of another program, which keeps it.
+var otherPrograms = map[string]string{
+	"git worktree": "git's own: `git worktree add` is what the app runs to make a worktree",
+}
+
 func main() {
 	current, err := currentNames()
 	if err != nil {

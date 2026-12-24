@@ -50,9 +50,10 @@ function host(theme: { scheme: string; slots: Record<string, string> }) {
     const snapshot = ({ scheme, slots }: typeof theme) => {
       port.postMessage({ type: "cf:view:snapshot", instance, inHostTab: !!file, version: 1, model: {}, state: self.state, draft: self.draft, reads: file ? ["file.stat", "file.read", "file.url"] : Object.keys(served?.answers ?? {}).map((key) => key.split(" ")[0]), commands: file || served ? ["file.open", "editor.open", "file.reveal", "url.open", "composer.stage"] : [], actions: [], requests: [], events: [], scheme, theme: slots, ...file, ...(served && { inHostTab: true, model: served.model, location: served.location }) });
     };
-    const answer = (command: string, args: { path?: string; etag?: string }) => {
+    const answer = (command: string, args: { path?: string; etag?: string; commit?: string }) => {
       const given = served?.answers ?? {};
-      const data = given[`${command} ${args.path ?? ""} ${args.etag ?? ""}`] ?? given[command];
+      // One commit (git.log's commit) has an answer of its own, or none: not the list's.
+      const data = args.commit ? given[`${command} ${args.commit}`] : (given[`${command} ${args.path ?? ""} ${args.etag ?? ""}`] ?? given[command]);
       return data === undefined ? { ok: false, error: `No answer to ${command}`, code: "not-found" } : { ...ok, data };
     };
     const disk = new Map<string, { text: string; revision: string }>();

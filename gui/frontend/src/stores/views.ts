@@ -105,7 +105,7 @@ export function toggleView(name: "settings" | "usage"): boolean {
 /**
  * Shows a named view (UiIntent.ShowView.name). Returns false for an unknown name. Pages
  * only show: one already open stays (toggleView is the window's own toggle). `params`
- * pick the page: help.open shortcuts, view.projects --project or --workspace (that one's page on Projects).
+ * pick the page: help.open shortcuts, project.open --project or --workspace (that one's page on Projects).
  */
 export function showView(name: string, params?: Readonly<Record<string, string>>): boolean {
   // theme.open <theme>: the Themes page in edit mode on one of the user's themes.
@@ -265,7 +265,7 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
         setPages({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false }, () => void showPluginView(name));
         return true;
       }
-      // The Pull Requests and Projects pages are tabs: pr.dashboard.open and view.projects open
+      // The Pull Requests and Projects pages are tabs: pr.dashboard.open and project.open open
       // them in the layout and send nothing.
       return false;
   }

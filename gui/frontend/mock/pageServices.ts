@@ -1,6 +1,7 @@
 /**
- * The page reads of project actions, terminals, Git operations and editors, over the mock's world:
- * internal/pageop action_list.go, action_runs.go, terminals.go, git_operations.go and editors.go.
+ * The page reads of project actions, terminals and editors, over the mock's world, and the Git
+ * operations that worktree.list has in a checkout: internal/pageop action_list.go, action_runs.go,
+ * terminals.go, worktree_list.go and editors.go.
  */
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
@@ -10,7 +11,7 @@ import {
 import { GitOpKind, GitOpState, type GitOp as GitOpMessage } from "../src/gen/codefoundry/v1/gitops_pb";
 import { TerminalSchema, TerminalState } from "../src/gen/codefoundry/v1/terminal_pb";
 import type {
-  ActionRun, ActionRunRecord, ActionRunText, EditorListResult, GitOp, GitOperationLog, OfferedAction, ProjectAction, ReadTypes, Terminal, TerminalRows,
+  ActionRun, ActionRunRecord, ActionRunText, EditorListResult, GitOp, OfferedAction, ProjectAction, ReadTypes, Terminal, TerminalRows,
 } from "../src/pagelib/operations";
 import { EDITOR_APPS } from "./gitops";
 import { goQuote } from "./invoke";
@@ -180,33 +181,16 @@ function terminalRows(raw: string, cols: number): { text: string; wrapped: boole
 
 // ---- Git operations ----------------------------------------------------------------
 
-function gitOp(o: GitOpMessage): GitOp {
+/** A Git operation as worktree.list has it in a checkout, with what it printed. */
+export function gitOp(o: GitOpMessage): GitOp {
   return {
     id: o.id, kind: word(GitOpKind[o.kind]) as GitOp["kind"], state: word(GitOpState[o.state]) as GitOp["state"], title: o.title,
     ...(o.projectId && { projectId: o.projectId }), worktreePath: o.worktreePath, ...(o.branch && { branch: o.branch }),
     queuedAt: iso(o.queuedAt), startedAt: iso(o.startedAt), endedAt: iso(o.finishedAt), ...(o.summary && { summary: o.summary }), ...(o.url && { url: o.url }),
+    // The mock's operations have their whole output when they end, and none before.
+    output: { text: o.output, truncated: false },
   };
 }
-
-export function gitOperations(world: World, a: Args<"git.operations">) {
-  const projectId = knownProject(world, a.project);
-  const { active, last } = world.gitops.git();
-  return {
-    items: [...active, ...last].filter((o) => (!projectId || o.projectId === projectId) && (!a.worktree || o.worktreePath === a.worktree)).map(gitOp),
-  };
-}
-
-function operation(world: World, id: string): GitOpMessage {
-  const { active, last, recent } = world.gitops.git();
-  const found = [...active, ...recent, ...last].find((o) => o.id === needId(id, "an operation's"));
-  if (!found) throw pageReadFailed(`no git operation with the id ${goQuote(id)}`, "not-found");
-  return found;
-}
-
-export const gitOperationGet = (world: World, a: Args<"git.operation.get">) => gitOp(operation(world, a.id));
-
-/** The mock's operations have their whole output when they end, and none before. */
-export const gitOperationOutput = (world: World, a: Args<"git.operation.output">): GitOperationLog => ({ text: operation(world, a.id).output, truncated: false });
 
 // ---- Editors --------------------------------------------------------------------
 

@@ -416,7 +416,7 @@ export function prTaskCommand(d: PrTaskDeps): CommandEntry {
         if (push && head === "") throw noHeadRefusal(n);
         if (push && cross) {
           throw new ConnectError(
-            `#${String(n)} comes from a fork and ${canon} is not a project yet: clone it (\`code-foundry project clone ${canon}\`), check out the head in a worktree there (\`gh pr checkout ${String(n)}\`), and pass --worktree`,
+            `#${String(n)} comes from a fork and ${canon} is not a project yet: clone it (\`code-foundry project add --repo ${canon}\`), check out the head in a worktree there (\`gh pr checkout ${String(n)}\`), and pass --worktree`,
             Code.FailedPrecondition,
           );
         }

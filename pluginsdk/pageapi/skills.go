@@ -14,7 +14,7 @@ var (
 // SkillListArgs are skill.list's.
 type SkillListArgs struct {
 	Skill    string   `json:"skill,omitempty" doc:"Only the one with this id or name. One that is not there is an error."`
-	Worktree []string `json:"worktree,omitempty" doc:"The skills and commands in the .claude folders of these checkouts, as git.worktrees gives them, up to 16, in place of what is installed. One that is gone is passed over."`
+	Worktree []string `json:"worktree,omitempty" doc:"The skills and commands in the .claude folders of these checkouts, as worktree.list gives them, up to 16, in place of what is installed. One that is gone is passed over."`
 	User     bool     `json:"user,omitempty" doc:"The skills and commands in the user's own .claude folder, by themselves or beside the checkouts', in place of what is installed."`
 }
 

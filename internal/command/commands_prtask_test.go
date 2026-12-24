@@ -148,7 +148,7 @@ func TestPullRequestTask(t *testing.T) {
 			args:     args("a/b", "conversations"),
 			setup:    fork,
 			wantReq:  []any{detail("a/b", true), list},
-			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "#7 comes from a fork and a/b is not a project yet: clone it (`code-foundry project clone a/b`)"},
+			wantCode: connect.CodeFailedPrecondition, wantErrMsg: "#7 comes from a fork and a/b is not a project yet: clone it (`code-foundry project add --repo a/b`)"},
 		{name: "not a project: a push task without a head branch is refused before cloning",
 			args:     args("a/b", "checks"),
 			setup:    func(f *prThreadFixture) { f.gh.Detail.PullRequest.HeadRef = "" },

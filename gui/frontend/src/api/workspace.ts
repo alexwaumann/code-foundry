@@ -25,7 +25,7 @@ export interface WorkspaceView {
   members: WorkspaceMemberView[];
   /** The folder a rooted workspace came from; "" for a synthetic one. */
   rootPath?: string;
-  /** rootPath is set and is not a folder now (moved or renamed: workspace.set-root). */
+  /** rootPath is set and is not a folder now (moved or renamed: workspace.edit --root). */
   rootMissing?: boolean;
   /** Where new threads start: a member project id, or "workspace" (its folder). */
   defaultPrimary?: string;

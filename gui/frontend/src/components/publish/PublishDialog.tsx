@@ -14,7 +14,7 @@ import { usePublishOwners, type PublishChoice } from "./usePublishOwners";
 
 /**
  * The body of the publish dialog for one project: owner, GitHub name (the project's by
- * default) and visibility, then project.github.publish. A refusal shows gh's error under the
+ * default) and visibility, then project.publish. A refusal shows gh's error under the
  * picker and keeps everything as it was, so another choice can be tried.
  */
 function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
@@ -100,7 +100,7 @@ function PublishBody({ projectId, seq }: { projectId: string; seq: number }) {
   );
 }
 
-/** Publish to GitHub (project.github.publish's presenter; the project page's button, the index row's link and the project menus open it too). */
+/** Publish to GitHub (project.publish's presenter; the project page's button, the index row's link and the project menus open it too). */
 export function PublishDialog() {
   const open = usePublishDialogStore((s) => s.open);
   const projectId = usePublishDialogStore((s) => s.projectId);

@@ -127,10 +127,10 @@ func TestUpdateKeepsValuesWithIssues(t *testing.T) {
 		},
 		{
 			name:     "colliding keybinding",
-			file:     "[keybindings]\n\"project.refresh\" = \"cmd+t\"\n",
+			file:     "[keybindings]\n\"git.fetch\" = \"cmd+t\"\n",
 			cmds:     true,
-			wantText: []string{"\"project.refresh\" = \"cmd+t\"\n"},
-			wantRaw:  map[string]string{KeybindingKey("project.refresh"): "cmd+t"},
+			wantText: []string{"\"git.fetch\" = \"cmd+t\"\n"},
+			wantRaw:  map[string]string{KeybindingKey("git.fetch"): "cmd+t"},
 		},
 	}
 	for _, tt := range tests {

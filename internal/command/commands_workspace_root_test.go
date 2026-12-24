@@ -34,7 +34,8 @@ func (r refusingRegister) Register(ctx context.Context, req *connect.Request[v1.
 	return r.Project.Register(ctx, req)
 }
 
-func TestProjectAddWorkspace(t *testing.T) {
+// workspace.new with only a root adds the folder's repositories.
+func TestWorkspaceNewRoot(t *testing.T) {
 	const product = "/Users/me/product"
 	children := []project.ChildRepo{{Path: product + "/api", Name: "api"}, {Path: product + "/docs", Name: "docs"}, {Path: product + "/web", Name: "web"}}
 	folders := map[string]project.Folder{
@@ -46,6 +47,7 @@ func TestProjectAddWorkspace(t *testing.T) {
 	tests := []struct {
 		name       string
 		folder     string
+		named      string   // workspace.new's name
 		registered []string // project paths added before
 		workspaces []string // workspace names taken before
 		rootedWith []string // project paths (registered) of a workspace "mine" rooted at the folder
@@ -60,6 +62,8 @@ func TestProjectAddWorkspace(t *testing.T) {
 		{name: "a folder of repos becomes a rooted workspace", folder: product, wantName: "product", wantCount: 3,
 			wantAdded: []string{product + "/api", product + "/docs", product + "/web"},
 			wantMsg:   "created workspace product (w-1): 3 projects"},
+		{name: "a name given is the workspace's", folder: product, named: "shop", wantName: "shop", wantCount: 3,
+			wantAdded: []string{product + "/api", product + "/docs", product + "/web"}, wantMsg: "created workspace shop (w-1)"},
 		{name: "one repo is enough", folder: "/Users/me/single", wantName: "single", wantCount: 1, wantAdded: []string{"/Users/me/single/one"}},
 		{name: "registered children are reused", folder: product, registered: []string{product + "/docs"}, wantName: "product", wantCount: 3,
 			wantAdded: []string{product + "/api", product + "/web"}, wantMsg: "added 2 projects, 1 already added (docs)"},
@@ -113,10 +117,14 @@ func TestProjectAddWorkspace(t *testing.T) {
 			}
 			reg := newRegistry()
 			data := commandtest.WithData(reg)
-			if err := command.RegisterProjectAddWorkspace(reg, backend, api.NewWorkspace(spaces)); err != nil {
+			if err := command.RegisterWorkspace(reg, api.NewWorkspace(spaces), backend); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{}, "project.add-workspace", map[string]string{"folder": tt.folder})
+			args := map[string]string{"root": tt.folder}
+			if tt.named != "" {
+				args["name"] = tt.named
+			}
+			res, err := reg.Invoke(context.Background(), command.Context{}, "workspace.new", args)
 
 			var added []string
 			for _, c := range projects.Calls {

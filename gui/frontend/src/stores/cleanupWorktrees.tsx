@@ -1,5 +1,5 @@
 /**
- * project.worktree.cleanup confirms in its own dialog (components/projects/CleanupWorktreesDialog):
+ * worktree.cleanup confirms in its own dialog (components/projects/CleanupWorktreesDialog):
  * "Remove N merged worktrees?" and one row per worktree that goes (branch, and why in a few
  * words), from the daemon's dry run. Nothing about the worktrees that stay: one with
  * uncommitted work is never cleaned up (Remove worktree deletes it, asking first). Registered
@@ -14,7 +14,7 @@ import type { CommandSource } from "./commands";
 import { registerConfirmPresenter, registerOwnDialog, requestConfirm, type ConfirmRequest } from "./confirm";
 import { getUiContext } from "./context";
 
-export const CLEANUP_COMMAND = "project.worktree.cleanup";
+export const CLEANUP_COMMAND = "worktree.cleanup";
 
 interface CleanupWorktreesState {
   pending: { rows: readonly CleanupRowView[]; resolve: (yes: boolean) => void } | null;
@@ -43,7 +43,7 @@ async function present(req: ConfirmRequest): Promise<boolean> {
   if (!project) return requestConfirm(req);
   let rows: CleanupRowView[];
   try {
-    rows = await previewCleanup(project, req.args?.path ?? "");
+    rows = await previewCleanup(project);
   } catch {
     return requestConfirm(req);
   }

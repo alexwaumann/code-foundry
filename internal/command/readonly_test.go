@@ -9,7 +9,7 @@ import (
 
 // readOnly is every command that only reads (Command.ReadOnly): a page's bridge runs these
 // without a user gesture. Adding a verb here is a decision: it must create, change, send,
-// run, open or write nothing and move no window. A refresh (project.refresh,
+// run, open or write nothing and move no window. A refresh (git.fetch,
 // app.update, skill.search --fresh) is not here: it makes the daemon do work. A new verb is
 // a change until it is added.
 //
@@ -49,10 +49,10 @@ var readOnly = []string{
 	"settings.get",
 	"terminal.list",
 	"theme.list",
-	"thread.agents", "thread.checkouts", "thread.commands", "thread.get", "thread.list", "thread.prompts", "thread.search", "thread.snooze.events", "thread.read", "search.list", "thread.reports", "thread.subscriptions", "thread.wait",
+	"thread.agents", "thread.commands", "thread.get", "thread.list", "thread.prompts", "thread.search", "thread.snooze.events", "thread.read", "search.list", "thread.reports", "thread.subscriptions", "thread.wait",
 
 	"thread.usage",
-	"workspace.list", "editor.list",
+	"workspace.list", "worktree.list", "editor.list",
 	"layout.get"}
 
 // Every registered command is classified on purpose: the read-only ones are exactly the
@@ -107,13 +107,13 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"mcp.list", false},
 		{"skill.search", false},
 		{"plugin.search", false},
-		{"project.refresh", false},
+		{"git.fetch", false},
 		{"app.update", false},
 		// They move the user's screen.
 		{"artifact.attach", false}, {"artifact.open", false}, {"page.open", false}, {"view.visual", false},
 		{"view.open.file", false},
 		{"view.open.diff", false},
-		{"view.projects", false},
+		{"project.open", false},
 		{"thread.focus", false},
 		{"notification.post", false},
 		{"palette.open", false},

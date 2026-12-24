@@ -193,20 +193,30 @@ func (r *Registry) resolveRef(ctx context.Context, kind IDKind, arg, ref string,
 
 // activeWord is the word for the thread on screen, or the one that asks, as the value of an
 // arg that holds a thread's id: for a row or a key, which cannot know the id, of a command that
-// means something else when the arg is left out (`tab.close --thread active`).
+// means something else when the arg is left out (`tab.close --thread active`). It is the active
+// project's for an arg that holds a project's id (`project.edit active --include-ignored`).
 const activeWord = "active"
 
 // activeThread is raw with each activeWord replaced by the id it stands for in uctx.
 func activeThread(specs []ArgSpec, uctx Context, raw map[string]string) (map[string]string, error) {
 	raw = maps.Clone(raw)
 	for _, s := range specs {
-		if s.ID != ThreadID || raw[s.Name] != activeWord {
+		if raw[s.Name] != activeWord {
 			continue
 		}
-		if uctx.ActiveThreadID == "" {
-			return nil, InvalidArg(s.Name, "no thread is active: name one")
+		var id, noun string
+		switch s.ID {
+		case ThreadID:
+			id, noun = uctx.ActiveThreadID, "thread"
+		case ProjectID:
+			id, noun = uctx.ActiveProjectID, "project"
+		default:
+			continue
 		}
-		raw[s.Name] = uctx.ActiveThreadID
+		if id == "" {
+			return nil, InvalidArg(s.Name, "no %s is active: name one", noun)
+		}
+		raw[s.Name] = id
 	}
 	return raw, nil
 }
