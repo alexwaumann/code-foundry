@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,8 +13,7 @@ import (
 // A model setting that names a retired model, or an effort setting a retired level, reads
 // as its replacement, with no issue, and the next save writes the replacement. A value
 // without a retired one is left as it is.
-// (models.utility also goes back to its default once: TestUtilityModelReset. A
-// threads.default_model on a Sonnet that was the default moved to Opus 5.5 once:
+// (A threads.default_model on a Sonnet that was the default moved to Opus 5.5 once:
 // TestDefaultModelMovesToOpus; here that step is already done.)
 func TestRetiredModelSettings(t *testing.T) {
 	tests := []struct {
@@ -68,6 +68,19 @@ func TestRetiredModelSettings(t *testing.T) {
 			name: "a retired worker among others keeps their order",
 			file: "[ember]\nworker_models = \"claude-haiku-5-5[1m],claude-sonnet-4-6[1m]\"\n",
 			want: map[string]string{KeyEmberWorkerModels: `["claude-haiku-5-5[1m]","claude-sonnet-5-5[1m]"]`},
+		},
+		{
+			name:  "the utility model, Opus 4.8",
+			file:  "[models]\nutility = \"claude-opus-4-8[1m]\"\n",
+			want:  map[string]string{KeyUtilityModel: "claude-opus-5-5[1m]"},
+			saved: []string{"utility = \"claude-opus-5-5[1m]\"\n"},
+		},
+		{
+			name:  "the utility model under its old key",
+			file:  "[threads]\nnaming_model = \"claude-haiku-5-5[1m]\"\n",
+			want:  map[string]string{KeyUtilityModel: "claude-haiku-5-5[1m]"},
+			saved: []string{"utility = \"claude-haiku-5-5[1m]\"\n"},
+			gone:  []string{"naming_model"},
 		},
 		// Haiku 4.5 is replaced by Sonnet 5.5 (not Haiku 5.5), in every model setting.
 		{
@@ -162,50 +175,6 @@ func TestRetiredModelSettings(t *testing.T) {
 	}
 }
 
-// models.utility goes back to its default once, whatever it held: on load it reads as
-// unset (no issue), and the next save leaves it out. A model picked after that stays.
-// Each step opens the store anew (a restart), sets the file by hand, or saves from the
-// app.
-func TestUtilityModelReset(t *testing.T) {
-	const def = "claude-sonnet-5-5[1m]"
-	type step = resetStep
-	tests := []resetTest{
-		{name: "a listed model goes back to the default; a later pick stays", file: "[models]\nutility = \"claude-haiku-5-5[1m]\"\n", steps: []step{
-			{open: true, want: def},
-			{update: map[string]string{KeyUtilityModel: "claude-haiku-5-5[1m]"}, want: "claude-haiku-5-5[1m]", done: true},
-			{open: true, want: "claude-haiku-5-5[1m]", done: true},
-		}},
-		{name: "a retired model goes back to the default", file: "[models]\nutility = \"claude-sonnet-4-6[1m]\"\n", steps: []step{
-			{open: true, want: def},
-			{update: map[string]string{KeyFontSize: "14"}, want: def, done: true},
-			{open: true, want: def, done: true},
-		}},
-		{name: "the moved key goes back to the default too", file: "[threads]\nnaming_model = \"claude-haiku-5-5[1m]\"\n", steps: []step{
-			{open: true, want: def},
-			{update: map[string]string{KeyFontSize: "14"}, want: def, done: true},
-		}},
-		{name: "a restart before any save resets it again", file: "[models]\nutility = \"claude-opus-5-5[1m]\"\n", steps: []step{
-			{open: true, want: def},
-			{open: true, want: def},
-		}},
-		{name: "no value: done at once, and a later one is the user's", file: "[appearance]\nfont_size = 15\n", steps: []step{
-			{open: true, want: def, done: true},
-			{file: "[models]\nutility = \"claude-haiku-5-5[1m]\"\n", want: "claude-haiku-5-5[1m]", done: true},
-			{open: true, want: "claude-haiku-5-5[1m]", done: true},
-		}},
-		{name: "already done: a listed value stays", marker: utilityModelReset + "\n", file: "[models]\nutility = \"claude-opus-5-5[1m]\"\n", steps: []step{
-			{open: true, want: "claude-opus-5-5[1m]", done: true},
-		}},
-		{name: "already done: a retired value reads as its replacement", marker: utilityModelReset + "\n", file: "[models]\nutility = \"claude-opus-4-8[1m]\"\n", steps: []step{
-			{open: true, want: "claude-opus-5-5[1m]", done: true},
-		}},
-		{name: "already done: Haiku 4.5 reads as Sonnet 5.5", marker: utilityModelReset + "\n", file: "[models]\nutility = \"claude-4.5-haiku[1m]\"\n", steps: []step{
-			{open: true, want: "claude-sonnet-5-5[1m]", done: true},
-		}},
-	}
-	runResetTests(t, KeyUtilityModel, utilityModelReset, tests)
-}
-
 // Opus 5.5 took over from Sonnet 5.5 as threads.default_model's default: a file still on
 // an old default (Sonnet 5.5, or a retired Sonnet) follows the new one, any other model
 // stays (Haiku 4.5 too, which reads as Sonnet 5.5), and Sonnet 5.5 picked after that
@@ -242,6 +211,16 @@ func TestDefaultModelMovesToOpus(t *testing.T) {
 			{open: true, want: def, done: true},
 			{file: set(sonnet), want: sonnet, done: true},
 			{open: true, want: sonnet, done: true},
+		}},
+		{name: "a hand edit to another model ends it", file: set(sonnet), steps: []step{
+			{open: true, want: def},
+			{file: set(haiku), want: haiku, done: true},
+			{file: set(sonnet), want: sonnet, done: true},
+			{open: true, want: sonnet, done: true},
+		}},
+		{name: "the marker's other lines are kept", marker: "terminal.new-none-2026-11\nsome.later-clear\n", file: set(sonnet), steps: []step{
+			{open: true, want: def},
+			{update: map[string]string{KeyFontSize: "14"}, want: def, done: true},
 		}},
 		{name: "already done: Sonnet stays", marker: defaultModelOpus + "\n", file: set(sonnet), steps: []step{
 			{open: true, want: sonnet, done: true},
@@ -311,18 +290,58 @@ func runResetTests(t *testing.T, key, id string, tests []resetTest) {
 				if done := strings.Contains(string(data), id+"\n"); done != st.done {
 					t.Errorf("step %d: marker %q, want done %v", i, data, st.done)
 				}
+				for _, line := range strings.Fields(tt.marker) {
+					if !strings.Contains(string(data), line+"\n") {
+						t.Errorf("step %d: marker %q lost %q", i, data, line)
+					}
+				}
 			}
 			_ = s.Close()
 		})
 	}
 }
 
-// A settings file that does not parse falls back to the last good copy: its
-// models.utility goes back to the default as well, its retired models read as their
-// replacements, and the reset stays pending (the file itself was not read).
-func TestUtilityModelResetFromLastGood(t *testing.T) {
+// The save after the clear leaves only its key out: the user's other values, keybindings
+// and unknown keys are all written back.
+func TestOnceClearKeepsTheRestOfTheFile(t *testing.T) {
+	in := "[threads]\ndefault_model = \"claude-sonnet-5-5[1m]\"\ndefault_effort = \"high\"\n\n[keybindings]\n\"terminal.new\" = \"none\"\n\n[appearance]\nfont_size = 15\n\n[mystery]\nanswer = 42\n"
+	s, _, path := openTest(t, in)
+	s.SetCommands(testCmds)
+	if _, err := s.Update(context.Background(), map[string]string{KeyDensity: "compact"}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(data)
+	if strings.Contains(out, "\ndefault_model = ") {
+		t.Errorf("the save kept default_model:\n%s", out)
+	}
+	for _, l := range []string{"\ndefault_effort = \"high\"\n", "\n\"terminal.new\" = \"none\"\n", "\nfont_size = 15\n", "\ndensity = \"compact\"\n", "\n[mystery]\n", "\nanswer = 42\n"} {
+		if !strings.Contains(out, l) {
+			t.Errorf("the save lost %q:\n%s", l, out)
+		}
+	}
+}
+
+// reopen opens a store on path with the test commands, as the daemon does at start.
+func reopen(t *testing.T, path string) *Store {
+	t.Helper()
+	s, err := Open(context.Background(), Options{Path: path, Log: slog.New(slog.DiscardHandler)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SetCommands(testCmds)
+	return s
+}
+
+// A settings file that does not parse falls back to the last good copy: an old default model
+// in it follows the new one as well, its retired models read as their replacements, and the
+// clear stays pending (the file itself was not read).
+func TestOnceClearFromLastGood(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FileName)
-	good := "[models]\nutility = \"claude-4.5-haiku[1m]\"\n[threads]\ndefault_model = \"claude-opus-4-8[1m]\"\n"
+	good := "[models]\nutility = \"claude-4.5-haiku[1m]\"\n[threads]\ndefault_model = \"claude-sonnet-5[1m]\"\n"
 	if err := os.WriteFile(path+LastGoodSuffix, []byte(good), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +355,7 @@ func TestUtilityModelResetFromLastGood(t *testing.T) {
 		t.Fatal("want a load error")
 	}
 	if got := snap.Values[KeyUtilityModel]; got != "claude-sonnet-5-5[1m]" {
-		t.Errorf("models.utility = %q, want the default", got)
+		t.Errorf("models.utility = %q, want Haiku 4.5's replacement", got)
 	}
 	if got := snap.Values[KeyDefaultModel]; got != "claude-opus-5-5[1m]" {
 		t.Errorf("threads.default_model = %q, want Opus 5.5", got)
@@ -344,7 +363,7 @@ func TestUtilityModelResetFromLastGood(t *testing.T) {
 	if len(snap.Issues) != 0 {
 		t.Errorf("issues %v", snap.Issues)
 	}
-	if data, _ := os.ReadFile(path + ClearedSuffix); strings.Contains(string(data), utilityModelReset) {
-		t.Errorf("marker %q: the reset is done before the file was read", data)
+	if data, _ := os.ReadFile(path + ClearedSuffix); strings.Contains(string(data), defaultModelOpus) {
+		t.Errorf("marker %q: the clear is done before the file was read", data)
 	}
 }

@@ -251,7 +251,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pages, err := page.New(ctx, page.Options{
 		Services:    pageFetch,
 		Credentials: plugin.Keychain{Service: pluginKeychainService(p) + "-artifact"}, CredentialMaxBytes: plugin.MaxSecretBytes,
-		DB: st.db, Home: st.home, PagesRoot: p.Pages(), StorageRoot: p.PageFileStorage(), ThreadStorageRoot: p.PageStorage(), Guarded: grants.Guarded,
+		DB: st.db, Home: st.home, PagesRoot: p.Pages(), StorageRoot: p.PageFileStorage(), Guarded: grants.Guarded,
 		ThreadExists: func(id string) bool { _, ok := st.thread.Snapshot().Thread(id); return ok },
 		Log:          log.With("store", "page"), Bus: events,
 	})

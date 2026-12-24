@@ -177,18 +177,15 @@ func (p Paths) Search() string { return filepath.Join(p.home, "search") }
 func (p Paths) Pages() string { return filepath.Join(p.home, "pages") }
 
 // PageStorage holds one directory per thread, named by its id, with what that thread's
-// pages kept through the bridge's cf.storage before it was kept per page file
-// (internal/store/thread pagestorage.go): carried over to the pages once, read by an
-// older GUI, never rewritten. Removed with the thread. Not under Pages: the preview route
-// serves that, and a page's stored values (an API token) are not a page's to fetch as a
-// file.
+// pages kept through cf.storage before v0.26.0, which keeps it per page file. Nothing reads
+// it. A directory in it is removed with its thread, since it may hold an API token.
 func (p Paths) PageStorage() string { return filepath.Join(p.home, "page-storage") }
 
 // PageFileStorage holds what each page keeps through cf.storage, whichever thread it acts
 // for, one directory per page file, named by a hash of its path (internal/store/page).
 // Removed when the page's file has been gone 30 days (at the daemon's start), or with the
-// thread whose pages directory held it. Not under PageStorage, whose directories are
-// threads' and are reaped when no thread has their name.
+// thread whose pages directory held it. Not under Pages: the preview route serves that, and
+// a page's stored values (an API token) are not a page's to fetch as a file.
 func (p Paths) PageFileStorage() string { return filepath.Join(p.home, "page-file-storage") }
 
 // Residents holds each resident thread's own directory, its cwd: <Residents>/<name>

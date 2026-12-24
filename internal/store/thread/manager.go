@@ -128,10 +128,8 @@ type Options struct {
 	// as paths.EnvPages and --add-dir, removed with the thread and, for threads that
 	// are gone, at New. Empty: none.
 	PagesRoot string
-	// PageStorageRoot is the directory each thread's own page storage was kept under, one
-	// directory per thread id (paths.PageStorage), before a page's storage became its
-	// file's: the page store carries it over (internal/store/page carry.go). Removed with
-	// the thread and, for threads that are gone, at New.
+	// PageStorageRoot holds a directory per thread id with what the thread's pages kept
+	// before v0.26.0 (paths.PageStorage). Removed with the thread; New leaves it alone.
 	PageStorageRoot string
 	// Env entries ("KEY=VALUE") are added to every claude process's environment
 	// (Create, a start, Fork). The daemon passes its loopback endpoint so the CLI inside a
