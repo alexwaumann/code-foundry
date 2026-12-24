@@ -1,0 +1,274 @@
+package command_test
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/store/request"
+	"github.com/alexwaumann/code-foundry/internal/store/skill"
+	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
+)
+
+const pulseConsent = "Enable Pulse 1.2.0? It comes from the registry code-foundry. It can read your files and runs programs as you (./bin/pulse)."
+
+// skills is a skill store with one marketplace skill and one Claude Code plugin, that counts
+// its installs. What a test does not call is left out.
+type skills struct {
+	command.SkillBackend
+	installs int
+}
+
+func (s *skills) EntryRef(name string, _ marketplace.Kind) (marketplace.Entry, error) {
+	switch name {
+	case "pdf":
+		return marketplace.Entry{Kind: marketplace.KindSkill, Tier: marketplace.TierCommunity, Name: "pdf", By: "Ann", Registry: "skills", SetupScript: "pdf/install.sh", Path: "pdf"}, nil
+	case "lint", "lint@tools":
+		return marketplace.Entry{Kind: marketplace.KindPlugin, Tier: marketplace.TierEnterprise, Name: "lint", Registry: "tools"}, nil
+	}
+	return marketplace.Entry{}, skill.ErrNotFound
+}
+
+func (s *skills) Install(context.Context, string, marketplace.Kind) (skill.Change, error) {
+	s.installs++
+	return skill.Change{}, nil
+}
+
+type installFixture struct {
+	reg    *command.Registry
+	queue  *userQueue
+	plug   *commandtest.Plugin
+	pkgs   *commandtest.PluginRegistry
+	skills *skills
+}
+
+func newInstallFixture(t *testing.T) installFixture {
+	t.Helper()
+	f := installFixture{reg: newRegistry(), queue: &userQueue{}, skills: &skills{},
+		plug: &commandtest.Plugin{Plugins: []*v1.Plugin{
+			{Name: "pulse", DisplayName: "Pulse", Version: "1.2.0", NeedsConsent: true, ConsentText: pulseConsent},
+			{Name: "notes", DisplayName: "Notes", Version: "0.3.0", Enabled: true},
+			{Name: "board", DisplayName: "Board", Version: "2.0.0"},
+			{Name: "mine", Dev: true, DevPath: "/Users/x/mine", NeedsConsent: true, ConsentText: "Enable mine 0.1.0? It can read your files and runs programs as you (./mine)."},
+			{Name: "clock", Dev: true, DevPath: "/Users/x/clock", Enabled: true, DevBuild: &v1.PluginDevBuild{Command: "make build"}},
+			{Name: "radar", Dev: true, DevPath: "/Users/x/radar", Enabled: true, DevWatch: true, DevBuild: &v1.PluginDevBuild{Command: "make build"}},
+			{Name: "tide", Dev: true, DevPath: "/Users/x/tide", DevBuild: &v1.PluginDevBuild{Command: "make build"}},
+		}},
+		pkgs: &commandtest.PluginRegistry{BrowseRes: &v1.BrowsePluginsResponse{Entries: []*v1.PluginIndexEntry{
+			{Name: "pulse", DisplayName: "Pulse", Version: "v1.2.0", Registry: "code-foundry"},
+			{Name: "diff", DisplayName: "Diff", Version: "1.0.0", Registry: "code-foundry", Bundled: true},
+		}}},
+	}
+	if err := errors.Join(
+		command.RegisterPlugin(f.reg, f.plug),
+		command.RegisterPluginRegistry(f.reg, f.pkgs, nil),
+		command.RegisterSkill(f.reg, command.SkillDeps{Skills: f.skills}),
+	); err != nil {
+		t.Fatal(err)
+	}
+	f.reg.SetUserQueue(f.queue)
+	return f
+}
+
+// What a sandboxed thread's install, enable or link of a plugin or skill asks: what it is,
+// where it comes from and what it can do, and the call that a yes makes, pinned to what was
+// shown. Nothing is installed or enabled before the yes.
+func TestPluginsAsk(t *testing.T) {
+	for _, tt := range []struct {
+		name, command string
+		args          map[string]string
+		want          *request.Ask // nil: it runs
+	}{
+		{"install from a registry", "plugin.install", map[string]string{"ref": "pulse"}, &request.Ask{
+			Title: "Install the plugin Pulse 1.2.0?", Summary: "Install the plugin pulse@v1.2.0", Allow: "Install",
+			Note: "It comes from the registry code-foundry. It can read your files and run programs as you. It stays off until it is enabled, which asks again.",
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "pulse@v1.2.0", "enable": "false", "force": "false"}},
+		}},
+		{"install and enable", "plugin.install", map[string]string{"ref": "pulse@v1.1.0", "enable": "true"}, &request.Ask{
+			Title: "Install the plugin Pulse 1.1.0?", Summary: "Install the plugin pulse@v1.1.0", Allow: "Install",
+			Note: "It comes from the registry code-foundry. It can read your files and run programs as you. It is enabled at once.",
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "pulse@v1.1.0", "enable": "true", "force": "false"}},
+		}},
+		{"a bundled plugin back", "plugin.install", map[string]string{"ref": "diff"}, &request.Ask{
+			Title: "Install the plugin Diff 1.0.0?", Summary: "Install the plugin diff", Allow: "Install",
+			Note: "It comes with the app. It adds pages that can read your files and use Code Foundry for you. It stays off until it is enabled, which asks again.",
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "diff", "enable": "false", "force": "false"}},
+		}},
+		{"from GitHub, taking a name", "plugin.install", map[string]string{"ref": "ann/pulse@v2.0.0", "force": "true"}, &request.Ask{
+			Title: "Install the plugin ann/pulse@v2.0.0?", Summary: "Install the plugin ann/pulse@v2.0.0", Allow: "Install",
+			Note: "It comes from the GitHub releases of ann/pulse. It can read your files and run programs as you. It stays off until it is enabled, which asks again." +
+				" If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted.",
+			Call: &request.Call{Command: "plugin.install", Args: map[string]string{"ref": "ann/pulse@v2.0.0", "enable": "false", "force": "true"}},
+		}},
+		{"enable, the first time", "plugin.enable", map[string]string{"name": "pulse"}, &request.Ask{
+			Title: "Enable the plugin Pulse 1.2.0?", Summary: "Enable the plugin pulse", Allow: "Enable",
+			Note: "It comes from the registry code-foundry. It can read your files and runs programs as you (./bin/pulse).",
+			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"name": "pulse", "consent-digest": command.ConfirmDigest(pulseConsent)}},
+		}},
+		{"enable again", "plugin.enable", map[string]string{"name": "board"}, &request.Ask{
+			Title: "Enable the plugin Board 2.0.0?", Summary: "Enable the plugin board", Allow: "Enable",
+			Note: "The user enabled it before. It starts again, with the access it had.",
+			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"name": "board"}},
+		}},
+		{"enable, when it is on", "plugin.enable", map[string]string{"name": "notes"}, nil},
+		{"link a plugin nobody agreed to", "plugin.dev", map[string]string{"path": "/Users/x/mine"}, &request.Ask{
+			Title: "Link and enable the plugin mine?", Summary: "Develop the plugin mine in /Users/x/mine", Allow: "Enable",
+			Note: "It can read your files and runs programs as you (./mine).",
+			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/mine", "force": "false",
+				"consent-digest": command.ConfirmDigest("Enable mine 0.1.0? It can read your files and runs programs as you (./mine).")}},
+		}},
+		{"watch: its build starts to run", "plugin.dev", map[string]string{"path": "/Users/x/clock", "watch": "true"}, &request.Ask{
+			Title: "Run the build of the plugin clock outside the sandbox?", Summary: "Develop the plugin clock in /Users/x/clock", Command: "make build",
+			Allow: "Run the build", InThread: true, Note: "The build runs in /Users/x/clock with your login shell, now and each time a file there changes, and does what the files there say then.",
+			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/clock", "force": "false", "watch": "true"}},
+		}},
+		{"another build", "plugin.dev", map[string]string{"path": "/Users/x/radar", "build": "npm run build"}, &request.Ask{
+			Title: "Run the build of the plugin radar outside the sandbox?", Summary: "Develop the plugin radar in /Users/x/radar", Command: "npm run build",
+			Allow: "Run the build", InThread: true, Note: "The build runs in /Users/x/radar with your login shell, now and each time a file there changes, and does what the files there say then.",
+			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/radar", "force": "false", "build": "npm run build"}},
+		}},
+		{"the same watch again", "plugin.dev", map[string]string{"path": "/Users/x/radar", "watch": "true", "build": " make build "}, nil},
+		{"watch off", "plugin.dev", map[string]string{"path": "/Users/x/clock", "watch": "false"}, nil},
+		{"on again, and its build", "plugin.dev", map[string]string{"path": "/Users/x/tide", "watch": "true"}, &request.Ask{
+			Title: "Enable the plugin tide and run its build outside the sandbox?", Summary: "Develop the plugin tide in /Users/x/tide", Command: "make build",
+			Allow: "Enable and build", Note: "The user enabled it before. It starts again, with the access it had." +
+				" The build runs in /Users/x/tide with your login shell, now and each time a file there changes, and does what the files there say then.",
+			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/tide", "force": "false", "watch": "true"}},
+		}},
+		{"on again", "plugin.dev", map[string]string{"path": "/Users/x/tide"}, &request.Ask{
+			Title: "Enable the plugin tide?", Summary: "Develop the plugin tide in /Users/x/tide", Allow: "Enable",
+			Note: "The user enabled it before. It starts again, with the access it had.",
+			Call: &request.Call{Command: "plugin.dev", Args: map[string]string{"path": "/Users/x/tide", "force": "false"}},
+		}},
+		{"a skill", "skill.install", map[string]string{"name": "pdf"}, &request.Ask{
+			Title: "Install the skill pdf?", Summary: "Install the skill pdf", Allow: "Install",
+			Note: "It comes from the marketplace skills (community), by Ann. Claude Code loads it in every new session, in Code Foundry and outside it." +
+				" It has a setup script, which runs outside the sandbox when it is set up.",
+			Call: &request.Call{Command: "skill.install", Args: map[string]string{"name": "pdf", "kind": "skill"}},
+		}},
+		{"a Claude Code plugin", "skill.install", map[string]string{"name": "lint"}, &request.Ask{
+			Title: "Install the Claude Code plugin lint?", Summary: "Install the Claude Code plugin lint", Allow: "Install",
+			Note: "It comes from the marketplace tools (enterprise). Claude Code loads it in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there.",
+			Call: &request.Call{Command: "skill.install", Args: map[string]string{"name": "lint@tools", "kind": "plugin"}},
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			f := newInstallFixture(t)
+			args := map[string]string{"reason": "to try it"}
+			for k, v := range tt.args {
+				args[k] = v
+			}
+			if _, err := f.reg.Invoke(t.Context(), byThread("s-1"), tt.command, args, command.Confirmed(true)); err != nil {
+				t.Fatal(err)
+			}
+			got := f.queue.take()
+			changed := f.changed()
+			if tt.want == nil {
+				if got != nil || changed == 0 {
+					t.Fatalf("asked %+v, %d changes", got, changed)
+				}
+				return
+			}
+			if got == nil || changed != 0 {
+				t.Fatalf("asked %+v, %d changes", got, changed)
+			}
+			tt.want.Thread, tt.want.Action, tt.want.Reason, tt.want.Deny = "s-1", tt.command, "to try it", "Deny"
+			if diff := askDiff(*tt.want, *got); diff != "" {
+				t.Error(diff)
+			}
+			// A yes makes the call as it was shown, and it goes through.
+			if _, err := f.reg.Invoke(t.Context(), byThread("s-1"), got.Call.Command, got.Call.Args, command.Allowed()); err != nil {
+				t.Fatalf("the yes: %v", err)
+			}
+			if f.changed() == 0 {
+				t.Error("the yes changed nothing")
+			}
+		})
+	}
+}
+
+// A thread out of the sandbox, and the user, install and enable as before.
+func TestPluginsAskOnlyInASandbox(t *testing.T) {
+	for _, ctx := range []command.Context{byThread("s-free"), {ActiveThreadID: "s-1", Window: true, ActiveView: "plugins"}} {
+		f := newInstallFixture(t)
+		if _, err := f.reg.Invoke(t.Context(), ctx, "plugin.enable", map[string]string{"name": "board"}); err != nil {
+			t.Fatal(err)
+		}
+		if a := f.queue.take(); a != nil || f.changed() != 1 {
+			t.Errorf("%+v: asked %+v, %d changes", ctx, a, f.changed())
+		}
+	}
+}
+
+// changed counts the calls that install, enable or link something.
+func (f installFixture) changed() int {
+	n := f.skills.installs
+	for _, c := range f.plug.Requests() {
+		switch c := c.(type) {
+		case commandtest.EnablePlugin:
+			n++
+		case command.DevPluginParams:
+			if !c.DryRun {
+				n++
+			}
+		}
+	}
+	for _, c := range f.pkgs.Requests() {
+		if _, ok := c.(command.InstallPluginParams); ok {
+			n++
+		}
+	}
+	return n
+}
+
+// askDiff says where got differs from want, field by field.
+func askDiff(want, got request.Ask) string {
+	var out []string
+	check := func(name, w, g string) {
+		if w != g {
+			out = append(out, name+": got "+g+"\n  want "+w)
+		}
+	}
+	check("title", want.Title, got.Title)
+	check("summary", want.Summary, got.Summary)
+	check("command", want.Command, got.Command)
+	check("note", want.Note, got.Note)
+	check("allow", want.Allow, got.Allow)
+	check("deny", want.Deny, got.Deny)
+	check("thread", want.Thread, got.Thread)
+	check("action", want.Action, got.Action)
+	check("reason", want.Reason, got.Reason)
+	if want.InThread != got.InThread {
+		out = append(out, "in thread differs")
+	}
+	if got.Call == nil || want.Call.Command != got.Call.Command || len(want.Call.Args) != len(got.Call.Args) {
+		out = append(out, "call: got "+callString(got.Call)+"\n  want "+callString(want.Call))
+	} else {
+		for k, v := range want.Call.Args {
+			g := got.Call.Args[k]
+			if k == "consent-digest" {
+				g, _, _ = strings.Cut(g, ".") // sealed for the call that carries it out
+			}
+			if g != v {
+				out = append(out, "call: got "+callString(got.Call)+"\n  want "+callString(want.Call))
+				break
+			}
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+func callString(c *request.Call) string {
+	if c == nil {
+		return "none"
+	}
+	s := c.Command
+	for k, v := range c.Args {
+		s += " " + k + "=" + v
+	}
+	return s
+}

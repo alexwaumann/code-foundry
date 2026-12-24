@@ -92,6 +92,7 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 	// A read keeps its own action: the same terminal's read is the same request whichever way
 	// the thread came to it.
 	a.Thread, a.Action, a.Reason = uctx.CallerThreadID, cmp.Or(a.Action, c.Name), reasonOf(args)
+	r.sealCall(c, a.Call)
 	if a.Run != nil {
 		a.Note += " The thread gets its output when it ends."
 	}

@@ -51,6 +51,7 @@ import {
   type SurfaceInit,
 } from "../pluginFormat";
 import type { PluginMenuGroupJSON } from "../pluginManifests";
+import { devPluginAsk, enablePluginAsk, installPluginAsk } from "../pluginAsks";
 import type { MockPage } from "../plugins";
 import { SHOT, takeoverOf } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
@@ -331,6 +332,7 @@ export const commands: AreaCommands = (world) => {
       run: async (ctx) => out(formatPlugins(plugins.list(uiContext(ctx)), plugins.dirs().pluginsDir), await world.operationResult("plugin.list")),
     }),
     verb("plugin.enable", {
+      asks: (_ctx, a) => enablePluginAsk(world, a),
       confirmIf: (_ctx, a) => plugins.pluginMsg(a.name ?? "")?.needsConsent ?? false,
       confirm: (_ctx, a) => plugins.pluginMsg(a.name ?? "")?.consentText ?? "",
       run: (_ctx, a) => {
@@ -381,6 +383,7 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.dev", {
+      asks: (_ctx, a) => devPluginAsk(world, a),
       confirmIf: (_ctx, a) => {
         try {
           return plugins.dev(a.path ?? "", { consent: false, dryRun: true, force: yes(a, "force") }).needsConsent ?? false;
@@ -511,6 +514,7 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.install", {
+      asks: (_ctx, a) => installPluginAsk(world, a),
       confirmIf: (_ctx, a) => yes(a, "enable"),
       confirm: (_ctx, a) => installConsent(world, a.ref ?? "", yes(a, "force")),
       run: async (_ctx, a) => {

@@ -108,7 +108,7 @@ func (f askingFixture) ran() int {
 // adding one has the user asked more often. Both are the user's decision
 // (docs/PLUGIN-ACTIONS.md "What asks first").
 var (
-	asksInSandbox = []string{"action.add", "action.edit", "data.read", "terminal.new", "terminal.new-free", "terminal.rerun"}
+	asksInSandbox = []string{"action.add", "action.edit", "data.read", "plugin.dev", "plugin.enable", "plugin.install", "skill.install", "terminal.new", "terminal.new-free", "terminal.rerun"}
 	asksAnyThread []string
 )
 

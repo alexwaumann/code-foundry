@@ -238,6 +238,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 					"from a plugin of another source (deleting its secrets, data and consent and removing its threads)"},
 				refreshArg,
 			},
+			Asks:         installPluginAsk(b),
 			Confirm:      "Install {ref} and enable it?",
 			Consent:      true,
 			ConfirmLabel: "Install",

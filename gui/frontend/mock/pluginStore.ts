@@ -25,6 +25,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { ArgType, CallOrigin, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import {
+  PluginDevBuildSchema,
   PluginDevBuildState,
   PluginInstallPhase,
   PluginState,
@@ -1476,7 +1477,11 @@ export class MockPlugins {
     if (o.dryRun || (needs && !o.consent)) {
       const shown = cur ? this.msg(cur) : undefined;
       return {
-        plugin: { ...(shown ?? {}), name, dir: real, dev: true, devPath: real, version: m.version, displayName: displayName(m), state: cur?.state ?? PluginState.DISABLED, enabled: cur?.enabled ?? false, needsConsent: needs, issues: warnings },
+        // Whether it watches once it is on, and what it builds with: plugin.dev's question shows a sandboxed thread the build.
+        plugin: {
+          ...(shown ?? {}), name, dir: real, dev: true, devPath: real, version: m.version, displayName: displayName(m), state: cur?.state ?? PluginState.DISABLED, enabled: cur?.enabled ?? false, needsConsent: needs, issues: warnings,
+          devWatch: cur?.devWatch ?? false, devBuild: create(PluginDevBuildSchema, { command: devBuildCommand(cur?.devBuild ?? "") }),
+        },
         needsConsent: needs,
         consentText: text,
       };

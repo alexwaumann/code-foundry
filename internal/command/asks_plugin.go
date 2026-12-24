@@ -1,0 +1,222 @@
+package command
+
+import (
+	"cmp"
+	"context"
+	"strconv"
+	"strings"
+
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/request"
+	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
+)
+
+// A plugin runs as the user, outside any sandbox, once it is enabled; so does the build
+// command of a dev plugin that is watched. A sandboxed thread that installs one, enables
+// one or links one asks, and the card says what it is, where it comes from and what it can
+// do then (docs/PLUGIN-ACTIONS.md "What asks first"). Updates do not ask: the user agreed to
+// the source. What a yes carries out is pinned where it can be: a registry's version, and the
+// consent text by its digest, so that a plugin that changed in between is refused.
+
+// installPluginAsk is plugin.install's question.
+func installPluginAsk(b PluginRegistryBackend) func(context.Context, Context, Args) (*request.Ask, error) {
+	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
+		ref := a.String("ref")
+		if err := shown("ref", ref); err != nil {
+			return nil, err
+		}
+		src := installSource(ctx, b, ref)
+		note := src.from + src.runs
+		if a.Bool("enable") {
+			note += " It is enabled at once."
+		} else {
+			note += " It stays off until it is enabled, which asks again."
+		}
+		if a.Bool("force") {
+			note += takeoverWarning
+		}
+		args := map[string]string{"ref": src.ref, "enable": strconv.FormatBool(a.Bool("enable")), "force": strconv.FormatBool(a.Bool("force"))}
+		return &request.Ask{
+			Title: "Install the plugin " + src.what + "?", Summary: "Install the plugin " + src.ref,
+			Note: note, Allow: "Install", Deny: denyLabel,
+			Call: &request.Call{Command: "plugin.install", Args: args},
+		}, nil
+	}
+}
+
+// enablePluginAsk is plugin.enable's question: nothing to ask of a plugin that is on.
+func enablePluginAsk(b PluginBackend) func(context.Context, Context, Args) (*request.Ask, error) {
+	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
+		p, ok := pluginByName(ctx, b, a.String("name"))
+		if !ok || p.GetEnabled() {
+			return nil, nil // the call says what is wrong, or does nothing
+		}
+		args := map[string]string{"name": p.GetName()}
+		note := "The user enabled it before. It starts again, with the access it had."
+		if p.GetNeedsConsent() {
+			note = consentFacts(p.GetConsentText())
+			args["consent-digest"] = ConfirmDigest(p.GetConsentText())
+		}
+		return &request.Ask{
+			Title: "Enable the plugin " + pluginTitle(p) + "?", Summary: "Enable the plugin " + p.GetName(),
+			Note: note, Allow: "Enable", Deny: denyLabel,
+			Call: &request.Call{Command: "plugin.enable", Args: args},
+		}, nil
+	}
+}
+
+// devPluginAsk is plugin.dev's question: when it links a plugin that has not been agreed to,
+// turns one on again, or starts a build that is not running already (a watch, a new build
+// command, another folder). A thread that works on a plugin calls it again and again, so a yes
+// to the build alone may stand for the rest of the thread.
+func devPluginAsk(b PluginBackend) func(context.Context, Context, Args) (*request.Ask, error) {
+	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
+		path := a.Path("path")
+		dry, err := b.Dev(ctx, DevPluginParams{Path: path, DryRun: true, Force: a.Bool("force")})
+		if err != nil || dry == nil {
+			return nil, nil // the call refuses it
+		}
+		p := dry.Plugin // as it is once linked
+		now, _ := pluginByName(ctx, b, p.GetName())
+		build := cmp.Or(strings.TrimSpace(a.String("build")), p.GetDevBuild().GetCommand())
+		watch := p.GetDevWatch()
+		if a.Has("watch") {
+			watch = a.Bool("watch")
+		}
+		running := now.GetDevWatch() && now.GetDevPath() == p.GetDevPath() && now.GetDevBuild().GetCommand() == build
+		builds, enables := watch && build != "" && !running, !now.GetEnabled()
+		if !dry.NeedsConsent && !builds && !enables {
+			return nil, nil
+		}
+		if err := shown("build", build); err != nil {
+			return nil, err
+		}
+		args := map[string]string{"path": path, "force": strconv.FormatBool(a.Bool("force"))}
+		if a.Has("watch") {
+			args["watch"] = strconv.FormatBool(watch)
+		}
+		if a.Has("build") {
+			args["build"] = a.String("build")
+		}
+		ask := &request.Ask{Summary: "Develop the plugin " + p.GetName() + " in " + tildePath(p.GetDevPath()), Deny: denyLabel,
+			Call: &request.Call{Command: "plugin.dev", Args: args}}
+		var notes []string
+		switch {
+		case dry.NeedsConsent:
+			ask.Title, ask.Allow = "Link and enable the plugin "+pluginTitle(p)+"?", "Enable"
+			notes = append(notes, consentFacts(dry.ConsentText))
+			args["consent-digest"] = ConfirmDigest(dry.ConsentText)
+		case enables:
+			ask.Title, ask.Allow = "Enable the plugin "+pluginTitle(p)+"?", "Enable"
+			notes = append(notes, "The user enabled it before. It starts again, with the access it had.")
+		}
+		if builds {
+			ask.Command = build
+			if ask.Title == "" {
+				ask.Title, ask.Allow, ask.InThread = "Run the build of the plugin "+pluginTitle(p)+" outside the sandbox?", "Run the build", true
+			} else {
+				ask.Title, ask.Allow = "Enable the plugin "+pluginTitle(p)+" and run its build outside the sandbox?", "Enable and build"
+			}
+			notes = append(notes, "The build runs in "+tildePath(p.GetDevPath())+" with your login shell, now and each time a file there changes, and does what the files there say then.")
+		}
+		ask.Note = strings.Join(notes, " ")
+		return ask, nil
+	}
+}
+
+// takeoverWarning is what --force can delete, as the consent says it (installConsent).
+const takeoverWarning = " If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted."
+
+// consentFacts is the consent text without its question: where the plugin comes from and
+// what it can do ("Enable X 1.0? It comes from … It can …").
+func consentFacts(text string) string {
+	if _, rest, ok := strings.Cut(text, "? "); ok {
+		return rest
+	}
+	return text
+}
+
+// pluginTitle is what the user knows plugin p by.
+func pluginTitle(p *v1.Plugin) string {
+	name := cmp.Or(p.GetDisplayName(), p.GetName())
+	if v := p.GetVersion(); v != "" {
+		name += " " + strings.TrimPrefix(v, "v")
+	}
+	return name
+}
+
+// pluginSource is what an install of ref brings: what it is, where from, what it can do, and
+// ref pinned to the version the user is shown when a registry lists it.
+type pluginSource struct {
+	ref, what, from, runs string
+}
+
+func installSource(ctx context.Context, b PluginRegistryBackend, ref string) pluginSource {
+	s := pluginSource{ref: ref, what: ref, runs: "It can read your files and run programs as you."}
+	switch {
+	case strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "~"):
+		s.what, s.from = "in "+ref, "It is linked from that folder. "
+	case strings.Contains(ref, "/"):
+		s.from = "It comes from the GitHub releases of " + strings.SplitN(ref, "@", 2)[0] + ". "
+	default:
+		res, err := b.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{}))
+		if err != nil {
+			break
+		}
+		name, version, _ := strings.Cut(ref, "@")
+		for _, e := range res.Msg.GetEntries() {
+			if e.GetName() != name {
+				continue
+			}
+			version = cmp.Or(version, e.GetVersion())
+			s.what = cmp.Or(e.GetDisplayName(), name) + " " + strings.TrimPrefix(version, "v")
+			if e.GetBundled() {
+				// Its name restores the app's own version, without a download.
+				s.from, s.runs = "It comes with the app. ", "It adds pages that can read your files and use Code Foundry for you."
+				break
+			}
+			s.ref = name + "@" + version
+			s.from = "It comes from the registry " + e.GetRegistry() + ". "
+			break
+		}
+	}
+	return s
+}
+
+// installSkillAsk is skill.install's question. Claude Code loads what it installs in every new
+// session, in Code Foundry and outside it: a skill is read by the model, and a Claude Code
+// plugin can also bring hooks and MCP servers, which run as the user outside any sandbox.
+func installSkillAsk(skills SkillBackend) func(context.Context, Context, Args) (*request.Ask, error) {
+	return func(_ context.Context, _ Context, a Args) (*request.Ask, error) {
+		e, err := skills.EntryRef(a.String("name"), marketplace.Kind(a.String("kind")))
+		if err != nil {
+			return nil, nil // the call says it
+		}
+		from := "It comes from the marketplace " + e.Registry
+		if e.Tier != "" {
+			from += " (" + string(e.Tier) + ")"
+		}
+		if e.By != "" {
+			from += ", by " + e.By
+		}
+		args := map[string]string{"name": e.Name, "kind": string(e.Kind)}
+		what, note := "skill", from+". Claude Code loads it in every new session, in Code Foundry and outside it."
+		if e.SetupScript != "" {
+			note += " It has a setup script, which runs outside the sandbox when it is set up."
+		}
+		if e.Kind == marketplace.KindPlugin {
+			args["name"] = e.Name + "@" + e.Registry
+			what, note = "Claude Code plugin", from+". Claude Code loads it in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there."
+		}
+		if err := shown("name", e.Name+e.By); err != nil {
+			return nil, err
+		}
+		return &request.Ask{
+			Title: "Install the " + what + " " + e.Name + "?", Summary: "Install the " + what + " " + e.Name,
+			Note: note, Allow: "Install", Deny: denyLabel,
+			Call: &request.Call{Command: "skill.install", Args: args},
+		}, nil
+	}
+}
