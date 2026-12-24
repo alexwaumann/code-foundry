@@ -73,11 +73,7 @@ func (p artifactList) Read(ctx context.Context, a pageapi.ArtifactListArgs) (out
 	}
 	out = pageapi.ArtifactListResult{Items: make([]pageapi.Artifact, len(page)), More: next != "", Next: next}
 	for i, rec := range page {
-		if a.Artifact != "" {
-			out.Items[i] = publicrecord.ArtifactWithVersions(rec)
-		} else {
-			out.Items[i] = publicrecord.Artifact(rec)
-		}
+		out.Items[i] = publicrecord.Artifact(rec)
 	}
 	return out, nil
 }

@@ -743,8 +743,7 @@
         },
         {
           "name": "versions",
-          "type": "ArtifactVersion[]",
-          "optional": true
+          "type": "ArtifactVersion[]"
         }
       ]
     },

@@ -1,5 +1,5 @@
 /** The artifacts as pages read them (internal/pageop artifacts.go). */
-import { artifactRecord, artifactWithVersions, linkedBy } from "./artifacts";
+import { artifactRecord, linkedBy } from "./artifacts";
 import { goQuote } from "./invoke";
 import { listPage } from "./listPage";
 import { limited } from "./pageOwnReads";
@@ -19,7 +19,7 @@ function artifactList({ world, args }: { world: World; args: Args }) {
   const found = all.filter((a) => (!artifact || a.id === artifact) && (!thread || linkedBy(a, thread)) && (!project || a.projectIds.includes(project)) &&
     (saved === undefined || !!a.saved === saved));
   const { page, next } = listPage(found, after, limit);
-  return { items: page.map(artifact ? artifactWithVersions : artifactRecord), more: next !== "", ...(next && { next }) };
+  return { items: page.map(artifactRecord), more: next !== "", ...(next && { next }) };
 }
 
 export const artifactReads = { "artifact.list": artifactList };

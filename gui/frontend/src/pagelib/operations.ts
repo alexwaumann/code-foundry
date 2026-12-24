@@ -1285,8 +1285,8 @@ export interface Artifact {
   saved: boolean;
   /** The number of the version that its files are set to. Left out before the first save. */
   current?: number;
-  /** Those kept, the oldest first: the last 10 and the current one. Only in artifact.list with artifact, and in the answers of artifact.save and artifact.edit. */
-  versions?: ArtifactVersion[];
+  /** Every version it has, the oldest first, none before the first save. It has the 10 newest and the current one: older ones are deleted. */
+  versions: ArtifactVersion[];
 }
 
 /** ArtifactKind is what an artifact is. */

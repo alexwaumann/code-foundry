@@ -154,7 +154,7 @@ func artifactEditCommand(b ArtifactBackend) Command {
 			if a.Has("version") {
 				msg = restoredLines(rec, restored)
 			}
-			return Result{Message: msg, JSON: publicrecord.ArtifactWithVersions(rec)}, nil
+			return Result{Message: msg, JSON: publicrecord.Artifact(rec)}, nil
 		},
 	}
 }

@@ -123,14 +123,8 @@ export function artifactRecord(a: MockArtifact) {
     threads: a.links.filter((l) => !l.off).map(({ threadId, source, viaThreadId, linkedAt }) => ({ threadId, source, ...(viaThreadId && { viaThreadId }), linkedAt: linkedAt.toISOString() })),
     projectIds: a.projectIds, createdAt: a.createdAt.toISOString(), updatedAt: a.updatedAt.toISOString(),
     saved: !!a.saved, ...(a.current ? { current: a.current } : {}),
+    versions: (a.versions ?? []).map((v) => ({ number: v.number, createdAt: v.createdAt.toISOString(), size: v.size, ...(v.threadId && { threadId: v.threadId }) })),
   };
-}
-
-/** Artifact with its versions (publicrecord.ArtifactWithVersions). */
-export function artifactWithVersions(a: MockArtifact) {
-  const versions = (a.versions ?? []).map((v) => ({ number: v.number, createdAt: v.createdAt.toISOString(), size: v.size, ...(v.threadId && { threadId: v.threadId }) }));
-  // Left out of the JSON when there are none, as omitempty does.
-  return { ...artifactRecord(a), versions: versions.length > 0 ? versions : undefined };
 }
 
 /** What Restore did: the versions it kept of what the files held, the files the version has not, the threads in a turn. */

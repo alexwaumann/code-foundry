@@ -65,7 +65,7 @@ type Artifact struct {
 	UpdatedAt   time.Time         `json:"updatedAt,omitzero" doc:"The last time that a thread attached or edited it, or that somebody changed what it says of itself."`
 	Saved       bool              `json:"saved" doc:"In the library: it stays when no thread links it any more."`
 	Current     int32             `json:"current,omitempty" doc:"The number of the version that its files are set to. Left out before the first save."`
-	Versions    []ArtifactVersion `json:"versions,omitempty" doc:"Those kept, the oldest first: the last 10 and the current one. Only in artifact.list with artifact, and in the answers of artifact.save and artifact.edit."`
+	Versions    []ArtifactVersion `json:"versions" doc:"Every version it has, the oldest first, none before the first save. It has the 10 newest and the current one: older ones are deleted."`
 }
 
 // ArtifactVersion is a copy of an artifact's files at the end of a turn that changed them, or when

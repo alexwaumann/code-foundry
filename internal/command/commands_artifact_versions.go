@@ -138,7 +138,7 @@ func artifactSaveCommand(b ArtifactBackend) Command {
 			case !saved:
 				msg = fmt.Sprintf("took artifact %s out of the library: it goes with the last thread that links it", rec.ID)
 			}
-			return Result{Message: msg, JSON: publicrecord.ArtifactWithVersions(rec)}, nil
+			return Result{Message: msg, JSON: publicrecord.Artifact(rec)}, nil
 		},
 	}
 }

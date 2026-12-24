@@ -6,7 +6,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { ArtifactKind } from "../../src/gen/codefoundry/v1/thread_pb";
 import type { artifactReads } from "../artifactReads";
-import { artifactRecord, artifactWithVersions, kindOf, titleOf, type MockArtifact, type Restored } from "../artifacts";
+import { artifactRecord, kindOf, titleOf, type MockArtifact, type Restored } from "../artifacts";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { MockFiles } from "../files";
@@ -72,7 +72,7 @@ async function list(world: World, ctx: Ctx, a: Args) {
   ]);
   let message = rows.length === 0 ? "no artifacts" : table(rows) + (page.next ? `\nmore: --after ${page.next}` : "");
   const one = page.items.length === 1 && a.artifact ? world.artifacts.get(page.items[0]?.id ?? "") : undefined;
-  if (one) message += versionLines(one.current ?? 0, artifactWithVersions(one).versions ?? []);
+  if (one) message += versionLines(one.current ?? 0, artifactRecord(one).versions);
   return { message, resultJson: JSON.stringify(page) };
 }
 
@@ -136,7 +136,7 @@ function edit(world: World, ctx: Ctx, a: Args) {
   const restored = version === undefined ? undefined : world.artifacts.restore(id, version);
   const rec = Object.values(texts).some((v) => v !== undefined) ? world.artifacts.describe(id, texts) : world.artifacts.get(id);
   const message = restored ? restoredLines(rec, restored) : `changed artifact ${rec.id}: ${titleOf(rec)}`;
-  return Promise.resolve({ message, resultJson: JSON.stringify(artifactWithVersions(rec)) });
+  return Promise.resolve({ message, resultJson: JSON.stringify(artifactRecord(rec)) });
 }
 
 /** restoredLines: what artifact.edit --version did. */
@@ -196,7 +196,7 @@ function saveVerb(world: World) {
       const message = saved ? `saved artifact ${rec.id}: ${titleOf(rec)}, at version ${String(rec.current ?? 0)}`
         : rec.links.length === 0 ? `took artifact ${rec.id} out of the library and deleted it: no thread linked it`
         : `took artifact ${rec.id} out of the library: it goes with the last thread that links it`;
-      return Promise.resolve({ message, resultJson: JSON.stringify(artifactWithVersions(rec)) });
+      return Promise.resolve({ message, resultJson: JSON.stringify(artifactRecord(rec)) });
     },
   });
 }

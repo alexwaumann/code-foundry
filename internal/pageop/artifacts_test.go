@@ -137,8 +137,8 @@ func TestArtifactList(t *testing.T) {
 			len(res.Items[0].Versions) != 1 || res.Items[0].Versions[0].ThreadID != "s-2" {
 			t.Errorf("the saved one = %+v", res.Items)
 		}
-		if _, res := names(`{"saved":true}`); res.Items[0].Versions != nil {
-			t.Errorf("a list of many has versions: %+v", res.Items[0])
+		if _, res := names(`{"saved":false}`); res.Items[0].Versions == nil || len(res.Items[0].Versions) != 0 {
+			t.Errorf("one never saved has versions %#v, want []", res.Items[0].Versions)
 		}
 
 		f := follow(t, d, map[string]string{"artifact.list": `{"project":"p1"}`})

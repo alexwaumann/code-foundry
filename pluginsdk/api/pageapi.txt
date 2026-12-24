@@ -185,7 +185,7 @@ Artifact.Saved bool `json:"saved"`
 Artifact.Threads []ArtifactThread `json:"threads"`
 Artifact.Title string `json:"title"`
 Artifact.UpdatedAt time.Time `json:"updatedAt,omitzero"`
-Artifact.Versions []ArtifactVersion `json:"versions,omitempty"`
+Artifact.Versions []ArtifactVersion `json:"versions"`
 type ArtifactDeleteArgs struct
 ArtifactDeleteArgs.Artifact string `json:"artifact"`
 type ArtifactDeleted struct
