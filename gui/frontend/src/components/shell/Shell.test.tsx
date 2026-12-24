@@ -57,7 +57,7 @@ describe("a window waiting for its layout", () => {
   it("asks nothing once the layout is in", async () => {
     render(<Shell />);
     await act(async () => {
-      await seedLayout({ ...layoutOf([space(pane("p-1", [tab("t-1", "prs")]), "p-1")]), legacyImported: true });
+      await seedLayout(layoutOf([space(pane("p-1", [tab("t-1", "prs")]), "p-1")]));
     });
     act(() => {
       vi.advanceTimersByTime(3 * LAYOUT_WAIT_MS);

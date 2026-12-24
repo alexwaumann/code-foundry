@@ -28,7 +28,7 @@ afterEach(() => {
 
 describe("the no-layout notice", () => {
   it("waits, until the daemon says it has no layout service: then what is wrong, and Restart now", () => {
-    render(<ShellNotice kind="no-layout" />);
+    render(<ShellNotice />);
     expect(screen.getByTestId("shell-notice").textContent).toBe("Waiting for the daemon to send this window's layout…");
     expect(screen.queryByRole("button")).toBeNull();
 
@@ -78,7 +78,7 @@ describe("the newer build's layout line", () => {
       applyLayoutEvent({
         kind: "delta",
         rev: 5,
-        delta: { spaces: [], removedSpaceIds: [], spaceOrder: ["sp-a"], currentSpaceId: "sp-a", defaultSpaceId: "sp-a", threads: [], removedThreadIds: [], legacyImported: true },
+        delta: { spaces: [], removedSpaceIds: [], spaceOrder: ["sp-a"], currentSpaceId: "sp-a", defaultSpaceId: "sp-a", threads: [], removedThreadIds: [] },
         clientId: "",
       });
     });

@@ -79,7 +79,7 @@ function jumpTo(n: number): void {
 /**
  * thread.needs.next (cmd+shift+n): the popup of the next thread in the Needs you list
  * (stores/needs.ts; nothing visible when none waits). Before the window's first draw (the
- * first-load import) the popup shows once it draws. True when it went somewhere.
+ * layout has not arrived) the popup shows once it draws. True when it went somewhere.
  */
 export function nextAttention(): boolean {
   return openNextNeedsPopup();

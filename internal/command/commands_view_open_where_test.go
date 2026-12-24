@@ -16,18 +16,14 @@ import (
 // other is a thread other than self, whose tab the user is on in the where tests.
 const other = "s-bbbbbbbbbbb2"
 
-// whereFixture is every command over richThread (named self) with layout st, a window open,
-// and the first-load import run (imported) or not.
-func whereFixture(t *testing.T, st *core.State, imported bool) (*command.Registry, *layouttest.Fake) {
+// whereFixture is every command over richThread (named self) with layout st and a window open.
+func whereFixture(t *testing.T, st *core.State) (*command.Registry, *layouttest.Fake) {
 	t.Helper()
 	th := richThread()
 	th.Id = self
 	th.CheckoutPaths = []*v1.ThreadCheckoutPath{{ProjectId: "r1", Path: "/wt"}}
 	store := layouttest.New(nil)
 	store.Put(st)
-	if imported {
-		store.MarkImported()
-	}
 	reg, _ := panelRegistryWith(t, &commandtest.Thread{Current: th}, panelDeps{
 		windows: 1,
 		files:   &commandtest.Files{Files: []string{"/wt/a.go"}},
@@ -56,8 +52,7 @@ func fileTab(id, thread string) *core.Tab {
 // The user's item verb, from a shell, for a thread whose own tab is open in no space: the tab goes to the focused
 // pane of the thread's space (as the user's Open ▸ does), or by smart placement to a pane holding
 // tabs of its kind, and the message says so instead of
-// "beside the thread". Before any window has loaded the layout, the first load takes it into
-// the thread's remembered set: the message says that, and the import does it.
+// "beside the thread". It is so before any window has shown the layout too.
 func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 	inOther := oneSpace(threadTab("t-o", other))
 	inOther.Spaces = append(inOther.Spaces, &core.Space{ID: "sp-two", Name: "Two"})
@@ -68,43 +63,36 @@ func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 	withFiles.Spaces[0].Root = &core.Node{T: core.NodeSplit, ID: "s-1", Dir: core.Row, Sizes: []float64{0.5, 0.5},
 		Kids: []*core.Node{withFiles.Spaces[0].Root, files}}
 	tests := []struct {
-		name     string
-		st       *core.State
-		imported bool
-		want     string
-		rule     string
-		json     command.PanelResult
+		name string
+		st   *core.State
+		want string
+		rule string
+		json command.PanelResult
 	}{
 		{
-			name: "the user on another thread's tab", st: oneSpace(threadTab("t-o", other)), imported: true,
+			name: "the user on another thread's tab", st: oneSpace(threadTab("t-o", other)),
 			want: "thread " + self + "'s tab is not open, so tab t-n1 opened in pane p-main, the focused pane of its space, behind the tab shown there; windows=1",
 			rule: "focused", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-main", Space: "sp-main", ThreadNotOpen: true, Behind: true},
 		},
 		{
-			name: "smart placement: it joins the open files", st: withFiles, imported: true,
+			name: "smart placement: it joins the open files", st: withFiles,
 			want: "thread " + self + "'s tab is not open, so tab t-n1 opened in pane p-two, with the open tabs of its kind; windows=1",
 			rule: "kind-any", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-two", Space: "sp-main", ThreadNotOpen: true},
 		},
 		{
-			name: "the thread lives in a space the user is not in", st: inOther, imported: true,
+			name: "the thread lives in a space the user is not in", st: inOther,
 			want: "thread " + self + "'s tab is not open, so tab t-n1 opened in pane p-n1, the focused pane of its space (sp-two, not the space the user is in); windows=1",
 			rule: "focused", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-n1", Space: "sp-two", ThreadNotOpen: true, OtherSpace: true},
 		},
 		{
-			name: "no window has loaded the layout: it joins the thread's set", st: core.NewState("sp-main", "Main"),
-			want: "thread " + self + "'s tab is not open, and no app window has loaded the layout yet: tab t-n1 joins the thread's set of tabs when one does, " +
-				"and shows beside the thread when the thread is opened; windows=1",
-			rule: "focused", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-n1", Space: "sp-main", ThreadNotOpen: true, JoinsSet: true},
-		},
-		{
-			name: "no window has loaded the layout, but a thread's tab arranges the space: it stays", st: oneSpace(threadTab("t-o", other)),
-			want: "thread " + self + "'s tab is not open, so tab t-n1 opened in pane p-main, the focused pane of its space, behind the tab shown there; windows=1",
-			rule: "focused", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-main", Space: "sp-main", ThreadNotOpen: true, Behind: true},
+			name: "a new layout, with nothing open", st: core.NewState("sp-main", "Main"),
+			want: "thread " + self + "'s tab is not open, so tab t-n1 opened in pane p-n1, the focused pane of its space; windows=1",
+			rule: "focused", json: command.PanelResult{Windows: 1, Thread: self, TabThread: self, Tab: "t-n1", Pane: "p-n1", Space: "sp-main", ThreadNotOpen: true},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			reg, store := whereFixture(t, tt.st, tt.imported)
+			reg, _ := whereFixture(t, tt.st)
 			res, err := reg.Invoke(context.Background(), command.Context{Origin: command.OriginCLI}, "view.open.file",
 				map[string]string{"path": "/wt/a.go", "thread": self, "focus": "false"})
 			if err != nil {
@@ -116,20 +104,6 @@ func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 			if got := res.JSON.(command.PanelResult); got != command.PanelWithRule(tt.json, tt.rule) {
 				t.Errorf("JSON = %+v (rule %q)\nwant   %+v (rule %q)", got, command.PanelRule(got), tt.json, tt.rule)
 			}
-			if !tt.json.JoinsSet {
-				return
-			}
-			// What the message promised: the first load takes it into the thread's set.
-			if _, err := store.ImportLegacy(context.Background(), core.LegacyInput{Threads: []core.LegacyThread{{ID: self}}}, layoutstore.ApplyOptions{}); err != nil {
-				t.Fatal(err)
-			}
-			st := store.Snapshot().State
-			if _, _, tb := st.FindTab("t-n1"); tb != nil {
-				t.Errorf("tab t-n1 still open after the import")
-			}
-			if ts := st.Threads[self]; ts == nil || ts.Remembered == nil || len(ts.Remembered.Tabs) != 1 || ts.Remembered.Tabs[0].Tab.Kind != "file" {
-				t.Errorf("thread %s remembers %+v, want the file tab", self, ts)
-			}
 		})
 	}
 }
@@ -139,7 +113,7 @@ func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 // front with what the newest call asked for. Closed by the thread meanwhile, it never shows.
 func TestViewOpenWhileTheThreadIsNotOnScreen(t *testing.T) {
 	ctx := context.Background()
-	reg, store := whereFixture(t, oneSpace(threadTab("t-o", other), threadTab("t-a", self)), true)
+	reg, store := whereFixture(t, oneSpace(threadTab("t-o", other), threadTab("t-a", self)))
 	window := func() []*core.Space { return store.Snapshot().State.Spaces }
 	before := window()
 	run := func(verb string, args map[string]string) command.Result {
@@ -191,7 +165,7 @@ func TestViewOpenAlreadyOpenNamesItsThread(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			reg, _ := whereFixture(t, oneSpace(threadTab("t-a", self), fileTab("t-f", tt.owner)), true)
+			reg, _ := whereFixture(t, oneSpace(threadTab("t-a", self), fileTab("t-f", tt.owner)))
 			res, err := reg.Invoke(context.Background(), selfCLI, "view.open.file", map[string]string{"path": "/wt/a.go"})
 			if err != nil {
 				t.Fatal(err)

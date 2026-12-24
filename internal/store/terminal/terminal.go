@@ -242,8 +242,4 @@ type Store interface {
 	// the process has exited. terminal.new --quick --run types into the quick terminal only
 	// when it is at its prompt. Must not be called from an Observer.
 	AtPrompt(ctx context.Context, id string) (bool, error)
-	// SetLabels replaces a terminal's labels (Terminal.Labels) and publishes the change. The
-	// process is not touched. The first-load import uses it to make a running shell a
-	// thread's quick terminal.
-	SetLabels(ctx context.Context, id string, labels map[string]string) (Terminal, error)
 }

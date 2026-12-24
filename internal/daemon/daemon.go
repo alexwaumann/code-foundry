@@ -491,10 +491,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		searchAPI.Route(),
 		filesystemAPI.Route(),
 		pageAPI.Route(),
-		api.NewLayout(st.layout).WithImporter(legacyImport{
-			log: log.With("store", "layout"), layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot,
-			projects: st.project.Snapshot, plugins: plugins.Snapshot,
-		}).Route(),
+		api.NewLayout(st.layout).Route(),
 		eventsAPI.Route(),
 	}
 	mux := http.NewServeMux()

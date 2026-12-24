@@ -6,13 +6,12 @@
  * to the same cases (internal/layout/testdata, mock/layout.test.ts): placement, a thread's
  * remembered set, smart swap, previews, the reopen history and the modes included. MockLayout is
  * internal/store/layout's Manager over it: the viewports the windows report, the settings every
- * op runs with, a commit per change, and the first-load import. A browser test seeds the tree it
+ * op runs with, and a commit per change. A browser test seeds the tree it
  * needs (POST /__mock/layout).
  */
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { LayoutDir, LayoutEdge, type LayoutEventSchema, type LayoutOp, type LayoutSchema, type LayoutSpaceSchema, type LayoutTab, type LayoutTabSchema, type LayoutNodeSchema, type ThreadLayoutSchema } from "../src/gen/codefoundry/v1/layout_pb";
-import { importLegacy as importLegacyCore, trackWindowTabs, type LegacyInput, type LegacyResult } from "./layoutcore/legacy";
 import { fail, identify, LayoutError, panes, type Edge, type ErrorCode, type Node, type Op, type Options, type Result, type Space, type State, type Tab, type ThreadState, type ThreadsOpenAs } from "./layoutcore/model";
 import { applyWith, holds, opNames, parseMode, withArea } from "./layoutcore/ops";
 import { randomIds, type IdSource } from "./layoutcore/tx";
@@ -22,7 +21,6 @@ export { identify, LayoutError, NO_ROOM, panes } from "./layoutcore/model";
 export { SINGLE_BESIDE } from "./layoutcore/modes";
 export { conformPreview, holds, parseMode } from "./layoutcore/ops";
 export { randomIds, seqIds, type IdSource } from "./layoutcore/tx";
-export type { LegacyInput, LegacyResult } from "./layoutcore/legacy";
 
 /** Every op the layout runs (internal/layout's registry): the mock runs them all. */
 export const PORTED_OPS = opNames();
@@ -254,11 +252,10 @@ function threadMsg(id: string, ts: ThreadState): ThreadInit {
   };
 }
 
-export function layoutMsg(st: State, rev: number, legacyImported = false, newer: string[] = []): LayoutInit {
+export function layoutMsg(st: State, rev: number, newer: string[] = []): LayoutInit {
   const threads = st.threads ?? {};
   return {
     rev: BigInt(rev),
-    legacyImported,
     newer,
     spaces: st.spaces.map(spaceMsg),
     currentSpaceId: st.current_space,
@@ -273,13 +270,12 @@ export function layoutMsg(st: State, rev: number, legacyImported = false, newer:
 }
 
 /** The delta from one state to the next (internal/store/layout's Diff): whole changed spaces and thread records. */
-export function deltaMsg(prev: State, next: State, legacyImported = false): NonNullable<Extract<LayoutEventInit["change"], { case: "delta" }>>["value"] {
+export function deltaMsg(prev: State, next: State): NonNullable<Extract<LayoutEventInit["change"], { case: "delta" }>>["value"] {
   const before = new Map(prev.spaces.map((s) => [s.id, canon(s)]));
   const ids = new Set(next.spaces.map((s) => s.id));
   const pt = prev.threads ?? {};
   const nt = next.threads ?? {};
   return {
-    legacyImported,
     spaces: next.spaces.filter((s) => before.get(s.id) !== canon(s)).map(spaceMsg),
     removedSpaceIds: prev.spaces.filter((s) => !ids.has(s.id)).map((s) => s.id),
     spaceOrder: next.spaces.map((s) => s.id),
@@ -521,12 +517,6 @@ export const DEFAULT_VIEWPORT = { width: 1180, height: 820 };
 /** How many windows' reports the viewports keep (viewport.go maxViewports). */
 const MAX_VIEWPORTS = 16;
 
-/** Where an import leaves a thread: the shell that becomes its quick terminal is the caller's to label. */
-export interface LegacyImported {
-  imported: boolean;
-  result: LegacyResult;
-}
-
 /** LayoutService and the layout source over one state, as internal/store/layout's Manager serves it. */
 export class MockLayout {
   private st: State = emptyState();
@@ -536,17 +526,6 @@ export class MockLayout {
   private seq = 0;
   /** Every Apply, in order: the op as JSON and the client id. */
   applied: { op: Op; clientId: string }[] = [];
-  /** The first-load import ran (Layout.legacy_imported). A new database's layout has not. */
-  legacyImported = false;
-  /** Until the import, the thread tabs a window's command opened (layout_meta legacy_window_tabs). */
-  private windowTabs: string[] = [];
-  /** Every ImportLegacy call, in order, with what the window sent. */
-  imports: { panelJson: string; bottomJson: string; clientId: string }[] = [];
-  /** The next ImportLegacy calls fail with this message, as many times as `failImports` says (a test's). */
-  importError = "";
-  failImports = 0;
-  /** How long the mock's ImportLegacy takes to answer, in ms (a test's: a slow first draw). */
-  importDelayMs = 0;
   /**
    * What a newer build wrote in the stored layout (Layout.newer): the daemon decides it when it
    * loads the layout, so the mock's control sends it in a snapshot, as a restarted daemon does.
@@ -575,10 +554,6 @@ export class MockLayout {
       creators?: () => Record<string, string>;
       /** Whether a window (by client id) is visible now: the daemon's presence (Viewports.SetVisible). Absent: none is. */
       visible?: (clientId: string) => boolean;
-      /** What the first-load import reads of the daemon (internal/daemon legacyImport): threads, terminals, projects, plugin surfaces. */
-      legacyInput?: () => Omit<LegacyInput, "panel" | "bottom" | "windowTabs">;
-      /** After an import: label each shell it made a thread's quick terminal (termlabel.QuickShell). */
-      quickShells?: (quick: Record<string, string>) => void;
     },
   ) {}
 
@@ -604,11 +579,11 @@ export class MockLayout {
 
   /** The source's snapshot event. */
   snapshotEvent(): LayoutEventInit {
-    return { rev: BigInt(this.revision), change: { case: "snapshot", value: layoutMsg(this.st, this.revision, this.legacyImported, this.newer) } };
+    return { rev: BigInt(this.revision), change: { case: "snapshot", value: layoutMsg(this.st, this.revision, this.newer) } };
   }
 
   get(): LayoutInit {
-    return layoutMsg(this.st, this.revision, this.legacyImported, this.newer);
+    return layoutMsg(this.st, this.revision, this.newer);
   }
 
   /** Says (or stops saying) that a newer build wrote the stored layout, as a daemon's restart would: one snapshot. */
@@ -632,44 +607,16 @@ export class MockLayout {
   }
 
   /**
-   * LayoutService.ImportLegacy: the first-load import of the classic window's panels
-   * (internal/layout legacy.go, with what internal/daemon's legacyImport reads of threads and
-   * terminals), once in the database's life: a second call changes nothing and answers
-   * imported false.
-   */
-  importLegacy(panelJson: string, bottomJson: string, clientId = ""): { layout: LayoutInit; imported: boolean; result: LegacyResult } {
-    this.imports.push({ panelJson, bottomJson, clientId });
-    if (this.failImports > 0) {
-      this.failImports--;
-      fail("failed_precondition", this.importError || "the import failed");
-    }
-    const none: LegacyResult = { threads: [], quick: {}, folded: [], removed: [], dropped: [] };
-    if (this.legacyImported) return { layout: this.get(), imported: false, result: none };
-    const inp: LegacyInput = { threads: [], terminals: [], ...this.deps.legacyInput?.(), panel: panelJson, bottom: bottomJson, windowTabs: [...this.windowTabs] };
-    const { state, result } = importLegacyCore(this.st, inp, this.deps.ids ?? randomIds);
-    const prev = this.st;
-    this.st = state;
-    this.legacyImported = true;
-    this.windowTabs = [];
-    this.revision++;
-    this.deps.publish({ rev: BigInt(this.revision), change: { case: "delta", value: deltaMsg(prev, this.st, true) }, clientId });
-    if (Object.keys(result.quick).length > 0) this.deps.quickShells?.(result.quick);
-    return { layout: this.get(), imported: true, result };
-  }
-
-  /**
    * Runs an op (Manager.Apply): the pane area the windows reported when it names none
    * (WithArea), the settings read now; a change is one commit (the next rev, one delta event),
-   * no change no commit. keep_focus is a call from inside a thread (the commands'); fromWindow
-   * marks a window's own command (layoutstore.FromWindow), which the first-load import reads.
+   * no change no commit. keep_focus is a call from inside a thread (the commands').
    */
-  apply(op: Op, clientId = "", opts: Options = {}, fromWindow = false): { rev: number; result: Result; changed: boolean } {
+  apply(op: Op, clientId = "", opts: Options = {}): { rev: number; result: Result; changed: boolean } {
     this.applied.push({ op, clientId });
     const vp = this.viewport;
     const measured = withArea(op, vp.width, vp.height);
     const prev = this.st;
     const { state, result } = applyWith(prev, measured, this.deps.ids ?? randomIds, this.options(opts));
-    if (!this.legacyImported) this.windowTabs = trackWindowTabs(this.windowTabs, prev, state, result.tab, fromWindow);
     const changed = this.commit(state, clientId);
     const rev = this.revision;
     if (changed) this.deps.applied?.(measured, result);
@@ -749,12 +696,6 @@ export class MockLayout {
   reset(): void {
     this.applied = [];
     this.reports.clear();
-    this.imports = [];
-    this.failImports = 0;
-    this.importError = "";
-    this.importDelayMs = 0;
-    this.legacyImported = false;
-    this.windowTabs = [];
     this.newer = [];
     this.serviceOff = false;
     this.commit(emptyState(), "");
@@ -766,7 +707,7 @@ export class MockLayout {
     const prev = this.st;
     this.st = next;
     this.revision++;
-    this.deps.publish({ rev: BigInt(this.revision), change: { case: "delta", value: deltaMsg(prev, next, this.legacyImported) }, clientId });
+    this.deps.publish({ rev: BigInt(this.revision), change: { case: "delta", value: deltaMsg(prev, next) }, clientId });
     return true;
   }
 }

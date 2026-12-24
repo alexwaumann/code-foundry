@@ -8,7 +8,7 @@
 import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
-import { callerIsUser, callerUnnamed, fromWindow, givenArg } from "./invoke";
+import { callerIsUser, callerUnnamed, givenArg } from "./invoke";
 import { afterCount, eachThread, oneThread } from "./areas/lifecycleWords";
 import { layoutChange, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
 
@@ -112,11 +112,11 @@ export function layoutCommands(world: LayoutVerbsWorld): CommandEntry[] {
 function verbs(world: LayoutVerbsWorld): Entry[] {
   const L = world.layout;
   // l.apply: the op through the store, keep running it without moving the user's focus
-  // (ApplyOptions.KeepFocus), a window's own call marked as one; layoutResult's JSON.
-  const run = (c: UiContext | undefined, op: Op, keep: boolean, msg: (r: ReturnType<MockLayout["apply"]>) => string): Out => {
+  // (ApplyOptions.KeepFocus); layoutResult's JSON.
+  const run = (op: Op, keep: boolean, msg: (r: ReturnType<MockLayout["apply"]>) => string): Out => {
     let out: ReturnType<MockLayout["apply"]>;
     try {
-      out = L.apply(op, "", keep ? { keep_focus: true } : {}, fromWindow(c));
+      out = L.apply(op, "", keep ? { keep_focus: true } : {});
     } catch (err) {
       throw layoutRpcError(err) as Error;
     }
@@ -176,7 +176,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           op.preview = true;
           if (world.isChild?.(id)) op.child = true;
         }
-        const out = run(c, op, !focus, (r) => {
+        const out = run(op, !focus, (r) => {
           const tab = L.state()
             .spaces.flatMap((sp) => panes(sp.root))
             .flatMap((p) => p.tabs ?? [])
@@ -205,7 +205,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         const op: Op = { op: "close_thread", thread: id, ...(fromUser(ctx) ? { record: true } : {}), ...nextOf(a) };
         return said(
           ctx,
-          run(ctx, op, !fromUser(ctx), (r) => {
+          run(op, !fromUser(ctx), (r) => {
             const kept = (r.result.kept ?? []).length;
             return `closed thread ${id}'s tab${kept > 0 ? `; ${plural(kept, "linked tab")} remembered` : ""}${r.result.next ? `; thread ${r.result.next} opened in its place` : ""}`;
           }),
@@ -232,7 +232,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         }
         const now = st.threads?.[id]?.info ?? world.threadInfoDefault?.() ?? true;
         const open = a.open !== undefined ? a.open === "true" : !now;
-        const out = run(ctx, { op: "set_info", thread: id, open }, true, () => `thread ${id}'s info card is ${open ? "shown" : "hidden"}`);
+        const out = run({ op: "set_info", thread: id, open }, true, () => `thread ${id}'s info card is ${open ? "shown" : "hidden"}`);
         const parsed = JSON.parse(out.resultJson) as { revision: number };
         return { ...said(ctx, out), resultJson: JSON.stringify({ revision: parsed.revision, threadId: id, open }) };
       },
@@ -249,7 +249,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
           let last = { revision: 0, changed: false };
           const { out, res } = eachThread(ids, "moved", (thread) => {
             try {
-              const r = L.apply({ op: "move_thread", thread, space: sp.id }, "", fromUser(c) ? {} : { keep_focus: true }, fromWindow(c));
+              const r = L.apply({ op: "move_thread", thread, space: sp.id }, "", fromUser(c) ? {} : { keep_focus: true });
               last = { revision: r.rev, changed: r.changed };
             } catch (err) {
               throw layoutRpcError(err) as Error;
@@ -262,7 +262,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         if (!thread) refuse("name a thread");
         world.lookupThread(thread);
         const sp = resolveSpace(L.state(), a.space ?? "");
-        const moved = run(c, { op: "move_thread", thread, space: sp.id }, !fromUser(c), () => `thread ${thread} is in space ${sp.id} ${JSON.stringify(sp.name)}`);
+        const moved = run({ op: "move_thread", thread, space: sp.id }, !fromUser(c), () => `thread ${thread} is in space ${sp.id} ${JSON.stringify(sp.name)}`);
         // SpaceMoveResult: one thread, which it moved, and the layout's revision.
         const { revision, changed } = JSON.parse(moved.resultJson) as { revision: number; changed: boolean };
         return { ...said(c, moved), resultJson: JSON.stringify({ ...oneThread(thread), revision, changed }) };
@@ -276,7 +276,6 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         if (a.beside && a.pane) refuse("--beside is a place of its own: no --pane");
         const focus = wantsFocus(c, a);
         const out = run(
-          c,
           { op: "new_thread", ...(a.space ? { space: a.space } : {}), ...(a.pane ? { pane: resolvePane(L.state(), a.pane).pane.id } : {}), ...(a.beside ? { beside: a.beside } : {}), ...(Object.keys(params).length > 0 ? { params } : {}), focus },
           !focus,
           (r) => `composer ${placed(r)}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`,
@@ -286,29 +285,29 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
     },
     {
       name: "composer.draft.start",
-      run: (c, a) => said(c, run(c, { op: "start_draft", tab: a.tab ?? "", ...(a.id ? { draft: a.id } : {}), ...(a.label ? { label: a.label } : {}) }, !fromUser(c), (r) => `draft ${r.result.draft ?? ""}`)),
+      run: (c, a) => said(c, run({ op: "start_draft", tab: a.tab ?? "", ...(a.id ? { draft: a.id } : {}), ...(a.label ? { label: a.label } : {}) }, !fromUser(c), (r) => `draft ${r.result.draft ?? ""}`)),
     },
     {
       name: "composer.draft.label",
-      run: (c, a) => said(c, run(c, { op: "label_draft", draft: a.draft ?? "", label: a.label ?? "" }, !fromUser(c), () => `labeled draft ${a.draft ?? ""}`)),
+      run: (c, a) => said(c, run({ op: "label_draft", draft: a.draft ?? "", label: a.label ?? "" }, !fromUser(c), () => `labeled draft ${a.draft ?? ""}`)),
     },
     {
       name: "composer.draft.clear",
       run: (c, a) => {
         usersDraft(c, "composer.draft.clear", a.draft ?? "");
-        return said(c, run(c, { op: "clear_draft", draft: a.draft ?? "" }, !fromUser(c), () => `cleared draft ${a.draft ?? ""}`));
+        return said(c, run({ op: "clear_draft", draft: a.draft ?? "" }, !fromUser(c), () => `cleared draft ${a.draft ?? ""}`));
       },
     },
     {
       name: "composer.draft.discard",
       run: (c, a) => {
         usersDraft(c, "composer.draft.discard", a.draft ?? "");
-        return said(c, run(c, { op: "discard_draft", draft: a.draft ?? "" }, !fromUser(c), () => `discarded draft ${a.draft ?? ""}`));
+        return said(c, run({ op: "discard_draft", draft: a.draft ?? "" }, !fromUser(c), () => `discarded draft ${a.draft ?? ""}`));
       },
     },
     {
       name: "composer.draft.open",
-      run: (c, a) => said(c, run(c, { op: "open_draft", draft: a.draft ?? "", focus: wantsFocus(c, a) }, !wantsFocus(c, a), (r) => `draft ${r.result.draft ?? ""} is tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""}`)),
+      run: (c, a) => said(c, run({ op: "open_draft", draft: a.draft ?? "", focus: wantsFocus(c, a) }, !wantsFocus(c, a), (r) => `draft ${r.result.draft ?? ""} is tab ${r.result.tab ?? ""} in pane ${r.result.pane ?? ""}`)),
     },
   ];
   return entries;

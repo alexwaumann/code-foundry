@@ -182,9 +182,9 @@ describe("applying the layout source", () => {
     let answer: (l: LayoutView) => void = () => undefined;
     getLayout.mockReturnValue(new Promise((r) => (answer = r)));
     applyLayoutEvent(delta(7, { spaces: [mainSpace({ name: "Seven" })] }));
-    // The first-load import's answer moved the slice on meanwhile (applyImportedLayout's path).
-    const { applyImportedLayout } = await import("./layout");
-    applyImportedLayout(layout(9, [mainSpace({ name: "Nine" }), review]));
+    // The layout that the waiting window asked for itself moved the slice on meanwhile.
+    const { applyFetchedLayout } = await import("./layout");
+    applyFetchedLayout(layout(9, [mainSpace({ name: "Nine" }), review]));
     await act(async () => {
       answer(layout(6, [mainSpace({ name: "Six" }), review]));
       await Promise.resolve();

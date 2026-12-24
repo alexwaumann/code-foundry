@@ -201,7 +201,7 @@ describe("the bridge", () => {
     expect(runLayoutCommand).not.toHaveBeenCalled();
   });
 
-  it("a thread selected before the shell first drew (a click while the import ran) opens when it does", async () => {
+  it("a thread selected before the shell first drew (a click before the layout arrived) opens when it does", async () => {
     // The sidebar is up before the pane grid: the click selects the thread the store's way.
     useUiStore.getState().select({ kind: "thread", id: "s-4" });
     await seedLayout(layoutOf([space(null, "")]));

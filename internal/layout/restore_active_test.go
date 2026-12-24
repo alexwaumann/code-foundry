@@ -82,3 +82,15 @@ func TestRestoreKeepsTheUsersPane(t *testing.T) {
 		t.Errorf("%s: want the user's tab still shown", s)
 	}
 }
+
+func stateWith(t *testing.T, doc string) *State {
+	t.Helper()
+	st, repairs, err := Decode([]byte(doc), &SeqIDs{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(repairs) > 0 {
+		t.Fatalf("state needs repair: %v", repairs)
+	}
+	return st
+}

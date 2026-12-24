@@ -31,7 +31,7 @@ export async function layoutState(): Promise<{ spaces: { id: string; focus?: str
   return ((await res.json()) as { state: { spaces: { id: string; focus?: string; root: LayoutNode | null }[]; current_space: string } }).state;
 }
 
-/** The app, once the shell has drawn its first frame (the layout and the first-load import). */
+/** The app, once the shell has drawn its first frame (the layout has arrived). */
 export async function openShellApp(page: Page): Promise<void> {
   await page.goto(appPath);
   await expect(page.locator('[data-testid="shell"][data-shell-mode="shell"]')).toBeVisible();

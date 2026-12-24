@@ -173,7 +173,7 @@ it("opens an unlinked diff once", async () => {
   expect(apply).toHaveBeenCalledExactlyOnceWith({
     op: "open_surface", focus: true, user: false,
     tab: { id: "", kind: "prdiff", title: "Diff #7", params: { slug: "org/repo", number: "7", path: "src/main.go", seq: expect.any(String) as string } },
-  }, "", {}, false);
+  });
   await tab.return?.();
 });
 
@@ -243,7 +243,7 @@ it("opens a file for the user, and tells the page nothing of one that it may not
   ] as const) {
     const open = run("file.open", args);
     expect((await open.next()).value).toEqual({ result: {} });
-    expect(apply).toHaveBeenLastCalledWith(opened(title, params), "", {}, false);
+    expect(apply).toHaveBeenLastCalledWith(opened(title, params));
     await open.return?.();
   }
   apply.mockClear();
@@ -265,7 +265,7 @@ it("opens a checkout's diff, with nothing said of what the page left out", async
   ] as const) {
     const open = run("diff.show", { ...at, ...args });
     expect((await open.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
-    expect(apply).toHaveBeenLastCalledWith({ op: "open_surface", focus: true, user: false, merge: true, tab: { id: "", kind: "diff", title: "Diff · notes", params: { ...params, ...more } } }, "", {}, false);
+    expect(apply).toHaveBeenLastCalledWith({ op: "open_surface", focus: true, user: false, merge: true, tab: { id: "", kind: "diff", title: "Diff · notes", params: { ...params, ...more } } });
     await open.return?.();
   }
   apply.mockClear();

@@ -21,7 +21,7 @@ import { getLayout } from "@/api/layout";
 import { errorMessage, isAbort } from "@/api/stream";
 import { invokeConfirmed } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
-import { applyImportedLayout } from "@/stores/layout";
+import { applyFetchedLayout } from "@/stores/layout";
 
 interface LayoutServiceState {
   /** The daemon answered that it has no LayoutService: it predates the window shell. */
@@ -42,7 +42,7 @@ export async function probeLayoutService(get: typeof getLayout = getLayout): Pro
   try {
     const layout = await get();
     useLayoutServiceStore.setState({ missing: false });
-    applyImportedLayout(layout);
+    applyFetchedLayout(layout);
     return "present";
   } catch (err) {
     if (isAbort(err) || !isOutdatedDaemon(err)) return "unknown";

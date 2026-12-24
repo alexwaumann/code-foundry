@@ -521,7 +521,7 @@ describe("handleKeyDown precedence", () => {
       expect(useNeedsStore.getState().popup).toBe("c");
     });
 
-    it("before the window's first draw (the first-load import) it asks for the popup all the same", () => {
+    it("before the window's first draw it asks for the popup all the same", () => {
       setShellMode("waiting");
       useThreadsStore.setState({ byId: { a: thread("a", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 10 }) }, order: ["a"] });
       press(terminal, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });

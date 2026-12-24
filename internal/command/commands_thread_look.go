@@ -38,14 +38,13 @@ type ThreadLookView struct {
 }
 
 // ThreadOnScreen reports whether thread id's own tab is open in the space the user's window
-// shows, and whether that can be known: not before a window has loaded the layout (the
-// first-load import has not run), nor without a layout.
-func ThreadOnScreen(snap *layoutstore.Snapshot, id string) (onScreen, known bool) {
-	if snap == nil || snap.State == nil || !snap.LegacyImported {
-		return false, false
+// shows; false without a layout.
+func ThreadOnScreen(snap *layoutstore.Snapshot, id string) bool {
+	if snap == nil || snap.State == nil {
+		return false
 	}
 	sp := snap.State.ThreadTabSpace(id)
-	return sp != "" && sp == snap.State.CurrentSpace, true
+	return sp != "" && sp == snap.State.CurrentSpace
 }
 
 // LookPost is the notification thread.look posts for thread id.
@@ -95,7 +94,7 @@ func RegisterThreadLook(r *Registry, d ThreadLookDeps) error {
 			if d.Layout != nil {
 				snap = d.Layout.Snapshot()
 			}
-			if on, _ := ThreadOnScreen(snap, id); on {
+			if ThreadOnScreen(snap, id) {
 				return Result{Message: "not needed: thread " + id + " is on screen in the space the user's window shows; nothing was posted",
 					JSON: ThreadLookView{Reason: "on-screen"}}, nil
 			}

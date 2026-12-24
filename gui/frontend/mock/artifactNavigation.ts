@@ -15,7 +15,7 @@ export type Args = Record<string, string | number | boolean | undefined>;
 
 // The mock has no plugin's page: a trusted file's tab has no thread.
 function openTab(world: World, kind: string, title: string, params: Record<string, string>, into: { merge?: boolean } = {}): Destination {
-  const { result } = world.layout.apply({ op: "open_surface", tab: { id: "", kind, title, params }, focus: true, user: false, ...into }, "", {}, false);
+  const { result } = world.layout.apply({ op: "open_surface", tab: { id: "", kind, title, params }, focus: true, user: false, ...into });
   return { data: { existing: !!result.existing, focused: true } };
 }
 

@@ -26,15 +26,12 @@ type Fake struct {
 	// before the fake is used.
 	Creators map[string]string
 
-	mu       sync.Mutex
-	ids      core.SeqIDs
-	snap     *layout.Snapshot
-	imported bool
-	// windowTabs: as the Manager's (layout.FromWindow).
-	windowTabs []string
-	ops        []string
-	vp         layout.Viewport
-	vpSet      bool
+	mu    sync.Mutex
+	ids   core.SeqIDs
+	snap  *layout.Snapshot
+	ops   []string
+	vp    layout.Viewport
+	vpSet bool
 }
 
 var _ layout.Store = (*Fake)(nil)
@@ -74,7 +71,7 @@ func (f *Fake) Snapshot() *layout.Snapshot {
 }
 
 // Apply implements layout.Store.
-func (f *Fake) Apply(ctx context.Context, op core.Op, opts layout.ApplyOptions) (layout.Commit, error) {
+func (f *Fake) Apply(_ context.Context, op core.Op, opts layout.ApplyOptions) (layout.Commit, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.ops = append(f.ops, op.OpName())
@@ -87,54 +84,18 @@ func (f *Fake) Apply(ctx context.Context, op core.Op, opts layout.ApplyOptions) 
 	if err != nil {
 		return layout.Commit{}, err
 	}
-	if !f.imported {
-		f.windowTabs = core.TrackWindowTabs(f.windowTabs, f.snap.State, next, res, layout.IsWindowCall(ctx))
-	}
 	if layout.Unchanged(f.snap.State, next) {
 		return layout.Commit{Rev: f.snap.Rev, Result: res}, nil
 	}
 	return layout.Commit{Rev: f.commit(next, opts.ClientID, op.OpName(), res), Changed: true, Result: res}, nil
 }
 
-// MarkImported records that the first-load import ran, as a window's first load leaves a
-// daemon's layout, without changing the layout or recording an op.
-func (f *Fake) MarkImported() {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.imported, f.windowTabs = true, nil
-	snap := *f.snap
-	snap.LegacyImported = true
-	f.snap = &snap
-}
-
-// ImportLegacy implements layout.Store.
-func (f *Fake) ImportLegacy(_ context.Context, in core.LegacyInput, opts layout.ApplyOptions) (layout.ImportCommit, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.ops = append(f.ops, layout.ImportOp)
-	if f.Err != nil {
-		return layout.ImportCommit{}, f.Err
-	}
-	if f.imported {
-		return layout.ImportCommit{Rev: f.snap.Rev}, nil
-	}
-	in.WindowTabs = f.windowTabs
-	next, res, err := core.ImportLegacy(f.snap.State, in, &f.ids)
-	if err != nil {
-		return layout.ImportCommit{}, err
-	}
-	f.imported, f.windowTabs = true, nil
-	return layout.ImportCommit{Rev: f.commit(next, opts.ClientID, layout.ImportOp, core.Result{}), Imported: true, Result: res}, nil
-}
-
 // commit swaps in next and publishes it. Callers hold f.mu.
 func (f *Fake) commit(next *core.State, client, op string, res core.Result) uint64 {
 	prev := f.snap
 	rev := prev.Rev + 1
-	f.snap = &layout.Snapshot{Rev: rev, State: next, LegacyImported: f.imported}
-	d := layout.Diff(prev.State, next)
-	d.LegacyImported = f.imported
-	bus.Publish(f.bus, layout.Event{Rev: rev, ClientID: client, Delta: d, Op: op, Result: res, State: next})
+	f.snap = &layout.Snapshot{Rev: rev, State: next}
+	bus.Publish(f.bus, layout.Event{Rev: rev, ClientID: client, Delta: layout.Diff(prev.State, next), Op: op, Result: res, State: next})
 	return rev
 }
 

@@ -88,6 +88,43 @@ func TestNewDatabaseGetsOneSpace(t *testing.T) {
 	}
 }
 
+// A build before 1.0 kept rows of its own in layout_meta: whether the panels of a still older window
+// were imported, and the tabs that such a window had opened. With them, or with the import never
+// run, the layout opens as it was, needs no repair, and the rows are left alone.
+func TestPastBuildsMetaRows(t *testing.T) {
+	for name, rows := range map[string]map[string]string{
+		"imported":       {"legacy_import": "done:1"},
+		"never imported": {},
+		"tabs waiting":   {"legacy_window_tabs": `["t-n1"]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := dbtest.Open(t)
+			m := open(t, db, nil, nil)
+			apply(t, m, &core.OpenThread{Thread: "s-1", Focus: true})
+			want := m.Snapshot()
+			if err := m.Close(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			for k, v := range rows {
+				if _, err := db.Exec(`INSERT INTO layout_meta (key, value) VALUES (?, ?)`, k, v); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var log bytes.Buffer
+			m = open(t, db, nil, &log)
+			if got := m.Snapshot(); got.Rev != want.Rev || !reflect.DeepEqual(got.State, want.State) || log.Len() > 0 {
+				t.Errorf("reopened rev %d %+v; want rev %d %+v\n%s", got.Rev, got.State, want.Rev, want.State, log.String())
+			}
+			apply(t, m, &core.NewSpace{Name: "Two"})
+			for k, v := range rows {
+				if got := metaValue(t, db, k); got != v {
+					t.Errorf("%s is %q; want %q", k, got, v)
+				}
+			}
+		})
+	}
+}
+
 func TestApplyPersistsAndReloads(t *testing.T) {
 	db := dbtest.Open(t)
 	m := open(t, db, nil, nil)

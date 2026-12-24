@@ -8,9 +8,7 @@ import { toggleNeedsCollapsed, useShellSidebarStore } from "./shellSidebar";
 import { FONT_MAX, FONT_DEFAULT, HOME, SIDEBAR_DEFAULT, SIDEBAR_MIN, useUiStore, ZOOM_DEFAULT, ZOOM_MAX } from "./ui";
 
 // Every persisted store, with what a well-formed state must look like after loading and a
-// use of its reducers (what used to throw on a bad shape). The classic window's
-// "code-foundry.panel" and "code-foundry.bottom" have no store any more: the first-load
-// import reads them as raw strings (shell/legacyImport.ts).
+// use of its reducers (what used to throw on a bad shape).
 interface Persisted {
   name: string;
   version: number;

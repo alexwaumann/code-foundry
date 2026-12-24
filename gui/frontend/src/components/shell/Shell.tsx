@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { startComposerDrafts } from "@/shell/composerDrafts";
-import { runLegacyImport, useLegacyImportStore } from "@/shell/legacyImport";
+import "@/shell/firstDraw";
 import { probeLayoutService, useLayoutServiceStore } from "@/shell/layoutService";
 import { startSelectionBridge } from "@/stores/selectionBridge";
 import { startFocusHistory } from "@/stores/focusHistory";
@@ -16,11 +16,8 @@ import { NewerLayoutLine, ShellNotice } from "./ShellNotice";
 export const LAYOUT_WAIT_MS = 5000;
 
 /**
- * The window shell: the current space's pane grid. It draws once the daemon's layout arrived and
- * the first-load import has run (shell/legacyImport.ts: once per daemon, before the first draw,
- * from the classic window's stored panels). A failed import shows what happened with Try again
- * and "Open without them" (ShellNotice). A daemon without a layout (one from before the shell)
- * never sends it: the update dialog asks for Restart now (lib/update.ts SHELL_SINCE), and after a
+ * The window shell: the current space's pane grid. It draws once the daemon's layout arrived
+ * (shell/firstDraw.ts). A daemon without a layout (one from before the shell) never sends it: the update dialog asks for Restart now (lib/update.ts SHELL_SINCE), and after a
  * wait the pane area says it is waiting and asks the daemon for the layout itself, every wait,
  * until one arrives: a daemon without the layout service (a locally built one reports "dev",
  * which no version check catches) gets a notice with Restart now in place of the waiting text
@@ -30,15 +27,9 @@ export const LAYOUT_WAIT_MS = 5000;
  */
 export function Shell() {
   const loaded = useLayoutStore((s) => s.loaded);
-  const imported = useLayoutStore((s) => s.legacyImported);
-  const phase = useLegacyImportStore((s) => s.phase);
-  // Set by the stores once the layout arrived and the import settled (shell/legacyImport.ts).
+  // Set by the stores once the layout arrived (shell/firstDraw.ts).
   const mode = useShellViewStore((s) => s.mode);
   const [slow, setSlow] = useState(false);
-  // Before the first draw: the import, once, when the daemon's layout says it has not run.
-  useEffect(() => {
-    if (loaded && !imported && phase === "idle") void runLegacyImport();
-  }, [loaded, imported, phase]);
   useEffect(() => {
     if (loaded) return;
     const timer = setTimeout(() => {
@@ -96,8 +87,7 @@ export function Shell() {
       {mode === "shell" && <PaneGrid />}
       {/* A newer build's layout: shown, changed in memory, not saved (ShellNotice.tsx). */}
       {mode === "shell" && <NewerLayoutLine />}
-      {mode !== "shell" && phase === "failed" && <ShellNotice kind="import-failed" />}
-      {mode !== "shell" && !loaded && slow && <ShellNotice kind="no-layout" />}
+      {!loaded && slow && <ShellNotice />}
       {/* The Needs-you popup (components/needs/NeedsPopup.tsx): one per window, over everything. */}
       {mode === "shell" && <NeedsPopup />}
     </div>

@@ -69,9 +69,6 @@
  *        as a restarted daemon's; the window's line under the grid says changes are not saved)
  *   POST /__mock/layout/service?off=1|0       (off: a daemon from before the shell: LayoutService is the mux's 404 and
  *        the event stream sends no layout, for streams opened after it)
- *   POST /__mock/layout/import?imported=0|1&fail=N&error=…&delay=ms   (the first-load import's mark, set
- *        after a reset (the world is a daemon in use); imported=0 is a database that never ran it; the
- *        next N ImportLegacy calls fail; each answers after `delay`; GET /__mock/layout lists the calls as `imports`)
  *   POST /__mock/emit   (the body's {"intent": <UiIntent as Connect JSON>} to every window, as a
  *     command emits it; answers {"delivered": <watchers>})
  *   POST /__mock/thread/transcript?id=s-3[&missing=false]   (Claude Code deleted the thread's transcript:
@@ -940,22 +937,6 @@ function routes(base: ConnectRouter): void {
         throw layoutRpcError(err);
       }
     },
-    importLegacy: async (req) => {
-      if (world.layout.importDelayMs > 0) await new Promise((r) => setTimeout(r, world.layout.importDelayMs));
-      try {
-        const { layout, imported, result: r } = world.layout.importLegacy(req.panelJson, req.bottomJson, req.clientId);
-        return {
-          layout,
-          imported,
-          threads: r.threads.map((t) => ({ threadId: t.thread, tabIds: t.tabs, quickTerminalId: t.quick })),
-          removedTabIds: r.removed.map((t) => t.id),
-          foldedTabIds: r.folded.map((t) => t.id),
-          dropped: r.dropped,
-        };
-      } catch (err) {
-        throw layoutRpcError(err);
-      }
-    },
   }));
 
   router.service(EventService, areaService(EventService, world, {
@@ -1291,7 +1272,7 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       }
       break;
     case "GET /__mock/layout":
-      json(res, 200, { rev: world.layout.rev, state: world.layout.state(), viewport: world.layout.viewport, applied: world.layout.applied, seeds: Object.keys(SEEDS), legacyImported: world.layout.legacyImported, imports: world.layout.imports });
+      json(res, 200, { rev: world.layout.rev, state: world.layout.state(), viewport: world.layout.viewport, applied: world.layout.applied, seeds: Object.keys(SEEDS) });
       break;
     case "POST /__mock/layout/newer":
       world.layout.setNewer(q.get("on") === "0" ? [] : ['space sp-main: tab t-newer of kind "notebook"']);
@@ -1300,16 +1281,6 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     case "POST /__mock/layout/service":
       world.layout.serviceOff = q.get("off") === "1";
       json(res, 200, { serviceOff: world.layout.serviceOff });
-      break;
-    case "POST /__mock/layout/import":
-      // The first-load import: ?imported=0|1 sets the mark; ?fail=N makes the next N calls fail (with ?error=…).
-      if (q.has("imported")) world.layout.legacyImported = q.get("imported") === "1";
-      if (q.has("fail")) {
-        world.layout.failImports = Number(q.get("fail") ?? 0);
-        world.layout.importError = q.get("error") ?? "";
-      }
-      if (q.has("delay")) world.layout.importDelayMs = Number(q.get("delay") ?? 0);
-      json(res, 200, { legacyImported: world.layout.legacyImported, imports: world.layout.imports });
       break;
     case "POST /__mock/layout": {
       const chunks: Buffer[] = [];

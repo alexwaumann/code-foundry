@@ -11,8 +11,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-
-	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
 // Registry holds all commands. It is safe for concurrent use. Registration normally
@@ -287,11 +285,6 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	}
 	if o.answered() {
 		ctx = context.WithValue(ctx, answerKey{}, o)
-	}
-	if eff.FromWindow() {
-		// A window's own controls: the layout store tells what such a call opens before the
-		// first-load import from what the CLI or a model arranges (layoutstore.FromWindow).
-		ctx = layoutstore.FromWindow(ctx)
 	}
 	res, err := c.Run(ctx, eff, args)
 	if err == nil {
