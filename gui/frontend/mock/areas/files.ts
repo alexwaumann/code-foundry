@@ -13,7 +13,7 @@ import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError, type HandlerContext } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { FilesystemService } from "../../src/gen/codefoundry/v1/filesystem_pb";
-import { CheckPageResponseSchema, PageAccessSchema, type CheckPageResponse, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
+import { PageAccessSchema, PageOwnerSource, type PageAccess, type PageService } from "../../src/gen/codefoundry/v1/page_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { ThreadService, type ShowThreadHtmlResponse } from "../../src/gen/codefoundry/v1/thread_pb";
 import { artifactActionHandlers } from "../artifactActions";
@@ -26,7 +26,7 @@ import type { MockFiles } from "../files";
 import { suggestIncludeIgnored } from "../includeIgnored";
 import { blankArg, byteSize, byUser, callSignal, confirmedIn, givenArg, goQuote, callerUnnamed } from "../invoke";
 import { probe } from "../pageFiles";
-import { formatPageCheck, nextCheckLine, pageCheckFailed, pageWarnings, WARN_SHOWN_BEFORE } from "../pageChecks";
+import { formatPageCheck, nextCheckLine, pageCheckFailed, pageWarnings, WARN_SHOWN_BEFORE, type CheckedPage } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 import { areaService } from "./index";
@@ -78,7 +78,7 @@ function pageView(a: Access) {
 }
 
 /** PageCheck: page.check's JSON (commands_page_check_json.go). */
-function pageCheckJson(res: CheckPageResponse) {
+function pageCheckJson(res: CheckedPage) {
   const r = res.report;
   return {
     path: res.path,
@@ -163,7 +163,7 @@ function pageCommands(world: World): CommandEntry[] {
         const shotPath = a.shot ?? "";
         let res;
         try {
-          res = create(CheckPageResponseSchema, await world.pages.checkPage(world.shots, { path: a.path ?? "", threadId: a.thread ?? "", width, settleMs: Math.trunc(settle), png: shotPath !== "" }, callSignal(ctx)));
+          res = await world.pages.checkPage(world.shots, { path: a.path ?? "", threadId: a.thread ?? "", width, settleMs: Math.trunc(settle), png: shotPath !== "" }, callSignal(ctx));
         } catch (err) {
           // No window, a page nobody may run, no answer in time: a state, not a usage mistake.
           if (err instanceof ConnectError && [Code.FailedPrecondition, Code.DeadlineExceeded, Code.Unavailable].includes(err.code)) throw failed(err);
@@ -463,7 +463,6 @@ export const pageService: AreaService<typeof PageService> = (world) => ({
   pageStorage: (req) => world.pages.pageStorage(req.path),
   setPageStorage: (req) => world.pages.setPageStorage(req.path, req.key, req.value),
   artifactCredential: (req) => world.pages.credential(req),
-  checkPage: (req, ctx) => world.pages.checkPage(world.shots, req, ctx.signal),
 });
 
 export const projectService: AreaService<typeof ProjectService> = (world) => ({

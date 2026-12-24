@@ -2,9 +2,11 @@ package daemon_test
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +32,16 @@ func TestTerminalsAnswerColorQueriesFromTheTheme(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.RemoveAll(home) })
-	t.Setenv("HOME", t.TempDir())
+	userHome := t.TempDir()
+	t.Setenv("HOME", userHome)
+	// A terminal belongs to a project, and a project is a folder under home.
+	project := filepath.Join(userHome, "project")
+	if err := os.Mkdir(project, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, "ask.sh"), []byte(askBackground), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	p := paths.New(home)
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -48,18 +59,27 @@ func TestTerminalsAnswerColorQueriesFromTheTheme(t *testing.T) {
 	}}}
 	terminals := codefoundryv1connect.NewTerminalServiceClient(hc, ep.BaseURL)
 	ui := codefoundryv1connect.NewUiServiceClient(hc, ep.BaseURL)
+	commands := codefoundryv1connect.NewCommandServiceClient(hc, ep.BaseURL)
 
 	cctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	reply := func() string {
+	run := func(name string, args map[string]string) string {
 		t.Helper()
-		created, err := terminals.Create(cctx, connect.NewRequest(&v1.CreateTerminalRequest{
-			Argv: []string{"/bin/sh", "-c", askBackground}, Cwd: home, Cols: 80, Rows: 5,
-		}))
+		res, err := commands.Invoke(cctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Args: args, Confirmed: true,
+			Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}}))
 		if err != nil {
 			t.Fatal(err)
 		}
-		stream, err := terminals.Attach(cctx, connect.NewRequest(&v1.AttachRequest{Id: created.Msg.GetTerminal().GetId()}))
+		return res.Msg.GetResultJson()
+	}
+	run("project.add", map[string]string{"path": project})
+	reply := func() string {
+		t.Helper()
+		var created struct{ ID string }
+		if err := json.Unmarshal([]byte(run("terminal.new", map[string]string{"cwd": project, "argv": "/bin/sh ask.sh"})), &created); err != nil {
+			t.Fatal(err)
+		}
+		stream, err := terminals.Attach(cctx, connect.NewRequest(&v1.AttachRequest{Id: created.ID}))
 		if err != nil {
 			t.Fatal(err)
 		}

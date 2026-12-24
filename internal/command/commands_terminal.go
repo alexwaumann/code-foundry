@@ -19,30 +19,33 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// TerminalBackend is the slice of TerminalService the terminal.* commands need. It is
-// expressed in the generated Connect signatures because terminal.proto is the contract:
-// the daemon's API handler, any TerminalServiceHandler, and a TerminalServiceClient all
-// satisfy it without an adapter. For a nil one, all.Register passes
-// codefoundryv1connect.UnimplementedTerminalServiceHandler.
-type TerminalBackend interface {
-	Create(context.Context, *connect.Request[v1.CreateTerminalRequest]) (*connect.Response[v1.CreateTerminalResponse], error)
-	Kill(context.Context, *connect.Request[v1.KillTerminalRequest]) (*connect.Response[v1.KillTerminalResponse], error)
-	Remove(context.Context, *connect.Request[v1.RemoveTerminalRequest]) (*connect.Response[v1.RemoveTerminalResponse], error)
-	Close(context.Context, *connect.Request[v1.CloseTerminalRequest]) (*connect.Response[v1.CloseTerminalResponse], error)
-	List(context.Context, *connect.Request[v1.ListTerminalsRequest]) (*connect.Response[v1.ListTerminalsResponse], error)
-	Write(context.Context, *connect.Request[v1.WriteTerminalRequest]) (*connect.Response[v1.WriteTerminalResponse], error)
+// CreateTerminalParams is what Terminal.Create takes.
+type CreateTerminalParams struct {
+	Argv []string
+	Cwd  string
+	// Extra environment entries "KEY=VALUE" merged over the daemon's environment.
+	Env    []string
+	Cols   uint32
+	Rows   uint32
+	Labels map[string]string
 }
 
-var (
-	_ TerminalBackend = codefoundryv1connect.TerminalServiceHandler(nil)
-	_ TerminalBackend = codefoundryv1connect.TerminalServiceClient(nil)
-)
+// TerminalBackend is what the terminal.* commands need of internal/api's Terminal. A method that
+// only the daemon calls takes ordinary parameters, here and in the other backends, so an action
+// needs no RPC. One that a client calls too is that RPC, in its generated signature.
+type TerminalBackend interface {
+	Create(context.Context, CreateTerminalParams) (*v1.Terminal, error)
+	Kill(ctx context.Context, id string) error
+	Remove(ctx context.Context, id string) error
+	Close(ctx context.Context, id string) error
+	List(context.Context) ([]*v1.Terminal, error)
+	Write(context.Context, *connect.Request[v1.WriteTerminalRequest]) (*connect.Response[v1.WriteTerminalResponse], error)
+}
 
 // TerminalDeps are the terminal.* commands' dependencies. terminal.new reads the
 // thread (Thread) or the registered worktrees (Project) to find who owns a new shell.
@@ -52,7 +55,7 @@ type TerminalDeps struct {
 	Thread   ThreadBackend
 	// IsShell reports whether terminal id is a shell terminal.new started or an action
 	// run (termlabel.IsPanel). It gates terminal.close, which refuses other terminals
-	// (unlabelled ones TerminalService.Create made) anyway. Nil: any terminal (the
+	// (those without labels) anyway. Nil: any terminal (the
 	// refusal then comes from Close).
 	IsShell func(id string) bool
 	// AwaitOutput blocks until terminal id has printed its first output (a shell's
@@ -108,7 +111,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 	// quick serializes finding and starting a thread's quick terminal (terminal.new
 	// --quick, terminal.reset of one), so a thread never gets two.
 	quick := &sync.Mutex{}
-	return r.RegisterAll(append([]Command{
+	return r.RegisterAll(needs(d.Terminal, append([]Command{
 		Command{
 			Name:  "terminal.new",
 			JSON:  terminalJSON,
@@ -188,13 +191,12 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 				if quickShell {
 					labels = termlabel.QuickShell(owner.thread, owner.project, owner.worktree)
 				}
-				res, err := d.Terminal.Create(ctx, connect.NewRequest(&v1.CreateTerminalRequest{
+				t, err := d.Terminal.Create(ctx, CreateTerminalParams{
 					Argv: argv, Cwd: owner.cwd, Labels: labels,
-				}))
+				})
 				if err != nil {
 					return Result{}, err
 				}
-				t := res.Msg.GetTerminal()
 				msg := busy + "created terminal " + t.GetId()
 				if quickShell {
 					msg = "created thread " + owner.thread + "'s quick terminal " + t.GetId()
@@ -252,7 +254,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			Description: "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period) and remove it once it has exited.",
 			Category:    "Terminal",
 			Args:        []ArgSpec{positional(idArg)},
-			// Only shells and action runs: an unlabelled terminal (TerminalService.Create) is ended with
+			// Only shells and action runs: an unlabelled terminal is ended with
 			// terminal.kill and terminal.remove. Close refuses it too.
 			When: func(c Context) bool {
 				return hasTerminal(c) && (d.IsShell == nil || d.IsShell(c.ActiveTerminalID))
@@ -268,7 +270,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("id")
-				if _, err := d.Terminal.Close(ctx, connect.NewRequest(&v1.CloseTerminalRequest{Id: id})); err != nil {
+				if err := d.Terminal.Close(ctx, id); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "closed terminal " + id}, nil
@@ -289,7 +291,7 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("id")
-				if _, err := d.Terminal.Kill(ctx, connect.NewRequest(&v1.KillTerminalRequest{Id: id})); err != nil {
+				if err := d.Terminal.Kill(ctx, id); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "killed terminal " + id}, nil
@@ -305,13 +307,13 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 			When:        hasTerminal,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("id")
-				if _, err := d.Terminal.Remove(ctx, connect.NewRequest(&v1.RemoveTerminalRequest{Id: id})); err != nil {
+				if err := d.Terminal.Remove(ctx, id); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "removed terminal " + id}, nil
 			},
 		},
-	}, append(shellWindowTerminalCommands(r, d, idArg, quick), terminalLayoutCommands(d, quick)...)...)...)
+	}, append(shellWindowTerminalCommands(r, d, idArg, quick), terminalLayoutCommands(d, quick)...)...)...)...)
 }
 
 // atPrompt is whether running quick terminal id may be typed into: its shell is at its
@@ -522,11 +524,11 @@ func defaultShell() []string {
 // plugin's), its action's name, or the job running in it, quoted; else the id (unknown,
 // idle with none of those, or the list failed). The tab's manual name is the GUI's only.
 func killTerminalName(ctx context.Context, b TerminalBackend, id string) string {
-	res, err := b.List(ctx, connect.NewRequest(&v1.ListTerminalsRequest{}))
+	res, err := b.List(ctx)
 	if err != nil {
 		return id
 	}
-	for _, t := range res.Msg.GetTerminals() {
+	for _, t := range res {
 		if t.GetId() != id {
 			continue
 		}

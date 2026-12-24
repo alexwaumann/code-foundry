@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/bus"
@@ -140,8 +139,8 @@ func TestBuiltinCommands(t *testing.T) {
 		wantErr   error
 		wantCode  connect.Code
 		wantMsg   string
-		wantJSON  string        // substring of EncodeJSON
-		wantReq   proto.Message // last backend request or emitted intent
+		wantJSON  string // substring of EncodeJSON
+		wantReq   any    // last backend request or emitted intent
 	}{
 		{name: "daemon.status", cmd: "daemon.status",
 			wantMsg:  "daemon pid 42, version 1.2.3, up 1m30s, home /h",
@@ -178,11 +177,11 @@ func TestBuiltinCommands(t *testing.T) {
 		// terminal.new's owners and defaults: commands_terminal_test.go.
 		{name: "terminal.new relative cwd", cmd: "terminal.new", args: map[string]string{"cwd": "rel"}, wantErr: command.ErrInvalidArgs},
 		{name: "terminal.kill", cmd: "terminal.kill", args: map[string]string{"id": "t3"}, wantMsg: "killed terminal t3",
-			wantReq: &v1.KillTerminalRequest{Id: "t3"}},
+			wantReq: commandtest.KillTerminal{ID: "t3"}},
 		{name: "terminal.kill backend error passes through", cmd: "terminal.kill", args: map[string]string{"id": "t3"},
 			backendEr: notFound, wantErr: notFound},
 		{name: "terminal.remove from context", cmd: "terminal.remove", ctx: command.Context{ActiveTerminalID: "t4"},
-			wantMsg: "removed terminal t4", wantReq: &v1.RemoveTerminalRequest{Id: "t4"}},
+			wantMsg: "removed terminal t4", wantReq: commandtest.RemoveTerminal{ID: "t4"}},
 		{name: "project.add with a folder registers it", cmd: "project.add", args: map[string]string{"path": "~/src/app"},
 			wantMsg: "registered repo (r1)", wantJSON: `"id":"r1"`,
 			wantReq: &v1.RegisterProjectRequest{Path: "/Users/me/src/app"}},
@@ -246,7 +245,7 @@ func TestBuiltinCommands(t *testing.T) {
 				t.Errorf("json = %s (err %v), want containing %s", js, err, tt.wantJSON)
 			}
 			if tt.wantReq != nil {
-				var last proto.Message
+				var last any
 				if strings.HasPrefix(tt.cmd, "ui.") || tt.cmd == "terminal.open" {
 					if in := f.emit.Intents(); len(in) > 0 {
 						last = in[len(in)-1]
@@ -257,7 +256,7 @@ func TestBuiltinCommands(t *testing.T) {
 						last = reqs[len(reqs)-1]
 					}
 				}
-				if !proto.Equal(last, tt.wantReq) {
+				if !commandtest.Equal(last, tt.wantReq) {
 					t.Errorf("request = %v, want %v", last, tt.wantReq)
 				}
 			}

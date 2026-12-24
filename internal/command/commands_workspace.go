@@ -7,31 +7,35 @@ import (
 	"reflect"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// WorkspaceBackend is the slice of WorkspaceService the workspace.* commands need, in
-// generated Connect signatures (see TerminalBackend for why).
-type WorkspaceBackend interface {
-	List(context.Context, *connect.Request[v1.ListWorkspacesRequest]) (*connect.Response[v1.ListWorkspacesResponse], error)
-	Create(context.Context, *connect.Request[v1.CreateWorkspaceRequest]) (*connect.Response[v1.CreateWorkspaceResponse], error)
-	AddProject(context.Context, *connect.Request[v1.AddWorkspaceProjectRequest]) (*connect.Response[v1.AddWorkspaceProjectResponse], error)
-	RemoveProject(context.Context, *connect.Request[v1.RemoveWorkspaceProjectRequest]) (*connect.Response[v1.RemoveWorkspaceProjectResponse], error)
-	Rename(context.Context, *connect.Request[v1.RenameWorkspaceRequest]) (*connect.Response[v1.RenameWorkspaceResponse], error)
-	SetDefaultPrimary(context.Context, *connect.Request[v1.SetWorkspaceDefaultPrimaryRequest]) (*connect.Response[v1.SetWorkspaceDefaultPrimaryResponse], error)
-	SetRoot(context.Context, *connect.Request[v1.SetWorkspaceRootRequest]) (*connect.Response[v1.SetWorkspaceRootResponse], error)
-	Remove(context.Context, *connect.Request[v1.RemoveWorkspaceRequest]) (*connect.Response[v1.RemoveWorkspaceResponse], error)
+// CreateWorkspaceParams is what Workspace.Create takes.
+type CreateWorkspaceParams struct {
+	Name string
+	// Projects (id, name when unique, or an absolute path inside one). At least one unless
+	// RootPath is set.
+	Members []string
+	// An absolute folder under home; empty for a synthetic workspace.
+	RootPath string
+	// A member (id or name) or "workspace". Empty: "workspace" for a rooted workspace,
+	// else the first member given.
+	DefaultPrimary string
 }
 
-var (
-	_ WorkspaceBackend = codefoundryv1connect.WorkspaceServiceHandler(nil)
-	_ WorkspaceBackend = codefoundryv1connect.WorkspaceServiceClient(nil)
-)
+// WorkspaceBackend is what the workspace.* commands need of internal/api's Workspace.
+type WorkspaceBackend interface {
+	List(context.Context) ([]*v1.Workspace, error)
+	Create(context.Context, CreateWorkspaceParams) (*v1.Workspace, error)
+	AddProject(ctx context.Context, ref, projectRef string) (*v1.Workspace, error)
+	RemoveProject(ctx context.Context, ref, projectRef string) (*v1.Workspace, error)
+	Rename(ctx context.Context, ref, name string) (*v1.Workspace, error)
+	SetDefaultPrimary(ctx context.Context, ref, defaultPrimary string) (*v1.Workspace, error)
+	SetRoot(ctx context.Context, ref, rootPath string) (*v1.Workspace, error)
+	Remove(ctx context.Context, ref string) error
+}
 
 // RegisterWorkspace registers workspace.new, workspace.list, workspace.add-project,
 // workspace.remove-project, workspace.rename, workspace.set-primary, workspace.set-root
@@ -52,7 +56,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 		}
 		return "", InvalidArg("workspace", "name the workspace (an id or a name)")
 	}
-	return r.RegisterAll(
+	return r.RegisterAll(needs(b,
 		Command{
 			Name:  "workspace.new",
 			JSON:  workspaceJSON,
@@ -67,16 +71,15 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				{Name: "primary", Type: String, Description: "Where new threads start: a project, or workspace (its folder; a project named workspace wins) (default: workspace with root, else the first project)"},
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				req := &v1.CreateWorkspaceRequest{Name: a.String("name"), Members: splitList(a.String("projects")),
+				req := CreateWorkspaceParams{Name: a.String("name"), Members: splitList(a.String("projects")),
 					RootPath: a.Path("root"), DefaultPrimary: a.String("primary")}
 				if len(req.Members) == 0 && req.RootPath == "" {
 					return Result{}, InvalidArg("projects", "argument \"projects\": name at least one project (or a root)")
 				}
-				res, err := b.Create(ctx, connect.NewRequest(req))
+				w, err := b.Create(ctx, req)
 				if err != nil {
 					return Result{}, err
 				}
-				w := res.Msg.GetWorkspace()
 				return workspaceResult("created workspace "+describeWorkspace(publicrecord.Workspace(w), r.projectNamer(ctx)), w)
 			},
 		},
@@ -122,12 +125,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.AddProject(ctx, connect.NewRequest(&v1.AddWorkspaceProjectRequest{Workspace: w, Project: a.String("project")}))
+				res, err := b.AddProject(ctx, w, a.String("project"))
 				if err != nil {
 					return Result{}, err
 				}
 				name := r.projectNamer(ctx)
-				return workspaceResult("added "+name(a.String("project"))+" to workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), name), res.Msg.GetWorkspace())
+				return workspaceResult("added "+name(a.String("project"))+" to workspace "+describeWorkspace(publicrecord.Workspace(res), name), res)
 			},
 		},
 		Command{
@@ -152,12 +155,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.RemoveProject(ctx, connect.NewRequest(&v1.RemoveWorkspaceProjectRequest{Workspace: w, Project: a.String("project")}))
+				res, err := b.RemoveProject(ctx, w, a.String("project"))
 				if err != nil {
 					return Result{}, err
 				}
 				name := r.projectNamer(ctx)
-				return workspaceResult("removed "+name(a.String("project"))+" from workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), name), res.Msg.GetWorkspace())
+				return workspaceResult("removed "+name(a.String("project"))+" from workspace "+describeWorkspace(publicrecord.Workspace(res), name), res)
 			},
 		},
 		Command{
@@ -175,11 +178,11 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.Rename(ctx, connect.NewRequest(&v1.RenameWorkspaceRequest{Workspace: w, Name: a.String("name")}))
+				res, err := b.Rename(ctx, w, a.String("name"))
 				if err != nil {
 					return Result{}, err
 				}
-				return workspaceResult("renamed workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), r.projectNamer(ctx)), res.Msg.GetWorkspace())
+				return workspaceResult("renamed workspace "+describeWorkspace(publicrecord.Workspace(res), r.projectNamer(ctx)), res)
 			},
 		},
 		Command{
@@ -198,11 +201,11 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.SetDefaultPrimary(ctx, connect.NewRequest(&v1.SetWorkspaceDefaultPrimaryRequest{Workspace: w, DefaultPrimary: a.String("primary")}))
+				res, err := b.SetDefaultPrimary(ctx, w, a.String("primary"))
 				if err != nil {
 					return Result{}, err
 				}
-				return workspaceResult("workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), r.projectNamer(ctx)), res.Msg.GetWorkspace())
+				return workspaceResult("workspace "+describeWorkspace(publicrecord.Workspace(res), r.projectNamer(ctx)), res)
 			},
 		},
 		Command{
@@ -220,11 +223,11 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.SetRoot(ctx, connect.NewRequest(&v1.SetWorkspaceRootRequest{Workspace: w, RootPath: a.Path("root")}))
+				res, err := b.SetRoot(ctx, w, a.Path("root"))
 				if err != nil {
 					return Result{}, err
 				}
-				return workspaceResult("workspace "+describeWorkspace(publicrecord.Workspace(res.Msg.GetWorkspace()), r.projectNamer(ctx)), res.Msg.GetWorkspace())
+				return workspaceResult("workspace "+describeWorkspace(publicrecord.Workspace(res), r.projectNamer(ctx)), res)
 			},
 		},
 		Command{
@@ -246,13 +249,13 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				w := a.String("workspace")
-				if _, err := b.Remove(ctx, connect.NewRequest(&v1.RemoveWorkspaceRequest{Workspace: w})); err != nil {
+				if err := b.Remove(ctx, w); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "removed workspace " + w}, nil
 			},
 		},
-	)
+	)...)
 }
 
 // describeWorkspace is "shop (w-…): 2 projects (api, web), starts in api, folder /…",

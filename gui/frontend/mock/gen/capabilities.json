@@ -36,8 +36,8 @@
     },
     {
       "name": "settings",
-      "description": "settings; values with code-foundry settings get --json (unavailable: settings schema: unimplemented: codefoundry.v1.SettingsService.GetSchema is not implemented)",
-      "error": "settings schema: unimplemented: codefoundry.v1.SettingsService.GetSchema is not implemented"
+      "description": "settings; values with code-foundry settings get --json (unavailable: no settings)",
+      "error": "no settings"
     },
     {
       "name": "memory",

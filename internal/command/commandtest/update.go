@@ -23,7 +23,7 @@ type Update struct {
 
 var _ command.UpdateBackend = (*Update)(nil)
 
-func (u *Update) status(m proto.Message) (*v1.UpdateStatus, error) {
+func (u *Update) status(m any) (*v1.UpdateStatus, error) {
 	u.record(m)
 	if u.Err != nil {
 		return nil, u.Err
@@ -62,9 +62,12 @@ func (u *Update) Download(_ context.Context, r *connect.Request[v1.DownloadUpdat
 	return connect.NewResponse(&v1.DownloadUpdateResponse{Status: u.Status}), nil
 }
 
+// InstallUpdate is a call of Update.Install.
+type InstallUpdate struct{}
+
 // Install returns InstallErr, or sets Status to INSTALLED and returns it.
-func (u *Update) Install(_ context.Context, r *connect.Request[v1.InstallUpdateRequest]) (*connect.Response[v1.InstallUpdateResponse], error) {
-	st, err := u.status(r.Msg)
+func (u *Update) Install(_ context.Context) (*v1.UpdateStatus, error) {
+	st, err := u.status(InstallUpdate{})
 	if err != nil {
 		return nil, err
 	}
@@ -72,7 +75,7 @@ func (u *Update) Install(_ context.Context, r *connect.Request[v1.InstallUpdateR
 		return nil, u.InstallErr
 	}
 	u.Status = withState(st, v1.UpdateState_UPDATE_STATE_INSTALLED)
-	return connect.NewResponse(&v1.InstallUpdateResponse{Status: u.Status}), nil
+	return u.Status, nil
 }
 
 func withState(st *v1.UpdateStatus, s v1.UpdateState) *v1.UpdateStatus {
@@ -81,20 +84,26 @@ func withState(st *v1.UpdateStatus, s v1.UpdateState) *v1.UpdateStatus {
 	return st
 }
 
+// RelaunchApp is a call of Update.Relaunch.
+type RelaunchApp struct{}
+
 // Relaunch reports Delivered.
-func (u *Update) Relaunch(_ context.Context, r *connect.Request[v1.RelaunchAppRequest]) (*connect.Response[v1.RelaunchAppResponse], error) {
-	u.record(r.Msg)
+func (u *Update) Relaunch(_ context.Context) (int, error) {
+	u.record(RelaunchApp{})
 	if u.Err != nil {
-		return nil, u.Err
+		return 0, u.Err
 	}
-	return connect.NewResponse(&v1.RelaunchAppResponse{Delivered: u.Delivered}), nil
+	return int(u.Delivered), nil
 }
 
+// RequestRestart is a call of Update.RequestRestart.
+type RequestRestart struct{}
+
 // RequestRestart reports Delivered.
-func (u *Update) RequestRestart(_ context.Context, r *connect.Request[v1.RequestRestartRequest]) (*connect.Response[v1.RequestRestartResponse], error) {
-	u.record(r.Msg)
+func (u *Update) RequestRestart(_ context.Context) (int, error) {
+	u.record(RequestRestart{})
 	if u.Err != nil {
-		return nil, u.Err
+		return 0, u.Err
 	}
-	return connect.NewResponse(&v1.RequestRestartResponse{Delivered: u.Delivered}), nil
+	return int(u.Delivered), nil
 }

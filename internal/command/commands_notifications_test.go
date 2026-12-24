@@ -15,15 +15,24 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 )
 
+// noSettings is a settings store that is not there.
+type noSettings struct {
+	codefoundryv1connect.UnimplementedSettingsServiceHandler
+}
+
+func (noSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, nil)
+}
+
 // valuesSettings is a SettingsBackend whose Get returns fixed values (an older daemon's,
 // or a hand-edited file's).
 type valuesSettings struct {
-	codefoundryv1connect.UnimplementedSettingsServiceHandler
+	noSettings
 	values map[string]string
 }
 
-func (s valuesSettings) Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error) {
-	return connect.NewResponse(&v1.GetSettingsResponse{Settings: &v1.SettingsSnapshot{Values: s.values}}), nil
+func (s valuesSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
+	return &v1.SettingsSnapshot{Values: s.values}, nil
 }
 
 func TestNotificationsTest(t *testing.T) {
@@ -46,7 +55,7 @@ func TestNotificationsTest(t *testing.T) {
 		{name: "not a number", args: map[string]string{"volume": "loud"}, wantErr: command.ErrInvalidArgs},
 		{name: "a daemon without the setting gets the default", backend: valuesSettings{values: map[string]string{}}, want: 50},
 		{name: "an out-of-range value is clamped", backend: valuesSettings{values: map[string]string{"notifications.sound_volume": "250"}}, want: 100},
-		{name: "settings unavailable", backend: codefoundryv1connect.UnimplementedSettingsServiceHandler{}, wantCode: connect.CodeUnimplemented},
+		{name: "settings unavailable", backend: noSettings{}, wantCode: connect.CodeUnimplemented},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

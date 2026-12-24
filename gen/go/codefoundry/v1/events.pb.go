@@ -119,7 +119,7 @@ const (
 	EventSource_EVENT_SOURCE_LAYOUT EventSource = 19
 	// The bell's notifications: a NotificationEvent with every active one (after layout),
 	// then the whole of them again per change, with the ids that arrived or were updated
-	// (NotificationService, notification.proto).
+	// (notification.proto).
 	EventSource_EVENT_SOURCE_NOTIFICATION EventSource = 20
 	// Pages' owners and the user's answers for them (PageService, page.proto): a PageEvent
 	// with `all` (after notification), then one per change. It names the pages to read again,

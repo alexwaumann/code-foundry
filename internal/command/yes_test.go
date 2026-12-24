@@ -140,10 +140,10 @@ func TestConsentIsNeverGivenForTheUser(t *testing.T) {
 					t.Fatalf("err = %v, want the question", err)
 				}
 				for _, m := range b.Requests()[before:] { // a dry run is how the question gets its words
-					if dev, ok := m.(*v1.DevPluginRequest); ok && !dev.GetDryRun() {
+					if dev, ok := m.(command.DevPluginParams); ok && !dev.DryRun {
 						t.Errorf("it ran: %v", m)
 					}
-					if _, ok := m.(*v1.EnablePluginRequest); ok {
+					if _, ok := m.(commandtest.EnablePlugin); ok {
 						t.Errorf("it ran: %v", m)
 					}
 				}

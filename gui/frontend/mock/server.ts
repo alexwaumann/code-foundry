@@ -279,7 +279,7 @@
  *        its theme card and, applied, the toast)
  *   POST /__mock/themes/recolour?thread=s-1&theme=ocean-dusk&accent=%23e0a060   (that thread's
  *        refinement of the theme: the replaced version kept, a card whose Undo restores it)
- *   NotificationService, the notification event source and notification.* (mock/notifications.ts): empty
+ *   The notification event source and notification.* (mock/notifications.ts): empty
  *        after a reset (the bell quiet); posts arrive (toasts), a changed post of a shown key updates it.
  *   POST /__mock/notifications/post?title=…[&body=…&level=info|warning|error&ts=1&thread=s-4&source=hello|command|…
  *        &key=…&action=Label|command|send|start|open[|arg][|resolves 0|1]…]   (a post, up to three actions)
@@ -333,12 +333,10 @@ import { TerminalService, TerminalState, type AttachEventSchema } from "../src/g
 import { ThreadService } from "../src/gen/codefoundry/v1/thread_pb";
 import { ActionRunMode, ActionRunState, ActionService } from "../src/gen/codefoundry/v1/action_pb";
 import { GitOpsService } from "../src/gen/codefoundry/v1/gitops_pb";
-import { WorkspaceService } from "../src/gen/codefoundry/v1/workspace_pb";
 import { UiIntentSchema, UiService } from "../src/gen/codefoundry/v1/ui_pb";
 import { PluginService, SurfaceRefSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { SkillService } from "../src/gen/codefoundry/v1/skill_pb";
 import { MemoryService } from "../src/gen/codefoundry/v1/memory_pb";
-import { NotificationService } from "../src/gen/codefoundry/v1/notification_pb";
 import { UpdateService, UpdateState } from "../src/gen/codefoundry/v1/update_pb";
 import { DataService } from "../src/gen/codefoundry/v1/data_pb";
 import { EmberService } from "../src/gen/codefoundry/v1/ember_pb";
@@ -679,7 +677,6 @@ function routes(base: ConnectRouter): void {
 
   router.service(SettingsService, areaService(SettingsService, world, {
     getSchema: () => ({ groups: settingsGroups, fields: world.settings.fields(), pages: world.settings.pages() }),
-    get: () => ({ settings: world.settings.snapshot() }),
     update: (req) => {
       try {
         return { settings: world.settings.update(req.values) };
@@ -802,9 +799,7 @@ function routes(base: ConnectRouter): void {
     },
   }));
 
-  // WorkspaceService and GitOpsService (but the app icons) are mock/areas/projects.ts.
-  router.service(WorkspaceService, areaService(WorkspaceService, world, {}));
-
+  // GitOpsService (but the app icons) is mock/areas/projects.ts.
   router.service(GitOpsService, areaService(GitOpsService, world, {
     // No real app artwork in the mock: every icon is absent, so views show their fallbacks.
     listAppIcons: () => ({ icons: [] }),
@@ -814,8 +809,6 @@ function routes(base: ConnectRouter): void {
     get: () => ({ status: world.update.msg() }),
     check: () => guard(() => (world.update.check(), { status: world.update.msg() })),
     download: () => guard(() => (world.update.download(), { status: world.update.msg() })),
-    install: () => guard(() => (world.update.install(), { status: world.update.msg() })),
-    relaunch: () => ({ delivered: world.update.relaunch() }),
     watch: (_req, ctx) => tracked("UpdateService/Watch", updateEvents(world.events.subscribe(ctx.signal, [{ source: EventSource.UPDATE, event: { event: { case: "update", value: world.update.event() } } }]))),
   }));
 
@@ -836,11 +829,6 @@ function routes(base: ConnectRouter): void {
     get: () => ({ memory: world.memory.snapshot() }),
   }));
 
-  // The bell's notifications (mock/notifications.ts): reads only; the rest are notification.* commands.
-  router.service(NotificationService, areaService(NotificationService, world, {
-    list: () => ({ snapshot: world.notifications.snapshot() }),
-  }));
-
   // DataService is mock/areas/data.ts's.
   router.service(DataService, areaService(DataService, world, {}));
 
@@ -852,9 +840,6 @@ function routes(base: ConnectRouter): void {
   // Dictation (mock/dictation.ts): the snapshot, scripted sessions, and the model's download.
   router.service(DictationService, areaService(DictationService, world, {
     watch: (_req, ctx) => tracked("DictationService/Watch", world.dictation.watch(ctx.signal)),
-    download: () => guard(() => ({ snapshot: world.dictation.startDownload() })),
-    cancelDownload: () => ({ snapshot: world.dictation.cancelDownload() }),
-    removeModel: () => ({ snapshot: world.dictation.removeModel() }),
     start: async (req, ctx) => {
       try {
         return { sessionId: await world.dictation.start(req.clientId, ctx.signal) };
@@ -877,9 +862,6 @@ function routes(base: ConnectRouter): void {
     accessibility: (req) => (world.dictation.reportAccessibility(req.accessibility ?? {}), {}),
     inputs: (req) => (world.dictation.reportInputs(req.inputs ?? {}), {}),
     watchVocabulary: (_req, ctx) => tracked("DictationService/WatchVocabulary", world.vocabulary.watch(ctx.signal)),
-    addTerm: (req) => (world.vocabulary.add(req.term ?? { spelling: "", misheard: [], learned: false }), {}),
-    editTerm: (req) => (world.vocabulary.edit(req.spelling, req.term ?? { spelling: "", misheard: [], learned: false }, req.keepMisheard), {}),
-    removeTerm: (req) => (world.vocabulary.remove(req.spelling), {}),
     learnCorrections: (req) => ({ learned: world.vocabulary.learn(req.corrections) }),
     composerTarget: (req) => (world.dictation.setComposerTarget(req.available, req.field), {}),
   }));
@@ -890,15 +872,7 @@ function routes(base: ConnectRouter): void {
     watch: (req, ctx) => tracked("SearchService/Watch", guardStream(() => world.searches.watch(req.id, ctx.signal))),
     watchRecent: (_req, ctx) => tracked("SearchService/WatchRecent", world.searches.watchRecent(ctx.signal)),
     stop: (req) => guard(() => ({ entry: world.searches.stop(req.id) })),
-    listRecent: () => ({ entries: world.searches.list() }),
     get: (req) => guard(() => ({ entry: world.searches.getMsg(req.id) })),
-    openHit: (req) => guard(() => ({ entry: world.searches.openHit(req.id, req.n) })),
-    markSeen: (req) => guard(() => ({ entry: world.searches.markSeen(req.id) })),
-    recordFind: (req) => guard(() => ({ entry: world.searches.recordFind(req.query, req.hits) })),
-    forget: (req) => (world.searches.forget(req.id), {}),
-    clear: () => ({ removed: world.searches.clear() }),
-    promote: (req) => guard(() => ({ threadId: world.searches.promote(req.id) })),
-    report: (req) => guard(() => world.searches.report(req.searchId, req.threadId, req.item, req.quote, req.why)),
   }));
 
   // The window shell's layout (mock/layout.ts, a port of internal/layout).
@@ -1024,7 +998,7 @@ function updateControl(res: ServerResponse, action: string, q: URLSearchParams):
       else u.failNext = q.get("reason") ?? "installer: exit status 1: error: checksum mismatch";
       break;
     case "installfail":
-      // The installer's error for the next install (app.restart, UpdateService.Install).
+      // The installer's error for the next install (app.restart).
       u.failInstall = q.get("reason") ?? "installer: exit status 1: error: rename: permission denied";
       break;
     case "checkfail":

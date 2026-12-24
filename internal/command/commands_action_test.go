@@ -97,7 +97,7 @@ func TestActionRunOwnerAndMode(t *testing.T) {
 				t.Fatal(err)
 			}
 			reqs := act.Requests()
-			if len(reqs) != 1 || !proto.Equal(reqs[0], tt.want) {
+			if len(reqs) != 1 || !commandtest.Equal(reqs[0], tt.want) {
 				t.Fatalf("requests = %v, want %v", reqs, tt.want)
 			}
 			if res.ExitCode != 0 || !strings.HasPrefix(res.Message, "started ") {
@@ -272,7 +272,7 @@ func TestActionAddEditRemove(t *testing.T) {
 		cmd     string
 		ctx     command.Context
 		args    map[string]string
-		want    proto.Message // the last request
+		want    any // the last request
 		wantErr error
 		wantMsg string
 	}{
@@ -310,7 +310,7 @@ func TestActionAddEditRemove(t *testing.T) {
 				t.Fatal(err)
 			}
 			reqs := act.Requests()
-			if len(reqs) == 0 || !proto.Equal(reqs[len(reqs)-1], tt.want) {
+			if len(reqs) == 0 || !commandtest.Equal(reqs[len(reqs)-1], tt.want) {
 				t.Errorf("requests = %v, want last %v", reqs, tt.want)
 			}
 		})

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -210,14 +209,14 @@ func TestThreadArchiveIDs(t *testing.T) {
 		wantAsk   string
 		wantMsg   string
 		wantExit  int
-		wantReqs  []proto.Message // the Archive requests
+		wantReqs  []any // the Archive requests
 	}{
 		{name: "idle threads archive without asking", threads: quiet, args: map[string]string{"ids": "11112222,99990000"},
 			wantMsg:  "archived 2 threads: s-aaaa11112222, s-eeee99990000",
-			wantReqs: []proto.Message{&v1.ArchiveThreadRequest{Id: "s-aaaa11112222", Archived: true}, &v1.ArchiveThreadRequest{Id: "s-eeee99990000", Archived: true}}},
+			wantReqs: []any{&v1.ArchiveThreadRequest{Id: "s-aaaa11112222", Archived: true}, &v1.ArchiveThreadRequest{Id: "s-eeee99990000", Archived: true}}},
 		{name: "archived=false unarchives each without asking", threads: append([]*v1.Thread{busy}, quiet...),
 			args: map[string]string{"ids": "11112222,33334444", "archived": "false"}, wantMsg: "unarchived 2 threads: s-aaaa11112222, s-bbbb33334444",
-			wantReqs: []proto.Message{&v1.ArchiveThreadRequest{Id: "s-aaaa11112222"}, &v1.ArchiveThreadRequest{Id: "s-bbbb33334444"}}},
+			wantReqs: []any{&v1.ArchiveThreadRequest{Id: "s-aaaa11112222"}, &v1.ArchiveThreadRequest{Id: "s-bbbb33334444"}}},
 		{name: "one busy among several asks, naming it", threads: append([]*v1.Thread{busy}, quiet...), args: map[string]string{"ids": "11112222,33334444,99990000"},
 			wantAsk: "Archive 3 threads? 1 of them is busy: two (Claude is still working). Archiving ends its turn or stops its background work."},
 		{name: "two busy", threads: append([]*v1.Thread{busy, shells}, quiet...), args: map[string]string{"ids": "11112222,33334444,55556666"},
@@ -228,7 +227,7 @@ func TestThreadArchiveIDs(t *testing.T) {
 		{name: "confirmed, a failure does not stop the rest", threads: append([]*v1.Thread{busy}, quiet...), confirmed: true,
 			args: map[string]string{"ids": "11112222,33334444,99990000"}, fail: map[string]error{"s-aaaa11112222": errors.New("boom")},
 			wantMsg: "archived 2 threads: s-bbbb33334444, s-eeee99990000\nfailed on 1 thread:\n  s-aaaa11112222: boom", wantExit: 1,
-			wantReqs: []proto.Message{&v1.ArchiveThreadRequest{Id: "s-aaaa11112222", Archived: true},
+			wantReqs: []any{&v1.ArchiveThreadRequest{Id: "s-aaaa11112222", Archived: true},
 				&v1.ArchiveThreadRequest{Id: "s-bbbb33334444", Archived: true}, &v1.ArchiveThreadRequest{Id: "s-eeee99990000", Archived: true}}},
 	}
 	for _, tt := range tests {
@@ -236,7 +235,7 @@ func TestThreadArchiveIDs(t *testing.T) {
 			reg, fake := newBulkRegistry(t, tt.threads...)
 			fake.FailIDs = tt.fail
 			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.archive", tt.args, command.Confirmed(tt.confirmed))
-			var archives []proto.Message
+			var archives []any
 			for _, r := range fake.Requests() {
 				if r, ok := r.(*v1.ArchiveThreadRequest); ok {
 					archives = append(archives, r)
@@ -262,7 +261,7 @@ func TestThreadArchiveIDs(t *testing.T) {
 				t.Fatalf("archive requests = %v, want %v", archives, tt.wantReqs)
 			}
 			for i := range archives {
-				if !proto.Equal(archives[i], tt.wantReqs[i]) {
+				if !commandtest.Equal(archives[i], tt.wantReqs[i]) {
 					t.Errorf("request %d = %v, want %v", i, archives[i], tt.wantReqs[i])
 				}
 			}

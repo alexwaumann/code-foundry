@@ -15,8 +15,7 @@ import (
 const closePoll = 250 * time.Millisecond
 
 // ErrNotShell is returned by CloseShell for a terminal that is neither a shell
-// terminal.new started nor an action run (one TerminalService.Create made without
-// labels).
+// terminal.new started nor an action run (one without labels).
 var ErrNotShell = errors.New("not a shell terminal")
 
 // CloseShell is KillAndRemove for a terminal a tab shows (termlabel.IsPanel: a shell

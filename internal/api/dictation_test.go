@@ -30,7 +30,7 @@ import (
 // asThread is the header that makes a test's call a thread's.
 const asThread = "X-Test-Thread"
 
-func newDictationServer(t *testing.T) (*dictationtest.Launcher, codefoundryv1connect.DictationServiceClient) {
+func newDictationServer(t *testing.T) (*dictationtest.Launcher, *Dictation, codefoundryv1connect.DictationServiceClient) {
 	t.Helper()
 	dir := t.TempDir()
 	model := dictation.Model{Name: "m.bin", Size: 4, SHA256: "unused"}
@@ -59,7 +59,7 @@ func newDictationServer(t *testing.T) (*dictationtest.Launcher, codefoundryv1con
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return l, codefoundryv1connect.NewDictationServiceClient(srv.Client(), srv.URL)
+	return l, h, codefoundryv1connect.NewDictationServiceClient(srv.Client(), srv.URL)
 }
 
 // recvUntil reads the Watch stream until ok, failing after a while.
@@ -88,7 +88,7 @@ func recvUntil(t *testing.T, s *connect.ServerStreamForClient[v1.DictationSnapsh
 }
 
 func TestDictationService(t *testing.T) {
-	l, c := newDictationServer(t)
+	l, h, c := newDictationServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
@@ -232,20 +232,20 @@ func TestDictationService(t *testing.T) {
 	}
 	recvUntil(t, watch, func(m *v1.DictationSnapshot) bool { return m.GetComposerTarget() })
 
-	if _, err := c.Download(ctx, connect.NewRequest(&v1.DownloadDictationModelRequest{})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := h.Download(ctx); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("Download with the model there: %v", err)
 	}
-	removed, err := c.RemoveModel(ctx, connect.NewRequest(&v1.RemoveDictationModelRequest{}))
+	removed, err := h.RemoveModel(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := removed.Msg.GetSnapshot(); s.GetState() != v1.DictationState_DICTATION_STATE_NO_MODEL || s.GetModel().GetDownloaded() {
+	if s := removed; s.GetState() != v1.DictationState_DICTATION_STATE_NO_MODEL || s.GetModel().GetDownloaded() {
 		t.Errorf("after remove %v", s)
 	}
 	if _, err := c.Start(ctx, connect.NewRequest(&v1.StartDictationRequest{ClientId: "composer-1"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("Start without the model: %v", err)
 	}
-	if _, err := c.CancelDownload(ctx, connect.NewRequest(&v1.CancelDictationDownloadRequest{})); err != nil {
+	if _, err := h.CancelDownload(ctx); err != nil {
 		t.Errorf("CancelDownload with none running: %v", err)
 	}
 }
@@ -253,7 +253,7 @@ func TestDictationService(t *testing.T) {
 // A host that dies mid-session never closes its audio stream. The session must end with it:
 // left open, the next launch would capture for a hold nobody is making.
 func TestDictationAudioLostEndsTheSession(t *testing.T) {
-	l, c := newDictationServer(t)
+	l, _, c := newDictationServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	watch, err := c.Watch(ctx, connect.NewRequest(&v1.WatchDictationRequest{}))
@@ -292,7 +292,7 @@ func TestDictationAudioLostEndsTheSession(t *testing.T) {
 }
 
 func TestDictationVocabulary(t *testing.T) {
-	_, c := newDictationServer(t)
+	_, h, c := newDictationServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	agent := connect.NewRequest(&v1.WatchDictationVocabularyRequest{})
@@ -313,10 +313,7 @@ func TestDictationVocabulary(t *testing.T) {
 			t.Fatalf("got %v, want %v", got.GetTerms(), want)
 		}
 	}
-	add := func(term *v1.DictationTerm) error {
-		_, err := c.AddTerm(ctx, connect.NewRequest(&v1.AddDictationTermRequest{Term: term}))
-		return err
-	}
+	add := func(term *v1.DictationTerm) error { return h.AddTerm(ctx, term) }
 	wails := &v1.DictationTerm{Spelling: "Wails", Misheard: []string{"whales"}}
 	tmux := &v1.DictationTerm{Spelling: "tmux"}
 	next()
@@ -340,16 +337,11 @@ func TestDictationVocabulary(t *testing.T) {
 			t.Errorf("add %v: %v, want %v", tt.term, err, tt.want)
 		}
 	}
-	if _, err := c.EditTerm(ctx, connect.NewRequest(&v1.EditDictationTermRequest{
-		Spelling: "wails", Term: &v1.DictationTerm{Spelling: "Wails 3"}, KeepMisheard: true,
-	})); err != nil {
+	if err := h.EditTerm(ctx, "wails", &v1.DictationTerm{Spelling: "Wails 3"}, true); err != nil {
 		t.Fatal(err)
 	}
 	next(tmux, &v1.DictationTerm{Spelling: "Wails 3", Misheard: []string{"whales"}})
-	remove := func() error {
-		_, err := c.RemoveTerm(ctx, connect.NewRequest(&v1.RemoveDictationTermRequest{Spelling: "TMUX"}))
-		return err
-	}
+	remove := func() error { return h.RemoveTerm(ctx, "TMUX") }
 	if err := remove(); err != nil {
 		t.Fatal(err)
 	}
@@ -360,7 +352,7 @@ func TestDictationVocabulary(t *testing.T) {
 }
 
 func TestDictationLearnCorrections(t *testing.T) {
-	_, c := newDictationServer(t)
+	_, _, c := newDictationServer(t)
 	learn := func(as string, texts ...string) ([]*v1.LearnedDictationTerm, error) {
 		req := connect.NewRequest(&v1.LearnDictationCorrectionsRequest{})
 		for i := 0; i < len(texts); i += 2 {

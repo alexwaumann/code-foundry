@@ -94,12 +94,6 @@ export function toAttachEventView(ev: AttachEvent): AttachEventView | null {
   }
 }
 
-export async function listTerminals(conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<TerminalView[]> {
-  const c = await conn.client(TerminalService);
-  const res = await c.list({}, { signal });
-  return res.terminals.map(toTerminalView);
-}
-
 export async function* attachTerminal(
   id: string,
   signal: AbortSignal,

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
+
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -239,11 +241,6 @@ func (h *Search) Stop(ctx context.Context, req *connect.Request[v1.StopSearchReq
 	return connect.NewResponse(&v1.StopSearchResponse{Entry: SearchEntryToProto(e)}), nil
 }
 
-// ListRecent is the history.
-func (h *Search) ListRecent(context.Context, *connect.Request[v1.ListRecentSearchesRequest]) (*connect.Response[v1.ListRecentSearchesResponse], error) {
-	return connect.NewResponse(&v1.ListRecentSearchesResponse{Entries: searchEntriesToProto(h.store.List())}), nil
-}
-
 // Get is one entry.
 func (h *Search) Get(_ context.Context, req *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error) {
 	e, err := h.store.Get(req.Msg.GetId())
@@ -254,66 +251,65 @@ func (h *Search) Get(_ context.Context, req *connect.Request[v1.GetSearchRequest
 }
 
 // OpenHit marks a hit opened.
-func (h *Search) OpenHit(ctx context.Context, req *connect.Request[v1.OpenSearchHitRequest]) (*connect.Response[v1.OpenSearchHitResponse], error) {
-	e, err := h.store.OpenHit(ctx, req.Msg.GetId(), int(req.Msg.GetN()))
+func (h *Search) OpenHit(ctx context.Context, id string, n int) (*v1.SearchEntry, error) {
+	e, err := h.store.OpenHit(ctx, id, n)
 	if err != nil {
 		return nil, searchError(err)
 	}
-	return connect.NewResponse(&v1.OpenSearchHitResponse{Entry: SearchEntryToProto(e)}), nil
+	return SearchEntryToProto(e), nil
 }
 
 // MarkSeen clears the unseen flag.
-func (h *Search) MarkSeen(ctx context.Context, req *connect.Request[v1.MarkSearchSeenRequest]) (*connect.Response[v1.MarkSearchSeenResponse], error) {
-	e, err := h.store.MarkSeen(ctx, req.Msg.GetId())
+func (h *Search) MarkSeen(ctx context.Context, id string) (*v1.SearchEntry, error) {
+	e, err := h.store.MarkSeen(ctx, id)
 	if err != nil {
 		return nil, searchError(err)
 	}
-	return connect.NewResponse(&v1.MarkSearchSeenResponse{Entry: SearchEntryToProto(e)}), nil
+	return SearchEntryToProto(e), nil
 }
 
 // RecordFind records a Find entry.
-func (h *Search) RecordFind(ctx context.Context, req *connect.Request[v1.RecordFindSearchRequest]) (*connect.Response[v1.RecordFindSearchResponse], error) {
-	e, err := h.store.RecordFind(ctx, req.Msg.GetQuery(), int(req.Msg.GetHits()))
+func (h *Search) RecordFind(ctx context.Context, query string, hits int) (*v1.SearchEntry, error) {
+	e, err := h.store.RecordFind(ctx, query, hits)
 	if err != nil {
 		return nil, searchError(err)
 	}
-	return connect.NewResponse(&v1.RecordFindSearchResponse{Entry: SearchEntryToProto(e)}), nil
+	return SearchEntryToProto(e), nil
 }
 
 // Forget removes one entry.
-func (h *Search) Forget(ctx context.Context, req *connect.Request[v1.ForgetSearchRequest]) (*connect.Response[v1.ForgetSearchResponse], error) {
-	if err := h.store.Forget(ctx, req.Msg.GetId()); err != nil {
-		return nil, searchError(err)
+func (h *Search) Forget(ctx context.Context, id string) error {
+	if err := h.store.Forget(ctx, id); err != nil {
+		return searchError(err)
 	}
-	return connect.NewResponse(&v1.ForgetSearchResponse{}), nil
+	return nil
 }
 
 // Clear forgets every entry.
-func (h *Search) Clear(ctx context.Context, _ *connect.Request[v1.ClearSearchesRequest]) (*connect.Response[v1.ClearSearchesResponse], error) {
+func (h *Search) Clear(ctx context.Context) (int, error) {
 	n, err := h.store.Clear(ctx)
 	if err != nil {
-		return nil, searchError(err)
+		return 0, searchError(err)
 	}
-	return connect.NewResponse(&v1.ClearSearchesResponse{Removed: int32(n)}), nil
+	return n, nil
 }
 
 // Promote makes a thread that continues the search's conversation.
-func (h *Search) Promote(ctx context.Context, req *connect.Request[v1.PromoteSearchRequest]) (*connect.Response[v1.PromoteSearchResponse], error) {
-	id, err := h.store.Promote(ctx, req.Msg.GetId())
+func (h *Search) Promote(ctx context.Context, id string) (string, error) {
+	threadID, err := h.store.Promote(ctx, id)
 	if err != nil {
-		return nil, searchError(err)
+		return "", searchError(err)
 	}
-	return connect.NewResponse(&v1.PromoteSearchResponse{ThreadId: id}), nil
+	return threadID, nil
 }
 
 // Report records a hit the run found.
-func (h *Search) Report(ctx context.Context, req *connect.Request[v1.ReportSearchHitRequest]) (*connect.Response[v1.ReportSearchHitResponse], error) {
-	m := req.Msg
-	hit, left, err := h.store.Report(ctx, m.GetSearchId(), m.GetThreadId(), m.GetItem(), m.GetQuote(), m.GetWhy())
+func (h *Search) Report(ctx context.Context, p command.ReportSearchHitParams) (*command.ReportSearchHitResult, error) {
+	hit, left, err := h.store.Report(ctx, p.SearchID, p.ThreadID, p.Item, p.Quote, p.Why)
 	if err != nil {
 		return nil, searchError(err)
 	}
-	return connect.NewResponse(&v1.ReportSearchHitResponse{Hit: searchHitToProto(hit), Left: int32(left), QuoteTrimmed: hit.QuoteTrimmed}), nil
+	return &command.ReportSearchHitResult{Hit: searchHitToProto(hit), Left: left, QuoteTrimmed: hit.QuoteTrimmed}, nil
 }
 
 func searchError(err error) error {

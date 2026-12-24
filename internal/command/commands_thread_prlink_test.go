@@ -3,6 +3,7 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -21,7 +22,7 @@ func TestThreadPRLink(t *testing.T) {
 		ctx      command.Context
 		args     map[string]string
 		current  *v1.Thread
-		wantReq  proto.Message
+		wantReq  any
 		wantMsg  string
 		wantErr  error
 		wantCode connect.Code
@@ -58,7 +59,7 @@ func TestThreadPRLink(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if reqs := b.Requests(); len(reqs) == 0 || !proto.Equal(reqs[len(reqs)-1], tt.wantReq) {
+			if reqs := b.Requests(); len(reqs) == 0 || !commandtest.Equal(reqs[len(reqs)-1], tt.wantReq) {
 				t.Errorf("requests = %v, want %v last", reqs, tt.wantReq)
 			}
 		})

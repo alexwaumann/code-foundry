@@ -10,26 +10,19 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// UpdateBackend is the slice of UpdateService the app.* commands need, in generated
-// Connect signatures (see TerminalBackend for why).
+// UpdateBackend is what the app.* commands need of internal/api's Update.
 type UpdateBackend interface {
 	Get(context.Context, *connect.Request[v1.GetUpdateStatusRequest]) (*connect.Response[v1.GetUpdateStatusResponse], error)
 	Check(context.Context, *connect.Request[v1.CheckForUpdateRequest]) (*connect.Response[v1.CheckForUpdateResponse], error)
 	Download(context.Context, *connect.Request[v1.DownloadUpdateRequest]) (*connect.Response[v1.DownloadUpdateResponse], error)
-	Install(context.Context, *connect.Request[v1.InstallUpdateRequest]) (*connect.Response[v1.InstallUpdateResponse], error)
-	Relaunch(context.Context, *connect.Request[v1.RelaunchAppRequest]) (*connect.Response[v1.RelaunchAppResponse], error)
-	RequestRestart(context.Context, *connect.Request[v1.RequestRestartRequest]) (*connect.Response[v1.RequestRestartResponse], error)
+	Install(context.Context) (*v1.UpdateStatus, error)
+	Relaunch(context.Context) (int, error)
+	RequestRestart(context.Context) (int, error)
 }
-
-var (
-	_ UpdateBackend = codefoundryv1connect.UpdateServiceHandler(nil)
-	_ UpdateBackend = codefoundryv1connect.UpdateServiceClient(nil)
-)
 
 // UpdateDeps are the dependencies of the app.* commands and daemon.restart.
 type UpdateDeps struct {
@@ -79,6 +72,9 @@ func updateStatusJSON(ctx context.Context, r *Registry) (pageapi.UpdateStatus, e
 
 // updateStatus reads the updater's status; nil when the service is unavailable.
 func updateStatus(ctx context.Context, u UpdateBackend) *v1.UpdateStatus {
+	if u == nil { // a registry without a daemon
+		return nil
+	}
 	res, err := u.Get(ctx, connect.NewRequest(&v1.GetUpdateStatusRequest{}))
 	if err != nil {
 		return nil
@@ -270,7 +266,7 @@ func plural(n int, word string) string {
 // RegisterUpdate registers app.version, app.update.check, app.update, app.relaunch,
 // app.restart and daemon.restart.
 func RegisterUpdate(r *Registry, d UpdateDeps) error {
-	return r.RegisterAll(
+	return r.RegisterAll(needs(d.Update,
 		Command{
 			Name:         "app.version",
 			NoPalette:    true,
@@ -349,11 +345,11 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 			Category:    "App",
 			JSON:        NoJSON,
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := d.Update.Relaunch(ctx, connect.NewRequest(&v1.RelaunchAppRequest{}))
+				res, err := d.Update.Relaunch(ctx)
 				if err != nil {
 					return Result{}, err
 				}
-				if res.Msg.GetDelivered() == 0 {
+				if res == 0 {
 					return Result{Message: "no app window is connected; open it with `code-foundry gui`"}, nil
 				}
 				return Result{Message: "relaunching the app"}, nil
@@ -396,18 +392,17 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 				// one exits run the same new version. A failed install restarts nothing.
 				installed := downloadedTarget(st)
 				if installed != "" {
-					if _, err := d.Update.Install(ctx, connect.NewRequest(&v1.InstallUpdateRequest{})); err != nil {
+					if _, err := d.Update.Install(ctx); err != nil {
 						return Result{}, fmt.Errorf("install %s: %w", installed, err)
 					}
 				}
 				n := restartCost(ctx, d.Thread)
 				// Announce before stopping, so GUIs hear it while the daemon is still up;
 				// each relaunches once its Watch stream ends.
-				res, err := d.Update.RequestRestart(ctx, connect.NewRequest(&v1.RequestRestartRequest{}))
+				notified, err := d.Update.RequestRestart(ctx)
 				if err != nil {
 					return Result{}, fmt.Errorf("notify the app: %w", err)
 				}
-				notified := int(res.Msg.GetDelivered())
 				d.Restart()
 				msg := "restarting Code Foundry" + cutOff(n) + "; the app relaunches once the daemon has stopped"
 				if notified == 0 {
@@ -446,5 +441,5 @@ func RegisterUpdate(r *Registry, d UpdateDeps) error {
 				}, nil
 			},
 		},
-	)
+	)...)
 }

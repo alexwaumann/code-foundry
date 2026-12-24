@@ -54,15 +54,6 @@ service PageService {
   // the request. With document_id, for the page SDK's fetch from a self-contained page, the id
   // must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
   rpc ProxyFetch(PageProxyFetchRequest) returns (PageProxyFetchResponse) {}
-  // CheckPage has the app render the page once, off screen, as a card of the thread it acts
-  // for would show it, and answers what that render saw (page.check): whether it loaded,
-  // its script, loader and resource errors, the bridge calls refused or failed, what the
-  // frame could not do, its height and how long it took to settle, and a PNG when asked.
-  // The render is the app host's (UiService.WatchShots): nothing that needs a click runs,
-  // no question is asked, and its cf.storage writes are not saved. FailedPrecondition when
-  // no app window is open (the message says so) or the page is not trusted; the path errors
-  // of GetPage; DeadlineExceeded when the app did not answer in time.
-  rpc CheckPage(CheckPageRequest) returns (CheckPageResponse) {}
   // The owner and document come from the verified mount. Only the secure
   // field sends a value. Removal belongs to the host's Trust panel.
   rpc ArtifactCredential(ArtifactCredentialRequest) returns (ArtifactCredentialResponse) {}
@@ -303,31 +294,6 @@ message PageEvent {
   // open copy of a page hears another's write. Not a change of access: paths stays empty for
   // it. An event names only one of the two.
   repeated string storage_paths = 4;
-}
-
-message CheckPageRequest {
-  // The page file: absolute or "~/".
-  string path = 1;
-  // The thread asking: the page acts for it when it owns the page, else for its first
-  // owner (as a File tab does); "" for the first owner.
-  string thread_id = 2;
-  // The card's width in CSS pixels; 0 for 720 (shot.MinWidth to shot.MaxWidth).
-  int32 width = 3;
-  // The most to wait for the page to settle, in ms; 0 for 5000; at most 10000.
-  int32 settle_ms = 4;
-  // Also a PNG of the card's frame as drawn.
-  bool png = 5;
-}
-
-message CheckPageResponse {
-  PageCheckReport report = 1;
-  // The PNG when asked and drawn (report.shot_error says why not).
-  bytes png = 2;
-  // The width it was rendered at, and the thread it acted for ("" for none).
-  int32 width = 3;
-  string thread_id = 4;
-  // The resolved path (PageAccess.path).
-  string path = 5;
 }
 
 // PageCheckReport is what one render of a page saw (the GUI's src/lib/pageCheck.ts).

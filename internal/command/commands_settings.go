@@ -11,24 +11,16 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// SettingsBackend is the slice of SettingsService the settings.* commands need, in
-// generated Connect signatures (see TerminalBackend for why). The API handler and a
-// SettingsServiceClient satisfy it.
+// SettingsBackend is what the settings.* commands need of internal/api's Settings.
 type SettingsBackend interface {
 	GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error)
-	Get(context.Context, *connect.Request[v1.GetSettingsRequest]) (*connect.Response[v1.GetSettingsResponse], error)
+	Get(context.Context) (*v1.SettingsSnapshot, error)
 	Update(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)
 }
-
-var (
-	_ SettingsBackend = codefoundryv1connect.SettingsServiceHandler(nil)
-	_ SettingsBackend = codefoundryv1connect.SettingsServiceClient(nil)
-)
 
 // RevealFunc shows a file in Finder.
 type RevealFunc func(ctx context.Context, path string) error
@@ -146,7 +138,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 		}
 		return ""
 	}
-	return r.RegisterAll(
+	return r.RegisterAll(needs(b,
 		Command{
 			Name:      "settings.get",
 			JSON:      reflect.TypeFor[pageapi.SettingValues](),
@@ -167,7 +159,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 						return Result{}, InvalidArg("keys", "unknown setting %q (run `code-foundry settings get` to list them)", k)
 					}
 				}
-				res, err := b.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{}))
+				res, err := b.Get(ctx)
 				if err != nil {
 					return Result{}, err
 				}
@@ -175,7 +167,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 				if len(keys) == 1 {
 					one = keys[0]
 				}
-				warns := settingsWarnings(res.Msg.GetSettings(), one)
+				warns := settingsWarnings(res, one)
 				vals, err := readOperation[pageapi.SettingValues](ctx, r, "settings.get", pageapi.SettingsArgs{Keys: keys})
 				if err != nil {
 					return Result{}, err
@@ -183,7 +175,7 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 				if one != "" && len(vals.Items) == 1 {
 					msg := ""
 					if !vals.Items[0].Hidden {
-						msg = settingvalue.Typed(f.GetType(), res.Msg.GetSettings().GetValues()[one])
+						msg = settingvalue.Typed(f.GetType(), res.GetValues()[one])
 					}
 					return Result{Message: msg, JSON: vals, Warnings: warns}, nil
 				}
@@ -279,16 +271,16 @@ func RegisterSettings(r *Registry, b SettingsBackend, reveal RevealFunc) error {
 			Description: "Show the settings file in Finder.",
 			Category:    "Settings",
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := b.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{}))
+				res, err := b.Get(ctx)
 				if err != nil {
 					return Result{}, err
 				}
-				p := res.Msg.GetSettings().GetPath()
+				p := res.GetPath()
 				if err := reveal(ctx, p); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "revealed " + p, JSON: OpenedFolder{Path: p}}, nil
 			},
 		},
-	)
+	)...)
 }

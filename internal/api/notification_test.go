@@ -17,9 +17,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/notification/notificationtest"
 )
 
-// newNotificationServer serves NotificationService and EventService (the notification
-// source only) over a store holding one shown notification.
-func newNotificationServer(t *testing.T) (*notificationtest.Store, codefoundryv1connect.NotificationServiceClient, codefoundryv1connect.EventServiceClient) {
+// newNotificationServer serves EventService (the notification source only) over a store holding one shown notification.
+func newNotificationServer(t *testing.T) (*notificationtest.Store, codefoundryv1connect.EventServiceClient) {
 	t.Helper()
 	s := notificationtest.New(t, notificationtest.Options{})
 	if _, err := s.Post(context.Background(), notification.Post{Source: "ci", Key: "build", Level: notification.LevelError, TimeSensitive: true,
@@ -33,20 +32,20 @@ func newNotificationServer(t *testing.T) (*notificationtest.Store, codefoundryv1
 	done := make(chan struct{})
 	t.Cleanup(func() { close(done) })
 	mux := http.NewServeMux()
-	for _, r := range []Route{NewNotification(s).Route(), NewEvents(EventsDeps{Bus: s.Bus, Notification: s, Done: done}).Route()} {
+	for _, r := range []Route{NewEvents(EventsDeps{Bus: s.Bus, Notification: s, Done: done}).Route()} {
 		mux.Handle(r.Path, r.Handler)
 	}
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return s, codefoundryv1connect.NewNotificationServiceClient(srv.Client(), srv.URL), codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)
+	return s, codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)
 }
 
 // The source sends the snapshot, then the whole snapshot per change with the ids that
 // arrived apart from those updated: an update in place is not an arrival.
 func TestNotificationEventSource(t *testing.T) {
-	s, _, ev := newNotificationServer(t)
+	s, ev := newNotificationServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stream, err := ev.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_NOTIFICATION}}))

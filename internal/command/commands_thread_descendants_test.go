@@ -172,8 +172,8 @@ func TestThreadArchiveDescendants(t *testing.T) {
 		return out
 	}
 	quiet := tree(func(ts []*v1.Thread) { ts[2].Status = v1.ThreadStatus_THREAD_STATUS_IDLE })
-	ids := func(list ...string) []proto.Message {
-		var out []proto.Message
+	ids := func(list ...string) []any {
+		var out []any
 		for _, id := range list {
 			out = append(out, &v1.ArchiveThreadRequest{Id: id, Archived: true})
 		}
@@ -187,7 +187,7 @@ func TestThreadArchiveDescendants(t *testing.T) {
 		wantAsk   string
 		wantMsg   string
 		wantErr   bool
-		wantReqs  []proto.Message
+		wantReqs  []any
 	}{
 		{name: "always asks, with the count and the ids", threads: quiet, args: map[string]string{"descendants-of": "s-0rch00000000"},
 			wantAsk: "Archive 4 threads under Orchestrator? They are closed and listed apart: " +
@@ -219,7 +219,7 @@ func TestThreadArchiveDescendants(t *testing.T) {
 			threads:  tree(func(ts []*v1.Thread) { ts[2], ts[3] = archived(ts[2]), archived(ts[3]) }),
 			args:     map[string]string{"descendants-of": "s-0rch00000000", "archived": "false"},
 			wantMsg:  "unarchived 2 threads: s-a10000000000, s-a20000000000",
-			wantReqs: []proto.Message{&v1.ArchiveThreadRequest{Id: "s-a10000000000"}, &v1.ArchiveThreadRequest{Id: "s-a20000000000"}}},
+			wantReqs: []any{&v1.ArchiveThreadRequest{Id: "s-a10000000000"}, &v1.ArchiveThreadRequest{Id: "s-a20000000000"}}},
 		{name: "not with ids", threads: quiet, confirmed: true,
 			args: map[string]string{"descendants-of": "s-0rch00000000", "ids": "s-a10000000000"}, wantErr: true},
 		{name: "include-root alone", threads: quiet, confirmed: true,
@@ -229,7 +229,7 @@ func TestThreadArchiveDescendants(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, fake := newBulkRegistry(t, tt.threads...)
 			res, err := reg.Invoke(context.Background(), command.Context{}, "thread.archive", tt.args, command.Confirmed(tt.confirmed))
-			var archives []proto.Message
+			var archives []any
 			for _, r := range fake.Requests() {
 				if r, ok := r.(*v1.ArchiveThreadRequest); ok {
 					archives = append(archives, r)
@@ -260,7 +260,7 @@ func TestThreadArchiveDescendants(t *testing.T) {
 				t.Fatalf("archive requests = %v, want %v", archives, tt.wantReqs)
 			}
 			for i := range archives {
-				if !proto.Equal(archives[i], tt.wantReqs[i]) {
+				if !commandtest.Equal(archives[i], tt.wantReqs[i]) {
 					t.Errorf("request %d = %v, want %v", i, archives[i], tt.wantReqs[i])
 				}
 			}

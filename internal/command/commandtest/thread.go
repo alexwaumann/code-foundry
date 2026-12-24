@@ -90,7 +90,7 @@ type Thread struct {
 
 var _ command.ThreadBackend = (*Thread)(nil)
 
-func (s *Thread) do(m proto.Message) error {
+func (s *Thread) do(m any) error {
 	s.record(m)
 	return s.Err
 }

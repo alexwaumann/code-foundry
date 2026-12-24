@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
+
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -17,29 +19,29 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 )
 
-func newTerminalClient(t *testing.T) (codefoundryv1connect.TerminalServiceClient, *terminaltest.Fake) {
+func newTerminalClient(t *testing.T) (*Terminal, codefoundryv1connect.TerminalServiceClient, *terminaltest.Fake) {
 	t.Helper()
 	fake := terminaltest.New(nil)
 	mux := http.NewServeMux()
-	r := NewTerminal(fake).Route()
+	h := NewTerminal(fake)
+	r := h.Route()
 	mux.Handle(r.Path, r.Handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return codefoundryv1connect.NewTerminalServiceClient(srv.Client(), srv.URL), fake
+	return h, codefoundryv1connect.NewTerminalServiceClient(srv.Client(), srv.URL), fake
 }
 
 func TestTerminalServiceAttach(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	c, fake := newTerminalClient(t)
+	h, c, fake := newTerminalClient(t)
 
-	created, err := c.Create(ctx, connect.NewRequest(&v1.CreateTerminalRequest{
+	pt, err := h.Create(ctx, command.CreateTerminalParams{
 		Argv: []string{"/bin/zsh", "-il"}, Cols: 100, Rows: 30, Labels: map[string]string{"thread": "s1"},
-	}))
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	pt := created.Msg.GetTerminal()
 	if pt.GetState() != v1.TerminalState_TERMINAL_STATE_RUNNING || pt.GetCols() != 100 ||
 		pt.GetLabels()["thread"] != "s1" || pt.GetStartedAt() == nil {
 		t.Fatalf("Create = %v", pt)
@@ -81,22 +83,22 @@ func TestTerminalServiceAttach(t *testing.T) {
 	if rs := recv().GetResized(); rs.GetCols() != 120 || rs.GetRows() != 40 {
 		t.Fatalf("resized = %v", rs)
 	}
-	if _, err := c.Kill(ctx, connect.NewRequest(&v1.KillTerminalRequest{Id: id})); err != nil {
+	if err := h.Kill(ctx, id); err != nil {
 		t.Fatal(err)
 	}
 	if ex := recv().GetExited(); ex.GetExitCode() != 129 {
 		t.Fatalf("exited = %v", ex)
 	}
-	got, err := c.Get(ctx, connect.NewRequest(&v1.GetTerminalRequest{Id: id}))
-	if err != nil {
-		t.Fatal(err)
+	got, err := h.List(ctx)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("List = %v, %v", got, err)
 	}
-	if g := got.Msg.GetTerminal(); g.GetState() != v1.TerminalState_TERMINAL_STATE_EXITED || g.GetExitCode() != 129 || g.GetExitedAt() == nil {
-		t.Fatalf("Get after kill = %v", g)
+	if g := got[0]; g.GetState() != v1.TerminalState_TERMINAL_STATE_EXITED || g.GetExitCode() != 129 || g.GetExitedAt() == nil {
+		t.Fatalf("List after kill = %v", g)
 	}
 
 	// Remove ends the attach stream cleanly.
-	if _, err := c.Remove(ctx, connect.NewRequest(&v1.RemoveTerminalRequest{Id: id})); err != nil {
+	if err := h.Remove(ctx, id); err != nil {
 		t.Fatal(err)
 	}
 	if stream.Receive() {
@@ -110,7 +112,7 @@ func TestTerminalServiceAttach(t *testing.T) {
 func TestTerminalServiceErrors(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	c, fake := newTerminalClient(t)
+	h, c, fake := newTerminalClient(t)
 	running, _ := fake.Create(ctx, terminal.Spec{Argv: []string{"cat"}})
 
 	tests := []struct {
@@ -118,26 +120,17 @@ func TestTerminalServiceErrors(t *testing.T) {
 		call func() error
 		want connect.Code
 	}{
-		{"get missing", func() error {
-			_, err := c.Get(ctx, connect.NewRequest(&v1.GetTerminalRequest{Id: "nope"}))
-			return err
-		}, connect.CodeNotFound},
+		{"kill missing", func() error { return h.Kill(ctx, "nope") }, connect.CodeNotFound},
 		{"create empty argv", func() error {
-			_, err := c.Create(ctx, connect.NewRequest(&v1.CreateTerminalRequest{}))
+			_, err := h.Create(ctx, command.CreateTerminalParams{})
 			return err
 		}, connect.CodeInvalidArgument},
 		{"resize out of range", func() error {
 			_, err := c.Resize(ctx, connect.NewRequest(&v1.ResizeTerminalRequest{Id: running.ID, Cols: 1 << 20, Rows: 10}))
 			return err
 		}, connect.CodeInvalidArgument},
-		{"remove running", func() error {
-			_, err := c.Remove(ctx, connect.NewRequest(&v1.RemoveTerminalRequest{Id: running.ID}))
-			return err
-		}, connect.CodeFailedPrecondition},
-		{"close missing", func() error {
-			_, err := c.Close(ctx, connect.NewRequest(&v1.CloseTerminalRequest{Id: "nope"}))
-			return err
-		}, connect.CodeNotFound},
+		{"remove running", func() error { return h.Remove(ctx, running.ID) }, connect.CodeFailedPrecondition},
+		{"close missing", func() error { return h.Close(ctx, "nope") }, connect.CodeNotFound},
 		{"attach missing", func() error {
 			s, err := c.Attach(ctx, connect.NewRequest(&v1.AttachRequest{Id: "nope"}))
 			if err != nil {
@@ -162,17 +155,17 @@ func TestTerminalServiceErrors(t *testing.T) {
 func TestTerminalServiceCloseKillsThenRemoves(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	c, fake := newTerminalClient(t)
+	h, _, fake := newTerminalClient(t)
 	term, _ := fake.Create(ctx, terminal.Spec{Argv: []string{"cat"}, Labels: termlabel.Shell("", "r1", "/wt")})
 	other, _ := fake.Create(ctx, terminal.Spec{Argv: []string{"cat"}, Labels: map[string]string{termlabel.Thread: "s1"}})
-	_, err := c.Close(ctx, connect.NewRequest(&v1.CloseTerminalRequest{Id: other.ID}))
+	err := h.Close(ctx, other.ID)
 	if ce := new(connect.Error); !errors.As(err, &ce) || ce.Code() != connect.CodeFailedPrecondition {
 		t.Errorf("Close(non-shell terminal) = %v, want FailedPrecondition", err)
 	}
 	if got, _ := fake.Get(ctx, other.ID); got.State != terminal.StateRunning {
 		t.Errorf("non-shell terminal state = %v, want running", got.State)
 	}
-	if _, err := c.Close(ctx, connect.NewRequest(&v1.CloseTerminalRequest{Id: term.ID})); err != nil {
+	if err := h.Close(ctx, term.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := fake.Get(ctx, term.ID); !errors.Is(err, terminal.ErrNotFound) {
@@ -184,23 +177,22 @@ func TestTerminalServiceCloseKillsThenRemoves(t *testing.T) {
 func TestTerminalServiceFacts(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	c, fake := newTerminalClient(t)
-	created, err := c.Create(ctx, connect.NewRequest(&v1.CreateTerminalRequest{Argv: []string{"/bin/zsh"}, Cwd: "/w", Labels: termlabel.Free()}))
+	h, _, fake := newTerminalClient(t)
+	pt, err := h.Create(ctx, command.CreateTerminalParams{Argv: []string{"/bin/zsh"}, Cwd: "/w", Labels: termlabel.Free()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	pt := created.Msg.GetTerminal()
 	if pt.GetLiveCwd() != "/w" || pt.GetForeground() != "" || pt.GetLastCommand() != "" {
 		t.Fatalf("Create = %v, want live_cwd /w and no commands", pt)
 	}
 	if err := fake.SetFacts(pt.GetId(), "/w/sub", "sleep 5", "ls -la"); err != nil {
 		t.Fatal(err)
 	}
-	got, err := c.Get(ctx, connect.NewRequest(&v1.GetTerminalRequest{Id: pt.GetId()}))
-	if err != nil {
-		t.Fatal(err)
+	got, err := h.List(ctx)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("List = %v, %v", got, err)
 	}
-	if g := got.Msg.GetTerminal(); g.GetLiveCwd() != "/w/sub" || g.GetForeground() != "sleep 5" || g.GetLastCommand() != "ls -la" || g.GetCwd() != "/w" {
-		t.Errorf("Get = %v", g)
+	if g := got[0]; g.GetLiveCwd() != "/w/sub" || g.GetForeground() != "sleep 5" || g.GetLastCommand() != "ls -la" || g.GetCwd() != "/w" {
+		t.Errorf("List = %v", g)
 	}
 }

@@ -274,303 +274,6 @@ func (x *Terminal) GetLastCommand() string {
 	return ""
 }
 
-type CreateTerminalRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Argv  []string               `protobuf:"bytes,1,rep,name=argv,proto3" json:"argv,omitempty"`
-	Cwd   string                 `protobuf:"bytes,2,opt,name=cwd,proto3" json:"cwd,omitempty"`
-	// Extra environment entries "KEY=VALUE" merged over the daemon's environment.
-	Env           []string          `protobuf:"bytes,3,rep,name=env,proto3" json:"env,omitempty"`
-	Cols          uint32            `protobuf:"varint,4,opt,name=cols,proto3" json:"cols,omitempty"`
-	Rows          uint32            `protobuf:"varint,5,opt,name=rows,proto3" json:"rows,omitempty"`
-	Labels        map[string]string `protobuf:"bytes,6,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateTerminalRequest) Reset() {
-	*x = CreateTerminalRequest{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateTerminalRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateTerminalRequest) ProtoMessage() {}
-
-func (x *CreateTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateTerminalRequest.ProtoReflect.Descriptor instead.
-func (*CreateTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *CreateTerminalRequest) GetArgv() []string {
-	if x != nil {
-		return x.Argv
-	}
-	return nil
-}
-
-func (x *CreateTerminalRequest) GetCwd() string {
-	if x != nil {
-		return x.Cwd
-	}
-	return ""
-}
-
-func (x *CreateTerminalRequest) GetEnv() []string {
-	if x != nil {
-		return x.Env
-	}
-	return nil
-}
-
-func (x *CreateTerminalRequest) GetCols() uint32 {
-	if x != nil {
-		return x.Cols
-	}
-	return 0
-}
-
-func (x *CreateTerminalRequest) GetRows() uint32 {
-	if x != nil {
-		return x.Rows
-	}
-	return 0
-}
-
-func (x *CreateTerminalRequest) GetLabels() map[string]string {
-	if x != nil {
-		return x.Labels
-	}
-	return nil
-}
-
-type CreateTerminalResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Terminal      *Terminal              `protobuf:"bytes,1,opt,name=terminal,proto3" json:"terminal,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateTerminalResponse) Reset() {
-	*x = CreateTerminalResponse{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateTerminalResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateTerminalResponse) ProtoMessage() {}
-
-func (x *CreateTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateTerminalResponse.ProtoReflect.Descriptor instead.
-func (*CreateTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *CreateTerminalResponse) GetTerminal() *Terminal {
-	if x != nil {
-		return x.Terminal
-	}
-	return nil
-}
-
-type ListTerminalsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListTerminalsRequest) Reset() {
-	*x = ListTerminalsRequest{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListTerminalsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListTerminalsRequest) ProtoMessage() {}
-
-func (x *ListTerminalsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListTerminalsRequest.ProtoReflect.Descriptor instead.
-func (*ListTerminalsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{3}
-}
-
-type ListTerminalsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Terminals     []*Terminal            `protobuf:"bytes,1,rep,name=terminals,proto3" json:"terminals,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListTerminalsResponse) Reset() {
-	*x = ListTerminalsResponse{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListTerminalsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListTerminalsResponse) ProtoMessage() {}
-
-func (x *ListTerminalsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListTerminalsResponse.ProtoReflect.Descriptor instead.
-func (*ListTerminalsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *ListTerminalsResponse) GetTerminals() []*Terminal {
-	if x != nil {
-		return x.Terminals
-	}
-	return nil
-}
-
-type GetTerminalRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetTerminalRequest) Reset() {
-	*x = GetTerminalRequest{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetTerminalRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetTerminalRequest) ProtoMessage() {}
-
-func (x *GetTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetTerminalRequest.ProtoReflect.Descriptor instead.
-func (*GetTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *GetTerminalRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type GetTerminalResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Terminal      *Terminal              `protobuf:"bytes,1,opt,name=terminal,proto3" json:"terminal,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetTerminalResponse) Reset() {
-	*x = GetTerminalResponse{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetTerminalResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetTerminalResponse) ProtoMessage() {}
-
-func (x *GetTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetTerminalResponse.ProtoReflect.Descriptor instead.
-func (*GetTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *GetTerminalResponse) GetTerminal() *Terminal {
-	if x != nil {
-		return x.Terminal
-	}
-	return nil
-}
-
 type AttachRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -580,7 +283,7 @@ type AttachRequest struct {
 
 func (x *AttachRequest) Reset() {
 	*x = AttachRequest{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +295,7 @@ func (x *AttachRequest) String() string {
 func (*AttachRequest) ProtoMessage() {}
 
 func (x *AttachRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +308,7 @@ func (x *AttachRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachRequest.ProtoReflect.Descriptor instead.
 func (*AttachRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *AttachRequest) GetId() string {
@@ -631,7 +334,7 @@ type AttachEvent struct {
 
 func (x *AttachEvent) Reset() {
 	*x = AttachEvent{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -643,7 +346,7 @@ func (x *AttachEvent) String() string {
 func (*AttachEvent) ProtoMessage() {}
 
 func (x *AttachEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -656,7 +359,7 @@ func (x *AttachEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachEvent.ProtoReflect.Descriptor instead.
 func (*AttachEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{8}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *AttachEvent) GetEvent() isAttachEvent_Event {
@@ -756,7 +459,7 @@ type WriteTerminalRequest struct {
 
 func (x *WriteTerminalRequest) Reset() {
 	*x = WriteTerminalRequest{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -768,7 +471,7 @@ func (x *WriteTerminalRequest) String() string {
 func (*WriteTerminalRequest) ProtoMessage() {}
 
 func (x *WriteTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -781,7 +484,7 @@ func (x *WriteTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteTerminalRequest.ProtoReflect.Descriptor instead.
 func (*WriteTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{9}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *WriteTerminalRequest) GetId() string {
@@ -806,7 +509,7 @@ type WriteTerminalResponse struct {
 
 func (x *WriteTerminalResponse) Reset() {
 	*x = WriteTerminalResponse{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -818,7 +521,7 @@ func (x *WriteTerminalResponse) String() string {
 func (*WriteTerminalResponse) ProtoMessage() {}
 
 func (x *WriteTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -831,7 +534,7 @@ func (x *WriteTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteTerminalResponse.ProtoReflect.Descriptor instead.
 func (*WriteTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{10}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{4}
 }
 
 type ResizeTerminalRequest struct {
@@ -845,7 +548,7 @@ type ResizeTerminalRequest struct {
 
 func (x *ResizeTerminalRequest) Reset() {
 	*x = ResizeTerminalRequest{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -857,7 +560,7 @@ func (x *ResizeTerminalRequest) String() string {
 func (*ResizeTerminalRequest) ProtoMessage() {}
 
 func (x *ResizeTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -870,7 +573,7 @@ func (x *ResizeTerminalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeTerminalRequest.ProtoReflect.Descriptor instead.
 func (*ResizeTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{11}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ResizeTerminalRequest) GetId() string {
@@ -902,7 +605,7 @@ type ResizeTerminalResponse struct {
 
 func (x *ResizeTerminalResponse) Reset() {
 	*x = ResizeTerminalResponse{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -914,7 +617,7 @@ func (x *ResizeTerminalResponse) String() string {
 func (*ResizeTerminalResponse) ProtoMessage() {}
 
 func (x *ResizeTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -927,247 +630,7 @@ func (x *ResizeTerminalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResizeTerminalResponse.ProtoReflect.Descriptor instead.
 func (*ResizeTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{12}
-}
-
-type KillTerminalRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *KillTerminalRequest) Reset() {
-	*x = KillTerminalRequest{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[13]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *KillTerminalRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*KillTerminalRequest) ProtoMessage() {}
-
-func (x *KillTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[13]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use KillTerminalRequest.ProtoReflect.Descriptor instead.
-func (*KillTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{13}
-}
-
-func (x *KillTerminalRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type KillTerminalResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *KillTerminalResponse) Reset() {
-	*x = KillTerminalResponse{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[14]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *KillTerminalResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*KillTerminalResponse) ProtoMessage() {}
-
-func (x *KillTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[14]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use KillTerminalResponse.ProtoReflect.Descriptor instead.
-func (*KillTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{14}
-}
-
-type RemoveTerminalRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveTerminalRequest) Reset() {
-	*x = RemoveTerminalRequest{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[15]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveTerminalRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveTerminalRequest) ProtoMessage() {}
-
-func (x *RemoveTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[15]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveTerminalRequest.ProtoReflect.Descriptor instead.
-func (*RemoveTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{15}
-}
-
-func (x *RemoveTerminalRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type RemoveTerminalResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveTerminalResponse) Reset() {
-	*x = RemoveTerminalResponse{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[16]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveTerminalResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveTerminalResponse) ProtoMessage() {}
-
-func (x *RemoveTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[16]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveTerminalResponse.ProtoReflect.Descriptor instead.
-func (*RemoveTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{16}
-}
-
-type CloseTerminalRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CloseTerminalRequest) Reset() {
-	*x = CloseTerminalRequest{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CloseTerminalRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CloseTerminalRequest) ProtoMessage() {}
-
-func (x *CloseTerminalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CloseTerminalRequest.ProtoReflect.Descriptor instead.
-func (*CloseTerminalRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *CloseTerminalRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type CloseTerminalResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CloseTerminalResponse) Reset() {
-	*x = CloseTerminalResponse{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CloseTerminalResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CloseTerminalResponse) ProtoMessage() {}
-
-func (x *CloseTerminalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CloseTerminalResponse.ProtoReflect.Descriptor instead.
-func (*CloseTerminalResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{18}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{6}
 }
 
 type TerminalEvent struct {
@@ -1183,7 +646,7 @@ type TerminalEvent struct {
 
 func (x *TerminalEvent) Reset() {
 	*x = TerminalEvent{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1195,7 +658,7 @@ func (x *TerminalEvent) String() string {
 func (*TerminalEvent) ProtoMessage() {}
 
 func (x *TerminalEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1208,7 +671,7 @@ func (x *TerminalEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TerminalEvent.ProtoReflect.Descriptor instead.
 func (*TerminalEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{19}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *TerminalEvent) GetEvent() isTerminalEvent_Event {
@@ -1269,7 +732,7 @@ type AttachEvent_Snapshot struct {
 
 func (x *AttachEvent_Snapshot) Reset() {
 	*x = AttachEvent_Snapshot{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1281,7 +744,7 @@ func (x *AttachEvent_Snapshot) String() string {
 func (*AttachEvent_Snapshot) ProtoMessage() {}
 
 func (x *AttachEvent_Snapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1294,7 +757,7 @@ func (x *AttachEvent_Snapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachEvent_Snapshot.ProtoReflect.Descriptor instead.
 func (*AttachEvent_Snapshot) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{8, 0}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{2, 0}
 }
 
 func (x *AttachEvent_Snapshot) GetData() []byte {
@@ -1334,7 +797,7 @@ type AttachEvent_Output struct {
 
 func (x *AttachEvent_Output) Reset() {
 	*x = AttachEvent_Output{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1346,7 +809,7 @@ func (x *AttachEvent_Output) String() string {
 func (*AttachEvent_Output) ProtoMessage() {}
 
 func (x *AttachEvent_Output) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1359,7 +822,7 @@ func (x *AttachEvent_Output) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachEvent_Output.ProtoReflect.Descriptor instead.
 func (*AttachEvent_Output) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{8, 1}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{2, 1}
 }
 
 func (x *AttachEvent_Output) GetData() []byte {
@@ -1379,7 +842,7 @@ type AttachEvent_Resized struct {
 
 func (x *AttachEvent_Resized) Reset() {
 	*x = AttachEvent_Resized{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1391,7 +854,7 @@ func (x *AttachEvent_Resized) String() string {
 func (*AttachEvent_Resized) ProtoMessage() {}
 
 func (x *AttachEvent_Resized) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1404,7 +867,7 @@ func (x *AttachEvent_Resized) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachEvent_Resized.ProtoReflect.Descriptor instead.
 func (*AttachEvent_Resized) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{8, 2}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{2, 2}
 }
 
 func (x *AttachEvent_Resized) GetCols() uint32 {
@@ -1430,7 +893,7 @@ type AttachEvent_Exited struct {
 
 func (x *AttachEvent_Exited) Reset() {
 	*x = AttachEvent_Exited{}
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1442,7 +905,7 @@ func (x *AttachEvent_Exited) String() string {
 func (*AttachEvent_Exited) ProtoMessage() {}
 
 func (x *AttachEvent_Exited) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_terminal_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_terminal_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1455,7 +918,7 @@ func (x *AttachEvent_Exited) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AttachEvent_Exited.ProtoReflect.Descriptor instead.
 func (*AttachEvent_Exited) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{8, 3}
+	return file_codefoundry_v1_terminal_proto_rawDescGZIP(), []int{2, 3}
 }
 
 func (x *AttachEvent_Exited) GetExitCode() int32 {
@@ -1493,26 +956,7 @@ const file_codefoundry_v1_terminal_proto_rawDesc = "" +
 	"\flast_command\x18\x0f \x01(\tR\vlastCommand\x1a9\n" +
 	"\vLabelsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xfd\x01\n" +
-	"\x15CreateTerminalRequest\x12\x12\n" +
-	"\x04argv\x18\x01 \x03(\tR\x04argv\x12\x10\n" +
-	"\x03cwd\x18\x02 \x01(\tR\x03cwd\x12\x10\n" +
-	"\x03env\x18\x03 \x03(\tR\x03env\x12\x12\n" +
-	"\x04cols\x18\x04 \x01(\rR\x04cols\x12\x12\n" +
-	"\x04rows\x18\x05 \x01(\rR\x04rows\x12I\n" +
-	"\x06labels\x18\x06 \x03(\v21.codefoundry.v1.CreateTerminalRequest.LabelsEntryR\x06labels\x1a9\n" +
-	"\vLabelsEntry\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"N\n" +
-	"\x16CreateTerminalResponse\x124\n" +
-	"\bterminal\x18\x01 \x01(\v2\x18.codefoundry.v1.TerminalR\bterminal\"\x16\n" +
-	"\x14ListTerminalsRequest\"O\n" +
-	"\x15ListTerminalsResponse\x126\n" +
-	"\tterminals\x18\x01 \x03(\v2\x18.codefoundry.v1.TerminalR\tterminals\"$\n" +
-	"\x12GetTerminalRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
-	"\x13GetTerminalResponse\x124\n" +
-	"\bterminal\x18\x01 \x01(\v2\x18.codefoundry.v1.TerminalR\bterminal\"\x1f\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x1f\n" +
 	"\rAttachRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\xb7\x04\n" +
 	"\vAttachEvent\x12B\n" +
@@ -1543,16 +987,7 @@ const file_codefoundry_v1_terminal_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04cols\x18\x02 \x01(\rR\x04cols\x12\x12\n" +
 	"\x04rows\x18\x03 \x01(\rR\x04rows\"\x18\n" +
-	"\x16ResizeTerminalResponse\"%\n" +
-	"\x13KillTerminalRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14KillTerminalResponse\"'\n" +
-	"\x15RemoveTerminalRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x18\n" +
-	"\x16RemoveTerminalResponse\"&\n" +
-	"\x14CloseTerminalRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x17\n" +
-	"\x15CloseTerminalResponse\"o\n" +
+	"\x16ResizeTerminalResponse\"o\n" +
 	"\rTerminalEvent\x124\n" +
 	"\aupdated\x18\x01 \x01(\v2\x18.codefoundry.v1.TerminalH\x00R\aupdated\x12\x1f\n" +
 	"\n" +
@@ -1561,17 +996,11 @@ const file_codefoundry_v1_terminal_proto_rawDesc = "" +
 	"\rTerminalState\x12\x1e\n" +
 	"\x1aTERMINAL_STATE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16TERMINAL_STATE_RUNNING\x10\x01\x12\x19\n" +
-	"\x15TERMINAL_STATE_EXITED\x10\x022\x9a\x06\n" +
-	"\x0fTerminalService\x12Y\n" +
-	"\x06Create\x12%.codefoundry.v1.CreateTerminalRequest\x1a&.codefoundry.v1.CreateTerminalResponse\"\x00\x12U\n" +
-	"\x04List\x12$.codefoundry.v1.ListTerminalsRequest\x1a%.codefoundry.v1.ListTerminalsResponse\"\x00\x12P\n" +
-	"\x03Get\x12\".codefoundry.v1.GetTerminalRequest\x1a#.codefoundry.v1.GetTerminalResponse\"\x00\x12H\n" +
+	"\x15TERMINAL_STATE_EXITED\x10\x022\x8e\x02\n" +
+	"\x0fTerminalService\x12H\n" +
 	"\x06Attach\x12\x1d.codefoundry.v1.AttachRequest\x1a\x1b.codefoundry.v1.AttachEvent\"\x000\x01\x12V\n" +
 	"\x05Write\x12$.codefoundry.v1.WriteTerminalRequest\x1a%.codefoundry.v1.WriteTerminalResponse\"\x00\x12Y\n" +
-	"\x06Resize\x12%.codefoundry.v1.ResizeTerminalRequest\x1a&.codefoundry.v1.ResizeTerminalResponse\"\x00\x12S\n" +
-	"\x04Kill\x12#.codefoundry.v1.KillTerminalRequest\x1a$.codefoundry.v1.KillTerminalResponse\"\x00\x12Y\n" +
-	"\x06Remove\x12%.codefoundry.v1.RemoveTerminalRequest\x1a&.codefoundry.v1.RemoveTerminalResponse\"\x00\x12V\n" +
-	"\x05Close\x12$.codefoundry.v1.CloseTerminalRequest\x1a%.codefoundry.v1.CloseTerminalResponse\"\x00B\xc5\x01\n" +
+	"\x06Resize\x12%.codefoundry.v1.ResizeTerminalRequest\x1a&.codefoundry.v1.ResizeTerminalResponse\"\x00B\xc5\x01\n" +
 	"\x12com.codefoundry.v1B\rTerminalProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -1587,76 +1016,47 @@ func file_codefoundry_v1_terminal_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_terminal_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_codefoundry_v1_terminal_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_codefoundry_v1_terminal_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_codefoundry_v1_terminal_proto_goTypes = []any{
 	(TerminalState)(0),             // 0: codefoundry.v1.TerminalState
 	(*Terminal)(nil),               // 1: codefoundry.v1.Terminal
-	(*CreateTerminalRequest)(nil),  // 2: codefoundry.v1.CreateTerminalRequest
-	(*CreateTerminalResponse)(nil), // 3: codefoundry.v1.CreateTerminalResponse
-	(*ListTerminalsRequest)(nil),   // 4: codefoundry.v1.ListTerminalsRequest
-	(*ListTerminalsResponse)(nil),  // 5: codefoundry.v1.ListTerminalsResponse
-	(*GetTerminalRequest)(nil),     // 6: codefoundry.v1.GetTerminalRequest
-	(*GetTerminalResponse)(nil),    // 7: codefoundry.v1.GetTerminalResponse
-	(*AttachRequest)(nil),          // 8: codefoundry.v1.AttachRequest
-	(*AttachEvent)(nil),            // 9: codefoundry.v1.AttachEvent
-	(*WriteTerminalRequest)(nil),   // 10: codefoundry.v1.WriteTerminalRequest
-	(*WriteTerminalResponse)(nil),  // 11: codefoundry.v1.WriteTerminalResponse
-	(*ResizeTerminalRequest)(nil),  // 12: codefoundry.v1.ResizeTerminalRequest
-	(*ResizeTerminalResponse)(nil), // 13: codefoundry.v1.ResizeTerminalResponse
-	(*KillTerminalRequest)(nil),    // 14: codefoundry.v1.KillTerminalRequest
-	(*KillTerminalResponse)(nil),   // 15: codefoundry.v1.KillTerminalResponse
-	(*RemoveTerminalRequest)(nil),  // 16: codefoundry.v1.RemoveTerminalRequest
-	(*RemoveTerminalResponse)(nil), // 17: codefoundry.v1.RemoveTerminalResponse
-	(*CloseTerminalRequest)(nil),   // 18: codefoundry.v1.CloseTerminalRequest
-	(*CloseTerminalResponse)(nil),  // 19: codefoundry.v1.CloseTerminalResponse
-	(*TerminalEvent)(nil),          // 20: codefoundry.v1.TerminalEvent
-	nil,                            // 21: codefoundry.v1.Terminal.LabelsEntry
-	nil,                            // 22: codefoundry.v1.CreateTerminalRequest.LabelsEntry
-	(*AttachEvent_Snapshot)(nil),   // 23: codefoundry.v1.AttachEvent.Snapshot
-	(*AttachEvent_Output)(nil),     // 24: codefoundry.v1.AttachEvent.Output
-	(*AttachEvent_Resized)(nil),    // 25: codefoundry.v1.AttachEvent.Resized
-	(*AttachEvent_Exited)(nil),     // 26: codefoundry.v1.AttachEvent.Exited
-	(*timestamppb.Timestamp)(nil),  // 27: google.protobuf.Timestamp
-	(*StreamHeartbeat)(nil),        // 28: codefoundry.v1.StreamHeartbeat
+	(*AttachRequest)(nil),          // 2: codefoundry.v1.AttachRequest
+	(*AttachEvent)(nil),            // 3: codefoundry.v1.AttachEvent
+	(*WriteTerminalRequest)(nil),   // 4: codefoundry.v1.WriteTerminalRequest
+	(*WriteTerminalResponse)(nil),  // 5: codefoundry.v1.WriteTerminalResponse
+	(*ResizeTerminalRequest)(nil),  // 6: codefoundry.v1.ResizeTerminalRequest
+	(*ResizeTerminalResponse)(nil), // 7: codefoundry.v1.ResizeTerminalResponse
+	(*TerminalEvent)(nil),          // 8: codefoundry.v1.TerminalEvent
+	nil,                            // 9: codefoundry.v1.Terminal.LabelsEntry
+	(*AttachEvent_Snapshot)(nil),   // 10: codefoundry.v1.AttachEvent.Snapshot
+	(*AttachEvent_Output)(nil),     // 11: codefoundry.v1.AttachEvent.Output
+	(*AttachEvent_Resized)(nil),    // 12: codefoundry.v1.AttachEvent.Resized
+	(*AttachEvent_Exited)(nil),     // 13: codefoundry.v1.AttachEvent.Exited
+	(*timestamppb.Timestamp)(nil),  // 14: google.protobuf.Timestamp
+	(*StreamHeartbeat)(nil),        // 15: codefoundry.v1.StreamHeartbeat
 }
 var file_codefoundry_v1_terminal_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.Terminal.state:type_name -> codefoundry.v1.TerminalState
-	27, // 1: codefoundry.v1.Terminal.started_at:type_name -> google.protobuf.Timestamp
-	27, // 2: codefoundry.v1.Terminal.exited_at:type_name -> google.protobuf.Timestamp
-	21, // 3: codefoundry.v1.Terminal.labels:type_name -> codefoundry.v1.Terminal.LabelsEntry
-	22, // 4: codefoundry.v1.CreateTerminalRequest.labels:type_name -> codefoundry.v1.CreateTerminalRequest.LabelsEntry
-	1,  // 5: codefoundry.v1.CreateTerminalResponse.terminal:type_name -> codefoundry.v1.Terminal
-	1,  // 6: codefoundry.v1.ListTerminalsResponse.terminals:type_name -> codefoundry.v1.Terminal
-	1,  // 7: codefoundry.v1.GetTerminalResponse.terminal:type_name -> codefoundry.v1.Terminal
-	23, // 8: codefoundry.v1.AttachEvent.snapshot:type_name -> codefoundry.v1.AttachEvent.Snapshot
-	24, // 9: codefoundry.v1.AttachEvent.output:type_name -> codefoundry.v1.AttachEvent.Output
-	25, // 10: codefoundry.v1.AttachEvent.resized:type_name -> codefoundry.v1.AttachEvent.Resized
-	26, // 11: codefoundry.v1.AttachEvent.exited:type_name -> codefoundry.v1.AttachEvent.Exited
-	28, // 12: codefoundry.v1.AttachEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
-	1,  // 13: codefoundry.v1.TerminalEvent.updated:type_name -> codefoundry.v1.Terminal
-	2,  // 14: codefoundry.v1.TerminalService.Create:input_type -> codefoundry.v1.CreateTerminalRequest
-	4,  // 15: codefoundry.v1.TerminalService.List:input_type -> codefoundry.v1.ListTerminalsRequest
-	6,  // 16: codefoundry.v1.TerminalService.Get:input_type -> codefoundry.v1.GetTerminalRequest
-	8,  // 17: codefoundry.v1.TerminalService.Attach:input_type -> codefoundry.v1.AttachRequest
-	10, // 18: codefoundry.v1.TerminalService.Write:input_type -> codefoundry.v1.WriteTerminalRequest
-	12, // 19: codefoundry.v1.TerminalService.Resize:input_type -> codefoundry.v1.ResizeTerminalRequest
-	14, // 20: codefoundry.v1.TerminalService.Kill:input_type -> codefoundry.v1.KillTerminalRequest
-	16, // 21: codefoundry.v1.TerminalService.Remove:input_type -> codefoundry.v1.RemoveTerminalRequest
-	18, // 22: codefoundry.v1.TerminalService.Close:input_type -> codefoundry.v1.CloseTerminalRequest
-	3,  // 23: codefoundry.v1.TerminalService.Create:output_type -> codefoundry.v1.CreateTerminalResponse
-	5,  // 24: codefoundry.v1.TerminalService.List:output_type -> codefoundry.v1.ListTerminalsResponse
-	7,  // 25: codefoundry.v1.TerminalService.Get:output_type -> codefoundry.v1.GetTerminalResponse
-	9,  // 26: codefoundry.v1.TerminalService.Attach:output_type -> codefoundry.v1.AttachEvent
-	11, // 27: codefoundry.v1.TerminalService.Write:output_type -> codefoundry.v1.WriteTerminalResponse
-	13, // 28: codefoundry.v1.TerminalService.Resize:output_type -> codefoundry.v1.ResizeTerminalResponse
-	15, // 29: codefoundry.v1.TerminalService.Kill:output_type -> codefoundry.v1.KillTerminalResponse
-	17, // 30: codefoundry.v1.TerminalService.Remove:output_type -> codefoundry.v1.RemoveTerminalResponse
-	19, // 31: codefoundry.v1.TerminalService.Close:output_type -> codefoundry.v1.CloseTerminalResponse
-	23, // [23:32] is the sub-list for method output_type
-	14, // [14:23] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	14, // 1: codefoundry.v1.Terminal.started_at:type_name -> google.protobuf.Timestamp
+	14, // 2: codefoundry.v1.Terminal.exited_at:type_name -> google.protobuf.Timestamp
+	9,  // 3: codefoundry.v1.Terminal.labels:type_name -> codefoundry.v1.Terminal.LabelsEntry
+	10, // 4: codefoundry.v1.AttachEvent.snapshot:type_name -> codefoundry.v1.AttachEvent.Snapshot
+	11, // 5: codefoundry.v1.AttachEvent.output:type_name -> codefoundry.v1.AttachEvent.Output
+	12, // 6: codefoundry.v1.AttachEvent.resized:type_name -> codefoundry.v1.AttachEvent.Resized
+	13, // 7: codefoundry.v1.AttachEvent.exited:type_name -> codefoundry.v1.AttachEvent.Exited
+	15, // 8: codefoundry.v1.AttachEvent.heartbeat:type_name -> codefoundry.v1.StreamHeartbeat
+	1,  // 9: codefoundry.v1.TerminalEvent.updated:type_name -> codefoundry.v1.Terminal
+	2,  // 10: codefoundry.v1.TerminalService.Attach:input_type -> codefoundry.v1.AttachRequest
+	4,  // 11: codefoundry.v1.TerminalService.Write:input_type -> codefoundry.v1.WriteTerminalRequest
+	6,  // 12: codefoundry.v1.TerminalService.Resize:input_type -> codefoundry.v1.ResizeTerminalRequest
+	3,  // 13: codefoundry.v1.TerminalService.Attach:output_type -> codefoundry.v1.AttachEvent
+	5,  // 14: codefoundry.v1.TerminalService.Write:output_type -> codefoundry.v1.WriteTerminalResponse
+	7,  // 15: codefoundry.v1.TerminalService.Resize:output_type -> codefoundry.v1.ResizeTerminalResponse
+	13, // [13:16] is the sub-list for method output_type
+	10, // [10:13] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_terminal_proto_init() }
@@ -1665,14 +1065,14 @@ func file_codefoundry_v1_terminal_proto_init() {
 		return
 	}
 	file_codefoundry_v1_heartbeat_proto_init()
-	file_codefoundry_v1_terminal_proto_msgTypes[8].OneofWrappers = []any{
+	file_codefoundry_v1_terminal_proto_msgTypes[2].OneofWrappers = []any{
 		(*AttachEvent_Snapshot_)(nil),
 		(*AttachEvent_Output_)(nil),
 		(*AttachEvent_Resized_)(nil),
 		(*AttachEvent_Exited_)(nil),
 		(*AttachEvent_Heartbeat)(nil),
 	}
-	file_codefoundry_v1_terminal_proto_msgTypes[19].OneofWrappers = []any{
+	file_codefoundry_v1_terminal_proto_msgTypes[7].OneofWrappers = []any{
 		(*TerminalEvent_Updated)(nil),
 		(*TerminalEvent_RemovedId)(nil),
 	}
@@ -1682,7 +1082,7 @@ func file_codefoundry_v1_terminal_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_terminal_proto_rawDesc), len(file_codefoundry_v1_terminal_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   26,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

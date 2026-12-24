@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -18,7 +17,7 @@ import (
 )
 
 func TestPluginSurfaceCommands(t *testing.T) {
-	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{
+	b := &commandtest.PluginSurface{Got: &command.GetSurfaceResult{
 		State: &v1.SurfaceState{Instance: "hello/demo/thread:s-1", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE},
 		View:  &v1.SurfaceView{Instance: "hello/demo/thread:s-1", Version: 4, PageJson: `{"key":"runs","title":"Runs","actions":[{"name":"save","label":"Save"}]}`},
 	}}
@@ -37,18 +36,18 @@ func TestPluginSurfaceCommands(t *testing.T) {
 			t.Errorf("surface output lacks %q:\n%s", want, res.Message)
 		}
 	}
-	want := &v1.GetSurfaceRequest{Ref: &v1.SurfaceRef{Plugin: "hello", Surface: "demo", Context: &v1.UiContext{ActiveThreadId: "s-1"}}}
-	if got := b.Requests()[0]; !proto.Equal(got, want) {
+	want := command.GetSurfaceParams{Ref: &v1.SurfaceRef{Plugin: "hello", Surface: "demo", Context: &v1.UiContext{ActiveThreadId: "s-1"}}}
+	if got := b.Requests()[0]; !commandtest.Equal(got, want) {
 		t.Errorf("request %v, want %v", got, want)
 	}
 	// --settle asks the daemon to wait for quiet, at most 30 s.
-	for settle, ms := range map[string]int32{"2s": 2000, "5m": 30000} {
+	for settle, ms := range map[string]int{"2s": 2000, "5m": 30000} {
 		n := len(b.Requests())
 		if _, err := reg.Invoke(ctx, uctx, "plugin.surface", map[string]string{"name": "hello", "surface": "demo", "settle": settle}); err != nil {
 			t.Fatal(err)
 		}
-		if got := b.Requests()[n].(*v1.GetSurfaceRequest).GetSettleMs(); got != ms {
-			t.Errorf("--settle %s: settle_ms %d, want %d", settle, got, ms)
+		if got := b.Requests()[n].(command.GetSurfaceParams).SettleMS; got != ms {
+			t.Errorf("--settle %s: SettleMS %d, want %d", settle, got, ms)
 		}
 	}
 	if _, err := reg.Invoke(ctx, uctx, "plugin.surface", map[string]string{"name": "hello", "surface": "demo", "settle": "soon"}); err == nil ||
@@ -67,7 +66,7 @@ func TestPluginSurfaceCommands(t *testing.T) {
 	if act.GetInstance() != "hello/demo/thread:s-1" || act.GetVersion() != 4 || act.GetAction() != "save" {
 		t.Errorf("act request %v", act)
 	}
-	if after := reqs[2].(*v1.GetSurfaceRequest); after.GetRef().GetInstance() != "hello/demo/thread:s-1" || after.GetSettleMs() != 500 {
+	if after := reqs[2].(command.GetSurfaceParams); after.Ref.GetInstance() != "hello/demo/thread:s-1" || after.SettleMS != 500 {
 		t.Errorf("view after the act: %v", after)
 	}
 	if js, _ := res.EncodeJSON(); !strings.HasPrefix(js, `{"instance":"hello/demo/thread:s-1","phase":"live",`) || !strings.Contains(js, `"version":4,`) || !strings.Contains(js, `"acted":"save"`) {
@@ -85,7 +84,7 @@ func TestPluginSurfaceCommands(t *testing.T) {
 	if err != nil || res.Message != "acted on open (view version 2)" {
 		t.Errorf("act with version = %q, %v", res.Message, err)
 	}
-	b.Got = &v1.GetSurfaceResponse{State: &v1.SurfaceState{Phase: v1.SurfacePhase_SURFACE_PHASE_NOT_RESPONDING, Message: "no view 10s after opening"}}
+	b.Got = &command.GetSurfaceResult{State: &v1.SurfaceState{Phase: v1.SurfacePhase_SURFACE_PHASE_NOT_RESPONDING, Message: "no view 10s after opening"}}
 	if _, err := reg.Invoke(ctx, uctx, "plugin.act", map[string]string{"name": "hello", "surface": "demo", "action": "x"}); err == nil ||
 		!strings.Contains(err.Error(), "sent no view yet (not responding: no view 10s after opening)") {
 		t.Errorf("no view: %v", err)
@@ -152,7 +151,7 @@ func TestPullRequestChecks(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := b.Requests()[n]; !proto.Equal(got, tt.wantReq) {
+			if got := b.Requests()[n]; !commandtest.Equal(got, tt.wantReq) {
 				t.Errorf("request %v", got)
 			}
 			js, _ := json.Marshal(res.JSON)
@@ -274,7 +273,7 @@ func TestHeadlessPageFlags(t *testing.T) {
 }
 
 func TestSurfaceTarget(t *testing.T) {
-	b := &commandtest.PluginSurface{Got: &v1.GetSurfaceResponse{State: &v1.SurfaceState{Instance: "demo/detail/pr:a/b#7", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE}}}
+	b := &commandtest.PluginSurface{Got: &command.GetSurfaceResult{State: &v1.SurfaceState{Instance: "demo/detail/pr:a/b#7", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE}}}
 	reg := newRegistry()
 	if err := command.RegisterPluginSurface(reg, b); err != nil {
 		t.Fatal(err)
@@ -284,7 +283,7 @@ func TestSurfaceTarget(t *testing.T) {
 	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", args); err != nil {
 		t.Fatal(err)
 	}
-	ref := b.Requests()[0].(*v1.GetSurfaceRequest).Ref
+	ref := b.Requests()[0].(command.GetSurfaceParams).Ref
 	if ref.Target != "pr:A/b#7" || ref.Context.ActiveThreadId != "" || ref.Context.ActiveProjectId != "" {
 		t.Fatal(ref)
 	}
@@ -292,19 +291,19 @@ func TestSurfaceTarget(t *testing.T) {
 	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", args); err != nil {
 		t.Fatal(err)
 	}
-	if ref := b.Requests()[1].(*v1.GetSurfaceRequest).Ref; ref.Context.ActiveThreadId != "s-2" {
+	if ref := b.Requests()[1].(command.GetSurfaceParams).Ref; ref.Context.ActiveThreadId != "s-2" {
 		t.Fatal(ref)
 	}
 	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", map[string]string{"name": "demo", "surface": "viewer", "file": "/wt/a.go"}); err != nil {
 		t.Fatal(err)
 	}
-	if ref := b.Requests()[2].(*v1.GetSurfaceRequest).Ref; ref.Target != "file:/wt/a.go" || ref.Context.ActiveThreadId != "" {
+	if ref := b.Requests()[2].(command.GetSurfaceParams).Ref; ref.Target != "file:/wt/a.go" || ref.Context.ActiveThreadId != "" {
 		t.Fatal(ref)
 	}
 	if _, err := reg.Invoke(t.Context(), c, "plugin.surface", map[string]string{"name": "demo", "surface": "changes", "worktree": "/wt", "thread": "s-2"}); err != nil {
 		t.Fatal(err)
 	}
-	if ref := b.Requests()[3].(*v1.GetSurfaceRequest).Ref; ref.Target != "worktree:/wt" || ref.Context.ActiveThreadId != "s-2" || ref.Context.ActiveWorktreePath != "" {
+	if ref := b.Requests()[3].(command.GetSurfaceParams).Ref; ref.Target != "worktree:/wt" || ref.Context.ActiveThreadId != "s-2" || ref.Context.ActiveWorktreePath != "" {
 		t.Fatal(ref)
 	}
 	for _, bad := range []map[string]string{
@@ -324,7 +323,7 @@ func TestFormatSurfacePageErrors(t *testing.T) {
 	st := &v1.SurfaceState{Instance: "hello/demo/global", Phase: v1.SurfacePhase_SURFACE_PHASE_LIVE, PageErrors: []*v1.PageError{
 		{Message: "ReferenceError: nope (ui/app.js:3:5)", Failed: true, Count: 1}, {Message: "Unhandled rejection: gone", Count: 3}}}
 	errs := "the page failed in the app: ReferenceError: nope (ui/app.js:3:5)\npage error in the app: Unhandled rejection: gone (3 times)"
-	if got, want := command.FormatSurface(&v1.GetSurfaceResponse{State: st}), "instance hello/demo/global: live\n"+errs+"\n(no view yet)"; got != want {
+	if got, want := command.FormatSurface(&command.GetSurfaceResult{State: st}), "instance hello/demo/global: live\n"+errs+"\n(no view yet)"; got != want {
 		t.Errorf("surface: %q, want %q", got, want)
 	}
 	if got, want := command.FormatSurfaceUpdate(&v1.SurfaceUpdate{Update: &v1.SurfaceUpdate_State{State: st}}), "state: live\n"+errs; got != want {

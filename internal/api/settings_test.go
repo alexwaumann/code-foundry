@@ -102,8 +102,8 @@ func TestSettingsService(t *testing.T) {
 		t.Errorf("restart flag or groups missing")
 	}
 
-	got, err := h.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{}))
-	if err != nil || got.Msg.GetSettings().GetValues()["appearance.theme"] != "system" || got.Msg.GetSettings().GetPath() != path {
+	got, err := h.Get(ctx)
+	if err != nil || got.GetValues()["appearance.theme"] != "system" || got.GetPath() != path {
 		t.Fatalf("Get = %v, %v", got, err)
 	}
 

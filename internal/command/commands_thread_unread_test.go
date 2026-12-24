@@ -3,6 +3,7 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"testing"
 
@@ -27,17 +28,17 @@ func TestThreadUnread(t *testing.T) {
 		wantErr  error
 		wantCode connect.Code
 		wantMsg  string
-		wantReqs []proto.Message
+		wantReqs []any
 	}{
 		{name: "from the CLI an idle thread is marked", args: map[string]string{"id": "s5"}, current: idle,
-			wantMsg: "marked thread drv (s5) unread", wantReqs: []proto.Message{mark}},
+			wantMsg: "marked thread drv (s5) unread", wantReqs: []any{mark}},
 		{name: "the active thread in a window", ctx: inView, current: idle,
-			wantMsg: "marked thread drv (s5) unread", wantReqs: []proto.Message{mark}},
+			wantMsg: "marked thread drv (s5) unread", wantReqs: []any{mark}},
 		// The daemon's rule (internal/store/thread unread.go): its refusal is the error.
 		{name: "a thread that is not idle is refused by the daemon", ctx: inView, current: busy,
-			wantCode: connect.CodeFailedPrecondition, wantReqs: []proto.Message{mark}},
-		{name: "no thread from the CLI", wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
-		{name: "no thread in a window", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable, wantReqs: []proto.Message{}},
+			wantCode: connect.CodeFailedPrecondition, wantReqs: []any{mark}},
+		{name: "no thread from the CLI", wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
+		{name: "no thread in a window", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable, wantReqs: []any{}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -59,7 +60,7 @@ func TestThreadUnread(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			if got := b.Requests(); !slices.EqualFunc(got, tt.wantReqs, proto.Equal) {
+			if got := b.Requests(); !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 			}
 		})

@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -117,7 +116,7 @@ func TestPRCreateLinksCallingThread(t *testing.T) {
 				return
 			}
 			want := &v1.LinkThreadPullRequestRequest{Id: "s-c", PullRequest: url}
-			if len(reqs) != 1 || !proto.Equal(reqs[0], want) {
+			if len(reqs) != 1 || !commandtest.Equal(reqs[0], want) {
 				t.Errorf("link requests = %v, want %v", reqs, want)
 			}
 		})

@@ -566,8 +566,8 @@ export function nextCheckLine(path: string, warnings: number): string {
   return `static checks: ${w}; next: code-foundry page.check ${path} to see what it does when it runs`;
 }
 
-/** What formatPageCheck reads of a CheckPageResponse (commands_page_check.go FormatPageCheck). */
-interface CheckedPage {
+/** What a check of a page found (command.CheckPageResult), as far as page.check's text and JSON read it. */
+export interface CheckedPage {
   path: string;
   width: number;
   threadId: string;
@@ -582,6 +582,7 @@ interface CheckedPage {
     resized: boolean;
     loader: string;
     busy: number;
+    calls: number;
     storageWrites: number;
     shotError: string;
     problems: { kind: string; message: string; where: string; call: string; code: string; count: number }[];

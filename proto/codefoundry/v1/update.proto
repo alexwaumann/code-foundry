@@ -34,20 +34,6 @@ service UpdateService {
   // staging directory. FailedPrecondition unless the state after the check is AVAILABLE
   // or FAILED. (Checks download by themselves; this is the retry after a failure.)
   rpc Download(DownloadUpdateRequest) returns (DownloadUpdateResponse) {}
-  // Install installs the downloaded version into the app directory and returns when done
-  // (fast: no network) with state INSTALLED, or an error and state FAILED.
-  // FailedPrecondition unless the state is DOWNLOADED. `app.restart` calls it right
-  // before restarting so the daemon and the window change version together; clients
-  // should invoke `app.restart`, not this.
-  rpc Install(InstallUpdateRequest) returns (InstallUpdateResponse) {}
-  // Relaunch asks every connected GUI to relaunch itself (to pick up an installed
-  // update). Moves INSTALLED to RESTART_REQUIRED.
-  rpc Relaunch(RelaunchAppRequest) returns (RelaunchAppResponse) {}
-  // RequestRestart tells every connected GUI that the daemon is about to restart: each
-  // relaunches once its Watch stream ends. It does not restart anything itself and does
-  // not change the status; the `app.restart` command calls it right before stopping the
-  // daemon. Clients wanting a restart invoke `app.restart`, not this.
-  rpc RequestRestart(RequestRestartRequest) returns (RequestRestartResponse) {}
   // Watch streams the status on connect and on every change, plus relaunch and restart
   // requests.
   rpc Watch(WatchUpdateRequest) returns (stream UpdateEvent) {}
@@ -145,26 +131,6 @@ message DownloadUpdateRequest {}
 
 message DownloadUpdateResponse {
   UpdateStatus status = 1;
-}
-
-message InstallUpdateRequest {}
-
-message InstallUpdateResponse {
-  UpdateStatus status = 1;
-}
-
-message RelaunchAppRequest {}
-
-message RelaunchAppResponse {
-  // GUIs that received the request.
-  int32 delivered = 1;
-}
-
-message RequestRestartRequest {}
-
-message RequestRestartResponse {
-  // GUIs that received the request.
-  int32 delivered = 1;
 }
 
 message WatchUpdateRequest {}

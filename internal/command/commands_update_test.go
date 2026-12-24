@@ -3,10 +3,10 @@ package command_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -266,10 +266,10 @@ func TestAppRestart(t *testing.T) {
 				restart = func() {
 					restarts++
 					// GUIs are told before the daemon stops.
-					if !requested(u, &v1.RequestRestartRequest{}) {
+					if !requested(u, commandtest.RequestRestart{}) {
 						t.Error("Restart called before RequestRestart")
 					}
-					if tt.status == v1.UpdateState_UPDATE_STATE_DOWNLOADED && !requested(u, &v1.InstallUpdateRequest{}) {
+					if tt.status == v1.UpdateState_UPDATE_STATE_DOWNLOADED && !requested(u, commandtest.InstallUpdate{}) {
 						t.Error("Restart called before Install")
 					}
 				}
@@ -281,7 +281,7 @@ func TestAppRestart(t *testing.T) {
 			if !errors.As(err, &ce) || ce.Message != tt.wantConfirm {
 				t.Fatalf("unconfirmed err = %v, want ConfirmError %q", err, tt.wantConfirm)
 			}
-			if requested(u, &v1.RequestRestartRequest{}) {
+			if requested(u, commandtest.RequestRestart{}) {
 				t.Fatal("unconfirmed invoke notified GUIs")
 			}
 			if tt.backErr {
@@ -303,7 +303,7 @@ func TestAppRestart(t *testing.T) {
 				if !errors.Is(err, tt.installErr) || !strings.Contains(err.Error(), "install v0.2.0: ") {
 					t.Fatalf("err = %v, want the install error", err)
 				}
-				if requested(u, &v1.RequestRestartRequest{}) {
+				if requested(u, commandtest.RequestRestart{}) {
 					t.Fatal("a failed install still notified GUIs")
 				}
 			default:
@@ -317,7 +317,7 @@ func TestAppRestart(t *testing.T) {
 			if restarts != tt.restarts {
 				t.Fatalf("restarts = %d, want %d", restarts, tt.restarts)
 			}
-			if tt.status != v1.UpdateState_UPDATE_STATE_DOWNLOADED && requested(u, &v1.InstallUpdateRequest{}) {
+			if tt.status != v1.UpdateState_UPDATE_STATE_DOWNLOADED && requested(u, commandtest.InstallUpdate{}) {
 				t.Fatal("installed without a download")
 			}
 		})
@@ -350,9 +350,9 @@ func TestAppRestartTitle(t *testing.T) {
 }
 
 // requested reports whether u received a request of m's type.
-func requested(u *commandtest.Update, m proto.Message) bool {
+func requested(u *commandtest.Update, m any) bool {
 	for _, r := range u.Requests() {
-		if r.ProtoReflect().Descriptor().FullName() == m.ProtoReflect().Descriptor().FullName() {
+		if reflect.TypeOf(r) == reflect.TypeOf(m) {
 			return true
 		}
 	}

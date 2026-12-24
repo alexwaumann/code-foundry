@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"google.golang.org/protobuf/proto"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -82,7 +80,7 @@ func TestDictationCommands(t *testing.T) {
 		args    map[string]string
 		err     error
 		// want is the request the backend got (nil: none), msg a substring of the message.
-		want proto.Message
+		want any
 		msg  string
 	}{
 		{"start from the cli", listening, "dictation.start", nil, nil, &v1.StartDictationRequest{ClientId: "cli"}, "listening (session dict-9)"},
@@ -90,18 +88,18 @@ func TestDictationCommands(t *testing.T) {
 		{"stop without flush", listening, "dictation.stop", map[string]string{"session": "dict-2", "flush": "false"}, nil, &v1.StopDictationRequest{SessionId: "dict-2"}, "stopped dict-2"},
 		{"stop with nobody dictating", dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), "dictation.stop", nil, nil, nil, "nobody is dictating"},
 		{"download", dictationSnapshot(v1.DictationState_DICTATION_STATE_DISABLED, func(s *v1.DictationSnapshot) { s.Model.Downloaded = false }),
-			"dictation.download", nil, nil, &v1.DownloadDictationModelRequest{}, "downloading ggml-large-v3-turbo-q8_0.bin (874 MB); dictation turns on"},
+			"dictation.download", nil, nil, commandtest.DownloadDictationModel{}, "downloading ggml-large-v3-turbo-q8_0.bin (874 MB); dictation turns on"},
 		{"start refused", listening, "dictation.start", nil, errors.New("another composer is dictating"), &v1.StartDictationRequest{ClientId: "cli"}, ""},
 		{"add a term", listening, "dictation.vocabulary.add", map[string]string{"term": " Kim Nguyen ", "misheard": "kim win\nkim when"}, nil,
-			&v1.AddDictationTermRequest{Term: &v1.DictationTerm{Spelling: "Kim Nguyen", Misheard: []string{"kim win", "kim when"}}}, "added to the dictation vocabulary"},
+			commandtest.AddDictationTerm{Term: &v1.DictationTerm{Spelling: "Kim Nguyen", Misheard: []string{"kim win", "kim when"}}}, "added to the dictation vocabulary"},
 		{"change a spelling", listening, "dictation.vocabulary.edit", map[string]string{"term": "wails", "spelling": "Wails 3"}, nil,
-			&v1.EditDictationTermRequest{Spelling: "wails", Term: &v1.DictationTerm{Spelling: "Wails 3"}, KeepMisheard: true}, "changed in"},
+			commandtest.EditDictationTerm{Spelling: "wails", Term: &v1.DictationTerm{Spelling: "Wails 3"}, KeepMisheard: true}, "changed in"},
 		{"change what it is misheard as", listening, "dictation.vocabulary.edit", map[string]string{"term": "wails", "misheard": "wales"}, nil,
-			&v1.EditDictationTermRequest{Spelling: "wails", Term: &v1.DictationTerm{Misheard: []string{"wales"}}}, "changed in"},
+			commandtest.EditDictationTerm{Spelling: "wails", Term: &v1.DictationTerm{Misheard: []string{"wales"}}}, "changed in"},
 		{"no misheard form any more", listening, "dictation.vocabulary.edit", map[string]string{"term": "wails", "misheard": ""}, nil,
-			&v1.EditDictationTermRequest{Spelling: "wails", Term: &v1.DictationTerm{}}, "changed in"},
+			commandtest.EditDictationTerm{Spelling: "wails", Term: &v1.DictationTerm{}}, "changed in"},
 		{"remove a term", listening, "dictation.vocabulary.remove", map[string]string{"term": "wails"}, nil,
-			&v1.RemoveDictationTermRequest{Spelling: "wails"}, "removed from"},
+			commandtest.RemoveDictationTerm{Spelling: "wails"}, "removed from"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := &commandtest.Dictation{Err: tc.err, Snapshot: tc.snap, SessionID: "dict-9"}
@@ -118,7 +116,7 @@ func TestDictationCommands(t *testing.T) {
 			switch {
 			case tc.want == nil && len(reqs) != 0:
 				t.Errorf("requests %v, want none", reqs)
-			case tc.want != nil && (len(reqs) != 1 || !proto.Equal(reqs[0], tc.want)):
+			case tc.want != nil && (len(reqs) != 1 || !commandtest.Equal(reqs[0], tc.want)):
 				t.Errorf("requests %v, want %v", reqs, tc.want)
 			}
 			if !strings.Contains(res.Message, tc.msg) {

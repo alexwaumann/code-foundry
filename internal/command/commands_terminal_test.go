@@ -146,13 +146,13 @@ func TestTerminalNewOwner(t *testing.T) {
 			if len(reqs) != 1 {
 				t.Fatalf("requests = %v, want one Create", reqs)
 			}
-			req := reqs[0].(*v1.CreateTerminalRequest)
+			req := reqs[0].(command.CreateTerminalParams)
 			wantArgv := tt.wantArgv
 			if wantArgv == nil {
 				wantArgv = []string{"/bin/fish", "-l"}
 			}
-			if req.GetCwd() != tt.wantCwd || !maps.Equal(req.GetLabels(), tt.wantLabels) || !slices.Equal(req.GetArgv(), wantArgv) {
-				t.Errorf("Create = cwd %q labels %v argv %q; want %q %v %q", req.GetCwd(), req.GetLabels(), req.GetArgv(), tt.wantCwd, tt.wantLabels, wantArgv)
+			if req.Cwd != tt.wantCwd || !maps.Equal(req.Labels, tt.wantLabels) || !slices.Equal(req.Argv, wantArgv) {
+				t.Errorf("Create = cwd %q labels %v argv %q; want %q %v %q", req.Cwd, req.Labels, req.Argv, tt.wantCwd, tt.wantLabels, wantArgv)
 			}
 			if res.Message != "created terminal t1" {
 				t.Errorf("message = %q", res.Message)
@@ -200,7 +200,7 @@ func TestTerminalClose(t *testing.T) {
 				t.Errorf("message = %q", res.Message)
 			}
 			reqs := term.Requests()
-			if len(reqs) != 1 || reqs[0].(*v1.CloseTerminalRequest).GetId() != tt.wantID {
+			if len(reqs) != 1 || reqs[0].(commandtest.CloseTerminal).ID != tt.wantID {
 				t.Errorf("requests = %v, want Close %s", reqs, tt.wantID)
 			}
 		})
@@ -217,7 +217,7 @@ func TestTerminalClose(t *testing.T) {
 	if c.Confirm != "" || c.Title != "Close Terminal" || c.Category != "Terminal" {
 		t.Errorf("terminal.close = %+v, want title Close Terminal, category Terminal, no confirmation", c)
 	}
-	// A terminal that is not a shell (TerminalService.Create without labels).
+	// A terminal that is not a shell (one without labels).
 	if c.Available(command.Context{ActiveTerminalID: "t-other", ActiveThreadID: "s1"}) {
 		t.Error("terminal.close offered on a terminal that is not a shell")
 	}

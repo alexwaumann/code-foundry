@@ -20,9 +20,10 @@ func newWorkspaceRegistry(t *testing.T) (*command.Registry, *workspacetest.Fake)
 	fake := workspacetest.New(b)
 	reg := newRegistry()
 	d := pageoptest.Deps()
-	d.Workspace = api.NewWorkspace(fake)
+	backend := api.NewWorkspace(fake)
+	d.Workspace = backend
 	reg.SetData(pageData(t, d))
-	if err := command.RegisterWorkspace(reg, d.Workspace); err != nil {
+	if err := command.RegisterWorkspace(reg, backend); err != nil {
 		t.Fatal(err)
 	}
 	return reg, fake

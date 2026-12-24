@@ -23,7 +23,7 @@ type GitOps struct {
 
 var _ command.GitOpsBackend = (*GitOps)(nil)
 
-func (f *GitOps) op(req proto.Message) (*v1.GitOp, error) {
+func (f *GitOps) op(req any) (*v1.GitOp, error) {
 	f.record(req)
 	if f.Err != nil {
 		return nil, f.Err

@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { MOCK_TOKEN } from "../playwright.config";
-import { mockUrl, openStreams } from "./fixtures";
+import { invokeAs, mockUrl, openStreams } from "./fixtures";
 
 /**
  * Helpers for the specs that drive terminals in the window shell: a terminal tab in a seeded
@@ -46,24 +46,11 @@ export async function openQuick(page: Page): Promise<string> {
   return (await quickHost(page).getAttribute("data-terminal-id")) ?? "";
 }
 
-/** TerminalService.Create with labels, as the CLI or another window starts a shell: no command, so no tab. Its id. */
-export async function createShell(labels: Record<string, string>, cwd: string): Promise<string> {
-  const res = await fetch(`${mockUrl}/codefoundry.v1.TerminalService/Create`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${MOCK_TOKEN}` },
-    body: JSON.stringify({ argv: ["/bin/zsh"], cwd, labels }),
-  });
-  expect(res.ok).toBe(true);
-  return ((await res.json()) as { terminal: { id: string } }).terminal.id;
-}
-
-/**
- * Opens a surface's tab without the focus, as the daemon does for a command that is not the user's
- * (a thread's model running `code-foundry terminal new`: internal/command openTerminalTab, Focus
- * false and KeepFocus). LayoutService.Apply open_surface.
- */
-export async function openSurfaceUnfocused(tab: { kind: string; thread?: string; params: Record<string, string> }): Promise<void> {
-  await applyAsDaemon({ openSurface: { tab: { kind: tab.kind, threadId: tab.thread ?? "", params: tab.params }, focus: false } });
+/** `code-foundry terminal new` as thread `id`'s model runs it: a shell of the thread, and its tab without the focus. The terminal's id. */
+export async function newShellAsThread(id: string): Promise<string> {
+  const res = await invokeAs(id, "terminal.new");
+  expect(res.ok, res.message).toBe(true);
+  return /created terminal (\S+)/.exec(res.message)?.[1]?.replace(/[;,]$/, "") ?? "";
 }
 
 /**

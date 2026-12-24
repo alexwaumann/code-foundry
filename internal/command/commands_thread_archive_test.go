@@ -3,12 +3,12 @@ package command_test
 import (
 	"context"
 	"errors"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -40,15 +40,15 @@ func TestThreadArchive(t *testing.T) {
 		wantCode   connect.Code
 		wantAsk    string // the confirmation asked for; "" when it ran
 		wantMsg    string
-		wantReqs   []proto.Message
+		wantReqs   []any
 	}{
 		// archived is true when left out: the command sets, never toggles.
 		{name: "an idle thread archives without asking", ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_IDLE, "at prompt"),
-			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{get, cascade, archive}},
+			wantMsg: "archived thread drv (s5)", wantReqs: []any{get, cascade, archive}},
 		{name: "a finished turn archives without asking", args: map[string]string{"id": "s5", "archived": "true"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "finished"),
-			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{get, cascade, archive}},
+			wantMsg: "archived thread drv (s5)", wantReqs: []any{get, cascade, archive}},
 		{name: "a failed turn archives without asking", args: map[string]string{"id": "s5", "archived": "true"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "error: rate_limit"),
 			wantMsg: "archived thread drv (s5)"},
@@ -59,7 +59,7 @@ func TestThreadArchive(t *testing.T) {
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_CLOSING, Status: v1.ThreadStatus_THREAD_STATUS_BUSY},
 			wantMsg: "archived thread drv (s5)"},
 		{name: "a working thread asks", ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}, current: busy,
-			wantAsk: working, wantReqs: []proto.Message{get, cascade, get, cascade}},
+			wantAsk: working, wantReqs: []any{get, cascade, get, cascade}},
 		{name: "a starting thread asks", args: map[string]string{"id": "s5", "archived": "true"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_STARTING}, wantAsk: working},
 		// Nothing of Claude's to end: the setup is cancelled, and a retry brings it back.
@@ -93,16 +93,16 @@ func TestThreadArchive(t *testing.T) {
 			current: &v1.Thread{State: connected, Status: v1.ThreadStatus_THREAD_STATUS_BUSY},
 			wantAsk: "Archive thread s5? Claude is still working; archiving ends the turn."},
 		{name: "a working thread archives once confirmed", args: map[string]string{"id": "s5"}, current: busy, confirmed: true,
-			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{archive}},
+			wantMsg: "archived thread drv (s5)", wantReqs: []any{archive}},
 		{name: "unarchive does not ask, even of a working thread", args: map[string]string{"id": "s5", "archived": "false"},
 			current: &v1.Thread{Name: "drv", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_BUSY, ArchivedAt: archivedAt},
-			wantMsg: "unarchived thread drv (s5)", wantReqs: []proto.Message{unarchive}},
+			wantMsg: "unarchived thread drv (s5)", wantReqs: []any{unarchive}},
 		{name: "re-archiving an archived thread", args: map[string]string{"id": "s5", "archived": "true"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_DISCONNECTED, ArchivedAt: archivedAt},
-			wantMsg: "archived thread drv (s5)", wantReqs: []proto.Message{get, cascade, archive}},
+			wantMsg: "archived thread drv (s5)", wantReqs: []any{get, cascade, archive}},
 		// The CLI in a thread: its own thread only when --id names it (an empty "$CHILD").
 		{name: "the CLI does not archive the thread it runs in by default", ctx: command.Context{ActiveThreadID: "s5"},
-			current: busy, wantErr: command.ErrInvalidArgs, wantReqs: []proto.Message{}},
+			current: busy, wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
 		{name: "the CLI archives the thread it runs in given --id", ctx: command.Context{ActiveThreadID: "s5"},
 			args: map[string]string{"id": "s5", "archived": "true"}, current: live(v1.ThreadStatus_THREAD_STATUS_IDLE, "at prompt"),
 			wantMsg: "archived thread drv (s5)"},
@@ -138,10 +138,10 @@ func TestThreadArchive(t *testing.T) {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
 			got := b.Requests()
-			if tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, proto.Equal) {
+			if tt.wantReqs != nil && !slices.EqualFunc(got, tt.wantReqs, commandtest.Equal) {
 				t.Errorf("requests = %v, want %v", got, tt.wantReqs)
 			}
-			if tt.wantAsk != "" && slices.ContainsFunc(got, func(m proto.Message) bool { _, ok := m.(*v1.ArchiveThreadRequest); return ok }) {
+			if tt.wantAsk != "" && slices.ContainsFunc(got, func(m any) bool { _, ok := m.(*v1.ArchiveThreadRequest); return ok }) {
 				t.Error("archived without the confirmation")
 			}
 		})

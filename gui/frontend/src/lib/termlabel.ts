@@ -3,9 +3,9 @@
  * terminal.new starts carries kind=shell, project and worktree, plus thread when a thread
  * owns it. An action run in a terminal (action.run) carries kind=action, the same owner
  * labels, and the action, its name at the start, and the run. Threads have no terminal of
- * their own (Claude runs headless), but only kind identifies a panel terminal: a terminal
- * from a raw TerminalService.Create may carry any labels, and a terminal tab shows
- * shells and action runs only.
+ * their own (Claude runs headless), but only kind identifies a panel terminal: another
+ * terminal (a plugin's) may carry any labels, and a terminal tab shows shells and action
+ * runs only.
  */
 export const KIND_LABEL = "kind";
 export const PROJECT_LABEL = "project";

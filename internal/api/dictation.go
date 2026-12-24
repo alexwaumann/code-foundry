@@ -106,26 +106,26 @@ func (h *Dictation) Watch(ctx context.Context, _ *connect.Request[v1.WatchDictat
 }
 
 // Download starts downloading the model.
-func (h *Dictation) Download(context.Context, *connect.Request[v1.DownloadDictationModelRequest]) (*connect.Response[v1.DownloadDictationModelResponse], error) {
+func (h *Dictation) Download(context.Context) (*v1.DictationSnapshot, error) {
 	s, err := h.store.Download()
 	if err != nil {
 		return nil, dictationError(err)
 	}
-	return connect.NewResponse(&v1.DownloadDictationModelResponse{Snapshot: dictationSnapshotToProto(s)}), nil
+	return dictationSnapshotToProto(s), nil
 }
 
 // CancelDownload stops a running download.
-func (h *Dictation) CancelDownload(context.Context, *connect.Request[v1.CancelDictationDownloadRequest]) (*connect.Response[v1.CancelDictationDownloadResponse], error) {
-	return connect.NewResponse(&v1.CancelDictationDownloadResponse{Snapshot: dictationSnapshotToProto(h.store.CancelDownload())}), nil
+func (h *Dictation) CancelDownload(context.Context) (*v1.DictationSnapshot, error) {
+	return dictationSnapshotToProto(h.store.CancelDownload()), nil
 }
 
 // RemoveModel deletes the model.
-func (h *Dictation) RemoveModel(context.Context, *connect.Request[v1.RemoveDictationModelRequest]) (*connect.Response[v1.RemoveDictationModelResponse], error) {
+func (h *Dictation) RemoveModel(context.Context) (*v1.DictationSnapshot, error) {
 	s, err := h.store.RemoveModel()
 	if err != nil {
 		return nil, dictationError(err)
 	}
-	return connect.NewResponse(&v1.RemoveDictationModelResponse{Snapshot: dictationSnapshotToProto(s)}), nil
+	return dictationSnapshotToProto(s), nil
 }
 
 // Start opens a session for the client.

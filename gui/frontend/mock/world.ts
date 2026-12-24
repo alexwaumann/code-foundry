@@ -1662,7 +1662,7 @@ export class World {
   }
 
   /**
-   * WorkspaceService's Workspace: member project ids sorted, root, default primary, managed
+   * The Workspace message (internal/api/workspace.go): member project ids sorted, root, default primary, managed
    * dir, and what the managed dir holds (the instructions file, a rooted workspace's under
    * its root; the skills).
    */
@@ -2046,7 +2046,7 @@ export class World {
   }
 
   /**
-   * WorkspaceService.Create as the workspace store's (store.go Create): the name cleaned
+   * workspace.new as the workspace store does it (store.go Create): the name cleaned
    * and free, the root checked, members resolved (a project listed twice is refused), at
    * least one of them or a root; the default primary is `primary`, else "workspace" for a
    * rooted one (or one without projects), else the first project given. Nothing on disk
@@ -2092,7 +2092,7 @@ export class World {
     return resolveWorkspace(this.workspaces.values(), ref);
   }
 
-  /** workspace.rename (WorkspaceService.Rename). */
+  /** workspace.rename. */
   renameWorkspace(ref: string, name: string): MockWorkspace {
     const n = cleanName(name);
     const w = this.workspaceRef(ref);
@@ -2102,7 +2102,7 @@ export class World {
     return w;
   }
 
-  /** workspace.set-primary (WorkspaceService.SetDefaultPrimary). */
+  /** workspace.set-primary. */
   setWorkspacePrimary(ref: string, primary: string): MockWorkspace {
     const w = this.workspaceRef(ref);
     w.defaultPrimary = this.primaryOf(w, primary);
@@ -2110,7 +2110,7 @@ export class World {
     return w;
   }
 
-  /** workspace.set-root (WorkspaceService.SetRoot): a rooted workspace's folder moved; its links are made again. */
+  /** workspace.set-root: a rooted workspace's folder moved; its links are made again. */
   setWorkspaceRoot(ref: string, root: string): MockWorkspace {
     if (!root.trim()) throw new CommandError("invalid", "invalid argument: a root folder is required");
     const clean = cleanRoot(root, this.projects.values());
@@ -3240,7 +3240,7 @@ export class World {
     if (projectId) s.checkoutPaths = { ...s.checkoutPaths, [projectId]: path };
   }
 
-  /** workspace.add-project (WorkspaceService.AddProject): nothing on disk changes. */
+  /** workspace.add-project: nothing on disk changes. */
   addWorkspaceProject(workspace: string, projectRef: string): MockWorkspace {
     const project = this.projectRef(projectRef);
     const ws = this.workspaceRef(workspace);
@@ -3269,7 +3269,7 @@ export class World {
     this.actions.stopBackground((r) => r.worktreePath === path);
   }
 
-  /** workspace.remove-project (WorkspaceService.RemoveProject): nothing on disk changes; a default primary that was the project moves (DropMember). */
+  /** workspace.remove-project: nothing on disk changes; a default primary that was the project moves (DropMember). */
   removeWorkspaceProject(workspace: string, projectRef: string): MockWorkspace {
     const ws = this.workspaceRef(workspace);
     dropMember(ws, memberRef(ws, this.projects, projectRef));
@@ -3278,7 +3278,7 @@ export class World {
   }
 
   /**
-   * workspace.remove (WorkspaceService.Remove): the workspace (a synthetic one's managed
+   * workspace.remove: the workspace (a synthetic one's managed
    * dir with it); threads keep their projects. A synthetic one a thread that is not
    * archived runs in is refused (the daemon's workspaceInUse).
    */
@@ -5026,7 +5026,7 @@ export class World {
     return t;
   }
 
-  /** TerminalService.List: every terminal by start time, then id. */
+  /** Store.List: every terminal by start time, then id. */
   terminalList(): TerminalInit[] {
     return [...this.terms.values()].sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map((t) => this.terminalMsg(t));
   }
@@ -5042,7 +5042,7 @@ export class World {
     return { event: { case: "snapshot", value: { data: enc.encode(data), cols: t.cols, rows: t.rows, altScreen: t.altScreen } } };
   }
 
-  /** Store.Create: a terminal 80x24 unless a size is given. The store's refusals are TerminalService.Create's (mock/areas/shell.ts). */
+  /** Store.Create: a terminal 80x24 unless a size is given. */
   create(argv: string[], cwd: string, labels: Record<string, string>, kind: Kind, size: { cols?: number; rows?: number } = {}): MockTerm {
     const id = `t-${randomBytes(6).toString("hex")}`;
     const t = this.addTerm({ id, argv, cwd, title: "", kind, labels, cols: size.cols || 80, rows: size.rows || 24 });
@@ -5190,7 +5190,7 @@ export class World {
   }
 
   /**
-   * CloseShell (terminal.close, TerminalService.Close): a shell's or an action run's terminal
+   * CloseShell (terminal.close): a shell's or an action run's terminal
    * killed as Store.Kill does, then removed once it has exited. Any other terminal is refused.
    */
   async close(id: string): Promise<void> {
@@ -5242,7 +5242,7 @@ export class World {
   /**
    * A daemon restart as the GUI sees it: every shell is gone (the daemon prunes them) with
    * no `removed` events, and the event streams end, so the GUI reconnects and learns it
-   * from TerminalService.List. Threads stay, stopped; other terminals stay. The shells the layout
+   * from the terminal source's snapshot. Threads stay, stopped; other terminals stay. The shells the layout
    * holds come back fresh (the daemon's termsave and layout_restore.go): see restoreShown.
    */
   restartDaemon(): void {

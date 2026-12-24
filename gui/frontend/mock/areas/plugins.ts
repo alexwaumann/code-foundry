@@ -8,12 +8,11 @@
  * PluginService as internal/api/plugin*.go serves it; WatchSurface stays in mock/server.ts,
  * where streams are counted.
  */
-import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import {
-  GetSurfaceResponseSchema,
   PluginService,
   SurfacePhase,
   SurfacePhaseSchema,
@@ -49,14 +48,13 @@ import {
   threadsWords,
   uninstallConfirm,
   wakeSourceJson,
+  type SurfaceInit,
 } from "../pluginFormat";
 import type { PluginMenuGroupJSON } from "../pluginManifests";
 import type { MockPage } from "../plugins";
 import { SHOT, takeoverOf } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
-
-type SurfaceInit = MessageInitShape<typeof GetSurfaceResponseSchema>;
 
 /** A command's result with its JSON. */
 const out = (message: string, json: unknown): Promise<InvokeOut> => Promise.resolve({ message, resultJson: JSON.stringify(json) });
@@ -521,9 +519,9 @@ export const commands: AreaCommands = (world) => {
           throw takeoverConfirm("plugin.install", err);
         });
         return out(installedMessage(res, enable), {
-          plugin: await world.operationResult("plugin.get", { name: res.plugin?.name ?? "" }),
-          ...(res.previousVersion ? { previousVersion: res.previousVersion } : {}), changed: res.changed ?? false,
-          warnings: res.warnings ?? [], removedThreadIds: res.removedThreadIds ?? [],
+          plugin: await world.operationResult("plugin.get", { name: res.plugin.name ?? "" }),
+          ...(res.previousVersion ? { previousVersion: res.previousVersion } : {}), changed: res.changed,
+          warnings: res.warnings, removedThreadIds: res.removedThreadIds,
         });
       },
     }),
@@ -536,9 +534,9 @@ export const commands: AreaCommands = (world) => {
           .filter((p) => p.state === "incompatible" && !p.dev && (!a.name || p.name === a.name) && !updates.some((u) => u.name === p.name))
           .map((p) => `${p.error ?? ""}${p.needsUpdate === "plugin" ? "; no version for this one is available yet" : ""}`);
         return out(formatUpdates(updates, waiting, check), { items: updates.map((u) => ({
-          name: u.name ?? "", currentVersion: u.currentVersion ?? "", version: u.version ?? "", registry: u.registry ?? "", updated: u.updated ?? false,
+          name: u.name, currentVersion: u.currentVersion, version: u.version, registry: u.registry, updated: u.updated ?? false,
           ...(u.error ? { error: u.error } : {}), ...(u.installedFrom ? { installedFrom: u.installedFrom } : {}),
-          ...(u.hostVersion ? { needsHost: { version: u.version ?? "", ...(u.needsHost ? { minHostVersion: u.needsHost } : {}), hostVersion: u.hostVersion } } : {}),
+          ...(u.hostVersion ? { needsHost: { version: u.version, ...(u.needsHost ? { minHostVersion: u.needsHost } : {}), hostVersion: u.hostVersion } } : {}),
         })) });
       },
     }),
@@ -596,24 +594,9 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
   const plugins = world.plugins, act = pluginPageActions(world);
   return {
     list: (req) => ({ plugins: plugins.list(req.context ?? "none"), ...plugins.dirs() }),
-    enable: (req) => plugins.enable(req.name, req.consent, req.consent ? req.consentDigest : ""),
-    disable: (req) => ({ plugin: plugins.disable(req.name) }),
-    restart: (req) => ({ plugin: plugins.restart(req.name) }),
-    dev: (req) =>
-      plugins.dev(req.path, {
-        consent: req.consent,
-        dryRun: req.dryRun,
-        force: req.force,
-        shown: req.consent && !req.dryRun ? req.consentDigest : "",
-        ...(req.watch !== undefined ? { watch: req.watch } : {}),
-        ...(req.build ? { build: req.build } : {}),
-      }),
-    reload: () => (plugins.reload(), {}),
     logs: (req) => plugins.logs(req.name, req.lines),
     followLogs: (req, ctx) => plugins.followLogs(req.name, req.lines, ctx.signal),
     listSecrets: (req) => ({ secrets: plugins.listSecrets(req.name) }),
-    deleteSecret: (req) => (plugins.deleteSecret(req.name, req.key), {}),
-    getSurface: (req, ctx) => plugins.getSurface(req, ctx.signal),
     act: async (req) => ({ version: await plugins.act(req) }),
     requestPageBackend: async (req) => ({ dataJson: await plugins.requestPageBackend(req) }),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
@@ -632,9 +615,6 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     reportPageErrors: (req) => (plugins.reportPageErrors(req), {}),
     environment: (req) => ({ environments: plugins.environment(req.name) }),
     browse: (req) => plugins.registry.browse(req.refresh),
-    install: (req) => plugins.install({ ref: req.ref, force: req.force, enable: req.enable, consent: req.consent }),
-    update: async (req) => ({ updates: await plugins.update(req.name, req.check) }),
-    uninstall: (req) => plugins.uninstall(req.name, req.purge),
     // A page fetches through its mounted document, and no mock plugin has one.
     proxyFetch: () => {
       throw new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition);

@@ -196,7 +196,6 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 			uctx.Origin = by.context.Origin
 			by.context = uctx
 		}
-		args := args
 		if c.focuses {
 			args = maps.Clone(args)
 			args["focus"] = goesThere(args, by)

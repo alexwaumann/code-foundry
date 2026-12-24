@@ -6,7 +6,6 @@ const watch = vi.hoisted(() => ({ open: null as unknown as Gen }));
 vi.mock("@/api/events", async (orig) => ({ ...(await orig<typeof import("@/api/events")>()), watchEvents: (signal: AbortSignal) => watch.open(signal) }));
 vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/project")>()), listProjects: () => Promise.resolve([]) }));
 vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), listThreads: () => Promise.resolve([]) }));
-vi.mock("@/api/terminal", async (orig) => ({ ...(await orig<typeof import("@/api/terminal")>()), listTerminals: () => Promise.resolve([]) }));
 vi.mock("./settings", async (orig) => ({ ...(await orig<typeof import("./settings")>()), loadSettingsSchema: () => Promise.resolve() }));
 
 const { HEARTBEAT } = await import("@/api/stream");

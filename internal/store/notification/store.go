@@ -241,7 +241,6 @@ func (m *Manager) commit(ctx context.Context, c change) error {
 		return err
 	}
 	for _, n := range c.saved {
-		n := n
 		m.byID[n.ID] = &n
 		m.byKey[keyOf(n.Source, n.Key)] = n.ID
 	}

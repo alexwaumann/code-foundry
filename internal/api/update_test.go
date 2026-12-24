@@ -21,6 +21,7 @@ type updateFixture struct {
 	store     *update.Store
 	source    *updatetest.Source
 	installer *updatetest.Installer
+	h         *Update
 	update    codefoundryv1connect.UpdateServiceClient
 	events    codefoundryv1connect.EventServiceClient
 }
@@ -41,9 +42,10 @@ func newUpdateFixture(t *testing.T, current string) *updateFixture {
 	}
 	f.store = update.Start(context.Background(), opts)
 	t.Cleanup(f.store.Close)
+	f.h = NewUpdate(f.store, b, nil)
 	mux := http.NewServeMux()
 	for _, r := range []Route{
-		NewUpdate(f.store, b, nil).Route(),
+		f.h.Route(),
 		NewEvents(EventsDeps{Bus: b, Update: f.store}).Route(),
 	} {
 		mux.Handle(r.Path, r.Handler)
@@ -78,7 +80,7 @@ func TestUpdateServiceFlow(t *testing.T) {
 
 	// Before a download: nothing to install. (Download checks first, so it is not refused
 	// before a check; the store tests cover it.)
-	if _, err := f.update.Install(ctx, connect.NewRequest(&v1.InstallUpdateRequest{})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.h.Install(ctx); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("Install err = %v", err)
 	}
 
@@ -99,7 +101,7 @@ func TestUpdateServiceFlow(t *testing.T) {
 	}
 
 	// Available, not downloaded: Install is refused.
-	if _, err := f.update.Install(ctx, connect.NewRequest(&v1.InstallUpdateRequest{})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := f.h.Install(ctx); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("Install before Download err = %v", err)
 	}
 	dr, err := f.update.Download(ctx, connect.NewRequest(&v1.DownloadUpdateRequest{}))
@@ -118,23 +120,23 @@ func TestUpdateServiceFlow(t *testing.T) {
 		}
 	}
 
-	ir, err := f.update.Install(ctx, connect.NewRequest(&v1.InstallUpdateRequest{}))
+	ir, err := f.h.Install(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if ir.Msg.GetStatus().GetState() != v1.UpdateState_UPDATE_STATE_INSTALLED {
-		t.Fatalf("install %v", ir.Msg.GetStatus())
+	if ir.GetState() != v1.UpdateState_UPDATE_STATE_INSTALLED {
+		t.Fatalf("install %v", ir)
 	}
 	if next().GetStatus().GetState() != v1.UpdateState_UPDATE_STATE_INSTALLED {
 		t.Fatal("no installed event")
 	}
 
-	rr, err := f.update.Relaunch(ctx, connect.NewRequest(&v1.RelaunchAppRequest{}))
+	rr, err := f.h.Relaunch(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rr.Msg.GetDelivered() != 1 { // this Watch stream
-		t.Fatalf("delivered %d", rr.Msg.GetDelivered())
+	if rr != 1 { // this Watch stream
+		t.Fatalf("delivered %d", rr)
 	}
 	sawRestart, sawRelaunch := false, false
 	for !sawRestart || !sawRelaunch {
@@ -168,12 +170,12 @@ func TestUpdateRequestRestart(t *testing.T) {
 		t.Fatalf("events snapshot %v (%v)", e.Msg(), e.Err())
 	}
 
-	rr, err := f.update.RequestRestart(ctx, connect.NewRequest(&v1.RequestRestartRequest{}))
+	rr, err := f.h.RequestRestart(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rr.Msg.GetDelivered() != 2 { // the Watch and the events stream
-		t.Fatalf("delivered %d, want 2", rr.Msg.GetDelivered())
+	if rr != 2 { // the Watch and the events stream
+		t.Fatalf("delivered %d, want 2", rr)
 	}
 	if !w.Receive() || w.Msg().GetRestartRequested() == nil {
 		t.Fatalf("watch: want restart_requested, got %v (%v)", w.Msg(), w.Err())

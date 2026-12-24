@@ -376,13 +376,14 @@ export async function expectProjectRevealed(page: Page, name: string, worktreeBr
 /**
  * Runs a command as the CLI inside thread `threadId` would ("" for none): no active view, so
  * the reply's message is the CLI's. Not ok for a refusal, its message then the error's.
+ * `confirmed` answers the question that the command asks first.
  */
-export async function invokeAs(threadId: string, name: string, args: Record<string, string> = {}): Promise<{ ok: boolean; message: string }> {
+export async function invokeAs(threadId: string, name: string, args: Record<string, string> = {}, confirmed = false): Promise<{ ok: boolean; message: string }> {
   const res = await fetch(`${mockUrl}/codefoundry.v1.CommandService/Invoke`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${MOCK_TOKEN}` },
     // A CLI says it is one (CallOrigin): a call naming neither an origin nor a view is not trusted.
-    body: JSON.stringify({ name, args, context: { ...(threadId ? { activeThreadId: threadId } : {}), origin: "CALL_ORIGIN_CLI" } }),
+    body: JSON.stringify({ name, args, confirmed, context: { ...(threadId ? { activeThreadId: threadId } : {}), origin: "CALL_ORIGIN_CLI" } }),
   });
   return { ok: res.ok, message: ((await res.json()) as { message?: string }).message ?? "" };
 }

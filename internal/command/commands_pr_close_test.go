@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -31,41 +30,41 @@ func TestPullRequestCloseCommands(t *testing.T) {
 		args      map[string]string
 		confirmed bool
 		backend   func(*commandtest.Gh)
-		wantReqs  []proto.Message
+		wantReqs  []any
 		wantMsg   string
 		wantAsk   string
 		wantErr   error
 		wantCode  connect.Code
 	}{
 		{name: "close asks first, naming the pull request", cmd: "pr.close", args: args, backend: titled("Fix the flaky test"),
-			wantReqs: []proto.Message{getReq},
+			wantReqs: []any{getReq},
 			wantAsk:  "Close #142 “Fix the flaky test” in o/r without merging it? It can be reopened later."},
 		{name: "a long title is cut", cmd: "pr.close", args: args, backend: titled(strings.Repeat("x", 100)),
-			wantReqs: []proto.Message{getReq},
+			wantReqs: []any{getReq},
 			wantAsk:  "Close #142 “" + strings.Repeat("x", 79) + "…” in o/r without merging it? It can be reopened later."},
 		{name: "no detail: the static question", cmd: "pr.close", args: args,
 			backend:  func(g *commandtest.Gh) { g.Err = connect.NewError(connect.CodeUnavailable, errors.New("offline")) },
-			wantReqs: []proto.Message{getReq},
+			wantReqs: []any{getReq},
 			wantAsk:  "Close #142 in o/r without merging it?"},
 		{name: "close, confirmed", cmd: "pr.close", args: args, confirmed: true,
-			wantReqs: []proto.Message{closeReq}, wantMsg: "Closed #142"},
+			wantReqs: []any{closeReq}, wantMsg: "Closed #142"},
 		{name: "reopen does not ask", cmd: "pr.reopen", args: args,
-			wantReqs: []proto.Message{&v1.SetPullRequestClosedRequest{RepoSlug: "o/r", Number: 142}}, wantMsg: "Reopened #142"},
+			wantReqs: []any{&v1.SetPullRequestClosedRequest{RepoSlug: "o/r", Number: 142}}, wantMsg: "Reopened #142"},
 		{name: "not open passes through", cmd: "pr.close", args: args, confirmed: true,
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 is merged, not open"))
 			},
-			wantReqs: []proto.Message{closeReq}, wantCode: connect.CodeFailedPrecondition},
+			wantReqs: []any{closeReq}, wantCode: connect.CodeFailedPrecondition},
 		{name: "merged cannot be reopened passes through", cmd: "pr.reopen", args: args,
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodeFailedPrecondition, errors.New("pull request #142 is merged; a merged pull request cannot be reopened"))
 			},
-			wantReqs: []proto.Message{&v1.SetPullRequestClosedRequest{RepoSlug: "o/r", Number: 142}}, wantCode: connect.CodeFailedPrecondition},
+			wantReqs: []any{&v1.SetPullRequestClosedRequest{RepoSlug: "o/r", Number: 142}}, wantCode: connect.CodeFailedPrecondition},
 		{name: "no permission passes through", cmd: "pr.close", args: args, confirmed: true,
 			backend: func(g *commandtest.Gh) {
 				g.Err = connect.NewError(connect.CodePermissionDenied, errors.New("GitHub does not let you close pull request #142"))
 			},
-			wantReqs: []proto.Message{closeReq}, wantCode: connect.CodePermissionDenied},
+			wantReqs: []any{closeReq}, wantCode: connect.CodePermissionDenied},
 		{name: "a bad number is refused without asking", cmd: "pr.close", args: map[string]string{"repo": "o/r", "number": "0"}, wantErr: command.ErrInvalidArgs},
 		{name: "a blank slug is refused", cmd: "pr.reopen", args: map[string]string{"repo": " ", "number": "1"}, wantErr: command.ErrInvalidArgs},
 	}
@@ -81,7 +80,7 @@ func TestPullRequestCloseCommands(t *testing.T) {
 				t.Errorf("requests = %v, want %v", reqs, tt.wantReqs)
 			} else {
 				for i := range reqs {
-					if !proto.Equal(reqs[i], tt.wantReqs[i]) {
+					if !commandtest.Equal(reqs[i], tt.wantReqs[i]) {
 						t.Errorf("request %d = %v, want %v", i, reqs[i], tt.wantReqs[i])
 					}
 				}

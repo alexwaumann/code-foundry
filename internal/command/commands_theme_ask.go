@@ -106,14 +106,14 @@ func FreePairID(id, scheme string, taken func(string) bool) string {
 
 // RegisterThemeAsk registers theme.ask.
 func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
-	if d.Emitter == nil || d.Settings == nil {
-		return errors.New("register theme.ask: Emitter and Settings are required")
+	if d.Emitter == nil {
+		return errors.New("register theme.ask: Emitter is required")
 	}
 	if d.Thread == nil {
 		d.Thread = codefoundryv1connect.UnimplementedThreadServiceHandler{}
 	}
 	userIDs, set := userThemeIDs(d.Themes), themeSet(d.Themes)
-	return r.Register(Command{
+	return r.RegisterAll(needs(d.Settings, Command{
 		Name:  "theme.ask",
 		JSON:  reflect.TypeFor[pageapi.ThreadSummary](),
 		Title: "Ask the Model for a Theme…",
@@ -159,11 +159,11 @@ func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
 			case len(ask) > MaxThemeAskBytes:
 				return Result{}, InvalidArg("description", "is %d bytes; keep it under %d", len(ask), MaxThemeAskBytes)
 			}
-			res, err := d.Settings.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{}))
+			res, err := d.Settings.Get(ctx)
 			if err != nil {
 				return Result{}, wrapStep("read the theme settings", err)
 			}
-			vals, s := res.Msg.GetSettings().GetValues(), set()
+			vals, s := res.GetValues(), set()
 			slot := func(scheme string) theme.Theme {
 				if t, ok := s.ByID(vals[themeSlotKey[scheme]]); ok {
 					return t
@@ -187,5 +187,5 @@ func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
 			// The thread as its creation answered it, the record thread.get gives.
 			return Result{Message: fmt.Sprintf("started thread %s to make the theme (no project)", threadLabel(th)), JSON: publicrecord.Thread(th)}, nil
 		},
-	})
+	})...)
 }

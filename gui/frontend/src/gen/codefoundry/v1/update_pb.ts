@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/update.proto.
  */
 export const file_codefoundry_v1_update: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS91cGRhdGUucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIvICCgxVcGRhdGVTdGF0dXMSKgoFc3RhdGUYASABKA4yGy5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0ZRIXCg9jdXJyZW50X3ZlcnNpb24YAiABKAkSDwoHZW5hYmxlZBgDIAEoCBIXCg9kaXNhYmxlZF9yZWFzb24YBCABKAkSFAoMcmVsZWFzZV9yZXBvGAUgASgJEhAKCGNoZWNraW5nGAYgASgIEjMKD2xhc3RfY2hlY2tlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQbGFzdF9jaGVja19lcnJvchgIIAEoCRIWCg5sYXRlc3RfdmVyc2lvbhgJIAEoCRIWCg50YXJnZXRfdmVyc2lvbhgKIAEoCRIRCglub3Rlc191cmwYCyABKAkSEAoIcHJvZ3Jlc3MYDCABKAkSFgoOZmFpbHVyZV9yZWFzb24YDSABKAkSDwoHY2hhbm5lbBgOIAEoCSITChFSZWxhdW5jaFJlcXVlc3RlZCISChBSZXN0YXJ0UmVxdWVzdGVkIsYBCgtVcGRhdGVFdmVudBIuCgZzdGF0dXMYASABKAsyHC5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0dXNIABI/ChJyZWxhdW5jaF9yZXF1ZXN0ZWQYAiABKAsyIS5jb2RlZm91bmRyeS52MS5SZWxhdW5jaFJlcXVlc3RlZEgAEj0KEXJlc3RhcnRfcmVxdWVzdGVkGAMgASgLMiAuY29kZWZvdW5kcnkudjEuUmVzdGFydFJlcXVlc3RlZEgAQgcKBWV2ZW50IhgKFkdldFVwZGF0ZVN0YXR1c1JlcXVlc3QiRwoXR2V0VXBkYXRlU3RhdHVzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhwuY29kZWZvdW5kcnkudjEuVXBkYXRlU3RhdHVzIhcKFUNoZWNrRm9yVXBkYXRlUmVxdWVzdCJGChZDaGVja0ZvclVwZGF0ZVJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlVwZGF0ZVN0YXR1cyIXChVEb3dubG9hZFVwZGF0ZVJlcXVlc3QiRgoWRG93bmxvYWRVcGRhdGVSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyHC5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0dXMiFgoUSW5zdGFsbFVwZGF0ZVJlcXVlc3QiRQoVSW5zdGFsbFVwZGF0ZVJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlVwZGF0ZVN0YXR1cyIUChJSZWxhdW5jaEFwcFJlcXVlc3QiKAoTUmVsYXVuY2hBcHBSZXNwb25zZRIRCglkZWxpdmVyZWQYASABKAUiFwoVUmVxdWVzdFJlc3RhcnRSZXF1ZXN0IisKFlJlcXVlc3RSZXN0YXJ0UmVzcG9uc2USEQoJZGVsaXZlcmVkGAEgASgFIhQKEldhdGNoVXBkYXRlUmVxdWVzdCrxAQoLVXBkYXRlU3RhdGUSHAoYVVBEQVRFX1NUQVRFX1VOU1BFQ0lGSUVEEAASFQoRVVBEQVRFX1NUQVRFX0lETEUQARIaChZVUERBVEVfU1RBVEVfQVZBSUxBQkxFEAISHAoYVVBEQVRFX1NUQVRFX0RPV05MT0FESU5HEAMSGgoWVVBEQVRFX1NUQVRFX0lOU1RBTExFRBAEEiEKHVVQREFURV9TVEFURV9SRVNUQVJUX1JFUVVJUkVEEAUSFwoTVVBEQVRFX1NUQVRFX0ZBSUxFRBAGEhsKF1VQREFURV9TVEFURV9ET1dOTE9BREVEEAcyggUKDVVwZGF0ZVNlcnZpY2USWAoDR2V0EiYuY29kZWZvdW5kcnkudjEuR2V0VXBkYXRlU3RhdHVzUmVxdWVzdBonLmNvZGVmb3VuZHJ5LnYxLkdldFVwZGF0ZVN0YXR1c1Jlc3BvbnNlIgASWAoFQ2hlY2sSJS5jb2RlZm91bmRyeS52MS5DaGVja0ZvclVwZGF0ZVJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5DaGVja0ZvclVwZGF0ZVJlc3BvbnNlIgASWwoIRG93bmxvYWQSJS5jb2RlZm91bmRyeS52MS5Eb3dubG9hZFVwZGF0ZVJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5Eb3dubG9hZFVwZGF0ZVJlc3BvbnNlIgASWAoHSW5zdGFsbBIkLmNvZGVmb3VuZHJ5LnYxLkluc3RhbGxVcGRhdGVSZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuSW5zdGFsbFVwZGF0ZVJlc3BvbnNlIgASVQoIUmVsYXVuY2gSIi5jb2RlZm91bmRyeS52MS5SZWxhdW5jaEFwcFJlcXVlc3QaIy5jb2RlZm91bmRyeS52MS5SZWxhdW5jaEFwcFJlc3BvbnNlIgASYQoOUmVxdWVzdFJlc3RhcnQSJS5jb2RlZm91bmRyeS52MS5SZXF1ZXN0UmVzdGFydFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5SZXF1ZXN0UmVzdGFydFJlc3BvbnNlIgASTAoFV2F0Y2gSIi5jb2RlZm91bmRyeS52MS5XYXRjaFVwZGF0ZVJlcXVlc3QaGy5jb2RlZm91bmRyeS52MS5VcGRhdGVFdmVudCIAMAFCwwEKEmNvbS5jb2RlZm91bmRyeS52MUILVXBkYXRlUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS91cGRhdGUucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIvICCgxVcGRhdGVTdGF0dXMSKgoFc3RhdGUYASABKA4yGy5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0ZRIXCg9jdXJyZW50X3ZlcnNpb24YAiABKAkSDwoHZW5hYmxlZBgDIAEoCBIXCg9kaXNhYmxlZF9yZWFzb24YBCABKAkSFAoMcmVsZWFzZV9yZXBvGAUgASgJEhAKCGNoZWNraW5nGAYgASgIEjMKD2xhc3RfY2hlY2tlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQbGFzdF9jaGVja19lcnJvchgIIAEoCRIWCg5sYXRlc3RfdmVyc2lvbhgJIAEoCRIWCg50YXJnZXRfdmVyc2lvbhgKIAEoCRIRCglub3Rlc191cmwYCyABKAkSEAoIcHJvZ3Jlc3MYDCABKAkSFgoOZmFpbHVyZV9yZWFzb24YDSABKAkSDwoHY2hhbm5lbBgOIAEoCSITChFSZWxhdW5jaFJlcXVlc3RlZCISChBSZXN0YXJ0UmVxdWVzdGVkIsYBCgtVcGRhdGVFdmVudBIuCgZzdGF0dXMYASABKAsyHC5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0dXNIABI/ChJyZWxhdW5jaF9yZXF1ZXN0ZWQYAiABKAsyIS5jb2RlZm91bmRyeS52MS5SZWxhdW5jaFJlcXVlc3RlZEgAEj0KEXJlc3RhcnRfcmVxdWVzdGVkGAMgASgLMiAuY29kZWZvdW5kcnkudjEuUmVzdGFydFJlcXVlc3RlZEgAQgcKBWV2ZW50IhgKFkdldFVwZGF0ZVN0YXR1c1JlcXVlc3QiRwoXR2V0VXBkYXRlU3RhdHVzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhwuY29kZWZvdW5kcnkudjEuVXBkYXRlU3RhdHVzIhcKFUNoZWNrRm9yVXBkYXRlUmVxdWVzdCJGChZDaGVja0ZvclVwZGF0ZVJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlVwZGF0ZVN0YXR1cyIXChVEb3dubG9hZFVwZGF0ZVJlcXVlc3QiRgoWRG93bmxvYWRVcGRhdGVSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyHC5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0dXMiFAoSV2F0Y2hVcGRhdGVSZXF1ZXN0KvEBCgtVcGRhdGVTdGF0ZRIcChhVUERBVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIVChFVUERBVEVfU1RBVEVfSURMRRABEhoKFlVQREFURV9TVEFURV9BVkFJTEFCTEUQAhIcChhVUERBVEVfU1RBVEVfRE9XTkxPQURJTkcQAxIaChZVUERBVEVfU1RBVEVfSU5TVEFMTEVEEAQSIQodVVBEQVRFX1NUQVRFX1JFU1RBUlRfUkVRVUlSRUQQBRIXChNVUERBVEVfU1RBVEVfRkFJTEVEEAYSGwoXVVBEQVRFX1NUQVRFX0RPV05MT0FERUQQBzLuAgoNVXBkYXRlU2VydmljZRJYCgNHZXQSJi5jb2RlZm91bmRyeS52MS5HZXRVcGRhdGVTdGF0dXNSZXF1ZXN0GicuY29kZWZvdW5kcnkudjEuR2V0VXBkYXRlU3RhdHVzUmVzcG9uc2UiABJYCgVDaGVjaxIlLmNvZGVmb3VuZHJ5LnYxLkNoZWNrRm9yVXBkYXRlUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkNoZWNrRm9yVXBkYXRlUmVzcG9uc2UiABJbCghEb3dubG9hZBIlLmNvZGVmb3VuZHJ5LnYxLkRvd25sb2FkVXBkYXRlUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkRvd25sb2FkVXBkYXRlUmVzcG9uc2UiABJMCgVXYXRjaBIiLmNvZGVmb3VuZHJ5LnYxLldhdGNoVXBkYXRlUmVxdWVzdBobLmNvZGVmb3VuZHJ5LnYxLlVwZGF0ZUV2ZW50IgAwAULDAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgtVcGRhdGVQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.UpdateStatus
@@ -286,100 +286,6 @@ export const DownloadUpdateResponseSchema: GenMessage<DownloadUpdateResponse> = 
   messageDesc(file_codefoundry_v1_update, 9);
 
 /**
- * @generated from message codefoundry.v1.InstallUpdateRequest
- */
-export type InstallUpdateRequest = Message<"codefoundry.v1.InstallUpdateRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.InstallUpdateRequest.
- * Use `create(InstallUpdateRequestSchema)` to create a new message.
- */
-export const InstallUpdateRequestSchema: GenMessage<InstallUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 10);
-
-/**
- * @generated from message codefoundry.v1.InstallUpdateResponse
- */
-export type InstallUpdateResponse = Message<"codefoundry.v1.InstallUpdateResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.UpdateStatus status = 1;
-   */
-  status?: UpdateStatus | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.InstallUpdateResponse.
- * Use `create(InstallUpdateResponseSchema)` to create a new message.
- */
-export const InstallUpdateResponseSchema: GenMessage<InstallUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 11);
-
-/**
- * @generated from message codefoundry.v1.RelaunchAppRequest
- */
-export type RelaunchAppRequest = Message<"codefoundry.v1.RelaunchAppRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.RelaunchAppRequest.
- * Use `create(RelaunchAppRequestSchema)` to create a new message.
- */
-export const RelaunchAppRequestSchema: GenMessage<RelaunchAppRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 12);
-
-/**
- * @generated from message codefoundry.v1.RelaunchAppResponse
- */
-export type RelaunchAppResponse = Message<"codefoundry.v1.RelaunchAppResponse"> & {
-  /**
-   * GUIs that received the request.
-   *
-   * @generated from field: int32 delivered = 1;
-   */
-  delivered: number;
-};
-
-/**
- * Describes the message codefoundry.v1.RelaunchAppResponse.
- * Use `create(RelaunchAppResponseSchema)` to create a new message.
- */
-export const RelaunchAppResponseSchema: GenMessage<RelaunchAppResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 13);
-
-/**
- * @generated from message codefoundry.v1.RequestRestartRequest
- */
-export type RequestRestartRequest = Message<"codefoundry.v1.RequestRestartRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.RequestRestartRequest.
- * Use `create(RequestRestartRequestSchema)` to create a new message.
- */
-export const RequestRestartRequestSchema: GenMessage<RequestRestartRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 14);
-
-/**
- * @generated from message codefoundry.v1.RequestRestartResponse
- */
-export type RequestRestartResponse = Message<"codefoundry.v1.RequestRestartResponse"> & {
-  /**
-   * GUIs that received the request.
-   *
-   * @generated from field: int32 delivered = 1;
-   */
-  delivered: number;
-};
-
-/**
- * Describes the message codefoundry.v1.RequestRestartResponse.
- * Use `create(RequestRestartResponseSchema)` to create a new message.
- */
-export const RequestRestartResponseSchema: GenMessage<RequestRestartResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 15);
-
-/**
  * @generated from message codefoundry.v1.WatchUpdateRequest
  */
 export type WatchUpdateRequest = Message<"codefoundry.v1.WatchUpdateRequest"> & {
@@ -390,7 +296,7 @@ export type WatchUpdateRequest = Message<"codefoundry.v1.WatchUpdateRequest"> & 
  * Use `create(WatchUpdateRequestSchema)` to create a new message.
  */
 export const WatchUpdateRequestSchema: GenMessage<WatchUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 16);
+  messageDesc(file_codefoundry_v1_update, 10);
 
 /**
  * @generated from enum codefoundry.v1.UpdateState
@@ -520,44 +426,6 @@ export const UpdateService: GenService<{
     methodKind: "unary";
     input: typeof DownloadUpdateRequestSchema;
     output: typeof DownloadUpdateResponseSchema;
-  },
-  /**
-   * Install installs the downloaded version into the app directory and returns when done
-   * (fast: no network) with state INSTALLED, or an error and state FAILED.
-   * FailedPrecondition unless the state is DOWNLOADED. `app.restart` calls it right
-   * before restarting so the daemon and the window change version together; clients
-   * should invoke `app.restart`, not this.
-   *
-   * @generated from rpc codefoundry.v1.UpdateService.Install
-   */
-  install: {
-    methodKind: "unary";
-    input: typeof InstallUpdateRequestSchema;
-    output: typeof InstallUpdateResponseSchema;
-  },
-  /**
-   * Relaunch asks every connected GUI to relaunch itself (to pick up an installed
-   * update). Moves INSTALLED to RESTART_REQUIRED.
-   *
-   * @generated from rpc codefoundry.v1.UpdateService.Relaunch
-   */
-  relaunch: {
-    methodKind: "unary";
-    input: typeof RelaunchAppRequestSchema;
-    output: typeof RelaunchAppResponseSchema;
-  },
-  /**
-   * RequestRestart tells every connected GUI that the daemon is about to restart: each
-   * relaunches once its Watch stream ends. It does not restart anything itself and does
-   * not change the status; the `app.restart` command calls it right before stopping the
-   * daemon. Clients wanting a restart invoke `app.restart`, not this.
-   *
-   * @generated from rpc codefoundry.v1.UpdateService.RequestRestart
-   */
-  requestRestart: {
-    methodKind: "unary";
-    input: typeof RequestRestartRequestSchema;
-    output: typeof RequestRestartResponseSchema;
   },
   /**
    * Watch streams the status on connect and on every change, plus relaunch and restart

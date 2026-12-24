@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -23,9 +22,9 @@ var errTaken = connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("fail
 // takenRegistry and takenDev refuse the name hello without force, as the store does.
 type takenRegistry struct{ *commandtest.PluginRegistry }
 
-func (b takenRegistry) Install(ctx context.Context, r *connect.Request[v1.InstallPluginRequest]) (*connect.Response[v1.InstallPluginResponse], error) {
-	res, err := b.PluginRegistry.Install(ctx, r)
-	if !r.Msg.GetForce() {
+func (b takenRegistry) Install(ctx context.Context, p command.InstallPluginParams) (*command.InstallPluginResult, error) {
+	res, err := b.PluginRegistry.Install(ctx, p)
+	if !p.Force {
 		return nil, errTaken
 	}
 	return res, err
@@ -33,9 +32,9 @@ func (b takenRegistry) Install(ctx context.Context, r *connect.Request[v1.Instal
 
 type takenDev struct{ *commandtest.Plugin }
 
-func (b takenDev) Dev(ctx context.Context, r *connect.Request[v1.DevPluginRequest]) (*connect.Response[v1.DevPluginResponse], error) {
-	res, err := b.Plugin.Dev(ctx, r)
-	if !r.Msg.GetForce() {
+func (b takenDev) Dev(ctx context.Context, p command.DevPluginParams) (*command.DevPluginResult, error) {
+	res, err := b.Plugin.Dev(ctx, p)
+	if !p.Force {
 		return nil, errTaken
 	}
 	return res, err
@@ -51,14 +50,14 @@ func TestPluginTakeoverAsks(t *testing.T) {
 		args    map[string]string
 		message string
 		bind    map[string]string
-		want    proto.Message
+		want    any
 	}{
 		{"plugin.install", map[string]string{"ref": "hello"},
 			"Plugin hello came from the folder /a. The one from the registry r would take its name and start fresh.\n\n" +
 				"That deletes the consent you gave it and its 1 secret(s) in the Keychain for good. Replace it?",
-			nil, &v1.InstallPluginRequest{Ref: "hello", Force: true}},
+			nil, command.InstallPluginParams{Ref: "hello", Force: true}},
 		{"plugin.dev", map[string]string{"path": "/src/hello"}, consent, map[string]string{"consent-digest": command.ConfirmDigest(consent)},
-			&v1.DevPluginRequest{Path: "/src/hello", Consent: true, Force: true, ConsentDigest: command.ConfirmDigest(consent)}},
+			command.DevPluginParams{Path: "/src/hello", Consent: true, Force: true, ConsentDigest: command.ConfirmDigest(consent)}},
 	} {
 		for _, confirmed := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s confirmed=%v", tt.cmd, confirmed), func(t *testing.T) {
@@ -81,7 +80,7 @@ func TestPluginTakeoverAsks(t *testing.T) {
 					t.Fatal(err)
 				}
 				reqs := append(installs.Requests(), dev.Requests()...)
-				if last := reqs[len(reqs)-1]; !proto.Equal(last, tt.want) {
+				if last := reqs[len(reqs)-1]; !commandtest.Equal(last, tt.want) {
 					t.Errorf("after the yes: %v, want %v", last, tt.want)
 				}
 			})

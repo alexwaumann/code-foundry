@@ -10,7 +10,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -18,9 +17,9 @@ import (
 
 // searchBackend answers StartAgent and Report, recording the report.
 type searchBackend struct {
-	codefoundryv1connect.UnimplementedSearchServiceHandler
-	report  *v1.ReportSearchHitRequest
-	left    int32
+	command.SearchServiceBackend
+	report  command.ReportSearchHitParams
+	left    int
 	trimmed bool
 }
 
@@ -29,10 +28,10 @@ func (b *searchBackend) StartAgent(_ context.Context, req *connect.Request[v1.St
 		Query: req.Msg.GetQuestion(), Status: v1.SearchStatus_SEARCH_STATUS_RUNNING}}), nil
 }
 
-func (b *searchBackend) Report(_ context.Context, req *connect.Request[v1.ReportSearchHitRequest]) (*connect.Response[v1.ReportSearchHitResponse], error) {
-	b.report = req.Msg
-	return connect.NewResponse(&v1.ReportSearchHitResponse{Left: b.left, QuoteTrimmed: b.trimmed,
-		Hit: &v1.AgentSearchHit{N: 2, ThreadId: req.Msg.GetThreadId(), ThreadName: "Poller design", Ordinal: 12, Quote: "the poller keeps"}}), nil
+func (b *searchBackend) Report(_ context.Context, p command.ReportSearchHitParams) (*command.ReportSearchHitResult, error) {
+	b.report = p
+	return &command.ReportSearchHitResult{Left: b.left, QuoteTrimmed: b.trimmed,
+		Hit: &v1.AgentSearchHit{N: 2, ThreadId: p.ThreadID, ThreadName: "Poller design", Ordinal: 12, Quote: "the poller keeps"}}, nil
 }
 
 func TestSearchCommands(t *testing.T) {
@@ -57,7 +56,7 @@ func TestSearchCommands(t *testing.T) {
 		t.Errorf("search.agent:\n%s\nwant\n%s", res.Message, want)
 	}
 	for _, tt := range []struct {
-		left    int32
+		left    int
 		trimmed bool
 		msg     string
 	}{
@@ -75,7 +74,7 @@ func TestSearchCommands(t *testing.T) {
 			t.Errorf("search.report = %q, want %q", res.Message, tt.msg)
 		}
 	}
-	if b.report.GetItem() != "#12" || b.report.GetQuote() != "it's here" || b.report.GetSearchId() != "q-1" {
+	if b.report.Item != "#12" || b.report.Quote != "it's here" || b.report.SearchID != "q-1" {
 		t.Errorf("report request = %v", b.report)
 	}
 	if _, err := r.Invoke(ctx, command.Context{Search: "q-1"}, "search.report", map[string]string{"search": "q-1", "thread": "s-b", "item": "#12", "quote": "x"}); err == nil ||
@@ -88,7 +87,7 @@ func TestSearchCommands(t *testing.T) {
 // prompt, which reads the constants).
 func TestSearchReportQuoteRange(t *testing.T) {
 	r := command.NewRegistry()
-	if err := command.RegisterSearch(r, command.SearchDeps{}); err != nil {
+	if err := command.RegisterSearch(r, command.SearchDeps{Search: &searchBackend{}}); err != nil {
 		t.Fatal(err)
 	}
 	c, _ := r.Get("search.report")
@@ -100,15 +99,16 @@ func TestSearchReportQuoteRange(t *testing.T) {
 	}
 }
 
-// recordBackend records RecordFind's request.
+// recordBackend records what RecordFind was given.
 type recordBackend struct {
-	codefoundryv1connect.UnimplementedSearchServiceHandler
-	got *v1.RecordFindSearchRequest
+	command.SearchServiceBackend
+	query string
+	hits  int
 }
 
-func (b *recordBackend) RecordFind(_ context.Context, req *connect.Request[v1.RecordFindSearchRequest]) (*connect.Response[v1.RecordFindSearchResponse], error) {
-	b.got = req.Msg
-	return connect.NewResponse(&v1.RecordFindSearchResponse{Entry: &v1.SearchEntry{Id: "q-2", Mode: v1.SearchMode_SEARCH_MODE_FIND, Query: req.Msg.GetQuery(), FindHits: req.Msg.GetHits()}}), nil
+func (b *recordBackend) RecordFind(_ context.Context, query string, hits int) (*v1.SearchEntry, error) {
+	b.query, b.hits = query, hits
+	return &v1.SearchEntry{Id: "q-2", Mode: v1.SearchMode_SEARCH_MODE_FIND, Query: query, FindHits: int32(hits)}, nil
 }
 
 // search.find passes --hits; search.recent shows a Find entry's count when it has one.
@@ -116,7 +116,7 @@ func TestSearchFindHits(t *testing.T) {
 	for _, tt := range []struct {
 		name string
 		args map[string]string
-		hits int32
+		hits int
 	}{
 		{"with hits", map[string]string{"query": "fingerprint", "hits": "14"}, 14},
 		{"without", map[string]string{"query": "fingerprint"}, 0},
@@ -130,8 +130,8 @@ func TestSearchFindHits(t *testing.T) {
 			if _, err := r.Invoke(context.Background(), inWindow, "search.find", tt.args); err != nil {
 				t.Fatal(err)
 			}
-			if b.got.GetQuery() != "fingerprint" || b.got.GetHits() != tt.hits {
-				t.Errorf("RecordFind got %+v, want hits %d", b.got, tt.hits)
+			if b.query != "fingerprint" || b.hits != tt.hits {
+				t.Errorf("RecordFind got %q with %d hits, want %d", b.query, b.hits, tt.hits)
 			}
 		})
 	}
@@ -171,7 +171,7 @@ func TestSearchReadsOnce(t *testing.T) {
 	} {
 		t.Run(tt.cmd, func(t *testing.T) {
 			r := command.NewRegistry()
-			if err := command.RegisterSearch(r, command.SearchDeps{}); err != nil {
+			if err := command.RegisterSearch(r, command.SearchDeps{Search: &searchBackend{}}); err != nil {
 				t.Fatal(err)
 			}
 			data := changingData(r, tt.cmd, tt.next)

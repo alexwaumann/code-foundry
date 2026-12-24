@@ -20,31 +20,40 @@ type Dictation struct {
 
 var _ command.DictationBackend = (*Dictation)(nil)
 
+// DownloadDictationModel is a call of Dictation.Download.
+type DownloadDictationModel struct{}
+
 // Download records the call.
-func (d *Dictation) Download(_ context.Context, r *connect.Request[v1.DownloadDictationModelRequest]) (*connect.Response[v1.DownloadDictationModelResponse], error) {
-	d.record(r.Msg)
+func (d *Dictation) Download(_ context.Context) (*v1.DictationSnapshot, error) {
+	d.record(DownloadDictationModel{})
 	if d.Err != nil {
 		return nil, d.Err
 	}
-	return connect.NewResponse(&v1.DownloadDictationModelResponse{Snapshot: d.Snapshot}), nil
+	return d.Snapshot, nil
 }
+
+// CancelDictationDownload is a call of Dictation.CancelDownload.
+type CancelDictationDownload struct{}
 
 // CancelDownload records the call.
-func (d *Dictation) CancelDownload(_ context.Context, r *connect.Request[v1.CancelDictationDownloadRequest]) (*connect.Response[v1.CancelDictationDownloadResponse], error) {
-	d.record(r.Msg)
+func (d *Dictation) CancelDownload(_ context.Context) (*v1.DictationSnapshot, error) {
+	d.record(CancelDictationDownload{})
 	if d.Err != nil {
 		return nil, d.Err
 	}
-	return connect.NewResponse(&v1.CancelDictationDownloadResponse{Snapshot: d.Snapshot}), nil
+	return d.Snapshot, nil
 }
 
+// RemoveDictationModel is a call of Dictation.RemoveModel.
+type RemoveDictationModel struct{}
+
 // RemoveModel records the call.
-func (d *Dictation) RemoveModel(_ context.Context, r *connect.Request[v1.RemoveDictationModelRequest]) (*connect.Response[v1.RemoveDictationModelResponse], error) {
-	d.record(r.Msg)
+func (d *Dictation) RemoveModel(_ context.Context) (*v1.DictationSnapshot, error) {
+	d.record(RemoveDictationModel{})
 	if d.Err != nil {
 		return nil, d.Err
 	}
-	return connect.NewResponse(&v1.RemoveDictationModelResponse{Snapshot: d.Snapshot}), nil
+	return d.Snapshot, nil
 }
 
 // Start records the call and returns SessionID.
@@ -65,29 +74,46 @@ func (d *Dictation) Stop(_ context.Context, r *connect.Request[v1.StopDictationR
 	return connect.NewResponse(&v1.StopDictationResponse{}), nil
 }
 
+// AddDictationTerm is a call of Dictation.AddTerm.
+type AddDictationTerm struct {
+	Term *v1.DictationTerm
+}
+
 // AddTerm records the call.
-func (d *Dictation) AddTerm(_ context.Context, r *connect.Request[v1.AddDictationTermRequest]) (*connect.Response[v1.AddDictationTermResponse], error) {
-	d.record(r.Msg)
+func (d *Dictation) AddTerm(_ context.Context, term *v1.DictationTerm) error {
+	d.record(AddDictationTerm{term})
 	if d.Err != nil {
-		return nil, d.Err
+		return d.Err
 	}
-	return connect.NewResponse(&v1.AddDictationTermResponse{}), nil
+	return nil
+}
+
+// EditDictationTerm is a call of Dictation.EditTerm.
+type EditDictationTerm struct {
+	Spelling     string
+	Term         *v1.DictationTerm
+	KeepMisheard bool
 }
 
 // EditTerm records the call.
-func (d *Dictation) EditTerm(_ context.Context, r *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error) {
-	d.record(r.Msg)
+func (d *Dictation) EditTerm(_ context.Context, spelling string, term *v1.DictationTerm, keepMisheard bool) error {
+	d.record(EditDictationTerm{spelling, term, keepMisheard})
 	if d.Err != nil {
-		return nil, d.Err
+		return d.Err
 	}
-	return connect.NewResponse(&v1.EditDictationTermResponse{}), nil
+	return nil
+}
+
+// RemoveDictationTerm is a call of Dictation.RemoveTerm.
+type RemoveDictationTerm struct {
+	Spelling string
 }
 
 // RemoveTerm records the call.
-func (d *Dictation) RemoveTerm(_ context.Context, r *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error) {
-	d.record(r.Msg)
+func (d *Dictation) RemoveTerm(_ context.Context, spelling string) error {
+	d.record(RemoveDictationTerm{spelling})
 	if d.Err != nil {
-		return nil, d.Err
+		return d.Err
 	}
-	return connect.NewResponse(&v1.RemoveDictationTermResponse{}), nil
+	return nil
 }

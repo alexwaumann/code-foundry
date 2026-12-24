@@ -21,8 +21,7 @@ type Deps struct {
 	// Presence backs ui.presence. Nil fields read as no GUI.
 	Presence command.PresenceDeps
 	// Terminal backs terminal.* (terminal.new also reads Project and Thread to find a
-	// shell's owner). Nil registers the commands against
-	// UnimplementedTerminalServiceHandler, so they list but fail with Unimplemented.
+	// shell's owner). Nil registers the commands, so they list but fail with Unimplemented.
 	Terminal command.TerminalBackend
 	// IsShellTerminal reports whether a terminal is one a terminal tab shows (a shell
 	// terminal.new started, or an action run; termlabel.IsPanel); it gates
@@ -144,7 +143,7 @@ type Deps struct {
 	PageShown func(ctx context.Context, threadID, path string)
 	// TakesSelfContained says whether a page may be a self-contained one (ViewDeps.TakesSelfContained).
 	TakesSelfContained func(ctx context.Context, path string) (bool, error)
-	// PageCheck backs page.check (PageService.CheckPage); nil registers it failing with
+	// PageCheck backs page.check (internal/api's Page.CheckPage); nil registers it failing with
 	// Unimplemented.
 	PageCheck command.PageChecker
 	// PagesRoot is the threads' pages directories' folder (ViewDeps.PagesRoot, WithPagesRoot).
@@ -160,35 +159,14 @@ func Register(r *command.Registry, d Deps) error {
 	if d.Emitter == nil {
 		return errors.New("register commands: Emitter is required")
 	}
-	if d.Terminal == nil {
-		d.Terminal = codefoundryv1connect.UnimplementedTerminalServiceHandler{}
-	}
 	if d.Project == nil {
 		d.Project = codefoundryv1connect.UnimplementedProjectServiceHandler{}
 	}
 	if d.Thread == nil {
 		d.Thread = codefoundryv1connect.UnimplementedThreadServiceHandler{}
 	}
-	if d.Settings == nil {
-		d.Settings = codefoundryv1connect.UnimplementedSettingsServiceHandler{}
-	}
-	if d.Workspace == nil {
-		d.Workspace = codefoundryv1connect.UnimplementedWorkspaceServiceHandler{}
-	}
 	if d.Action == nil {
 		d.Action = codefoundryv1connect.UnimplementedActionServiceHandler{}
-	}
-	if d.Plugin == nil {
-		d.Plugin = codefoundryv1connect.UnimplementedPluginServiceHandler{}
-	}
-	if d.PluginSurface == nil {
-		d.PluginSurface = codefoundryv1connect.UnimplementedPluginServiceHandler{}
-	}
-	if d.PluginRegistry == nil {
-		d.PluginRegistry = codefoundryv1connect.UnimplementedPluginServiceHandler{}
-	}
-	if d.Update == nil {
-		d.Update = codefoundryv1connect.UnimplementedUpdateServiceHandler{}
 	}
 	if d.Presence.Thread == nil {
 		d.Presence.Thread = d.Thread

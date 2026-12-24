@@ -22,17 +22,6 @@ service DictationService {
   // Watch sends the snapshot now, then again on every change, and a heartbeat after 5 s
   // of silence (see heartbeat.proto).
   rpc Watch(WatchDictationRequest) returns (stream DictationSnapshot) {}
-  // Download starts downloading the model and returns at once; progress arrives on
-  // Watch (model.download). An interrupted download resumes where it stopped. When it
-  // finishes (sha256 verified) dictation.enabled is turned on. FailedPrecondition when
-  // the model is already downloaded.
-  rpc Download(DownloadDictationModelRequest) returns (DownloadDictationModelResponse) {}
-  // CancelDownload stops a running download, keeping what it fetched for the next
-  // Download. Nothing to cancel is not an error.
-  rpc CancelDownload(CancelDictationDownloadRequest) returns (CancelDictationDownloadResponse) {}
-  // RemoveModel deletes the model (and a partial download), stopping the engine and any
-  // session. dictation.enabled is left as it is: the state becomes NO_MODEL.
-  rpc RemoveModel(RemoveDictationModelRequest) returns (RemoveDictationModelResponse) {}
   // Start opens a session for client_id, loading the model first when it was unloaded
   // (the state is LOADING meanwhile). FailedPrecondition when dictation is off, has no
   // model or is in ERROR; Aborted when another client is listening. The same client
@@ -72,14 +61,6 @@ service DictationService {
   // heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
   // but the app's window: the list is in no snapshot, public read or log.
   rpc WatchVocabulary(WatchDictationVocabularyRequest) returns (stream DictationVocabulary) {}
-  // AddTerm adds a term. For one the list has already, however its capitals were written, it
-  // adds the misheard forms. InvalidArgument for what cannot be a term; FailedPrecondition when
-  // another term is spelled or misheard like that, or the list is full. No error names a word.
-  rpc AddTerm(AddDictationTermRequest) returns (AddDictationTermResponse) {}
-  // EditTerm puts a term in another's place. As AddTerm, and NotFound without that term.
-  rpc EditTerm(EditDictationTermRequest) returns (EditDictationTermResponse) {}
-  // RemoveTerm takes a term off the list. NotFound when it is not on it.
-  rpc RemoveTerm(RemoveDictationTermRequest) returns (RemoveDictationTermResponse) {}
   // LearnCorrections adds the spellings the user gave words that dictation got wrong in a
   // composer. It learns nothing, and says so with an empty answer, from an edit that is no such
   // correction, for a term the list cannot take, and with dictation.learn_corrections off. The
@@ -249,24 +230,6 @@ message DictationSession {
   bool stopping = 4;
 }
 
-message DownloadDictationModelRequest {}
-
-message DownloadDictationModelResponse {
-  DictationSnapshot snapshot = 1;
-}
-
-message CancelDictationDownloadRequest {}
-
-message CancelDictationDownloadResponse {
-  DictationSnapshot snapshot = 1;
-}
-
-message RemoveDictationModelRequest {}
-
-message RemoveDictationModelResponse {
-  DictationSnapshot snapshot = 1;
-}
-
 message StartDictationRequest {
   // Who is dictating: an id the GUI makes per composer, "cli", or "system" for dictation
   // outside the app (the host shows its on-screen overlay for that one only).
@@ -400,30 +363,6 @@ message DictationVocabulary {
   // Set on a heartbeat, which carries nothing else.
   StreamHeartbeat heartbeat = 2;
 }
-
-message AddDictationTermRequest {
-  DictationTerm term = 1;
-}
-
-message AddDictationTermResponse {}
-
-message EditDictationTermRequest {
-  // The term to change, as it is spelled now (its case does not count).
-  string spelling = 1;
-  // What it becomes. Without a spelling it keeps the one it has.
-  DictationTerm term = 2;
-  // Its misheard forms stay; term has none.
-  bool keep_misheard = 3;
-}
-
-message EditDictationTermResponse {}
-
-message RemoveDictationTermRequest {
-  // Its case does not count.
-  string spelling = 1;
-}
-
-message RemoveDictationTermResponse {}
 
 // DictationCorrection is one dictated text as dictation wrote it and as the user left it.
 message DictationCorrection {

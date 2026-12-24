@@ -43,26 +43,8 @@ const (
 	SearchServiceWatchRecentProcedure = "/codefoundry.v1.SearchService/WatchRecent"
 	// SearchServiceStopProcedure is the fully-qualified name of the SearchService's Stop RPC.
 	SearchServiceStopProcedure = "/codefoundry.v1.SearchService/Stop"
-	// SearchServiceListRecentProcedure is the fully-qualified name of the SearchService's ListRecent
-	// RPC.
-	SearchServiceListRecentProcedure = "/codefoundry.v1.SearchService/ListRecent"
 	// SearchServiceGetProcedure is the fully-qualified name of the SearchService's Get RPC.
 	SearchServiceGetProcedure = "/codefoundry.v1.SearchService/Get"
-	// SearchServiceOpenHitProcedure is the fully-qualified name of the SearchService's OpenHit RPC.
-	SearchServiceOpenHitProcedure = "/codefoundry.v1.SearchService/OpenHit"
-	// SearchServiceMarkSeenProcedure is the fully-qualified name of the SearchService's MarkSeen RPC.
-	SearchServiceMarkSeenProcedure = "/codefoundry.v1.SearchService/MarkSeen"
-	// SearchServiceRecordFindProcedure is the fully-qualified name of the SearchService's RecordFind
-	// RPC.
-	SearchServiceRecordFindProcedure = "/codefoundry.v1.SearchService/RecordFind"
-	// SearchServiceForgetProcedure is the fully-qualified name of the SearchService's Forget RPC.
-	SearchServiceForgetProcedure = "/codefoundry.v1.SearchService/Forget"
-	// SearchServiceClearProcedure is the fully-qualified name of the SearchService's Clear RPC.
-	SearchServiceClearProcedure = "/codefoundry.v1.SearchService/Clear"
-	// SearchServicePromoteProcedure is the fully-qualified name of the SearchService's Promote RPC.
-	SearchServicePromoteProcedure = "/codefoundry.v1.SearchService/Promote"
-	// SearchServiceReportProcedure is the fully-qualified name of the SearchService's Report RPC.
-	SearchServiceReportProcedure = "/codefoundry.v1.SearchService/Report"
 )
 
 // SearchServiceClient is a client for the codefoundry.v1.SearchService service.
@@ -82,33 +64,8 @@ type SearchServiceClient interface {
 	// Stop stops a running agent search: the run ends STOPPED with the hits it reported.
 	// A finished one is left as it is (not an error).
 	Stop(context.Context, *connect.Request[v1.StopSearchRequest]) (*connect.Response[v1.StopSearchResponse], error)
-	// ListRecent is the history, newest first.
-	ListRecent(context.Context, *connect.Request[v1.ListRecentSearchesRequest]) (*connect.Response[v1.ListRecentSearchesResponse], error)
 	// Get is one entry. NOT_FOUND for an unknown id.
 	Get(context.Context, *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error)
-	// OpenHit marks hit n of an agent search opened (the user followed its link).
-	OpenHit(context.Context, *connect.Request[v1.OpenSearchHitRequest]) (*connect.Response[v1.OpenSearchHitResponse], error)
-	// MarkSeen clears an agent search's unseen flag: the GUI showed its finished result.
-	MarkSeen(context.Context, *connect.Request[v1.MarkSearchSeenRequest]) (*connect.Response[v1.MarkSearchSeenResponse], error)
-	// RecordFind records a Find entry (the GUI's keyword mode, when the user opens a
-	// result): the query only. The same query again moves its entry to the top.
-	RecordFind(context.Context, *connect.Request[v1.RecordFindSearchRequest]) (*connect.Response[v1.RecordFindSearchResponse], error)
-	// Forget removes one entry. An agent search's is stopped first, and its run's Claude
-	// transcript and scratch directory are deleted. Unknown is not an error.
-	Forget(context.Context, *connect.Request[v1.ForgetSearchRequest]) (*connect.Response[v1.ForgetSearchResponse], error)
-	// Clear forgets every entry.
-	Clear(context.Context, *connect.Request[v1.ClearSearchesRequest]) (*connect.Response[v1.ClearSearchesResponse], error)
-	// Promote turns a finished agent search into a normal thread without a project (in
-	// the sidebar, full tools, the user's default model and effort) that continues the
-	// run's Claude conversation, so it keeps everything the search read. Its first
-	// message carries the question and the hits as citation links. FAILED_PRECONDITION
-	// while it runs, or when it has no conversation to continue.
-	Promote(context.Context, *connect.Request[v1.PromoteSearchRequest]) (*connect.Response[v1.PromoteSearchResponse], error)
-	// Report is the run's own verb (`code-foundry search report`): one message that
-	// answers the question. INVALID_ARGUMENT with why when it is refused (the quote does
-	// not occur in the message, the thread is not one of the user's, a duplicate, the cap
-	// reached), so the model can fix it; FAILED_PRECONDITION once the run has ended.
-	Report(context.Context, *connect.Request[v1.ReportSearchHitRequest]) (*connect.Response[v1.ReportSearchHitResponse], error)
 }
 
 // NewSearchServiceClient constructs a client for the codefoundry.v1.SearchService service. By
@@ -146,58 +103,10 @@ func NewSearchServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(searchServiceMethods.ByName("Stop")),
 			connect.WithClientOptions(opts...),
 		),
-		listRecent: connect.NewClient[v1.ListRecentSearchesRequest, v1.ListRecentSearchesResponse](
-			httpClient,
-			baseURL+SearchServiceListRecentProcedure,
-			connect.WithSchema(searchServiceMethods.ByName("ListRecent")),
-			connect.WithClientOptions(opts...),
-		),
 		get: connect.NewClient[v1.GetSearchRequest, v1.GetSearchResponse](
 			httpClient,
 			baseURL+SearchServiceGetProcedure,
 			connect.WithSchema(searchServiceMethods.ByName("Get")),
-			connect.WithClientOptions(opts...),
-		),
-		openHit: connect.NewClient[v1.OpenSearchHitRequest, v1.OpenSearchHitResponse](
-			httpClient,
-			baseURL+SearchServiceOpenHitProcedure,
-			connect.WithSchema(searchServiceMethods.ByName("OpenHit")),
-			connect.WithClientOptions(opts...),
-		),
-		markSeen: connect.NewClient[v1.MarkSearchSeenRequest, v1.MarkSearchSeenResponse](
-			httpClient,
-			baseURL+SearchServiceMarkSeenProcedure,
-			connect.WithSchema(searchServiceMethods.ByName("MarkSeen")),
-			connect.WithClientOptions(opts...),
-		),
-		recordFind: connect.NewClient[v1.RecordFindSearchRequest, v1.RecordFindSearchResponse](
-			httpClient,
-			baseURL+SearchServiceRecordFindProcedure,
-			connect.WithSchema(searchServiceMethods.ByName("RecordFind")),
-			connect.WithClientOptions(opts...),
-		),
-		forget: connect.NewClient[v1.ForgetSearchRequest, v1.ForgetSearchResponse](
-			httpClient,
-			baseURL+SearchServiceForgetProcedure,
-			connect.WithSchema(searchServiceMethods.ByName("Forget")),
-			connect.WithClientOptions(opts...),
-		),
-		clear: connect.NewClient[v1.ClearSearchesRequest, v1.ClearSearchesResponse](
-			httpClient,
-			baseURL+SearchServiceClearProcedure,
-			connect.WithSchema(searchServiceMethods.ByName("Clear")),
-			connect.WithClientOptions(opts...),
-		),
-		promote: connect.NewClient[v1.PromoteSearchRequest, v1.PromoteSearchResponse](
-			httpClient,
-			baseURL+SearchServicePromoteProcedure,
-			connect.WithSchema(searchServiceMethods.ByName("Promote")),
-			connect.WithClientOptions(opts...),
-		),
-		report: connect.NewClient[v1.ReportSearchHitRequest, v1.ReportSearchHitResponse](
-			httpClient,
-			baseURL+SearchServiceReportProcedure,
-			connect.WithSchema(searchServiceMethods.ByName("Report")),
 			connect.WithClientOptions(opts...),
 		),
 	}
@@ -209,15 +118,7 @@ type searchServiceClient struct {
 	watch       *connect.Client[v1.WatchSearchRequest, v1.SearchWatchEvent]
 	watchRecent *connect.Client[v1.WatchRecentSearchesRequest, v1.WatchRecentSearchesEvent]
 	stop        *connect.Client[v1.StopSearchRequest, v1.StopSearchResponse]
-	listRecent  *connect.Client[v1.ListRecentSearchesRequest, v1.ListRecentSearchesResponse]
 	get         *connect.Client[v1.GetSearchRequest, v1.GetSearchResponse]
-	openHit     *connect.Client[v1.OpenSearchHitRequest, v1.OpenSearchHitResponse]
-	markSeen    *connect.Client[v1.MarkSearchSeenRequest, v1.MarkSearchSeenResponse]
-	recordFind  *connect.Client[v1.RecordFindSearchRequest, v1.RecordFindSearchResponse]
-	forget      *connect.Client[v1.ForgetSearchRequest, v1.ForgetSearchResponse]
-	clear       *connect.Client[v1.ClearSearchesRequest, v1.ClearSearchesResponse]
-	promote     *connect.Client[v1.PromoteSearchRequest, v1.PromoteSearchResponse]
-	report      *connect.Client[v1.ReportSearchHitRequest, v1.ReportSearchHitResponse]
 }
 
 // StartAgent calls codefoundry.v1.SearchService.StartAgent.
@@ -240,49 +141,9 @@ func (c *searchServiceClient) Stop(ctx context.Context, req *connect.Request[v1.
 	return c.stop.CallUnary(ctx, req)
 }
 
-// ListRecent calls codefoundry.v1.SearchService.ListRecent.
-func (c *searchServiceClient) ListRecent(ctx context.Context, req *connect.Request[v1.ListRecentSearchesRequest]) (*connect.Response[v1.ListRecentSearchesResponse], error) {
-	return c.listRecent.CallUnary(ctx, req)
-}
-
 // Get calls codefoundry.v1.SearchService.Get.
 func (c *searchServiceClient) Get(ctx context.Context, req *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error) {
 	return c.get.CallUnary(ctx, req)
-}
-
-// OpenHit calls codefoundry.v1.SearchService.OpenHit.
-func (c *searchServiceClient) OpenHit(ctx context.Context, req *connect.Request[v1.OpenSearchHitRequest]) (*connect.Response[v1.OpenSearchHitResponse], error) {
-	return c.openHit.CallUnary(ctx, req)
-}
-
-// MarkSeen calls codefoundry.v1.SearchService.MarkSeen.
-func (c *searchServiceClient) MarkSeen(ctx context.Context, req *connect.Request[v1.MarkSearchSeenRequest]) (*connect.Response[v1.MarkSearchSeenResponse], error) {
-	return c.markSeen.CallUnary(ctx, req)
-}
-
-// RecordFind calls codefoundry.v1.SearchService.RecordFind.
-func (c *searchServiceClient) RecordFind(ctx context.Context, req *connect.Request[v1.RecordFindSearchRequest]) (*connect.Response[v1.RecordFindSearchResponse], error) {
-	return c.recordFind.CallUnary(ctx, req)
-}
-
-// Forget calls codefoundry.v1.SearchService.Forget.
-func (c *searchServiceClient) Forget(ctx context.Context, req *connect.Request[v1.ForgetSearchRequest]) (*connect.Response[v1.ForgetSearchResponse], error) {
-	return c.forget.CallUnary(ctx, req)
-}
-
-// Clear calls codefoundry.v1.SearchService.Clear.
-func (c *searchServiceClient) Clear(ctx context.Context, req *connect.Request[v1.ClearSearchesRequest]) (*connect.Response[v1.ClearSearchesResponse], error) {
-	return c.clear.CallUnary(ctx, req)
-}
-
-// Promote calls codefoundry.v1.SearchService.Promote.
-func (c *searchServiceClient) Promote(ctx context.Context, req *connect.Request[v1.PromoteSearchRequest]) (*connect.Response[v1.PromoteSearchResponse], error) {
-	return c.promote.CallUnary(ctx, req)
-}
-
-// Report calls codefoundry.v1.SearchService.Report.
-func (c *searchServiceClient) Report(ctx context.Context, req *connect.Request[v1.ReportSearchHitRequest]) (*connect.Response[v1.ReportSearchHitResponse], error) {
-	return c.report.CallUnary(ctx, req)
 }
 
 // SearchServiceHandler is an implementation of the codefoundry.v1.SearchService service.
@@ -302,33 +163,8 @@ type SearchServiceHandler interface {
 	// Stop stops a running agent search: the run ends STOPPED with the hits it reported.
 	// A finished one is left as it is (not an error).
 	Stop(context.Context, *connect.Request[v1.StopSearchRequest]) (*connect.Response[v1.StopSearchResponse], error)
-	// ListRecent is the history, newest first.
-	ListRecent(context.Context, *connect.Request[v1.ListRecentSearchesRequest]) (*connect.Response[v1.ListRecentSearchesResponse], error)
 	// Get is one entry. NOT_FOUND for an unknown id.
 	Get(context.Context, *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error)
-	// OpenHit marks hit n of an agent search opened (the user followed its link).
-	OpenHit(context.Context, *connect.Request[v1.OpenSearchHitRequest]) (*connect.Response[v1.OpenSearchHitResponse], error)
-	// MarkSeen clears an agent search's unseen flag: the GUI showed its finished result.
-	MarkSeen(context.Context, *connect.Request[v1.MarkSearchSeenRequest]) (*connect.Response[v1.MarkSearchSeenResponse], error)
-	// RecordFind records a Find entry (the GUI's keyword mode, when the user opens a
-	// result): the query only. The same query again moves its entry to the top.
-	RecordFind(context.Context, *connect.Request[v1.RecordFindSearchRequest]) (*connect.Response[v1.RecordFindSearchResponse], error)
-	// Forget removes one entry. An agent search's is stopped first, and its run's Claude
-	// transcript and scratch directory are deleted. Unknown is not an error.
-	Forget(context.Context, *connect.Request[v1.ForgetSearchRequest]) (*connect.Response[v1.ForgetSearchResponse], error)
-	// Clear forgets every entry.
-	Clear(context.Context, *connect.Request[v1.ClearSearchesRequest]) (*connect.Response[v1.ClearSearchesResponse], error)
-	// Promote turns a finished agent search into a normal thread without a project (in
-	// the sidebar, full tools, the user's default model and effort) that continues the
-	// run's Claude conversation, so it keeps everything the search read. Its first
-	// message carries the question and the hits as citation links. FAILED_PRECONDITION
-	// while it runs, or when it has no conversation to continue.
-	Promote(context.Context, *connect.Request[v1.PromoteSearchRequest]) (*connect.Response[v1.PromoteSearchResponse], error)
-	// Report is the run's own verb (`code-foundry search report`): one message that
-	// answers the question. INVALID_ARGUMENT with why when it is refused (the quote does
-	// not occur in the message, the thread is not one of the user's, a duplicate, the cap
-	// reached), so the model can fix it; FAILED_PRECONDITION once the run has ended.
-	Report(context.Context, *connect.Request[v1.ReportSearchHitRequest]) (*connect.Response[v1.ReportSearchHitResponse], error)
 }
 
 // NewSearchServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -362,58 +198,10 @@ func NewSearchServiceHandler(svc SearchServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(searchServiceMethods.ByName("Stop")),
 		connect.WithHandlerOptions(opts...),
 	)
-	searchServiceListRecentHandler := connect.NewUnaryHandler(
-		SearchServiceListRecentProcedure,
-		svc.ListRecent,
-		connect.WithSchema(searchServiceMethods.ByName("ListRecent")),
-		connect.WithHandlerOptions(opts...),
-	)
 	searchServiceGetHandler := connect.NewUnaryHandler(
 		SearchServiceGetProcedure,
 		svc.Get,
 		connect.WithSchema(searchServiceMethods.ByName("Get")),
-		connect.WithHandlerOptions(opts...),
-	)
-	searchServiceOpenHitHandler := connect.NewUnaryHandler(
-		SearchServiceOpenHitProcedure,
-		svc.OpenHit,
-		connect.WithSchema(searchServiceMethods.ByName("OpenHit")),
-		connect.WithHandlerOptions(opts...),
-	)
-	searchServiceMarkSeenHandler := connect.NewUnaryHandler(
-		SearchServiceMarkSeenProcedure,
-		svc.MarkSeen,
-		connect.WithSchema(searchServiceMethods.ByName("MarkSeen")),
-		connect.WithHandlerOptions(opts...),
-	)
-	searchServiceRecordFindHandler := connect.NewUnaryHandler(
-		SearchServiceRecordFindProcedure,
-		svc.RecordFind,
-		connect.WithSchema(searchServiceMethods.ByName("RecordFind")),
-		connect.WithHandlerOptions(opts...),
-	)
-	searchServiceForgetHandler := connect.NewUnaryHandler(
-		SearchServiceForgetProcedure,
-		svc.Forget,
-		connect.WithSchema(searchServiceMethods.ByName("Forget")),
-		connect.WithHandlerOptions(opts...),
-	)
-	searchServiceClearHandler := connect.NewUnaryHandler(
-		SearchServiceClearProcedure,
-		svc.Clear,
-		connect.WithSchema(searchServiceMethods.ByName("Clear")),
-		connect.WithHandlerOptions(opts...),
-	)
-	searchServicePromoteHandler := connect.NewUnaryHandler(
-		SearchServicePromoteProcedure,
-		svc.Promote,
-		connect.WithSchema(searchServiceMethods.ByName("Promote")),
-		connect.WithHandlerOptions(opts...),
-	)
-	searchServiceReportHandler := connect.NewUnaryHandler(
-		SearchServiceReportProcedure,
-		svc.Report,
-		connect.WithSchema(searchServiceMethods.ByName("Report")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/codefoundry.v1.SearchService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -426,24 +214,8 @@ func NewSearchServiceHandler(svc SearchServiceHandler, opts ...connect.HandlerOp
 			searchServiceWatchRecentHandler.ServeHTTP(w, r)
 		case SearchServiceStopProcedure:
 			searchServiceStopHandler.ServeHTTP(w, r)
-		case SearchServiceListRecentProcedure:
-			searchServiceListRecentHandler.ServeHTTP(w, r)
 		case SearchServiceGetProcedure:
 			searchServiceGetHandler.ServeHTTP(w, r)
-		case SearchServiceOpenHitProcedure:
-			searchServiceOpenHitHandler.ServeHTTP(w, r)
-		case SearchServiceMarkSeenProcedure:
-			searchServiceMarkSeenHandler.ServeHTTP(w, r)
-		case SearchServiceRecordFindProcedure:
-			searchServiceRecordFindHandler.ServeHTTP(w, r)
-		case SearchServiceForgetProcedure:
-			searchServiceForgetHandler.ServeHTTP(w, r)
-		case SearchServiceClearProcedure:
-			searchServiceClearHandler.ServeHTTP(w, r)
-		case SearchServicePromoteProcedure:
-			searchServicePromoteHandler.ServeHTTP(w, r)
-		case SearchServiceReportProcedure:
-			searchServiceReportHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -469,38 +241,6 @@ func (UnimplementedSearchServiceHandler) Stop(context.Context, *connect.Request[
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.Stop is not implemented"))
 }
 
-func (UnimplementedSearchServiceHandler) ListRecent(context.Context, *connect.Request[v1.ListRecentSearchesRequest]) (*connect.Response[v1.ListRecentSearchesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.ListRecent is not implemented"))
-}
-
 func (UnimplementedSearchServiceHandler) Get(context.Context, *connect.Request[v1.GetSearchRequest]) (*connect.Response[v1.GetSearchResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.Get is not implemented"))
-}
-
-func (UnimplementedSearchServiceHandler) OpenHit(context.Context, *connect.Request[v1.OpenSearchHitRequest]) (*connect.Response[v1.OpenSearchHitResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.OpenHit is not implemented"))
-}
-
-func (UnimplementedSearchServiceHandler) MarkSeen(context.Context, *connect.Request[v1.MarkSearchSeenRequest]) (*connect.Response[v1.MarkSearchSeenResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.MarkSeen is not implemented"))
-}
-
-func (UnimplementedSearchServiceHandler) RecordFind(context.Context, *connect.Request[v1.RecordFindSearchRequest]) (*connect.Response[v1.RecordFindSearchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.RecordFind is not implemented"))
-}
-
-func (UnimplementedSearchServiceHandler) Forget(context.Context, *connect.Request[v1.ForgetSearchRequest]) (*connect.Response[v1.ForgetSearchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.Forget is not implemented"))
-}
-
-func (UnimplementedSearchServiceHandler) Clear(context.Context, *connect.Request[v1.ClearSearchesRequest]) (*connect.Response[v1.ClearSearchesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.Clear is not implemented"))
-}
-
-func (UnimplementedSearchServiceHandler) Promote(context.Context, *connect.Request[v1.PromoteSearchRequest]) (*connect.Response[v1.PromoteSearchResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.Promote is not implemented"))
-}
-
-func (UnimplementedSearchServiceHandler) Report(context.Context, *connect.Request[v1.ReportSearchHitRequest]) (*connect.Response[v1.ReportSearchHitResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.SearchService.Report is not implemented"))
 }

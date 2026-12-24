@@ -10,8 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
@@ -19,31 +17,31 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// pageChecker is PageService.CheckPage answering res, with the PNG when one is asked.
+// pageChecker is api.Page.CheckPage answering res, with the PNG when one is asked.
 type pageChecker struct {
-	res *v1.CheckPageResponse
+	res *command.CheckPageResult
 	png []byte
 }
 
-func (f *pageChecker) CheckPage(_ context.Context, req *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error) {
-	out := &v1.CheckPageResponse{Path: f.res.GetPath(), Width: f.res.GetWidth(), Report: f.res.GetReport()}
-	if req.Msg.GetPng() {
-		out.Png = f.png
+func (f *pageChecker) CheckPage(_ context.Context, p command.CheckPageParams) (*command.CheckPageResult, error) {
+	out := &command.CheckPageResult{Path: f.res.Path, Width: f.res.Width, Report: f.res.Report}
+	if p.PNG {
+		out.PNG = f.png
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
 // page.check --shot writes the PNG the check's one render answered with and prints the
 // report without its bytes; a problem exits 1 after the report.
 func TestPageCheckShot(t *testing.T) {
 	pngBytes := tinyPNG(t)
-	clean := &v1.CheckPageResponse{Path: "/work/p.html", Width: 720, Report: &v1.PageCheckReport{Loaded: true, Settled: true, Height: 3}}
-	broken := &v1.CheckPageResponse{Path: "/work/p.html", Width: 720, Report: &v1.PageCheckReport{Loaded: true, Settled: true, Height: 3,
+	clean := &command.CheckPageResult{Path: "/work/p.html", Width: 720, Report: &v1.PageCheckReport{Loaded: true, Settled: true, Height: 3}}
+	broken := &command.CheckPageResult{Path: "/work/p.html", Width: 720, Report: &v1.PageCheckReport{Loaded: true, Settled: true, Height: 3,
 		Problems: []*v1.PageCheckProblem{{Kind: "script", Message: "x is not defined", Where: "p.html:3:1", Count: 1}}}}
 	tests := []struct {
 		name       string
 		args       []string
-		res        *v1.CheckPageResponse
+		res        *command.CheckPageResult
 		wantErr    bool
 		wantFile   bool
 		wantStdout []string

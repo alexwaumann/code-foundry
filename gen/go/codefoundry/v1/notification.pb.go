@@ -727,103 +727,6 @@ func (x *NotificationSnapshot) GetUnseen() int32 {
 	return 0
 }
 
-type ListNotificationsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	IncludeClosed bool                   `protobuf:"varint,1,opt,name=include_closed,json=includeClosed,proto3" json:"include_closed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListNotificationsRequest) Reset() {
-	*x = ListNotificationsRequest{}
-	mi := &file_codefoundry_v1_notification_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListNotificationsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListNotificationsRequest) ProtoMessage() {}
-
-func (x *ListNotificationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_notification_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListNotificationsRequest.ProtoReflect.Descriptor instead.
-func (*ListNotificationsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_notification_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *ListNotificationsRequest) GetIncludeClosed() bool {
-	if x != nil {
-		return x.IncludeClosed
-	}
-	return false
-}
-
-type ListNotificationsResponse struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Snapshot *NotificationSnapshot  `protobuf:"bytes,1,opt,name=snapshot,proto3" json:"snapshot,omitempty"`
-	// With include_closed: the closed ones, the newest change first.
-	Closed        []*Notification `protobuf:"bytes,2,rep,name=closed,proto3" json:"closed,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListNotificationsResponse) Reset() {
-	*x = ListNotificationsResponse{}
-	mi := &file_codefoundry_v1_notification_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListNotificationsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListNotificationsResponse) ProtoMessage() {}
-
-func (x *ListNotificationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_notification_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListNotificationsResponse.ProtoReflect.Descriptor instead.
-func (*ListNotificationsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_notification_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *ListNotificationsResponse) GetSnapshot() *NotificationSnapshot {
-	if x != nil {
-		return x.Snapshot
-	}
-	return nil
-}
-
-func (x *ListNotificationsResponse) GetClosed() []*Notification {
-	if x != nil {
-		return x.Closed
-	}
-	return nil
-}
-
 // NotificationEvent carries the whole snapshot, on connect and per change, and which
 // notifications the change made arrive (shown for the first time, at their show_at, at
 // the end of a snooze, or a dismissed key whose content changed: what a toast is for) and
@@ -839,7 +742,7 @@ type NotificationEvent struct {
 
 func (x *NotificationEvent) Reset() {
 	*x = NotificationEvent{}
-	mi := &file_codefoundry_v1_notification_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_notification_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -851,7 +754,7 @@ func (x *NotificationEvent) String() string {
 func (*NotificationEvent) ProtoMessage() {}
 
 func (x *NotificationEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_notification_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_notification_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -864,7 +767,7 @@ func (x *NotificationEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NotificationEvent.ProtoReflect.Descriptor instead.
 func (*NotificationEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_notification_proto_rawDescGZIP(), []int{9}
+	return file_codefoundry_v1_notification_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *NotificationEvent) GetSnapshot() *NotificationSnapshot {
@@ -941,12 +844,7 @@ const file_codefoundry_v1_notification_proto_rawDesc = "" +
 	"\rnotifications\x18\x01 \x03(\v2\x1c.codefoundry.v1.NotificationR\rnotifications\x12%\n" +
 	"\x0etime_sensitive\x18\x02 \x01(\x05R\rtimeSensitive\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\x04R\aversion\x12\x16\n" +
-	"\x06unseen\x18\x04 \x01(\x05R\x06unseen\"A\n" +
-	"\x18ListNotificationsRequest\x12%\n" +
-	"\x0einclude_closed\x18\x01 \x01(\bR\rincludeClosed\"\x93\x01\n" +
-	"\x19ListNotificationsResponse\x12@\n" +
-	"\bsnapshot\x18\x01 \x01(\v2$.codefoundry.v1.NotificationSnapshotR\bsnapshot\x124\n" +
-	"\x06closed\x18\x02 \x03(\v2\x1c.codefoundry.v1.NotificationR\x06closed\"\x97\x01\n" +
+	"\x06unseen\x18\x04 \x01(\x05R\x06unseen\"\x97\x01\n" +
 	"\x11NotificationEvent\x12@\n" +
 	"\bsnapshot\x18\x01 \x01(\v2$.codefoundry.v1.NotificationSnapshotR\bsnapshot\x12\x1f\n" +
 	"\varrived_ids\x18\x02 \x03(\tR\n" +
@@ -965,9 +863,7 @@ const file_codefoundry_v1_notification_proto_rawDesc = "" +
 	"\x1dNOTIFICATION_STATUS_SCHEDULED\x10\x03\x12!\n" +
 	"\x1dNOTIFICATION_STATUS_DISMISSED\x10\x04\x12!\n" +
 	"\x1dNOTIFICATION_STATUS_WITHDRAWN\x10\x05\x12 \n" +
-	"\x1cNOTIFICATION_STATUS_RESOLVED\x10\x062t\n" +
-	"\x13NotificationService\x12]\n" +
-	"\x04List\x12(.codefoundry.v1.ListNotificationsRequest\x1a).codefoundry.v1.ListNotificationsResponse\"\x00B\xc9\x01\n" +
+	"\x1cNOTIFICATION_STATUS_RESOLVED\x10\x06B\xc9\x01\n" +
 	"\x12com.codefoundry.v1B\x11NotificationProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -983,7 +879,7 @@ func file_codefoundry_v1_notification_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_notification_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_codefoundry_v1_notification_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_codefoundry_v1_notification_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_codefoundry_v1_notification_proto_goTypes = []any{
 	(NotificationLevel)(0),            // 0: codefoundry.v1.NotificationLevel
 	(NotificationStatus)(0),           // 1: codefoundry.v1.NotificationStatus
@@ -994,37 +890,31 @@ var file_codefoundry_v1_notification_proto_goTypes = []any{
 	(*NotificationOpenAction)(nil),    // 6: codefoundry.v1.NotificationOpenAction
 	(*Notification)(nil),              // 7: codefoundry.v1.Notification
 	(*NotificationSnapshot)(nil),      // 8: codefoundry.v1.NotificationSnapshot
-	(*ListNotificationsRequest)(nil),  // 9: codefoundry.v1.ListNotificationsRequest
-	(*ListNotificationsResponse)(nil), // 10: codefoundry.v1.ListNotificationsResponse
-	(*NotificationEvent)(nil),         // 11: codefoundry.v1.NotificationEvent
-	nil,                               // 12: codefoundry.v1.NotificationCommandAction.ArgsEntry
-	(*timestamppb.Timestamp)(nil),     // 13: google.protobuf.Timestamp
+	(*NotificationEvent)(nil),         // 9: codefoundry.v1.NotificationEvent
+	nil,                               // 10: codefoundry.v1.NotificationCommandAction.ArgsEntry
+	(*timestamppb.Timestamp)(nil),     // 11: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_notification_proto_depIdxs = []int32{
 	3,  // 0: codefoundry.v1.NotificationAction.command:type_name -> codefoundry.v1.NotificationCommandAction
 	4,  // 1: codefoundry.v1.NotificationAction.send:type_name -> codefoundry.v1.NotificationSendAction
 	5,  // 2: codefoundry.v1.NotificationAction.start:type_name -> codefoundry.v1.NotificationStartAction
 	6,  // 3: codefoundry.v1.NotificationAction.open:type_name -> codefoundry.v1.NotificationOpenAction
-	12, // 4: codefoundry.v1.NotificationCommandAction.args:type_name -> codefoundry.v1.NotificationCommandAction.ArgsEntry
+	10, // 4: codefoundry.v1.NotificationCommandAction.args:type_name -> codefoundry.v1.NotificationCommandAction.ArgsEntry
 	0,  // 5: codefoundry.v1.Notification.level:type_name -> codefoundry.v1.NotificationLevel
 	2,  // 6: codefoundry.v1.Notification.actions:type_name -> codefoundry.v1.NotificationAction
 	1,  // 7: codefoundry.v1.Notification.status:type_name -> codefoundry.v1.NotificationStatus
-	13, // 8: codefoundry.v1.Notification.show_at:type_name -> google.protobuf.Timestamp
-	13, // 9: codefoundry.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
-	13, // 10: codefoundry.v1.Notification.updated_at:type_name -> google.protobuf.Timestamp
-	13, // 11: codefoundry.v1.Notification.arrived_at:type_name -> google.protobuf.Timestamp
-	13, // 12: codefoundry.v1.Notification.snoozed_until:type_name -> google.protobuf.Timestamp
+	11, // 8: codefoundry.v1.Notification.show_at:type_name -> google.protobuf.Timestamp
+	11, // 9: codefoundry.v1.Notification.created_at:type_name -> google.protobuf.Timestamp
+	11, // 10: codefoundry.v1.Notification.updated_at:type_name -> google.protobuf.Timestamp
+	11, // 11: codefoundry.v1.Notification.arrived_at:type_name -> google.protobuf.Timestamp
+	11, // 12: codefoundry.v1.Notification.snoozed_until:type_name -> google.protobuf.Timestamp
 	7,  // 13: codefoundry.v1.NotificationSnapshot.notifications:type_name -> codefoundry.v1.Notification
-	8,  // 14: codefoundry.v1.ListNotificationsResponse.snapshot:type_name -> codefoundry.v1.NotificationSnapshot
-	7,  // 15: codefoundry.v1.ListNotificationsResponse.closed:type_name -> codefoundry.v1.Notification
-	8,  // 16: codefoundry.v1.NotificationEvent.snapshot:type_name -> codefoundry.v1.NotificationSnapshot
-	9,  // 17: codefoundry.v1.NotificationService.List:input_type -> codefoundry.v1.ListNotificationsRequest
-	10, // 18: codefoundry.v1.NotificationService.List:output_type -> codefoundry.v1.ListNotificationsResponse
-	18, // [18:19] is the sub-list for method output_type
-	17, // [17:18] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	8,  // 14: codefoundry.v1.NotificationEvent.snapshot:type_name -> codefoundry.v1.NotificationSnapshot
+	15, // [15:15] is the sub-list for method output_type
+	15, // [15:15] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_notification_proto_init() }
@@ -1044,9 +934,9 @@ func file_codefoundry_v1_notification_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_notification_proto_rawDesc), len(file_codefoundry_v1_notification_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   11,
+			NumMessages:   9,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   0,
 		},
 		GoTypes:           file_codefoundry_v1_notification_proto_goTypes,
 		DependencyIndexes: file_codefoundry_v1_notification_proto_depIdxs,

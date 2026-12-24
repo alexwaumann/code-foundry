@@ -1,7 +1,7 @@
 /**
  * The shot broker (internal/shot/broker.go) as UiService serves it (internal/api/ui.go): one
  * capturer at a time holds WatchShots and answers each request with PublishShot. A plugin
- * surface shot (PluginService.ShotSurface) and a page check (PageService.CheckPage) ask it,
+ * surface shot (PluginService.ShotSurface) and a page check (page.check) ask it,
  * and wait for the capturer's answer as the daemon does: the PNG (and a page check's
  * report), the app's reason it has none, or the broker's own failure (no capturer, a full
  * queue, the capturer gone, no answer in time).

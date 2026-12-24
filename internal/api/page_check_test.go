@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
+
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -23,24 +25,24 @@ func TestCheckPage(t *testing.T) {
 	report := &v1.PageCheckReport{Loaded: true, Settled: true, Height: 312}
 	tests := []struct {
 		name      string
-		req       *v1.CheckPageRequest
+		req       command.CheckPageParams
 		noApp     bool
 		wantShot  *v1.ShotRequest
 		code      connect.Code
 		errSubstr string
 	}{
-		{name: "the asking thread owns it", req: &v1.CheckPageRequest{Path: "made.html", ThreadId: "t-1"},
+		{name: "the asking thread owns it", req: command.CheckPageParams{Path: "made.html", ThreadID: "t-1"},
 			wantShot: &v1.ShotRequest{Width: 720, Height: PageCheckHeight, Page: &v1.PageShot{Path: "made.html", ThreadId: "t-1", SettleMs: 5000}}},
-		{name: "another thread asks: its first owner", req: &v1.CheckPageRequest{Path: "made.html", ThreadId: "t-9", Width: 400, SettleMs: 1500, Png: true},
+		{name: "another thread asks: its first owner", req: command.CheckPageParams{Path: "made.html", ThreadID: "t-9", Width: 400, SettleMS: 1500, PNG: true},
 			wantShot: &v1.ShotRequest{Width: 400, Height: PageCheckHeight, Page: &v1.PageShot{Path: "made.html", ThreadId: "t-1", SettleMs: 1500, Png: true}}},
-		{name: "a page the user trusted: no thread", req: &v1.CheckPageRequest{Path: "trusted.html", ThreadId: "t-1"},
+		{name: "a page the user trusted: no thread", req: command.CheckPageParams{Path: "trusted.html", ThreadID: "t-1"},
 			wantShot: &v1.ShotRequest{Width: 720, Height: PageCheckHeight, Page: &v1.PageShot{Path: "trusted.html", SettleMs: 5000}}},
-		{name: "a thread owns it, untrusted", req: &v1.CheckPageRequest{Path: "shown.html", ThreadId: "t-1"}, code: connect.CodeFailedPrecondition, errSubstr: "not trusted"},
-		{name: "revoked", req: &v1.CheckPageRequest{Path: "revoked.html"}, code: connect.CodeFailedPrecondition},
-		{name: "not a page", req: &v1.CheckPageRequest{Path: "notes.txt"}, code: connect.CodeInvalidArgument},
-		{name: "settle past the bound", req: &v1.CheckPageRequest{Path: "made.html", SettleMs: 30000}, code: connect.CodeInvalidArgument},
-		{name: "width past the bound", req: &v1.CheckPageRequest{Path: "made.html", Width: 99}, code: connect.CodeInvalidArgument},
-		{name: "no app window", req: &v1.CheckPageRequest{Path: "made.html"}, noApp: true, code: connect.CodeFailedPrecondition, errSubstr: "no Code Foundry window is open"},
+		{name: "a thread owns it, untrusted", req: command.CheckPageParams{Path: "shown.html", ThreadID: "t-1"}, code: connect.CodeFailedPrecondition, errSubstr: "not trusted"},
+		{name: "revoked", req: command.CheckPageParams{Path: "revoked.html"}, code: connect.CodeFailedPrecondition},
+		{name: "not a page", req: command.CheckPageParams{Path: "notes.txt"}, code: connect.CodeInvalidArgument},
+		{name: "settle past the bound", req: command.CheckPageParams{Path: "made.html", SettleMS: 30000}, code: connect.CodeInvalidArgument},
+		{name: "width past the bound", req: command.CheckPageParams{Path: "made.html", Width: 99}, code: connect.CodeInvalidArgument},
+		{name: "no app window", req: command.CheckPageParams{Path: "made.html"}, noApp: true, code: connect.CodeFailedPrecondition, errSubstr: "no Code Foundry window is open"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -60,8 +62,8 @@ func TestCheckPage(t *testing.T) {
 				}()
 			}
 			m := tt.req
-			m.Path = filepath.Join(e.root, m.GetPath())
-			res, err := h.CheckPage(context.Background(), connect.NewRequest(m))
+			m.Path = filepath.Join(e.root, m.Path)
+			res, err := h.CheckPage(context.Background(), m)
 			if tt.code != 0 {
 				if connect.CodeOf(err) != tt.code || !strings.Contains(err.Error(), tt.errSubstr) {
 					t.Fatalf("err = %v, want %v with %q", err, tt.code, tt.errSubstr)
@@ -78,8 +80,8 @@ func TestCheckPage(t *testing.T) {
 			if r.String() != want.String() {
 				t.Errorf("shot request = %v, want %v", r, want)
 			}
-			if res.Msg.GetReport() != report || res.Msg.GetThreadId() != want.GetPage().GetThreadId() || res.Msg.GetWidth() != want.GetWidth() || res.Msg.GetPath() != want.GetPage().GetPath() {
-				t.Errorf("response %v", res.Msg)
+			if res.Report != report || res.ThreadID != want.GetPage().GetThreadId() || res.Width != int(want.GetWidth()) || res.Path != want.GetPage().GetPath() {
+				t.Errorf("result %v", res)
 			}
 		})
 	}
@@ -101,12 +103,12 @@ func TestCheckPageOfAnEarlierContract(t *testing.T) {
 		r := <-reqs
 		_ = b.Publish(&v1.PublishShotRequest{Id: r.GetId(), PageReport: &v1.PageCheckReport{Loaded: true, Problems: []*v1.PageCheckProblem{{Kind: "script", Message: "boom", Count: 1}}}})
 	}()
-	res, err := NewPage(e.store, e.root, nil).WithChecks(b).CheckPage(context.Background(), connect.NewRequest(&v1.CheckPageRequest{Path: path}))
+	res, err := NewPage(e.store, e.root, nil).WithChecks(b).CheckPage(context.Background(), command.CheckPageParams{Path: path})
 	if err != nil {
 		t.Fatal(err)
 	}
 	var got []string
-	for _, p := range res.Msg.GetReport().GetProblems() {
+	for _, p := range res.Report.GetProblems() {
 		got = append(got, strings.TrimSpace(p.GetKind()+" "+p.GetCode()+" "+p.GetCall()))
 	}
 	if want := []string{"script", "bridge unsupported /cf/v2/bridge.js", "bridge outdated /cf/bridge.js", "bridge unsupported <!-- cf:artifact -->", "bridge outdated cf.on"}; !slices.Equal(got, want) {

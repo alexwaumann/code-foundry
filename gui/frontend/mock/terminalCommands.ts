@@ -419,7 +419,7 @@ export function terminalCommands(world: World): CommandEntry[] {
       },
     }),
     verb("terminal.close", {
-      // Only shells and action runs: TerminalService.Create's unlabelled ones end with terminal.kill and terminal.remove.
+      // Only shells and action runs: an unlabelled one ends with terminal.kill and terminal.remove.
       when: (ctx) => hasTerminal(ctx) && isPanelTerminal(ctx),
       whyUnavailable: (ctx) => {
         const why = notShell(ctx);

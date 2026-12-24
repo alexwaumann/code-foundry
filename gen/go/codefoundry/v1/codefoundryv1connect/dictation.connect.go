@@ -35,15 +35,6 @@ const (
 const (
 	// DictationServiceWatchProcedure is the fully-qualified name of the DictationService's Watch RPC.
 	DictationServiceWatchProcedure = "/codefoundry.v1.DictationService/Watch"
-	// DictationServiceDownloadProcedure is the fully-qualified name of the DictationService's Download
-	// RPC.
-	DictationServiceDownloadProcedure = "/codefoundry.v1.DictationService/Download"
-	// DictationServiceCancelDownloadProcedure is the fully-qualified name of the DictationService's
-	// CancelDownload RPC.
-	DictationServiceCancelDownloadProcedure = "/codefoundry.v1.DictationService/CancelDownload"
-	// DictationServiceRemoveModelProcedure is the fully-qualified name of the DictationService's
-	// RemoveModel RPC.
-	DictationServiceRemoveModelProcedure = "/codefoundry.v1.DictationService/RemoveModel"
 	// DictationServiceStartProcedure is the fully-qualified name of the DictationService's Start RPC.
 	DictationServiceStartProcedure = "/codefoundry.v1.DictationService/Start"
 	// DictationServiceStopProcedure is the fully-qualified name of the DictationService's Stop RPC.
@@ -67,15 +58,6 @@ const (
 	// DictationServiceWatchVocabularyProcedure is the fully-qualified name of the DictationService's
 	// WatchVocabulary RPC.
 	DictationServiceWatchVocabularyProcedure = "/codefoundry.v1.DictationService/WatchVocabulary"
-	// DictationServiceAddTermProcedure is the fully-qualified name of the DictationService's AddTerm
-	// RPC.
-	DictationServiceAddTermProcedure = "/codefoundry.v1.DictationService/AddTerm"
-	// DictationServiceEditTermProcedure is the fully-qualified name of the DictationService's EditTerm
-	// RPC.
-	DictationServiceEditTermProcedure = "/codefoundry.v1.DictationService/EditTerm"
-	// DictationServiceRemoveTermProcedure is the fully-qualified name of the DictationService's
-	// RemoveTerm RPC.
-	DictationServiceRemoveTermProcedure = "/codefoundry.v1.DictationService/RemoveTerm"
 	// DictationServiceLearnCorrectionsProcedure is the fully-qualified name of the DictationService's
 	// LearnCorrections RPC.
 	DictationServiceLearnCorrectionsProcedure = "/codefoundry.v1.DictationService/LearnCorrections"
@@ -86,17 +68,6 @@ type DictationServiceClient interface {
 	// Watch sends the snapshot now, then again on every change, and a heartbeat after 5 s
 	// of silence (see heartbeat.proto).
 	Watch(context.Context, *connect.Request[v1.WatchDictationRequest]) (*connect.ServerStreamForClient[v1.DictationSnapshot], error)
-	// Download starts downloading the model and returns at once; progress arrives on
-	// Watch (model.download). An interrupted download resumes where it stopped. When it
-	// finishes (sha256 verified) dictation.enabled is turned on. FailedPrecondition when
-	// the model is already downloaded.
-	Download(context.Context, *connect.Request[v1.DownloadDictationModelRequest]) (*connect.Response[v1.DownloadDictationModelResponse], error)
-	// CancelDownload stops a running download, keeping what it fetched for the next
-	// Download. Nothing to cancel is not an error.
-	CancelDownload(context.Context, *connect.Request[v1.CancelDictationDownloadRequest]) (*connect.Response[v1.CancelDictationDownloadResponse], error)
-	// RemoveModel deletes the model (and a partial download), stopping the engine and any
-	// session. dictation.enabled is left as it is: the state becomes NO_MODEL.
-	RemoveModel(context.Context, *connect.Request[v1.RemoveDictationModelRequest]) (*connect.Response[v1.RemoveDictationModelResponse], error)
 	// Start opens a session for client_id, loading the model first when it was unloaded
 	// (the state is LOADING meanwhile). FailedPrecondition when dictation is off, has no
 	// model or is in ERROR; Aborted when another client is listening. The same client
@@ -136,14 +107,6 @@ type DictationServiceClient interface {
 	// heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
 	// but the app's window: the list is in no snapshot, public read or log.
 	WatchVocabulary(context.Context, *connect.Request[v1.WatchDictationVocabularyRequest]) (*connect.ServerStreamForClient[v1.DictationVocabulary], error)
-	// AddTerm adds a term. For one the list has already, however its capitals were written, it
-	// adds the misheard forms. InvalidArgument for what cannot be a term; FailedPrecondition when
-	// another term is spelled or misheard like that, or the list is full. No error names a word.
-	AddTerm(context.Context, *connect.Request[v1.AddDictationTermRequest]) (*connect.Response[v1.AddDictationTermResponse], error)
-	// EditTerm puts a term in another's place. As AddTerm, and NotFound without that term.
-	EditTerm(context.Context, *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error)
-	// RemoveTerm takes a term off the list. NotFound when it is not on it.
-	RemoveTerm(context.Context, *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error)
 	// LearnCorrections adds the spellings the user gave words that dictation got wrong in a
 	// composer. It learns nothing, and says so with an empty answer, from an edit that is no such
 	// correction, for a term the list cannot take, and with dictation.learn_corrections off. The
@@ -167,24 +130,6 @@ func NewDictationServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			httpClient,
 			baseURL+DictationServiceWatchProcedure,
 			connect.WithSchema(dictationServiceMethods.ByName("Watch")),
-			connect.WithClientOptions(opts...),
-		),
-		download: connect.NewClient[v1.DownloadDictationModelRequest, v1.DownloadDictationModelResponse](
-			httpClient,
-			baseURL+DictationServiceDownloadProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("Download")),
-			connect.WithClientOptions(opts...),
-		),
-		cancelDownload: connect.NewClient[v1.CancelDictationDownloadRequest, v1.CancelDictationDownloadResponse](
-			httpClient,
-			baseURL+DictationServiceCancelDownloadProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("CancelDownload")),
-			connect.WithClientOptions(opts...),
-		),
-		removeModel: connect.NewClient[v1.RemoveDictationModelRequest, v1.RemoveDictationModelResponse](
-			httpClient,
-			baseURL+DictationServiceRemoveModelProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("RemoveModel")),
 			connect.WithClientOptions(opts...),
 		),
 		start: connect.NewClient[v1.StartDictationRequest, v1.StartDictationResponse](
@@ -241,24 +186,6 @@ func NewDictationServiceClient(httpClient connect.HTTPClient, baseURL string, op
 			connect.WithSchema(dictationServiceMethods.ByName("WatchVocabulary")),
 			connect.WithClientOptions(opts...),
 		),
-		addTerm: connect.NewClient[v1.AddDictationTermRequest, v1.AddDictationTermResponse](
-			httpClient,
-			baseURL+DictationServiceAddTermProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("AddTerm")),
-			connect.WithClientOptions(opts...),
-		),
-		editTerm: connect.NewClient[v1.EditDictationTermRequest, v1.EditDictationTermResponse](
-			httpClient,
-			baseURL+DictationServiceEditTermProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("EditTerm")),
-			connect.WithClientOptions(opts...),
-		),
-		removeTerm: connect.NewClient[v1.RemoveDictationTermRequest, v1.RemoveDictationTermResponse](
-			httpClient,
-			baseURL+DictationServiceRemoveTermProcedure,
-			connect.WithSchema(dictationServiceMethods.ByName("RemoveTerm")),
-			connect.WithClientOptions(opts...),
-		),
 		learnCorrections: connect.NewClient[v1.LearnDictationCorrectionsRequest, v1.LearnDictationCorrectionsResponse](
 			httpClient,
 			baseURL+DictationServiceLearnCorrectionsProcedure,
@@ -271,9 +198,6 @@ func NewDictationServiceClient(httpClient connect.HTTPClient, baseURL string, op
 // dictationServiceClient implements DictationServiceClient.
 type dictationServiceClient struct {
 	watch            *connect.Client[v1.WatchDictationRequest, v1.DictationSnapshot]
-	download         *connect.Client[v1.DownloadDictationModelRequest, v1.DownloadDictationModelResponse]
-	cancelDownload   *connect.Client[v1.CancelDictationDownloadRequest, v1.CancelDictationDownloadResponse]
-	removeModel      *connect.Client[v1.RemoveDictationModelRequest, v1.RemoveDictationModelResponse]
 	start            *connect.Client[v1.StartDictationRequest, v1.StartDictationResponse]
 	stop             *connect.Client[v1.StopDictationRequest, v1.StopDictationResponse]
 	session          *connect.Client[v1.DictationSessionRequest, v1.DictationSessionEvent]
@@ -283,30 +207,12 @@ type dictationServiceClient struct {
 	inputs           *connect.Client[v1.DictationInputsRequest, v1.DictationInputsResponse]
 	composerTarget   *connect.Client[v1.DictationComposerTargetRequest, v1.DictationComposerTargetResponse]
 	watchVocabulary  *connect.Client[v1.WatchDictationVocabularyRequest, v1.DictationVocabulary]
-	addTerm          *connect.Client[v1.AddDictationTermRequest, v1.AddDictationTermResponse]
-	editTerm         *connect.Client[v1.EditDictationTermRequest, v1.EditDictationTermResponse]
-	removeTerm       *connect.Client[v1.RemoveDictationTermRequest, v1.RemoveDictationTermResponse]
 	learnCorrections *connect.Client[v1.LearnDictationCorrectionsRequest, v1.LearnDictationCorrectionsResponse]
 }
 
 // Watch calls codefoundry.v1.DictationService.Watch.
 func (c *dictationServiceClient) Watch(ctx context.Context, req *connect.Request[v1.WatchDictationRequest]) (*connect.ServerStreamForClient[v1.DictationSnapshot], error) {
 	return c.watch.CallServerStream(ctx, req)
-}
-
-// Download calls codefoundry.v1.DictationService.Download.
-func (c *dictationServiceClient) Download(ctx context.Context, req *connect.Request[v1.DownloadDictationModelRequest]) (*connect.Response[v1.DownloadDictationModelResponse], error) {
-	return c.download.CallUnary(ctx, req)
-}
-
-// CancelDownload calls codefoundry.v1.DictationService.CancelDownload.
-func (c *dictationServiceClient) CancelDownload(ctx context.Context, req *connect.Request[v1.CancelDictationDownloadRequest]) (*connect.Response[v1.CancelDictationDownloadResponse], error) {
-	return c.cancelDownload.CallUnary(ctx, req)
-}
-
-// RemoveModel calls codefoundry.v1.DictationService.RemoveModel.
-func (c *dictationServiceClient) RemoveModel(ctx context.Context, req *connect.Request[v1.RemoveDictationModelRequest]) (*connect.Response[v1.RemoveDictationModelResponse], error) {
-	return c.removeModel.CallUnary(ctx, req)
 }
 
 // Start calls codefoundry.v1.DictationService.Start.
@@ -354,21 +260,6 @@ func (c *dictationServiceClient) WatchVocabulary(ctx context.Context, req *conne
 	return c.watchVocabulary.CallServerStream(ctx, req)
 }
 
-// AddTerm calls codefoundry.v1.DictationService.AddTerm.
-func (c *dictationServiceClient) AddTerm(ctx context.Context, req *connect.Request[v1.AddDictationTermRequest]) (*connect.Response[v1.AddDictationTermResponse], error) {
-	return c.addTerm.CallUnary(ctx, req)
-}
-
-// EditTerm calls codefoundry.v1.DictationService.EditTerm.
-func (c *dictationServiceClient) EditTerm(ctx context.Context, req *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error) {
-	return c.editTerm.CallUnary(ctx, req)
-}
-
-// RemoveTerm calls codefoundry.v1.DictationService.RemoveTerm.
-func (c *dictationServiceClient) RemoveTerm(ctx context.Context, req *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error) {
-	return c.removeTerm.CallUnary(ctx, req)
-}
-
 // LearnCorrections calls codefoundry.v1.DictationService.LearnCorrections.
 func (c *dictationServiceClient) LearnCorrections(ctx context.Context, req *connect.Request[v1.LearnDictationCorrectionsRequest]) (*connect.Response[v1.LearnDictationCorrectionsResponse], error) {
 	return c.learnCorrections.CallUnary(ctx, req)
@@ -379,17 +270,6 @@ type DictationServiceHandler interface {
 	// Watch sends the snapshot now, then again on every change, and a heartbeat after 5 s
 	// of silence (see heartbeat.proto).
 	Watch(context.Context, *connect.Request[v1.WatchDictationRequest], *connect.ServerStream[v1.DictationSnapshot]) error
-	// Download starts downloading the model and returns at once; progress arrives on
-	// Watch (model.download). An interrupted download resumes where it stopped. When it
-	// finishes (sha256 verified) dictation.enabled is turned on. FailedPrecondition when
-	// the model is already downloaded.
-	Download(context.Context, *connect.Request[v1.DownloadDictationModelRequest]) (*connect.Response[v1.DownloadDictationModelResponse], error)
-	// CancelDownload stops a running download, keeping what it fetched for the next
-	// Download. Nothing to cancel is not an error.
-	CancelDownload(context.Context, *connect.Request[v1.CancelDictationDownloadRequest]) (*connect.Response[v1.CancelDictationDownloadResponse], error)
-	// RemoveModel deletes the model (and a partial download), stopping the engine and any
-	// session. dictation.enabled is left as it is: the state becomes NO_MODEL.
-	RemoveModel(context.Context, *connect.Request[v1.RemoveDictationModelRequest]) (*connect.Response[v1.RemoveDictationModelResponse], error)
 	// Start opens a session for client_id, loading the model first when it was unloaded
 	// (the state is LOADING meanwhile). FailedPrecondition when dictation is off, has no
 	// model or is in ERROR; Aborted when another client is listening. The same client
@@ -429,14 +309,6 @@ type DictationServiceHandler interface {
 	// heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
 	// but the app's window: the list is in no snapshot, public read or log.
 	WatchVocabulary(context.Context, *connect.Request[v1.WatchDictationVocabularyRequest], *connect.ServerStream[v1.DictationVocabulary]) error
-	// AddTerm adds a term. For one the list has already, however its capitals were written, it
-	// adds the misheard forms. InvalidArgument for what cannot be a term; FailedPrecondition when
-	// another term is spelled or misheard like that, or the list is full. No error names a word.
-	AddTerm(context.Context, *connect.Request[v1.AddDictationTermRequest]) (*connect.Response[v1.AddDictationTermResponse], error)
-	// EditTerm puts a term in another's place. As AddTerm, and NotFound without that term.
-	EditTerm(context.Context, *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error)
-	// RemoveTerm takes a term off the list. NotFound when it is not on it.
-	RemoveTerm(context.Context, *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error)
 	// LearnCorrections adds the spellings the user gave words that dictation got wrong in a
 	// composer. It learns nothing, and says so with an empty answer, from an edit that is no such
 	// correction, for a term the list cannot take, and with dictation.learn_corrections off. The
@@ -456,24 +328,6 @@ func NewDictationServiceHandler(svc DictationServiceHandler, opts ...connect.Han
 		DictationServiceWatchProcedure,
 		svc.Watch,
 		connect.WithSchema(dictationServiceMethods.ByName("Watch")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceDownloadHandler := connect.NewUnaryHandler(
-		DictationServiceDownloadProcedure,
-		svc.Download,
-		connect.WithSchema(dictationServiceMethods.ByName("Download")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceCancelDownloadHandler := connect.NewUnaryHandler(
-		DictationServiceCancelDownloadProcedure,
-		svc.CancelDownload,
-		connect.WithSchema(dictationServiceMethods.ByName("CancelDownload")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceRemoveModelHandler := connect.NewUnaryHandler(
-		DictationServiceRemoveModelProcedure,
-		svc.RemoveModel,
-		connect.WithSchema(dictationServiceMethods.ByName("RemoveModel")),
 		connect.WithHandlerOptions(opts...),
 	)
 	dictationServiceStartHandler := connect.NewUnaryHandler(
@@ -530,24 +384,6 @@ func NewDictationServiceHandler(svc DictationServiceHandler, opts ...connect.Han
 		connect.WithSchema(dictationServiceMethods.ByName("WatchVocabulary")),
 		connect.WithHandlerOptions(opts...),
 	)
-	dictationServiceAddTermHandler := connect.NewUnaryHandler(
-		DictationServiceAddTermProcedure,
-		svc.AddTerm,
-		connect.WithSchema(dictationServiceMethods.ByName("AddTerm")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceEditTermHandler := connect.NewUnaryHandler(
-		DictationServiceEditTermProcedure,
-		svc.EditTerm,
-		connect.WithSchema(dictationServiceMethods.ByName("EditTerm")),
-		connect.WithHandlerOptions(opts...),
-	)
-	dictationServiceRemoveTermHandler := connect.NewUnaryHandler(
-		DictationServiceRemoveTermProcedure,
-		svc.RemoveTerm,
-		connect.WithSchema(dictationServiceMethods.ByName("RemoveTerm")),
-		connect.WithHandlerOptions(opts...),
-	)
 	dictationServiceLearnCorrectionsHandler := connect.NewUnaryHandler(
 		DictationServiceLearnCorrectionsProcedure,
 		svc.LearnCorrections,
@@ -558,12 +394,6 @@ func NewDictationServiceHandler(svc DictationServiceHandler, opts ...connect.Han
 		switch r.URL.Path {
 		case DictationServiceWatchProcedure:
 			dictationServiceWatchHandler.ServeHTTP(w, r)
-		case DictationServiceDownloadProcedure:
-			dictationServiceDownloadHandler.ServeHTTP(w, r)
-		case DictationServiceCancelDownloadProcedure:
-			dictationServiceCancelDownloadHandler.ServeHTTP(w, r)
-		case DictationServiceRemoveModelProcedure:
-			dictationServiceRemoveModelHandler.ServeHTTP(w, r)
 		case DictationServiceStartProcedure:
 			dictationServiceStartHandler.ServeHTTP(w, r)
 		case DictationServiceStopProcedure:
@@ -582,12 +412,6 @@ func NewDictationServiceHandler(svc DictationServiceHandler, opts ...connect.Han
 			dictationServiceComposerTargetHandler.ServeHTTP(w, r)
 		case DictationServiceWatchVocabularyProcedure:
 			dictationServiceWatchVocabularyHandler.ServeHTTP(w, r)
-		case DictationServiceAddTermProcedure:
-			dictationServiceAddTermHandler.ServeHTTP(w, r)
-		case DictationServiceEditTermProcedure:
-			dictationServiceEditTermHandler.ServeHTTP(w, r)
-		case DictationServiceRemoveTermProcedure:
-			dictationServiceRemoveTermHandler.ServeHTTP(w, r)
 		case DictationServiceLearnCorrectionsProcedure:
 			dictationServiceLearnCorrectionsHandler.ServeHTTP(w, r)
 		default:
@@ -601,18 +425,6 @@ type UnimplementedDictationServiceHandler struct{}
 
 func (UnimplementedDictationServiceHandler) Watch(context.Context, *connect.Request[v1.WatchDictationRequest], *connect.ServerStream[v1.DictationSnapshot]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.Watch is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) Download(context.Context, *connect.Request[v1.DownloadDictationModelRequest]) (*connect.Response[v1.DownloadDictationModelResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.Download is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) CancelDownload(context.Context, *connect.Request[v1.CancelDictationDownloadRequest]) (*connect.Response[v1.CancelDictationDownloadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.CancelDownload is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) RemoveModel(context.Context, *connect.Request[v1.RemoveDictationModelRequest]) (*connect.Response[v1.RemoveDictationModelResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.RemoveModel is not implemented"))
 }
 
 func (UnimplementedDictationServiceHandler) Start(context.Context, *connect.Request[v1.StartDictationRequest]) (*connect.Response[v1.StartDictationResponse], error) {
@@ -649,18 +461,6 @@ func (UnimplementedDictationServiceHandler) ComposerTarget(context.Context, *con
 
 func (UnimplementedDictationServiceHandler) WatchVocabulary(context.Context, *connect.Request[v1.WatchDictationVocabularyRequest], *connect.ServerStream[v1.DictationVocabulary]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.WatchVocabulary is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) AddTerm(context.Context, *connect.Request[v1.AddDictationTermRequest]) (*connect.Response[v1.AddDictationTermResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.AddTerm is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) EditTerm(context.Context, *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.EditTerm is not implemented"))
-}
-
-func (UnimplementedDictationServiceHandler) RemoveTerm(context.Context, *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.DictationService.RemoveTerm is not implemented"))
 }
 
 func (UnimplementedDictationServiceHandler) LearnCorrections(context.Context, *connect.Request[v1.LearnDictationCorrectionsRequest]) (*connect.Response[v1.LearnDictationCorrectionsResponse], error) {

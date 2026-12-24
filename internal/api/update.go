@@ -60,22 +60,22 @@ func (h *Update) Download(ctx context.Context, _ *connect.Request[v1.DownloadUpd
 }
 
 // Install installs the downloaded version (`app.restart` calls it before restarting).
-func (h *Update) Install(ctx context.Context, _ *connect.Request[v1.InstallUpdateRequest]) (*connect.Response[v1.InstallUpdateResponse], error) {
+func (h *Update) Install(ctx context.Context) (*v1.UpdateStatus, error) {
 	st, err := h.svc.Install(ctx)
 	if err != nil {
 		return nil, updateError(err)
 	}
-	return connect.NewResponse(&v1.InstallUpdateResponse{Status: updateStatusToProto(st)}), nil
+	return updateStatusToProto(st), nil
 }
 
 // Relaunch asks connected GUIs to relaunch.
-func (h *Update) Relaunch(context.Context, *connect.Request[v1.RelaunchAppRequest]) (*connect.Response[v1.RelaunchAppResponse], error) {
-	return connect.NewResponse(&v1.RelaunchAppResponse{Delivered: int32(h.svc.RequestRelaunch())}), nil
+func (h *Update) Relaunch(context.Context) (int, error) {
+	return h.svc.RequestRelaunch(), nil
 }
 
 // RequestRestart tells connected GUIs the daemon is about to restart (`app.restart`).
-func (h *Update) RequestRestart(context.Context, *connect.Request[v1.RequestRestartRequest]) (*connect.Response[v1.RequestRestartResponse], error) {
-	return connect.NewResponse(&v1.RequestRestartResponse{Delivered: int32(h.svc.RequestRestart())}), nil
+func (h *Update) RequestRestart(context.Context) (int, error) {
+	return h.svc.RequestRestart(), nil
 }
 
 // Watch sends the status, then every change and relaunch and restart request.

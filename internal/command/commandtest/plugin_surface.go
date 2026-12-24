@@ -15,18 +15,18 @@ type PluginSurface struct {
 	Calls
 	Err error
 	// Got is what GetSurface returns.
-	Got *v1.GetSurfaceResponse
+	Got *command.GetSurfaceResult
 }
 
 var _ command.PluginSurfaceBackend = (*PluginSurface)(nil)
 
 // GetSurface returns Got.
-func (f *PluginSurface) GetSurface(_ context.Context, r *connect.Request[v1.GetSurfaceRequest]) (*connect.Response[v1.GetSurfaceResponse], error) {
-	f.record(r.Msg)
+func (f *PluginSurface) GetSurface(_ context.Context, p command.GetSurfaceParams) (*command.GetSurfaceResult, error) {
+	f.record(p)
 	if f.Err != nil {
 		return nil, f.Err
 	}
-	return connect.NewResponse(f.Got), nil
+	return f.Got, nil
 }
 
 // Act answers with the request's version.

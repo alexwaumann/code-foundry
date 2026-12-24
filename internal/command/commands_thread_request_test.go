@@ -2,9 +2,8 @@ package command_test
 
 import (
 	"context"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"testing"
-
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -23,7 +22,7 @@ func TestThreadNewRequestID(t *testing.T) {
 		}
 		reqs := b.Requests()
 		want := &v1.CreateThreadRequest{ProjectId: "r1", Name: "fix", RequestId: "k1", PermissionMode: v1.PermissionMode_PERMISSION_MODE_AUTO}
-		if len(reqs) != 1 || !proto.Equal(reqs[0], want) {
+		if len(reqs) != 1 || !commandtest.Equal(reqs[0], want) {
 			t.Errorf("requests = %v", reqs)
 		}
 		wantMsg, wantIntents := "created thread fix (s1) in ", 1

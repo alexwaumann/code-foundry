@@ -39,8 +39,8 @@
 // it there. It is closed when the plugin is disabled or uninstalled; terminal.close and
 // the shell reaper leave it alone.
 //
-// Claude itself never runs in a terminal. A terminal without labels
-// (TerminalService.Create called directly) belongs to nothing.
+// Claude itself never runs in a terminal. A terminal without labels belongs
+// to nothing.
 package termlabel
 
 const (

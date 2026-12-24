@@ -43,31 +43,6 @@ func (e *Emitter) Intents() []*v1.UiIntent {
 	return append([]*v1.UiIntent(nil), e.intents...)
 }
 
-// Calls records backend requests in order. Shared, when set, records them too: give
-// several fakes the same Shared log to see the order of calls across them.
-type Calls struct {
-	Shared *Calls
-
-	mu   sync.Mutex
-	reqs []proto.Message
-}
-
-func (c *Calls) record(m proto.Message) {
-	c.mu.Lock()
-	c.reqs = append(c.reqs, m)
-	c.mu.Unlock()
-	if c.Shared != nil {
-		c.Shared.record(m)
-	}
-}
-
-// Requests returns the recorded request messages.
-func (c *Calls) Requests() []proto.Message {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return append([]proto.Message(nil), c.reqs...)
-}
-
 // Terminal is a fake command.TerminalBackend. Err, when set, is returned by every call.
 type Terminal struct {
 	Calls
@@ -84,8 +59,8 @@ type Terminal struct {
 var _ command.TerminalBackend = (*Terminal)(nil)
 
 // Create records the request and returns Created.
-func (t *Terminal) Create(_ context.Context, r *connect.Request[v1.CreateTerminalRequest]) (*connect.Response[v1.CreateTerminalResponse], error) {
-	t.record(r.Msg)
+func (t *Terminal) Create(_ context.Context, p command.CreateTerminalParams) (*v1.Terminal, error) {
+	t.record(p)
 	if t.Err != nil {
 		return nil, t.Err
 	}
@@ -93,26 +68,41 @@ func (t *Terminal) Create(_ context.Context, r *connect.Request[v1.CreateTermina
 	if t.Created != nil {
 		term = proto.CloneOf(t.Created)
 	}
-	term.Argv, term.Cwd, term.Labels = r.Msg.GetArgv(), r.Msg.GetCwd(), r.Msg.GetLabels()
-	return connect.NewResponse(&v1.CreateTerminalResponse{Terminal: term}), nil
+	term.Argv, term.Cwd, term.Labels = p.Argv, p.Cwd, p.Labels
+	return term, nil
+}
+
+// KillTerminal is a call of Terminal.Kill.
+type KillTerminal struct {
+	ID string
 }
 
 // Kill records the request.
-func (t *Terminal) Kill(_ context.Context, r *connect.Request[v1.KillTerminalRequest]) (*connect.Response[v1.KillTerminalResponse], error) {
-	t.record(r.Msg)
-	return connect.NewResponse(&v1.KillTerminalResponse{}), t.Err
+func (t *Terminal) Kill(_ context.Context, id string) error {
+	t.record(KillTerminal{id})
+	return t.Err
+}
+
+// RemoveTerminal is a call of Terminal.Remove.
+type RemoveTerminal struct {
+	ID string
 }
 
 // Remove records the request.
-func (t *Terminal) Remove(_ context.Context, r *connect.Request[v1.RemoveTerminalRequest]) (*connect.Response[v1.RemoveTerminalResponse], error) {
-	t.record(r.Msg)
-	return connect.NewResponse(&v1.RemoveTerminalResponse{}), t.Err
+func (t *Terminal) Remove(_ context.Context, id string) error {
+	t.record(RemoveTerminal{id})
+	return t.Err
+}
+
+// CloseTerminal is a call of Terminal.Close.
+type CloseTerminal struct {
+	ID string
 }
 
 // Close records the request.
-func (t *Terminal) Close(_ context.Context, r *connect.Request[v1.CloseTerminalRequest]) (*connect.Response[v1.CloseTerminalResponse], error) {
-	t.record(r.Msg)
-	return connect.NewResponse(&v1.CloseTerminalResponse{}), t.Err
+func (t *Terminal) Close(_ context.Context, id string) error {
+	t.record(CloseTerminal{id})
+	return t.Err
 }
 
 // Write records the request. WriteErr, else Err, is returned.
@@ -124,13 +114,16 @@ func (t *Terminal) Write(_ context.Context, r *connect.Request[v1.WriteTerminalR
 	return connect.NewResponse(&v1.WriteTerminalResponse{}), nil
 }
 
+// ListTerminals is a call of Terminal.List.
+type ListTerminals struct{}
+
 // List records the request and returns Terminals.
-func (t *Terminal) List(_ context.Context, r *connect.Request[v1.ListTerminalsRequest]) (*connect.Response[v1.ListTerminalsResponse], error) {
-	t.record(r.Msg)
+func (t *Terminal) List(_ context.Context) ([]*v1.Terminal, error) {
+	t.record(ListTerminals{})
 	if t.Err != nil {
 		return nil, t.Err
 	}
-	return connect.NewResponse(&v1.ListTerminalsResponse{Terminals: t.Terminals}), nil
+	return t.Terminals, nil
 }
 
 // Output is a fake command.TerminalDeps.AwaitOutput (pass its Await): a shell that has

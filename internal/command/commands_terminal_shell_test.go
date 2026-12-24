@@ -11,7 +11,6 @@ import (
 	"testing"
 
 	"connectrpc.com/connect"
-	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -43,10 +42,10 @@ func newTerminalRegistry(t *testing.T, term *commandtest.Terminal, thread *comma
 	return reg
 }
 
-func creates(reqs []proto.Message) []*v1.CreateTerminalRequest {
-	var out []*v1.CreateTerminalRequest
+func creates(reqs []any) []command.CreateTerminalParams {
+	var out []command.CreateTerminalParams
 	for _, r := range reqs {
-		if c, ok := r.(*v1.CreateTerminalRequest); ok {
+		if c, ok := r.(command.CreateTerminalParams); ok {
 			out = append(out, c)
 		}
 	}
@@ -91,7 +90,7 @@ func TestTerminalNewFree(t *testing.T) {
 				t.Fatal(err)
 			}
 			c := creates(term.Requests())
-			if len(c) != 1 || c[0].GetCwd() != home || !maps.Equal(c[0].GetLabels(), termlabel.Free()) || !slices.Equal(c[0].GetArgv(), tt.wantArgv) {
+			if len(c) != 1 || c[0].Cwd != home || !maps.Equal(c[0].Labels, termlabel.Free()) || !slices.Equal(c[0].Argv, tt.wantArgv) {
 				t.Fatalf("Create = %v; want argv %q in %s, free", c, tt.wantArgv, home)
 			}
 			var keys string
@@ -197,7 +196,7 @@ func TestTerminalNewQuick(t *testing.T) {
 			if tt.wantQuick {
 				labels = termlabel.QuickShell("s1", "r1", feat)
 			}
-			if tt.wantCreate && (c[0].GetCwd() != feat || !maps.Equal(c[0].GetLabels(), labels)) {
+			if tt.wantCreate && (c[0].Cwd != feat || !maps.Equal(c[0].Labels, labels)) {
 				t.Errorf("Create = %v", c[0])
 			}
 			if res.Message != tt.wantMsg {
@@ -222,11 +221,11 @@ type listing struct {
 	made []*v1.Terminal
 }
 
-func (l *listing) Create(ctx context.Context, r *connect.Request[v1.CreateTerminalRequest]) (*connect.Response[v1.CreateTerminalResponse], error) {
-	res, err := l.Terminal.Create(ctx, r)
+func (l *listing) Create(ctx context.Context, p command.CreateTerminalParams) (*v1.Terminal, error) {
+	res, err := l.Terminal.Create(ctx, p)
 	if err == nil {
 		l.mu.Lock()
-		t := res.Msg.GetTerminal()
+		t := res
 		t.Id = "t" + string(rune('a'+len(l.made)))
 		l.made = append(l.made, t)
 		l.mu.Unlock()
@@ -234,10 +233,10 @@ func (l *listing) Create(ctx context.Context, r *connect.Request[v1.CreateTermin
 	return res, err
 }
 
-func (l *listing) List(context.Context, *connect.Request[v1.ListTerminalsRequest]) (*connect.Response[v1.ListTerminalsResponse], error) {
+func (l *listing) List(context.Context) ([]*v1.Terminal, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return connect.NewResponse(&v1.ListTerminalsResponse{Terminals: slices.Clone(l.made)}), nil
+	return slices.Clone(l.made), nil
 }
 
 func TestTerminalNewQuickIsOnePerThread(t *testing.T) {
@@ -333,13 +332,13 @@ func TestTerminalReset(t *testing.T) {
 			res, err := reg.Invoke(context.Background(), command.Context{}, "terminal.reset", map[string]string{"id": "t-old"})
 			c := creates(term.Requests())
 			if tt.wantCwd != "" {
-				if len(c) != 1 || c[0].GetCwd() != tt.wantCwd || !maps.Equal(c[0].GetLabels(), tt.wantLabels) ||
-					!slices.Equal(c[0].GetArgv(), []string{"/bin/zsh", "-l"}) || c[0].GetCols() != 120 || c[0].GetRows() != 40 {
+				if len(c) != 1 || c[0].Cwd != tt.wantCwd || !maps.Equal(c[0].Labels, tt.wantLabels) ||
+					!slices.Equal(c[0].Argv, []string{"/bin/zsh", "-l"}) || c[0].Cols != 120 || c[0].Rows != 40 {
 					t.Fatalf("Create = %v; want the old argv and size in %s with %v", c, tt.wantCwd, tt.wantLabels)
 				}
-				if !slices.ContainsFunc(term.Requests(), func(m proto.Message) bool {
-					cl, ok := m.(*v1.CloseTerminalRequest)
-					return ok && cl.GetId() == "t-old"
+				if !slices.ContainsFunc(term.Requests(), func(m any) bool {
+					cl, ok := m.(commandtest.CloseTerminal)
+					return ok && cl.ID == "t-old"
 				}) {
 					t.Errorf("the old terminal was not closed: %v", term.Requests())
 				}
@@ -368,12 +367,9 @@ type closeErrTerminal struct {
 	closeErr error
 }
 
-func (c *closeErrTerminal) Close(ctx context.Context, r *connect.Request[v1.CloseTerminalRequest]) (*connect.Response[v1.CloseTerminalResponse], error) {
-	res, _ := c.Terminal.Close(ctx, r)
-	if c.closeErr != nil {
-		return nil, c.closeErr
-	}
-	return res, nil
+func (c *closeErrTerminal) Close(ctx context.Context, id string) error {
+	_ = c.Terminal.Close(ctx, id)
+	return c.closeErr
 }
 
 func TestTerminalRerun(t *testing.T) {

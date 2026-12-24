@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
+
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -48,16 +50,17 @@ func (f *installFake) Uninstall(_ context.Context, name string, purge bool) (plu
 	return plugin.UninstallResult{Removed: "/p/hello", Purged: []string{"its logs"}}, nil
 }
 
-func newRegistryServer(t *testing.T, store plugin.Store) codefoundryv1connect.PluginServiceClient {
+func newRegistryServer(t *testing.T, store plugin.Store) (*Plugin, codefoundryv1connect.PluginServiceClient) {
 	t.Helper()
-	route := NewPlugin(store).Route()
+	h := NewPlugin(store)
+	route := h.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
+	return h, codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
 }
 
 func TestPluginRegistryService(t *testing.T) {
@@ -79,7 +82,7 @@ func TestPluginRegistryService(t *testing.T) {
 		Registries: []registry.Status{{URL: "https://github.com/o/reg", Plugins: 1, Cached: true, FetchedAt: time.Unix(20, 0)}},
 	}}
 	f.Put(installed)
-	c := newRegistryServer(t, f)
+	h, c := newRegistryServer(t, f)
 
 	br, err := c.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{Refresh: true}))
 	if err != nil {
@@ -113,25 +116,25 @@ func TestPluginRegistryService(t *testing.T) {
 	if p.GetInstall().GetKind() != "registry" || p.GetInstall().GetSha256() != "abc" || !p.GetUpdateAvailable() || p.GetUpdateVersion() != "0.2.0" {
 		t.Errorf("plugin = %v", p)
 	}
-	ins, err := c.Install(ctx, connect.NewRequest(&v1.InstallPluginRequest{Ref: "hello", Enable: true, Consent: true, Force: true, Refresh: true}))
-	if err != nil || ins.Msg.GetVersion() != "0.1.0" || !ins.Msg.GetChanged() || ins.Msg.GetKind() != "registry" || ins.Msg.GetWarnings()[0] != "w" {
+	ins, err := h.Install(ctx, command.InstallPluginParams{Ref: "hello", Enable: true, Consent: true, Force: true, Refresh: true})
+	if err != nil || ins.Version != "0.1.0" || !ins.Changed || ins.Kind != "registry" || ins.Warnings[0] != "w" {
 		t.Errorf("install = %v, %v", ins, err)
 	}
 	if got := f.got[1].(plugin.InstallRequest); got != (plugin.InstallRequest{Ref: "hello", Enable: true, Consent: true, Force: true, Refresh: true}) {
 		t.Errorf("install request = %+v", got)
 	}
-	up, err := c.Update(ctx, connect.NewRequest(&v1.UpdatePluginsRequest{Name: "hello", Check: true}))
-	if err != nil || !up.Msg.GetUpdates()[0].GetUpdated() ||
-		up.Msg.GetUpdates()[1].GetInstalledFrom() != "o/reg" || up.Msg.GetUpdates()[2].GetNeedsHost() != "0.31.0" || up.Msg.GetUpdates()[2].GetHostVersion() != "0.29.2" {
+	up, err := h.Update(ctx, "hello", true, false)
+	if err != nil || !up[0].Updated ||
+		up[1].InstalledFrom != "o/reg" || up[2].NeedsHost != "0.31.0" || up[2].HostVersion != "0.29.2" {
 		t.Errorf("update = %v, %v", up, err)
 	}
-	un, err := c.Uninstall(ctx, connect.NewRequest(&v1.UninstallPluginRequest{Name: "hello", Purge: true}))
-	if err != nil || un.Msg.GetRemoved() != "/p/hello" || un.Msg.GetPurged()[0] != "its logs" {
+	un, err := h.Uninstall(ctx, "hello", true)
+	if err != nil || un.Removed != "/p/hello" || un.Purged[0] != "its logs" {
 		t.Errorf("uninstall = %v, %v", un, err)
 	}
 
 	// A store without the registry half answers Unimplemented.
-	plain := newRegistryServer(t, plugintest.New(nil))
+	_, plain := newRegistryServer(t, plugintest.New(nil))
 	if _, err := plain.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{})); connect.CodeOf(err) != connect.CodeUnimplemented {
 		t.Errorf("plain browse err = %v", err)
 	}

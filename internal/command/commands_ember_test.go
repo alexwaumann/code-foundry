@@ -15,7 +15,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
@@ -29,7 +28,7 @@ import (
 // emberSettings is the settings service ember.enable and ember.disable update: it
 // records the values and turns the fixture's config on or off.
 type emberSettings struct {
-	codefoundryv1connect.UnimplementedSettingsServiceHandler
+	command.SettingsBackend
 	mu      sync.Mutex
 	updates []map[string]string
 	apply   func(on bool)

@@ -530,7 +530,7 @@ func (s projectSource) snapshot(context.Context) []*v1.Event {
 
 // ---- workspace -----------------------------------------------------------------
 
-// workspaceSource reuses WorkspaceService's mapping (api/workspace.go). The store
+// workspaceSource reuses the mapping of workspace.go. The store
 // publishes one bus type, workspace.Event; its snapshot is a WorkspaceEvent.snapshot.
 type workspaceSource struct {
 	store workspace.Store

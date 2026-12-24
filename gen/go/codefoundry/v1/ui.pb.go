@@ -420,7 +420,7 @@ func (*WatchShotsRequest) Descriptor() ([]byte, []int) {
 
 // ShotRequest asks the app's host to draw a plugin surface in a hidden window of the
 // viewport's size and snapshot it (ShotSurfaceRequest, with an id); or, with page, to
-// render a page and check it (PageService.CheckPage).
+// render a page and check it (page.check).
 type ShotRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`

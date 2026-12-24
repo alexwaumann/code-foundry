@@ -652,7 +652,7 @@ export async function browsePlugins(refresh = false, signal?: AbortSignal, conn:
   return toBrowse(await c.browse({ refresh }, { signal }));
 }
 
-/** What plugin.install's result JSON (an InstallPluginResponse) says of the plugin now. */
+/** What plugin.install's result JSON (command.InstallPluginResult) says of the plugin now. */
 export interface InstallOutcomeView {
   bundled: boolean;
   name: string;

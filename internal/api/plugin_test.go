@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
+
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
@@ -19,18 +21,19 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-func newPluginServer(t *testing.T) (*plugintest.Fake, codefoundryv1connect.PluginServiceClient) {
+func newPluginServer(t *testing.T) (*plugintest.Fake, *Plugin, codefoundryv1connect.PluginServiceClient) {
 	t.Helper()
 	b := bus.New()
 	fake := plugintest.New(b)
-	route := NewPlugin(fake).Route()
+	h := NewPlugin(fake)
+	route := h.Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return fake, codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
+	return fake, h, codefoundryv1connect.NewPluginServiceClient(srv.Client(), srv.URL)
 }
 
 func helloPlugin() plugin.Plugin {
@@ -45,7 +48,7 @@ func helloPlugin() plugin.Plugin {
 }
 
 func TestPluginService(t *testing.T) {
-	fake, c := newPluginServer(t)
+	fake, h, c := newPluginServer(t)
 	ctx := context.Background()
 	fake.Put(helloPlugin())
 
@@ -61,21 +64,21 @@ func TestPluginService(t *testing.T) {
 		t.Fatalf("List = %v", p)
 	}
 
-	res, err := c.Enable(ctx, connect.NewRequest(&v1.EnablePluginRequest{Name: "hello"}))
-	if err != nil || !res.Msg.GetNeedsConsent() || res.Msg.GetConsentText() == "" {
+	res, err := h.Enable(ctx, "hello", false, "")
+	if err != nil || !res.NeedsConsent || res.ConsentText == "" {
 		t.Fatalf("Enable without consent = %v, %v", res, err)
 	}
-	res, err = c.Enable(ctx, connect.NewRequest(&v1.EnablePluginRequest{Name: "hello", Consent: true}))
-	if err != nil || res.Msg.GetNeedsConsent() || res.Msg.GetPlugin().GetState() != v1.PluginState_PLUGIN_STATE_RUNNING {
+	res, err = h.Enable(ctx, "hello", true, "")
+	if err != nil || res.NeedsConsent || res.Plugin.GetState() != v1.PluginState_PLUGIN_STATE_RUNNING {
 		t.Fatalf("Enable = %v, %v", res, err)
 	}
-	if _, err := c.Enable(ctx, connect.NewRequest(&v1.EnablePluginRequest{Name: "nope"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := h.Enable(ctx, "nope", false, ""); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("Enable unknown: %v", err)
 	}
-	if r, err := c.Restart(ctx, connect.NewRequest(&v1.RestartPluginRequest{Name: "hello"})); err != nil || r.Msg.GetPlugin().GetName() != "hello" {
+	if r, err := h.Restart(ctx, "hello"); err != nil || r.GetName() != "hello" {
 		t.Errorf("Restart = %v, %v", r, err)
 	}
-	if r, err := c.Disable(ctx, connect.NewRequest(&v1.DisablePluginRequest{Name: "hello"})); err != nil || r.Msg.GetPlugin().GetEnabled() {
+	if r, err := h.Disable(ctx, "hello"); err != nil || r.GetEnabled() {
 		t.Errorf("Disable = %v, %v", r, err)
 	}
 
@@ -106,10 +109,10 @@ func TestPluginService(t *testing.T) {
 	if err != nil || len(sec.Msg.GetSecrets()) != 1 || sec.Msg.GetSecrets()[0].GetKey() != "token" {
 		t.Fatalf("ListSecrets = %v, %v", sec, err)
 	}
-	if _, err := c.DeleteSecret(ctx, connect.NewRequest(&v1.DeletePluginSecretRequest{Name: "hello", Key: "token"})); err != nil {
+	if err := h.DeleteSecret(ctx, "hello", "token"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.DeleteSecret(ctx, connect.NewRequest(&v1.DeletePluginSecretRequest{Name: "hello", Key: "token"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if err := h.DeleteSecret(ctx, "hello", "token"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("DeleteSecret twice: %v", err)
 	}
 }
@@ -135,25 +138,25 @@ func TestPluginEvents(t *testing.T) {
 // Dev with watch set turns the watch on or off after linking; unset leaves it; a failed
 // first build is the error.
 func TestDevWatch(t *testing.T) {
-	fake, c := newPluginServer(t)
+	fake, h, _ := newPluginServer(t)
 	ctx := context.Background()
 	on, off := true, false
-	res, err := c.Dev(ctx, connect.NewRequest(&v1.DevPluginRequest{Path: "/Users/a/src/w", Consent: true, Watch: &on, Build: "go build -o bin/w ."}))
+	res, err := h.Dev(ctx, command.DevPluginParams{Path: "/Users/a/src/w", Consent: true, Watch: &on, Build: "go build -o bin/w ."})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := res.Msg.GetPlugin()
+	p := res.Plugin
 	if !p.GetDevWatch() || p.GetDevBuild().GetCommand() != "go build -o bin/w ." {
 		t.Errorf("watch on: %v", p)
 	}
-	if _, err := c.Dev(ctx, connect.NewRequest(&v1.DevPluginRequest{Path: "/Users/a/src/w", Consent: true})); err != nil {
+	if _, err := h.Dev(ctx, command.DevPluginParams{Path: "/Users/a/src/w", Consent: true}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Dev(ctx, connect.NewRequest(&v1.DevPluginRequest{Path: "/Users/a/src/w", Consent: true, Watch: &off})); err != nil {
+	if _, err := h.Dev(ctx, command.DevPluginParams{Path: "/Users/a/src/w", Consent: true, Watch: &off}); err != nil {
 		t.Fatal(err)
 	}
 	// A dry run never touches the watch.
-	if _, err := c.Dev(ctx, connect.NewRequest(&v1.DevPluginRequest{Path: "/Users/a/src/w", DryRun: true, Watch: &on})); err != nil {
+	if _, err := h.Dev(ctx, command.DevPluginParams{Path: "/Users/a/src/w", DryRun: true, Watch: &on}); err != nil {
 		t.Fatal(err)
 	}
 	var watches []string
@@ -166,7 +169,7 @@ func TestDevWatch(t *testing.T) {
 		t.Errorf("calls %q\nwant %s", watches, want)
 	}
 	fake.DevBuildErr = fmt.Errorf("%w (exit 2); the running plugin is unchanged:\nmain.go:3: undefined: x", plugin.ErrDevBuildFailed)
-	_, err = c.Dev(ctx, connect.NewRequest(&v1.DevPluginRequest{Path: "/Users/a/src/w", Consent: true, Watch: &on}))
+	_, err = h.Dev(ctx, command.DevPluginParams{Path: "/Users/a/src/w", Consent: true, Watch: &on})
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "undefined: x") {
 		t.Errorf("failed build: %v", err)
 	}

@@ -83,11 +83,11 @@ func (d Deps) settings(ctx context.Context) (snap *v1.SettingsSnapshot, types ma
 	for _, f := range schema.GetFields() {
 		types[f.GetKey()], hidden[f.GetKey()] = f.GetType(), f.GetSecret()
 	}
-	res, err := answer(d.Settings.Get(ctx, connect.NewRequest(&v1.GetSettingsRequest{})))
+	res, err := plain(d.Settings.Get(ctx))
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	return res.GetSettings(), types, hidden, nil
+	return res, types, hidden, nil
 }
 
 // settingsFile is all about the settings but their values.

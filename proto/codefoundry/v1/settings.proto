@@ -15,8 +15,6 @@ service SettingsService {
   // GetSchema returns every field, the file groups they belong to, and the pages and
   // sections the settings page shows them under.
   rpc GetSchema(GetSettingsSchemaRequest) returns (GetSettingsSchemaResponse) {}
-  // Get returns the current values.
-  rpc Get(GetSettingsRequest) returns (GetSettingsResponse) {}
   // Update applies a partial change: only the given keys change. An empty value resets
   // that key to its default. The whole change is validated first and applied atomically;
   // on failure nothing is written and the error (InvalidArgument) carries a
@@ -186,12 +184,6 @@ message GetSettingsSchemaResponse {
   repeated SettingField fields = 2;
   // Pages in display order; every field's page and section are listed here.
   repeated SettingPage pages = 3;
-}
-
-message GetSettingsRequest {}
-
-message GetSettingsResponse {
-  SettingsSnapshot settings = 1;
 }
 
 message UpdateSettingsRequest {

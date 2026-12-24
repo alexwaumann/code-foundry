@@ -21,12 +21,12 @@ import { createHash } from "node:crypto";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { create } from "@bufbuild/protobuf";
-import { PageAccessSchema, PageCheckProblemSchema, PageOwnerSource, type CheckPageResponseSchema, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
+import { PageAccessSchema, PageCheckProblemSchema, PageOwnerSource, type PageEventSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { HOME } from "./filesystem";
 import { cleanAbs, guarded } from "./fsRules";
 import { CommandError } from "./errors";
 import { tooLarge } from "./pageReadFailed";
-import { otherContract, refusedSelfContained } from "./pageChecks";
+import { otherContract, refusedSelfContained, type CheckedPage } from "./pageChecks";
 import { pageCheckError, type MockShots } from "./shots";
 
 type PageAccessInit = MessageInitShape<typeof PageAccessSchema>;
@@ -402,11 +402,11 @@ export class MockPages {
   }
 
   /**
-   * PageService.CheckPage (internal/api page_check.go): the bounds, the page, the thread it
+   * api.Page.CheckPage (internal/api page_check.go): the bounds, the page, the thread it
    * acts for (checkThread); then the app's host renders it, through the shot broker's
    * capturer (UiService.WatchShots), and answers with its report.
    */
-  async checkPage(shots: MockShots, req: { path: string; threadId?: string; width?: number; settleMs?: number; png?: boolean }, signal?: AbortSignal): Promise<MessageInitShape<typeof CheckPageResponseSchema>> {
+  async checkPage(shots: MockShots, req: { path: string; threadId?: string; width?: number; settleMs?: number; png?: boolean }, signal?: AbortSignal): Promise<CheckedPage> {
     const width = req.width || PAGE_CHECK_WIDTH;
     if (width < 280 || width > 1600) throw new ConnectError(`width ${String(width)} is out of bounds (280 to 1600)`, Code.InvalidArgument);
     const settleMs = req.settleMs || PAGE_CHECK_SETTLE_MS;

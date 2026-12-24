@@ -15,21 +15,47 @@ import {
   PluginState,
   SurfacePhase,
   type BrowsePluginsResponseSchema,
-  type GetSurfaceResponseSchema,
-  type InstallPluginResponseSchema,
   type PluginEnvironmentSchema,
   type PluginSchema,
-  type PluginUpdateSchema,
   type SurfaceStateSchema,
+  type SurfaceViewSchema,
 } from "../src/gen/codefoundry/v1/plugin_pb";
 
 type PluginInit = MessageInitShape<typeof PluginSchema>;
 type EnvInit = MessageInitShape<typeof PluginEnvironmentSchema>;
-type SurfaceInit = MessageInitShape<typeof GetSurfaceResponseSchema>;
 type StateInit = MessageInitShape<typeof SurfaceStateSchema>;
-type InstallInit = MessageInitShape<typeof InstallPluginResponseSchema>;
-type UpdateInit = MessageInitShape<typeof PluginUpdateSchema>;
 type BrowseInit = MessageInitShape<typeof BrowsePluginsResponseSchema>;
+
+/** command.GetSurfaceResult: a surface's state, and its view when it has one. */
+export interface SurfaceInit {
+  state?: MessageInitShape<typeof SurfaceStateSchema>;
+  view?: MessageInitShape<typeof SurfaceViewSchema>;
+}
+/** command.InstallPluginResult. */
+export interface InstallInit {
+  plugin: MessageInitShape<typeof PluginSchema>;
+  needsConsent: boolean;
+  consentText: string;
+  kind: string;
+  source: string;
+  version: string;
+  previousVersion: string;
+  changed: boolean;
+  warnings: string[];
+  removedThreadIds: string[];
+}
+/** command.PluginUpdate: one update that was found, held back or installed. */
+export interface UpdateInit {
+  name: string;
+  currentVersion: string;
+  version: string;
+  registry: string;
+  updated?: boolean;
+  error?: string;
+  needsHost?: string;
+  hostVersion?: string;
+  installedFrom?: string;
+}
 
 /** Go's text/tabwriter as the commands use it (minwidth 0, padding 2, spaces): each tab-ended cell padded to its column's width. */
 export function tabulate(lines: string[]): string {
@@ -275,14 +301,14 @@ export function uninstallConfirm(name: string, purge: boolean, n: number): strin
 
 /** installedMessage. */
 export function installedMessage(r: InstallInit, enable: boolean): string {
-  const p = r.plugin ?? {};
+  const p = r.plugin;
   const lines: string[] = [];
-  if (!r.changed) lines.push(`${p.name ?? ""} ${r.version ?? ""} is installed already (--force reinstalls it)`);
-  else if (r.kind === "path") lines.push(`linked ${r.source ?? ""} as dev plugin ${p.name ?? ""} ${r.version ?? ""}`);
-  else if (r.previousVersion) lines.push(`updated ${p.name ?? ""} ${r.previousVersion} → ${r.version ?? ""} from ${r.source ?? ""}`);
-  else lines.push(`installed ${p.name ?? ""} ${r.version ?? ""} from ${r.source ?? ""}`);
-  for (const w of r.warnings ?? []) lines.push(`warning: ${w}`);
-  if (enable && r.needsConsent) lines.push(`not enabled: it needs your consent\n${r.consentText ?? ""}`);
+  if (!r.changed) lines.push(`${p.name ?? ""} ${r.version} is installed already (--force reinstalls it)`);
+  else if (r.kind === "path") lines.push(`linked ${r.source} as dev plugin ${p.name ?? ""} ${r.version}`);
+  else if (r.previousVersion) lines.push(`updated ${p.name ?? ""} ${r.previousVersion} → ${r.version} from ${r.source}`);
+  else lines.push(`installed ${p.name ?? ""} ${r.version} from ${r.source}`);
+  for (const w of r.warnings) lines.push(`warning: ${w}`);
+  if (enable && r.needsConsent) lines.push(`not enabled: it needs your consent\n${r.consentText}`);
   else if (enable || p.enabled) lines.push(enabledMessage(p));
   else lines.push(`disabled until you enable it: code-foundry plugin enable ${p.name ?? ""}`);
   return lines.join("\n");
@@ -297,20 +323,20 @@ export function formatUpdates(ups: UpdateInit[], waiting: string[], check: boole
   if (offers.length === 0) {
     if (waiting.length === 0) lines.push("every plugin is up to date");
   } else if (check) {
-    const t = ["NAME\tINSTALLED\tAVAILABLE\tREGISTRY", ...offers.map((u) => `${u.name ?? ""}\t${u.currentVersion ?? ""}\t${u.version ?? ""}\t${u.registry ?? ""}`)];
+    const t = ["NAME\tINSTALLED\tAVAILABLE\tREGISTRY", ...offers.map((u) => `${u.name}\t${u.currentVersion}\t${u.version}\t${u.registry}`)];
     lines.push(`${tabulate(t)}\ninstall with: code-foundry plugin update [<name>]`);
   } else {
     for (const u of offers) {
-      if (u.error) lines.push(`${u.name ?? ""}: update to ${u.version ?? ""} failed: ${u.error}`);
-      else if (!u.updated) lines.push(`${u.name ?? ""} ${u.version ?? ""} is installed already`);
-      else lines.push(`updated ${u.name ?? ""} ${u.currentVersion ?? ""} → ${u.version ?? ""}`);
+      if (u.error) lines.push(`${u.name}: update to ${u.version} failed: ${u.error}`);
+      else if (!u.updated) lines.push(`${u.name} ${u.version} is installed already`);
+      else lines.push(`updated ${u.name} ${u.currentVersion} → ${u.version}`);
     }
   }
   lines.push(...waiting);
-  for (const u of held) lines.push(`not offered: ${u.name ?? ""} ${u.version ?? ""} needs ${hostWords(u.needsHost ?? "")}; this is ${u.hostVersion ?? ""} (update Code Foundry first: code-foundry update)`);
+  for (const u of held) lines.push(`not offered: ${u.name} ${u.version} needs ${hostWords(u.needsHost ?? "")}; this is ${u.hostVersion ?? ""} (update Code Foundry first: code-foundry update)`);
   for (const u of others)
     lines.push(
-      `not offered: ${u.name ?? ""} ${u.version ?? ""} from ${u.registry ?? ""} (installed from ${u.installedFrom ?? ""}; \`code-foundry plugin install ${u.name ?? ""} --force\` switches to it, deleting its secrets, data and consent)`,
+      `not offered: ${u.name} ${u.version} from ${u.registry} (installed from ${u.installedFrom ?? ""}; \`code-foundry plugin install ${u.name} --force\` switches to it, deleting its secrets, data and consent)`,
     );
   return lines.join("\n");
 }

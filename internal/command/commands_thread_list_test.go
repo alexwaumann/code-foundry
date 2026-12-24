@@ -12,7 +12,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
@@ -194,10 +193,10 @@ func TestThreadList(t *testing.T) {
 
 // listWorkspaces is a WorkspaceBackend whose List answers ws.
 type listWorkspaces struct {
-	codefoundryv1connect.UnimplementedWorkspaceServiceHandler
+	command.WorkspaceBackend
 	ws []*v1.Workspace
 }
 
-func (l listWorkspaces) List(context.Context, *connect.Request[v1.ListWorkspacesRequest]) (*connect.Response[v1.ListWorkspacesResponse], error) {
-	return connect.NewResponse(&v1.ListWorkspacesResponse{Workspaces: l.ws}), nil
+func (l listWorkspaces) List(context.Context) ([]*v1.Workspace, error) {
+	return l.ws, nil
 }

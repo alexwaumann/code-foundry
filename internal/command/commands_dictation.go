@@ -10,7 +10,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -59,23 +58,17 @@ const (
 	DictationHoldResume = "dictation.hold.resume"
 )
 
-// DictationBackend is the slice of DictationService the dictation.* commands need, in
-// generated Connect signatures (see TerminalBackend for why).
+// DictationBackend is what the dictation.* commands need of internal/api's Dictation.
 type DictationBackend interface {
-	Download(context.Context, *connect.Request[v1.DownloadDictationModelRequest]) (*connect.Response[v1.DownloadDictationModelResponse], error)
-	CancelDownload(context.Context, *connect.Request[v1.CancelDictationDownloadRequest]) (*connect.Response[v1.CancelDictationDownloadResponse], error)
-	RemoveModel(context.Context, *connect.Request[v1.RemoveDictationModelRequest]) (*connect.Response[v1.RemoveDictationModelResponse], error)
+	Download(context.Context) (*v1.DictationSnapshot, error)
+	CancelDownload(context.Context) (*v1.DictationSnapshot, error)
+	RemoveModel(context.Context) (*v1.DictationSnapshot, error)
 	Start(context.Context, *connect.Request[v1.StartDictationRequest]) (*connect.Response[v1.StartDictationResponse], error)
 	Stop(context.Context, *connect.Request[v1.StopDictationRequest]) (*connect.Response[v1.StopDictationResponse], error)
-	AddTerm(context.Context, *connect.Request[v1.AddDictationTermRequest]) (*connect.Response[v1.AddDictationTermResponse], error)
-	EditTerm(context.Context, *connect.Request[v1.EditDictationTermRequest]) (*connect.Response[v1.EditDictationTermResponse], error)
-	RemoveTerm(context.Context, *connect.Request[v1.RemoveDictationTermRequest]) (*connect.Response[v1.RemoveDictationTermResponse], error)
+	AddTerm(ctx context.Context, term *v1.DictationTerm) error
+	EditTerm(ctx context.Context, spelling string, term *v1.DictationTerm, keepMisheard bool) error
+	RemoveTerm(ctx context.Context, spelling string) error
 }
-
-var (
-	_ DictationBackend = codefoundryv1connect.DictationServiceHandler(nil)
-	_ DictationBackend = codefoundryv1connect.DictationServiceClient(nil)
-)
 
 // DictationDeps are the dependencies of the dictation.* commands. Nil Dictation or
 // Status make them fail with Unimplemented, or unavailable.
@@ -142,9 +135,6 @@ func megabytes(n int64) string { return fmt.Sprintf("%d MB", n/1_000_000) }
 // dictation.paste-last, dictation.recent.open, dictation.start, dictation.stop, dictation.download, dictation.download.cancel,
 // dictation.remove, dictation.status and dictation.vocabulary.*.
 func RegisterDictation(r *Registry, d DictationDeps) error {
-	if d.Dictation == nil {
-		d.Dictation = codefoundryv1connect.UnimplementedDictationServiceHandler{}
-	}
 	status := func() *v1.DictationSnapshot {
 		if d.Status == nil {
 			return nil
@@ -186,7 +176,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			return otherwise
 		}
 	}
-	return r.RegisterAll(append(vocabularyCommands(r, d, status),
+	return r.RegisterAll(needs(d.Dictation, append(vocabularyCommands(r, d, status),
 		Command{
 			Name:        "dictation.toggle",
 			JSON:        emitJSON,
@@ -371,11 +361,10 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				return "the model is downloading"
 			},
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := d.Dictation.Download(ctx, connect.NewRequest(&v1.DownloadDictationModelRequest{}))
+				s, err := d.Dictation.Download(ctx)
 				if err != nil {
 					return Result{}, err
 				}
-				s := res.Msg.GetSnapshot()
 				return dictationResult(ctx, r, fmt.Sprintf("downloading %s (%s); dictation turns on when it finishes (dictation.status shows progress)",
 					s.GetModel().GetName(), megabytes(s.GetModel().GetSizeBytes())))
 			},
@@ -391,7 +380,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				return "the model is not downloading"
 			},
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				if _, err := d.Dictation.CancelDownload(ctx, connect.NewRequest(&v1.CancelDictationDownloadRequest{})); err != nil {
+				if _, err := d.Dictation.CancelDownload(ctx); err != nil {
 					return Result{}, err
 				}
 				return dictationResult(ctx, r, "download canceled")
@@ -411,7 +400,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 			},
 			WhyUnavailable: func(Context) string { return "the model is not downloaded" },
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				if _, err := d.Dictation.RemoveModel(ctx, connect.NewRequest(&v1.RemoveDictationModelRequest{})); err != nil {
+				if _, err := d.Dictation.RemoveModel(ctx); err != nil {
 					return Result{}, err
 				}
 				return dictationResult(ctx, r, "dictation model removed")
@@ -434,7 +423,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 				return dictationResult(ctx, r, "dictation: "+DictationSummary(s))
 			},
 		},
-	)...)
+	)...)...)
 }
 
 // dictationJSON is the --json of the dictation verbs: dictation as dictation.status has it.

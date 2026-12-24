@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -79,7 +77,7 @@ func inspectPage(v *plugin.SurfaceView) (*command.SurfacePageModel, error) {
 // request completes, including for a surface no window has ever opened.
 func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest) (command.Result, error) {
 	var out command.PluginSurface
-	_, err := h.getSurface(ctx, connect.NewRequest(q.Surface), func(state *v1.SurfaceState, v *plugin.SurfaceView) error {
+	_, err := h.getSurface(ctx, q.Surface, func(state *v1.SurfaceState, v *plugin.SurfaceView) error {
 		out = command.SurfaceStateOf(state)
 		if v == nil || state.GetPhase() != v1.SurfacePhase_SURFACE_PHASE_LIVE || state.GetInstance() != v.Instance {
 			return command.Failed(errors.New(cmp.Or(state.GetMessage(), "the plugin has no live page")))
@@ -92,7 +90,7 @@ func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest)
 			out.Request = q.Request
 			data, err := h.surfaces.RequestPageBackend(ctx, v.PreferencesID, pluginsdk.SurfaceRequest{
 				Instance: v.Instance, Version: v.Version, Name: q.Request, Input: json.RawMessage(q.ArgsJSON),
-				Context: plugin.UiContextOf(contextFromProto(q.Surface.GetRef().GetContext())),
+				Context: plugin.UiContextOf(contextFromProto(q.Surface.Ref.GetContext())),
 			})
 			if err != nil {
 				return pluginError(err)
