@@ -4,6 +4,7 @@
 /gui/.task/
 /gui/frontend/dist/
 /contractlint
+/codelint
 /gui/frontend/dist-e2e*/
 /dist/
 

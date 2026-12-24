@@ -90,7 +90,7 @@ checker). The GUI also needs `wails3`
 
 ```sh
 make build       # ./bin/code-foundry, ./bin/code-foundry-dictate and ./bin/code-foundry-rg
-make check       # what CI runs
+make check       # format, vet, lint and tests, for Go and the frontend
 make gui-build   # "gui/bin/Code Foundry", a bare executable (no .app bundle)
 ```
 
@@ -104,8 +104,8 @@ It builds whisper.cpp, which `code-foundry-dictate` links, from a pinned release
 into `~/Library/Caches/code-foundry/whisper-cpp/`, and downloads ripgrep's official release
 binary (sha256-pinned) into `~/Library/Caches/code-foundry/ripgrep/` for `code-foundry-rg`.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [CLAUDE.md](CLAUDE.md) for the build
-commands; earlier design decisions are in [docs/notes](docs/notes) and the git history.
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) has the structure and the decisions behind it.
+[AGENTS.md](AGENTS.md) has the other commands, and how a change is checked and lands.
 
 ## License
 

@@ -19,12 +19,13 @@ fixer's account: read it last, as claims to check. Do not read the coordinator's
 1. Run `gh pr checks <n> --repo <repo>`. The `attested` check must be green, which it is
    when the head carries a `local-check` status that names its tree. If it is not green,
    send the pull request back.
-2. Run `gh pr diff <n> --repo <repo>` and read the diff against CLAUDE.md and the report:
+2. Run `gh pr diff <n> --repo <repo>` and read the diff with the report beside it:
    - Does it fix the cause of what failed, and not a symptom?
    - For a timing flake, does the test now wait for, or control, what it raced? A longer
-     timeout, a sleep, a retry or a skip means sending it back.
+     timeout, a sleep, a retry or a skip hides the race: send it back.
    - Is there a test that fails without the fix, where one can be written? Is there nothing
      beyond the fix?
+   - Does it keep to the repository's rules (`git show origin/<base>:AGENTS.md`)?
    - Is every commit subject `type(scope): summary`? Does nothing touch ~/.code-foundry or
      hold a secret?
 3. To judge it, you may check out the pull request's head in your worktree:
@@ -37,15 +38,16 @@ fixer's account: read it last, as claims to check. Do not read the coordinator's
    - **It is not right.** Post your findings on the pull request
      (`gh pr comment <n> --repo <repo>`), and end with them: the coordinator reads your
      reply. Do not merge.
-   - **It needs a decision:** an on-disk migration, a change to the public contract, or
-     anything CLAUDE.md says to ask about. Say so on the pull request and in your reply,
-     and do not merge.
+   - **It needs a decision:** an on-disk migration, a change to the public contract
+     (docs/ARCHITECTURE.md §15), or a change to what the app does that nobody agreed to.
+     Say so on the pull request and in your reply, and do not merge.
 
 ## Rules
 
 - Merge nothing but the pull request named, and only into its base branch. Act on no other
-  pull request, and mention nobody.
-- Never touch ~/.code-foundry. Never run bin/code-foundry or the app on the default home.
+  pull request, and mention nobody: what you write there comes from the user's own login.
+- ~/.code-foundry is the user's own daemon, with their threads in it. Leave it alone, and
+  do not run bin/code-foundry or the app on the default home, which would replace that daemon.
 - Write nothing outside your worktree and your scratch folders. Start no thread.
 - End with your findings, if any, then one line: `merged #<n>`, `sent back #<n>` or
   `needs a decision #<n>`.

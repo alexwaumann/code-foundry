@@ -30,17 +30,22 @@ then.
    starts with the prefix the message gives, then the commit's first nine characters:
    `git fetch --quiet origin && git switch -C <prefix><sha9> origin/<branch>`. The sweep
    counts merges of such branches, so use no other name.
-4. Work as CLAUDE.md's "After the merge" says. Check for a timing flake first
-   (docs/notes/flaky-ci-tests.md, docs/notes/parallel-checks.md): reproduce it under load,
-   then fix the test so it waits for, or controls, what it raced. Never a longer timeout, a
-   sleep, a retry or a skip. If it is a real break, find the merge that broke it and fix it
-   forward. Make the smallest change that holds, with a test that fails without it where one
-   can be written, and nothing beyond the fix.
-5. Then, in this order: `make check`, commit, push, `make attest`. One `make check` runs
-   at a time on this machine and the others wait their turn, so give yours a long timeout. Commit as
-   `type(scope): summary`, with the body saying why. Then open the pull request against the
-   swept branch: `gh pr create --repo <repo> --base <branch> --head <your branch>`. Its body
-   says what failed, the cause and the fix. You never merge it yourself.
+4. Fix it forward, and fast: no tip is released while the branch is red. Check for a timing
+   flake first (docs/notes/flaky-ci-tests.md, docs/notes/parallel-checks.md): reproduce it
+   under load, then fix the test so it waits for, or controls, what it raced. A longer
+   timeout, a sleep, a retry or a skip hides the race and slows every run, so the reviewer
+   sends it back. If it is a real break, find the merge that broke it and fix that. Make the
+   smallest change that holds, with a test that fails without it where one can be written,
+   and nothing beyond the fix.
+5. Then, in this order: `make check`, commit, push, `make attest`. The attestation is the
+   pull request's only check, so it has to be of the tree that passed: after another edit,
+   check again. One `make check` runs at a time on this machine and the others wait their
+   turn, so give yours a long timeout. Commit as `type(scope): summary` (lower case, 72
+   characters at most; `fix` for a fix, `test` when only a test changes), with the body
+   saying why. Then open the pull request against the swept branch:
+   `gh pr create --repo <repo> --base <branch> --head <your branch>`. Its body says what
+   failed, the cause and the fix. Leave the merge to the reviewer, who has not
+   seen your reasoning.
 6. Start the review (below), and follow the reviewer until it merges or sends the pull
    request back. If it is sent back, address the findings, then `make check`, push and
    `make attest` again, and start a fresh review. After three send-backs of one fix, stop
@@ -78,7 +83,7 @@ Stop when:
 
 - the fix limit is reached;
 - the fix needs a decision: an on-disk migration, a change to the public contract
-  (docs/ARCHITECTURE.md §15), or anything CLAUDE.md says to ask about;
+  (docs/ARCHITECTURE.md §15), or a change to what the app does that nobody agreed to;
 - one fix has been sent back three times;
 - a fix's pull request was closed without merging, and not by you.
 
@@ -96,12 +101,13 @@ message comes.
 
 ## Rules
 
-- Never touch ~/.code-foundry. Never run bin/code-foundry or the app on the default home.
+- ~/.code-foundry is the user's own daemon, with their threads in it. Leave it alone, and
+  do not run bin/code-foundry or the app on the default home, which would replace that daemon.
   To see the app, use a scratch home: `DRIVE_HOME=<a new folder in /tmp> make drive DAEMON=dev`,
   and set CODE_FOUNDRY_HOME to that home for the CLI.
 - Write nothing outside your worktree and your scratch folders.
-- On GitHub, act only on your fix branches, their pull requests and the issue. Act on no
-  other pull request, and mention nobody.
+- On GitHub, act only on your fix branches, their pull requests and the issue, and mention
+  nobody: what you write there comes from the user's own login.
 - Use fake secrets only, and put no secret in any file. Start no thread but a reviewer for
   each review.
   Stop only processes you started, and stop them by PID.

@@ -27,4 +27,4 @@ Resolve every warning in `review/alignment.json` before publishing. It flags mot
 
 Only after a successful capture, verification and visual review, copy the reviewed `.webp` files from `$RUN/candidate/captures` into `website/captures`. Keep `tour.js` edits limited to needed alignment. Avoid churn solely from timers, clocks or animation phase. If nothing relevant changed, report the checked SHA and stop. Fetch again before handoff and repeat if the app or tour changed upstream.
 
-Follow [repo PR instructions](../../../CLAUDE.md#pull-requests) within the user's scope. Include the source revision and before/after desktop and phone screenshots (`review/website-*.png`, `review/candidate-*.png`). State any remaining differences. Keep the scratch data out of git.
+Follow [repo PR instructions](../../../AGENTS.md#pull-requests) within the user's scope. Include the source revision and before/after desktop and phone screenshots (`review/website-*.png`, `review/candidate-*.png`). State any remaining differences. Keep the scratch data out of git.
