@@ -63,3 +63,23 @@ func TestTerminalReadAsks(t *testing.T) {
 		})
 	}
 }
+
+// A page that reads the user's terminal by data.read asks in the app's dialog, which names the
+// terminal and says that a page asks.
+func TestTerminalReadAsksForAPage(t *testing.T) {
+	f := newAskingFixture(t)
+	f.queue.read = &request.Ask{Action: request.ReadAction, Title: "Let this thread read your terminal?", Summary: "Read the terminal zsh in ~/x", Note: "It gets the text once: 3 lines.", Allow: "Allow once", Deny: "Deny", InThread: true}
+	b := &reads{}
+	if err := command.RegisterData(f.reg, b); err != nil {
+		t.Fatal(err)
+	}
+	page := command.Context{ActiveThreadID: "s-1", Window: true, Origin: command.OriginPage}
+	_, err := f.reg.Invoke(t.Context(), page, "data.read", map[string]string{"resource": "terminal.text", "args": `{"id":"t-shell"}`})
+	ce := asked(err)
+	if ce == nil || b.n != 0 {
+		t.Fatalf("err %v, %d reads", err, b.n)
+	}
+	if ce.Title != "Let this page read your terminal?" || ce.Message != "Read the terminal zsh in ~/x.\n\nIt gets the text once: 3 lines." || ce.Label != "Allow once" {
+		t.Errorf("dialog %+v", ce)
+	}
+}

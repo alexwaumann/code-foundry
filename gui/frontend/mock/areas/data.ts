@@ -71,6 +71,7 @@ export const commands: AreaCommands = (world) => [
     },
   }),
   verb("data.read", {
+    asks: (ctx, a) => world.requests.readAsk(ctx, a),
     run: async (ctx, a) => {
       const { caller, query } = asked(world, { resource: a.resource ?? "", argsJson: a.args ?? "", select: selectPaths(a.select), threadId: ctx?.activeThreadId ?? "", ctx }, false);
       const resultJson = await pageResource(world, caller, query, new AbortController().signal);
