@@ -142,6 +142,7 @@ func PassUpLine(worker string) string {
 func pendingText(id string, p *wakePending, lead bool) string {
 	text := requestText(id, p)
 	switch {
+	case IsAppRequest(p.RequestID): // nobody but the user answers it
 	case !lead:
 	case p.Kind == "question":
 		text += "\n" + PassUpLine(id)
@@ -153,6 +154,9 @@ func pendingText(id string, p *wakePending, lead bool) string {
 
 // requestText is pendingText without the pass-up line.
 func requestText(id string, p *wakePending) string {
+	if IsAppRequest(p.RequestID) {
+		return "It waits for the user, and only they can answer: it asked the app for something they have to allow first. You need to do nothing about it."
+	}
 	respond := "code-foundry thread respond --id " + id + " --request " + p.RequestID
 	if p.Kind != "question" {
 		return fmt.Sprintf("It waits on your permission for %s: %s\nAnswer with: %s allow (or deny --message \"why\")",

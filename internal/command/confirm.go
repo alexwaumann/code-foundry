@@ -109,6 +109,8 @@ type InvokeOption func(*invokeOptions)
 type invokeOptions struct {
 	confirmed bool
 	yes       string
+	// allowed: the user allowed this very call in the queue (Allowed).
+	allowed bool
 }
 
 // Confirmed marks the call as confirmed by the user, so commands with Confirm run.

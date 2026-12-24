@@ -4,7 +4,8 @@
  * (`{"kind": "batch", "wakes": [...]}`) is one line per wake. A daemon restart's notice (`{"kind":
  * "restart", ...}`, alone or first in a batch) is a line of its own, and so is a child's question
  * (`{"kind": "ask", ...}`, `thread ask`), and so is the user's answer to a question this thread passed
- * up (`{"kind": "answer", ...}`). Pure.
+ * up (`{"kind": "answer", ...}`), and so is the end of a request of the app's that the thread made
+ * (`{"kind": "request", ...}`, internal/store/request). Pure.
  */
 import type { WakeView } from "@/api/thread";
 
@@ -116,6 +117,27 @@ function runLine(r: Obj, json: string): WakeLine {
   };
 }
 
+/**
+ * How a request of the app's own ended (`{"kind": "request", "end": ...}`), as the line's word,
+ * and its tone: a no or a restart waits on the thread to go on another way.
+ */
+const REQUEST_END: Readonly<Record<string, readonly [string, WakeTone]>> = {
+  denied: ["denied", "attention"],
+  failed: ["failed", "fail"],
+  done: ["done", "ok"],
+  interrupted: ["cut off by a restart", "attention"],
+};
+
+/** The end of a request the thread made: "Request: exit 0 · Run brew install jq". */
+function requestLine(p: Obj, json: string): WakeLine {
+  const code = typeof p.exit_code === "number" ? p.exit_code : null;
+  const end = str(p.end);
+  // A shell reports a signal as 128 + its number: the command was stopped.
+  const ran = code === null ? null : ([code > 128 ? `stopped, exit ${String(code)}` : `exit ${String(code)}`, code === 0 ? "ok" : "fail"] as const);
+  const [detail, tone] = (end === "ran" || (end === "" && ran) ? ran : REQUEST_END[end]) ?? ["", "ok"];
+  return { tone, threadId: "", name: "Request", detail, summary: firstLine(str(p.summary)), json, createdBy: "" };
+}
+
 function restartLine(p: Obj, json: string): WakeLine {
   const cut = Array.isArray(p.interrupted) ? p.interrupted.map(obj).filter((t): t is Obj => t !== null) : [];
   const self = p.own_turn_interrupted === true;
@@ -156,5 +178,6 @@ function lineOf(p: Obj | null, w: WakeView): WakeLine {
   if (p?.kind === "restart") return restartLine(p, json);
   if (p?.kind === "ask") return askLine(p, json);
   if (p?.kind === "answer") return answerLine(p, json);
+  if (p?.kind === "request") return requestLine(p, json);
   return { tone: "ok", threadId: "", name: "", detail: "", summary: w.title, json, createdBy: "" };
 }

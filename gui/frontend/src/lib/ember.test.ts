@@ -684,6 +684,8 @@ describe("idle workers and tasks waiting on Ember", () => {
     expect(workerWords(thread({ status: "idle", statusReason: "waiting" }))).toEqual({ text: "Idle", tone: "muted" });
     expect(workerWords(thread({ state: "disconnected", status: "attention", statusReason: "finished", saved: true }))).toEqual({ text: "Saved", tone: "muted" });
     expect(workerWords(thread({ status: "idle", statusReason: "waiting on 1 child thread" }))).toEqual({ text: "Working", tone: "sky" });
+    // Its request to the user stands on Ember's thread: the worker waits on the user, not on nothing.
+    expect(workerWords(thread({ status: "idle", statusReason: "waiting on the user" }))).toEqual({ text: "Needs input", tone: "amber" });
   });
 });
 

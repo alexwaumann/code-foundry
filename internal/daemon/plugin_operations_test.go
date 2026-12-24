@@ -22,6 +22,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/internal/store/request"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
@@ -44,7 +45,7 @@ func TestPageProviders(t *testing.T) {
 			settings: &api.Settings{}, update: &api.Update{}, notification: &api.Notification{}, skill: &api.Skill{}, health: &api.Health{},
 			themes: &usertheme.Store{}, reports: theme.NewReports(),
 			plugins: func() pageop.Plugins { return pageop.Plugins{} }, capabilities: func() command.Capabilities { return command.Capabilities{} },
-		}, ownData{artifacts: &artifact.Store{}, ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events), terminals: terminaltest.New(events), operations: journal})
+		}, ownData{artifacts: &artifact.Store{}, ember: &ember.Store{}, memory: &memory.Store{}, search: &search.Store{}, dictation: &dictation.Store{}, workspaces: workspaces, actions: actiontest.New(events), terminals: terminaltest.New(events), operations: journal, requests: &request.Store{}})
 	if err != nil {
 		t.Fatal(err)
 	}

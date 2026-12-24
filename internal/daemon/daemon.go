@@ -277,6 +277,11 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		WithAppSkills(p.Claude())
 	commands := command.NewRegistry()
 	commands.SetLogger(log)
+	requests, err := openRequests(ctx, log, st, commands, caps.ThreadToken)
+	if err != nil {
+		return err
+	}
+	defer requests.Close()
 	facts := pluginFacts{thread: st.thread, project: st.project, gh: st.gh}
 	// Plugins start once every command is registered (below), so a starting plugin's
 	// host/invoke finds them; they stop before the stores close (defers run in reverse),
@@ -299,7 +304,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		settings: settingsAPI, update: updateAPI, notification: notificationAPI, skill: skillAPI, health: healthAPI, themes: st.themes, reports: themeReports,
 		plugins:      func() pageop.Plugins { return pluginReads },
 		capabilities: func() command.Capabilities { return command.CapabilitiesOf(commands, shipped) },
-	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations})
+	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations, requests: requests})
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}
@@ -401,6 +406,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		FileDiffs:       projectAPI,
 		Settings:        settingsAPI,
 		Update:          updateAPI,
+		Requests:        requests,
 		Workspace:       workspaceAPI,
 		Action:          actionAPI,
 		Plugin:          pluginAPI,
@@ -506,6 +512,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		mux.Handle(r.Path, r.Handler)
 	}
 
+	// What waited for the user when the daemon stopped is there again before anybody can look.
+	requests.Restore(ctx)
+
 	// We hold the lock, so any socket file left behind is from a dead daemon.
 	if err := os.Remove(p.Socket()); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("remove stale socket: %w", err)
@@ -557,6 +566,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// Up: the wakes the last stop owes its orchestrators (interrupted children, a
 	// restart notice) can start their threads now.
 	st.thread.DeliverRestartWakes()
+	requests.Deliver()
 
 	var runErr error
 	select {

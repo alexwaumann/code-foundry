@@ -55,6 +55,7 @@ func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, qui
 				{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return"},
 				terminalPaneArg,
 			},
+			Asks: newTerminalAsk(d, true),
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				argv, err := a.Words("argv")
 				if err != nil {
@@ -146,25 +147,9 @@ func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, qui
 			},
 			When:           isShell,
 			WhyUnavailable: notShell,
+			Asks:           rerunAsk(d),
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				t, err := findShell(ctx, d.Terminal, a.String("id"), "rerun")
-				if err != nil {
-					return Result{}, err
-				}
-				if t.GetState() == v1.TerminalState_TERMINAL_STATE_EXITED {
-					return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s has exited", t.GetId()))
-				}
-				if fg := t.GetForeground(); fg != "" {
-					return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s is running %s; run it again once that has ended", t.GetId(), fg))
-				}
-				line := cmp.Or(a.String("command"), t.GetLastCommand())
-				switch {
-				case strings.TrimSpace(line) == "":
-					return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s has no last command", t.GetId()))
-				case strings.HasSuffix(line, commandCut):
-					return Result{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s's last command is too long to run again", t.GetId()))
-				}
-				text, err := runInput(line)
+				t, text, err := rerunLine(ctx, d.Terminal, a)
 				if err != nil {
 					return Result{}, err
 				}
@@ -175,6 +160,29 @@ func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, qui
 			},
 		},
 	}
+}
+
+// rerunLine is the shell that terminal.rerun types into, and the line.
+func rerunLine(ctx context.Context, terms TerminalBackend, a Args) (*v1.Terminal, string, error) {
+	t, err := findShell(ctx, terms, a.String("id"), "rerun")
+	if err != nil {
+		return nil, "", err
+	}
+	if t.GetState() == v1.TerminalState_TERMINAL_STATE_EXITED {
+		return nil, "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s has exited", t.GetId()))
+	}
+	if fg := t.GetForeground(); fg != "" {
+		return nil, "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s is running %s; run it again once that has ended", t.GetId(), fg))
+	}
+	line := cmp.Or(a.String("command"), t.GetLastCommand())
+	switch {
+	case strings.TrimSpace(line) == "":
+		return nil, "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s has no last command", t.GetId()))
+	case strings.HasSuffix(line, commandCut):
+		return nil, "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s's last command is too long to run again", t.GetId()))
+	}
+	text, err := runInput(line)
+	return t, text, err
 }
 
 // findShell returns terminal id (a whole id: the registry resolves a suffix first) when it

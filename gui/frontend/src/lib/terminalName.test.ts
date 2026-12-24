@@ -19,6 +19,8 @@ describe("terminalName", () => {
     ["an action run (`$SHELL -lc …`): its action's name", input({ argv: ["/bin/zsh", "-lc", "npm run dev"], labels: { kind: "action", "action.name": "Dev" } }), "Dev", "run", true],
     ["an action run with no name label", input({ argv: ["/bin/zsh", "-lc", "x"], labels: { kind: "action" } }), "Action", "run", true],
     ["a manual name sticks over an action's", input({ manual: "api", labels: { kind: "action", "action.name": "Dev" } }), "api", "run", false],
+    ["an allowed command: its line, also once it ended", input({ argv: ["/bin/zsh", "-lc", "brew install jq"], labels: { kind: "command", title: "brew install jq" } }), "brew install jq", "run", true],
+    ["an allowed command, its icon by its program", input({ argv: ["/bin/zsh", "-lc", "npm ci"], foreground: "node x", labels: { kind: "command", title: "npm ci" } }), "npm ci", "package", true],
   ])("%s", (_name, given, name, icon, auto) => {
     expect(terminalName(given)).toEqual({ name, icon, auto });
   });

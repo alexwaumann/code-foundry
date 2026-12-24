@@ -553,6 +553,11 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 				}
 				snap := items.Msg.GetSnapshot()
 				req := a.String("request")
+				if !uctx.ByUser() {
+					if err := usersOwn(snap, req); err != nil {
+						return Result{}, err
+					}
+				}
 				if err := respondArgs(a, snap); err != nil {
 					return Result{}, err
 				}

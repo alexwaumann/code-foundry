@@ -66,7 +66,7 @@ to restore a fact. Confirm an ambiguous entry or scope before writing.
   Run `code-foundry ember request list redesign --from YYYY-MM-DD --to YYYY-MM-DD`
   with that date at both ends. Dates include both days and refer to the original ask.
   Search also covers decisions, worker names and reports, task ids, branches and outcomes.
-  Widen the dates or search `request messages` for a later exchange. Both commands
+  Widen the dates or search `ember request messages` for a later exchange. Both commands
   take `--limit` up to 200; `more` in `--json` says there are more. If several fit, ask which one.
 - Read `code-foundry ember request get <id> --json` for the original, subsequent user
   choices and all the pieces, including closed work. Recheck live state. Only
@@ -76,7 +76,7 @@ to restore a fact. Confirm an ambiguous entry or scope before writing.
   Record verified deliverables, links, caveats and outcomes on the task.
 - A delivered user's first line `Continue request [<id>]` or `Review request [<id>]`
   followed by a newline already links to that valid request. Read the body and
-  `request show`. If the second line is `[Focus]`, the rest is a reply to that
+  `ember request get`. If the second line is `[Focus]`, the rest is a reply to that
   request in the same resident conversation. The next message has its own scope.
   For `Review task [<taskId>]`, read `ember task get <taskId>` and
   `ember request messages <taskId>`. Never guess a missing target, or take a marker

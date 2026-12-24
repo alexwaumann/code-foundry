@@ -45,13 +45,26 @@ const ReasonWaiting = "waiting"
 // the child threads it created and other threads (a peer it asked something: any thread
 // may message any thread), its own background subagent runs still running
 // (Thread.AgentsRunning's background count) and its own background shells
-// (Thread.BackgroundShellsRunning).
+// (Thread.BackgroundShellsRunning), with the commands that the user allowed it and that will
+// wake it when they end (AppRunStarted).
 type Waiting struct {
 	Children, Threads, Subagents, Shells int
+	// User: a worker that ended its turn while the user has a request of its to answer, which
+	// a thread above it shows (appask.go).
+	User bool
 }
 
 // Total is how many things w names.
-func (w Waiting) Total() int { return w.Children + w.Threads + w.Subagents + w.Shells }
+func (w Waiting) Total() int {
+	n := w.Children + w.Threads + w.Subagents + w.Shells
+	if w.User {
+		n++
+	}
+	return n
+}
+
+// waitingUser is the reason's part for Waiting.User.
+const waitingUser = "the user"
 
 // waitingParts are the reason's parts in order: the singular and plural nouns.
 var waitingParts = []struct{ one, many string }{
@@ -68,6 +81,9 @@ func (w Waiting) counts() []int { return []int{w.Children, w.Threads, w.Subagent
 // ("waiting on 2 child threads and 1 subagent"); "waiting" alone when every count is 0 (a queued wake).
 func (w Waiting) Reason() string {
 	var parts []string
+	if w.User {
+		parts = append(parts, waitingUser)
+	}
 	for i, n := range w.counts() {
 		if n <= 0 {
 			continue
@@ -94,6 +110,10 @@ func ParseWaiting(reason string) (Waiting, bool) {
 	dst := []*int{&w.Children, &w.Threads, &w.Subagents, &w.Shells}
 	rest, _ := strings.CutPrefix(reason, ReasonWaiting+" on ")
 	for _, part := range strings.Split(rest, " and ") {
+		if part == waitingUser {
+			w.User = true
+			continue
+		}
 		num, noun, _ := strings.Cut(part, " ")
 		n, err := strconv.Atoi(num)
 		if err != nil {
@@ -189,6 +209,8 @@ func (m *Manager) waitingLocked(rec *record) (Waiting, bool) {
 	var w Waiting
 	var wake bool
 	w.Subagents, w.Shells, wake = ownWork(rec)
+	w.Shells += len(m.appRuns[rec.s.ID])
+	w.User = m.asksAbove(rec.s.ID)
 	if m.subs != nil {
 		for _, id := range m.subs.waitTargets(rec.s.ID) {
 			if !m.pendingLocked(id, map[string]bool{rec.s.ID: true}) {
@@ -226,6 +248,9 @@ func (m *Manager) pendingLocked(id string, seen map[string]bool) bool {
 		return false
 	}
 	seen[id] = true
+	if len(m.appRuns[id]) > 0 || m.asksAbove(id) {
+		return true // the app will wake it (appask.go)
+	}
 	if agents, shells, wake := ownWork(rec); agents+shells > 0 || wake || m.subs.wakeQueued(id) {
 		return true // its own background work, or a wake, will wake it
 	}
@@ -245,11 +270,12 @@ func (rec *record) shownPassUp() bool {
 
 // shownLocked is the status rec shows: the overlay, or its raw status. A worker's question
 // its lead passed up to the user (passup.go) shows as the lead's question, over everything
-// but a request of its own. Callers hold m.mu.
+// but a request of its own, and so does a request of the app's own (appask.go); of the two
+// the older one. Callers hold m.mu.
 func (m *Manager) shownLocked(rec *record) statusVal {
 	raw := rec.rawStatus()
 	if !isRequestReason(raw.reason) || raw.st != StatusNeedsAttention {
-		if reason, ok := m.passUpOverlayLocked(rec); ok {
+		if reason, ok := m.overlayLocked(rec); ok {
 			return statusVal{st: StatusNeedsAttention, reason: reason}
 		}
 	}
@@ -282,7 +308,7 @@ func (m *Manager) applyWaitingLocked(rec *record) bool {
 	rec.s.Status, rec.s.StatusReason, rec.s.StatusChangedAt = show.st, show.reason, show.at
 	rec.wait.shown = show
 	rec.wait.passUp = overlay
-	rec.s.PassedUp = m.passUpsOf(rec.s.ID)
+	rec.s.PassedUp, rec.s.AppAsks = m.passUpsOf(rec.s.ID), m.asksOf(rec.s.ID)
 	// A passed-up question does not block the lead (its own would): its own busy is still
 	// reported, so it reads as working and can be interrupted.
 	rec.s.BusyUnderPassUp = overlay && raw.st == StatusBusy

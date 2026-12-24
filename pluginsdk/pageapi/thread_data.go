@@ -82,6 +82,18 @@ type ThreadRequest struct {
 	Plan            string            `json:"plan,omitempty" doc:"The plan to approve, in Markdown."`
 	AgentID         string            `json:"agentId,omitempty" doc:"The subagent that asks: its id in thread.agents."`
 	PassedUp        *PassedUpRequest  `json:"passedUp,omitempty" doc:"Another thread asks, and this one passed it on to the user."`
+	App             *AppRequest       `json:"app,omitempty" doc:"The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well."`
+}
+
+// AppRequest is what a request of the app itself has beside a tool's.
+type AppRequest struct {
+	Action     string `json:"action" doc:"What the thread called, such as terminal.new."`
+	Summary    string `json:"summary" doc:"It in one line."`
+	Note       string `json:"note,omitempty" doc:"What comes of a yes."`
+	AllowLabel string `json:"allowLabel" doc:"The words on the button for a yes."`
+	DenyLabel  string `json:"denyLabel" doc:"The words on the button for a no."`
+	Danger     bool   `json:"danger,omitempty" doc:"The yes is drawn as a warning."`
+	InThread   bool   `json:"inThread,omitempty" doc:"The user can also allow the same thing for the rest of the thread."`
 }
 
 // ThreadRequestKind is what a thread asks for.

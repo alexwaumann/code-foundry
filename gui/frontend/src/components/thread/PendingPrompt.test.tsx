@@ -677,3 +677,58 @@ describe("a passed-up permission prompt", () => {
     expect(screen.queryByTestId("thread-permission-passed-up")).toBeNull();
   });
 });
+
+describe("a request of the app's own", () => {
+  const APP = { action: "terminal.new", summary: "Run brew install jq", note: "Runs in ~/src/code-foundry, in a terminal of its own. The thread gets its output when it ends.", allowLabel: "Run once", denyLabel: "Deny", danger: false, inThread: true };
+  function appAsk(over: Partial<ThreadRequestView> = {}): World {
+    ord = 0;
+    const item = perm("p-rq", { requestId: "rq-1", toolName: "code-foundry", displayName: "Code Foundry", title: "Run this command outside the sandbox?",
+      description: "The release script needs jq.", inputJson: JSON.stringify({ command: "brew install jq" }), app: APP, ...over });
+    return { items: [text("t0", "Ready."), item], pending: [{ requestId: "rq-1", itemId: item.id, question: false, toolName: "code-foundry", summary: "Run brew install jq" }] };
+  }
+
+  it("the exact command, the thread's reason and where it runs; no mode hint; Deny… 3, Allow in this thread… 2, Run once 1", () => {
+    mount(appAsk());
+    expect(prompt().textContent).toContain("Run this command outside the sandbox?");
+    expect(prompt().textContent).toContain("brew install jq");
+    expect(screen.getByTestId("thread-request-reason").textContent).toBe("The release script needs jq.");
+    expect(screen.getByTestId("thread-request-note").textContent).toBe(APP.note);
+    expect(screen.queryByTestId("thread-permission-hint")).toBeNull();
+    expect(screen.getByTestId("thread-permission-deny").textContent).toBe("Deny… 3");
+    expect(screen.getByTestId("thread-permission-allow-session").textContent).toBe("Allow in this thread… 2");
+    expect(screen.getByTestId("thread-permission-allow").textContent).toBe("Run once 1");
+  });
+
+  it("Allow in this thread is a step to confirm: it says what it allows, and Enter sends it", async () => {
+    mount(appAsk());
+    fireEvent.keyDown(prompt(), { key: "2" });
+    expect(responds()).toHaveLength(0);
+    expect(screen.getByTestId("thread-session-scope").textContent).toContain("Allow this command for this thread until it is archived?");
+    expect(screen.getByTestId("thread-session-scope").textContent).toContain("the same command, in the same place");
+    // The command, the reason and the note stay under it.
+    expect(screen.getByTestId("thread-request-note")).toBeTruthy();
+    fireEvent.keyDown(prompt(), { key: "Enter" });
+    await waitFor(() => {
+      expect(responds()).toHaveLength(1);
+    });
+    expect(responds()[0]).toMatchObject({ id: "s-r1", request: "rq-1", decision: "allow-session" });
+  });
+
+  it("without it: no 2, and its own words on the buttons, the yes as a warning", () => {
+    mount(appAsk({ app: { ...APP, inThread: false, danger: true, allowLabel: "Remove project", denyLabel: "Keep it" } }));
+    expect(screen.queryByTestId("thread-permission-allow-session")).toBeNull();
+    fireEvent.keyDown(prompt(), { key: "2" });
+    expect(screen.queryByTestId("thread-session-scope")).toBeNull();
+    expect(screen.getByTestId("thread-permission-deny").textContent).toBe("Keep it… 3");
+    expect(screen.getByTestId("thread-permission-allow").textContent).toBe("Remove project 1");
+    expect(screen.getByTestId("thread-permission-allow").className).toContain("danger");
+  });
+
+  it("a worker's, on its lead: the worker asks, and nobody passed it up", () => {
+    useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-w": thread("s-w", { name: "Builder", createdBy: "s-r1" }) } }));
+    mount(appAsk({ passedUp: { threadId: "s-w", name: "Builder", threadAsk: false, assuming: "", byApp: true } }));
+    expect(screen.getByTestId("thread-permission-passed-up").textContent).toBe("Builder asks.");
+    fireEvent.keyDown(prompt(), { key: "2" });
+    expect(screen.getByTestId("thread-session-scope").textContent).toContain("Allow this command for Builder until it is archived?");
+  });
+});

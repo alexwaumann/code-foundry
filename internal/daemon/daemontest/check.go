@@ -280,7 +280,7 @@ func listed(a Action, before, reply, end map[string]string) (problems []string) 
 // (pageapi.Operation.Changes).
 func undeclared(a Action, changed []string) (problems []string) {
 	op, ok := pageapi.Lookup(a.Name)
-	if !ok || op.Kind == pageapi.Read {
+	if !ok || op.Kind == pageapi.Read || a.Asks {
 		return nil
 	}
 	for _, name := range resources(changed) {

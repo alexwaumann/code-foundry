@@ -22,9 +22,11 @@ export function passedUpLine(p: Pick<PassedUpView, "threadAsk" | "assuming"> | u
 
 /**
  * The line under a passed-up permission prompt's title: which worker asks, and who passed it up
- * (the lead, or the app when the lead did not answer it).
+ * (the lead, or the app when the lead did not answer it). A request of the app's own (`app`) is
+ * the worker's to the user, which only stands on its lead: nobody passed it up.
  */
-export function passedUpPermissionLine(asker: string, p: Pick<PassedUpView, "byApp"> | undefined): string {
+export function passedUpPermissionLine(asker: string, p: Pick<PassedUpView, "byApp"> | undefined, app = false): string {
+  if (app) return `${asker} asks.`;
   return p?.byApp ? `${asker} asks. Passed up by the app: this thread did not answer it.` : `${asker} asks. Passed up by this thread.`;
 }
 

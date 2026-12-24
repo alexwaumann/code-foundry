@@ -82,6 +82,10 @@ origin and streams would use them up. The pages listener serves files and no API
   commands and settings marked as the user's or the window's own.
 - That is no sandbox. A thread that is not sandboxed runs as the user, whose files and socket are
   open to it.
+- The daemon is in no sandbox, and neither is what it starts. So a sandboxed thread's call that
+  would get past its sandbox (a command line to run, an action to save) does not run: it waits for
+  the user's yes as a request (`internal/store/request`), and the thread is woken with how it went.
+  Claude's init message says whether a thread is sandboxed; until it does, the daemon takes it to be.
 - A thread uses loopback because a sandbox can keep it from the socket.
 - A page has no token. It sends messages to the frontend, which knows from where they come which page
   asks. The API also refuses the origin of the pages listener, so a page that got hold of a
@@ -120,6 +124,7 @@ What owns what:
 | | `memory`, `skill` | what the app remembers for threads; the skills they get |
 | | `search` | agent search: a hidden Claude that looks through the threads |
 | | `artifact` | what threads made for the user to keep, and which threads link each |
+| | `request` | what threads asked the app to do and the user has to allow first, and doing it once allowed |
 | Code | `project` | projects, worktrees, git status, comparisons, watching files |
 | | `workspace` | named sets of projects that threads work on together |
 | | `gitops`, `desktop` | fetch, pull and push, one at a time for each checkout; opening editors and Finder. Both write one journal, `operation` |
@@ -161,6 +166,12 @@ What both have in common:
 - **Asking first is an answer, not a dialog.** A command that needs a confirmation fails with the
   question, and the caller asks and calls again. So the daemon needs no window to ask. Consent to
   run somebody's code can be given only by the user, not by a page or a plugin.
+- **What only the user may allow waits for them, and nobody else answers it.** A command declares
+  what it asks (`Asks`); a sandboxed thread's call then becomes a request on the thread's card, or on
+  the nearest one above it in the sidebar, and returns at once. A yes carries out exactly what the
+  user read, with the thread's own token. A page's call gets the app's own dialog instead, and a
+  caller's `--yes` counts for neither. What was running when the daemon stopped is not run again:
+  the thread is told.
 - **A call from a thread does not take the user's focus**, and gets no default from it. It names
   the pane or tab that it means. Otherwise agents would move the window under the user's hands.
 - **After an action, the watches of the page that asked show what it changed**, before the action
@@ -314,7 +325,8 @@ Claude Code's own transcripts stay where it puts them. The app reads them for us
 - **A thread that a thread created belongs to its creator.** It is not in the sidebar while the
   creator exists, and is archived with it. This is one rule without a setting.
 - **The app adds no permission question of its own for Claude's tools.** Claude Code's modes decide,
-  and the app shows what it asks.
+  and the app shows what it asks. What the app asks is only about what the daemon would do for a
+  sandboxed thread, outside its sandbox.
 - **Terminal output, text and pages stream many times a second.** So components select only what they
   draw, and long lists draw only what is in view.
 

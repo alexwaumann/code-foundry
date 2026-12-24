@@ -69,6 +69,28 @@ export interface ThreadRequestView {
   answers: Readonly<Record<string, string>>;
   /** Set on a lead's question or permission request that is its worker's, passed up to the user. */
   passedUp?: PassedUpView;
+  /**
+   * Set on a request of the app's own: a thread asked the daemon to do something that the user
+   * allows first (code-foundry terminal new --run). Its description is the thread's reason, its
+   * input {"command"} the exact command; only the user answers it.
+   */
+  app?: AppRequestView;
+}
+
+/** What a request of the app's own has beside a tool's (proto AppRequest). */
+export interface AppRequestView {
+  /** The command the thread called, e.g. "terminal.new". */
+  action: string;
+  /** It in one line: "Run brew install jq". */
+  summary: string;
+  /** What comes of a yes: where it runs and what the thread gets. */
+  note: string;
+  allowLabel: string;
+  denyLabel: string;
+  /** The yes is drawn as a warning. */
+  danger: boolean;
+  /** "Allow in this thread" is offered (allow_session). */
+  inThread: boolean;
 }
 
 /** A worker's question or permission prompt its lead passed up to the user: the item is on the lead, its answer goes to the worker. */
@@ -295,6 +317,7 @@ function toRequestView(r: ThreadRequestItem): ThreadRequestView {
     message: r.message,
     answers: { ...r.answers },
     ...(r.passedUp ? { passedUp: { threadId: r.passedUp.fromThreadId, name: r.passedUp.fromName, threadAsk: r.passedUp.threadAsk, assuming: r.passedUp.assuming, byApp: r.passedUp.byApp } } : {}),
+    ...(r.app ? { app: { action: r.app.action, summary: r.app.summary, note: r.app.note, allowLabel: r.app.allowLabel, denyLabel: r.app.denyLabel, danger: r.app.danger, inThread: r.app.inThread } } : {}),
   };
 }
 

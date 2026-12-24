@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Re
 import { ArrowLeft, ChevronDown, MessageCircleQuestionMark } from "lucide-react";
 import type { ThreadPendingView, ThreadRequestView } from "@/api/thread";
 import { Kbd } from "@/components/ui/kbd";
+import { cn } from "@/lib/utils";
 import { askerName, passedUpLine } from "@/lib/passUp";
 import { answerOf, answersOf, NO_PICK, pickOption, promptKey, questionsOf, sessionChanges, type PermissionDecision, type QuestionPick } from "@/lib/threadRequest";
 import { requestOpen, useNeedsStore } from "@/stores/needs";
@@ -83,8 +84,10 @@ function PermissionPrompt({ r, respond, back }: PromptProps) {
   const focusReason = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const reason = useRef<HTMLInputElement>(null);
-  const changes = sessionChanges(r.suggestionsJson);
-  const sessionRule = changes.length > 0;
+  // A request of the app's own (r.app) has its own words, and "in this thread" in place of Claude's session rules.
+  const app = r.app;
+  const changes = app ? [] : sessionChanges(r.suggestionsJson);
+  const sessionRule = app ? app.inThread : changes.length > 0;
   const worker = useThreadsStore((s) => r.passedUp && s.byId[r.passedUp.threadId]?.name);
   const owner = r.passedUp ? askerName(r.passedUp.threadId, worker, r.passedUp.name) : "this thread";
   useLayoutEffect(() => {
@@ -126,12 +129,20 @@ function PermissionPrompt({ r, respond, back }: PromptProps) {
     <div className="pend perm" ref={root} tabIndex={-1} role="group" aria-label={`Permission request: ${r.displayName || r.toolName}`}
       data-keys-local="" data-compose-stop={draft.editing ? undefined : ""} data-testid="thread-permission" data-request-id={r.requestId} data-review={panel ?? undefined} onKeyDown={onKeyDown}>
       <RequestBody>
-        {panel === "session" && (
+        {panel === "session" && (app ? (
+          <div className="request-scope" data-testid="thread-session-scope">
+            <b>Allow this command for {owner} until it is archived?</b>
+            <ul>
+              <li>{r.passedUp ? owner : "This thread"} can do exactly this again without asking you: the same command, in the same place.</li>
+              <li>Anything else still asks.</li>
+            </ul>
+          </div>
+        ) : (
           <div className="request-scope" data-testid="thread-session-scope">
             <b>Allow this action and update permissions for {owner} for this session?</b>
             <ul>{changes.map((change, i) => <li key={i}>{change}</li>)}</ul>
           </div>
-        )}
+        ))}
         <RequestDetails r={r} threadId={threadId} cwd={cwd} />
       </RequestBody>
       {panel === "deny" ? (
@@ -157,19 +168,23 @@ function PermissionPrompt({ r, respond, back }: PromptProps) {
         <div className="acts">
           <button type="button" className="btn outline" onClick={cancel}>Cancel <Key>Esc</Key></button>
           <button type="button" className="btn primary ml-auto" data-testid="thread-session-confirm" disabled={!sessionRule} onClick={() => { respond("allow-session"); }}>
-            Apply and allow <Key>↵</Key>
+            {app ? "Allow in this thread" : "Apply and allow"} <Key>↵</Key>
           </button>
         </div>
       ) : (
         <div className="acts">
-          <button type="button" className="btn outline" data-testid="thread-permission-deny" onClick={() => { decide("deny"); }}>Deny… <Key>3</Key></button>
-          {sessionRule && (
+          <button type="button" className="btn outline" data-testid="thread-permission-deny" onClick={() => { decide("deny"); }}>{app?.denyLabel || "Deny"}… <Key>3</Key></button>
+          {sessionRule && (app ? (
+            <button type="button" className="btn outline ml-auto" aria-label="Allow in this thread" data-testid="thread-permission-allow-session" onClick={() => { decide("allow-session"); }}>
+              <span className="session-label"><span>Allow in this </span>thread…</span> <Key>2</Key>
+            </button>
+          ) : (
             <button type="button" className="btn outline ml-auto" aria-label="Allow for session" data-testid="thread-permission-allow-session" onClick={() => { decide("allow-session"); }}>
               <span className="session-label"><span>Allow for </span>session…</span> <Key>2</Key>
             </button>
-          )}
-          <button type="button" className={sessionRule ? "btn primary" : "btn primary ml-auto"} data-testid="thread-permission-allow" onClick={() => { decide("allow"); }}>
-            Allow once <Key>1</Key>
+          ))}
+          <button type="button" className={cn("btn", app?.danger ? "danger" : "primary", !sessionRule && "ml-auto")} data-testid="thread-permission-allow" onClick={() => { decide("allow"); }}>
+            {app?.allowLabel || "Allow once"} <Key>1</Key>
           </button>
         </div>
       )}

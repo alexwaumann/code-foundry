@@ -366,6 +366,9 @@ func itemToProto(it thread.Item) *v1.ThreadItem {
 			if u := r.PassedUp; u != nil {
 				rp.PassedUp = &v1.PassedUpQuestion{FromThreadId: u.From, FromName: u.FromName, ThreadAsk: u.Kind == thread.PassUpAsk, Assuming: u.Assuming, ByApp: u.Auto}
 			}
+			if a := r.App; a != nil {
+				rp.App = &v1.AppRequest{Action: a.Action, Summary: a.Summary, Note: a.Note, AllowLabel: a.Allow, DenyLabel: a.Deny, Danger: a.Danger, InThread: a.InThread}
+			}
 			if it.Kind == thread.KindQuestion {
 				p.Payload = &v1.ThreadItem_Question{Question: rp}
 			} else {

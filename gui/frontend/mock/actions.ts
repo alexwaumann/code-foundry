@@ -47,6 +47,7 @@ import { verb, type CommandEntry } from "./command";
 import { callSignal, expandPath, goQuote } from "./invoke";
 import { CommandError } from "./errors";
 import type { InvokeOut } from "./gitops";
+import { DENY_LABEL, shown } from "./requests";
 import type { World } from "./world";
 
 export type ActionEventInit = MessageInitShape<typeof ActionEventSchema>;
@@ -355,6 +356,8 @@ function checkIcon(icon: ActionIcon): ActionIcon {
   return ICONS.some((x) => x.icon === icon) ? icon : ActionIcon.PLAY;
 }
 
+/** asks_action.go actionRunsFreely: what a yes to an action's command line means from then on. */
+const ACTION_RUNS_FREELY = "From then on threads run it outside the sandbox without asking.";
 const noProject = "actions belong to a project: pass --project, select a thread or a worktree, or run inside a registered project";
 
 /** InvokeOut with the command's exit code (InvokeCommandResponse.exit_code). */
@@ -973,6 +976,11 @@ export class MockActions {
     return best.id;
   }
 
+  /** The project's name, for a question about it. */
+  private projectName(id: string): string {
+    return this.host.projects().find((r) => r.id === id)?.name ?? id;
+  }
+
   /** findAction: an action by id anywhere, else by name in projectFor's project. */
   private find(ctx: UiContext | undefined, args: Record<string, string>): MockAction {
     const ref = (args.action ?? "").trim();
@@ -1067,6 +1075,19 @@ export class MockActions {
       verb("action.add", {
         when: canUse,
         whyUnavailable: whyNoProject,
+        // addActionAsk (asks_action.go): an action runs outside the sandbox without asking, so adding one asks.
+        asks: (ctx, args) => {
+          const projectId = this.projectFor(ctx, args);
+          const name = args.name ?? "", line = args.command ?? "";
+          shown("name", name);
+          shown("command", line);
+          const onCreate = args["on-worktree-create"] === "true";
+          return {
+            title: `Add the action “${name}” to ${this.projectName(projectId)}?`, summary: `Add the action ${name}`, command: line,
+            note: ACTION_RUNS_FREELY + (onCreate ? " It also runs by itself when a new thread creates a worktree." : ""), allow: "Add action", deny: DENY_LABEL, inThread: false,
+            call: { command: "action.add", args: { name, command: line, icon: args.icon ?? "", project: projectId, "in-terminal": String(args["in-terminal"] === "true"), "on-worktree-create": String(onCreate) } },
+          };
+        },
         run: async (ctx, args) => {
           const a = this.create({
             projectId: this.projectFor(ctx, args),
@@ -1082,6 +1103,31 @@ export class MockActions {
       verb("action.edit", {
         when: canUse,
         whyUnavailable: whyNoProject,
+        // editActionAsk: only a new command line asks.
+        asks: (ctx, args) => {
+          if (args.command === undefined) return null;
+          const act = this.find(ctx, args);
+          const line = args.command;
+          if (line === act.command) return null;
+          const name = act.name;
+          const call: Record<string, string> = { action: act.id, command: line, project: act.projectId };
+          let note = ACTION_RUNS_FREELY;
+          if (args.name !== undefined && args.name !== name) {
+            call.name = args.name;
+            note = `Its name becomes “${args.name}”. ${note}`;
+          }
+          shown("name", name + (call.name ?? ""));
+          shown("command", line);
+          if (args.icon !== undefined) call.icon = args.icon;
+          if (args.position !== undefined) call.position = args.position;
+          if (args["in-terminal"] !== undefined) call["in-terminal"] = String(args["in-terminal"] === "true");
+          if (args["on-worktree-create"] !== undefined) call["on-worktree-create"] = String(args["on-worktree-create"] === "true");
+          if (args["on-worktree-create"] === "true" || (args["on-worktree-create"] === undefined && act.onWorktreeCreate)) note += " It also runs by itself when a new thread creates a worktree.";
+          return {
+            title: `Change what the action “${name}” of ${this.projectName(act.projectId)} runs?`, summary: `Change the action ${name}`, command: line,
+            note, allow: "Change action", deny: DENY_LABEL, inThread: false, call: { command: "action.edit", args: call },
+          };
+        },
         run: async (ctx, args) => {
           const a = this.find(ctx, args);
           const has = (name: string) => args[name] !== undefined;

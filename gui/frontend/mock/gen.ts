@@ -82,7 +82,7 @@ export function declaredCommand(name: string): DeclaredCommand | undefined {
 }
 
 /** resolve.go idKinds: each id kind's prefixes (none for one given by reference) and its noun in errors. */
-export const ID_KINDS = declared.idKinds as Record<"thread" | "run" | "subscription" | "terminal" | "emberTask" | "project" | "tab" | "pane" | "paneOrSplit" | "tabOrPane" | "space" | "draft" | "notification" | "artifact", { prefixes: string[]; noun: string }>;
+export const ID_KINDS = declared.idKinds as Record<"thread" | "run" | "subscription" | "terminal" | "emberTask" | "project" | "tab" | "pane" | "paneOrSplit" | "tabOrPane" | "space" | "draft" | "notification" | "artifact" | "request", { prefixes: string[]; noun: string }>;
 
 /** command.MinIDSuffix. */
 export const MIN_ID_SUFFIX = declared.minIdSuffix;

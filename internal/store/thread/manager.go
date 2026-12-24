@@ -438,6 +438,11 @@ type Manager struct {
 	// before.
 	passUps    map[string]*passUp
 	anyPassUps atomic.Bool
+	// asks are the open requests of the app's own by id, appRuns what runs for a thread after
+	// one (thread id, then request id), and appAsks their queue (appask.go). Guarded by mu.
+	asks    map[string]*appAsk
+	appRuns map[string]map[string]bool
+	appAsks AppAskHooks
 	// permWatch are the workers' pending permission prompts the app passes up when their
 	// leads do not answer them (passup_backstop.go), by worker; guarded by mu.
 	permWatch map[string]*permWatch
@@ -487,6 +492,9 @@ type record struct {
 	unreadHold bool
 	// passUp is what pass-up knows of its thread asks (passup.go). In memory only.
 	passUp passUpState
+	// unsandboxed: the Claude that runs said, as its last turn began, that its commands run
+	// without a sandbox (sandbox.go). In memory only.
+	unsandboxed bool
 }
 
 var _ Store = (*Manager)(nil)
@@ -722,13 +730,14 @@ func (m *Manager) update(id string, persist bool, fn func(*record)) (Thread, boo
 // gone by then, its wake queued).
 func (m *Manager) commitLocked(rec *record, persist bool) {
 	m.putAwayPassUpsLocked(rec) // an archived or removed lead's or worker's pass-ups go (passup.go)
+	m.rehostAppAsksLocked(rec)  // and what it showed for a thread below it (appask.go)
 	if m.applyWaitingLocked(rec) {
 		persist = true
 	}
 	if persist {
 		saved := rec.s
 		if rec.wait.passUp {
-			saved = rec.rawThread() // the pass-up overlay is the open pass-ups', which a restart loses
+			saved = rec.rawThread() // the overlay is the open requests', which a restart loses or opens again
 		}
 		if err := saveThread(context.Background(), m.opts.DB, saved); err != nil {
 			m.log.Error("persist thread", "thread", rec.s.ID, "err", err)
@@ -1153,7 +1162,8 @@ func (m *Manager) spawn(ctx context.Context, id string, l launch) error {
 		return errSetupCancelled
 	}
 	rec.run = r
-	rec.unreadHold = false // the runner's status starts afresh (unread.go)
+	rec.unsandboxed = false // the new process has not said yet (sandbox.go)
+	rec.unreadHold = false  // the runner's status starts afresh (unread.go)
 	rec.release()
 	if rec.s.SettingUp() {
 		rec.s.Setup = rec.s.Setup.done(now) // with the process, in one commit (setup.go)
@@ -1456,6 +1466,7 @@ func (m *Manager) removeOne(ctx context.Context, id string) error {
 
 // forgetThread is removeOne up to what other stores have of the thread.
 func (m *Manager) forgetThread(ctx context.Context, id string) error {
+	m.dropAppAsks(id) // before its shells go (appask.go)
 	if err := m.stopSetup(ctx, id); err != nil {
 		return err
 	}

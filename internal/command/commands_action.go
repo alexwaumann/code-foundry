@@ -218,6 +218,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			},
 			When:           canUseActions,
 			WhyUnavailable: whyNoProject,
+			Asks:           addActionAsk(d),
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				projectID, err := actionProject(ctx, d, c, a)
 				if err != nil {
@@ -252,6 +253,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			},
 			When:           canUseActions,
 			WhyUnavailable: whyNoProject,
+			Asks:           editActionAsk(d),
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				act, err := findAction(ctx, d, c, a)
 				if err != nil {

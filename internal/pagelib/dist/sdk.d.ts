@@ -1313,9 +1313,9 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.get" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.get" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "request.list" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.get" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
+  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "ember.archive.list" | "ember.board" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.get" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "memory.get" | "notification.get" | "notification.list" | "plugin.browse" | "plugin.environment" | "plugin.get" | "plugin.installs" | "plugin.list" | "plugin.logs" | "plugin.menu" | "pr.branch" | "pr.checks" | "pr.dashboard" | "pr.detail" | "pr.diff" | "pr.file" | "pr.get" | "pr.reviewers" | "pr.viewer" | "project.get" | "project.list" | "repo.activity" | "request.list" | "search.get" | "search.recent" | "settings.file" | "settings.get" | "settings.schema" | "skill.installed" | "skill.registries" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.check" | "theme.get" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.mcp" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "update.get" | "workspace.get" | "workspace.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** One action. */
@@ -1950,6 +1950,14 @@ declare module "@cf/view" {
               query: string;
           },
           GitHubRepositories
+      ];
+      /** What threads asked the app to do and the user has to allow first, the oldest first: what waits for their answer, and what they allowed that is being done now. Only the user answers one. A question of Claude itself is in thread.pending, and so is one of these while it waits. */
+      "request.list": [
+          {
+              /** Only what this thread asked for, by its id. */
+              thread?: string;
+          },
+          RequestListResult
       ];
       /** One search: what the agent does, what it has found and its answer. A watch of one that runs follows it step by step, at most ten times a second. It is not-found once the user removes it. */
       "search.get": [
@@ -4957,6 +4965,36 @@ declare module "@cf/view" {
       /** How many match on GitHub. */
       total: number;
   }
+  /** RequestListResult is request.list's result. */
+  export interface RequestListResult {
+      items: UserRequest[];
+  }
+  /** UserRequest is something that a thread asked the app to do and the user has to allow first. */
+  export interface UserRequest {
+      id: string;
+      /** The thread that asked. */
+      threadId: string;
+      /** What it called, such as terminal.new. */
+      action: string;
+      state: RequestState;
+      /** The question, as the user reads it. */
+      title: string;
+      /** It in one line. */
+      summary: string;
+      /** The command line that would run. It can hold a secret that the thread wrote there. */
+      command?: string;
+      /** What the thread says it is for. */
+      reason?: string;
+      /** What comes of a yes. */
+      note?: string;
+      /** The user can also allow it for the rest of the thread. */
+      inThread?: boolean;
+      /** The terminal that the command runs in, once it does. */
+      terminalId?: string;
+      createdAt?: string;
+  }
+  /** RequestState is how far a request is. */
+  export type RequestState = "pending" | "running";
   /**
    * SearchEntry is one search. One with the mode find has its id, query, createdAt and
    * findHits, and nothing of the rest.
@@ -5313,7 +5351,7 @@ declare module "@cf/view" {
       altScreen: boolean;
       /** A command runs in its shell. False at the prompt. */
       busy: boolean;
-      /** What it was made for. setup is a skill's setup script, and other is anything made without a kind. */
+      /** What it was made for. setup is a skill's setup script, command one that a thread asked for and the user allowed, and other is anything made without a kind. */
       kind: TerminalKind;
       /** The thread it belongs to. */
       threadId?: string;
@@ -5337,7 +5375,7 @@ declare module "@cf/view" {
   /** TerminalState is whether a terminal's program runs. */
   export type TerminalState = "running" | "exited";
   /** TerminalKind is what a terminal was made for. */
-  export type TerminalKind = "shell" | "action" | "setup" | "plugin" | "other";
+  export type TerminalKind = "shell" | "action" | "setup" | "command" | "plugin" | "other";
   /** TerminalLabel is a label of a terminal. */
   export interface TerminalLabel {
       name: string;
@@ -6012,6 +6050,8 @@ declare module "@cf/view" {
       agentId?: string;
       /** Another thread asks, and this one passed it on to the user. */
       passedUp?: PassedUpRequest;
+      /** The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well. */
+      app?: AppRequest;
       state: ThreadRequestState;
       /** How it was answered. auto-denied: Claude Code denied it without asking. */
       decision?: RequestDecision;
@@ -6048,6 +6088,23 @@ declare module "@cf/view" {
       assuming?: string;
       /** The app passed it on, since the thread that made it did not answer. */
       byApp?: boolean;
+  }
+  /** AppRequest is what a request of the app itself has beside a tool's. */
+  export interface AppRequest {
+      /** What the thread called, such as terminal.new. */
+      action: string;
+      /** It in one line. */
+      summary: string;
+      /** What comes of a yes. */
+      note?: string;
+      /** The words on the button for a yes. */
+      allowLabel: string;
+      /** The words on the button for a no. */
+      denyLabel: string;
+      /** The yes is drawn as a warning. */
+      danger?: boolean;
+      /** The user can also allow the same thing for the rest of the thread. */
+      inThread?: boolean;
   }
   /** ThreadRequestState is what became of a permission or a question. */
   export type ThreadRequestState = "pending" | "allowed" | "denied" | "cancelled";
@@ -6269,6 +6326,8 @@ declare module "@cf/view" {
       agentId?: string;
       /** Another thread asks, and this one passed it on to the user. */
       passedUp?: PassedUpRequest;
+      /** The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well. */
+      app?: AppRequest;
   }
   /** PlacementReport is thread.placement's result. */
   export interface PlacementReport {

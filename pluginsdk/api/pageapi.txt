@@ -54,9 +54,11 @@ const NotificationSendsText NotificationActionKind = "send"
 const NotificationStartsThread NotificationActionKind = "start"
 const OwnerOrganization PublishOwnerKind = "organization"
 const OwnerUser PublishOwnerKind = "user"
+const RequestPending RequestState = "pending"
 const RequestPermission ThreadRequestKind = "permission"
 const RequestPlan ThreadRequestKind = "plan"
 const RequestQuestion ThreadRequestKind = "question"
+const RequestRunning RequestState = "running"
 const TerminalOther TerminalKind = "other"
 const Timeout ErrorCode = "timeout"
 const TooLarge ErrorCode = "too-large"
@@ -162,6 +164,14 @@ AppMemory.InjectedBytes int `json:"injectedBytes"`
 AppMemory.MaxBytes int `json:"maxBytes"`
 AppMemory.MaxEntries int `json:"maxEntries"`
 AppMemory.MaxEntryChars int `json:"maxEntryChars"`
+type AppRequest struct
+AppRequest.Action string `json:"action"`
+AppRequest.AllowLabel string `json:"allowLabel"`
+AppRequest.Danger bool `json:"danger,omitempty"`
+AppRequest.DenyLabel string `json:"denyLabel"`
+AppRequest.InThread bool `json:"inThread,omitempty"`
+AppRequest.Note string `json:"note,omitempty"`
+AppRequest.Summary string `json:"summary"`
 type Artifact struct
 Artifact.CreatedAt time.Time `json:"createdAt,omitzero"`
 Artifact.Description string `json:"description,omitempty"`
@@ -1941,6 +1951,14 @@ RequestDecision has "allow-session"
 RequestDecision has "deny"
 RequestDecision has "auto-denied"
 func (RequestDecision) Values() []string
+type RequestListArgs struct
+RequestListArgs.Thread string `json:"thread,omitempty"`
+type RequestListResult struct
+RequestListResult.Items []UserRequest `json:"items"`
+type RequestState string
+RequestState has "pending"
+RequestState has "running"
+func (RequestState) Values() []string
 type ResolvedSource struct
 ResolvedSource.Commit string `json:"commit,omitempty"`
 ResolvedSource.Kind DiffSourceKind `json:"kind"`
@@ -2259,6 +2277,7 @@ type TerminalKind string
 TerminalKind has "shell"
 TerminalKind has "action"
 TerminalKind has "setup"
+TerminalKind has "command"
 TerminalKind has "plugin"
 TerminalKind has "other"
 func (TerminalKind) Values() []string
@@ -2598,6 +2617,7 @@ func (ThreadReportStatus) Values() []string
 type ThreadRequest struct
 ThreadRequest.AgentID string `json:"agentId,omitempty"`
 ThreadRequest.AllowForSession bool `json:"allowForSession,omitempty"`
+ThreadRequest.App *AppRequest `json:"app,omitempty"`
 ThreadRequest.BlockedPath string `json:"blockedPath,omitempty"`
 ThreadRequest.Description string `json:"description,omitempty"`
 ThreadRequest.DisplayName string `json:"displayName,omitempty"`
@@ -2982,6 +3002,19 @@ type UsageReport struct
 UsageReport.Buckets []UsageBucket `json:"buckets"`
 UsageReport.CostUSD float64 `json:"costUsd"`
 UsageReport.Unpriced bool `json:"unpriced,omitempty"`
+type UserRequest struct
+UserRequest.Action string `json:"action"`
+UserRequest.Command string `json:"command,omitempty"`
+UserRequest.CreatedAt time.Time `json:"createdAt,omitzero"`
+UserRequest.ID string `json:"id"`
+UserRequest.InThread bool `json:"inThread,omitempty"`
+UserRequest.Note string `json:"note,omitempty"`
+UserRequest.Reason string `json:"reason,omitempty"`
+UserRequest.State RequestState `json:"state"`
+UserRequest.Summary string `json:"summary"`
+UserRequest.TerminalID string `json:"terminalId,omitempty"`
+UserRequest.ThreadID string `json:"threadId"`
+UserRequest.Title string `json:"title"`
 type Viewer struct
 Viewer.Account *Account `json:"account,omitempty"`
 Viewer.Authenticated bool `json:"authenticated"`
@@ -3185,6 +3218,7 @@ var ProjectPublishOwners = read[PublishOwnersArgs, PublishOwners]("project.publi
 var RepoActivity = watch[RepoArgs, RepositoryActivity]("repo.activity", AnyPage)
 var RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage)
 var RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage)
+var RequestList = watch[RequestListArgs, RequestListResult]("request.list", AnyPage)
 var SearchGet = watch[SearchArgs, SearchEntry]("search.get", AnyPage)
 var SearchRecent = watch[None, SearchHistory]("search.recent", AnyPage)
 var SettingsFile = watch[None, SettingsFileState]("settings.file", AnyPage)

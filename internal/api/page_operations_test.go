@@ -47,6 +47,7 @@ type operationPages struct {
 	projects   *projecttest.Fake
 	git        *projecttest.GitStatuses
 	workspaces *workspacetest.Fake
+	requests   userRequests
 	pages      pageEnv
 	manager    *plugin.Manager
 	root       string // the home folder the file operations have
@@ -105,7 +106,7 @@ func operationPagesOf(t *testing.T, service func(*Gh) pageop.GitHub) *operationP
 	d.Files, d.Links, d.CheckEdit = files, p.links, app.CheckEdit
 	d.Checkout, d.Desktop = tabFacts{}.Checkout, desktoptest.New(journal)
 	d.Finder, d.ReadWorkspaceFolders = app, p.workspaces.EnsureDirs
-	d.Actions, d.Terminals, d.Operations = actiontest.New(events), terminaltest.New(events), journal
+	d.Actions, d.Terminals, d.Operations, d.Requests = actiontest.New(events), terminaltest.New(events), journal, &p.requests
 	providers, err := pageop.Providers(d)
 	if err != nil {
 		t.Fatal(err)

@@ -73,6 +73,10 @@ describe("toThreadItemView", () => {
       kind: "permission",
       request: { requestId: "pu-2", toolName: "Write", passedUp: { threadId: "s-w", name: "Docs", threadAsk: false, assuming: "", byApp: true } },
     });
+    expect(v({ case: "permission", value: { requestId: "rq-1", toolName: "code-foundry", state: ThreadRequestState.PENDING, app: { action: "terminal.new", summary: "Run jq", note: "Runs in ~.", allowLabel: "Run once", denyLabel: "Deny", inThread: true } } })).toMatchObject({
+      request: { requestId: "rq-1", app: { action: "terminal.new", summary: "Run jq", note: "Runs in ~.", allowLabel: "Run once", denyLabel: "Deny", danger: false, inThread: true } },
+    });
+    expect(v({ case: "permission", value: { requestId: "r", state: ThreadRequestState.PENDING } })).not.toHaveProperty("request.app");
     expect(v({ case: "turnEnd", value: { subtype: "success", durationMs: 1234n, costUsd: 0.5, inputTokens: 3n, errors: ["e"] } })).toMatchObject({ kind: "turnEnd", durationMs: 1234, costUsd: 0.5, inputTokens: 3, errors: ["e"] });
     expect(v({ case: "compaction", value: { trigger: "manual", preTokens: 10n, postTokens: 2n } })).toMatchObject({ kind: "compaction", preTokens: 10, postTokens: 2 });
     expect(v({ case: "note", value: { text: "Forked from base" } })).toMatchObject({ kind: "note", text: "Forked from base", createdBy: "" });

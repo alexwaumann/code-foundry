@@ -18,6 +18,7 @@ import (
 	"slices"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/store/request"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -91,6 +92,14 @@ type Command struct {
 	JSON reflect.Type
 	// Run executes the command with validated args.
 	Run func(ctx context.Context, uctx Context, args Args) (Result, error)
+	// Asks, when set, is what the user is asked before a thread's or an HTML page's call runs,
+	// and exactly what their yes then carries out (asks.go); nil for a call that asks nothing.
+	// It is asked in sandboxed threads only, because it gets past the sandbox: a command, a
+	// terminal's text, code that is installed. The user wants to be asked as seldom as
+	// possible, so what is marked is docs/PLUGIN-ACTIONS.md "What asks first" and no more.
+	Asks func(ctx context.Context, uctx Context, args Args) (*request.Ask, error)
+	// AsksUnsandboxed, with Asks: it is asked in every thread, because it speaks for the user.
+	AsksUnsandboxed bool
 	// Confirm, when set, makes the command destructive: Invoke refuses to run it unless
 	// the caller passes Confirmed(true) or Yes, returning a *ConfirmError whose message is this
 	// template with each {arg-name} replaced by the arg's value, e.g.
@@ -431,6 +440,9 @@ func (c *Command) validate() error {
 	}
 	if c.ConfirmBind != nil && c.BindConfirm == "" {
 		return invalid("ConfirmBind without BindConfirm")
+	}
+	if c.AsksUnsandboxed && c.Asks == nil {
+		return invalid("AsksUnsandboxed without Asks")
 	}
 	if c.Consent && c.Confirm == "" {
 		return invalid("Consent without Confirm")

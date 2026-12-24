@@ -354,6 +354,29 @@ message ThreadRequestItem {
   // Set on a lead's question or permission request that is its worker's, passed up to the
   // user (PassUp).
   PassedUpQuestion passed_up = 16;
+  // Set on a permission request of the app's own, not of Claude: a thread asked the daemon
+  // for something that the user has to allow first. It does not block the thread's turn, and
+  // only the user answers it.
+  AppRequest app = 17;
+}
+
+// What a request of the app's own has beside a tool's. The item's title is the question, its
+// description the thread's reason and its input_json {"command": "..."}, or empty when it is
+// not about a command line.
+message AppRequest {
+  // What the thread called, e.g. "terminal.new".
+  string action = 1;
+  // It in one line: "Run brew install jq".
+  string summary = 2;
+  // What comes of a yes.
+  string note = 3;
+  // The words on the buttons.
+  string allow_label = 4;
+  string deny_label = 5;
+  // The yes is drawn as a warning.
+  bool danger = 6;
+  // The user can also allow the same thing for the rest of the thread ("allow_session").
+  bool in_thread = 7;
 }
 
 // A worker's question or permission prompt its lead passed up to the user: the item is on

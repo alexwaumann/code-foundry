@@ -568,6 +568,7 @@ func (r *runner) onStreamEvent(ev claudestream.Event) {
 	case *claudestream.Status:
 		r.onModeChange(e.PermissionMode)
 	case *claudestream.Init:
+		r.m.noteSandbox(r.id, e.Sandboxed()) // before the turn's first command can ask (sandbox.go)
 		if !r.closing {
 			r.checkMcp(e.McpServers) // a turn starts: Claude pushes no MCP status changes (mcp.go)
 		}

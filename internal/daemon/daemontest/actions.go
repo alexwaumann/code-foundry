@@ -32,11 +32,15 @@ type Args map[string]any
 type Action struct {
 	Name string
 	Args Args
-	// User: only the user may, in the app or with the CLI. A page is refused.
+	// User: the user does it, in the app or with the CLI: only the user may, or a page would be
+	// asked first (a command that runs something, internal/command/asks.go).
 	User bool
 	// As: the Claude of that thread runs it ("$lead"), or the one of the agent search
 	// ("search"), with its own credential.
 	As string
+	// Asks: the call of that thread waits for the user's yes, so what it changes is the queue's
+	// (internal/store/request) and not what pageapi says of the action.
+	Asks bool
 	// Before is what has to be there first.
 	Before steps
 	// Meanwhile is what somebody else does right before it, of which nothing may have told the
@@ -105,6 +109,7 @@ var watched = []string{
 	`project.get {"id":"$project"}`,
 	`project.list`,
 	`repo.activity {"repo":"o/web"}`,
+	`request.list`,
 	`search.get {"id":"$search"}`,
 	`search.recent`,
 	`settings.file`,
@@ -228,12 +233,16 @@ const (
 	resumed   = `thread.list has another "status":"idle"`
 	attention = `thread.get {"id":"$thread"} has "status":"attention"`
 	asks      = `thread.pending {"id":"$thread"} has "requestId"`
-	asked     = `thread.transcript {"id":"$lead"} has asks you something`
-	heard     = `thread.transcript {"id":"$ember"} has another "kind":"turn-end"`
-	linked    = `thread.get {"id":"$thread"} has "linkedPullRequests":[{`
-	ready     = `plugin.logs {"name":"$plugin"} has another ready: `
-	running   = `plugin.get {"name":"$plugin"} has "state":"running"`
-	fetching  = `thread.get {"id":"$setup"} has "state":"running"`
+	// What the thread says to the two wakes of a request, each from its own capture: the items
+	// of one that is played twice have the same ids.
+	heardNo  = `thread.transcript {"id":"$thread"} has Order from Sun`
+	heardYes = `thread.transcript {"id":"$thread"} has Invalid API key`
+	asked    = `thread.transcript {"id":"$lead"} has asks you something`
+	heard    = `thread.transcript {"id":"$ember"} has another "kind":"turn-end"`
+	linked   = `thread.get {"id":"$thread"} has "linkedPullRequests":[{`
+	ready    = `plugin.logs {"name":"$plugin"} has another ready: `
+	running  = `plugin.get {"name":"$plugin"} has "state":"running"`
+	fetching = `thread.get {"id":"$setup"} has "state":"running"`
 	// noCards: none is shown. The closed ones are in an items of their own, so what follows the list
 	// is part of it.
 	noCards  = `notification.list {"closed":50} has "items":[],"unseen":`
@@ -407,6 +416,17 @@ var threads = []Action{
 		Changes: "thread.get thread.list thread.transcript"},
 	{Name: "thread.setup.discard", Args: Args{"id": "$setup"},
 		Changes: "thread.checkouts thread.get thread.list thread.pending thread.subscriptions thread.transcript thread.usage"},
+	// A thread's command that waits for the user: denied, and allowed.
+	{Name: "thread.new", Args: Args{"project": "$project", "prompt": "Hello", "name": "Asker"}, Before: steps{claude("image.jsonl", "text-table.jsonl", "api-error.jsonl")}, Makes: ids{"thread": "thread.id"}, Until: []string{finished},
+		Changes: "thread.list", Later: "thread.list"},
+	{Name: "terminal.new", As: "$thread", Asks: true, Args: Args{"run": "echo made", "reason": "to try"}, Makes: ids{"request": "requestId"},
+		Changes: "request.list thread.get thread.list thread.pending thread.transcript"},
+	{Name: "request.answer", User: true, Args: Args{"id": "$request", "decision": "deny", "message": "not now"}, Until: []string{heardNo, finished},
+		Changes: "request.list thread.get thread.list thread.pending thread.transcript", Later: "thread.get thread.list thread.mcp thread.transcript"},
+	{Name: "terminal.new", As: "$thread", Asks: true, Args: Args{"run": "echo made", "reason": "to try"}, Makes: ids{"request": "requestId"},
+		Changes: "request.list thread.get thread.list thread.pending thread.transcript"},
+	{Name: "request.answer", User: true, Args: Args{"id": "$request", "decision": "allow"}, Until: []string{heardYes, attention},
+		Changes: "request.list thread.get thread.list thread.pending thread.transcript", Later: "request.list terminal.list thread.get thread.list thread.transcript"},
 }
 
 var projects = []Action{
@@ -588,21 +608,21 @@ var app = []Action{
 		Changes: "theme.check theme.get theme.list"},
 	{Name: "theme.restore", Args: Args{"theme": "$theme", "version": "$version"},
 		Changes: "theme.check theme.get theme.list"},
-	{Name: "terminal.new-free", Args: Args{"argv": "cat"}, Makes: ids{"terminal": "id"},
+	{Name: "terminal.new-free", User: true, Args: Args{"argv": "cat"}, Makes: ids{"terminal": "id"},
 		Changes: "terminal.list"},
 	{Name: "terminal.kill", Args: Args{"id": "$terminal"}, Until: []string{`terminal.get {"id":"$terminal"} has not-found`},
 		Later: "terminal.get terminal.list terminal.text"},
-	{Name: "terminal.new-free", Args: Args{"argv": "cat"}, Makes: ids{"terminal": "id"},
+	{Name: "terminal.new-free", User: true, Args: Args{"argv": "cat"}, Makes: ids{"terminal": "id"},
 		Changes: "terminal.list"},
 	{Name: "terminal.close", Args: Args{"id": "$terminal"},
 		Changes: "terminal.get terminal.list terminal.text"},
-	{Name: "terminal.new-free", Args: Args{"argv": "cat"}, Makes: ids{"terminal": "id"},
+	{Name: "terminal.new-free", User: true, Args: Args{"argv": "cat"}, Makes: ids{"terminal": "id"},
 		Changes: "terminal.list"},
 	{Name: "terminal.reset", Args: Args{"id": "$terminal"},
 		Changes: "terminal.get terminal.list terminal.text"},
 	{Name: "terminal.new-free", Makes: ids{"terminal": "id"}, Until: []string{`terminal.text {"id":"$terminal"} has $`},
 		Changes: "terminal.list"},
-	{Name: "terminal.rerun", Args: Args{"id": "$terminal", "command": "echo 'a''b'"}, Until: []string{`terminal.text {"id":"$terminal"} has ab`},
+	{Name: "terminal.rerun", User: true, Args: Args{"id": "$terminal", "command": "echo 'a''b'"}, Until: []string{`terminal.text {"id":"$terminal"} has ab`},
 		Later: "terminal.text"},
 	{Name: "plugin.copy", User: true, Args: Args{"name": "file-viewer", "as": "mine"}, Makes: ids{"plugin": "name", "plug": "devPath"},
 		Changes: "plugin.installs plugin.list"},

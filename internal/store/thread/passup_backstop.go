@@ -44,7 +44,8 @@ func (m *Manager) pendingPermissionLocked(rec *record) string {
 		return ""
 	}
 	if rec.wait.passUp {
-		if p := m.oldestPassUpLocked(rec); p != nil && p.kind == PassUpPermission {
+		p, ask := m.oldestPassUpLocked(rec), m.oldestAskLocked(rec)
+		if p != nil && p.kind == PassUpPermission && (ask == nil || !ask.At.Before(p.at)) {
 			return p.reqID
 		}
 		return ""

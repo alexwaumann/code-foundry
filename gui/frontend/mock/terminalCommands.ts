@@ -13,6 +13,7 @@ import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import type { InvokeOut } from "./gitops";
 import { askingThread, callerIsUser, givenArg, goQuote } from "./invoke";
+import { DENY_LABEL, quoteArgs, shown, tildePath, type MockAsk } from "./requests";
 import { layoutChange, layoutRpcError, panes, type Op, type Result, type State, type Tab } from "./layout";
 import type { World } from "./world";
 import type { TerminalListResult } from "../src/pagelib/operations";
@@ -40,7 +41,7 @@ const WORKTREE = "worktree";
 const SLOT = "slot";
 const REPLACES = "replaces";
 const isShell = (l: Record<string, string>) => l[KIND] === "shell";
-const isPanel = (l: Record<string, string>) => isShell(l) || l[KIND] === "action" || l[KIND] === "setup";
+const isPanel = (l: Record<string, string>) => isShell(l) || l[KIND] === "action" || l[KIND] === "setup" || l[KIND] === "command";
 const isQuick = (l: Record<string, string>) => isShell(l) && (l[THREAD] ?? "") !== "" && l[SLOT] === "quick";
 const isFree = (l: Record<string, string>) => isShell(l) && !l[THREAD] && !l[PROJECT] && !l[WORKTREE];
 
@@ -331,6 +332,46 @@ function table(rows: string[][]): string {
   return rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c : c + " ".repeat((widths[i] ?? 0) - Array.from(c).length + 2))).join("")).join("\n");
 }
 
+/** rerunLine: the shell that terminal.rerun types into, and the line. */
+function rerunLine(world: World, a: Record<string, string>) {
+  const t = findShell(world, a.id ?? "", "rerun");
+  if (t.state === TerminalState.EXITED) failedPrecondition(`terminal ${t.id} has exited`);
+  if (t.foreground) failedPrecondition(`terminal ${t.id} is running ${t.foreground}; run it again once that has ended`);
+  const line = a.command || t.lastCommand;
+  if (line.trim() === "") failedPrecondition(`terminal ${t.id} has no last command`);
+  if (line.endsWith(COMMAND_CUT)) failedPrecondition(`terminal ${t.id}'s last command is too long to run again`);
+  return { t, text: runInput(line) };
+}
+
+/** terminalPlace: a terminal by what the user knows it by. */
+function terminalPlace(t: { labels: Record<string, string>; cwd: string; liveCwd?: string }): string {
+  const cwd = t.liveCwd || t.cwd;
+  return isQuick(t.labels) ? `a thread's quick terminal in ${tildePath(cwd)}` : `the terminal in ${tildePath(cwd)}`;
+}
+
+/**
+ * newTerminalAsk (asks_terminal.go): terminal.new's question for a call with a command line. The
+ * command gets a terminal of its own rather than a shell with the line typed in, so that all of
+ * its text is that command's.
+ */
+function newTerminalAsk(world: World, ctx: UiContext | undefined, a: Record<string, string>, free: boolean): MockAsk | null {
+  let argv = words(a, "argv");
+  let line = runInput(a.run ?? "");
+  let arg = "run";
+  if (argv.length === 0 && line === "") return null; // a shell for the user, with nothing in it
+  if (argv.length > 0 && line !== "") invalidArg("pass --run or --argv, not both: the command that the user allows runs by itself, without a program to type into");
+  if (line !== "") argv = [DEFAULT_SHELL[0] ?? "/bin/zsh", "-lc", line];
+  else [arg, line] = ["argv", quoteArgs(argv)];
+  shown(arg, line);
+  const o = free ? { cwd: HOME, project: "", worktree: "" } : shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
+  shown("cwd", o.cwd);
+  return {
+    title: "Run this command outside the sandbox?", summary: `Run ${line}`, command: line,
+    note: `Runs in ${tildePath(o.cwd)}, in a terminal of its own.`, allow: "Run once", deny: DENY_LABEL, inThread: true,
+    run: { argv, cwd: o.cwd, project: o.project, worktree: o.worktree },
+  };
+}
+
 export function terminalCommands(world: World): CommandEntry[] {
   // The panel's terminals: a shell, an action run, a skill's setup (IsShellTerminal).
   const isPanelTerminal = (ctx: UiContext | undefined) => {
@@ -346,6 +387,7 @@ export function terminalCommands(world: World): CommandEntry[] {
     verb("terminal.new", {
       when: (ctx) => Boolean(ctx?.activeThreadId || ctx?.activeWorktreePath || !ctx?.activeView),
       whyUnavailable: () => "a terminal belongs to a thread or a worktree: select one, or from the CLI run inside a registered project (or pass --cwd)",
+      asks: (ctx, a) => newTerminalAsk(world, ctx, a, false),
       run: async (ctx, a) => {
         // The mock's hooks for a slow or failing start (POST /__mock/terminal/new).
         const fail = world.terminalNewFail;
@@ -391,6 +433,7 @@ export function terminalCommands(world: World): CommandEntry[] {
       },
     }),
     verb("terminal.new-free", {
+      asks: (ctx, a) => newTerminalAsk(world, ctx, a, true),
       run: async (ctx, a) => {
         let argv = words(a, "argv");
         if (argv.length === 0) argv = [...DEFAULT_SHELL];
@@ -470,14 +513,18 @@ export function terminalCommands(world: World): CommandEntry[] {
     verb("terminal.rerun", {
       when: (ctx) => hasTerminal(ctx) && isPanelTerminal(ctx),
       whyUnavailable: notShell,
+      // rerunAsk: the line goes into a shell of the user's, as if they had typed it.
+      asks: (_ctx, a) => {
+        const { t, text } = rerunLine(world, a);
+        shown("command", text);
+        return {
+          title: "Type this command into your terminal?", summary: `Type ${text} into a terminal`, command: text,
+          note: `It runs outside the sandbox, in ${terminalPlace(t)}. The thread does not get its output.`,
+          allow: "Run once", deny: DENY_LABEL, inThread: true, call: { command: "terminal.rerun", args: { id: t.id, command: text } },
+        };
+      },
       run: async (_ctx, a) => {
-        const t = findShell(world, a.id ?? "", "rerun");
-        if (t.state === TerminalState.EXITED) failedPrecondition(`terminal ${t.id} has exited`);
-        if (t.foreground) failedPrecondition(`terminal ${t.id} is running ${t.foreground}; run it again once that has ended`);
-        const line = a.command || t.lastCommand;
-        if (line.trim() === "") failedPrecondition(`terminal ${t.id} has no last command`);
-        if (line.endsWith(COMMAND_CUT)) failedPrecondition(`terminal ${t.id}'s last command is too long to run again`);
-        const text = runInput(line);
+        const { t, text } = rerunLine(world, a);
         await typeRun(world, t.id, text);
         return { message: `ran ${text} in terminal ${t.id}`, resultJson: "" };
       },

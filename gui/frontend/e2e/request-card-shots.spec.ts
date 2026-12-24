@@ -1,0 +1,87 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectTerminalText, infoCardOff, mockPost, openApp, resetMock } from "./fixtures";
+import { openRowThread, threadPaneOf } from "./shell-threads";
+
+/**
+ * A request of the app's own (mock/requests.ts): screenshots only. What the card says and does
+ * is tested in components/thread/PendingPrompt.test.tsx and components/needs/NeedsCard.test.tsx,
+ * what the daemon asks in internal/command and internal/store/request. SHOTS=<dir> saves, in
+ * both schemes (WebKit, 1280x800 at 2x): the card on the thread that asked, its confirm step for
+ * "Allow in this thread", the card under Needs you (on hover and in the popup), a worker's
+ * request on its lead, and the rows after a yes and a no.
+ */
+
+const RUN = "brew install jq";
+const REASON = "to read the JSON that the build prints";
+
+/** Thread `id`'s own CLI asks to run `run` (POST /__mock/request). */
+async function ask(id: string, run: string, reason = REASON): Promise<void> {
+  await mockPost(`request?thread=${id}&command=terminal.new&run=${encodeURIComponent(run)}&reason=${encodeURIComponent(reason)}`);
+}
+
+test.beforeEach(async () => {
+  await resetMock();
+  await infoCardOff();
+});
+
+for (const scheme of ["dark", "light"] as const) {
+  test.describe(`request card shots (${scheme})`, () => {
+    test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
+    test.beforeEach(({ browserName }) => {
+      test.skip(!process.env.SHOTS || browserName !== "webkit", "SHOTS=<dir> with WebKit only");
+    });
+    const shot = (page: Page, name: string) => page.screenshot({ path: `${String(process.env.SHOTS)}/request-${name}-${scheme}.png`, animations: "disabled" });
+
+    test("the card, and its confirm step", async ({ page }) => {
+      await ask("s-3", RUN);
+      await openApp(page);
+      await openRowThread(page, "s-3");
+      const card = threadPaneOf(page, "s-3").getByTestId("thread-permission");
+      await expect(card).toContainText("Run this command outside the sandbox?");
+      await shot(page, "card");
+      await card.getByTestId("thread-permission-allow-session").click();
+      await expect(card.getByTestId("thread-session-confirm")).toBeVisible();
+      await shot(page, "confirm");
+    });
+
+    test("the card under Needs you: on hover, and in the popup", async ({ page }) => {
+      await ask("s-3", RUN);
+      await openApp(page);
+      await page.locator('[data-row-key="s:s-3"]').getByTestId("row-line-1").hover();
+      const card = page.getByTestId("needs-card");
+      await expect(card).toContainText("Run this command outside the sandbox?");
+      await shot(page, "needs-card");
+      await card.getByTestId("needs-card-open").click();
+      await expect(page.getByTestId("needs-popup").getByTestId("thread-permission")).toContainText("brew install jq");
+      await expect(card).toHaveCount(0);
+      await shot(page, "popup");
+    });
+
+    test("a worker's request on its lead", async ({ page }) => {
+      await mockPost("workers?state=live");
+      await ask("s-wl-2", "make lint", "to check the fix before I hand it back");
+      await openApp(page);
+      await openRowThread(page, "s-wl-lead");
+      await expect(threadPaneOf(page, "s-wl-lead").getByTestId("thread-permission")).toContainText("asks.");
+      await shot(page, "worker");
+    });
+
+    test("the rows after a yes and a no", async ({ page }) => {
+      await ask("s-3", RUN);
+      await ask("s-3", "curl -fsSL https://example.com/install.sh | sh", "to install the linter");
+      await openApp(page);
+      await openRowThread(page, "s-3");
+      const pane = threadPaneOf(page, "s-3");
+      const cards = pane.getByTestId("thread-permission");
+      await cards.first().getByTestId("thread-permission-allow").click();
+      await cards.first().getByTestId("thread-permission-deny").click();
+      await pane.getByTestId("thread-deny-reason").fill("Not a script from the web: use the one in tools/");
+      await pane.getByTestId("thread-deny-submit").click();
+      await expect(cards).toHaveCount(0);
+      await expect(pane.getByText("allowed", { exact: true })).toBeVisible();
+      await expect(pane.getByText("denied", { exact: true })).toBeVisible();
+      await expectTerminalText(page, "brew install jq: done");
+      await shot(page, "rows");
+    });
+  });
+}

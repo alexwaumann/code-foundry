@@ -140,6 +140,25 @@ describe("the hover card's contents", () => {
     expect(readAskItems).not.toHaveBeenCalled();
   });
 
+  it("a request of the app's: its reason and where it runs in place of the last line Claude wrote, and no Allow here", () => {
+    const pending: ThreadPendingView = { requestId: "rq-1", itemId: "perm-1", question: false, toolName: "code-foundry", summary: "Worker asks: Run brew install jq", fromThreadId: "s-w" };
+    waiting("s-1", pending, []);
+    const item = permItem({ requestId: "rq-1", toolName: "code-foundry", displayName: "Code Foundry", title: "Run this command outside the sandbox?", description: "The release script needs jq.",
+      inputJson: JSON.stringify({ command: "brew install jq" }), passedUp: { threadId: "s-w", name: "Worker", threadAsk: false, assuming: "", byApp: true },
+      app: { action: "terminal.new", summary: "Run brew install jq", note: "Runs in ~, in a terminal of its own.", allowLabel: "Run once", denyLabel: "Deny", danger: false, inThread: true } });
+    useThreadStore.setState({
+      logs: { "s-1": { seq: 1, byId: { [item.id]: item, "t-1": text("t-1", 2, "Ready.") }, order: ["t-1", item.id], pending: [pending], mcp: null, commands: [], agents: [] } },
+      synced: { "s-1": true },
+    });
+    render(<NeedsCardBody threadId="s-1" anchor="sidebar:s-1" />);
+    expect(screen.getByTestId("needs-card-target").textContent).toBe("$ brew install jq");
+    expect(screen.getByTestId("needs-card-passed-up").textContent).toBe("Worker asks.");
+    expect(screen.getByTestId("thread-request-reason").textContent).toBe("The release script needs jq.");
+    expect(screen.getByTestId("thread-request-note").textContent).toBe("Runs in ~, in a terminal of its own.");
+    expect(screen.queryByTestId("needs-card-context")).toBeNull();
+    expect(screen.queryByTestId("needs-card-allow")).toBeNull();
+  });
+
   it("a question: the question and its options as text, never an answer control; it offers the popup and the thread", async () => {
     waiting("s-2", ASK, [questionItem({ requestId: "req-q", inputJson: JSON.stringify(QUESTION) })]);
     render(<NeedsCardBody threadId="s-2" anchor="sidebar:s-2" />);

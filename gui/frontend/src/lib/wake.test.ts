@@ -102,6 +102,19 @@ describe("wakeLines", () => {
     expect(first({ title: "t", json: JSON.stringify(answer) })).toMatchObject({ tone, threadId: "s-w", name: "Docs", detail, summary });
   });
 
+  it.each([
+    ["ran, exit 0", { end: "ran", exit_code: 0 }, "ok", "exit 0"],
+    ["ran, failed", { end: "ran", exit_code: 2 }, "fail", "exit 2"],
+    ["ran, stopped by a signal", { end: "ran", exit_code: 129 }, "fail", "stopped, exit 129"],
+    ["denied", { end: "denied" }, "attention", "denied"],
+    ["could not be done", { end: "failed" }, "fail", "failed"],
+    ["done, a command of the app's", { end: "done" }, "ok", "done"],
+    ["cut off by a restart", { end: "interrupted" }, "attention", "cut off by a restart"],
+  ] as const)("the end of a request of the app's: %s", (_n, over, tone, detail) => {
+    const p = { kind: "request", request_id: "rq-1", action: "terminal.new", summary: "Run brew install jq", ...over };
+    expect(first({ title: "t", json: JSON.stringify(p) })).toMatchObject({ tone, threadId: "", name: "Request", detail, summary: "Run brew install jq" });
+  });
+
   it("a single wake is one line", () => {
     expect(wakeLines({ title: "t", json: thread({ status: "idle" }) })).toHaveLength(1);
   });

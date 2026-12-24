@@ -67,6 +67,9 @@ type Deps struct {
 	Update command.UpdateBackend
 	// Restart backs daemon.restart (see command.UpdateDeps). Nil makes it fail.
 	Restart func()
+	// Requests backs request.*, and is not what the commands of threads ask (Registry.SetUserQueue).
+	// Nil: nothing waits, and nothing can be answered.
+	Requests command.RequestBackend
 	// Workspace backs workspace.*. Nil works like Terminal.
 	Workspace command.WorkspaceBackend
 	// Action backs action.* (which also use Project and Thread to find a run's owner).
@@ -181,6 +184,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),
 		command.RegisterPresence(r, d.Presence),
 		command.RegisterTerminal(r, command.TerminalDeps{Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, IsShell: d.IsShellTerminal, AwaitOutput: d.AwaitTerminalOutput, BracketedPaste: d.TerminalBracketedPaste, AtPrompt: d.TerminalAtPrompt, Layout: d.Layout}),
+		command.RegisterRequest(r, d.Requests),
 		command.RegisterProject(r, d.Project, d.NotGit),
 		command.RegisterProjectAdd(r, d.Project, d.Clone, command.AddProjectDialog{Emitter: d.Emitter, Viewed: d.Presence.Viewed}),
 		command.RegisterProjectAddWorkspace(r, d.Project, d.Workspace),

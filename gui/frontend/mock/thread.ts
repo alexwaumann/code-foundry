@@ -67,6 +67,7 @@ import { refuseSlashCommand, slashCommandsFixture, type SlashCommandInit } from 
 import { scriptServers, shellSummary, type ShellCall } from "./shells";
 import { answerReply, scriptReplies } from "./replies";
 import { PASSUP_PERMISSION, PASSUP_PERMISSION_SUMMARY, PASSUP_QUESTION, PASSUP_REQUEST, PASSUP_WORKER } from "./passUp";
+import { isAppRequest, type MockRequests } from "./requests";
 import { answersText, type PassUpKind, type PassUpRequest } from "./wakeText";
 
 export { MOCK_ATTACHMENT };
@@ -126,6 +127,8 @@ export interface ThreadWorld {
    * sets the status under it; statusOf and reasonOf read that one.
    */
   passUp(id: string, question: string | null): void;
+  /** The queue of what threads asked the app to do (mock/requests.ts): thread.respond answers its requests. */
+  readonly requests: Pick<MockRequests, "shownOn" | "answer">;
   setModel(id: string, model: string): void;
   setPermission(id: string, permission: string): void;
   setEffort(id: string, effort: string, pending: boolean): void;
@@ -947,6 +950,29 @@ export class MockThreadLogs {
     this.showPassUps(lead);
   }
 
+  /**
+   * A request of the app's own on thread `id` (mock/requests.ts; appask.go writeAppAsk): its
+   * permission item and its pending entry. It blocks no turn.
+   */
+  addAppAsk(id: string, value: Extract<ItemInit["payload"], { case: "permission" }>["value"], pending: { requestId: string; toolName: string; summary: string; fromThreadId?: string }): void {
+    const it = this.append(id, this.item(id, { case: "permission", value }));
+    this.setPending(id, [...this.log(id).pending, { ...pending, question: false, itemId: it.id ?? "" }]);
+  }
+
+  /** closeAppItems (appask.go): request `requestId`'s item on thread `id` changes with `change`, and leaves pending; undefined when it has none. */
+  closeAppAsk(id: string, requestId: string, change: (v: Extract<ItemInit["payload"], { case: "permission" }>["value"]) => Extract<ItemInit["payload"], { case: "permission" }>["value"]): ItemInit | undefined {
+    if (!this.logs.has(id)) return undefined;
+    const l = this.log(id);
+    const it = l.items.find((x) => x.payload?.case === "permission" && x.payload.value.requestId === requestId);
+    let out: ItemInit | undefined;
+    if (it?.payload?.case === "permission" && it.payload.value.state === ThreadRequestState.PENDING) {
+      out = { ...it, updatedAt: timestampFromDate(new Date()), payload: { case: "permission", value: change(it.payload.value) } } as ItemInit;
+      this.update(id, out);
+    }
+    if (l.pending.some((x) => x.requestId === requestId)) this.setPending(id, l.pending.filter((x) => x.requestId !== requestId));
+    return out;
+  }
+
   /** passUpOverlayLocked (passup.go): the lead shows its oldest open passed-up request, or its own status once none is open. */
   private showPassUps(lead: string): void {
     const p = this.log(lead).pending.find((x) => x.fromThreadId);
@@ -1338,6 +1364,14 @@ export class MockThreadLogs {
     if (requestId === "") throw new CommandError("invalid", "invalid argument: a request id is required");
     this.world.worktreeOf(id);
     const l = this.log(id);
+    if (isAppRequest(requestId)) {
+      // answerAppAsk: the app's own, answered on the thread that asked or the one that shows it.
+      if (!this.world.requests.shownOn(id, requestId)) throw this.notPending("notfound", id, requestId, "");
+      this.world.requests.answer(requestId, { allow: decision !== "deny", inThread: decision === "allow-session", message });
+      const it = l.items.find((x) => x.payload?.case === "permission" && x.payload.value.requestId === requestId);
+      if (!it) throw new CommandError("notfound", `thread not found: request ${requestId} has no item`);
+      return it;
+    }
     const p = l.pending.find((x) => x.requestId === requestId);
     if (!p?.fromThreadId) {
       if (!this.world.isConnected(id) && !this.world.isStarting(id)) throw this.notPending("unavailable", id, requestId, ": Claude is not running");

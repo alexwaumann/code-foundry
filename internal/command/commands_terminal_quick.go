@@ -38,6 +38,13 @@ func openTerminalTab(ctx context.Context, store layoutstore.Store, uctx Context,
 	return fmt.Sprintf("; tab %s in pane %s", c.Result.Tab, c.Result.Pane), nil
 }
 
+// OpenThreadTerminal gives terminal id a tab beside thread, without taking the user there: a
+// command that the thread asked for and they allowed. It appears once the thread is on screen.
+func OpenThreadTerminal(ctx context.Context, store layoutstore.Store, thread, id string) error {
+	_, err := openTerminalTab(ctx, store, Context{ActiveThreadID: thread, CallerThreadID: thread}.ByAgent(thread), thread, id, "", false)
+	return err
+}
+
 // QuickResult is terminal.quick's JSON.
 type QuickResult struct {
 	// Revision is the layout commit's (the window waits for it before it moves the keyboard).

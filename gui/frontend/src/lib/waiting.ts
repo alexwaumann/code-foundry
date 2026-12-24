@@ -17,12 +17,14 @@ interface ThreadsData {
 
 /**
  * What the daemon says the thread waits on, from its reason "waiting on " + the non-zero
- * parts joined by " and ", in this order: "N child thread(s)", "N thread(s)" (threads it
- * did not create: one it asked something), "N subagent(s)", "N shell(s)" ("waiting on 2
- * child threads and 1 subagent"). "waiting" alone (a queued wake) and any other reason
+ * parts joined by " and ", in this order: "the user" (a worker whose request to the user its
+ * lead shows), "N child thread(s)", "N thread(s)" (threads it did not create: one it asked
+ * something), "N subagent(s)", "N shell(s)" (with the commands the user allowed it) ("waiting
+ * on 2 child threads and 1 subagent"). "waiting" alone (a queued wake) and any other reason
  * read all zero; an unknown part is skipped.
  */
 export interface WaitingParts {
+  user: boolean;
   children: number;
   threads: number;
   subagents: number;
@@ -33,9 +35,13 @@ const PART = /^(\d+) (child threads?|threads?|subagents?|shells?)$/;
 
 /** The reason's parts (WaitingParts); all zero for "waiting" alone or any other reason. */
 export function waitingParts(reason: string): WaitingParts {
-  const out: WaitingParts = { children: 0, threads: 0, subagents: 0, shells: 0 };
+  const out: WaitingParts = { user: false, children: 0, threads: 0, subagents: 0, shells: 0 };
   if (!reason.startsWith("waiting on ")) return out;
   for (const part of reason.slice("waiting on ".length).split(" and ")) {
+    if (part.trim() === "the user") {
+      out.user = true;
+      continue;
+    }
     const m = PART.exec(part.trim());
     if (!m) continue;
     const n = Number.parseInt(m[1] ?? "", 10);
@@ -57,12 +63,18 @@ export function waitingCount(s: Pick<ThreadView, "status" | "statusReason">): nu
 
 const count = (n: number, one: string, many: string) => `${String(n)} ${n === 1 ? one : many}`;
 
+/** Whether the thread waits on the user: a request of its own to them, which a thread above it shows. */
+export function waitsOnUser(s: Pick<ThreadView, "status" | "statusReason">): boolean {
+  return isWaiting(s) && waitingParts(s.statusReason).user;
+}
+
 /**
  * The tooltip's sentence: "Waiting on 2 child threads and 1 subagent", "Waiting on 1
- * shell"; "Waiting on a wake" when no part is set (the bare "waiting").
+ * shell", "Waiting on you"; "Waiting on a wake" when no part is set (the bare "waiting").
  */
 export function waitingText(p: WaitingParts): string {
   const parts = [
+    p.user ? "you" : "",
     p.children > 0 ? count(p.children, "child thread", "child threads") : "",
     p.threads > 0 ? count(p.threads, "thread", "threads") : "",
     p.subagents > 0 ? count(p.subagents, "subagent", "subagents") : "",

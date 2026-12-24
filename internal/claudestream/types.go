@@ -26,6 +26,7 @@
 package claudestream
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 )
@@ -161,7 +162,16 @@ type Init struct {
 	Capabilities      []string `json:"capabilities"`
 	// McpServers are the MCP servers with their status at the turn's start (mcp.go).
 	McpServers []McpServerInit `json:"mcp_servers"`
+	// SandboxEnabled is whether Claude's Bash runs in its sandbox, from every settings file
+	// that Claude read, the managed ones too (tested on 2.1.354). It is not documented, so it
+	// is kept as it came: a change of its type must not cost the rest of the message.
+	SandboxEnabled json.RawMessage `json:"sandbox_enabled,omitempty"`
 }
+
+// Sandboxed reports whether the turn's Claude is sandboxed. Only a plain false says no: a
+// field that is missing, or that says something else after an update of Claude Code, counts as
+// sandboxed, so that such an update can only make Code Foundry ask the user more.
+func (i *Init) Sandboxed() bool { return string(bytes.TrimSpace(i.SandboxEnabled)) != "false" }
 
 // Status is system/status: status "requesting", "compacting" or null; a mode change
 // carries permissionMode; the end of a compaction carries compact_result.

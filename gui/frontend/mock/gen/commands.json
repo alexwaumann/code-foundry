@@ -86,6 +86,11 @@
           "type": "ARG_TYPE_PATH",
           "description": "Where the CLI runs: without a thread, worktree or --project, its project is used (CLI default: the working directory)",
           "defaultToCwd": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ]
     },
@@ -151,6 +156,11 @@
           "type": "ARG_TYPE_PATH",
           "description": "Where the CLI runs: without a thread, worktree or --project, its project is used (CLI default: the working directory)",
           "defaultToCwd": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "noPalette": true
@@ -4939,6 +4949,59 @@
       "noPalette": true
     },
     {
+      "name": "request.answer",
+      "title": "Answer Request",
+      "description": "Answer what a thread asked for: allow it once, allow the same thing for the rest of the thread, or deny it. Only for the app or a CLI outside a thread.",
+      "category": "Request",
+      "args": [
+        {
+          "name": "id",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Request id (rq-...) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "decision",
+          "type": "ARG_TYPE_ENUM",
+          "required": true,
+          "description": "allow (once), allow-in-thread (the same thing, until the thread is archived) or deny",
+          "enumValues": [
+            "allow",
+            "allow-in-thread",
+            "deny"
+          ],
+          "positional": true
+        },
+        {
+          "name": "message",
+          "type": "ARG_TYPE_STRING",
+          "description": "With deny: what the thread is told (@<path>: read from that file, -: stdin)",
+          "fileOrStdin": true
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "request.list",
+      "title": "List Requests",
+      "description": "List what threads asked the app to do and the user has to allow first: what waits for their answer, and what they allowed that is being done. A thread needs no poll of it: it is woken with the result.",
+      "category": "Request",
+      "args": [
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only what this thread asked for (or a unique suffix of 4+ characters)",
+          "id": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
       "name": "search.agent",
       "title": "Agent Search",
       "description": "Ask a question about your earlier threads in your own words: a hidden run on the utility model searches them and reports the messages that answer it, each verified by a quote, with a short answer. Runs up to 2 minutes; `search promote` continues it as a thread.",
@@ -5994,6 +6057,11 @@
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
           "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "keybindings": [
@@ -6021,6 +6089,11 @@
           "type": "ARG_TYPE_STRING",
           "description": "Open the terminal's tab in this pane (the pane's + menu) instead of placing it (or a unique suffix of 4+ characters)",
           "id": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ]
     },
@@ -6101,6 +6174,11 @@
           "name": "command",
           "type": "ARG_TYPE_STRING",
           "description": "The command line to run instead of the last command (a restored terminal's, which its new shell never ran)"
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ]
     },

@@ -40,6 +40,7 @@ func (m *Manager) StopWaiting(ctx context.Context, id string) (StopWaitingResult
 			ErrFailedPrecondition, id, t.ResidentName)
 	}
 	out := StopWaitingResult{Removed: m.subs.dropWakes(id)}
+	m.forgetAppRuns(id)
 	m.rewait(id)
 	m.log.Info("stopped waiting", "thread", id, "subscriptions", len(out.Removed), "shells", len(t.BackgroundShells))
 	var errs []error

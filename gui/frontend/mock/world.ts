@@ -6,6 +6,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
+import { MockRequests } from "./requests";
 import { operationResult } from "./pageResources";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
@@ -381,7 +382,8 @@ const KIND_ACTION = "action";
 const KIND_SETUP = "setup";
 
 /** termlabel.IsPanel: a shell, an action run or a skill's setup (the terminals tabs show; what close and thread removal take). */
-const isPanel = (labels: Record<string, string>) => labels[LABEL_KIND] === KIND_SHELL || labels[LABEL_KIND] === KIND_ACTION || labels[LABEL_KIND] === KIND_SETUP;
+const KIND_COMMAND = "command";
+const isPanel = (labels: Record<string, string>) => labels[LABEL_KIND] === KIND_SHELL || labels[LABEL_KIND] === KIND_ACTION || labels[LABEL_KIND] === KIND_SETUP || labels[LABEL_KIND] === KIND_COMMAND;
 
 /** termsave.Shell: what a shell leaves for its fresh one after a restart. */
 interface SavedShell {
@@ -944,6 +946,8 @@ export class World {
   readonly logs: MockThreadLogs = new MockThreadLogs(
     {
       worktreeOf: (id) => this.thread(id).worktreePath,
+      // Late: the queue is made after the logs.
+      requests: { shownOn: (thread, id) => this.requests.shownOn(thread, id), answer: (id, d) => this.requests.answer(id, d) },
       modelOf: (id) => this.thread(id).model,
       isConnected: (id) => this.thread(id).state === ThreadState.CONNECTED,
       heldBySetup: (id, m) => this.heldBySetup(id, m),
@@ -966,19 +970,7 @@ export class World {
         this.publishThread(s);
       },
       passUp: (id, question) => {
-        const s = this.thread(id);
-        const pu = this.passUpOverlay.get(id);
-        if (question === null) {
-          if (!pu) return;
-          this.passUpOverlay.delete(id);
-          s.busyUnderPassUp = false;
-          this.setStatus(s, pu.raw.status, pu.raw.reason);
-        } else {
-          const next = { question, raw: pu?.raw ?? { status: s.status, reason: s.statusReason } };
-          this.passUpOverlay.set(id, next);
-          this.showPassUp(s, next);
-        }
-        this.publishThread(s);
+        this.overlay(id, question);
       },
       setModel: (id, model) => {
         const s = this.thread(id);
@@ -1177,6 +1169,8 @@ export class World {
   private workerCard: { state: WorkerCardState; step: number } = { state: "live", step: 0 };
   /** The backdrops folder (mock/backdrops.ts); imports select through settings. */
   readonly backdrops = new MockBackdrops(this.settings);
+  /** What threads asked the app to do and the user has to allow first (mock/requests.ts). */
+  readonly requests: MockRequests = new MockRequests(this);
   /** Actions and their runs (mock/actions.ts); terminal runs are kind=action terminals here. */
   readonly actions = new MockActions({
     printed: () => { this.textChanged(); },
@@ -1569,6 +1563,7 @@ export class World {
     this.plugins.reset();
     this.skills.reset();
     this.memory.reset();
+    this.requests.reset();
     this.notifications.reset();
     this.themes.reset();
     this.layout.reset();
@@ -4028,6 +4023,32 @@ export class World {
   }
 
   /** Sets status and reason, stamping statusChangedAt when either changes (Thread.setStatus). */
+  /** A command's question for a page's call (asks.go pageQuestion), sealed as Invoke seals its own. */
+  confirmNeeded(name: string, title: string, message: string, label: string, bind: Record<string, string>): ConfirmNeeded {
+    return sealQuestion(new ConfirmNeeded(name, title, message, label, {}, "", bind), declaredCommand(name));
+  }
+
+  /**
+   * What thread `id` shows over its own status (internal/store/thread/waiting.go shownLocked): a
+   * worker's question or prompt passed up to it, or a request of the app's that stands on it
+   * ("permission: Run …"); null for none. setStatus then sets the status under it.
+   */
+  overlay(id: string, question: string | null): void {
+    const s = this.thread(id);
+    const pu = this.passUpOverlay.get(id);
+    if (question === null) {
+      if (!pu) return;
+      this.passUpOverlay.delete(id);
+      s.busyUnderPassUp = false;
+      this.setStatus(s, pu.raw.status, pu.raw.reason);
+    } else {
+      const next = { question, raw: pu?.raw ?? { status: s.status, reason: s.statusReason } };
+      this.passUpOverlay.set(id, next);
+      this.showPassUp(s, next);
+    }
+    this.publishThread(s);
+  }
+
   setStatus(s: MockThread, status: ThreadStatus, reason: string = defaultReason(status)): void {
     s.busyTool = busyToolFor(status, reason, s.runningTool ?? s.busyTool);
     if (s.status === status && s.statusReason === reason) return;
@@ -4385,6 +4406,7 @@ export class World {
 
   /** Removes one thread: closes Claude, removes its shells, stops its background runs, forgets it. */
   removeOne(s: MockThread): void {
+    this.requests.dropThread(s.id); // before its shells go (appask.go)
     if (s.state !== ThreadState.DISCONNECTED) {
       // Closed first, as an archive closes it: watchers see the cut turn before the thread goes.
       this.logs.closeCut(s.id);
@@ -4477,6 +4499,8 @@ export class World {
     queueMicrotask(() => {
       this.logs.putAwayPassUps(s.id);
     });
+    // dropAppAsks: what it asked the user is withdrawn, before its shells go.
+    this.requests.dropThread(s.id);
     this.publishThread(s);
     this.cleanLeftCheckouts(s);
   }
@@ -5150,6 +5174,8 @@ export class World {
     this.publishTerm(t);
     // An action run's terminal: its run finishes with this code (the terminal stays, EXITED).
     this.actions.terminalExited(id, code);
+    // A command that the user allowed a thread: the thread is told how it ended.
+    this.requests.terminalExited(id, code);
     // A skill's setup script: exit 0 is setup done (the daemon's skill_setup_exits.go).
     if (t.labels[LABEL_KIND] === KIND_SETUP) this.skills.setupExited(t.labels.skill ?? "", code);
     // Like the daemon's shell reaper: a shell terminal.new started is removed once it exits.
@@ -6572,6 +6598,11 @@ export class World {
     const confirmed = answer !== false;
     const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, answer, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
     const values = args.values;
+    // Registry.ask: a sandboxed thread's call that gets past its sandbox waits for the user's yes.
+    if (entry.asks) {
+      const asked = this.requests.gate(name, entry.asks, call, values);
+      if (asked) return Promise.resolve(asked);
+    }
     const computed = new Set<string>(decl?.computed ?? []);
     // ConfirmError.Title is the command's own Title, not its DynamicTitle.
     const title = titleFor(daemonCommand(name)?.title ?? cmd.title, cmd.rows, args.given, values);

@@ -18,6 +18,7 @@ import (
 // unwatchForArchive marks thread id archiving for by (markArchivingLocked; "" for the
 // user) and unwatches it (unwatchForArchiveLocked), taking m.mu.
 func (m *Manager) unwatchForArchive(id, by string) {
+	m.dropAppAsks(id) // what it asked the user for goes too (appask.go)
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.markArchivingLocked(id, by)

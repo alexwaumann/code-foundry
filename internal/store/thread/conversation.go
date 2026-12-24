@@ -255,6 +255,9 @@ func (m *Manager) Respond(ctx context.Context, id, requestID string, d Decision)
 	if requestID == "" {
 		return Item{}, fmt.Errorf("%w: a request id is required", ErrInvalidArgument)
 	}
+	if IsAppRequest(requestID) {
+		return m.answerAppAsk(ctx, id, requestID, d) // the app's own (appask.go)
+	}
 	if p := m.passUpOf(id, requestID); p != nil {
 		return m.answerPassUp(ctx, p, d) // a worker's question passed up to the user (passup.go)
 	}

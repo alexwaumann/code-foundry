@@ -397,6 +397,7 @@ var idNames = map[command.IDKind]string{
 	command.TerminalID: "terminal", command.EmberTaskID: "emberTask", command.ProjectID: "project",
 	command.TabID: "tab", command.PaneID: "pane", command.PaneOrSplitID: "paneOrSplit", command.TabOrPaneID: "tabOrPane", command.SpaceID: "space",
 	command.DraftID: "draft", command.NotificationID: "notification", command.ArtifactID: "artifact",
+	command.RequestID: "request",
 }
 
 func declared(reg *command.Registry, listed []command.Listed) (Declared, error) {
