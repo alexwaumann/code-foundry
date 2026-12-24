@@ -129,6 +129,79 @@ func TestFloorInConfigHome(t *testing.T) {
 	}
 }
 
+// TestFloorKeptFromThreads covers where the daemon writes nothing at a path that a thread
+// chose: its config home but the checkouts and pages, however the path is spelled. A link, a
+// folded case or a home found by its token are the same home; a ".." is resolved before
+// the write, as the callers clean every path.
+func TestFloorKeptFromThreads(t *testing.T) {
+	home, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := func(rel string) string { return filepath.Join(home, rel) }
+	for _, rel := range []string{
+		".code-foundry/daemon.token", ".code-foundry/db.sqlite", ".code-foundry/db.sqlite-wal", ".code-foundry/settings.toml",
+		".code-foundry/plugins/notes/plugin.json", ".code-foundry/pages/s-1/form.html", ".code-foundry/worktrees/app/wt/main.go",
+		".code-foundry/tmp/s-1/x", "cf-1/daemon.token", "src/app/main.go",
+	} {
+		write(t, h(rel), "x")
+	}
+	for link, target := range map[string]string{
+		"src/app/cf":                   ".code-foundry",
+		"src/app/plugins":              ".code-foundry/plugins",
+		"src/app/pages":                ".code-foundry/pages/s-1",
+		".code-foundry/pages/s-1/home": ".code-foundry",
+	} {
+		if err := os.Symlink(h(target), h(link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := NewFloor(home, paths.New(h(".code-foundry")))
+	upper := ".CODE-FOUNDRY/DB.SQLITE-WAL"
+	if _, err := os.Stat(h(upper)); err != nil {
+		upper = "" // a file system that tells the cases apart has no such name
+	}
+	tests := []struct {
+		name string
+		p    string
+		want bool
+	}{
+		{"the home", h(".code-foundry"), true},
+		{"a new folder in it", h(".code-foundry/code-foundry-plugin-x"), true},
+		{"token", h(".code-foundry/daemon.token"), true},
+		{"database", h(".code-foundry/db.sqlite"), true},
+		{"its log beside it", h(".code-foundry/db.sqlite-wal"), true},
+		{"a neighbour not there yet", h(".code-foundry/db.sqlite-shm"), true},
+		{"settings", h(".code-foundry/settings.toml"), true},
+		{"plugins", h(".code-foundry/plugins/code-foundry-plugin-x"), true},
+		{"a thread's temp folder", h(".code-foundry/tmp/s-1/code-foundry-plugin-x"), true},
+		{"pages, the name itself", h(".code-foundry/pages"), true},
+		{"a thread's pages", h(".code-foundry/pages/s-1/code-foundry-plugin-x"), false},
+		{"a worktree", h(".code-foundry/worktrees/app/wt/code-foundry-plugin-x"), false},
+		{"another home, found by its token", h("cf-1/code-foundry-plugin-x"), true},
+		{"through a link to the home", h("src/app/cf/code-foundry-plugin-x"), true},
+		{"through a link to its plugins", h("src/app/plugins/code-foundry-plugin-x"), true},
+		{"through a link to a thread's pages", h("src/app/pages/code-foundry-plugin-x"), false},
+		{"out of pages by a link", h(".code-foundry/pages/s-1/home/code-foundry-plugin-x"), true},
+		{"a project elsewhere", h("src/app/code-foundry-plugin-x"), false},
+		{"a sibling with the same prefix", h(".code-foundry-notes/code-foundry-plugin-x"), false},
+	}
+	if upper != "" {
+		tests = append(tests, struct {
+			name string
+			p    string
+			want bool
+		}{"another case", h(upper), true})
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := f.KeptFromThreads(tc.p); got != tc.want {
+				t.Errorf("KeptFromThreads(%s) = %v, want %v", tc.p, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestFloorInConfigHomeOpenRoots covers the folders checkouts go in, which do not exist
 // until first use: a write may reach below them but never take their names, while a grant
 // may still name them.

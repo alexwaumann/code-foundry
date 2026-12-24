@@ -182,13 +182,21 @@ func (f Floor) Guarded(p string) bool {
 // clones that later want that folder there. A name in a config home's own directory is
 // always the config home's.
 func (f Floor) InConfigHome(p string) bool {
-	return f.inHomeOutsideCheckouts(p) || f.inHomeOutsideCheckouts(filepath.Dir(p))
+	return f.inHomeOutside(p, checkouts) || f.inHomeOutside(filepath.Dir(p), checkouts)
 }
 
-// inHomeOutsideCheckouts reports whether p lies in a config home outside the trees of
-// checkouts.
-func (f Floor) inHomeOutsideCheckouts(p string) bool {
-	return f.inHomeByName(p, checkouts) || below(f.homeGuards(checkouts), realPath(p))
+// KeptFromThreads reports whether p (absolute, cleaned) lies in a config home outside its
+// checkouts and pages: what the daemon writes at a path that a thread chose may not reach
+// it (plugin new, plugin copy). A sandboxed thread writes in pages itself, so they stay open
+// to it; the token, the database and its neighbours, the settings, the plugins and the folders
+// of other threads do not. It decides as InConfigHome does, by file identity too.
+func (f Floor) KeptFromThreads(p string) bool {
+	return f.inHomeOutside(p, readable) || f.inHomeOutside(filepath.Dir(p), readable)
+}
+
+// inHomeOutside reports whether p lies in a config home outside the trees of open.
+func (f Floor) inHomeOutside(p string, open func(paths.Paths) []string) bool {
+	return f.inHomeByName(p, open) || below(f.homeGuards(open), realPath(p))
 }
 
 // guardedByName is Guarded on the spelling of p.

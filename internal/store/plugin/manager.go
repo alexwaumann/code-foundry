@@ -117,6 +117,9 @@ type Options struct {
 	// FileRefused reports whether pages may not read the file at path, following symlinks.
 	// No file surface opens for one, so the app shows it with its own view. Nil refuses none.
 	FileRefused func(path string) bool
+	// WriteRefused reports a folder that plugin copy writes nothing in, however it is
+	// spelled: Code Foundry's own (preview.Floor.KeptFromThreads). Nil refuses none.
+	WriteRefused func(dir string) bool
 	// Tabs opens a surface for a thread as a tab of the window shell's layout (the show
 	// commands of thread and pull request surfaces); nil sends their show intent instead.
 	Tabs TabOpener

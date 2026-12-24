@@ -13,7 +13,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/pluginscaffold"
+	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/plugins"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
@@ -315,5 +317,65 @@ func TestStandaloneStarter(t *testing.T) {
 	readme, err := os.ReadFile(filepath.Join(res.Dir, "README.md"))
 	if err != nil || !strings.Contains(string(readme), "plugin surface release-review review --design") {
 		t.Fatalf("review instructions: %s %v", readme, err)
+	}
+}
+
+// A thread chooses the folder, and the daemon writes there outside its sandbox: never in
+// Code Foundry's own folder, however the path is spelled, but in its checkouts and pages.
+func TestCodeFoundryFolderRefused(t *testing.T) {
+	home := tempHome(t)
+	cf := filepath.Join(home, ".code-foundry")
+	for _, d := range []string{"plugins/empty", "pages/s-1", "worktrees/app/wt", "src"} {
+		if err := os.MkdirAll(filepath.Join(cf, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(cf, "daemon.token"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "src"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		"src/cf":                                 cf,
+		"src/" + pluginscaffold.DirPrefix + "in": filepath.Join(cf, "plugins", "empty"),
+	} {
+		if err := os.Symlink(target, filepath.Join(home, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	floor := preview.NewFloor(home, paths.New(cf))
+	tests := []struct {
+		name, plugin, parent string
+		refused              bool
+	}{
+		{"its own folder", "a", cf, true},
+		{"its plugins", "b", filepath.Join(cf, "plugins"), true},
+		{"a folder below it", "c", filepath.Join(cf, "src"), true},
+		{"by a link", "d", filepath.Join(home, "src", "cf"), true},
+		{"by ..", "e", filepath.Join(home, "src", "..", ".code-foundry"), true},
+		{"in another case", "f", filepath.Join(home, ".Code-Foundry"), true},
+		{"an empty folder there, by a link", "in", filepath.Join(home, "src"), true},
+		{"a thread's pages", "g", filepath.Join(cf, "pages", "s-1"), false},
+		{"a worktree", "h", filepath.Join(cf, "worktrees", "app", "wt"), false},
+		{"a folder of the user's", "i", filepath.Join(home, "src"), false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := pluginscaffold.Scaffold(context.Background(), pluginscaffold.Request{
+				Template: template(t), Name: tt.plugin, Parent: tt.parent, Home: home, Refused: floor.KeptFromThreads,
+			})
+			if got := err != nil && strings.Contains(err.Error(), "Code Foundry's own folder"); got != tt.refused {
+				t.Fatalf("err = %v, refused %v", err, tt.refused)
+			}
+			if tt.refused {
+				if entries, _ := os.ReadDir(filepath.Join(cf, "plugins", "empty")); len(entries) > 0 {
+					t.Error("it wrote in Code Foundry's folder")
+				}
+				if _, err := os.Lstat(filepath.Join(cf, pluginscaffold.DirPrefix+tt.plugin)); !errors.Is(err, fs.ErrNotExist) {
+					t.Errorf("it made %s: %v", pluginscaffold.DirPrefix+tt.plugin, err)
+				}
+			}
+		})
 	}
 }

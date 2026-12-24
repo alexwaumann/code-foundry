@@ -314,7 +314,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(), Children: children,
 		DB: st.db, Commands: settingsCommandHost{Registry: commands, settings: st.settings}, Bus: events, Log: log.With("component", "plugins"),
 		Home: st.home, HostVersion: opts.Version.Version,
-		Providers: pageReads, FileRefused: pageFiles.Refused, Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout, opened: openedByUser},
+		Providers: pageReads, FileRefused: pageFiles.Refused, WriteRefused: grants.KeptFromThreads,
+		Facts: facts, Emitter: pluginEmitter, Tabs: pluginTabs{layout: st.layout, opened: openedByUser},
 		Companions: &pluginCompanions{emitter: pluginEmitter, layout: st.layout, terminals: st.terminal, threads: st.thread.Snapshot},
 		// Wake sources: the thread store keeps the subscriptions (plugin_wakes.go).
 		Wakes: pluginWakeSink{threads: st.thread},
@@ -443,9 +444,10 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 				log.Debug("a page's owner not recorded", "thread", id, "path", path, "err", err)
 			}
 		},
-		// plugin new pins the SDK as the plugin skill does (skills.go).
+		// plugin new pins the SDK as the plugin skill does (skills.go), and writes nothing in the
+		// config home but its checkouts and pages: a thread may have chosen the folder.
 		PluginScaffolder: pluginscaffold.Scaffolder{
-			Home: st.home, Pin: skills.SDKPin(opts.Version.Commit, opts.Version.PluginSDKTag), Go: pluginscaffold.ShellGo,
+			Home: st.home, Refused: grants.KeptFromThreads, Pin: skills.SDKPin(opts.Version.Commit, opts.Version.PluginSDKTag), Go: pluginscaffold.ShellGo,
 		},
 		Restart: func() {
 			// Let the command's response reach the caller first.
