@@ -43,6 +43,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/internal/termsave"
+	"github.com/alexwaumann/code-foundry/internal/upgrade"
 	"github.com/alexwaumann/code-foundry/internal/version"
 	"github.com/alexwaumann/code-foundry/internal/workflow/pr"
 )
@@ -52,7 +53,7 @@ import (
 // resources.
 type stores struct {
 	bus *bus.Bus
-	// settings is opened first: the other stores take start-time options from it.
+	// settings is the first store to open: the other stores take start-time options from it.
 	settings *settings.Store
 	// backdrops keeps the user's backdrop images and selects them through settings; it
 	// holds no resources.
@@ -195,6 +196,14 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 			s.close()
 		}
 	}()
+	// What this version does once to a home from an older one, before any store reads it.
+	newHome := upgrade.IsNew(p)
+	if s.db, err = db.Open(ctx, p.DB()); err != nil {
+		return nil, err
+	}
+	if err = upgrade.Run(ctx, upgrade.Home{Paths: p, DB: s.db, Log: log.With("component", "upgrade")}, newHome); err != nil {
+		return nil, err
+	}
 	// The user's themes are read before the settings, so a theme slot naming one of them
 	// is valid from the first snapshot (and Open logs no false "value ignored").
 	// Past the file cap the themes the slots name are read first, from settings.toml as
@@ -214,9 +223,6 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	s.backdrops = backdrop.New(backdrop.Options{Dir: p.Backdrops(), Settings: s.settings, Bus: s.bus, Log: log.With("store", "backdrop")})
 	// Start-time settings (see internal/daemon/settings.go for the live ones).
 	cfg := s.settings.Settings()
-	if s.db, err = db.Open(ctx, p.DB()); err != nil {
-		return nil, err
-	}
 	if s.home, err = fsx.HomeRoot(); err != nil {
 		return nil, err
 	}
