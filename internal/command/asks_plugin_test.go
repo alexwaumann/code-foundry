@@ -188,7 +188,7 @@ func TestPluginsAsk(t *testing.T) {
 				t.Error(diff)
 			}
 			// A yes makes the call as it was shown, and it goes through.
-			if _, err := f.reg.Invoke(t.Context(), byThread("s-1"), got.Call.Command, got.Call.Args, command.Allowed()); err != nil {
+			if _, err := f.reg.CarryOut(t.Context(), "s-1", *got.Call); err != nil {
 				t.Fatalf("the yes: %v", err)
 			}
 			if f.changed() == 0 {
@@ -208,6 +208,27 @@ func TestPluginsAskOnlyInASandbox(t *testing.T) {
 		if a := f.queue.take(); a != nil || f.changed() != 1 {
 			t.Errorf("%+v: asked %+v, %d changes", ctx, a, f.changed())
 		}
+	}
+}
+
+// A request holds what its question bound as it was, sealed only when the yes carries it out:
+// a daemon that restarted in between, with a seal of its own, carries it out still, and the
+// thread that reads the request cannot hand the values on as its own.
+func TestPluginsAskKeptOverARestart(t *testing.T) {
+	f := newInstallFixture(t)
+	if _, err := f.reg.Invoke(t.Context(), byThread("s-1"), "plugin.enable", map[string]string{"name": "pulse", "reason": "to try it"}); err != nil {
+		t.Fatal(err)
+	}
+	a := f.queue.take()
+	if a == nil || a.Call == nil || a.Call.Args["consent-digest"] != command.ConfirmDigest(pulseConsent) {
+		t.Fatalf("asked %+v", a)
+	}
+	if _, err := f.reg.Invoke(t.Context(), byThread("s-free"), "plugin.enable", a.Call.Args); err == nil || f.changed() != 0 {
+		t.Errorf("a thread handed on the request's values: %v, %d changes", err, f.changed())
+	}
+	next := newInstallFixture(t)
+	if _, err := next.reg.CarryOut(t.Context(), "s-1", *a.Call); err != nil || next.changed() != 1 {
+		t.Errorf("the yes after a restart: %v, %d changes", err, next.changed())
 	}
 }
 
@@ -256,11 +277,7 @@ func askDiff(want, got request.Ask) string {
 		out = append(out, "call: got "+callString(got.Call)+"\n  want "+callString(want.Call))
 	} else {
 		for k, v := range want.Call.Args {
-			g := got.Call.Args[k]
-			if k == "consent-digest" {
-				g, _, _ = strings.Cut(g, ".") // sealed for the call that carries it out
-			}
-			if g != v {
+			if got.Call.Args[k] != v {
 				out = append(out, "call: got "+callString(got.Call)+"\n  want "+callString(want.Call))
 				break
 			}

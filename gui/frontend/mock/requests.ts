@@ -198,7 +198,7 @@ export class MockRequests {
     if (!thread) throw new ConnectError(`${name} needs the user's yes, and only a thread can ask for it`, Code.PermissionDenied);
     const note = a.run ? `${a.note} The thread gets its output when it ends.` : a.note;
     // A read keeps its own action: the same terminal's read is the same request whichever way the thread came to it.
-    const q = this.ask(thread, a.action ?? name, reasonOf(values.reason ?? ""), { ...a, note, ...(a.call && { call: sealCall(name, a.call) }) });
+    const q = this.ask(thread, a.action ?? name, reasonOf(values.reason ?? ""), { ...a, note });
     return askedResult(q);
   }
 
@@ -376,7 +376,7 @@ export class MockRequests {
     void (async () => {
       try {
         const ctx: UiContext = create(UiContextSchema, { activeThreadId: r.thread });
-        const out = await this.world.invoke(c?.command ?? "", ctx, c?.args ?? {}, true);
+        const out = await this.world.invoke(c?.command ?? "", ctx, c ? sealCall(c) : {}, true);
         const msg = (typeof out === "string" ? out : out.message).trim();
         this.end(r, "done", `Done: ${short(r.summary)}`, `The user allowed it (request ${r.id}), and it is done.${msg ? `\n${quoted(msg)}` : ""}`);
       } catch (err) {
@@ -454,11 +454,11 @@ export class MockRequests {
   }
 }
 
-/** sealCall: what a thread's request carries back to the command that asked, sealed as a question's answer is. */
-function sealCall(name: string, call: { command: string; args: Record<string, string> }): { command: string; args: Record<string, string> } {
-  if (call.command !== name) return call;
-  const declared = declaredCommand(name);
-  return { ...call, args: Object.fromEntries(Object.entries(call.args).map(([k, v]) => [k, declared?.args?.[k]?.internal === "question" ? sealed(name, k, v) : v])) };
+/** sealCall: the args of a request's call, with what its question bound sealed as a question's answer is. As the daemon's
+ * CarryOut, it seals when the yes carries the call out, so the request keeps the plain values. */
+function sealCall(call: { command: string; args: Record<string, string> }): Record<string, string> {
+  const declared = declaredCommand(call.command);
+  return Object.fromEntries(Object.entries(call.args).map(([k, v]) => [k, declared?.args?.[k]?.internal === "question" ? sealed(call.command, k, v) : v]));
 }
 
 /** askedResult: the thread learns that its call waits, and what to do meanwhile. */

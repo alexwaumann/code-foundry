@@ -259,7 +259,7 @@ func TestWhatIsAsked(t *testing.T) {
 			}
 			// What a yes carries out is a call that the command takes.
 			if a.Call != nil {
-				if _, err := f.reg.Invoke(t.Context(), byThread("s-1"), a.Call.Command, a.Call.Args, command.Allowed()); err != nil || f.ran() == 0 {
+				if _, err := f.reg.CarryOut(t.Context(), "s-1", *a.Call); err != nil || f.ran() == 0 {
 					t.Errorf("carried out: %v, %d calls", err, f.ran())
 				}
 			}

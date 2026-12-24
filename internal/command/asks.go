@@ -92,7 +92,6 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 	// A read keeps its own action: the same terminal's read is the same request whichever way
 	// the thread came to it.
 	a.Thread, a.Action, a.Reason = uctx.CallerThreadID, cmp.Or(a.Action, c.Name), reasonOf(args)
-	r.sealCall(c, a.Call)
 	if a.Run != nil {
 		a.Note += " The thread gets its output when it ends."
 	}
@@ -101,6 +100,18 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 		return Result{}, true, askError(err)
 	}
 	return askedResult(q), true, nil
+}
+
+// CarryOut is how the queue carries out a call that the user allowed in a thread's request:
+// as that thread, with the user's yes. What the question bound is sealed here, when it runs,
+// and not when it is asked, because the seal is new with each daemon: a request kept over a
+// restart still carries out, "allow in this thread" remembers the same call after one, and the
+// request that the thread reads holds nothing that opens another call.
+func (r *Registry) CarryOut(ctx context.Context, thread string, call request.Call) (Result, error) {
+	if c, ok := r.Get(call.Command); ok {
+		r.sealCall(c, &call)
+	}
+	return r.Invoke(ctx, Context{ActiveThreadID: thread}.ByAgent(thread), call.Command, call.Args, Allowed())
 }
 
 // askedResult tells a thread that q waits, and what to do meanwhile.

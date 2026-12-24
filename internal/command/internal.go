@@ -172,9 +172,8 @@ func (r *Registry) sealQuestion(c Command, ce *ConfirmError) *ConfirmError {
 	return &out
 }
 
-// sealCall seals what a thread's request carries back to c the same way: the queue carries
-// the call out with Bind as the question had it, and the thread that reads the request cannot
-// make one up for another call.
+// sealCall seals what a thread's request carries back to c the same way, as the queue carries
+// it out (CarryOut): only the call that the user allowed opens its values again.
 func (r *Registry) sealCall(c Command, call *request.Call) {
 	if call == nil || call.Command != c.Name {
 		return
