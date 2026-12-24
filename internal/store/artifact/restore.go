@@ -58,6 +58,10 @@ func (s *Store) stop(step string) bool { return s.stopAt != nil && s.stopAt(step
 // tempPrefix starts the name of a file written beside an artifact's file.
 const tempPrefix = ".cf-version-"
 
+// asideSuffix ends the name, after a file's beside it, of what the file held while a volume that
+// cannot swap moves it (swapByRenames).
+const asideSuffix = ".was"
+
 // place is one file of the artifact as Restore changes it.
 type place struct {
 	i    int
@@ -499,10 +503,27 @@ func (s *Store) recoverSwap(ctx context.Context, id string, n int, temps []strin
 	}
 	from := map[int]string{}
 	var there []string
+	type beside struct {
+		i    int
+		path string
+	}
+	var look []beside
 	for i, t := range temps {
 		if t == "" || i >= len(a.Files) || filepath.Dir(t) != filepath.Dir(a.Files[i]) || !hasTempName(t) {
 			continue
 		}
+		look = append(look, beside{i, t})
+		// Moved aside by a swap of renames that a stop cut short: back where it was if nothing
+		// took its place, else kept below like what a swap took out.
+		switch back, err := putBack(t+asideSuffix, a.Files[i]); {
+		case err != nil:
+			return err
+		case !back:
+			look = append(look, beside{i, t + asideSuffix})
+		}
+	}
+	for _, b := range look {
+		i, t := b.i, b.path
 		f, err := openNoLink(t)
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -550,6 +571,27 @@ func (s *Store) recoverSwap(ctx context.Context, id string, n int, temps []strin
 		}
 	}
 	return nil
+}
+
+// putBack renames aside to path if aside is there and nothing is at path. back is false while aside
+// is there.
+func putBack(aside, path string) (back bool, err error) {
+	if _, err := os.Lstat(aside); errors.Is(err, fs.ErrNotExist) {
+		return true, nil
+	}
+	dir, err := openDir(filepath.Dir(path))
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = dir.Close() }()
+	switch err := placeIn(dir, filepath.Base(aside), filepath.Base(path)); {
+	case err == nil:
+		return true, nil
+	case errors.Is(err, fs.ErrExist):
+		return false, nil
+	default:
+		return false, err
+	}
 }
 
 // hasTempName reports whether path is a file that Restore wrote beside another.

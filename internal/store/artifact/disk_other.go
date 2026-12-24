@@ -56,6 +56,8 @@ func lstatIn(dir *os.File, name string) (*unix.Stat_t, error) {
 
 func swapIn(*os.File, string, string) error { return errNoSwap }
 
+var renamesOnly bool
+
 func placeIn(*os.File, string, string) error { return errNoSwap }
 
 func removeIn(dir *os.File, name string) error {

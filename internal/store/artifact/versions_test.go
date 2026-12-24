@@ -378,6 +378,75 @@ func TestRestoreStoppedHalfWay(t *testing.T) {
 }
 
 // What Restore refuses changes nothing: no file, no version, nothing left beside.
+// Going back on a volume that cannot swap two files (HFS+, many network volumes) does all of it
+// with renames.
+func TestRestoreByRenames(t *testing.T) {
+	renamesOnly = true
+	t.Cleanup(func() { renamesOnly = false })
+	for name, test := range map[string]func(*testing.T){
+		"Restore": TestRestore, "KeepsAWriteThatCameBetween": TestRestoreKeepsAWriteThatCameBetween,
+		"StoppedHalfWay": TestRestoreStoppedHalfWay, "Refuses": TestRestoreRefuses,
+		"ImagesWithOneGone": TestImagesWithOneGone, "LargeFile": TestLargeFile, "SavedFileGone": TestSavedFileGone,
+	} {
+		t.Run(name, test)
+	}
+}
+
+// A stop between the renames: what the file held is put back if nothing took its place, else kept.
+func TestStoppedBetweenRenames(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		renames int
+		late    string
+		file    string
+		history string
+	}{
+		{name: "moved aside", renames: 1, file: "two", history: "1:s-lead *2:s-lead"},
+		{name: "in place", renames: 2, file: "one", history: "*1:s-lead 2:s-lead"},
+		{name: "in place, with a write that came", renames: 2, late: "late", file: "one", history: "*1:s-lead 2:s-lead 3:"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			e := setup(t)
+			page := e.file("s-lead/p.html", "one")
+			a := e.attach("s-lead", Attachment{Files: []string{page}})
+			e.save(a.ID)
+			writeFile(t, page, "two")
+			e.save(a.ID)
+			e.Store.stopAt = func(step string) bool { return step == "staged" }
+			if _, err := e.Restore(context.Background(), a.ID, 1); !errors.Is(err, errStopped) {
+				t.Fatal(err)
+			}
+			b := besides(t, filepath.Dir(page))
+			if len(b) != 1 {
+				t.Fatalf("staged %v", b)
+			}
+			staged := filepath.Join(filepath.Dir(page), b[0])
+			// As swapByRenames leaves it after that many renames.
+			if err := os.Rename(page, staged+asideSuffix); err != nil {
+				t.Fatal(err)
+			}
+			if tt.renames == 2 {
+				if err := os.Rename(staged, page); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tt.late != "" {
+				writeFile(t, staged+asideSuffix, tt.late)
+			}
+			e.open(bus.New())
+			if got := e.history(a.ID); read(t, page) != tt.file || got != tt.history {
+				t.Errorf("after the start the file is %q, versions %q", read(t, page), got)
+			}
+			if tt.late != "" && e.kept(a.ID, 3, 0) != tt.late {
+				t.Errorf("version 3 is %q", e.kept(a.ID, 3, 0))
+			}
+			if b := besides(t, filepath.Dir(page)); len(b) != 0 || e.swapRows() != 0 {
+				t.Errorf("the start left %v and %d rows", b, e.swapRows())
+			}
+		})
+	}
+}
+
 func TestRestoreRefuses(t *testing.T) {
 	for _, tt := range []struct {
 		name string

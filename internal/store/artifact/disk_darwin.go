@@ -4,6 +4,7 @@ package artifact
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"syscall"
@@ -78,10 +79,50 @@ func lstatIn(dir *os.File, name string) (*unix.Stat_t, error) {
 	return &st, nil
 }
 
-// swapIn exchanges the files called a and b in dir, at once: nobody sees neither.
+// swapIn exchanges the files called a and b in dir. A volume that can (APFS) does it at once, and
+// nobody sees neither. Others (HFS+, many network volumes) cannot, and get swapByRenames.
 func swapIn(dir *os.File, a, b string) error {
-	if err := unix.RenameatxNp(int(dir.Fd()), a, int(dir.Fd()), b, unix.RENAME_SWAP); err != nil {
-		return &os.PathError{Op: "swap", Path: b, Err: err}
+	var err error = unix.ENOTSUP
+	if !renamesOnly {
+		err = unix.RenameatxNp(int(dir.Fd()), a, int(dir.Fd()), b, unix.RENAME_SWAP)
+	}
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, unix.ENOTSUP), errors.Is(err, unix.EINVAL):
+		return swapByRenames(dir, a, b)
+	}
+	return &os.PathError{Op: "swap", Path: b, Err: err}
+}
+
+// renamesOnly makes swapIn act as on a volume that cannot swap, for the tests: an APFS folder is
+// all they have.
+var renamesOnly bool
+
+// swapByRenames exchanges a and b with three renames, each only where nothing is: b goes aside,
+// a takes its place, and what was at b becomes a. So b is missing for as long, and a writer that
+// has b open writes on into what ends up at a, as with a swap. A file that comes at b meanwhile
+// stays, and so does what b held, beside it: the error says where. A stop half way leaves
+// a+asideSuffix, which the next start puts back, or keeps (recoverSwap).
+func swapByRenames(dir *os.File, a, b string) error {
+	aside := a + asideSuffix
+	if err := placeIn(dir, b, aside); err != nil {
+		if errors.Is(err, unix.ENOTSUP) || errors.Is(err, unix.EINVAL) {
+			return fmt.Errorf("the volume of %s cannot rename a file only where none is, which going back needs: %w", b, err)
+		}
+		return err
+	}
+	if err := placeIn(dir, a, b); err != nil {
+		if errors.Is(err, fs.ErrExist) {
+			return fmt.Errorf("%s was written again while it was being set back, and stays as written; what it held before is in %s beside it: %w", b, aside, err)
+		}
+		if perr := placeIn(dir, aside, b); perr != nil {
+			return fmt.Errorf("%w; what %s held is in %s beside it", err, b, aside)
+		}
+		return err
+	}
+	if err := placeIn(dir, aside, a); err != nil {
+		return fmt.Errorf("the version is in place, and what %s held is in %s beside it: %w", b, aside, err)
 	}
 	return nil
 }

@@ -243,8 +243,8 @@ a tab and a command name. The daemon finds it by its file too, with links resolv
   digest before use, and refused as an artifact's file.
 - **Going back** writes a version over files that a thread may be writing. So what they hold is kept
   as a version first, each file goes in with one swap of names once it is seen to be unchanged
-  since it was read, and a journal in the database finishes or undoes a swap that a stop cut
-  short. A link, a file the user cannot write and a locked file are refused; mode bits stay.
+  since it was read (three renames on a volume that cannot swap, such as HFS+), and a journal in
+  the database finishes or undoes a swap that a stop cut short. A link, a file the user cannot write and a locked file are refused; mode bits stay.
 - **Deleting** asks first, and leaves a file outside the app's folder.
 
 ### Pages
