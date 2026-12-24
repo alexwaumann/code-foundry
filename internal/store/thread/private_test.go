@@ -95,3 +95,32 @@ func TestPrivateSettings(t *testing.T) {
 		t.Errorf("argv %q has no --settings", e2.argvOf())
 	}
 }
+
+// What Claude said of its sandbox is kept for the first spawn after a restart: in its project,
+// and by the last answer in another. A file that cannot be read keeps nothing.
+func TestSandboxSaidIsKept(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "sandbox-said.json")
+	opts := func(o *Options) { o.Private, o.SandboxSaid = []string{"/x/daemon.token"}, file }
+	e := newEnv(t, opts)
+	s := e.stopped("worker")
+	e.m.noteSandbox(s.ID, false)
+	if k := loadSandboxSaid(file, e.m.log); k.Projects[s.ProjectID] || k.Last == nil || *k.Last {
+		t.Fatalf("kept %+v", k)
+	}
+
+	restarted := newEnv(t, opts)
+	if v := restarted.m.privateSettings(Thread{ID: "s-000000000001", ProjectID: s.ProjectID}); v != "" {
+		t.Errorf("in its project after a restart, settings %q", v)
+	}
+	if v := restarted.m.privateSettings(Thread{ID: "s-000000000002", ProjectID: "elsewhere"}); v != "" {
+		t.Errorf("in another project after a restart, settings %q", v)
+	}
+
+	if err := os.WriteFile(file, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if v := newEnv(t, opts).m.privateSettings(Thread{ID: "s-000000000001", ProjectID: s.ProjectID}); v == "" {
+		t.Error("with a file that cannot be read, no settings")
+	}
+}

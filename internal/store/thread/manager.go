@@ -139,6 +139,9 @@ type Options struct {
 	// of every thread's files of output (paths.Output): it reads only its own (private.go).
 	Private []string
 	Output  string
+	// SandboxSaid is the file that keeps what Claude last said of its sandbox across restarts,
+	// for the first spawn after one (private.go). "": not kept.
+	SandboxSaid string
 	// PageStorageRoot holds a directory per thread id with what the thread's pages kept
 	// before v0.26.0 (paths.PageStorage). Removed with the thread; New leaves it alone.
 	PageStorageRoot string
@@ -376,9 +379,10 @@ type Manager struct {
 	cancel context.CancelFunc
 	wg     sync.WaitGroup // runners and naming calls
 
-	// sandboxByProject is what the last Claude in each project said of its sandbox, by project
-	// id ("" for none), for a spawn of a thread whose Claude has not said (private.go). Under mu.
-	sandboxByProject map[string]bool
+	// sandbox is what Claude last said of its sandbox, for a spawn of a thread whose Claude has
+	// not said (private.go). Under mu; sandboxKeep orders its writes to Options.SandboxSaid.
+	sandbox     sandboxSaid
+	sandboxKeep sync.Mutex
 
 	// builtins is Claude Code's own slash commands (builtincommands.go).
 	builtins builtinCatalogue
@@ -542,7 +546,7 @@ func New(ctx context.Context, opts Options) (*Manager, error) {
 	if err != nil {
 		return nil, err
 	}
-	m := &Manager{opts: opts, log: opts.Log, recs: map[string]*record{}, retired: retired, sandboxByProject: map[string]bool{},
+	m := &Manager{opts: opts, log: opts.Log, recs: map[string]*record{}, retired: retired, sandbox: loadSandboxSaid(opts.SandboxSaid, opts.Log),
 		viewers: map[string]int{}, threads: map[string]*threadLog{}, cacheTTL: opts.CacheTTL}
 	m.ctx, m.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	m.servers = newServerWatch(m, opts.ServerProbe)

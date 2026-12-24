@@ -16,19 +16,27 @@ func (m *Manager) Sandboxed(id string) bool {
 }
 
 // noteSandbox records what thread id's Claude said as a turn began, also for its next spawn
-// and the next of its project's (private.go).
+// and the next of its project's, after a restart too (private.go).
 func (m *Manager) noteSandbox(id string, sandboxed bool) {
+	if m.noteSandboxed(id, sandboxed) {
+		m.keepSandboxSaid()
+	}
+}
+
+// noteSandboxed is noteSandbox in memory, and reports whether what is kept changed.
+func (m *Manager) noteSandboxed(id string, sandboxed bool) (changed bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	rec, ok := m.recs[id]
 	if !ok {
-		return
+		return false
 	}
 	rec.sandboxSaid, rec.sandboxedSaid = true, sandboxed
-	m.sandboxByProject[rec.s.ProjectID] = sandboxed
+	changed = m.sandbox.note(rec.s.ProjectID, sandboxed)
 	if rec.unsandboxed == !sandboxed {
-		return
+		return changed
 	}
 	rec.unsandboxed = !sandboxed
 	m.log.Info("claude said whether it is sandboxed", "thread", id, "sandboxed", sandboxed)
+	return changed
 }

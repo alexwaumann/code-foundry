@@ -2,9 +2,13 @@ package thread
 
 import (
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/alexwaumann/code-foundry/internal/pagestorage"
 )
 
 // What a sandboxed thread does not read: the app's own files (Options.Private), other threads'
@@ -18,8 +22,11 @@ import (
 // the harness's to judge.
 //
 // A thread's Claude says whether it is sandboxed once it runs (sandbox.go). A spawn takes what
-// the thread's last Claude said, else what the last one in its project said, else that it is,
-// as Claude takes a missing answer.
+// the thread's last Claude said, else what the last one in its project said, else what the last
+// one anywhere said, else that it is, as Claude takes a missing answer. The answers by project
+// and the last are kept in a file (Options.SandboxSaid), so that a thread that is not sandboxed
+// is not taken for one after a restart; Claude's settings, which decide, are mostly the user's
+// own for every project.
 
 // claudeSettings is Claude's settings for the private paths: its permission rules and its
 // sandbox's filesystem.
@@ -104,8 +111,70 @@ func (m *Manager) spawnsSandboxed(s Thread) bool {
 	if rec, ok := m.recs[s.ID]; ok && rec.sandboxSaid {
 		return rec.sandboxedSaid
 	}
-	if v, ok := m.sandboxByProject[s.ProjectID]; ok {
+	if v, ok := m.sandbox.Projects[s.ProjectID]; ok {
 		return v
 	}
+	if m.sandbox.Last != nil {
+		return *m.sandbox.Last
+	}
 	return true
+}
+
+// sandboxSaid is what Claude last said of its sandbox: by project id ("" for a thread in
+// none), and the last answer anywhere. As kept in Options.SandboxSaid.
+type sandboxSaid struct {
+	Projects map[string]bool `json:"projects"`
+	Last     *bool           `json:"last,omitempty"`
+}
+
+// note records an answer in project, and reports whether that changed what is kept.
+func (k *sandboxSaid) note(project string, sandboxed bool) bool {
+	if v, ok := k.Projects[project]; ok && v == sandboxed && k.Last != nil && *k.Last == sandboxed {
+		return false
+	}
+	if k.Projects == nil {
+		k.Projects = map[string]bool{}
+	}
+	k.Projects[project], k.Last = sandboxed, &sandboxed
+	return true
+}
+
+// loadSandboxSaid reads what was kept in path: none when there is no file or it cannot be read,
+// which costs a thread that is not sandboxed its private paths until its Claude says so.
+func loadSandboxSaid(path string, log *slog.Logger) sandboxSaid {
+	k := sandboxSaid{Projects: map[string]bool{}}
+	if path == "" {
+		return k
+	}
+	b, err := os.ReadFile(path)
+	if err == nil {
+		err = json.Unmarshal(b, &k)
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Warn("what Claude said of its sandbox is not read: a spawn takes it as sandboxed until it says", "file", path, "err", err)
+		return sandboxSaid{Projects: map[string]bool{}}
+	}
+	if k.Projects == nil {
+		k.Projects = map[string]bool{}
+	}
+	return k
+}
+
+// keepSandboxSaid writes what Claude last said to Options.SandboxSaid. A write takes the answers
+// as they are once it is its turn, so the last one written has the last answer.
+func (m *Manager) keepSandboxSaid() {
+	if m.opts.SandboxSaid == "" {
+		return
+	}
+	m.sandboxKeep.Lock()
+	defer m.sandboxKeep.Unlock()
+	m.mu.Lock()
+	b, err := json.Marshal(m.sandbox)
+	m.mu.Unlock()
+	if err == nil {
+		err = pagestorage.WriteAtomic(m.opts.SandboxSaid, b)
+	}
+	if err != nil {
+		m.log.Warn("what Claude said of its sandbox is not kept", "file", m.opts.SandboxSaid, "err", err)
+	}
 }

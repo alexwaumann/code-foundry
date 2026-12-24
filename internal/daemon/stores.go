@@ -381,7 +381,8 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 		// What a sandboxed thread does not read: the window's token, the pages' key, the database
 		// and its log, and other threads' output (internal/store/thread private.go).
 		Private: []string{p.Token(), p.PagesKey(), p.DB() + "*"}, Output: p.Output(),
-		PagesLink: p.PagesLink(),
+		SandboxSaid: p.SandboxSaid(),
+		PagesLink:   p.PagesLink(),
 		// What a thread's pages kept in <home>/page-storage/<thread id> before v0.26.0 goes with it.
 		PageStorageRoot: p.PageStorage(),
 		// Wake subscriptions to action runs read them here (wake.go).

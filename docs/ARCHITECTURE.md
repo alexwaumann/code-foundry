@@ -101,7 +101,8 @@ origin and streams would use them up. The pages listener serves files and no API
   archived.
 - A sandboxed thread's Claude starts with settings that keep from it the window's token, the
   database, other threads' output and a resident's own files (`thread/private.go`): its
-  permission rules reach its file tools, and its sandbox what a command reads.
+  permission rules reach its file tools, and its sandbox what a command reads. Whether it is
+  sandboxed is what Claude said last, kept across restarts, as Claude says it only once it runs.
 - A thread uses loopback because a sandbox can keep it from the socket.
 - A plugin runs as the user once it is on, and so does a watched plugin's build and a Claude Code
   plugin's hooks. So a sandboxed thread's install, enable or link of one asks too, and the yes is
