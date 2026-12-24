@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { create } from "@bufbuild/protobuf";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { HELLO_DEV_PATH } from "./pluginManifests";
@@ -53,6 +54,20 @@ it("asks before a dev plugin's build starts to run outside the sandbox, and not 
   // A thread out of the sandbox is not asked.
   world.requests.setSandboxed("s-4", false);
   expect((await call(world, "s-4", "plugin.dev", { path: HELLO_DEV_PATH, build: "npm run build", watch: "true" })).message).toContain("npm run build");
+});
+
+it("refuses to enable a dev plugin whose build cannot be read, and asks nothing", async () => {
+  const world = new World();
+  await world.invoke("plugin.disable", create(UiContextSchema, { origin: CallOrigin.CLI }), { name: "hello" }, false, true);
+  vi.spyOn(world.plugins, "dev").mockImplementation(() => {
+    throw new ConnectError(`invalid argument: ${HELLO_DEV_PATH}: no plugin.json`, Code.InvalidArgument);
+  });
+  const err = await call(world, "s-3", "plugin.enable", { name: "hello" }).catch((e: unknown) => e);
+  expect(err).toBeInstanceOf(ConnectError);
+  expect((err as ConnectError).code).toBe(Code.InvalidArgument);
+  expect((err as ConnectError).rawMessage).toMatch(/^what enabling the plugin hello would build cannot be read from .*, so nothing was asked: invalid argument: .*no plugin\.json$/);
+  expect(world.requests.list("s-3")).toEqual([]);
+  expect(world.plugins.pluginMsg("hello")?.enabled).toBe(false);
 });
 
 it("asks before a sandboxed thread installs a skill, saying where it comes from", async () => {

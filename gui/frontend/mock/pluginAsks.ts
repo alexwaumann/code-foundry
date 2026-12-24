@@ -5,6 +5,7 @@
  */
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { PluginSchema } from "../src/gen/codefoundry/v1/plugin_pb";
+import { wrapError } from "./errors";
 import { confirmDigest } from "./invoke";
 import { DENY_LABEL, shown, tildePath, type MockAsk } from "./requests";
 import type { World } from "./world";
@@ -85,15 +86,19 @@ export function enablePluginAsk(world: World, a: Record<string, string>): MockAs
   return ask;
 }
 
-/** watchedBuild: the build a dev plugin runs once it is on, as its dry run says it; "" for none. */
+/**
+ * watchedBuild: the build a dev plugin runs once it is on, as its dry run says it; "" for none. A dry run that fails fails
+ * the call, as a card could not say what a yes would run.
+ */
 function watchedBuild(world: World, p: PluginInit): string {
   if (!p.dev || !p.devPath) return "";
+  let dry;
   try {
-    const dry = world.plugins.dev(p.devPath, { consent: false, dryRun: true, force: false }).plugin;
-    return dry.devWatch ? (dry.devBuild?.command ?? "") : "";
-  } catch {
-    return "";
+    dry = world.plugins.dev(p.devPath, { consent: false, dryRun: true, force: false }).plugin;
+  } catch (err) {
+    throw wrapError(`what enabling the plugin ${p.name ?? ""} would build cannot be read from ${tildePath(p.devPath)}, so nothing was asked`, err);
   }
+  return dry.devWatch ? (dry.devBuild?.command ?? "") : "";
 }
 
 /** buildNote: what a card says of a dev plugin's build in dir. */

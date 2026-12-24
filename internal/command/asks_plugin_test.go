@@ -232,6 +232,20 @@ func TestPluginsAskKeptOverARestart(t *testing.T) {
 	}
 }
 
+// A dev plugin whose dry run fails (its folder is gone, or its manifest does not read) may build
+// once it is on, and a card could not say what: the call fails, saying why, and asks nothing.
+func TestPluginsAskWhenTheBuildCannotBeRead(t *testing.T) {
+	f := newInstallFixture(t)
+	f.plug.DevErrs = map[string]error{"/Users/x/tide": errors.New("invalid argument: /Users/x/tide: no plugin.json")}
+	_, err := f.reg.Invoke(t.Context(), byThread("s-1"), "plugin.enable", map[string]string{"name": "tide", "reason": "to try it"})
+	if err == nil || !strings.Contains(err.Error(), "what enabling the plugin tide would build cannot be read from /Users/x/tide, so nothing was asked: invalid argument: /Users/x/tide: no plugin.json") {
+		t.Fatalf("err = %v", err)
+	}
+	if a := f.queue.take(); a != nil || f.changed() != 0 {
+		t.Errorf("asked %+v, %d changes", a, f.changed())
+	}
+}
+
 // changed counts the calls that install, enable or link something.
 func (f installFixture) changed() int {
 	n := f.skills.installs

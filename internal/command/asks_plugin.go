@@ -3,6 +3,7 @@ package command
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -65,7 +66,11 @@ func enablePluginAsk(b PluginBackend) func(context.Context, Context, Args) (*req
 			Call: &request.Call{Command: "plugin.enable", Args: args},
 		}
 		// A dev plugin that is watched builds again once it is on: the card shows the build.
-		if build := watchedBuild(ctx, b, p); build != "" {
+		build, err := watchedBuild(ctx, b, p)
+		if err != nil {
+			return nil, err
+		}
+		if build != "" {
 			if err := shown("build", build); err != nil {
 				return nil, err
 			}
@@ -78,16 +83,20 @@ func enablePluginAsk(b PluginBackend) func(context.Context, Context, Args) (*req
 }
 
 // watchedBuild is the build that dev plugin p runs once it is on, as its dry run says it:
-// "" for a plugin that is no dev plugin or not watched.
-func watchedBuild(ctx context.Context, b PluginBackend, p *v1.Plugin) string {
+// "" for a plugin that is no dev plugin or not watched. A dry run that fails (its folder is gone,
+// or its manifest does not read) fails the call: a card could not say what a yes would run.
+func watchedBuild(ctx context.Context, b PluginBackend, p *v1.Plugin) (string, error) {
 	if !p.GetDev() || p.GetDevPath() == "" {
-		return ""
+		return "", nil
 	}
 	dry, err := b.Dev(ctx, DevPluginParams{Path: p.GetDevPath(), DryRun: true})
-	if err != nil || dry == nil || !dry.Plugin.GetDevWatch() {
-		return ""
+	if err != nil {
+		return "", fmt.Errorf("what enabling the plugin %s would build cannot be read from %s, so nothing was asked: %w", p.GetName(), tildePath(p.GetDevPath()), err)
 	}
-	return dry.Plugin.GetDevBuild().GetCommand()
+	if dry == nil || !dry.Plugin.GetDevWatch() {
+		return "", nil
+	}
+	return dry.Plugin.GetDevBuild().GetCommand(), nil
 }
 
 // buildNote is what a card says of a dev plugin's build in dir.

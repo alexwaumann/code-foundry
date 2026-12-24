@@ -26,6 +26,8 @@ type Plugin struct {
 	Secrets []*v1.PluginSecret
 	// Envs is what Environment returns.
 	Envs []*v1.PluginEnvironment
+	// DevErrs fails Dev for a folder, as one that is gone or whose manifest does not read.
+	DevErrs map[string]error
 }
 
 var _ command.PluginBackend = (*Plugin)(nil)
@@ -142,6 +144,9 @@ func (f *Plugin) SetSkill(_ context.Context, name, skillName string, enabled boo
 // Dev enables the first plugin whose dev_path is the request's path.
 func (f *Plugin) Dev(_ context.Context, params command.DevPluginParams) (*command.DevPluginResult, error) {
 	if err := f.do(params); err != nil {
+		return nil, err
+	}
+	if err := f.DevErrs[params.Path]; err != nil {
 		return nil, err
 	}
 	i := slices.IndexFunc(f.Plugins, func(p *v1.Plugin) bool { return p.GetDevPath() == params.Path })
