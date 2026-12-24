@@ -5,8 +5,7 @@ package codefoundry.v1;
 import "google/protobuf/timestamp.proto";
 
 // Prompt history (ThreadService.ListPrompts): the prompts the user sent, derived from the
-// threads' user_message items (nothing is stored for it). See
-// docs/notes/prompt-history-1-daemon.md.
+// threads' user_message items (nothing is stored for it).
 
 // PromptScope is which threads ListPrompts reads.
 enum PromptScope {

@@ -83,37 +83,34 @@ type PageServiceClient interface {
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest]) (*connect.ServerStreamForClient[v1.ArtifactActionResponse], error)
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
 	// PageStorage is what a page keeps with cf.storage: one JSON object per page file,
-	// whichever thread the page acts for and whether or not a thread owns it
-	// (docs/notes/page-storage-per-file.md), handed back to the page as it loads.
-	// PermissionDenied for a page that is not trusted.
+	// whichever thread the page acts for and whether or not a thread owns it, handed
+	// back to the page as it loads. PermissionDenied for a page that is not trusted.
 	PageStorage(context.Context, *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error)
 	// SetPageStorage sets or removes one key of a page's storage and returns the storage
 	// after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
 	// JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
 	// PermissionDenied for a page that is not trusted.
 	SetPageStorage(context.Context, *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error)
-	// ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch,
-	// docs/notes/bridge-fetch.md): the daemon is not subject to the browser's CORS check, so
-	// a page reaches an API that does not allow the pages origin. No cookies, no Origin, no
-	// Code Foundry token; up to 5 redirects of the same scheme; a request body of 1 MiB and a
-	// response body of 8 MiB at most; at most 8 at once per page file (more wait). A non-2xx
-	// status is a response, not an error. InvalidArgument for a bad URL, a scheme other than
-	// http(s), a header the daemon does not send, a body too big or a destination it refuses
-	// (loopback, link-local, unspecified, the daemon's own ports); DeadlineExceeded after
-	// timeout_ms; ResourceExhausted for a response too big; Unavailable for a network error;
-	// PermissionDenied for a page that is not trusted. Cancelling the call aborts the request.
-	// With document_id, for the page SDK's fetch from a self-contained page, the
-	// id must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
+	// ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch): the daemon is not
+	// subject to the browser's CORS check, so a page reaches an API that does not allow the pages
+	// origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme;
+	// a request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page
+	// file (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
+	// URL, a scheme other than http(s), a header the daemon does not send, a body too big or a
+	// destination it refuses (loopback, link-local, unspecified, the daemon's own ports);
+	// DeadlineExceeded after timeout_ms; ResourceExhausted for a response too big; Unavailable for
+	// a network error; PermissionDenied for a page that is not trusted. Cancelling the call aborts
+	// the request. With document_id, for the page SDK's fetch from a self-contained page, the id
+	// must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
 	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
 	// CheckPage has the app render the page once, off screen, as a card of the thread it acts
-	// for would show it, and answers what that render saw (page.check;
-	// docs/notes/page-self-check.md): whether it loaded, its script, loader and resource
-	// errors, the bridge calls refused or failed, what the frame could not do, its height and
-	// how long it took to settle, and a PNG when asked. The render is the app host's
-	// (UiService.WatchShots): nothing that needs a click runs, no question is asked, and its
-	// cf.storage writes are not saved. FailedPrecondition when no app window is open (the
-	// message says so) or the page is not trusted; the path errors of GetPage;
-	// DeadlineExceeded when the app did not answer in time.
+	// for would show it, and answers what that render saw (page.check): whether it loaded,
+	// its script, loader and resource errors, the bridge calls refused or failed, what the
+	// frame could not do, its height and how long it took to settle, and a PNG when asked.
+	// The render is the app host's (UiService.WatchShots): nothing that needs a click runs,
+	// no question is asked, and its cf.storage writes are not saved. FailedPrecondition when
+	// no app window is open (the message says so) or the page is not trusted; the path errors
+	// of GetPage; DeadlineExceeded when the app did not answer in time.
 	CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error)
 	// The owner and document come from the verified mount. Only the secure
 	// field sends a value. Removal belongs to the host's Trust panel.
@@ -289,37 +286,34 @@ type PageServiceHandler interface {
 	InvokeArtifactAction(context.Context, *connect.Request[v1.InvokeArtifactActionRequest], *connect.ServerStream[v1.ArtifactActionResponse]) error
 	ApproveArtifactAction(context.Context, *connect.Request[v1.ApproveArtifactActionRequest]) (*connect.Response[v1.ApproveArtifactActionResponse], error)
 	// PageStorage is what a page keeps with cf.storage: one JSON object per page file,
-	// whichever thread the page acts for and whether or not a thread owns it
-	// (docs/notes/page-storage-per-file.md), handed back to the page as it loads.
-	// PermissionDenied for a page that is not trusted.
+	// whichever thread the page acts for and whether or not a thread owns it, handed
+	// back to the page as it loads. PermissionDenied for a page that is not trusted.
 	PageStorage(context.Context, *connect.Request[v1.PageFileStorageRequest]) (*connect.Response[v1.PageFileStorageResponse], error)
 	// SetPageStorage sets or removes one key of a page's storage and returns the storage
 	// after. InvalidArgument for an empty or too long key (1 KiB), a value that is not
 	// JSON, or a storage that would grow over 256 KiB per page (nothing is written then).
 	// PermissionDenied for a page that is not trusted.
 	SetPageStorage(context.Context, *connect.Request[v1.SetPageFileStorageRequest]) (*connect.Response[v1.SetPageFileStorageResponse], error)
-	// ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch,
-	// docs/notes/bridge-fetch.md): the daemon is not subject to the browser's CORS check, so
-	// a page reaches an API that does not allow the pages origin. No cookies, no Origin, no
-	// Code Foundry token; up to 5 redirects of the same scheme; a request body of 1 MiB and a
-	// response body of 8 MiB at most; at most 8 at once per page file (more wait). A non-2xx
-	// status is a response, not an error. InvalidArgument for a bad URL, a scheme other than
-	// http(s), a header the daemon does not send, a body too big or a destination it refuses
-	// (loopback, link-local, unspecified, the daemon's own ports); DeadlineExceeded after
-	// timeout_ms; ResourceExhausted for a response too big; Unavailable for a network error;
-	// PermissionDenied for a page that is not trusted. Cancelling the call aborts the request.
-	// With document_id, for the page SDK's fetch from a self-contained page, the
-	// id must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
+	// ProxyFetch makes one HTTP request for a page (the bridge's cf.fetch): the daemon is not
+	// subject to the browser's CORS check, so a page reaches an API that does not allow the pages
+	// origin. No cookies, no Origin, no Code Foundry token; up to 5 redirects of the same scheme;
+	// a request body of 1 MiB and a response body of 8 MiB at most; at most 8 at once per page
+	// file (more wait). A non-2xx status is a response, not an error. InvalidArgument for a bad
+	// URL, a scheme other than http(s), a header the daemon does not send, a body too big or a
+	// destination it refuses (loopback, link-local, unspecified, the daemon's own ports);
+	// DeadlineExceeded after timeout_ms; ResourceExhausted for a response too big; Unavailable for
+	// a network error; PermissionDenied for a page that is not trusted. Cancelling the call aborts
+	// the request. With document_id, for the page SDK's fetch from a self-contained page, the id
+	// must be of the bytes the file has now. FailedPrecondition otherwise: load the page again.
 	ProxyFetch(context.Context, *connect.Request[v1.PageProxyFetchRequest]) (*connect.Response[v1.PageProxyFetchResponse], error)
 	// CheckPage has the app render the page once, off screen, as a card of the thread it acts
-	// for would show it, and answers what that render saw (page.check;
-	// docs/notes/page-self-check.md): whether it loaded, its script, loader and resource
-	// errors, the bridge calls refused or failed, what the frame could not do, its height and
-	// how long it took to settle, and a PNG when asked. The render is the app host's
-	// (UiService.WatchShots): nothing that needs a click runs, no question is asked, and its
-	// cf.storage writes are not saved. FailedPrecondition when no app window is open (the
-	// message says so) or the page is not trusted; the path errors of GetPage;
-	// DeadlineExceeded when the app did not answer in time.
+	// for would show it, and answers what that render saw (page.check): whether it loaded,
+	// its script, loader and resource errors, the bridge calls refused or failed, what the
+	// frame could not do, its height and how long it took to settle, and a PNG when asked.
+	// The render is the app host's (UiService.WatchShots): nothing that needs a click runs,
+	// no question is asked, and its cf.storage writes are not saved. FailedPrecondition when
+	// no app window is open (the message says so) or the page is not trusted; the path errors
+	// of GetPage; DeadlineExceeded when the app did not answer in time.
 	CheckPage(context.Context, *connect.Request[v1.CheckPageRequest]) (*connect.Response[v1.CheckPageResponse], error)
 	// The owner and document come from the verified mount. Only the secure
 	// field sends a value. Removal belongs to the host's Trust panel.

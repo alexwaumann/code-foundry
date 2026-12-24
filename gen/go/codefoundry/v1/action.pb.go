@@ -447,8 +447,7 @@ type ActionRun struct {
 	OutputTruncated bool `protobuf:"varint,16,opt,name=output_truncated,json=outputTruncated,proto3" json:"output_truncated,omitempty"`
 	// The TCP ports the run's processes listen on, ascending, while it runs; empty once it
 	// has ended. The daemon's probe is periodic, so a port shows up to 10 s late, and a
-	// process that left the run's process tree entirely (a daemon) is not counted. See
-	// docs/notes/action-run-ports.md.
+	// process that left the run's process tree entirely (a daemon) is not counted.
 	Ports         []uint32 `protobuf:"varint,17,rep,packed,name=ports,proto3" json:"ports,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

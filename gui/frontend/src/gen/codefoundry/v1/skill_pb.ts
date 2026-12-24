@@ -744,14 +744,13 @@ export const InstalledSkillStateSchema: GenEnum<InstalledSkillState> = /*@__PURE
   enumDesc(file_codefoundry_v1_skill, 3);
 
 /**
- * SkillService reads the Skills marketplace (docs/notes/skills-1-registry.md … skills-3-api.md):
- * the Claude Code plugin marketplaces Claude Code has (`claude plugin marketplace list`),
- * each checkout's plugins (its .claude-plugin/marketplace.json) and standalone skills
- * (<tier>/skills/**\/SKILL.md), and what is installed: Claude Code's plugins and the skill
- * directories in ~/.claude/skills and Code Foundry's disabled skills. It only reads.
- * Install, enable, disable, update, uninstall, remove, setup and refresh are the skill.*
- * commands (CommandService.Invoke), so palette, CLI and the Settings page run the same
- * thing with the same confirms.
+ * SkillService reads the Skills marketplace: the Claude Code plugin marketplaces Claude Code has
+ * (`claude plugin marketplace list`), each checkout's plugins (its
+ * .claude-plugin/marketplace.json) and standalone skills (<tier>/skills/**\/SKILL.md), and what
+ * is installed: Claude Code's plugins and the skill directories in ~/.claude/skills and Code
+ * Foundry's disabled skills. It only reads. Install, enable, disable, update, uninstall, remove,
+ * setup and refresh are the skill.* commands (CommandService.Invoke), so palette, CLI and the
+ * Settings page run the same thing with the same confirms.
  *
  * @generated from service codefoundry.v1.SkillService
  */

@@ -131,7 +131,7 @@ export type DictationSnapshot = Message<"codefoundry.v1.DictationSnapshot"> & {
 
   /**
    * dictation.other_audio: "do-nothing" or "lower" (the host ramps the default output down
-   * for a hold; docs/notes/dictation-other-audio.md).
+   * for a hold).
    *
    * @generated from field: string other_audio = 15;
    */
@@ -175,8 +175,7 @@ export type DictationSnapshot = Message<"codefoundry.v1.DictationSnapshot"> & {
   handsFree: boolean;
 
   /**
-   * What those two settings choose among those inputs (docs/notes/dictation-microphone.md);
-   * unset without inputs.
+   * What those two settings choose among those inputs; unset without inputs.
    *
    * @generated from field: codefoundry.v1.DictationMicrophonePick microphone_pick = 19;
    */
@@ -319,7 +318,7 @@ export type DictationAccessibility = Message<"codefoundry.v1.DictationAccessibil
 
   /**
    * Granted, but the event tap hears nothing while keys are being pressed: this process
-   * needs restarting (docs/notes/dictate-anywhere.md).
+   * needs restarting.
    *
    * @generated from field: bool tap_silent = 2;
    */
@@ -660,8 +659,7 @@ export type StopDictationRequest = Message<"codefoundry.v1.StopDictationRequest"
   /**
    * With flush: this is a release of the hold key, which often lands while the last word
    * is still sounding. session.stopping shows at once, and the host's frames keep counting
-   * for 200 ms, up to 600 ms while speech carries on past that
-   * (docs/notes/dictation-release-tail.md).
+   * for 200 ms, up to 600 ms while speech carries on past that.
    *
    * @generated from field: bool tail = 3;
    */
@@ -1387,19 +1385,19 @@ export const DictationEndReasonSchema: GenEnum<DictationEndReason> = /*@__PURE__
   enumDesc(file_codefoundry_v1_dictation, 1);
 
 /**
- * DictationService is voice dictation into Code Foundry's own composers
- * (docs/notes/dictation-2-daemon.md). Audio never leaves the Mac: the Wails host opens
- * the microphone and streams 16 kHz mono frames here (Audio), the daemon hands them to
- * its local engine (code-foundry-dictate, whisper.cpp), and each finished phrase comes
- * back on Session. The daemon owns the engine: with dictation.enabled on and the model
- * downloaded it runs from daemon start with the model loaded and keeps it loaded. Only
- * memory pressure unloads it; the next Start loads it again.
+ * DictationService is voice dictation into Code Foundry's own composers. Audio never
+ * leaves the Mac: the Wails host opens the microphone and streams 16 kHz mono frames
+ * here (Audio), the daemon hands them to its local engine (code-foundry-dictate,
+ * whisper.cpp), and each finished phrase comes back on Session. The daemon owns the
+ * engine: with dictation.enabled on and the model downloaded it runs from daemon start
+ * with the model loaded and keeps it loaded. Only memory pressure unloads it; the next
+ * Start loads it again.
  *
  * A session belongs to one client (the composer that pressed the mic): Start opens it,
  * the host streams Audio while Watch says LISTENING, the composer reads Session, and
  * Stop (or 30 s without speech, or disabling) ends it. One session at a time. The hold key
- * (docs/notes/dictate-anywhere.md) opens one for a composer through dictation.hold, or
- * for the host itself with client id "system", which then reads Session and pastes.
+ * opens one for a composer through dictation.hold, or for the host itself with client id
+ * "system", which then reads Session and pastes.
  *
  * @generated from service codefoundry.v1.DictationService
  */
@@ -1552,8 +1550,7 @@ export const DictationService: GenService<{
   /**
    * WatchVocabulary sends the user's word list now, then again on every change, and a
    * heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
-   * but the app's window: the list is in no snapshot, public read or log
-   * (docs/notes/dictation-vocabulary.md).
+   * but the app's window: the list is in no snapshot, public read or log.
    *
    * @generated from rpc codefoundry.v1.DictationService.WatchVocabulary
    */
@@ -1595,11 +1592,11 @@ export const DictationService: GenService<{
     output: typeof RemoveDictationTermResponseSchema;
   },
   /**
-   * LearnCorrections adds the spellings the user gave words that dictation got wrong in a composer
-   * (docs/notes/dictation-corrections.md). It learns nothing, and says so with an empty answer,
-   * from an edit that is no such correction, for a term the list cannot take, and with
-   * dictation.learn_corrections off. The texts are kept nowhere and are in no log or error.
-   * PermissionDenied for anyone but the app's window.
+   * LearnCorrections adds the spellings the user gave words that dictation got wrong in a
+   * composer. It learns nothing, and says so with an empty answer, from an edit that is no such
+   * correction, for a term the list cannot take, and with dictation.learn_corrections off. The
+   * texts are kept nowhere and are in no log or error. PermissionDenied for anyone but the app's
+   * window.
    *
    * @generated from rpc codefoundry.v1.DictationService.LearnCorrections
    */

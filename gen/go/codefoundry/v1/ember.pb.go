@@ -751,8 +751,7 @@ type EmberBoard struct {
 	// heartbeat carries no board: status and tasks are unset, and the last board stands.
 	Heartbeat *StreamHeartbeat `protobuf:"bytes,3,opt,name=heartbeat,proto3" json:"heartbeat,omitempty"`
 	// The resident thread's timer wake subscriptions (thread subscribe --at/--every), by
-	// next fire, soonest first (docs/notes/ember-fixes-2-timers.md). Cancel one with
-	// thread.unsubscribe <id>.
+	// next fire, soonest first. Cancel one with thread.unsubscribe <id>.
 	Timers []*EmberTimer `protobuf:"bytes,4,rep,name=timers,proto3" json:"timers,omitempty"`
 	// Explicit requests, most recently touched first. The chat remains in WatchThread.
 	Requests []*EmberRequest `protobuf:"bytes,5,rep,name=requests,proto3" json:"requests,omitempty"`

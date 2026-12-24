@@ -29,7 +29,7 @@ const (
 //
 // It is the stream's sign of life: a hung or stopped daemon keeps the socket open and
 // sends nothing, so a client treats a stream that has gone silent for several intervals
-// as dead and reconnects (docs/notes/ws-stall-workarounds.md).
+// as dead and reconnects.
 type StreamHeartbeat struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

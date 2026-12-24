@@ -231,7 +231,7 @@ type DictationSnapshot struct {
 	// What the host last reported; unset until it has (no host, or dictation off so far).
 	Accessibility *DictationAccessibility `protobuf:"bytes,14,opt,name=accessibility,proto3" json:"accessibility,omitempty"`
 	// dictation.other_audio: "do-nothing" or "lower" (the host ramps the default output down
-	// for a hold; docs/notes/dictation-other-audio.md).
+	// for a hold).
 	OtherAudio string `protobuf:"bytes,15,opt,name=other_audio,json=otherAudio,proto3" json:"other_audio,omitempty"`
 	// dictation.microphone: a device UID, "" for the system default.
 	Microphone string `protobuf:"bytes,16,opt,name=microphone,proto3" json:"microphone,omitempty"`
@@ -245,8 +245,7 @@ type DictationSnapshot struct {
 	FieldTarget bool `protobuf:"varint,20,opt,name=field_target,json=fieldTarget,proto3" json:"field_target,omitempty"`
 	// dictation.hands_free: a double tap of the hold key dictates with nothing held.
 	HandsFree bool `protobuf:"varint,21,opt,name=hands_free,json=handsFree,proto3" json:"hands_free,omitempty"`
-	// What those two settings choose among those inputs (docs/notes/dictation-microphone.md);
-	// unset without inputs.
+	// What those two settings choose among those inputs; unset without inputs.
 	MicrophonePick *DictationMicrophonePick `protobuf:"bytes,19,opt,name=microphone_pick,json=microphonePick,proto3" json:"microphone_pick,omitempty"`
 	// The effective keybinding of dictation.paste-last in canonical form ("alt+shift+v"), ""
 	// for none: the host makes it a system hot key.
@@ -643,7 +642,7 @@ type DictationAccessibility struct {
 	// AXIsProcessTrusted: the host may listen for the hold key and paste.
 	Granted bool `protobuf:"varint,1,opt,name=granted,proto3" json:"granted,omitempty"`
 	// Granted, but the event tap hears nothing while keys are being pressed: this process
-	// needs restarting (docs/notes/dictate-anywhere.md).
+	// needs restarting.
 	TapSilent bool `protobuf:"varint,2,opt,name=tap_silent,json=tapSilent,proto3" json:"tap_silent,omitempty"`
 	// What System Settings calls the list, for this macOS.
 	ListName string `protobuf:"bytes,3,opt,name=list_name,json=listName,proto3" json:"list_name,omitempty"`
@@ -1347,8 +1346,7 @@ type StopDictationRequest struct {
 	Flush bool `protobuf:"varint,2,opt,name=flush,proto3" json:"flush,omitempty"`
 	// With flush: this is a release of the hold key, which often lands while the last word
 	// is still sounding. session.stopping shows at once, and the host's frames keep counting
-	// for 200 ms, up to 600 ms while speech carries on past that
-	// (docs/notes/dictation-release-tail.md).
+	// for 200 ms, up to 600 ms while speech carries on past that.
 	Tail          bool `protobuf:"varint,3,opt,name=tail,proto3" json:"tail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -331,9 +331,8 @@ func (PluginInstallPhase) EnumDescriptor() ([]byte, []int) {
 }
 
 // How a Browse entry stands to the installed plugin of its name: the daemon's decision,
-// the same one behind Plugin.update_available and `plugin update --check`
-// (docs/notes/plugins-browse-offer.md). An entry offers Install only when NOT_INSTALLED
-// and Update only when UPDATE.
+// the same one behind Plugin.update_available and `plugin update --check`. An entry
+// offers Install only when NOT_INSTALLED and Update only when UPDATE.
 type PluginIndexRelation int32
 
 const (
@@ -711,10 +710,10 @@ type Plugin struct {
 	// The URL of the registry listing it.
 	UpdateRegistry string `protobuf:"bytes,30,opt,name=update_registry,json=updateRegistry,proto3" json:"update_registry,omitempty"`
 	// The manifest's wake sources: events a thread subscribes to with `thread subscribe
-	// --plugin <plugin>/<source>` (docs/notes/plugins-wake-sources.md).
+	// --plugin <plugin>/<source>`.
 	Wakes []*PluginWake `protobuf:"bytes,31,rep,name=wakes,proto3" json:"wakes,omitempty"`
 	// A dev plugin whose folder the daemon watches: on a change it runs dev_build.command
-	// and restarts the plugin (`plugin dev --watch`, docs/notes/plugin-dev-watch.md).
+	// and restarts the plugin (`plugin dev --watch`).
 	DevWatch bool `protobuf:"varint,32,opt,name=dev_watch,json=devWatch,proto3" json:"dev_watch,omitempty"`
 	// A dev plugin's build command and, while watched, its last build.
 	DevBuild *PluginDevBuild `protobuf:"bytes,33,opt,name=dev_build,json=devBuild,proto3" json:"dev_build,omitempty"`
@@ -1003,8 +1002,8 @@ func (x *Plugin) GetSkills() []*PluginSkill {
 	return nil
 }
 
-// PluginHostNeed is a plugin version this Code Foundry is too old for
-// (docs/notes/plugin-min-host-version.md).
+// PluginHostNeed is a plugin version this Code Foundry is too old
+// for.
 type PluginHostNeed struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The plugin's version on offer.
@@ -5212,8 +5211,7 @@ func (x *PluginEnvironmentRequest) GetName() string {
 }
 
 // PluginEnvVar is one environment variable a plugin contributes, its key only: a plugin
-// may push a token, so values stay in the daemon (and the threads it spawns)
-// (docs/notes/plugins-8-secrets-hardening.md).
+// may push a token, so values stay in the daemon (and the threads it spawns).
 type PluginEnvVar struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Key           string                 `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`

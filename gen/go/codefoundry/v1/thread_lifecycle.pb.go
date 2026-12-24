@@ -84,9 +84,9 @@ func (PermissionMode) EnumDescriptor() ([]byte, []int) {
 }
 
 // ThreadState is the lifecycle of the Claude process behind a thread. The daemon
-// manages it (docs/notes/thread-lifecycle.md): a message starts a stopped thread, and a
-// thread idle at its prompt past its prompt cache expiry stops. Users never need to know
-// it; clients may use it internally (a thread that is STARTING has not answered yet).
+// manages it: a message starts a stopped thread, and a thread idle at its prompt past
+// its prompt cache expiry stops. Users never need to know it; clients may use it
+// internally (a thread that is STARTING has not answered yet).
 type ThreadState int32
 
 const (
@@ -978,12 +978,11 @@ func (x *ThreadSetup) GetBackground() bool {
 // app made (or reused) for branch, a plain folder the folder; otherwise each member's own
 // checkout. What a checkout has checked out is read from it (ThreadService.Checkouts,
 // ProjectService's worktree at the path), never from the thread: a checkout whose branch
-// moved is the same checkout. See docs/notes/thread-checkouts.md.
-// A thread without a project (CreateThreadRequest.no_project) has an empty set and runs
-// in the daemon's home directory. workspace_id is an optional reference to a workspace,
-// independent of the set. Rows from before projects were required may also have an
-// empty project_id with a worktree_path inside a project; clients may place those by the
-// path. See docs/notes/workspaces-v2-1-threads.md.
+// moved is the same checkout. A thread without a project (CreateThreadRequest.no_project)
+// has an empty set and runs in the daemon's home directory. workspace_id is an optional
+// reference to a workspace, independent of the set. Rows from before projects were
+// required may also have an empty project_id with a worktree_path inside a project;
+// clients may place those by the path.
 type Thread struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Our stable id (survives reconnects).
@@ -1081,8 +1080,7 @@ type Thread struct {
 	// history. Also included: the links of the threads it created (created_by,
 	// transitively), and the pull requests whose head is a branch the thread works on (its
 	// worktree's or each workspace member's) in the project's repository, as the GitHub
-	// store's cached lists know them. Persisted. See docs/notes/linked-prs.md,
-	// linked-prs-children.md and linked-prs-branch.md.
+	// store's cached lists know them. Persisted.
 	LinkedPullRequests []*LinkedPullRequest `protobuf:"bytes,25,rep,name=linked_pull_requests,json=linkedPullRequests,proto3" json:"linked_pull_requests,omitempty"`
 	// When status or status_reason last changed. Persisted with them; unset if never
 	// known (a row from before status persistence).
@@ -1091,7 +1089,7 @@ type Thread struct {
 	// day, model, tier, speed. A pure fold over the assistant records (each API request
 	// counted once) of every transcript the thread has used (a /clear starts a new one)
 	// and of every subagent run under them (agent_runs); a reconnect rescans them all
-	// from the start and replaces it. Persisted. See docs/notes/session-usage.md.
+	// from the start and replaces it. Persisted.
 	Usage []*UsageBucket `protobuf:"bytes,27,rep,name=usage,proto3" json:"usage,omitempty"`
 	// The price of usage in USD at first-party Claude API rates, computed when sent
 	// (never stored). Excludes unpriced buckets.
@@ -1111,8 +1109,7 @@ type Thread struct {
 	// response's input + cache read + cache write + output tokens (Claude Code's own
 	// definition, what get_context_usage reports as totalTokens). Re-sent on the next
 	// message: read from cache while it is warm, written again once it expired. 0 before
-	// the first result. Persisted. See
-	// docs/notes/rendered-threads-cold-cache.md.
+	// the first result. Persisted.
 	ContextTokens int64 `protobuf:"varint,33,opt,name=context_tokens,json=contextTokens,proto3" json:"context_tokens,omitempty"`
 	// The context window of the thread's current model (Thread.model) in tokens, from the
 	// daemon's model registry (internal/model); 0 when the registry does not list the
@@ -1130,7 +1127,7 @@ type Thread struct {
 	ContextRereadUsd float64 `protobuf:"fixed64,35,opt,name=context_reread_usd,json=contextRereadUsd,proto3" json:"context_reread_usd,omitempty"`
 	// Set while Claude waits to retry a failed API request (a 429, a 529, a 5xx, a
 	// connection error); unset once any other frame follows or the process ends. Not
-	// persisted. See docs/notes/api-retry-note.md.
+	// persisted.
 	Retry *ApiRetry `protobuf:"bytes,36,opt,name=retry,proto3" json:"retry,omitempty"`
 	// When the user archived the thread (ThreadService.Archive); unset when it is not
 	// archived. An archived thread is disconnected, unpinned and has no shells; the GUI
@@ -1138,29 +1135,26 @@ type Thread struct {
 	ArchivedAt *timestamppb.Timestamp `protobuf:"bytes,37,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
 	// When a snoozed thread wakes (ThreadService.Snooze); unset when it is not snoozed.
 	// A snoozed thread is not archived; its process, its shells and its pin are left as they
-	// were (docs/notes/snooze-without-teardown.md), and the idle stop stops it as any other.
-	// The GUI lists it apart. The daemon checks the wall clock (every 30 s and at startup, so a
-	// snooze that ended while the Mac slept or the daemon was stopped wakes as soon as it
-	// can): waking clears this field and sets status NEEDS_ATTENTION with status_reason
-	// "snooze ended", unless Claude is working then. Pin (pinned), the user's Send and
-	// Archive (archived) clear it.
-	// Persisted.
+	// were, and the idle stop stops it as any other. The GUI lists it apart. The daemon checks
+	// the wall clock (every 30 s and at startup, so a snooze that ended while the Mac slept or
+	// the daemon was stopped wakes as soon as it can): waking clears this field and sets status
+	// NEEDS_ATTENTION with status_reason "snooze ended", unless Claude is working then. Pin
+	// (pinned), the user's Send and Archive (archived) clear it. Persisted.
 	SnoozedUntil *timestamppb.Timestamp `protobuf:"bytes,38,opt,name=snoozed_until,json=snoozedUntil,proto3" json:"snoozed_until,omitempty"`
 	// Subagent runs still running: all of them (nested ones too), and those the thread
 	// launched in the background itself (spawn depth 1, run_in_background), which run on
-	// after its turn ends. The thread's runs in detail: ThreadItemsSnapshot.agents. See
-	// docs/notes/agents-1-daemon.md.
+	// after its turn ends. The thread's runs in detail: ThreadItemsSnapshot.agents.
 	AgentsRunning           int32 `protobuf:"varint,39,opt,name=agents_running,json=agentsRunning,proto3" json:"agents_running,omitempty"`
 	BackgroundAgentsRunning int32 `protobuf:"varint,40,opt,name=background_agents_running,json=backgroundAgentsRunning,proto3" json:"background_agents_running,omitempty"`
 	// The thread's own background shells still running: Bash calls with
 	// run_in_background and Monitor calls, which run on after its turn ends (a subagent's
 	// shells are not counted). They die with the thread's process, so 0 once it ended
-	// and after a daemon restart. See docs/notes/background-shells.md.
+	// and after a daemon restart.
 	BackgroundShellsRunning int32 `protobuf:"varint,41,opt,name=background_shells_running,json=backgroundShellsRunning,proto3" json:"background_shells_running,omitempty"`
 	// A background shell or agent run ended while Claude was at its prompt, and the turn
 	// Claude starts by itself to report it has not ended yet (a few seconds at most).
 	// Stopping Claude now loses that report: archive and restarts confirm it like
-	// running background work. Not persisted. See docs/notes/thread-lifecycle.md.
+	// running background work. Not persisted.
 	BackgroundWakePending bool `protobuf:"varint,42,opt,name=background_wake_pending,json=backgroundWakePending,proto3" json:"background_wake_pending,omitempty"`
 	// The thread whose agent created this one (thread.new run from that thread's Claude:
 	// the CLI sends $CODE_FOUNDRY_THREAD); empty when the user made it. Set once at
@@ -1172,8 +1166,7 @@ type Thread struct {
 	// overrides it. A thread with an existing creator is its creator's: it stays out of
 	// the sidebar and the Dock badge, is listed in its creator's thread info card (its
 	// lineage group), and is archived and removed with its creator
-	// (ThreadService.Archive, Remove). To take its work over the user forks it. See
-	// docs/notes/no-sidebar-override-2-daemon.md.
+	// (ThreadService.Archive, Remove). To take its work over the user forks it.
 	CreatedBy string `protobuf:"bytes,43,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// The creator's display name (its id when it had none) when this thread was created,
 	// kept verbatim when the creator is renamed, archived or removed.
@@ -1201,10 +1194,10 @@ type Thread struct {
 	// sent. Set at Create and by SetBudget. Persisted.
 	BudgetUsd float64 `protobuf:"fixed64,51,opt,name=budget_usd,json=budgetUsd,proto3" json:"budget_usd,omitempty"`
 	// Who owns the thread when the user does not: "plugin:<name>" for a plugin's thread
-	// (thread/create; docs/notes/plugins-6-thread-terminal.md). Owned threads are hidden:
-	// not in the sidebar, attention counts, dock alerts, the Threads panel or lineage, and
-	// left out of a filtered List unless filter.all or filter.owner asks for them. Their
-	// usage still counts. Set once at Create. Empty for the user's threads.
+	// (thread/create). Owned threads are hidden: not in the sidebar, attention counts,
+	// dock alerts, the Threads panel or lineage, and left out of a filtered List unless
+	// filter.all or filter.owner asks for them. Their usage still counts. Set once at
+	// Create. Empty for the user's threads.
 	Owner string `protobuf:"bytes,55,opt,name=owner,proto3" json:"owner,omitempty"`
 	// The plugins' session environment for the thread's scope changed since its running
 	// Claude process started (a plugin pushed new values, or was enabled, disabled or
@@ -1212,7 +1205,7 @@ type Thread struct {
 	// new one. The daemon compares a fingerprint of what the process got (keys, hashed
 	// values, PATH entries, add-dirs); setting the same values again is no change. Cleared
 	// by the next spawn or restart and when the process ends. Never set on a thread that
-	// is not running. Not persisted. See docs/notes/plugins-env-restart.md.
+	// is not running. Not persisted.
 	PluginEnvStale bool `protobuf:"varint,56,opt,name=plugin_env_stale,json=pluginEnvStale,proto3" json:"plugin_env_stale,omitempty"`
 	// With plugin_env_stale, what changed, by plugin display name and variable names,
 	// never values: "GitHub Actions added 2 variables", "Hello removed CF_HELLO". Empty
@@ -1238,7 +1231,7 @@ type Thread struct {
 	// cannot be archived, snoozed, removed or forked (FAILED_PRECONDITION). It is left out
 	// of a filtered List unless filter.include_resident or filter.all asks for it, and
 	// clients keep it out of the user's lists (sidebar, attention counts, dock alerts);
-	// Watch and Get carry it. Set once. See docs/notes/ember-1-primitives.md.
+	// Watch and Get carry it. Set once.
 	Kind ThreadKind `protobuf:"varint,63,opt,name=kind,proto3,enum=codefoundry.v1.ThreadKind" json:"kind,omitempty"`
 	// With kind RESIDENT: its name ("ember"). Empty otherwise.
 	ResidentName string `protobuf:"bytes,64,opt,name=resident_name,json=residentName,proto3" json:"resident_name,omitempty"`
@@ -1258,18 +1251,18 @@ type Thread struct {
 	// cleanupPeriodDays setting), so it cannot continue: a message, a fork and the queries
 	// that would start Claude fail with FAILED_PRECONDITION. A reseed clears it (the next
 	// start is fresh); archive and remove work. Computed at daemon start and when the
-	// process ends, never per snapshot; not persisted. See docs/notes/transcript-deleted.md.
+	// process ends, never per snapshot; not persisted.
 	TranscriptMissing bool `protobuf:"varint,69,opt,name=transcript_missing,json=transcriptMissing,proto3" json:"transcript_missing,omitempty"`
 	// Every member's checkout, the thread's own, in project id order: one per project_ids
 	// entry, the primary's path is worktree_path. An empty path is a member with none
 	// recorded yet (a thread from before checkouts were recorded, or a worktree missing
 	// when they were), which the next start resolves and records. What each has checked
-	// out is ProjectService's worktree at the path. See docs/notes/thread-checkouts.md.
+	// out is ProjectService's worktree at the path.
 	CheckoutPaths []*ThreadCheckoutPath `protobuf:"bytes,70,rep,name=checkout_paths,json=checkoutPaths,proto3" json:"checkout_paths,omitempty"`
 	// The thread's own background shells running now (background_shells_running of
 	// them), oldest first: what the thread info card lists, with the TCP ports each one's
 	// process group listens on. Empty once the process ended and after a daemon restart.
-	// Not persisted. See docs/notes/thread-servers.md.
+	// Not persisted.
 	BackgroundShells []*BackgroundShell `protobuf:"bytes,72,rep,name=background_shells,json=backgroundShells,proto3" json:"background_shells,omitempty"`
 	// The top-level tool Claude is running right now, its name and a short argument
 	// summary, the target the live tool strip shows for a step: "Bash make check", "Read
@@ -1278,7 +1271,7 @@ type Thread struct {
 	// no tool runs, while compacting, and whenever the thread's own status is not BUSY
 	// (BUSY under a passed-up question counts: busy_under_pass_up); a subagent's own
 	// calls (parent_tool_use_id set) do not count, its Agent call does. Not persisted: a
-	// disconnected thread has none. See docs/notes/sidebar-inbox-1-busy-tool.md.
+	// disconnected thread has none.
 	BusyTool string `protobuf:"bytes,73,opt,name=busy_tool,json=busyTool,proto3" json:"busy_tool,omitempty"`
 	// A naming call is in flight for the thread now (RegenerateName, or a Move naming it
 	// from its conversation): the GUI shows the current name muted and italic, as a
@@ -1287,14 +1280,14 @@ type Thread struct {
 	// A Move is taking this thread (without a project) into a project or a workspace:
 	// set from the call until Claude accepted its set_cwd, or the move failed. The GUI
 	// shows "Moving to <place>…" (project_id, else workspace_id). Unset otherwise. Not
-	// persisted. See docs/notes/move-no-project-1-daemon.md.
+	// persisted.
 	PendingMove *ThreadMove `protobuf:"bytes,75,opt,name=pending_move,json=pendingMove,proto3" json:"pending_move,omitempty"`
 	// When the thread was saved for later (ThreadService.Snooze with save): a snooze with
 	// no wake time, so snoozed_until stays unset and the daemon never wakes it. Unset when
 	// it is not saved. Otherwise like a snoozed thread: not archived, its process, shells
 	// and pin left as they were, listed apart with the snoozed ones. A timed snooze replaces it;
 	// Snooze with neither until nor save, Pin (pinned), Send and Archive (archived)
-	// clear it. Persisted. See docs/notes/save-for-later-1-daemon.md.
+	// clear it. Persisted.
 	SavedAt *timestamppb.Timestamp `protobuf:"bytes,76,opt,name=saved_at,json=savedAt,proto3" json:"saved_at,omitempty"`
 	// What Create is doing or did to set the thread up (internal/store/thread/setup.go):
 	// the steps between the user's message and Claude starting. Set on every thread Create
@@ -1312,12 +1305,12 @@ type Thread struct {
 	// so the thread is listed as asking), while the thread's own status is BUSY. The
 	// question does not block it: it works on, and Interrupt stops it as any working
 	// thread. False otherwise, including under the thread's own question or permission
-	// prompt, which do block it. Not persisted. See docs/notes/pass-up-question.md.
+	// prompt, which do block it. Not persisted.
 	BusyUnderPassUp bool `protobuf:"varint,79,opt,name=busy_under_pass_up,json=busyUnderPassUp,proto3" json:"busy_under_pass_up,omitempty"`
-	// What a thread snoozed until an event waits on (ThreadService.Snooze with event;
-	// docs/notes/snooze-until-event.md); unset otherwise. Such a thread also has saved_at set
-	// (it has no wake time): the event ends the snooze, as the time ends a timed one. Persisted
-	// with the daemon's subscription that watches the event.
+	// What a thread snoozed until an event waits on (ThreadService.Snooze with event); unset
+	// otherwise. Such a thread also has saved_at set (it has no wake time): the event ends the
+	// snooze, as the time ends a timed one. Persisted with the daemon's subscription that
+	// watches the event.
 	SnoozeEvent *ThreadSnoozeEvent `protobuf:"bytes,80,opt,name=snooze_event,json=snoozeEvent,proto3" json:"snooze_event,omitempty"`
 	// Why the thread's last snooze until an event ended, in plain words ("Checks failed on
 	// #812 (2 of 14)", "#812 was merged", "Deploy finished (Hello)"); "" when it ended
@@ -1326,8 +1319,7 @@ type Thread struct {
 	// Set while the thread is saved for later because the daemon saved it on its own
 	// (auto-tidy: the setting threads.auto_save_after): how long it had been without activity
 	// by that setting then. Unset when the user (or a thread) saved it, or it is not saved;
-	// whatever clears saved_at clears it, and so does saving it again. Persisted. See
-	// docs/notes/auto-tidy.md.
+	// whatever clears saved_at clears it, and so does saving it again. Persisted.
 	AutoSavedAfter *durationpb.Duration `protobuf:"bytes,82,opt,name=auto_saved_after,json=autoSavedAfter,proto3" json:"auto_saved_after,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -2103,7 +2095,7 @@ func (x *ThreadMove) GetBranch() string {
 }
 
 // BackgroundShell is one of a thread's own background shells while it runs: a Bash call
-// with run_in_background or a Monitor call (docs/notes/background-shells.md).
+// with run_in_background or a Monitor call.
 type BackgroundShell struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Claude's task id ("b…"); ThreadService.StopShell takes it.
@@ -2116,7 +2108,7 @@ type BackgroundShell struct {
 	// (any address, IPv4 or IPv6 loopback: each is localhost:<port> to a browser). The
 	// daemon probes while a shell runs: 1, 3 and 10 seconds after any shell starts, then
 	// every 10 seconds, so a server shows within seconds of listening. Empty when none (or
-	// the probe is off: lsof missing or failing). See docs/notes/thread-servers.md.
+	// the probe is off: lsof missing or failing).
 	Ports         []uint32 `protobuf:"varint,5,rep,packed,name=ports,proto3" json:"ports,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2800,11 +2792,10 @@ type CreateThreadRequest struct {
 	// repeat (ThreadService.Subscribe), so the creator's agent is woken when the new thread
 	// settles, until a wake reports it finished a turn: then the subscription ends, and the
 	// creator's next send to it subscribes it again (SendThreadMessageRequest.no_notify;
-	// ThreadSubscription.args "until": "finished"). INVALID_ARGUMENT without created_by. See
-	// docs/notes/agents-4-wake.md and docs/notes/notify-ends-on-finish.md.
+	// ThreadSubscription.args "until": "finished"). INVALID_ARGUMENT without created_by.
 	Notify bool `protobuf:"varint,19,opt,name=notify,proto3" json:"notify,omitempty"`
 	// Implies notify: the creator's wake waits until every thread of this group settled, and
-	// comes at once for one that failed or needs it (docs/notes/wake-groups.md).
+	// comes at once for one that failed or needs it.
 	NotifyGroup string `protobuf:"bytes,31,opt,name=notify_group,json=notifyGroup,proto3" json:"notify_group,omitempty"`
 	// With notify: the subscription does not end when the thread finishes; it wakes the
 	// creator each time the thread settles until it is archived (Ember's workers).
@@ -2813,13 +2804,12 @@ type CreateThreadRequest struct {
 	// (created_by, or the user when empty) already used within the last 24 hours returns
 	// the thread that first Create made (CreateThreadResponse.reused) and starts nothing;
 	// the repeat's other fields are ignored. A Create still making the thread for the
-	// key is waited for. Persisted (a removed thread forgets its key). See
-	// docs/notes/agents-5-cli.md.
+	// key is waited for. Persisted (a removed thread forgets its key).
 	RequestId string `protobuf:"bytes,20,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// model (effort) was filled from the user's settings, not chosen: the CLI's thread.new
 	// without --model (--effort) sets it. A thread Ember (or a thread below it) creates then
-	// runs on Ember's worker model (effort) instead, as with an empty one
-	// (docs/notes/ember-2-store.md). An explicit model always wins.
+	// runs on Ember's worker model (effort) instead, as with an empty one. An explicit model
+	// always wins.
 	ModelDefaulted  bool `protobuf:"varint,22,opt,name=model_defaulted,json=modelDefaulted,proto3" json:"model_defaulted,omitempty"`
 	EffortDefaulted bool `protobuf:"varint,23,opt,name=effort_defaulted,json=effortDefaulted,proto3" json:"effort_defaulted,omitempty"`
 	// Appended to Claude's system prompt on every spawn of the thread (Thread's own append,
@@ -2840,7 +2830,7 @@ type CreateThreadRequest struct {
 	// the primary (it must be in the set), new_worktree or new_branch branches off,
 	// checkout_mode leaves worktree mode. Without it, a Create with created_by copies the
 	// same from its creator unless project_id or worktree_path name a place outside the
-	// creator's set (docs/notes/workspaces-v2-1-threads.md).
+	// creator's set.
 	LikeThreadId string `protobuf:"bytes,26,opt,name=like_thread_id,json=likeThreadId,proto3" json:"like_thread_id,omitempty"`
 	// With like_thread_id (or a creating thread with a project): a new branch for the same
 	// set, in worktree mode, named as new_worktree's.
@@ -4014,7 +4004,7 @@ type ListThreadsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset: every thread, in creation order, and the retired usage ledger (what the
 	// GUI and the daemon's own callers want). Set: the threads that match it, ordered by
-	// last activity, newest first (thread.list; docs/notes/agents-5-cli.md).
+	// last activity, newest first (thread.list).
 	Filter        *ThreadFilter `protobuf:"bytes,1,opt,name=filter,proto3" json:"filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6571,8 +6561,7 @@ type PinThreadRequest struct {
 	Pinned bool                   `protobuf:"varint,2,opt,name=pinned,proto3" json:"pinned,omitempty"`
 	// The thread that asks for it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the user.
 	// Pinning unarchives and unsnoozes, so a thread may pin an archived or snoozed thread
-	// only when it created it (FAILED_PRECONDITION otherwise;
-	// docs/notes/snooze-holds-archive-refuses.md).
+	// only when it created it (FAILED_PRECONDITION otherwise).
 	ByThreadId    string `protobuf:"bytes,3,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6680,9 +6669,8 @@ type ArchiveThreadRequest struct {
 	Archived bool `protobuf:"varint,2,opt,name=archived,proto3" json:"archived,omitempty"`
 	// The thread that asks for it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the
 	// user. When it is id, a thread archiving itself: mid-turn that waits for the turn's
-	// end (ArchiveThreadResponse.deferred; docs/notes/self-put-away.md). A thread may
-	// unarchive only a thread it created (FAILED_PRECONDITION otherwise;
-	// docs/notes/snooze-holds-archive-refuses.md).
+	// end (ArchiveThreadResponse.deferred). A thread may unarchive only a thread it
+	// created (FAILED_PRECONDITION otherwise).
 	ByThreadId    string `protobuf:"bytes,3,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -6902,9 +6890,9 @@ type SnoozeThreadRequest struct {
 	// deferred: it cuts nothing off. A thread may unsnooze, or snooze an archived thread (which
 	// unarchives it), only when it created that thread (FAILED_PRECONDITION otherwise).
 	ByThreadId string `protobuf:"bytes,4,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
-	// Snooze until an event instead of a time (docs/notes/snooze-until-event.md): the snooze
-	// ends when it happens, or when it can no longer happen. Not with until or save
-	// (INVALID_ARGUMENT). An event that already happened is FAILED_PRECONDITION.
+	// Snooze until an event instead of a time: the snooze ends when it happens, or when it
+	// can no longer happen. Not with until or save (INVALID_ARGUMENT). An event that already
+	// happened is FAILED_PRECONDITION.
 	Event         *SnoozeEvent `protobuf:"bytes,5,opt,name=event,proto3" json:"event,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -7304,8 +7292,8 @@ func (x *SnoozePluginEvent) GetArgs() map[string]string {
 type SnoozeThreadResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Thread *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// Always false since a snooze stops nothing (docs/notes/snooze-without-teardown.md);
-	// it was true when a thread snoozing itself mid-turn waited for the turn's end.
+	// Always false since a snooze stops nothing; it was true when a thread snoozing
+	// itself mid-turn waited for the turn's end.
 	Deferred      bool `protobuf:"varint,2,opt,name=deferred,proto3" json:"deferred,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

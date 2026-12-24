@@ -247,7 +247,7 @@ export const ShotRequestSchema: GenMessage<ShotRequest> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_ui, 6);
 
 /**
- * PageShot is the page a check renders (docs/notes/page-self-check.md).
+ * PageShot is the page a check renders.
  *
  * @generated from message codefoundry.v1.PageShot
  */
@@ -895,9 +895,9 @@ export const UiService: GenService<{
   /**
    * PublishTheme records the GUI's active theme and its resolved slots, so pages the model
    * writes can paint in it: the loopback listener serves it as GET /cf/v1/theme.css and
-   * /cf/v1/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
-   * every theme change. One per daemon, in memory: with several windows the last writer
-   * wins (the theme is one per user). InvalidArgument for a bad id, scheme, name or value.
+   * /cf/v1/theme.json. The GUI calls it on connect and on every theme change. One per
+   * daemon, in memory: with several windows the last writer wins (the theme is one per
+   * user). InvalidArgument for a bad id, scheme, name or value.
    *
    * @generated from rpc codefoundry.v1.UiService.PublishTheme
    */
@@ -919,13 +919,13 @@ export const UiService: GenService<{
     output: typeof GetThemeResponseSchema;
   },
   /**
-   * PublishThemeReport records the GUI's contrast report on the user's themes
-   * (docs/notes/theme-followups.md): the daemon derives no colour, so the GUI resolves each
-   * user theme it is sent and reports the pairs that fall short and the stale pins, keyed
-   * by the file's version (UserTheme.version). theme save waits briefly for the report on
-   * the file it wrote and prints it; theme check prints the latest. In memory, the last
-   * report per theme id wins. The GUI sends every report it holds on connect, then each
-   * new one, debounced. InvalidArgument for a bad id, version, slot name or value.
+   * PublishThemeReport records the GUI's contrast report on the user's themes: the daemon
+   * derives no colour, so the GUI resolves each user theme it is sent and reports the pairs
+   * that fall short and the stale pins, keyed by the file's version (UserTheme.version).
+   * theme save waits briefly for the report on the file it wrote and prints it; theme check
+   * prints the latest. In memory, the last report per theme id wins. The GUI sends every
+   * report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
+   * version, slot name or value.
    *
    * @generated from rpc codefoundry.v1.UiService.PublishThemeReport
    */
@@ -936,9 +936,9 @@ export const UiService: GenService<{
   },
   /**
    * WatchShots is held open by the app's host, the one capturer of screenshots
-   * (PluginService.ShotSurface; docs/notes/plugin-surface-shot-daemon.md): it sends each
-   * request to draw and snapshot, and the host answers with PublishShot. One capturer at a
-   * time: a new stream replaces the one before it, whose open requests fail.
+   * (PluginService.ShotSurface): it sends each request to draw and snapshot, and the host
+   * answers with PublishShot. One capturer at a time: a new stream replaces the one before
+   * it, whose open requests fail.
    *
    * @generated from rpc codefoundry.v1.UiService.WatchShots
    */

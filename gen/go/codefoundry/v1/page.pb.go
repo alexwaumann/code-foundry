@@ -139,9 +139,9 @@ type PageAccess struct {
 	// and the fetch cap are kept by. Empty with unavailable_reason when it could not be resolved.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	// The page's first owner (owners[0]): the thread a page acts for where no thread of its
-	// own is given, such as a File tab linked to a thread that is not one of its owners
-	// (docs/notes/page-storage-per-file.md). It stays the same while that thread exists,
-	// whoever shows or writes the page later. Empty: no thread owns it.
+	// own is given, such as a File tab linked to a thread that is not one of its owners. It
+	// stays the same while that thread exists, whoever shows or writes the page later.
+	// Empty: no thread owns it.
 	OwnerThread string `protobuf:"bytes,2,opt,name=owner_thread,json=ownerThread,proto3" json:"owner_thread,omitempty"`
 	// How owner_thread came to own the page.
 	OwnerSource PageOwnerSource `protobuf:"varint,3,opt,name=owner_source,json=ownerSource,proto3,enum=codefoundry.v1.PageOwnerSource" json:"owner_source,omitempty"`
@@ -1493,8 +1493,8 @@ type PageEvent struct {
 	All bool `protobuf:"varint,3,opt,name=all,proto3" json:"all,omitempty"`
 	// The resolved paths whose cf.storage a write changed (SetPageStorage), from any client:
 	// a client with frames on one reads it again (PageStorage) and hands it to them, so every
-	// open copy of a page hears another's write (docs/notes/page-storage-change-event.md). Not
-	// a change of access: paths stays empty for it. An event names only one of the two.
+	// open copy of a page hears another's write. Not a change of access: paths stays empty for
+	// it. An event names only one of the two.
 	StoragePaths  []string `protobuf:"bytes,4,rep,name=storage_paths,json=storagePaths,proto3" json:"storage_paths,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

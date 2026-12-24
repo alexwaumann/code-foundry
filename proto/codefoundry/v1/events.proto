@@ -56,7 +56,7 @@ message WatchEventsRequest {
   string since_epoch = 3;
   // Who is watching. Only GUI clients count toward the daemon's presence, which paces
   // the GitHub poll: a visible GUI polls at github.poll_interval_seconds, only hidden
-  // ones every 5 minutes, none every 15 (docs/notes/gh-poll-tiers.md).
+  // ones every 5 minutes, none every 15.
   ClientKind client_kind = 4;
   // A token the client makes up for this stream, naming it in SetClientState. A GUI
   // stream without one counts with the visibility it opened with.
@@ -66,7 +66,7 @@ message WatchEventsRequest {
   // Whether the client's window is key now, so keystrokes go to it (GUI:
   // document.hasFocus()). A GUI client that is both visible and focused makes the
   // daemon's presence "attended": only then does an open thread view count as the
-  // user seeing what Claude produces (docs/notes/alerts-foreground.md).
+  // user seeing what Claude produces.
   bool focused = 7;
 }
 
@@ -138,7 +138,7 @@ enum EventSource {
   EVENT_SOURCE_NOTIFICATION = 20;
   // Pages' owners and the user's answers for them (PageService, page.proto): a PageEvent
   // with `all` (after notification), then one per change. It names the pages to read again,
-  // never their answer (docs/notes/page-access-live.md).
+  // never their answer.
   EVENT_SOURCE_PAGE = 21;
 }
 

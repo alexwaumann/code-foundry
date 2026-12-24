@@ -4,11 +4,11 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// NotificationService reads the bell's notifications (docs/notes/notifications-1-store.md):
-// what plugins and the notification.post command post, one per source and key. It only
-// reads; posting, dismissing, snoozing, acting and clearing are the notification.*
-// commands (CommandService.Invoke), so the bell, the palette and the CLI run the same
-// thing. EventService's notification source carries the same snapshot live.
+// NotificationService reads the bell's notifications: what plugins and the
+// notification.post command post, one per source and key. It only reads; posting,
+// dismissing, snoozing, acting and clearing are the notification.* commands
+// (CommandService.Invoke), so the bell, the palette and the CLI run the same thing.
+// EventService's notification source carries the same snapshot live.
 service NotificationService {
   // List returns the active notifications, and with include_closed the dismissed,
   // withdrawn and resolved ones the daemon keeps (30 days after their last change).

@@ -62,13 +62,13 @@ type LayoutServiceClient interface {
 	// (1180 x 820 before any) where a rule needs pixels: placing a linked surface,
 	// restoring one, a direction verb.
 	SetViewport(context.Context, *connect.Request[v1.SetViewportRequest]) (*connect.Response[v1.SetViewportResponse], error)
-	// ImportLegacy is the first-load import (docs/notes/shell-18-legacy-import.md): the
-	// classic window's side panel and bottom panel stores, which live in the window's
-	// localStorage, become each thread's remembered set and quick terminal. No thread is
-	// opened; a classic user's layout is left as one empty space. Running terminals keep
-	// running: a thread's first shell becomes its quick terminal (labelled slot=quick), its
-	// other terminals remembered terminal tabs. It runs once in the life of the database:
-	// later calls change nothing and answer imported false with the layout as it is.
+	// ImportLegacy is the first-load import: the classic window's side panel and bottom
+	// panel stores, which live in the window's localStorage, become each thread's
+	// remembered set and quick terminal. No thread is opened; a classic user's layout is
+	// left as one empty space. Running terminals keep running: a thread's first shell
+	// becomes its quick terminal (labelled slot=quick), its other terminals remembered
+	// terminal tabs. It runs once in the life of the database: later calls change nothing
+	// and answer imported false with the layout as it is.
 	ImportLegacy(context.Context, *connect.Request[v1.ImportLegacyRequest]) (*connect.Response[v1.ImportLegacyResponse], error)
 }
 
@@ -155,13 +155,13 @@ type LayoutServiceHandler interface {
 	// (1180 x 820 before any) where a rule needs pixels: placing a linked surface,
 	// restoring one, a direction verb.
 	SetViewport(context.Context, *connect.Request[v1.SetViewportRequest]) (*connect.Response[v1.SetViewportResponse], error)
-	// ImportLegacy is the first-load import (docs/notes/shell-18-legacy-import.md): the
-	// classic window's side panel and bottom panel stores, which live in the window's
-	// localStorage, become each thread's remembered set and quick terminal. No thread is
-	// opened; a classic user's layout is left as one empty space. Running terminals keep
-	// running: a thread's first shell becomes its quick terminal (labelled slot=quick), its
-	// other terminals remembered terminal tabs. It runs once in the life of the database:
-	// later calls change nothing and answer imported false with the layout as it is.
+	// ImportLegacy is the first-load import: the classic window's side panel and bottom
+	// panel stores, which live in the window's localStorage, become each thread's
+	// remembered set and quick terminal. No thread is opened; a classic user's layout is
+	// left as one empty space. Running terminals keep running: a thread's first shell
+	// becomes its quick terminal (labelled slot=quick), its other terminals remembered
+	// terminal tabs. It runs once in the life of the database: later calls change nothing
+	// and answer imported false with the layout as it is.
 	ImportLegacy(context.Context, *connect.Request[v1.ImportLegacyRequest]) (*connect.Response[v1.ImportLegacyResponse], error)
 }
 

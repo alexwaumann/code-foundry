@@ -54,26 +54,26 @@ type UiServiceClient interface {
 	WatchIntents(context.Context, *connect.Request[v1.WatchIntentsRequest]) (*connect.ServerStreamForClient[v1.UiIntent], error)
 	// PublishTheme records the GUI's active theme and its resolved slots, so pages the model
 	// writes can paint in it: the loopback listener serves it as GET /cf/v1/theme.css and
-	// /cf/v1/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
-	// every theme change. One per daemon, in memory: with several windows the last writer
-	// wins (the theme is one per user). InvalidArgument for a bad id, scheme, name or value.
+	// /cf/v1/theme.json. The GUI calls it on connect and on every theme change. One per
+	// daemon, in memory: with several windows the last writer wins (the theme is one per
+	// user). InvalidArgument for a bad id, scheme, name or value.
 	PublishTheme(context.Context, *connect.Request[v1.PublishThemeRequest]) (*connect.Response[v1.PublishThemeResponse], error)
 	// GetTheme is the theme as last published, for a window that does not run the theme
 	// engine (the dictation overlay): the same answer as /cf/v1/theme.json, on the API listener.
 	// Before the first publish it is GitHub Dark with published false.
 	GetTheme(context.Context, *connect.Request[v1.GetThemeRequest]) (*connect.Response[v1.GetThemeResponse], error)
-	// PublishThemeReport records the GUI's contrast report on the user's themes
-	// (docs/notes/theme-followups.md): the daemon derives no colour, so the GUI resolves each
-	// user theme it is sent and reports the pairs that fall short and the stale pins, keyed
-	// by the file's version (UserTheme.version). theme save waits briefly for the report on
-	// the file it wrote and prints it; theme check prints the latest. In memory, the last
-	// report per theme id wins. The GUI sends every report it holds on connect, then each
-	// new one, debounced. InvalidArgument for a bad id, version, slot name or value.
+	// PublishThemeReport records the GUI's contrast report on the user's themes: the daemon
+	// derives no colour, so the GUI resolves each user theme it is sent and reports the pairs
+	// that fall short and the stale pins, keyed by the file's version (UserTheme.version).
+	// theme save waits briefly for the report on the file it wrote and prints it; theme check
+	// prints the latest. In memory, the last report per theme id wins. The GUI sends every
+	// report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
+	// version, slot name or value.
 	PublishThemeReport(context.Context, *connect.Request[v1.PublishThemeReportRequest]) (*connect.Response[v1.PublishThemeReportResponse], error)
 	// WatchShots is held open by the app's host, the one capturer of screenshots
-	// (PluginService.ShotSurface; docs/notes/plugin-surface-shot-daemon.md): it sends each
-	// request to draw and snapshot, and the host answers with PublishShot. One capturer at a
-	// time: a new stream replaces the one before it, whose open requests fail.
+	// (PluginService.ShotSurface): it sends each request to draw and snapshot, and the host
+	// answers with PublishShot. One capturer at a time: a new stream replaces the one before
+	// it, whose open requests fail.
 	WatchShots(context.Context, *connect.Request[v1.WatchShotsRequest]) (*connect.ServerStreamForClient[v1.ShotRequest], error)
 	// PublishShot answers a ShotRequest by its id with a PNG or an error. NotFound for an id
 	// no one waits on any more (timed out or never asked), ResourceExhausted for a PNG over
@@ -177,26 +177,26 @@ type UiServiceHandler interface {
 	WatchIntents(context.Context, *connect.Request[v1.WatchIntentsRequest], *connect.ServerStream[v1.UiIntent]) error
 	// PublishTheme records the GUI's active theme and its resolved slots, so pages the model
 	// writes can paint in it: the loopback listener serves it as GET /cf/v1/theme.css and
-	// /cf/v1/theme.json (docs/notes/theme-css-route.md). The GUI calls it on connect and on
-	// every theme change. One per daemon, in memory: with several windows the last writer
-	// wins (the theme is one per user). InvalidArgument for a bad id, scheme, name or value.
+	// /cf/v1/theme.json. The GUI calls it on connect and on every theme change. One per
+	// daemon, in memory: with several windows the last writer wins (the theme is one per
+	// user). InvalidArgument for a bad id, scheme, name or value.
 	PublishTheme(context.Context, *connect.Request[v1.PublishThemeRequest]) (*connect.Response[v1.PublishThemeResponse], error)
 	// GetTheme is the theme as last published, for a window that does not run the theme
 	// engine (the dictation overlay): the same answer as /cf/v1/theme.json, on the API listener.
 	// Before the first publish it is GitHub Dark with published false.
 	GetTheme(context.Context, *connect.Request[v1.GetThemeRequest]) (*connect.Response[v1.GetThemeResponse], error)
-	// PublishThemeReport records the GUI's contrast report on the user's themes
-	// (docs/notes/theme-followups.md): the daemon derives no colour, so the GUI resolves each
-	// user theme it is sent and reports the pairs that fall short and the stale pins, keyed
-	// by the file's version (UserTheme.version). theme save waits briefly for the report on
-	// the file it wrote and prints it; theme check prints the latest. In memory, the last
-	// report per theme id wins. The GUI sends every report it holds on connect, then each
-	// new one, debounced. InvalidArgument for a bad id, version, slot name or value.
+	// PublishThemeReport records the GUI's contrast report on the user's themes: the daemon
+	// derives no colour, so the GUI resolves each user theme it is sent and reports the pairs
+	// that fall short and the stale pins, keyed by the file's version (UserTheme.version).
+	// theme save waits briefly for the report on the file it wrote and prints it; theme check
+	// prints the latest. In memory, the last report per theme id wins. The GUI sends every
+	// report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
+	// version, slot name or value.
 	PublishThemeReport(context.Context, *connect.Request[v1.PublishThemeReportRequest]) (*connect.Response[v1.PublishThemeReportResponse], error)
 	// WatchShots is held open by the app's host, the one capturer of screenshots
-	// (PluginService.ShotSurface; docs/notes/plugin-surface-shot-daemon.md): it sends each
-	// request to draw and snapshot, and the host answers with PublishShot. One capturer at a
-	// time: a new stream replaces the one before it, whose open requests fail.
+	// (PluginService.ShotSurface): it sends each request to draw and snapshot, and the host
+	// answers with PublishShot. One capturer at a time: a new stream replaces the one before
+	// it, whose open requests fail.
 	WatchShots(context.Context, *connect.Request[v1.WatchShotsRequest], *connect.ServerStream[v1.ShotRequest]) error
 	// PublishShot answers a ShotRequest by its id with a PNG or an error. NotFound for an id
 	// no one waits on any more (timed out or never asked), ResourceExhausted for a PNG over

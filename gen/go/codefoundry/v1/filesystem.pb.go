@@ -2014,9 +2014,9 @@ type PreviewFileRequest struct {
 	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	// The client can load a page on its grant's own origin,
 	// http://<grant>.localhost:<pages port> (the app's App Transport Security allows
-	// *.localhost since docs/notes/page-preview-serving.md), so the URL is there. Unset (a
-	// client from before it, which an update can leave running beside a newer daemon): the
-	// URL is on the pages listener's loopback origin, http://127.0.0.1:<pages port>/preview/<grant>/.
+	// *.localhost), so the URL is there. Unset (a client from before it, which an update can leave
+	// running beside a newer daemon): the URL is on the pages listener's loopback origin,
+	// http://127.0.0.1:<pages port>/preview/<grant>/.
 	GrantHost     bool `protobuf:"varint,3,opt,name=grant_host,json=grantHost,proto3" json:"grant_host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2216,9 +2216,9 @@ type PreviewFileResponse struct {
 	// config home, or is otherwise too broad to hand a page (so its relative links to other
 	// files do not load).
 	SingleFile bool `protobuf:"varint,3,opt,name=single_file,json=singleFile,proto3" json:"single_file,omitempty"`
-	// Who owns the page and whether it is trusted (PageService.GetPage's answer,
-	// docs/notes/page-ownership-daemon.md), read with the grant so the frame's host is made
-	// right from the start. With unavailable_reason for a file that is not such a page.
+	// Who owns the page and whether it is trusted (PageService.GetPage's answer), read with
+	// the grant so the frame's host is made right from the start. With unavailable_reason
+	// for a file that is not such a page.
 	Page          *PageAccess `protobuf:"bytes,5,opt,name=page,proto3" json:"page,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

@@ -524,7 +524,7 @@ func (x *ShotRequest) GetScheme() string {
 	return ""
 }
 
-// PageShot is the page a check renders (docs/notes/page-self-check.md).
+// PageShot is the page a check renders.
 type PageShot struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The resolved path.

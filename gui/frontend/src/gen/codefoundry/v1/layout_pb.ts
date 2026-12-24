@@ -384,7 +384,7 @@ export type LayoutTab = Message<"codefoundry.v1.LayoutTab"> & {
    * "Closes with thread" is off for this linked tab: it stays where it is when its thread
    * (and the threads up its creator chain) close; it is still linked. False, the default,
    * closes and comes back with them. Ignored in an op: open_surface sets the starting value
-   * and set_closes_with_thread changes it (docs/notes/tab-closes-with-thread.md).
+   * and set_closes_with_thread changes it.
    *
    * @generated from field: bool stays = 9;
    */
@@ -1471,7 +1471,7 @@ export const ArchiveThreadOpSchema: GenMessage<ArchiveThreadOp> = /*@__PURE__*/
 /**
  * SnoozeThreadOp closes a thread's tab and linked tabs as CloseThreadOp does (their
  * terminals keep running) and remembers where its tab was, to put it back when the snooze
- * ends (docs/notes/snooze-without-teardown.md).
+ * ends.
  *
  * @generated from message codefoundry.v1.SnoozeThreadOp
  */
@@ -2524,9 +2524,7 @@ export const LayoutEdgeSchema: GenEnum<LayoutEdge> = /*@__PURE__*/
  * of panes, the tabs in them, and what is stored per thread. The daemon is the only writer
  * (internal/store/layout); every change is one LayoutOp, applied in the order calls arrive,
  * and every change that alters something is one commit with the next rev, published on
- * EventService's layout source. The model and its rules are internal/layout;
- * docs/notes/shell-model.md is the specification and docs/notes/shell-3-layout-store.md
- * records this service's decisions.
+ * EventService's layout source. The model and its rules are internal/layout.
  *
  * @generated from service codefoundry.v1.LayoutService
  */
@@ -2571,13 +2569,13 @@ export const LayoutService: GenService<{
     output: typeof SetViewportResponseSchema;
   },
   /**
-   * ImportLegacy is the first-load import (docs/notes/shell-18-legacy-import.md): the
-   * classic window's side panel and bottom panel stores, which live in the window's
-   * localStorage, become each thread's remembered set and quick terminal. No thread is
-   * opened; a classic user's layout is left as one empty space. Running terminals keep
-   * running: a thread's first shell becomes its quick terminal (labelled slot=quick), its
-   * other terminals remembered terminal tabs. It runs once in the life of the database:
-   * later calls change nothing and answer imported false with the layout as it is.
+   * ImportLegacy is the first-load import: the classic window's side panel and bottom
+   * panel stores, which live in the window's localStorage, become each thread's
+   * remembered set and quick terminal. No thread is opened; a classic user's layout is
+   * left as one empty space. Running terminals keep running: a thread's first shell
+   * becomes its quick terminal (labelled slot=quick), its other terminals remembered
+   * terminal tabs. It runs once in the life of the database: later calls change nothing
+   * and answer imported false with the layout as it is.
    *
    * @generated from rpc codefoundry.v1.LayoutService.ImportLegacy
    */

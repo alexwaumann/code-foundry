@@ -7,11 +7,11 @@ import "codefoundry/v1/project.proto";
 import "codefoundry/v1/thread_lifecycle.proto";
 import "google/protobuf/timestamp.proto";
 
-// EmberService reads Ember, the resident agent (docs/notes/ember-2-store.md): its state
-// and its task board. It only reads: Ember and the CLI change the board with the
-// ember.* commands (CommandService.Invoke), and the settings (ember.*) turn it on and
-// choose its models. Ember's chat is its resident thread (Thread.kind RESIDENT,
-// resident_name "ember"), read through ThreadService like any thread.
+// EmberService reads Ember, the resident agent: its state and its task board. It only
+// reads: Ember and the CLI change the board with the ember.* commands
+// (CommandService.Invoke), and the settings (ember.*) turn it on and choose its models.
+// Ember's chat is its resident thread (Thread.kind RESIDENT, resident_name "ember"),
+// read through ThreadService like any thread.
 service EmberService {
   // WatchBoard sends the whole board (status, requests, tasks and timers) at once,
   // then again on every change: a request, a task, Ember's state, a task's worker thread (its
@@ -156,8 +156,7 @@ message EmberBoard {
   // heartbeat carries no board: status and tasks are unset, and the last board stands.
   StreamHeartbeat heartbeat = 3;
   // The resident thread's timer wake subscriptions (thread subscribe --at/--every), by
-  // next fire, soonest first (docs/notes/ember-fixes-2-timers.md). Cancel one with
-  // thread.unsubscribe <id>.
+  // next fire, soonest first. Cancel one with thread.unsubscribe <id>.
   repeated EmberTimer timers = 4;
   // Explicit requests, most recently touched first. The chat remains in WatchThread.
   repeated EmberRequest requests = 5;
