@@ -92,7 +92,7 @@ export function pickOption(q: Question, pick: QuestionPick, index: number): Ques
 }
 
 /**
- * One question's answer as the daemon expects it (ThreadService.Respond answers, the same
+ * One question's answer as the daemon expects it (thread.respond answers, the same
  * shape Claude Code's own UI sends): the chosen label, Other's text, or for a multi-select
  * the labels in option order then Other's text, joined with ", ". "" when unanswered.
  */

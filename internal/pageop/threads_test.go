@@ -19,7 +19,6 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -54,14 +53,14 @@ func threadDeps() threaded {
 // readCounter counts what each provider of threads asks for once in each read.
 type readCounter struct {
 	pageop.ThreadStore
-	codefoundryv1connect.ThreadServiceHandler
+	pageop.ThreadReads
 	n       atomic.Int32
 	refused atomic.Bool // Select fails
 }
 
 // count makes d's providers ask the counter.
 func (d *threaded) count() *readCounter {
-	c := &readCounter{ThreadStore: d.store, ThreadServiceHandler: d.Thread}
+	c := &readCounter{ThreadStore: d.store, ThreadReads: d.Thread}
 	messages := api.ThreadMessages()
 	agents, message := messages.Agents, messages.Thread
 	messages.Agents = func(runs []thread.AgentRun) []*v1.ThreadAgentRun { c.n.Add(1); return agents(runs) }
@@ -105,27 +104,27 @@ func (c *readCounter) PendingItems(ctx context.Context, id string) ([]thread.Ite
 // List is how thread.get finds a thread by the end of its id.
 func (c *readCounter) List(ctx context.Context, q *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
 	c.n.Add(1)
-	return c.ThreadServiceHandler.List(ctx, q)
+	return c.ThreadReads.List(ctx, q)
 }
 
 func (c *readCounter) McpStatus(ctx context.Context, q *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error) {
 	c.n.Add(1)
-	return c.ThreadServiceHandler.McpStatus(ctx, q)
+	return c.ThreadReads.McpStatus(ctx, q)
 }
 
-func (c *readCounter) SlashCommands(ctx context.Context, q *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error) {
+func (c *readCounter) SlashCommands(ctx context.Context, threadID string) ([]*v1.SlashCommand, error) {
 	c.n.Add(1)
-	return c.ThreadServiceHandler.SlashCommands(ctx, q)
+	return c.ThreadReads.SlashCommands(ctx, threadID)
 }
 
-func (c *readCounter) ListSubscriptions(ctx context.Context, q *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error) {
+func (c *readCounter) ListSubscriptions(ctx context.Context, subscriberThreadID string) ([]*v1.ThreadSubscription, error) {
 	c.n.Add(1)
-	return c.ThreadServiceHandler.ListSubscriptions(ctx, q)
+	return c.ThreadReads.ListSubscriptions(ctx, subscriberThreadID)
 }
 
-func (c *readCounter) Checkouts(ctx context.Context, q *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error) {
+func (c *readCounter) Checkouts(ctx context.Context, id, cwd string) (*command.ThreadCheckoutsResult, error) {
 	c.n.Add(1)
-	return c.ThreadServiceHandler.Checkouts(ctx, q)
+	return c.ThreadReads.Checkouts(ctx, id, cwd)
 }
 
 // threadWatches are the watches of threads, with the events that each reads again at.
@@ -743,12 +742,22 @@ func (s *changingSearch) Search(context.Context, *connect.Request[v1.SearchThrea
 	return connect.NewResponse(&v1.SearchThreadsResponse{TotalNames: 1, Threads: []*v1.SearchThreadName{{ThreadId: "s-1", Name: fmt.Sprintf("found %d", s.asked)}}}), nil
 }
 
+// searchedBy reads threads, and searches them with the search it is given.
+type searchedBy struct {
+	pageop.ThreadReads
+	search *changingSearch
+}
+
+func (s searchedBy) Search(ctx context.Context, q *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error) {
+	return s.search.Search(ctx, q)
+}
+
 // thread search searches once, and its text and --json show that one search's threads, as
 // thread.search reads them.
 func TestThreadSearchCommandSearchesOnce(t *testing.T) {
 	search := &changingSearch{}
 	d := threadDeps()
-	d.Thread = search
+	d.Thread = searchedBy{d.Thread, search}
 	r := command.NewRegistry()
 	r.SetData(api.NewData(manager(t, d.Deps)))
 	if err := command.RegisterThreadLifecycle(r, search, &commandtest.Emitter{}); err != nil {
@@ -779,7 +788,7 @@ func TestThreadGetCommandIsTheRead(t *testing.T) {
 	r := command.NewRegistry()
 	m := manager(t, d.Deps)
 	r.SetData(api.NewData(m))
-	if err := command.RegisterThreadLifecycle(r, d.Thread, &commandtest.Emitter{}); err != nil {
+	if err := command.RegisterThreadLifecycle(r, d.Thread.(command.ThreadBackend), &commandtest.Emitter{}); err != nil {
 		t.Fatal(err)
 	}
 	res, err := r.Invoke(t.Context(), command.Context{}, "thread.get", map[string]string{"id": "s-1"})

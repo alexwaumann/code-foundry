@@ -4,8 +4,6 @@ import (
 	"context"
 	"reflect"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -23,9 +21,9 @@ import (
 // With ids it marks several (commands_thread_bulk.go), past one the daemon refuses: the
 // sidebar's bulk menu, which offers it only when every selected thread can be marked.
 
-// UnreadBackend is the slice of ThreadService thread.unread needs.
+// UnreadBackend is what thread.unread needs of internal/api's Thread.
 type UnreadBackend interface {
-	MarkUnread(context.Context, *connect.Request[v1.MarkUnreadRequest]) (*connect.Response[v1.MarkUnreadResponse], error)
+	MarkUnread(ctx context.Context, id string) (*v1.Thread, error)
 }
 
 func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
@@ -49,11 +47,10 @@ func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
 			if a.Has("ids") {
 				return unreadThreads(ctx, b, ids), nil
 			}
-			res, err := b.MarkUnread(ctx, connect.NewRequest(&v1.MarkUnreadRequest{Id: ids[0]}))
+			s, err := b.MarkUnread(ctx, ids[0])
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			return Result{Message: "marked thread " + threadLabel(s) + " unread", JSON: oneThread(s.GetId())}, nil
 		},
 	}
@@ -63,7 +60,7 @@ func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
 // daemon refused with why (eachThread).
 func unreadThreads(ctx context.Context, b ThreadBackend, ids []string) Result {
 	res := eachThread(ctx, ids, "marked", func(ctx context.Context, id string) error {
-		_, err := b.MarkUnread(ctx, connect.NewRequest(&v1.MarkUnreadRequest{Id: id}))
+		_, err := b.MarkUnread(ctx, id)
 		return err
 	})
 	return afterCount(res, "marked", " unread")

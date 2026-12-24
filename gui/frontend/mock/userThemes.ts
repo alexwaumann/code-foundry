@@ -288,7 +288,7 @@ export class MockThemes {
       setSlot: (scheme: ThemeScheme, id: string) => void;
       /** themeSchemeNote for a scheme's slot as the settings are now (theme.delete's "now" line). */
       slotNote?: (scheme: ThemeScheme) => string;
-      /** ThreadService.ShowTheme: appends the card. */
+      /** theme.save: appends the card. */
       card?: (threadId: string, card: { theme: UserThemeInit; applied: boolean; previous: string; previousVersion: string; previousGone: boolean }) => void;
       /** Shows a toast in the window (UiIntent). */
       emit?: (intent: IntentInit) => void;

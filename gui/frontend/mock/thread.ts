@@ -23,7 +23,7 @@
  * steers become not sent first, like the daemon's hold. thread.message.cancel takes back the
  * user's own queued or not sent message (it leaves the log: an update with delivery CANCELLED);
  * POST /__mock/thread/steer?do=late makes the next Cancel find it read. thread.message.resend
- * sends a not sent one again and drops the old one. thread.respond (and ThreadService.Respond)
+ * sends a not sent one again and drops the old one. thread.respond
  * resolves a request like the daemon: once nothing is pending, an allowed tool runs and Claude
  * carries on, a denied one makes Claude reply to the reason, answers are echoed; then the turn
  * ends. thread.set-effort applies at once when idle ("Set reasoning to …" after ~300 ms), else
@@ -209,7 +209,7 @@ export interface ThreadFacts {
 
 /** thread.send's message: who sends it and what it asks (internal/store/thread Message). */
 export interface SendOpts {
-  /** The sending thread (SendThreadMessageRequest.by_thread_id); "" for the user. */
+  /** The sending thread (SendThreadMessageParams.ByThreadID); "" for the user. */
   by?: string;
   reply?: string;
   noNotify?: boolean;
@@ -703,7 +703,7 @@ export class MockThreadLogs {
     this.world.agentsChanged(id);
   }
 
-  /** ThreadService.SlashCommands: the running thread's list ([] when none). Throws for an unknown thread. */
+  /** thread.commands: the running thread's list ([] when none). Throws for an unknown thread. */
   slashCommandsOf(id: string): SlashCommandInit[] {
     this.world.worktreeOf(id);
     this.world.refuseTranscriptMissing(id); // a thread that cannot continue offers nothing
@@ -1144,7 +1144,7 @@ export class MockThreadLogs {
   }
 
   /**
-   * thread.set-effort / ThreadService.SetEffort (effort.go): an effort that is not one of
+   * thread.set-effort (effort.go): an effort that is not one of
    * Claude's is refused, and so is a thread whose setup runs. A stopped thread only keeps it
    * for its next start. A running one restarts with it once idle (after a short "restart":
    * "Set reasoning to …"), or when its turn ends; an effort the running Claude has already
@@ -1195,7 +1195,7 @@ export class MockThreadLogs {
   }
 
   /**
-   * ThreadService.SetModel (conversation.go SetModel): a model is required and must look
+   * thread.set-model (conversation.go SetModel): a model is required and must look
    * like one (validateModelEffort); a thread whose setup runs refuses, and a running Claude
    * refuses a model it does not know.
    */
@@ -1217,7 +1217,7 @@ export class MockThreadLogs {
     this.world.setModel(id, model);
   }
 
-  /** ThreadService.SetPermissionMode: supervised, accept-edits or auto (thread.new's words); a thread whose setup runs refuses. */
+  /** thread.set-mode: supervised, accept-edits or auto (thread.new's words); a thread whose setup runs refuses. */
   setPermission(id: string, permission: string): void {
     this.world.worktreeOf(id);
     const f = this.world.facts(id);
@@ -1326,7 +1326,7 @@ export class MockThreadLogs {
   }
 
   /**
-   * ThreadService.Respond / thread.respond (conversation.go Respond): resolves request
+   * thread.respond (conversation.go Respond): resolves request
    * `requestId`. A worker's request passed up to the user is answered whatever the lead's
    * state; else a thread that is not running has none pending (FailedPrecondition), and a
    * request no longer pending is NotFound, both naming how it was resolved. Once nothing is
@@ -2134,7 +2134,7 @@ export class MockThreadLogs {
   }
 
   /**
-   * ThreadService.ShowTheme (code-foundry theme save from the thread): a theme item at
+   * theme.save (code-foundry theme save from the thread): a theme item at
    * the end of the log. Its Undo is what the slot showed just before the save, as the
    * daemon's store keeps it: none when not applied, the replaced version when previous is
    * the theme itself.
@@ -2148,7 +2148,7 @@ export class MockThreadLogs {
   }
 
   /**
-   * thread.send / ThreadService.Send (internal/store/thread conversation.go Send): the
+   * thread.send (internal/store/thread conversation.go Send): the
    * message at once, then a short streamed reply and the turn's end. Refused, in the
    * daemon's order, for an unknown or missing reply mark from another thread, an archived
    * thread the sender may not unarchive, a setup that does not take it, a transcript that
@@ -2299,7 +2299,7 @@ export class MockThreadLogs {
   }
 
   /**
-   * ThreadService.Interrupt (conversation.go Interrupt): nothing for a thread in setup or
+   * thread.interrupt (conversation.go Interrupt): nothing for a thread in setup or
    * not running. A live one first holds the user's queued messages (not sent), then stops
    * its turn: only a running turn (busy, or asking within the turn) ends, as interrupted.
    * With by (another thread) mid-turn, the next message starts with the resume note.

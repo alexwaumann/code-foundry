@@ -33,92 +33,11 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ThreadServiceCreateProcedure is the fully-qualified name of the ThreadService's Create RPC.
-	ThreadServiceCreateProcedure = "/codefoundry.v1.ThreadService/Create"
-	// ThreadServiceForkProcedure is the fully-qualified name of the ThreadService's Fork RPC.
-	ThreadServiceForkProcedure = "/codefoundry.v1.ThreadService/Fork"
 	// ThreadServiceListProcedure is the fully-qualified name of the ThreadService's List RPC.
 	ThreadServiceListProcedure = "/codefoundry.v1.ThreadService/List"
-	// ThreadServiceGetProcedure is the fully-qualified name of the ThreadService's Get RPC.
-	ThreadServiceGetProcedure = "/codefoundry.v1.ThreadService/Get"
-	// ThreadServiceWaitProcedure is the fully-qualified name of the ThreadService's Wait RPC.
-	ThreadServiceWaitProcedure = "/codefoundry.v1.ThreadService/Wait"
-	// ThreadServiceRenameProcedure is the fully-qualified name of the ThreadService's Rename RPC.
-	ThreadServiceRenameProcedure = "/codefoundry.v1.ThreadService/Rename"
-	// ThreadServiceRegenerateNameProcedure is the fully-qualified name of the ThreadService's
-	// RegenerateName RPC.
-	ThreadServiceRegenerateNameProcedure = "/codefoundry.v1.ThreadService/RegenerateName"
-	// ThreadServiceRemoveProcedure is the fully-qualified name of the ThreadService's Remove RPC.
-	ThreadServiceRemoveProcedure = "/codefoundry.v1.ThreadService/Remove"
-	// ThreadServiceRetrySetupProcedure is the fully-qualified name of the ThreadService's RetrySetup
-	// RPC.
-	ThreadServiceRetrySetupProcedure = "/codefoundry.v1.ThreadService/RetrySetup"
-	// ThreadServiceCancelSetupProcedure is the fully-qualified name of the ThreadService's CancelSetup
-	// RPC.
-	ThreadServiceCancelSetupProcedure = "/codefoundry.v1.ThreadService/CancelSetup"
-	// ThreadServiceDiscardSetupProcedure is the fully-qualified name of the ThreadService's
-	// DiscardSetup RPC.
-	ThreadServiceDiscardSetupProcedure = "/codefoundry.v1.ThreadService/DiscardSetup"
-	// ThreadServiceRunInProcedure is the fully-qualified name of the ThreadService's RunIn RPC.
-	ThreadServiceRunInProcedure = "/codefoundry.v1.ThreadService/RunIn"
-	// ThreadServiceAddProjectProcedure is the fully-qualified name of the ThreadService's AddProject
-	// RPC.
-	ThreadServiceAddProjectProcedure = "/codefoundry.v1.ThreadService/AddProject"
-	// ThreadServiceMoveProcedure is the fully-qualified name of the ThreadService's Move RPC.
-	ThreadServiceMoveProcedure = "/codefoundry.v1.ThreadService/Move"
-	// ThreadServiceRemoveProjectProcedure is the fully-qualified name of the ThreadService's
-	// RemoveProject RPC.
-	ThreadServiceRemoveProjectProcedure = "/codefoundry.v1.ThreadService/RemoveProject"
-	// ThreadServiceLinkPullRequestProcedure is the fully-qualified name of the ThreadService's
-	// LinkPullRequest RPC.
-	ThreadServiceLinkPullRequestProcedure = "/codefoundry.v1.ThreadService/LinkPullRequest"
-	// ThreadServicePullRequestOwnerProcedure is the fully-qualified name of the ThreadService's
-	// PullRequestOwner RPC.
-	ThreadServicePullRequestOwnerProcedure = "/codefoundry.v1.ThreadService/PullRequestOwner"
-	// ThreadServiceCheckoutsProcedure is the fully-qualified name of the ThreadService's Checkouts RPC.
-	ThreadServiceCheckoutsProcedure = "/codefoundry.v1.ThreadService/Checkouts"
 	// ThreadServiceCheckPlacementProcedure is the fully-qualified name of the ThreadService's
 	// CheckPlacement RPC.
 	ThreadServiceCheckPlacementProcedure = "/codefoundry.v1.ThreadService/CheckPlacement"
-	// ThreadServicePinProcedure is the fully-qualified name of the ThreadService's Pin RPC.
-	ThreadServicePinProcedure = "/codefoundry.v1.ThreadService/Pin"
-	// ThreadServiceArchiveProcedure is the fully-qualified name of the ThreadService's Archive RPC.
-	ThreadServiceArchiveProcedure = "/codefoundry.v1.ThreadService/Archive"
-	// ThreadServiceSetWorkspaceProcedure is the fully-qualified name of the ThreadService's
-	// SetWorkspace RPC.
-	ThreadServiceSetWorkspaceProcedure = "/codefoundry.v1.ThreadService/SetWorkspace"
-	// ThreadServiceSnoozeProcedure is the fully-qualified name of the ThreadService's Snooze RPC.
-	ThreadServiceSnoozeProcedure = "/codefoundry.v1.ThreadService/Snooze"
-	// ThreadServiceClearSnoozeEndedProcedure is the fully-qualified name of the ThreadService's
-	// ClearSnoozeEnded RPC.
-	ThreadServiceClearSnoozeEndedProcedure = "/codefoundry.v1.ThreadService/ClearSnoozeEnded"
-	// ThreadServiceSnoozeEventsProcedure is the fully-qualified name of the ThreadService's
-	// SnoozeEvents RPC.
-	ThreadServiceSnoozeEventsProcedure = "/codefoundry.v1.ThreadService/SnoozeEvents"
-	// ThreadServiceMarkUnreadProcedure is the fully-qualified name of the ThreadService's MarkUnread
-	// RPC.
-	ThreadServiceMarkUnreadProcedure = "/codefoundry.v1.ThreadService/MarkUnread"
-	// ThreadServiceLabelProcedure is the fully-qualified name of the ThreadService's Label RPC.
-	ThreadServiceLabelProcedure = "/codefoundry.v1.ThreadService/Label"
-	// ThreadServiceReportProcedure is the fully-qualified name of the ThreadService's Report RPC.
-	ThreadServiceReportProcedure = "/codefoundry.v1.ThreadService/Report"
-	// ThreadServiceAskProcedure is the fully-qualified name of the ThreadService's Ask RPC.
-	ThreadServiceAskProcedure = "/codefoundry.v1.ThreadService/Ask"
-	// ThreadServicePassUpProcedure is the fully-qualified name of the ThreadService's PassUp RPC.
-	ThreadServicePassUpProcedure = "/codefoundry.v1.ThreadService/PassUp"
-	// ThreadServiceSetBudgetProcedure is the fully-qualified name of the ThreadService's SetBudget RPC.
-	ThreadServiceSetBudgetProcedure = "/codefoundry.v1.ThreadService/SetBudget"
-	// ThreadServiceSubscribeProcedure is the fully-qualified name of the ThreadService's Subscribe RPC.
-	ThreadServiceSubscribeProcedure = "/codefoundry.v1.ThreadService/Subscribe"
-	// ThreadServiceUnsubscribeProcedure is the fully-qualified name of the ThreadService's Unsubscribe
-	// RPC.
-	ThreadServiceUnsubscribeProcedure = "/codefoundry.v1.ThreadService/Unsubscribe"
-	// ThreadServiceListSubscriptionsProcedure is the fully-qualified name of the ThreadService's
-	// ListSubscriptions RPC.
-	ThreadServiceListSubscriptionsProcedure = "/codefoundry.v1.ThreadService/ListSubscriptions"
-	// ThreadServiceStopWaitingProcedure is the fully-qualified name of the ThreadService's StopWaiting
-	// RPC.
-	ThreadServiceStopWaitingProcedure = "/codefoundry.v1.ThreadService/StopWaiting"
 	// ThreadServiceStageAttachmentProcedure is the fully-qualified name of the ThreadService's
 	// StageAttachment RPC.
 	ThreadServiceStageAttachmentProcedure = "/codefoundry.v1.ThreadService/StageAttachment"
@@ -135,237 +54,23 @@ const (
 	// ThreadServiceWatchThreadProcedure is the fully-qualified name of the ThreadService's WatchThread
 	// RPC.
 	ThreadServiceWatchThreadProcedure = "/codefoundry.v1.ThreadService/WatchThread"
-	// ThreadServiceSendProcedure is the fully-qualified name of the ThreadService's Send RPC.
-	ThreadServiceSendProcedure = "/codefoundry.v1.ThreadService/Send"
-	// ThreadServiceCompactProcedure is the fully-qualified name of the ThreadService's Compact RPC.
-	ThreadServiceCompactProcedure = "/codefoundry.v1.ThreadService/Compact"
-	// ThreadServiceRespondProcedure is the fully-qualified name of the ThreadService's Respond RPC.
-	ThreadServiceRespondProcedure = "/codefoundry.v1.ThreadService/Respond"
-	// ThreadServiceInterruptProcedure is the fully-qualified name of the ThreadService's Interrupt RPC.
-	ThreadServiceInterruptProcedure = "/codefoundry.v1.ThreadService/Interrupt"
-	// ThreadServiceCancelMessageProcedure is the fully-qualified name of the ThreadService's
-	// CancelMessage RPC.
-	ThreadServiceCancelMessageProcedure = "/codefoundry.v1.ThreadService/CancelMessage"
-	// ThreadServiceResendMessageProcedure is the fully-qualified name of the ThreadService's
-	// ResendMessage RPC.
-	ThreadServiceResendMessageProcedure = "/codefoundry.v1.ThreadService/ResendMessage"
-	// ThreadServiceSetModelProcedure is the fully-qualified name of the ThreadService's SetModel RPC.
-	ThreadServiceSetModelProcedure = "/codefoundry.v1.ThreadService/SetModel"
-	// ThreadServiceSetPermissionModeProcedure is the fully-qualified name of the ThreadService's
-	// SetPermissionMode RPC.
-	ThreadServiceSetPermissionModeProcedure = "/codefoundry.v1.ThreadService/SetPermissionMode"
-	// ThreadServiceSetEffortProcedure is the fully-qualified name of the ThreadService's SetEffort RPC.
-	ThreadServiceSetEffortProcedure = "/codefoundry.v1.ThreadService/SetEffort"
-	// ThreadServiceRestartProcedure is the fully-qualified name of the ThreadService's Restart RPC.
-	ThreadServiceRestartProcedure = "/codefoundry.v1.ThreadService/Restart"
-	// ThreadServiceReseedProcedure is the fully-qualified name of the ThreadService's Reseed RPC.
-	ThreadServiceReseedProcedure = "/codefoundry.v1.ThreadService/Reseed"
-	// ThreadServiceStopShellProcedure is the fully-qualified name of the ThreadService's StopShell RPC.
-	ThreadServiceStopShellProcedure = "/codefoundry.v1.ThreadService/StopShell"
 	// ThreadServiceMcpStatusProcedure is the fully-qualified name of the ThreadService's McpStatus RPC.
 	ThreadServiceMcpStatusProcedure = "/codefoundry.v1.ThreadService/McpStatus"
-	// ThreadServiceMcpReconnectProcedure is the fully-qualified name of the ThreadService's
-	// McpReconnect RPC.
-	ThreadServiceMcpReconnectProcedure = "/codefoundry.v1.ThreadService/McpReconnect"
-	// ThreadServiceSlashCommandsProcedure is the fully-qualified name of the ThreadService's
-	// SlashCommands RPC.
-	ThreadServiceSlashCommandsProcedure = "/codefoundry.v1.ThreadService/SlashCommands"
 	// ThreadServiceBuiltinSlashCommandsProcedure is the fully-qualified name of the ThreadService's
 	// BuiltinSlashCommands RPC.
 	ThreadServiceBuiltinSlashCommandsProcedure = "/codefoundry.v1.ThreadService/BuiltinSlashCommands"
-	// ThreadServiceShowThemeProcedure is the fully-qualified name of the ThreadService's ShowTheme RPC.
-	ThreadServiceShowThemeProcedure = "/codefoundry.v1.ThreadService/ShowTheme"
-	// ThreadServiceAddNoteProcedure is the fully-qualified name of the ThreadService's AddNote RPC.
-	ThreadServiceAddNoteProcedure = "/codefoundry.v1.ThreadService/AddNote"
 )
 
 // ThreadServiceClient is a client for the codefoundry.v1.ThreadService service.
 type ThreadServiceClient interface {
-	// Create spawns claude in a worktree and returns the thread in STARTING state.
-	Create(context.Context, *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error)
-	// Fork starts a new thread that continues an existing thread's conversation.
-	Fork(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error)
 	// List returns all threads.
 	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
-	// Get returns one thread.
-	Get(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
-	// Wait blocks until a thread meets a condition (ThreadWaitCondition), returning at
-	// once when it already does, or until the timeout (timed_out set, not an error). It
-	// follows the thread list's changes, never polls. NOT_FOUND for an unknown thread or
-	// one removed while waiting. The thread.wait command.
-	Wait(context.Context, *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error)
-	// Rename sets a user-chosen name and disables auto-naming for the thread.
-	Rename(context.Context, *connect.Request[v1.RenameThreadRequest]) (*connect.Response[v1.RenameThreadResponse], error)
-	// RegenerateName names the thread again with the utility model, from its most recent
-	// turns (the last three user messages and the replies around them), replacing any
-	// name, a hand-typed one too. It ignores threads.auto_name; models.utility
-	// applies. Synchronous: it returns the renamed thread once the model answered, bounded
-	// by the naming timeout. While it runs the thread's naming flag is set. FAILED_PRECONDITION
-	// for a resident thread, a thread with no user message yet, or one already being
-	// renamed.
-	RegenerateName(context.Context, *connect.Request[v1.RegenerateNameRequest]) (*connect.Response[v1.RegenerateNameResponse], error)
-	// Remove forgets a thread. Stops its Claude first if it runs. Removing also removes,
-	// the same way and first, every thread below it (ThreadFilter.archive_cascade_of lists
-	// them, with include_archived), archived ones included. A thread of those that fails
-	// is skipped and named in the error, which then comes after the thread itself was
-	// removed; with its creator gone it is shown in the sidebar (Thread.created_by's
-	// rule).
-	Remove(context.Context, *connect.Request[v1.RemoveThreadRequest]) (*connect.Response[v1.RemoveThreadResponse], error)
-	// RetrySetup runs a failed or cancelled setup again, in the background. After a failure it
-	// goes on at the step that failed: what is done stays done, the branch keeps its name.
-	// After a cancel it starts over. FAILED_PRECONDITION for any other thread.
-	RetrySetup(context.Context, *connect.Request[v1.RetryThreadSetupRequest]) (*connect.Response[v1.RetryThreadSetupResponse], error)
-	// CancelSetup stops a running background setup, waits for it to end and removes what it
-	// made; the thread is then DISCONNECTED, IDLE "setup cancelled", phase CANCELLED. Once
-	// the setup passed its spawn it is too late: FAILED_PRECONDITION, and Interrupt applies.
-	CancelSetup(context.Context, *connect.Request[v1.CancelThreadSetupRequest]) (*connect.Response[v1.CancelThreadSetupResponse], error)
-	// DiscardSetup undoes the send of a thread whose setup failed or was cancelled: what the
-	// setup made goes, the thread is forgotten with no tombstone, and the reply is what the
-	// composer needs back. FAILED_PRECONDITION for any other thread.
-	DiscardSetup(context.Context, *connect.Request[v1.DiscardThreadSetupRequest]) (*connect.Response[v1.DiscardThreadSetupResponse], error)
-	// RunIn moves a thread's cwd to another of its checkouts (Checkouts): that member
-	// becomes the primary. A live thread gets set_cwd once it is idle
-	// (pending_worktree_path shows the queued target until then) and the row's
-	// worktree_path and project_id change when Claude accepts it. A disconnected thread's
-	// row changes at once; the next start resumes there. Refused for a thread without a
-	// project and for a target that is not one of its checkouts.
-	RunIn(context.Context, *connect.Request[v1.RunInThreadRequest]) (*connect.Response[v1.RunInThreadResponse], error)
-	// AddProject adds a project to a thread's set. Its checkout is placed by Create's rule:
-	// in worktree mode a git project's worktree for the thread's branch (shared when one
-	// is on it, else made; Create's refusals for a main checkout on the branch or a
-	// default path holding another checkout), a plain folder its folder; in checkout mode
-	// the project's own checkout. RemoveProject drops a member: refused for the cwd's
-	// project; its checkout stays on disk. Either clears the thread's workspace_id (it no
-	// longer follows that workspace; the workspace is untouched) and adds a timeline
-	// note. A live Claude restarts, resuming the conversation, for its new --add-dir list
-	// once it is idle at its prompt; a stopped thread takes it at its next start. Refused
-	// for a thread without a project and for one running in its workspace's folder.
-	AddProject(context.Context, *connect.Request[v1.AddThreadProjectRequest]) (*connect.Response[v1.AddThreadProjectResponse], error)
-	// Move takes a thread without a project into one project or one workspace, placed as
-	// Create would place a new thread there (a new worktree on a new or existing branch,
-	// the project's folder, an existing checkout; for a workspace its members and a
-	// primary), named again from its conversation (and its new branch with it), and moves
-	// Claude there with set_cwd, which relocates its transcript. A thread that is not
-	// running is started in its old cwd to move (no API call) and then stops at its cache
-	// expiry; one mid-turn moves once the turn ends (Thread.pending_move until then; the
-	// call returns at once), otherwise the call returns once it moved. Any failure leaves
-	// the thread without a project, with a timeline note and the worktrees the move made
-	// removed. FAILED_PRECONDITION for a thread with a project, an archived or resident
-	// one, a missing transcript, a move under way, and Create's placement refusals.
-	Move(context.Context, *connect.Request[v1.MoveThreadRequest]) (*connect.Response[v1.MoveThreadResponse], error)
-	RemoveProject(context.Context, *connect.Request[v1.RemoveThreadProjectRequest]) (*connect.Response[v1.RemoveThreadProjectResponse], error)
-	// LinkPullRequest links a GitHub pull request to a thread by hand (source manual),
-	// named by URL or "owner/name#123". Linked like every link: deduplicated by URL (case
-	// aside), first source wins, copied up the CreatedBy chain, never removed; linking one
-	// the thread has is a quiet success (linked false). Any state. INVALID_ARGUMENT for
-	// anything that is not a GitHub pull request. The thread is republished when the link
-	// is new. With review it is linked as a review of a head commit instead (always
-	// republished; internal/store/thread/prlink_review.go).
-	LinkPullRequest(context.Context, *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error)
-	// PullRequestOwner names the thread whose own link a thread's link to a pull request
-	// comes from: the thread itself when its link is its own (Claude's record, its branch,
-	// linked by hand) or it has none; for a link copied up from a created thread, the
-	// CreatedBy chain is followed down (each hop's via thread) to the thread whose link is
-	// not a copy. A removed hop, a cycle or a chain deeper than the lineage limit answers
-	// the thread itself. The pull request matches by number and any of repo_slugs, case
-	// aside. NOT_FOUND for an unknown thread (removed: as Get). pr.task --thread forwards
-	// a task with it.
-	PullRequestOwner(context.Context, *connect.Request[v1.PullRequestOwnerRequest]) (*connect.Response[v1.PullRequestOwnerResponse], error)
-	// Checkouts resolves a thread (by id, else the thread one of whose checkouts holds the
-	// cwd, the deepest winning) and lists one checkout per project in its set: the primary
-	// at its cwd; in worktree mode a git member's worktree on the thread's branch, a plain
-	// folder the folder; otherwise each member's own checkout.
-	Checkouts(context.Context, *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error)
 	// CheckPlacement reports where a new thread with these projects, branch and mode would
 	// go, per project, without making or changing anything: a new worktree at a path, an
 	// existing checkout it would share, a plain folder, or the refusal Create would give
 	// (with its message). It runs Create's own placement checks, so the two agree; like and
 	// creator inheritance are not considered.
 	CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error)
-	// Pin pins or unpins a thread. Pinned threads sit in their own section at the top of
-	// the GUI's thread list. Persisted; any state.
-	Pin(context.Context, *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error)
-	// Archive archives or unarchives a thread. Archiving ends Claude gracefully
-	// (interrupt, stdin closed, bounded wait, then kill; the thread is DISCONNECTED), kills
-	// and removes the thread's shells, unpins it and records archived_at (kept when it is
-	// already archived). Unarchiving only clears archived_at: the thread stays disconnected
-	// until a message starts it. Pin (pinned) and Send unarchive a thread implicitly. Persisted; any state.
-	// Archiving also archives, the same way and first, every thread below it (created by
-	// it, by those, and so on: ThreadFilter.archive_cascade_of lists them). A thread of
-	// those that fails is skipped and named in the error, which then comes after the
-	// thread itself was archived. Unarchiving does not cascade.
-	Archive(context.Context, *connect.Request[v1.ArchiveThreadRequest]) (*connect.Response[v1.ArchiveThreadResponse], error)
-	// SetWorkspace sets or clears a thread's workspace reference (Thread.workspace_id:
-	// the workspace whose instructions and skills reach the thread); workspace is an id or
-	// a name, "" clears it. The project set does not change. Persisted; any state; it
-	// applies from the thread's next spawn (a live process keeps what it started with).
-	// NOT_FOUND for an unknown workspace; FAILED_PRECONDITION to clear or change the
-	// reference of a thread whose primary is its workspace's folder (empty project_id with
-	// a workspace_id), whose cwd is that folder.
-	SetWorkspace(context.Context, *connect.Request[v1.SetThreadWorkspaceRequest]) (*connect.Response[v1.SetThreadWorkspaceResponse], error)
-	// Snooze snoozes a thread until a time, or unsnoozes it (until unset). Snoozing ends
-	// Claude gracefully like Archive (the thread is DISCONNECTED), kills and removes the
-	// thread's shells, unpins and unarchives it and records snoozed_until (a re-snooze
-	// replaces it). until must be in the future (INVALID_ARGUMENT otherwise). When the
-	// time comes the daemon wakes the thread: snoozed_until is cleared and the thread,
-	// still disconnected, becomes NEEDS_ATTENTION "snooze ended" (status_changed_at = the
-	// wake time; a later Snooze or Archive turns it into IDLE "at prompt"). Unsnoozing
-	// before then only clears snoozed_until. Pin (pinned), Send and Archive (archived)
-	// clear a snooze implicitly. Persisted.
-	// With save instead of until it is the same with no wake time: saved_at is set,
-	// snoozed_until stays unset and the daemon never wakes it; a request with neither, and
-	// those implicit clears, end it too.
-	Snooze(context.Context, *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error)
-	// ClearSnoozeEnded turns a woken thread's NEEDS_ATTENTION "snooze ended" into IDLE
-	// "at prompt", as a re-snooze or an archive does, without putting it away again.
-	// cleared is false, and nothing changes, when the thread is not woken. Persisted.
-	ClearSnoozeEnded(context.Context, *connect.Request[v1.ClearSnoozeEndedRequest]) (*connect.Response[v1.ClearSnoozeEndedResponse], error)
-	// SnoozeEvents lists the events a thread can be snoozed until now: its open, non-draft
-	// pull requests' pending conditions and running plugins' wake sources.
-	SnoozeEvents(context.Context, *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error)
-	// MarkUnread puts an idle thread at its prompt back into NEEDS_ATTENTION "finished",
-	// the status of a turn that ended unseen (the sidebar's Done), cleared as that one is:
-	// a new view, the thread gaining the focus, a message or a new turn. A view already
-	// open does not clear it. FAILED_PRECONDITION for any other thread (working, starting,
-	// setting up, asking, in error, needing attention, waiting, archived, snoozed, saved).
-	// Fires no wake. Persisted.
-	MarkUnread(context.Context, *connect.Request[v1.MarkUnreadRequest]) (*connect.Response[v1.MarkUnreadResponse], error)
-	// Label adds and removes a thread's labels (clear first, then remove, then add) and
-	// returns the thread. Any state. Persisted.
-	Label(context.Context, *connect.Request[v1.LabelThreadRequest]) (*connect.Response[v1.LabelThreadResponse], error)
-	// Report records the thread's report (status, summary, JSON data), replacing the
-	// previous one, stamped report_at. Any state. Persisted.
-	Report(context.Context, *connect.Request[v1.ReportThreadRequest]) (*connect.Response[v1.ReportThreadResponse], error)
-	// A created thread asks its creator something and keeps working: the creator gets a
-	// wake, and answers with Send.
-	Ask(context.Context, *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error)
-	// PassUp passes a worker's question or permission prompt up to the user for its lead (a
-	// thread above it): the worker's pending question-tool prompt or its thread ask becomes a
-	// question on the lead, its pending permission prompt a permission request on the lead
-	// (ThreadRequestItem.passed_up), which Needs you lists as the lead's. Respond on it
-	// answers the worker as if the user had answered it there (a thread ask: a message from
-	// the lead), and the lead gets a wake saying what the user answered. The daemon also
-	// passes a permission prompt up itself when the lead ended a turn it was told of it in
-	// without answering (passed_up.by_app). FAILED_PRECONDITION for a thread the lead did not
-	// create, a request no longer open or already passed up.
-	PassUp(context.Context, *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error)
-	// SetBudget sets the thread's spending limit (Thread.budget_usd; 0 clears it). A
-	// budget above the thread's cost re-arms the budget stop. Any state. Persisted.
-	SetBudget(context.Context, *connect.Request[v1.SetThreadBudgetRequest]) (*connect.Response[v1.SetThreadBudgetResponse], error)
-	// Subscribe makes a wake subscription: when the target (a thread, or an action run)
-	// meets the condition, the daemon sends the subscriber a message (a user_message item
-	// with origin WAKE) through Send, which starts a stopped subscriber and unsnoozes it.
-	// Edge-triggered, and once at once when the target already meets the condition.
-	// FAILED_PRECONDITION for a subscription to itself or the reverse of an existing one.
-	Subscribe(context.Context, *connect.Request[v1.SubscribeThreadRequest]) (*connect.Response[v1.SubscribeThreadResponse], error)
-	// Unsubscribe removes a subscription by id, or every subscription of a subscriber to a
-	// target. NOT_FOUND when nothing matched.
-	Unsubscribe(context.Context, *connect.Request[v1.UnsubscribeThreadRequest]) (*connect.Response[v1.UnsubscribeThreadResponse], error)
-	// ListSubscriptions lists one subscriber's subscriptions, or every thread's.
-	ListSubscriptions(context.Context, *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error)
-	// Removes everything that would wake a thread: its subscriptions and the wakes on their
-	// way to it, and stops its background shells. Child threads and subagents run on.
-	StopWaiting(context.Context, *connect.Request[v1.StopThreadWaitingRequest]) (*connect.Response[v1.StopThreadWaitingResponse], error)
 	// StageAttachment stores an image or PDF a message refers to and returns its path.
 	// The file comes as bytes or as an absolute path the daemon reads (a file dropped on
 	// or picked in the GUI). Create and Send append an "Attached image: <path>" or "Attached PDF: <path> (<N>
@@ -385,7 +90,7 @@ type ThreadServiceClient interface {
 	// ListPrompts lists the prompts the user sent in one thread, in the threads sharing a
 	// project with it (or with a project set), or in every thread, newest first, from
 	// their user_message items. Only the user's own: wake messages, messages another
-	// thread sent (SendThreadMessageRequest.by_thread_id, a created thread's first prompt)
+	// thread sent (thread.send, a created thread's first prompt)
 	// and attachment-only messages are left out, and so are threads a plugin owns and,
 	// for PROJECT and ALL, hidden child threads. Archived threads count.
 	ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error)
@@ -399,78 +104,6 @@ type ThreadServiceClient interface {
 	// looked at: a finished turn is seen at once. Apply only
 	// events whose seq is greater than the snapshot's.
 	WatchThread(context.Context, *connect.Request[v1.WatchThreadRequest]) (*connect.ServerStreamForClient[v1.ThreadEvent], error)
-	// Send sends a user message. Allowed while a turn runs: Claude queues it or folds it
-	// in. A thread that is not running starts with the message as its first prompt: the
-	// returned item is in the timeline at once, and a start that fails is an error item
-	// ("Claude did not start: <reason>", status ERROR "did not start"), not an RPC error.
-	// The RPC returns at once with the item: a message to a starting thread is delivered
-	// after its handshake, one to a closing thread once a new process started after the
-	// old one exited. A message whose first non-blank line starts with a
-	// slash command the app replaces (/model, /effort, /fast, /mcp, /rename, /clear, and
-	// the aliases /reset, /new, /name) is INVALID_ARGUMENT, nothing sent or recorded; the
-	// error's message is a sentence pointing at the app's control, shown as it is.
-	Send(context.Context, *connect.Request[v1.SendThreadMessageRequest]) (*connect.Response[v1.SendThreadMessageResponse], error)
-	// Compact sends /compact to the thread: Claude replaces the conversation with its
-	// summary. A stopped thread starts with it. FAILED_PRECONDITION while the thread works,
-	// compacts, starts or restarts, waits for an answer, or has no conversation yet.
-	Compact(context.Context, *connect.Request[v1.CompactThreadRequest]) (*connect.Response[v1.CompactThreadResponse], error)
-	// Respond answers a pending permission request or question. A thread that is not
-	// running has none (FAILED_PRECONDITION).
-	Respond(context.Context, *connect.Request[v1.RespondThreadRequest]) (*connect.Response[v1.RespondThreadResponse], error)
-	// Interrupt stops the running turn; pending requests are withdrawn. A no-op on a
-	// thread that is not running. The user's own queued messages are taken out of Claude's
-	// queue first and become not sent (MESSAGE_DELIVERY_UNSENT) instead of starting as the
-	// next turn; other threads' messages and wakes still start at once.
-	Interrupt(context.Context, *connect.Request[v1.InterruptThreadRequest]) (*connect.Response[v1.InterruptThreadResponse], error)
-	// CancelMessage takes back the user's own message Claude has not read: a queued one
-	// leaves Claude's queue, a not sent one just goes. The item leaves the timeline (its
-	// ThreadItemChange says MESSAGE_DELIVERY_CANCELLED once). FAILED_PRECONDITION when Claude
-	// read it first, it is another thread's or a wake, or the thread is archived;
-	// NOT_FOUND for no such message.
-	CancelMessage(context.Context, *connect.Request[v1.CancelThreadMessageRequest]) (*connect.Response[v1.CancelThreadMessageResponse], error)
-	// ResendMessage sends the user's own not sent message again as a new message (like
-	// Send: it starts a stopped thread, or queues behind a running turn) and drops the old
-	// one as CancelMessage does. FAILED_PRECONDITION for a message that is not "not sent".
-	ResendMessage(context.Context, *connect.Request[v1.ResendThreadMessageRequest]) (*connect.Response[v1.ResendThreadMessageResponse], error)
-	// SetModel switches a running thread's model (from its next request) and records it
-	// for later spawns; on a thread that is not running it only records it.
-	SetModel(context.Context, *connect.Request[v1.SetThreadModelRequest]) (*connect.Response[v1.SetThreadModelResponse], error)
-	// SetPermissionMode switches a thread's permission mode: SUPERVISED, ACCEPT_EDITS or
-	// AUTO (UNSPECIFIED, Claude's default, cannot be selected live). On a thread that is
-	// not running it only records it.
-	SetPermissionMode(context.Context, *connect.Request[v1.SetThreadPermissionModeRequest]) (*connect.Response[v1.SetThreadPermissionModeResponse], error)
-	// SetEffort changes a thread's effort level. Claude has no live effort switch, so the
-	// daemon restarts a running process with --resume and the new --effort: at once when
-	// the thread is idle, else once the running turn ends (Thread.effort_pending says so
-	// meanwhile). The row records the effort for later spawns either way; a thread that is
-	// not running only records it.
-	SetEffort(context.Context, *connect.Request[v1.SetThreadEffortRequest]) (*connect.Response[v1.SetThreadEffortResponse], error)
-	// Restart restarts a running thread's Claude process with the same conversation
-	// (--resume), the way an effort change does, so it picks up what changed outside the
-	// conversation, such as a plugin's session environment (Thread.plugin_env_stale). A
-	// running turn is interrupted first (a pending permission request or question with
-	// it); the thread's background agents and shells stop with the old process. Messages
-	// sent meanwhile go to the new process. A thread whose Claude is not running is left
-	// as it is (restarted false): its next message starts Claude with the current
-	// environment anyway.
-	Restart(context.Context, *connect.Request[v1.RestartThreadRequest]) (*connect.Response[v1.RestartThreadResponse], error)
-	// Reseed gives a thread a fresh Claude session with a seed: its next process starts
-	// a new conversation (no --resume) with the request's system prompt append and
-	// add-dirs, which replace the thread's (empty clears them) and every later spawn uses,
-	// and the first message of that session starts with prefix (UserMessageItem.seed_prefix).
-	// The thread's items are kept; Thread.epoch goes up by one, context_tokens goes to 0.
-	// A thread idle at its prompt with nothing running stops at once; a working one stops
-	// once its turn and background work end (Thread.reseed_pending meanwhile); a stopped
-	// one only records it. What "allow for session" granted dies with the old process, as
-	// at any stop; the MCP status is kept until the new process reports. Any thread may be
-	// reseeded; a resident thread is the main user.
-	Reseed(context.Context, *connect.Request[v1.ReseedThreadRequest]) (*connect.Response[v1.ReseedThreadResponse], error)
-	// StopShell stops one of the thread's own background shells (Thread.background_shells):
-	// its process group gets SIGTERM, then SIGKILL 3 seconds later. A note in the thread's
-	// conversation records it, and Claude learns of it as of any shell that ends. NOT_FOUND
-	// when the thread runs no such shell; FAILED_PRECONDITION when its process cannot be
-	// found.
-	StopShell(context.Context, *connect.Request[v1.StopThreadShellRequest]) (*connect.Response[v1.StopThreadShellResponse], error)
 	// McpStatus returns the thread's MCP servers as last checked. The daemon asks Claude
 	// (mcp_status) at the start of every turn, again every few seconds while a server is
 	// still connecting, and after McpReconnect; WatchThread carries each new answer (the `mcp`
@@ -479,21 +112,6 @@ type ThreadServiceClient interface {
 	// Without it a running thread not checked yet is asked once; status is unset when
 	// Claude never reported.
 	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
-	// McpReconnect reconnects one MCP server of a thread, starting a stopped thread
-	// without a prompt (also how a login made out of band, `claude /mcp` in a shell, is
-	// picked up), then checks the servers again.
-	// A server that still fails is not an RPC error: the response's error says why and the
-	// status shows it. An unknown server is NOT_FOUND.
-	McpReconnect(context.Context, *connect.Request[v1.McpReconnectRequest]) (*connect.Response[v1.McpReconnectResponse], error)
-	// SlashCommands returns the slash commands a running thread offers (the composer's
-	// "/" completion): what Claude reported in its initialize reply, replaced by each
-	// list it pushes when skills change, minus the commands the daemon denies (replaced by
-	// the app's own controls, terminal-only, or retired; never a skill or a user, project
-	// or plugin command). In Claude's order: its skills, then its built-ins, then plugin
-	// skills. What Claude last reported, kept while the thread is not running (also across
-	// daemon restarts); empty when it never answered a handshake. WatchThread carries every change (the
-	// `commands` event).
-	SlashCommands(context.Context, *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error)
 	// BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
 	// skills, minus the ones the app replaces), for a composer whose thread has no list of
 	// its own: a thread Claude never ran in, and the new-thread composer. The daemon reads
@@ -502,15 +120,6 @@ type ThreadServiceClient interface {
 	// they could not be read. Skills and project commands are not in it
 	// (FilesystemService.ListSkills).
 	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
-	// ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
-	// current position, as artifact.attach places a card. code-foundry theme save adds one when it
-	// runs from the thread. The theme must be a valid theme file (InvalidArgument
-	// otherwise); nothing is written to the themes directory.
-	ShowTheme(context.Context, *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error)
-	// AddNote puts a note in a thread's conversation: a `note` item (a line the daemon
-	// adds, not Claude's) at the thread's current position, as artifact.attach places a card. It
-	// starts no turn and does not unarchive the thread. INVALID_ARGUMENT for empty text.
-	AddNote(context.Context, *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error)
 }
 
 // NewThreadServiceClient constructs a client for the codefoundry.v1.ThreadService service. By
@@ -524,214 +133,16 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	threadServiceMethods := v1.File_codefoundry_v1_thread_proto.Services().ByName("ThreadService").Methods()
 	return &threadServiceClient{
-		create: connect.NewClient[v1.CreateThreadRequest, v1.CreateThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceCreateProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Create")),
-			connect.WithClientOptions(opts...),
-		),
-		fork: connect.NewClient[v1.ForkThreadRequest, v1.ForkThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceForkProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Fork")),
-			connect.WithClientOptions(opts...),
-		),
 		list: connect.NewClient[v1.ListThreadsRequest, v1.ListThreadsResponse](
 			httpClient,
 			baseURL+ThreadServiceListProcedure,
 			connect.WithSchema(threadServiceMethods.ByName("List")),
 			connect.WithClientOptions(opts...),
 		),
-		get: connect.NewClient[v1.GetThreadRequest, v1.GetThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceGetProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Get")),
-			connect.WithClientOptions(opts...),
-		),
-		wait: connect.NewClient[v1.WaitThreadRequest, v1.WaitThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceWaitProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Wait")),
-			connect.WithClientOptions(opts...),
-		),
-		rename: connect.NewClient[v1.RenameThreadRequest, v1.RenameThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceRenameProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Rename")),
-			connect.WithClientOptions(opts...),
-		),
-		regenerateName: connect.NewClient[v1.RegenerateNameRequest, v1.RegenerateNameResponse](
-			httpClient,
-			baseURL+ThreadServiceRegenerateNameProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("RegenerateName")),
-			connect.WithClientOptions(opts...),
-		),
-		remove: connect.NewClient[v1.RemoveThreadRequest, v1.RemoveThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceRemoveProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Remove")),
-			connect.WithClientOptions(opts...),
-		),
-		retrySetup: connect.NewClient[v1.RetryThreadSetupRequest, v1.RetryThreadSetupResponse](
-			httpClient,
-			baseURL+ThreadServiceRetrySetupProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("RetrySetup")),
-			connect.WithClientOptions(opts...),
-		),
-		cancelSetup: connect.NewClient[v1.CancelThreadSetupRequest, v1.CancelThreadSetupResponse](
-			httpClient,
-			baseURL+ThreadServiceCancelSetupProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("CancelSetup")),
-			connect.WithClientOptions(opts...),
-		),
-		discardSetup: connect.NewClient[v1.DiscardThreadSetupRequest, v1.DiscardThreadSetupResponse](
-			httpClient,
-			baseURL+ThreadServiceDiscardSetupProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("DiscardSetup")),
-			connect.WithClientOptions(opts...),
-		),
-		runIn: connect.NewClient[v1.RunInThreadRequest, v1.RunInThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceRunInProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("RunIn")),
-			connect.WithClientOptions(opts...),
-		),
-		addProject: connect.NewClient[v1.AddThreadProjectRequest, v1.AddThreadProjectResponse](
-			httpClient,
-			baseURL+ThreadServiceAddProjectProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("AddProject")),
-			connect.WithClientOptions(opts...),
-		),
-		move: connect.NewClient[v1.MoveThreadRequest, v1.MoveThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceMoveProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Move")),
-			connect.WithClientOptions(opts...),
-		),
-		removeProject: connect.NewClient[v1.RemoveThreadProjectRequest, v1.RemoveThreadProjectResponse](
-			httpClient,
-			baseURL+ThreadServiceRemoveProjectProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("RemoveProject")),
-			connect.WithClientOptions(opts...),
-		),
-		linkPullRequest: connect.NewClient[v1.LinkThreadPullRequestRequest, v1.LinkThreadPullRequestResponse](
-			httpClient,
-			baseURL+ThreadServiceLinkPullRequestProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("LinkPullRequest")),
-			connect.WithClientOptions(opts...),
-		),
-		pullRequestOwner: connect.NewClient[v1.PullRequestOwnerRequest, v1.PullRequestOwnerResponse](
-			httpClient,
-			baseURL+ThreadServicePullRequestOwnerProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("PullRequestOwner")),
-			connect.WithClientOptions(opts...),
-		),
-		checkouts: connect.NewClient[v1.ThreadCheckoutsRequest, v1.ThreadCheckoutsResponse](
-			httpClient,
-			baseURL+ThreadServiceCheckoutsProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Checkouts")),
-			connect.WithClientOptions(opts...),
-		),
 		checkPlacement: connect.NewClient[v1.CheckPlacementRequest, v1.CheckPlacementResponse](
 			httpClient,
 			baseURL+ThreadServiceCheckPlacementProcedure,
 			connect.WithSchema(threadServiceMethods.ByName("CheckPlacement")),
-			connect.WithClientOptions(opts...),
-		),
-		pin: connect.NewClient[v1.PinThreadRequest, v1.PinThreadResponse](
-			httpClient,
-			baseURL+ThreadServicePinProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Pin")),
-			connect.WithClientOptions(opts...),
-		),
-		archive: connect.NewClient[v1.ArchiveThreadRequest, v1.ArchiveThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceArchiveProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Archive")),
-			connect.WithClientOptions(opts...),
-		),
-		setWorkspace: connect.NewClient[v1.SetThreadWorkspaceRequest, v1.SetThreadWorkspaceResponse](
-			httpClient,
-			baseURL+ThreadServiceSetWorkspaceProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("SetWorkspace")),
-			connect.WithClientOptions(opts...),
-		),
-		snooze: connect.NewClient[v1.SnoozeThreadRequest, v1.SnoozeThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceSnoozeProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Snooze")),
-			connect.WithClientOptions(opts...),
-		),
-		clearSnoozeEnded: connect.NewClient[v1.ClearSnoozeEndedRequest, v1.ClearSnoozeEndedResponse](
-			httpClient,
-			baseURL+ThreadServiceClearSnoozeEndedProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("ClearSnoozeEnded")),
-			connect.WithClientOptions(opts...),
-		),
-		snoozeEvents: connect.NewClient[v1.SnoozeEventsRequest, v1.SnoozeEventsResponse](
-			httpClient,
-			baseURL+ThreadServiceSnoozeEventsProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("SnoozeEvents")),
-			connect.WithClientOptions(opts...),
-		),
-		markUnread: connect.NewClient[v1.MarkUnreadRequest, v1.MarkUnreadResponse](
-			httpClient,
-			baseURL+ThreadServiceMarkUnreadProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("MarkUnread")),
-			connect.WithClientOptions(opts...),
-		),
-		label: connect.NewClient[v1.LabelThreadRequest, v1.LabelThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceLabelProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Label")),
-			connect.WithClientOptions(opts...),
-		),
-		report: connect.NewClient[v1.ReportThreadRequest, v1.ReportThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceReportProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Report")),
-			connect.WithClientOptions(opts...),
-		),
-		ask: connect.NewClient[v1.AskThreadRequest, v1.AskThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceAskProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Ask")),
-			connect.WithClientOptions(opts...),
-		),
-		passUp: connect.NewClient[v1.PassUpQuestionRequest, v1.PassUpQuestionResponse](
-			httpClient,
-			baseURL+ThreadServicePassUpProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("PassUp")),
-			connect.WithClientOptions(opts...),
-		),
-		setBudget: connect.NewClient[v1.SetThreadBudgetRequest, v1.SetThreadBudgetResponse](
-			httpClient,
-			baseURL+ThreadServiceSetBudgetProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("SetBudget")),
-			connect.WithClientOptions(opts...),
-		),
-		subscribe: connect.NewClient[v1.SubscribeThreadRequest, v1.SubscribeThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceSubscribeProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Subscribe")),
-			connect.WithClientOptions(opts...),
-		),
-		unsubscribe: connect.NewClient[v1.UnsubscribeThreadRequest, v1.UnsubscribeThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceUnsubscribeProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Unsubscribe")),
-			connect.WithClientOptions(opts...),
-		),
-		listSubscriptions: connect.NewClient[v1.ListThreadSubscriptionsRequest, v1.ListThreadSubscriptionsResponse](
-			httpClient,
-			baseURL+ThreadServiceListSubscriptionsProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("ListSubscriptions")),
-			connect.WithClientOptions(opts...),
-		),
-		stopWaiting: connect.NewClient[v1.StopThreadWaitingRequest, v1.StopThreadWaitingResponse](
-			httpClient,
-			baseURL+ThreadServiceStopWaitingProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("StopWaiting")),
 			connect.WithClientOptions(opts...),
 		),
 		stageAttachment: connect.NewClient[v1.StageAttachmentRequest, v1.StageAttachmentResponse](
@@ -770,94 +181,10 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("WatchThread")),
 			connect.WithClientOptions(opts...),
 		),
-		send: connect.NewClient[v1.SendThreadMessageRequest, v1.SendThreadMessageResponse](
-			httpClient,
-			baseURL+ThreadServiceSendProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Send")),
-			connect.WithClientOptions(opts...),
-		),
-		compact: connect.NewClient[v1.CompactThreadRequest, v1.CompactThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceCompactProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Compact")),
-			connect.WithClientOptions(opts...),
-		),
-		respond: connect.NewClient[v1.RespondThreadRequest, v1.RespondThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceRespondProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Respond")),
-			connect.WithClientOptions(opts...),
-		),
-		interrupt: connect.NewClient[v1.InterruptThreadRequest, v1.InterruptThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceInterruptProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Interrupt")),
-			connect.WithClientOptions(opts...),
-		),
-		cancelMessage: connect.NewClient[v1.CancelThreadMessageRequest, v1.CancelThreadMessageResponse](
-			httpClient,
-			baseURL+ThreadServiceCancelMessageProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("CancelMessage")),
-			connect.WithClientOptions(opts...),
-		),
-		resendMessage: connect.NewClient[v1.ResendThreadMessageRequest, v1.ResendThreadMessageResponse](
-			httpClient,
-			baseURL+ThreadServiceResendMessageProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("ResendMessage")),
-			connect.WithClientOptions(opts...),
-		),
-		setModel: connect.NewClient[v1.SetThreadModelRequest, v1.SetThreadModelResponse](
-			httpClient,
-			baseURL+ThreadServiceSetModelProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("SetModel")),
-			connect.WithClientOptions(opts...),
-		),
-		setPermissionMode: connect.NewClient[v1.SetThreadPermissionModeRequest, v1.SetThreadPermissionModeResponse](
-			httpClient,
-			baseURL+ThreadServiceSetPermissionModeProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("SetPermissionMode")),
-			connect.WithClientOptions(opts...),
-		),
-		setEffort: connect.NewClient[v1.SetThreadEffortRequest, v1.SetThreadEffortResponse](
-			httpClient,
-			baseURL+ThreadServiceSetEffortProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("SetEffort")),
-			connect.WithClientOptions(opts...),
-		),
-		restart: connect.NewClient[v1.RestartThreadRequest, v1.RestartThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceRestartProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Restart")),
-			connect.WithClientOptions(opts...),
-		),
-		reseed: connect.NewClient[v1.ReseedThreadRequest, v1.ReseedThreadResponse](
-			httpClient,
-			baseURL+ThreadServiceReseedProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("Reseed")),
-			connect.WithClientOptions(opts...),
-		),
-		stopShell: connect.NewClient[v1.StopThreadShellRequest, v1.StopThreadShellResponse](
-			httpClient,
-			baseURL+ThreadServiceStopShellProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("StopShell")),
-			connect.WithClientOptions(opts...),
-		),
 		mcpStatus: connect.NewClient[v1.McpStatusRequest, v1.McpStatusResponse](
 			httpClient,
 			baseURL+ThreadServiceMcpStatusProcedure,
 			connect.WithSchema(threadServiceMethods.ByName("McpStatus")),
-			connect.WithClientOptions(opts...),
-		),
-		mcpReconnect: connect.NewClient[v1.McpReconnectRequest, v1.McpReconnectResponse](
-			httpClient,
-			baseURL+ThreadServiceMcpReconnectProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("McpReconnect")),
-			connect.WithClientOptions(opts...),
-		),
-		slashCommands: connect.NewClient[v1.SlashCommandsRequest, v1.SlashCommandsResponse](
-			httpClient,
-			baseURL+ThreadServiceSlashCommandsProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("SlashCommands")),
 			connect.WithClientOptions(opts...),
 		),
 		builtinSlashCommands: connect.NewClient[v1.BuiltinSlashCommandsRequest, v1.BuiltinSlashCommandsResponse](
@@ -866,92 +193,21 @@ func NewThreadServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(threadServiceMethods.ByName("BuiltinSlashCommands")),
 			connect.WithClientOptions(opts...),
 		),
-		showTheme: connect.NewClient[v1.ShowThreadThemeRequest, v1.ShowThreadThemeResponse](
-			httpClient,
-			baseURL+ThreadServiceShowThemeProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("ShowTheme")),
-			connect.WithClientOptions(opts...),
-		),
-		addNote: connect.NewClient[v1.AddThreadNoteRequest, v1.AddThreadNoteResponse](
-			httpClient,
-			baseURL+ThreadServiceAddNoteProcedure,
-			connect.WithSchema(threadServiceMethods.ByName("AddNote")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // threadServiceClient implements ThreadServiceClient.
 type threadServiceClient struct {
-	create               *connect.Client[v1.CreateThreadRequest, v1.CreateThreadResponse]
-	fork                 *connect.Client[v1.ForkThreadRequest, v1.ForkThreadResponse]
 	list                 *connect.Client[v1.ListThreadsRequest, v1.ListThreadsResponse]
-	get                  *connect.Client[v1.GetThreadRequest, v1.GetThreadResponse]
-	wait                 *connect.Client[v1.WaitThreadRequest, v1.WaitThreadResponse]
-	rename               *connect.Client[v1.RenameThreadRequest, v1.RenameThreadResponse]
-	regenerateName       *connect.Client[v1.RegenerateNameRequest, v1.RegenerateNameResponse]
-	remove               *connect.Client[v1.RemoveThreadRequest, v1.RemoveThreadResponse]
-	retrySetup           *connect.Client[v1.RetryThreadSetupRequest, v1.RetryThreadSetupResponse]
-	cancelSetup          *connect.Client[v1.CancelThreadSetupRequest, v1.CancelThreadSetupResponse]
-	discardSetup         *connect.Client[v1.DiscardThreadSetupRequest, v1.DiscardThreadSetupResponse]
-	runIn                *connect.Client[v1.RunInThreadRequest, v1.RunInThreadResponse]
-	addProject           *connect.Client[v1.AddThreadProjectRequest, v1.AddThreadProjectResponse]
-	move                 *connect.Client[v1.MoveThreadRequest, v1.MoveThreadResponse]
-	removeProject        *connect.Client[v1.RemoveThreadProjectRequest, v1.RemoveThreadProjectResponse]
-	linkPullRequest      *connect.Client[v1.LinkThreadPullRequestRequest, v1.LinkThreadPullRequestResponse]
-	pullRequestOwner     *connect.Client[v1.PullRequestOwnerRequest, v1.PullRequestOwnerResponse]
-	checkouts            *connect.Client[v1.ThreadCheckoutsRequest, v1.ThreadCheckoutsResponse]
 	checkPlacement       *connect.Client[v1.CheckPlacementRequest, v1.CheckPlacementResponse]
-	pin                  *connect.Client[v1.PinThreadRequest, v1.PinThreadResponse]
-	archive              *connect.Client[v1.ArchiveThreadRequest, v1.ArchiveThreadResponse]
-	setWorkspace         *connect.Client[v1.SetThreadWorkspaceRequest, v1.SetThreadWorkspaceResponse]
-	snooze               *connect.Client[v1.SnoozeThreadRequest, v1.SnoozeThreadResponse]
-	clearSnoozeEnded     *connect.Client[v1.ClearSnoozeEndedRequest, v1.ClearSnoozeEndedResponse]
-	snoozeEvents         *connect.Client[v1.SnoozeEventsRequest, v1.SnoozeEventsResponse]
-	markUnread           *connect.Client[v1.MarkUnreadRequest, v1.MarkUnreadResponse]
-	label                *connect.Client[v1.LabelThreadRequest, v1.LabelThreadResponse]
-	report               *connect.Client[v1.ReportThreadRequest, v1.ReportThreadResponse]
-	ask                  *connect.Client[v1.AskThreadRequest, v1.AskThreadResponse]
-	passUp               *connect.Client[v1.PassUpQuestionRequest, v1.PassUpQuestionResponse]
-	setBudget            *connect.Client[v1.SetThreadBudgetRequest, v1.SetThreadBudgetResponse]
-	subscribe            *connect.Client[v1.SubscribeThreadRequest, v1.SubscribeThreadResponse]
-	unsubscribe          *connect.Client[v1.UnsubscribeThreadRequest, v1.UnsubscribeThreadResponse]
-	listSubscriptions    *connect.Client[v1.ListThreadSubscriptionsRequest, v1.ListThreadSubscriptionsResponse]
-	stopWaiting          *connect.Client[v1.StopThreadWaitingRequest, v1.StopThreadWaitingResponse]
 	stageAttachment      *connect.Client[v1.StageAttachmentRequest, v1.StageAttachmentResponse]
 	readAttachment       *connect.Client[v1.ReadAttachmentRequest, v1.ReadAttachmentResponse]
 	listItems            *connect.Client[v1.ListThreadItemsRequest, v1.ListThreadItemsResponse]
 	listPrompts          *connect.Client[v1.ListPromptsRequest, v1.ListPromptsResponse]
 	search               *connect.Client[v1.SearchThreadsRequest, v1.SearchThreadsResponse]
 	watchThread          *connect.Client[v1.WatchThreadRequest, v1.ThreadEvent]
-	send                 *connect.Client[v1.SendThreadMessageRequest, v1.SendThreadMessageResponse]
-	compact              *connect.Client[v1.CompactThreadRequest, v1.CompactThreadResponse]
-	respond              *connect.Client[v1.RespondThreadRequest, v1.RespondThreadResponse]
-	interrupt            *connect.Client[v1.InterruptThreadRequest, v1.InterruptThreadResponse]
-	cancelMessage        *connect.Client[v1.CancelThreadMessageRequest, v1.CancelThreadMessageResponse]
-	resendMessage        *connect.Client[v1.ResendThreadMessageRequest, v1.ResendThreadMessageResponse]
-	setModel             *connect.Client[v1.SetThreadModelRequest, v1.SetThreadModelResponse]
-	setPermissionMode    *connect.Client[v1.SetThreadPermissionModeRequest, v1.SetThreadPermissionModeResponse]
-	setEffort            *connect.Client[v1.SetThreadEffortRequest, v1.SetThreadEffortResponse]
-	restart              *connect.Client[v1.RestartThreadRequest, v1.RestartThreadResponse]
-	reseed               *connect.Client[v1.ReseedThreadRequest, v1.ReseedThreadResponse]
-	stopShell            *connect.Client[v1.StopThreadShellRequest, v1.StopThreadShellResponse]
 	mcpStatus            *connect.Client[v1.McpStatusRequest, v1.McpStatusResponse]
-	mcpReconnect         *connect.Client[v1.McpReconnectRequest, v1.McpReconnectResponse]
-	slashCommands        *connect.Client[v1.SlashCommandsRequest, v1.SlashCommandsResponse]
 	builtinSlashCommands *connect.Client[v1.BuiltinSlashCommandsRequest, v1.BuiltinSlashCommandsResponse]
-	showTheme            *connect.Client[v1.ShowThreadThemeRequest, v1.ShowThreadThemeResponse]
-	addNote              *connect.Client[v1.AddThreadNoteRequest, v1.AddThreadNoteResponse]
-}
-
-// Create calls codefoundry.v1.ThreadService.Create.
-func (c *threadServiceClient) Create(ctx context.Context, req *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error) {
-	return c.create.CallUnary(ctx, req)
-}
-
-// Fork calls codefoundry.v1.ThreadService.Fork.
-func (c *threadServiceClient) Fork(ctx context.Context, req *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
-	return c.fork.CallUnary(ctx, req)
 }
 
 // List calls codefoundry.v1.ThreadService.List.
@@ -959,164 +215,9 @@ func (c *threadServiceClient) List(ctx context.Context, req *connect.Request[v1.
 	return c.list.CallUnary(ctx, req)
 }
 
-// Get calls codefoundry.v1.ThreadService.Get.
-func (c *threadServiceClient) Get(ctx context.Context, req *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
-	return c.get.CallUnary(ctx, req)
-}
-
-// Wait calls codefoundry.v1.ThreadService.Wait.
-func (c *threadServiceClient) Wait(ctx context.Context, req *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error) {
-	return c.wait.CallUnary(ctx, req)
-}
-
-// Rename calls codefoundry.v1.ThreadService.Rename.
-func (c *threadServiceClient) Rename(ctx context.Context, req *connect.Request[v1.RenameThreadRequest]) (*connect.Response[v1.RenameThreadResponse], error) {
-	return c.rename.CallUnary(ctx, req)
-}
-
-// RegenerateName calls codefoundry.v1.ThreadService.RegenerateName.
-func (c *threadServiceClient) RegenerateName(ctx context.Context, req *connect.Request[v1.RegenerateNameRequest]) (*connect.Response[v1.RegenerateNameResponse], error) {
-	return c.regenerateName.CallUnary(ctx, req)
-}
-
-// Remove calls codefoundry.v1.ThreadService.Remove.
-func (c *threadServiceClient) Remove(ctx context.Context, req *connect.Request[v1.RemoveThreadRequest]) (*connect.Response[v1.RemoveThreadResponse], error) {
-	return c.remove.CallUnary(ctx, req)
-}
-
-// RetrySetup calls codefoundry.v1.ThreadService.RetrySetup.
-func (c *threadServiceClient) RetrySetup(ctx context.Context, req *connect.Request[v1.RetryThreadSetupRequest]) (*connect.Response[v1.RetryThreadSetupResponse], error) {
-	return c.retrySetup.CallUnary(ctx, req)
-}
-
-// CancelSetup calls codefoundry.v1.ThreadService.CancelSetup.
-func (c *threadServiceClient) CancelSetup(ctx context.Context, req *connect.Request[v1.CancelThreadSetupRequest]) (*connect.Response[v1.CancelThreadSetupResponse], error) {
-	return c.cancelSetup.CallUnary(ctx, req)
-}
-
-// DiscardSetup calls codefoundry.v1.ThreadService.DiscardSetup.
-func (c *threadServiceClient) DiscardSetup(ctx context.Context, req *connect.Request[v1.DiscardThreadSetupRequest]) (*connect.Response[v1.DiscardThreadSetupResponse], error) {
-	return c.discardSetup.CallUnary(ctx, req)
-}
-
-// RunIn calls codefoundry.v1.ThreadService.RunIn.
-func (c *threadServiceClient) RunIn(ctx context.Context, req *connect.Request[v1.RunInThreadRequest]) (*connect.Response[v1.RunInThreadResponse], error) {
-	return c.runIn.CallUnary(ctx, req)
-}
-
-// AddProject calls codefoundry.v1.ThreadService.AddProject.
-func (c *threadServiceClient) AddProject(ctx context.Context, req *connect.Request[v1.AddThreadProjectRequest]) (*connect.Response[v1.AddThreadProjectResponse], error) {
-	return c.addProject.CallUnary(ctx, req)
-}
-
-// Move calls codefoundry.v1.ThreadService.Move.
-func (c *threadServiceClient) Move(ctx context.Context, req *connect.Request[v1.MoveThreadRequest]) (*connect.Response[v1.MoveThreadResponse], error) {
-	return c.move.CallUnary(ctx, req)
-}
-
-// RemoveProject calls codefoundry.v1.ThreadService.RemoveProject.
-func (c *threadServiceClient) RemoveProject(ctx context.Context, req *connect.Request[v1.RemoveThreadProjectRequest]) (*connect.Response[v1.RemoveThreadProjectResponse], error) {
-	return c.removeProject.CallUnary(ctx, req)
-}
-
-// LinkPullRequest calls codefoundry.v1.ThreadService.LinkPullRequest.
-func (c *threadServiceClient) LinkPullRequest(ctx context.Context, req *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error) {
-	return c.linkPullRequest.CallUnary(ctx, req)
-}
-
-// PullRequestOwner calls codefoundry.v1.ThreadService.PullRequestOwner.
-func (c *threadServiceClient) PullRequestOwner(ctx context.Context, req *connect.Request[v1.PullRequestOwnerRequest]) (*connect.Response[v1.PullRequestOwnerResponse], error) {
-	return c.pullRequestOwner.CallUnary(ctx, req)
-}
-
-// Checkouts calls codefoundry.v1.ThreadService.Checkouts.
-func (c *threadServiceClient) Checkouts(ctx context.Context, req *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error) {
-	return c.checkouts.CallUnary(ctx, req)
-}
-
 // CheckPlacement calls codefoundry.v1.ThreadService.CheckPlacement.
 func (c *threadServiceClient) CheckPlacement(ctx context.Context, req *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error) {
 	return c.checkPlacement.CallUnary(ctx, req)
-}
-
-// Pin calls codefoundry.v1.ThreadService.Pin.
-func (c *threadServiceClient) Pin(ctx context.Context, req *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error) {
-	return c.pin.CallUnary(ctx, req)
-}
-
-// Archive calls codefoundry.v1.ThreadService.Archive.
-func (c *threadServiceClient) Archive(ctx context.Context, req *connect.Request[v1.ArchiveThreadRequest]) (*connect.Response[v1.ArchiveThreadResponse], error) {
-	return c.archive.CallUnary(ctx, req)
-}
-
-// SetWorkspace calls codefoundry.v1.ThreadService.SetWorkspace.
-func (c *threadServiceClient) SetWorkspace(ctx context.Context, req *connect.Request[v1.SetThreadWorkspaceRequest]) (*connect.Response[v1.SetThreadWorkspaceResponse], error) {
-	return c.setWorkspace.CallUnary(ctx, req)
-}
-
-// Snooze calls codefoundry.v1.ThreadService.Snooze.
-func (c *threadServiceClient) Snooze(ctx context.Context, req *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error) {
-	return c.snooze.CallUnary(ctx, req)
-}
-
-// ClearSnoozeEnded calls codefoundry.v1.ThreadService.ClearSnoozeEnded.
-func (c *threadServiceClient) ClearSnoozeEnded(ctx context.Context, req *connect.Request[v1.ClearSnoozeEndedRequest]) (*connect.Response[v1.ClearSnoozeEndedResponse], error) {
-	return c.clearSnoozeEnded.CallUnary(ctx, req)
-}
-
-// SnoozeEvents calls codefoundry.v1.ThreadService.SnoozeEvents.
-func (c *threadServiceClient) SnoozeEvents(ctx context.Context, req *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error) {
-	return c.snoozeEvents.CallUnary(ctx, req)
-}
-
-// MarkUnread calls codefoundry.v1.ThreadService.MarkUnread.
-func (c *threadServiceClient) MarkUnread(ctx context.Context, req *connect.Request[v1.MarkUnreadRequest]) (*connect.Response[v1.MarkUnreadResponse], error) {
-	return c.markUnread.CallUnary(ctx, req)
-}
-
-// Label calls codefoundry.v1.ThreadService.Label.
-func (c *threadServiceClient) Label(ctx context.Context, req *connect.Request[v1.LabelThreadRequest]) (*connect.Response[v1.LabelThreadResponse], error) {
-	return c.label.CallUnary(ctx, req)
-}
-
-// Report calls codefoundry.v1.ThreadService.Report.
-func (c *threadServiceClient) Report(ctx context.Context, req *connect.Request[v1.ReportThreadRequest]) (*connect.Response[v1.ReportThreadResponse], error) {
-	return c.report.CallUnary(ctx, req)
-}
-
-// Ask calls codefoundry.v1.ThreadService.Ask.
-func (c *threadServiceClient) Ask(ctx context.Context, req *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error) {
-	return c.ask.CallUnary(ctx, req)
-}
-
-// PassUp calls codefoundry.v1.ThreadService.PassUp.
-func (c *threadServiceClient) PassUp(ctx context.Context, req *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error) {
-	return c.passUp.CallUnary(ctx, req)
-}
-
-// SetBudget calls codefoundry.v1.ThreadService.SetBudget.
-func (c *threadServiceClient) SetBudget(ctx context.Context, req *connect.Request[v1.SetThreadBudgetRequest]) (*connect.Response[v1.SetThreadBudgetResponse], error) {
-	return c.setBudget.CallUnary(ctx, req)
-}
-
-// Subscribe calls codefoundry.v1.ThreadService.Subscribe.
-func (c *threadServiceClient) Subscribe(ctx context.Context, req *connect.Request[v1.SubscribeThreadRequest]) (*connect.Response[v1.SubscribeThreadResponse], error) {
-	return c.subscribe.CallUnary(ctx, req)
-}
-
-// Unsubscribe calls codefoundry.v1.ThreadService.Unsubscribe.
-func (c *threadServiceClient) Unsubscribe(ctx context.Context, req *connect.Request[v1.UnsubscribeThreadRequest]) (*connect.Response[v1.UnsubscribeThreadResponse], error) {
-	return c.unsubscribe.CallUnary(ctx, req)
-}
-
-// ListSubscriptions calls codefoundry.v1.ThreadService.ListSubscriptions.
-func (c *threadServiceClient) ListSubscriptions(ctx context.Context, req *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error) {
-	return c.listSubscriptions.CallUnary(ctx, req)
-}
-
-// StopWaiting calls codefoundry.v1.ThreadService.StopWaiting.
-func (c *threadServiceClient) StopWaiting(ctx context.Context, req *connect.Request[v1.StopThreadWaitingRequest]) (*connect.Response[v1.StopThreadWaitingResponse], error) {
-	return c.stopWaiting.CallUnary(ctx, req)
 }
 
 // StageAttachment calls codefoundry.v1.ThreadService.StageAttachment.
@@ -1149,79 +250,9 @@ func (c *threadServiceClient) WatchThread(ctx context.Context, req *connect.Requ
 	return c.watchThread.CallServerStream(ctx, req)
 }
 
-// Send calls codefoundry.v1.ThreadService.Send.
-func (c *threadServiceClient) Send(ctx context.Context, req *connect.Request[v1.SendThreadMessageRequest]) (*connect.Response[v1.SendThreadMessageResponse], error) {
-	return c.send.CallUnary(ctx, req)
-}
-
-// Compact calls codefoundry.v1.ThreadService.Compact.
-func (c *threadServiceClient) Compact(ctx context.Context, req *connect.Request[v1.CompactThreadRequest]) (*connect.Response[v1.CompactThreadResponse], error) {
-	return c.compact.CallUnary(ctx, req)
-}
-
-// Respond calls codefoundry.v1.ThreadService.Respond.
-func (c *threadServiceClient) Respond(ctx context.Context, req *connect.Request[v1.RespondThreadRequest]) (*connect.Response[v1.RespondThreadResponse], error) {
-	return c.respond.CallUnary(ctx, req)
-}
-
-// Interrupt calls codefoundry.v1.ThreadService.Interrupt.
-func (c *threadServiceClient) Interrupt(ctx context.Context, req *connect.Request[v1.InterruptThreadRequest]) (*connect.Response[v1.InterruptThreadResponse], error) {
-	return c.interrupt.CallUnary(ctx, req)
-}
-
-// CancelMessage calls codefoundry.v1.ThreadService.CancelMessage.
-func (c *threadServiceClient) CancelMessage(ctx context.Context, req *connect.Request[v1.CancelThreadMessageRequest]) (*connect.Response[v1.CancelThreadMessageResponse], error) {
-	return c.cancelMessage.CallUnary(ctx, req)
-}
-
-// ResendMessage calls codefoundry.v1.ThreadService.ResendMessage.
-func (c *threadServiceClient) ResendMessage(ctx context.Context, req *connect.Request[v1.ResendThreadMessageRequest]) (*connect.Response[v1.ResendThreadMessageResponse], error) {
-	return c.resendMessage.CallUnary(ctx, req)
-}
-
-// SetModel calls codefoundry.v1.ThreadService.SetModel.
-func (c *threadServiceClient) SetModel(ctx context.Context, req *connect.Request[v1.SetThreadModelRequest]) (*connect.Response[v1.SetThreadModelResponse], error) {
-	return c.setModel.CallUnary(ctx, req)
-}
-
-// SetPermissionMode calls codefoundry.v1.ThreadService.SetPermissionMode.
-func (c *threadServiceClient) SetPermissionMode(ctx context.Context, req *connect.Request[v1.SetThreadPermissionModeRequest]) (*connect.Response[v1.SetThreadPermissionModeResponse], error) {
-	return c.setPermissionMode.CallUnary(ctx, req)
-}
-
-// SetEffort calls codefoundry.v1.ThreadService.SetEffort.
-func (c *threadServiceClient) SetEffort(ctx context.Context, req *connect.Request[v1.SetThreadEffortRequest]) (*connect.Response[v1.SetThreadEffortResponse], error) {
-	return c.setEffort.CallUnary(ctx, req)
-}
-
-// Restart calls codefoundry.v1.ThreadService.Restart.
-func (c *threadServiceClient) Restart(ctx context.Context, req *connect.Request[v1.RestartThreadRequest]) (*connect.Response[v1.RestartThreadResponse], error) {
-	return c.restart.CallUnary(ctx, req)
-}
-
-// Reseed calls codefoundry.v1.ThreadService.Reseed.
-func (c *threadServiceClient) Reseed(ctx context.Context, req *connect.Request[v1.ReseedThreadRequest]) (*connect.Response[v1.ReseedThreadResponse], error) {
-	return c.reseed.CallUnary(ctx, req)
-}
-
-// StopShell calls codefoundry.v1.ThreadService.StopShell.
-func (c *threadServiceClient) StopShell(ctx context.Context, req *connect.Request[v1.StopThreadShellRequest]) (*connect.Response[v1.StopThreadShellResponse], error) {
-	return c.stopShell.CallUnary(ctx, req)
-}
-
 // McpStatus calls codefoundry.v1.ThreadService.McpStatus.
 func (c *threadServiceClient) McpStatus(ctx context.Context, req *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error) {
 	return c.mcpStatus.CallUnary(ctx, req)
-}
-
-// McpReconnect calls codefoundry.v1.ThreadService.McpReconnect.
-func (c *threadServiceClient) McpReconnect(ctx context.Context, req *connect.Request[v1.McpReconnectRequest]) (*connect.Response[v1.McpReconnectResponse], error) {
-	return c.mcpReconnect.CallUnary(ctx, req)
-}
-
-// SlashCommands calls codefoundry.v1.ThreadService.SlashCommands.
-func (c *threadServiceClient) SlashCommands(ctx context.Context, req *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error) {
-	return c.slashCommands.CallUnary(ctx, req)
 }
 
 // BuiltinSlashCommands calls codefoundry.v1.ThreadService.BuiltinSlashCommands.
@@ -1229,203 +260,16 @@ func (c *threadServiceClient) BuiltinSlashCommands(ctx context.Context, req *con
 	return c.builtinSlashCommands.CallUnary(ctx, req)
 }
 
-// ShowTheme calls codefoundry.v1.ThreadService.ShowTheme.
-func (c *threadServiceClient) ShowTheme(ctx context.Context, req *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error) {
-	return c.showTheme.CallUnary(ctx, req)
-}
-
-// AddNote calls codefoundry.v1.ThreadService.AddNote.
-func (c *threadServiceClient) AddNote(ctx context.Context, req *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error) {
-	return c.addNote.CallUnary(ctx, req)
-}
-
 // ThreadServiceHandler is an implementation of the codefoundry.v1.ThreadService service.
 type ThreadServiceHandler interface {
-	// Create spawns claude in a worktree and returns the thread in STARTING state.
-	Create(context.Context, *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error)
-	// Fork starts a new thread that continues an existing thread's conversation.
-	Fork(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error)
 	// List returns all threads.
 	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
-	// Get returns one thread.
-	Get(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
-	// Wait blocks until a thread meets a condition (ThreadWaitCondition), returning at
-	// once when it already does, or until the timeout (timed_out set, not an error). It
-	// follows the thread list's changes, never polls. NOT_FOUND for an unknown thread or
-	// one removed while waiting. The thread.wait command.
-	Wait(context.Context, *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error)
-	// Rename sets a user-chosen name and disables auto-naming for the thread.
-	Rename(context.Context, *connect.Request[v1.RenameThreadRequest]) (*connect.Response[v1.RenameThreadResponse], error)
-	// RegenerateName names the thread again with the utility model, from its most recent
-	// turns (the last three user messages and the replies around them), replacing any
-	// name, a hand-typed one too. It ignores threads.auto_name; models.utility
-	// applies. Synchronous: it returns the renamed thread once the model answered, bounded
-	// by the naming timeout. While it runs the thread's naming flag is set. FAILED_PRECONDITION
-	// for a resident thread, a thread with no user message yet, or one already being
-	// renamed.
-	RegenerateName(context.Context, *connect.Request[v1.RegenerateNameRequest]) (*connect.Response[v1.RegenerateNameResponse], error)
-	// Remove forgets a thread. Stops its Claude first if it runs. Removing also removes,
-	// the same way and first, every thread below it (ThreadFilter.archive_cascade_of lists
-	// them, with include_archived), archived ones included. A thread of those that fails
-	// is skipped and named in the error, which then comes after the thread itself was
-	// removed; with its creator gone it is shown in the sidebar (Thread.created_by's
-	// rule).
-	Remove(context.Context, *connect.Request[v1.RemoveThreadRequest]) (*connect.Response[v1.RemoveThreadResponse], error)
-	// RetrySetup runs a failed or cancelled setup again, in the background. After a failure it
-	// goes on at the step that failed: what is done stays done, the branch keeps its name.
-	// After a cancel it starts over. FAILED_PRECONDITION for any other thread.
-	RetrySetup(context.Context, *connect.Request[v1.RetryThreadSetupRequest]) (*connect.Response[v1.RetryThreadSetupResponse], error)
-	// CancelSetup stops a running background setup, waits for it to end and removes what it
-	// made; the thread is then DISCONNECTED, IDLE "setup cancelled", phase CANCELLED. Once
-	// the setup passed its spawn it is too late: FAILED_PRECONDITION, and Interrupt applies.
-	CancelSetup(context.Context, *connect.Request[v1.CancelThreadSetupRequest]) (*connect.Response[v1.CancelThreadSetupResponse], error)
-	// DiscardSetup undoes the send of a thread whose setup failed or was cancelled: what the
-	// setup made goes, the thread is forgotten with no tombstone, and the reply is what the
-	// composer needs back. FAILED_PRECONDITION for any other thread.
-	DiscardSetup(context.Context, *connect.Request[v1.DiscardThreadSetupRequest]) (*connect.Response[v1.DiscardThreadSetupResponse], error)
-	// RunIn moves a thread's cwd to another of its checkouts (Checkouts): that member
-	// becomes the primary. A live thread gets set_cwd once it is idle
-	// (pending_worktree_path shows the queued target until then) and the row's
-	// worktree_path and project_id change when Claude accepts it. A disconnected thread's
-	// row changes at once; the next start resumes there. Refused for a thread without a
-	// project and for a target that is not one of its checkouts.
-	RunIn(context.Context, *connect.Request[v1.RunInThreadRequest]) (*connect.Response[v1.RunInThreadResponse], error)
-	// AddProject adds a project to a thread's set. Its checkout is placed by Create's rule:
-	// in worktree mode a git project's worktree for the thread's branch (shared when one
-	// is on it, else made; Create's refusals for a main checkout on the branch or a
-	// default path holding another checkout), a plain folder its folder; in checkout mode
-	// the project's own checkout. RemoveProject drops a member: refused for the cwd's
-	// project; its checkout stays on disk. Either clears the thread's workspace_id (it no
-	// longer follows that workspace; the workspace is untouched) and adds a timeline
-	// note. A live Claude restarts, resuming the conversation, for its new --add-dir list
-	// once it is idle at its prompt; a stopped thread takes it at its next start. Refused
-	// for a thread without a project and for one running in its workspace's folder.
-	AddProject(context.Context, *connect.Request[v1.AddThreadProjectRequest]) (*connect.Response[v1.AddThreadProjectResponse], error)
-	// Move takes a thread without a project into one project or one workspace, placed as
-	// Create would place a new thread there (a new worktree on a new or existing branch,
-	// the project's folder, an existing checkout; for a workspace its members and a
-	// primary), named again from its conversation (and its new branch with it), and moves
-	// Claude there with set_cwd, which relocates its transcript. A thread that is not
-	// running is started in its old cwd to move (no API call) and then stops at its cache
-	// expiry; one mid-turn moves once the turn ends (Thread.pending_move until then; the
-	// call returns at once), otherwise the call returns once it moved. Any failure leaves
-	// the thread without a project, with a timeline note and the worktrees the move made
-	// removed. FAILED_PRECONDITION for a thread with a project, an archived or resident
-	// one, a missing transcript, a move under way, and Create's placement refusals.
-	Move(context.Context, *connect.Request[v1.MoveThreadRequest]) (*connect.Response[v1.MoveThreadResponse], error)
-	RemoveProject(context.Context, *connect.Request[v1.RemoveThreadProjectRequest]) (*connect.Response[v1.RemoveThreadProjectResponse], error)
-	// LinkPullRequest links a GitHub pull request to a thread by hand (source manual),
-	// named by URL or "owner/name#123". Linked like every link: deduplicated by URL (case
-	// aside), first source wins, copied up the CreatedBy chain, never removed; linking one
-	// the thread has is a quiet success (linked false). Any state. INVALID_ARGUMENT for
-	// anything that is not a GitHub pull request. The thread is republished when the link
-	// is new. With review it is linked as a review of a head commit instead (always
-	// republished; internal/store/thread/prlink_review.go).
-	LinkPullRequest(context.Context, *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error)
-	// PullRequestOwner names the thread whose own link a thread's link to a pull request
-	// comes from: the thread itself when its link is its own (Claude's record, its branch,
-	// linked by hand) or it has none; for a link copied up from a created thread, the
-	// CreatedBy chain is followed down (each hop's via thread) to the thread whose link is
-	// not a copy. A removed hop, a cycle or a chain deeper than the lineage limit answers
-	// the thread itself. The pull request matches by number and any of repo_slugs, case
-	// aside. NOT_FOUND for an unknown thread (removed: as Get). pr.task --thread forwards
-	// a task with it.
-	PullRequestOwner(context.Context, *connect.Request[v1.PullRequestOwnerRequest]) (*connect.Response[v1.PullRequestOwnerResponse], error)
-	// Checkouts resolves a thread (by id, else the thread one of whose checkouts holds the
-	// cwd, the deepest winning) and lists one checkout per project in its set: the primary
-	// at its cwd; in worktree mode a git member's worktree on the thread's branch, a plain
-	// folder the folder; otherwise each member's own checkout.
-	Checkouts(context.Context, *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error)
 	// CheckPlacement reports where a new thread with these projects, branch and mode would
 	// go, per project, without making or changing anything: a new worktree at a path, an
 	// existing checkout it would share, a plain folder, or the refusal Create would give
 	// (with its message). It runs Create's own placement checks, so the two agree; like and
 	// creator inheritance are not considered.
 	CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error)
-	// Pin pins or unpins a thread. Pinned threads sit in their own section at the top of
-	// the GUI's thread list. Persisted; any state.
-	Pin(context.Context, *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error)
-	// Archive archives or unarchives a thread. Archiving ends Claude gracefully
-	// (interrupt, stdin closed, bounded wait, then kill; the thread is DISCONNECTED), kills
-	// and removes the thread's shells, unpins it and records archived_at (kept when it is
-	// already archived). Unarchiving only clears archived_at: the thread stays disconnected
-	// until a message starts it. Pin (pinned) and Send unarchive a thread implicitly. Persisted; any state.
-	// Archiving also archives, the same way and first, every thread below it (created by
-	// it, by those, and so on: ThreadFilter.archive_cascade_of lists them). A thread of
-	// those that fails is skipped and named in the error, which then comes after the
-	// thread itself was archived. Unarchiving does not cascade.
-	Archive(context.Context, *connect.Request[v1.ArchiveThreadRequest]) (*connect.Response[v1.ArchiveThreadResponse], error)
-	// SetWorkspace sets or clears a thread's workspace reference (Thread.workspace_id:
-	// the workspace whose instructions and skills reach the thread); workspace is an id or
-	// a name, "" clears it. The project set does not change. Persisted; any state; it
-	// applies from the thread's next spawn (a live process keeps what it started with).
-	// NOT_FOUND for an unknown workspace; FAILED_PRECONDITION to clear or change the
-	// reference of a thread whose primary is its workspace's folder (empty project_id with
-	// a workspace_id), whose cwd is that folder.
-	SetWorkspace(context.Context, *connect.Request[v1.SetThreadWorkspaceRequest]) (*connect.Response[v1.SetThreadWorkspaceResponse], error)
-	// Snooze snoozes a thread until a time, or unsnoozes it (until unset). Snoozing ends
-	// Claude gracefully like Archive (the thread is DISCONNECTED), kills and removes the
-	// thread's shells, unpins and unarchives it and records snoozed_until (a re-snooze
-	// replaces it). until must be in the future (INVALID_ARGUMENT otherwise). When the
-	// time comes the daemon wakes the thread: snoozed_until is cleared and the thread,
-	// still disconnected, becomes NEEDS_ATTENTION "snooze ended" (status_changed_at = the
-	// wake time; a later Snooze or Archive turns it into IDLE "at prompt"). Unsnoozing
-	// before then only clears snoozed_until. Pin (pinned), Send and Archive (archived)
-	// clear a snooze implicitly. Persisted.
-	// With save instead of until it is the same with no wake time: saved_at is set,
-	// snoozed_until stays unset and the daemon never wakes it; a request with neither, and
-	// those implicit clears, end it too.
-	Snooze(context.Context, *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error)
-	// ClearSnoozeEnded turns a woken thread's NEEDS_ATTENTION "snooze ended" into IDLE
-	// "at prompt", as a re-snooze or an archive does, without putting it away again.
-	// cleared is false, and nothing changes, when the thread is not woken. Persisted.
-	ClearSnoozeEnded(context.Context, *connect.Request[v1.ClearSnoozeEndedRequest]) (*connect.Response[v1.ClearSnoozeEndedResponse], error)
-	// SnoozeEvents lists the events a thread can be snoozed until now: its open, non-draft
-	// pull requests' pending conditions and running plugins' wake sources.
-	SnoozeEvents(context.Context, *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error)
-	// MarkUnread puts an idle thread at its prompt back into NEEDS_ATTENTION "finished",
-	// the status of a turn that ended unseen (the sidebar's Done), cleared as that one is:
-	// a new view, the thread gaining the focus, a message or a new turn. A view already
-	// open does not clear it. FAILED_PRECONDITION for any other thread (working, starting,
-	// setting up, asking, in error, needing attention, waiting, archived, snoozed, saved).
-	// Fires no wake. Persisted.
-	MarkUnread(context.Context, *connect.Request[v1.MarkUnreadRequest]) (*connect.Response[v1.MarkUnreadResponse], error)
-	// Label adds and removes a thread's labels (clear first, then remove, then add) and
-	// returns the thread. Any state. Persisted.
-	Label(context.Context, *connect.Request[v1.LabelThreadRequest]) (*connect.Response[v1.LabelThreadResponse], error)
-	// Report records the thread's report (status, summary, JSON data), replacing the
-	// previous one, stamped report_at. Any state. Persisted.
-	Report(context.Context, *connect.Request[v1.ReportThreadRequest]) (*connect.Response[v1.ReportThreadResponse], error)
-	// A created thread asks its creator something and keeps working: the creator gets a
-	// wake, and answers with Send.
-	Ask(context.Context, *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error)
-	// PassUp passes a worker's question or permission prompt up to the user for its lead (a
-	// thread above it): the worker's pending question-tool prompt or its thread ask becomes a
-	// question on the lead, its pending permission prompt a permission request on the lead
-	// (ThreadRequestItem.passed_up), which Needs you lists as the lead's. Respond on it
-	// answers the worker as if the user had answered it there (a thread ask: a message from
-	// the lead), and the lead gets a wake saying what the user answered. The daemon also
-	// passes a permission prompt up itself when the lead ended a turn it was told of it in
-	// without answering (passed_up.by_app). FAILED_PRECONDITION for a thread the lead did not
-	// create, a request no longer open or already passed up.
-	PassUp(context.Context, *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error)
-	// SetBudget sets the thread's spending limit (Thread.budget_usd; 0 clears it). A
-	// budget above the thread's cost re-arms the budget stop. Any state. Persisted.
-	SetBudget(context.Context, *connect.Request[v1.SetThreadBudgetRequest]) (*connect.Response[v1.SetThreadBudgetResponse], error)
-	// Subscribe makes a wake subscription: when the target (a thread, or an action run)
-	// meets the condition, the daemon sends the subscriber a message (a user_message item
-	// with origin WAKE) through Send, which starts a stopped subscriber and unsnoozes it.
-	// Edge-triggered, and once at once when the target already meets the condition.
-	// FAILED_PRECONDITION for a subscription to itself or the reverse of an existing one.
-	Subscribe(context.Context, *connect.Request[v1.SubscribeThreadRequest]) (*connect.Response[v1.SubscribeThreadResponse], error)
-	// Unsubscribe removes a subscription by id, or every subscription of a subscriber to a
-	// target. NOT_FOUND when nothing matched.
-	Unsubscribe(context.Context, *connect.Request[v1.UnsubscribeThreadRequest]) (*connect.Response[v1.UnsubscribeThreadResponse], error)
-	// ListSubscriptions lists one subscriber's subscriptions, or every thread's.
-	ListSubscriptions(context.Context, *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error)
-	// Removes everything that would wake a thread: its subscriptions and the wakes on their
-	// way to it, and stops its background shells. Child threads and subagents run on.
-	StopWaiting(context.Context, *connect.Request[v1.StopThreadWaitingRequest]) (*connect.Response[v1.StopThreadWaitingResponse], error)
 	// StageAttachment stores an image or PDF a message refers to and returns its path.
 	// The file comes as bytes or as an absolute path the daemon reads (a file dropped on
 	// or picked in the GUI). Create and Send append an "Attached image: <path>" or "Attached PDF: <path> (<N>
@@ -1445,7 +289,7 @@ type ThreadServiceHandler interface {
 	// ListPrompts lists the prompts the user sent in one thread, in the threads sharing a
 	// project with it (or with a project set), or in every thread, newest first, from
 	// their user_message items. Only the user's own: wake messages, messages another
-	// thread sent (SendThreadMessageRequest.by_thread_id, a created thread's first prompt)
+	// thread sent (thread.send, a created thread's first prompt)
 	// and attachment-only messages are left out, and so are threads a plugin owns and,
 	// for PROJECT and ALL, hidden child threads. Archived threads count.
 	ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error)
@@ -1459,78 +303,6 @@ type ThreadServiceHandler interface {
 	// looked at: a finished turn is seen at once. Apply only
 	// events whose seq is greater than the snapshot's.
 	WatchThread(context.Context, *connect.Request[v1.WatchThreadRequest], *connect.ServerStream[v1.ThreadEvent]) error
-	// Send sends a user message. Allowed while a turn runs: Claude queues it or folds it
-	// in. A thread that is not running starts with the message as its first prompt: the
-	// returned item is in the timeline at once, and a start that fails is an error item
-	// ("Claude did not start: <reason>", status ERROR "did not start"), not an RPC error.
-	// The RPC returns at once with the item: a message to a starting thread is delivered
-	// after its handshake, one to a closing thread once a new process started after the
-	// old one exited. A message whose first non-blank line starts with a
-	// slash command the app replaces (/model, /effort, /fast, /mcp, /rename, /clear, and
-	// the aliases /reset, /new, /name) is INVALID_ARGUMENT, nothing sent or recorded; the
-	// error's message is a sentence pointing at the app's control, shown as it is.
-	Send(context.Context, *connect.Request[v1.SendThreadMessageRequest]) (*connect.Response[v1.SendThreadMessageResponse], error)
-	// Compact sends /compact to the thread: Claude replaces the conversation with its
-	// summary. A stopped thread starts with it. FAILED_PRECONDITION while the thread works,
-	// compacts, starts or restarts, waits for an answer, or has no conversation yet.
-	Compact(context.Context, *connect.Request[v1.CompactThreadRequest]) (*connect.Response[v1.CompactThreadResponse], error)
-	// Respond answers a pending permission request or question. A thread that is not
-	// running has none (FAILED_PRECONDITION).
-	Respond(context.Context, *connect.Request[v1.RespondThreadRequest]) (*connect.Response[v1.RespondThreadResponse], error)
-	// Interrupt stops the running turn; pending requests are withdrawn. A no-op on a
-	// thread that is not running. The user's own queued messages are taken out of Claude's
-	// queue first and become not sent (MESSAGE_DELIVERY_UNSENT) instead of starting as the
-	// next turn; other threads' messages and wakes still start at once.
-	Interrupt(context.Context, *connect.Request[v1.InterruptThreadRequest]) (*connect.Response[v1.InterruptThreadResponse], error)
-	// CancelMessage takes back the user's own message Claude has not read: a queued one
-	// leaves Claude's queue, a not sent one just goes. The item leaves the timeline (its
-	// ThreadItemChange says MESSAGE_DELIVERY_CANCELLED once). FAILED_PRECONDITION when Claude
-	// read it first, it is another thread's or a wake, or the thread is archived;
-	// NOT_FOUND for no such message.
-	CancelMessage(context.Context, *connect.Request[v1.CancelThreadMessageRequest]) (*connect.Response[v1.CancelThreadMessageResponse], error)
-	// ResendMessage sends the user's own not sent message again as a new message (like
-	// Send: it starts a stopped thread, or queues behind a running turn) and drops the old
-	// one as CancelMessage does. FAILED_PRECONDITION for a message that is not "not sent".
-	ResendMessage(context.Context, *connect.Request[v1.ResendThreadMessageRequest]) (*connect.Response[v1.ResendThreadMessageResponse], error)
-	// SetModel switches a running thread's model (from its next request) and records it
-	// for later spawns; on a thread that is not running it only records it.
-	SetModel(context.Context, *connect.Request[v1.SetThreadModelRequest]) (*connect.Response[v1.SetThreadModelResponse], error)
-	// SetPermissionMode switches a thread's permission mode: SUPERVISED, ACCEPT_EDITS or
-	// AUTO (UNSPECIFIED, Claude's default, cannot be selected live). On a thread that is
-	// not running it only records it.
-	SetPermissionMode(context.Context, *connect.Request[v1.SetThreadPermissionModeRequest]) (*connect.Response[v1.SetThreadPermissionModeResponse], error)
-	// SetEffort changes a thread's effort level. Claude has no live effort switch, so the
-	// daemon restarts a running process with --resume and the new --effort: at once when
-	// the thread is idle, else once the running turn ends (Thread.effort_pending says so
-	// meanwhile). The row records the effort for later spawns either way; a thread that is
-	// not running only records it.
-	SetEffort(context.Context, *connect.Request[v1.SetThreadEffortRequest]) (*connect.Response[v1.SetThreadEffortResponse], error)
-	// Restart restarts a running thread's Claude process with the same conversation
-	// (--resume), the way an effort change does, so it picks up what changed outside the
-	// conversation, such as a plugin's session environment (Thread.plugin_env_stale). A
-	// running turn is interrupted first (a pending permission request or question with
-	// it); the thread's background agents and shells stop with the old process. Messages
-	// sent meanwhile go to the new process. A thread whose Claude is not running is left
-	// as it is (restarted false): its next message starts Claude with the current
-	// environment anyway.
-	Restart(context.Context, *connect.Request[v1.RestartThreadRequest]) (*connect.Response[v1.RestartThreadResponse], error)
-	// Reseed gives a thread a fresh Claude session with a seed: its next process starts
-	// a new conversation (no --resume) with the request's system prompt append and
-	// add-dirs, which replace the thread's (empty clears them) and every later spawn uses,
-	// and the first message of that session starts with prefix (UserMessageItem.seed_prefix).
-	// The thread's items are kept; Thread.epoch goes up by one, context_tokens goes to 0.
-	// A thread idle at its prompt with nothing running stops at once; a working one stops
-	// once its turn and background work end (Thread.reseed_pending meanwhile); a stopped
-	// one only records it. What "allow for session" granted dies with the old process, as
-	// at any stop; the MCP status is kept until the new process reports. Any thread may be
-	// reseeded; a resident thread is the main user.
-	Reseed(context.Context, *connect.Request[v1.ReseedThreadRequest]) (*connect.Response[v1.ReseedThreadResponse], error)
-	// StopShell stops one of the thread's own background shells (Thread.background_shells):
-	// its process group gets SIGTERM, then SIGKILL 3 seconds later. A note in the thread's
-	// conversation records it, and Claude learns of it as of any shell that ends. NOT_FOUND
-	// when the thread runs no such shell; FAILED_PRECONDITION when its process cannot be
-	// found.
-	StopShell(context.Context, *connect.Request[v1.StopThreadShellRequest]) (*connect.Response[v1.StopThreadShellResponse], error)
 	// McpStatus returns the thread's MCP servers as last checked. The daemon asks Claude
 	// (mcp_status) at the start of every turn, again every few seconds while a server is
 	// still connecting, and after McpReconnect; WatchThread carries each new answer (the `mcp`
@@ -1539,21 +311,6 @@ type ThreadServiceHandler interface {
 	// Without it a running thread not checked yet is asked once; status is unset when
 	// Claude never reported.
 	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
-	// McpReconnect reconnects one MCP server of a thread, starting a stopped thread
-	// without a prompt (also how a login made out of band, `claude /mcp` in a shell, is
-	// picked up), then checks the servers again.
-	// A server that still fails is not an RPC error: the response's error says why and the
-	// status shows it. An unknown server is NOT_FOUND.
-	McpReconnect(context.Context, *connect.Request[v1.McpReconnectRequest]) (*connect.Response[v1.McpReconnectResponse], error)
-	// SlashCommands returns the slash commands a running thread offers (the composer's
-	// "/" completion): what Claude reported in its initialize reply, replaced by each
-	// list it pushes when skills change, minus the commands the daemon denies (replaced by
-	// the app's own controls, terminal-only, or retired; never a skill or a user, project
-	// or plugin command). In Claude's order: its skills, then its built-ins, then plugin
-	// skills. What Claude last reported, kept while the thread is not running (also across
-	// daemon restarts); empty when it never answered a handshake. WatchThread carries every change (the
-	// `commands` event).
-	SlashCommands(context.Context, *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error)
 	// BuiltinSlashCommands returns Claude Code's own slash commands (built-ins and bundled
 	// skills, minus the ones the app replaces), for a composer whose thread has no list of
 	// its own: a thread Claude never ran in, and the new-thread composer. The daemon reads
@@ -1562,15 +319,6 @@ type ThreadServiceHandler interface {
 	// they could not be read. Skills and project commands are not in it
 	// (FilesystemService.ListSkills).
 	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
-	// ShowTheme puts a theme card in a thread's conversation: a `theme` item at the thread's
-	// current position, as artifact.attach places a card. code-foundry theme save adds one when it
-	// runs from the thread. The theme must be a valid theme file (InvalidArgument
-	// otherwise); nothing is written to the themes directory.
-	ShowTheme(context.Context, *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error)
-	// AddNote puts a note in a thread's conversation: a `note` item (a line the daemon
-	// adds, not Claude's) at the thread's current position, as artifact.attach places a card. It
-	// starts no turn and does not unarchive the thread. INVALID_ARGUMENT for empty text.
-	AddNote(context.Context, *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error)
 }
 
 // NewThreadServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1580,214 +328,16 @@ type ThreadServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	threadServiceMethods := v1.File_codefoundry_v1_thread_proto.Services().ByName("ThreadService").Methods()
-	threadServiceCreateHandler := connect.NewUnaryHandler(
-		ThreadServiceCreateProcedure,
-		svc.Create,
-		connect.WithSchema(threadServiceMethods.ByName("Create")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceForkHandler := connect.NewUnaryHandler(
-		ThreadServiceForkProcedure,
-		svc.Fork,
-		connect.WithSchema(threadServiceMethods.ByName("Fork")),
-		connect.WithHandlerOptions(opts...),
-	)
 	threadServiceListHandler := connect.NewUnaryHandler(
 		ThreadServiceListProcedure,
 		svc.List,
 		connect.WithSchema(threadServiceMethods.ByName("List")),
 		connect.WithHandlerOptions(opts...),
 	)
-	threadServiceGetHandler := connect.NewUnaryHandler(
-		ThreadServiceGetProcedure,
-		svc.Get,
-		connect.WithSchema(threadServiceMethods.ByName("Get")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceWaitHandler := connect.NewUnaryHandler(
-		ThreadServiceWaitProcedure,
-		svc.Wait,
-		connect.WithSchema(threadServiceMethods.ByName("Wait")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceRenameHandler := connect.NewUnaryHandler(
-		ThreadServiceRenameProcedure,
-		svc.Rename,
-		connect.WithSchema(threadServiceMethods.ByName("Rename")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceRegenerateNameHandler := connect.NewUnaryHandler(
-		ThreadServiceRegenerateNameProcedure,
-		svc.RegenerateName,
-		connect.WithSchema(threadServiceMethods.ByName("RegenerateName")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceRemoveHandler := connect.NewUnaryHandler(
-		ThreadServiceRemoveProcedure,
-		svc.Remove,
-		connect.WithSchema(threadServiceMethods.ByName("Remove")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceRetrySetupHandler := connect.NewUnaryHandler(
-		ThreadServiceRetrySetupProcedure,
-		svc.RetrySetup,
-		connect.WithSchema(threadServiceMethods.ByName("RetrySetup")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceCancelSetupHandler := connect.NewUnaryHandler(
-		ThreadServiceCancelSetupProcedure,
-		svc.CancelSetup,
-		connect.WithSchema(threadServiceMethods.ByName("CancelSetup")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceDiscardSetupHandler := connect.NewUnaryHandler(
-		ThreadServiceDiscardSetupProcedure,
-		svc.DiscardSetup,
-		connect.WithSchema(threadServiceMethods.ByName("DiscardSetup")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceRunInHandler := connect.NewUnaryHandler(
-		ThreadServiceRunInProcedure,
-		svc.RunIn,
-		connect.WithSchema(threadServiceMethods.ByName("RunIn")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceAddProjectHandler := connect.NewUnaryHandler(
-		ThreadServiceAddProjectProcedure,
-		svc.AddProject,
-		connect.WithSchema(threadServiceMethods.ByName("AddProject")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceMoveHandler := connect.NewUnaryHandler(
-		ThreadServiceMoveProcedure,
-		svc.Move,
-		connect.WithSchema(threadServiceMethods.ByName("Move")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceRemoveProjectHandler := connect.NewUnaryHandler(
-		ThreadServiceRemoveProjectProcedure,
-		svc.RemoveProject,
-		connect.WithSchema(threadServiceMethods.ByName("RemoveProject")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceLinkPullRequestHandler := connect.NewUnaryHandler(
-		ThreadServiceLinkPullRequestProcedure,
-		svc.LinkPullRequest,
-		connect.WithSchema(threadServiceMethods.ByName("LinkPullRequest")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServicePullRequestOwnerHandler := connect.NewUnaryHandler(
-		ThreadServicePullRequestOwnerProcedure,
-		svc.PullRequestOwner,
-		connect.WithSchema(threadServiceMethods.ByName("PullRequestOwner")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceCheckoutsHandler := connect.NewUnaryHandler(
-		ThreadServiceCheckoutsProcedure,
-		svc.Checkouts,
-		connect.WithSchema(threadServiceMethods.ByName("Checkouts")),
-		connect.WithHandlerOptions(opts...),
-	)
 	threadServiceCheckPlacementHandler := connect.NewUnaryHandler(
 		ThreadServiceCheckPlacementProcedure,
 		svc.CheckPlacement,
 		connect.WithSchema(threadServiceMethods.ByName("CheckPlacement")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServicePinHandler := connect.NewUnaryHandler(
-		ThreadServicePinProcedure,
-		svc.Pin,
-		connect.WithSchema(threadServiceMethods.ByName("Pin")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceArchiveHandler := connect.NewUnaryHandler(
-		ThreadServiceArchiveProcedure,
-		svc.Archive,
-		connect.WithSchema(threadServiceMethods.ByName("Archive")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSetWorkspaceHandler := connect.NewUnaryHandler(
-		ThreadServiceSetWorkspaceProcedure,
-		svc.SetWorkspace,
-		connect.WithSchema(threadServiceMethods.ByName("SetWorkspace")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSnoozeHandler := connect.NewUnaryHandler(
-		ThreadServiceSnoozeProcedure,
-		svc.Snooze,
-		connect.WithSchema(threadServiceMethods.ByName("Snooze")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceClearSnoozeEndedHandler := connect.NewUnaryHandler(
-		ThreadServiceClearSnoozeEndedProcedure,
-		svc.ClearSnoozeEnded,
-		connect.WithSchema(threadServiceMethods.ByName("ClearSnoozeEnded")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSnoozeEventsHandler := connect.NewUnaryHandler(
-		ThreadServiceSnoozeEventsProcedure,
-		svc.SnoozeEvents,
-		connect.WithSchema(threadServiceMethods.ByName("SnoozeEvents")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceMarkUnreadHandler := connect.NewUnaryHandler(
-		ThreadServiceMarkUnreadProcedure,
-		svc.MarkUnread,
-		connect.WithSchema(threadServiceMethods.ByName("MarkUnread")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceLabelHandler := connect.NewUnaryHandler(
-		ThreadServiceLabelProcedure,
-		svc.Label,
-		connect.WithSchema(threadServiceMethods.ByName("Label")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceReportHandler := connect.NewUnaryHandler(
-		ThreadServiceReportProcedure,
-		svc.Report,
-		connect.WithSchema(threadServiceMethods.ByName("Report")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceAskHandler := connect.NewUnaryHandler(
-		ThreadServiceAskProcedure,
-		svc.Ask,
-		connect.WithSchema(threadServiceMethods.ByName("Ask")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServicePassUpHandler := connect.NewUnaryHandler(
-		ThreadServicePassUpProcedure,
-		svc.PassUp,
-		connect.WithSchema(threadServiceMethods.ByName("PassUp")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSetBudgetHandler := connect.NewUnaryHandler(
-		ThreadServiceSetBudgetProcedure,
-		svc.SetBudget,
-		connect.WithSchema(threadServiceMethods.ByName("SetBudget")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSubscribeHandler := connect.NewUnaryHandler(
-		ThreadServiceSubscribeProcedure,
-		svc.Subscribe,
-		connect.WithSchema(threadServiceMethods.ByName("Subscribe")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceUnsubscribeHandler := connect.NewUnaryHandler(
-		ThreadServiceUnsubscribeProcedure,
-		svc.Unsubscribe,
-		connect.WithSchema(threadServiceMethods.ByName("Unsubscribe")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceListSubscriptionsHandler := connect.NewUnaryHandler(
-		ThreadServiceListSubscriptionsProcedure,
-		svc.ListSubscriptions,
-		connect.WithSchema(threadServiceMethods.ByName("ListSubscriptions")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceStopWaitingHandler := connect.NewUnaryHandler(
-		ThreadServiceStopWaitingProcedure,
-		svc.StopWaiting,
-		connect.WithSchema(threadServiceMethods.ByName("StopWaiting")),
 		connect.WithHandlerOptions(opts...),
 	)
 	threadServiceStageAttachmentHandler := connect.NewUnaryHandler(
@@ -1826,94 +376,10 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("WatchThread")),
 		connect.WithHandlerOptions(opts...),
 	)
-	threadServiceSendHandler := connect.NewUnaryHandler(
-		ThreadServiceSendProcedure,
-		svc.Send,
-		connect.WithSchema(threadServiceMethods.ByName("Send")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceCompactHandler := connect.NewUnaryHandler(
-		ThreadServiceCompactProcedure,
-		svc.Compact,
-		connect.WithSchema(threadServiceMethods.ByName("Compact")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceRespondHandler := connect.NewUnaryHandler(
-		ThreadServiceRespondProcedure,
-		svc.Respond,
-		connect.WithSchema(threadServiceMethods.ByName("Respond")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceInterruptHandler := connect.NewUnaryHandler(
-		ThreadServiceInterruptProcedure,
-		svc.Interrupt,
-		connect.WithSchema(threadServiceMethods.ByName("Interrupt")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceCancelMessageHandler := connect.NewUnaryHandler(
-		ThreadServiceCancelMessageProcedure,
-		svc.CancelMessage,
-		connect.WithSchema(threadServiceMethods.ByName("CancelMessage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceResendMessageHandler := connect.NewUnaryHandler(
-		ThreadServiceResendMessageProcedure,
-		svc.ResendMessage,
-		connect.WithSchema(threadServiceMethods.ByName("ResendMessage")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSetModelHandler := connect.NewUnaryHandler(
-		ThreadServiceSetModelProcedure,
-		svc.SetModel,
-		connect.WithSchema(threadServiceMethods.ByName("SetModel")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSetPermissionModeHandler := connect.NewUnaryHandler(
-		ThreadServiceSetPermissionModeProcedure,
-		svc.SetPermissionMode,
-		connect.WithSchema(threadServiceMethods.ByName("SetPermissionMode")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSetEffortHandler := connect.NewUnaryHandler(
-		ThreadServiceSetEffortProcedure,
-		svc.SetEffort,
-		connect.WithSchema(threadServiceMethods.ByName("SetEffort")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceRestartHandler := connect.NewUnaryHandler(
-		ThreadServiceRestartProcedure,
-		svc.Restart,
-		connect.WithSchema(threadServiceMethods.ByName("Restart")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceReseedHandler := connect.NewUnaryHandler(
-		ThreadServiceReseedProcedure,
-		svc.Reseed,
-		connect.WithSchema(threadServiceMethods.ByName("Reseed")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceStopShellHandler := connect.NewUnaryHandler(
-		ThreadServiceStopShellProcedure,
-		svc.StopShell,
-		connect.WithSchema(threadServiceMethods.ByName("StopShell")),
-		connect.WithHandlerOptions(opts...),
-	)
 	threadServiceMcpStatusHandler := connect.NewUnaryHandler(
 		ThreadServiceMcpStatusProcedure,
 		svc.McpStatus,
 		connect.WithSchema(threadServiceMethods.ByName("McpStatus")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceMcpReconnectHandler := connect.NewUnaryHandler(
-		ThreadServiceMcpReconnectProcedure,
-		svc.McpReconnect,
-		connect.WithSchema(threadServiceMethods.ByName("McpReconnect")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceSlashCommandsHandler := connect.NewUnaryHandler(
-		ThreadServiceSlashCommandsProcedure,
-		svc.SlashCommands,
-		connect.WithSchema(threadServiceMethods.ByName("SlashCommands")),
 		connect.WithHandlerOptions(opts...),
 	)
 	threadServiceBuiltinSlashCommandsHandler := connect.NewUnaryHandler(
@@ -1922,90 +388,12 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(threadServiceMethods.ByName("BuiltinSlashCommands")),
 		connect.WithHandlerOptions(opts...),
 	)
-	threadServiceShowThemeHandler := connect.NewUnaryHandler(
-		ThreadServiceShowThemeProcedure,
-		svc.ShowTheme,
-		connect.WithSchema(threadServiceMethods.ByName("ShowTheme")),
-		connect.WithHandlerOptions(opts...),
-	)
-	threadServiceAddNoteHandler := connect.NewUnaryHandler(
-		ThreadServiceAddNoteProcedure,
-		svc.AddNote,
-		connect.WithSchema(threadServiceMethods.ByName("AddNote")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/codefoundry.v1.ThreadService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case ThreadServiceCreateProcedure:
-			threadServiceCreateHandler.ServeHTTP(w, r)
-		case ThreadServiceForkProcedure:
-			threadServiceForkHandler.ServeHTTP(w, r)
 		case ThreadServiceListProcedure:
 			threadServiceListHandler.ServeHTTP(w, r)
-		case ThreadServiceGetProcedure:
-			threadServiceGetHandler.ServeHTTP(w, r)
-		case ThreadServiceWaitProcedure:
-			threadServiceWaitHandler.ServeHTTP(w, r)
-		case ThreadServiceRenameProcedure:
-			threadServiceRenameHandler.ServeHTTP(w, r)
-		case ThreadServiceRegenerateNameProcedure:
-			threadServiceRegenerateNameHandler.ServeHTTP(w, r)
-		case ThreadServiceRemoveProcedure:
-			threadServiceRemoveHandler.ServeHTTP(w, r)
-		case ThreadServiceRetrySetupProcedure:
-			threadServiceRetrySetupHandler.ServeHTTP(w, r)
-		case ThreadServiceCancelSetupProcedure:
-			threadServiceCancelSetupHandler.ServeHTTP(w, r)
-		case ThreadServiceDiscardSetupProcedure:
-			threadServiceDiscardSetupHandler.ServeHTTP(w, r)
-		case ThreadServiceRunInProcedure:
-			threadServiceRunInHandler.ServeHTTP(w, r)
-		case ThreadServiceAddProjectProcedure:
-			threadServiceAddProjectHandler.ServeHTTP(w, r)
-		case ThreadServiceMoveProcedure:
-			threadServiceMoveHandler.ServeHTTP(w, r)
-		case ThreadServiceRemoveProjectProcedure:
-			threadServiceRemoveProjectHandler.ServeHTTP(w, r)
-		case ThreadServiceLinkPullRequestProcedure:
-			threadServiceLinkPullRequestHandler.ServeHTTP(w, r)
-		case ThreadServicePullRequestOwnerProcedure:
-			threadServicePullRequestOwnerHandler.ServeHTTP(w, r)
-		case ThreadServiceCheckoutsProcedure:
-			threadServiceCheckoutsHandler.ServeHTTP(w, r)
 		case ThreadServiceCheckPlacementProcedure:
 			threadServiceCheckPlacementHandler.ServeHTTP(w, r)
-		case ThreadServicePinProcedure:
-			threadServicePinHandler.ServeHTTP(w, r)
-		case ThreadServiceArchiveProcedure:
-			threadServiceArchiveHandler.ServeHTTP(w, r)
-		case ThreadServiceSetWorkspaceProcedure:
-			threadServiceSetWorkspaceHandler.ServeHTTP(w, r)
-		case ThreadServiceSnoozeProcedure:
-			threadServiceSnoozeHandler.ServeHTTP(w, r)
-		case ThreadServiceClearSnoozeEndedProcedure:
-			threadServiceClearSnoozeEndedHandler.ServeHTTP(w, r)
-		case ThreadServiceSnoozeEventsProcedure:
-			threadServiceSnoozeEventsHandler.ServeHTTP(w, r)
-		case ThreadServiceMarkUnreadProcedure:
-			threadServiceMarkUnreadHandler.ServeHTTP(w, r)
-		case ThreadServiceLabelProcedure:
-			threadServiceLabelHandler.ServeHTTP(w, r)
-		case ThreadServiceReportProcedure:
-			threadServiceReportHandler.ServeHTTP(w, r)
-		case ThreadServiceAskProcedure:
-			threadServiceAskHandler.ServeHTTP(w, r)
-		case ThreadServicePassUpProcedure:
-			threadServicePassUpHandler.ServeHTTP(w, r)
-		case ThreadServiceSetBudgetProcedure:
-			threadServiceSetBudgetHandler.ServeHTTP(w, r)
-		case ThreadServiceSubscribeProcedure:
-			threadServiceSubscribeHandler.ServeHTTP(w, r)
-		case ThreadServiceUnsubscribeProcedure:
-			threadServiceUnsubscribeHandler.ServeHTTP(w, r)
-		case ThreadServiceListSubscriptionsProcedure:
-			threadServiceListSubscriptionsHandler.ServeHTTP(w, r)
-		case ThreadServiceStopWaitingProcedure:
-			threadServiceStopWaitingHandler.ServeHTTP(w, r)
 		case ThreadServiceStageAttachmentProcedure:
 			threadServiceStageAttachmentHandler.ServeHTTP(w, r)
 		case ThreadServiceReadAttachmentProcedure:
@@ -2018,42 +406,10 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 			threadServiceSearchHandler.ServeHTTP(w, r)
 		case ThreadServiceWatchThreadProcedure:
 			threadServiceWatchThreadHandler.ServeHTTP(w, r)
-		case ThreadServiceSendProcedure:
-			threadServiceSendHandler.ServeHTTP(w, r)
-		case ThreadServiceCompactProcedure:
-			threadServiceCompactHandler.ServeHTTP(w, r)
-		case ThreadServiceRespondProcedure:
-			threadServiceRespondHandler.ServeHTTP(w, r)
-		case ThreadServiceInterruptProcedure:
-			threadServiceInterruptHandler.ServeHTTP(w, r)
-		case ThreadServiceCancelMessageProcedure:
-			threadServiceCancelMessageHandler.ServeHTTP(w, r)
-		case ThreadServiceResendMessageProcedure:
-			threadServiceResendMessageHandler.ServeHTTP(w, r)
-		case ThreadServiceSetModelProcedure:
-			threadServiceSetModelHandler.ServeHTTP(w, r)
-		case ThreadServiceSetPermissionModeProcedure:
-			threadServiceSetPermissionModeHandler.ServeHTTP(w, r)
-		case ThreadServiceSetEffortProcedure:
-			threadServiceSetEffortHandler.ServeHTTP(w, r)
-		case ThreadServiceRestartProcedure:
-			threadServiceRestartHandler.ServeHTTP(w, r)
-		case ThreadServiceReseedProcedure:
-			threadServiceReseedHandler.ServeHTTP(w, r)
-		case ThreadServiceStopShellProcedure:
-			threadServiceStopShellHandler.ServeHTTP(w, r)
 		case ThreadServiceMcpStatusProcedure:
 			threadServiceMcpStatusHandler.ServeHTTP(w, r)
-		case ThreadServiceMcpReconnectProcedure:
-			threadServiceMcpReconnectHandler.ServeHTTP(w, r)
-		case ThreadServiceSlashCommandsProcedure:
-			threadServiceSlashCommandsHandler.ServeHTTP(w, r)
 		case ThreadServiceBuiltinSlashCommandsProcedure:
 			threadServiceBuiltinSlashCommandsHandler.ServeHTTP(w, r)
-		case ThreadServiceShowThemeProcedure:
-			threadServiceShowThemeHandler.ServeHTTP(w, r)
-		case ThreadServiceAddNoteProcedure:
-			threadServiceAddNoteHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -2063,144 +419,12 @@ func NewThreadServiceHandler(svc ThreadServiceHandler, opts ...connect.HandlerOp
 // UnimplementedThreadServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedThreadServiceHandler struct{}
 
-func (UnimplementedThreadServiceHandler) Create(context.Context, *connect.Request[v1.CreateThreadRequest]) (*connect.Response[v1.CreateThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Create is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Fork(context.Context, *connect.Request[v1.ForkThreadRequest]) (*connect.Response[v1.ForkThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Fork is not implemented"))
-}
-
 func (UnimplementedThreadServiceHandler) List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.List is not implemented"))
 }
 
-func (UnimplementedThreadServiceHandler) Get(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Get is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Wait(context.Context, *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Wait is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Rename(context.Context, *connect.Request[v1.RenameThreadRequest]) (*connect.Response[v1.RenameThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Rename is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) RegenerateName(context.Context, *connect.Request[v1.RegenerateNameRequest]) (*connect.Response[v1.RegenerateNameResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.RegenerateName is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Remove(context.Context, *connect.Request[v1.RemoveThreadRequest]) (*connect.Response[v1.RemoveThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Remove is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) RetrySetup(context.Context, *connect.Request[v1.RetryThreadSetupRequest]) (*connect.Response[v1.RetryThreadSetupResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.RetrySetup is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) CancelSetup(context.Context, *connect.Request[v1.CancelThreadSetupRequest]) (*connect.Response[v1.CancelThreadSetupResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.CancelSetup is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) DiscardSetup(context.Context, *connect.Request[v1.DiscardThreadSetupRequest]) (*connect.Response[v1.DiscardThreadSetupResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.DiscardSetup is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) RunIn(context.Context, *connect.Request[v1.RunInThreadRequest]) (*connect.Response[v1.RunInThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.RunIn is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) AddProject(context.Context, *connect.Request[v1.AddThreadProjectRequest]) (*connect.Response[v1.AddThreadProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.AddProject is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Move(context.Context, *connect.Request[v1.MoveThreadRequest]) (*connect.Response[v1.MoveThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Move is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) RemoveProject(context.Context, *connect.Request[v1.RemoveThreadProjectRequest]) (*connect.Response[v1.RemoveThreadProjectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.RemoveProject is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) LinkPullRequest(context.Context, *connect.Request[v1.LinkThreadPullRequestRequest]) (*connect.Response[v1.LinkThreadPullRequestResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.LinkPullRequest is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) PullRequestOwner(context.Context, *connect.Request[v1.PullRequestOwnerRequest]) (*connect.Response[v1.PullRequestOwnerResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.PullRequestOwner is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Checkouts(context.Context, *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Checkouts is not implemented"))
-}
-
 func (UnimplementedThreadServiceHandler) CheckPlacement(context.Context, *connect.Request[v1.CheckPlacementRequest]) (*connect.Response[v1.CheckPlacementResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.CheckPlacement is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Pin(context.Context, *connect.Request[v1.PinThreadRequest]) (*connect.Response[v1.PinThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Pin is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Archive(context.Context, *connect.Request[v1.ArchiveThreadRequest]) (*connect.Response[v1.ArchiveThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Archive is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) SetWorkspace(context.Context, *connect.Request[v1.SetThreadWorkspaceRequest]) (*connect.Response[v1.SetThreadWorkspaceResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.SetWorkspace is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Snooze(context.Context, *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Snooze is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) ClearSnoozeEnded(context.Context, *connect.Request[v1.ClearSnoozeEndedRequest]) (*connect.Response[v1.ClearSnoozeEndedResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.ClearSnoozeEnded is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) SnoozeEvents(context.Context, *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.SnoozeEvents is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) MarkUnread(context.Context, *connect.Request[v1.MarkUnreadRequest]) (*connect.Response[v1.MarkUnreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.MarkUnread is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Label(context.Context, *connect.Request[v1.LabelThreadRequest]) (*connect.Response[v1.LabelThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Label is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Report(context.Context, *connect.Request[v1.ReportThreadRequest]) (*connect.Response[v1.ReportThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Report is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Ask(context.Context, *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Ask is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) PassUp(context.Context, *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.PassUp is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) SetBudget(context.Context, *connect.Request[v1.SetThreadBudgetRequest]) (*connect.Response[v1.SetThreadBudgetResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.SetBudget is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Subscribe(context.Context, *connect.Request[v1.SubscribeThreadRequest]) (*connect.Response[v1.SubscribeThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Subscribe is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Unsubscribe(context.Context, *connect.Request[v1.UnsubscribeThreadRequest]) (*connect.Response[v1.UnsubscribeThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Unsubscribe is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) ListSubscriptions(context.Context, *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.ListSubscriptions is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) StopWaiting(context.Context, *connect.Request[v1.StopThreadWaitingRequest]) (*connect.Response[v1.StopThreadWaitingResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.StopWaiting is not implemented"))
 }
 
 func (UnimplementedThreadServiceHandler) StageAttachment(context.Context, *connect.Request[v1.StageAttachmentRequest]) (*connect.Response[v1.StageAttachmentResponse], error) {
@@ -2227,74 +451,10 @@ func (UnimplementedThreadServiceHandler) WatchThread(context.Context, *connect.R
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.WatchThread is not implemented"))
 }
 
-func (UnimplementedThreadServiceHandler) Send(context.Context, *connect.Request[v1.SendThreadMessageRequest]) (*connect.Response[v1.SendThreadMessageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Send is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Compact(context.Context, *connect.Request[v1.CompactThreadRequest]) (*connect.Response[v1.CompactThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Compact is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Respond(context.Context, *connect.Request[v1.RespondThreadRequest]) (*connect.Response[v1.RespondThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Respond is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Interrupt(context.Context, *connect.Request[v1.InterruptThreadRequest]) (*connect.Response[v1.InterruptThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Interrupt is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) CancelMessage(context.Context, *connect.Request[v1.CancelThreadMessageRequest]) (*connect.Response[v1.CancelThreadMessageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.CancelMessage is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) ResendMessage(context.Context, *connect.Request[v1.ResendThreadMessageRequest]) (*connect.Response[v1.ResendThreadMessageResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.ResendMessage is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) SetModel(context.Context, *connect.Request[v1.SetThreadModelRequest]) (*connect.Response[v1.SetThreadModelResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.SetModel is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) SetPermissionMode(context.Context, *connect.Request[v1.SetThreadPermissionModeRequest]) (*connect.Response[v1.SetThreadPermissionModeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.SetPermissionMode is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) SetEffort(context.Context, *connect.Request[v1.SetThreadEffortRequest]) (*connect.Response[v1.SetThreadEffortResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.SetEffort is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Restart(context.Context, *connect.Request[v1.RestartThreadRequest]) (*connect.Response[v1.RestartThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Restart is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) Reseed(context.Context, *connect.Request[v1.ReseedThreadRequest]) (*connect.Response[v1.ReseedThreadResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.Reseed is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) StopShell(context.Context, *connect.Request[v1.StopThreadShellRequest]) (*connect.Response[v1.StopThreadShellResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.StopShell is not implemented"))
-}
-
 func (UnimplementedThreadServiceHandler) McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.McpStatus is not implemented"))
 }
 
-func (UnimplementedThreadServiceHandler) McpReconnect(context.Context, *connect.Request[v1.McpReconnectRequest]) (*connect.Response[v1.McpReconnectResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.McpReconnect is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) SlashCommands(context.Context, *connect.Request[v1.SlashCommandsRequest]) (*connect.Response[v1.SlashCommandsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.SlashCommands is not implemented"))
-}
-
 func (UnimplementedThreadServiceHandler) BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.BuiltinSlashCommands is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) ShowTheme(context.Context, *connect.Request[v1.ShowThreadThemeRequest]) (*connect.Response[v1.ShowThreadThemeResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.ShowTheme is not implemented"))
-}
-
-func (UnimplementedThreadServiceHandler) AddNote(context.Context, *connect.Request[v1.AddThreadNoteRequest]) (*connect.Response[v1.AddThreadNoteResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ThreadService.AddNote is not implemented"))
 }

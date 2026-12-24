@@ -23,7 +23,7 @@ const MaxAskRunes = 4000
 const askRepeatWindow = time.Minute
 
 // ThreadAsked is a thread's latest question to its creator. On the row, not persisted: a
-// waiting creator reads it (ThreadService.Wait).
+// waiting creator reads it (Thread.Wait).
 type ThreadAsked struct {
 	Question, Assuming string
 	At                 time.Time

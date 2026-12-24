@@ -8,9 +8,6 @@ import (
 	"slices"
 	"unicode/utf8"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -144,9 +141,9 @@ func savedSource(s project.ResolvedSource, baseRef string) pageapi.ResolvedSourc
 // only one where a name alone makes a file private.
 func (d Deps) versionRoot(ctx context.Context, task string) (string, error) {
 	if t, ok := d.Ember.Snapshot().Task(task); ok && t.ThreadID != "" {
-		res, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: t.ThreadID}))
-		if err == nil && res.Msg.GetThread().GetWorktreePath() != "" {
-			return res.Msg.GetThread().GetWorktreePath(), nil
+		res, err := d.Thread.Get(ctx, t.ThreadID, false)
+		if err == nil && res.GetWorktreePath() != "" {
+			return res.GetWorktreePath(), nil
 		}
 	}
 	return d.Files.Resolve("", "~")

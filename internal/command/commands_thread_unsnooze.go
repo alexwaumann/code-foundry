@@ -2,17 +2,22 @@ package command
 
 import (
 	"context"
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"reflect"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// UnsnoozeBackend is the slice of ThreadService thread.unsnooze needs beside Snooze.
+// ClearSnoozeEndedResult is what Thread.ClearSnoozeEnded gives.
+type ClearSnoozeEndedResult struct {
+	Thread *v1.Thread
+	// The thread was woken and is now idle; false when there was nothing to clear.
+	Cleared bool
+}
+
+// UnsnoozeBackend is what thread.unsnooze needs beside Snooze of internal/api's Thread.
 type UnsnoozeBackend interface {
-	ClearSnoozeEnded(context.Context, *connect.Request[v1.ClearSnoozeEndedRequest]) (*connect.Response[v1.ClearSnoozeEndedResponse], error)
+	ClearSnoozeEnded(ctx context.Context, id string) (*ClearSnoozeEndedResult, error)
 }
 
 // threadUnsnooze is thread.unsnooze: nothing is left of a thread's snooze. One still snoozed
@@ -53,16 +58,16 @@ func threadUnsnooze(b ThreadBackend, idArg ArgSpec) Command {
 // unsnooze ends what is left of thread id's snooze and says what that was. The mark goes first:
 // a thread that has it is no longer snoozed.
 func unsnooze(ctx context.Context, b ThreadBackend, c Context, id string) (string, error) {
-	ended, err := b.ClearSnoozeEnded(ctx, connect.NewRequest(&v1.ClearSnoozeEndedRequest{Id: id}))
+	ended, err := b.ClearSnoozeEnded(ctx, id)
 	if err != nil {
 		return "", err
 	}
-	if ended.Msg.GetCleared() {
-		return "cleared snooze ended on thread " + threadLabel(ended.Msg.GetThread()), nil
+	if ended.Cleared {
+		return "cleared snooze ended on thread " + threadLabel(ended.Thread), nil
 	}
-	res, err := b.Snooze(ctx, connect.NewRequest(&v1.SnoozeThreadRequest{Id: id, ByThreadId: askingThread(c)}))
+	res, err := b.Snooze(ctx, SnoozeThreadParams{ID: id, ByThreadID: askingThread(c)})
 	if err != nil {
 		return "", err
 	}
-	return "unsnoozed thread " + threadLabel(res.Msg.GetThread()), nil
+	return "unsnoozed thread " + threadLabel(res.Thread), nil
 }

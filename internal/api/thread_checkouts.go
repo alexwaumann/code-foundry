@@ -6,21 +6,22 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
 // Checkouts lists a thread's checkouts.
-func (h *Thread) Checkouts(ctx context.Context, req *connect.Request[v1.ThreadCheckoutsRequest]) (*connect.Response[v1.ThreadCheckoutsResponse], error) {
-	tc, err := h.store.Checkouts(ctx, thread.CheckoutsRef{ID: req.Msg.GetId(), Cwd: req.Msg.GetCwd()})
+func (h *Thread) Checkouts(ctx context.Context, id, cwd string) (*command.ThreadCheckoutsResult, error) {
+	tc, err := h.store.Checkouts(ctx, thread.CheckoutsRef{ID: id, Cwd: cwd})
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(checkoutsToProto(tc)), nil
+	return checkoutsToProto(tc), nil
 }
 
-func checkoutsToProto(tc thread.ThreadCheckouts) *v1.ThreadCheckoutsResponse {
-	res := &v1.ThreadCheckoutsResponse{
-		Thread: threadToProto(tc.Thread), WorkspaceId: tc.WorkspaceID, WorkspaceName: tc.WorkspaceName, WorkspaceDir: tc.WorkspaceDir,
+func checkoutsToProto(tc thread.ThreadCheckouts) *command.ThreadCheckoutsResult {
+	res := &command.ThreadCheckoutsResult{
+		Thread: threadToProto(tc.Thread), WorkspaceID: tc.WorkspaceID, WorkspaceName: tc.WorkspaceName, WorkspaceDir: tc.WorkspaceDir,
 		WorkspaceDirMissing: tc.WorkspaceDirMissing, WorkspaceStrays: tc.WorkspaceStrays,
 		Checkouts: make([]*v1.ThreadCheckout, len(tc.Checkouts)),
 	}

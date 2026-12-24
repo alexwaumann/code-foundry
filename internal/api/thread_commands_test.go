@@ -47,7 +47,7 @@ func TestSlashCommandsToProto(t *testing.T) {
 }
 
 func TestThreadSlashCommands(t *testing.T) {
-	fake, c := newThreadServer(t)
+	fake, h, c := newThreadServer(t)
 	fake.Put(thread.Thread{ID: "s1", State: thread.StateConnected})
 	fake.PutItems("s1", thread.Item{ID: "u1", Kind: thread.KindUserMessage, Text: "hi"})
 	list := []thread.SlashCommand{
@@ -58,11 +58,11 @@ func TestThreadSlashCommands(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if _, err := c.SlashCommands(ctx, connect.NewRequest(&v1.SlashCommandsRequest{ThreadId: "nope"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := h.SlashCommands(ctx, "nope"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("unknown thread: %v", err)
 	}
-	got, err := c.SlashCommands(ctx, connect.NewRequest(&v1.SlashCommandsRequest{ThreadId: "s1"}))
-	if err != nil || len(got.Msg.GetCommands()) != 2 || got.Msg.GetCommands()[1].GetName() != "deploy" {
+	got, err := h.SlashCommands(ctx, "s1")
+	if err != nil || len(got) != 2 || got[1].GetName() != "deploy" {
 		t.Fatalf("SlashCommands %v %v", got, err)
 	}
 
@@ -98,8 +98,8 @@ func TestThreadSlashCommands(t *testing.T) {
 	if ev := next().GetCommands(); ev == nil || ev.GetSeq() != 4 || len(ev.GetCommands()) != 0 {
 		t.Errorf("drop event %v", ev)
 	}
-	none, err := c.SlashCommands(ctx, connect.NewRequest(&v1.SlashCommandsRequest{ThreadId: "s1"}))
-	if err != nil || len(none.Msg.GetCommands()) != 0 {
+	none, err := h.SlashCommands(ctx, "s1")
+	if err != nil || len(none) != 0 {
 		t.Errorf("not running %v %v", none, err)
 	}
 }
@@ -115,7 +115,7 @@ func TestSlashRefusalError(t *testing.T) {
 }
 
 func TestThreadBuiltinSlashCommands(t *testing.T) {
-	fake, c := newThreadServer(t)
+	fake, _, c := newThreadServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	got, err := c.BuiltinSlashCommands(ctx, connect.NewRequest(&v1.BuiltinSlashCommandsRequest{}))

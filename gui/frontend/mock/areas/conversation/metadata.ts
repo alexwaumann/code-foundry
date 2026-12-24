@@ -8,8 +8,8 @@
  * into the creator's conversation (mock/wakeText.ts deliverAsk), within its wake limit.
  */
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
-import { ThreadReportStatus, ThreadState, ThreadStatus, type AskThreadRequest, type ReportThreadRequest, type SetThreadBudgetRequest } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { MessageOrigin, ThreadRequestState, type PassUpQuestionRequest } from "../../../src/gen/codefoundry/v1/thread_pb";
+import { ThreadReportStatus, ThreadState, ThreadStatus } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { MessageOrigin, ThreadRequestState } from "../../../src/gen/codefoundry/v1/thread_pb";
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import type { World } from "../../world";
@@ -81,7 +81,7 @@ function cutSummary(s: string): string {
 }
 
 /** Manager.Report. */
-export function report(world: World, req: Pick<ReportThreadRequest, "id" | "status" | "summary" | "data">): { thread: ThreadInit; summaryCutFrom: number } {
+export function report(world: World, req: { id: string; status: ThreadReportStatus; summary: string; data: string }): { thread: ThreadInit; summaryCutFrom: number } {
   if (!reportName(req.status)) throw new CommandError("invalid", `invalid argument: report status ${String(req.status)}: give done, blocked, failed or progress`);
   const summary = trimSpace(req.summary);
   if (summary.includes("\u0000")) throw new CommandError("invalid", "invalid argument: report summary contains a NUL byte");
@@ -105,7 +105,7 @@ export function report(world: World, req: Pick<ReportThreadRequest, "id" | "stat
 }
 
 /** Manager.SetBudget. */
-export function setBudget(world: World, req: Pick<SetThreadBudgetRequest, "id" | "budgetUsd">): { thread: ThreadInit } {
+export function setBudget(world: World, req: { id: string; budgetUsd: number }): { thread: ThreadInit } {
   const usd = req.budgetUsd;
   if (!Number.isFinite(usd) || usd < 0) throw new CommandError("invalid", `invalid argument: budget ${String(usd)}: give 0 (none) or a positive amount in USD`);
   const s = world.thread(req.id);
@@ -123,7 +123,7 @@ function cleanAsk(what: string, s: string): string {
 }
 
 /** Manager.Ask: the creator, and whether this was the same question again within a minute (nothing sent). */
-export function ask(world: World, req: Pick<AskThreadRequest, "id" | "question" | "assuming">): { creator: ThreadInit; repeated: boolean } {
+export function ask(world: World, req: { id: string; question: string; assuming: string }): { creator: ThreadInit; repeated: boolean } {
   const question = cleanAsk("question", req.question);
   const assuming = cleanAsk("assumption", req.assuming);
   const s = world.thread(req.id);
@@ -153,7 +153,7 @@ function askAnswered(world: World, worker: string, at: number): boolean {
 }
 
 /** Manager.PassUp. */
-export function passUp(world: World, req: Pick<PassUpQuestionRequest, "leadThreadId" | "workerId" | "requestId">) {
+export function passUp(world: World, req: { leadThreadId: string; workerId: string; requestId: string }) {
   const lead = trimSpace(req.leadThreadId);
   const worker = trimSpace(req.workerId);
   const requestId = trimSpace(req.requestId);
@@ -403,13 +403,4 @@ export function metadataCommands(world: World): CommandEntry[] {
       },
     }),
   ];
-}
-
-export function metadataRpcs(world: World) {
-  return {
-    report: (req: ReportThreadRequest) => report(world, req),
-    ask: (req: AskThreadRequest) => ask(world, req),
-    setBudget: (req: SetThreadBudgetRequest) => setBudget(world, req),
-    passUp: (req: PassUpQuestionRequest) => passUp(world, req),
-  };
 }

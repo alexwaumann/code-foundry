@@ -6,8 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
@@ -20,11 +18,11 @@ import (
 // askedBackend ends every wait with a worker's question.
 type askedBackend struct{ command.ThreadBackend }
 
-func (askedBackend) Wait(context.Context, *connect.Request[v1.WaitThreadRequest]) (*connect.Response[v1.WaitThreadResponse], error) {
-	return connect.NewResponse(&v1.WaitThreadResponse{
+func (askedBackend) Wait(context.Context, command.WaitThreadParams) (*command.WaitThreadResult, error) {
+	return &command.WaitThreadResult{
 		Thread: &v1.Thread{Id: "s1", Name: "fix", Status: v1.ThreadStatus_THREAD_STATUS_BUSY},
 		Asked:  &v1.ThreadAsk{Id: "s2", Name: "worker", Question: "Which port?", Assuming: "8080"},
-	}), nil
+	}, nil
 }
 
 // A wait that a worker's question ends says so in its --json, in the same fields for

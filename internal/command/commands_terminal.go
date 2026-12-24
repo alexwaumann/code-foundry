@@ -429,11 +429,10 @@ type owner struct {
 // the context's worktree path. Without any of them it fails with missing.
 func shellOwner(ctx context.Context, projects ProjectLister, threads ThreadBackend, c Context, cwd, here, missing string) (owner, error) {
 	if c.ActiveThreadID != "" {
-		res, err := threads.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: c.ActiveThreadID}))
+		s, err := threads.Get(ctx, c.ActiveThreadID, false)
 		if err != nil {
 			return owner{}, err
 		}
-		s := res.Msg.GetThread()
 		if cwd == "" && s.GetWorktreePath() == "" {
 			// Its worktree is still being made, or its setup failed before it was.
 			return owner{}, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("thread %s has no checkout yet", s.GetId()))

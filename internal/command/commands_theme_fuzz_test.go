@@ -150,7 +150,7 @@ func TestThemeSaveApplyFailure(t *testing.T) {
 	if _, ok := e.themes.Snapshot().Get("ocean-dusk"); !ok {
 		t.Error("not saved")
 	}
-	if reqs := e.cards.Requests(); len(reqs) != 1 || reqs[0].(*v1.ShowThreadThemeRequest).GetTheme().GetApplied() {
+	if reqs := e.cards.Requests(); len(reqs) != 1 || reqs[0].(commandtest.ShowThreadTheme).Theme.GetApplied() {
 		t.Errorf("card requests = %v", reqs)
 	}
 }

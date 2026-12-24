@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"maps"
 	"slices"
 	"testing"
@@ -12,6 +11,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 // thread.stop-waiting asks only when shells would stop, naming them, and never says it
@@ -20,8 +20,8 @@ func TestThreadStopWaiting(t *testing.T) {
 	shell := func(cmd, desc string) *v1.BackgroundShell {
 		return &v1.BackgroundShell{TaskId: "b1", Command: cmd, Description: desc}
 	}
-	stop := &v1.StopThreadWaitingRequest{ThreadId: "s5"}
-	get := &v1.GetThreadRequest{Id: "s5"}
+	stop := commandtest.StopThreadWaiting{ThreadID: "s5"}
+	get := commandtest.GetThread{ID: "s5"}
 	tests := []struct {
 		name      string
 		ctx       command.Context
@@ -80,7 +80,7 @@ func TestThreadStopWaitingBindsTheYes(t *testing.T) {
 	dev := &v1.BackgroundShell{TaskId: "b1", Command: "npm run dev"}
 	build := &v1.BackgroundShell{TaskId: "b3", Command: "make"}
 	late := &v1.BackgroundShell{TaskId: "b2", Command: "rm -rf build"}
-	stop := &v1.StopThreadWaitingRequest{ThreadId: "s5"}
+	stop := commandtest.StopThreadWaiting{ThreadID: "s5"}
 	tests := []struct {
 		name string
 		// shown are the shells asked about (default: dev alone).

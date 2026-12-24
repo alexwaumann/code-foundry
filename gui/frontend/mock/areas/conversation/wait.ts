@@ -1,11 +1,11 @@
 /**
- * thread.wait and ThreadService.Wait (internal/command/commands_thread_wait.go,
+ * thread.wait (internal/command/commands_thread_wait.go,
  * internal/api/thread_wait.go): until the thread meets the condition once Claude reacted
  * after `after` (default: its latest message), or the timeout. The mock follows the thread
  * by looking again every few milliseconds, which a test cannot tell from the daemon's bus.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import { RemovedThreadSchema, ThreadState, ThreadStatus, ThreadWaitCondition, WaitThreadResponseSchema } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { RemovedThreadSchema, ThreadState, ThreadStatus, ThreadWaitCondition } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { MessageDelivery } from "../../../src/gen/codefoundry/v1/thread_pb";
 import { verb, type CommandEntry } from "../../command";
@@ -20,7 +20,14 @@ import { threadRecord } from "../../publicRecords";
 import { plainResult } from "./rpc";
 import { trimSpace } from "../../goStrings";
 
-type WaitResponseInit = MessageInitShape<typeof WaitThreadResponseSchema>;
+/** What a wait ended on: the thread there, removed, or asked something by a thread it created. */
+interface WaitEnd {
+  thread?: ThreadInit;
+  timedOut?: boolean;
+  removed?: MessageInitShape<typeof RemovedThreadSchema>;
+  asked?: { id: string; name: string; question: string; assuming: string };
+  lastMessage?: string;
+}
 
 /** ThreadWaitConditions: thread.wait's until values, settled first. */
 const CONDITIONS: Record<string, ThreadWaitCondition> = {
@@ -106,8 +113,8 @@ export function setAskSource(src: AskSource): void {
   asks = src;
 }
 
-/** ThreadService.Wait. */
-export async function waitRpc(world: World, req: { id: string; until: ThreadWaitCondition; timeoutMs: number; after: string; byThreadId: string }, signal: AbortSignal | undefined): Promise<WaitResponseInit> {
+/** Thread.Wait (thread_wait.go). */
+async function waitUntil(world: World, req: { id: string; until: ThreadWaitCondition; timeoutMs: number; after: string; byThreadId: string }, signal: AbortSignal | undefined): Promise<WaitEnd> {
   const id = req.id;
   if (id === "") throw new ConnectError("a thread id is required", Code.InvalidArgument);
   if (!world.threads.has(id)) {
@@ -177,7 +184,7 @@ export async function waitThread(
   signal: AbortSignal | undefined,
 ): Promise<InvokeOut> {
   const until = CONDITIONS[o.until] ?? ThreadWaitCondition.SETTLED;
-  const res = await waitRpc(world, { id: o.id, until, timeoutMs: o.limitMs, after: o.after, byThreadId: o.by }, signal);
+  const res = await waitUntil(world, { id: o.id, until, timeoutMs: o.limitMs, after: o.after, byThreadId: o.by }, signal);
   if (res.removed) throw removedError(create(RemovedThreadSchema, res.removed), o.what);
   const s = res.thread ?? {};
   if (res.asked) {

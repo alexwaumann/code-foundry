@@ -26,7 +26,6 @@ import {
 import { LinkedPullRequestSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { publicJson } from "../publicValue";
 import { threadRecord } from "../publicRecords";
-import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
 import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { verb } from "../command";
@@ -35,7 +34,6 @@ import { isCommitSha, prDetailCall } from "../ghRules";
 import type { InvokeOut } from "../gitops";
 import { callerThread } from "../invoke";
 import { methodNames, methodWords, reviewVerdicts } from "../prDetail";
-import { linkOwner } from "../prTask";
 import { CHECKS_APPEAR_WITHIN_MS, checkProvider, mayAppear, withoutChecks, type CountedChecks } from "../prRecords";
 import { publicValue } from "../publicValue";
 import { linkedPullRequestMsg, type World } from "../world";
@@ -367,28 +365,6 @@ export const ghService: AreaService<typeof GhService> = (world) => {
     listReviewerCandidates: (req) => prDetailCall(() => d().listCandidates(req.repoSlug, req.number, req.query)),
     getPullRequestDiff: (req) => gh.prDiffs.diff(req.repoSlug, req.number, req.refresh),
     getPullRequestFile: (req) => gh.prDiffs.file(req.repoSlug, req.ref, req.path),
-  };
-};
-
-/** ThreadService's pull request links: LinkPullRequest (prlink_manual.go) and PullRequestOwner (prlink_owner.go). */
-export const threadService: AreaService<typeof ThreadService> = (world) => {
-  const notFound = (id: string) => new ConnectError(`thread not found: ${id}`, Code.NotFound);
-  return {
-    // Manager.LinkPullRequest: the ref is parsed before the thread is looked up.
-    linkPullRequest: (req) => {
-      try {
-        const r = world.linkPullRequestByHand(req.id, req.pullRequest, req.review ? { headSha: req.reviewHeadSha } : undefined);
-        return { thread: world.threadMsg(world.thread(req.id)), linked: r.linked, link: linkedPullRequestMsg(r.link) };
-      } catch (err) {
-        if (err instanceof CommandError) throw err.kind === "notfound" ? notFound(req.id) : new ConnectError(err.message, Code.InvalidArgument);
-        throw err;
-      }
-    },
-    pullRequestOwner: (req) => {
-      if (!world.threads.has(req.id)) throw notFound(req.id);
-      const slugs = req.repoSlugs.map((x) => x.trim());
-      return { ownerThreadId: linkOwner(req.id, slugs, req.number, (t) => world.threads.get(t)?.linkedPullRequests) };
-    },
   };
 };
 

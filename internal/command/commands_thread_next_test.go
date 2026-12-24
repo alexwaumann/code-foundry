@@ -9,7 +9,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
@@ -81,7 +80,7 @@ func TestCloseVerbsOpenTheNextThread(t *testing.T) {
 // failSnooze is a thread backend whose snooze fails.
 type failSnooze struct{ *commandtest.Thread }
 
-func (failSnooze) Snooze(context.Context, *connect.Request[v1.SnoozeThreadRequest]) (*connect.Response[v1.SnoozeThreadResponse], error) {
+func (failSnooze) Snooze(context.Context, command.SnoozeThreadParams) (*command.SnoozeThreadResult, error) {
 	return nil, connect.NewError(connect.CodeInternal, errors.New("no"))
 }
 
@@ -185,12 +184,12 @@ func TestBulkPutAwayFocusedLast(t *testing.T) {
 			var order []string
 			for _, m := range b.Requests() {
 				switch r := m.(type) {
-				case *v1.ArchiveThreadRequest:
-					order = append(order, r.GetId())
-				case *v1.SnoozeThreadRequest:
-					order = append(order, r.GetId())
-				case *v1.RemoveThreadRequest:
-					order = append(order, r.GetId())
+				case commandtest.ArchiveThread:
+					order = append(order, r.ID)
+				case command.SnoozeThreadParams:
+					order = append(order, r.ID)
+				case commandtest.RemoveThread:
+					order = append(order, r.ID)
 				}
 			}
 			if want := []string{"s-cccc00000003", closedA}; !slices.Equal(order, want) {

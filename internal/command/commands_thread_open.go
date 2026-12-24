@@ -55,10 +55,10 @@ func (l layout) threadIn(ctx context.Context, uctx Context, a Args, arg string) 
 		return "", nil, InvalidArg(arg, "name a thread")
 	}
 	if l.thread != nil {
-		res, err := l.thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
+		res, err := l.thread.Get(ctx, id, false)
 		switch {
 		case err == nil:
-			return id, res.Msg.GetThread(), nil
+			return id, res, nil
 		case connect.CodeOf(err) != connect.CodeUnimplemented:
 			return "", nil, err
 		}
@@ -74,7 +74,7 @@ func (l layout) isChild(ctx context.Context, th *v1.Thread) (bool, error) {
 	if by == "" || l.thread == nil {
 		return false, nil
 	}
-	_, err := l.thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: by}))
+	_, err := l.thread.Get(ctx, by, false)
 	switch {
 	case err == nil:
 		return true, nil
@@ -97,14 +97,14 @@ func (l layout) parentOf(ctx context.Context, th *v1.Thread, from string) (strin
 			return from, nil
 		}
 		seen[by] = true
-		res, err := l.thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: by}))
+		res, err := l.thread.Get(ctx, by, false)
 		switch {
 		case connect.CodeOf(err) == connect.CodeNotFound:
 			return "", nil
 		case err != nil:
 			return "", err
 		}
-		by = res.Msg.GetThread().GetCreatedBy()
+		by = res.GetCreatedBy()
 	}
 	return "", nil
 }

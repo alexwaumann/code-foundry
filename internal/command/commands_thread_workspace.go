@@ -3,15 +3,13 @@ package command
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // WorkspaceRefBackend backs thread.workspace.
 type WorkspaceRefBackend interface {
-	SetWorkspace(context.Context, *connect.Request[v1.SetThreadWorkspaceRequest]) (*connect.Response[v1.SetThreadWorkspaceResponse], error)
+	SetWorkspace(ctx context.Context, id, workspace string) (*v1.Thread, error)
 }
 
 // threadWorkspaceCmd is thread.workspace: set or clear a thread's workspace reference
@@ -33,11 +31,10 @@ func threadWorkspaceCmd(b ThreadBackend, idArg ArgSpec) Command {
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.SetWorkspace(ctx, connect.NewRequest(&v1.SetThreadWorkspaceRequest{Id: a.String("id"), Workspace: a.String("workspace")}))
+			s, err := b.SetWorkspace(ctx, a.String("id"), a.String("workspace"))
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			msg := "thread " + threadLabel(s) + " references no workspace"
 			if s.GetWorkspaceId() != "" {
 				msg = "thread " + threadLabel(s) + " now references workspace " + s.GetWorkspaceId()

@@ -5,9 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -32,8 +29,8 @@ func (threadSubscriptions) Normalize(a *pageapi.ThreadSubscriptionsArgs) error {
 }
 
 func (p threadSubscriptions) Read(ctx context.Context, a pageapi.ThreadSubscriptionsArgs) (out pageapi.ThreadSubscriptionList, err error) {
-	res, err := answer(p.Thread.ListSubscriptions(ctx, connect.NewRequest(&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: a.ID})))
-	out.Items = publicrecord.Subscriptions(res.GetSubscriptions())
+	res, err := plain(p.Thread.ListSubscriptions(ctx, a.ID))
+	out.Items = publicrecord.Subscriptions(res)
 	return out, err
 }
 

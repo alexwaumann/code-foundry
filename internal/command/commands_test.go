@@ -43,6 +43,7 @@ func newFixture(t *testing.T) fixture {
 		Emitter:  f.emit,
 		Terminal: f.term,
 		Project:  f.project,
+		Thread:   &commandtest.Thread{},
 		// "plain" (at /plain) is a project without git.
 		NotGit: func(c command.Context) bool { return c.ActiveProjectID == "plain" || c.ActiveWorktreePath == "/plain" },
 	})

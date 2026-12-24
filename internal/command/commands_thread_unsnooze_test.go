@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"testing"
 	"time"
@@ -14,6 +13,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -21,7 +21,7 @@ func TestThreadUnsnooze(t *testing.T) {
 	needs := v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION
 	at := timestamppb.New(time.Date(2099, time.January, 2, 15, 4, 0, 0, time.UTC))
 	woken := &v1.Thread{Name: "drv", Status: needs, StatusReason: "snooze ended"}
-	clear, unsnooze := &v1.ClearSnoozeEndedRequest{Id: "s5"}, &v1.SnoozeThreadRequest{Id: "s5"}
+	clear, unsnooze := commandtest.ClearSnoozeEnded{ID: "s5"}, command.SnoozeThreadParams{ID: "s5"}
 
 	tests := []struct {
 		name       string
@@ -44,7 +44,7 @@ func TestThreadUnsnooze(t *testing.T) {
 		{name: "a woken thread is cleared, not unsnoozed", args: map[string]string{"id": "s5"}, current: woken,
 			wantMsg: "cleared snooze ended on thread drv (s5)", wantReqs: []any{clear}},
 		{name: "a thread unsnoozing itself", ctx: command.Context{ActiveThreadID: "s5"}, current: &v1.Thread{Name: "drv", SnoozedUntil: at},
-			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []any{clear, &v1.SnoozeThreadRequest{Id: "s5", ByThreadId: "s5"}}},
+			wantMsg: "unsnoozed thread drv (s5)", wantReqs: []any{clear, command.SnoozeThreadParams{ID: "s5", ByThreadID: "s5"}}},
 		{name: "no thread", wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
 		{name: "an unknown thread", args: map[string]string{"id": "s5"},
 			backendErr: connect.NewError(connect.CodeNotFound, errors.New("nope")), wantCode: connect.CodeNotFound},

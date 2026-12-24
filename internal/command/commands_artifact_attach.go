@@ -7,9 +7,6 @@ import (
 	"reflect"
 	"strings"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -70,12 +67,12 @@ func (d ViewDeps) runAttach(ctx context.Context, _ Context, a Args) (Result, err
 	files := strings.Split(a.Path("path"), "\n")
 	name, base := id, ""
 	if d.Thread != nil {
-		res, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
+		t, err := d.Thread.Get(ctx, id, false)
 		if err != nil {
 			return Result{}, err
 		}
-		id = cmp.Or(res.Msg.GetThread().GetId(), id)
-		name, base = cmp.Or(res.Msg.GetThread().GetName(), id), res.Msg.GetThread().GetWorktreePath()
+		id = cmp.Or(t.GetId(), id)
+		name, base = cmp.Or(t.GetName(), id), t.GetWorktreePath()
 	}
 	kind, err := artifact.KindOf(files)
 	if err != nil {

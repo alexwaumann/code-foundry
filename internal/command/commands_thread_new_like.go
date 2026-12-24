@@ -3,15 +3,12 @@ package command
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // threadNewLike is thread.new-like, "New thread on this branch": a new thread with the
 // source thread's project set, branch, primary, workspace reference and mode, through
-// CreateThreadRequest.like_thread_id (thread new --like). Only the prompt and the
+// CreateThreadParams.LikeThreadID (thread new --like). Only the prompt and the
 // Claude options are new; project picks another primary among the source's checkouts.
 // The GUI presents it as the composer prefilled from the thread; sent from a composer tab
 // (--compose), the thread's tab takes its place and a draft sent ends, as thread.new's.
@@ -39,15 +36,15 @@ func threadNewLike(r *Registry, b ThreadBackend, e Emitter, o threadLifecycleOpt
 		},
 		When: canNewLike,
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-			req := &v1.CreateThreadRequest{
-				LikeThreadId: a.String("id"), ProjectId: a.String("project"),
+			req := CreateThreadParams{
+				LikeThreadID: a.String("id"), ProjectID: a.String("project"),
 				Model: a.String("model"), Effort: a.String("effort"), Name: a.String("name"),
 				InitialPrompt: a.String("prompt"), ComposerPrompt: a.String("composer-prompt"),
 				PermissionMode: threadPermissionModes[a.String("permission")],
 				// As thread.new: a model or effort from the settings' default, not chosen.
 				ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
 				EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
-				BackgroundSetup: a.Bool("background-setup"), DraftJson: a.String("draft-json"),
+				BackgroundSetup: a.Bool("background-setup"), DraftJSON: a.String("draft-json"),
 			}
 			if err := o.checkComposer(a.String("compose")); err != nil {
 				return Result{}, err
@@ -56,18 +53,18 @@ func threadNewLike(r *Registry, b ThreadBackend, e Emitter, o threadLifecycleOpt
 			if req.Attachments, err = stageAttachments(ctx, b, a); err != nil {
 				return Result{}, err
 			}
-			res, err := b.Create(ctx, connect.NewRequest(req))
+			res, err := b.Create(ctx, req)
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
+			s := res.Thread
 			focusCreated(e, a, s)
 			// Collision hints, never a refusal: the source thread works there too.
-			warnings := res.Msg.GetHints()
+			warnings := res.Hints
 			if w := o.sentFrom(ctx, c, a.String("compose"), s.GetId()); w != "" {
 				warnings = append(warnings, "thread "+s.GetId()+" was made, but "+w)
 			}
-			return Result{Message: createdMessage(req, res.Msg, r.projectNamer(ctx)), JSON: publicrecord.Thread(s), Warnings: warnings}, nil
+			return Result{Message: createdMessage(req, res, r.projectNamer(ctx)), JSON: publicrecord.Thread(s), Warnings: warnings}, nil
 		},
 	}
 }

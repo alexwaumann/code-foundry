@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +11,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 func TestThreadPassUp(t *testing.T) {
@@ -30,17 +30,17 @@ func TestThreadPassUp(t *testing.T) {
 	}{
 		{name: "a thread ask", args: map[string]string{"id": "s-w"}, ask: true,
 			wantMsg:  []string{"passed thread Resize (s-w)'s question up to the user; keep working", "goes on with its assumption", "as your message"},
-			wantReqs: []any{&v1.PassUpQuestionRequest{LeadThreadId: "s-lead", WorkerId: "s-w"}}},
+			wantReqs: []any{commandtest.PassUpQuestion{LeadThreadID: "s-lead", WorkerID: "s-w"}}},
 		{name: "a question tool's prompt, by request", args: map[string]string{"id": "s-w", "request": "r1"},
 			wantMsg:  []string{"It waits on the answer", "as if the user had answered it there"},
-			wantReqs: []any{&v1.PassUpQuestionRequest{LeadThreadId: "s-lead", WorkerId: "s-w", RequestId: "r1"}}},
+			wantReqs: []any{commandtest.PassUpQuestion{LeadThreadID: "s-lead", WorkerID: "s-w", RequestID: "r1"}}},
 		{name: "a permission prompt, by request", args: map[string]string{"id": "s-w", "request": "r1"}, permission: true,
 			wantMsg:  []string{"passed thread Resize (s-w)'s permission prompt up to the user; keep working", "It waits on the answer"},
-			wantReqs: []any{&v1.PassUpQuestionRequest{LeadThreadId: "s-lead", WorkerId: "s-w", RequestId: "r1"}}},
+			wantReqs: []any{commandtest.PassUpQuestion{LeadThreadID: "s-lead", WorkerID: "s-w", RequestID: "r1"}}},
 		{name: "the daemon's refusal is the error", args: map[string]string{"id": "s-w"},
 			err:      connect.NewError(connect.CodeFailedPrecondition, errors.New("thread s-w's request is already passed up to the user")),
 			wantCode: connect.CodeFailedPrecondition,
-			wantReqs: []any{&v1.PassUpQuestionRequest{LeadThreadId: "s-lead", WorkerId: "s-w"}}},
+			wantReqs: []any{commandtest.PassUpQuestion{LeadThreadID: "s-lead", WorkerID: "s-w"}}},
 		{name: "no worker", args: nil, wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
 	}
 	for _, tt := range tests {

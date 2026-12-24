@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
@@ -50,11 +49,11 @@ func TestThreadNewDefaultedModel(t *testing.T) {
 				if len(reqs) != 1 {
 					t.Fatalf("requests = %v", reqs)
 				}
-				r, ok := reqs[0].(*v1.CreateThreadRequest)
+				r, ok := reqs[0].(command.CreateThreadParams)
 				if !ok {
 					t.Fatalf("request = %T", reqs[0])
 				}
-				if r.GetModel() != tt.wantModel || r.GetEffort() != tt.wantEff || r.GetModelDefaulted() != tt.modelDef || r.GetEffortDefaulted() != tt.effortDef {
+				if r.Model != tt.wantModel || r.Effort != tt.wantEff || r.ModelDefaulted != tt.modelDef || r.EffortDefaulted != tt.effortDef {
 					t.Errorf("request = %v", r)
 				}
 			})

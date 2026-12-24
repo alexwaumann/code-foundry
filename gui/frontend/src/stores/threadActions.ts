@@ -5,7 +5,7 @@
  *
  * The follow-up composer and controls. Every action is a thread.* registry command
  * invoked with the thread's context, like the new-thread composer's thread.new:
- * thread.send (ThreadService.Send), thread.interrupt, thread.respond, thread.set-model,
+ * thread.send, thread.interrupt, thread.respond, thread.set-model,
  * thread.set-mode and thread.set-effort. The draft lives in the compose store under
  * `thread:<id>` (its text with the composer's tags as tokens, its images), so switching
  * threads keeps what was typed.
@@ -395,7 +395,7 @@ export async function cancelThreadMessage(threadId: string, itemId: string, m: S
   }
 }
 
-/** A resend result's gone attachments (ResendThreadMessageResponse.gone_attachments); none when it does not say. */
+/** A resend result's gone attachments; none when it does not say. */
 export function goneAttachmentsOf(resultJson: string): string[] {
   try {
     const r = JSON.parse(resultJson || "{}") as { goneAttachments?: unknown };

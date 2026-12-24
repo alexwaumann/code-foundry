@@ -1,6 +1,6 @@
 /**
  * Project sets in the mock: a thread's derived checkouts and the collision hints
- * thread.new / thread.new-like return as warnings (CreateThreadResponse.hints), computed
+ * thread.new / thread.new-like return as warnings (CreateThreadResult.Hints), computed
  * with the GUI's own rule (src/lib/collisionHints) over the mock's threads and projects.
  * The daemon labels the other thread "<name> (<id>)".
  */

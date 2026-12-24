@@ -16,7 +16,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -220,15 +219,15 @@ func TestEmberKeepsThreadsOut(t *testing.T) {
 }
 
 type threadService struct {
-	codefoundryv1connect.UnimplementedThreadServiceHandler
+	pageop.ThreadReads
 	worktree string
 }
 
-func (s threadService) Get(_ context.Context, r *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
+func (s threadService) Get(_ context.Context, id string, withDetail bool) (*v1.Thread, error) {
 	if s.worktree == "" {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("gone"))
 	}
-	return connect.NewResponse(&v1.GetThreadResponse{Thread: &v1.Thread{Id: r.Msg.GetId(), WorktreePath: s.worktree}}), nil
+	return &v1.Thread{Id: id, WorktreePath: s.worktree}, nil
 }
 
 // A saved result gives nothing of the files that file.read refuses, whether its worker is there

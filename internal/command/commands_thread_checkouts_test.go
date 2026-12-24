@@ -3,12 +3,12 @@ package command_test
 import (
 	"context"
 	"fmt"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"testing"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -43,13 +43,13 @@ func TestThreadCheckouts(t *testing.T) {
 		wantReq []any // the call that finds the thread that holds cwd
 	}{
 		{name: "by id", args: map[string]string{"id": "s1"}},
-		{name: "by cwd", args: map[string]string{"cwd": "/wt/web/feat-login/src"}, wantReq: []any{&v1.ThreadCheckoutsRequest{Cwd: "/wt/web/feat-login/src"}}},
+		{name: "by cwd", args: map[string]string{"cwd": "/wt/web/feat-login/src"}, wantReq: []any{commandtest.ThreadCheckouts{Cwd: "/wt/web/feat-login/src"}}},
 		{name: "the palette's thread", ctx: command.Context{ActiveThreadID: "s1", Window: true, ActiveView: "thread"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, _ := newLifecycleRegistry(t)
-			b.CheckoutsResp = &v1.ThreadCheckoutsResponse{Thread: &v1.Thread{Id: "s1"}}
+			b.CheckoutsResp = &command.ThreadCheckoutsResult{Thread: &v1.Thread{Id: "s1"}}
 			data := changingData(reg, "thread.checkouts", list)
 			res, err := reg.Invoke(context.Background(), tt.ctx, "thread.checkouts", tt.args)
 			if err != nil {

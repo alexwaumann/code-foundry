@@ -286,7 +286,7 @@ func (l layout) spaceRemove() Command {
 			}
 			if rm.to == nil {
 				for _, id := range rm.threads {
-					if _, err := l.thread.Archive(ctx, connect.NewRequest(&v1.ArchiveThreadRequest{Id: id, Archived: true, ByThreadId: askingThread(uctx)})); err != nil {
+					if _, err := l.thread.Archive(ctx, id, true, askingThread(uctx)); err != nil {
 						return Result{}, fmt.Errorf("archive thread %s: %w", id, err)
 					}
 				}

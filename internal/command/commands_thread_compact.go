@@ -5,9 +5,6 @@ import (
 	"fmt"
 	"reflect"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -25,11 +22,10 @@ func threadCompact(b ThreadBackend, idArg ArgSpec) Command {
 		When:        hasThread,
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			id := a.String("id")
-			res, err := b.Compact(ctx, connect.NewRequest(&v1.CompactThreadRequest{ThreadId: id}))
+			item, err := b.Compact(ctx, id)
 			if err != nil {
 				return Result{}, err
 			}
-			item := res.Msg.GetItem()
 			msg := "compacting thread " + id
 			if n := item.GetOrdinal(); n > 0 {
 				msg += fmt.Sprintf(" (#%d); %s", n, sendNext(ctx, b, uctx.CallerThreadID, id, n))

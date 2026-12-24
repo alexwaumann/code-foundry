@@ -9,7 +9,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
@@ -342,11 +341,10 @@ func (d ViewDeps) ownDiff(ctx context.Context, thread string) (map[string]string
 	if d.Thread == nil {
 		return nil, connect.NewError(connect.CodeUnimplemented, fmt.Errorf("no threads here"))
 	}
-	res, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: thread}))
+	t, err := d.Thread.Get(ctx, thread, false)
 	if err != nil {
 		return nil, err
 	}
-	t := res.Msg.GetThread()
 	if t.GetProjectId() == "" || t.GetWorktreePath() == "" {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("thread %s runs in no project worktree, so it has no diff", thread))
 	}

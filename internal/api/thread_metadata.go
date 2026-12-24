@@ -4,9 +4,8 @@ import (
 	"context"
 	"slices"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -26,55 +25,51 @@ func metadataToProto(s thread.Thread, p *v1.Thread) {
 }
 
 // Label adds and removes a thread's labels.
-func (h *Thread) Label(ctx context.Context, req *connect.Request[v1.LabelThreadRequest]) (*connect.Response[v1.LabelThreadResponse], error) {
-	m := req.Msg
-	s, err := h.store.Label(ctx, m.GetId(), m.GetAdd(), m.GetRemove(), m.GetClear())
+func (h *Thread) Label(ctx context.Context, p command.LabelThreadParams) (*v1.Thread, error) {
+	s, err := h.store.Label(ctx, p.ID, p.Add, p.Remove, p.Clear)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.LabelThreadResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }
 
 // Ask sends a created thread's question to its creator.
-func (h *Thread) Ask(ctx context.Context, req *connect.Request[v1.AskThreadRequest]) (*connect.Response[v1.AskThreadResponse], error) {
-	m := req.Msg
-	creator, repeated, err := h.store.Ask(ctx, m.GetId(), m.GetQuestion(), m.GetAssuming())
+func (h *Thread) Ask(ctx context.Context, id, question, assuming string) (*command.AskThreadResult, error) {
+	creator, repeated, err := h.store.Ask(ctx, id, question, assuming)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.AskThreadResponse{Creator: threadToProto(creator), Repeated: repeated}), nil
+	return &command.AskThreadResult{Creator: threadToProto(creator), Repeated: repeated}, nil
 }
 
 // PassUp passes a worker's question or permission prompt up to the user for its lead.
-func (h *Thread) PassUp(ctx context.Context, req *connect.Request[v1.PassUpQuestionRequest]) (*connect.Response[v1.PassUpQuestionResponse], error) {
-	m := req.Msg
-	res, err := h.store.PassUp(ctx, asker(ctx, m.GetLeadThreadId()), m.GetWorkerId(), m.GetRequestId())
+func (h *Thread) PassUp(ctx context.Context, leadThreadID, workerID, requestID string) (*command.PassUpQuestionResult, error) {
+	res, err := h.store.PassUp(ctx, asker(ctx, leadThreadID), workerID, requestID)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.PassUpQuestionResponse{
+	return &command.PassUpQuestionResult{
 		Worker: threadToProto(res.Worker), ThreadAsk: res.Kind == thread.PassUpAsk, Question: res.Question, Item: itemToProto(res.Item),
 		Permission: res.Kind == thread.PassUpPermission,
-	}), nil
+	}, nil
 }
 
 // Report records a thread's report, replacing the previous one.
-func (h *Thread) Report(ctx context.Context, req *connect.Request[v1.ReportThreadRequest]) (*connect.Response[v1.ReportThreadResponse], error) {
-	m := req.Msg
-	s, err := h.store.Report(ctx, m.GetId(), thread.Report{
-		Status: thread.ReportStatus(m.GetStatus()), Summary: m.GetSummary(), Data: m.GetData(),
+func (h *Thread) Report(ctx context.Context, p command.ReportThreadParams) (*command.ReportThreadResult, error) {
+	s, err := h.store.Report(ctx, p.ID, thread.Report{
+		Status: thread.ReportStatus(p.Status), Summary: p.Summary, Data: p.Data,
 	})
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.ReportThreadResponse{Thread: threadToProto(s), SummaryCutFrom: int32(thread.ReportSummaryCut(m.GetSummary()))}), nil
+	return &command.ReportThreadResult{Thread: threadToProto(s), SummaryCutFrom: thread.ReportSummaryCut(p.Summary)}, nil
 }
 
 // SetBudget sets a thread's spending limit.
-func (h *Thread) SetBudget(ctx context.Context, req *connect.Request[v1.SetThreadBudgetRequest]) (*connect.Response[v1.SetThreadBudgetResponse], error) {
-	s, err := h.store.SetBudget(ctx, req.Msg.GetId(), req.Msg.GetBudgetUsd())
+func (h *Thread) SetBudget(ctx context.Context, id string, budgetUSD float64) (*v1.Thread, error) {
+	s, err := h.store.SetBudget(ctx, id, budgetUSD)
 	if err != nil {
 		return nil, threadError(err)
 	}
-	return connect.NewResponse(&v1.SetThreadBudgetResponse{Thread: threadToProto(s)}), nil
+	return threadToProto(s), nil
 }

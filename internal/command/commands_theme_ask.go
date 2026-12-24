@@ -10,8 +10,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -38,8 +36,8 @@ type ThemeAskDeps struct {
 // MaxThemeAskBytes bounds the description.
 const MaxThemeAskBytes = 4 << 10
 
-// ThemeAskContext is the new thread's own system prompt append (CreateThreadRequest.
-// system_prompt_append): where the user asked, the current slots, what to do and, for a
+// ThemeAskContext is the new thread's own system prompt append (CreateThreadParams.
+// SystemPromptAppend): where the user asked, the current slots, what to do and, for a
 // pair, which theme to pair and the free id to save it as. It stays out of the first
 // message, which is the user's words alone, so the bubble and the provisional name (the
 // first line, until the utility model names the thread) are theirs.
@@ -109,11 +107,8 @@ func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
 	if d.Emitter == nil {
 		return errors.New("register theme.ask: Emitter is required")
 	}
-	if d.Thread == nil {
-		d.Thread = codefoundryv1connect.UnimplementedThreadServiceHandler{}
-	}
 	userIDs, set := userThemeIDs(d.Themes), themeSet(d.Themes)
-	return r.RegisterAll(needs(d.Settings, Command{
+	return r.RegisterAll(needs(d.Thread, needs(d.Settings, Command{
 		Name:  "theme.ask",
 		JSON:  reflect.TypeFor[pageapi.ThreadSummary](),
 		Title: "Ask the Model for a Theme…",
@@ -172,20 +167,20 @@ func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
 				return t
 			}
 			// The Themes page's Ask the model and its save modal send the page as the view.
-			created, err := d.Thread.Create(ctx, connect.NewRequest(&v1.CreateThreadRequest{
+			created, err := d.Thread.Create(ctx, CreateThreadParams{
 				NoProject: true, Model: a.String("model"), Effort: a.String("effort"),
 				PermissionMode: threadPermissionModes[a.String("permission")], InitialPrompt: ThemeAskMessage(ask, pair),
 				SystemPromptAppend: ThemeAskContext(uctx.ActiveView == ViewThemes, slot(theme.SchemeDark), slot(theme.SchemeLight), pair, pairID),
 				ModelDefaulted:     a.String("model") != "" && !a.Given("model"),
 				EffortDefaulted:    a.String("effort") != "" && !a.Given("effort"),
-			}))
+			})
 			if err != nil {
 				return Result{}, wrapStep("start thread", err)
 			}
-			th := created.Msg.GetThread()
+			th := created.Thread
 			focusCreated(d.Emitter, a, th)
 			// The thread as its creation answered it, the record thread.get gives.
 			return Result{Message: fmt.Sprintf("started thread %s to make the theme (no project)", threadLabel(th)), JSON: publicrecord.Thread(th)}, nil
 		},
-	})...)
+	})...)...)
 }

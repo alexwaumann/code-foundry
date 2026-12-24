@@ -609,7 +609,7 @@ func (LinkedPullRequestRole) EnumDescriptor() ([]byte, []int) {
 	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{9}
 }
 
-// ThreadWaitCondition is what ThreadService.Wait waits for. Each is a fact about the
+// ThreadWaitCondition is what thread.wait waits for. Each is a fact about the
 // Thread record (state, status, status_reason), checked at once and on every change.
 // A connected thread's "permission: …" or "question: …" status counts only while a
 // request is still pending in its items: the status is published after a short
@@ -976,9 +976,9 @@ func (x *ThreadSetup) GetBackground() bool {
 // (project_id and worktree_path: its cwd). The thread owns one checkout per member, by
 // path (checkout_paths): in worktree mode (created_worktree) a git member's worktree the
 // app made (or reused) for branch, a plain folder the folder; otherwise each member's own
-// checkout. What a checkout has checked out is read from it (ThreadService.Checkouts,
+// checkout. What a checkout has checked out is read from it (thread.checkouts,
 // ProjectService's worktree at the path), never from the thread: a checkout whose branch
-// moved is the same checkout. A thread without a project (CreateThreadRequest.no_project)
+// moved is the same checkout. A thread without a project (thread.new --no-project)
 // has an empty set and runs in the daemon's home directory. workspace_id is an optional
 // reference to a workspace, independent of the set. Rows from before projects were
 // required may also have an empty project_id with a worktree_path inside a project;
@@ -1069,7 +1069,7 @@ type Thread struct {
 	// nothing is queued. Not persisted: a thread that disconnects first moves its row
 	// there instead.
 	PendingWorktreePath string `protobuf:"bytes,23,opt,name=pending_worktree_path,json=pendingWorktreePath,proto3" json:"pending_worktree_path,omitempty"`
-	// The user pinned the thread (ThreadService.Pin). Persisted.
+	// The user pinned the thread (thread.pin). Persisted.
 	Pinned bool `protobuf:"varint,24,opt,name=pinned,proto3" json:"pinned,omitempty"`
 	// Pull requests Claude linked to the conversation. Source: the "pr-link" records Claude
 	// Code writes to its transcript whenever it sees a pull request for the
@@ -1100,7 +1100,7 @@ type Thread struct {
 	// The thread's subagent runs, by start time (unknown last). Their usage is included
 	// in usage. The count of runs is the length. Persisted.
 	AgentRuns []*AgentRun `protobuf:"bytes,30,rep,name=agent_runs,json=agentRuns,proto3" json:"agent_runs,omitempty"`
-	// An effort change (ThreadService.SetEffort) not applied yet: effort is
+	// An effort change (thread.set-effort) not applied yet: effort is
 	// the new level, and Claude restarts with it (--resume) once the running turn ends.
 	// Never set on a thread that is not running (its next start passes the row's
 	// effort). Not persisted.
@@ -1129,11 +1129,11 @@ type Thread struct {
 	// connection error); unset once any other frame follows or the process ends. Not
 	// persisted.
 	Retry *ApiRetry `protobuf:"bytes,36,opt,name=retry,proto3" json:"retry,omitempty"`
-	// When the user archived the thread (ThreadService.Archive); unset when it is not
+	// When the user archived the thread (thread.archive); unset when it is not
 	// archived. An archived thread is disconnected, unpinned and has no shells; the GUI
 	// lists it apart. Pin (pinned) and Send clear it. Persisted.
 	ArchivedAt *timestamppb.Timestamp `protobuf:"bytes,37,opt,name=archived_at,json=archivedAt,proto3" json:"archived_at,omitempty"`
-	// When a snoozed thread wakes (ThreadService.Snooze); unset when it is not snoozed.
+	// When a snoozed thread wakes (thread.snooze); unset when it is not snoozed.
 	// A snoozed thread is not archived; its process, its shells and its pin are left as they
 	// were, and the idle stop stops it as any other. The GUI lists it apart. The daemon checks
 	// the wall clock (every 30 s and at startup, so a snooze that ended while the Mac slept or
@@ -1166,7 +1166,7 @@ type Thread struct {
 	// overrides it. A thread with an existing creator is its creator's: it stays out of
 	// the sidebar and the Dock badge, is listed in its creator's thread info card (its
 	// lineage group), and is archived and removed with its creator
-	// (ThreadService.Archive, Remove). To take its work over the user forks it.
+	// (thread.archive, thread.remove). To take its work over the user forks it.
 	CreatedBy string `protobuf:"bytes,43,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// The creator's display name (its id when it had none) when this thread was created,
 	// kept verbatim when the creator is renamed, archived or removed.
@@ -1201,7 +1201,7 @@ type Thread struct {
 	Owner string `protobuf:"bytes,55,opt,name=owner,proto3" json:"owner,omitempty"`
 	// The plugins' session environment for the thread's scope changed since its running
 	// Claude process started (a plugin pushed new values, or was enabled, disabled or
-	// removed): the process still has the old one, and ThreadService.Restart applies the
+	// removed): the process still has the old one, and thread.restart applies the
 	// new one. The daemon compares a fingerprint of what the process got (keys, hashed
 	// values, PATH entries, add-dirs); setting the same values again is no change. Cleared
 	// by the next spawn or restart and when the process ends. Never set on a thread that
@@ -1215,8 +1215,8 @@ type Thread struct {
 	// thread.list command on that row of its answer, so an agent tells its own thread from
 	// another's. Never set by ThreadService.
 	IsCaller bool `protobuf:"varint,58,opt,name=is_caller,json=isCaller,proto3" json:"is_caller,omitempty"`
-	// The request a "permission: …" or "question: …" status describes; set by
-	// ThreadService.Get with with_detail only.
+	// The request a "permission: …" or "question: …" status describes; set for
+	// thread.get only, not in a list.
 	Pending *ThreadPendingDetail `protobuf:"bytes,59,opt,name=pending,proto3" json:"pending,omitempty"`
 	// The report was made before turn_started_at (a follow-up or a wake), so it describes
 	// an older turn: the wake's report_stale rule, at millisecond precision. Set on every
@@ -1235,10 +1235,10 @@ type Thread struct {
 	Kind ThreadKind `protobuf:"varint,63,opt,name=kind,proto3,enum=codefoundry.v1.ThreadKind" json:"kind,omitempty"`
 	// With kind RESIDENT: its name ("ember"). Empty otherwise.
 	ResidentName string `protobuf:"bytes,64,opt,name=resident_name,json=residentName,proto3" json:"resident_name,omitempty"`
-	// The thread's session epoch: 1 until its first ThreadService.Reseed, then one more per
+	// The thread's session epoch: 1 until its first thread.reseed, then one more per
 	// reseed. Persisted.
 	Epoch int32 `protobuf:"varint,65,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	// A reseed (ThreadService.Reseed) waits for the running turn to end: Claude still runs
+	// A reseed (thread.reseed) waits for the running turn to end: Claude still runs
 	// the old session and stops once it is back at its prompt with nothing running; the
 	// next message starts the fresh one. Set until the old process is gone, also while
 	// it closes for the reseed. Never set on a stopped thread (its next start is fresh).
@@ -1282,7 +1282,7 @@ type Thread struct {
 	// shows "Moving to <place>…" (project_id, else workspace_id). Unset otherwise. Not
 	// persisted.
 	PendingMove *ThreadMove `protobuf:"bytes,75,opt,name=pending_move,json=pendingMove,proto3" json:"pending_move,omitempty"`
-	// When the thread was saved for later (ThreadService.Snooze with save): a snooze with
+	// When the thread was saved for later (thread.snooze with save): a snooze with
 	// no wake time, so snoozed_until stays unset and the daemon never wakes it. Unset when
 	// it is not saved. Otherwise like a snoozed thread: not archived, its process, shells
 	// and pin left as they were, listed apart with the snoozed ones. A timed snooze replaces it;
@@ -1307,7 +1307,7 @@ type Thread struct {
 	// thread. False otherwise, including under the thread's own question or permission
 	// prompt, which do block it. Not persisted.
 	BusyUnderPassUp bool `protobuf:"varint,79,opt,name=busy_under_pass_up,json=busyUnderPassUp,proto3" json:"busy_under_pass_up,omitempty"`
-	// What a thread snoozed until an event waits on (ThreadService.Snooze with event); unset
+	// What a thread snoozed until an event waits on (thread.snooze with event); unset
 	// otherwise. Such a thread also has saved_at set (it has no wake time): the event ends the
 	// snooze, as the time ends a timed one. Persisted with the daemon's subscription that
 	// watches the event.
@@ -2098,7 +2098,7 @@ func (x *ThreadMove) GetBranch() string {
 // with run_in_background or a Monitor call.
 type BackgroundShell struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Claude's task id ("b…"); ThreadService.StopShell takes it.
+	// Claude's task id ("b…"); thread.shell.stop takes it.
 	TaskId string `protobuf:"bytes,1,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
 	// The call's description and command.
 	Description string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
@@ -2745,347 +2745,6 @@ func (x *LinkedPullRequest) GetReviewedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-type CreateThreadRequest struct {
-	state        protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId    string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	WorktreePath string                 `protobuf:"bytes,2,opt,name=worktree_path,json=worktreePath,proto3" json:"worktree_path,omitempty"`
-	Model        string                 `protobuf:"bytes,3,opt,name=model,proto3" json:"model,omitempty"`
-	Effort       string                 `protobuf:"bytes,4,opt,name=effort,proto3" json:"effort,omitempty"`
-	// Optional explicit name; disables auto-naming.
-	Name string `protobuf:"bytes,5,opt,name=name,proto3" json:"name,omitempty"`
-	// Optional first prompt, sent as the thread's first user message once Claude has
-	// started (attachments as image or document blocks).
-	InitialPrompt  string         `protobuf:"bytes,6,opt,name=initial_prompt,json=initialPrompt,proto3" json:"initial_prompt,omitempty"`
-	PermissionMode PermissionMode `protobuf:"varint,7,opt,name=permission_mode,json=permissionMode,proto3,enum=codefoundry.v1.PermissionMode" json:"permission_mode,omitempty"`
-	// When set, Create makes a new worktree for the thread before claude starts and
-	// worktree_path is ignored. The branch is cf/<slug>, the slug of the explicit name,
-	// else of the title named from initial_prompt (bounded wait), else cf/<thread id>.
-	NewWorktree *NewWorktree `protobuf:"bytes,8,opt,name=new_worktree,json=newWorktree,proto3" json:"new_worktree,omitempty"`
-	// Paths returned by StageAttachment, appended to initial_prompt.
-	Attachments []string `protobuf:"bytes,9,rep,name=attachments,proto3" json:"attachments,omitempty"`
-	// Workspace (id or name) the thread references (Thread.workspace_id): its instructions
-	// and skills reach the thread. Without project_ids its members are the set. The primary
-	// is project_id, else the workspace's default_primary, else the first member;
-	// "workspace" as project_id (or as the default) runs the thread in the workspace's
-	// managed dir, or its root when it has one, with every member as an --add-dir.
-	WorkspaceId string `protobuf:"bytes,10,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	// The composer's text of initial_prompt, kept on the first user message for display
-	// (ThreadItem UserMessageItem.composer_text).
-	ComposerPrompt string `protobuf:"bytes,13,opt,name=composer_prompt,json=composerPrompt,proto3" json:"composer_prompt,omitempty"`
-	// When set, the thread has no project: it runs in the daemon's home directory with an
-	// empty project_id and workspace_id (see the ownership rule on Thread). Exclusive with
-	// project_id, worktree_path, new_worktree and workspace_id
-	// (InvalidArgument). RunIn refuses such a thread; Fork keeps its cwd.
-	NoProject bool `protobuf:"varint,14,opt,name=no_project,json=noProject,proto3" json:"no_project,omitempty"`
-	// The thread whose agent asks for this one (Thread.created_by); it must exist
-	// (INVALID_ARGUMENT otherwise). The CLI sends $CODE_FOUNDRY_THREAD; the GUI never
-	// sets it. The daemon writes a "Created by <name> · brief: <brief>" note as the new
-	// thread's first item.
-	CreatedBy string `protobuf:"bytes,15,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
-	// Thread.brief: trimmed, at most 500 characters (INVALID_ARGUMENT otherwise).
-	Brief string `protobuf:"bytes,16,opt,name=brief,proto3" json:"brief,omitempty"`
-	// Thread.labels: each validated (lowercased first), then deduplicated and sorted.
-	Labels []string `protobuf:"bytes,17,rep,name=labels,proto3" json:"labels,omitempty"`
-	// Thread.budget_usd; 0 for none, never negative.
-	BudgetUsd float64 `protobuf:"fixed64,18,opt,name=budget_usd,json=budgetUsd,proto3" json:"budget_usd,omitempty"`
-	// With created_by: also subscribe the creator to the new thread, condition SETTLED,
-	// repeat (ThreadService.Subscribe), so the creator's agent is woken when the new thread
-	// settles, until a wake reports it finished a turn: then the subscription ends, and the
-	// creator's next send to it subscribes it again (SendThreadMessageRequest.no_notify;
-	// ThreadSubscription.args "until": "finished"). INVALID_ARGUMENT without created_by.
-	Notify bool `protobuf:"varint,19,opt,name=notify,proto3" json:"notify,omitempty"`
-	// Implies notify: the creator's wake waits until every thread of this group settled, and
-	// comes at once for one that failed or needs it.
-	NotifyGroup string `protobuf:"bytes,31,opt,name=notify_group,json=notifyGroup,proto3" json:"notify_group,omitempty"`
-	// With notify: the subscription does not end when the thread finishes; it wakes the
-	// creator each time the thread settles until it is archived (Ember's workers).
-	NotifyRepeat bool `protobuf:"varint,32,opt,name=notify_repeat,json=notifyRepeat,proto3" json:"notify_repeat,omitempty"`
-	// An idempotency key (at most 128 characters): a Create with a key its creator
-	// (created_by, or the user when empty) already used within the last 24 hours returns
-	// the thread that first Create made (CreateThreadResponse.reused) and starts nothing;
-	// the repeat's other fields are ignored. A Create still making the thread for the
-	// key is waited for. Persisted (a removed thread forgets its key).
-	RequestId string `protobuf:"bytes,20,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
-	// model (effort) was filled from the user's settings, not chosen: the CLI's thread.new
-	// without --model (--effort) sets it. A thread Ember (or a thread below it) creates then
-	// runs on Ember's worker model (effort) instead, as with an empty one. An explicit model
-	// always wins.
-	ModelDefaulted  bool `protobuf:"varint,22,opt,name=model_defaulted,json=modelDefaulted,proto3" json:"model_defaulted,omitempty"`
-	EffortDefaulted bool `protobuf:"varint,23,opt,name=effort_defaulted,json=effortDefaulted,proto3" json:"effort_defaulted,omitempty"`
-	// Appended to Claude's system prompt on every spawn of the thread (Thread's own append,
-	// as ReseedThreadRequest.system_prompt_append sets it): context the model needs that is
-	// not the user's words, so it stays out of the first message (theme.ask's "the user
-	// asked on the Themes page"). At most 64 KiB, no NUL. Empty: none.
-	SystemPromptAppend string `protobuf:"bytes,24,opt,name=system_prompt_append,json=systemPromptAppend,proto3" json:"system_prompt_append,omitempty"`
-	// The project set (id, name when unique, or an absolute path inside one; with
-	// new_worktree "<project>:<base ref>" gives that member its own base). project_id,
-	// when set, is the primary and must be in it; otherwise the first listed is. Every
-	// member's checkout is derived (Thread): with new_worktree, a worktree on one new
-	// branch in every git member, made in parallel (one failure fails the Create, naming
-	// the project). Empty: project_id's alone, or a copied thread's (like_thread_id, or the
-	// creating thread, or workspace_id's members). Not with no_project.
-	ProjectIds []string `protobuf:"bytes,25,rep,name=project_ids,json=projectIds,proto3" json:"project_ids,omitempty"`
-	// Copy the project set, branch, primary, workspace reference and mode from this
-	// thread ("New thread on this branch"): project_ids narrows the set, project_id picks
-	// the primary (it must be in the set), new_worktree or new_branch branches off,
-	// checkout_mode leaves worktree mode. Without it, a Create with created_by copies the
-	// same from its creator unless project_id or worktree_path name a place outside the
-	// creator's set.
-	LikeThreadId string `protobuf:"bytes,26,opt,name=like_thread_id,json=likeThreadId,proto3" json:"like_thread_id,omitempty"`
-	// With like_thread_id (or a creating thread with a project): a new branch for the same
-	// set, in worktree mode, named as new_worktree's.
-	NewBranch bool `protobuf:"varint,27,opt,name=new_branch,json=newBranch,proto3" json:"new_branch,omitempty"`
-	// Run every member in its own checkout even when the copied thread is in worktree mode
-	// (thread new --new-worktree=false). Not with new_worktree or new_branch.
-	CheckoutMode bool `protobuf:"varint,28,opt,name=checkout_mode,json=checkoutMode,proto3" json:"checkout_mode,omitempty"`
-	// Return as soon as the thread exists, its message in the timeline, and do the slow
-	// part (naming, fetches, worktrees, starting Claude) in the background: Thread.setup
-	// follows it, and a failure is the thread's (setup FAILED, status ERROR), not this
-	// call's. Refusals that need no slow work still fail the call, with no thread made.
-	// The reply's hints and made_*, existing_worktree, shared_with and
-	// worktree_mode_dropped are empty: they are not known yet. Without it the call waits
-	// for the same work and a failure leaves no thread behind.
-	BackgroundSetup bool `protobuf:"varint,29,opt,name=background_setup,json=backgroundSetup,proto3" json:"background_setup,omitempty"`
-	// The composer's draft, opaque to the daemon and kept with the setup until it ends, so
-	// a failed setup can hand it back. At most 1 MiB. Set by the GUI.
-	DraftJson     string `protobuf:"bytes,30,opt,name=draft_json,json=draftJson,proto3" json:"draft_json,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateThreadRequest) Reset() {
-	*x = CreateThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[11]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateThreadRequest) ProtoMessage() {}
-
-func (x *CreateThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[11]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateThreadRequest.ProtoReflect.Descriptor instead.
-func (*CreateThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{11}
-}
-
-func (x *CreateThreadRequest) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetWorktreePath() string {
-	if x != nil {
-		return x.WorktreePath
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetModel() string {
-	if x != nil {
-		return x.Model
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetEffort() string {
-	if x != nil {
-		return x.Effort
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetInitialPrompt() string {
-	if x != nil {
-		return x.InitialPrompt
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetPermissionMode() PermissionMode {
-	if x != nil {
-		return x.PermissionMode
-	}
-	return PermissionMode_PERMISSION_MODE_UNSPECIFIED
-}
-
-func (x *CreateThreadRequest) GetNewWorktree() *NewWorktree {
-	if x != nil {
-		return x.NewWorktree
-	}
-	return nil
-}
-
-func (x *CreateThreadRequest) GetAttachments() []string {
-	if x != nil {
-		return x.Attachments
-	}
-	return nil
-}
-
-func (x *CreateThreadRequest) GetWorkspaceId() string {
-	if x != nil {
-		return x.WorkspaceId
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetComposerPrompt() string {
-	if x != nil {
-		return x.ComposerPrompt
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetNoProject() bool {
-	if x != nil {
-		return x.NoProject
-	}
-	return false
-}
-
-func (x *CreateThreadRequest) GetCreatedBy() string {
-	if x != nil {
-		return x.CreatedBy
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetBrief() string {
-	if x != nil {
-		return x.Brief
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetLabels() []string {
-	if x != nil {
-		return x.Labels
-	}
-	return nil
-}
-
-func (x *CreateThreadRequest) GetBudgetUsd() float64 {
-	if x != nil {
-		return x.BudgetUsd
-	}
-	return 0
-}
-
-func (x *CreateThreadRequest) GetNotify() bool {
-	if x != nil {
-		return x.Notify
-	}
-	return false
-}
-
-func (x *CreateThreadRequest) GetNotifyGroup() string {
-	if x != nil {
-		return x.NotifyGroup
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetNotifyRepeat() bool {
-	if x != nil {
-		return x.NotifyRepeat
-	}
-	return false
-}
-
-func (x *CreateThreadRequest) GetRequestId() string {
-	if x != nil {
-		return x.RequestId
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetModelDefaulted() bool {
-	if x != nil {
-		return x.ModelDefaulted
-	}
-	return false
-}
-
-func (x *CreateThreadRequest) GetEffortDefaulted() bool {
-	if x != nil {
-		return x.EffortDefaulted
-	}
-	return false
-}
-
-func (x *CreateThreadRequest) GetSystemPromptAppend() string {
-	if x != nil {
-		return x.SystemPromptAppend
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetProjectIds() []string {
-	if x != nil {
-		return x.ProjectIds
-	}
-	return nil
-}
-
-func (x *CreateThreadRequest) GetLikeThreadId() string {
-	if x != nil {
-		return x.LikeThreadId
-	}
-	return ""
-}
-
-func (x *CreateThreadRequest) GetNewBranch() bool {
-	if x != nil {
-		return x.NewBranch
-	}
-	return false
-}
-
-func (x *CreateThreadRequest) GetCheckoutMode() bool {
-	if x != nil {
-		return x.CheckoutMode
-	}
-	return false
-}
-
-func (x *CreateThreadRequest) GetBackgroundSetup() bool {
-	if x != nil {
-		return x.BackgroundSetup
-	}
-	return false
-}
-
-func (x *CreateThreadRequest) GetDraftJson() string {
-	if x != nil {
-		return x.DraftJson
-	}
-	return ""
-}
-
 type NewWorktree struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Ref to branch from. Defaults to the default branch; projects.base_from_origin
@@ -3108,7 +2767,7 @@ type NewWorktree struct {
 
 func (x *NewWorktree) Reset() {
 	*x = NewWorktree{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3120,7 +2779,7 @@ func (x *NewWorktree) String() string {
 func (*NewWorktree) ProtoMessage() {}
 
 func (x *NewWorktree) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3133,7 +2792,7 @@ func (x *NewWorktree) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewWorktree.ProtoReflect.Descriptor instead.
 func (*NewWorktree) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{12}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *NewWorktree) GetBaseRef() string {
@@ -3183,7 +2842,7 @@ type StageAttachmentRequest struct {
 
 func (x *StageAttachmentRequest) Reset() {
 	*x = StageAttachmentRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3195,7 +2854,7 @@ func (x *StageAttachmentRequest) String() string {
 func (*StageAttachmentRequest) ProtoMessage() {}
 
 func (x *StageAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3208,7 +2867,7 @@ func (x *StageAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StageAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*StageAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{13}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *StageAttachmentRequest) GetName() string {
@@ -3255,7 +2914,7 @@ type StageAttachmentResponse struct {
 
 func (x *StageAttachmentResponse) Reset() {
 	*x = StageAttachmentResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3267,7 +2926,7 @@ func (x *StageAttachmentResponse) String() string {
 func (*StageAttachmentResponse) ProtoMessage() {}
 
 func (x *StageAttachmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3280,7 +2939,7 @@ func (x *StageAttachmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StageAttachmentResponse.ProtoReflect.Descriptor instead.
 func (*StageAttachmentResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{14}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *StageAttachmentResponse) GetPath() string {
@@ -3300,7 +2959,7 @@ type ReadAttachmentRequest struct {
 
 func (x *ReadAttachmentRequest) Reset() {
 	*x = ReadAttachmentRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3312,7 +2971,7 @@ func (x *ReadAttachmentRequest) String() string {
 func (*ReadAttachmentRequest) ProtoMessage() {}
 
 func (x *ReadAttachmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3325,7 +2984,7 @@ func (x *ReadAttachmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadAttachmentRequest.ProtoReflect.Descriptor instead.
 func (*ReadAttachmentRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReadAttachmentRequest) GetPath() string {
@@ -3347,7 +3006,7 @@ type ReadAttachmentResponse struct {
 
 func (x *ReadAttachmentResponse) Reset() {
 	*x = ReadAttachmentResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3359,7 +3018,7 @@ func (x *ReadAttachmentResponse) String() string {
 func (*ReadAttachmentResponse) ProtoMessage() {}
 
 func (x *ReadAttachmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3372,7 +3031,7 @@ func (x *ReadAttachmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadAttachmentResponse.ProtoReflect.Descriptor instead.
 func (*ReadAttachmentResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReadAttachmentResponse) GetData() []byte {
@@ -3389,247 +3048,6 @@ func (x *ReadAttachmentResponse) GetMimeType() string {
 	return ""
 }
 
-type RetryThreadSetupRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The thread that asks for it, as PinThreadRequest.by_thread_id: a retry unarchives
-	// (refused on an archived thread it did not create) and never ends the snooze of a
-	// thread's retry.
-	ByThreadId    string `protobuf:"bytes,2,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RetryThreadSetupRequest) Reset() {
-	*x = RetryThreadSetupRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RetryThreadSetupRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RetryThreadSetupRequest) ProtoMessage() {}
-
-func (x *RetryThreadSetupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RetryThreadSetupRequest.ProtoReflect.Descriptor instead.
-func (*RetryThreadSetupRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *RetryThreadSetupRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *RetryThreadSetupRequest) GetByThreadId() string {
-	if x != nil {
-		return x.ByThreadId
-	}
-	return ""
-}
-
-type RetryThreadSetupResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RetryThreadSetupResponse) Reset() {
-	*x = RetryThreadSetupResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RetryThreadSetupResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RetryThreadSetupResponse) ProtoMessage() {}
-
-func (x *RetryThreadSetupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RetryThreadSetupResponse.ProtoReflect.Descriptor instead.
-func (*RetryThreadSetupResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *RetryThreadSetupResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type CancelThreadSetupRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CancelThreadSetupRequest) Reset() {
-	*x = CancelThreadSetupRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CancelThreadSetupRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CancelThreadSetupRequest) ProtoMessage() {}
-
-func (x *CancelThreadSetupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CancelThreadSetupRequest.ProtoReflect.Descriptor instead.
-func (*CancelThreadSetupRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *CancelThreadSetupRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type CancelThreadSetupResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Thread *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// Worktrees the setup made that stayed for the work in them; a thread sharing one is not
-	// counted.
-	KeptWorktrees []string `protobuf:"bytes,2,rep,name=kept_worktrees,json=keptWorktrees,proto3" json:"kept_worktrees,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CancelThreadSetupResponse) Reset() {
-	*x = CancelThreadSetupResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[20]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CancelThreadSetupResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CancelThreadSetupResponse) ProtoMessage() {}
-
-func (x *CancelThreadSetupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[20]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CancelThreadSetupResponse.ProtoReflect.Descriptor instead.
-func (*CancelThreadSetupResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{20}
-}
-
-func (x *CancelThreadSetupResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *CancelThreadSetupResponse) GetKeptWorktrees() []string {
-	if x != nil {
-		return x.KeptWorktrees
-	}
-	return nil
-}
-
-type DiscardThreadSetupRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DiscardThreadSetupRequest) Reset() {
-	*x = DiscardThreadSetupRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[21]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DiscardThreadSetupRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DiscardThreadSetupRequest) ProtoMessage() {}
-
-func (x *DiscardThreadSetupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[21]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DiscardThreadSetupRequest.ProtoReflect.Descriptor instead.
-func (*DiscardThreadSetupRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{21}
-}
-
-func (x *DiscardThreadSetupRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
 // A message of a setup that never reached Claude. Its attachments stay on disk.
 type ThreadSetupMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -3642,7 +3060,7 @@ type ThreadSetupMessage struct {
 
 func (x *ThreadSetupMessage) Reset() {
 	*x = ThreadSetupMessage{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3654,7 +3072,7 @@ func (x *ThreadSetupMessage) String() string {
 func (*ThreadSetupMessage) ProtoMessage() {}
 
 func (x *ThreadSetupMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3667,7 +3085,7 @@ func (x *ThreadSetupMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadSetupMessage.ProtoReflect.Descriptor instead.
 func (*ThreadSetupMessage) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{22}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ThreadSetupMessage) GetText() string {
@@ -3691,315 +3109,6 @@ func (x *ThreadSetupMessage) GetAttachments() []string {
 	return nil
 }
 
-type DiscardThreadSetupResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// CreateThreadRequest.draft_json, as it came.
-	DraftJson string `protobuf:"bytes,1,opt,name=draft_json,json=draftJson,proto3" json:"draft_json,omitempty"`
-	// Why the setup failed; empty after a cancel.
-	Error string `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
-	// The first message; unset for a thread created without one.
-	First *ThreadSetupMessage `protobuf:"bytes,3,opt,name=first,proto3" json:"first,omitempty"`
-	// The messages sent behind it, in order.
-	Queued []*ThreadSetupMessage `protobuf:"bytes,4,rep,name=queued,proto3" json:"queued,omitempty"`
-	// As CancelThreadSetupResponse.kept_worktrees.
-	KeptWorktrees []string `protobuf:"bytes,5,rep,name=kept_worktrees,json=keptWorktrees,proto3" json:"kept_worktrees,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DiscardThreadSetupResponse) Reset() {
-	*x = DiscardThreadSetupResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[23]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DiscardThreadSetupResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DiscardThreadSetupResponse) ProtoMessage() {}
-
-func (x *DiscardThreadSetupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[23]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DiscardThreadSetupResponse.ProtoReflect.Descriptor instead.
-func (*DiscardThreadSetupResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{23}
-}
-
-func (x *DiscardThreadSetupResponse) GetDraftJson() string {
-	if x != nil {
-		return x.DraftJson
-	}
-	return ""
-}
-
-func (x *DiscardThreadSetupResponse) GetError() string {
-	if x != nil {
-		return x.Error
-	}
-	return ""
-}
-
-func (x *DiscardThreadSetupResponse) GetFirst() *ThreadSetupMessage {
-	if x != nil {
-		return x.First
-	}
-	return nil
-}
-
-func (x *DiscardThreadSetupResponse) GetQueued() []*ThreadSetupMessage {
-	if x != nil {
-		return x.Queued
-	}
-	return nil
-}
-
-func (x *DiscardThreadSetupResponse) GetKeptWorktrees() []string {
-	if x != nil {
-		return x.KeptWorktrees
-	}
-	return nil
-}
-
-type CreateThreadResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Thread *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// The request_id was seen before: thread is the one made then; nothing new started.
-	Reused bool `protobuf:"varint,2,opt,name=reused,proto3" json:"reused,omitempty"`
-	// Collision hints, one line each, never a refusal: a member checkout another thread
-	// that is not archived also has ("<name> @ <branch> is also open in <thread>"), or in
-	// worktree mode a plain-folder member another thread also works in ("<name> is a
-	// folder, not a repo: thread <thread> also works there"). The CLI prints them on
-	// stderr.
-	Hints []string `protobuf:"bytes,3,rep,name=hints,proto3" json:"hints,omitempty"`
-	// What the placement did with the primary, for the CLI's summary (not set when
-	// reused). made_worktree: this create made the primary's worktree (from
-	// thread.base_ref). existing_worktree: it existed and is reused; shared_with is then
-	// another thread that is not archived with it as a checkout ("<name> (<id>)"), empty
-	// when none. Neither: the primary is not a worktree (a folder, a workspace's folder,
-	// a checkout-mode checkout).
-	MadeWorktree     bool   `protobuf:"varint,4,opt,name=made_worktree,json=madeWorktree,proto3" json:"made_worktree,omitempty"`
-	ExistingWorktree bool   `protobuf:"varint,5,opt,name=existing_worktree,json=existingWorktree,proto3" json:"existing_worktree,omitempty"`
-	SharedWith       string `protobuf:"bytes,6,opt,name=shared_with,json=sharedWith,proto3" json:"shared_with,omitempty"`
-	// The copied thread works in worktrees, but the projects given have no git, so this
-	// one runs in their folders (checkout mode).
-	WorktreeModeDropped bool `protobuf:"varint,7,opt,name=worktree_mode_dropped,json=worktreeModeDropped,proto3" json:"worktree_mode_dropped,omitempty"`
-	// With made_worktree: its branch was made too (from thread.base_ref); false: an
-	// existing branch, local or origin's, was checked out.
-	MadeBranch    bool `protobuf:"varint,8,opt,name=made_branch,json=madeBranch,proto3" json:"made_branch,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateThreadResponse) Reset() {
-	*x = CreateThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[24]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateThreadResponse) ProtoMessage() {}
-
-func (x *CreateThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[24]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateThreadResponse.ProtoReflect.Descriptor instead.
-func (*CreateThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{24}
-}
-
-func (x *CreateThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *CreateThreadResponse) GetReused() bool {
-	if x != nil {
-		return x.Reused
-	}
-	return false
-}
-
-func (x *CreateThreadResponse) GetHints() []string {
-	if x != nil {
-		return x.Hints
-	}
-	return nil
-}
-
-func (x *CreateThreadResponse) GetMadeWorktree() bool {
-	if x != nil {
-		return x.MadeWorktree
-	}
-	return false
-}
-
-func (x *CreateThreadResponse) GetExistingWorktree() bool {
-	if x != nil {
-		return x.ExistingWorktree
-	}
-	return false
-}
-
-func (x *CreateThreadResponse) GetSharedWith() string {
-	if x != nil {
-		return x.SharedWith
-	}
-	return ""
-}
-
-func (x *CreateThreadResponse) GetWorktreeModeDropped() bool {
-	if x != nil {
-		return x.WorktreeModeDropped
-	}
-	return false
-}
-
-func (x *CreateThreadResponse) GetMadeBranch() bool {
-	if x != nil {
-		return x.MadeBranch
-	}
-	return false
-}
-
-type ForkThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// A turn to fork from: its turn_end item id (or "#<ordinal>"). The fork's conversation
-	// is the parent's up to and including that turn, and its items are the parent's up to
-	// that turn end; empty forks the whole conversation. The files are not rewound: the
-	// fork works in the parent's checkouts as they are. Whether a turn can be forked from
-	// is known only here, from Claude's transcript: FAILED_PRECONDITION says why not (the
-	// turn is still running; it came before a /clear or a reseed; the conversation was
-	// compacted after it; the next turn's start is not in the transcript yet),
-	// INVALID_ARGUMENT for an item that is not a turn end or no such item.
-	At            string `protobuf:"bytes,3,opt,name=at,proto3" json:"at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ForkThreadRequest) Reset() {
-	*x = ForkThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[25]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ForkThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ForkThreadRequest) ProtoMessage() {}
-
-func (x *ForkThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[25]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ForkThreadRequest.ProtoReflect.Descriptor instead.
-func (*ForkThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{25}
-}
-
-func (x *ForkThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ForkThreadRequest) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *ForkThreadRequest) GetAt() string {
-	if x != nil {
-		return x.At
-	}
-	return ""
-}
-
-type ForkThreadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ForkThreadResponse) Reset() {
-	*x = ForkThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[26]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ForkThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ForkThreadResponse) ProtoMessage() {}
-
-func (x *ForkThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[26]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ForkThreadResponse.ProtoReflect.Descriptor instead.
-func (*ForkThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{26}
-}
-
-func (x *ForkThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
 type ListThreadsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset: every thread, in creation order, and the retired usage ledger (what the
@@ -4012,7 +3121,7 @@ type ListThreadsRequest struct {
 
 func (x *ListThreadsRequest) Reset() {
 	*x = ListThreadsRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4024,7 +3133,7 @@ func (x *ListThreadsRequest) String() string {
 func (*ListThreadsRequest) ProtoMessage() {}
 
 func (x *ListThreadsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4037,7 +3146,7 @@ func (x *ListThreadsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadsRequest.ProtoReflect.Descriptor instead.
 func (*ListThreadsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{27}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListThreadsRequest) GetFilter() *ThreadFilter {
@@ -4089,7 +3198,7 @@ type ThreadFilter struct {
 	// none), but a removed thread's children are still below its creator.
 	DescendantsOf string `protobuf:"bytes,12,opt,name=descendants_of,json=descendantsOf,proto3" json:"descendants_of,omitempty"`
 	// Only the threads that archiving this thread (by id) archives with it
-	// (ThreadService.Archive): every thread below it (created by it, by those, and so on;
+	// (thread.archive): every thread below it (created by it, by those, and so on;
 	// all hidden by Thread.created_by's rule), at most 8 levels down, in tree order with
 	// Thread.depth set. The thread itself is not listed. Archived ones are left out unless
 	// include_archived or all; the other fields still apply. Not with descendants_of
@@ -4105,7 +3214,7 @@ type ThreadFilter struct {
 
 func (x *ThreadFilter) Reset() {
 	*x = ThreadFilter{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4117,7 +3226,7 @@ func (x *ThreadFilter) String() string {
 func (*ThreadFilter) ProtoMessage() {}
 
 func (x *ThreadFilter) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4130,7 +3239,7 @@ func (x *ThreadFilter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadFilter.ProtoReflect.Descriptor instead.
 func (*ThreadFilter) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{28}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ThreadFilter) GetAll() bool {
@@ -4254,7 +3363,7 @@ type ListThreadsResponse struct {
 
 func (x *ListThreadsResponse) Reset() {
 	*x = ListThreadsResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4266,7 +3375,7 @@ func (x *ListThreadsResponse) String() string {
 func (*ListThreadsResponse) ProtoMessage() {}
 
 func (x *ListThreadsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4279,7 +3388,7 @@ func (x *ListThreadsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListThreadsResponse.ProtoReflect.Descriptor instead.
 func (*ListThreadsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{29}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListThreadsResponse) GetThreads() []*Thread {
@@ -4322,7 +3431,7 @@ type ThreadTotals struct {
 
 func (x *ThreadTotals) Reset() {
 	*x = ThreadTotals{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4334,7 +3443,7 @@ func (x *ThreadTotals) String() string {
 func (*ThreadTotals) ProtoMessage() {}
 
 func (x *ThreadTotals) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4347,7 +3456,7 @@ func (x *ThreadTotals) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadTotals.ProtoReflect.Descriptor instead.
 func (*ThreadTotals) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{30}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ThreadTotals) GetThreads() int32 {
@@ -4391,7 +3500,7 @@ type RemovedThread struct {
 
 func (x *RemovedThread) Reset() {
 	*x = RemovedThread{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4403,7 +3512,7 @@ func (x *RemovedThread) String() string {
 func (*RemovedThread) ProtoMessage() {}
 
 func (x *RemovedThread) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4416,7 +3525,7 @@ func (x *RemovedThread) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemovedThread.ProtoReflect.Descriptor instead.
 func (*RemovedThread) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{31}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RemovedThread) GetId() string {
@@ -4510,60 +3619,6 @@ func (x *RemovedThread) GetBudgetUsd() float64 {
 	return 0
 }
 
-type GetThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Also read the thread's items for Thread.pending (thread.get): the detail a wake
-	// carries. Unset leaves it empty and reads nothing.
-	WithDetail    bool `protobuf:"varint,2,opt,name=with_detail,json=withDetail,proto3" json:"with_detail,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetThreadRequest) Reset() {
-	*x = GetThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[32]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetThreadRequest) ProtoMessage() {}
-
-func (x *GetThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[32]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetThreadRequest.ProtoReflect.Descriptor instead.
-func (*GetThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{32}
-}
-
-func (x *GetThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *GetThreadRequest) GetWithDetail() bool {
-	if x != nil {
-		return x.WithDetail
-	}
-	return false
-}
-
 // ThreadPendingDetail is the request a NEEDS_ATTENTION "permission: …" or "question: …"
 // status describes, as a wake's JSON carries it: what thread.respond needs.
 type ThreadPendingDetail struct {
@@ -4586,7 +3641,7 @@ type ThreadPendingDetail struct {
 
 func (x *ThreadPendingDetail) Reset() {
 	*x = ThreadPendingDetail{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4598,7 +3653,7 @@ func (x *ThreadPendingDetail) String() string {
 func (*ThreadPendingDetail) ProtoMessage() {}
 
 func (x *ThreadPendingDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4611,7 +3666,7 @@ func (x *ThreadPendingDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadPendingDetail.ProtoReflect.Descriptor instead.
 func (*ThreadPendingDetail) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{33}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ThreadPendingDetail) GetKind() string {
@@ -4673,7 +3728,7 @@ type ThreadPendingQuestion struct {
 
 func (x *ThreadPendingQuestion) Reset() {
 	*x = ThreadPendingQuestion{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4685,7 +3740,7 @@ func (x *ThreadPendingQuestion) String() string {
 func (*ThreadPendingQuestion) ProtoMessage() {}
 
 func (x *ThreadPendingQuestion) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4698,7 +3753,7 @@ func (x *ThreadPendingQuestion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadPendingQuestion.ProtoReflect.Descriptor instead.
 func (*ThreadPendingQuestion) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{34}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ThreadPendingQuestion) GetQuestion() string {
@@ -4715,136 +3770,6 @@ func (x *ThreadPendingQuestion) GetOptions() []string {
 	return nil
 }
 
-type GetThreadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetThreadResponse) Reset() {
-	*x = GetThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[35]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetThreadResponse) ProtoMessage() {}
-
-func (x *GetThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[35]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetThreadResponse.ProtoReflect.Descriptor instead.
-func (*GetThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{35}
-}
-
-func (x *GetThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type WaitThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Until ThreadWaitCondition    `protobuf:"varint,2,opt,name=until,proto3,enum=codefoundry.v1.ThreadWaitCondition" json:"until,omitempty"`
-	// How long to wait. Unset or zero: until the call is cancelled.
-	Timeout *durationpb.Duration `protobuf:"bytes,3,opt,name=timeout,proto3" json:"timeout,omitempty"`
-	// An item of the thread (its id, or its ordinal in decimal): the condition counts
-	// only once Claude has reacted after that item, that is once a top-level turn end,
-	// error, permission request or question item follows it. Waiting with after set to a
-	// message just sent therefore never returns for the status of the turn before it.
-	// NOT_FOUND for an id that is not the thread's. Empty: the thread's latest top-level
-	// user message (a wake message included), so a wait right after a send is race-free;
-	// no check for a thread with no message.
-	After string `protobuf:"bytes,4,opt,name=after,proto3" json:"after,omitempty"`
-	// The thread waiting, when a thread is. A thread it created that asks it something
-	// (Ask) while it waits ends the wait: its wake would queue behind this very call.
-	ByThreadId    string `protobuf:"bytes,5,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WaitThreadRequest) Reset() {
-	*x = WaitThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[36]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WaitThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WaitThreadRequest) ProtoMessage() {}
-
-func (x *WaitThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[36]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WaitThreadRequest.ProtoReflect.Descriptor instead.
-func (*WaitThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{36}
-}
-
-func (x *WaitThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *WaitThreadRequest) GetUntil() ThreadWaitCondition {
-	if x != nil {
-		return x.Until
-	}
-	return ThreadWaitCondition_THREAD_WAIT_CONDITION_UNSPECIFIED
-}
-
-func (x *WaitThreadRequest) GetTimeout() *durationpb.Duration {
-	if x != nil {
-		return x.Timeout
-	}
-	return nil
-}
-
-func (x *WaitThreadRequest) GetAfter() string {
-	if x != nil {
-		return x.After
-	}
-	return ""
-}
-
-func (x *WaitThreadRequest) GetByThreadId() string {
-	if x != nil {
-		return x.ByThreadId
-	}
-	return ""
-}
-
 // ThreadAsk is what a thread asked its creator, and which thread.
 type ThreadAsk struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -4858,7 +3783,7 @@ type ThreadAsk struct {
 
 func (x *ThreadAsk) Reset() {
 	*x = ThreadAsk{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4870,7 +3795,7 @@ func (x *ThreadAsk) String() string {
 func (*ThreadAsk) ProtoMessage() {}
 
 func (x *ThreadAsk) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4883,7 +3808,7 @@ func (x *ThreadAsk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadAsk.ProtoReflect.Descriptor instead.
 func (*ThreadAsk) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{37}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ThreadAsk) GetId() string {
@@ -4910,1137 +3835,6 @@ func (x *ThreadAsk) GetQuestion() string {
 func (x *ThreadAsk) GetAssuming() string {
 	if x != nil {
 		return x.Assuming
-	}
-	return ""
-}
-
-type WaitThreadResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The thread when the condition held, or when the timeout passed.
-	Thread *Thread `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// The timeout passed before the condition held; thread is the current record.
-	TimedOut bool `protobuf:"varint,2,opt,name=timed_out,json=timedOut,proto3" json:"timed_out,omitempty"`
-	// The thread was removed, before the wait or while it waited (a thread being removed
-	// meets no condition): thread is unset and this is what is known of it.
-	Removed *RemovedThread `protobuf:"bytes,3,opt,name=removed,proto3" json:"removed,omitempty"`
-	// A thread by_thread_id created asked it something: the wait ended early, and thread
-	// is the waited-on thread as it is now, its condition not met.
-	Asked *ThreadAsk `protobuf:"bytes,4,opt,name=asked,proto3" json:"asked,omitempty"`
-	// What the thread said last in its latest turn, as a wake's last_message carries it:
-	// its last top-level assistant text, cut at 16 Ki characters with a note saying where
-	// the rest is. Set only when the condition held and the thread is idle by the IDLE
-	// condition's rule (no pending prompt or question), and that turn said something.
-	LastMessage   string `protobuf:"bytes,5,opt,name=last_message,json=lastMessage,proto3" json:"last_message,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WaitThreadResponse) Reset() {
-	*x = WaitThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[38]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WaitThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WaitThreadResponse) ProtoMessage() {}
-
-func (x *WaitThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[38]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WaitThreadResponse.ProtoReflect.Descriptor instead.
-func (*WaitThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{38}
-}
-
-func (x *WaitThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *WaitThreadResponse) GetTimedOut() bool {
-	if x != nil {
-		return x.TimedOut
-	}
-	return false
-}
-
-func (x *WaitThreadResponse) GetRemoved() *RemovedThread {
-	if x != nil {
-		return x.Removed
-	}
-	return nil
-}
-
-func (x *WaitThreadResponse) GetAsked() *ThreadAsk {
-	if x != nil {
-		return x.Asked
-	}
-	return nil
-}
-
-func (x *WaitThreadResponse) GetLastMessage() string {
-	if x != nil {
-		return x.LastMessage
-	}
-	return ""
-}
-
-type RenameThreadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RenameThreadRequest) Reset() {
-	*x = RenameThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[39]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RenameThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RenameThreadRequest) ProtoMessage() {}
-
-func (x *RenameThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[39]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RenameThreadRequest.ProtoReflect.Descriptor instead.
-func (*RenameThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{39}
-}
-
-func (x *RenameThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *RenameThreadRequest) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-type RenameThreadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RenameThreadResponse) Reset() {
-	*x = RenameThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[40]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RenameThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RenameThreadResponse) ProtoMessage() {}
-
-func (x *RenameThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[40]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RenameThreadResponse.ProtoReflect.Descriptor instead.
-func (*RenameThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{40}
-}
-
-func (x *RenameThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type RegenerateNameRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RegenerateNameRequest) Reset() {
-	*x = RegenerateNameRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[41]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RegenerateNameRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RegenerateNameRequest) ProtoMessage() {}
-
-func (x *RegenerateNameRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[41]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RegenerateNameRequest.ProtoReflect.Descriptor instead.
-func (*RegenerateNameRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{41}
-}
-
-func (x *RegenerateNameRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type RegenerateNameResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RegenerateNameResponse) Reset() {
-	*x = RegenerateNameResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[42]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RegenerateNameResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RegenerateNameResponse) ProtoMessage() {}
-
-func (x *RegenerateNameResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[42]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RegenerateNameResponse.ProtoReflect.Descriptor instead.
-func (*RegenerateNameResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{42}
-}
-
-func (x *RegenerateNameResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type RemoveThreadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveThreadRequest) Reset() {
-	*x = RemoveThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[43]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveThreadRequest) ProtoMessage() {}
-
-func (x *RemoveThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[43]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveThreadRequest.ProtoReflect.Descriptor instead.
-func (*RemoveThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{43}
-}
-
-func (x *RemoveThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type RemoveThreadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveThreadResponse) Reset() {
-	*x = RemoveThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[44]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveThreadResponse) ProtoMessage() {}
-
-func (x *RemoveThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[44]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveThreadResponse.ProtoReflect.Descriptor instead.
-func (*RemoveThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{44}
-}
-
-type RunInThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The member to run in: its project id, or its worktree path. One is required;
-	// both must name the same member.
-	ProjectId     string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	WorktreePath  string `protobuf:"bytes,3,opt,name=worktree_path,json=worktreePath,proto3" json:"worktree_path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RunInThreadRequest) Reset() {
-	*x = RunInThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[45]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RunInThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RunInThreadRequest) ProtoMessage() {}
-
-func (x *RunInThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[45]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RunInThreadRequest.ProtoReflect.Descriptor instead.
-func (*RunInThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{45}
-}
-
-func (x *RunInThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *RunInThreadRequest) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *RunInThreadRequest) GetWorktreePath() string {
-	if x != nil {
-		return x.WorktreePath
-	}
-	return ""
-}
-
-type RunInThreadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RunInThreadResponse) Reset() {
-	*x = RunInThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[46]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RunInThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RunInThreadResponse) ProtoMessage() {}
-
-func (x *RunInThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[46]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RunInThreadResponse.ProtoReflect.Descriptor instead.
-func (*RunInThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{46}
-}
-
-func (x *RunInThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-// MoveThreadRequest moves a thread without a project into a project or a workspace
-// (ThreadService.Move). The placement fields mean what CreateThreadRequest's of the same
-// names mean for a new thread there.
-type MoveThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The project (id or name); with workspace_id the primary: a member, or "workspace"
-	// for the workspace's folder (default: the workspace's default primary).
-	ProjectId string `protobuf:"bytes,2,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	// An existing checkout of the project to run in (in place).
-	WorktreePath string `protobuf:"bytes,3,opt,name=worktree_path,json=worktreePath,proto3" json:"worktree_path,omitempty"`
-	// The workspace (id or name): its members are the thread's projects.
-	WorkspaceId string `protobuf:"bytes,4,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	// A new worktree: on a new branch named from the conversation (base_ref, the
-	// composer's "Branch from"), or on an existing branch (branch; base_ref ignored),
-	// made when missing.
-	NewWorktree *NewWorktree `protobuf:"bytes,5,opt,name=new_worktree,json=newWorktree,proto3" json:"new_worktree,omitempty"`
-	// The project's folder (each member's own checkout), no worktree. Not with
-	// new_worktree. Neither, nor worktree_path: threads.default_worktree decides.
-	CheckoutMode  bool `protobuf:"varint,6,opt,name=checkout_mode,json=checkoutMode,proto3" json:"checkout_mode,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MoveThreadRequest) Reset() {
-	*x = MoveThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[47]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MoveThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MoveThreadRequest) ProtoMessage() {}
-
-func (x *MoveThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[47]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MoveThreadRequest.ProtoReflect.Descriptor instead.
-func (*MoveThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{47}
-}
-
-func (x *MoveThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *MoveThreadRequest) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *MoveThreadRequest) GetWorktreePath() string {
-	if x != nil {
-		return x.WorktreePath
-	}
-	return ""
-}
-
-func (x *MoveThreadRequest) GetWorkspaceId() string {
-	if x != nil {
-		return x.WorkspaceId
-	}
-	return ""
-}
-
-func (x *MoveThreadRequest) GetNewWorktree() *NewWorktree {
-	if x != nil {
-		return x.NewWorktree
-	}
-	return nil
-}
-
-func (x *MoveThreadRequest) GetCheckoutMode() bool {
-	if x != nil {
-		return x.CheckoutMode
-	}
-	return false
-}
-
-type MoveThreadResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The thread: moved, or with pending_move set while a running turn holds the move.
-	Thread *Thread `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// What the placement did with the primary, as CreateThreadResponse's fields.
-	MadeWorktree     bool   `protobuf:"varint,2,opt,name=made_worktree,json=madeWorktree,proto3" json:"made_worktree,omitempty"`
-	MadeBranch       bool   `protobuf:"varint,3,opt,name=made_branch,json=madeBranch,proto3" json:"made_branch,omitempty"`
-	ExistingWorktree bool   `protobuf:"varint,4,opt,name=existing_worktree,json=existingWorktree,proto3" json:"existing_worktree,omitempty"`
-	SharedWith       string `protobuf:"bytes,5,opt,name=shared_with,json=sharedWith,proto3" json:"shared_with,omitempty"`
-	// Collision hints, as CreateThreadResponse.hints.
-	Hints         []string `protobuf:"bytes,6,rep,name=hints,proto3" json:"hints,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MoveThreadResponse) Reset() {
-	*x = MoveThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[48]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MoveThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MoveThreadResponse) ProtoMessage() {}
-
-func (x *MoveThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[48]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MoveThreadResponse.ProtoReflect.Descriptor instead.
-func (*MoveThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{48}
-}
-
-func (x *MoveThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *MoveThreadResponse) GetMadeWorktree() bool {
-	if x != nil {
-		return x.MadeWorktree
-	}
-	return false
-}
-
-func (x *MoveThreadResponse) GetMadeBranch() bool {
-	if x != nil {
-		return x.MadeBranch
-	}
-	return false
-}
-
-func (x *MoveThreadResponse) GetExistingWorktree() bool {
-	if x != nil {
-		return x.ExistingWorktree
-	}
-	return false
-}
-
-func (x *MoveThreadResponse) GetSharedWith() string {
-	if x != nil {
-		return x.SharedWith
-	}
-	return ""
-}
-
-func (x *MoveThreadResponse) GetHints() []string {
-	if x != nil {
-		return x.Hints
-	}
-	return nil
-}
-
-type AddThreadProjectRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The project to add: its id or name.
-	Project       string `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddThreadProjectRequest) Reset() {
-	*x = AddThreadProjectRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[49]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddThreadProjectRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddThreadProjectRequest) ProtoMessage() {}
-
-func (x *AddThreadProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[49]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddThreadProjectRequest.ProtoReflect.Descriptor instead.
-func (*AddThreadProjectRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{49}
-}
-
-func (x *AddThreadProjectRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *AddThreadProjectRequest) GetProject() string {
-	if x != nil {
-		return x.Project
-	}
-	return ""
-}
-
-type AddThreadProjectResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AddThreadProjectResponse) Reset() {
-	*x = AddThreadProjectResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[50]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AddThreadProjectResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AddThreadProjectResponse) ProtoMessage() {}
-
-func (x *AddThreadProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[50]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AddThreadProjectResponse.ProtoReflect.Descriptor instead.
-func (*AddThreadProjectResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{50}
-}
-
-func (x *AddThreadProjectResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type LinkThreadPullRequestRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// A GitHub pull request URL (https://github.com/owner/name/pull/123, anything after
-	// the number ignored) or "owner/name#123".
-	PullRequest string `protobuf:"bytes,2,opt,name=pull_request,json=pullRequest,proto3" json:"pull_request,omitempty"`
-	// Link it as a review (LINKED_PULL_REQUEST_ROLE_REVIEW) of review_head_sha, the pull
-	// request's head commit at the hand-off: the link is made when missing, then marked,
-	// given that head (empty keeps the recorded one) and the time, and the thread is
-	// republished on every such call. pr.task review-request sends it.
-	Review        bool   `protobuf:"varint,3,opt,name=review,proto3" json:"review,omitempty"`
-	ReviewHeadSha string `protobuf:"bytes,4,opt,name=review_head_sha,json=reviewHeadSha,proto3" json:"review_head_sha,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LinkThreadPullRequestRequest) Reset() {
-	*x = LinkThreadPullRequestRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[51]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LinkThreadPullRequestRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LinkThreadPullRequestRequest) ProtoMessage() {}
-
-func (x *LinkThreadPullRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[51]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LinkThreadPullRequestRequest.ProtoReflect.Descriptor instead.
-func (*LinkThreadPullRequestRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{51}
-}
-
-func (x *LinkThreadPullRequestRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *LinkThreadPullRequestRequest) GetPullRequest() string {
-	if x != nil {
-		return x.PullRequest
-	}
-	return ""
-}
-
-func (x *LinkThreadPullRequestRequest) GetReview() bool {
-	if x != nil {
-		return x.Review
-	}
-	return false
-}
-
-func (x *LinkThreadPullRequestRequest) GetReviewHeadSha() string {
-	if x != nil {
-		return x.ReviewHeadSha
-	}
-	return ""
-}
-
-type LinkThreadPullRequestResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Thread *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// The link is new; false when the thread already had it.
-	Linked bool `protobuf:"varint,2,opt,name=linked,proto3" json:"linked,omitempty"`
-	// The link as the thread has it (the existing one when linked is false).
-	Link          *LinkedPullRequest `protobuf:"bytes,3,opt,name=link,proto3" json:"link,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LinkThreadPullRequestResponse) Reset() {
-	*x = LinkThreadPullRequestResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[52]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LinkThreadPullRequestResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LinkThreadPullRequestResponse) ProtoMessage() {}
-
-func (x *LinkThreadPullRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[52]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LinkThreadPullRequestResponse.ProtoReflect.Descriptor instead.
-func (*LinkThreadPullRequestResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{52}
-}
-
-func (x *LinkThreadPullRequestResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *LinkThreadPullRequestResponse) GetLinked() bool {
-	if x != nil {
-		return x.Linked
-	}
-	return false
-}
-
-func (x *LinkThreadPullRequestResponse) GetLink() *LinkedPullRequest {
-	if x != nil {
-		return x.Link
-	}
-	return nil
-}
-
-type PullRequestOwnerRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The pull request's repository as the caller names it and as GitHub does now (a
-	// renamed repository); any matches, case aside.
-	RepoSlugs     []string `protobuf:"bytes,2,rep,name=repo_slugs,json=repoSlugs,proto3" json:"repo_slugs,omitempty"`
-	Number        int32    `protobuf:"varint,3,opt,name=number,proto3" json:"number,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PullRequestOwnerRequest) Reset() {
-	*x = PullRequestOwnerRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[53]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PullRequestOwnerRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PullRequestOwnerRequest) ProtoMessage() {}
-
-func (x *PullRequestOwnerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[53]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PullRequestOwnerRequest.ProtoReflect.Descriptor instead.
-func (*PullRequestOwnerRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{53}
-}
-
-func (x *PullRequestOwnerRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *PullRequestOwnerRequest) GetRepoSlugs() []string {
-	if x != nil {
-		return x.RepoSlugs
-	}
-	return nil
-}
-
-func (x *PullRequestOwnerRequest) GetNumber() int32 {
-	if x != nil {
-		return x.Number
-	}
-	return 0
-}
-
-type PullRequestOwnerResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The owner: id itself when the link is its own, it has none, or the chain broke.
-	OwnerThreadId string `protobuf:"bytes,1,opt,name=owner_thread_id,json=ownerThreadId,proto3" json:"owner_thread_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PullRequestOwnerResponse) Reset() {
-	*x = PullRequestOwnerResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[54]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PullRequestOwnerResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PullRequestOwnerResponse) ProtoMessage() {}
-
-func (x *PullRequestOwnerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[54]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PullRequestOwnerResponse.ProtoReflect.Descriptor instead.
-func (*PullRequestOwnerResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{54}
-}
-
-func (x *PullRequestOwnerResponse) GetOwnerThreadId() string {
-	if x != nil {
-		return x.OwnerThreadId
-	}
-	return ""
-}
-
-type RemoveThreadProjectRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The member to drop: its project id or name.
-	Project       string `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveThreadProjectRequest) Reset() {
-	*x = RemoveThreadProjectRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[55]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveThreadProjectRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveThreadProjectRequest) ProtoMessage() {}
-
-func (x *RemoveThreadProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[55]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveThreadProjectRequest.ProtoReflect.Descriptor instead.
-func (*RemoveThreadProjectRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{55}
-}
-
-func (x *RemoveThreadProjectRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *RemoveThreadProjectRequest) GetProject() string {
-	if x != nil {
-		return x.Project
-	}
-	return ""
-}
-
-type RemoveThreadProjectResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *RemoveThreadProjectResponse) Reset() {
-	*x = RemoveThreadProjectResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[56]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *RemoveThreadProjectResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*RemoveThreadProjectResponse) ProtoMessage() {}
-
-func (x *RemoveThreadProjectResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[56]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use RemoveThreadProjectResponse.ProtoReflect.Descriptor instead.
-func (*RemoveThreadProjectResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{56}
-}
-
-func (x *RemoveThreadProjectResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type ThreadCheckoutsRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Thread id. Empty: the thread one of whose checkouts holds cwd.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// An absolute path: finds the thread when id is empty, and marks the checkout holding
-	// it as current.
-	Cwd           string `protobuf:"bytes,2,opt,name=cwd,proto3" json:"cwd,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ThreadCheckoutsRequest) Reset() {
-	*x = ThreadCheckoutsRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[57]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ThreadCheckoutsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ThreadCheckoutsRequest) ProtoMessage() {}
-
-func (x *ThreadCheckoutsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[57]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ThreadCheckoutsRequest.ProtoReflect.Descriptor instead.
-func (*ThreadCheckoutsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{57}
-}
-
-func (x *ThreadCheckoutsRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ThreadCheckoutsRequest) GetCwd() string {
-	if x != nil {
-		return x.Cwd
 	}
 	return ""
 }
@@ -6100,7 +3894,7 @@ type ThreadCheckout struct {
 
 func (x *ThreadCheckout) Reset() {
 	*x = ThreadCheckout{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[58]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6112,7 +3906,7 @@ func (x *ThreadCheckout) String() string {
 func (*ThreadCheckout) ProtoMessage() {}
 
 func (x *ThreadCheckout) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[58]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6125,7 +3919,7 @@ func (x *ThreadCheckout) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadCheckout.ProtoReflect.Descriptor instead.
 func (*ThreadCheckout) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{58}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ThreadCheckout) GetProjectId() string {
@@ -6242,7 +4036,7 @@ func (x *ThreadCheckout) GetMoved() bool {
 
 type CheckPlacementRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Project ids or names, as CreateThreadRequest.project_ids ("<ref>[:<base>]").
+	// Project ids or names, as thread.new's projects ("<ref>[:<base>]").
 	ProjectIds []string `protobuf:"bytes,1,rep,name=project_ids,json=projectIds,proto3" json:"project_ids,omitempty"`
 	// The branch a new worktree asks for (NewWorktree.branch): with a slash, or an existing
 	// branch's name, it is used as is; a slug is wrapped by the branch naming settings.
@@ -6256,7 +4050,7 @@ type CheckPlacementRequest struct {
 
 func (x *CheckPlacementRequest) Reset() {
 	*x = CheckPlacementRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[59]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6268,7 +4062,7 @@ func (x *CheckPlacementRequest) String() string {
 func (*CheckPlacementRequest) ProtoMessage() {}
 
 func (x *CheckPlacementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[59]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6281,7 +4075,7 @@ func (x *CheckPlacementRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPlacementRequest.ProtoReflect.Descriptor instead.
 func (*CheckPlacementRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{59}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *CheckPlacementRequest) GetProjectIds() []string {
@@ -6322,7 +4116,7 @@ type MemberPlacement struct {
 
 func (x *MemberPlacement) Reset() {
 	*x = MemberPlacement{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[60]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6334,7 +4128,7 @@ func (x *MemberPlacement) String() string {
 func (*MemberPlacement) ProtoMessage() {}
 
 func (x *MemberPlacement) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[60]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6347,7 +4141,7 @@ func (x *MemberPlacement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberPlacement.ProtoReflect.Descriptor instead.
 func (*MemberPlacement) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{60}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *MemberPlacement) GetProjectId() string {
@@ -6406,7 +4200,7 @@ type CheckPlacementResponse struct {
 
 func (x *CheckPlacementResponse) Reset() {
 	*x = CheckPlacementResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[61]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6418,7 +4212,7 @@ func (x *CheckPlacementResponse) String() string {
 func (*CheckPlacementResponse) ProtoMessage() {}
 
 func (x *CheckPlacementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[61]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6431,7 +4225,7 @@ func (x *CheckPlacementResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPlacementResponse.ProtoReflect.Descriptor instead.
 func (*CheckPlacementResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{61}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CheckPlacementResponse) GetBranch() string {
@@ -6455,514 +4249,6 @@ func (x *CheckPlacementResponse) GetMembers() []*MemberPlacement {
 	return nil
 }
 
-type ThreadCheckoutsResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Thread *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// One per project in the thread's set, in project id order.
-	Checkouts []*ThreadCheckout `protobuf:"bytes,2,rep,name=checkouts,proto3" json:"checkouts,omitempty"`
-	// The thread's workspace reference (Thread.workspace_id) and its name; empty without
-	// one (the name also when the workspace is gone).
-	WorkspaceId   string `protobuf:"bytes,3,opt,name=workspace_id,json=workspaceId,proto3" json:"workspace_id,omitempty"`
-	WorkspaceName string `protobuf:"bytes,4,opt,name=workspace_name,json=workspaceName,proto3" json:"workspace_name,omitempty"`
-	// Where the workspace's CLAUDE.md, AGENTS.md and .claude/skills are written and read:
-	// a rooted workspace's root_path, else its managed dir (Workspace.managed_dir).
-	WorkspaceDir string `protobuf:"bytes,5,opt,name=workspace_dir,json=workspaceDir,proto3" json:"workspace_dir,omitempty"`
-	// workspace_dir is a rooted workspace's root and it is not a folder now.
-	WorkspaceDirMissing bool `protobuf:"varint,6,opt,name=workspace_dir_missing,json=workspaceDirMissing,proto3" json:"workspace_dir_missing,omitempty"`
-	// Real files or folders in a rooted workspace's managed dir where a link to the
-	// root's goes: not what the workspace's threads follow (the root's are).
-	WorkspaceStrays []string `protobuf:"bytes,7,rep,name=workspace_strays,json=workspaceStrays,proto3" json:"workspace_strays,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
-}
-
-func (x *ThreadCheckoutsResponse) Reset() {
-	*x = ThreadCheckoutsResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[62]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ThreadCheckoutsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ThreadCheckoutsResponse) ProtoMessage() {}
-
-func (x *ThreadCheckoutsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[62]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ThreadCheckoutsResponse.ProtoReflect.Descriptor instead.
-func (*ThreadCheckoutsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{62}
-}
-
-func (x *ThreadCheckoutsResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *ThreadCheckoutsResponse) GetCheckouts() []*ThreadCheckout {
-	if x != nil {
-		return x.Checkouts
-	}
-	return nil
-}
-
-func (x *ThreadCheckoutsResponse) GetWorkspaceId() string {
-	if x != nil {
-		return x.WorkspaceId
-	}
-	return ""
-}
-
-func (x *ThreadCheckoutsResponse) GetWorkspaceName() string {
-	if x != nil {
-		return x.WorkspaceName
-	}
-	return ""
-}
-
-func (x *ThreadCheckoutsResponse) GetWorkspaceDir() string {
-	if x != nil {
-		return x.WorkspaceDir
-	}
-	return ""
-}
-
-func (x *ThreadCheckoutsResponse) GetWorkspaceDirMissing() bool {
-	if x != nil {
-		return x.WorkspaceDirMissing
-	}
-	return false
-}
-
-func (x *ThreadCheckoutsResponse) GetWorkspaceStrays() []string {
-	if x != nil {
-		return x.WorkspaceStrays
-	}
-	return nil
-}
-
-type PinThreadRequest struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Id     string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Pinned bool                   `protobuf:"varint,2,opt,name=pinned,proto3" json:"pinned,omitempty"`
-	// The thread that asks for it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the user.
-	// Pinning unarchives and unsnoozes, so a thread may pin an archived or snoozed thread
-	// only when it created it (FAILED_PRECONDITION otherwise).
-	ByThreadId    string `protobuf:"bytes,3,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PinThreadRequest) Reset() {
-	*x = PinThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[63]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PinThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PinThreadRequest) ProtoMessage() {}
-
-func (x *PinThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[63]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PinThreadRequest.ProtoReflect.Descriptor instead.
-func (*PinThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{63}
-}
-
-func (x *PinThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *PinThreadRequest) GetPinned() bool {
-	if x != nil {
-		return x.Pinned
-	}
-	return false
-}
-
-func (x *PinThreadRequest) GetByThreadId() string {
-	if x != nil {
-		return x.ByThreadId
-	}
-	return ""
-}
-
-type PinThreadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *PinThreadResponse) Reset() {
-	*x = PinThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[64]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *PinThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*PinThreadResponse) ProtoMessage() {}
-
-func (x *PinThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[64]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use PinThreadResponse.ProtoReflect.Descriptor instead.
-func (*PinThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{64}
-}
-
-func (x *PinThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type ArchiveThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Archive (true) or unarchive (false).
-	Archived bool `protobuf:"varint,2,opt,name=archived,proto3" json:"archived,omitempty"`
-	// The thread that asks for it (the CLI sends $CODE_FOUNDRY_THREAD); empty for the
-	// user. When it is id, a thread archiving itself: mid-turn that waits for the turn's
-	// end (ArchiveThreadResponse.deferred). A thread may unarchive only a thread it
-	// created (FAILED_PRECONDITION otherwise).
-	ByThreadId    string `protobuf:"bytes,3,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ArchiveThreadRequest) Reset() {
-	*x = ArchiveThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[65]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ArchiveThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ArchiveThreadRequest) ProtoMessage() {}
-
-func (x *ArchiveThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[65]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ArchiveThreadRequest.ProtoReflect.Descriptor instead.
-func (*ArchiveThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{65}
-}
-
-func (x *ArchiveThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ArchiveThreadRequest) GetArchived() bool {
-	if x != nil {
-		return x.Archived
-	}
-	return false
-}
-
-func (x *ArchiveThreadRequest) GetByThreadId() string {
-	if x != nil {
-		return x.ByThreadId
-	}
-	return ""
-}
-
-type ArchiveThreadResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Thread *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// The thread asked this of itself mid-turn: it is archived when the turn ends, so
-	// thread is as it is now.
-	Deferred      bool `protobuf:"varint,2,opt,name=deferred,proto3" json:"deferred,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ArchiveThreadResponse) Reset() {
-	*x = ArchiveThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[66]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ArchiveThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ArchiveThreadResponse) ProtoMessage() {}
-
-func (x *ArchiveThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[66]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ArchiveThreadResponse.ProtoReflect.Descriptor instead.
-func (*ArchiveThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{66}
-}
-
-func (x *ArchiveThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *ArchiveThreadResponse) GetDeferred() bool {
-	if x != nil {
-		return x.Deferred
-	}
-	return false
-}
-
-type SetThreadWorkspaceRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Workspace id or name the thread references from now on; "" clears the reference.
-	Workspace     string `protobuf:"bytes,2,opt,name=workspace,proto3" json:"workspace,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetThreadWorkspaceRequest) Reset() {
-	*x = SetThreadWorkspaceRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[67]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetThreadWorkspaceRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetThreadWorkspaceRequest) ProtoMessage() {}
-
-func (x *SetThreadWorkspaceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[67]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetThreadWorkspaceRequest.ProtoReflect.Descriptor instead.
-func (*SetThreadWorkspaceRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{67}
-}
-
-func (x *SetThreadWorkspaceRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *SetThreadWorkspaceRequest) GetWorkspace() string {
-	if x != nil {
-		return x.Workspace
-	}
-	return ""
-}
-
-type SetThreadWorkspaceResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetThreadWorkspaceResponse) Reset() {
-	*x = SetThreadWorkspaceResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[68]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetThreadWorkspaceResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetThreadWorkspaceResponse) ProtoMessage() {}
-
-func (x *SetThreadWorkspaceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[68]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetThreadWorkspaceResponse.ProtoReflect.Descriptor instead.
-func (*SetThreadWorkspaceResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{68}
-}
-
-func (x *SetThreadWorkspaceResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type SnoozeThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// When the thread wakes; must be in the future. Unset (without save) unsnoozes.
-	Until *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=until,proto3" json:"until,omitempty"`
-	// Save the thread for later: a snooze with no wake time (Thread.saved_at). Not with
-	// until (INVALID_ARGUMENT).
-	Save bool `protobuf:"varint,3,opt,name=save,proto3" json:"save,omitempty"`
-	// The thread that asks for it, as ArchiveThreadRequest.by_thread_id. A snooze is never
-	// deferred: it cuts nothing off. A thread may unsnooze, or snooze an archived thread (which
-	// unarchives it), only when it created that thread (FAILED_PRECONDITION otherwise).
-	ByThreadId string `protobuf:"bytes,4,opt,name=by_thread_id,json=byThreadId,proto3" json:"by_thread_id,omitempty"`
-	// Snooze until an event instead of a time: the snooze ends when it happens, or when it
-	// can no longer happen. Not with until or save (INVALID_ARGUMENT). An event that already
-	// happened is FAILED_PRECONDITION.
-	Event         *SnoozeEvent `protobuf:"bytes,5,opt,name=event,proto3" json:"event,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SnoozeThreadRequest) Reset() {
-	*x = SnoozeThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[69]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SnoozeThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SnoozeThreadRequest) ProtoMessage() {}
-
-func (x *SnoozeThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[69]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SnoozeThreadRequest.ProtoReflect.Descriptor instead.
-func (*SnoozeThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{69}
-}
-
-func (x *SnoozeThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *SnoozeThreadRequest) GetUntil() *timestamppb.Timestamp {
-	if x != nil {
-		return x.Until
-	}
-	return nil
-}
-
-func (x *SnoozeThreadRequest) GetSave() bool {
-	if x != nil {
-		return x.Save
-	}
-	return false
-}
-
-func (x *SnoozeThreadRequest) GetByThreadId() string {
-	if x != nil {
-		return x.ByThreadId
-	}
-	return ""
-}
-
-func (x *SnoozeThreadRequest) GetEvent() *SnoozeEvent {
-	if x != nil {
-		return x.Event
-	}
-	return nil
-}
-
 // SnoozeEvent is an event a snooze ends on: exactly one of pull_request and plugin.
 type SnoozeEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -6981,7 +4267,7 @@ type SnoozeEvent struct {
 
 func (x *SnoozeEvent) Reset() {
 	*x = SnoozeEvent{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[70]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6993,7 +4279,7 @@ func (x *SnoozeEvent) String() string {
 func (*SnoozeEvent) ProtoMessage() {}
 
 func (x *SnoozeEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[70]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7006,7 +4292,7 @@ func (x *SnoozeEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnoozeEvent.ProtoReflect.Descriptor instead.
 func (*SnoozeEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{70}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SnoozeEvent) GetPullRequest() string {
@@ -7037,50 +4323,6 @@ func (x *SnoozeEvent) GetArgs() map[string]string {
 	return nil
 }
 
-type SnoozeEventsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SnoozeEventsRequest) Reset() {
-	*x = SnoozeEventsRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[71]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SnoozeEventsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SnoozeEventsRequest) ProtoMessage() {}
-
-func (x *SnoozeEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[71]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SnoozeEventsRequest.ProtoReflect.Descriptor instead.
-func (*SnoozeEventsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{71}
-}
-
-func (x *SnoozeEventsRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
 // SnoozeEventsResponse is what a thread can be snoozed until now.
 type SnoozeEventsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -7097,7 +4339,7 @@ type SnoozeEventsResponse struct {
 
 func (x *SnoozeEventsResponse) Reset() {
 	*x = SnoozeEventsResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[72]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7109,7 +4351,7 @@ func (x *SnoozeEventsResponse) String() string {
 func (*SnoozeEventsResponse) ProtoMessage() {}
 
 func (x *SnoozeEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[72]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7122,7 +4364,7 @@ func (x *SnoozeEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnoozeEventsResponse.ProtoReflect.Descriptor instead.
 func (*SnoozeEventsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{72}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SnoozeEventsResponse) GetPullRequests() []*SnoozePullRequestEvents {
@@ -7161,7 +4403,7 @@ type SnoozePullRequestEvents struct {
 
 func (x *SnoozePullRequestEvents) Reset() {
 	*x = SnoozePullRequestEvents{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[73]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7173,7 +4415,7 @@ func (x *SnoozePullRequestEvents) String() string {
 func (*SnoozePullRequestEvents) ProtoMessage() {}
 
 func (x *SnoozePullRequestEvents) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[73]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7186,7 +4428,7 @@ func (x *SnoozePullRequestEvents) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnoozePullRequestEvents.ProtoReflect.Descriptor instead.
 func (*SnoozePullRequestEvents) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{73}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SnoozePullRequestEvents) GetTarget() string {
@@ -7233,7 +4475,7 @@ type SnoozePluginEvent struct {
 
 func (x *SnoozePluginEvent) Reset() {
 	*x = SnoozePluginEvent{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[74]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7245,7 +4487,7 @@ func (x *SnoozePluginEvent) String() string {
 func (*SnoozePluginEvent) ProtoMessage() {}
 
 func (x *SnoozePluginEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[74]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7258,7 +4500,7 @@ func (x *SnoozePluginEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SnoozePluginEvent.ProtoReflect.Descriptor instead.
 func (*SnoozePluginEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{74}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SnoozePluginEvent) GetTarget() string {
@@ -7289,700 +4531,6 @@ func (x *SnoozePluginEvent) GetArgs() map[string]string {
 	return nil
 }
 
-type SnoozeThreadResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Thread *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// Always false since a snooze stops nothing; it was true when a thread snoozing
-	// itself mid-turn waited for the turn's end.
-	Deferred      bool `protobuf:"varint,2,opt,name=deferred,proto3" json:"deferred,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SnoozeThreadResponse) Reset() {
-	*x = SnoozeThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[75]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SnoozeThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SnoozeThreadResponse) ProtoMessage() {}
-
-func (x *SnoozeThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[75]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SnoozeThreadResponse.ProtoReflect.Descriptor instead.
-func (*SnoozeThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{75}
-}
-
-func (x *SnoozeThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *SnoozeThreadResponse) GetDeferred() bool {
-	if x != nil {
-		return x.Deferred
-	}
-	return false
-}
-
-type ClearSnoozeEndedRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ClearSnoozeEndedRequest) Reset() {
-	*x = ClearSnoozeEndedRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[76]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ClearSnoozeEndedRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ClearSnoozeEndedRequest) ProtoMessage() {}
-
-func (x *ClearSnoozeEndedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[76]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ClearSnoozeEndedRequest.ProtoReflect.Descriptor instead.
-func (*ClearSnoozeEndedRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{76}
-}
-
-func (x *ClearSnoozeEndedRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type ClearSnoozeEndedResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Thread *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// The thread was woken and is now idle; false when there was nothing to clear.
-	Cleared       bool `protobuf:"varint,2,opt,name=cleared,proto3" json:"cleared,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ClearSnoozeEndedResponse) Reset() {
-	*x = ClearSnoozeEndedResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[77]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ClearSnoozeEndedResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ClearSnoozeEndedResponse) ProtoMessage() {}
-
-func (x *ClearSnoozeEndedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[77]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ClearSnoozeEndedResponse.ProtoReflect.Descriptor instead.
-func (*ClearSnoozeEndedResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{77}
-}
-
-func (x *ClearSnoozeEndedResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *ClearSnoozeEndedResponse) GetCleared() bool {
-	if x != nil {
-		return x.Cleared
-	}
-	return false
-}
-
-type MarkUnreadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MarkUnreadRequest) Reset() {
-	*x = MarkUnreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[78]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MarkUnreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MarkUnreadRequest) ProtoMessage() {}
-
-func (x *MarkUnreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[78]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MarkUnreadRequest.ProtoReflect.Descriptor instead.
-func (*MarkUnreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{78}
-}
-
-func (x *MarkUnreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-type MarkUnreadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *MarkUnreadResponse) Reset() {
-	*x = MarkUnreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[79]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *MarkUnreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*MarkUnreadResponse) ProtoMessage() {}
-
-func (x *MarkUnreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[79]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use MarkUnreadResponse.ProtoReflect.Descriptor instead.
-func (*MarkUnreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{79}
-}
-
-func (x *MarkUnreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type LabelThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Removes every label first.
-	Clear bool `protobuf:"varint,2,opt,name=clear,proto3" json:"clear,omitempty"`
-	// Labels to add (validated like CreateThreadRequest.labels).
-	Add []string `protobuf:"bytes,3,rep,name=add,proto3" json:"add,omitempty"`
-	// Labels to remove; a label not on the thread is ignored. Removes go before adds, so
-	// a label in both add and remove is on the thread after.
-	Remove        []string `protobuf:"bytes,4,rep,name=remove,proto3" json:"remove,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LabelThreadRequest) Reset() {
-	*x = LabelThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[80]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LabelThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LabelThreadRequest) ProtoMessage() {}
-
-func (x *LabelThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[80]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LabelThreadRequest.ProtoReflect.Descriptor instead.
-func (*LabelThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{80}
-}
-
-func (x *LabelThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *LabelThreadRequest) GetClear() bool {
-	if x != nil {
-		return x.Clear
-	}
-	return false
-}
-
-func (x *LabelThreadRequest) GetAdd() []string {
-	if x != nil {
-		return x.Add
-	}
-	return nil
-}
-
-func (x *LabelThreadRequest) GetRemove() []string {
-	if x != nil {
-		return x.Remove
-	}
-	return nil
-}
-
-type LabelThreadResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *LabelThreadResponse) Reset() {
-	*x = LabelThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[81]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *LabelThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*LabelThreadResponse) ProtoMessage() {}
-
-func (x *LabelThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[81]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use LabelThreadResponse.ProtoReflect.Descriptor instead.
-func (*LabelThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{81}
-}
-
-func (x *LabelThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-type AskThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The thread that asks; it needs a creator.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Required; at most 4000 characters.
-	Question string `protobuf:"bytes,2,opt,name=question,proto3" json:"question,omitempty"`
-	// Required: what it goes on doing until an answer comes, at most 4000 characters.
-	Assuming      string `protobuf:"bytes,3,opt,name=assuming,proto3" json:"assuming,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AskThreadRequest) Reset() {
-	*x = AskThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[82]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AskThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AskThreadRequest) ProtoMessage() {}
-
-func (x *AskThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[82]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AskThreadRequest.ProtoReflect.Descriptor instead.
-func (*AskThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{82}
-}
-
-func (x *AskThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *AskThreadRequest) GetQuestion() string {
-	if x != nil {
-		return x.Question
-	}
-	return ""
-}
-
-func (x *AskThreadRequest) GetAssuming() string {
-	if x != nil {
-		return x.Assuming
-	}
-	return ""
-}
-
-type AskThreadResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The thread it asked.
-	Creator *Thread `protobuf:"bytes,1,opt,name=creator,proto3" json:"creator,omitempty"`
-	// The same question moments ago: nothing was sent.
-	Repeated      bool `protobuf:"varint,2,opt,name=repeated,proto3" json:"repeated,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AskThreadResponse) Reset() {
-	*x = AskThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[83]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AskThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AskThreadResponse) ProtoMessage() {}
-
-func (x *AskThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[83]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AskThreadResponse.ProtoReflect.Descriptor instead.
-func (*AskThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{83}
-}
-
-func (x *AskThreadResponse) GetCreator() *Thread {
-	if x != nil {
-		return x.Creator
-	}
-	return nil
-}
-
-func (x *AskThreadResponse) GetRepeated() bool {
-	if x != nil {
-		return x.Repeated
-	}
-	return false
-}
-
-type ReportThreadRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// Required (not UNSPECIFIED).
-	Status ThreadReportStatus `protobuf:"varint,2,opt,name=status,proto3,enum=codefoundry.v1.ThreadReportStatus" json:"status,omitempty"`
-	// Trimmed; a longer one than 1000 characters is cut to 1000, its last one "…"
-	// (ReportThreadResponse.summary_cut_from says so).
-	Summary string `protobuf:"bytes,3,opt,name=summary,proto3" json:"summary,omitempty"`
-	// A JSON object, at most 16 KiB once compacted; empty for none.
-	Data          string `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ReportThreadRequest) Reset() {
-	*x = ReportThreadRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[84]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReportThreadRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReportThreadRequest) ProtoMessage() {}
-
-func (x *ReportThreadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[84]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReportThreadRequest.ProtoReflect.Descriptor instead.
-func (*ReportThreadRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{84}
-}
-
-func (x *ReportThreadRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *ReportThreadRequest) GetStatus() ThreadReportStatus {
-	if x != nil {
-		return x.Status
-	}
-	return ThreadReportStatus_THREAD_REPORT_STATUS_UNSPECIFIED
-}
-
-func (x *ReportThreadRequest) GetSummary() string {
-	if x != nil {
-		return x.Summary
-	}
-	return ""
-}
-
-func (x *ReportThreadRequest) GetData() string {
-	if x != nil {
-		return x.Data
-	}
-	return ""
-}
-
-type ReportThreadResponse struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	Thread *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	// The summary's length in characters when it was cut to 1000; 0 when it was kept whole.
-	SummaryCutFrom int32 `protobuf:"varint,2,opt,name=summary_cut_from,json=summaryCutFrom,proto3" json:"summary_cut_from,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *ReportThreadResponse) Reset() {
-	*x = ReportThreadResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[85]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ReportThreadResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ReportThreadResponse) ProtoMessage() {}
-
-func (x *ReportThreadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[85]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ReportThreadResponse.ProtoReflect.Descriptor instead.
-func (*ReportThreadResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{85}
-}
-
-func (x *ReportThreadResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
-func (x *ReportThreadResponse) GetSummaryCutFrom() int32 {
-	if x != nil {
-		return x.SummaryCutFrom
-	}
-	return 0
-}
-
-type SetThreadBudgetRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// USD; 0 clears the budget. Not negative, not NaN or infinite.
-	BudgetUsd     float64 `protobuf:"fixed64,2,opt,name=budget_usd,json=budgetUsd,proto3" json:"budget_usd,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetThreadBudgetRequest) Reset() {
-	*x = SetThreadBudgetRequest{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[86]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetThreadBudgetRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetThreadBudgetRequest) ProtoMessage() {}
-
-func (x *SetThreadBudgetRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[86]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetThreadBudgetRequest.ProtoReflect.Descriptor instead.
-func (*SetThreadBudgetRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{86}
-}
-
-func (x *SetThreadBudgetRequest) GetId() string {
-	if x != nil {
-		return x.Id
-	}
-	return ""
-}
-
-func (x *SetThreadBudgetRequest) GetBudgetUsd() float64 {
-	if x != nil {
-		return x.BudgetUsd
-	}
-	return 0
-}
-
-type SetThreadBudgetResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Thread        *Thread                `protobuf:"bytes,1,opt,name=thread,proto3" json:"thread,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SetThreadBudgetResponse) Reset() {
-	*x = SetThreadBudgetResponse{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[87]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SetThreadBudgetResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SetThreadBudgetResponse) ProtoMessage() {}
-
-func (x *SetThreadBudgetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[87]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SetThreadBudgetResponse.ProtoReflect.Descriptor instead.
-func (*SetThreadBudgetResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{87}
-}
-
-func (x *SetThreadBudgetResponse) GetThread() *Thread {
-	if x != nil {
-		return x.Thread
-	}
-	return nil
-}
-
 type ThreadListEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Event:
@@ -7998,7 +4546,7 @@ type ThreadListEvent struct {
 
 func (x *ThreadListEvent) Reset() {
 	*x = ThreadListEvent{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[88]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8010,7 +4558,7 @@ func (x *ThreadListEvent) String() string {
 func (*ThreadListEvent) ProtoMessage() {}
 
 func (x *ThreadListEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[88]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8023,7 +4571,7 @@ func (x *ThreadListEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadListEvent.ProtoReflect.Descriptor instead.
 func (*ThreadListEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{88}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ThreadListEvent) GetEvent() isThreadListEvent_Event {
@@ -8111,7 +4659,7 @@ type ThreadListSnapshot struct {
 
 func (x *ThreadListSnapshot) Reset() {
 	*x = ThreadListSnapshot{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[89]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8123,7 +4671,7 @@ func (x *ThreadListSnapshot) String() string {
 func (*ThreadListSnapshot) ProtoMessage() {}
 
 func (x *ThreadListSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[89]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8136,7 +4684,7 @@ func (x *ThreadListSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ThreadListSnapshot.ProtoReflect.Descriptor instead.
 func (*ThreadListSnapshot) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{89}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ThreadListSnapshot) GetThreads() []*Thread {
@@ -8163,7 +4711,7 @@ type RetiredUsage struct {
 
 func (x *RetiredUsage) Reset() {
 	*x = RetiredUsage{}
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[90]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8175,7 +4723,7 @@ func (x *RetiredUsage) String() string {
 func (*RetiredUsage) ProtoMessage() {}
 
 func (x *RetiredUsage) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[90]
+	mi := &file_codefoundry_v1_thread_lifecycle_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8188,7 +4736,7 @@ func (x *RetiredUsage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetiredUsage.ProtoReflect.Descriptor instead.
 func (*RetiredUsage) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{90}
+	return file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *RetiredUsage) GetBuckets() []*UsageBucket {
@@ -8410,47 +4958,7 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\x04role\x18\x05 \x01(\x0e2%.codefoundry.v1.LinkedPullRequestRoleR\x04role\x12&\n" +
 	"\x0freview_head_sha\x18\x06 \x01(\tR\rreviewHeadSha\x12;\n" +
 	"\vreviewed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"reviewedAt\"\xd3\b\n" +
-	"\x13CreateThreadRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12#\n" +
-	"\rworktree_path\x18\x02 \x01(\tR\fworktreePath\x12\x14\n" +
-	"\x05model\x18\x03 \x01(\tR\x05model\x12\x16\n" +
-	"\x06effort\x18\x04 \x01(\tR\x06effort\x12\x12\n" +
-	"\x04name\x18\x05 \x01(\tR\x04name\x12%\n" +
-	"\x0einitial_prompt\x18\x06 \x01(\tR\rinitialPrompt\x12G\n" +
-	"\x0fpermission_mode\x18\a \x01(\x0e2\x1e.codefoundry.v1.PermissionModeR\x0epermissionMode\x12>\n" +
-	"\fnew_worktree\x18\b \x01(\v2\x1b.codefoundry.v1.NewWorktreeR\vnewWorktree\x12 \n" +
-	"\vattachments\x18\t \x03(\tR\vattachments\x12!\n" +
-	"\fworkspace_id\x18\n" +
-	" \x01(\tR\vworkspaceId\x12'\n" +
-	"\x0fcomposer_prompt\x18\r \x01(\tR\x0ecomposerPrompt\x12\x1d\n" +
-	"\n" +
-	"no_project\x18\x0e \x01(\bR\tnoProject\x12\x1d\n" +
-	"\n" +
-	"created_by\x18\x0f \x01(\tR\tcreatedBy\x12\x14\n" +
-	"\x05brief\x18\x10 \x01(\tR\x05brief\x12\x16\n" +
-	"\x06labels\x18\x11 \x03(\tR\x06labels\x12\x1d\n" +
-	"\n" +
-	"budget_usd\x18\x12 \x01(\x01R\tbudgetUsd\x12\x16\n" +
-	"\x06notify\x18\x13 \x01(\bR\x06notify\x12!\n" +
-	"\fnotify_group\x18\x1f \x01(\tR\vnotifyGroup\x12#\n" +
-	"\rnotify_repeat\x18  \x01(\bR\fnotifyRepeat\x12\x1d\n" +
-	"\n" +
-	"request_id\x18\x14 \x01(\tR\trequestId\x12'\n" +
-	"\x0fmodel_defaulted\x18\x16 \x01(\bR\x0emodelDefaulted\x12)\n" +
-	"\x10effort_defaulted\x18\x17 \x01(\bR\x0feffortDefaulted\x120\n" +
-	"\x14system_prompt_append\x18\x18 \x01(\tR\x12systemPromptAppend\x12\x1f\n" +
-	"\vproject_ids\x18\x19 \x03(\tR\n" +
-	"projectIds\x12$\n" +
-	"\x0elike_thread_id\x18\x1a \x01(\tR\flikeThreadId\x12\x1d\n" +
-	"\n" +
-	"new_branch\x18\x1b \x01(\bR\tnewBranch\x12#\n" +
-	"\rcheckout_mode\x18\x1c \x01(\bR\fcheckoutMode\x12)\n" +
-	"\x10background_setup\x18\x1d \x01(\bR\x0fbackgroundSetup\x12\x1d\n" +
-	"\n" +
-	"draft_json\x18\x1e \x01(\tR\tdraftJsonJ\x04\b\v\x10\fJ\x04\b\f\x10\rJ\x04\b\x15\x10\x16R\rnew_workspaceR\x06renderR\n" +
-	"in_sidebar\"\x84\x01\n" +
+	"reviewedAt\"\x84\x01\n" +
 	"\vNewWorktree\x12\x19\n" +
 	"\bbase_ref\x18\x01 \x01(\tR\abaseRef\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12-\n" +
@@ -8468,48 +4976,11 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\"I\n" +
 	"\x16ReadAttachmentResponse\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x1b\n" +
-	"\tmime_type\x18\x02 \x01(\tR\bmimeType\"K\n" +
-	"\x17RetryThreadSetupRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12 \n" +
-	"\fby_thread_id\x18\x02 \x01(\tR\n" +
-	"byThreadId\"J\n" +
-	"\x18RetryThreadSetupResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"*\n" +
-	"\x18CancelThreadSetupRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"r\n" +
-	"\x19CancelThreadSetupResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12%\n" +
-	"\x0ekept_worktrees\x18\x02 \x03(\tR\rkeptWorktrees\"+\n" +
-	"\x19DiscardThreadSetupRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"o\n" +
+	"\tmime_type\x18\x02 \x01(\tR\bmimeType\"o\n" +
 	"\x12ThreadSetupMessage\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12#\n" +
 	"\rcomposer_text\x18\x02 \x01(\tR\fcomposerText\x12 \n" +
-	"\vattachments\x18\x03 \x03(\tR\vattachments\"\xee\x01\n" +
-	"\x1aDiscardThreadSetupResponse\x12\x1d\n" +
-	"\n" +
-	"draft_json\x18\x01 \x01(\tR\tdraftJson\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\x128\n" +
-	"\x05first\x18\x03 \x01(\v2\".codefoundry.v1.ThreadSetupMessageR\x05first\x12:\n" +
-	"\x06queued\x18\x04 \x03(\v2\".codefoundry.v1.ThreadSetupMessageR\x06queued\x12%\n" +
-	"\x0ekept_worktrees\x18\x05 \x03(\tR\rkeptWorktrees\"\xbc\x02\n" +
-	"\x14CreateThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12\x16\n" +
-	"\x06reused\x18\x02 \x01(\bR\x06reused\x12\x14\n" +
-	"\x05hints\x18\x03 \x03(\tR\x05hints\x12#\n" +
-	"\rmade_worktree\x18\x04 \x01(\bR\fmadeWorktree\x12+\n" +
-	"\x11existing_worktree\x18\x05 \x01(\bR\x10existingWorktree\x12\x1f\n" +
-	"\vshared_with\x18\x06 \x01(\tR\n" +
-	"sharedWith\x122\n" +
-	"\x15worktree_mode_dropped\x18\a \x01(\bR\x13worktreeModeDropped\x12\x1f\n" +
-	"\vmade_branch\x18\b \x01(\bR\n" +
-	"madeBranch\"G\n" +
-	"\x11ForkThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
-	"\x02at\x18\x03 \x01(\tR\x02at\"D\n" +
-	"\x12ForkThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"J\n" +
+	"\vattachments\x18\x03 \x03(\tR\vattachments\"J\n" +
 	"\x12ListThreadsRequest\x124\n" +
 	"\x06filter\x18\x01 \x01(\v2\x1c.codefoundry.v1.ThreadFilterR\x06filter\"\x9d\x04\n" +
 	"\fThreadFilter\x12\x10\n" +
@@ -8557,11 +5028,7 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\bcost_usd\x18\v \x01(\x01R\acostUsd\x12\x1a\n" +
 	"\bunpriced\x18\f \x01(\bR\bunpriced\x12\x1d\n" +
 	"\n" +
-	"budget_usd\x18\r \x01(\x01R\tbudgetUsd\"C\n" +
-	"\x10GetThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
-	"\vwith_detail\x18\x02 \x01(\bR\n" +
-	"withDetail\"\x85\x02\n" +
+	"budget_usd\x18\r \x01(\x01R\tbudgetUsd\"\x85\x02\n" +
 	"\x13ThreadPendingDetail\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x1d\n" +
 	"\n" +
@@ -8573,92 +5040,12 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\tquestions\x18\a \x03(\v2%.codefoundry.v1.ThreadPendingQuestionR\tquestions\"M\n" +
 	"\x15ThreadPendingQuestion\x12\x1a\n" +
 	"\bquestion\x18\x01 \x01(\tR\bquestion\x12\x18\n" +
-	"\aoptions\x18\x02 \x03(\tR\aoptions\"C\n" +
-	"\x11GetThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"\xcb\x01\n" +
-	"\x11WaitThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x129\n" +
-	"\x05until\x18\x02 \x01(\x0e2#.codefoundry.v1.ThreadWaitConditionR\x05until\x123\n" +
-	"\atimeout\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\atimeout\x12\x14\n" +
-	"\x05after\x18\x04 \x01(\tR\x05after\x12 \n" +
-	"\fby_thread_id\x18\x05 \x01(\tR\n" +
-	"byThreadId\"g\n" +
+	"\aoptions\x18\x02 \x03(\tR\aoptions\"g\n" +
 	"\tThreadAsk\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\bquestion\x18\x03 \x01(\tR\bquestion\x12\x1a\n" +
-	"\bassuming\x18\x04 \x01(\tR\bassuming\"\xee\x01\n" +
-	"\x12WaitThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12\x1b\n" +
-	"\ttimed_out\x18\x02 \x01(\bR\btimedOut\x127\n" +
-	"\aremoved\x18\x03 \x01(\v2\x1d.codefoundry.v1.RemovedThreadR\aremoved\x12/\n" +
-	"\x05asked\x18\x04 \x01(\v2\x19.codefoundry.v1.ThreadAskR\x05asked\x12!\n" +
-	"\flast_message\x18\x05 \x01(\tR\vlastMessage\"9\n" +
-	"\x13RenameThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\"F\n" +
-	"\x14RenameThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"'\n" +
-	"\x15RegenerateNameRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"H\n" +
-	"\x16RegenerateNameResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"%\n" +
-	"\x13RemoveThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
-	"\x14RemoveThreadResponse\"h\n" +
-	"\x12RunInThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x02 \x01(\tR\tprojectId\x12#\n" +
-	"\rworktree_path\x18\x03 \x01(\tR\fworktreePath\"E\n" +
-	"\x13RunInThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"\xef\x01\n" +
-	"\x11MoveThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x02 \x01(\tR\tprojectId\x12#\n" +
-	"\rworktree_path\x18\x03 \x01(\tR\fworktreePath\x12!\n" +
-	"\fworkspace_id\x18\x04 \x01(\tR\vworkspaceId\x12>\n" +
-	"\fnew_worktree\x18\x05 \x01(\v2\x1b.codefoundry.v1.NewWorktreeR\vnewWorktree\x12#\n" +
-	"\rcheckout_mode\x18\x06 \x01(\bR\fcheckoutMode\"\xee\x01\n" +
-	"\x12MoveThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12#\n" +
-	"\rmade_worktree\x18\x02 \x01(\bR\fmadeWorktree\x12\x1f\n" +
-	"\vmade_branch\x18\x03 \x01(\bR\n" +
-	"madeBranch\x12+\n" +
-	"\x11existing_worktree\x18\x04 \x01(\bR\x10existingWorktree\x12\x1f\n" +
-	"\vshared_with\x18\x05 \x01(\tR\n" +
-	"sharedWith\x12\x14\n" +
-	"\x05hints\x18\x06 \x03(\tR\x05hints\"C\n" +
-	"\x17AddThreadProjectRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-	"\aproject\x18\x02 \x01(\tR\aproject\"J\n" +
-	"\x18AddThreadProjectResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"\x91\x01\n" +
-	"\x1cLinkThreadPullRequestRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
-	"\fpull_request\x18\x02 \x01(\tR\vpullRequest\x12\x16\n" +
-	"\x06review\x18\x03 \x01(\bR\x06review\x12&\n" +
-	"\x0freview_head_sha\x18\x04 \x01(\tR\rreviewHeadSha\"\x9e\x01\n" +
-	"\x1dLinkThreadPullRequestResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12\x16\n" +
-	"\x06linked\x18\x02 \x01(\bR\x06linked\x125\n" +
-	"\x04link\x18\x03 \x01(\v2!.codefoundry.v1.LinkedPullRequestR\x04link\"`\n" +
-	"\x17PullRequestOwnerRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
-	"\n" +
-	"repo_slugs\x18\x02 \x03(\tR\trepoSlugs\x12\x16\n" +
-	"\x06number\x18\x03 \x01(\x05R\x06number\"B\n" +
-	"\x18PullRequestOwnerResponse\x12&\n" +
-	"\x0fowner_thread_id\x18\x01 \x01(\tR\rownerThreadId\"F\n" +
-	"\x1aRemoveThreadProjectRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
-	"\aproject\x18\x02 \x01(\tR\aproject\"M\n" +
-	"\x1bRemoveThreadProjectResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\":\n" +
-	"\x16ThreadCheckoutsRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x10\n" +
-	"\x03cwd\x18\x02 \x01(\tR\x03cwd\"\xe0\x03\n" +
+	"\bassuming\x18\x04 \x01(\tR\bassuming\"\xe0\x03\n" +
 	"\x0eThreadCheckout\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
@@ -8694,42 +5081,7 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\x16CheckPlacementResponse\x12\x16\n" +
 	"\x06branch\x18\x01 \x01(\tR\x06branch\x123\n" +
 	"\x16branch_named_at_create\x18\x02 \x01(\bR\x13branchNamedAtCreate\x129\n" +
-	"\amembers\x18\x03 \x03(\v2\x1f.codefoundry.v1.MemberPlacementR\amembers\"\xd5\x02\n" +
-	"\x17ThreadCheckoutsResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12<\n" +
-	"\tcheckouts\x18\x02 \x03(\v2\x1e.codefoundry.v1.ThreadCheckoutR\tcheckouts\x12!\n" +
-	"\fworkspace_id\x18\x03 \x01(\tR\vworkspaceId\x12%\n" +
-	"\x0eworkspace_name\x18\x04 \x01(\tR\rworkspaceName\x12#\n" +
-	"\rworkspace_dir\x18\x05 \x01(\tR\fworkspaceDir\x122\n" +
-	"\x15workspace_dir_missing\x18\x06 \x01(\bR\x13workspaceDirMissing\x12)\n" +
-	"\x10workspace_strays\x18\a \x03(\tR\x0fworkspaceStrays\"\\\n" +
-	"\x10PinThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06pinned\x18\x02 \x01(\bR\x06pinned\x12 \n" +
-	"\fby_thread_id\x18\x03 \x01(\tR\n" +
-	"byThreadId\"C\n" +
-	"\x11PinThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"d\n" +
-	"\x14ArchiveThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
-	"\barchived\x18\x02 \x01(\bR\barchived\x12 \n" +
-	"\fby_thread_id\x18\x03 \x01(\tR\n" +
-	"byThreadId\"c\n" +
-	"\x15ArchiveThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12\x1a\n" +
-	"\bdeferred\x18\x02 \x01(\bR\bdeferred\"I\n" +
-	"\x19SetThreadWorkspaceRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1c\n" +
-	"\tworkspace\x18\x02 \x01(\tR\tworkspace\"L\n" +
-	"\x1aSetThreadWorkspaceResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"\xc0\x01\n" +
-	"\x13SnoozeThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
-	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12\x12\n" +
-	"\x04save\x18\x03 \x01(\bR\x04save\x12 \n" +
-	"\fby_thread_id\x18\x04 \x01(\tR\n" +
-	"byThreadId\x121\n" +
-	"\x05event\x18\x05 \x01(\v2\x1b.codefoundry.v1.SnoozeEventR\x05event\"\xda\x01\n" +
+	"\amembers\x18\x03 \x03(\v2\x1f.codefoundry.v1.MemberPlacementR\amembers\"\xda\x01\n" +
 	"\vSnoozeEvent\x12!\n" +
 	"\fpull_request\x18\x01 \x01(\tR\vpullRequest\x12\x1c\n" +
 	"\tcondition\x18\x02 \x01(\tR\tcondition\x12\x16\n" +
@@ -8737,9 +5089,7 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\x04args\x18\x04 \x03(\v2%.codefoundry.v1.SnoozeEvent.ArgsEntryR\x04args\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"%\n" +
-	"\x13SnoozeEventsRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xc8\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xc8\x01\n" +
 	"\x14SnoozeEventsResponse\x12L\n" +
 	"\rpull_requests\x18\x01 \x03(\v2'.codefoundry.v1.SnoozePullRequestEventsR\fpullRequests\x12;\n" +
 	"\aplugins\x18\x02 \x03(\v2!.codefoundry.v1.SnoozePluginEventR\aplugins\x12%\n" +
@@ -8759,47 +5109,7 @@ const file_codefoundry_v1_thread_lifecycle_proto_rawDesc = "" +
 	"\x04args\x18\x04 \x03(\v2+.codefoundry.v1.SnoozePluginEvent.ArgsEntryR\x04args\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"b\n" +
-	"\x14SnoozeThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12\x1a\n" +
-	"\bdeferred\x18\x02 \x01(\bR\bdeferred\")\n" +
-	"\x17ClearSnoozeEndedRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"d\n" +
-	"\x18ClearSnoozeEndedResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12\x18\n" +
-	"\acleared\x18\x02 \x01(\bR\acleared\"#\n" +
-	"\x11MarkUnreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"D\n" +
-	"\x12MarkUnreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"d\n" +
-	"\x12LabelThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
-	"\x05clear\x18\x02 \x01(\bR\x05clear\x12\x10\n" +
-	"\x03add\x18\x03 \x03(\tR\x03add\x12\x16\n" +
-	"\x06remove\x18\x04 \x03(\tR\x06remove\"E\n" +
-	"\x13LabelThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"Z\n" +
-	"\x10AskThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
-	"\bquestion\x18\x02 \x01(\tR\bquestion\x12\x1a\n" +
-	"\bassuming\x18\x03 \x01(\tR\bassuming\"a\n" +
-	"\x11AskThreadResponse\x120\n" +
-	"\acreator\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\acreator\x12\x1a\n" +
-	"\brepeated\x18\x02 \x01(\bR\brepeated\"\x8f\x01\n" +
-	"\x13ReportThreadRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12:\n" +
-	"\x06status\x18\x02 \x01(\x0e2\".codefoundry.v1.ThreadReportStatusR\x06status\x12\x18\n" +
-	"\asummary\x18\x03 \x01(\tR\asummary\x12\x12\n" +
-	"\x04data\x18\x04 \x01(\tR\x04data\"p\n" +
-	"\x14ReportThreadResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\x12(\n" +
-	"\x10summary_cut_from\x18\x02 \x01(\x05R\x0esummaryCutFrom\"G\n" +
-	"\x16SetThreadBudgetRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
-	"\n" +
-	"budget_usd\x18\x02 \x01(\x01R\tbudgetUsd\"I\n" +
-	"\x17SetThreadBudgetResponse\x12.\n" +
-	"\x06thread\x18\x01 \x01(\v2\x16.codefoundry.v1.ThreadR\x06thread\"\xf6\x01\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf6\x01\n" +
 	"\x0fThreadListEvent\x12@\n" +
 	"\bsnapshot\x18\x01 \x01(\v2\".codefoundry.v1.ThreadListSnapshotH\x00R\bsnapshot\x122\n" +
 	"\aupdated\x18\x02 \x01(\v2\x16.codefoundry.v1.ThreadH\x00R\aupdated\x12\x1f\n" +
@@ -8894,232 +5204,139 @@ func file_codefoundry_v1_thread_lifecycle_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_thread_lifecycle_proto_enumTypes = make([]protoimpl.EnumInfo, 12)
-var file_codefoundry_v1_thread_lifecycle_proto_msgTypes = make([]protoimpl.MessageInfo, 94)
+var file_codefoundry_v1_thread_lifecycle_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_codefoundry_v1_thread_lifecycle_proto_goTypes = []any{
-	(PermissionMode)(0),                   // 0: codefoundry.v1.PermissionMode
-	(ThreadState)(0),                      // 1: codefoundry.v1.ThreadState
-	(ThreadSetupPhase)(0),                 // 2: codefoundry.v1.ThreadSetupPhase
-	(ThreadSetupStepKind)(0),              // 3: codefoundry.v1.ThreadSetupStepKind
-	(ThreadSetupStepStatus)(0),            // 4: codefoundry.v1.ThreadSetupStepStatus
-	(ThreadStatus)(0),                     // 5: codefoundry.v1.ThreadStatus
-	(ThreadKind)(0),                       // 6: codefoundry.v1.ThreadKind
-	(ThreadReportStatus)(0),               // 7: codefoundry.v1.ThreadReportStatus
-	(AgentRunStatus)(0),                   // 8: codefoundry.v1.AgentRunStatus
-	(LinkedPullRequestRole)(0),            // 9: codefoundry.v1.LinkedPullRequestRole
-	(ThreadWaitCondition)(0),              // 10: codefoundry.v1.ThreadWaitCondition
-	(PlacementOutcome)(0),                 // 11: codefoundry.v1.PlacementOutcome
-	(*ThreadSetupStep)(nil),               // 12: codefoundry.v1.ThreadSetupStep
-	(*ThreadSetup)(nil),                   // 13: codefoundry.v1.ThreadSetup
-	(*Thread)(nil),                        // 14: codefoundry.v1.Thread
-	(*ThreadSnoozeEvent)(nil),             // 15: codefoundry.v1.ThreadSnoozeEvent
-	(*ThreadMove)(nil),                    // 16: codefoundry.v1.ThreadMove
-	(*BackgroundShell)(nil),               // 17: codefoundry.v1.BackgroundShell
-	(*ThreadCheckoutPath)(nil),            // 18: codefoundry.v1.ThreadCheckoutPath
-	(*ApiRetry)(nil),                      // 19: codefoundry.v1.ApiRetry
-	(*AgentRun)(nil),                      // 20: codefoundry.v1.AgentRun
-	(*UsageBucket)(nil),                   // 21: codefoundry.v1.UsageBucket
-	(*LinkedPullRequest)(nil),             // 22: codefoundry.v1.LinkedPullRequest
-	(*CreateThreadRequest)(nil),           // 23: codefoundry.v1.CreateThreadRequest
-	(*NewWorktree)(nil),                   // 24: codefoundry.v1.NewWorktree
-	(*StageAttachmentRequest)(nil),        // 25: codefoundry.v1.StageAttachmentRequest
-	(*StageAttachmentResponse)(nil),       // 26: codefoundry.v1.StageAttachmentResponse
-	(*ReadAttachmentRequest)(nil),         // 27: codefoundry.v1.ReadAttachmentRequest
-	(*ReadAttachmentResponse)(nil),        // 28: codefoundry.v1.ReadAttachmentResponse
-	(*RetryThreadSetupRequest)(nil),       // 29: codefoundry.v1.RetryThreadSetupRequest
-	(*RetryThreadSetupResponse)(nil),      // 30: codefoundry.v1.RetryThreadSetupResponse
-	(*CancelThreadSetupRequest)(nil),      // 31: codefoundry.v1.CancelThreadSetupRequest
-	(*CancelThreadSetupResponse)(nil),     // 32: codefoundry.v1.CancelThreadSetupResponse
-	(*DiscardThreadSetupRequest)(nil),     // 33: codefoundry.v1.DiscardThreadSetupRequest
-	(*ThreadSetupMessage)(nil),            // 34: codefoundry.v1.ThreadSetupMessage
-	(*DiscardThreadSetupResponse)(nil),    // 35: codefoundry.v1.DiscardThreadSetupResponse
-	(*CreateThreadResponse)(nil),          // 36: codefoundry.v1.CreateThreadResponse
-	(*ForkThreadRequest)(nil),             // 37: codefoundry.v1.ForkThreadRequest
-	(*ForkThreadResponse)(nil),            // 38: codefoundry.v1.ForkThreadResponse
-	(*ListThreadsRequest)(nil),            // 39: codefoundry.v1.ListThreadsRequest
-	(*ThreadFilter)(nil),                  // 40: codefoundry.v1.ThreadFilter
-	(*ListThreadsResponse)(nil),           // 41: codefoundry.v1.ListThreadsResponse
-	(*ThreadTotals)(nil),                  // 42: codefoundry.v1.ThreadTotals
-	(*RemovedThread)(nil),                 // 43: codefoundry.v1.RemovedThread
-	(*GetThreadRequest)(nil),              // 44: codefoundry.v1.GetThreadRequest
-	(*ThreadPendingDetail)(nil),           // 45: codefoundry.v1.ThreadPendingDetail
-	(*ThreadPendingQuestion)(nil),         // 46: codefoundry.v1.ThreadPendingQuestion
-	(*GetThreadResponse)(nil),             // 47: codefoundry.v1.GetThreadResponse
-	(*WaitThreadRequest)(nil),             // 48: codefoundry.v1.WaitThreadRequest
-	(*ThreadAsk)(nil),                     // 49: codefoundry.v1.ThreadAsk
-	(*WaitThreadResponse)(nil),            // 50: codefoundry.v1.WaitThreadResponse
-	(*RenameThreadRequest)(nil),           // 51: codefoundry.v1.RenameThreadRequest
-	(*RenameThreadResponse)(nil),          // 52: codefoundry.v1.RenameThreadResponse
-	(*RegenerateNameRequest)(nil),         // 53: codefoundry.v1.RegenerateNameRequest
-	(*RegenerateNameResponse)(nil),        // 54: codefoundry.v1.RegenerateNameResponse
-	(*RemoveThreadRequest)(nil),           // 55: codefoundry.v1.RemoveThreadRequest
-	(*RemoveThreadResponse)(nil),          // 56: codefoundry.v1.RemoveThreadResponse
-	(*RunInThreadRequest)(nil),            // 57: codefoundry.v1.RunInThreadRequest
-	(*RunInThreadResponse)(nil),           // 58: codefoundry.v1.RunInThreadResponse
-	(*MoveThreadRequest)(nil),             // 59: codefoundry.v1.MoveThreadRequest
-	(*MoveThreadResponse)(nil),            // 60: codefoundry.v1.MoveThreadResponse
-	(*AddThreadProjectRequest)(nil),       // 61: codefoundry.v1.AddThreadProjectRequest
-	(*AddThreadProjectResponse)(nil),      // 62: codefoundry.v1.AddThreadProjectResponse
-	(*LinkThreadPullRequestRequest)(nil),  // 63: codefoundry.v1.LinkThreadPullRequestRequest
-	(*LinkThreadPullRequestResponse)(nil), // 64: codefoundry.v1.LinkThreadPullRequestResponse
-	(*PullRequestOwnerRequest)(nil),       // 65: codefoundry.v1.PullRequestOwnerRequest
-	(*PullRequestOwnerResponse)(nil),      // 66: codefoundry.v1.PullRequestOwnerResponse
-	(*RemoveThreadProjectRequest)(nil),    // 67: codefoundry.v1.RemoveThreadProjectRequest
-	(*RemoveThreadProjectResponse)(nil),   // 68: codefoundry.v1.RemoveThreadProjectResponse
-	(*ThreadCheckoutsRequest)(nil),        // 69: codefoundry.v1.ThreadCheckoutsRequest
-	(*ThreadCheckout)(nil),                // 70: codefoundry.v1.ThreadCheckout
-	(*CheckPlacementRequest)(nil),         // 71: codefoundry.v1.CheckPlacementRequest
-	(*MemberPlacement)(nil),               // 72: codefoundry.v1.MemberPlacement
-	(*CheckPlacementResponse)(nil),        // 73: codefoundry.v1.CheckPlacementResponse
-	(*ThreadCheckoutsResponse)(nil),       // 74: codefoundry.v1.ThreadCheckoutsResponse
-	(*PinThreadRequest)(nil),              // 75: codefoundry.v1.PinThreadRequest
-	(*PinThreadResponse)(nil),             // 76: codefoundry.v1.PinThreadResponse
-	(*ArchiveThreadRequest)(nil),          // 77: codefoundry.v1.ArchiveThreadRequest
-	(*ArchiveThreadResponse)(nil),         // 78: codefoundry.v1.ArchiveThreadResponse
-	(*SetThreadWorkspaceRequest)(nil),     // 79: codefoundry.v1.SetThreadWorkspaceRequest
-	(*SetThreadWorkspaceResponse)(nil),    // 80: codefoundry.v1.SetThreadWorkspaceResponse
-	(*SnoozeThreadRequest)(nil),           // 81: codefoundry.v1.SnoozeThreadRequest
-	(*SnoozeEvent)(nil),                   // 82: codefoundry.v1.SnoozeEvent
-	(*SnoozeEventsRequest)(nil),           // 83: codefoundry.v1.SnoozeEventsRequest
-	(*SnoozeEventsResponse)(nil),          // 84: codefoundry.v1.SnoozeEventsResponse
-	(*SnoozePullRequestEvents)(nil),       // 85: codefoundry.v1.SnoozePullRequestEvents
-	(*SnoozePluginEvent)(nil),             // 86: codefoundry.v1.SnoozePluginEvent
-	(*SnoozeThreadResponse)(nil),          // 87: codefoundry.v1.SnoozeThreadResponse
-	(*ClearSnoozeEndedRequest)(nil),       // 88: codefoundry.v1.ClearSnoozeEndedRequest
-	(*ClearSnoozeEndedResponse)(nil),      // 89: codefoundry.v1.ClearSnoozeEndedResponse
-	(*MarkUnreadRequest)(nil),             // 90: codefoundry.v1.MarkUnreadRequest
-	(*MarkUnreadResponse)(nil),            // 91: codefoundry.v1.MarkUnreadResponse
-	(*LabelThreadRequest)(nil),            // 92: codefoundry.v1.LabelThreadRequest
-	(*LabelThreadResponse)(nil),           // 93: codefoundry.v1.LabelThreadResponse
-	(*AskThreadRequest)(nil),              // 94: codefoundry.v1.AskThreadRequest
-	(*AskThreadResponse)(nil),             // 95: codefoundry.v1.AskThreadResponse
-	(*ReportThreadRequest)(nil),           // 96: codefoundry.v1.ReportThreadRequest
-	(*ReportThreadResponse)(nil),          // 97: codefoundry.v1.ReportThreadResponse
-	(*SetThreadBudgetRequest)(nil),        // 98: codefoundry.v1.SetThreadBudgetRequest
-	(*SetThreadBudgetResponse)(nil),       // 99: codefoundry.v1.SetThreadBudgetResponse
-	(*ThreadListEvent)(nil),               // 100: codefoundry.v1.ThreadListEvent
-	(*ThreadListSnapshot)(nil),            // 101: codefoundry.v1.ThreadListSnapshot
-	(*RetiredUsage)(nil),                  // 102: codefoundry.v1.RetiredUsage
-	nil,                                   // 103: codefoundry.v1.ThreadSnoozeEvent.ArgsEntry
-	nil,                                   // 104: codefoundry.v1.SnoozeEvent.ArgsEntry
-	nil,                                   // 105: codefoundry.v1.SnoozePluginEvent.ArgsEntry
-	(*timestamppb.Timestamp)(nil),         // 106: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),           // 107: google.protobuf.Duration
-	(*structpb.Value)(nil),                // 108: google.protobuf.Value
-	(*GitStatus)(nil),                     // 109: codefoundry.v1.GitStatus
+	(PermissionMode)(0),             // 0: codefoundry.v1.PermissionMode
+	(ThreadState)(0),                // 1: codefoundry.v1.ThreadState
+	(ThreadSetupPhase)(0),           // 2: codefoundry.v1.ThreadSetupPhase
+	(ThreadSetupStepKind)(0),        // 3: codefoundry.v1.ThreadSetupStepKind
+	(ThreadSetupStepStatus)(0),      // 4: codefoundry.v1.ThreadSetupStepStatus
+	(ThreadStatus)(0),               // 5: codefoundry.v1.ThreadStatus
+	(ThreadKind)(0),                 // 6: codefoundry.v1.ThreadKind
+	(ThreadReportStatus)(0),         // 7: codefoundry.v1.ThreadReportStatus
+	(AgentRunStatus)(0),             // 8: codefoundry.v1.AgentRunStatus
+	(LinkedPullRequestRole)(0),      // 9: codefoundry.v1.LinkedPullRequestRole
+	(ThreadWaitCondition)(0),        // 10: codefoundry.v1.ThreadWaitCondition
+	(PlacementOutcome)(0),           // 11: codefoundry.v1.PlacementOutcome
+	(*ThreadSetupStep)(nil),         // 12: codefoundry.v1.ThreadSetupStep
+	(*ThreadSetup)(nil),             // 13: codefoundry.v1.ThreadSetup
+	(*Thread)(nil),                  // 14: codefoundry.v1.Thread
+	(*ThreadSnoozeEvent)(nil),       // 15: codefoundry.v1.ThreadSnoozeEvent
+	(*ThreadMove)(nil),              // 16: codefoundry.v1.ThreadMove
+	(*BackgroundShell)(nil),         // 17: codefoundry.v1.BackgroundShell
+	(*ThreadCheckoutPath)(nil),      // 18: codefoundry.v1.ThreadCheckoutPath
+	(*ApiRetry)(nil),                // 19: codefoundry.v1.ApiRetry
+	(*AgentRun)(nil),                // 20: codefoundry.v1.AgentRun
+	(*UsageBucket)(nil),             // 21: codefoundry.v1.UsageBucket
+	(*LinkedPullRequest)(nil),       // 22: codefoundry.v1.LinkedPullRequest
+	(*NewWorktree)(nil),             // 23: codefoundry.v1.NewWorktree
+	(*StageAttachmentRequest)(nil),  // 24: codefoundry.v1.StageAttachmentRequest
+	(*StageAttachmentResponse)(nil), // 25: codefoundry.v1.StageAttachmentResponse
+	(*ReadAttachmentRequest)(nil),   // 26: codefoundry.v1.ReadAttachmentRequest
+	(*ReadAttachmentResponse)(nil),  // 27: codefoundry.v1.ReadAttachmentResponse
+	(*ThreadSetupMessage)(nil),      // 28: codefoundry.v1.ThreadSetupMessage
+	(*ListThreadsRequest)(nil),      // 29: codefoundry.v1.ListThreadsRequest
+	(*ThreadFilter)(nil),            // 30: codefoundry.v1.ThreadFilter
+	(*ListThreadsResponse)(nil),     // 31: codefoundry.v1.ListThreadsResponse
+	(*ThreadTotals)(nil),            // 32: codefoundry.v1.ThreadTotals
+	(*RemovedThread)(nil),           // 33: codefoundry.v1.RemovedThread
+	(*ThreadPendingDetail)(nil),     // 34: codefoundry.v1.ThreadPendingDetail
+	(*ThreadPendingQuestion)(nil),   // 35: codefoundry.v1.ThreadPendingQuestion
+	(*ThreadAsk)(nil),               // 36: codefoundry.v1.ThreadAsk
+	(*ThreadCheckout)(nil),          // 37: codefoundry.v1.ThreadCheckout
+	(*CheckPlacementRequest)(nil),   // 38: codefoundry.v1.CheckPlacementRequest
+	(*MemberPlacement)(nil),         // 39: codefoundry.v1.MemberPlacement
+	(*CheckPlacementResponse)(nil),  // 40: codefoundry.v1.CheckPlacementResponse
+	(*SnoozeEvent)(nil),             // 41: codefoundry.v1.SnoozeEvent
+	(*SnoozeEventsResponse)(nil),    // 42: codefoundry.v1.SnoozeEventsResponse
+	(*SnoozePullRequestEvents)(nil), // 43: codefoundry.v1.SnoozePullRequestEvents
+	(*SnoozePluginEvent)(nil),       // 44: codefoundry.v1.SnoozePluginEvent
+	(*ThreadListEvent)(nil),         // 45: codefoundry.v1.ThreadListEvent
+	(*ThreadListSnapshot)(nil),      // 46: codefoundry.v1.ThreadListSnapshot
+	(*RetiredUsage)(nil),            // 47: codefoundry.v1.RetiredUsage
+	nil,                             // 48: codefoundry.v1.ThreadSnoozeEvent.ArgsEntry
+	nil,                             // 49: codefoundry.v1.SnoozeEvent.ArgsEntry
+	nil,                             // 50: codefoundry.v1.SnoozePluginEvent.ArgsEntry
+	(*timestamppb.Timestamp)(nil),   // 51: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),     // 52: google.protobuf.Duration
+	(*structpb.Value)(nil),          // 53: google.protobuf.Value
+	(*GitStatus)(nil),               // 54: codefoundry.v1.GitStatus
 }
 var file_codefoundry_v1_thread_lifecycle_proto_depIdxs = []int32{
-	3,   // 0: codefoundry.v1.ThreadSetupStep.kind:type_name -> codefoundry.v1.ThreadSetupStepKind
-	4,   // 1: codefoundry.v1.ThreadSetupStep.status:type_name -> codefoundry.v1.ThreadSetupStepStatus
-	106, // 2: codefoundry.v1.ThreadSetupStep.started_at:type_name -> google.protobuf.Timestamp
-	106, // 3: codefoundry.v1.ThreadSetupStep.ended_at:type_name -> google.protobuf.Timestamp
-	106, // 4: codefoundry.v1.ThreadSetupStep.ref_at:type_name -> google.protobuf.Timestamp
-	2,   // 5: codefoundry.v1.ThreadSetup.phase:type_name -> codefoundry.v1.ThreadSetupPhase
-	106, // 6: codefoundry.v1.ThreadSetup.started_at:type_name -> google.protobuf.Timestamp
-	106, // 7: codefoundry.v1.ThreadSetup.ended_at:type_name -> google.protobuf.Timestamp
-	12,  // 8: codefoundry.v1.ThreadSetup.steps:type_name -> codefoundry.v1.ThreadSetupStep
-	1,   // 9: codefoundry.v1.Thread.state:type_name -> codefoundry.v1.ThreadState
-	5,   // 10: codefoundry.v1.Thread.status:type_name -> codefoundry.v1.ThreadStatus
-	106, // 11: codefoundry.v1.Thread.created_at:type_name -> google.protobuf.Timestamp
-	106, // 12: codefoundry.v1.Thread.last_activity_at:type_name -> google.protobuf.Timestamp
-	0,   // 13: codefoundry.v1.Thread.permission_mode:type_name -> codefoundry.v1.PermissionMode
-	22,  // 14: codefoundry.v1.Thread.linked_pull_requests:type_name -> codefoundry.v1.LinkedPullRequest
-	106, // 15: codefoundry.v1.Thread.status_changed_at:type_name -> google.protobuf.Timestamp
-	21,  // 16: codefoundry.v1.Thread.usage:type_name -> codefoundry.v1.UsageBucket
-	20,  // 17: codefoundry.v1.Thread.agent_runs:type_name -> codefoundry.v1.AgentRun
-	106, // 18: codefoundry.v1.Thread.cache_expires_at:type_name -> google.protobuf.Timestamp
-	19,  // 19: codefoundry.v1.Thread.retry:type_name -> codefoundry.v1.ApiRetry
-	106, // 20: codefoundry.v1.Thread.archived_at:type_name -> google.protobuf.Timestamp
-	106, // 21: codefoundry.v1.Thread.snoozed_until:type_name -> google.protobuf.Timestamp
-	7,   // 22: codefoundry.v1.Thread.report_status:type_name -> codefoundry.v1.ThreadReportStatus
-	106, // 23: codefoundry.v1.Thread.report_at:type_name -> google.protobuf.Timestamp
-	45,  // 24: codefoundry.v1.Thread.pending:type_name -> codefoundry.v1.ThreadPendingDetail
-	6,   // 25: codefoundry.v1.Thread.kind:type_name -> codefoundry.v1.ThreadKind
-	18,  // 26: codefoundry.v1.Thread.checkout_paths:type_name -> codefoundry.v1.ThreadCheckoutPath
-	17,  // 27: codefoundry.v1.Thread.background_shells:type_name -> codefoundry.v1.BackgroundShell
-	16,  // 28: codefoundry.v1.Thread.pending_move:type_name -> codefoundry.v1.ThreadMove
-	106, // 29: codefoundry.v1.Thread.saved_at:type_name -> google.protobuf.Timestamp
-	13,  // 30: codefoundry.v1.Thread.setup:type_name -> codefoundry.v1.ThreadSetup
-	106, // 31: codefoundry.v1.Thread.turn_started_at:type_name -> google.protobuf.Timestamp
-	15,  // 32: codefoundry.v1.Thread.snooze_event:type_name -> codefoundry.v1.ThreadSnoozeEvent
-	107, // 33: codefoundry.v1.Thread.auto_saved_after:type_name -> google.protobuf.Duration
-	103, // 34: codefoundry.v1.ThreadSnoozeEvent.args:type_name -> codefoundry.v1.ThreadSnoozeEvent.ArgsEntry
-	106, // 35: codefoundry.v1.ThreadSnoozeEvent.since:type_name -> google.protobuf.Timestamp
-	106, // 36: codefoundry.v1.BackgroundShell.started_at:type_name -> google.protobuf.Timestamp
-	106, // 37: codefoundry.v1.ApiRetry.retry_at:type_name -> google.protobuf.Timestamp
-	8,   // 38: codefoundry.v1.AgentRun.status:type_name -> codefoundry.v1.AgentRunStatus
-	106, // 39: codefoundry.v1.AgentRun.started_at:type_name -> google.protobuf.Timestamp
-	21,  // 40: codefoundry.v1.AgentRun.usage:type_name -> codefoundry.v1.UsageBucket
-	106, // 41: codefoundry.v1.LinkedPullRequest.linked_at:type_name -> google.protobuf.Timestamp
-	9,   // 42: codefoundry.v1.LinkedPullRequest.role:type_name -> codefoundry.v1.LinkedPullRequestRole
-	106, // 43: codefoundry.v1.LinkedPullRequest.reviewed_at:type_name -> google.protobuf.Timestamp
-	0,   // 44: codefoundry.v1.CreateThreadRequest.permission_mode:type_name -> codefoundry.v1.PermissionMode
-	24,  // 45: codefoundry.v1.CreateThreadRequest.new_worktree:type_name -> codefoundry.v1.NewWorktree
-	14,  // 46: codefoundry.v1.RetryThreadSetupResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 47: codefoundry.v1.CancelThreadSetupResponse.thread:type_name -> codefoundry.v1.Thread
-	34,  // 48: codefoundry.v1.DiscardThreadSetupResponse.first:type_name -> codefoundry.v1.ThreadSetupMessage
-	34,  // 49: codefoundry.v1.DiscardThreadSetupResponse.queued:type_name -> codefoundry.v1.ThreadSetupMessage
-	14,  // 50: codefoundry.v1.CreateThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 51: codefoundry.v1.ForkThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	40,  // 52: codefoundry.v1.ListThreadsRequest.filter:type_name -> codefoundry.v1.ThreadFilter
-	5,   // 53: codefoundry.v1.ThreadFilter.status:type_name -> codefoundry.v1.ThreadStatus
-	1,   // 54: codefoundry.v1.ThreadFilter.state:type_name -> codefoundry.v1.ThreadState
-	14,  // 55: codefoundry.v1.ListThreadsResponse.threads:type_name -> codefoundry.v1.Thread
-	21,  // 56: codefoundry.v1.ListThreadsResponse.retired_usage:type_name -> codefoundry.v1.UsageBucket
-	43,  // 57: codefoundry.v1.ListThreadsResponse.removed:type_name -> codefoundry.v1.RemovedThread
-	42,  // 58: codefoundry.v1.ListThreadsResponse.totals:type_name -> codefoundry.v1.ThreadTotals
-	106, // 59: codefoundry.v1.RemovedThread.removed_at:type_name -> google.protobuf.Timestamp
-	7,   // 60: codefoundry.v1.RemovedThread.report_status:type_name -> codefoundry.v1.ThreadReportStatus
-	106, // 61: codefoundry.v1.RemovedThread.report_at:type_name -> google.protobuf.Timestamp
-	108, // 62: codefoundry.v1.ThreadPendingDetail.input:type_name -> google.protobuf.Value
-	46,  // 63: codefoundry.v1.ThreadPendingDetail.questions:type_name -> codefoundry.v1.ThreadPendingQuestion
-	14,  // 64: codefoundry.v1.GetThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	10,  // 65: codefoundry.v1.WaitThreadRequest.until:type_name -> codefoundry.v1.ThreadWaitCondition
-	107, // 66: codefoundry.v1.WaitThreadRequest.timeout:type_name -> google.protobuf.Duration
-	14,  // 67: codefoundry.v1.WaitThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	43,  // 68: codefoundry.v1.WaitThreadResponse.removed:type_name -> codefoundry.v1.RemovedThread
-	49,  // 69: codefoundry.v1.WaitThreadResponse.asked:type_name -> codefoundry.v1.ThreadAsk
-	14,  // 70: codefoundry.v1.RenameThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 71: codefoundry.v1.RegenerateNameResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 72: codefoundry.v1.RunInThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	24,  // 73: codefoundry.v1.MoveThreadRequest.new_worktree:type_name -> codefoundry.v1.NewWorktree
-	14,  // 74: codefoundry.v1.MoveThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 75: codefoundry.v1.AddThreadProjectResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 76: codefoundry.v1.LinkThreadPullRequestResponse.thread:type_name -> codefoundry.v1.Thread
-	22,  // 77: codefoundry.v1.LinkThreadPullRequestResponse.link:type_name -> codefoundry.v1.LinkedPullRequest
-	14,  // 78: codefoundry.v1.RemoveThreadProjectResponse.thread:type_name -> codefoundry.v1.Thread
-	109, // 79: codefoundry.v1.ThreadCheckout.status:type_name -> codefoundry.v1.GitStatus
-	11,  // 80: codefoundry.v1.MemberPlacement.outcome:type_name -> codefoundry.v1.PlacementOutcome
-	72,  // 81: codefoundry.v1.CheckPlacementResponse.members:type_name -> codefoundry.v1.MemberPlacement
-	14,  // 82: codefoundry.v1.ThreadCheckoutsResponse.thread:type_name -> codefoundry.v1.Thread
-	70,  // 83: codefoundry.v1.ThreadCheckoutsResponse.checkouts:type_name -> codefoundry.v1.ThreadCheckout
-	14,  // 84: codefoundry.v1.PinThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 85: codefoundry.v1.ArchiveThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 86: codefoundry.v1.SetThreadWorkspaceResponse.thread:type_name -> codefoundry.v1.Thread
-	106, // 87: codefoundry.v1.SnoozeThreadRequest.until:type_name -> google.protobuf.Timestamp
-	82,  // 88: codefoundry.v1.SnoozeThreadRequest.event:type_name -> codefoundry.v1.SnoozeEvent
-	104, // 89: codefoundry.v1.SnoozeEvent.args:type_name -> codefoundry.v1.SnoozeEvent.ArgsEntry
-	85,  // 90: codefoundry.v1.SnoozeEventsResponse.pull_requests:type_name -> codefoundry.v1.SnoozePullRequestEvents
-	86,  // 91: codefoundry.v1.SnoozeEventsResponse.plugins:type_name -> codefoundry.v1.SnoozePluginEvent
-	105, // 92: codefoundry.v1.SnoozePluginEvent.args:type_name -> codefoundry.v1.SnoozePluginEvent.ArgsEntry
-	14,  // 93: codefoundry.v1.SnoozeThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 94: codefoundry.v1.ClearSnoozeEndedResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 95: codefoundry.v1.MarkUnreadResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 96: codefoundry.v1.LabelThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 97: codefoundry.v1.AskThreadResponse.creator:type_name -> codefoundry.v1.Thread
-	7,   // 98: codefoundry.v1.ReportThreadRequest.status:type_name -> codefoundry.v1.ThreadReportStatus
-	14,  // 99: codefoundry.v1.ReportThreadResponse.thread:type_name -> codefoundry.v1.Thread
-	14,  // 100: codefoundry.v1.SetThreadBudgetResponse.thread:type_name -> codefoundry.v1.Thread
-	101, // 101: codefoundry.v1.ThreadListEvent.snapshot:type_name -> codefoundry.v1.ThreadListSnapshot
-	14,  // 102: codefoundry.v1.ThreadListEvent.updated:type_name -> codefoundry.v1.Thread
-	102, // 103: codefoundry.v1.ThreadListEvent.retired_usage:type_name -> codefoundry.v1.RetiredUsage
-	14,  // 104: codefoundry.v1.ThreadListSnapshot.threads:type_name -> codefoundry.v1.Thread
-	21,  // 105: codefoundry.v1.ThreadListSnapshot.retired_usage:type_name -> codefoundry.v1.UsageBucket
-	21,  // 106: codefoundry.v1.RetiredUsage.buckets:type_name -> codefoundry.v1.UsageBucket
-	107, // [107:107] is the sub-list for method output_type
-	107, // [107:107] is the sub-list for method input_type
-	107, // [107:107] is the sub-list for extension type_name
-	107, // [107:107] is the sub-list for extension extendee
-	0,   // [0:107] is the sub-list for field type_name
+	3,  // 0: codefoundry.v1.ThreadSetupStep.kind:type_name -> codefoundry.v1.ThreadSetupStepKind
+	4,  // 1: codefoundry.v1.ThreadSetupStep.status:type_name -> codefoundry.v1.ThreadSetupStepStatus
+	51, // 2: codefoundry.v1.ThreadSetupStep.started_at:type_name -> google.protobuf.Timestamp
+	51, // 3: codefoundry.v1.ThreadSetupStep.ended_at:type_name -> google.protobuf.Timestamp
+	51, // 4: codefoundry.v1.ThreadSetupStep.ref_at:type_name -> google.protobuf.Timestamp
+	2,  // 5: codefoundry.v1.ThreadSetup.phase:type_name -> codefoundry.v1.ThreadSetupPhase
+	51, // 6: codefoundry.v1.ThreadSetup.started_at:type_name -> google.protobuf.Timestamp
+	51, // 7: codefoundry.v1.ThreadSetup.ended_at:type_name -> google.protobuf.Timestamp
+	12, // 8: codefoundry.v1.ThreadSetup.steps:type_name -> codefoundry.v1.ThreadSetupStep
+	1,  // 9: codefoundry.v1.Thread.state:type_name -> codefoundry.v1.ThreadState
+	5,  // 10: codefoundry.v1.Thread.status:type_name -> codefoundry.v1.ThreadStatus
+	51, // 11: codefoundry.v1.Thread.created_at:type_name -> google.protobuf.Timestamp
+	51, // 12: codefoundry.v1.Thread.last_activity_at:type_name -> google.protobuf.Timestamp
+	0,  // 13: codefoundry.v1.Thread.permission_mode:type_name -> codefoundry.v1.PermissionMode
+	22, // 14: codefoundry.v1.Thread.linked_pull_requests:type_name -> codefoundry.v1.LinkedPullRequest
+	51, // 15: codefoundry.v1.Thread.status_changed_at:type_name -> google.protobuf.Timestamp
+	21, // 16: codefoundry.v1.Thread.usage:type_name -> codefoundry.v1.UsageBucket
+	20, // 17: codefoundry.v1.Thread.agent_runs:type_name -> codefoundry.v1.AgentRun
+	51, // 18: codefoundry.v1.Thread.cache_expires_at:type_name -> google.protobuf.Timestamp
+	19, // 19: codefoundry.v1.Thread.retry:type_name -> codefoundry.v1.ApiRetry
+	51, // 20: codefoundry.v1.Thread.archived_at:type_name -> google.protobuf.Timestamp
+	51, // 21: codefoundry.v1.Thread.snoozed_until:type_name -> google.protobuf.Timestamp
+	7,  // 22: codefoundry.v1.Thread.report_status:type_name -> codefoundry.v1.ThreadReportStatus
+	51, // 23: codefoundry.v1.Thread.report_at:type_name -> google.protobuf.Timestamp
+	34, // 24: codefoundry.v1.Thread.pending:type_name -> codefoundry.v1.ThreadPendingDetail
+	6,  // 25: codefoundry.v1.Thread.kind:type_name -> codefoundry.v1.ThreadKind
+	18, // 26: codefoundry.v1.Thread.checkout_paths:type_name -> codefoundry.v1.ThreadCheckoutPath
+	17, // 27: codefoundry.v1.Thread.background_shells:type_name -> codefoundry.v1.BackgroundShell
+	16, // 28: codefoundry.v1.Thread.pending_move:type_name -> codefoundry.v1.ThreadMove
+	51, // 29: codefoundry.v1.Thread.saved_at:type_name -> google.protobuf.Timestamp
+	13, // 30: codefoundry.v1.Thread.setup:type_name -> codefoundry.v1.ThreadSetup
+	51, // 31: codefoundry.v1.Thread.turn_started_at:type_name -> google.protobuf.Timestamp
+	15, // 32: codefoundry.v1.Thread.snooze_event:type_name -> codefoundry.v1.ThreadSnoozeEvent
+	52, // 33: codefoundry.v1.Thread.auto_saved_after:type_name -> google.protobuf.Duration
+	48, // 34: codefoundry.v1.ThreadSnoozeEvent.args:type_name -> codefoundry.v1.ThreadSnoozeEvent.ArgsEntry
+	51, // 35: codefoundry.v1.ThreadSnoozeEvent.since:type_name -> google.protobuf.Timestamp
+	51, // 36: codefoundry.v1.BackgroundShell.started_at:type_name -> google.protobuf.Timestamp
+	51, // 37: codefoundry.v1.ApiRetry.retry_at:type_name -> google.protobuf.Timestamp
+	8,  // 38: codefoundry.v1.AgentRun.status:type_name -> codefoundry.v1.AgentRunStatus
+	51, // 39: codefoundry.v1.AgentRun.started_at:type_name -> google.protobuf.Timestamp
+	21, // 40: codefoundry.v1.AgentRun.usage:type_name -> codefoundry.v1.UsageBucket
+	51, // 41: codefoundry.v1.LinkedPullRequest.linked_at:type_name -> google.protobuf.Timestamp
+	9,  // 42: codefoundry.v1.LinkedPullRequest.role:type_name -> codefoundry.v1.LinkedPullRequestRole
+	51, // 43: codefoundry.v1.LinkedPullRequest.reviewed_at:type_name -> google.protobuf.Timestamp
+	30, // 44: codefoundry.v1.ListThreadsRequest.filter:type_name -> codefoundry.v1.ThreadFilter
+	5,  // 45: codefoundry.v1.ThreadFilter.status:type_name -> codefoundry.v1.ThreadStatus
+	1,  // 46: codefoundry.v1.ThreadFilter.state:type_name -> codefoundry.v1.ThreadState
+	14, // 47: codefoundry.v1.ListThreadsResponse.threads:type_name -> codefoundry.v1.Thread
+	21, // 48: codefoundry.v1.ListThreadsResponse.retired_usage:type_name -> codefoundry.v1.UsageBucket
+	33, // 49: codefoundry.v1.ListThreadsResponse.removed:type_name -> codefoundry.v1.RemovedThread
+	32, // 50: codefoundry.v1.ListThreadsResponse.totals:type_name -> codefoundry.v1.ThreadTotals
+	51, // 51: codefoundry.v1.RemovedThread.removed_at:type_name -> google.protobuf.Timestamp
+	7,  // 52: codefoundry.v1.RemovedThread.report_status:type_name -> codefoundry.v1.ThreadReportStatus
+	51, // 53: codefoundry.v1.RemovedThread.report_at:type_name -> google.protobuf.Timestamp
+	53, // 54: codefoundry.v1.ThreadPendingDetail.input:type_name -> google.protobuf.Value
+	35, // 55: codefoundry.v1.ThreadPendingDetail.questions:type_name -> codefoundry.v1.ThreadPendingQuestion
+	54, // 56: codefoundry.v1.ThreadCheckout.status:type_name -> codefoundry.v1.GitStatus
+	11, // 57: codefoundry.v1.MemberPlacement.outcome:type_name -> codefoundry.v1.PlacementOutcome
+	39, // 58: codefoundry.v1.CheckPlacementResponse.members:type_name -> codefoundry.v1.MemberPlacement
+	49, // 59: codefoundry.v1.SnoozeEvent.args:type_name -> codefoundry.v1.SnoozeEvent.ArgsEntry
+	43, // 60: codefoundry.v1.SnoozeEventsResponse.pull_requests:type_name -> codefoundry.v1.SnoozePullRequestEvents
+	44, // 61: codefoundry.v1.SnoozeEventsResponse.plugins:type_name -> codefoundry.v1.SnoozePluginEvent
+	50, // 62: codefoundry.v1.SnoozePluginEvent.args:type_name -> codefoundry.v1.SnoozePluginEvent.ArgsEntry
+	46, // 63: codefoundry.v1.ThreadListEvent.snapshot:type_name -> codefoundry.v1.ThreadListSnapshot
+	14, // 64: codefoundry.v1.ThreadListEvent.updated:type_name -> codefoundry.v1.Thread
+	47, // 65: codefoundry.v1.ThreadListEvent.retired_usage:type_name -> codefoundry.v1.RetiredUsage
+	14, // 66: codefoundry.v1.ThreadListSnapshot.threads:type_name -> codefoundry.v1.Thread
+	21, // 67: codefoundry.v1.ThreadListSnapshot.retired_usage:type_name -> codefoundry.v1.UsageBucket
+	21, // 68: codefoundry.v1.RetiredUsage.buckets:type_name -> codefoundry.v1.UsageBucket
+	69, // [69:69] is the sub-list for method output_type
+	69, // [69:69] is the sub-list for method input_type
+	69, // [69:69] is the sub-list for extension type_name
+	69, // [69:69] is the sub-list for extension extendee
+	0,  // [0:69] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_thread_lifecycle_proto_init() }
@@ -9129,8 +5346,8 @@ func file_codefoundry_v1_thread_lifecycle_proto_init() {
 	}
 	file_codefoundry_v1_project_proto_init()
 	file_codefoundry_v1_thread_lifecycle_proto_msgTypes[2].OneofWrappers = []any{}
-	file_codefoundry_v1_thread_lifecycle_proto_msgTypes[12].OneofWrappers = []any{}
-	file_codefoundry_v1_thread_lifecycle_proto_msgTypes[88].OneofWrappers = []any{
+	file_codefoundry_v1_thread_lifecycle_proto_msgTypes[11].OneofWrappers = []any{}
+	file_codefoundry_v1_thread_lifecycle_proto_msgTypes[33].OneofWrappers = []any{
 		(*ThreadListEvent_Snapshot)(nil),
 		(*ThreadListEvent_Updated)(nil),
 		(*ThreadListEvent_RemovedId)(nil),
@@ -9142,7 +5359,7 @@ func file_codefoundry_v1_thread_lifecycle_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_thread_lifecycle_proto_rawDesc), len(file_codefoundry_v1_thread_lifecycle_proto_rawDesc)),
 			NumEnums:      12,
-			NumMessages:   94,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

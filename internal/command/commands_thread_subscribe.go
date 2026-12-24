@@ -11,10 +11,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"connectrpc.com/connect"
-	"google.golang.org/protobuf/types/known/durationpb"
-	"google.golang.org/protobuf/types/known/timestamppb"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
@@ -32,11 +28,88 @@ import (
 // them. thread.new --notify subscribes the creator to the new thread
 // (commands_thread_lifecycle.go).
 
-// SubscriptionBackend is the slice of ThreadService the subscription commands need.
+// UnsubscribeThreadParams is what Thread.Unsubscribe takes.
+type UnsubscribeThreadParams struct {
+	// By id; or, without it, every subscription of SubscriberThreadID to the target.
+	SubscriptionID     string
+	SubscriberThreadID string
+	TargetThreadID     string
+	TargetRunID        string
+	TargetPullRequest  string
+	// "<plugin>/<source>": every subscription of the subscriber to it, whatever its args.
+	TargetPlugin string
+	// Every timer subscription of the subscriber.
+	TargetTimer bool
+}
+
+// SubscribeThreadParams is what Thread.Subscribe takes.
+type SubscribeThreadParams struct {
+	// The subscriber thread.
+	SubscriberThreadID string
+	// Exactly one target: a thread id, an action run id, a pull request, a plugin's
+	// wake source ("<plugin>/<source>"), or a timer (TargetAt or TargetEvery).
+	TargetThreadID string
+	TargetRunID    string
+	// "owner/name#123" or a github.com pull request URL.
+	TargetPullRequest string
+	TargetPlugin      string
+	// A one-shot timer: fires once at this time (after now; INVALID_ARGUMENT otherwise).
+	TargetAt time.Time
+	// A repeating timer: fires every interval (at least one minute) from now until
+	// unsubscribed; repeat is implied.
+	TargetEvery time.Duration
+	// UNSPECIFIED: SETTLED for a thread, FINISHED for a run, CHECKS_DONE for a pull
+	// request, FIRED for a plugin or a timer. A run takes only FINISHED (or SETTLED); a
+	// thread SETTLED to DISCONNECTED; a pull request CHECKS_DONE to CHANGED; a plugin and a
+	// timer only FIRED (or SETTLED) (INVALID_ARGUMENT otherwise).
+	Condition v1.ThreadSubscriptionCondition
+	// Ignored for a run and a timer (TargetAt fires once, TargetEvery repeats).
+	Repeat bool
+	// A plugin target's args, by the source's arg names. An arg with a context defaults
+	// to the subscriber's (its id, pull request or project); a required one without a
+	// value is INVALID_ARGUMENT naming it.
+	Args map[string]string
+	// Why: kept on the subscription (on one line, at most 200 characters; longer is
+	// INVALID_ARGUMENT), carried by its wake (a timer's header and JSON, the others'
+	// JSON) and listed. Subscribing again with a note replaces the note.
+	Note string
+	// A thread target only (INVALID_ARGUMENT otherwise; BeforeSend and AfterOrdinal
+	// exclusive). pr.task's forward subscribes before it sends, so a refusal is known
+	// before the message promises a wake, then arms the subscription with the sent
+	// message's ordinal. BeforeSend: the subscription never fires until a Subscribe with
+	// the same subscriber, target and condition gives AfterOrdinal. AfterOrdinal: the
+	// target meets the condition only once a turn that took in the message with this
+	// ordinal (or a later one) ended (Thread's handled ordinal), or on a pending request
+	// asked after it; at once when that already happened. The same subscription existing:
+	// BeforeSend leaves it unchanged; an unarmed one is armed; an armed one waits for
+	// the later ordinal; any other keeps its repeat flag and gate, and the note goes on
+	// its next wake only (added to that wake's note, not stored). Neither is kept across
+	// a daemon restart (the subscription then fires on the next transition).
+	BeforeSend   bool
+	AfterOrdinal int64
+}
+
+// SubscribeThreadResult is what Thread.Subscribe gives.
+type SubscribeThreadResult struct {
+	// The subscription; for a one-shot that fired at once, as it was when it fired (it
+	// is no longer listed).
+	Subscription *v1.ThreadSubscription
+	// The target already met the condition: the wake was sent at once.
+	Fired bool
+	// The same subscription (subscriber, target, condition) existed: it is returned, with
+	// repeat updated, and nothing fired.
+	Existed bool
+	// Why this subscription may not fire, one line each: a pull request whose state could
+	// not be checked, a closed one, a stopped thread, a plugin that is not running. A wake
+	// that cannot fire is refused (FAILED_PRECONDITION) instead.
+	Warnings []string
+}
+
+// SubscriptionBackend is what the subscription commands need of internal/api's Thread.
 type SubscriptionBackend interface {
-	Subscribe(context.Context, *connect.Request[v1.SubscribeThreadRequest]) (*connect.Response[v1.SubscribeThreadResponse], error)
-	Unsubscribe(context.Context, *connect.Request[v1.UnsubscribeThreadRequest]) (*connect.Response[v1.UnsubscribeThreadResponse], error)
-	ListSubscriptions(context.Context, *connect.Request[v1.ListThreadSubscriptionsRequest]) (*connect.Response[v1.ListThreadSubscriptionsResponse], error)
+	Subscribe(context.Context, SubscribeThreadParams) (*SubscribeThreadResult, error)
+	Unsubscribe(context.Context, UnsubscribeThreadParams) ([]*v1.ThreadSubscription, error)
+	ListSubscriptions(ctx context.Context, subscriberThreadID string) ([]*v1.ThreadSubscription, error)
 }
 
 // SubscriptionConditions are thread.subscribe's until values: a thread takes settled to
@@ -282,21 +355,17 @@ func threadSubscribe(b ThreadBackend) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			var at *timestamppb.Timestamp
-			var every *durationpb.Duration
+			var at time.Time
+			var every time.Duration
 			if raw := a.String("at"); raw != "" {
-				t, err := parseTimerAt(raw, time.Now())
-				if err != nil {
+				if at, err = parseTimerAt(raw, time.Now()); err != nil {
 					return Result{}, err
 				}
-				at = timestamppb.New(t)
 			}
 			if raw := a.String("every"); raw != "" {
-				d, err := parseTimerEvery(raw)
-				if err != nil {
+				if every, err = parseTimerEvery(raw); err != nil {
 					return Result{}, err
 				}
-				every = durationpb.New(d)
 			}
 			args, err := parseWakeArgs(a.String("arg"))
 			if err != nil {
@@ -316,40 +385,40 @@ func threadSubscribe(b ThreadBackend) Command {
 				return Result{}, InvalidArg("until", "%s is not a pull request's condition; a pull request takes %s", until, strings.Join(pullRequestConditions, ", "))
 			case plugin != "" && until != "" && until != "settled":
 				return Result{}, InvalidArg("until", "a plugin's wake source fires when the plugin fires it; leave until out (not %s)", until)
-			case (at != nil || every != nil) && until != "" && until != "settled":
+			case (!at.IsZero() || every != 0) && until != "" && until != "settled":
 				return Result{}, InvalidArg("until", "a timer fires at its time; leave until out (not %s)", until)
 			case plugin == "" && len(args) > 0:
 				return Result{}, InvalidArg("arg", "args are for a plugin's wake source (--plugin)")
 			}
 			cond := publicvalue.Parse[v1.ThreadSubscriptionCondition](until)
-			if plugin != "" || at != nil || every != nil {
+			if plugin != "" || !at.IsZero() || every != 0 {
 				cond = v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_UNSPECIFIED
 			}
-			res, err := b.Subscribe(ctx, connect.NewRequest(&v1.SubscribeThreadRequest{
-				SubscriberThreadId: a.String("id"), TargetThreadId: thread, TargetRunId: run, TargetPullRequest: pr,
+			res, err := b.Subscribe(ctx, SubscribeThreadParams{
+				SubscriberThreadID: a.String("id"), TargetThreadID: thread, TargetRunID: run, TargetPullRequest: pr,
 				TargetPlugin: plugin, TargetAt: at, TargetEvery: every, Args: args, Condition: cond, Repeat: a.Bool("repeat"),
 				Note: a.String("note"),
-			}))
+			})
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetSubscription()
+			s := res.Subscription
 			msg := "subscribed " + subscriptionLine(s)
 			switch {
-			case res.Msg.GetExisted():
+			case res.Existed:
 				msg = "already subscribed " + subscriptionLine(s)
-			case res.Msg.GetFired() && !s.GetRepeat():
+			case res.Fired && !s.GetRepeat():
 				msg = "woke " + s.GetSubscriberThreadId() + " at once: " + subscriptionTarget(s) + " already met the condition (" +
 					conditionName(s.GetCondition()) + "); the one-shot subscription " + s.GetId() + " is done"
-			case res.Msg.GetFired():
+			case res.Fired:
 				msg += "; woke it at once: the target already met the condition"
 			}
-			if !res.Msg.GetExisted() && (!res.Msg.GetFired() || s.GetRepeat()) {
+			if !res.Existed && (!res.Fired || s.GetRepeat()) {
 				msg += "\n" + lookHint(s.GetSubscriberThreadId())
 			}
-			out := Subscribed{Subscription: publicrecord.Subscriptions([]*v1.ThreadSubscription{s})[0], Fired: res.Msg.GetFired(), Existed: res.Msg.GetExisted(),
-				Warnings: orEmpty(res.Msg.GetWarnings())}
-			return Result{Message: msg, JSON: out, Warnings: res.Msg.GetWarnings()}, nil
+			out := Subscribed{Subscription: publicrecord.Subscriptions([]*v1.ThreadSubscription{s})[0], Fired: res.Fired, Existed: res.Existed,
+				Warnings: orEmpty(res.Warnings)}
+			return Result{Message: msg, JSON: out, Warnings: res.Warnings}, nil
 		},
 	}
 }
@@ -390,11 +459,11 @@ func threadUnsubscribe(b ThreadBackend) Command {
 				}
 				return unsubscribeEach(ctx, b, ids)
 			}
-			req := &v1.UnsubscribeThreadRequest{}
+			req := UnsubscribeThreadParams{}
 			if len(ids) == 1 {
-				req.SubscriptionId = ids[0]
+				req.SubscriptionID = ids[0]
 			}
-			if req.SubscriptionId == "" {
+			if req.SubscriptionID == "" {
 				thread, run, pr, plugin, err := subscribeTargetArgs(a, boolCount(a.Bool("timers")))
 				if err != nil {
 					return Result{}, InvalidArg("subscription", "give a subscription id, or a target (thread, run, pr, plugin or timers)")
@@ -402,20 +471,20 @@ func threadUnsubscribe(b ThreadBackend) Command {
 				if a.String("id") == "" {
 					return Result{}, InvalidArg("id", "give the subscribed thread's id with a target")
 				}
-				req.SubscriberThreadId, req.TargetThreadId, req.TargetRunId, req.TargetPullRequest, req.TargetPlugin = a.String("id"), thread, run, pr, plugin
+				req.SubscriberThreadID, req.TargetThreadID, req.TargetRunID, req.TargetPullRequest, req.TargetPlugin = a.String("id"), thread, run, pr, plugin
 				req.TargetTimer = a.Bool("timers")
 			} else if a.String("thread") != "" || a.String("run") != "" || a.String("pr") != "" || a.String("plugin") != "" || a.Bool("timers") {
 				return Result{}, InvalidArg("subscription", "give a subscription id or a target, not both")
 			}
-			res, err := b.Unsubscribe(ctx, connect.NewRequest(req))
+			res, err := b.Unsubscribe(ctx, req)
 			if err != nil {
 				return Result{}, err
 			}
 			var lines []string
-			for _, s := range res.Msg.GetRemoved() {
+			for _, s := range res {
 				lines = append(lines, "removed "+subscriptionLine(s))
 			}
-			return Result{Message: strings.Join(lines, "\n"), JSON: UnsubscribeResult{Removed: publicrecord.Subscriptions(res.Msg.GetRemoved()), Failed: []SubscriptionFailure{}}}, nil
+			return Result{Message: strings.Join(lines, "\n"), JSON: UnsubscribeResult{Removed: publicrecord.Subscriptions(res), Failed: []SubscriptionFailure{}}}, nil
 		},
 	}
 }
@@ -450,12 +519,12 @@ func threadSubscriptions(r *Registry, b ThreadBackend) Command {
 			} else if id == "" {
 				return Result{}, InvalidArg("id", "give a thread with --id, or --all for every thread")
 			}
-			res, err := b.ListSubscriptions(ctx, connect.NewRequest(&v1.ListThreadSubscriptionsRequest{SubscriberThreadId: id}))
+			res, err := b.ListSubscriptions(ctx, id)
 			if err != nil {
 				return Result{}, err
 			}
 			// The text and --json (as thread.subscriptions reads it) of one answer.
-			return Result{Message: formatSubscriptions(res.Msg.GetSubscriptions(), id), JSON: pageapi.ThreadSubscriptionList{Items: publicrecord.Subscriptions(res.Msg.GetSubscriptions())}}, nil
+			return Result{Message: formatSubscriptions(res, id), JSON: pageapi.ThreadSubscriptionList{Items: publicrecord.Subscriptions(res)}}, nil
 		},
 	}
 }

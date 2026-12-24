@@ -6,9 +6,6 @@ import (
 	"reflect"
 	"strings"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/presence"
 )
 
@@ -23,7 +20,7 @@ type PresenceDeps struct {
 	// Viewed reports whether a GUI view shows a thread now (it holds the thread's
 	// WatchThread stream).
 	Viewed func(threadID string) bool
-	// Thread checks that the thread asked about exists (ThreadService.Get), like the
+	// Thread checks that the thread asked about exists (Thread.Get), like the
 	// panel verbs. Nil: not checked. all.Register sets it to the thread backend.
 	Thread ThreadGetter
 }
@@ -77,7 +74,7 @@ func RegisterPresence(r *Registry, d PresenceDeps) error {
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if id := a.String("thread"); id != "" && d.Thread != nil {
-				if _, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id})); err != nil {
+				if _, err := d.Thread.Get(ctx, id, false); err != nil {
 					return Result{}, err
 				}
 			}

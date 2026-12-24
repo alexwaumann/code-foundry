@@ -7,9 +7,9 @@ import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { create } from "@bufbuild/protobuf";
 import {
-  CheckPlacementResponseSchema, ThreadCheckoutsResponseSchema, ThreadSchema,
+  CheckPlacementResponseSchema, ThreadCheckoutSchema, ThreadSchema,
 } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import { McpStatusResponseSchema, SlashCommandsResponseSchema, ThreadAgentRunSchema } from "../src/gen/codefoundry/v1/thread_pb";
+import { BuiltinSlashCommandsResponseSchema, McpStatusResponseSchema, ThreadAgentRunSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { ListPromptsRequestSchema, ListPromptsResponseSchema, PromptScope } from "../src/gen/codefoundry/v1/thread_prompts_pb";
 import { SearchInclude, SearchThreadsRequestSchema, SearchThreadsResponseSchema } from "../src/gen/codefoundry/v1/thread_search_pb";
 import { mcpStatusStarted } from "./areas/conversation/mcp";
@@ -198,9 +198,11 @@ function usage({ world, args }: PageRead) {
 }
 
 function checkouts({ world, args }: PageRead) {
-  const m = message(ThreadCheckoutsResponseSchema, lifecycle.checkouts(world, threadID(args), ""));
+  const m = lifecycle.checkouts(world, threadID(args), "");
   return {
-    ...m, checkouts: list(m.checkouts).map((c) => {
+    workspaceId: m.workspaceId || undefined, workspaceName: m.workspaceName || undefined, workspaceDir: m.workspaceDir || undefined,
+    checkouts: m.checkouts.map((init) => {
+      const c = message(ThreadCheckoutSchema, init);
       let worktree: unknown;
       // A project that cannot be read has no list of checkouts.
       if (c.git) try { worktree = gitWorktrees(world, text(c.projectId)).worktrees.find((w) => w.path === c.path); } catch { /* without it */ }
@@ -260,8 +262,8 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
     return { items: listSubscriptions(world, text(args.id)).map(subscriptionRecord) };
   },
   "thread.snooze.events": ({ world, args }) => snoozeChoices(lifecycle.snoozeEvents(world, threadID(args))),
-  "thread.commands": ({ world, args }) => ({ items: message(SlashCommandsResponseSchema, { commands: world.logs.slashCommandsOf(threadID(args)) }).commands }),
-  "thread.commands.builtin": () => ({ items: message(SlashCommandsResponseSchema, { commands: builtinSlashCommandsFixture() }).commands, claudeCodeVersion: "2.1.339" }),
+  "thread.commands": ({ world, args }) => ({ items: message(BuiltinSlashCommandsResponseSchema, { commands: world.logs.slashCommandsOf(threadID(args)) }).commands }),
+  "thread.commands.builtin": () => ({ items: message(BuiltinSlashCommandsResponseSchema, { commands: builtinSlashCommandsFixture() }).commands, claudeCodeVersion: "2.1.339" }),
   "thread.mcp": async ({ world, args }) => {
     const { status } = message(McpStatusResponseSchema, { status: await mcpStatusStarted(world, threadID(args), false) }) as { status?: Json };
     return { checked: !!status, checkedAt: status?.checkedAt, servers: list(status?.servers).map((s) => ({ ...s, state: s.status })) };

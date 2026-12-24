@@ -157,7 +157,7 @@ function normalizeBody(body: string, required: boolean): string {
   return b;
 }
 
-/** MergePullRequestResponse, as JSON (the command's result) and the RPC's answer. */
+/** MergePullRequestResult, as the command's JSON. */
 interface MergeOut {
   merged: boolean;
   sha: string;

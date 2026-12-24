@@ -107,17 +107,17 @@ func TestThemeAsk(t *testing.T) {
 			if len(reqs) != 1 {
 				t.Fatalf("requests %v", reqs)
 			}
-			req, ok := reqs[0].(*v1.CreateThreadRequest)
-			if !ok || !req.GetNoProject() || req.GetPermissionMode() != tt.mode || req.GetModel() != tt.model {
+			req, ok := reqs[0].(command.CreateThreadParams)
+			if !ok || !req.NoProject || req.PermissionMode != tt.mode || req.Model != tt.model {
 				t.Fatalf("create = %v", reqs[0])
 			}
 			// The bubble is the user's words; the context is the thread's system prompt.
-			if req.GetInitialPrompt() != tt.message {
-				t.Errorf("first message %q, want %q", req.GetInitialPrompt(), tt.message)
+			if req.InitialPrompt != tt.message {
+				t.Errorf("first message %q, want %q", req.InitialPrompt, tt.message)
 			}
 			for _, w := range tt.want {
-				if !strings.Contains(req.GetSystemPromptAppend(), w) {
-					t.Errorf("system prompt append lacks %q:\n%s", w, req.GetSystemPromptAppend())
+				if !strings.Contains(req.SystemPromptAppend, w) {
+					t.Errorf("system prompt append lacks %q:\n%s", w, req.SystemPromptAppend)
 				}
 			}
 			got := emit.Intents()[intents:]

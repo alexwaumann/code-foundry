@@ -180,7 +180,7 @@ export class MockMemory {
     private readonly deps: {
       publish: (ev: MemoryEventInit) => void;
       emit: (i: UiIntentInit) => void;
-      /** ThreadService.Get for memoryCaller: the thread's name and the thread that started it; undefined when the store has none. */
+      /** thread.get for memoryCaller: the thread's name and the thread that started it; undefined when the store has none. */
       thread: (id: string) => { name: string; createdBy: string } | undefined;
     },
   ) {}

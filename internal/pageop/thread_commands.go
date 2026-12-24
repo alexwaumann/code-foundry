@@ -23,8 +23,8 @@ type threadCommands struct{ Deps }
 func (threadCommands) Normalize(a *pageapi.ThreadIDArgs) error { return needID(&a.ID) }
 
 func (p threadCommands) Read(ctx context.Context, a pageapi.ThreadIDArgs) (pageapi.SlashCommandList, error) {
-	res, err := answer(p.Thread.SlashCommands(ctx, connect.NewRequest(&v1.SlashCommandsRequest{ThreadId: a.ID})))
-	return pageapi.SlashCommandList{Items: slashCommands(res.GetCommands())}, err
+	res, err := plain(p.Thread.SlashCommands(ctx, a.ID))
+	return pageapi.SlashCommandList{Items: slashCommands(res)}, err
 }
 
 func (p threadCommands) Changes(a pageapi.ThreadIDArgs) []plugin.Change {

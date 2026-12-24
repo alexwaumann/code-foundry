@@ -19,7 +19,7 @@ import {
   type RemovedThreadSchema,
   type SnoozeEventsResponseSchema,
   type Thread,
-  type ThreadCheckoutsResponseSchema,
+  type ThreadCheckoutSchema,
   type ThreadFilter,
   type ThreadPendingDetailSchema,
 } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
@@ -898,7 +898,7 @@ export function setWorkspace(w: World, id: string, ref: string): MockThread {
 }
 
 /** Checkouts (checkouts.go): by id, or the thread a path is inside. */
-export function checkouts(w: World, id: string, cwd: string): MessageInitShape<typeof ThreadCheckoutsResponseSchema> {
+export function checkouts(w: World, id: string, cwd: string): { threadId: string; workspaceId: string; workspaceName: string; workspaceDir: string; checkouts: MessageInitShape<typeof ThreadCheckoutSchema>[] } {
   let s: MockThread | undefined;
   if (trimSpace(id)) {
     s = w.thread(trimSpace(id));
@@ -931,7 +931,7 @@ export function checkouts(w: World, id: string, cwd: string): MessageInitShape<t
   if (current < 0 && !cwd) current = cos.findIndex((c) => c.primary);
   const ws = t.workspaceId ? w.workspaces.get(t.workspaceId) : undefined;
   return {
-    thread: w.threadMsg(t),
+    threadId: t.id,
     workspaceId: t.workspaceId,
     workspaceName: ws?.name ?? "",
     workspaceDir: ws ? w.workspaceDirOf(ws) : "",
@@ -1205,21 +1205,6 @@ export function restart(w: World, id: string): { s: MockThread; restarted: boole
   return { s, restarted };
 }
 
-/** PullRequestOwner (prlink_owner.go LinkOwner): up the child links to the thread that linked it itself. */
-export function pullRequestOwner(w: World, id: string, slugs: readonly string[], n: number): string {
-  w.thread(id);
-  const seen = new Set([id]);
-  for (let cur = id, hops = 0; ; hops++) {
-    const t = w.threads.get(cur);
-    if (!t) return id;
-    const l = t.linkedPullRequests.find((x) => x.number === n && slugs.some((sl) => trimSpace(sl) !== "" && trimSpace(sl).toLowerCase() === x.slug.toLowerCase()));
-    if (!l) return id;
-    if (!l.via) return cur;
-    if (seen.has(l.via) || hops >= 8) return id;
-    seen.add(l.via);
-    cur = l.via;
-  }
-}
 
 /** StopShell: a background shell the thread runs, stopped. */
 export function stopShell(w: World, id: string, taskId: string): MockThread {

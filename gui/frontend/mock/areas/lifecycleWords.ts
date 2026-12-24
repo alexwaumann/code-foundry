@@ -642,7 +642,7 @@ export function removedError(r: RemovedThread, what: string): CommandError {
 
 // ---- thread.new (commands_thread_lifecycle.go) -------------------------------------
 
-/** What Create reported beside the thread (CreateThreadResponse). */
+/** What Create reported beside the thread (CreateThreadResult). */
 export interface CreateFacts {
   madeWorktree: boolean;
   madeBranch: boolean;

@@ -43,7 +43,7 @@ export type RequestStateView = "pending" | "allowed" | "denied" | "cancelled" | 
 
 /** A permission prompt (can_use_tool) or an AskUserQuestion, and how it was resolved. */
 export interface ThreadRequestView {
-  /** Answer with ThreadService.Respond(requestId); "" for an auto-denied call. */
+  /** Answer with thread.respond; "" for an auto-denied call. */
   requestId: string;
   toolName: string;
   displayName: string;

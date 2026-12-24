@@ -948,7 +948,7 @@ export type CompareWorktreeRequest = Message<"codefoundry.v1.CompareWorktreeRequ
 
   /**
    * The worktree, as GetWorktreeDetail takes it. A thread with several checkouts is
-   * several worktrees: one call each (ThreadService.Checkouts lists them).
+   * several worktrees: one call each (thread.checkouts lists them).
    *
    * @generated from field: string path = 2;
    */

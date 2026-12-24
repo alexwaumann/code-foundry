@@ -33,7 +33,7 @@ var _ MemoryBackend = (*memory.Store)(nil)
 
 // MemoryThreads looks up the thread a memory change comes from (ThreadBackend has it).
 type MemoryThreads interface {
-	Get(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error)
+	Get(ctx context.Context, id string, withDetail bool) (*v1.Thread, error)
 }
 
 // MemoryDeps are what the memory.* commands use. A nil Memory registers them failing
@@ -224,14 +224,13 @@ func memoryCaller(ctx context.Context, threads MemoryThreads, uctx Context) (mem
 	if threads == nil {
 		return memoryCallerInfo{origin: memory.Origin{ThreadID: by}, label: by}, nil
 	}
-	res, err := threads.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: by}))
+	s, err := threads.Get(ctx, by, false)
 	if connect.CodeOf(err) == connect.CodeNotFound {
 		return memoryCallerInfo{origin: memory.Origin{ThreadID: by}, label: by}, nil
 	}
 	if err != nil {
 		return memoryCallerInfo{}, Failed(fmt.Errorf("look up the calling thread %s: %w", by, err))
 	}
-	s := res.Msg.GetThread()
 	if creator := s.GetCreatedBy(); creator != "" {
 		slog.Warn("memory: change refused from a thread another thread started", "thread", by, "created_by", creator)
 		return memoryCallerInfo{}, connect.NewError(connect.CodePermissionDenied, fmt.Errorf(

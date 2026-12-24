@@ -28,7 +28,7 @@ export const SETUP_PROMPT = "The PR badge in the sidebar stays green after a for
 const { NAME, FETCH, WORKTREE, START } = ThreadSetupStepKind;
 const { PENDING, RUNNING, DONE, WARNING, FAILED } = ThreadSetupStepStatus;
 
-/** A message a setup holds, as thread.send and thread.new take it (DiscardThreadSetupResponse's first and queued). */
+/** A message a setup holds, as thread.send and thread.new take it (DiscardThreadSetupResult's First and Queued). */
 export interface SetupMessage {
   text: string;
   attachments: string[];

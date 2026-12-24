@@ -2,10 +2,6 @@ package command
 
 import (
 	"context"
-
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // threadPin is thread.pin: pin a thread to the top of the GUI's thread list, or unpin
@@ -24,11 +20,10 @@ func threadPin(b ThreadBackend, idArg ArgSpec) Command {
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-			res, err := b.Pin(ctx, connect.NewRequest(&v1.PinThreadRequest{Id: a.String("id"), Pinned: a.Bool("pinned"), ByThreadId: askingThread(c)}))
+			s, err := b.Pin(ctx, a.String("id"), a.Bool("pinned"), askingThread(c))
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			verb := "unpinned"
 			if s.GetPinned() {
 				verb = "pinned"

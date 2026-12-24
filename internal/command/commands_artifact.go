@@ -7,9 +7,6 @@ import (
 	"strings"
 	"text/tabwriter"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -158,11 +155,11 @@ func threadArtifactLinkCommand(d ArtifactDeps) Command {
 			}
 			name := id
 			if d.Thread != nil {
-				res, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
+				t, err := d.Thread.Get(ctx, id, false)
 				if err != nil {
 					return Result{}, err
 				}
-				id, name = res.Msg.GetThread().GetId(), threadLabel(res.Msg.GetThread())
+				id, name = t.GetId(), threadLabel(t)
 			}
 			rec, changed, err := d.Artifacts.Link(ctx, a.String("artifact"), id, artifact.Manual, a.Bool("linked"))
 			if err != nil {

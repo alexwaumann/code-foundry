@@ -339,9 +339,14 @@ func (h hinted) Unwrap() error { return h.err }
 // IDHelp is the description suffix of an id arg: "id or unique suffix".
 const IDHelp = " (or a unique suffix of 4+ characters)"
 
+// ThreadLister lists the threads (api.Thread).
+type ThreadLister interface {
+	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
+}
+
 // ResolveThread is the id of the thread that ref names, its id or the end of one, as an arg
 // of kind ThreadID is resolved. arg names it in errors.
-func ResolveThread(ctx context.Context, b ThreadBackend, arg, ref string) (string, error) {
+func ResolveThread(ctx context.Context, b ThreadLister, arg, ref string) (string, error) {
 	if !needsResolve(ThreadID, ref) {
 		return ref, nil
 	}
@@ -353,7 +358,7 @@ func ResolveThread(ctx context.Context, b ThreadBackend, arg, ref string) (strin
 }
 
 // threadIDs lists every thread's id (archived ones too).
-func threadIDs(b ThreadBackend) IDLister {
+func threadIDs(b ThreadLister) IDLister {
 	return func(ctx context.Context) ([]string, error) {
 		res, err := b.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: &v1.ThreadFilter{All: true}}))
 		if err != nil {
@@ -386,12 +391,12 @@ func removedThreadIDs(b ThreadBackend) IDLister {
 // subscriptionIDs lists every wake subscription's id.
 func subscriptionIDs(b SubscriptionBackend) IDLister {
 	return func(ctx context.Context) ([]string, error) {
-		res, err := b.ListSubscriptions(ctx, connect.NewRequest(&v1.ListThreadSubscriptionsRequest{}))
+		res, err := b.ListSubscriptions(ctx, "")
 		if err != nil {
 			return nil, err
 		}
-		ids := make([]string, len(res.Msg.GetSubscriptions()))
-		for i, s := range res.Msg.GetSubscriptions() {
+		ids := make([]string, len(res))
+		for i, s := range res {
 			ids[i] = s.GetId()
 		}
 		return ids, nil

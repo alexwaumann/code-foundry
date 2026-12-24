@@ -5,8 +5,6 @@ import (
 	"reflect"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -82,12 +80,12 @@ func threadArchive(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command 
 				return archiveThreads(ctx, b, c, ids, a), nil
 			}
 			id := ids[0]
-			res, err := b.Archive(ctx, connect.NewRequest(&v1.ArchiveThreadRequest{Id: id, Archived: a.Bool("archived"), ByThreadId: askingThread(c)}))
+			res, err := b.Archive(ctx, id, a.Bool("archived"), askingThread(c))
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
-			if res.Msg.GetDeferred() {
+			s := res.Thread
+			if res.Deferred {
 				return deferredResult("will archive thread "+threadLabel(s), s.GetId()), nil
 			}
 			verb := "unarchived"
@@ -120,11 +118,11 @@ func archiveConfirm(ctx context.Context, b ThreadBackend, c Context, a Args) str
 	if !a.Bool("archived") {
 		return ""
 	}
-	res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: ids[0]}))
+	res, err := b.Get(ctx, ids[0], false)
 	if err != nil {
 		return ""
 	}
-	return archiveOneConfirm(ctx, b, c, res.Msg.GetThread())
+	return archiveOneConfirm(ctx, b, c, res)
 }
 
 // archiveOneConfirm is the confirmation for archiving s, or "" when it needs none:

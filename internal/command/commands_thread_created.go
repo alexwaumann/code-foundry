@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
@@ -35,20 +33,19 @@ func focusCreated(e Emitter, a Args, th *v1.Thread) {
 // thread runs, as like_thread_id (its project set, branch, primary, workspace and mode),
 // and no-project for a thread without a project. False when the call is about no thread
 // (the CLI outside one, or with --context-thread=; the app always names a placement).
-func callerPlacement(ctx context.Context, b ThreadBackend, c Context, req *v1.CreateThreadRequest) (bool, error) {
+func callerPlacement(ctx context.Context, b ThreadBackend, c Context, req *CreateThreadParams) (bool, error) {
 	if c.ActiveView != "" || c.ActiveThreadID == "" {
 		return false, nil
 	}
-	res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: c.ActiveThreadID}))
+	t, err := b.Get(ctx, c.ActiveThreadID, false)
 	if err != nil {
 		return false, fmt.Errorf("the thread this runs in (%s): %w", c.ActiveThreadID, err)
 	}
-	t := res.Msg.GetThread()
 	if len(t.GetProjectIds()) == 0 && t.GetProjectId() == "" && t.GetWorkspaceId() == "" {
 		req.NoProject = true
 		return true, nil
 	}
-	req.LikeThreadId = c.ActiveThreadID
+	req.LikeThreadID = c.ActiveThreadID
 	return true, nil
 }
 

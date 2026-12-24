@@ -3,13 +3,13 @@ package command_test
 import (
 	"context"
 	"errors"
-	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"slices"
 	"strings"
 	"testing"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
 // thread.shell.stop sends the task and the thread (the active one in the GUI).
@@ -23,9 +23,9 @@ func TestThreadShellStop(t *testing.T) {
 		wantReqs []any
 	}{
 		{name: "the active thread's shell", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"task": "b1x2"},
-			wantMsg: "stopping background shell b1x2 of thread drv (s5)", wantReqs: []any{&v1.StopThreadShellRequest{ThreadId: "s5", TaskId: "b1x2"}}},
+			wantMsg: "stopping background shell b1x2 of thread drv (s5)", wantReqs: []any{commandtest.StopThreadShell{ThreadID: "s5", TaskID: "b1x2"}}},
 		{name: "a named thread", args: map[string]string{"task": "b1x2", "id": "s7"},
-			wantReqs: []any{&v1.StopThreadShellRequest{ThreadId: "s7", TaskId: "b1x2"}}},
+			wantReqs: []any{commandtest.StopThreadShell{ThreadID: "s7", TaskID: "b1x2"}}},
 		{name: "the task is required", ctx: command.Context{ActiveThreadID: "s5"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {

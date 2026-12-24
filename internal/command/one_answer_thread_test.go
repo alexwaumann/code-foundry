@@ -26,8 +26,8 @@ func (s *changingThread) next() string {
 	return fmt.Sprintf("answer %d", s.asked)
 }
 
-func (s *changingThread) Get(context.Context, *connect.Request[v1.GetThreadRequest]) (*connect.Response[v1.GetThreadResponse], error) {
-	return connect.NewResponse(&v1.GetThreadResponse{Thread: &v1.Thread{Id: "s1", Name: s.next()}}), nil
+func (s *changingThread) Get(ctx context.Context, id string, withDetail bool) (*v1.Thread, error) {
+	return &v1.Thread{Id: "s1", Name: s.next()}, nil
 }
 
 func (s *changingThread) ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error) {
@@ -38,17 +38,17 @@ func (s *changingThread) CheckPlacement(context.Context, *connect.Request[v1.Che
 	return connect.NewResponse(&v1.CheckPlacementResponse{Members: []*v1.MemberPlacement{{ProjectId: "p1", ProjectName: s.next(), Outcome: v1.PlacementOutcome_PLACEMENT_OUTCOME_NEW}}}), nil
 }
 
-func (s *changingThread) SnoozeEvents(context.Context, *connect.Request[v1.SnoozeEventsRequest]) (*connect.Response[v1.SnoozeEventsResponse], error) {
-	return connect.NewResponse(&v1.SnoozeEventsResponse{PullRequests: []*v1.SnoozePullRequestEvents{{Target: "o/r#1", Number: 1, Title: s.next(), Conditions: []string{"merged"}}}}), nil
+func (s *changingThread) SnoozeEvents(ctx context.Context, id string) (*v1.SnoozeEventsResponse, error) {
+	return &v1.SnoozeEventsResponse{PullRequests: []*v1.SnoozePullRequestEvents{{Target: "o/r#1", Number: 1, Title: s.next(), Conditions: []string{"merged"}}}}, nil
 }
 
 func (s *changingThread) McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error) {
 	return connect.NewResponse(&v1.McpStatusResponse{Status: &v1.ThreadMcpStatus{Servers: []*v1.McpServer{{Name: s.next(), Status: v1.McpServerStatus_MCP_SERVER_STATUS_CONNECTED}}}}), nil
 }
 
-func (s *changingThread) McpReconnect(context.Context, *connect.Request[v1.McpReconnectRequest]) (*connect.Response[v1.McpReconnectResponse], error) {
+func (s *changingThread) McpReconnect(ctx context.Context, threadID, serverName string) (*command.McpReconnectResult, error) {
 	name := s.next()
-	return connect.NewResponse(&v1.McpReconnectResponse{Status: &v1.ThreadMcpStatus{Servers: []*v1.McpServer{{Name: name, Status: v1.McpServerStatus_MCP_SERVER_STATUS_CONNECTED}}}}), nil
+	return &command.McpReconnectResult{Status: &v1.ThreadMcpStatus{Servers: []*v1.McpServer{{Name: name, Status: v1.McpServerStatus_MCP_SERVER_STATUS_CONNECTED}}}}, nil
 }
 
 // The thread commands that print what one call of the thread service answers print its text

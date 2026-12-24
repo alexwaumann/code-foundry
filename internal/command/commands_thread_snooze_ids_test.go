@@ -69,12 +69,12 @@ func TestThreadSnoozeIDs(t *testing.T) {
 			}
 			var ids []string
 			for _, r := range fake.Requests() {
-				r, ok := r.(*v1.SnoozeThreadRequest)
+				r, ok := r.(command.SnoozeThreadParams)
 				if !ok {
 					continue
 				}
-				ids = append(ids, r.GetId())
-				if r.GetSave() != tt.wantSave || (r.GetUntil() != nil) != tt.wantUntil {
+				ids = append(ids, r.ID)
+				if r.Save != tt.wantSave || !r.Until.IsZero() != tt.wantUntil {
 					t.Errorf("request %v: save %v until %v", r, tt.wantSave, tt.wantUntil)
 				}
 			}

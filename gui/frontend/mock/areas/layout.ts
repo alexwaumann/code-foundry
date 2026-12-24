@@ -574,7 +574,7 @@ function spaceCommands(world: World): CommandEntry[] {
       },
       run: (ctx, a) => {
         const rm = removal(world, ctx, a);
-        // ThreadService.Archive with the asking thread (askingThread: the CLI's thread, "" for the window);
+        // thread.archive with the asking thread (askingThread: the CLI's thread, "" for the window);
         // a refusal is the Archive's code and words after "archive thread <id>: ".
         if (!rm.to) {
           for (const id of rm.threads) {
@@ -785,7 +785,7 @@ function fileExists(world: World, path: string, base: string): boolean {
   }
 }
 
-/** layout.renameThread: a thread's tab renames the thread (ThreadService.Rename), or names it again (RegenerateName). */
+/** layout.renameThread: a thread's tab renames the thread (thread.rename), or names it again (RegenerateName). */
 async function renameThread(world: World, thread: string, name: string, auto: boolean): Promise<InvokeOut> {
   let t;
   if (auto) t = await B.regenerateName(world, thread);

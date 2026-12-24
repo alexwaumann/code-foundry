@@ -8,7 +8,6 @@ import (
 	"errors"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
@@ -47,7 +46,8 @@ type Deps struct {
 	// Projects backs project.create, project.github.publish and project.delete (its NotGit
 	// defaults to NotGit). A nil Backend works like Terminal.
 	NewProjects command.NewProjectDeps
-	// Thread backs thread.*. Nil works like Terminal.
+	// Thread backs thread.*, and tells other commands of the thread they run in. Nil works like
+	// Terminal, for what only lists the commands.
 	Thread command.ThreadBackend
 	// GitOps backs git.*, pr.*, worktree.open.editor, worktree.reveal and view.open.url.
 	// A nil Backend works like Terminal; a nil Link is Thread (pr.create links its pull
@@ -162,9 +162,6 @@ type Deps struct {
 func Register(r *command.Registry, d Deps) error {
 	if d.Emitter == nil {
 		return errors.New("register commands: Emitter is required")
-	}
-	if d.Thread == nil {
-		d.Thread = codefoundryv1connect.UnimplementedThreadServiceHandler{}
 	}
 	if d.Presence.Thread == nil {
 		d.Presence.Thread = d.Thread

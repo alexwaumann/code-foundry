@@ -70,9 +70,9 @@ func TestThreadSnoozeDefault(t *testing.T) {
 			case err != nil:
 				t.Fatal(err)
 			}
-			var reqs []*v1.SnoozeThreadRequest
+			var reqs []command.SnoozeThreadParams
 			for _, r := range fake.Requests() {
-				if r, ok := r.(*v1.SnoozeThreadRequest); ok {
+				if r, ok := r.(command.SnoozeThreadParams); ok {
 					reqs = append(reqs, r)
 				}
 			}
@@ -80,11 +80,11 @@ func TestThreadSnoozeDefault(t *testing.T) {
 				t.Fatalf("snooze requests = %v, want one", reqs)
 			}
 			r := reqs[0]
-			if r.GetSave() != tt.wantSave {
-				t.Errorf("save = %v, want %v", r.GetSave(), tt.wantSave)
+			if r.Save != tt.wantSave {
+				t.Errorf("save = %v, want %v", r.Save, tt.wantSave)
 			}
-			if tt.wantUntil != nil && (r.GetUntil() == nil || !tt.wantUntil(r.GetUntil().AsTime())) {
-				t.Errorf("until = %v", r.GetUntil().AsTime().Local())
+			if tt.wantUntil != nil && (r.Until.IsZero() || !tt.wantUntil(r.Until)) {
+				t.Errorf("until = %v", r.Until.Local())
 			}
 		})
 	}

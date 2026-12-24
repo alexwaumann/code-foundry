@@ -118,7 +118,7 @@ function setRefreshing(threadId: string, on: boolean): void {
   });
 }
 
-/** The error of a thread.mcp-reconnect result (McpReconnectResponse.error), "" when it went through. */
+/** The error of a thread.mcp-reconnect result, "" when it went through. */
 export function reconnectError(resultJson: string): string {
   try {
     const v = JSON.parse(resultJson) as { error?: unknown };

@@ -7,14 +7,12 @@ import (
 	"strconv"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // pr.task review-request's hand-off: the thread the review goes to (the new thread, the
 // --thread one, or the owner it is forwarded to) gets the pull request linked as a review
-// of its head commit (ThreadService.LinkPullRequest with review; the store's
+// of its head commit (Thread.LinkPullRequest with review; the store's
 // prlink_review.go). A thread that already reviewed an earlier head gets a re-review
 // scoped to the change since (PRTaskOptions.ReviewedSince); the agent checks the ancestry
 // itself, the daemon runs no git and no compare.
@@ -64,9 +62,9 @@ func (d PullRequestThreadDeps) markReview(ctx context.Context, res Result, task 
 	head := pr.GetHeadSha()
 	out, _ := res.JSON.(PRTaskResult)
 	out.ReviewedSince = since
-	_, err := d.Thread.LinkPullRequest(ctx, connect.NewRequest(&v1.LinkThreadPullRequestRequest{
-		Id: th.GetId(), PullRequest: ref, Review: true, ReviewHeadSha: head,
-	}))
+	_, err := d.Thread.LinkPullRequest(ctx, LinkThreadPullRequestParams{
+		ID: th.GetId(), PullRequest: ref, Review: true, ReviewHeadSHA: head,
+	})
 	if err != nil {
 		slog.Warn("pr.task: link the pull request to the thread as a review", "thread", th.GetId(), "pr", ref, "err", err)
 		out.ReviewLinkError = errMessage(err)

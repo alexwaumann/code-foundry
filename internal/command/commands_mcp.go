@@ -11,7 +11,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -20,20 +19,22 @@ import (
 // A thread's MCP servers: thread.mcp prints them, thread.mcp-reconnect reconnects
 // one, view.open.mcp opens the GUI's MCP surface.
 
-// McpBackend is the slice of ThreadService the MCP commands need, in generated Connect
-// signatures. The API handler, any ThreadServiceHandler and a ThreadServiceClient
-// satisfy it.
+// McpReconnectResult is what Thread.McpReconnect gives.
+type McpReconnectResult struct {
+	// The servers checked after the attempt.
+	Status *v1.ThreadMcpStatus
+	// Claude's answer when the attempt failed (the server still fails); empty when it
+	// went through.
+	Error string
+}
+
+// McpBackend is what the MCP commands need of internal/api's Thread.
 type McpBackend interface {
 	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
-	McpReconnect(context.Context, *connect.Request[v1.McpReconnectRequest]) (*connect.Response[v1.McpReconnectResponse], error)
+	McpReconnect(ctx context.Context, threadID, serverName string) (*McpReconnectResult, error)
 	// view.open.mcp --thread checks the thread exists.
 	ThreadGetter
 }
-
-var (
-	_ McpBackend = codefoundryv1connect.ThreadServiceHandler(nil)
-	_ McpBackend = codefoundryv1connect.ThreadServiceClient(nil)
-)
 
 // McpOption configures RegisterMcp.
 type McpOption func(*tabs)
@@ -93,26 +94,26 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 			When: hasThread,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				name := a.String("server")
-				res, err := b.McpReconnect(ctx, connect.NewRequest(&v1.McpReconnectRequest{ThreadId: a.String("id"), ServerName: name}))
+				res, err := b.McpReconnect(ctx, a.String("id"), name)
 				if err != nil {
 					return Result{}, err
 				}
 				status := "not listed any more"
-				for _, s := range res.Msg.GetStatus().GetServers() {
+				for _, s := range res.Status.GetServers() {
 					if s.GetName() == name {
 						status = mcpStatusWord(s.GetStatus())
 					}
 				}
 				msg := fmt.Sprintf("reconnected %s: %s", name, status)
-				if e := res.Msg.GetError(); e != "" {
+				if e := res.Error; e != "" {
 					msg = fmt.Sprintf("reconnect %s failed: %s (%s)", name, e, status)
 				}
 				// The check after the attempt, which the answer has, as thread.mcp reads it.
-				return Result{Message: msg, JSON: McpReconnected{Status: publicrecord.ThreadMCP(res.Msg.GetStatus()), Error: res.Msg.GetError()}}, nil
+				return Result{Message: msg, JSON: McpReconnected{Status: publicrecord.ThreadMCP(res.Status), Error: res.Error}}, nil
 			},
 		},
 	}
-	return r.RegisterAll(append(cmds, mcpOpenCommand(o, b, e))...)
+	return r.RegisterAll(needs(b, append(cmds, mcpOpenCommand(o, b, e))...)...)
 }
 
 // mcpOpenCommand is view.open.mcp.

@@ -162,7 +162,7 @@
  *                                                 (a connected thread that references the workspace, its
  *                                                 members as its set, in project's main worktree)
  *   thread.run-in queues a move (pendingWorktreePath) that lands ~2s after the thread is not busy.
- *   thread.move (and ThreadService.Move) takes a thread without a project into a project or a
+ *   thread.move takes a thread without a project into a project or a
  *   workspace: pending_move and naming for ~600ms, then renamed and placed (World.moveThread).
  *   POST /__mock/thread/move-fail[?message=…]  (the next moves fail after the wait; no message: they land)
  *   POST /__mock/thread/move-delay?ms=3000     (how long a move takes)
@@ -693,38 +693,6 @@ function routes(base: ConnectRouter): void {
 
   router.service(ThreadService, areaService(ThreadService, world, {
     list: () => ({ threads: [...world.threads.values()].map((s) => world.threadMsg(s)), retiredUsage: retiredUsage(world.retired) }),
-    get: (req) => guard(() => ({ thread: world.threadMsg(world.thread(req.id)) })),
-    create: () => {
-      throw new ConnectError("use the thread.new command in the mock", Code.Unimplemented);
-    },
-    fork: () => {
-      throw new ConnectError("fork is not mocked", Code.Unimplemented);
-    },
-    rename: () => {
-      throw new ConnectError("use the thread.rename command in the mock", Code.Unimplemented);
-    },
-    remove: () => {
-      throw new ConnectError("use the thread.remove command in the mock", Code.Unimplemented);
-    },
-    // ThreadService.Move: the thread.move command's World.moveThread, from the request's fields.
-    move: async (req) => {
-      try {
-        const args: Record<string, string> = {};
-        if (req.projectId) args.project = req.projectId;
-        if (req.workspaceId) args.workspace = req.workspaceId;
-        if (req.worktreePath) args.worktree = req.worktreePath;
-        if (req.newWorktree) {
-          args["new-worktree"] = "true";
-          if (req.newWorktree.baseRef) args.base = req.newWorktree.baseRef;
-          if (req.newWorktree.branch) args.branch = req.newWorktree.branch;
-        } else if (req.checkoutMode) args["new-worktree"] = "false";
-        const s = world.thread(req.id);
-        await world.moveThread(s, args);
-        return { thread: world.threadMsg(s) };
-      } catch (err) {
-        throw rpcError(err);
-      }
-    },
     stageAttachment: async (req) => {
       if (req.path && req.data.length > 0) throw new ConnectError("set either data or path, not both", Code.InvalidArgument);
       // Held (POST /__mock/attachments/hold): the upload waits until it is let go.
@@ -752,7 +720,6 @@ function routes(base: ConnectRouter): void {
     // ThreadService.ListPrompts: the user's sent prompts (mock/prompts.ts).
     listPrompts: (req) => guard(() => listPrompts(world, req)),
     watchThread: (req, ctx) => tracked("ThreadService/WatchThread", guard(() => world.logs.watch(req.threadId, ctx.signal))),
-    slashCommands: (req) => guard(() => ({ commands: world.logs.slashCommandsOf(req.threadId) })),
     // Claude Code's own, for a composer whose thread has no list yet (mock/slashCommands.ts).
     builtinSlashCommands: () => guard(() => ({ commands: builtinSlashCommandsFixture(), claudeCodeVersion: "2.1.339" })),
   }));

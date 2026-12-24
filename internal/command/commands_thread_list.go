@@ -50,7 +50,7 @@ type ThreadListDeps struct {
 
 // RegisterThreadList registers thread.list.
 func RegisterThreadList(r *Registry, d ThreadListDeps) error {
-	return r.Register(Command{
+	return r.RegisterAll(needs(d.Thread, Command{
 		Name:      "thread.list",
 		JSON:      reflect.TypeFor[pageapi.ThreadListResult](),
 		NoPalette: true,
@@ -126,7 +126,7 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 				workspaces: rowWorkspaceNames(ctx, d.Workspace, list.Items), names: names}
 			return Result{Message: rows.format(removed, f, time.Now()), JSON: list}, nil
 		},
-	})
+	})...)
 }
 
 // inclusionArg is the flag that asks a list for those it leaves out by itself, as a page's
@@ -192,10 +192,10 @@ func creatorNames(ctx context.Context, b ThreadBackend, s *v1.Thread) (map[strin
 	if by == "" || by == s.GetId() {
 		return names, nil
 	}
-	res, err := b.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: by}))
+	res, err := b.Get(ctx, by, false)
 	switch {
 	case err == nil:
-		names[by] = res.Msg.GetThread().GetName()
+		names[by] = res.GetName()
 	case connect.CodeOf(err) != connect.CodeNotFound:
 		return nil, err
 	}

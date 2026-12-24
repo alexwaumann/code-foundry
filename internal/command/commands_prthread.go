@@ -14,7 +14,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -239,9 +238,6 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 	if d.Emitter == nil {
 		return errors.New("register pull request threads: Emitter is required")
 	}
-	if d.Thread == nil {
-		d.Thread = codefoundryv1connect.UnimplementedThreadServiceHandler{}
-	}
 	if d.Clone == nil {
 		d.Clone = func(context.Context, string, func(*v1.CloneProgress)) (*v1.Project, error) {
 			return nil, connect.NewError(connect.CodeUnimplemented, errors.New("clone is not configured"))
@@ -295,23 +291,23 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 			}
 			pick.ProjectID, pick.Path, status = cmp.Or(wt.GetProjectId(), pick.ProjectID), wt.GetPath(), wt.GetStatus()
 		}
-		created, err := d.Thread.Create(ctx, connect.NewRequest(&v1.CreateThreadRequest{
-			ProjectId: pick.ProjectID, WorktreePath: pick.Path, Model: a.String("model"), Effort: a.String("effort"),
+		created, err := d.Thread.Create(ctx, CreateThreadParams{
+			ProjectID: pick.ProjectID, WorktreePath: pick.Path, Model: a.String("model"), Effort: a.String("effort"),
 			ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
 			EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
 			InitialPrompt:   prompt(detail, prCheckoutOf(status)),
-		}))
+		})
 		if err != nil {
 			return Result{}, wrapStep("start thread", err)
 		}
-		th := created.Msg.GetThread()
+		th := created.Thread
 		focusCreated(d.Emitter, a, th)
 		// The thread as its creation answered it, the record thread.get gives: the thread is
 		// made, and a read after it that failed must not say otherwise.
 		return Result{Message: fmt.Sprintf("Started thread %s for PR #%d", threadLabel(th), n), JSON: publicrecord.Thread(th)}, nil
 	}
 
-	return r.RegisterAll(needs(d.Gh, needs(d.Project, needs(d.GitOps,
+	return r.RegisterAll(needs(d.Thread, needs(d.Gh, needs(d.Project, needs(d.GitOps,
 		Command{
 			Name:        "pr.ask",
 			JSON:        reflect.TypeFor[pageapi.ThreadSummary](),
@@ -360,7 +356,7 @@ func RegisterPullRequestThreads(r *Registry, d PullRequestThreadDeps) error {
 			},
 		},
 		prTaskCommand(d, slug, number, worktree, model, effort),
-	)...)...)...)
+	)...)...)...)...)
 }
 
 // readPR reads pull request slug#n (refreshed when refresh). The detail's pull request

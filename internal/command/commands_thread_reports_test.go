@@ -150,7 +150,7 @@ func TestThreadReports(t *testing.T) {
 			}
 			// The list says it all: no thread is read on its own.
 			for _, r := range b.Requests() {
-				if g, ok := r.(*v1.GetThreadRequest); ok {
+				if g, ok := r.(commandtest.GetThread); ok {
 					t.Errorf("Get %v", g)
 				}
 			}

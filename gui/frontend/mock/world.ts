@@ -128,7 +128,7 @@ export interface MockWorkspace {
   rootMissing?: boolean;
 }
 
-/** One checkout of a thread (ThreadService.Checkouts): the path it records and what is checked out there now. */
+/** One checkout of a thread (thread.checkouts): the path it records and what is checked out there now. */
 interface MockCheckout {
   projectId: string;
   projectName: string;
@@ -3375,7 +3375,7 @@ export class World {
   }
 
   /**
-   * ThreadService.Checkouts (the daemon's CheckoutsOf): per project of the set, by id, the
+   * thread.checkouts (the daemon's CheckoutsOf): per project of the set, by id, the
    * path the thread records (the primary at its cwd) and what that worktree has checked out
    * now; a member with none recorded is resolved: a plain folder the folder; in worktree
    * mode a git member's worktree on the thread's branch (missing when not made yet, at the
@@ -3760,12 +3760,12 @@ export class World {
   }
 
   /**
-   * A pull request linked to the thread by hand (thread.pr.link, ThreadService.LinkPullRequest),
+   * A pull request linked to the thread by hand (thread.pr.link, thread.pr.link),
    * as the daemon's Manager.LinkPullRequest: a GitHub pull request URL or owner/name#N, its
    * slug GitHub's when the gh cache knows the pull request (a renamed repository, case). A
    * URL linked already (case aside) is kept, and a copy from a child becomes the thread's
    * own (keepManualLocked); a new one is appended and copied up the creator chain.
-   * With review (LinkThreadPullRequestRequest.review, prlink_review.go) the link, new or
+   * With review (LinkThreadPullRequestParams.Review, prlink_review.go) the link, new or
    * kept, is marked a review of headSha ("" keeps the recorded head) at now and the
    * thread is published either way; the copies up the chain carry no review.
    */
@@ -3873,7 +3873,7 @@ export class World {
     if (s.transcriptMissing && s.state === ThreadState.DISCONNECTED) throw new CommandError("unavailable", TRANSCRIPT_MISSING_MESSAGE);
   }
 
-  /** ThreadService.Restart: a running thread restarts with the current environment; any other is left as it is. */
+  /** thread.restart: a running thread restarts with the current environment; any other is left as it is. */
   restartThread(id: string): boolean {
     const s = this.thread(id);
     if (s.state !== ThreadState.CONNECTED && s.state !== ThreadState.STARTING) return false;
@@ -5436,7 +5436,7 @@ export class World {
    * fails the way a git error would: a waited setup's thread goes, a background one stays
    * failed. `init`: Create's own fields (brief, labels, budget). The settings' model and effort
    * are in args when thread.new ran (effectiveRegistry, as the daemon's ArgDefaults);
-   * ThreadService.Create gets none, so a request without them makes a thread with Claude's
+   * thread.new gets none, so a request without them makes a thread with Claude's
    * defaults (model and effort "").
    */
   async newThread(ctx: UiContext | undefined, given: Record<string, string>, init: Partial<MockThread> = {}): Promise<InvokeOut> {
@@ -5734,7 +5734,7 @@ export class World {
     return { id: s.id, name: s.name, projectId: s.projectId, projectIds: this.projectIdsOf(s), worktreePath: s.worktreePath, createdWorktree: s.createdWorktree, branch: s.branch, archivedAt: s.archivedAt };
   }
 
-  /** The daemon's collision hints for a thread just made (CreateThreadResponse.hints). */
+  /** The daemon's collision hints for a thread just made (CreateThreadResult.Hints). */
   hintsFor(s: MockThread): string[] {
     return createHints(this.setThread(s), [...this.threads.values()].map((t) => this.setThread(t)), this.projects.values());
   }

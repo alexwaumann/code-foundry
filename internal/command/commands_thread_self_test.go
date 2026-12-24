@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -93,10 +94,10 @@ func TestThreadPutsItselfAway(t *testing.T) {
 			by := ""
 			for _, m := range b.Requests() {
 				switch r := m.(type) {
-				case *v1.ArchiveThreadRequest:
-					by = r.GetByThreadId()
-				case *v1.SnoozeThreadRequest:
-					by = r.GetByThreadId()
+				case commandtest.ArchiveThread:
+					by = r.ByThreadID
+				case command.SnoozeThreadParams:
+					by = r.ByThreadID
 				}
 			}
 			if by != tt.wantBy {
@@ -127,8 +128,8 @@ func TestPutAwayByThread(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, m := range b.Requests() {
-				if r, ok := m.(*v1.ArchiveThreadRequest); ok && r.GetByThreadId() != tt.want {
-					t.Errorf("by_thread_id = %q, want %q", r.GetByThreadId(), tt.want)
+				if r, ok := m.(commandtest.ArchiveThread); ok && r.ByThreadID != tt.want {
+					t.Errorf("by_thread_id = %q, want %q", r.ByThreadID, tt.want)
 				}
 			}
 		})

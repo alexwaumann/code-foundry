@@ -59,7 +59,7 @@ type Deps struct {
 	Gh    GitHub
 	// PullRequests has one pull request at a time for who follows it.
 	PullRequests PullRequests
-	Thread       codefoundryv1connect.ThreadServiceHandler
+	Thread       ThreadReads
 	Project      Projects
 	Workspace    Workspaces
 	// Threads are the threads for what is read often: lists and watches.
@@ -117,6 +117,16 @@ type Projects interface {
 	codefoundryv1connect.ProjectServiceHandler
 	Get(ctx context.Context, id string) (*v1.Project, error)
 	List(context.Context) ([]*v1.Project, error)
+}
+
+// ThreadReads reads what the thread store has of a thread and Threads has not (api.Thread).
+type ThreadReads interface {
+	codefoundryv1connect.ThreadServiceHandler
+	command.ThreadGetter
+	command.CheckoutsBackend
+	command.SlashBackend
+	ListSubscriptions(ctx context.Context, subscriberThreadID string) ([]*v1.ThreadSubscription, error)
+	SnoozeEvents(ctx context.Context, id string) (*v1.SnoozeEventsResponse, error)
 }
 
 // Workspaces lists the workspaces (api.Workspace).

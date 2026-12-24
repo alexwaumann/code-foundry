@@ -4,8 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
@@ -35,16 +33,16 @@ func (d PullRequestThreadDeps) startPRTaskNoProject(ctx context.Context, a Args,
 	if err := checkPRPromptSize(n, prompt); err != nil {
 		return Result{}, err
 	}
-	created, err := d.Thread.Create(ctx, connect.NewRequest(&v1.CreateThreadRequest{
+	created, err := d.Thread.Create(ctx, CreateThreadParams{
 		NoProject: true, Model: a.String("model"), Effort: a.String("effort"),
 		ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
 		EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
 		InitialPrompt:   prompt,
-	}))
+	})
 	if err != nil {
 		return Result{}, wrapStep("start thread", err)
 	}
-	th := created.Msg.GetThread()
+	th := created.Thread
 	focusCreated(d.Emitter, a, th)
 	return d.markReview(ctx, Result{
 		Message: fmt.Sprintf("Started thread %s for PR #%d with no project (no project is a clone of %s)", threadLabel(th), n, s),

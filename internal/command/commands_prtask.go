@@ -153,7 +153,7 @@ func (d PullRequestThreadDeps) sendPRTask(ctx context.Context, uctx Context, id 
 	if err := checkPRPromptSize(n, prompt); err != nil {
 		return Result{}, err
 	}
-	got, err := d.Thread.Get(ctx, connect.NewRequest(&v1.GetThreadRequest{Id: id}))
+	th, err := d.Thread.Get(ctx, id, false)
 	if r, ok := removedFrom(err); ok {
 		// Exit 1 with thread.send's words. Nothing was sent, so there is no PRTaskResult.
 		res := removedWaitResult(r, "")
@@ -163,7 +163,6 @@ func (d PullRequestThreadDeps) sendPRTask(ctx context.Context, uctx Context, id 
 	if err != nil {
 		return Result{}, wrapStep("find thread "+id, err)
 	}
-	th := got.Msg.GetThread()
 	if owner := d.prTaskOwner(ctx, th, slugs, n); owner != nil {
 		since := reviewedSince(task, owner, slugs, n, detail)
 		res, sent, err := d.forwardPRTask(ctx, uctx, th, owner, n, task, detail, since)
@@ -216,18 +215,18 @@ func prTaskBy(uctx Context) string {
 func (d PullRequestThreadDeps) sendPRTaskTo(ctx context.Context, uctx Context, th *v1.Thread, prompt string) (int64, *v1.RemovedThread, error) {
 	// A task from a thread carries no reply wanted: the turn that handles it is the result,
 	// and a forward wakes the sender with it.
-	req := &v1.SendThreadMessageRequest{ThreadId: th.GetId(), Text: prompt, ByThreadId: prTaskBy(uctx)}
-	if by := req.GetByThreadId(); by != "" && by != th.GetId() {
+	req := SendThreadMessageParams{ThreadID: th.GetId(), Text: prompt, ByThreadID: prTaskBy(uctx)}
+	if by := req.ByThreadID; by != "" && by != th.GetId() {
 		req.Reply = v1.ReplyMark_REPLY_MARK_NONE
 	}
-	res, err := d.Thread.Send(ctx, connect.NewRequest(req))
+	res, err := d.Thread.Send(ctx, req)
 	if r, ok := removedFrom(err); ok {
 		return 0, r, nil
 	}
 	if err != nil {
 		return 0, nil, wrapStep("send to thread "+threadLabel(th), err)
 	}
-	return res.Msg.GetItem().GetOrdinal(), nil, nil
+	return res.GetOrdinal(), nil, nil
 }
 
 // sentPRTask is pr.task's answer for a task sent into th as its message ordinal, from
@@ -333,16 +332,16 @@ func (d PullRequestThreadDeps) startPRTask(ctx context.Context, a Args, s string
 		}
 		pick.ProjectID, pick.Path, status = cmp.Or(wt.GetProjectId(), pick.ProjectID), wt.GetPath(), wt.GetStatus()
 	}
-	created, err := d.Thread.Create(ctx, connect.NewRequest(&v1.CreateThreadRequest{
-		ProjectId: pick.ProjectID, WorktreePath: pick.Path, Model: a.String("model"), Effort: a.String("effort"),
+	created, err := d.Thread.Create(ctx, CreateThreadParams{
+		ProjectID: pick.ProjectID, WorktreePath: pick.Path, Model: a.String("model"), Effort: a.String("effort"),
 		ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
 		EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
 		InitialPrompt:   task.prompt(detail, PRTaskOptions{Checkout: prCheckoutOf(status), OffHead: pick.OffHead}),
-	}))
+	})
 	if err != nil {
 		return Result{}, afterClone(wrapStep("start thread", err))
 	}
-	th := created.Msg.GetThread()
+	th := created.Thread
 	focusCreated(d.Emitter, a, th)
 	msg := fmt.Sprintf("Started thread %s for PR #%d", threadLabel(th), n)
 	if cloned {

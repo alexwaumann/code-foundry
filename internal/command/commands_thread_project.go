@@ -6,16 +6,14 @@ import (
 	"fmt"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
 // ProjectSetBackend backs thread.project.add and thread.project.remove.
 type ProjectSetBackend interface {
-	AddProject(context.Context, *connect.Request[v1.AddThreadProjectRequest]) (*connect.Response[v1.AddThreadProjectResponse], error)
-	RemoveProject(context.Context, *connect.Request[v1.RemoveThreadProjectRequest]) (*connect.Response[v1.RemoveThreadProjectResponse], error)
+	AddProject(ctx context.Context, id, project string) (*v1.Thread, error)
+	RemoveProject(ctx context.Context, id, project string) (*v1.Thread, error)
 }
 
 // setChangeNote is how both commands end: what a live Claude does, and the workspace a
@@ -43,14 +41,14 @@ func projectCount(n int) string {
 // (<id>)" (the id alone when the name is not known), "" when it has none or cannot be
 // read (the message then leaves the workspace out).
 func threadWorkspaceOf(ctx context.Context, b ThreadBackend, id string) string {
-	res, err := b.Checkouts(ctx, connect.NewRequest(&v1.ThreadCheckoutsRequest{Id: id}))
-	if err != nil || res.Msg.GetWorkspaceId() == "" {
+	res, err := b.Checkouts(ctx, id, "")
+	if err != nil || res.WorkspaceID == "" {
 		return ""
 	}
-	if name := res.Msg.GetWorkspaceName(); name != "" {
-		return name + " (" + res.Msg.GetWorkspaceId() + ")"
+	if name := res.WorkspaceName; name != "" {
+		return name + " (" + res.WorkspaceID + ")"
 	}
-	return res.Msg.GetWorkspaceId()
+	return res.WorkspaceID
 }
 
 // threadProjectAdd is thread.project.add: a project joins a thread's set, with a
@@ -70,11 +68,10 @@ func threadProjectAdd(b ThreadBackend, idArg ArgSpec) Command {
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			before := threadWorkspaceOf(ctx, b, a.String("id"))
-			res, err := b.AddProject(ctx, connect.NewRequest(&v1.AddThreadProjectRequest{Id: a.String("id"), Project: a.String("project")}))
+			s, err := b.AddProject(ctx, a.String("id"), a.String("project"))
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			msg := fmt.Sprintf("added %s to thread %s (%s)", a.String("project"), threadLabel(s), projectCount(len(s.GetProjectIds())))
 			return Result{Message: msg + setChangeNote(before, s), JSON: publicrecord.Thread(s)}, nil
 		},
@@ -113,11 +110,10 @@ func threadProjectRemove(b ThreadBackend, idArg ArgSpec) Command {
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			before := threadWorkspaceOf(ctx, b, a.String("id"))
-			res, err := b.RemoveProject(ctx, connect.NewRequest(&v1.RemoveThreadProjectRequest{Id: a.String("id"), Project: a.String("project")}))
+			s, err := b.RemoveProject(ctx, a.String("id"), a.String("project"))
 			if err != nil {
 				return Result{}, err
 			}
-			s := res.Msg.GetThread()
 			msg := fmt.Sprintf("removed %s from thread %s (%s); its checkout stays on disk", a.String("project"), threadLabel(s), projectCount(len(s.GetProjectIds())))
 			return Result{Message: msg + setChangeNote(before, s), JSON: publicrecord.Thread(s)}, nil
 		},
@@ -132,11 +128,11 @@ func dirtyMember(ctx context.Context, b CheckoutsBackend, id, ref string) *v1.Th
 	if id == "" || ref == "" {
 		return nil
 	}
-	res, err := b.Checkouts(ctx, connect.NewRequest(&v1.ThreadCheckoutsRequest{Id: id}))
+	res, err := b.Checkouts(ctx, id, "")
 	if err != nil {
 		return nil
 	}
-	for _, c := range res.Msg.GetCheckouts() {
+	for _, c := range res.Checkouts {
 		if (c.GetProjectId() == ref || c.GetProjectName() == ref) && !c.GetPrimary() && c.GetStatus().GetDirty() {
 			return c
 		}

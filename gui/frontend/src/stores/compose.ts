@@ -1401,7 +1401,7 @@ export async function sendDraft(target: ComposeTarget, defaults: { model: string
     clearDraft(key);
     // A sent draft ends: --compose ended it with its tab; one whose tab went did not.
     if (target.draft) void endSentDraft(target.draft, createdThreadId(res.resultJson) ?? "");
-    // The daemon's collision hints (CreateThreadResponse.hints): never a refusal, said once
+    // The daemon's collision hints (thread.new's warnings): never a refusal, said once
     // the thread exists; not again when the composer already showed the line.
     for (const w of unshownHints(res.warnings ?? [], shownHints)) notify({ level: "warning", title: "Thread started with a warning", description: w });
     const id = createdThreadId(res.resultJson);

@@ -18,7 +18,7 @@ import (
 )
 
 // newWakeServer is newThreadServer with the wake list's refresh set to every.
-func newWakeServer(t *testing.T, every time.Duration) (*threadtest.Fake, codefoundryv1connect.ThreadServiceClient) {
+func newWakeServer(t *testing.T, every time.Duration) (*threadtest.Fake, *Thread, codefoundryv1connect.ThreadServiceClient) {
 	t.Helper()
 	b := bus.New()
 	fake := threadtest.New(b)
@@ -31,7 +31,7 @@ func newWakeServer(t *testing.T, every time.Duration) (*threadtest.Fake, codefou
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return fake, codefoundryv1connect.NewThreadServiceClient(srv.Client(), srv.URL)
+	return fake, h, codefoundryv1connect.NewThreadServiceClient(srv.Client(), srv.URL)
 }
 
 // wakeTargets are the target ids of a list.
@@ -58,7 +58,7 @@ func nextWakes(t *testing.T, stream *connect.ServerStreamForClient[v1.ThreadEven
 // The snapshot carries the list; a frame follows every change of this thread's, the
 // whole list, and none for another thread's.
 func TestWatchThreadWakeList(t *testing.T) {
-	fake, c := newThreadServer(t)
+	fake, h, c := newThreadServer(t)
 	for _, id := range []string{"s1", "s2", "s3"} {
 		fake.Put(thread.Thread{ID: id, State: thread.StateConnected})
 	}
@@ -97,7 +97,7 @@ func TestWatchThreadWakeList(t *testing.T) {
 	if got := wakeTargets(nextWakes(t, stream).GetSubscriptions()); !slices.Equal(got, []string{"s3"}) {
 		t.Fatalf("after an unsubscribe: %v", got)
 	}
-	if _, err := c.StopWaiting(ctx, connect.NewRequest(&v1.StopThreadWaitingRequest{ThreadId: "s1"})); err != nil {
+	if _, err := h.StopWaiting(ctx, "s1"); err != nil {
 		t.Fatal(err)
 	}
 	if got := nextWakes(t, stream).GetSubscriptions(); len(got) != 0 {
@@ -108,7 +108,7 @@ func TestWatchThreadWakeList(t *testing.T) {
 // A target's status changes with no event for the list: the feed's look finds it, and
 // sends nothing while nothing changed.
 func TestWatchThreadWakeListRefresh(t *testing.T) {
-	fake, c := newWakeServer(t, 10*time.Millisecond)
+	fake, _, c := newWakeServer(t, 10*time.Millisecond)
 	fake.Put(thread.Thread{ID: "s1", State: thread.StateConnected})
 	fake.Put(thread.Thread{ID: "s2", State: thread.StateConnected, Status: thread.StatusBusy})
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -133,7 +133,7 @@ func TestWatchThreadWakeListRefresh(t *testing.T) {
 }
 
 func TestStopWaitingRPC(t *testing.T) {
-	fake, c := newThreadServer(t)
+	fake, h, _ := newThreadServer(t)
 	fake.Put(thread.Thread{ID: "s1", State: thread.StateConnected, BackgroundShellsRunning: 1,
 		BackgroundShells: []thread.BackgroundShell{{TaskID: "b1", Command: "npm run dev"}}})
 	fake.Put(thread.Thread{ID: "s2", State: thread.StateConnected})
@@ -141,24 +141,24 @@ func TestStopWaitingRPC(t *testing.T) {
 	if _, err := fake.Subscribe(ctx, thread.SubscribeOptions{SubscriberID: "s1", TargetThreadID: "s2"}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := c.StopWaiting(ctx, connect.NewRequest(&v1.StopThreadWaitingRequest{ThreadId: "s1"}))
+	res, err := h.StopWaiting(ctx, "s1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := wakeTargets(res.Msg.GetRemoved()); !slices.Equal(got, []string{"s2"}) {
+	if got := wakeTargets(res.Removed); !slices.Equal(got, []string{"s2"}) {
 		t.Errorf("removed %v", got)
 	}
-	if got := res.Msg.GetStoppedShells(); len(got) != 1 || got[0].GetTaskId() != "b1" {
+	if got := res.StoppedShells; len(got) != 1 || got[0].GetTaskId() != "b1" {
 		t.Errorf("stopped %v", got)
 	}
-	if res.Msg.GetThread().GetBackgroundShellsRunning() != 0 {
-		t.Errorf("thread %v", res.Msg.GetThread())
+	if res.Thread.GetBackgroundShellsRunning() != 0 {
+		t.Errorf("thread %v", res.Thread)
 	}
-	if _, err := c.StopWaiting(ctx, connect.NewRequest(&v1.StopThreadWaitingRequest{ThreadId: "nope"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := h.StopWaiting(ctx, "nope"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("unknown thread: %v", err)
 	}
 	fake.Put(thread.Thread{ID: "ember", Kind: thread.KindResident, ResidentName: "ember"})
-	if _, err := c.StopWaiting(ctx, connect.NewRequest(&v1.StopThreadWaitingRequest{ThreadId: "ember"})); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := h.StopWaiting(ctx, "ember"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("a resident thread: %v", err)
 	}
 }

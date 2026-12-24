@@ -3,6 +3,7 @@ package commandtest
 import (
 	"reflect"
 	"sync"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 )
@@ -48,6 +49,9 @@ func equal(a, b reflect.Value) bool {
 	if a.CanInterface() {
 		if x, ok := a.Interface().(proto.Message); ok {
 			return proto.Equal(x, b.Interface().(proto.Message))
+		}
+		if x, ok := a.Interface().(time.Time); ok {
+			return x.Equal(b.Interface().(time.Time))
 		}
 	}
 	switch a.Kind() {
