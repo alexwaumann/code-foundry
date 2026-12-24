@@ -1312,7 +1312,7 @@ export type ArtifactLinkSource = "attach" | "edit" | "open" | "user" | "manual" 
 export interface ArtifactVersion {
   /** Never given twice for one artifact. */
   number: number;
-  createdAt: string;
+  createdAt?: string;
   /** In bytes, all of its files. */
   size: number;
   /** The thread whose turn made it. For a save, one in whose turn the files were edited, else the last that attached or edited it. Left out when none can be told, such as for a change made outside any turn. */

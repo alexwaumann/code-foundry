@@ -827,7 +827,8 @@
         },
         {
           "name": "createdAt",
-          "type": "time"
+          "type": "time",
+          "optional": true
         },
         {
           "name": "size",

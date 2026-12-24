@@ -72,7 +72,7 @@ type Artifact struct {
 // it was saved. A page's version is its HTML file alone, not what it loads or stored.
 type ArtifactVersion struct {
 	Number    int32     `json:"number" doc:"Never given twice for one artifact."`
-	CreatedAt time.Time `json:"createdAt"`
+	CreatedAt time.Time `json:"createdAt,omitzero"`
 	Size      int       `json:"size" doc:"In bytes, all of its files."`
 	ThreadID  string    `json:"threadId,omitempty" doc:"The thread whose turn made it. For a save, one in whose turn the files were edited, else the last that attached or edited it. Left out when none can be told, such as for a change made outside any turn."`
 }

@@ -235,7 +235,7 @@ ArtifactThread.Source ArtifactLinkSource `json:"source"`
 ArtifactThread.ThreadID string `json:"threadId"`
 ArtifactThread.ViaThreadID string `json:"viaThreadId,omitempty"`
 type ArtifactVersion struct
-ArtifactVersion.CreatedAt time.Time `json:"createdAt"`
+ArtifactVersion.CreatedAt time.Time `json:"createdAt,omitzero"`
 ArtifactVersion.Number int32 `json:"number"`
 ArtifactVersion.Size int `json:"size"`
 ArtifactVersion.ThreadID string `json:"threadId,omitempty"`

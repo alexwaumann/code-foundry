@@ -71,6 +71,11 @@ func TestArtifactActions(t *testing.T) {
 		{"pr.auto-merge", target + `,"on":false}`, pr(map[string]string{"on": "false"})},
 		// Left out keeps the text, and empty takes it away.
 		{"artifact.edit", `{"artifact":"a-1","title":"The plan","icon":""}`, map[string]string{"artifact": "a-1", "title": "The plan", "icon": ""}},
+		{"artifact.edit", `{"artifact":"a-1","version":2}`, map[string]string{"artifact": "a-1", "version": "2"}},
+		// Left out saves; false takes it out.
+		{"artifact.save", `{"artifact":"a-1"}`, map[string]string{"artifact": "a-1"}},
+		{"artifact.save", `{"path":"/w/plan.md","saved":false}`, map[string]string{"path": "/w/plan.md", "saved": "false"}},
+		{"artifact.delete", `{"artifact":"a-1"}`, map[string]string{"artifact": "a-1"}},
 		{"thread.artifact.link", `{"thread":"s-abc","artifact":"a-1"}`, map[string]string{"thread": "s-abc", "artifact": "a-1"}},
 		{"thread.artifact.link", `{"thread":"s-abc","artifact":"a-1","linked":false}`, map[string]string{"thread": "s-abc", "artifact": "a-1", "linked": "false"}},
 	} {
