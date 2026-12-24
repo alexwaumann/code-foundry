@@ -72,10 +72,33 @@ export function enablePluginAsk(world: World, a: Record<string, string>): MockAs
     note = consentFacts(p.consentText ?? "");
     args["consent-digest"] = confirmDigest(p.consentText ?? "");
   }
-  return {
+  const ask: MockAsk = {
     title: `Enable the plugin ${pluginTitle(p)}?`, summary: `Enable the plugin ${p.name ?? ""}`, command: "", note, allow: "Enable", deny: DENY_LABEL, inThread: false,
     call: { command: "plugin.enable", args },
   };
+  // A dev plugin that is watched builds again once it is on: the card shows the build.
+  const build = watchedBuild(world, p);
+  if (build) {
+    shown("build", build);
+    Object.assign(ask, { command: build, title: `Enable the plugin ${pluginTitle(p)} and run its build outside the sandbox?`, allow: "Enable and build", note: `${note} ${buildNote(p.devPath ?? "")}` });
+  }
+  return ask;
+}
+
+/** watchedBuild: the build a dev plugin runs once it is on, as its dry run says it; "" for none. */
+function watchedBuild(world: World, p: PluginInit): string {
+  if (!p.dev || !p.devPath) return "";
+  try {
+    const dry = world.plugins.dev(p.devPath, { consent: false, dryRun: true, force: false }).plugin;
+    return dry.devWatch ? (dry.devBuild?.command ?? "") : "";
+  } catch {
+    return "";
+  }
+}
+
+/** buildNote: what a card says of a dev plugin's build in dir. */
+function buildNote(dir: string): string {
+  return `The build runs in ${tildePath(dir)} with your login shell, now and each time a file there changes, and does what the files there say then.`;
 }
 
 /** devPluginAsk: plugin.dev's question, when it links a plugin not agreed to, turns one on again, or starts a build that is not running. */
@@ -113,7 +136,7 @@ export function devPluginAsk(world: World, a: Record<string, string>): MockAsk |
     ask.command = build;
     if (ask.title === "") Object.assign(ask, { title: `Run the build of the plugin ${pluginTitle(p)} outside the sandbox?`, allow: "Run the build", inThread: true });
     else Object.assign(ask, { title: `Enable the plugin ${pluginTitle(p)} and run its build outside the sandbox?`, allow: "Enable and build" });
-    notes.push(`The build runs in ${tildePath(p.devPath ?? "")} with your login shell, now and each time a file there changes, and does what the files there say then.`);
+    notes.push(buildNote(p.devPath ?? ""));
   }
   ask.note = notes.join(" ");
   return ask;

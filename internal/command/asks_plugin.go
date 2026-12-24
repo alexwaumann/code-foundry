@@ -59,12 +59,40 @@ func enablePluginAsk(b PluginBackend) func(context.Context, Context, Args) (*req
 			note = consentFacts(p.GetConsentText())
 			args["consent-digest"] = ConfirmDigest(p.GetConsentText())
 		}
-		return &request.Ask{
+		ask := &request.Ask{
 			Title: "Enable the plugin " + pluginTitle(p) + "?", Summary: "Enable the plugin " + p.GetName(),
 			Note: note, Allow: "Enable", Deny: denyLabel,
 			Call: &request.Call{Command: "plugin.enable", Args: args},
-		}, nil
+		}
+		// A dev plugin that is watched builds again once it is on: the card shows the build.
+		if build := watchedBuild(ctx, b, p); build != "" {
+			if err := shown("build", build); err != nil {
+				return nil, err
+			}
+			ask.Command = build
+			ask.Title, ask.Allow = "Enable the plugin "+pluginTitle(p)+" and run its build outside the sandbox?", "Enable and build"
+			ask.Note += " " + buildNote(p.GetDevPath())
+		}
+		return ask, nil
 	}
+}
+
+// watchedBuild is the build that dev plugin p runs once it is on, as its dry run says it:
+// "" for a plugin that is no dev plugin or not watched.
+func watchedBuild(ctx context.Context, b PluginBackend, p *v1.Plugin) string {
+	if !p.GetDev() || p.GetDevPath() == "" {
+		return ""
+	}
+	dry, err := b.Dev(ctx, DevPluginParams{Path: p.GetDevPath(), DryRun: true})
+	if err != nil || dry == nil || !dry.Plugin.GetDevWatch() {
+		return ""
+	}
+	return dry.Plugin.GetDevBuild().GetCommand()
+}
+
+// buildNote is what a card says of a dev plugin's build in dir.
+func buildNote(dir string) string {
+	return "The build runs in " + tildePath(dir) + " with your login shell, now and each time a file there changes, and does what the files there say then."
 }
 
 // devPluginAsk is plugin.dev's question: when it links a plugin that has not been agreed to,
@@ -119,7 +147,7 @@ func devPluginAsk(b PluginBackend) func(context.Context, Context, Args) (*reques
 			} else {
 				ask.Title, ask.Allow = "Enable the plugin "+pluginTitle(p)+" and run its build outside the sandbox?", "Enable and build"
 			}
-			notes = append(notes, "The build runs in "+tildePath(p.GetDevPath())+" with your login shell, now and each time a file there changes, and does what the files there say then.")
+			notes = append(notes, buildNote(p.GetDevPath()))
 		}
 		ask.Note = strings.Join(notes, " ")
 		return ask, nil

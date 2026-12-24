@@ -57,6 +57,7 @@ func newInstallFixture(t *testing.T) installFixture {
 			{Name: "clock", Dev: true, DevPath: "/Users/x/clock", Enabled: true, DevBuild: &v1.PluginDevBuild{Command: "make build"}},
 			{Name: "radar", Dev: true, DevPath: "/Users/x/radar", Enabled: true, DevWatch: true, DevBuild: &v1.PluginDevBuild{Command: "make build"}},
 			{Name: "tide", Dev: true, DevPath: "/Users/x/tide", DevBuild: &v1.PluginDevBuild{Command: "make build"}},
+			{Name: "kite", Dev: true, DevPath: "/Users/x/kite", DevWatch: true, DevBuild: &v1.PluginDevBuild{Command: "npm run build"}},
 		}},
 		pkgs: &commandtest.PluginRegistry{BrowseRes: &v1.BrowsePluginsResponse{Entries: []*v1.PluginIndexEntry{
 			{Name: "pulse", DisplayName: "Pulse", Version: "v1.2.0", Registry: "code-foundry"},
@@ -115,6 +116,12 @@ func TestPluginsAsk(t *testing.T) {
 			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"name": "board"}},
 		}},
 		{"enable, when it is on", "plugin.enable", map[string]string{"name": "notes"}, nil},
+		{"enable a dev plugin that is watched", "plugin.enable", map[string]string{"name": "kite"}, &request.Ask{
+			Title: "Enable the plugin kite and run its build outside the sandbox?", Summary: "Enable the plugin kite", Command: "npm run build", Allow: "Enable and build",
+			Note: "The user enabled it before. It starts again, with the access it had." +
+				" The build runs in /Users/x/kite with your login shell, now and each time a file there changes, and does what the files there say then.",
+			Call: &request.Call{Command: "plugin.enable", Args: map[string]string{"name": "kite"}},
+		}},
 		{"link a plugin nobody agreed to", "plugin.dev", map[string]string{"path": "/Users/x/mine"}, &request.Ask{
 			Title: "Link and enable the plugin mine?", Summary: "Develop the plugin mine in /Users/x/mine", Allow: "Enable",
 			Note: "It can read your files and runs programs as you (./mine).",
