@@ -76,19 +76,11 @@ func ThemeSlots(path string) []string {
 // unknown key whose value TOML has no string form for (an array of tables, a table in a
 // list, a date or time) keeps its value as TOML text (rawValue).
 func decode(data []byte) (map[string]string, error) {
-	raw, _, err := decodeWritten(data)
-	return raw, err
-}
-
-// decodeWritten is decode, and also what the file wrote for each model setting that
-// names a retired model (raw holds its replacement): a once clear that asks what the
-// user had picked reads it (applyOnceClears).
-func decodeWritten(data []byte) (raw, written map[string]string, err error) {
 	var doc map[string]any
 	if _, err := toml.Decode(string(data), &doc); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	raw = map[string]string{}
+	raw := map[string]string{}
 	for group, v := range doc {
 		tbl, ok := v.(map[string]any)
 		if !ok {
@@ -103,10 +95,10 @@ func decodeWritten(data []byte) (raw, written map[string]string, err error) {
 			raw[f.Key] = f.file.decode(v)
 		}
 	}
-	written = replaceRetired(raw)
+	replaceRetired(raw)
 	dropRetiredKeys(raw)
 	dropRetiredChords(raw)
-	return raw, written, nil
+	return raw, nil
 }
 
 // retiredKeys are settings that no longer exist; a file that still sets one reads
@@ -161,15 +153,11 @@ var (
 // (model.CurrentEffort: max reads as xhigh), so a file from before one was retired reads
 // without an issue and the next save writes the replacement. In a list, a replacement
 // already listed is not listed again (two retired Opus models become one Opus 5.5). A
-// value without a retired one is left exactly as it is. written holds the retired model
-// each single-model setting named.
-func replaceRetired(raw map[string]string) (written map[string]string) {
-	written = map[string]string{}
+// value without a retired one is left exactly as it is.
+func replaceRetired(raw map[string]string) {
 	for _, k := range modelKeys {
 		if v, ok := raw[k]; ok {
-			if cur := model.Current(v); cur != v {
-				raw[k], written[k] = cur, v
-			}
+			raw[k] = model.Current(v)
 		}
 	}
 	for _, k := range effortKeys {
@@ -195,7 +183,6 @@ func replaceRetired(raw map[string]string) (written map[string]string) {
 		raw[k] = settingvalue.EncodeList(out)
 	}
 	respell(raw)
-	return written
 }
 
 // respell puts the public contract's spelling in place of the one from before it, in the

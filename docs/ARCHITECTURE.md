@@ -248,8 +248,17 @@ Everything is in `~/.code-foundry`, or in `$CODE_FOUNDRY_HOME`. `internal/paths`
 | Plugins, and what they keep | `plugins/`, `plugin-data/` |
 | Memory, themes, Ember's home, logs | `memory/`, `themes/`, `residents/`, `logs/` |
 | Skills for threads | `claude/`, written again by the daemon at each start |
+| Which upgrade steps are done, and copies of what they changed | `upgrades/` |
 | Secrets of plugins | the macOS Keychain, never a file |
 | Sockets, tokens, ports, running children | files beside the database |
+
+**What an update does once** to a home from an older version is a step in `internal/upgrade`, never
+in a store, so that all of it is found in one place. There is one file for each version that steps
+lead to (`to_1_0_0.go`). The steps run when the daemon starts, after the database's migrations and
+before the first store opens, in the order of their versions, and `upgrades/done` records which ones
+a home has had. A step that fails is tried again at the next start, and only one that a store cannot
+live without stops the daemon. Steps are never deleted: a user may update from any version to any
+later one. So a step reads the old shape by itself, and not through code that follows today's.
 
 Claude Code's own transcripts stay where it puts them. The app reads them for usage and links.
 

@@ -97,9 +97,6 @@ type Store struct {
 	snap atomic.Pointer[Snapshot]
 	// lastGood is what lastGoodPath holds as far as this store wrote it.
 	lastGood []byte
-	// cleared are the marker file's lines: the once clears that are done (once.go), those that
-	// this build no longer has included.
-	cleared map[string]bool
 
 	watcher *fsnotify.Watcher
 	stop    chan struct{}
@@ -132,7 +129,6 @@ func Open(ctx context.Context, opts Options) (*Store, error) {
 		opts.Debounce = DefaultDebounce
 	}
 	s := &Store{opts: opts, log: opts.Log, raw: map[string]string{}, themes: opts.Themes, stop: make(chan struct{})}
-	s.readCleared()
 
 	data, err := os.ReadFile(opts.Path)
 	switch {
@@ -140,22 +136,19 @@ func Open(ctx context.Context, opts Options) (*Store, error) {
 		if err := writeAtomic(opts.Path, render(nil, nil)); err != nil {
 			return nil, err
 		}
-		s.applyOnceClears(s.raw, nil, true)
 	case err != nil:
 		return nil, fmt.Errorf("settings: read %s: %w", opts.Path, err)
 	default:
-		if raw, written, err := decodeWritten(data); err != nil {
+		if raw, err := decode(data); err != nil {
 			s.loadErr = err.Error()
-			if good, goodWritten, ok := s.readLastGood(); ok {
+			if good, ok := s.readLastGood(); ok {
 				s.raw = good
-				s.applyOnceClears(s.raw, goodWritten, false)
 				s.log.Warn("settings file does not parse; using the last one that did", "path", opts.Path, "err", err, "copy", s.lastGoodPath())
 			} else {
 				s.log.Warn("settings file does not parse; using defaults", "path", opts.Path, "err", err)
 			}
 		} else {
 			s.raw = raw
-			s.applyOnceClears(s.raw, written, true)
 			s.saveLastGood(data)
 		}
 	}
@@ -311,7 +304,6 @@ func (s *Store) Update(_ context.Context, partial map[string]string) (*Snapshot,
 		return nil, err
 	}
 	s.saveLastGood(data)
-	s.markPendingCleared()
 	for _, k := range dropped {
 		s.log.Warn("settings: value dropped from the file; its name is also a table", "key", k)
 	}
@@ -335,12 +327,11 @@ func (s *Store) reload() {
 	switch {
 	case errors.Is(err, os.ErrNotExist):
 		s.raw, s.loadErr = map[string]string{}, ""
-		s.applyOnceClears(s.raw, nil, true)
 	case err != nil:
 		s.log.Warn("settings: reload failed", "err", err)
 		return
 	default:
-		raw, written, derr := decodeWritten(data)
+		raw, derr := decode(data)
 		if derr != nil {
 			if s.loadErr != derr.Error() {
 				s.log.Warn("settings file does not parse; keeping the previous values", "err", derr)
@@ -348,7 +339,6 @@ func (s *Store) reload() {
 			s.loadErr = derr.Error()
 		} else {
 			s.raw, s.loadErr = raw, ""
-			s.applyOnceClears(s.raw, written, true)
 			s.saveLastGood(data)
 		}
 	}
@@ -359,17 +349,17 @@ func (s *Store) reload() {
 func (s *Store) lastGoodPath() string { return s.opts.Path + LastGoodSuffix }
 
 // readLastGood decodes the last-good copy, if there is one that parses.
-func (s *Store) readLastGood() (raw, written map[string]string, ok bool) {
+func (s *Store) readLastGood() (raw map[string]string, ok bool) {
 	data, err := os.ReadFile(s.lastGoodPath())
 	if err != nil {
-		return nil, nil, false
+		return nil, false
 	}
-	raw, written, err = decodeWritten(data)
+	raw, err = decode(data)
 	if err != nil {
-		return nil, nil, false
+		return nil, false
 	}
 	s.lastGood = data
-	return raw, written, true
+	return raw, true
 }
 
 // saveLastGood refreshes the last-good copy with data, a file that parsed. A failure

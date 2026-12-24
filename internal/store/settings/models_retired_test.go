@@ -13,8 +13,8 @@ import (
 // A model setting that names a retired model, or an effort setting a retired level, reads
 // as its replacement, with no issue, and the next save writes the replacement. A value
 // without a retired one is left as it is.
-// (A threads.default_model on a Sonnet that was the default moved to Opus 5.5 once:
-// TestDefaultModelMovesToOpus; here that step is already done.)
+// (That a threads.default_model still on an old default follows the new one is a step of
+// internal/upgrade, before the store opens.)
 func TestRetiredModelSettings(t *testing.T) {
 	tests := []struct {
 		name string
@@ -136,9 +136,6 @@ func TestRetiredModelSettings(t *testing.T) {
 			if err := os.WriteFile(path, []byte(tt.file), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			if err := os.WriteFile(path+ClearedSuffix, []byte(defaultModelOpus+"\n"), 0o600); err != nil {
-				t.Fatal(err)
-			}
 			s := reopen(t, path)
 			defer func() { _ = s.Close() }()
 			snap := s.Snapshot()
@@ -175,156 +172,6 @@ func TestRetiredModelSettings(t *testing.T) {
 	}
 }
 
-// Opus 5.5 took over from Sonnet 5.5 as threads.default_model's default: a file still on
-// an old default (Sonnet 5.5, or a retired Sonnet) follows the new one, any other model
-// stays (Haiku 4.5 too, which reads as Sonnet 5.5), and Sonnet 5.5 picked after that
-// stays.
-func TestDefaultModelMovesToOpus(t *testing.T) {
-	const def, sonnet, haiku = "claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"
-	type step = resetStep
-	set := func(v string) string { return "[threads]\ndefault_model = \"" + v + "\"\n" }
-	tests := []resetTest{
-		{name: "the old default follows the new one; picking Sonnet again stays", file: set(sonnet), steps: []step{
-			{open: true, want: def},
-			{update: map[string]string{KeyDefaultModel: sonnet}, want: sonnet, done: true},
-			{open: true, want: sonnet, done: true},
-		}},
-		{name: "the old default is left out of the next save", file: set(sonnet), steps: []step{
-			{open: true, want: def},
-			{update: map[string]string{KeyFontSize: "14"}, want: def, done: true},
-			{open: true, want: def, done: true},
-		}},
-		{name: "a retired Sonnet follows too, at every start until a save", file: set("claude-sonnet-5[1m]"), steps: []step{
-			{open: true, want: def},
-			{open: true, want: def},
-		}},
-		{name: "another model is the user's choice", file: set(haiku), steps: []step{
-			{open: true, want: haiku, done: true},
-			{file: set(sonnet), want: sonnet, done: true},
-		}},
-		{name: "Haiku 4.5 was picked: it reads as Sonnet 5.5 and stays there", file: set("claude-4.5-haiku[1m]"), steps: []step{
-			{open: true, want: sonnet, done: true},
-			{update: map[string]string{KeyFontSize: "14"}, want: sonnet, done: true},
-			{open: true, want: sonnet, done: true},
-		}},
-		{name: "no value: the new default, and Sonnet set later stays", file: "[appearance]\nfont_size = 15\n", steps: []step{
-			{open: true, want: def, done: true},
-			{file: set(sonnet), want: sonnet, done: true},
-			{open: true, want: sonnet, done: true},
-		}},
-		{name: "a hand edit to another model ends it", file: set(sonnet), steps: []step{
-			{open: true, want: def},
-			{file: set(haiku), want: haiku, done: true},
-			{file: set(sonnet), want: sonnet, done: true},
-			{open: true, want: sonnet, done: true},
-		}},
-		{name: "the marker's other lines are kept", marker: "terminal.new-none-2026-11\nsome.later-clear\n", file: set(sonnet), steps: []step{
-			{open: true, want: def},
-			{update: map[string]string{KeyFontSize: "14"}, want: def, done: true},
-		}},
-		{name: "already done: Sonnet stays", marker: defaultModelOpus + "\n", file: set(sonnet), steps: []step{
-			{open: true, want: sonnet, done: true},
-		}},
-	}
-	runResetTests(t, KeyDefaultModel, defaultModelOpus, tests)
-}
-
-// resetStep is one step of a once clear's test: open the store anew (a restart), set the
-// file by hand, or save from the app.
-type resetStep struct {
-	open   bool
-	file   string            // write this file by hand first, then reload
-	update map[string]string // save from the app
-	want   string            // the key's value after the step
-	done   bool              // the clear is recorded in the marker file
-}
-
-type resetTest struct {
-	name   string
-	marker string
-	file   string
-	steps  []resetStep
-}
-
-// runResetTests runs tests of the once clear id on key.
-func runResetTests(t *testing.T, key, id string, tests []resetTest) {
-	t.Helper()
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), FileName)
-			marker := path + ClearedSuffix
-			if err := os.WriteFile(path, []byte(tt.file), 0o600); err != nil {
-				t.Fatal(err)
-			}
-			if tt.marker != "" {
-				if err := os.WriteFile(marker, []byte(tt.marker), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			var s *Store
-			for i, st := range tt.steps {
-				switch {
-				case st.open:
-					if s != nil {
-						_ = s.Close()
-					}
-					s = reopen(t, path)
-				case st.file != "":
-					if err := os.WriteFile(path, []byte(st.file), 0o600); err != nil {
-						t.Fatal(err)
-					}
-					s.reload()
-				case st.update != nil:
-					if _, err := s.Update(context.Background(), st.update); err != nil {
-						t.Fatalf("step %d: %v", i, err)
-					}
-				}
-				snap := s.Snapshot()
-				if got := snap.Values[key]; got != st.want {
-					t.Errorf("step %d: %s = %q, want %q", i, key, got, st.want)
-				}
-				if len(snap.Issues) != 0 {
-					t.Errorf("step %d: issues %v", i, snap.Issues)
-				}
-				data, _ := os.ReadFile(marker)
-				if done := strings.Contains(string(data), id+"\n"); done != st.done {
-					t.Errorf("step %d: marker %q, want done %v", i, data, st.done)
-				}
-				for _, line := range strings.Fields(tt.marker) {
-					if !strings.Contains(string(data), line+"\n") {
-						t.Errorf("step %d: marker %q lost %q", i, data, line)
-					}
-				}
-			}
-			_ = s.Close()
-		})
-	}
-}
-
-// The save after the clear leaves only its key out: the user's other values, keybindings
-// and unknown keys are all written back.
-func TestOnceClearKeepsTheRestOfTheFile(t *testing.T) {
-	in := "[threads]\ndefault_model = \"claude-sonnet-5-5[1m]\"\ndefault_effort = \"high\"\n\n[keybindings]\n\"terminal.new\" = \"none\"\n\n[appearance]\nfont_size = 15\n\n[mystery]\nanswer = 42\n"
-	s, _, path := openTest(t, in)
-	s.SetCommands(testCmds)
-	if _, err := s.Update(context.Background(), map[string]string{KeyDensity: "compact"}); err != nil {
-		t.Fatal(err)
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := string(data)
-	if strings.Contains(out, "\ndefault_model = ") {
-		t.Errorf("the save kept default_model:\n%s", out)
-	}
-	for _, l := range []string{"\ndefault_effort = \"high\"\n", "\n\"terminal.new\" = \"none\"\n", "\nfont_size = 15\n", "\ndensity = \"compact\"\n", "\n[mystery]\n", "\nanswer = 42\n"} {
-		if !strings.Contains(out, l) {
-			t.Errorf("the save lost %q:\n%s", l, out)
-		}
-	}
-}
-
 // reopen opens a store on path with the test commands, as the daemon does at start.
 func reopen(t *testing.T, path string) *Store {
 	t.Helper()
@@ -336,12 +183,11 @@ func reopen(t *testing.T, path string) *Store {
 	return s
 }
 
-// A settings file that does not parse falls back to the last good copy: an old default model
-// in it follows the new one as well, its retired models read as their replacements, and the
-// clear stays pending (the file itself was not read).
-func TestOnceClearFromLastGood(t *testing.T) {
+// A settings file that does not parse falls back to the last good copy, whose retired
+// models read as their replacements too.
+func TestRetiredModelsFromLastGood(t *testing.T) {
 	path := filepath.Join(t.TempDir(), FileName)
-	good := "[models]\nutility = \"claude-4.5-haiku[1m]\"\n[threads]\ndefault_model = \"claude-sonnet-5[1m]\"\n"
+	good := "[models]\nutility = \"claude-4.5-haiku[1m]\"\n[threads]\ndefault_model = \"claude-opus-4-8[1m]\"\n"
 	if err := os.WriteFile(path+LastGoodSuffix, []byte(good), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -362,8 +208,5 @@ func TestOnceClearFromLastGood(t *testing.T) {
 	}
 	if len(snap.Issues) != 0 {
 		t.Errorf("issues %v", snap.Issues)
-	}
-	if data, _ := os.ReadFile(path + ClearedSuffix); strings.Contains(string(data), defaultModelOpus) {
-		t.Errorf("marker %q: the clear is done before the file was read", data)
 	}
 }

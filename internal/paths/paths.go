@@ -260,6 +260,10 @@ func (p Paths) InputNames() string { return filepath.Join(p.home, "input-names.j
 // (internal/store/plugin/skills.go): a small file, so no table holds it.
 func (p Paths) PluginSkills() string { return filepath.Join(p.home, "plugin-skills.json") }
 
+// Upgrades is what the steps of updates keep (internal/upgrade): done, which steps this home has
+// had, and backups/, copies of what they changed.
+func (p Paths) Upgrades() string { return filepath.Join(p.home, "upgrades") }
+
 // Ensure creates the home and logs directories with 0700 permissions and checks that
 // the socket path fits in sun_path.
 func (p Paths) Ensure() error {
