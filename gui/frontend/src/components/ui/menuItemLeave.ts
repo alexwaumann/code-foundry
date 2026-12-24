@@ -2,7 +2,8 @@ import type * as React from "react"
 
 /**
  * On a menu's content: an item of it was picked and moved the keyboard somewhere else (a new
- * pane's composer), where it stays while the menu animates out. Set by the menu that knows.
+ * pane's composer), where it stays while the menu animates out. Set by the menu that knows, or
+ * by a field that a menu opens and that ends when it loses the keyboard (the sidebar's rename).
  */
 export const MENU_FOCUS_MOVED = "data-menu-focus-moved"
 

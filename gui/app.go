@@ -171,12 +171,12 @@ func (s *AppService) applyZoom(percent int) {
 	positionWindowButtons(s.window.NativeWindow(), percent)
 }
 
-// Relaunch quits the app and starts this executable again once this process has
+// relaunch quits the app and starts this executable again once this process has
 // exited, so the new process runs whatever is on disk at this path now (an installed
 // update swaps the app directory in place). It keeps the environment (CODE_FOUNDRY_HOME,
 // CODE_FOUNDRY_BIN, the adopted PATH, ...). Threads are unaffected: they live in the
 // daemon.
-func (s *AppService) Relaunch() error {
+func (s *AppService) relaunch() error {
 	s.log.Info("relaunch requested")
 	// On darwin os.Executable is the path this process was started from, not wherever
 	// its (since replaced) file has moved to.

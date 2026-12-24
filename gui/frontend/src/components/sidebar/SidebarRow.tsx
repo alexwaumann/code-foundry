@@ -8,6 +8,7 @@ import { ProjectKindIcon } from "@/components/icons/ProjectKindIcon";
 import { useProjectKind } from "@/components/icons/projectKind";
 import { SnoozePresetItems } from "@/components/snooze/SnoozeMenu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { MENU_FOCUS_MOVED } from "@/components/ui/menuItemLeave";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { agentsLabel } from "@/lib/agents";
 import { autoSavedSentence } from "@/lib/autoTidy";
@@ -86,6 +87,8 @@ function endOrphanedRename(id: string): void {
  * Enter and Escape give focus back to what had it when the rename began; a blur leaves
  * focus where it went. The rename is held outside the field (stores/renameDraft.ts), so a field
  * mounted again for the same rename (the row moved between panels) resumes its text and caret.
+ * MENU_FOCUS_MOVED: the header menu's Rename opens it, and the pointer that leaves that item
+ * while the menu fades out would hand the keyboard to the menu, whose blur ends the rename.
  */
 export function RenameField({ id, name }: { id: string; name: string }) {
   const ref = useRef<HTMLInputElement>(null);
@@ -133,6 +136,7 @@ export function RenameField({ id, name }: { id: string; name: string }) {
       maxLength={MAX_THREAD_NAME}
       aria-label="Thread name"
       data-testid="rename-input"
+      {...{ [MENU_FOCUS_MOVED]: "" }}
       className="h-[22px] min-w-0 flex-1 rounded-sm border border-cf-focus bg-cf-canvas px-1 text-body outline-none"
       onChange={(e) => {
         note(e.currentTarget);

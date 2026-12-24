@@ -170,7 +170,7 @@ func main() {
 	watchCtx, stopWatch := context.WithCancel(context.Background())
 	defer stopWatch()
 	go watchRelaunch(watchCtx, daemonService.connect, log, func() {
-		if err := appService.Relaunch(); err != nil {
+		if err := appService.relaunch(); err != nil {
 			log.Error("relaunch", "err", err)
 		}
 	})

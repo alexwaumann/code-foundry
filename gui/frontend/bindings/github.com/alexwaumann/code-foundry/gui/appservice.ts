@@ -65,17 +65,6 @@ export function PlaySound(volume: number): $CancellablePromise<void> {
 }
 
 /**
- * Relaunch quits the app and starts this executable again once this process has
- * exited, so the new process runs whatever is on disk at this path now (an installed
- * update swaps the app directory in place). It keeps the environment (CODE_FOUNDRY_HOME,
- * CODE_FOUNDRY_BIN, the adopted PATH, ...). Threads are unaffected: they live in the
- * daemon.
- */
-export function Relaunch(): $CancellablePromise<void> {
-    return $Call.ByID(3512615560);
-}
-
-/**
  * SetBadge shows count on the Dock icon: no badge for 0, "99+" above 99. The frontend
  * calls it with the number of threads that need attention whenever that changes
  * (stores/dockAlerts.ts). Before the app has finished launching the badge is held and

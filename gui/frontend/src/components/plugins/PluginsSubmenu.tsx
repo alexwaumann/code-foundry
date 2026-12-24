@@ -18,7 +18,14 @@ export function PluginsSubmenu({ menu, item, kit, trigger, testId = "menu-plugin
   const target: PluginMenuTarget = menu === "thread" ? { kind: "thread", id: item } : { kind: "pr", ref: item };
   const groups = usePluginMenu(target);
   useEffect(() => {
-    void loadPluginMenu(menu === "thread" ? { kind: "thread", id: item } : { kind: "pr", ref: item });
+    let close = () => {};
+    const closed = new Promise<void>((resolve) => {
+      close = resolve;
+    });
+    void loadPluginMenu(menu === "thread" ? { kind: "thread", id: item } : { kind: "pr", ref: item }, closed);
+    return () => {
+      close();
+    };
   }, [menu, item]);
   if (groups.length === 0) return null;
   return (

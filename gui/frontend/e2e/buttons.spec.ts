@@ -53,3 +53,49 @@ test("thread pane header: the title's menu renames in the sidebar; fork is palet
   await expect.poll(async () => (await fork())?.context?.activeThreadId).toBe("s-1");
   await expect(page.locator('[data-row-kind="thread"][aria-selected="true"]')).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
 });
+
+test("plugins that arrive while the pointer is on an item of the menu do not move it: they are there the next time", async ({ page }) => {
+  await openApp(page);
+  await openRowThread(page, "s-1");
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => {
+    void page.route("**/*CommandService/Invoke*", async (route) => {
+      if (!(route.request().postData() ?? "").includes("plugin.menu")) return route.fallback();
+      resolve();
+      await new Promise<void>((go) => {
+        answer = go;
+      });
+      await route.continue();
+    });
+  });
+  const menu = await openHeaderMenu(page);
+  await asked;
+  const rename = menu.getByTestId("menu-rename");
+  await rename.hover();
+  const before = await rename.boundingBox();
+  await page.mouse.down();
+  const answered = page.waitForResponse((r) => (r.request().postData() ?? "").includes("plugin.menu"));
+  answer();
+  await (await answered).finished();
+  // Two frames: an answer that was drawn would have moved the item by now.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+  expect(await rename.boundingBox()).toEqual(before);
+  await page.mouse.up();
+  await expect(page.getByTestId("rename-input")).toBeFocused();
+  // Reopened while it fades out, it is still the same menu.
+  await expect(menu).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect((await openHeaderMenu(page)).getByTestId("menu-plugins")).toBeVisible();
+});
+
+test("the pointer leaving the header menu's Rename while the menu fades out leaves the rename its keyboard", async ({ page }) => {
+  await openApp(page);
+  // The fade (70 ms) lasts long enough for the pointer to leave within it, every time.
+  await page.addStyleTag({ content: '.cf-menu-fade[data-state="closed"] { animation-duration: 500ms !important; }' });
+  await openRowThread(page, "s-1");
+  const menu = await openHeaderMenu(page);
+  await menu.getByTestId("menu-rename").click();
+  await page.mouse.move(700, 600);
+  await expect(menu).toHaveCount(0);
+  await expect(page.getByTestId("rename-input")).toBeFocused();
+});

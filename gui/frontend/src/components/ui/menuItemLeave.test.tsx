@@ -23,6 +23,7 @@ describe("itemLeaveWhileClosing", () => {
     { name: "a closing menu alone keeps it (reopened during its fade)", state: "closed" as const, marked: false, extra: "", prevented: false },
     { name: "a closing menu under a dialog skips it", state: "closed" as const, marked: false, extra: '<div role="dialog"></div>', prevented: true },
     { name: "a closing menu whose pick moved the keyboard skips it", state: "closed" as const, marked: true, extra: "", prevented: true },
+    { name: "a closing menu that opened a marked field skips it", state: "closed" as const, marked: false, extra: `<input ${MENU_FOCUS_MOVED}="">`, prevented: true },
     { name: "an open menu marked from an earlier pick keeps it", state: "open" as const, marked: true, extra: "", prevented: false },
   ])("$name", ({ state, marked, extra, prevented }) => {
     const r = leave(state, marked ? { [MENU_FOCUS_MOVED]: "" } : {}, extra);
