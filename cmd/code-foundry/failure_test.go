@@ -168,6 +168,18 @@ func TestFailuresWithoutADaemon(t *testing.T) {
 	}
 }
 
+// A daemon that refuses who calls has answered: that is no daemon to wait for.
+func TestRefusedByTheDaemon(t *testing.T) {
+	cl, stdout, _ := newTestCLI()
+	refused := connect.NewError(connect.CodePermissionDenied, errors.New("this call came from a process of thread s-1"))
+	cl.connect = func(context.Context) (*client.Client, error) { return nil, fmt.Errorf("ping daemon: %w", refused) }
+	code := cl.run(t.Context(), []string{"thread", "list", "--json"})
+	want := `{"error":"ping daemon: permission_denied: this call came from a process of thread s-1","code":"failed"}` + "\n"
+	if code != exitFailed || stdout.String() != want {
+		t.Errorf("exit code %d, stdout %q; want %d, %q", code, stdout.String(), exitFailed, want)
+	}
+}
+
 // --json is the flag, not a word of a text that is spelled like it.
 func TestJSONAsText(t *testing.T) {
 	cl, stdout, _ := fakeCommandCLI(t, answering{err: connect.NewError(connect.CodeNotFound, errors.New("nothing"))})

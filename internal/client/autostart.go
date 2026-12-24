@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"github.com/alexwaumann/code-foundry/internal/paths"
 )
 
@@ -98,8 +100,11 @@ func Connect(ctx context.Context, p paths.Paths, opts ConnectOptions) (*Client, 
 		opts.Logger = slog.Default()
 	}
 	c := newNamed(p, opts.Token)
-	if c.alive(ctx) {
+	if err := c.probe(ctx); err == nil {
 		return c, nil
+	} else if connect.CodeOf(err) == connect.CodePermissionDenied {
+		// It answered, and refuses who calls (internal/daemon peer.go): another would too.
+		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -245,11 +250,14 @@ func lastLogError(path string, from int64) string {
 	return last
 }
 
-func (c *Client) alive(ctx context.Context) bool {
+func (c *Client) alive(ctx context.Context) bool { return c.probe(ctx) == nil }
+
+// probe is Ping's error within probeTimeout.
+func (c *Client) probe(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	_, err := c.Ping(ctx)
-	return err == nil
+	return err
 }
 
 // spawnDaemon starts `bin daemon --wait-lock <lockWait>` in its own session, detached
