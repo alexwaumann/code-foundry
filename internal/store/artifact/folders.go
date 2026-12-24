@@ -21,8 +21,9 @@ import (
 // Files directly in the artifacts folder are the app's own (the welcome page) and stay.
 
 // ThreadRemoved takes off the links of a thread that is gone. What no thread links any more goes,
-// with the folders that then hold no artifact.
+// unless it is saved, with the folders that then hold no artifact.
 func (s *Store) ThreadRemoved(threadID string) {
+	s.takeEdits(threadID)
 	err := s.change(context.Background(), func(d *draft) error {
 		for id, a := range s.recs {
 			i := slices.IndexFunc(a.Links, func(l Link) bool { return l.ThreadID == threadID })
@@ -125,7 +126,7 @@ func (s *Store) DeletedWith(threads []string) []string {
 	}
 	var stays, goes []*Artifact
 	for _, a := range s.Snapshot().Artifacts {
-		if slices.ContainsFunc(a.Links, func(l Link) bool { return !slices.Contains(threads, l.ThreadID) }) {
+		if a.Saved || slices.ContainsFunc(a.Links, func(l Link) bool { return !slices.Contains(threads, l.ThreadID) }) {
 			stays = append(stays, a)
 		} else {
 			goes = append(goes, a)

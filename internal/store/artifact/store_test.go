@@ -22,11 +22,15 @@ type env struct {
 	t        *testing.T
 	db       *sql.DB
 	root     string
+	versions string
 	threads  map[string]string // id → created by
 	projects map[string][]string
-	gone     []string // FolderRemoved
-	now      time.Time
-	events   *bus.Subscription[Changed]
+	// working are the threads in a turn; began is when each one's latest turn began.
+	working map[string]bool
+	began   map[string]time.Time
+	gone    []string // FolderRemoved
+	now     time.Time
+	events  *bus.Subscription[Changed]
 }
 
 func setup(t *testing.T) *env {
@@ -35,7 +39,9 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{t: t, db: dbtest.Open(t), root: root, threads: map[string]string{}, projects: map[string][]string{}, now: time.UnixMilli(1_000_000)}
+	e := &env{t: t, db: dbtest.Open(t), root: root, versions: filepath.Join(t.TempDir(), "versions"), threads: map[string]string{},
+		projects: map[string][]string{}, working: map[string]bool{}, began: map[string]time.Time{}, now: time.UnixMilli(1_000_000)}
+	t.Cleanup(func() { _ = removeTree(e.versions) }) // read-only folders
 	b := bus.New()
 	e.events = bus.Subscribe[Changed](b, 100)
 	for _, th := range [][2]string{{"s-lead", ""}, {"s-worker", "s-lead"}, {"s-sub", "s-worker"}, {"s-other", ""}} {
@@ -65,10 +71,10 @@ func (e *env) remove(id string) {
 
 func (e *env) open(b *bus.Bus) {
 	e.t.Helper()
-	s, err := New(context.Background(), Options{DB: e.db, Root: e.root, Bus: b,
+	s, err := New(context.Background(), Options{DB: e.db, Root: e.root, Versions: e.versions, Bus: b,
 		Thread: func(id string) (Thread, bool) {
 			by, ok := e.threads[id]
-			return Thread{CreatedBy: by, ProjectIDs: e.projects[id]}, ok
+			return Thread{CreatedBy: by, ProjectIDs: e.projects[id], InTurn: e.working[id], TurnStartedAt: e.began[id]}, ok
 		},
 		FolderRemoved: func(id string) { e.gone = append(e.gone, id) },
 		Now:           func() time.Time { e.now = e.now.Add(time.Second); return e.now }})
