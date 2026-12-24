@@ -281,6 +281,7 @@ artifact's record, found by its id:
 | `artifact.open` | opens one, or an earlier version of it. `page.open` stays for an HTML file by its path |
 | `artifact.save` | puts it in the library, or with `saved=false` takes it out |
 | `artifact.edit` | title, description, icon, or which version is current |
+| `artifact.delete` | after the user agrees: the record, its versions, and its files in the artifacts folder. A file in a checkout stays |
 | `thread.artifact.link` | links one to a thread, or takes it off, as `thread.pr.link` does |
 
 **The move (settled).** Once, when the first 1.0.0 daemon starts:
@@ -386,7 +387,7 @@ Ember is then on for everybody.
 | Unused RPCs | 264 to 179 (#1433, #1439) | The threads' 50: branch `refactor/thread-commands-without-rpcs`, written, with `scripts/wip-compare/README.md` on what is left |
 | Names | Keys and rows with arguments, the table of old names, and the guide for each area (#1437) | Window: branch `refactor/window-names`, with what is left in its commit message. Then Work, Code, GitHub, Artifacts and plugins, App |
 | Requests | Nothing on main | Branch `feat/request-queue-commands`: the daemon's half of the first pull request works in tests. The card, the mock, terminal reads, output files, the rest of the 20 actions, and a try with real threads. Its migration becomes 0077 |
-| Artifacts | Record, links and actions (#1438) | Versions and saving, the move of the pages, the tag in the composer: designed in a comment on #1438. Then the UI |
+| Artifacts | Record, links and actions (#1438). Versions, saving, deleting, export and the browser: branch `feat/artifact-versions` | The move of the pages, the tag in the composer: designed in a comment on #1438. Then the UI |
 | Dialogs | | On hold |
 
 **The keys that a user has changed are translated by one upgrade step for each area.** A step runs once on a home, so a single step

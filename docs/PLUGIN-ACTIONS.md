@@ -1,7 +1,7 @@
 # Actions and reads
 
 For decision 1 of [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md). This is everything Code Foundry can be asked to do or tell in
-1.0.0: **203 public names** (50 reads, 153 actions), and 67 internal ones. The last draft had 394 public names.
+1.0.0: **204 public names** (50 reads, 154 actions), and 67 internal ones. The last draft had 394 public names.
 Eight reviews are combined in it, two for each part of the list, and every name of that draft is accounted for. The app
 does not have these names yet: this is what the workers build.
 
@@ -48,7 +48,7 @@ when they differ, or **new** when nothing does it today.
 - **Work** (52): [thread](#thread) 37, [composer](#composer) 2, [ember](#ember) 3, [search](#search) 5, [memory](#memory) 3, [usage](#usage) 2
 - **Code** (54): [project](#project) 9, [workspace](#workspace) 5, [worktree](#worktree) 4, [git](#git) 7, [file](#file) 11, [diff](#diff) 3, [action](#action) 8, [terminal](#terminal) 7
 - **GitHub** (18): [pr](#pr) 18
-- **Artifacts and plugins** (30): [artifact](#artifact) 5, [page](#page) 3, [plugin](#plugin) 12, [skill](#skill) 7, [mcp](#mcp) 3
+- **Artifacts and plugins** (31): [artifact](#artifact) 6, [page](#page) 3, [plugin](#plugin) 12, [skill](#skill) 7, [mcp](#mcp) 3
 - **Window** (21): [space](#space) 5, [pane](#pane) 6, [tab](#tab) 5, [layout](#layout) 1, [dialog](#dialog) 1, [request](#request) 1, [help](#help) 1, [url](#url) 1
 - **App** (28): [settings](#settings) 4, [theme](#theme) 6, [dictation](#dictation) 6, [notification](#notification) 5, [app](#app) 4, [daemon](#daemon) 2, [command](#command) 1
 - [Internal](#internal), [Gone](#gone)
@@ -277,6 +277,7 @@ What agents make, and what people add to the app.
 | `artifact.open` | **artifact**, version, *place* | Open an artifact, or an earlier version of it. | **new** |
 | `artifact.save` | **artifact** or path, saved | Put an artifact in the library, or take it out. It then keeps its last 10 versions. | **new** |
 | `artifact.edit` | **artifact**, title, description, icon, version | Change what an artifact says of itself, or which version is current. | **new** |
+| `artifact.delete` ⚿ | **artifact** | Delete an artifact, its versions and its files in the app's folder. A file elsewhere, such as in a checkout, stays. | **new** |
 
 ### page
 
