@@ -76,6 +76,7 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
     }),
     verb("workspace.edit", {
       // Only taking a project out asks: nothing else here loses anything.
+      confirmIf: (_ctx, a) => (a["remove-project"] ?? "") !== "",
       confirm: (ctx, a) => {
         if (!(a["remove-project"] ?? "")) return "";
         const named = (a.workspace ?? "").trim();

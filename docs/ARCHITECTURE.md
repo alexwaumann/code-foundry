@@ -196,8 +196,10 @@ What both have in common:
   what it asks (`Asks`); a sandboxed thread's call then becomes a request on the thread's card, or on
   the nearest one above it in the sidebar, and returns at once. A yes carries out exactly what the
   user read, with the thread's own token. A page's call gets the app's own dialog instead, and a
-  caller's `--yes` counts for neither. What was running when the daemon stopped is not run again:
-  the thread is told.
+  caller's `--yes` counts for neither. What speaks for the user (removing a project or a thread
+  that the caller did not start, uninstalling a plugin, stopping the app: `SpeaksForUser`) asks in
+  every thread, sandboxed or not, with the question that the user's own call gets, so that one deed
+  is asked once. What was running when the daemon stopped is not run again: the thread is told.
 - **A call from a thread does not take the user's focus**, and gets no default from it. It names
   the pane or tab that it means. Otherwise agents would move the window under the user's hands.
 - **After an action, the watches of the page that asked show what it changed**, before the action

@@ -109,6 +109,14 @@ type Command struct {
 	Asks func(ctx context.Context, uctx Context, args Args) (*request.Ask, error)
 	// AsksUnsandboxed, with Asks: it is asked in every thread, because it speaks for the user.
 	AsksUnsandboxed bool
+	// SpeaksForUser, with Confirm: what the call does is the user's to decide, so a thread's or
+	// an HTML page's call asks them in every thread, with the command's own question (asks_user.go).
+	// Their own clicks and terminal get that question as they always did, and one yes answers it.
+	// ConfirmIf says which calls ask, for everybody. Register makes Asks of it.
+	SpeaksForUser bool
+	// CallersOwn, with SpeaksForUser, reports a thread's or a page's call that is its own business,
+	// which asks no more than the user's own call does: thread.remove of a thread it started.
+	CallersOwn func(ctx context.Context, uctx Context, args Args) bool
 	// Confirm, when set, makes the command destructive: Invoke refuses to run it unless
 	// the caller passes Confirmed(true) or Yes, returning a *ConfirmError whose message is this
 	// template with each {arg-name} replaced by the arg's value, e.g.
@@ -460,6 +468,12 @@ func (c *Command) validate() error {
 	}
 	if c.AsksUnsandboxed && c.Asks == nil {
 		return invalid("AsksUnsandboxed without Asks")
+	}
+	if c.SpeaksForUser && (c.Confirm == "" || c.Asks != nil) {
+		return invalid("SpeaksForUser needs Confirm, whose question it asks, and no Asks of its own")
+	}
+	if c.CallersOwn != nil && !c.SpeaksForUser {
+		return invalid("CallersOwn without SpeaksForUser")
 	}
 	if c.Consent && c.Confirm == "" {
 		return invalid("Consent without Confirm")

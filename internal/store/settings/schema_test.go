@@ -473,7 +473,7 @@ func TestBranchPrefix(t *testing.T) {
 // The settings a page, a plugin or a thread may not change. A new one that names a program,
 // a command or where code comes from belongs here.
 func TestUserOnlyFields(t *testing.T) {
-	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries, "plugins.pull_requests_view", "plugins.pull_request_view", "plugins.file_view", "plugins.diff_view", "plugins.pull_request_diff_view", KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
+	want := []string{"plugins.pull_requests_view", "plugins.pull_request_view", "plugins.file_view", "plugins.diff_view", "plugins.pull_request_diff_view", KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
 	var got []string
 	for _, f := range staticFields {
 		if f.UserOnly {
@@ -484,6 +484,28 @@ func TestUserOnlyFields(t *testing.T) {
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
 		t.Errorf("user-only fields = %v, want %v", got, want)
+	}
+}
+
+// The settings whose change from a sandboxed thread or a page waits for the user's yes: they
+// name a program that runs outside the sandbox, or where plugins come from. Taking one off lets
+// a sandboxed thread past its sandbox; adding one has the user asked more often. Both are the
+// user's decision (docs/PLUGIN-ACTIONS.md "What asks first").
+func TestAskingFields(t *testing.T) {
+	want := []string{KeyClaudePath, KeyGhPath, KeyEditorCommand, KeyPluginRegistries}
+	var got []string
+	for _, f := range staticFields {
+		if f.Asks != "" {
+			got = append(got, f.Key)
+		}
+		if f.Asks != "" && f.UserOnly {
+			t.Errorf("%s asks the user and is the user's alone: a change from a thread is refused, never asked", f.Key)
+		}
+	}
+	slices.Sort(want)
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("fields that ask = %v, want %v", got, want)
 	}
 }
 

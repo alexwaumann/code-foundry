@@ -198,6 +198,7 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 				return unregisterConfirm(r.projectNamer(ctx)(a.String("project")))
 			},
+			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				id := a.String("project")
 				if err := b.Unregister(ctx, id); err != nil {

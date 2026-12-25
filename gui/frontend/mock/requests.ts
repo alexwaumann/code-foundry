@@ -20,11 +20,11 @@ import { ThreadRequestState } from "../src/gen/codefoundry/v1/thread_pb";
 import { CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
-import { declaredCommand } from "./gen";
+import { declaredCommand, type DeclaredCommand } from "./gen";
 import { askingThread, callerThread, confirmedIn, sealed, type CallContext } from "./invoke";
 import { openTerminalTab } from "./terminalCommands";
 import { deliverAnswer, quoted, wakeTextMessage } from "./wakeText";
-import type { World } from "./world";
+import type { ConfirmNeeded, World } from "./world";
 
 /** What a call asks (request.Ask): what the user reads, and what a yes carries out, one of run and call. */
 export interface MockAsk {
@@ -200,6 +200,26 @@ export class MockRequests {
     // A read keeps its own action: the same terminal's read is the same request whichever way the thread came to it.
     const q = this.ask(thread, a.action ?? name, reasonOf(values.reason ?? ""), { ...a, note });
     return askedResult(q);
+  }
+
+  /**
+   * Registry.ask for what speaks for the user (asks_user.go): a thread's call waits on its card in
+   * every thread, sandboxed or not, with the command's own question; a page's gets that question in
+   * the app's dialog, which only the user's yes answers, and not the page's yes up front. undefined
+   * when the call goes on: the user's own, an installed plugin's, or a page's that the user agreed to.
+   */
+  forUser(name: string, call: CallContext, values: Record<string, string>, question: () => ConfirmNeeded, held: Record<string, string>): { message: string; resultJson: string } | undefined {
+    const thread = askingThread(call);
+    const page = !thread && call.origin === CallOrigin.PAGE;
+    if (!thread && !page || page && call.answer === true) return undefined;
+    const q = question();
+    if (page) throw this.world.confirmNeeded(name, q.title, q.message, q.confirmLabel, q.bind);
+    const [title, note] = splitQuestion(q.message);
+    const a: MockAsk = {
+      title, summary: title.replace(/\?$/, ""), command: "", note, allow: q.confirmLabel || "Allow", deny: DENY_LABEL, danger: q.tone === "", inThread: false,
+      call: { command: name, args: { ...held, ...q.bind } },
+    };
+    return askedResult(this.ask(thread, name, reasonOf(values.reason ?? ""), a));
   }
 
   /**
@@ -452,6 +472,27 @@ export class MockRequests {
       ...(r.inThread ? { inThread: true } : {}), ...(r.terminalId ? { terminalId: r.terminalId } : {}), createdAt: r.createdAt.toISOString(),
     };
   }
+}
+
+/** asks_user.go splitQuestion: a question's first sentence, which the card has for its title, and the rest. */
+function splitQuestion(msg: string): [string, string] {
+  const i = msg.indexOf("? ");
+  return i < 0 ? [msg, ""] : [msg.slice(0, i + 1), msg.slice(i + 2).trim()];
+}
+
+/**
+ * asks_user.go heldCall: the call that a yes carries out, as the caller made it: each argument it
+ * gave, an empty one too, and what it is about from its context, except its own thread.
+ */
+export function heldCall(declared: DeclaredCommand | undefined, values: Record<string, string>, given: ReadonlySet<string> = new Set(), blank: ReadonlySet<string> = new Set()): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(values)) {
+    const spec = declared?.args?.[k];
+    if (k === "reason" || spec?.internal) continue;
+    if (blank.has(k)) out[k] = "";
+    else if (given.has(k) || spec?.context && spec.context !== "thread") out[k] = v;
+  }
+  return out;
 }
 
 /** sealCall: the args of a request's call, with what its question bound sealed as a question's answer is. As the daemon's

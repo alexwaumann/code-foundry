@@ -116,6 +116,9 @@ func (r *Registry) Register(cmd Command) error {
 		return err
 	}
 	cmd.Args = slices.Clone(cmd.Args)
+	if cmd.SpeaksForUser {
+		cmd.Asks, cmd.AsksUnsandboxed = userAsk(cmd), true
+	}
 	if cmd.Asks != nil {
 		cmd.Args = append(cmd.Args, reasonArg)
 	}
@@ -287,27 +290,9 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	}
 	asks := c.Confirm != "" && !o.confirmed && (c.ConfirmIf == nil || c.ConfirmIf(ctx, eff, args))
 	if asks && o.yes == "" {
-		msg := renderConfirm(c.Confirm, c.Args, args)
-		if c.DynamicConfirm != nil {
-			if m := c.DynamicConfirm(ctx, eff, args); m != "" {
-				msg = m
-			}
-		}
-		ce := &ConfirmError{Command: name, Title: c.titleFor(args), Message: msg, Label: c.ConfirmLabel, Tone: c.ConfirmTone}
-		if c.DynamicConfirmLabel != nil {
-			if l := c.DynamicConfirmLabel(ctx, eff, args); l != "" {
-				ce.Label = l
-			}
-		}
-		if c.BindConfirm != "" {
-			bind := ConfirmDigest(msg)
-			if c.ConfirmBind != nil {
-				bind = c.ConfirmBind(ctx, eff, args, msg)
-			}
-			ce.Bind = map[string]string{c.BindConfirm: bind}
-		}
+		ce := c.question(ctx, eff, args)
 		if eff.Unnamed() {
-			if ce.Message, err = c.unnamedConfirm(msg, args); err != nil {
+			if ce.Message, err = c.unnamedConfirm(ce.Message, args); err != nil {
 				return Result{}, err
 			}
 		}

@@ -49,6 +49,9 @@ func WriteSettings(w io.Writer, groups []*v1.SettingGroup, fields []*v1.SettingF
 			if f.GetUserOnly() {
 				fmt.Fprint(w, " User-only: refused from a thread; the user changes it in Settings.")
 			}
+			if f.GetAsks() != "" {
+				fmt.Fprint(w, " A change from a sandboxed thread waits for the user's yes.")
+			}
 			fmt.Fprintln(w)
 		}
 	}

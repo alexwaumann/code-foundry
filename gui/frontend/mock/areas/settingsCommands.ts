@@ -2,19 +2,20 @@
  * settings.get, settings.set and settings.reset, as
  * internal/command/commands_settings.go runs them over the mock's settings store.
  */
-import type { SettingField } from "../../src/gen/codefoundry/v1/settings_pb";
+import { SettingType, type SettingField } from "../../src/gen/codefoundry/v1/settings_pb";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
 import { RENAMED } from "../gen";
 import { callerIsUser, goQuote } from "../invoke";
+import { DENY_LABEL, shown as shownToUser, type MockAsk } from "../requests";
 import type { SettingsSnapshotInit } from "../settings";
 import { parseTyped, publicSetting, typed } from "../settingValue";
 import { conformPreview, parseMode } from "../layout";
 import { type World } from "../world";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 
-type Field = Pick<SettingField, "key" | "title" | "description" | "type" | "defaultValue" | "userOnly" | "page" | "restartRequired">;
+type Field = Pick<SettingField, "key" | "title" | "description" | "type" | "defaultValue" | "userOnly" | "page" | "restartRequired" | "asks" | "placeholder">;
 
 /** settingsWarnings: the file does not parse, or it holds values the app ignores (only key's, when given). */
 export function settingsWarnings(snap: SettingsSnapshotInit, key: string): string[] {
@@ -120,6 +121,64 @@ function threadsOpenAsQuestion(world: World, a: Record<string, string>): { messa
   return { message: `Each space keeps the thread pane you used last.${closing}${moved}${tabs + p.panes > 0 ? nothingLost : ""}`, label: "Switch to Single" };
 }
 
+/** asks_settings.go lowerFirst: a title in a sentence. */
+const lowerFirst = (s: string) => s.slice(0, 1).toLowerCase() + s.slice(1);
+
+/** asks_settings.go settingsNote: what follows from changing what asks, each named when there are several, and when it applies. */
+function settingsNote(asking: Field[], named: boolean): string {
+  const out = asking.map((f) => (named ? `${f.title}: ${f.asks}` : f.asks));
+  const later = asking.filter((f) => f.restartRequired).map((f) => f.key);
+  if (later.length > 0) {
+    if (!named) out.push("It applies after a daemon restart.");
+    else if (later.length === 1) out.push(`${later[0] ?? ""} applies after a daemon restart.`);
+    else out.push(`${later.join(" and ")} apply after a daemon restart.`);
+  }
+  return out.join(" ");
+}
+
+/**
+ * setSettingsAsk (asks_settings.go): what a sandboxed thread's or a page's settings.set asks when it
+ * changes a setting that names a program or where plugins come from; the call is held whole.
+ */
+function setSettingsAsk(world: World, ctx: UiContext | undefined, a: Record<string, string>): MockAsk | null {
+  const now = world.settings.values();
+  const all: { f: Field; value: string }[] = [];
+  for (const p of settingPairs(a)) {
+    const f = field(world, p.key);
+    settingChange(world, ctx, f);
+    const value = parseTyped(f.key, f.type, p.value);
+    shownToUser("value", value);
+    all.push({ f, value });
+  }
+  const asking = all.filter((c) => c.f.asks && (now[c.f.key] ?? "") !== c.value).map((c) => c.f);
+  if (asking.length === 0) return null;
+  const keys = all.map((c) => c.f.key);
+  const call = { command: "settings.set", args: { key: keys.join("\n"), value: a.value ?? "" } };
+  const note = settingsNote(asking, all.length > 1);
+  const one = all.length === 1 ? all[0] : undefined;
+  if (one) {
+    return { title: `Change the ${lowerFirst(one.f.title)}?`, summary: `Set ${one.f.key}`, command: typed(one.f.type, one.value), note, allow: "Change setting", deny: DENY_LABEL, inThread: false, call };
+  }
+  return {
+    title: "Change these settings?", summary: `Set ${keys[0] ?? ""} and ${String(all.length - 1)} more`, command: all.map((c) => `${c.f.key} = ${typed(c.f.type, c.value)}`).join("\n"),
+    note, allow: "Change settings", deny: DENY_LABEL, inThread: false, call,
+  };
+}
+
+/** resetSettingAsk (asks_settings.go): settings.reset's question, for a setting that asks and is not at its default. */
+function resetSettingAsk(world: World, ctx: UiContext | undefined, a: Record<string, string>): MockAsk | null {
+  const f = field(world, a.key ?? "");
+  settingChange(world, ctx, f);
+  if (!f.asks || (world.settings.values()[f.key] ?? "") === f.defaultValue) return null;
+  let def = typed(f.type, f.defaultValue);
+  if (def === "" && f.type !== SettingType.LIST) def = f.placeholder;
+  return {
+    title: `Reset the ${lowerFirst(f.title)}?`, summary: `Reset ${f.key}`, command: "",
+    note: `It goes back to its default${def ? `, ${def}` : ""}. ${settingsNote([f], false)}`,
+    allow: "Reset setting", deny: DENY_LABEL, inThread: false, call: { command: "settings.reset", args: { key: f.key } },
+  };
+}
+
 export function settingsCommands(world: World): CommandEntry[] {
   return [
     verb("settings.get", {
@@ -144,6 +203,7 @@ export function settingsCommands(world: World): CommandEntry[] {
       confirmIf: (_ctx, a) => threadsOpenAsQuestion(world, a).message !== "",
       confirm: (_ctx, a) => threadsOpenAsQuestion(world, a).message,
       confirmLabel: (_ctx, a) => threadsOpenAsQuestion(world, a).label,
+      asks: (ctx, a) => setSettingsAsk(world, ctx, a),
       run: (ctx, a) => {
         // Every key and value is checked before any is written.
         const values: Record<string, string> = {};
@@ -161,6 +221,7 @@ export function settingsCommands(world: World): CommandEntry[] {
       },
     }),
     verb("settings.reset", {
+      asks: (ctx, a) => resetSettingAsk(world, ctx, a),
       run: (ctx, a) => {
         const f = field(world, a.key ?? "");
         const { key } = f;

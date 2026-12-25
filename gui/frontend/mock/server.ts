@@ -120,8 +120,9 @@
  *                                                 does until the shell reads ^C)
  *   POST /__mock/terminal/new?delay=700&fail=reason   (terminal.new takes that long; its next run
  *                                                 fails with that reason; reset: at once, no failure)
- *   POST /__mock/request?thread=s-1&command=terminal.new&run=brew install jq[&reason=…][&<arg>=…]
- *                                                (thread s-1's own CLI calls the command: a sandboxed
+ *   POST /__mock/request?thread=s-1&command=terminal.new&run=brew install jq[&reason=…][&<arg>=…][&arg.thread=…]
+ *                                                (thread s-1's own CLI calls the command, arg.<name> for an
+ *                                                 arg named thread or command: a sandboxed
  *                                                 thread's call that asks puts a request on its card,
  *                                                 mock/requests.ts; the answer is what the thread read)
  *   POST /__mock/request/exit?code=1             (the next command that the user allows ends with it)
@@ -1268,9 +1269,10 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     case "POST /__mock/request": {
       const thread = q.get("thread") ?? "", command = q.get("command") ?? "terminal.new";
       const args: Record<string, string> = {};
-      for (const [k, v] of q) if (k !== "thread" && k !== "command") args[k] = v;
+      for (const [k, v] of q) if (k !== "thread" && k !== "command") args[k.startsWith("arg.") ? k.slice(4) : k] = v;
       const ctx = create(UiContextSchema, { activeThreadId: thread, origin: CallOrigin.CLI });
-      Promise.resolve(world.invoke(command, ctx, args, false, true)).then(
+      // A refusal that the command throws at once is the caller's answer too, not the server's end.
+      Promise.resolve().then(async () => world.invoke(command, ctx, args, false, true)).then(
         (out) => {
           json(res, 200, typeof out === "string" ? { message: out } : out);
         },

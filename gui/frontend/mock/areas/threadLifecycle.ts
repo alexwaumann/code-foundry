@@ -25,6 +25,7 @@ import {
   type Thread,
 } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { ThreadService } from "../../src/gen/codefoundry/v1/thread_pb";
+import { newThreadAsk } from "../asksThread";
 import { verb, type CommandEntry } from "../command";
 import { panes as layoutPanes } from "../layout";
 import { CommandError, wrapError } from "../errors";
@@ -99,6 +100,20 @@ function targetThreads(c: Ctx, a: Args): string[] {
   if (ids.length === 0) throw B.argError("name at least one thread");
   if (ids.length > 1 && (c?.origin === CallOrigin.PAGE || c?.origin === CallOrigin.PLUGIN)) throw B.argError("a page names one thread");
   return ids;
+}
+
+/** commands_thread_bulk.go maxLineage: no thread starts threads that deep, so rows in a circle end there. */
+const MAX_LINEAGE = 64;
+
+/** startedBy (commands_thread_bulk.go): thread above started thread id, or a thread above it did. */
+function startedBy(w: World, above: string, id: string): boolean {
+  for (let i = 0; i < MAX_LINEAGE; i++) {
+    const by = w.threads.get(id)?.createdBy ?? "";
+    if (by === "") return false;
+    if (by === above) return true;
+    id = by;
+  }
+  return false;
 }
 
 /** setupEnded: a setup that failed or was canceled, which thread.restart runs again. */
@@ -834,6 +849,7 @@ export const commands: AreaCommands = (w) => {
   const entries: CommandEntry[] = [
     verb("thread.new", {
       when: (c) => Boolean(c?.activeProjectId || c?.activeWorktreePath) || view(c) === "" || view(c) === "compose",
+      asks: (c, a) => newThreadAsk(w, c, a),
       run: async (c, a) => {
         const ask = threadNewAsk(w, c, a);
         const r = await createThread(w, ask);
@@ -877,6 +893,15 @@ export const commands: AreaCommands = (w) => {
         return notSelf(c, a, "removing") === undefined;
       },
       confirm: (c, a) => removeConfirm(w, c, a),
+      // A thread that started it, or started one above it, cleans up after its own work.
+      callersOwn: (c, a) => {
+        const caller = callerThread(c);
+        try {
+          return caller !== "" && targetThreads(c, a).every((id) => startedBy(w, caller, id));
+        } catch {
+          return false;
+        }
+      },
       run: (c, a) => {
         const refused = notSelf(c, a, "removing");
         if (refused) throw refused;

@@ -147,7 +147,11 @@ type SettingField struct {
 	EnumReplaced map[string]string `protobuf:"bytes,22,rep,name=enum_replaced,json=enumReplaced,proto3" json:"enum_replaced,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	// A password, a token or a key: the public data (settings.get of the page operations)
 	// says only whether it is set.
-	Secret        bool `protobuf:"varint,23,opt,name=secret,proto3" json:"secret,omitempty"`
+	Secret bool `protobuf:"varint,23,opt,name=secret,proto3" json:"secret,omitempty"`
+	// What follows from a change, for a setting that names a program that runs outside the
+	// sandbox or where plugins come from: a sandboxed thread's change, or a page's, waits for
+	// the user's yes, and the card says this. Empty for a setting that asks nothing.
+	Asks          string `protobuf:"bytes,24,opt,name=asks,proto3" json:"asks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -341,6 +345,13 @@ func (x *SettingField) GetSecret() bool {
 		return x.Secret
 	}
 	return false
+}
+
+func (x *SettingField) GetAsks() string {
+	if x != nil {
+		return x.Asks
+	}
+	return ""
 }
 
 // SettingGroup is a table of the settings file ([threads], [github], ...).
@@ -1411,7 +1422,7 @@ var File_codefoundry_v1_settings_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\n" +
-	"\x1dcodefoundry/v1/settings.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb1\x06\n" +
+	"\x1dcodefoundry/v1/settings.proto\x12\x0ecodefoundry.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc5\x06\n" +
 	"\fSettingField\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12 \n" +
@@ -1439,7 +1450,8 @@ const file_codefoundry_v1_settings_proto_rawDesc = "" +
 	"\x10depends_on_value\x18\x14 \x01(\tR\x0edependsOnValue\x12\x1b\n" +
 	"\tuser_only\x18\x15 \x01(\bR\buserOnly\x12S\n" +
 	"\renum_replaced\x18\x16 \x03(\v2..codefoundry.v1.SettingField.EnumReplacedEntryR\fenumReplaced\x12\x16\n" +
-	"\x06secret\x18\x17 \x01(\bR\x06secret\x1a?\n" +
+	"\x06secret\x18\x17 \x01(\bR\x06secret\x12\x12\n" +
+	"\x04asks\x18\x18 \x01(\tR\x04asks\x1a?\n" +
 	"\x11EnumReplacedEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"V\n" +

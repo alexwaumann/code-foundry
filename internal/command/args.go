@@ -224,6 +224,8 @@ type Args struct {
 	// blank are the names the caller passed an empty value for (--created-by=), which
 	// otherwise reads as absent.
 	blank map[string]bool
+	// specs are the command's, for the call that a question holds (heldCall).
+	specs []ArgSpec
 }
 
 // Given reports whether the caller passed name explicitly, rather than its value coming
@@ -321,7 +323,7 @@ func parseArgs(specs []ArgSpec, raw map[string]string, uctx Context) (Args, Cont
 			vals[s.Name], _ = s.parse(s.Default) // validated at Register
 		}
 	}
-	return Args{vals: vals, given: given, blank: blank}, eff, nil
+	return Args{vals: vals, given: given, blank: blank, specs: specs}, eff, nil
 }
 
 // firstOf is v, or for an id list the first of its ids: what stands in for the context.

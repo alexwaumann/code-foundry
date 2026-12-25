@@ -30,9 +30,10 @@ async function askToRead(id: string): Promise<void> {
   await mockPost(`request?thread=${id}&command=data.read&resource=terminal.text&args=${args}&reason=${encodeURIComponent("To see why the release you started has failed.")}`);
 }
 
-/** Thread `id`'s own CLI calls `command` with `args` (POST /__mock/request). */
+/** Thread `id`'s own CLI calls `command` with `args` (POST /__mock/request; arg.thread for its thread arg). */
 async function call(id: string, command: string, args: Record<string, string>, reason: string): Promise<void> {
-  await mockPost(`request?${new URLSearchParams({ thread: id, command, ...args, reason }).toString()}`);
+  const own = Object.fromEntries(Object.entries(args).map(([k, v]) => [k === "thread" ? "arg.thread" : k, v]));
+  await mockPost(`request?${new URLSearchParams({ thread: id, command, ...own, reason }).toString()}`);
 }
 
 /** The installs and links that ask (mock/pluginAsks.ts), each with the title its card has. */
@@ -41,6 +42,21 @@ const INSTALLS = [
   { name: "enable", command: "plugin.enable", args: { plugin: "acme-data" }, reason: "to query the warehouse for the report", title: "Enable the plugin Acme Data 1.2.0?" },
   { name: "dev-build", command: "plugin.install", args: { ref: "/Users/dev/src/code-foundry/plugins/examples/hello", enable: "true", watch: "true" }, reason: "to rebuild the plugin as I change it", title: "Run the build of the plugin Hello 0.1.0 outside the sandbox?" },
   { name: "skill", command: "skill.install", args: { skill: "dbt-model" }, reason: "to scaffold the model the right way", title: "Install the skill dbt-model?" },
+] as const;
+
+/**
+ * What asks for the user (internal/command asks_user.go, asks_settings.go, asks_thread.go): what
+ * removes or stops something of theirs, in every thread; a setting that names a program; a looser
+ * permission mode. Each with what sets it up and the title of its card.
+ */
+const FOR_USER = [
+  { name: "remove-thread", setup: ["sandbox?thread=s-3&on=false"], command: "thread.remove", args: { thread: "s-4" }, reason: "the flaky test is fixed on main", title: "Remove thread Investigate flaky e2e?" },
+  { name: "restart", setup: [], command: "app.restart", args: {}, reason: "to load the plugin I just built", title: "Restart Code Foundry anyway?" },
+  { name: "setting", setup: [], command: "settings.set", args: { key: "gitops.editor_command", value: "code --wait" }, reason: "so that Open in Editor opens VS Code", title: "Change the editor command?" },
+  { name: "settings", setup: [], command: "settings.set", args: { key: "gitops.editor_command\nappearance.theme", value: "zed --wait\nlight" }, reason: "to match the editor you use", title: "Change these settings?" },
+  { name: "setting-reset", setup: ["settings/external?gitops.editor_command=subl%20-w"], command: "settings.reset", args: { key: "gitops.editor_command" }, reason: "to open files where you open them yourself", title: "Reset the editor command?" },
+  { name: "thread-new", setup: [], command: "thread.new", args: { prompt: "Fix the flaky resize test" }, reason: "a worker for the test while I go on", title: "Start a thread in Auto?", supervised: true },
+  { name: "thread-mode", setup: [], command: "thread.edit", args: { thread: "s-3", permission: "accept-edits" }, reason: "so that edits stop asking you", title: "Put this thread in Accept Edits?", supervised: true },
 ] as const;
 
 test.beforeEach(async () => {
@@ -92,6 +108,19 @@ for (const scheme of ["dark", "light"] as const) {
 
     for (const c of INSTALLS) {
       test(`a request to ${c.name.replace("-", " ")}`, async ({ page }) => {
+        await call("s-3", c.command, c.args, c.reason);
+        await openApp(page);
+        await openRowThread(page, "s-3");
+        await expect(threadPaneOf(page, "s-3").getByTestId("thread-permission")).toContainText(c.title);
+        await shot(page, c.name);
+      });
+    }
+
+    for (const c of FOR_USER) {
+      test(`a request for the user: ${c.name.replace("-", " ")}`, async ({ page }) => {
+        for (const step of c.setup) await mockPost(step);
+        // A supervised thread: tightening its own mode asks nothing.
+        if ("supervised" in c) await call("s-3", "thread.edit", { thread: "s-3", permission: "supervised" }, "to be asked before edits");
         await call("s-3", c.command, c.args, c.reason);
         await openApp(page);
         await openRowThread(page, "s-3");

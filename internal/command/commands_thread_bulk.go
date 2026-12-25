@@ -39,6 +39,39 @@ func targetThreads(c Context, a Args) ([]string, error) {
 	return ids, nil
 }
 
+// startedByCaller reports whether the thread that calls is above every thread that the call
+// names: it started each, or a thread that it started did, and so on up. thread.remove of those
+// is its own business (Command.CallersOwn). Who created a thread is set when it starts and never
+// after, so no thread can claim one of the user's.
+func startedByCaller(b ThreadBackend) func(context.Context, Context, Args) bool {
+	return func(ctx context.Context, c Context, a Args) bool {
+		ids, err := targetThreads(c, a)
+		if c.CallerThreadID == "" || err != nil {
+			return false
+		}
+		return !slices.ContainsFunc(ids, func(id string) bool { return !startedBy(ctx, b, c.CallerThreadID, id) })
+	}
+}
+
+// maxLineage bounds the walk up from a thread to the one that started it, in case rows point
+// in a circle: no thread starts threads that deep.
+const maxLineage = 64
+
+// startedBy reports whether thread above started thread id, or a thread above it did. A thread
+// on the way that cannot be read, because it was removed, ends the walk, and the call asks.
+func startedBy(ctx context.Context, b ThreadBackend, above, id string) bool {
+	for range maxLineage {
+		t, err := b.Get(ctx, id, false)
+		if err != nil || t.GetCreatedBy() == "" {
+			return false
+		}
+		if id = t.GetCreatedBy(); id == above {
+			return true
+		}
+	}
+	return false
+}
+
 // notSelf refuses a CLI call of thread.remove or thread.archive (verb) whose thread is
 // only the context default: inside a thread that is the caller's own thread
 // ($CODE_FOUNDRY_THREAD), which an agent rarely means to archive or forget (an empty

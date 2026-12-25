@@ -365,6 +365,11 @@
           "name": "window",
           "type": "ARG_TYPE_BOOL",
           "description": "Only the window: it closes and opens again, and threads go on. A downloaded update waits"
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true,
@@ -669,6 +674,13 @@
       "title": "Stop Daemon",
       "description": "Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. Threads keep their history; a turn or background work running is cut off.",
       "category": "Daemon",
+      "args": [
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
+        }
+      ],
       "requiresConfirmation": true
     },
     {
@@ -4048,6 +4060,11 @@
           "name": "purge",
           "type": "ARG_TYPE_BOOL",
           "description": "Also delete its data directory, its secrets in the Keychain, its logs and the consent given"
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true,
@@ -4160,6 +4177,11 @@
           "positional": true,
           "id": true,
           "contextBound": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true
@@ -4334,6 +4356,11 @@
           "positional": true,
           "id": true,
           "contextBound": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true
@@ -5338,7 +5365,7 @@
     {
       "name": "settings.set",
       "title": "Change Setting",
-      "description": "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. Switching layout.threads_open_as asks first when it would close or move tabs.",
+      "description": "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). Switching layout.threads_open_as asks first when it would close or move tabs.",
       "category": "Settings",
       "args": [
         {
@@ -5356,6 +5383,11 @@
           "description": "New value (bool: true/false; list: its items with commas between them, \"\" for an empty list; keybinding: a chord such as \"cmd+shift+n\", or \"none\"). A value with a line break is the only one",
           "positional": true,
           "repeatable": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true,
@@ -5571,7 +5603,7 @@
     {
       "name": "settings.reset",
       "title": "Reset Setting",
-      "description": "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread.",
+      "description": "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole).",
       "category": "Settings",
       "args": [
         {
@@ -5580,6 +5612,11 @@
           "required": true,
           "description": "Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" and \"keybindings.pane.focus left\" for the chord of a command",
           "positional": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "noPalette": true,
@@ -6541,6 +6578,11 @@
           "name": "workspace",
           "type": "ARG_TYPE_STRING",
           "description": "Workspace id or name for the thread to reference (its instructions and skills), or none. Its projects stay"
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "noPalette": true,
@@ -7157,6 +7199,11 @@
           "description": "The composer tab it is sent from: the thread's tab takes its place, in its space (or a unique suffix of 4+ characters)",
           "id": true,
           "internal": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "keybindings": [
@@ -7343,6 +7390,11 @@
           "description": "When this closes the last thread open in its space: the thread that opens in its place (or a unique suffix of 4+ characters)",
           "id": true,
           "internal": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true
@@ -8975,6 +9027,11 @@
           "name": "root",
           "type": "ARG_TYPE_PATH",
           "description": "The folder the workspace's root moved to, under home"
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true,
@@ -9053,6 +9110,11 @@
           "required": true,
           "description": "Workspace id or name",
           "positional": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "requiresConfirmation": true,

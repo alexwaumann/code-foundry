@@ -168,6 +168,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				w, _ := ws(c, a)
 				return removeProjectConfirm(ctx, b, r.projectNamer(ctx)(a.String("remove-project")), w)
 			},
+			SpeaksForUser: true,
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				w, err := ws(c, a)
 				if err != nil {
@@ -248,6 +249,7 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
 				return removeWorkspaceConfirm(ctx, b, a.String("workspace"))
 			},
+			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				w := a.String("workspace")
 				if err := b.Remove(ctx, w); err != nil {
