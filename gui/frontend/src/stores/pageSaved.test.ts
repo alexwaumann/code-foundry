@@ -10,7 +10,8 @@ const openFileInPanel = vi.hoisted(() => vi.fn());
 vi.mock("./filePanel", () => ({ openFileInPanel }));
 const { noticePageResult, savedPath } = await import("./pageSaved");
 
-const exported = (path: string) => ({ message: `saved ${path} (12 bytes)`, resultJson: JSON.stringify({ path, size: 12 }) });
+/** file.write's result. */
+const written = (path: string) => ({ path, etag: "12.1.a", size: 12, created: true });
 const thread = (over: Partial<ThreadView>): ThreadView => ({ id: "t-1", name: "Fix", projectId: "p-1", worktreePath: "/Users/me/wt/fix", workspaceId: "", ...over }) as ThreadView;
 
 interface Shown {
@@ -31,20 +32,20 @@ beforeEach(() => {
 
 describe("savedPath", () => {
   it.each([
-    ["file.export with an absolute path", "file.export", exported("/Users/me/wt/fix/rows.csv"), "/Users/me/wt/fix/rows.csv"],
-    ["another verb", "thread.list", exported("/Users/me/wt/fix/rows.csv"), ""],
-    ["no result", "file.export", null, ""],
-    ["a result that is not JSON", "file.export", { message: "", resultJson: "saved" }, ""],
-    ["a relative path", "file.export", exported("rows.csv"), ""],
-    ["no path", "file.export", { message: "", resultJson: "{}" }, ""],
-  ])("%s", (_name, verb, res, want) => {
-    expect(savedPath(verb, res)).toBe(want);
+    ["file.write with an absolute path", "file.write", written("/Users/me/wt/fix/rows.csv"), "/Users/me/wt/fix/rows.csv"],
+    ["another action", "thread.rename", written("/Users/me/wt/fix/rows.csv"), ""],
+    ["no result", "file.write", null, ""],
+    ["a result that is no object", "file.write", "saved", ""],
+    ["a relative path", "file.write", written("rows.csv"), ""],
+    ["no path", "file.write", {}, ""],
+  ])("%s", (_name, action, data, want) => {
+    expect(savedPath(action, data)).toBe(want);
   });
 });
 
 describe("noticePageResult", () => {
   it("names the saved file, opens it in the thread's side panel, and shows it in Finder", () => {
-    noticePageResult("t-1", "file.export", exported("/Users/me/wt/fix/out/rows.csv"));
+    noticePageResult("t-1", "file.write", written("/Users/me/wt/fix/out/rows.csv"));
     expect(notify).toHaveBeenCalledTimes(1);
     const opts = shown();
     expect(opts.level).toBe("success");
@@ -64,14 +65,14 @@ describe("noticePageResult", () => {
 
   it("reveals in the file's folder when the thread is not loaded", () => {
     useThreadsStore.setState({ byId: {}, order: [] });
-    noticePageResult("t-1", "file.export", exported("/Users/me/rows.csv"));
+    noticePageResult("t-1", "file.write", written("/Users/me/rows.csv"));
     shown().cancel.onClick();
     expect(runCommand).toHaveBeenCalledWith("file.open-in", { path: "/Users/me/rows.csv", base: "/Users/me", app: "com.apple.finder" }, expect.anything());
   });
 
-  it("shows nothing for a run that wrote no file", () => {
-    noticePageResult("t-1", "thread.list", { message: "", resultJson: "[]" });
-    noticePageResult("t-1", "file.export", null);
+  it("shows nothing for an action that wrote no file", () => {
+    noticePageResult("t-1", "thread.rename", null);
+    noticePageResult("t-1", "file.write", null);
     expect(notify).not.toHaveBeenCalled();
   });
 });

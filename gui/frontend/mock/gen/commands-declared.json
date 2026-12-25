@@ -666,37 +666,6 @@
     "file.apps": {
       "noKeybinding": true
     },
-    "file.export": {
-      "confirm": "Replace {path}?",
-      "confirmLabel": "Replace",
-      "bindConfirm": "replaces",
-      "noKeybinding": true,
-      "computed": [
-        "callDetail",
-        "confirm",
-        "confirmBind",
-        "confirmIf",
-        "when"
-      ],
-      "args": {
-        "base64": {
-          "showSize": true
-        },
-        "path": {
-          "required": true
-        },
-        "replaces": {
-          "internal": "question"
-        },
-        "text": {
-          "showSize": true
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
     "file.goto": {
       "computed": [
         "when",
@@ -739,6 +708,20 @@
     },
     "file.save": {
       "internal": "window"
+    },
+    "file.write": {
+      "noKeybinding": true,
+      "args": {
+        "contents": {
+          "showSize": true
+        },
+        "path": {
+          "required": true
+        },
+        "text": {
+          "showSize": true
+        }
+      }
     },
     "git.branch.delete": {
       "confirm": "Delete branch {branch} of project {project}?",

@@ -2,7 +2,7 @@
  * Files, previews, media, pages and the page bridge: FilesystemService, PageService,
  * ProjectService's compare RPCs, and the file and page verbs, as the daemon serves them
  * (internal/api filesystem*.go, page*.go, project_compare.go; internal/command
- * commands_file_export.go, commands_page*.go, commands_view_file_*.go,
+ * commands_file_write.go, commands_page*.go, commands_view_file_*.go,
  * commands_view_projects.go).
  *
  * This area's commands and RPCs, laid over what mock/world.ts and mock/server.ts serve
@@ -33,7 +33,7 @@ import { findWorkspace } from "./projectWorkspaces";
 
 /** The mock's disk (mock/files.ts), which mock/server.ts hands the world. */
 function disk(world: World): MockFiles {
-  if (!world.files) throw new ConnectError("no file exports here", Code.Unimplemented);
+  if (!world.files) throw new ConnectError("no file writes here", Code.Unimplemented);
   return world.files;
 }
 
@@ -177,26 +177,10 @@ function pageCommands(world: World): CommandEntry[] {
   ];
 }
 
-// ---- file.export (commands_file_export.go) ----
+// ---- file.write (commands_file_write.go) ----
 
-/** MaxExportBytes: the bridge's cap on a call. */
-const MAX_EXPORT_BYTES = 256 * 1024;
-
-/** exportPath: relative, inside the checkout as spelled, no name starting with a dot. */
-function exportPath(p: string): string {
-  if (p.trim() === "") throw new CommandError("invalid", "needs a file name");
-  if (p.startsWith("/") || p.startsWith("~")) throw new CommandError("invalid", `${goQuote(p)} is not relative: give a file name, or a path inside the thread's checkout`);
-  const out: string[] = [];
-  let local = true;
-  for (const seg of p.split("/")) {
-    if (seg === "" || seg === ".") continue;
-    if (seg !== "..") out.push(seg);
-    else if (out.pop() === undefined) local = false;
-  }
-  if (!local || out.length === 0) throw new CommandError("invalid", `${goQuote(p)} leads outside the thread's checkout`);
-  if (out.some((seg) => seg.startsWith("."))) throw new CommandError("invalid", `${goQuote(p)} has a name starting with a dot, where programs keep their settings: choose another name`);
-  return out.join("/");
-}
+/** MaxWriteBytes: what the File tab edits. */
+const MAX_WRITE_BYTES = 1 << 20;
 
 /** base64.StdEncoding.DecodeString's refusal: the byte it stopped at. */
 function base64Error(s: string): string | undefined {
@@ -208,19 +192,23 @@ function base64Error(s: string): string | undefined {
   return undefined;
 }
 
-/** exportContents: text or base64, exactly one, within the cap. */
-function exportContents(ctx: UiContext | undefined, a: Record<string, string>): Uint8Array {
+/** writeContents: --text or --contents in base64, exactly one, within the cap. An empty text is an empty file. */
+function writeContents(ctx: UiContext | undefined, a: Record<string, string>): Uint8Array {
   const text = givenArg(ctx, "text") || blankArg(ctx, "text");
-  const enc = givenArg(ctx, "base64") || blankArg(ctx, "base64");
+  const enc = givenArg(ctx, "contents") || blankArg(ctx, "contents");
   let b: Uint8Array;
-  if (text && enc) throw new CommandError("invalid", "pass the contents once: --text or --base64");
+  if (text && enc) throw new CommandError("invalid", "pass what the file holds once: --text or --contents");
   if (text) b = new TextEncoder().encode(a.text ?? "");
   else if (enc) {
-    const why = base64Error(a.base64 ?? "");
+    const s = a.contents ?? "";
+    // base64.StdEncoding.DecodedLen, before decoding it.
+    const n = Math.floor(s.length / 4) * 3;
+    if (n > MAX_WRITE_BYTES + 2) throw new CommandError("invalid", `${byteSize(n)}, at most ${byteSize(MAX_WRITE_BYTES)}`);
+    const why = base64Error(s);
     if (why) throw new CommandError("invalid", `is not base64: ${why}`);
-    b = Uint8Array.from(Buffer.from(a.base64 ?? "", "base64"));
-  } else throw new CommandError("invalid", "needs the contents: --text, or --base64 for bytes");
-  if (b.length > MAX_EXPORT_BYTES) throw new CommandError("invalid", `the contents are ${String(b.length)} bytes, at most ${String(MAX_EXPORT_BYTES)} (256 KiB)`);
+    b = Uint8Array.from(Buffer.from(s, "base64"));
+  } else throw new CommandError("invalid", "needs what the file is to hold: --text, or --contents in base64 for bytes");
+  if (b.length > MAX_WRITE_BYTES) throw new CommandError("invalid", `${byteSize(b.length)}, at most ${byteSize(MAX_WRITE_BYTES)}`);
   return b;
 }
 
@@ -230,75 +218,35 @@ function exportError(err: unknown): unknown {
   return err;
 }
 
-function exportCommand(world: World): CommandEntry {
-  /** exportCall: the contents, the checkout and what is at the target now. */
-  const plan = (ctx: UiContext | undefined, a: Record<string, string>) => {
-    const contents = exportContents(ctx, a);
-    const rel = exportPath(a.path ?? "");
-    const id = a.thread ?? "";
-    if (!id) throw new CommandError("invalid", "needs a thread whose checkout to save in (--thread, or run it inside a thread)");
-    const dir = world.thread(id).worktreePath;
-    if (!dir) throw new ConnectError(`thread ${id} has no checkout yet`, Code.FailedPrecondition);
-    const files = disk(world);
-    let target: ReturnType<MockFiles["lookupWrite"]>;
-    try {
-      target = files.lookupWrite(dir, rel, dir);
-      guardExport(target.path);
-    } catch (err) {
-      throw exportError(err);
-    }
-    return { dir, rel, contents, target, files };
-  };
-  const tryPlan = (ctx: UiContext | undefined, a: Record<string, string>) => {
-    try {
-      return plan(ctx, a);
-    } catch {
-      return undefined;
-    }
-  };
-  return verb("file.export", {
-    when: (c) => Boolean(c?.activeThreadId),
-    callDetail: (ctx, a) => {
-      const p = plan(ctx, a);
-      return `Saves ${byteSize(p.contents.length)} to ${p.target.path}`;
-    },
-    // Run reports an error.
-    confirmIf: (ctx, a) => tryPlan(ctx, a)?.target.notFound === false,
-    confirm: (ctx, a) => {
-      const p = tryPlan(ctx, a);
-      return p ? `Replace ${p.target.path}? A file is there already (${byteSize(p.target.size)}); it becomes ${byteSize(p.contents.length)}.` : "";
-    },
-    confirmBind: (ctx, a) => {
-      const p = tryPlan(ctx, a);
-      return p && !p.target.notFound ? `${String(p.target.size)}:${String(p.target.modifiedAt)}` : "";
-    },
+/** writeConflict: why nothing was written, and what to pass to write it after all. */
+function writeConflict(etag: string, create: boolean, at: string, found: { etag?: string; notFound?: boolean }): string {
+  if (etag && found.notFound) return `nothing is at ${at} now, so nothing was written: to make the file again, leave the etag out`;
+  if (etag) return `${at} changed since that etag, so nothing was written: read it again, and pass its etag now, ${found.etag ?? ""}, to replace it`;
+  if (found.notFound) return `${at} is there already, and nothing was written`;
+  if (create) return `${at} is there already, so create wrote nothing: its etag is ${found.etag ?? ""}`;
+  return `${at} is there already, so nothing was written: to replace it, pass etag ${found.etag ?? ""}, which it has now`;
+}
+
+/** file.write: anywhere but Code Foundry's own data, a file that is there only by its etag; asks nobody. */
+function writeCommand(world: World): CommandEntry {
+  return verb("file.write", {
     run: (ctx, a) => {
-      const p = plan(ctx, a);
-      const req = { baseDir: p.dir, path: p.rel, contents: p.contents, size: 0n, modifiedAt: 0n, force: false, create: false };
-      const replaces = a.replaces ?? "";
-      let replace = false;
-      if (replaces !== "") {
-        const m = /^([-+]?\d+):([-+]?\d+)$/.exec(replaces);
-        if (!m) throw new CommandError("invalid", "is set by the confirmation; leave it out");
-        req.size = BigInt(m[1] ?? "0");
-        req.modifiedAt = BigInt(m[2] ?? "0");
-        replace = true;
-      } else if (confirmedIn(ctx) && !callerUnnamed(ctx)) req.force = true;
-      else req.create = true;
-      let written: ReturnType<MockFiles["writeFile"]>;
+      const contents = writeContents(ctx, a);
+      const path = a.path ?? "", etag = (a.etag ?? "").trim(), create = a.create === "true";
+      if (etag && create) throw new CommandError("invalid", "an etag names the file that is there, and create says that none is: pass one of the two");
+      let out: ReturnType<MockFiles["writeFile"]>;
       try {
-        guardExport(p.files.lookupWrite(p.dir, p.rel, p.dir).path);
-        written = p.files.writeFile(req, p.dir);
+        // Without an etag nothing that is there is replaced, as with create.
+        out = disk(world).writeFile({ baseDir: "", path, contents, size: 0n, modifiedAt: 0n, force: false, create: !etag, etag, anywhere: true });
       } catch (err) {
         throw exportError(err);
       }
-      if (written.conflict && replace) throw new ConnectError(`${p.target.path} changed since you were asked; nothing was saved, so ask again`, Code.FailedPrecondition);
-      if (written.conflict) throw new ConnectError(`${p.target.path} exists now; nothing was saved, so ask again`, Code.FailedPrecondition);
-      const replaced = !p.target.notFound;
-      const size = Number(written.size ?? 0n);
+      const at = out.resolvedPath ?? path;
+      if (out.conflict) throw new CommandError("unavailable", writeConflict(etag, create, at, out), true, { why: "changed" });
+      const size = Number(out.size ?? 0n);
       return Promise.resolve({
-        message: `${replaced ? "replaced" : "saved"} ${written.resolvedPath ?? p.target.path} (${byteSize(size)})`,
-        resultJson: JSON.stringify({ path: written.resolvedPath ?? p.target.path, size, replaced }),
+        message: `${etag ? "replaced" : "made"} ${at} (${byteSize(size)})`,
+        resultJson: JSON.stringify({ path: at, etag: out.etag ?? "", size, created: !etag }),
       });
     },
   });
@@ -445,7 +393,7 @@ export const commands: AreaCommands = (world) => [
       throw new CommandError("unavailable", "file.save: not available in this context: only the user can save a draft, from the window");
     },
   }),
-  exportCommand(world),
+  writeCommand(world),
   pageExportCommand(world),
   ...pageCommands(world),
 ];

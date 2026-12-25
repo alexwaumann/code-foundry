@@ -50,7 +50,7 @@ const UNSUPPORTED: Readonly<Record<PageUnsupported, { call: string; message: str
   prompt: { call: "prompt()", message: "prompt() shows nothing in a page here and answers null: ask with a field in the page itself" },
   download: {
     call: "download",
-    message: 'a download saves nothing in a page here: in the click\'s handler, save the file into the thread\'s checkout with cf.run("file.export", { path, text }) (base64 for bytes) and show the path it answers',
+    message: 'a download saves nothing in a page here: in the click\'s handler, write the file into the thread\'s checkout (thread.list\'s worktreePath) with cf.invoke("file.write", { path, base, text }) (contents in base64 for bytes) and show the path it answers',
   },
   form: {
     call: "form",

@@ -38,7 +38,7 @@ var noIndex = []string{
 	"ember.memory.add", "ember.memory.edit", "ember.memory.list", "ember.memory.remove", "ember.recall",
 	"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
 	"ember.task.versions",
-	"file.apps", "file.export",
+	"file.apps", "file.write",
 	"notification.dismiss", "notification.list", "notification.post",
 	"notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
 	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "request.answer", "request.list", "space.move", "tab.rename", "tab.reopen",

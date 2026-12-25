@@ -86,7 +86,9 @@ func checkArg(f Field, top bool) error {
 	if f.Name == "" {
 		return fmt.Errorf("an argument of the type %s has no name", f.Type)
 	}
-	if f.Max < 0 || f.Max > 0 && (!top || f.Type != reflect.TypeFor[string]()) {
+	// A text may be one that can be left out, whose "" is a value (file.write's).
+	text := f.Type == reflect.TypeFor[string]() || f.Type == reflect.TypeFor[*string]()
+	if f.Max < 0 || f.Max > 0 && (!top || !text) {
 		return fmt.Errorf("%s: only a text that is an argument itself has a max", f.Name)
 	}
 	t := f.Type

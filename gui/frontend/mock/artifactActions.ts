@@ -14,6 +14,7 @@ import { diffRefused } from "./diffShow";
 import { goQuote } from "./invoke";
 import { isCommitSha, normalizeSlug } from "./ghRules";
 import { pageCallError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { resolve } from "./pageFiles";
 import { menuContext, menuItemOf, offered } from "./pluginMenu";
 import type { PageCaller } from "./pageResources";
 import { declaredArgs, declaredResult } from "./pageResults";
@@ -62,6 +63,11 @@ function checkedArgs(name: string, json: string, thread?: string): Args {
   if (declared.repo && (declared.repo.required || args.repo !== undefined)) {
     try { args.repo = normalizeSlug(String(args.repo)); } catch { throw pageReadRefused("repo must be owner/name"); }
     if (Number(args.number) < 1) throw pageReadRefused("number must be a positive integer");
+  }
+  // The path made absolute for the command, which refuses what it may not write (pageop fileWriteTarget).
+  if (name === "file.write") {
+    args.path = resolve(args);
+    delete args.base;
   }
   if (name === "terminal.new") {
     if (args.cwd && !String(args.cwd).startsWith("/")) throw pageReadRefused("cwd is an absolute path");

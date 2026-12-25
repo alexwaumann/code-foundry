@@ -185,32 +185,6 @@ func TestYesLeavesUncommittedWorkAsked(t *testing.T) {
 	}
 }
 
-// A yes to file.export replaces what is there, as the CLI's does; one that names the file the
-// user was shown still refuses another.
-func TestYesToAFileExport(t *testing.T) {
-	args := map[string]string{"path": "rows.csv", "text": "new\n"}
-	t.Run("replaces", func(t *testing.T) {
-		h := newExportHome(t, false)
-		if _, err := h.reg.Invoke(context.Background(), exportPage, "file.export", args, command.Yes("page")); err != nil {
-			t.Fatal(err)
-		}
-		if got := h.read(t, "src/app/rows.csv"); got != "new\n" {
-			t.Errorf("rows.csv = %q", got)
-		}
-	})
-	t.Run("refuses what changed since it was shown", func(t *testing.T) {
-		h := newExportHome(t, false)
-		a := maps.Clone(args)
-		a["replaces"] = "another file"
-		if _, err := h.reg.Invoke(context.Background(), exportPage, "file.export", a, command.Yes("page")); err == nil || asked(err) != nil {
-			t.Fatalf("err = %v, want a refusal", err)
-		}
-		if got := h.read(t, "src/app/rows.csv"); got != "old\n" {
-			t.Errorf("rows.csv = %q", got)
-		}
-	})
-}
-
 // A notification's button is its plugin's: a yes its author wrote on it. Only the window presses
 // one (notification.act is the window's), so a page is refused before anything asks.
 func TestYesThroughANotificationsButton(t *testing.T) {

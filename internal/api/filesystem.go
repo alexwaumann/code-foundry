@@ -59,8 +59,8 @@ var _ codefoundryv1connect.FilesystemServiceHandler = (*Filesystem)(nil)
 // (the user's home directory, symlinks resolved; see fsx.HomeRoot), marks the
 // registered projects, and lists skills (root/.claude for the user's) and
 // files of their checkouts. PreviewFile mints its grants in grants, the table the
-// preview route (preview.Handler) serves from, and WriteFile keeps out of the config
-// homes they know.
+// preview route (preview.Handler) serves from, WriteFile keeps out of the config homes they
+// know, and WriteAnywhere out of what of them is Code Foundry's own and no thread's.
 func NewFilesystem(root string, projects ProjectSnapshots, grants *preview.Grants) *Filesystem {
 	log := slog.Default().With("api", "filesystem")
 	files := fsx.NewFileIndex(log)
@@ -68,7 +68,7 @@ func NewFilesystem(root string, projects ProjectSnapshots, grants *preview.Grant
 	return &Filesystem{
 		root: root, projects: projects, files: files, engine: engine, grants: grants,
 		text:   textsearch.New(files, engine, log),
-		writer: &fsx.Writer{Root: root, Protected: grants.ConfigHome}, log: log,
+		writer: &fsx.Writer{Root: root, Protected: grants.ConfigHome, Own: grants.KeptFromThreads}, log: log,
 	}
 }
 

@@ -966,6 +966,17 @@ FileReadArgs.Tail bool `json:"tail,omitempty"`
 type FileTarget struct
 FileTarget.Base string `json:"base,omitempty"`
 FileTarget.Path string `json:"path"`
+type FileWriteArgs struct
+FileWriteArgs embeds FileTarget
+FileWriteArgs.Contents string `json:"contents,omitempty" max:"32768"`
+FileWriteArgs.Create bool `json:"create,omitempty"`
+FileWriteArgs.Etag string `json:"etag,omitempty"`
+FileWriteArgs.Text *string `json:"text,omitempty" max:"32768"`
+type FileWritten struct
+FileWritten.Created bool `json:"created"`
+FileWritten.Etag string `json:"etag"`
+FileWritten.Path string `json:"path"`
+FileWritten.Size int `json:"size"`
 type FolderRepository struct
 FolderRepository.Name string `json:"name"`
 FolderRepository.Path string `json:"path"`
@@ -3120,6 +3131,7 @@ var FileOpenIn = action[FileOpenInArgs, None]("file.open-in", AnyPage)
 var FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage)
 var FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage)
 var FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage)
+var FileWrite = action[FileWriteArgs, *FileWritten]("file.write", AnyPage)
 var GitBranchList = watch[GitBranchListArgs, ProjectRefs]("git.branch.list", AnyPage)
 var GitLog = readFixed[GitLogArgs, GitHistory]("git.log", AnyPage)
 var MCPList = watch[MCPListArgs, ThreadMCPStatus]("mcp.list", AnyPage)

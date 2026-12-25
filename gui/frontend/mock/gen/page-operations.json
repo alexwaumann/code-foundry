@@ -120,6 +120,9 @@
     "file.url": {
       "result": "FileAddress"
     },
+    "file.write": {
+      "result": "FileWritten"
+    },
     "git.branch.list": {
       "result": "ProjectRefs"
     },
@@ -2960,6 +2963,26 @@
           "type": "string",
           "optional": true,
           "empty": true
+        }
+      ]
+    },
+    "FileWritten": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "etag",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "created",
+          "type": "boolean"
         }
       ]
     },

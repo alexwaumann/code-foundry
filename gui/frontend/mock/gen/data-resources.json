@@ -3967,6 +3967,7 @@
     "file.open": "file.open is not a resource: it does something and returns no data",
     "file.open-in": "file.open-in is not a resource: it does something and returns no data",
     "file.url": "file.url is only for an open page: what it returns stops working when that page closes",
+    "file.write": "file.write is not a resource: it does something and returns no data",
     "plugin.menu.run": "plugin.menu.run is not a resource: it does something and returns no data",
     "plugin.open": "plugin.open is not a resource: it does something and returns no data",
     "pr.auto-merge": "pr.auto-merge is not a resource: it does something and returns no data",

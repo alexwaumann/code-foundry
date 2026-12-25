@@ -171,10 +171,40 @@ editButton.onclick = () => cfView.invoke("file.open", { path, edit: true })
   comes back at the reader's place, not at that line. Show an Edit button
   only when "file.stat" has `editable: true`: any other file opens in the viewer and you are not
   told.
-- Nothing at the path, and for "file.open" a folder, is an error. No operation makes a file.
+- Nothing at the path, and for "file.open" a folder, is an error. Only ["file.write"](#writing-a-file)
+  makes a file.
 - "file.open" also takes a file that [pages may not read](#reading-the-users-disk), since
   only the user sees it. It succeeds whether there is anything at that path or not. The other
   two refuse such a file.
+
+## Writing a file
+
+"file.write" writes a file anywhere the user can, but in Code Foundry's own data, and asks
+nobody. Call it from a click or key press, like any action. It takes the same `path` and `base`
+as the reads.
+
+| Operation | Arguments | Data |
+| --- | --- | --- |
+| "file.write" | `{ path, base?, text?, contents?, etag?, create? }` | `path`, `etag` (the file's now), `size`, `created`. |
+
+```js
+saveButton.onclick = async () => {
+  const r = await cfView.invoke("file.write", { path, text, etag })
+  if (r.ok) etag = r.data.etag
+  else if (r.code === "changed") showChanged(r.error)
+}
+```
+
+- `text`, or `contents` in base64 for bytes: one of the two, at most 32,768 characters of
+  text or 24 KiB of bytes from a page. The CLI writes up to 1 MiB.
+- A file that is there is replaced only with its `etag` from "file.stat" or "file.read", and
+  only while it still has that one. Otherwise nothing is written and the code is `changed`:
+  `error` has the etag the file has now. Read the file again before you pass it, or you write
+  over what somebody else wrote.
+- Without `etag` it makes a new file, and anything at the path is `changed`. `create: true`
+  says so on purpose.
+- A symlink is written through. The folder must be there.
+- Refused as `invalid`: Code Foundry's own data, except its checkouts and pages.
 
 ## Drawing code
 

@@ -69,8 +69,8 @@ test("cf:run reads and mutates in the thread's context; the daemon's errors come
 // ("asks before a verb that wants it…") and src/components/confirm/ConfirmDialog.test.tsx (the caller line); the
 // real gesture through a frame is "the panel copy names the page…" below.
 
-// file.export's rules (paths, replacing, the cap) are the daemon's: internal/command/commands_file_export_test.go.
-test("a page's Export button saves into its thread's checkout from the click, and shows the path", async ({ page }) => {
+// file.write's rules (where, replacing by etag, the cap) are the daemon's: internal/command/commands_file_write_test.go.
+test("a page's Export button writes into its thread's checkout from the click, and shows the path", async ({ page }) => {
   await openBridgeThread(page);
   await doc(page).locator("#export").click();
   await expect(doc(page).locator("#export-out")).toHaveText(`Saved to ${CF}/rows.csv`);
@@ -79,7 +79,7 @@ test("a page's Export button saves into its thread's checkout from the click, an
   await expect(toast).toBeVisible();
   const saved = (await (await fetch(`${mockUrl}/__mock/fs/text?path=${encodeURIComponent(`${CF}/rows.csv`)}`)).json()) as { text: string | null };
   expect(saved.text).toBe("id,name\ns-r1,Fix stale PR badge\n");
-  expect((await invocations()).filter((i) => i.name === "file.export").map((i) => i.confirmed)).toEqual([false]);
+  expect((await invocations()).filter((i) => i.name === "file.write").map((i) => i.confirmed)).toEqual([false]);
 });
 
 test("a watch delivers the value, then every change; closing the card lets go of everything", async ({ page }) => {

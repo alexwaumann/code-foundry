@@ -163,6 +163,8 @@ var renamed = map[string]string{
 	"editor.icon":               "file.apps",
 	"editor.list":               "file.apps",
 	"editor.open":               "file.open-in",
+	"file.export":               "file.write <path> --text <text>",
+	"file.export --base64":      "file.write --contents",
 	"file.find":                 "file.goto",
 	"file.find.text":            "file.goto --text",
 	"file.reveal":               "file.open-in --app com.apple.finder",

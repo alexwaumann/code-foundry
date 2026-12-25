@@ -78,6 +78,9 @@ func TestArtifactActions(t *testing.T) {
 		{"artifact.delete", `{"artifact":"a-1"}`, map[string]string{"artifact": "a-1"}},
 		{"thread.artifact.link", `{"thread":"s-abc","artifact":"a-1"}`, map[string]string{"thread": "s-abc", "artifact": "a-1"}},
 		{"thread.artifact.link", `{"thread":"s-abc","artifact":"a-1","linked":false}`, map[string]string{"thread": "s-abc", "artifact": "a-1", "linked": "false"}},
+		// An empty text is a value, an empty file; bytes go as base64. The path is made absolute.
+		{"file.write", `{"path":"a.txt","base":"/w","text":"","etag":"e1"}`, map[string]string{"path": "/w/a.txt", "text": "", "etag": "e1"}},
+		{"file.write", `{"path":"/w/a.bin","contents":"AAE=","create":true}`, map[string]string{"path": "/w/a.bin", "contents": "AAE=", "create": "true"}},
 	} {
 		tried[tc.name] = true
 		a, err := m.ArtifactAction(tc.name, tc.raw, "a file", false)

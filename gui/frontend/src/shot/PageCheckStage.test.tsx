@@ -32,7 +32,7 @@ vi.mock("@/stores/fileStamps", () => ({ fileWatcher: { watch: () => () => {}, ch
 
 const PAGES = "http://127.0.0.1:4100";
 /** One of each kind of write a trusted page runs without a question. */
-const WRITES = ["git.push", "memory.remove", "terminal.remove", "file.export", "settings.set", "thread.send", "notification.post"];
+const WRITES = ["git.push", "memory.remove", "terminal.remove", "page.export", "settings.set", "thread.send", "notification.post"];
 const { PageCheckStage } = await import("./PageCheckStage");
 const { usePageCheckStage } = await import("./pageCheckRunner");
 

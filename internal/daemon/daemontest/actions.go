@@ -356,8 +356,11 @@ var threads = []Action{
 		Changes: "file.stat"},
 	{Name: "thread.visual.add", Args: Args{"html": "<b>hi</b>", "thread": "$thread"},
 		Changes: "thread.read"},
-	{Name: "file.export", Args: Args{"path": "out.csv", "text": "a", "thread": "$thread"}, Before: steps{folder("file", "lib/out.csv")},
+	{Name: "file.write", Args: Args{"path": "$file", "text": "a"}, Before: steps{folder("file", "lib/out.csv")}, Makes: ids{"etag": "etag"},
 		Changes: "file.stat worktree.list"},
+	// The file is new to Git still: what Git says of it stays the same.
+	{Name: "file.write", Args: Args{"path": "$file", "text": "b", "etag": "$etag"},
+		Changes: "file.stat"},
 	{Name: "tab.rename", Args: Args{"tab": "$tab", "name": "Third"}, Before: steps{with("thread.open", Args{"thread": "$thread"}, nil), with("layout.get", Args{"thread": "$thread"}, ids{"tab": "spaces.root.children.tabs.id"})},
 		Changes: "thread.list"},
 	{Name: "tab.rename", Args: Args{"tab": "$tab", "auto": true},

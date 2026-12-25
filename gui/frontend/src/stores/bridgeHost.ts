@@ -55,7 +55,7 @@
  * the codes of cfView. The strip reports those that are the page's mistakes (READ_REPORTED),
  * not what is only away for now.
  *
- * A run that saved a file (file.export) is shown to the user too, with a way to the file
+ * An action that wrote a file (file.write) is shown to the user too, with a way to the file
  * (stores/pageSaved.ts); every other answer goes to the page only.
  *
  * Page storage: `cf:ready` carries the stored map and every `cf:store` goes to the daemon: the
@@ -589,17 +589,12 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
       if (!spec?.readOnly && !question.refused && !question.declined && !call.left) await resources?.settled(began);
       if (call.left) {
         // Of a question that went with the page the user hears only what was done before it. A git
-        // operation and a saved file have a toast of their own.
+        // operation has a toast of its own.
         const result = question.refused ?? (question.declined && !res ? declinedRun(res) : runResult(res));
-        if (!isGitOpResult(res?.resultJson ?? "") && !(tid && noticePageResult(tid, verb, res))) tellEnd(verb, frame.pageName, result);
+        if (!isGitOpResult(res?.resultJson ?? "")) tellEnd(verb, frame.pageName, result);
       } else if (question.refused) answer(forDoc, id, verb, question.refused);
       else if (question.declined) answer(forDoc, id, verb, declinedRun(res));
-      else {
-        if (!gaveUp()) answer(forDoc, id, verb, runResult(res));
-        // The saved file's notice opens it in the thread's panel: a page with no thread has none.
-        // It comes last, since the window draws it before it gets to anything else.
-        if (tid) noticePageResult(tid, verb, res);
-      }
+      else if (!gaveUp()) answer(forDoc, id, verb, runResult(res));
     } catch (err) {
       // An aborted call's page gave up on it, or is gone: nobody to answer.
       if (abort.signal.aborted && isAbort(err)) return;
@@ -700,6 +695,9 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
         if (r?.kind !== "invoke") return !!r;
         answer(forDoc, id, r.call, result);
         endResource(id);
+        // A written file's notice opens it in the thread's panel: a page with no thread has none.
+        // It comes last, since the window draws it before it gets to anything else.
+        if (tid && result.ok) noticePageResult(tid, r.call, result.data);
         return false;
       });
       if (values.length === 0) return;

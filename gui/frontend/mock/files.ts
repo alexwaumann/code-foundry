@@ -25,7 +25,7 @@ import { comparePath as checkedPath } from "../src/lib/repoPath";
 import { HOME } from "./filesystem";
 import { cleanPath } from "./ghRules";
 import { goQuote } from "./invoke";
-import { checkPageRead, cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inGitDir, inTemp, invalidArg, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
+import { checkPageRead, cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inGitDir, inTemp, invalidArg, keptFromThreads, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
 import { WELCOME_PAGE } from "./pages";
 import { mockLog, tailOf } from "./media";
 import { UNPLAYABLE_WEBM } from "./mediaPlayer";
@@ -372,6 +372,11 @@ const TONE_M4A = Uint8Array.from(readFileSync(new URL("./media/tone.m4a", import
 
 /** The fixtures' modification time: fixed, so a stamp (size and time) changes only with a write. */
 const FIXTURE_MTIME = Date.now() - 2 * 60_000;
+
+/** fsx.RevisionOf (file.stat's etag): size, time and, for the inode of a file that was replaced, what is in it. */
+export function etagOf(data: Uint8Array | undefined, modifiedAt: number | undefined): string {
+  return `${String(data?.length ?? 0)}.${String(modifiedAt)}.${createHash("sha256").update(data ?? "").digest("hex").slice(0, 12)}`;
+}
 
 /** The mock's disk: a file under /tmp, /var or /etc is kept under /private, where macOS's links lead. */
 class SystemDisk extends Map<string, Entry> {
@@ -1051,9 +1056,10 @@ export class MockFiles {
   /**
    * fsx.Writer.Lookup's and Write's checks of where a write lands: in reach (home), clear of
    * the config home and of any repository's .git, not a folder, its folder there; `within` keeps it in a tree
-   * (file.export's checkout). The path as asked names it in every refusal.
+   * (page.export's folder). `anywhere` (file.write) refuses only Code Foundry's own data. The path as
+   * asked names it in every refusal.
    */
-  private locate(baseDir: string, path: string, within_ = ""): { abs: string; entry: Entry | undefined; noDir: boolean } {
+  private locate(baseDir: string, path: string, within_ = "", anywhere = false): { abs: string; entry: Entry | undefined; noDir: boolean } {
     if (path.includes("\0") || baseDir.includes("\0")) throw invalidArg("the path holds a NUL");
     const abs = resolveReadPath(baseDir, path);
     const real = this.realOf(abs);
@@ -1065,9 +1071,11 @@ export class MockFiles {
       if (e && !e.dir) throw invalidArg(`a parent of ${path} is not a directory`);
       if (this.isFolder(d)) break;
     }
-    if (!within(HOME, real)) throw invalidArg(`${path} is outside your home directory`);
-    if (inConfigHome(real)) throw invalidArg(`${path} is Code Foundry's own data, which cannot be edited`);
-    if (inGitDir(abs) || inGitDir(real)) throw invalidArg(`${path} is Git's own data (.git), which cannot be edited`);
+    if (anywhere) {
+      if (keptFromThreads(real)) throw invalidArg(`${path} is Code Foundry's own data, which nothing writes but the app`);
+    } else if (!within(HOME, real)) throw invalidArg(`${path} is outside your home directory`);
+    else if (inConfigHome(real)) throw invalidArg(`${path} is Code Foundry's own data, which cannot be edited`);
+    else if (inGitDir(abs) || inGitDir(real)) throw invalidArg(`${path} is Git's own data (.git), which cannot be edited`);
     if (within_ && !noDir && (!within(within_, real) || real === within_)) throw invalidArg(`${path} leads outside ${within_}`);
     const entry = noDir ? undefined : (this.onDisk(real) ?? (this.isFolder(real) ? { data: new Uint8Array(), mime: "", dir: true } : undefined));
     noDir = noDir && !entry;
@@ -1115,20 +1123,22 @@ export class MockFiles {
 
   /**
    * fsx.Writer.Write: a changed or vanished file is a conflict, nothing written; force writes
-   * whatever is there; create takes a place where nothing is. Its refusals in its order.
+   * whatever is there; create takes a place where nothing is; an etag replaces the file that has
+   * it (file.write, with `anywhere`). Its refusals in its order.
    */
-  writeFile(req: Pick<WriteFileRequest, "baseDir" | "path" | "contents" | "modifiedAt" | "size" | "force" | "create">, within_ = ""): WriteInit {
+  writeFile(req: Pick<WriteFileRequest, "baseDir" | "path" | "contents" | "modifiedAt" | "size" | "force" | "create"> & { etag?: string; anywhere?: boolean }, within_ = ""): WriteInit & { etag?: string } {
     if (req.contents.length > TEXT_MAX) throw invalidArg(`contents are ${String(req.contents.length)} bytes, at most ${String(TEXT_MAX)}`);
     if (req.force && req.create) throw invalidArg("set force or create, not both");
-    const t = this.locate(req.baseDir, req.path, within_);
+    if (req.etag && (req.force || req.create)) throw invalidArg("an etag is the file a write replaces, so not with force or create");
+    const t = this.locate(req.baseDir, req.path, within_, req.anywhere);
     const e = t.entry;
     if (e?.dir) throw invalidArg(`${req.path} is a directory`);
-    const stamp = (x: Entry) => ({ modifiedAt: BigInt(x.modifiedAt ?? FIXTURE_MTIME), size: BigInt(x.size ?? x.data.length) });
+    const stamp = (x: Entry) => ({ modifiedAt: BigInt(x.modifiedAt ?? FIXTURE_MTIME), size: BigInt(x.size ?? x.data.length), etag: etagOf(x.data, x.modifiedAt ?? FIXTURE_MTIME) });
     if (req.create && e) return { resolvedPath: t.abs, ...stamp(e), conflict: true };
     if (!req.create && !req.force) {
       if (!e) return { resolvedPath: t.abs, conflict: true, notFound: true };
       const s = stamp(e);
-      if (s.modifiedAt !== req.modifiedAt || s.size !== req.size) return { resolvedPath: t.abs, ...s, conflict: true };
+      if (req.etag ? s.etag !== req.etag : s.modifiedAt !== req.modifiedAt || s.size !== req.size) return { resolvedPath: t.abs, ...s, conflict: true };
     }
     if (t.noDir) throw invalidArg(`the directory of ${req.path} does not exist`);
     const real = this.realOf(t.abs);
@@ -1140,7 +1150,7 @@ export class MockFiles {
     this.afterWrite(real, committed);
     this.onFileWritten(this.worktreeOf(systemReal(real))?.worktree ?? "");
     const now = this.disk.get(real);
-    return { resolvedPath: t.abs, modifiedAt: BigInt(now?.modifiedAt ?? 0), size: BigInt(now?.data.length ?? 0) };
+    return { resolvedPath: t.abs, modifiedAt: BigInt(now?.modifiedAt ?? 0), size: BigInt(now?.data.length ?? 0), etag: now ? etagOf(now.data, now.modifiedAt ?? 0) : "" };
   }
 
   /**
