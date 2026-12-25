@@ -1,0 +1,292 @@
+import { expect, test, type FrameLocator, type Page } from "@playwright/test";
+import { appPath, invocations, mockPost, resetMock, threadPrompt, threadsOpenAsTabs } from "./fixtures";
+import { choosePreview, openPreviewPrBesidePage, previewIn } from "./prPreview";
+import { layoutState, openShellApp, seedLayout, type LayoutNode } from "./shell";
+import { PR_PANE, SLUG, tabIn } from "./shell-pages";
+
+/**
+ * A pull request's tab as the pull requests preview draws it (plugins/bundled/pull-requests-preview,
+ * chosen under Default views), beside its Pull Requests page, against the mock daemon's fixtures
+ * (mock/prDetail.ts): #145 open with failing checks, threads, labels and reviewers; #138 merged and
+ * revertable; #131 closed; #140 read-only; #142 mergeable; #139 a teammate's, awaiting the viewer's
+ * review; #160-#164 the readiness's other states. What only a browser shows: the readiness, the
+ * texts and the actions' arguments are the plugin's own tests (plugins/bundled/pull-requests-preview/test).
+ */
+
+test.beforeEach(async ({ page }) => {
+  await resetMock();
+  await threadsOpenAsTabs();
+  // Record copies in every document, the page's too: the async Clipboard API needs a gesture in WebKit.
+  await page.addInitScript(() => {
+    const w = window as unknown as { __copied: string[] };
+    w.__copied = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText: (t: string) => { w.__copied.push(t); return Promise.resolve(); } },
+    });
+  });
+});
+
+/** Pull request `n` shown in pane `paneId` as its active tab: the page drawn from the whole read. */
+async function showPr(page: Page, n: number, paneId = PR_PANE): Promise<FrameLocator> {
+  await page.evaluate(`__cfModule("/src/stores/prPanel.ts").then((m) => m.openPullRequestInPanel({ slug: "${SLUG}", number: ${String(n)} }, "pane:${paneId}"))`);
+  const tabId = async () => {
+    const find = (node: LayoutNode | null | undefined): string => {
+      if (!node) return "";
+      if (node.t === "split") return node.kids.map(find).find(Boolean) ?? "";
+      if (node.id !== paneId) return "";
+      const tab = node.tabs.find((t) => t.kind === "pullrequest" && (t.params as Record<string, string> | undefined)?.number === String(n));
+      return typeof tab?.id === "string" ? tab.id : "";
+    };
+    return find((await layoutState()).spaces[0]?.root);
+  };
+  await expect.poll(tabId).not.toBe("");
+  await page.evaluate(`__cfModule("/src/stores/layout.ts").then((m) => m.applyLayout({ op: "focus_tab", tab: ${JSON.stringify(await tabId())} }))`);
+  await expect.poll(async () => (await previewIn(page, paneId)).locator(".review-header .repo").textContent().catch(() => "")).toContain(`#${String(n)}`);
+  const frame = await previewIn(page, paneId);
+  await expect(frame.locator(".detail-nav .diff")).toBeVisible();
+  return frame;
+}
+
+/** What sticks out: of the page, of the header and cards, and a card's or the header's buttons out of them or over each other. */
+function problems(frame: FrameLocator): Promise<string[]> {
+  return frame.locator("body").evaluate(() => {
+    const out: string[] = [];
+    const r = (e: Element) => e.getBoundingClientRect();
+    const within = (a: DOMRect, b: DOMRect) => a.left >= b.left - 1 && a.right <= b.right + 1;
+    const overlap = (a: DOMRect, b: DOMRect) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    const root = document.scrollingElement;
+    if (root && root.scrollWidth > root.clientWidth) out.push(`the page overflows by ${String(root.scrollWidth - root.clientWidth)}`);
+    for (const el of document.querySelectorAll(".review-header, .requirement, .detail-nav, .metadata")) {
+      if (el.scrollWidth > el.clientWidth + 1) out.push(`${el.className} overflows by ${String(el.scrollWidth - el.clientWidth)}`);
+      if (r(el).right > innerWidth + 1) out.push(`${el.className} past the page's edge`);
+    }
+    for (const card of document.querySelectorAll(".requirement")) {
+      for (const b of card.querySelectorAll("button")) if (!within(r(b), r(card))) out.push(`${b.textContent} outside its card`);
+    }
+    const header = document.querySelector(".review-header");
+    const tools = [...document.querySelectorAll(".review-header .decisions > *")];
+    const status = document.querySelector(".review-header .status");
+    if (header) for (const b of tools) if (!within(r(b), r(header))) out.push(`${b.textContent} outside the header`);
+    for (let i = 0; i < tools.length; i++) {
+      const a = tools[i] as Element;
+      if (status && overlap(r(a), r(status))) out.push(`${a.textContent} overlaps the status`);
+      for (let j = i + 1; j < tools.length; j++) if (overlap(r(a), r(tools[j] as Element))) out.push(`${a.textContent} overlaps ${tools[j]?.textContent ?? ""}`);
+    }
+    return out;
+  });
+}
+
+/** The copies every document of the window recorded. */
+async function copied(page: Page): Promise<string[]> {
+  const all = await Promise.all(page.frames().map((f) => f.evaluate(() => (window as unknown as { __copied?: string[] }).__copied ?? []).catch(() => [])));
+  return all.flat();
+}
+
+// One test a width, as each state is a page of its own to draw.
+for (const width of [1000, 760, 560, 420, 320]) {
+  test(`at ${String(width)}px the header and the cards fit in every state: nothing overflows or overlaps`, async ({ page }) => {
+    // Wide enough for a 1000px pane beside the page's 480px minimum and the sidebar.
+    await page.setViewportSize({ width: 1900, height: 900 });
+    await openPreviewPrBesidePage(page, 145, width);
+    for (const n of [145, 160, 161, 162, 163, 164, 142, 139, 140, 131, 138]) {
+      const frame = await showPr(page, n);
+      expect(await problems(frame), `#${String(n)}`).toEqual([]);
+    }
+  });
+}
+
+test("a pane under 480px tall tightens the header", async ({ page }) => {
+  const frame = await openPreviewPrBesidePage(page, 142);
+  const height = () => frame.locator(".review-header").evaluate((e) => e.getBoundingClientRect().height);
+  const tall = await height();
+  await page.setViewportSize({ width: 1280, height: 520 });
+  await expect.poll(height).toBeLessThan(tall - 8);
+});
+
+test("shift+cmd+c copies the link once while the page has the keyboard", async ({ page }) => {
+  const frame = await openPreviewPrBesidePage(page, 145);
+  await frame.locator(".review-header h1").click();
+  await page.keyboard.press("Meta+Shift+c");
+  await expect.poll(() => copied(page)).toEqual([`https://github.com/${SLUG}/pull/145`]);
+});
+
+// cmd+w and the other window chords in a page are the window's menus (gui/menu.go), which only the
+// native host has: the browser's pages cannot show them.
+
+test("at 280px nothing overflows, the ⋯ menu and the reviewer picker stay inside the page, and the review dialog fits the window", async ({ page }) => {
+  const frame = await openPreviewPrBesidePage(page, 145, 280);
+  expect(await problems(frame)).toEqual([]);
+  const insidePage = (selector: string) => frame.locator(selector).last().evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    return b.width > 0 && b.left >= -1 && b.right <= innerWidth + 1 && el.scrollWidth <= el.clientWidth + 1;
+  });
+
+  await frame.getByRole("button", { name: "Pull request actions" }).click();
+  await expect(frame.getByRole("menu")).toBeVisible();
+  expect(await insidePage('[role="menu"]')).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("menu")).toHaveCount(0);
+
+  await frame.getByRole("button", { name: "Manage reviewers" }).click();
+  await expect(frame.getByRole("dialog")).toBeVisible();
+  expect(await insidePage('[role="dialog"]')).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(frame.getByRole("dialog")).toHaveCount(0);
+
+  // The review dialog is the app's, over the window.
+  await frame.getByRole("button", { name: "Review", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const fits = await dialog.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    return b.left >= 0 && b.right <= innerWidth && el.scrollWidth <= el.clientWidth + 1;
+  });
+  expect(fits).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+});
+
+test("long conversations and timelines draw only what is near the window, and reach their ends", async ({ page }) => {
+  await mockPost("gh/pr-comment?number=145&count=45&body=Note");
+  const frame = await openPreviewPrBesidePage(page, 145);
+  await expect(frame.getByRole("button", { name: /^Comments \(\d+\)/ })).toContainText("Comments (54)");
+  expect(await frame.locator(".discussion article").count()).toBeLessThan(40);
+  // Scrolled to the end, the oldest (the outdated thread) is drawn and in view.
+  await expect.poll(async () => {
+    await frame.locator("body").evaluate(() => { scrollTo(0, document.scrollingElement?.scrollHeight ?? 0); });
+    return frame.getByText("Why remove the size check?").isVisible();
+  }).toBe(true);
+
+  await frame.locator("body").evaluate(() => { scrollTo(0, 0); });
+  await frame.getByRole("radio", { name: "Activity" }).or(frame.getByRole("tab", { name: "Activity" })).click();
+  await expect(frame.locator(".discussion.timeline")).toBeVisible();
+  expect(await frame.locator(".discussion.timeline [data-index]").count()).toBeLessThan(55);
+  await expect.poll(async () => {
+    await frame.locator("body").evaluate(() => { scrollTo(0, document.scrollingElement?.scrollHeight ?? 0); });
+    return frame.locator(".discussion.timeline").getByText("opened").last().isVisible();
+  }).toBe(true);
+});
+
+test("a review location opens the Diff tab at its line; an outdated one opens the file alone", async ({ page }) => {
+  const frame = await openPreviewPrBesidePage(page, 145);
+  /** The pull request's Diff tab's place: its file and the line it marks. */
+  const diffTab = async () => {
+    const tabs: Record<string, unknown>[] = [];
+    const walk = (node: LayoutNode | null | undefined): void => {
+      if (!node) return;
+      if (node.t === "split") node.kids.forEach(walk);
+      else tabs.push(...node.tabs);
+    };
+    walk((await layoutState()).spaces[0]?.root);
+    const params = tabs.find((t) => t.kind === "prdiff")?.params as Record<string, string> | undefined;
+    return params && { path: params.path, line: params.line ?? "", side: params.side ?? "" };
+  };
+  await frame.getByRole("button", { name: "internal/store/terminal/actor.go:214" }).click();
+  // The new side is the Diff tab's own default: no side said.
+  await expect.poll(diffTab).toEqual({ path: "internal/store/terminal/actor.go", line: "214", side: "" });
+
+  await tabIn(page, PR_PANE, "t-pr-145").locator('[role="tab"]').click();
+  await (await previewIn(page, PR_PANE)).getByRole("button", { name: "internal/store/terminal/terminal.go:40" }).click();
+  await expect.poll(diffTab).toEqual({ path: "internal/store/terminal/terminal.go", line: "", side: "" });
+});
+
+test("a description's task box ticks through the daemon and stays ticked when read again", async ({ page }) => {
+  const frame = await openPreviewPrBesidePage(page, 145);
+  const box = (f: FrameLocator) => f.locator(".markdown").getByRole("checkbox", { name: /resize a thread while it prints/ });
+  await expect(box(frame)).not.toBeChecked();
+  await box(frame).click();
+  await expect(box(frame)).toBeChecked();
+  // Read again: this is the mock's body now, not the click's state.
+  await openShellApp(page);
+  await expect(box(await previewIn(page, PR_PANE))).toBeChecked();
+});
+
+test("the fetch landing behind a stale copy leaves the page where it was scrolled", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 500 });
+  const frame = await openPreviewPrBesidePage(page, 145);
+  const scrollTop = (to = -1) => frame.locator("body").evaluate((_, y) => {
+    if (y >= 0) scrollTo(0, y);
+    return Math.round(scrollY);
+  }, to);
+  // Scrolled into the header, above the description that the fetch changes.
+  await expect.poll(() => scrollTop(80)).toBeGreaterThan(40);
+  const before = await scrollTop();
+
+  await mockPost(`gh/pr-stale?repo=${SLUG}&number=145&ms=100&body=Added%20while%20the%20copy%20was%20stale`);
+  await mockPost(`gh/pr-comment?repo=${SLUG}&number=145&body=A%20new%20comment`); // the event that brings the read of the copy
+  await expect(frame.locator(".discussion")).toContainText("A new comment");
+  await expect(frame.locator(".overview .markdown").first()).toContainText("Added while the copy was stale");
+  expect(await scrollTop()).toBe(before);
+});
+
+test("Explain this PR starts a thread and selects it; the pull request's tab stays where it was", async ({ page }) => {
+  const frame = await openPreviewPrBesidePage(page, 145);
+  await frame.getByRole("button", { name: "Pull request actions" }).click();
+  await frame.getByRole("menuitem", { name: /Explain this PR/ }).click();
+  // A page's thread action is confirmed in the app's dialog, its answer armed after a pause.
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Explain this pull request");
+  await dialog.getByRole("button", { name: "Start thread" }).click();
+  const selected = page.locator('[data-row-kind="thread"][aria-selected="true"]');
+  await expect(selected).toHaveAttribute("data-row-key", /^s:s-[0-9a-f]{12}$/);
+  const id = String(await selected.getAttribute("data-row-key")).slice(2);
+  await expect(page.locator(`[data-testid="thread-pane"][data-thread-id="${id}"]`)).toBeVisible();
+  await tabIn(page, PR_PANE, "t-pr-145").locator('[role="tab"]').click();
+  await expect((await previewIn(page, PR_PANE)).locator(".review-header h1")).toContainText("resize race");
+});
+
+test("#142 merges from its page after one question, and the dashboard moves it to recently merged", async ({ page }) => {
+  const frame = await openPreviewPrBesidePage(page, 142);
+  await frame.locator(".review-header").getByRole("button", { name: /merge/i }).first().click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Merge", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(frame.locator(".review-header .status")).toContainText("Merged");
+  // The daemon announces the dashboard change: the row moves to recently merged.
+  const board = await previewIn(page, "p-1");
+  const card = (name: string) => board.locator(".queue-groups button", { hasText: name });
+  await card("Merged").click();
+  await expect(board.locator(".queue-row", { hasText: "#142" })).toBeVisible();
+  await card("Your pull requests").click();
+  await expect(board.locator(".queue-row", { hasText: "#142" })).toHaveCount(0);
+  expect((await invocations()).filter((i) => i.name === "pr.merge")).toHaveLength(1);
+});
+
+test("Review on #139 opens the app's dialog with its box focused; Enter is a newline and cmd+Enter submits", async ({ page }) => {
+  const frame = await openPreviewPrBesidePage(page, 139);
+  await frame.getByRole("button", { name: "Review", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const input = dialog.getByRole("textbox");
+  await expect(input.first()).toBeFocused();
+  await page.keyboard.type("Read it through.");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Ship it.");
+  await expect(dialog).toBeVisible();
+  // A page's request arms its answer once the keys have rested (useArmed): typing straight on
+  // into cmd+Enter would end on it.
+  await expect(dialog.getByRole("button", { name: "Approve" }).last()).toBeEnabled();
+  await page.keyboard.press("Meta+Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(frame.locator(".review-header")).toContainText("You approved");
+  expect((await invocations()).filter((i) => i.name === "pr.review").map((i) => i.args)).toEqual([expect.objectContaining({ repo: SLUG, number: "139", verdict: "approve", body: "Read it through.\nShip it." })]);
+});
+
+test("Go to Pull Request typed fast into cmd+k: Enter opens the pull request's page in its tab", async ({ page }) => {
+  await choosePreview(page);
+  const root = { t: "pane", id: "p-1", tabs: [{ id: "t-s-1", kind: "thread", thread: "s-1" }], active: "t-s-1" } as LayoutNode;
+  await seedLayout(root, "p-1");
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await page.goto(appPath);
+  await threadPrompt(page).click();
+  await page.keyboard.press("Meta+k");
+  await page.keyboard.type("#142");
+  await expect(page.getByTestId("palette")).toHaveAttribute("data-mode", "pullrequests");
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("palette")).toHaveCount(0);
+  await expect(page.locator('[data-testid="shell-tab"][data-kind="pullrequest"][data-active="true"]')).toHaveCount(1);
+  const pane = await page.locator('[data-testid="shell-pane"]', { has: page.locator('[data-testid="shell-tab"][data-kind="pullrequest"][data-active="true"]') }).getAttribute("data-pane-id");
+  await expect((await previewIn(page, String(pane))).locator(".review-header .repo")).toContainText("#142");
+});
