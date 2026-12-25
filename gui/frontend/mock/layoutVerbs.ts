@@ -9,7 +9,8 @@ import { CallOrigin, type UiContext } from "../src/gen/codefoundry/v1/command_pb
 import { verb, type CommandEntry } from "./command";
 import { CommandError } from "./errors";
 import { callerIsUser, callerUnnamed, fromWindow, givenArg } from "./invoke";
-import { findPane, findTab } from "./layoutcore/model";
+import { findTab } from "./layoutcore/model";
+import { paneOf } from "./areas/layout";
 import type { UiIntentInit } from "./world";
 import { afterCount, eachThread, oneThread } from "./areas/lifecycleWords";
 import { layoutChange, layoutRpcError, panes, type MockLayout, type Node, type Op, type Space, type State } from "./layout";
@@ -174,12 +175,11 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         if (a.pane) op.pane = resolvePane(st, a.pane).pane.id;
         if (hasIndex) op.index = Number(a.index);
         if (beside && !edge && !a.size) {
-          // Beside a pane, a tab or a thread, on its right (internal/layout's OpenThread.Beside).
-          op.beside = beside;
+          // Beside a pane, a tab or a thread, on its right (internal/layout's OpenThread.Beside,
+          // which takes a pane or a thread: a tab is given as its pane).
+          op.beside = findTab(st, beside)?.pane.id ?? beside;
         } else if (beside) {
-          const hit = findPane(st, beside)?.pane.id ?? findTab(st, beside)?.pane.id;
-          if (!hit) refuse(`with --edge or --size, --beside names a pane or a tab: no tab or pane ${beside}`, "notfound");
-          op.pane = hit;
+          op.pane = paneOf(st, beside);
           op.edge = edge || "right";
         } else if (outer) op.edge = outer;
         if (a.size) {

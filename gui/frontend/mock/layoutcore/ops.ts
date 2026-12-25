@@ -196,7 +196,7 @@ function splitPane(t: Tx, o: Op): Result {
   return { space: sp.id, pane: np.id, tab: tb.id };
 }
 
-function moveTab(t: Tx, oIn: Op): Result {
+export function moveTab(t: Tx, oIn: Op): Result {
   let o = oIn;
   bringOut(t, str(o, "tab"));
   const { sp: from, pane: src, tab: tb } = t.tab(str(o, "tab"));

@@ -18,6 +18,7 @@ import {
   isLinked,
   Layout,
   noRoom,
+  paneById,
   panes,
   panesMode,
   q,
@@ -36,7 +37,7 @@ import { admits, placeComposer, refold, surfacePane } from "./modes";
 import { openLater, ownerOnScreen } from "./opened";
 import { dropRemembered, keepThread, ownerOpen } from "./thread";
 import type { Tx } from "./tx";
-import { num, str, tabArg } from "./ops";
+import { moveTab, num, str, tabArg } from "./ops";
 
 /** OpenSurface: a surface other than a thread's own tab, by the placement rules. */
 export function openSurface(t: Tx, o: Op): Result {
@@ -53,8 +54,13 @@ export function openSurface(t: Tx, o: Op): Result {
   } else if (str(o, "space")) sp = t.space(str(o, "space"));
   else if (isLinked(tb)) sp = t.space(t.spaceOf(tb.thread));
   else sp = t.space("");
+  const index = typeof o.index === "number" ? o.index : undefined;
+  const placed = index !== undefined || str(o, "edge") !== "";
+  if (placed && (tb.kind === "compose" || (index !== undefined && !str(o, "pane")) || (index !== undefined && str(o, "edge")))) {
+    fail("invalid_argument", "index goes with a pane and no edge, and a composer goes where a thread opens");
+  }
   const by = str(o, "by");
-  if (by && o.focus !== true && isLinked(tb) && tb.kind !== "compose" && !ownerOnScreen(t, tb.thread ?? "") && !ownerOnScreen(t, by)) {
+  if (!placed && by && o.focus !== true && isLinked(tb) && tb.kind !== "compose" && !ownerOnScreen(t, tb.thread ?? "") && !ownerOnScreen(t, by)) {
     return openLater(t, sp, tb, o.merge === true, str(o, "pane"), by);
   }
   if (o.merge === true) {
@@ -69,9 +75,36 @@ export function openSurface(t: Tx, o: Op): Result {
   if (behind && !focus && bp && bp.active === behind) keep = bp;
   delete tb.stays;
   if (o.user === true && isLinked(tb) && !ownerOpen(t, sp, tb.thread ?? "")) tb.stays = true;
-  const res = place(t, sp, pane, tb, focus, w, h);
+  let res = place(t, sp, pane, tb, focus, w, h);
+  if (placed) res = moveOpened(t, res, o);
   if (keep && res.pane === keep.id && tabIndex(keep, behind) >= 0) keep.active = behind;
   return res;
+}
+
+/** moveOpened: the tab just placed (res) moved where o's index and edge say, as move_tab does, the user's focus left where it was unless o takes it. */
+function moveOpened(t: Tx, res: Result, o: Op): Result {
+  const sp = t.space(res.space);
+  const focused = sp.focus ?? "", mru = sp.mru ? [...sp.mru] : undefined;
+  const active = paneById(sp, focused)?.active;
+  const mv: Op = { op: "move_tab", tab: res.tab ?? "", w: num(o, "w"), h: num(o, "h") };
+  for (const k of ["pane", "edge"]) if (str(o, k)) mv[k] = str(o, k);
+  if (typeof o.index === "number") mv.index = o.index;
+  if (num(o, "frac")) mv.frac = num(o, "frac");
+  const moved = moveTab(t, mv);
+  const out: Result = { ...res, space: moved.space, pane: moved.pane, rule: "pane" };
+  const to = t.space(moved.space);
+  const pane = paneById(to, moved.pane);
+  if (o.focus === true || !pane) return out;
+  // move_tab focuses what it moves: give the focus back, and show the tab as a placed one.
+  const fp = paneById(sp, focused);
+  if (fp) {
+    sp.focus = focused;
+    if (mru) sp.mru = mru;
+    else delete sp.mru;
+    if (tabIndex(fp, active) >= 0) fp.active = active;
+  }
+  t.show(to, pane, out.tab ?? "", false);
+  return out;
 }
 
 export function place(t: Tx, sp: Space, chosen: Node | null, tb: Tab, focus: boolean, w: number, h: number): Result {

@@ -6,6 +6,7 @@ import type { Artifact, ArtifactListResult } from "../src/pagelib/operations";
 import { MockFiles } from "./files";
 import { PAGES_ROOT } from "./pages";
 import { World } from "./world";
+import { findTab, panes, threadTabId } from "./layoutcore/model";
 
 /** The mock daemon with a lead and a worker that it made, and what each may ask. */
 function setup() {
@@ -67,4 +68,21 @@ it("keeps the files of a removed thread that another one links", async () => {
   file("part.png");
   expect(world.artifacts.deletedWith([worker])).toEqual([]);
   expect(world.artifacts.deletedWith([worker, lead])).toEqual([path]);
+});
+
+// internal/command TestArtifactAndPageOpenTakeThePlace: --beside names a thread too.
+it("opens an artifact in a new pane beside a thread's, on the edge asked for", async () => {
+  const { world, file, run, worker, lead } = setup();
+  const { artifact } = await run<{ artifact: Artifact }>(worker, "artifact.attach", { path: file("notes.md", "# Notes\n"), thread: worker });
+  await run(lead, "thread.open", { thread: lead, focus: "true" });
+  const leadPane = () => findTab(world.layout.state(), threadTabId(world.layout.state(), lead))?.pane.id;
+  const before = leadPane();
+  const r = await run<{ existing: boolean }>(lead, "artifact.open", { artifact: artifact.id, beside: lead.slice(-6), edge: "bottom" });
+  expect(r.existing).toBe(false);
+  const st = world.layout.state();
+  const hit = [...st.spaces.flatMap((sp) => panes(sp.root))].find((p) => (p.tabs ?? []).some((t) => t.params?.path?.endsWith("/notes.md")));
+  expect(hit?.id).not.toBe(before);
+  expect(hit?.tabs).toHaveLength(1);
+  expect(leadPane()).toBe(before);
+  await expect(run(lead, "artifact.open", { artifact: artifact.id, beside: "s-cccccccccccc" })).rejects.toThrow(/nor a thread whose tab is open/);
 });

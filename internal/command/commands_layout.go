@@ -345,13 +345,16 @@ func RegisterLayout(r *Registry, d LayoutDeps) error {
 	r.SetIDLister(PaneOrSplitID, l.ids(func(st *core.State, add func(string)) {
 		eachNode(st, func(n *core.Node) { add(n.ID) })
 	}))
-	r.SetIDLister(TabOrPaneID, l.ids(func(st *core.State, add func(string)) {
+	r.SetIDLister(BesideID, l.ids(func(st *core.State, add func(string)) {
 		eachNode(st, func(n *core.Node) {
 			if n.IsPane() {
 				add(n.ID)
 			}
 			for _, tb := range n.Tabs {
 				add(tb.ID)
+				if tb.Kind == "thread" && tb.Thread != "" {
+					add(tb.Thread)
+				}
 			}
 		})
 	}))

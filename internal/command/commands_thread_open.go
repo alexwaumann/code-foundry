@@ -131,8 +131,8 @@ func (l layout) threadCommands() []Command {
 				layoutThreadArg(true),
 				notForPages(paneIDArg("pane", "The pane its tab opens in (a pane of the thread's space)")),
 				{Name: "index", Type: Int, CLIOnly: true, Description: "With --pane: its place in the strip, from 0 (default: after the active tab)"},
-				notForPages(ArgSpec{Name: "beside", Type: String, Description: "In a new pane beside this pane, or beside the pane of this tab or thread, " +
-					"in the thread's space (default edge: right; refused when layout.threads_open_as is single)"}),
+				notForPages(ArgSpec{Name: "beside", Type: String, ID: BesideID, Description: "In a new pane beside this pane, or beside the pane of this tab or of this thread's tab, " +
+					"in the thread's space (default edge: right; refused when layout.threads_open_as is single)" + IDHelp}),
 				notForPages(edgeArg("edge", "With --beside: the side it goes on, of that pane or tab's pane (default: right)")),
 				notForPages(edgeArg("outer", "In a new pane on this edge of the whole pane area of the thread's space")),
 				notForPages(sizeArg),
@@ -180,7 +180,15 @@ func (l layout) threadCommands() []Command {
 					return Result{}, InvalidArg("size", "--size is that of a new pane: it goes with --beside or --outer")
 				case beside != "" && edge == "" && !a.Has("size"):
 					// Beside a pane, a tab or a thread, on its right: under panes beside that
-					// thread's pane rather than in its place (internal/layout's OpenThread.Beside).
+					// thread's pane rather than in its place (internal/layout's OpenThread.Beside,
+					// which takes a pane or a thread: a tab is given as its pane).
+					snap, err := l.state()
+					if err != nil {
+						return Result{}, err
+					}
+					if _, p, tb := snap.State.FindTab(beside); tb != nil {
+						beside = p.ID
+					}
 					op.Beside = beside
 				case beside != "":
 					snap, err := l.state()
@@ -188,7 +196,7 @@ func (l layout) threadCommands() []Command {
 						return Result{}, err
 					}
 					if op.Pane, err = l.paneOf(snap.State, beside); err != nil {
-						return Result{}, InvalidArg("beside", "with --edge or --size, --beside names a pane or a tab: %v", err)
+						return Result{}, err
 					}
 					op.Edge = edgeOf(a)
 				case outer != "":

@@ -10,7 +10,7 @@ import (
 )
 
 // Where a verb puts a tab is said the same way everywhere: `--pane` with `--index`, a place in
-// a pane's strip; or `--beside` a tab or a pane with `--edge`, a new pane there; or `--outer`, a
+// a pane's strip; or `--beside` a tab, a pane or a thread with `--edge`, a new pane there; or `--outer`, a
 // new pane on an edge of the whole pane area; with `--size` for a new pane, and `--focus`.
 
 // placeArgs are those arguments, for a verb that puts a tab somewhere. --focus is last.
@@ -18,7 +18,7 @@ func placeArgs() []ArgSpec {
 	return []ArgSpec{
 		paneIDArg("pane", "Into this pane's strip"),
 		{Name: "index", Type: Int, Description: "With --pane: its place in the strip, from 0 (default: the end)"},
-		besideArg("Into a new pane beside this pane, or beside the pane of this tab"),
+		besideArg("Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab"),
 		edgeArg("edge", "With --beside: the side it goes on (default: right)"),
 		edgeArg("outer", "Into a new pane on this edge of the whole pane area"),
 		sizeArg, focusArg,
@@ -31,6 +31,18 @@ func placeArgsNotForPages() []ArgSpec {
 	out := placeArgs()
 	for i := range out {
 		out[i] = notForPages(out[i])
+	}
+	return out
+}
+
+// placeArgsFocusForPages are placeArgs for a verb that a page calls with --focus alone, as
+// thread.open: a page names no pane, and says whether the user is taken to the tab.
+func placeArgsFocusForPages() []ArgSpec {
+	out := placeArgs()
+	for i := range out {
+		if out[i].Name != focusArg.Name {
+			out[i] = notForPages(out[i])
+		}
 	}
 	return out
 }
@@ -91,7 +103,8 @@ func edgeOf(a Args) core.Edge {
 	return core.Right
 }
 
-// paneOf is the pane that id, a tab's or a pane's, names.
+// paneOf is the pane that id, a tab's, a pane's or a thread's, names: a thread's is that of
+// its own tab, which must be open.
 func (l layout) paneOf(st *core.State, id string) (string, error) {
 	if _, p := st.FindPane(id); p != nil {
 		return p.ID, nil
@@ -99,7 +112,12 @@ func (l layout) paneOf(st *core.State, id string) (string, error) {
 	if _, p, tb := st.FindTab(id); tb != nil {
 		return p.ID, nil
 	}
-	return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("no tab or pane %s", id))
+	if tab := core.ThreadTab(st, id); tab != "" {
+		if _, p, _ := st.FindTab(tab); p != nil {
+			return p.ID, nil
+		}
+	}
+	return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("no tab or pane %s, nor a thread whose tab is open", id))
 }
 
 // edgeArg is an edge of a pane or of the whole pane area.
@@ -108,7 +126,7 @@ func edgeArg(name, desc string) ArgSpec {
 }
 
 func besideArg(desc string) ArgSpec {
-	return ArgSpec{Name: "beside", Type: String, ID: TabOrPaneID, Description: desc + IDHelp}
+	return ArgSpec{Name: "beside", Type: String, ID: BesideID, Description: desc + IDHelp}
 }
 
 // sizeArg is the share of the room a new pane takes.

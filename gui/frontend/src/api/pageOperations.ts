@@ -96,6 +96,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "navigation", watch: false, needs: "", args: {
       artifact: { type: "string", required: true },
       version: { type: "number", required: false },
+      focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
     changes: ["artifact.list"],

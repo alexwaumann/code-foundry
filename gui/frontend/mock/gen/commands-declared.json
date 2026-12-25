@@ -184,7 +184,7 @@
           "id": "artifact"
         },
         "beside": {
-          "id": "tabOrPane"
+          "id": "beside"
         },
         "pane": {
           "id": "pane"
@@ -522,7 +522,7 @@
       "noKeybinding": true,
       "args": {
         "beside": {
-          "id": "tabOrPane"
+          "id": "beside"
         },
         "pane": {
           "id": "pane"
@@ -915,7 +915,7 @@
       ],
       "args": {
         "beside": {
-          "id": "tabOrPane"
+          "id": "beside"
         },
         "pane": {
           "id": "pane"
@@ -1089,7 +1089,7 @@
       ],
       "args": {
         "beside": {
-          "id": "tabOrPane"
+          "id": "beside"
         },
         "pane": {
           "id": "pane"
@@ -1171,7 +1171,7 @@
       "noKeybinding": true,
       "args": {
         "beside": {
-          "id": "tabOrPane"
+          "id": "beside"
         },
         "into": {
           "id": "pane"
@@ -1303,7 +1303,7 @@
       "noKeybinding": true,
       "args": {
         "beside": {
-          "id": "tabOrPane"
+          "id": "beside"
         },
         "pane": {
           "id": "pane"
@@ -1995,7 +1995,7 @@
       "noKeybinding": true,
       "args": {
         "beside": {
-          "id": "tabOrPane"
+          "id": "beside"
         },
         "pane": {
           "id": "pane"
@@ -2469,6 +2469,9 @@
     "thread.open": {
       "noKeybinding": true,
       "args": {
+        "beside": {
+          "id": "beside"
+        },
         "from": {
           "id": "thread",
           "internal": "window"
@@ -3036,6 +3039,14 @@
       ],
       "noun": "artifact"
     },
+    "beside": {
+      "prefixes": [
+        "t-",
+        "p-",
+        "s-"
+      ],
+      "noun": "tab, pane or thread"
+    },
     "draft": {
       "prefixes": [
         "d-"
@@ -3098,13 +3109,6 @@
         "t-"
       ],
       "noun": "tab"
-    },
-    "tabOrPane": {
-      "prefixes": [
-        "t-",
-        "p-"
-      ],
-      "noun": "tab or pane"
     },
     "terminal": {
       "prefixes": [

@@ -625,7 +625,7 @@
         {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
@@ -1951,7 +1951,7 @@
         {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
@@ -2628,7 +2628,7 @@
         {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "Put it beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Put it beside this pane, or beside the pane of this tab or thread (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
@@ -2798,7 +2798,7 @@
         {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
@@ -3016,7 +3016,8 @@
         {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "In a new pane beside this pane, or beside the pane of this tab or thread, in the thread's space (default edge: right; refused when layout.threads_open_as is single)"
+          "description": "In a new pane beside this pane, or beside the pane of this tab or of this thread's tab, in the thread's space (default edge: right; refused when layout.threads_open_as is single) (or a unique suffix of 4+ characters)",
+          "id": true
         },
         {
           "name": "edge",
@@ -3762,7 +3763,7 @@
         {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
@@ -4319,7 +4320,7 @@
         {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "id": true
         },
         {
@@ -9495,7 +9496,7 @@
         {
           "name": "beside",
           "type": "ARG_TYPE_STRING",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "id": true
         },
         {

@@ -821,7 +821,7 @@
         {
           "name": "beside",
           "type": "string",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "values": [],
           "commandLine": true
         },
@@ -860,8 +860,7 @@
           "name": "focus",
           "type": "bool",
           "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
-          "values": [],
-          "commandLine": true
+          "values": []
         }
       ],
       "result": [
@@ -2274,7 +2273,7 @@
         {
           "name": "beside",
           "type": "string",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "values": []
         },
         {
@@ -4137,7 +4136,7 @@
         {
           "name": "beside",
           "type": "string",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "values": []
         },
         {
@@ -4752,7 +4751,7 @@
         {
           "name": "beside",
           "type": "string",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "values": []
         },
         {
@@ -4995,7 +4994,7 @@
         {
           "name": "beside",
           "type": "string",
-          "description": "Put it beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Put it beside this pane, or beside the pane of this tab or thread (or a unique suffix of 4+ characters)",
           "values": []
         },
         {
@@ -5721,7 +5720,7 @@
         {
           "name": "beside",
           "type": "string",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "values": [],
           "commandLine": true
         },
@@ -8619,7 +8618,7 @@
         {
           "name": "beside",
           "type": "string",
-          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
           "values": []
         },
         {
@@ -10606,7 +10605,7 @@
         {
           "name": "beside",
           "type": "string",
-          "description": "In a new pane beside this pane, or beside the pane of this tab or thread, in the thread's space (default edge: right; refused when layout.threads_open_as is single)",
+          "description": "In a new pane beside this pane, or beside the pane of this tab or of this thread's tab, in the thread's space (default edge: right; refused when layout.threads_open_as is single) (or a unique suffix of 4+ characters)",
           "values": [],
           "commandLine": true
         },
