@@ -30,7 +30,8 @@ var (
 	internalArgs = []string{
 		"file.write --saved", "file.write --tell", "page.export --replaces", "pane.close --next",
 		"pane.focus --to", "pane.move --to",
-		"plugin.act --asked", "plugin.enable --consent-digest", "plugin.install --consent-digest",
+		"plugin.act --asked", "plugin.enable --consent-digest", "plugin.install --consent-digest", "plugin.update --asked-offers",
+		"skill.install --asked-entry", "skill.setup --asked-setup", "skill.update --asked-offers",
 		"tab.close --next", "terminal.quick --height", "thread.archive --next",
 		"thread.new --background-setup", "thread.new --compose", "thread.new --composer-prompt", "thread.new --draft-json",
 		"thread.open --from", "thread.remove --next", "thread.send --composer-text",

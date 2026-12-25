@@ -251,8 +251,12 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 	if c.watches && args.Bool(watchArg.Name) {
 		return Result{}, InvalidArg(watchArg.Name, "--watch follows the read on the command line; a page and a plugin follow it with a watch of their own")
 	}
-	if res, asked, err := r.ask(ctx, c, eff, args, o); asked {
-		return res, err
+	answer, asked, passed, err := r.ask(ctx, c, eff, args, o)
+	if asked {
+		return answer, err
+	}
+	if passed {
+		ctx = context.WithValue(ctx, passedKey{}, true)
 	}
 	// The one place that decides whose yes counts, and for what.
 	if c.Consent || eff.Unnamed() {

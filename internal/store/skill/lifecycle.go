@@ -177,6 +177,30 @@ func (s *Store) toggle(ctx context.Context, name string, kind marketplace.Kind, 
 // the same file with the same sha256. With name "" one failure does not stop the others:
 // it is that Change's Error.
 func (s *Store) Update(ctx context.Context, name string, kind marketplace.Kind) ([]Change, error) {
+	return s.update(ctx, name, kind, nil)
+}
+
+// UpdateAsked is Update held to what the user was asked about: asked is the offer (Offer.Key) of
+// each plugin and skill that they allowed to update, by ID. One that the update would change and
+// that asked does not name at that offer refuses the whole call before anything changes
+// (ErrNotAsked). Claude Code updates a named plugin as it decides, so of a plugin only the offer
+// as last read is held ("" for none).
+func (s *Store) UpdateAsked(ctx context.Context, name string, kind marketplace.Kind, asked map[string]string) ([]Change, error) {
+	if asked == nil {
+		asked = map[string]string{}
+	}
+	return s.update(ctx, name, kind, asked)
+}
+
+// EnsureLoaded reads once when nothing has been read yet, as every operation does first: a
+// question asked before an operation then sees what the operation will.
+func (s *Store) EnsureLoaded(ctx context.Context) {
+	s.opMu.Lock()
+	defer s.opMu.Unlock()
+	s.ensureLoaded(ctx)
+}
+
+func (s *Store) update(ctx context.Context, name string, kind marketplace.Kind, asked map[string]string) ([]Change, error) {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
 	s.ensureLoaded(ctx)
@@ -185,12 +209,27 @@ func (s *Store) Update(ctx context.Context, name string, kind marketplace.Kind) 
 		if err != nil {
 			return nil, err
 		}
+		if asked != nil {
+			if err := s.heldTo(t, asked); err != nil {
+				return nil, err
+			}
+		}
 		ch, err := s.updateOne(ctx, t)
 		s.reload(ctx, OpUpdate)
 		if err != nil {
 			return nil, err
 		}
 		return []Change{s.refill(ch)}, nil
+	}
+	if asked != nil {
+		for _, in := range s.Snapshot().Installed {
+			if in.Update == nil || kind != "" && in.Kind != kind {
+				continue
+			}
+			if err := heldAt(asked, in.ID(), in.Update.Key()); err != nil {
+				return nil, err
+			}
+		}
 	}
 	var out []Change
 	for _, in := range s.Snapshot().Installed {
@@ -230,6 +269,35 @@ func (s *Store) Updates(kind marketplace.Kind) []Installed {
 		}
 	}
 	return out
+}
+
+// heldTo refuses t's update when it would change what asked does not name at that offer: a
+// plugin's offer as last read, a skill's entry that updateOne would copy.
+func (s *Store) heldTo(t target, asked map[string]string) error {
+	if t.kind == marketplace.KindPlugin {
+		return heldAt(asked, t.plugin.ID(), t.plugin.Update.Key())
+	}
+	sk := t.skill
+	if sk.managed(OpUpdate) != nil {
+		return nil // updateOne refuses it
+	}
+	e, ok := catalogEntry(s.Snapshot().catalogs[sk.rec.Registry], marketplace.KindSkill, func(e marketplace.Entry) bool { return e.Path == sk.rec.Path })
+	if !ok || sk.dir() != "" && !e.LastUpdated.After(sk.rec.CommitAt) {
+		return nil // updateOne refuses it, or changes nothing
+	}
+	return heldAt(asked, sk.name, cmp.Or(e.CommitSHA, e.Version))
+}
+
+// heldAt is nil when asked names id at offer key, else the refusal of an update that the user
+// was not asked about.
+func heldAt(asked map[string]string, id, key string) error {
+	switch v, ok := asked[id]; {
+	case !ok:
+		return refuse(ErrNotAsked, "the user was not asked about updating %s; nothing was updated", id)
+	case v != key:
+		return refuse(ErrNotAsked, "%s has another update on offer now than the one the user was asked about; nothing was updated", id)
+	}
+	return nil
 }
 
 func (s *Store) updateOne(ctx context.Context, t target) (Change, error) {

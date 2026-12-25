@@ -3,6 +3,7 @@ package command
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -19,8 +20,9 @@ import (
 // one, links one or updates one that is on asks, and the card says what it is, where it comes
 // from and what it can do then (docs/PLUGIN-ACTIONS.md "What asks first"). The user's own
 // updates do not ask again: they agreed to the source. What a yes carries out is pinned where it
-// can be: a registry's version, and the consent text by its digest, so that a plugin that
-// changed in between is refused.
+// can be: a registry's version, the versions an update offers, and the consent text by its
+// digest, so that a plugin that changed in between is refused. A lookup that fails refuses the
+// call (unworkable): a card that could not be worked out is no question at all.
 
 // installPluginAsk is plugin.install's question.
 func installPluginAsk(b PluginRegistryBackend) func(context.Context, Context, Args) (*request.Ask, error) {
@@ -29,7 +31,10 @@ func installPluginAsk(b PluginRegistryBackend) func(context.Context, Context, Ar
 		if err := shown("ref", ref); err != nil {
 			return nil, err
 		}
-		src := installSource(ctx, b, ref)
+		src, err := installSource(ctx, b, ref, a.Bool("fresh"))
+		if err != nil {
+			return nil, err
+		}
 		note := src.from + src.runs
 		if a.Bool("enable") {
 			note += " It is enabled at once."
@@ -50,43 +55,40 @@ func installPluginAsk(b PluginRegistryBackend) func(context.Context, Context, Ar
 
 // updatePluginAsk is plugin.update's question, when a plugin that is on has a newer version on
 // offer: the new code runs at once. One that is off runs nothing until it is enabled, which asks.
-// plugins (may be nil: every plugin counts as on) says which are on.
+// plugins (may be nil: every plugin counts as on) says which are on. It reads the registries as
+// the call does (--fresh), and the call is held to the versions it named, or to none when it
+// found none (heldOffers).
 func updatePluginAsk(b PluginRegistryBackend, plugins PluginBackend) func(context.Context, Context, Args) (*request.Ask, error) {
 	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
 		if a.Bool("check") {
-			return nil, nil
+			return nil, nil // it installs nothing
 		}
-		ups, err := b.Update(ctx, a.String("plugin"), true, false)
+		ups, err := b.Update(ctx, a.String("plugin"), true, a.Bool("fresh"))
 		if err != nil {
-			return nil, nil // the call says it
+			return nil, unworkable("the updates on offer", err)
 		}
-		var on []PluginUpdate
-		for _, u := range ups {
-			if u.HostVersion != "" || u.InstalledFrom != "" || u.Error != "" {
-				continue // not offered: the call says why
-			}
-			if plugins != nil {
-				if p, ok := pluginByName(ctx, plugins, u.Name); ok && !p.GetEnabled() {
-					continue
-				}
-			}
-			if err := shown("plugin", u.Name+u.Version+u.Registry); err != nil {
-				return nil, err
-			}
-			on = append(on, u)
+		on, err := updatesOfPluginsOn(ctx, plugins, ups)
+		if err != nil {
+			return nil, err
+		}
+		if len(on) == 0 {
+			return nil, nil
 		}
 		version := func(u PluginUpdate) string {
 			return strings.TrimPrefix(u.CurrentVersion, "v") + " to " + strings.TrimPrefix(u.Version, "v") + ", from the registry " + u.Registry
 		}
-		switch name := a.String("plugin"); {
-		case len(on) == 0:
-			return nil, nil
-		case name != "":
+		asked := map[string]string{}
+		for _, u := range on {
+			asked[u.Name] = u.Version
+		}
+		args := map[string]string{askedOffersArg.Name: offersArg(asked)}
+		if name := a.String("plugin"); name != "" {
+			args["plugin"] = name
 			return &request.Ask{
 				Title: "Update the plugin " + name + "?", Summary: "Update the plugin " + name,
 				Note:  "From " + version(on[0]) + ". The new version starts at once, and it can read your files and run programs as you.",
 				Allow: "Update", Deny: denyLabel,
-				Call: &request.Call{Command: "plugin.update", Args: map[string]string{"plugin": name}},
+				Call: &request.Call{Command: "plugin.update", Args: args},
 			}, nil
 		}
 		names, offers := make([]string, len(on)), make([]string, len(on))
@@ -95,12 +97,38 @@ func updatePluginAsk(b PluginRegistryBackend, plugins PluginBackend) func(contex
 		}
 		return &request.Ask{
 			Title: "Update the plugins that are on?", Summary: "Update " + strings.Join(names, ", "),
-			Note: "On offer now: " + strings.Join(offers, "; ") + ". The new versions start at once, and they can read your files and run programs as you. " +
-				"What is on offer when you allow it is what updates.",
+			Note: "On offer: " + strings.Join(offers, "; ") + ". The new versions start at once, and they can read your files and run programs as you. " +
+				"If another version is on offer by the time you allow it, nothing is updated.",
 			Allow: "Update", Deny: denyLabel,
-			Call: &request.Call{Command: "plugin.update", Args: map[string]string{}},
+			Call: &request.Call{Command: "plugin.update", Args: args},
 		}, nil
 	}
+}
+
+// updatesOfPluginsOn are the updates in ups that are offered for a plugin that is on, or that is
+// not in plugins' list; with plugins nil, every offered one.
+func updatesOfPluginsOn(ctx context.Context, plugins PluginBackend, ups []PluginUpdate) ([]PluginUpdate, error) {
+	off := map[string]bool{}
+	if plugins != nil {
+		res, err := plugins.List(ctx, connect.NewRequest(&v1.ListPluginsRequest{}))
+		if err != nil {
+			return nil, unworkable("which plugins are on", err)
+		}
+		for _, p := range res.Msg.GetPlugins() {
+			off[p.GetName()] = !p.GetEnabled()
+		}
+	}
+	var on []PluginUpdate
+	for _, u := range ups {
+		if u.HostVersion != "" || u.InstalledFrom != "" || u.Error != "" || off[u.Name] {
+			continue // not offered (the call says why), or off
+		}
+		if err := shown("plugin", u.Name+u.Version+u.Registry); err != nil {
+			return nil, err
+		}
+		on = append(on, u)
+	}
+	return on, nil
 }
 
 // enablePluginAsk is plugin.enable's question: nothing to ask of a plugin that is on, or of
@@ -110,9 +138,14 @@ func enablePluginAsk(b PluginBackend) func(context.Context, Context, Args) (*req
 		if !a.Bool("enabled") {
 			return nil, nil
 		}
-		p, ok := pluginByName(ctx, b, a.String("plugin"))
-		if !ok || p.GetEnabled() {
-			return nil, nil // the call says what is wrong, or does nothing
+		p, err := pluginNamed(ctx, b, a.String("plugin"))
+		switch {
+		case err != nil:
+			return nil, unworkable("the plugin", err)
+		case p == nil:
+			return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no plugin %q is installed", a.String("plugin")))
+		case p.GetEnabled():
+			return nil, nil // it does nothing
 		}
 		args := map[string]string{"plugin": p.GetName(), "enabled": "true"}
 		note := "The user enabled it before. It starts again, with the access it had."
@@ -173,11 +206,17 @@ func devPluginAsk(b PluginBackend) func(context.Context, Context, Args) (*reques
 	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
 		path := devParams(a).Path
 		dry, err := b.Dev(ctx, DevPluginParams{Path: path, DryRun: true, Force: a.Bool("force")})
-		if err != nil || dry == nil {
-			return nil, nil // the call refuses it
+		if err == nil && dry == nil {
+			err = errors.New("its dry run said nothing")
 		}
-		p := dry.Plugin // as it is once linked
-		now, _ := pluginByName(ctx, b, p.GetName())
+		if err != nil {
+			return nil, unworkable("what linking "+tildePath(path)+" would run", err)
+		}
+		p := dry.Plugin                              // as it is once linked
+		now, err := pluginNamed(ctx, b, p.GetName()) // nil for a plugin linked anew
+		if err != nil {
+			return nil, unworkable("the plugin", err)
+		}
 		build := cmp.Or(strings.TrimSpace(a.String("build")), p.GetDevBuild().GetCommand())
 		watch := p.GetDevWatch()
 		if a.Has("watch") {
@@ -252,48 +291,67 @@ type pluginSource struct {
 	ref, what, from, runs string
 }
 
-func installSource(ctx context.Context, b PluginRegistryBackend, ref string) pluginSource {
+// installSource is what an install of ref brings. A registry's name is read as the install reads
+// it, fresh when the call says so or when the cached index does not list it: one that no registry
+// lists refuses the call, as the install would.
+func installSource(ctx context.Context, b PluginRegistryBackend, ref string, fresh bool) (pluginSource, error) {
 	s := pluginSource{ref: ref, what: ref, runs: "It can read your files and run programs as you."}
 	switch {
 	case strings.HasPrefix(ref, "/") || strings.HasPrefix(ref, "~"):
 		s.what, s.from = "in "+ref, "It is linked from that folder. "
+		return s, nil
 	case strings.Contains(ref, "/"):
 		s.from = "It comes from the GitHub releases of " + strings.SplitN(ref, "@", 2)[0] + ". "
-	default:
-		res, err := b.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{}))
-		if err != nil {
-			break
-		}
-		name, version, _ := strings.Cut(ref, "@")
-		for _, e := range res.Msg.GetEntries() {
-			if e.GetName() != name {
-				continue
-			}
-			version = cmp.Or(version, e.GetVersion())
-			s.what = cmp.Or(e.GetDisplayName(), name) + " " + strings.TrimPrefix(version, "v")
-			if e.GetBundled() {
-				// Its name restores the app's own version, without a download.
-				s.from, s.runs = "It comes with the app. ", "It adds pages that can read your files and use Code Foundry for you."
-				break
-			}
-			s.ref = name + "@" + version
-			s.from = "It comes from the registry " + e.GetRegistry() + ". "
-			break
+		return s, nil
+	}
+	name, version, _ := strings.Cut(ref, "@")
+	e, err := registryEntry(ctx, b, name, fresh)
+	if err == nil && e == nil && !fresh {
+		e, err = registryEntry(ctx, b, name, true) // the cached index may predate it
+	}
+	switch {
+	case err != nil:
+		return s, unworkable("the registries", err)
+	case e == nil:
+		return s, connect.NewError(connect.CodeNotFound, fmt.Errorf("no plugin %q in the registries", name))
+	}
+	version = cmp.Or(version, e.GetVersion())
+	s.what = cmp.Or(e.GetDisplayName(), name) + " " + strings.TrimPrefix(version, "v")
+	if e.GetBundled() {
+		// Its name restores the app's own version, without a download.
+		s.from, s.runs = "It comes with the app. ", "It adds pages that can read your files and use Code Foundry for you."
+		return s, nil
+	}
+	s.ref = name + "@" + version
+	s.from = "It comes from the registry " + e.GetRegistry() + ". "
+	return s, nil
+}
+
+// registryEntry is the registries' entry called name, nil when none lists it.
+func registryEntry(ctx context.Context, b PluginRegistryBackend, name string, fresh bool) (*v1.PluginIndexEntry, error) {
+	res, err := b.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{Refresh: fresh}))
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range res.Msg.GetEntries() {
+		if e.GetName() == name {
+			return e, nil
 		}
 	}
-	return s
+	return nil, nil
 }
 
 // installSkillAsk is skill.install's question. Claude Code loads what it installs in every new
 // session, in Code Foundry and outside it: a skill is read by the model, and a Claude Code
 // plugin can also bring hooks and MCP servers, which run as the user outside any sandbox.
 func installSkillAsk(skills SkillBackend) func(context.Context, Context, Args) (*request.Ask, error) {
-	return func(_ context.Context, _ Context, a Args) (*request.Ask, error) {
+	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
+		skills.EnsureLoaded(ctx)
 		e, err := skills.EntryRef(a.String("skill"), marketplace.Kind(a.String("kind")))
 		if err != nil {
-			return nil, nil // the call says it
+			return nil, unworkable("the marketplaces", skillErr(err))
 		}
-		args := map[string]string{"skill": e.Name, "kind": string(e.Kind)}
+		args := map[string]string{"skill": e.Name, "kind": string(e.Kind), askedEntryArg.Name: entryDigest(e)}
 		what, note := "skill", skillFrom(e.Registry, e.Tier, e.By)+skillLoads(e.Kind, "it")
 		if e.SetupScript != "" {
 			note += " It has a setup script, which runs outside the sandbox when it is set up."

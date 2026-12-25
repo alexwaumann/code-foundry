@@ -89,6 +89,14 @@ type Offer struct {
 	CommitSHA   string
 }
 
+// Key tells one offer from another: its commit, else its version; "" for none.
+func (o *Offer) Key() string {
+	if o == nil {
+		return ""
+	}
+	return cmp.Or(o.CommitSHA, o.Version)
+}
+
 // syncedDir is the ~/.claude/skills subdirectory Claude Code keeps synced skills in;
 // never listed.
 const syncedDir = "synced"

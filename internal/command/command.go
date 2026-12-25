@@ -103,7 +103,11 @@ type Command struct {
 	Run func(ctx context.Context, uctx Context, args Args) (Result, error)
 	// Asks, when set, is what the user is asked before a thread's or an HTML page's call runs,
 	// and exactly what their yes then carries out (asks.go); nil for a call that asks nothing.
-	// It is asked in sandboxed threads only, because it gets past the sandbox: a command, a
+	// It answers nil only once it has found that this call needs no question (it changes nothing,
+	// or runs no command line); a lookup that fails, or finds none or several, is its error, and
+	// the call is refused (unworkable), never let through unasked. Where the ask and the run
+	// each read what the call acts on, the run is held to what the card showed (a ForQuestion
+	// arg). It is asked in sandboxed threads only, because it gets past the sandbox: a command, a
 	// terminal's text, code that is installed. The user wants to be asked as seldom as
 	// possible, so what is marked is docs/PLUGIN-ACTIONS.md "What asks first" and no more.
 	Asks func(ctx context.Context, uctx Context, args Args) (*request.Ask, error)

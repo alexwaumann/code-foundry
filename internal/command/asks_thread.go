@@ -93,7 +93,7 @@ func editThreadAsk(b ThreadBackend) func(context.Context, Context, Args) (*reque
 		}
 		t, err := b.Get(ctx, a.String("thread"), false)
 		if err != nil {
-			return nil, nil // the call says it
+			return nil, unworkable("the thread", err)
 		}
 		mode := threadPermissionModes[a.String("permission")]
 		if orAuto(t.GetPermissionMode()) == mode {

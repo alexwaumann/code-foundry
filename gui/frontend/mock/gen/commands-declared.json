@@ -1366,7 +1366,13 @@
         }
       }
     },
-    "plugin.update": {},
+    "plugin.update": {
+      "args": {
+        "asked-offers": {
+          "internal": "question"
+        }
+      }
+    },
     "pr.auto-merge": {
       "confirm": "Turn on auto-merge for #{number} in {repo} with {method}?",
       "confirmLabel": "Turn on",
@@ -1873,6 +1879,9 @@
     },
     "skill.install": {
       "args": {
+        "asked-entry": {
+          "internal": "question"
+        },
         "skill": {
           "required": true
         }
@@ -1889,6 +1898,9 @@
         "callDetail"
       ],
       "args": {
+        "asked-setup": {
+          "internal": "question"
+        },
         "skill": {
           "required": true
         }
@@ -1903,7 +1915,13 @@
         }
       }
     },
-    "skill.update": {},
+    "skill.update": {
+      "args": {
+        "asked-offers": {
+          "internal": "question"
+        }
+      }
+    },
     "space.focus": {
       "noKeybinding": true,
       "args": {

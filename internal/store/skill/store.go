@@ -38,6 +38,9 @@ var (
 	ErrNoSetup = errors.New("no setup script")
 	// ErrInvalidName is a skill name that cannot be a directory in ~/.claude/skills.
 	ErrInvalidName = errors.New("invalid skill name")
+	// ErrNotAsked is an update held to what the user was asked about (UpdateAsked) that would
+	// change something else.
+	ErrNotAsked = errors.New("not what the user was asked about")
 )
 
 // Refusal is an error that is one of the sentinels above (errors.Is) without saying so

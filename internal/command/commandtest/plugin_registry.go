@@ -2,6 +2,8 @@ package commandtest
 
 import (
 	"context"
+	"slices"
+	"strings"
 
 	"connectrpc.com/connect"
 
@@ -10,14 +12,15 @@ import (
 )
 
 // PluginRegistry is a fake command.PluginRegistryBackend: Browse answers BrowseRes,
-// Install InstallRes, Update UpdateRes, Uninstall UninstallRes. Every call is recorded;
-// Err, when set, is returned by every call.
+// Install InstallRes, Update and UpdateAsked UpdateRes (FreshRes for a refresh, when set),
+// Uninstall UninstallRes. Every call is recorded; Err, when set, is returned by every call.
 type PluginRegistry struct {
 	Calls
 	Err          error
 	BrowseRes    *v1.BrowsePluginsResponse
 	InstallRes   *command.InstallPluginResult
 	UpdateRes    []command.PluginUpdate
+	FreshRes     []command.PluginUpdate
 	UninstallRes *command.UninstallPluginResult
 }
 
@@ -55,9 +58,32 @@ type UpdatePlugins struct {
 	Check, Refresh bool
 }
 
-// Update returns UpdateRes.
+// Update returns UpdateRes, or FreshRes for a refresh when it is set.
 func (f *PluginRegistry) Update(_ context.Context, name string, check, refresh bool) ([]command.PluginUpdate, error) {
 	f.record(UpdatePlugins{name, check, refresh})
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	if refresh && f.FreshRes != nil {
+		return f.FreshRes, nil
+	}
+	return f.UpdateRes, nil
+}
+
+// UpdateAsked is a call of Plugin.UpdateAsked: Asked is its map as "name=version" pairs, sorted
+// and joined by commas.
+type UpdateAsked struct {
+	Name, Asked string
+}
+
+// UpdateAsked returns UpdateRes.
+func (f *PluginRegistry) UpdateAsked(_ context.Context, name string, asked map[string]string) ([]command.PluginUpdate, error) {
+	pairs := make([]string, 0, len(asked))
+	for n, v := range asked {
+		pairs = append(pairs, n+"="+v)
+	}
+	slices.Sort(pairs)
+	f.record(UpdateAsked{name, strings.Join(pairs, ",")})
 	if f.Err != nil {
 		return nil, f.Err
 	}

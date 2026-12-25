@@ -342,6 +342,22 @@ func (m *Manager) CheckUpdates(ctx context.Context, refresh bool) ([]PluginUpdat
 // Update installs the offered update of one plugin (name) or of every plugin with one.
 // An enabled plugin stays enabled, whatever its new version asks for. check only reports the offers. A dev plugin is never updated.
 func (m *Manager) Update(ctx context.Context, name string, check, refresh bool) ([]PluginUpdate, error) {
+	return m.updateHeld(ctx, name, check, refresh, nil)
+}
+
+// UpdateAsked is Update held to what the user was asked about: asked is the version of each
+// enabled plugin's update that they allowed, by name. An enabled plugin with an offer that asked
+// does not name at that version refuses the whole call before anything is installed, and each
+// offer installs the version that was checked, not one listed after it. A disabled plugin's
+// update runs nothing until it is enabled, which asks. It reads the cached indexes.
+func (m *Manager) UpdateAsked(ctx context.Context, name string, asked map[string]string) ([]PluginUpdate, error) {
+	if asked == nil {
+		asked = map[string]string{}
+	}
+	return m.updateHeld(ctx, name, false, false, asked)
+}
+
+func (m *Manager) updateHeld(ctx context.Context, name string, check, refresh bool, asked map[string]string) ([]PluginUpdate, error) {
 	if name != "" {
 		p, ok := m.Snapshot().Plugin(name)
 		if !ok {
@@ -361,14 +377,25 @@ func (m *Manager) Update(ctx context.Context, name string, check, refresh bool) 
 	if check {
 		return offers, nil
 	}
+	if asked != nil {
+		snap := m.Snapshot()
+		for _, u := range offers {
+			if p, ok := snap.Plugin(u.Name); ok && p.Enabled && u.InstalledFrom == "" && u.Host == "" && asked[u.Name] != u.Version {
+				return nil, fmt.Errorf("%w: plugin %s has %s on offer now, which the user was not asked about; nothing was updated", ErrFailedPrecondition, u.Name, u.Version)
+			}
+		}
+	}
 	for i := range offers {
 		u := &offers[i]
 		if u.InstalledFrom != "" || u.Host != "" {
 			continue // not an offer (another source lists it, or it needs a newer Code Foundry)
 		}
 		ref := u.Name
-		if u.Ref != "" {
-			ref = u.Ref
+		switch {
+		case u.Ref != "":
+			ref = u.Ref // a release's tag
+		case asked != nil:
+			ref += "@" + u.Version // the version checked, not the latest by then
 		}
 		res, err := m.Install(ctx, InstallRequest{Ref: ref})
 		if err != nil {
@@ -449,6 +476,7 @@ type Installer interface {
 	Browse(ctx context.Context, refresh bool) (BrowseResult, error)
 	Install(ctx context.Context, req InstallRequest) (InstallResult, error)
 	Update(ctx context.Context, name string, check, refresh bool) ([]PluginUpdate, error)
+	UpdateAsked(ctx context.Context, name string, asked map[string]string) ([]PluginUpdate, error)
 	Uninstall(ctx context.Context, name string, purge bool) (UninstallResult, error)
 }
 

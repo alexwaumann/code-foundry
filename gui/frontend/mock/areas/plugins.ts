@@ -47,7 +47,7 @@ import {
   uninstallConfirm,
   type SurfaceInit,
 } from "../pluginFormat";
-import { devPluginAsk, enablePluginAsk, folderPath, installPluginAsk, installRefused, runsFolder, updatePluginAsk } from "../pluginAsks";
+import { devPluginAsk, enablePluginAsk, folderPath, installPluginAsk, installRefused, runsFolder, updatePluginAsk, updatesOn } from "../pluginAsks";
 import type { MockPage } from "../plugins";
 import { SHOT, takeoverOf } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
@@ -499,6 +499,13 @@ export const commands: AreaCommands = (world) => {
       asks: (_ctx, a) => updatePluginAsk(world, a),
       run: async (_ctx, a) => {
         const check = yes(a, "check");
+        // Held to the versions its question named (Manager.UpdateAsked): another refuses the whole call.
+        if (!check && a["asked-offers"]) {
+          const held = JSON.parse(a["asked-offers"]) as Record<string, string>;
+          for (const [name, version] of Object.entries(updatesOn(world, a.plugin ?? ""))) {
+            if (held[name] !== version) throw new ConnectError(`failed precondition: plugin ${name} has ${version} on offer now, which the user was not asked about; nothing was updated`, Code.FailedPrecondition);
+          }
+        }
         const updates = await plugins.update(a.plugin ?? "", check);
         const { items: list } = await world.operationResult("plugin.list") as Plugins;
         const waiting = list

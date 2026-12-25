@@ -3,6 +3,7 @@ package command
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -73,30 +74,31 @@ var reasonArg = notForPages(ArgSpec{Name: "reason", Type: String,
 const maxReason = 500
 
 // ask puts the call before the user when it has to be asked. asked says that it was, and res
-// or err is then the call's answer; otherwise the call goes on.
-func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, o invokeOptions) (res Result, asked bool, err error) {
+// or err is then the call's answer; otherwise the call goes on. passed says that it goes on
+// because its Asks found that it needs no question (askPassed).
+func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, o invokeOptions) (res Result, asked, passed bool, err error) {
 	page := !uctx.Agent && uctx.Origin == OriginPage
 	if c.Asks == nil || o.allowed || !uctx.Agent && !page || page && o.confirmed {
-		return Result{}, false, nil
+		return Result{}, false, false, nil
 	}
 	r.mu.RLock()
 	queue := r.queue
 	r.mu.RUnlock()
 	if !c.AsksUnsandboxed && queue != nil && !queue.Sandboxed(uctx.CallerThreadID) && !c.consentOfAgent(ctx, uctx, args) {
-		return Result{}, false, nil
+		return Result{}, false, false, nil
 	}
 	a, err := c.Asks(ctx, uctx, args)
 	if err != nil || a == nil {
-		return Result{}, err != nil, err
+		return Result{}, err != nil, err == nil, err
 	}
 	if page {
 		if c.SpeaksForUser {
-			return Result{}, true, c.question(ctx, uctx, args) // the user's own question
+			return Result{}, true, false, c.question(ctx, uctx, args) // the user's own question
 		}
-		return Result{}, true, pageQuestion(c, a)
+		return Result{}, true, false, pageQuestion(c, a)
 	}
 	if uctx.CallerThreadID == "" || queue == nil {
-		return Result{}, true, connect.NewError(connect.CodePermissionDenied,
+		return Result{}, true, false, connect.NewError(connect.CodePermissionDenied,
 			fmt.Errorf("%s needs the user's yes, and only a thread can ask for it", c.Name))
 	}
 	// A read keeps its own action: the same terminal's read is the same request whichever way
@@ -107,9 +109,9 @@ func (r *Registry) ask(ctx context.Context, c Command, uctx Context, args Args, 
 	}
 	q, err := queue.Ask(ctx, *a)
 	if err != nil {
-		return Result{}, true, askError(err)
+		return Result{}, true, false, askError(err)
 	}
-	return askedResult(q), true, nil
+	return askedResult(q), true, false, nil
 }
 
 // CarryOut is how the queue carries out a call that the user allowed in a thread's request:
@@ -200,4 +202,66 @@ func shown(arg, v string) error {
 		}
 	}
 	return nil
+}
+
+// unworkable is how an Asks refuses a call whose question it cannot work out: what, which the
+// call acts on, could not be read, so neither can what a yes would carry out. Nothing runs. A
+// refusal that says what is wrong with the call itself (an argument, a thing that is not there)
+// is kept as it is.
+func unworkable(what string, err error) error {
+	if saysWhatIsWrong(err) {
+		return err
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("what this would ask the user cannot be worked out, so nothing was done: %s: %w", what, err))
+}
+
+// saysWhatIsWrong reports a lookup's error that refuses the call by itself, whatever it would
+// have asked: an argument, a thing that is not there, a state that does not allow it. Any other
+// failure leaves the question unknown.
+func saysWhatIsWrong(err error) bool {
+	switch connect.CodeOf(err) {
+	case connect.CodeInvalidArgument, connect.CodeNotFound, connect.CodeAlreadyExists, connect.CodeFailedPrecondition:
+		return true
+	}
+	return errors.Is(err, ErrInvalidArgs)
+}
+
+// passedKey marks the context of a call whose Asks found that it needs no question.
+type passedKey struct{}
+
+// askPassed reports a call that goes on unasked because its Asks found that it needs no
+// question: the caller is one that would have been asked. Where the ask and the run each read
+// what the call acts on, a run that finds more than the ask did holds to what it saw, as a yes
+// holds to its card: what was not asked about is not done (heldOffers).
+func askPassed(ctx context.Context) bool {
+	passed, _ := ctx.Value(passedKey{}).(bool)
+	return passed
+}
+
+// askedOffersArg holds an update to what its question named: the offer of each one that the
+// user was asked about, by name, as JSON. An update on offer that it does not name, or names
+// at another offer, refuses the call, and nothing is updated.
+var askedOffersArg = ArgSpec{Name: "asked-offers", Type: String, Internal: ForQuestion,
+	Description: "The updates the user was asked about: one on offer that it does not name refuses the call"}
+
+// heldOffers is what an update is held to: the offers that its question named, none when its
+// question found nothing to ask (askPassed), and nil for a call that is not held, the user's own.
+func heldOffers(ctx context.Context, a Args) (map[string]string, error) {
+	if v := a.String(askedOffersArg.Name); v != "" {
+		held := map[string]string{}
+		if err := json.Unmarshal([]byte(v), &held); err != nil {
+			return nil, InvalidArg(askedOffersArg.Name, "%v", err)
+		}
+		return held, nil
+	}
+	if askPassed(ctx) {
+		return map[string]string{}, nil
+	}
+	return nil, nil
+}
+
+// offersArg is offers as askedOffersArg carries them.
+func offersArg(offers map[string]string) string {
+	b, _ := json.Marshal(offers) // a map of strings always encodes
+	return string(b)
 }

@@ -489,7 +489,8 @@ was the question, and its backend can run programs anyway. What a thread can do 
 asks nothing here: Claude's permission mode has judged it. What runs a command or reads a
 terminal asks only in a sandboxed thread, except the consent to a plugin that the user has not agreed to (`plugin.install`
 with `enable`, `plugin.enable`), which every thread asks. A thread's `--yes` answers the ordinary "are you sure" of the
-rest, and only the window and the user's own terminal answer for the user. How it works is in [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md#4-asking-the-user-settled).
+rest, and only the window and the user's own terminal answer for the user. A call whose question cannot be worked out is
+refused, and a yes carries out only what the card named. How it works is in [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md#4-asking-the-user-settled).
 
 | Why | Actions |
 | --- | --- |

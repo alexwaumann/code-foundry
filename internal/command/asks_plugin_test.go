@@ -1,6 +1,7 @@
 package command_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -17,16 +18,27 @@ import (
 const pulseConsent = "Enable Pulse 1.2.0? It comes from the registry code-foundry. It can read your files and runs programs as you (./bin/pulse)."
 
 // skills is a skill store with one marketplace skill and one Claude Code plugin, that counts
-// its installs. What a test does not call is left out.
+// its installs. Like the store before its start-up read, it has nothing until it is loaded.
+// What a test does not call is left out.
 type skills struct {
 	command.SkillBackend
+	loaded   bool
 	installs int
+	// asked is what the last UpdateAsked was held to.
+	asked map[string]string
+	// setupDir is where pdf's setup runs, by is who pdf is by ("" for the fixture's).
+	setupDir, by string
 }
 
+func (s *skills) EnsureLoaded(context.Context) { s.loaded = true }
+
 func (s *skills) EntryRef(name string, _ marketplace.Kind) (marketplace.Entry, error) {
+	if !s.loaded {
+		return marketplace.Entry{}, skill.ErrNotFound
+	}
 	switch name {
 	case "pdf":
-		return marketplace.Entry{Kind: marketplace.KindSkill, Tier: marketplace.TierCommunity, Name: "pdf", By: "Ann", Registry: "skills", SetupScript: "pdf/install.sh", Path: "pdf"}, nil
+		return marketplace.Entry{Kind: marketplace.KindSkill, Tier: marketplace.TierCommunity, Name: "pdf", By: cmp.Or(s.by, "Ann"), Registry: "skills", SetupScript: "pdf/install.sh", Path: "pdf"}, nil
 	case "lint", "lint@tools":
 		return marketplace.Entry{Kind: marketplace.KindPlugin, Tier: marketplace.TierEnterprise, Name: "lint", Registry: "tools"}, nil
 	}
@@ -47,11 +59,16 @@ var installed = []skill.Installed{
 	{Kind: marketplace.KindSkill, Name: "mine", Local: true},
 }
 
-func (s *skills) Snapshot() *skill.Snapshot { return &skill.Snapshot{Installed: installed} }
+func (s *skills) Snapshot() *skill.Snapshot {
+	if !s.loaded {
+		return &skill.Snapshot{}
+	}
+	return &skill.Snapshot{Installed: installed}
+}
 
 func (s *skills) Updates(kind marketplace.Kind) []skill.Installed {
 	var out []skill.Installed
-	for _, in := range installed {
+	for _, in := range s.Snapshot().Installed {
 		if in.Update != nil && (kind == "" || in.Kind == kind) {
 			out = append(out, in)
 		}
@@ -61,6 +78,12 @@ func (s *skills) Updates(kind marketplace.Kind) []skill.Installed {
 
 func (s *skills) Update(context.Context, string, marketplace.Kind) ([]skill.Change, error) {
 	s.installs++
+	return nil, nil
+}
+
+func (s *skills) UpdateAsked(_ context.Context, _ string, _ marketplace.Kind, asked map[string]string) ([]skill.Change, error) {
+	s.installs++
+	s.asked = asked
 	return nil, nil
 }
 
@@ -78,7 +101,7 @@ func (s *skills) Setup(_ context.Context, name string) (skill.SetupPlan, error) 
 	if name != "pdf" {
 		return skill.SetupPlan{}, skill.ErrNoSetup
 	}
-	return skill.SetupPlan{Name: "pdf", Dir: "/cf-test/skills/pdf", Script: "install.sh", Argv: []string{"/bin/sh", "install.sh"}}, nil
+	return skill.SetupPlan{Name: "pdf", Dir: cmp.Or(s.setupDir, "/cf-test/skills/pdf"), Script: "install.sh", Argv: []string{"/bin/sh", "install.sh"}}, nil
 }
 
 type installFixture struct {
@@ -211,12 +234,12 @@ func TestPluginsAsk(t *testing.T) {
 			Title: "Install the skill pdf?", Summary: "Install the skill pdf", Allow: "Install",
 			Note: "It comes from the marketplace skills (community), by Ann. Claude Code loads it in every new session, in Code Foundry and outside it." +
 				" It has a setup script, which runs outside the sandbox when it is set up.",
-			Call: &request.Call{Command: "skill.install", Args: map[string]string{"skill": "pdf", "kind": "skill"}},
+			Call: &request.Call{Command: "skill.install", Args: map[string]string{"skill": "pdf", "kind": "skill", "asked-entry": anyValue}},
 		}},
 		{"a skill's setup script", "skill.setup", map[string]string{"skill": "pdf"}, &request.Ask{
 			Title: "Run the setup script of the skill pdf outside the sandbox?", Summary: "Set up the skill pdf", Command: "/bin/sh install.sh", Allow: "Run setup",
-			Note: "It runs in /cf-test/skills/pdf, in a terminal of its own, and does what the script there says then.",
-			Call: &request.Call{Command: "skill.setup", Args: map[string]string{"skill": "pdf"}},
+			Note: "It runs in /cf-test/skills/pdf, in a terminal of its own. A script that changes before you allow it does not run.",
+			Call: &request.Call{Command: "skill.setup", Args: map[string]string{"skill": "pdf", "asked-setup": anyValue}},
 		}},
 		{"a skill that is off", "skill.enable", map[string]string{"skill": "sheet"}, &request.Ask{
 			Title: "Enable the skill sheet?", Summary: "Enable the skill sheet", Allow: "Enable",
@@ -228,30 +251,30 @@ func TestPluginsAsk(t *testing.T) {
 		{"a Claude Code plugin's update", "skill.update", map[string]string{"skill": "lint"}, &request.Ask{
 			Title: "Update the Claude Code plugin lint?", Summary: "Update the Claude Code plugin lint", Allow: "Update",
 			Note: "It comes from the marketplace tools (enterprise). It goes from 1.0.0 to 1.1.0. Claude Code loads the new version in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there.",
-			Call: &request.Call{Command: "skill.update", Args: map[string]string{"skill": "lint@tools", "kind": "plugin"}},
+			Call: &request.Call{Command: "skill.update", Args: map[string]string{"skill": "lint@tools", "kind": "plugin", "asked-offers": `{"lint@tools":"1.1.0"}`}},
 		}},
 		{"a skill with no update", "skill.update", map[string]string{"skill": "sheet"}, nil},
 		{"every update", "skill.update", nil, &request.Ask{
 			Title: "Update the plugins and skills that have an update?", Summary: "Update lint 1.1.0, pdf 20260301", Allow: "Update",
-			Note: "On offer now: lint 1.1.0, pdf 20260301. Claude Code loads the new versions in every new session, in Code Foundry and outside it, and a plugin's hooks and MCP servers run programs as you there." +
-				" What is on offer when you allow it is what updates.",
-			Call: &request.Call{Command: "skill.update", Args: map[string]string{}},
+			Note: "On offer: lint 1.1.0, pdf 20260301. Claude Code loads the new versions in every new session, in Code Foundry and outside it, and a plugin's hooks and MCP servers run programs as you there." +
+				" If another update is on offer by the time you allow it, nothing is updated.",
+			Call: &request.Call{Command: "skill.update", Args: map[string]string{"asked-offers": `{"lint@tools":"1.1.0","pdf":"20260301"}`}},
 		}},
 		{"a plugin's update", "plugin.update", map[string]string{"plugin": "notes"}, &request.Ask{
 			Title: "Update the plugin notes?", Summary: "Update the plugin notes", Allow: "Update",
 			Note: "From 0.3.0 to 0.4.0, from the registry code-foundry. The new version starts at once, and it can read your files and run programs as you.",
-			Call: &request.Call{Command: "plugin.update", Args: map[string]string{"plugin": "notes"}},
+			Call: &request.Call{Command: "plugin.update", Args: map[string]string{"plugin": "notes", "asked-offers": `{"notes":"0.4.0"}`}},
 		}},
 		{"every plugin's update", "plugin.update", nil, &request.Ask{
 			Title: "Update the plugins that are on?", Summary: "Update notes", Allow: "Update",
-			Note: "On offer now: notes 0.3.0 to 0.4.0, from the registry code-foundry. The new versions start at once, and they can read your files and run programs as you." +
-				" What is on offer when you allow it is what updates.",
-			Call: &request.Call{Command: "plugin.update", Args: map[string]string{}},
+			Note: "On offer: notes 0.3.0 to 0.4.0, from the registry code-foundry. The new versions start at once, and they can read your files and run programs as you." +
+				" If another version is on offer by the time you allow it, nothing is updated.",
+			Call: &request.Call{Command: "plugin.update", Args: map[string]string{"asked-offers": `{"notes":"0.4.0"}`}},
 		}},
 		{"a Claude Code plugin", "skill.install", map[string]string{"skill": "lint"}, &request.Ask{
 			Title: "Install the Claude Code plugin lint?", Summary: "Install the Claude Code plugin lint", Allow: "Install",
 			Note: "It comes from the marketplace tools (enterprise). Claude Code loads it in every new session, in Code Foundry and outside it, and its hooks and MCP servers run programs as you there.",
-			Call: &request.Call{Command: "skill.install", Args: map[string]string{"skill": "lint@tools", "kind": "plugin"}},
+			Call: &request.Call{Command: "skill.install", Args: map[string]string{"skill": "lint@tools", "kind": "plugin", "asked-entry": anyValue}},
 		}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -388,6 +411,8 @@ func (f installFixture) changed() int {
 			if !c.Check {
 				n++
 			}
+		case commandtest.UpdateAsked:
+			n++
 		}
 	}
 	for _, c := range f.term.Requests() {
@@ -397,6 +422,10 @@ func (f installFixture) changed() int {
 	}
 	return n
 }
+
+// anyValue is a value of a call's argument that askDiff takes as any that is not empty: a digest
+// that the test does not work out.
+const anyValue = "<any>"
 
 // askDiff says where got differs from want, field by field.
 func askDiff(want, got request.Ask) string {
@@ -422,7 +451,7 @@ func askDiff(want, got request.Ask) string {
 		out = append(out, "call: got "+callString(got.Call)+"\n  want "+callString(want.Call))
 	} else {
 		for k, v := range want.Call.Args {
-			if got.Call.Args[k] != v {
+			if g := got.Call.Args[k]; g != v && (v != anyValue || g == "") {
 				out = append(out, "call: got "+callString(got.Call)+"\n  want "+callString(want.Call))
 				break
 			}
