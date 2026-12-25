@@ -24,6 +24,9 @@ const STAGE_ATTACHMENTS_MOST = 10;
 const MOST_HELD = 32;
 const QUOTE_LINES = /^([1-9][0-9]*)(?:-([1-9][0-9]*))?$/;
 
+/** lineBreaks: all that a composer or a reader takes for the end of a line, as a line feed. */
+const lineFeeds = (s: string) => s.replace(/\r\n|[\r\v\f\u0085\u2028\u2029]/g, "\n");
+
 /** Go counts runes: code points, as Array.from does. */
 const runes = (s: string) => Array.from(s).length;
 
@@ -33,7 +36,7 @@ function stagedText(words: string, quote: string, file: string, lines: string): 
   if (file) {
     parts.push(lines ? `${file}:${lines}` : file);
     // The line break that ends its last line starts no other.
-    const body = quote.replace(/\n$/, "").replace(/\r$/, "");
+    const body = lineFeeds(quote).replace(/\n$/, "");
     if (body) parts.push(body.split("\n").map((l) => `> ${l}`.replace(/\s+$/u, "")).join("\n"));
   }
   if (trimSpace(words)) parts.push(words);
@@ -54,7 +57,7 @@ export function stageCommands(world: World): CommandEntry[] {
         if (!trimSpace(words) && !file && files.length === 0) throw invalid("is empty: give text, a quote with --quote-file, or --attachments");
         if (runes(words) > STAGE_MOST) throw invalid(`is ${String(runes(words))} characters, more than ${String(STAGE_MOST)}`);
         if (runes(quote) > STAGE_MOST) throw invalid(`is ${String(runes(quote))} characters, more than ${String(STAGE_MOST)}`);
-        if (file && (trimSpace(file) !== file || /[\r\n]/.test(file))) throw invalid("is one line, without spaces around it");
+        if (file && (trimSpace(file) !== file || lineFeeds(file).includes("\n"))) throw invalid("is one line, without spaces around it");
         if (runes(file) > QUOTE_FILE_MOST) throw invalid(`is ${String(runes(file))} characters, more than ${String(QUOTE_FILE_MOST)}`);
         if (files.length > STAGE_ATTACHMENTS_MOST) throw invalid(`are ${String(files.length)} files, more than ${String(STAGE_ATTACHMENTS_MOST)}`);
         if (lines) {

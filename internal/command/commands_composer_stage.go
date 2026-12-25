@@ -55,6 +55,9 @@ const (
 	stageAttachmentsMost = 10
 )
 
+// lineBreaks are all that a composer or a reader takes for the end of a line, as a line feed.
+var lineBreaks = strings.NewReplacer("\r\n", "\n", "\r", "\n", "\v", "\n", "\f", "\n", "\u0085", "\n", "\u2028", "\n", "\u2029", "\n")
+
 // quoteLines is a quote's lines: one line, or the first and the last.
 var quoteLines = regexp.MustCompile(`^([1-9][0-9]*)(?:-([1-9][0-9]*))?$`)
 
@@ -104,7 +107,7 @@ func (d ComposerDeps) stage(ctx context.Context, uctx Context, a Args) (Result, 
 		return Result{}, InvalidArg("text", "is %d characters, more than %d", utf8.RuneCountInString(words), composerStageMost)
 	case utf8.RuneCountInString(quote) > composerStageMost:
 		return Result{}, InvalidArg("quote-text", "is %d characters, more than %d", utf8.RuneCountInString(quote), composerStageMost)
-	case file != "" && (strings.TrimSpace(file) != file || strings.ContainsAny(file, "\r\n")):
+	case file != "" && (strings.TrimSpace(file) != file || strings.Contains(lineBreaks.Replace(file), "\n")):
 		return Result{}, InvalidArg("quote-file", "is one line, without spaces around it")
 	case utf8.RuneCountInString(file) > quoteFileMost:
 		return Result{}, InvalidArg("quote-file", "is %d characters, more than %d", utf8.RuneCountInString(file), quoteFileMost)
@@ -190,7 +193,8 @@ func composerStageText(shown bool, thread string) string {
 
 // stagedText is what composer.stage puts in the composer: a quote as the file viewers quote
 // lines, its source first ("path:3-4") and then each of its lines after "> ", then the words. A
-// line of the quote never stands alone, so that nothing quoted reads as the user's own words.
+// line of the quote never stands alone, whatever breaks it, so that nothing quoted reads as the
+// user's own words.
 // Spaces at the end of a quoted line go, as the viewers drop them.
 func stagedText(words, quote, file, lines string) string {
 	var parts []string
@@ -201,7 +205,7 @@ func stagedText(words, quote, file, lines string) string {
 		}
 		parts = append(parts, source)
 		// A file's lines, or stdin, end with a line break: it ends the last line, and starts no other.
-		if quote = strings.TrimSuffix(strings.TrimSuffix(quote, "\n"), "\r"); quote != "" {
+		if quote = strings.TrimSuffix(lineBreaks.Replace(quote), "\n"); quote != "" {
 			quoted := strings.Split(quote, "\n")
 			for i, line := range quoted {
 				quoted[i] = strings.TrimRightFunc("> "+line, unicode.IsSpace)
