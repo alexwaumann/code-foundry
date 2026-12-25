@@ -90,7 +90,7 @@ func removeWorkspaceConfirm(ctx context.Context, b WorkspaceBackend, ref string)
 	return "Remove workspace " + w.GetName() + "? Its instructions and skills are deleted too."
 }
 
-// removeProjectConfirm is workspace.remove-project's prompt: the project (by its name) and
+// removeProjectConfirm is workspace.edit --remove-project's prompt: the project (by its name) and
 // the workspace ref names (by its name; "" when it cannot be read: the static prompt).
 func removeProjectConfirm(ctx context.Context, b WorkspaceBackend, project, ref string) string {
 	if ref == "" {

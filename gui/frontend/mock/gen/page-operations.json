@@ -126,11 +126,11 @@
     "file.url": {
       "result": "FileAddress"
     },
+    "git.branch.list": {
+      "result": "ProjectRefs"
+    },
     "git.changes": {
       "result": "CheckoutChanges"
-    },
-    "git.commit": {
-      "result": "CommitDetails"
     },
     "git.compare": {
       "result": "GitComparison"
@@ -140,24 +140,6 @@
     },
     "git.log": {
       "result": "GitHistory"
-    },
-    "git.operation.get": {
-      "result": "GitOp"
-    },
-    "git.operation.output": {
-      "result": "GitOperationLog"
-    },
-    "git.operations": {
-      "result": "GitOperationsResult"
-    },
-    "git.refs": {
-      "result": "ProjectRefs"
-    },
-    "git.worktree": {
-      "result": "Worktree"
-    },
-    "git.worktrees": {
-      "result": "ProjectWorktrees"
     },
     "mcp.list": {
       "result": "ThreadMCPStatus"
@@ -216,9 +198,6 @@
     "pr.reviewers": {
       "result": "ReviewerCandidates"
     },
-    "project.get": {
-      "result": "ProjectSummary"
-    },
     "project.inspect": {
       "result": "InspectedFolder"
     },
@@ -227,9 +206,6 @@
     },
     "project.publish-owners": {
       "result": "PublishOwners"
-    },
-    "repo.activity": {
-      "result": "RepositoryActivity"
     },
     "repo.get": {
       "result": "GitHubRepository"
@@ -282,9 +258,6 @@
     "thread.attachment": {
       "result": "AttachmentPart"
     },
-    "thread.checkouts": {
-      "result": "ThreadCheckoutList"
-    },
     "thread.commands": {
       "result": "SlashCommandList"
     },
@@ -330,11 +303,11 @@
     "thread.usage": {
       "result": "UsageReport"
     },
-    "workspace.get": {
-      "result": "WorkspaceSummary"
-    },
     "workspace.list": {
       "result": "WorkspaceListResult"
+    },
+    "worktree.list": {
+      "result": "WorktreeListResult"
     }
   },
   "types": {
@@ -1323,6 +1296,11 @@
         {
           "name": "shallow",
           "type": "boolean"
+        },
+        {
+          "name": "body",
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -1465,50 +1443,6 @@
           "name": "login",
           "type": "string",
           "optional": true
-        }
-      ]
-    },
-    "CommitDetails": {
-      "fields": [
-        {
-          "name": "sha",
-          "type": "string"
-        },
-        {
-          "name": "subject",
-          "type": "string"
-        },
-        {
-          "name": "author",
-          "type": "CommitAuthor",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "authoredAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "committedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "shortSha",
-          "type": "string"
-        },
-        {
-          "name": "parents",
-          "type": "string[]"
-        },
-        {
-          "name": "shallow",
-          "type": "boolean"
-        },
-        {
-          "name": "body",
-          "type": "string"
         }
       ]
     },
@@ -3393,6 +3327,12 @@
           "name": "url",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "output",
+          "type": "GitOperationLog",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -3432,14 +3372,6 @@
         {
           "name": "truncated",
           "type": "boolean"
-        }
-      ]
-    },
-    "GitOperationsResult": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "GitOp[]"
         }
       ]
     },
@@ -5289,11 +5221,71 @@
         }
       ]
     },
+    "ProjectListItem": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "defaultBranch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "repo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "remotes",
+          "type": "string[]"
+        },
+        {
+          "name": "git",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "registeredAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "originPath",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "includeIgnored",
+          "type": "string[]"
+        },
+        {
+          "name": "activity",
+          "type": "RepositoryActivity",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
     "ProjectListResult": {
       "fields": [
         {
           "name": "items",
-          "type": "ProjectSummary[]"
+          "type": "ProjectListItem[]"
         }
       ]
     },
@@ -5325,77 +5317,6 @@
         {
           "name": "total",
           "type": "number"
-        }
-      ]
-    },
-    "ProjectSummary": {
-      "fields": [
-        {
-          "name": "id",
-          "type": "string"
-        },
-        {
-          "name": "path",
-          "type": "string"
-        },
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "defaultBranch",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "repo",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "git",
-          "type": "boolean",
-          "optional": true
-        },
-        {
-          "name": "registeredAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "error",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "originPath",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "includeIgnored",
-          "type": "string[]"
-        }
-      ]
-    },
-    "ProjectWorktrees": {
-      "fields": [
-        {
-          "name": "state",
-          "type": "WorktreeListState"
-        },
-        {
-          "name": "defaultBranch",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "remotes",
-          "type": "string[]"
-        },
-        {
-          "name": "worktrees",
-          "type": "Worktree[]"
         }
       ]
     },
@@ -7977,97 +7898,6 @@
         }
       ]
     },
-    "ThreadCheckoutDetails": {
-      "fields": [
-        {
-          "name": "projectId",
-          "type": "string"
-        },
-        {
-          "name": "projectName",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "path",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "primary",
-          "type": "boolean",
-          "optional": true
-        },
-        {
-          "name": "git",
-          "type": "boolean",
-          "optional": true
-        },
-        {
-          "name": "missing",
-          "type": "boolean",
-          "optional": true
-        },
-        {
-          "name": "createdWorktree",
-          "type": "boolean",
-          "optional": true
-        },
-        {
-          "name": "createdBranch",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "moved",
-          "type": "boolean",
-          "optional": true
-        },
-        {
-          "name": "instructions",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "worktree",
-          "type": "Worktree",
-          "optional": true,
-          "empty": true
-        }
-      ]
-    },
-    "ThreadCheckoutList": {
-      "fields": [
-        {
-          "name": "checkouts",
-          "type": "ThreadCheckoutDetails[]"
-        },
-        {
-          "name": "workspaceId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "workspaceName",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "workspaceDir",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "workspaceDirMissing",
-          "type": "boolean",
-          "optional": true
-        },
-        {
-          "name": "workspaceStrays",
-          "type": "string[]"
-        }
-      ]
-    },
     "ThreadFailure": {
       "fields": [
         {
@@ -9076,6 +8906,33 @@
         }
       ]
     },
+    "ThreadWorkspace": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "dir",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "dirMissing",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "strays",
+          "type": "string[]"
+        }
+      ]
+    },
     "ToolCallState": {
       "values": [
         "running",
@@ -9967,6 +9824,10 @@
     "Worktree": {
       "fields": [
         {
+          "name": "project",
+          "type": "string"
+        },
+        {
           "name": "path",
           "type": "string"
         },
@@ -10015,6 +9876,16 @@
         {
           "name": "setup",
           "type": "WorktreeSetup[]"
+        },
+        {
+          "name": "operations",
+          "type": "GitOp[]"
+        },
+        {
+          "name": "thread",
+          "type": "WorktreeOfThread",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -10051,11 +9922,47 @@
         }
       ]
     },
-    "WorktreeListState": {
-      "values": [
-        "current",
-        "cached",
-        "not-git"
+    "WorktreeListResult": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "Worktree[]"
+        },
+        {
+          "name": "workspace",
+          "type": "ThreadWorkspace",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
+    "WorktreeOfThread": {
+      "fields": [
+        {
+          "name": "primary",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "createdWorktree",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "createdBranch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "moved",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "instructions",
+          "type": "string",
+          "optional": true
+        }
       ]
     },
     "WorktreeOperation": {
@@ -10104,7 +10011,9 @@
         "cached",
         "current",
         "stale",
-        "unavailable"
+        "unavailable",
+        "not-git",
+        "missing"
       ]
     },
     "WorktreeStatus": {

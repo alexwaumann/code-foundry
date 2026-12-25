@@ -90,7 +90,7 @@ func ResolveProject(snap *project.Snapshot, ref string) (project.Project, error)
 
 // IsKeyword reports whether ref is the PrimaryWorkspace keyword (any case) and no
 // registered project answers to it: a project whose id or name is "workspace" wins
-// everywhere a primary is named (thread new --project, set-primary, a default primary).
+// everywhere a primary is named (thread new --project, workspace edit --primary, a default primary).
 func IsKeyword(snap *project.Snapshot, ref string) bool {
 	if !strings.EqualFold(strings.TrimSpace(ref), PrimaryWorkspace) {
 		return false

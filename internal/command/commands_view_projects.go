@@ -8,7 +8,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
-// WorkspaceLister lists the workspaces (internal/api's Workspace): view.projects --workspace
+// WorkspaceLister lists the workspaces (internal/api's Workspace): project.open --workspace
 // resolves its ref through it.
 type WorkspaceLister interface {
 	List(context.Context) ([]*v1.Workspace, error)
@@ -20,16 +20,17 @@ const (
 	ViewProjectsWorkspaceParam = "workspace"
 )
 
-// projectsCommand is view.projects: the Projects page (the index, or the page the window
+// projectsCommand is project.open: the Projects page (the index, or the page the window
 // showed last there), or one project's or workspace's page with --project or --workspace
-// (the thread header's crumb opens its place this way).
+// (the thread header's crumb opens its place this way); with --worktree too, its row is
+// picked on the project's page.
 func (d ViewDeps) projectsCommand() Command {
 	return Command{
-		Name:  "view.projects",
+		Name:  "project.open",
 		JSON:  reflect.TypeFor[PageTabResult](),
 		Title: "Show Projects",
 		Description: "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; " +
-			"--project or --workspace opens that one's page.",
+			"--project or --workspace opens that one's page, and --worktree with --project picks the worktree's row there.",
 		Category: "View",
 		// No default chord since the shell: cmd+shift+j is terminal.cycle.
 		Args: []ArgSpec{
@@ -37,6 +38,7 @@ func (d ViewDeps) projectsCommand() Command {
 			// No Context: without one, the palette and a pane's + show the index.
 			{Name: ViewProjectsProjectParam, Type: String, ID: ProjectID, Description: "Open this project's page: " + ProjectRefHelp},
 			{Name: ViewProjectsWorkspaceParam, Type: String, Description: "Open this workspace's page: its id or name"},
+			{Name: "worktree", Type: Path, Description: "With --project: pick this worktree's row on the project's page"},
 			openPaneArg,
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
@@ -44,8 +46,18 @@ func (d ViewDeps) projectsCommand() Command {
 			switch {
 			case project != "" && ws != "":
 				return Result{}, InvalidArg(ViewProjectsWorkspaceParam, "give --project or --workspace, not both")
+			case a.Path("worktree") != "" && project == "":
+				return Result{}, InvalidArg("worktree", "give --project with --worktree: the project whose page has its row")
 			case project != "":
-				return d.showPageTab(ctx, uctx, a, tabProjs, map[string]string{ViewProjectsProjectParam: project})
+				res, err := d.showPageTab(ctx, uctx, a, tabProjs, map[string]string{ViewProjectsProjectParam: project})
+				if err != nil || a.Path("worktree") == "" {
+					return res, err
+				}
+				// The page is open: each window moves its cursor to the worktree's row.
+				EmitTo(d.Emitter, &v1.UiIntent{Intent: &v1.UiIntent_FocusProject_{FocusProject: &v1.UiIntent_FocusProject{
+					ProjectId: project, WorktreePath: a.Path("worktree"),
+				}}})
+				return res, nil
 			case ws != "":
 				if d.Workspaces == nil {
 					return d.showPageTab(ctx, uctx, a, tabProjs, map[string]string{ViewProjectsWorkspaceParam: ws})

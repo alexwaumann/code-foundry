@@ -1321,9 +1321,9 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.changes" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.get" | "project.list" | "repo.activity" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.get" | "workspace.list";
+  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.changes" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.list" | "worktree.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.changes" | "git.commit" | "git.operation.get" | "git.operation.output" | "git.operations" | "git.refs" | "git.worktree" | "git.worktrees" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.diff" | "pr.file" | "pr.get" | "pr.list" | "pr.reviewers" | "project.get" | "project.list" | "repo.activity" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.checkouts" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.get" | "workspace.list";
+  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.changes" | "git.log" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.diff" | "pr.file" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.list" | "worktree.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** One action. */
@@ -1605,7 +1605,7 @@ declare module "@cf/view" {
       /** The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top. */
       "file.match": [
           {
-              /** The paths of the checkouts to look in, as git.worktrees gives them, of any projects: 1 to 16. Between equal matches the earlier one is first. */
+              /** The paths of the checkouts to look in, as worktree.list gives them, of any projects: 1 to 16. Between equal matches the earlier one is first. */
               checkouts: string[];
               /** Up to 8 words, each of which matches letters of the path in their order. With several checkouts the first or the last words may be a project's name. */
               query?: string;
@@ -1656,26 +1656,30 @@ declare module "@cf/view" {
       "file.stat": [FileTarget, FileInfo];
       /** An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the etag is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
       "file.url": [FileTarget, FileAddress];
-      /** The files of one checkout with changes that are not committed, and an etag that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
-      "git.changes": [CheckoutTarget, CheckoutChanges];
-      /** One commit with its whole message, author, date and parents. A commit never changes, so ask once. */
-      "git.commit": [
+      /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command. */
+      "git.branch.list": [
           {
               /** The project's id, as project.list gives it. */
               project: string;
-              /** The checkout's path, as git.worktrees gives it. */
-              worktree: string;
-              /** The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid. */
-              commit: string;
+              /** Only the branches whose names have this in them, whatever the case. */
+              query?: string;
+              /** Only this branch, local and of the remotes (origin/<branch>): whether it is there. */
+              branch?: string;
+              /** next of the page before. If the branches are others by now, the error is changed: start again without it. */
+              after?: string;
+              /** At most this many branches on a page, up to 2000, the default. */
+              limit?: number;
           },
-          CommitDetails
+          ProjectRefs
       ];
+      /** The files of one checkout with changes that are not committed, and an etag that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
+      "git.changes": [CheckoutTarget, CheckoutChanges];
       /** The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file. */
       "git.compare": [
           {
               /** The project's id, as project.list gives it. */
               project: string;
-              /** The checkout's path, as git.worktrees gives it. */
+              /** The checkout's path, as worktree.list gives it. */
               worktree: string;
               /** The old side. {kind: "merge-base"} if left out. */
               base?: DiffSource;
@@ -1693,7 +1697,7 @@ declare module "@cf/view" {
           {
               /** The project's id, as project.list gives it. */
               project: string;
-              /** The checkout's path, as git.worktrees gives it. */
+              /** The checkout's path, as worktree.list gives it. */
               worktree: string;
               /** The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: "ref", ref: commit}. */
               source: DiffSource;
@@ -1704,55 +1708,25 @@ declare module "@cf/view" {
           },
           GitFileVersion
       ];
-      /** The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison. */
+      /** The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison. With commit, that one commit with its whole message: a commit never changes, so ask once. */
       "git.log": [
           {
-              /** The project's id, as project.list gives it. */
-              project: string;
-              /** The checkout's path, as git.worktrees gives it. */
+              /** The checkout's project, by its id. Left out, the one that has the checkout. */
+              project?: string;
+              /** The checkout's path, as worktree.list gives it. */
               worktree: string;
               /** The side whose commits are left out. {kind: "merge-base"} if left out. {kind: "empty"} leaves out none, so that the result is the whole history of head. */
               base?: DiffSource;
               /** The side whose commits are listed. {kind: "working-tree"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed. */
               head?: DiffSource;
+              /** Only this commit, by its full SHA as git.log, git.compare or worktree.list gives it, with its whole message (body). Not with base, head, after or limit. */
+              commit?: string;
               /** next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it. */
               after?: string;
+              /** At most this many commits on a page, up to 500, the default. */
+              limit?: number;
           },
           GitHistory
-      ];
-      /** One of them. Watch it to hear how it ended. It is not-found after enough others have ended. */
-      "git.operation.get": [GitOperationTarget, GitOp];
-      /** The commands that one of them ran and what they printed, while it runs too. What a command prints comes when it ends. */
-      "git.operation.output": [GitOperationTarget, GitOperationLog];
-      /** The fetches, pulls, pushes and pull requests that the app is busy with, and the last one that ended in each checkout. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started. */
-      "git.operations": [
-          {
-              /** Only those of one project, by its id as project.list gives it. */
-              project?: string;
-              /** Only those in one checkout, by its path as git.worktrees gives it. */
-              worktree?: string;
-          },
-          GitOperationsResult
-      ];
-      /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command. */
-      "git.refs": [
-          {
-              /** The project's id, as project.list gives it. */
-              project: string;
-              /** next of the page before. If the branches are others by now, the error is changed: start again without it. */
-              after?: string;
-          },
-          ProjectRefs
-      ];
-      /** One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command. */
-      "git.worktree": [CheckoutTarget, Worktree];
-      /** A project's checkouts with their branch, changed files and sync state. Reading starts no Git command. */
-      "git.worktrees": [
-          {
-              /** Any registered project's id, as project.list gives it. */
-              project: string;
-          },
-          ProjectWorktrees
       ];
       /** The MCP servers of a thread and their tools, as they were last checked. How a server is set up is not in it. */
       "mcp.list": [
@@ -1899,14 +1873,6 @@ declare module "@cf/view" {
           },
           ReviewerCandidates
       ];
-      /** One project. A watch of it is not woken by the others. */
-      "project.get": [
-          {
-              /** The project's id, as project.list gives it. */
-              id: string;
-          },
-          ProjectSummary
-      ];
       /** What adding a folder as a project would add: its Git repository, or the folder as it is. For the latter also the repositories directly in it, which the app offers to add as a workspace. */
       "project.inspect": [
           {
@@ -1915,8 +1881,14 @@ declare module "@cf/view" {
           },
           InspectedFolder
       ];
-      /** The user's projects. Their checkouts come from git.worktrees. */
-      "project.list": [Record<string, never>, ProjectListResult];
+      /** The user's projects, with their default branch and what GitHub has of their repository. Their checkouts come from worktree.list. */
+      "project.list": [
+          {
+              /** Only this project, by its id. One that is not there is not-found. A watch of it is not woken by the others. */
+              project?: string;
+          },
+          ProjectListResult
+      ];
       /** The GitHub accounts in which the user can create a repository to publish a project to. It asks GitHub if the app's list is older than 10 minutes. */
       "project.publish-owners": [
           {
@@ -1924,14 +1896,6 @@ declare module "@cf/view" {
               allowStale?: boolean;
           },
           PublishOwners
-      ];
-      /** The checks of a repository's default branch, and what the user did in it lately. GitHub is polled for the repositories of the user's projects only: any other has tracked false and only the pull requests merged lately. */
-      "repo.activity": [
-          {
-              /** owner/name */
-              repo: string;
-          },
-          RepositoryActivity
       ];
       /** One repository of GitHub, asked for now. */
       "repo.get": [
@@ -1982,7 +1946,7 @@ declare module "@cf/view" {
           {
               /** Only the one with this id or name. One that is not there is an error. */
               skill?: string;
-              /** The skills and commands in the .claude folders of these checkouts, as git.worktrees gives them, up to 16, in place of what is installed. One that is gone is passed over. */
+              /** The skills and commands in the .claude folders of these checkouts, as worktree.list gives them, up to 16, in place of what is installed. One that is gone is passed over. */
               worktree?: string[];
               /** The skills and commands in the user's own .claude folder, by themselves or beside the checkouts', in place of what is installed. */
               user?: boolean;
@@ -2055,14 +2019,6 @@ declare module "@cf/view" {
               offset?: number;
           },
           AttachmentPart
-      ];
-      /** The checkouts a thread works in, with what git.worktrees has of each, the instructions in it, and the folder of the thread's workspace. Reading starts no Git command. */
-      "thread.checkouts": [
-          {
-              /** The thread's id. A plugin's page in a thread's tab has it from its view. */
-              id: string;
-          },
-          ThreadCheckoutList
       ];
       /** The slash commands of a thread, as its Claude last gave them. There are none before its first start. */
       "thread.commands": [
@@ -2196,16 +2152,26 @@ declare module "@cf/view" {
           },
           UsageReport
       ];
-      /** One workspace. A watch of it is not woken by the others. */
-      "workspace.get": [
-          {
-              /** The workspace's id, as workspace.list gives it. */
-              id: string;
-          },
-          WorkspaceSummary
-      ];
       /** The user's workspaces: projects that threads work in together. */
-      "workspace.list": [Record<string, never>, WorkspaceListResult];
+      "workspace.list": [
+          {
+              /** Only this workspace, by its id. One that is not there is not-found. A watch of it is not woken by the others. */
+              workspace?: string;
+          },
+          WorkspaceListResult
+      ];
+      /** Checkouts with their Git status, their base, and the fetch, pull or push that the app runs in them or ran last. Of one project, one checkout, a thread's, or every project's. Reading starts no Git command, and a watch is woken only by what it selects. */
+      "worktree.list": [
+          {
+              /** Only the checkouts of this project, by its id as project.list gives it. */
+              project?: string;
+              /** Only this checkout, by its path. One that no project has is not-found. */
+              worktree?: string;
+              /** Only the checkouts that this thread works in, one for each of its projects, with what the thread has of each (thread) and of its workspace. */
+              thread?: string;
+          },
+          WorktreeListResult
+      ];
   }
   /** Every action and navigation: what it takes, and its result. */
   export interface CommandTypes {
@@ -2291,7 +2257,7 @@ declare module "@cf/view" {
           {
               /** The project's id, as project.list gives it. */
               project: string;
-              /** The checkout's path, as git.worktrees gives it. */
+              /** The checkout's path, as worktree.list gives it. */
               worktree: string;
               /** The old side, as git.compare takes it. A tab that opens has {kind: "merge-base"} if left out. */
               base?: DiffSource;
@@ -2428,7 +2394,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Merges the pull request if its head is still the commit shown. The result waits for the page's watches of pr.get, pr.list, repo.activity. */
+      /** Merges the pull request if its head is still the commit shown. The result waits for the page's watches of pr.get, pr.list, project.list. */
       "pr.merge": [
           {
               /** owner/name */
@@ -2972,7 +2938,7 @@ declare module "@cf/view" {
   }
   /** DiffSource is one side of a comparison. */
   export interface DiffSource {
-      /** merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
+      /** merge-base: where the checkout's branch left the base branch, worktree.list's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
       kind: DiffSourceKind;
       /** With the kind ref, and only then: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. A range or a path in a commit is invalid. */
       ref?: string;
@@ -3673,11 +3639,38 @@ declare module "@cf/view" {
       /** The file's now, as in file.stat. An answer has the one it served as its ETag. */
       etag: string;
   }
+  /**
+   * ProjectRefs is git.branch.list's result: a page of the branches, with what is the same on every
+   * page.
+   */
+  export interface ProjectRefs {
+      /** Such as main. Left out if it is not known. */
+      defaultBranch?: string;
+      /** The same branch as a ref to compare with: origin/main if there is no local main. */
+      defaultRef?: string;
+      /** The branches, local ones first, then those of the remotes, each by name. Up to 2000 on a page. */
+      items: GitRef[];
+      /** More branches follow on another page. */
+      more: boolean;
+      /** Give it to git.branch.list as after for the branches that follow. Left out on the last page. */
+      next?: string;
+      /** The branches of all pages that match. */
+      total: number;
+  }
+  /** GitRef is one branch. */
+  export interface GitRef {
+      /** Such as main, or origin/main for a remote's. As a side it is {kind: "ref", ref: name}. */
+      name: string;
+      /** A remote's branch, as of the app's last fetch. */
+      remote: boolean;
+      /** When its last commit was made, to show the most recent first. Each commit moves it: leave it out of select if you only need the names. */
+      committedAt?: string;
+  }
   /** CheckoutTarget names one checkout of a project. */
   export interface CheckoutTarget {
       /** The project's id, as project.list gives it. */
       project: string;
-      /** The checkout's path, as git.worktrees gives it. */
+      /** The checkout's path, as worktree.list gives it. */
       worktree: string;
   }
   /** CheckoutChanges is git.changes's result. */
@@ -3700,38 +3693,6 @@ declare module "@cf/view" {
       /** Its path in HEAD, if it was renamed or copied. */
       oldPath?: string;
       status: FileChange;
-  }
-  /** CommitDetails is git.commit's result. */
-  export interface CommitDetails {
-      /** The full SHA. */
-      sha: string;
-      /** The first paragraph of the message on one line, cut at 1 KiB with an … at the end. It can be "". */
-      subject: string;
-      /** Left out where it is not known, as for the last commit of a repository's default branch. */
-      author?: CommitAuthor;
-      /** Left out for a commit of GitHub, and if the commit has no date that can be read. */
-      authoredAt?: string;
-      /** Later than authoredAt if the commit was changed, as by a rebase. Left out if the commit has no date that can be read. */
-      committedAt?: string;
-      /** As much of sha as names the commit in this repository, for showing. */
-      shortSha: string;
-      /** Full SHAs, more than one for a merge. Compare with the first to see what the commit changed. Without any, compare with {kind: "empty"}. */
-      parents: string[];
-      /** The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known. */
-      shallow: boolean;
-      /** The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. It can be "". */
-      body: string;
-  }
-  /**
-   * CommitAuthor is who wrote a commit: the name and the email that git has, and the account that
-   * GitHub finds by the email.
-   */
-  export interface CommitAuthor {
-      name?: string;
-      /** Left out for a commit of GitHub. */
-      email?: string;
-      /** The account on GitHub. Left out for a commit of a checkout, and when the email is that of no account. */
-      login?: string;
   }
   /**
    * GitComparison is git.compare's result: a page of the files, with what is the same on every
@@ -3786,184 +3747,20 @@ declare module "@cf/view" {
       parents: string[];
       /** The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known. */
       shallow: boolean;
-  }
-  /** GitOperationTarget names one operation. */
-  export interface GitOperationTarget {
-      /** The operation's id, as git.operations gives it. */
-      id: string;
-  }
-  /** GitOp is one operation and, once it ended, how that went. */
-  export interface GitOp {
-      id: string;
-      /** pr-open shows a branch's pull request in the browser. */
-      kind: GitOpKind;
-      /** queued: it waits for another one in the same checkout. */
-      state: GitOpState;
-      /** Such as Push my-branch. */
-      title: string;
-      /** Left out for a folder of no project. */
-      projectId?: string;
-      worktreePath: string;
-      branch?: string;
-      queuedAt?: string;
-      startedAt?: string;
-      endedAt?: string;
-      /** How it ended, in a line: what was done, or with state failed why it was not. */
-      summary?: string;
-      /** The pull request it made or opened. */
-      url?: string;
-  }
-  /** GitOpKind is what an operation does. */
-  export type GitOpKind = "fetch" | "pull" | "push" | "pr-create" | "pr-open";
-  /** GitOpState is how far an operation is. */
-  export type GitOpState = "queued" | "running" | "done" | "failed";
-  /** GitOperationLog is git.operation.output's result. */
-  export interface GitOperationLog {
-      /** Each command after a $, then what it printed. It can be "". */
-      text: string;
-      /** Only the last 64 KiB are here. */
-      truncated: boolean;
-  }
-  /** GitOperationsResult is git.operations's result. */
-  export interface GitOperationsResult {
-      /** The ones that run or wait first, in the order they were asked for. Then the last that ended in each checkout, newest first, of at most 100 checkouts. */
-      items: GitOp[];
+      /** With commit: the message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. */
+      body?: string;
   }
   /**
-   * ProjectRefs is git.refs's result: a page of the branches, with what is the same on every
-   * page.
+   * CommitAuthor is who wrote a commit: the name and the email that git has, and the account that
+   * GitHub finds by the email.
    */
-  export interface ProjectRefs {
-      /** Such as main. Left out if it is not known. */
-      defaultBranch?: string;
-      /** The same branch as a ref to compare with: origin/main if there is no local main. */
-      defaultRef?: string;
-      /** The branches, local ones first, then those of the remotes, each by name. Up to 2000 on a page. */
-      items: GitRef[];
-      /** More branches follow on another page. */
-      more: boolean;
-      /** Give it to git.refs as after for the branches that follow. Left out on the last page. */
-      next?: string;
-      /** The branches of all pages. */
-      total: number;
+  export interface CommitAuthor {
+      name?: string;
+      /** Left out for a commit of GitHub. */
+      email?: string;
+      /** The account on GitHub. Left out for a commit of a checkout, and when the email is that of no account. */
+      login?: string;
   }
-  /** GitRef is one branch. */
-  export interface GitRef {
-      /** Such as main, or origin/main for a remote's. As a side it is {kind: "ref", ref: name}. */
-      name: string;
-      /** A remote's branch, as of the app's last fetch. */
-      remote: boolean;
-      /** When its last commit was made, to show the most recent first. Each commit moves it: leave it out of select if you only need the names. */
-      committedAt?: string;
-  }
-  /** Worktree is one checkout of a project: its main one or a linked worktree. */
-  export interface Worktree {
-      /** The checkout's folder, absolute and with symlinks resolved. It identifies the checkout. */
-      path: string;
-      /** The repository's main checkout, not a linked worktree. */
-      main: boolean;
-      /** Code Foundry made this worktree. */
-      managed: boolean;
-      /** Left out when HEAD is detached. During a rebase, status.operation.branch names the branch. */
-      branch?: string;
-      /** The full SHA of the commit checked out. Left out on a branch without a commit. */
-      head?: string;
-      /** How far status can be trusted. loading: not read yet. cached: from when the app last ran. stale: reading failed, and status is what was read before. unavailable: reading failed, and there is nothing from before. */
-      state: WorktreeState;
-      /** Why reading the status failed, when state is stale or unavailable. */
-      error?: string;
-      /** When status was read, if state is cached or stale. A current status is kept up to date and has no time, so a watch is not woken only because it was checked again. */
-      readAt?: string;
-      /** Left out when state is loading or unavailable. */
-      status?: WorktreeStatus;
-      cleanup: WorktreeCleanup;
-      /** The project's actions that ran because the worktree was made, in the order they started. The app forgets old runs, and all of them when it restarts. */
-      setup: WorktreeSetup[];
-  }
-  /** WorktreeState is how far a checkout's status can be trusted. */
-  export type WorktreeState = "loading" | "cached" | "current" | "stale" | "unavailable";
-  /** WorktreeStatus is the state of a checkout's files and commits. */
-  export interface WorktreeStatus {
-      /** Files with staged changes. A file with both staged and unstaged changes is in both counts. */
-      staged: number;
-      /** Files with unstaged changes. */
-      modified: number;
-      /** Files that are neither tracked nor ignored, each one in a new folder too. */
-      untracked: number;
-      /** Files with unresolved conflicts. They are in no other count. */
-      conflicted: number;
-      /** Left out when the branch has none: it was never pushed, or HEAD is detached. */
-      upstream?: WorktreeUpstream;
-      /** Left out when the remote's default branch is not known here. */
-      base?: WorktreeBase;
-      /** The Git operation in progress. A cached status does not tell it. */
-      operation?: WorktreeOperation;
-  }
-  /** WorktreeUpstream compares a checkout's branch with the one it pushes to. */
-  export interface WorktreeUpstream {
-      /** Such as origin/feature. */
-      name: string;
-      /** It is configured and does not exist, usually because it was deleted on the remote. ahead and behind are then 0 and mean nothing. */
-      gone: boolean;
-      /** Commits to push. */
-      ahead: number;
-      /** Commits to pull, as of the app's last fetch. */
-      behind: number;
-  }
-  /** WorktreeBase compares a checkout with the remote's default branch. */
-  export interface WorktreeBase {
-      /** Such as origin/main. */
-      name: string;
-      /** Commits the checkout has and the base does not. */
-      ahead: number;
-      /** Commits the base has and the checkout does not, as of the app's last fetch. */
-      behind: number;
-      /** Everything committed here is in the base, as it is or as a rebased or squash-merged copy. Also true without any commits of its own. */
-      landed: boolean;
-  }
-  /** WorktreeOperation is a Git operation that has not finished. */
-  export interface WorktreeOperation {
-      kind: GitOperation;
-      /** The patch a rebase or an am is at, from 1, if Git records it. */
-      step?: number;
-      /** How many patches it has. */
-      total?: number;
-      /** The branch being rebased. */
-      branch?: string;
-  }
-  /** GitOperation is a Git operation that can stop halfway. */
-  export type GitOperation = "rebase" | "am" | "merge" | "cherry-pick" | "revert" | "bisect";
-  /** WorktreeCleanup is whether Git has a reason to keep a worktree. */
-  export interface WorktreeCleanup {
-      /** Removing the worktree loses no work: the app made it, nothing in it is uncommitted, and its commits are in the base. A thread, a terminal or a workspace may still use it, and the app then keeps it. */
-      removable: boolean;
-      /** Why, or why not, for people to read, such as uncommitted changes. */
-      reason?: string;
-  }
-  /** WorktreeSetup is an action's run in a new worktree. */
-  export interface WorktreeSetup {
-      /** Its name. */
-      action: string;
-      state: ActionRunState;
-      /** Of a failed one. */
-      exitCode?: number;
-  }
-  /**
-   * ProjectWorktrees is git.worktrees's result. A project whose checkouts cannot be listed is
-   * the error unavailable, so an empty list never stands for a failure.
-   */
-  export interface ProjectWorktrees {
-      /** not-git: the project's folder is no Git repository, so it has no checkouts. cached: the app just started, and this is what it knew when it last ran. current follows. */
-      state: WorktreeListState;
-      /** The branch new worktrees start from, such as main. */
-      defaultBranch?: string;
-      /** The names of the Git remotes. Without any there is nothing to push to or pull from. */
-      remotes: string[];
-      /** The main checkout first, then by path. */
-      worktrees: Worktree[];
-  }
-  /** WorktreeListState is how far a project's list of checkouts can be trusted. */
-  export type WorktreeListState = "current" | "cached" | "not-git";
   /** ThreadMCPStatus is mcp.list's result. */
   export interface ThreadMCPStatus {
       /** False for a thread whose Claude has not told its servers yet, so that no server is known. */
@@ -4494,7 +4291,7 @@ declare module "@cf/view" {
       error?: string;
   }
   /**
-   * PullRequest is one pull request as the lists have it: the rows of pr.list and repo.activity,
+   * PullRequest is one pull request as the lists have it: the rows of pr.list and of project.list's activity,
    * and pullRequest of pr.get.
    */
   export interface PullRequest {
@@ -4929,25 +4726,6 @@ declare module "@cf/view" {
    * explain it, review it, fix what a review found, or one of what it needs.
    */
   export type PullRequestTaskKind = "ask" | "explain" | "review" | "findings" | "checks" | "changes" | "conversations" | "conflicts" | "behind";
-  /** ProjectSummary is a project, as project.list, project.get and the app's project events have it. */
-  export interface ProjectSummary {
-      id: string;
-      /** Its folder: of a Git repository the main checkout. */
-      path: string;
-      name: string;
-      defaultBranch?: string;
-      /** owner/name, if its origin is on GitHub. */
-      repo?: string;
-      git?: boolean;
-      /** When it was added to the app. */
-      registeredAt?: string;
-      /** Why its folder cannot be read, such as that it was moved. The project stays, and git.worktrees is unavailable until the folder is back. */
-      error?: string;
-      /** The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path. */
-      originPath?: string;
-      /** Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top. */
-      includeIgnored: string[];
-  }
   /** InspectedFolder is project.inspect's result. */
   export interface InspectedFolder {
       /** The folder, absolute and with symlinks resolved. */
@@ -4965,29 +4743,33 @@ declare module "@cf/view" {
   }
   /** ProjectListResult is project.list's result. */
   export interface ProjectListResult {
-      items: ProjectSummary[];
+      /** In the order the user added them. */
+      items: ProjectListItem[];
   }
-  /** PublishOwners is project.publish-owners's result. */
-  export interface PublishOwners {
-      /** The user first, then organizations by login. */
-      items: PublishOwner[];
-      /** When the list was asked of GitHub. It is older than 10 minutes only with allowStale. */
-      fetchedAt?: string;
+  /** ProjectListItem is a project, and what the app knows of its repository on GitHub. */
+  export interface ProjectListItem {
+      id: string;
+      /** Its folder: of a Git repository the main checkout. */
+      path: string;
+      name: string;
+      defaultBranch?: string;
+      /** owner/name, if its origin is on GitHub. */
+      repo?: string;
+      /** The names of its Git remotes. Without any there is nothing to push to or pull from. */
+      remotes: string[];
+      git?: boolean;
+      /** When it was added to the app. */
+      registeredAt?: string;
+      /** Why its folder cannot be read, such as that it was moved. The project stays, and worktree.list is unavailable for it until the folder is back. */
+      error?: string;
+      /** The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path. */
+      originPath?: string;
+      /** Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top. */
+      includeIgnored: string[];
+      /** The checks of the repository's default branch, and what the user did in it lately. Left out for a project that is not on GitHub, and while the app cannot tell. GitHub is polled for it anyway: only who selects it is woken by the polls. */
+      activity?: RepositoryActivity;
   }
-  /** PublishOwner is an account that can hold a new repository. */
-  export interface PublishOwner {
-      login: string;
-      kind: PublishOwnerKind;
-      /** What a new repository there may be, the most open first. */
-      allowed: RepoVisibility[];
-      /** False if GitHub did not say what is allowed, as it tells only an organization's owners. allowed then has all three, and one that is not allowed fails when publishing. */
-      known: boolean;
-  }
-  /** PublishOwnerKind is what an account is. */
-  export type PublishOwnerKind = "user" | "organization";
-  /** RepoVisibility is who can see a repository on GitHub. */
-  export type RepoVisibility = "public" | "internal" | "private";
-  /** RepositoryActivity is repo.activity's result. */
+  /** RepositoryActivity is what project.list has of a project's repository on GitHub. */
   export interface RepositoryActivity {
       /** owner/name */
       repo: string;
@@ -5018,6 +4800,26 @@ declare module "@cf/view" {
       /** The dashboard's list, which is of every repository, is cut short, so this one may lack some. */
       more: boolean;
   }
+  /** PublishOwners is project.publish-owners's result. */
+  export interface PublishOwners {
+      /** The user first, then organizations by login. */
+      items: PublishOwner[];
+      /** When the list was asked of GitHub. It is older than 10 minutes only with allowStale. */
+      fetchedAt?: string;
+  }
+  /** PublishOwner is an account that can hold a new repository. */
+  export interface PublishOwner {
+      login: string;
+      kind: PublishOwnerKind;
+      /** What a new repository there may be, the most open first. */
+      allowed: RepoVisibility[];
+      /** False if GitHub did not say what is allowed, as it tells only an organization's owners. allowed then has all three, and one that is not allowed fails when publishing. */
+      known: boolean;
+  }
+  /** PublishOwnerKind is what an account is. */
+  export type PublishOwnerKind = "user" | "organization";
+  /** RepoVisibility is who can see a repository on GitHub. */
+  export type RepoVisibility = "public" | "internal" | "private";
   /** GitHubRepository is one repository on GitHub, and where the app has or would have its clone. */
   export interface GitHubRepository {
       owner: string;
@@ -5680,43 +5482,6 @@ declare module "@cf/view" {
       /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
       contents?: string;
   }
-  /** ThreadCheckoutList is thread.checkouts's result. */
-  export interface ThreadCheckoutList {
-      /** One for each of the thread's projects. */
-      checkouts: ThreadCheckoutDetails[];
-      workspaceId?: string;
-      workspaceName?: string;
-      /** The folder with the workspace's instructions and skills. */
-      workspaceDir?: string;
-      /** That folder is not there. */
-      workspaceDirMissing?: boolean;
-      /** Files with instructions that the thread does not follow, since those of workspaceDir count. */
-      workspaceStrays: string[];
-  }
-  /** ThreadCheckoutDetails is a checkout that a thread works in. */
-  export interface ThreadCheckoutDetails {
-      projectId: string;
-      /** Left out when the project is gone. */
-      projectName?: string;
-      /** Left out when it is not known. */
-      path?: string;
-      /** The thread runs in it. */
-      primary?: boolean;
-      /** Left out for a folder that is no Git repository. */
-      git?: boolean;
-      /** There is nothing at path. */
-      missing?: boolean;
-      /** The worktree was made for the thread. When it is missing, the next start makes it again. */
-      createdWorktree?: boolean;
-      /** The branch it was made for. */
-      createdBranch?: string;
-      /** Another branch than that one is checked out now. */
-      moved?: boolean;
-      /** The path of its CLAUDE.md, if it has one. */
-      instructions?: string;
-      /** What git.worktrees has of it. Left out when that does not list it. */
-      worktree?: Worktree;
-  }
   /** SlashCommandList is thread.commands's result. */
   export interface SlashCommandList {
       items: SlashCommand[];
@@ -5862,7 +5627,7 @@ declare module "@cf/view" {
   /** ThreadCheckout is a checkout that a thread works in. */
   export interface ThreadCheckout {
       projectId: string;
-      /** Spelled like the path of git.worktrees, so compare the two as they are. */
+      /** Spelled like the path of worktree.list, so compare the two as they are. */
       path: string;
   }
   /** PermissionMode is what a thread may do without asking. */
@@ -6592,10 +6357,11 @@ declare module "@cf/view" {
       /** How much more it would have cost without the cache. */
       cacheSavingsUsd: number;
   }
-  /**
-   * WorkspaceSummary is a workspace, as workspace.list, workspace.get and the app's workspace
-   * events have it.
-   */
+  /** WorkspaceListResult is workspace.list's result. */
+  export interface WorkspaceListResult {
+      items: WorkspaceSummary[];
+  }
+  /** WorkspaceSummary is a workspace, as workspace.list and the app's workspace events have it. */
   export interface WorkspaceSummary {
       id: string;
       name: string;
@@ -6614,9 +6380,175 @@ declare module "@cf/view" {
       /** The names of the skills in its folder. */
       skills: string[];
   }
-  /** WorkspaceListResult is workspace.list's result. */
-  export interface WorkspaceListResult {
-      items: WorkspaceSummary[];
+  /**
+   * WorktreeListResult is worktree.list's result. A project whose checkouts cannot be read yet is
+   * the error unavailable, so an empty list never stands for a failure.
+   */
+  export interface WorktreeListResult {
+      /** By project, each one's main checkout first, then by path. A thread's in the order of its projects. */
+      items: Worktree[];
+      /** With thread: the workspace it works in, if it has one. */
+      workspace?: ThreadWorkspace;
+  }
+  /** Worktree is one checkout of a project: its main one or a linked worktree. */
+  export interface Worktree {
+      /** Its project's id. */
+      project: string;
+      /** The checkout's folder, absolute and with symlinks resolved. It identifies the checkout. Left out of a thread's checkout that is not known yet. */
+      path: string;
+      /** The repository's main checkout, not a linked worktree. */
+      main: boolean;
+      /** Code Foundry made this worktree. */
+      managed: boolean;
+      /** Left out when HEAD is detached. During a rebase, status.operation.branch names the branch. */
+      branch?: string;
+      /** The full SHA of the commit checked out. Left out on a branch without a commit. */
+      head?: string;
+      /** How far status can be trusted. loading: not read yet. cached: from when the app last ran. stale: reading failed, and status is what was read before. unavailable: reading failed, and there is nothing from before. not-git: the project's folder is no Git repository, and this is that folder. missing: a thread's checkout that Git does not list, as nothing is at its path or its project is gone. */
+      state: WorktreeState;
+      /** Why reading the status failed, when state is stale or unavailable. */
+      error?: string;
+      /** When status was read, if state is cached or stale. A current status is kept up to date and has no time, so a watch is not woken only because it was checked again. */
+      readAt?: string;
+      /** Left out when state is loading, unavailable, not-git or missing. */
+      status?: WorktreeStatus;
+      cleanup: WorktreeCleanup;
+      /** The project's actions that ran because the worktree was made, in the order they started. The app forgets old runs, and all of them when it restarts. */
+      setup: WorktreeSetup[];
+      /** The fetches, pulls and pushes that the app runs or will run here, in the order they were asked for, then the last one that ended here. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started. */
+      operations: GitOp[];
+      /** With thread: what the thread has of this checkout. */
+      thread?: WorktreeOfThread;
+  }
+  /** WorktreeState is how far a checkout's status can be trusted. */
+  export type WorktreeState = "loading" | "cached" | "current" | "stale" | "unavailable" | "not-git" | "missing";
+  /** WorktreeStatus is the state of a checkout's files and commits. */
+  export interface WorktreeStatus {
+      /** Files with staged changes. A file with both staged and unstaged changes is in both counts. */
+      staged: number;
+      /** Files with unstaged changes. */
+      modified: number;
+      /** Files that are neither tracked nor ignored, each one in a new folder too. */
+      untracked: number;
+      /** Files with unresolved conflicts. They are in no other count. */
+      conflicted: number;
+      /** Left out when the branch has none: it was never pushed, or HEAD is detached. */
+      upstream?: WorktreeUpstream;
+      /** Left out when the remote's default branch is not known here. */
+      base?: WorktreeBase;
+      /** The Git operation in progress. A cached status does not tell it. */
+      operation?: WorktreeOperation;
+  }
+  /** WorktreeUpstream compares a checkout's branch with the one it pushes to. */
+  export interface WorktreeUpstream {
+      /** Such as origin/feature. */
+      name: string;
+      /** It is configured and does not exist, usually because it was deleted on the remote. ahead and behind are then 0 and mean nothing. */
+      gone: boolean;
+      /** Commits to push. */
+      ahead: number;
+      /** Commits to pull, as of the app's last fetch. */
+      behind: number;
+  }
+  /** WorktreeBase compares a checkout with the remote's default branch. */
+  export interface WorktreeBase {
+      /** Such as origin/main. */
+      name: string;
+      /** Commits the checkout has and the base does not. */
+      ahead: number;
+      /** Commits the base has and the checkout does not, as of the app's last fetch. */
+      behind: number;
+      /** Everything committed here is in the base, as it is or as a rebased or squash-merged copy. Also true without any commits of its own. */
+      landed: boolean;
+  }
+  /** WorktreeOperation is a Git operation that has not finished. */
+  export interface WorktreeOperation {
+      kind: GitOperation;
+      /** The patch a rebase or an am is at, from 1, if Git records it. */
+      step?: number;
+      /** How many patches it has. */
+      total?: number;
+      /** The branch being rebased. */
+      branch?: string;
+  }
+  /** GitOperation is a Git operation that can stop halfway. */
+  export type GitOperation = "rebase" | "am" | "merge" | "cherry-pick" | "revert" | "bisect";
+  /** WorktreeCleanup is whether Git has a reason to keep a worktree. */
+  export interface WorktreeCleanup {
+      /** Removing the worktree loses no work: the app made it, nothing in it is uncommitted, and its commits are in the base. A thread, a terminal or a workspace may still use it, and the app then keeps it. */
+      removable: boolean;
+      /** Why, or why not, for people to read, such as uncommitted changes. */
+      reason?: string;
+  }
+  /** WorktreeSetup is an action's run in a new worktree. */
+  export interface WorktreeSetup {
+      /** Its name. */
+      action: string;
+      state: ActionRunState;
+      /** Of a failed one. */
+      exitCode?: number;
+  }
+  /**
+   * GitOp is an operation of the app with Git: a fetch, a pull or a push, or making or opening a
+   * pull request, in one checkout. worktree.list has those of each checkout.
+   */
+  export interface GitOp {
+      id: string;
+      /** pr-open shows a branch's pull request in the browser. */
+      kind: GitOpKind;
+      /** queued: it waits for another one in the same checkout. */
+      state: GitOpState;
+      /** Such as Push my-branch. */
+      title: string;
+      /** Left out for a folder of no project. */
+      projectId?: string;
+      worktreePath: string;
+      branch?: string;
+      queuedAt?: string;
+      startedAt?: string;
+      endedAt?: string;
+      /** How it ended, in a line: what was done, or with state failed why it was not. */
+      summary?: string;
+      /** The pull request it made or opened. */
+      url?: string;
+      /** The commands that it ran and what they printed, while it runs too. What a command prints comes when it ends. Only who selects it is woken as it prints. */
+      output?: GitOperationLog;
+  }
+  /** GitOpKind is what an operation does. */
+  export type GitOpKind = "fetch" | "pull" | "push" | "pr-create" | "pr-open";
+  /** GitOpState is how far an operation is. */
+  export type GitOpState = "queued" | "running" | "done" | "failed";
+  /** GitOperationLog is what an operation printed. */
+  export interface GitOperationLog {
+      /** Each command after a $, then what it printed. It can be "". */
+      text: string;
+      /** Only the last 64 KiB are here. */
+      truncated: boolean;
+  }
+  /** WorktreeOfThread is what a thread has of a checkout that it works in. */
+  export interface WorktreeOfThread {
+      /** The thread runs in it. */
+      primary?: boolean;
+      /** The worktree was made for the thread. When it is missing, the next start makes it again. */
+      createdWorktree?: boolean;
+      /** The branch it was made for. */
+      createdBranch?: string;
+      /** Another branch than that one is checked out now. */
+      moved?: boolean;
+      /** The path of its CLAUDE.md, if it has one. */
+      instructions?: string;
+  }
+  /** ThreadWorkspace is the workspace that a thread works in. */
+  export interface ThreadWorkspace {
+      id: string;
+      /** Left out when the workspace is gone. */
+      name?: string;
+      /** The folder with the workspace's instructions and skills. */
+      dir?: string;
+      /** That folder is not there. */
+      dirMissing?: boolean;
+      /** Files with instructions that the thread does not follow, since those of dir count. */
+      strays: string[];
   }
   /**
    * Where a reader is in a file, as values: the line that holds its place when the text changes

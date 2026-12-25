@@ -1712,12 +1712,19 @@ function viewCommands(world: World): CommandEntry[] {
       },
     }),
     verb("pr.dashboard.open", { run: (ctx, a) => showPageTab(ctx, a, "prs", {}) }),
-    verb("view.projects", {
-      run: (ctx, a) => {
+    verb("project.open", {
+      run: async (ctx, a) => {
         const project = a.project ?? "";
         const ws = (a.workspace ?? "").trim();
+        const worktree = a.worktree ?? "";
         if (project && ws) invalid("give --project or --workspace, not both");
-        if (project) return showPageTab(ctx, a, "projects", { project });
+        if (worktree && !project) invalid("give --project with --worktree: the project whose page has its row");
+        if (project) {
+          const res = await showPageTab(ctx, a, "projects", { project });
+          // The page is open: each window moves its cursor to the worktree's row.
+          if (worktree) world.emitTo({ intent: { case: "focusProject", value: { projectId: project, worktreePath: worktree } } });
+          return res;
+        }
         if (ws) {
           const w = [...world.workspaces.values()].find((x) => x.id === ws || x.name.toLowerCase() === ws.toLowerCase());
           if (!w) throw new ConnectError(`workspace ${ws} not found (code-foundry workspace list)`, Code.NotFound);
@@ -1771,9 +1778,6 @@ function uiCommands(world: World): CommandEntry[] {
     verb("palette.open", {
       // An unnamed caller's query is not put in front of the user.
       run: (ctx, a) => world.emitTo({ intent: { case: "openPalette", value: { query: callerUnnamed(ctx) ? "" : (a.query ?? "") } } }).result(),
-    }),
-    verb("ui.focus.project", {
-      run: (_ctx, a) => world.emitTo({ intent: { case: "focusProject", value: { projectId: a.project ?? "", worktreePath: a.worktree ?? "" } } }).result(),
     }),
   ];
 }

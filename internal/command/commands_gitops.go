@@ -83,6 +83,15 @@ type GitOpsDeps struct {
 	// Link links the pull request pr.create opens (or finds open) to the thread that ran
 	// it (pr_link_caller.go). Nil links nothing.
 	Link PullRequestLinkBackend
+	// Projects reads a project's status again, after git.fetch --project fetched in its main
+	// checkout. Nil: git.fetch --project fails with Unimplemented.
+	Projects ProjectRefresher
+}
+
+// ProjectRefresher lists the projects and reads one's Git status again now (api.Project).
+type ProjectRefresher interface {
+	ProjectLister
+	Refresh(ctx context.Context, id string) error
 }
 
 // noRemote is why remote operations are unavailable in a local-only repository.
@@ -160,6 +169,48 @@ func (d GitOpsDeps) GitHubCheck(c Context) error {
 	return fmt.Errorf("%w: %s", ErrUnavailable, why)
 }
 
+// fetchProject is git.fetch --project: a fetch in the project's main checkout when it has a
+// remote, as the GUI's Refresh did, then its status read again. A fetch that failed still has the
+// status read again, and is the command's failure.
+func fetchProject(ctx context.Context, b GitOpsBackend, projects ProjectRefresher, id string) (Result, error) {
+	if projects == nil {
+		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("projects are not configured"))
+	}
+	if id == "" {
+		return Result{}, InvalidArg("project", "name a worktree or a project")
+	}
+	list, err := projects.List(ctx)
+	if err != nil {
+		return Result{}, err
+	}
+	var main string
+	name := id
+	for _, p := range list {
+		if p.GetId() == id {
+			name = p.GetName()
+			if p.GetGit() && len(p.GetRemotes()) > 0 {
+				main = p.GetPath()
+			}
+		}
+	}
+	var fetched Result
+	var fetchErr error
+	if main != "" {
+		fetched, fetchErr = gitOperation(opResult(b.Fetch(ctx, main, "", "")))
+	}
+	if err := projects.Refresh(ctx, id); err != nil {
+		return Result{}, err
+	}
+	switch {
+	case fetchErr != nil:
+		return Result{}, fetchErr
+	case main == "":
+		return Result{Message: "read the status of " + name + " again"}, nil
+	}
+	fetched.Message += "; read the status of " + name + " again"
+	return fetched, nil
+}
+
 // RegisterGitOps registers git.fetch, git.pull, git.push, pr.create, worktree.open.editor,
 // editor.list, worktree.reveal, and url.open. pr.open is a view's (commands_pr_open.go).
 func RegisterGitOps(r *Registry, d GitOpsDeps) error {
@@ -226,21 +277,37 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	cwdWT := wt
 	cwdWT.DefaultToCwd = true
 	cwdWT.Description = "Worktree path (CLI default: the working directory)"
+	// git.fetch takes a worktree or a project: Run asks for one of them.
+	fetchWT := cwdWT
+	fetchWT.Required = false
 	fileArg := ArgSpec{Name: "file", Type: Path, Description: "A file to open instead of the worktree"}
 	return r.RegisterAll(append(needs(b,
 		Command{
-			Name:           "git.fetch",
-			JSON:           gitOperationJSON,
-			Title:          "Git: Fetch",
-			Description:    "Fetch from the remote and prune deleted branches (git fetch --prune).",
-			Category:       "Git",
-			Args:           []ArgSpec{cwdWT},
-			When:           hasRemote,
+			Name:  "git.fetch",
+			JSON:  gitOperationJSON,
+			Title: "Git: Fetch",
+			Description: "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout " +
+				"if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
+			Category: "Git",
+			Args: []ArgSpec{fetchWT,
+				{Name: "project", Type: String, Context: ContextProject, ID: ProjectID, Description: "A project instead: " + ProjectRefHelp},
+			},
+			// A worktree without a remote has nothing to fetch: its project is read again
+			// ("Refresh Project Status").
+			When:           func(c Context) bool { return hasRemote(c) || hasProject(c) },
 			WhyUnavailable: whyNoRemote,
-			Run: guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Fetch(ctx, a.Path("worktree"), "", "")
-				return gitOperation(opResult(res, err))
-			}),
+			// Reading a project's status again has its own title, key and place in the palette:
+			// under Project.
+			Rows: []Row{{Args: map[string]string{"project": activeWord}, Title: "Refresh Project Status", Category: "Project"}},
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				if a.Given("project") || !hasRemote(c) {
+					return fetchProject(ctx, b, d.Projects, a.String("project"))
+				}
+				return guard(func(ctx context.Context, _ Context, a Args) (Result, error) {
+					res, err := b.Fetch(ctx, a.Path("worktree"), "", "")
+					return gitOperation(opResult(res, err))
+				})(ctx, c, a)
+			},
 		},
 		Command{
 			Name:        "git.pull",

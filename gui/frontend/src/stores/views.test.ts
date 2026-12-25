@@ -7,7 +7,7 @@ import { requestPaneFocus, requestPaneFocusOverSheets } from "./shellView";
 const closedPalette = { open: false, query: "", commandName: null, page: "commands" as const, returnTo: "content" as const };
 
 describe("showView", () => {
-  // pr.dashboard.open and view.projects open their tab in the layout and send no ShowView; neither
+  // pr.dashboard.open and project.open open their tab in the layout and send no ShowView; neither
   // do the item verbs, whose old names were panel.*.
   it.each(["pullrequests", "projects", "panel.file", "panel.diff", "panel.pr", "panel.mcp", "panel.gallery"])("%s is no view: ignored", (name) => {
     useUiStore.setState({ selection: { kind: "thread", id: "a" } });

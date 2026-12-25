@@ -146,7 +146,7 @@ func threadDetail(s *v1.Thread, names map[string]string) string {
 	lines = append(lines, "worktree: "+s.GetWorktreePath())
 	if s.GetBranch() != "" {
 		// The branch the worktree was made for (what a recreation checks out again), not
-		// what it has checked out now (thread checkouts).
+		// what it has checked out now (worktree list --thread).
 		lines = append(lines, "created for branch: "+s.GetBranch())
 	}
 	if s.GetCreatedBy() != "" {

@@ -191,7 +191,7 @@ func TestDataReadFailures(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil },
 				getwd: func() (string, error) { return "/work", nil }}
-			args, want := []string{"data", "read", "git.worktrees"}, ""
+			args, want := []string{"data", "read", "worktree.list"}, ""
 			if js {
 				args, want = append(args, "--json"), tc.stdout
 			}

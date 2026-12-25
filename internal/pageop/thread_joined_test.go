@@ -104,9 +104,9 @@ func TestWhatOtherStoresSayOfAThread(t *testing.T) {
 			d.store.PutSubscription(target)
 		}
 		c := d.count()
-		f := follow(t, d.Deps, map[string]string{"thread.subscriptions": `{"id":"` + lead + `"}`, "thread.checkouts": `{"id":"` + lead + `"}`})
+		f := follow(t, d.Deps, map[string]string{"thread.subscriptions": `{"id":"` + lead + `"}`, "worktree.list": `{"thread":"` + lead + `"}`})
 		subscriptions := func(texts ...string) map[string][]string { return map[string][]string{"thread.subscriptions": texts} }
-		f.want("at first", map[string][]string{"thread.subscriptions": {`"targetName":"Worker","targetStatus":"idle"`}, "thread.checkouts": {`"p-1"`}})
+		f.want("at first", map[string][]string{"thread.subscriptions": {`"targetName":"Worker","targetStatus":"idle"`}, "worktree.list": {`"project":"p-1"`}})
 
 		one(worker, "Builder")
 		f.want("a target was renamed", subscriptions(`"targetName":"Builder"`))
@@ -126,9 +126,10 @@ func TestWhatOtherStoresSayOfAThread(t *testing.T) {
 		bus.Publish[plugin.Event](d.Bus, plugin.Changed{Plugin: plugin.Plugin{Name: "ci"}})
 		f.want("a plugin", subscriptions(`"targetStatus":"stopped"`))
 
+		// A project's name is project.list's: its checkouts are as they were.
 		j.set("p-1", "renamed")
 		bus.Publish[project.Event](d.Bus, project.ProjectUpdated{Project: project.Project{ID: "p-1", Name: "renamed"}})
-		f.want("a project was renamed", map[string][]string{"thread.checkouts": {`"projectName":"renamed"`}})
+		f.want("a project was renamed", nil)
 
 		// What concerns none of them is not read for, nor what a thread that works says of itself.
 		c.take()

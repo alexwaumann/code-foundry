@@ -88,7 +88,11 @@ func (f *finder) find(name, text string) []string {
 				continue
 			}
 			words := strings.Fields(line[at[2]:at[3]])
+			bare := !strings.Contains(line[at[0]:at[2]], "code-foundry")
 			for i := len(words); i > 0; i-- {
+				if _, other := otherPrograms[strings.Join(words[:i], " ")]; other && bare {
+					break
+				}
 				// `pane focus left` is typed as it was, whichever part of it is the name.
 				if new := now.FindStringSubmatch(f.old[strings.Join(words[:i], ".")]); new != nil && strings.HasPrefix(strings.ReplaceAll(new[1], ".", " ")+new[2], strings.Join(words[:i], " ")) {
 					break

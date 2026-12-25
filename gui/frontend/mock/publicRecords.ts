@@ -64,7 +64,7 @@ export function threadRecord(t: MessageInitShape<typeof ThreadSchema>): Json {
   return threadSummary(message(ThreadSchema, t));
 }
 
-/** A workspace as workspace.list and workspace.get read it (publicrecord.Workspace). */
+/** A workspace as workspace.list reads it (publicrecord.Workspace). */
 export function workspaceRecord(w: MessageInitShape<typeof WorkspaceSchema>): Json {
   const { members, ...rest } = message(WorkspaceSchema, w);
   return { ...rest, projectIds: members };

@@ -285,7 +285,7 @@ type CreateWorktreeOptions struct {
 	// bounded fetch, with Fetch only) before it is made new, so a branch only origin has,
 	// not fetched yet, is checked out rather than made anew from the base. A branch
 	// origin lacks is made new as before; an unreachable origin is logged, and the base
-	// is then not fetched either. The command project.worktree.new sets it; the thread store
+	// is then not fetched either. The command worktree.new sets it; the thread store
 	// asks origin itself, and its generated names must not cost a fetch each.
 	ProbeOrigin bool
 	// Progress, when set, is told what CreateWorktree (or FetchBase) does as it does it,

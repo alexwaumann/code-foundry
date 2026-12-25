@@ -147,11 +147,11 @@ Projects, their checkouts, and what is in them.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `project.list` ᴿ | project | Projects, with their default branch. | `project.get`, `repo.activity` |
-| `project.open` | project, worktree, workspace, *place* | Open the Projects page, at a project or workspace. | `ui.focus.project`, `view.projects` |
+| `project.list` ᴿ | project | Projects, with their default branch, remotes, and what GitHub has of their repository (`activity`). A repository that is no project's is not in it. | `project.get`, `repo.activity` |
+| `project.open` | project, worktree (with its project), workspace, pane, focus | Open the Projects page, at a project, one of its worktrees, or a workspace. | `ui.focus.project`, `view.projects` |
 | `project.new` | **name** | Start an empty project. | `project.create` |
 | `project.add` | path or repo | Add a folder, or clone a repository first. With neither, ask the user. | `project.clone` |
-| `project.edit` | project, include-ignored, review-in (project / worktree / workspace) | Change a project's own settings, such as where its review threads start. | `project.files.include` |
+| `project.edit` | project, include-ignored | Change a project's own settings: the ignored files that its searches include. `review-in` comes with the setting that it would change, which no project has yet. | `project.files.include` |
 | `project.publish` | project, owner, name, visibility | Put a project on GitHub. Without an owner and a visibility, the app's own dialog asks the user. | `project.github.publish` |
 | `project.rename` | **name**, project | Rename a project. |  |
 | `project.remove` ⚿ | project | Stop tracking a project. Clean worktrees that the app made and nobody uses go too. | `project.unregister` |
@@ -162,7 +162,7 @@ Projects, their checkouts, and what is in them.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `workspace.list` ᴿ | workspace | The user's workspaces: projects that threads work in together. | `workspace.get` |
-| `workspace.new` | name, projects, root, primary | Make a workspace. With only `root`, every repository in it becomes a project. | `project.add-workspace` |
+| `workspace.new` | name, projects, root, primary | Make a workspace. With only `root`, every repository in that folder becomes a project, and the workspace is named after it. | `project.add-workspace` |
 | `workspace.edit` ⚿ | **workspace**, add-project, remove-project, primary, root | Change what is in a workspace. | `workspace.add-project`, `workspace.remove-project`, `workspace.set-primary`, `workspace.set-root` |
 | `workspace.rename` | **name**, workspace | Rename a workspace (names are unique, whatever their case). |  |
 | `workspace.remove` ⚿ | **workspace** | Forget a workspace. |  |
@@ -171,7 +171,7 @@ Projects, their checkouts, and what is in them.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `worktree.list` ᴿ | project, worktree, thread | Checkouts with their Git status, base, last fetch, and the pull or push that runs. | `git.worktrees`, `git.worktree`, `thread.checkouts`, `git.operations`, `git.operation.get`, `git.operation.output` |
+| `worktree.list` ᴿ | project, worktree, thread | Checkouts with their Git status, base, and the fetch, pull or push that runs or ran last, with what it printed. | `git.worktrees`, `git.worktree`, `thread.checkouts`, `git.operations`, `git.operation.get`, `git.operation.output` |
 | `worktree.new` | project, **branch**, base, base-from-origin | Create a worktree for a branch, creating the branch from base when it does not exist. | `project.worktree.new` |
 | `worktree.delete` | worktree, delete-branch, force | Delete a worktree's folder, and its branch if asked. | `project.worktree.remove` |
 | `worktree.cleanup` | project | Remove the worktrees whose work is merged and that nobody uses. Branches stay. | `project.worktree.cleanup` |
@@ -180,11 +180,11 @@ Projects, their checkouts, and what is in them.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `git.branch.list` ᴿ | **project**, query, *list* | The branches, local and remote. With `branch`, whether that one is there. | `git.refs` |
-| `git.log` ᴿ | worktree, base, head, commit, *list* | Commits. With `commit`, that one with its whole message. | `git.commit` |
+| `git.branch.list` ᴿ | **project**, query, branch, *list* | The branches, local and remote. With `branch`, whether that one is there. | `git.refs` |
+| `git.log` ᴿ | **worktree**, base, head, commit, *list* | Commits. With `commit`, that one with its whole message. | `git.commit` |
 | `git.branch.delete` | **branch**, project, force, remote | Delete a branch that was left without a worktree. | `project.branch.delete` |
 | `git.init` | project | Make a folder a Git repository, with a first empty commit. | `project.git.init` |
-| `git.fetch` | project or worktree | Fetch from the remote, and read the status again. | `project.refresh` |
+| `git.fetch` | project or worktree | Fetch from the remote, and read the status again. A project is fetched in its main checkout, and only read again if it has no remote. | `project.refresh` |
 | `git.pull` | worktree, rebase | Pull the upstream branch, fast-forward only unless --rebase. |  |
 | `git.push` | worktree, force-with-lease | Push the current branch; a branch without upstream is pushed to origin and tracks it. |  |
 

@@ -11,7 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// project.branch.delete deletes a branch whose worktree is gone, the project by id
+// git.branch.delete deletes a branch whose worktree is gone, the project by id
 // or name.
 func TestProjectBranchDelete(t *testing.T) {
 	projects := []*v1.Project{
@@ -58,7 +58,7 @@ func TestProjectBranchDelete(t *testing.T) {
 			if err := command.RegisterProject(reg, p, nil); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), tt.ctx, "project.branch.delete", tt.args, command.Confirmed(tt.confirmed))
+			res, err := reg.Invoke(context.Background(), tt.ctx, "git.branch.delete", tt.args, command.Confirmed(tt.confirmed))
 			var ce *command.ConfirmError
 			switch {
 			case tt.wantConfirm != "":

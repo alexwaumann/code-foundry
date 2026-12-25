@@ -8,7 +8,6 @@
  * commands_thread_*.go; the RPCs internal/api's thread_*.go over the store's rules
  * (lifecycleBackend.ts), so a refusal reads the same from the CLI, a page or the GUI.
  */
-import type { ThreadCheckoutList } from "../../src/pagelib/operations";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
@@ -45,7 +44,6 @@ import {
   createdMessage,
   eachThread,
   oneThread,
-  formatCheckouts,
   formatSnoozeTime,
   formatThreadList,
   hiddenWorkingText,
@@ -1076,16 +1074,6 @@ export const commands: AreaCommands = (w) => {
       run: (_c, a) => {
         const s = msg(w, B.label(w, a.id ?? "", splitList(a.add), splitList(a.remove), bool(a, "clear")));
         return out(result(`labels of thread ${threadLabel(s)}: ${s.labels.length === 0 ? "none" : s.labels.join(", ")}`, json(s)));
-      },
-    }),
-    verb("thread.checkouts", {
-      run: async (c, a) => {
-        // No id and no cwd: the active thread (the palette's, or a thread's own CLI).
-        let id = trimSpace(a.id ?? "") || (a.cwd ? "" : (c?.activeThreadId ?? ""));
-        // Which thread holds cwd; what it has is shown from the one read below.
-        if (!id) id = B.checkouts(w, "", a.cwd ?? "").threadId;
-        const list = (await readFor(w, "thread.checkouts", { id })) as ThreadCheckoutList;
-        return result(formatCheckouts(id, list, a.cwd ?? ""), list);
       },
     }),
     verb("thread.reseed", {

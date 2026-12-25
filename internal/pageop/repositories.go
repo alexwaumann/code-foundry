@@ -15,33 +15,8 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.RepoActivity, repoActivity{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.RepoGet, repoGet{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.RepoSearch, repoSearch{d}) })
-}
-
-// repoActivity is what the GitHub store's polls found in a repository. A read costs nothing.
-type repoActivity struct{ Deps }
-
-func (repoActivity) Normalize(a *pageapi.RepoArgs) error { return normalizeRepo(&a.Repo) }
-
-func (p repoActivity) Read(ctx context.Context, a pageapi.RepoArgs) (pageapi.RepositoryActivity, error) {
-	r, err := answer(p.Gh.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: a.Repo})))
-	if err != nil {
-		return pageapi.RepositoryActivity{}, err
-	}
-	return repoActivityOf(r), nil
-}
-
-func (p repoActivity) Changes(a pageapi.RepoArgs) []plugin.Change {
-	return []plugin.Change{
-		plugin.On(p.Bus, func(e gh.RepoActivityUpdated) bool { return e.Slug == a.Repo }),
-		// What was merged lately is the dashboard's.
-		plugin.On[gh.DashboardUpdated](p.Bus, nil),
-		// A poll that found everything as it was moves only the time of the last fetch.
-		plugin.On[gh.Polled](p.Bus, nil),
-		p.anotherViewer(),
-	}
 }
 
 // repoGet asks GitHub for one repository.

@@ -17,7 +17,7 @@ type PublishProjectParams struct {
 	Visibility v1.RepositoryVisibility
 }
 
-// NewProjectBackend is what project.create, project.github.publish and project.delete need of
+// NewProjectBackend is what project.new, project.publish and project.delete need of
 // internal/api's Project.
 type NewProjectBackend interface {
 	Create(ctx context.Context, name string) (*v1.Project, error)
@@ -30,37 +30,45 @@ type NewProjectBackend interface {
 type HasOriginFunc func(Context) bool
 
 // DeletableFunc reports whether the context's project is directly inside the projects
-// directory (made by project.create), so project.delete may remove it. Nil means never.
+// directory (made by project.new), so project.delete may remove it. Nil means never.
 type DeletableFunc func(Context) bool
 
-// NewProjectDeps are project.create's, project.github.publish's and project.delete's dependencies.
+// NewProjectDeps are project.new's, project.publish's and project.delete's dependencies.
 type NewProjectDeps struct {
 	// Backend runs them; nil registers them failing with Unimplemented.
 	Backend NewProjectBackend
-	// NotGit and HasOrigin gate project.github.publish: a git project without origin.
+	// NotGit and HasOrigin gate project.publish: a git project without origin.
 	NotGit    NotGitFunc
 	HasOrigin HasOriginFunc
 	// Deletable gates project.delete.
 	Deletable DeletableFunc
+	// Dialog reaches the windows for project.publish without an owner and a visibility, whose
+	// publish dialog asks the user. The zero value reaches none: those are then required.
+	Dialog AddProjectDialog
 }
 
-// hasOriginReason is why project.github.publish is unavailable for a project with origin.
+// ViewProjectPublish is the ShowView name that opens the publish dialog for the project in its
+// "project" param: project.publish without an owner and a visibility, from the CLI or a page.
+const ViewProjectPublish = "project.publish"
+
+// hasOriginReason is why project.publish is unavailable for a project with origin.
 const hasOriginReason = "project already has an origin remote"
 
 // notDeletableReason is why project.delete is unavailable for a project elsewhere.
 const notDeletableReason = "project is not in the projects directory; use Remove Project"
 
-// publishVisibilities maps project.github.publish's visibility to the proto enum.
+// publishVisibilities maps project.publish's visibility to the proto enum.
 var publishVisibilities = map[string]v1.RepositoryVisibility{
 	"public":   v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PUBLIC,
 	"internal": v1.RepositoryVisibility_REPOSITORY_VISIBILITY_INTERNAL,
 	"private":  v1.RepositoryVisibility_REPOSITORY_VISIBILITY_PRIVATE,
 }
 
-// RegisterNewProjects registers project.create, project.github.publish and project.delete. In the
-// app, the Add Project dialog's New tab invokes project.create (and project.delete, confirmed,
-// when the new project is cancelled), and project.github.publish opens the publish dialog
-// (its owner and visibility pickers); the CLI runs all three directly.
+// RegisterNewProjects registers project.new, project.publish and project.delete. In the
+// app, the Add Project dialog's New tab invokes project.new (and project.delete, confirmed,
+// when the new project is cancelled), and project.publish opens the publish dialog
+// (its owner and visibility pickers); the CLI runs all three directly, and project.publish
+// without an owner and a visibility opens that dialog in the windows.
 func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 	b := d.Backend
 	notGit := d.NotGit.or()
@@ -74,7 +82,7 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 	}
 	return r.RegisterAll(needs(b,
 		Command{
-			Name:  "project.create",
+			Name:  "project.new",
 			JSON:  projectJSON,
 			Title: "New Project",
 			Description: "Start an empty project in ~/.code-foundry/projects/<name>: git init on the default branch " +
@@ -93,12 +101,12 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 			},
 		},
 		Command{
-			Name:  "project.github.publish",
+			Name:  "project.publish",
 			JSON:  projectJSON,
 			Title: "Publish to GitHub",
 			Description: "Create a GitHub repository for a git project without an origin remote and push it, with " +
 				"`gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse " +
-				"some visibilities; gh's error is shown as is.",
+				"some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user.",
 			Category: "Project",
 			Args: []ArgSpec{
 				// From the CLI the working directory's project: the thread prompt points an agent
@@ -106,10 +114,10 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				// change or remove what they name, and stay explicit.
 				{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, DefaultToCwd: true,
 					Description: ProjectRefHelp + " (CLI default: the working directory's project)"},
-				{Name: "owner", Type: String, Required: true, Description: "GitHub user or organization"},
+				{Name: "owner", Type: String, Description: "GitHub user or organization (without it and a visibility: the app's dialog asks)"},
 				{Name: "name", Type: String, Description: "Repository name on GitHub (default: the project's name)"},
-				{Name: "visibility", Type: Enum, Required: true, Enum: []string{"public", "internal", "private"},
-					Description: "Repository visibility"},
+				{Name: "visibility", Type: Enum, Enum: []string{"public", "internal", "private"},
+					Description: "Repository visibility (without it and an owner: the app's dialog asks)"},
 			},
 			When: func(c Context) bool { return hasProject(c) && !notGit(c) && !hasOrigin(c) },
 			WhyUnavailable: func(c Context) string {
@@ -121,10 +129,23 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 				}
 				return ""
 			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				vis := a.String("visibility")
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				vis, owner := a.String("visibility"), a.String("owner")
+				switch {
+				case owner == "" && vis == "":
+					if res, ok := d.Dialog.show(uctx, ViewProjectPublish, map[string]string{"project": a.String("project")}); ok {
+						// The dialog publishes it, if the user goes on: nothing yet to print.
+						res.JSON = nil
+						return res, nil
+					}
+					return Result{}, InvalidArg("owner", "give the owner and the visibility, or run it while the app is open: its dialog asks for them")
+				case owner == "":
+					return Result{}, InvalidArg("owner", "give the owner with the visibility")
+				case vis == "":
+					return Result{}, InvalidArg("visibility", "give the visibility with the owner")
+				}
 				project, err := b.Publish(ctx, PublishProjectParams{
-					ProjectID: a.String("project"), Owner: a.String("owner"), Name: a.String("name"), Visibility: publishVisibilities[vis],
+					ProjectID: a.String("project"), Owner: owner, Name: a.String("name"), Visibility: publishVisibilities[vis],
 				})
 				if err != nil {
 					return Result{}, err

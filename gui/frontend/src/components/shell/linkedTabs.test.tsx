@@ -126,7 +126,7 @@ describe("the pane's + menu", () => {
       ["new-thread", "composer.new"],
       ["terminal", "terminal.new-free"],
       ["prs", "pr.dashboard.open"],
-      ["projects", "view.projects"],
+      ["projects", "project.open"],
     ] as const) {
       const menu = openPlus("p-2");
       fireEvent.click(within(menu).getByText((_, el) => el?.getAttribute("data-item") === item));

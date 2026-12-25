@@ -1,5 +1,5 @@
 /**
- * project.worktree.remove confirms in its own dialog (components/projects/RemoveWorktreeDialog):
+ * worktree.delete confirms in its own dialog (components/projects/RemoveWorktreeDialog):
  * "Remove the worktree on <branch>?", the path that goes and the branch that stays, and
  * when the worktree has uncommitted entries the files that are lost. Registered as the
  * command's confirm presenter, so every caller (the Projects page's leftover rows and
@@ -16,7 +16,7 @@ import { uncommittedCount } from "@/lib/leftovers";
 import { registerConfirmPresenter, registerOwnDialog, registerSecondStagePresenter, requestConfirm, type ConfirmRequest } from "./confirm";
 import { useProjectsStore } from "./projects";
 
-export const REMOVE_WORKTREE_COMMAND = "project.worktree.remove";
+export const REMOVE_WORKTREE_COMMAND = "worktree.delete";
 
 export interface RemoveWorktreeRequest {
   projectId: string;
@@ -59,20 +59,18 @@ function dirtyNow(r: RemoveWorktreeRequest): boolean {
   return w !== undefined && uncommittedCount(w.status) > 0;
 }
 
-/** The worktree a confirm request is about: its path arg, in its project arg's project or whichever has it. */
+/** The worktree a confirm request is about: its worktree arg, in whichever project has it. */
 function targetOf(req: ConfirmRequest): RemoveWorktreeRequest | null {
-  const path = req.args?.path ?? "";
+  const path = req.args?.worktree ?? "";
   if (!path) return null;
   const projects = useProjectsStore.getState();
-  const named = req.args?.project ?? "";
-  const ids = named && projects.byId[named] ? [named] : projects.order;
-  for (const id of ids) if (projects.byId[id]?.worktrees.some((w) => w.path === path && !w.isMain)) return { projectId: id, path };
+  for (const id of projects.order) if (projects.byId[id]?.worktrees.some((w) => w.path === path && !w.isMain)) return { projectId: id, path };
   return null;
 }
 
 function present(req: ConfirmRequest): Promise<boolean> {
   // A new removal: nothing accepted before it carries over.
-  accepted.delete(req.args?.path ?? "");
+  accepted.delete(req.args?.worktree ?? "");
   // delete-branch and force change what goes: the daemon's own words say it.
   if (req.args?.["delete-branch"] === "true" || req.args?.force === "true") return requestConfirm(req);
   const t = targetOf(req);

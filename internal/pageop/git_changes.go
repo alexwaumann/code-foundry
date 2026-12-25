@@ -17,7 +17,7 @@ func init() {
 }
 
 // gitChanges is a checkout's uncommitted files and revision. They are not fields of
-// git.worktrees, whose value would then change at every save of a file, and wake each page that
+// worktree.list, whose value would then change at every save of a file, and wake each page that
 // only shows counts.
 type gitChanges struct{ Deps }
 
@@ -83,7 +83,7 @@ func checkTarget(a pageapi.CheckoutTarget) error {
 
 var errNotGit = pageapi.Errorf(pageapi.NotFound, "the project's folder is not a Git repository")
 
-// findCheckout is a checkout that git.worktrees has, spelled as it has it.
+// findCheckout is a checkout that worktree.list has, spelled as it has it.
 func (d Deps) findCheckout(a pageapi.CheckoutTarget) (project.Checkout, error) {
 	st, err := d.gitStatus(a.Project)
 	if err != nil {

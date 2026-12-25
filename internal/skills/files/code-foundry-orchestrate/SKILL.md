@@ -41,7 +41,7 @@ ones you create stay out of it: they are yours to answer.
 
    Its branch follows settings
    (`feat/<slug>`, `-2` if taken; `--branch` sets it): take it from the child's wake, never
-   from its name. A child inherits your projects (`code-foundry thread checkouts`),
+   from its name. A child inherits your projects (`code-foundry worktree list`),
    workspace, mode and checkouts: without `--new-worktree` (or `--new-branch`) it works in
    your worktrees, whatever they have checked out, and two threads in one checkout collide
    (`thread new` warns): one worker per checkout. `--projects` keeps it to the projects its
@@ -108,12 +108,12 @@ lead's result, run `thread reports --descendants-of <lead>` (every worker, with 
 
 ## Cleanup
 
-`code-foundry project worktree cleanup <project id> --yes` fetches, then removes only
+`code-foundry worktree cleanup <project id> --yes` fetches, then removes only
 worktrees Code Foundry made whose work is merged into origin/<default> and that have no
 uncommitted changes and no thread (archived ones do not count) or terminal on them. Run it
 when the user says a PR merged (never assume: wait for the user or a `--until merged` wake),
 not at the start of an orchestration: it is project-wide. It never deletes branches: offer
-`code-foundry project branch delete <project id> <branch> --remote --yes` for the merged
+`code-foundry git branch delete <branch> --project <project id> --remote --yes` for the merged
 ones (if it refuses, tell the user; never `git branch -D` or `git push --delete` yourself).
 To discard a child's work: `reference/patterns.md` §7.
 

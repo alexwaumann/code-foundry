@@ -1785,7 +1785,7 @@
     {
       "name": "git.fetch",
       "title": "Git: Fetch",
-      "description": "Fetch from the remote and prune deleted branches (git fetch --prune).",
+      "description": "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
       "category": "Git",
       "args": [
         {
@@ -1794,6 +1794,24 @@
           "description": "Worktree path (CLI default: the working directory) (default: the active worktree)",
           "defaultToCwd": true,
           "contextBound": true
+        },
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "A project instead: Project id, name, or a path inside it (default: the active project)",
+          "id": true,
+          "contextBound": true
+        }
+      ],
+      "rows": [
+        {
+          "call": "git.fetch --project active",
+          "args": {
+            "project": "active"
+          },
+          "title": "Refresh Project Status",
+          "description": "Fetch from the remote and prune deleted branches (git fetch --prune). With --project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git).",
+          "category": "Project"
         }
       ]
     },
@@ -4021,24 +4039,9 @@
       ]
     },
     {
-      "name": "project.add-workspace",
-      "title": "Add Folder as Workspace",
-      "description": "Add a folder of git repositories: every repository directly inside it becomes a project (ones already added are reused), and a workspace named after the folder holds them, with the folder as its root (its CLAUDE.md, AGENTS.md and .claude reach the workspace's threads, which start there); when a workspace has that root already, the projects it lacks join it. Refuses a folder that is a git repository, has none inside, or is inside a project.",
-      "category": "Project",
-      "args": [
-        {
-          "name": "folder",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "A folder under home whose immediate subfolders are git repositories",
-          "positional": true
-        }
-      ]
-    },
-    {
       "name": "project.add",
       "title": "Add Project",
-      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. Opens the Add Project dialog in the app.",
+      "description": "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with --repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app.",
       "category": "Project",
       "args": [
         {
@@ -4046,13 +4049,18 @@
           "type": "ARG_TYPE_PATH",
           "description": "Project folder to add without the dialog (a git repository or any folder under home)",
           "positional": true
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "A repository to clone and add: owner/repo or https://github.com/owner/repo"
         }
       ]
     },
     {
-      "name": "project.worktree.cleanup",
+      "name": "worktree.cleanup",
       "title": "Clean Up Merged Worktrees",
-      "description": "Fetch, then remove the project's worktrees (or one) whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with project.worktree.remove.",
+      "description": "Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without --yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete.",
       "category": "Project",
       "args": [
         {
@@ -4062,51 +4070,29 @@
           "positional": true,
           "id": true,
           "contextBound": true
-        },
-        {
-          "name": "path",
-          "type": "ARG_TYPE_PATH",
-          "description": "One worktree (default: every merged one); fails with why when it stays",
-          "positional": true
         }
       ],
       "requiresConfirmation": true
     },
     {
-      "name": "project.clone",
-      "title": "Clone from GitHub",
-      "description": "Clone a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and add it as a project. Refuses when that folder exists.",
-      "category": "Project",
-      "args": [
-        {
-          "name": "repo",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "owner/repo or https://github.com/owner/repo",
-          "positional": true
-        }
-      ]
-    },
-    {
-      "name": "project.branch.delete",
+      "name": "git.branch.delete",
       "title": "Delete Branch",
       "description": "Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them.",
       "category": "Project",
       "args": [
-        {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "description": "Project id, name, or a path inside it (default: the active project)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        },
         {
           "name": "branch",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Branch name",
           "positional": true
+        },
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Project id, name, or a path inside it (default: the active project)",
+          "id": true,
+          "contextBound": true
         },
         {
           "name": "force",
@@ -4140,9 +4126,9 @@
       "requiresConfirmation": true
     },
     {
-      "name": "project.files.include",
-      "title": "Include Ignored Files in Search",
-      "description": "Set the git-ignored files a project's Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
+      "name": "project.edit",
+      "title": "Edit Project",
+      "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
       "category": "Project",
       "args": [
         {
@@ -4154,16 +4140,30 @@
           "contextBound": true
         },
         {
-          "name": "patterns",
+          "name": "include-ignored",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The patterns with commas between them, \"\" for none of its own",
-          "positional": true
+          "description": "The patterns with commas between them, \"\" for none of its own"
+        }
+      ],
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "project.edit active",
+          "args": {
+            "project": "active"
+          },
+          "title": "Include Ignored Files in Search",
+          "description": "Change a project's own settings. --include-ignored: the git-ignored files its Go to File, @ completion and text search find too, on top of the files.include_ignored setting's: .gitignore-style patterns separated by commas (.env*, docs/scratch/), replacing the project's list; \"\" clears it. A name never reaches inside an ignored folder that does not match itself.",
+          "category": "Project",
+          "ask": [
+            "include-ignored"
+          ]
         }
       ]
     },
     {
-      "name": "project.git.init",
+      "name": "git.init",
       "title": "Initialize Git",
       "description": "Make a project without git a git repository: git init on the default branch (init.defaultBranch, else main) and an empty initial commit, so worktrees can branch from it.",
       "category": "Project",
@@ -4172,6 +4172,7 @@
           "name": "project",
           "type": "ARG_TYPE_STRING",
           "description": "Project id, name, or a path inside it (default: the active project)",
+          "positional": true,
           "id": true,
           "contextBound": true
         }
@@ -4180,13 +4181,22 @@
     {
       "name": "project.list",
       "title": "List Projects",
-      "description": "List registered projects: name, id and path, one per line. --project and the other project commands take the id or the name.",
+      "description": "List registered projects, or one: name, id and path, one per line. --project and the other project commands take the id or the name.",
       "category": "Project",
+      "args": [
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this project: Project id, name, or a path inside it",
+          "positional": true,
+          "id": true
+        }
+      ],
       "readOnly": true,
       "noPalette": true
     },
     {
-      "name": "project.create",
+      "name": "project.new",
       "title": "New Project",
       "description": "Start an empty project in ~/.code-foundry/projects/<name>: git init on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.",
       "category": "Project",
@@ -4201,11 +4211,18 @@
       ]
     },
     {
-      "name": "project.worktree.new",
+      "name": "worktree.new",
       "title": "New Worktree",
       "description": "Create a worktree for a branch, creating the branch from base when it does not exist.",
       "category": "Project",
       "args": [
+        {
+          "name": "branch",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Branch to check out",
+          "positional": true
+        },
         {
           "name": "project",
           "type": "ARG_TYPE_STRING",
@@ -4214,21 +4231,9 @@
           "contextBound": true
         },
         {
-          "name": "branch",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Branch to check out"
-        },
-        {
           "name": "base",
           "type": "ARG_TYPE_STRING",
           "description": "Ref to branch from (default: the default branch; a branch name means origin's copy, fetched, unless the local branch is ahead of it; the local branch with base-from-origin no or projects.base_from_origin off)"
-        },
-        {
-          "name": "fetch",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Fetch the remote base branch first (bounded; a failed fetch uses the local copy; never with base-from-origin no or projects.base_from_origin off)",
-          "defaultValue": "true"
         },
         {
           "name": "base-from-origin",
@@ -4242,9 +4247,9 @@
       ]
     },
     {
-      "name": "project.github.publish",
+      "name": "project.publish",
       "title": "Publish to GitHub",
-      "description": "Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is.",
+      "description": "Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user.",
       "category": "Project",
       "args": [
         {
@@ -4258,8 +4263,7 @@
         {
           "name": "owner",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "GitHub user or organization"
+          "description": "GitHub user or organization (without it and a visibility: the app's dialog asks)"
         },
         {
           "name": "name",
@@ -4269,8 +4273,7 @@
         {
           "name": "visibility",
           "type": "ARG_TYPE_ENUM",
-          "required": true,
-          "description": "Repository visibility",
+          "description": "Repository visibility (without it and an owner: the app's dialog asks)",
           "enumValues": [
             "public",
             "internal",
@@ -4280,22 +4283,7 @@
       ]
     },
     {
-      "name": "project.refresh",
-      "title": "Refresh Project Status",
-      "description": "Re-read git status now, for one project or all of them.",
-      "category": "Project",
-      "args": [
-        {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "description": "Project id, name, or a path inside it (default: all)",
-          "id": true,
-          "contextBound": true
-        }
-      ]
-    },
-    {
-      "name": "project.unregister",
+      "name": "project.remove",
       "title": "Remove Project",
       "description": "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
       "category": "Project",
@@ -4304,6 +4292,7 @@
           "name": "project",
           "type": "ARG_TYPE_STRING",
           "description": "Project id, name, or a path inside it (default: the active project)",
+          "positional": true,
           "id": true,
           "contextBound": true
         }
@@ -4311,22 +4300,16 @@
       "requiresConfirmation": true
     },
     {
-      "name": "project.worktree.remove",
+      "name": "worktree.delete",
       "title": "Remove Worktree",
-      "description": "Remove a worktree from disk, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; --force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; --yes does not answer that question (the command fails as without it), --force does.",
+      "description": "Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; --force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; --yes does not answer that question (the command fails as without it), --force does.",
       "category": "Project",
       "args": [
         {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "description": "Project id, name, or a path inside it (default: the project the worktree is registered in)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "path",
+          "name": "worktree",
           "type": "ARG_TYPE_PATH",
           "description": "Worktree path (default: the active worktree)",
+          "positional": true,
           "contextBound": true
         },
         {
@@ -7608,7 +7591,7 @@
     {
       "name": "thread.run-in",
       "title": "Run Thread In…",
-      "description": "Move a thread to another of its checkouts (thread checkouts) once it is idle at its prompt (at once when Claude is not running).",
+      "description": "Move a thread to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
       "category": "Thread",
       "args": [
         {
@@ -8271,30 +8254,6 @@
       "noPalette": true
     },
     {
-      "name": "thread.checkouts",
-      "title": "Thread Checkouts",
-      "description": "List a thread's projects (path, branch, CLAUDE.md) and workspace folder.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (default: yours, else the one holding cwd)",
-          "positional": true,
-          "defaultToThreadEnv": true,
-          "id": true
-        },
-        {
-          "name": "cwd",
-          "type": "ARG_TYPE_PATH",
-          "description": "A path in one of its checkouts",
-          "defaultToCwd": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
       "name": "thread.setup.retry",
       "title": "Try Setup Again",
       "description": "Run a failed or canceled setup again, in the background: from the step that failed, or from the start after a cancel.",
@@ -8589,28 +8548,6 @@
       "keybindings": [
         "cmd+f"
       ]
-    },
-    {
-      "name": "ui.focus.project",
-      "title": "Focus Project",
-      "description": "Show a project's page in every connected window, with the worktree's row selected when given.",
-      "category": "View",
-      "args": [
-        {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "description": "Project id, name, or a path inside it (default: the active project)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "worktree",
-          "type": "ARG_TYPE_PATH",
-          "description": "Worktree path (default: the active worktree)",
-          "contextBound": true
-        }
-      ],
-      "noPalette": true
     },
     {
       "name": "view.forward",
@@ -9061,9 +8998,9 @@
       ]
     },
     {
-      "name": "view.projects",
+      "name": "project.open",
       "title": "Show Projects",
-      "description": "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; --project or --workspace opens that one's page.",
+      "description": "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; --project or --workspace opens that one's page, and --worktree with --project picks the worktree's row there.",
       "category": "View",
       "args": [
         {
@@ -9081,6 +9018,11 @@
           "name": "workspace",
           "type": "ARG_TYPE_STRING",
           "description": "Open this workspace's page: its id or name"
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "With --project: pick this worktree's row on the project's page"
         },
         {
           "name": "pane",
@@ -9217,46 +9159,84 @@
       ]
     },
     {
-      "name": "workspace.add-project",
-      "title": "Add Project to Workspace",
-      "description": "Add a project to a workspace. Nothing on disk changes.",
+      "name": "workspace.edit",
+      "title": "Edit Workspace",
+      "description": "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal.",
       "category": "Workspace",
       "args": [
         {
-          "name": "project",
+          "name": "workspace",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "Project id, name, or absolute path",
-          "positional": true,
+          "description": "Workspace id or name (`active`: the active one)",
+          "positional": true
+        },
+        {
+          "name": "add-project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Add this project (id, name, or absolute path)",
           "id": true
         },
         {
-          "name": "workspace",
+          "name": "remove-project",
           "type": "ARG_TYPE_STRING",
-          "description": "Workspace id or name (default: the active workspace)"
+          "description": "Take this project out (id or name)"
+        },
+        {
+          "name": "primary",
+          "type": "ARG_TYPE_STRING",
+          "description": "Where new threads start: a project of the workspace (id or name), or workspace"
+        },
+        {
+          "name": "root",
+          "type": "ARG_TYPE_PATH",
+          "description": "The folder the workspace's root moved to, under home"
         }
       ],
-      "noPalette": true
+      "requiresConfirmation": true,
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "workspace.edit active",
+          "args": {
+            "workspace": "active"
+          },
+          "title": "Set Workspace Root",
+          "description": "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal.",
+          "category": "Workspace",
+          "available": true,
+          "ask": [
+            "root"
+          ]
+        }
+      ]
     },
     {
       "name": "workspace.list",
       "title": "List Workspaces",
-      "description": "List workspaces with their projects, default primary and folder.",
+      "description": "List workspaces with their projects, default primary and folder; with workspace, that one.",
       "category": "Workspace",
+      "args": [
+        {
+          "name": "workspace",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this workspace (id or name)",
+          "positional": true
+        }
+      ],
       "readOnly": true,
       "noPalette": true
     },
     {
       "name": "workspace.new",
       "title": "New Workspace",
-      "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). Nothing else is created.",
+      "description": "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them (with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay).",
       "category": "Workspace",
       "args": [
         {
           "name": "name",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Workspace name",
+          "description": "Workspace name (with only root: default the folder's name)",
           "positional": true
         },
         {
@@ -9313,28 +9293,6 @@
       ]
     },
     {
-      "name": "workspace.remove-project",
-      "title": "Remove Project from Workspace",
-      "description": "Drop a project from a workspace. Nothing on disk changes; threads keep their projects.",
-      "category": "Workspace",
-      "args": [
-        {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Project id or name",
-          "positional": true
-        },
-        {
-          "name": "workspace",
-          "type": "ARG_TYPE_STRING",
-          "description": "Workspace id or name (default: the active workspace)"
-        }
-      ],
-      "requiresConfirmation": true,
-      "noPalette": true
-    },
-    {
       "name": "workspace.remove",
       "title": "Remove Workspace",
       "description": "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.",
@@ -9373,47 +9331,6 @@
       ]
     },
     {
-      "name": "workspace.set-primary",
-      "title": "Set Workspace Default Primary",
-      "description": "Set where new threads in a workspace start: one of its projects, or workspace (its folder). A project named workspace wins over the keyword.",
-      "category": "Workspace",
-      "args": [
-        {
-          "name": "primary",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "A project of the workspace (id or name), or workspace",
-          "positional": true
-        },
-        {
-          "name": "workspace",
-          "type": "ARG_TYPE_STRING",
-          "description": "Workspace id or name (default: the active workspace)"
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "workspace.set-root",
-      "title": "Set Workspace Root",
-      "description": "Point a workspace with a root at the folder it moved to; its links are made again.",
-      "category": "Workspace",
-      "args": [
-        {
-          "name": "root",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "The folder, under home",
-          "positional": true
-        },
-        {
-          "name": "workspace",
-          "type": "ARG_TYPE_STRING",
-          "description": "Workspace id or name (default: the active workspace)"
-        }
-      ]
-    },
-    {
       "name": "editor.list",
       "title": "List Editor Apps",
       "description": "List the editors installed as apps (VS Code, Cursor, Zed, Devin, Sublime Text, JetBrains IDEs, Xcode) that `worktree open editor --app` opens with.",
@@ -9428,6 +9345,40 @@
       "readOnly": true,
       "noPalette": true,
       "noIndex": true
+    },
+    {
+      "name": "worktree.list",
+      "title": "List Worktrees",
+      "description": "List checkouts with their branch, Git status, base and the fetch, pull or push the app runs there: a thread's (its projects, CLAUDE.md and workspace folder; from a thread's CLI its own, --thread= for all), a project's, one (--worktree), or every project's.",
+      "category": "Worktree",
+      "args": [
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this project's checkouts: Project id, name, or a path inside it",
+          "id": true
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "Only this checkout"
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only the checkouts this thread works in (default from a thread's CLI: its own) (or a unique suffix of 4+ characters)",
+          "defaultToThreadEnv": true,
+          "id": true
+        },
+        {
+          "name": "cwd",
+          "type": "ARG_TYPE_PATH",
+          "description": "A path in one of them, marked current",
+          "defaultToCwd": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
     },
     {
       "name": "worktree.open.editor",

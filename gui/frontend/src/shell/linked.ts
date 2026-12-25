@@ -163,7 +163,7 @@ export function plusAction(item: PlusItem, pane: string): LinkedAction {
     case "prs":
       return { run: "pr.dashboard.open", args: { pane } };
     case "projects":
-      return { run: "view.projects", args: { pane } };
+      return { run: "project.open", args: { pane } };
   }
 }
 

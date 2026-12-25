@@ -6,8 +6,8 @@ import { getUiContext } from "./context";
 import { useProjectsStore } from "./projects";
 
 /**
- * Creating a project (project.create, the Add Project dialog's New tab), publishing one to
- * GitHub (project.github.publish: the New tab's second step, and the publish dialog the
+ * Creating a project (project.new, the Add Project dialog's New tab), publishing one to
+ * GitHub (project.publish: the New tab's second step, and the publish dialog the
  * project page's Publish to GitHub button, the projects index row's link, the project
  * menus and the palette open) and explicitly deleting one the New tab made
  * (project.delete). Errors reject with the daemon's message,
@@ -26,7 +26,7 @@ interface PublishDialogState {
 export const usePublishDialogStore = create<PublishDialogState>()(() => ({ open: false, busy: false, projectId: "", seq: 0 }));
 
 /**
- * Opens the publish dialog for a project (project.github.publish's presenter). False when
+ * Opens the publish dialog for a project (project.publish's presenter). False when
  * there is no such project, so the command falls back to its prompts. Deferred like
  * openAddProject, so a palette closing after its presenter ran keeps focus off.
  */
@@ -64,10 +64,10 @@ export interface CreatedProject {
   path: string;
 }
 
-/** project.create: a new project in the projects directory, git initialized. */
+/** project.new: a new project in the projects directory, git initialized. */
 export async function createProject(name: string): Promise<CreatedProject> {
   try {
-    const res = await invokeConfirmed("project.create", { name });
+    const res = await invokeConfirmed("project.new", { name });
     if (!res) throw new Error("cancelled");
     const project = JSON.parse(res.resultJson || "{}") as { id?: string; name?: string; path?: string };
     if (!project.id) throw new Error(res.message || "the daemon did not say which project it created");
@@ -86,13 +86,13 @@ export interface PublishRequest {
 }
 
 /**
- * project.github.publish for one project. The context names only that project, so the
+ * project.publish for one project. The context names only that project, so the
  * daemon judges availability (git, no origin) for it and not for what is selected.
  */
 export async function publishProject(req: PublishRequest): Promise<string> {
   const ctx = { ...getUiContext(), activeProjectId: req.projectId, activeWorktreePath: "", activeThreadId: "", activeTerminalId: "", activeWorkspaceId: "" };
   try {
-    const res = await invokeConfirmed("project.github.publish", { project: req.projectId, owner: req.owner, name: req.name, visibility: req.visibility }, ctx);
+    const res = await invokeConfirmed("project.publish", { project: req.projectId, owner: req.owner, name: req.name, visibility: req.visibility }, ctx);
     if (!res) throw new Error("cancelled");
     return res.message;
   } finally {

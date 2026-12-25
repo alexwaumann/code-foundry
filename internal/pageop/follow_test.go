@@ -12,23 +12,36 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// followed are the watches of a page, by operation.
+// followed are the watches of a page, by operation or by the name a test gave each.
 type followed struct {
 	t   *testing.T
 	m   *plugin.Manager
 	chs map[string]<-chan plugin.ResourceSnapshot
+	ops map[string]string // the operation of each
+	cut map[string]bool   // those with fields selected, which the declaration does not check
 }
 
 // follow watches each operation with its arguments. Call it in a synctest bubble.
 func follow(t *testing.T, d pageop.Deps, ops map[string]string) *followed {
 	t.Helper()
-	f := &followed{t: t, m: manager(t, d), chs: map[string]<-chan plugin.ResourceSnapshot{}}
+	calls := map[string]plugin.DataCall{}
 	for op, args := range ops {
-		ch, err := f.m.WatchData(t.Context(), plugin.DataCall{Resource: op, Args: args})
+		calls[op] = plugin.DataCall{Resource: op, Args: args}
+	}
+	return followCalls(t, d, calls)
+}
+
+// followCalls makes each call, by a name of the test's: one operation several times, with
+// other fields selected. Call it in a synctest bubble.
+func followCalls(t *testing.T, d pageop.Deps, calls map[string]plugin.DataCall) *followed {
+	t.Helper()
+	f := &followed{t: t, m: manager(t, d), chs: map[string]<-chan plugin.ResourceSnapshot{}, ops: map[string]string{}, cut: map[string]bool{}}
+	for name, call := range calls {
+		ch, err := f.m.WatchData(t.Context(), call)
 		if err != nil {
 			t.Fatal(err)
 		}
-		f.chs[op] = ch
+		f.chs[name], f.ops[name], f.cut[name] = ch, call.Resource, len(call.Select) > 0
 	}
 	return f
 }
@@ -44,8 +57,8 @@ func (f *followed) want(when string, want map[string][]string) map[string]string
 		select {
 		case res := <-ch:
 			out[op] = told(res)
-			declared, _ := pageapi.Lookup(op)
-			if res.Err == nil {
+			declared, _ := pageapi.Lookup(f.ops[op])
+			if res.Err == nil && !f.cut[op] {
 				if err := plugintest.CheckResult(declared, res.Data, false); err != nil {
 					f.t.Errorf("%s: %v", when, err)
 				}

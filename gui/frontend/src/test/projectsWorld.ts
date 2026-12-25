@@ -339,12 +339,12 @@ export async function resetPanels(seed: Parameters<typeof import("@/test/fakeLay
 }
 
 /**
- * The daemon's project.git.init (mock/world.ts initGit): the plain folder becomes a git
+ * The daemon's git.init (mock/world.ts initGit): the plain folder becomes a git
  * repository on main without a remote, its folder the main worktree. Registers it as the
  * command's handler: the project event arrives in the store before the command answers.
  */
 export function fakeGitInit(): void {
-  daemon.handlers.set("project.git.init", (inv) => {
+  daemon.handlers.set("git.init", (inv) => {
     updateProject(inv.args.project ?? "", (p) => ({
       ...p,
       git: true,

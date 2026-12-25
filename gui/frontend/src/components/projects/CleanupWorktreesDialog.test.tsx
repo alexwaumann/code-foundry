@@ -20,7 +20,7 @@ const { cleanupMergedWorktrees } = await import("@/stores/projectActions");
 const { confirmFirst, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
 
 /**
- * project.worktree.cleanup's own confirm (stores/cleanupWorktrees.tsx): the rows from the
+ * worktree.cleanup's own confirm (stores/cleanupWorktrees.tsx): the rows from the
  * daemon's dry run (branch and why in a few words, no paths, nothing kept), and the result
  * toast naming only what went.
  */
@@ -30,7 +30,7 @@ const row = (branch: string, kind: CleanupRowView["kind"]): CleanupRowView => ({
 
 /** The daemon removes what the dry run listed and answers with its JSON. */
 function fakeCleanup(removed: readonly CleanupRowView[]) {
-  confirmFirst("project.worktree.cleanup", "Remove merged worktrees?", () => ({
+  confirmFirst("worktree.cleanup", "Remove merged worktrees?", () => ({
     message: "",
     resultJson: JSON.stringify({ projectId: "repo-cf", removed: removed.map((r) => ({ path: r.path, branch: r.branch, kind: "merged", reason: "merged" })) }),
   }));
@@ -90,7 +90,7 @@ describe("CleanupWorktreesDialog", () => {
 
     fireEvent.click(within(dialog).getByTestId("cleanup-ok"));
     expect(await done).toBe(true);
-    expect(invocationsOf("project.worktree.cleanup").map((i) => [i.confirmed, i.args])).toEqual([
+    expect(invocationsOf("worktree.cleanup").map((i) => [i.confirmed, i.args])).toEqual([
       [false, { project: "repo-cf" }],
       [true, { project: "repo-cf" }],
     ]);
@@ -141,7 +141,7 @@ describe("CleanupWorktreesDialog", () => {
     const { done } = await start();
     fireEvent.click(within(screen.getByTestId("cleanup-dialog")).getByTestId("cleanup-cancel"));
     expect(await done).toBe(false);
-    expect(invocationsOf("project.worktree.cleanup").map((i) => i.confirmed)).toEqual([false]);
+    expect(invocationsOf("worktree.cleanup").map((i) => i.confirmed)).toEqual([false]);
     expect(notify).not.toHaveBeenCalled();
   });
 

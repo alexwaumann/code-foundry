@@ -42,6 +42,34 @@ var renamed = map[string]string{
 	"search.stop --id":      "search.stop --search",
 
 	// Code: project, workspace, worktree, git, file, diff, action, terminal.
+	// Projects (project, workspace, worktree, git), with the reads that went into them.
+	"git.operation.get":        "worktree.list --worktree <worktree>",
+	"git.operation.output":     "worktree.list --worktree <worktree>",
+	"git.operations":           "worktree.list",
+	"git.worktree":             "worktree.list --worktree <worktree>",
+	"git.worktrees":            "worktree.list",
+	"project.add-workspace":    "workspace.new --root <folder>",
+	"project.branch.delete":    "git.branch.delete <branch> --project <project>",
+	"project.clone":            "project.add --repo <repo>",
+	"project.create":           "project.new",
+	"project.files.include":    "project.edit <project> --include-ignored <patterns>",
+	"project.get":              "project.list <project>",
+	"project.git.init":         "git.init",
+	"project.github.publish":   "project.publish",
+	"project.refresh":          "git.fetch --project <project>",
+	"project.unregister":       "project.remove",
+	"project.worktree.cleanup": "worktree.cleanup",
+	"project.worktree.new":     "worktree.new",
+	"project.worktree.remove":  "worktree.delete <worktree>",
+	"repo.activity":            "project.list",
+	"thread.checkouts":         "worktree.list --thread <thread>",
+	"ui.focus.project":         "project.open --project <project> --worktree <worktree>",
+	"view.projects":            "project.open",
+	"workspace.add-project":    "workspace.edit <workspace> --add-project <project>",
+	"workspace.get":            "workspace.list <workspace>",
+	"workspace.remove-project": "workspace.edit <workspace> --remove-project <project>",
+	"workspace.set-primary":    "workspace.edit <workspace> --primary <primary>",
+	"workspace.set-root":       "workspace.edit <workspace> --root <folder>",
 
 	// GitHub: pr.
 	"pr.ask":                   "pr.task <repo> <number> ask --text <question>",
@@ -180,6 +208,9 @@ var gone = map[string]string{
 	"ember.reseed": "nothing calls it: Ember starts a new epoch by itself once its context is long or old",
 
 	// Code: project, workspace, worktree, git, file, diff, action, terminal.
+	// Projects (project, workspace, worktree, git).
+	"project.worktree.cleanup --path": "worktree.cleanup takes every merged worktree of a project; one goes with worktree.delete <worktree>",
+	"project.worktree.new --fetch":    "worktree.new always fetches first",
 
 	// GitHub: pr.
 

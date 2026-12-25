@@ -91,11 +91,12 @@ type ProjectBackend interface {
 	RemoveWorktree(context.Context, RemoveWorktreeParams) error
 	DeleteBranch(context.Context, DeleteBranchParams) (*DeleteBranchResult, error)
 	CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error)
-	Refresh(ctx context.Context, id string) error
 	List(context.Context) ([]*v1.Project, error)
 	InitGit(ctx context.Context, id string) (*v1.Project, error)
 	Rename(ctx context.Context, id, name string) (*v1.Project, error)
 	SetIncludeIgnored(ctx context.Context, id string, patterns []string) (*v1.Project, error)
+	// Refresh reads a project's Git status again now (git.fetch --project).
+	Refresh(ctx context.Context, id string) error
 }
 
 func hasProject(c Context) bool { return c.ActiveProjectID != "" }
@@ -104,7 +105,7 @@ func hasWorktree(c Context) bool { return c.ActiveProjectID != "" && c.ActiveWor
 
 // NotGitFunc reports whether the context's worktree (else project) belongs to a
 // registered project that is not a git repository. Worktree, git and pull request
-// commands are unavailable there; project.git.init is available only there. A nil
+// commands are unavailable there; git.init is available only there. A nil
 // NotGitFunc means never (every project is git).
 type NotGitFunc func(Context) bool
 
@@ -126,17 +127,16 @@ func (f NotGitFunc) whyNotGit(c Context) string {
 	return ""
 }
 
-// unregisterConfirm is project.unregister's question about the project named name.
+// unregisterConfirm is project.remove's question about the project named name.
 func unregisterConfirm(name string) string {
 	return "Remove project " + name + " from Code Foundry? Its actions, display name, include patterns and workspace " +
 		"memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry " +
 		"made that no thread uses are deleted (branches stay). Its threads lose their worktree."
 }
 
-// RegisterProject registers project.list, project.unregister, project.worktree.new, project.worktree.remove,
-// project.branch.delete, project.refresh, project.git.init, project.rename and
-// project.files.include. Adding a project is project.add
-// (commands_project_add.go).
+// RegisterProject registers project.list, project.remove, worktree.new, worktree.delete,
+// git.branch.delete, git.init, project.rename and project.edit. Adding a project is project.add
+// (commands_project_add.go), and git.fetch reads a project's status again (commands_gitops.go).
 func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 	notGit = notGit.or()
 	projectArg := ArgSpec{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp}
@@ -159,12 +159,15 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "List Projects",
-			Description:  "List registered projects: name, id and path, one per line. --project and the other project commands take the id or the name.",
+			Description:  "List registered projects, or one: name, id and path, one per line. --project and the other project commands take the id or the name.",
 			Category:     "Project",
 			NoKeybinding: true,
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+			Args: []ArgSpec{
+				{Name: "project", Type: String, Positional: true, ID: ProjectID, Description: "Only this project: " + ProjectRefHelp},
+			},
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// One read, which the text shows and --json is.
-				list, err := readOperation[pageapi.ProjectListResult](ctx, r, "project.list", nil)
+				list, err := readOnce[pageapi.ProjectListResult](ctx, r, uctx, "project.list", a, nil)
 				if err != nil {
 					return Result{}, err
 				}
@@ -182,12 +185,12 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			},
 		},
 		Command{
-			Name:         "project.unregister",
+			Name:         "project.remove",
 			JSON:         NoJSON,
 			Title:        "Remove Project",
 			Description:  "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.",
 			Category:     "Project",
-			Args:         []ArgSpec{projectArg},
+			Args:         []ArgSpec{positional(projectArg)},
 			When:         hasProject,
 			Confirm:      unregisterConfirm("{project}"),
 			ConfirmLabel: "Remove",
@@ -200,20 +203,20 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				if err := b.Unregister(ctx, id); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "unregistered " + id}, nil
+				return Result{Message: "removed project " + id}, nil
 			},
 		},
 		Command{
-			Name:        "project.worktree.new",
+			Name:        "worktree.new",
 			JSON:        worktreeJSON,
 			Title:       "New Worktree",
 			Description: "Create a worktree for a branch, creating the branch from base when it does not exist.",
-			Category:    "Project",
+			// Under Project in the palette, where it was before 1.0.0.
+			Category: "Project",
 			Args: []ArgSpec{
+				{Name: "branch", Type: String, Required: true, Positional: true, Description: "Branch to check out"},
 				projectArg,
-				{Name: "branch", Type: String, Required: true, Description: "Branch to check out"},
 				{Name: "base", Type: String, Description: "Ref to branch from (default: the default branch; a branch name means origin's copy, fetched, unless the local branch is ahead of it; the local branch with base-from-origin no or projects.base_from_origin off)"},
-				{Name: "fetch", Type: Bool, Default: "true", Description: "Fetch the remote base branch first (bounded; a failed fetch uses the local copy; never with base-from-origin no or projects.base_from_origin off)"},
 				baseFromOriginArg,
 			},
 			When:           func(c Context) bool { return hasProject(c) && !notGit(c) },
@@ -223,11 +226,13 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 				if err != nil {
 					return Result{}, err
 				}
+				// The base is fetched first (bounded; a failed fetch uses the local copy), unless
+				// it is the local branch (base-from-origin no or projects.base_from_origin off).
 				wt, err := b.CreateWorktree(ctx, CreateWorktreeParams{
 					ProjectID:      a.String("project"),
 					Branch:         a.String("branch"),
 					BaseRef:        a.String("base"),
-					Fetch:          a.Bool("fetch"),
+					Fetch:          true,
 					BaseFromOrigin: fromOrigin,
 				})
 				if err != nil {
@@ -237,35 +242,34 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			},
 		},
 		Command{
-			Name:  "project.worktree.remove",
+			Name:  "worktree.delete",
 			JSON:  NoJSON,
 			Title: "Remove Worktree",
-			Description: "Remove a worktree from disk, optionally deleting its branch (only when merged into the default branch; " +
+			Description: "Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; " +
 				"an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a " +
 				"workspace has it; --force removes it anyway and deletes an unmerged branch." + forceNote,
+			// Under Project in the palette, where it was before 1.0.0.
 			Category: "Project",
 			Args: []ArgSpec{
-				{Name: "project", Type: String, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp + " (default: the project the worktree is registered in)"},
-				{Name: "path", Type: Path, Required: true, Context: ContextWorktree, Description: "Worktree path"},
+				{Name: "worktree", Type: Path, Required: true, Positional: true, Context: ContextWorktree, Description: "Worktree path"},
 				{Name: "delete-branch", Type: Bool, Description: "Also delete the branch when it is merged into the default branch (with --force: always)"},
 				{Name: "force", Type: Bool, Description: "Remove even with uncommitted changes, deleting them (without it: asked), or while a thread, terminal or workspace uses it; with --delete-branch, delete an unmerged branch too"},
 			},
-			// The project may be left out: the path names it (inside a thread, --path
-			// alone was "not available in this context").
+			// The worktree names its project.
 			When:           func(c Context) bool { return hasActiveWorktree(c) && !notGit(c) },
 			WhyUnavailable: whyNoWorktree(notGit),
-			Confirm:        "Remove worktree {path}? This deletes files on disk.",
+			Confirm:        "Remove worktree {worktree}? This deletes files on disk.",
 			ConfirmLabel:   "Remove",
 			DynamicConfirm: func(_ context.Context, _ Context, a Args) string {
 				if !a.Bool("delete-branch") || a.Bool("force") {
 					return ""
 				}
-				return "Remove worktree " + a.Path("path") + " and delete its branch? This deletes files on disk. " +
+				return "Remove worktree " + a.Path("worktree") + " and delete its branch? This deletes files on disk. " +
 					"A branch with commits not in the default branch is kept."
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				path := a.Path("path")
-				project, err := worktreeProject(ctx, b, a.String("project"), path)
+				path := a.Path("worktree")
+				project, err := worktreeProject(ctx, b, "", path)
 				if err != nil {
 					return Result{}, err
 				}
@@ -276,36 +280,16 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 					Force:        a.Bool("force"),
 				}); err != nil {
 					if wts := uncommittedOf(err); wts != nil && !a.Bool("force") {
-						return Result{}, deleteWorkConfirm("project.worktree.remove", wts, withBranch(a, "the worktree"))
+						return Result{}, deleteWorkConfirm("worktree.delete", wts, withBranch(a, "the worktree"))
 					}
 					return Result{}, err
 				}
 				return Result{Message: "removed worktree " + path}, nil
 			},
 		},
-		Command{
-			Name:        "project.refresh",
-			JSON:        NoJSON,
-			Title:       "Refresh Project Status",
-			Description: "Re-read git status now, for one project or all of them.",
-			Category:    "Project",
-			Args: []ArgSpec{
-				{Name: "project", Type: String, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp + " (default: all)"},
-			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				id := a.String("project")
-				if err := b.Refresh(ctx, id); err != nil {
-					return Result{}, err
-				}
-				if id == "" {
-					return Result{Message: "refreshed all projects"}, nil
-				}
-				return Result{Message: "refreshed " + id}, nil
-			},
-		},
 		gitInitCommand(r, b, projectArg, notGit),
 		branchDeleteCommand(r, b, notGit),
 		renameCommand(r, b, projectArg),
-		includeCommand(r, b, projectArg),
+		editCommand(r, b, projectArg),
 	)...)
 }

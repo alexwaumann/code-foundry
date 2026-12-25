@@ -4,7 +4,7 @@ import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { useTerminalsStore } from "@/stores/terminals";
 
-/** How many of the project's worktrees project.worktree.cleanup would remove now. */
+/** How many of the project's worktrees worktree.cleanup would remove now. */
 export function useCleanableCount(projectId: string): number {
   const candidates = useProjectsStore(useShallow((s) => (s.byId[projectId]?.worktrees ?? []).filter((w) => w.mergedClean === true && !w.isMain).map((w) => w.path)));
   const byThread = useThreadsStore(useShallow((s) => candidates.filter((p) => threadHolds(s, p))));

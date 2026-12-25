@@ -1,5 +1,5 @@
 /**
- * ProjectService.ListPublishOwners, and the project.create, project.github.publish and
+ * ProjectService.ListPublishOwners, and the project.new, project.publish and
  * project.delete commands (the Add Project dialog's New tab and the
  * publish dialog).
  *
@@ -88,7 +88,7 @@ function nameError(name: string): string {
   return "";
 }
 
-/** project.create. */
+/** project.new. */
 export function createProject(world: ProjectWorld, name: string): { id: string; name: string; path: string } {
   const why = nameError(name);
   if (why) throw new ConnectError(`invalid argument: ${why}`, Code.InvalidArgument);
@@ -100,7 +100,7 @@ export function createProject(world: ProjectWorld, name: string): { id: string; 
 const visibilityNames: Record<string, string> = { public: "public", internal: "internal", private: "private" };
 
 
-/** project.github.publish (newproject.Store.Publish). */
+/** project.publish (newproject.Store.Publish). */
 export async function publishProject(world: ProjectWorld, projectId: string, rawOwner: string, rawName: string, visibility: string): Promise<{ name: string; slug: string }> {
   const vis = visibilityNames[visibility.toLowerCase()];
   if (!vis) throw new ConnectError(`invalid argument: visibility "${visibility}" (want public, internal or private)`, Code.InvalidArgument);

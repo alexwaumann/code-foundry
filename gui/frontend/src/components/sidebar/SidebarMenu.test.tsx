@@ -43,7 +43,7 @@ function renderMenu() {
 
 beforeEach(() => {
   m.startCommandNamed.mockClear();
-  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread", ["cmd+n"]), cmd("pr.dashboard.open", "Show Pull Requests"), cmd("view.projects", "Show Projects")] });
+  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread", ["cmd+n"]), cmd("pr.dashboard.open", "Show Pull Requests"), cmd("project.open", "Show Projects")] });
   useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
   setDashboard(null);
 });
@@ -56,7 +56,7 @@ const current = () => [...screen.getByTestId("sidebar-menu").querySelectorAll('[
 describe("SidebarMenu: the page rows", () => {
   it.each([
     ["nav-pullrequests", "pr.dashboard.open"],
-    ["nav-projects", "view.projects"],
+    ["nav-projects", "project.open"],
   ])("%s runs %s with no args, as the palette does", (testId, command) => {
     renderMenu();
     fireEvent.click(screen.getByTestId(testId));
@@ -120,7 +120,7 @@ describe("SidebarMenu: the Pull Requests count", () => {
 
 describe("SidebarMenu: keys", () => {
   it("a key the user bound shows at the right end, before the count, in plain text", () => {
-    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "pr.dashboard.open" ? { ...c, keybindings: ["cmd+shift+p"] } : c.name === "view.projects" ? { ...c, keybindings: ["cmd+alt+p"] } : c)) }));
+    useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "pr.dashboard.open" ? { ...c, keybindings: ["cmd+shift+p"] } : c.name === "project.open" ? { ...c, keybindings: ["cmd+alt+p"] } : c)) }));
     setDashboard(dashboard([pr(1), pr(2)]));
     renderMenu();
     expect(screen.getByTestId("nav-pullrequests-key").textContent).toBe("⇧⌘P");

@@ -72,3 +72,20 @@ func TestPresentClone(t *testing.T) {
 		})
 	}
 }
+
+// project.add streams only a clone: a folder is added by Invoke, and both are the daemon's to refuse.
+func TestPresentsAClone(t *testing.T) {
+	for _, tt := range []struct {
+		vals map[string]string
+		want bool
+	}{
+		{map[string]string{"repo": "octo/hello"}, true},
+		{map[string]string{"path": "/Users/me/x"}, false},
+		{map[string]string{"path": "/Users/me/x", "repo": "octo/hello"}, false},
+		{map[string]string{}, false},
+	} {
+		if got := presents("project.add", tt.vals); got != tt.want {
+			t.Errorf("presents(project.add, %v) = %v, want %v", tt.vals, got, tt.want)
+		}
+	}
+}

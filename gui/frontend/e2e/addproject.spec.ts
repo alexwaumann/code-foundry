@@ -39,10 +39,10 @@ test("the palette and New thread's picker open the dialog, its input focused", a
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
 
-  // project.clone in the palette opens it on GitHub instead of prompting for a project.
-  await openFromPalette(page, "project.clone");
-  await expect(dialog(page)).toHaveAttribute("data-tab", "github");
-  await expect(page.getByTestId("add-project-github-input")).toBeFocused();
+  // project.new in the palette opens it on New instead of prompting for a name.
+  await openFromPalette(page, "project.new");
+  await expect(dialog(page)).toHaveAttribute("data-tab", "new");
+  await expect(page.getByTestId("add-project-new-name")).toBeFocused();
   await page.keyboard.press("Escape");
 
   // The sidebar has no Add project button; New thread's project picker's "Add a project…" closes it and opens the dialog.

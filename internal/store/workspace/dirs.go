@@ -68,7 +68,7 @@ func ensureDir(log *slog.Logger, w Workspace) error {
 			log.Info("workspace link made", "workspace", w.ID, "link", link, "target", target)
 		case lerr == nil:
 			// A real file or folder where a link would go (made by hand, or by a thread
-			// before the root was the place to write): left alone; thread checkouts warns
+			// before the root was the place to write): left alone; worktree list --thread warns
 			// about it (Strays).
 			log.Warn("workspace managed dir has a file where a link to the root would go; leaving it", "workspace", w.ID, "path", link)
 		}

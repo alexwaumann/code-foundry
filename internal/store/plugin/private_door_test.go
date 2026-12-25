@@ -263,7 +263,7 @@ func TestUndeclared(t *testing.T) {
 		`view.read("account.login", {})`:                                 {"read account.login"},
 		`view.invoke("pr.get", target)`:                                  {"invoke pr.get"},
 		`view.watch("pr.image", target, show)`:                           {"watch pr.image"},
-		`view.read("git.worktrees", { projectId })`:                      nil,
+		`view.read("worktree.list", { project })`:                        nil,
 		"view.read(`terminal.read`, { id })":                             {"read terminal.read", "terminal.read"},
 		`view.request("set-count", { count: 42 }, { signal })`:           nil,
 		`const label = "e.g. a word"; const version = "1.2"`:             nil,

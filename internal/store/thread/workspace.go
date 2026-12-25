@@ -44,7 +44,7 @@ const MaxWorkspaceInstructions = 32 << 10
 const ThreadPrompt = threadIntro + threadMemoryAdvice + threadCommands
 
 const threadIntro = "This thread runs inside code-foundry. Its skill code-foundry says what the app can do and which of its other skills to read (code-foundry-help, code-foundry-orchestrate to delegate work to other threads, code-foundry-plugin to build plugins). " +
-	"A rule or skill for a workspace's projects: the folder code-foundry thread checkouts prints (CLAUDE.md, .claude/skills), not a repo; "
+	"A rule or skill for a workspace's projects: the folder code-foundry worktree list prints (CLAUDE.md, .claude/skills), not a repo; "
 
 const threadCommands = "cost: code-foundry thread usage; " +
 	"show: code-foundry view.open.file, diff or pr (a tab beside you; --focus only if asked); " +
@@ -162,7 +162,7 @@ func (m *Manager) workspaceSpawn(ctx context.Context, s Thread) wsSpawn {
 		m.log.Warn("workspace managed dir", "thread", s.ID, "workspace", w.ID, "err", err)
 	}
 	if w.RootPath != "" && !isDir(w.RootPath) {
-		m.log.Warn("workspace root is gone; starting without its instructions and skills (workspace set-root repairs it)",
+		m.log.Warn("workspace root is gone; starting without its instructions and skills (workspace edit --root repairs it)",
 			"thread", s.ID, "workspace", w.ID, "root", w.RootPath)
 		return wsSpawn{}
 	}
@@ -241,7 +241,7 @@ func (m *Manager) workspaceDir(ctx context.Context, ref string) (workspace.Works
 	}
 	if !isDir(w.Dir()) {
 		if w.RootPath != "" {
-			return workspace.Workspace{}, fmt.Errorf("%w: workspace %s's root %s is missing (moved or renamed? workspace set-root %s <folder>)",
+			return workspace.Workspace{}, fmt.Errorf("%w: workspace %s's root %s is missing (moved or renamed? workspace edit %s --root <folder>)",
 				ErrFailedPrecondition, w.Name, w.RootPath, w.ID)
 		}
 		return workspace.Workspace{}, fmt.Errorf("%w: workspace %s has no folder at %s", ErrFailedPrecondition, w.Name, w.Dir())

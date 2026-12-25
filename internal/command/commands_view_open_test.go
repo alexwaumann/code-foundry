@@ -509,7 +509,7 @@ func TestFocusTerminalOpensItsTab(t *testing.T) {
 	}
 }
 
-// pr.dashboard.open and view.projects open their page's tab in the current space (one each),
+// pr.dashboard.open and project.open open their page's tab in the current space (one each),
 // focusing the one already open; from a thread they leave the focus. No intent goes out.
 func TestPageVerbsOpenTheirTab(t *testing.T) {
 	f := newOpenFixture(t)
@@ -530,7 +530,7 @@ func TestPageVerbsOpenTheirTab(t *testing.T) {
 	f.run(t, fromCLI, "tab.focus", map[string]string{"tab": "t-a"})
 
 	// From a thread (the window shows it, so the page verb may run): no focus.
-	res = f.run(t, selfCLI, "view.projects", map[string]string{"project": "r1"})
+	res = f.run(t, selfCLI, "project.open", map[string]string{"project": "r1"})
 	projs := f.tabsOf("projects")
 	if len(projs) != 1 || projs[0].Params["project"] != "r1" {
 		t.Fatalf("projects tabs %+v, want one showing r1", projs)
@@ -538,8 +538,8 @@ func TestPageVerbsOpenTheirTab(t *testing.T) {
 	if got := f.focus(); got != "sp-main/p-main/t-a" {
 		t.Errorf("focus = %s, want the user's, unmoved", got)
 	}
-	// Plain view.projects shows the index: the open tab leaves the project's page.
-	f.run(t, fromCLI, "view.projects", nil)
+	// Plain project.open shows the index: the open tab leaves the project's page.
+	f.run(t, fromCLI, "project.open", nil)
 	if projs := f.tabsOf("projects"); len(projs) != 1 || len(projs[0].Params) != 0 {
 		t.Errorf("projects tabs %+v, want the one tab, on the index", projs)
 	}

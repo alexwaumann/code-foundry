@@ -19,7 +19,7 @@ export interface CrumbParent {
 }
 
 /**
- * The page the place segment opens on a click: view.projects' args, a workspace's page
+ * The page the place segment opens on a click: project.open' args, a workspace's page
  * or a project's.
  */
 export type CrumbLink = { workspace: string } | { project: string };

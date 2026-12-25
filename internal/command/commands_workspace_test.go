@@ -23,7 +23,7 @@ func newWorkspaceRegistry(t *testing.T) (*command.Registry, *workspacetest.Fake)
 	backend := api.NewWorkspace(fake)
 	d.Workspace = backend
 	reg.SetData(pageData(t, d))
-	if err := command.RegisterWorkspace(reg, backend); err != nil {
+	if err := command.RegisterWorkspace(reg, backend, nil); err != nil {
 		t.Fatal(err)
 	}
 	return reg, fake
@@ -43,23 +43,28 @@ func TestWorkspaceCommands(t *testing.T) {
 		{name: "new", cmd: "workspace.new", args: map[string]string{"name": "shop", "projects": "web, api ,"},
 			wantMsg:  []string{"created workspace shop (w-2): 2 projects (api, web), starts in web, folder /workspaces/w-2"},
 			wantCall: "Create shop", wantJSON: `"defaultPrimary":"web"`},
-		{name: "new with a root", cmd: "workspace.new", args: map[string]string{"name": "mono", "root": "/Users/me/mono"},
-			wantMsg: []string{"0 projects, starts in workspace, root /Users/me/mono"}, wantCall: "Create mono"},
+		{name: "new with a root and projects", cmd: "workspace.new", args: map[string]string{"name": "mono", "projects": "web", "root": "/Users/me/mono"},
+			wantMsg: []string{"1 project (web), starts in workspace, root /Users/me/mono"}, wantCall: "Create mono"},
 		{name: "new without projects or root", cmd: "workspace.new", args: map[string]string{"name": "x", "projects": " , "}, wantErr: command.ErrInvalidArgs, wantMsg: []string{"at least one"}},
 		{name: "new without a name", cmd: "workspace.new", args: map[string]string{"projects": "web"}, wantErr: command.ErrInvalidArgs},
 		{name: "a taken name, any case", cmd: "workspace.new", args: map[string]string{"name": "BASE", "projects": "web"}, wantMsg: []string{"exists"}},
 		{name: "list", cmd: "workspace.list", wantMsg: []string{"base (w-1): 2 projects (api, web), starts in api"}},
-		{name: "add a project", cmd: "workspace.add-project", args: map[string]string{"project": "lib", "workspace": "base"},
-			wantMsg: []string{"added lib to workspace base (w-1): 3 projects (api, lib, web)"}, wantCall: "AddProject base lib"},
-		{name: "add a project to the active workspace", cmd: "workspace.add-project", ctx: command.Context{ActiveWorkspaceID: "w-1"},
-			args: map[string]string{"project": "lib"}, wantCall: "AddProject w-1 lib"},
-		{name: "add a project needs a workspace", cmd: "workspace.add-project", args: map[string]string{"project": "lib"}, wantErr: command.ErrInvalidArgs},
-		{name: "remove a project moves the default", cmd: "workspace.remove-project", args: map[string]string{"project": "api", "workspace": "base"},
-			wantMsg: []string{"1 project (web), starts in web"}, wantCall: "RemoveProject base api"},
+		{name: "list one", cmd: "workspace.list", args: map[string]string{"workspace": "base"}, wantMsg: []string{"base (w-1): 2 projects"}},
+		{name: "add a project", cmd: "workspace.edit", args: map[string]string{"add-project": "lib", "workspace": "base"},
+			wantMsg: []string{"added lib; workspace base (w-1): 3 projects (api, lib, web)"}, wantCall: "AddProject base lib"},
+		{name: "add a project to the active workspace", cmd: "workspace.edit", ctx: command.Context{ActiveWorkspaceID: "w-1"},
+			args: map[string]string{"workspace": "active", "add-project": "lib"}, wantCall: "AddProject w-1 lib"},
+		{name: "active without one", cmd: "workspace.edit", args: map[string]string{"workspace": "active", "add-project": "lib"}, wantErr: command.ErrInvalidArgs},
+		{name: "edit needs a workspace", cmd: "workspace.edit", args: map[string]string{"add-project": "lib"}, wantErr: command.ErrInvalidArgs},
+		{name: "edit needs a change", cmd: "workspace.edit", args: map[string]string{"workspace": "base"}, wantErr: command.ErrInvalidArgs, wantMsg: []string{"say what to change"}},
+		{name: "remove a project moves the default", cmd: "workspace.edit", args: map[string]string{"remove-project": "api", "workspace": "base"},
+			wantMsg: []string{"removed api; workspace base (w-1): 1 project (web), starts in web"}, wantCall: "RemoveProject base api"},
 		{name: "rename", cmd: "workspace.rename", args: map[string]string{"name": "Store", "workspace": "base"},
 			wantMsg: []string{"renamed workspace Store (w-1)"}, wantCall: "Rename base Store"},
-		{name: "set the default primary", cmd: "workspace.set-primary", args: map[string]string{"primary": "workspace", "workspace": "base"},
+		{name: "set the default primary", cmd: "workspace.edit", args: map[string]string{"primary": "workspace", "workspace": "base"},
 			wantMsg: []string{"starts in workspace"}, wantCall: "SetDefaultPrimary base workspace"},
+		{name: "two parts at once, in order", cmd: "workspace.edit", args: map[string]string{"add-project": "lib", "primary": "lib", "workspace": "base"},
+			wantMsg: []string{"added lib; workspace base (w-1): 3 projects (api, lib, web), starts in lib"}, wantCall: "SetDefaultPrimary base lib"},
 		{name: "remove", cmd: "workspace.remove", args: map[string]string{"workspace": "base"},
 			wantMsg: []string{"removed workspace base"}, wantCall: "Remove base"},
 	}
@@ -95,5 +100,30 @@ func TestWorkspaceCommands(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// Only taking a project out asks; the other parts never do.
+func TestWorkspaceEditAsksOnlyToTakeOut(t *testing.T) {
+	for _, tt := range []struct {
+		args map[string]string
+		asks bool
+	}{
+		{map[string]string{"workspace": "base", "add-project": "lib"}, false},
+		{map[string]string{"workspace": "base", "primary": "web"}, false},
+		{map[string]string{"workspace": "base", "remove-project": "api"}, true},
+		{map[string]string{"workspace": "base", "add-project": "lib", "remove-project": "api"}, true},
+	} {
+		reg, fake := newWorkspaceRegistry(t)
+		if _, err := fake.Create(context.Background(), workspace.CreateOptions{Name: "base", Members: []string{"web", "api"}, DefaultPrimary: "api"}); err != nil {
+			t.Fatal(err)
+		}
+		_, err := reg.Invoke(context.Background(), command.Context{}, "workspace.edit", tt.args)
+		var ce *command.ConfirmError
+		if asked := errors.As(err, &ce); asked != tt.asks {
+			t.Errorf("%v: asked %v (%v), want %v", tt.args, asked, err, tt.asks)
+		} else if asked && !strings.Contains(ce.Message, "Remove api from workspace base?") {
+			t.Errorf("%v: asked %q", tt.args, ce.Message)
+		}
 	}
 }

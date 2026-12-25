@@ -17,7 +17,7 @@ import { CommandError } from "../errors";
 import { HOME, projectFolder } from "../filesystem";
 import { daemonGetenv } from "../daemonEnv";
 import { EDITOR_APPS, type InvokeOut, type OpTarget, type Outcome } from "../gitops";
-import { callerThread, goQuote } from "../invoke";
+import { callerThread, givenArg, goQuote } from "../invoke";
 import type { MockProject, MockWorktree, World } from "../world";
 import type { AreaService } from "./area";
 import { cleanPath, systemFolder, within } from "./projectRules";
@@ -519,8 +519,13 @@ export async function openBranchPullRequest(world: World, worktree: string): Pro
   return gitOpResult(await openPROp(world, worktree));
 }
 
-export function gitOpsCommands(world: World): CommandEntry[] {
+/**
+ * The git and GitHub commands of a worktree. fetchProject is git.fetch --project, and git.fetch
+ * where there is nothing to fetch: the project store's (areas/projects.ts).
+ */
+export function gitOpsCommands(world: World, fetchProject: (id: string) => Promise<InvokeOut>): CommandEntry[] {
   const { hasWorktree, hasRemote, hasGitHub, whyNoRemote, whyNoGitHub } = remoteRules(world);
+  const hasProject = (ctx: UiContext | undefined) => (ctx?.activeProjectId ?? "") !== "";
   // guard: a git.* or pr.* command's worktree must be in a project.
   const guarded =
     (run: (ctx: UiContext | undefined, args: Record<string, string>) => Promise<InvokeOut>) =>
@@ -531,7 +536,15 @@ export function gitOpsCommands(world: World): CommandEntry[] {
       return run(ctx, args);
     };
   return [
-    verb("git.fetch", { when: hasRemote, whyUnavailable: whyNoRemote, run: guarded(async (_ctx, a) => gitOpResult(await fetchOp(world, a.worktree ?? ""))) }),
+    verb("git.fetch", {
+      // A worktree without a remote has nothing to fetch: its project is read again.
+      when: (ctx) => hasRemote(ctx) || hasProject(ctx),
+      whyUnavailable: whyNoRemote,
+      run: (ctx, a) => {
+        if (givenArg(ctx, "project") || !hasRemote(ctx)) return fetchProject(a.project ?? "");
+        return guarded(async (_ctx, a) => gitOpResult(await fetchOp(world, a.worktree ?? "")))(ctx, a);
+      },
+    }),
     verb("git.pull", { when: hasRemote, whyUnavailable: whyNoRemote, run: guarded(async (_ctx, a) => gitOpResult(await pullOp(world, a.worktree ?? "", a.rebase === "true"))) }),
     verb("git.push", { when: hasRemote, whyUnavailable: whyNoRemote, run: guarded(async (_ctx, a) => gitOpResult(await pushOp(world, a.worktree ?? "", a["force-with-lease"] === "true"))) }),
     verb("pr.create", {

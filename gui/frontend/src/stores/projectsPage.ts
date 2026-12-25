@@ -29,7 +29,7 @@ export function showWorkspacePage(workspaceId: string): void {
 }
 
 /**
- * Shows a project from anywhere (ui.focus.project, a project just added): its page, the
+ * Shows a project from anywhere (project.open --worktree, a project just added): its page, the
  * cursor on the worktree's checkout row for a path given. False for an unknown project.
  */
 export function showProjectOnProjectsPage(projectId: string, path = ""): boolean {

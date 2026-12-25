@@ -100,7 +100,7 @@ test("needs-attention: window title and cmd+shift+n", async ({ page }) => {
 test("new thread: a checkout's New thread here on its project page opens the composer with that worktree", async ({ page }) => {
   await openApp(page);
   // The window opens on an empty space: the palette opens the Projects page as its tab.
-  await paletteRun(page, "Show Projects", "view.projects");
+  await paletteRun(page, "Show Projects", "project.open");
   await openProjectPage(page, "repo-cf");
   const wt = page.locator(`[data-nav-key="pw:repo-cf::${FIX_RESIZE}"]`);
   await wt.click({ button: "right" });

@@ -7,14 +7,14 @@ import (
 	"strings"
 )
 
-// project.branch.delete: once a worktree is removed, --delete-branch has nothing to
+// git.branch.delete: once a worktree is removed, --delete-branch has nothing to
 // point at; an orchestrator told to discard a child's work then deleted its branch,
 // and origin's, with raw git.
 
-// branchDeleteCommand is project.branch.delete.
+// branchDeleteCommand is git.branch.delete.
 func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Command {
 	return Command{
-		Name:      "project.branch.delete",
+		Name:      "git.branch.delete",
 		JSON:      reflect.TypeFor[DeletedBranch](),
 		NoPalette: true,
 		Title:     "Delete Branch",
@@ -23,10 +23,11 @@ func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Comma
 			"squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. " +
 			"Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is " +
 			"deleted. With force GitHub closes them.",
+		// Under Project in the palette, where it was before 1.0.0.
 		Category: "Project",
 		Args: []ArgSpec{
-			{Name: "project", Type: String, Required: true, Context: ContextProject, Positional: true, ID: ProjectID, Description: ProjectRefHelp},
 			{Name: "branch", Type: String, Required: true, Positional: true, Description: "Branch name"},
+			{Name: "project", Type: String, Required: true, Context: ContextProject, ID: ProjectID, Description: ProjectRefHelp},
 			{Name: "force", Type: Bool, Description: "Delete it even when not merged (its commits are lost, on origin too with --remote)"},
 			{Name: "remote", Type: Bool, Description: "Also delete the branch on origin"},
 		},

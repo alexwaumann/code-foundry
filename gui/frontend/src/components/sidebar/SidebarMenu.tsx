@@ -74,10 +74,10 @@ export function SidebarPullRequests() {
   return <MenuRow command="pr.dashboard.open" icon={GitPullRequest} label="Pull Requests" current={current} count={count} countLabel={toReview} spaced testId="nav-pullrequests" />;
 }
 
-/** Projects (view.projects), current while the focused tab is one of its pages (the index, a project's, a workspace's). */
+/** Projects (project.open), current while the focused tab is one of its pages (the index, a project's, a workspace's). */
 export function SidebarProjects() {
   const current = useUiStore((s) => isProjectsView(s.selection));
-  return <MenuRow command="view.projects" icon={Folders} label="Projects" current={current} spaced testId="nav-projects" />;
+  return <MenuRow command="project.open" icon={Folders} label="Projects" current={current} spaced testId="nav-projects" />;
 }
 
 /**

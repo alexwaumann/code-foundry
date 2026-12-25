@@ -12,7 +12,10 @@ vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice:
 const { ConfirmDialog } = await import("@/components/confirm/ConfirmDialog");
 const { NewWorkspaceDialog } = await import("./NewWorkspaceDialog");
 const { ProjectsPage } = await import("./ProjectsPage");
-const { confirmFirst, daemon, invocationsOf, lastInvocation, refuse, resetDaemon } = await import("@/test/daemonFakes");
+const { confirmFirst, daemon, invocationsOf, lastInvocation, needsConfirm, refuse, resetDaemon } = await import("@/test/daemonFakes");
+
+/** workspace.edit's calls that change the given part (its ConfirmIf asks only for --remove-project). */
+const edits = (part: string) => invocationsOf("workspace.edit").filter((i) => part in i.args);
 const { addThreads, addWorkspace, addWorktrees, menuEntries, panelActive, removeProject, resetPanels, seedWorld, status, texts, thread, updateProject, updateWorkspace, worktree } = await import("@/test/projectsWorld");
 const { hoverTooltipText, tooltipText } = await import("@/test/tooltip");
 const { useUiStore, workspacePage } = await import("@/stores/ui");
@@ -320,7 +323,7 @@ describe("the workspace's Projects card", () => {
     expect(make.textContent).toBe("Start here");
     fireEvent.click(make);
     await settle();
-    expect(lastInvocation("workspace.set-primary")?.args).toEqual({ primary: "repo-cf", workspace: shop });
+    expect(lastInvocation("workspace.edit")?.args).toEqual({ primary: "repo-cf", workspace: shop });
     // Once the daemon says so, the pill moves and Start here goes.
     updateWorkspace(shop, (w) => ({ ...w, defaultPrimary: "repo-cf" }));
     expect(body(shop).querySelector('[data-testid="workspace-member"][data-default]')?.getAttribute("data-project")).toBe("repo-cf");
@@ -333,7 +336,7 @@ describe("the workspace's Projects card", () => {
     expect(folder.hasAttribute("data-default")).toBe(false);
     fireEvent.click(by(folder, "member-make-default"));
     await settle();
-    expect(lastInvocation("workspace.set-primary")?.args).toEqual({ primary: "workspace", workspace: rooted.id });
+    expect(lastInvocation("workspace.edit")?.args).toEqual({ primary: "workspace", workspace: rooted.id });
     updateWorkspace(rooted.id, (w) => ({ ...w, defaultPrimary: "workspace" }));
     expect(by(body(rooted.id), "workspace-folder").getAttribute("data-default")).toBe("true");
     expect(body(rooted.id).querySelector('[data-testid="workspace-member"][data-default]')).toBeNull();
@@ -341,7 +344,10 @@ describe("the workspace's Projects card", () => {
 
   it("Add project lists the registered projects not in it; Remove asks first (nothing on disk goes), then takes one out", async () => {
     const { shop } = twoWorkspaces();
-    confirmFirst("workspace.remove-project", "Remove ghostty-playground from workspace shop? Nothing on disk is deleted, and its threads keep their checkouts.");
+    daemon.handlers.set("workspace.edit", (inv) => {
+      if (inv.args["remove-project"] && !inv.confirmed) throw needsConfirm({ command: "workspace.edit", message: "Remove ghostty-playground from workspace shop? Nothing on disk is deleted, and its threads keep their checkouts." });
+      return { message: "", resultJson: "" };
+    });
     renderPage(shop);
     await settle();
     fireEvent.click(by(body(shop), "workspace-add-member"));
@@ -351,7 +357,7 @@ describe("the workspace's Projects card", () => {
     expect(options().map((o) => o.textContent)).toEqual(["dotfiles", "sketches", "writing"]);
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("option", { name: "writing" }));
     await settle();
-    expect(lastInvocation("workspace.add-project")?.args).toEqual({ project: "repo-wr", workspace: shop });
+    expect(lastInvocation("workspace.edit")?.args).toEqual({ "add-project": "repo-wr", workspace: shop });
     updateWorkspace(shop, (w) => ({ ...w, members: [...w.members, { projectId: "repo-wr", worktreePath: "" }] }));
     expect(texts(body(shop), "member-name")).toEqual(["code-foundry", "ghostty-playground", "writing"]);
     expect(screen.getByTestId("workspace-meta").textContent).toBe("3 projects");
@@ -363,8 +369,8 @@ describe("the workspace's Projects card", () => {
     expect(dialog.textContent).toContain("Remove ghostty-playground from workspace shop? Nothing on disk is deleted");
     fireEvent.click(screen.getByTestId("confirm-ok"));
     await settle();
-    expect(invocationsOf("workspace.remove-project").map((i) => i.confirmed)).toEqual([false, true]);
-    expect(lastInvocation("workspace.remove-project")?.args).toEqual({ project: "repo-gp", workspace: shop });
+    expect(edits("remove-project").map((i) => i.confirmed)).toEqual([false, true]);
+    expect(lastInvocation("workspace.edit")?.args).toEqual({ "remove-project": "repo-gp", workspace: shop });
     // Once the folder starts threads (the mock's fallback; the daemon picks the first member left), a synthetic workspace's folder row shows.
     updateWorkspace(shop, (w) => ({ ...w, members: w.members.filter((m) => m.projectId !== "repo-gp"), defaultPrimary: "workspace" }));
     expect(texts(body(shop), "member-name")).toEqual(["code-foundry", "writing"]);
@@ -382,7 +388,7 @@ describe("the workspace's Projects card", () => {
     expect(screen.getByRole("dialog").textContent).toContain("Add a project");
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("option", { name: "dotfiles" }));
     await settle();
-    expect(lastInvocation("workspace.add-project")?.args).toEqual({ project: "repo-dot", workspace: shop });
+    expect(lastInvocation("workspace.edit")?.args).toEqual({ "add-project": "repo-dot", workspace: shop });
   });
 
   it("a project named “workspace”: Start here and Remove go by its id, not the workspace's folder", async () => {
@@ -395,13 +401,13 @@ describe("the workspace's Projects card", () => {
     expect(by(dot, "member-name").textContent).toBe("workspace");
     fireEvent.click(by(dot, "member-make-default"));
     await settle();
-    expect(lastInvocation("workspace.set-primary")?.args).toEqual({ primary: "repo-dot", workspace: mono });
+    expect(lastInvocation("workspace.edit")?.args).toEqual({ primary: "repo-dot", workspace: mono });
     updateWorkspace(mono, (w) => ({ ...w, defaultPrimary: "repo-dot" }));
     expect(body(mono).querySelector('[data-testid="workspace-member"][data-default]')?.getAttribute("data-project")).toBe("repo-dot");
     expect(by(body(mono), "workspace-folder").hasAttribute("data-default")).toBe(false);
     fireEvent.click(by(member(mono, "repo-dot"), "member-remove"));
     await settle();
-    expect(lastInvocation("workspace.remove-project")?.args).toEqual({ project: "repo-dot", workspace: mono });
+    expect(lastInvocation("workspace.edit")?.args).toEqual({ "remove-project": "repo-dot", workspace: mono });
     updateWorkspace(mono, (w) => ({ ...w, members: [], defaultPrimary: "workspace" }));
     expect(within(body(mono)).queryAllByTestId("workspace-member")).toHaveLength(0);
   });

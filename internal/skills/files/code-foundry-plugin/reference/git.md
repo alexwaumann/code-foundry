@@ -4,31 +4,29 @@
 
 | Read | Gives |
 | --- | --- |
-| `git.worktrees` | A project's checkouts with their branch, counts and sync state. Also to watch. |
-| `git.worktree` | One of these checkouts. Also to watch. |
+| `worktree.list` | Checkouts with their branch, counts, sync state and the app's fetches, pulls and pushes in them: of one project, one checkout, a thread's, or every project's. Also to watch. |
 | `git.changes` | The uncommitted files of one checkout, and an `etag` that moves when a comparison in it may have another result. Also to watch. |
 | `git.compare` | The files that differ between two sides of a checkout. |
 | `git.file` | One side of one file. |
-| `git.log` | The commits between two sides. |
-| `git.commit` | One commit with its whole message. |
-| `git.refs` | A project's default branch and all its branches. Also to watch. |
+| `git.log` | The commits between two sides, or one commit with its whole message. |
+| `git.branch.list` | A project's default branch and its branches. Also to watch. |
 
 None of them writes to the repository or fetches.
 
 ## Worktrees
 
-"git.worktrees" gives the checkouts of one project: the main one and its linked
-worktrees, each with its branch, changed files and sync state. Pass the `id` of any
-project from "project.list" as `project`. Read it once or watch it. Every plugin page and every
-trusted HTML file has it.
+"worktree.list" with a `project` gives the checkouts of that project: the main one and its
+linked worktrees, each with its branch, changed files and sync state. Pass the `id` of any
+project from "project.list" as `project`. Without it, it gives those of every project. Read it
+once or watch it. Every plugin page and every trusted HTML file has it.
 
 ```js
-const stop = cfView.watch("git.worktrees", { project }, result => {
+const stop = cfView.watch("worktree.list", { project }, result => {
   showError(result.ok ? "" : result.error)
   if (!result.data) return clearRows() // the project is gone, or nothing was read yet
-  const { state, worktrees } = result.data // the last ones if it cannot be read now
-  if (state === "not-git") return showPlainFolder()
-  for (const w of worktrees) {
+  const { items } = result.data // the last ones if it cannot be read now
+  if (items[0]?.state === "not-git") return showPlainFolder()
+  for (const w of items) {
     const s = w.status // missing while loading, or if it was never read
     const label = w.branch ?? s?.operation?.branch ?? w.head?.slice(0, 7)
     const files = s && s.staged + s.modified + s.untracked + s.conflicted
@@ -37,13 +35,17 @@ const stop = cfView.watch("git.worktrees", { project }, result => {
 })
 ```
 
-**For one checkout watch "git.worktree"**, with its project as `project` and its path as `worktree`: a
-thread's row, a badge, a page about one branch. It gives the same row, and the other checkouts of
-the project do not wake it. One that is removed is the error `not-found`, and the watch goes on
-if it comes back.
+**For one checkout give `worktree` too**, its path: a badge, a page about one branch. The list
+then has that row only, and the other checkouts of the project do not wake it. One that is
+removed is the error `not-found`, and the watch goes on if it comes back. **For a thread's give
+`thread`**: the checkouts it works in, each with what the thread has of it in `thread`, and its
+`workspace`.
 
-A push, pull or fetch that the app runs is in all of these, and in "git.changes" and "git.refs",
-by the time "git.operations" has it as ended. Only if reading it takes longer than 5 seconds
+Each row's `operations` has the fetches, pulls and pushes that the app runs there, then the last
+that ended, each with `summary`, which says why one failed. Select `items.operations.output` for
+what its commands printed; only a watch that selects it is woken as they print. A push, pull or
+fetch is in every part of the row, and in "git.changes" and "git.branch.list", by the time its
+operation has ended. Only if reading it takes longer than 5 seconds
 does it come later.
 
 Use `path` as the row's key. Two checkouts never share one. The optional parts are left
@@ -53,7 +55,7 @@ out when there is nothing to say:
 | --- | --- |
 | `branch` | HEAD is detached. `head` is the commit. |
 | `head` | The branch has no commit yet. |
-| `status` | `state` is `loading` or `unavailable`, so nothing is known about the files. |
+| `status` | `state` is `loading`, `unavailable`, `not-git` or `missing`, so nothing is known about the files. |
 | `status.upstream` | The branch was never pushed. With `gone: true` it has an upstream that no longer exists, and its counts mean nothing. |
 | `status.base` | The remote's default branch is not known, as in a project without a remote. |
 | `status.operation` | No rebase, merge, cherry-pick, revert, am or bisect is in progress. A `cached` status never has it. |
@@ -187,7 +189,7 @@ patch leaves out, or in your `inserts`.
 
 This is what `useComparison` does, for a page without React. Watch "git.changes", and at each value ask "git.compare" for the list and "git.file" for
 the two sides of the files on screen. `worktree` is the checkout's `path` from
-"git.worktrees".
+"worktree.list".
 
 ```js
 const checkout = { project, worktree }
@@ -316,11 +318,11 @@ To show what one commit changed, compare `{ kind: "ref", ref: c.parents[0] }` wi
 nothing to compare with.
 
 A commit has the same `sha`, `subject`, `author` (`name`, `email`, `login`), `authoredAt` and
-`committedAt` here, in "pr.get" and in "repo.activity", so one component shows any of them.
+`committedAt` here, in "pr.get" and in "project.list"'s `activity`, so one component shows any of them.
 What the source does not have is left out: git knows no `login`, and GitHub's commits come
 without `email` and `authoredAt`.
 
-"git.commit" adds the `body` of the message. It takes a full SHA and
+"git.log" with `commit` gives that one commit with the `body` of its message. It takes a full SHA and
 no other name, and what it gives never changes. Ask for it when a commit is opened, not for
 each row.
 
@@ -329,11 +331,12 @@ List again when "git.changes" moves and `base.commit` or `head.commit` is anothe
 
 ## Pick a branch
 
-"git.refs" has the names for a picker of a side: the project's local branches and those of
-its remotes, as the app's own picker lists them, 2000 at a time.
+"git.branch.list" has the names for a picker of a side: the project's local branches and those of
+its remotes, as the app's own picker lists them, 2000 at a time. `query` keeps those whose names
+have it in them, and `branch` asks whether one is there.
 
 ```js
-const refs = await cfView.read("git.refs", { project })
+const refs = await cfView.read("git.branch.list", { project })
 if (!refs.ok) return showError(refs.error, refs.code)
 const choices = refs.data.items.map(r => r.name) // "main", "feat/x", "origin/main"
 const side = { kind: "ref", ref: refs.data.defaultRef }

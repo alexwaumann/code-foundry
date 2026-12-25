@@ -73,11 +73,15 @@ it("reads and watches a pull request, its checks and its repository", async () =
   world.linkPullRequestByHand(thread.id, `${repo}#142`);
   expect((await checks()).pullRequest).toEqual({ repo, number: 142 });
 
-  const activity = await read("repo.activity", { repo });
+  // A project's activity is that of its repository, which the polls find.
+  const project = [...world.projects.values()].find((p) => p.githubSlug === repo);
+  if (!project) throw new Error("no project on GitHub");
+  const activity = (await read("project.list", { project: project.id })).items[0]?.activity;
   expect(activity).toMatchObject({ repo, tracked: true, recentlyMerged: { more: false } });
-  expect(activity.defaultBranch?.branch).toBe("main");
-  expect(activity.recentlyMerged.items.map((pr) => pr.state)).toContain("merged");
-  expect(await read("repo.activity", { repo: "cli/cli" })).toMatchObject({ tracked: false, recentlyMerged: { items: [] } });
+  expect(activity?.defaultBranch?.branch).toBe("main");
+  expect(activity?.recentlyMerged.items.map((pr) => pr.state)).toContain("merged");
+  const local = [...world.projects.values()].find((p) => !p.githubSlug);
+  if (local) expect((await read("project.list", { project: local.id })).items[0]).not.toHaveProperty("activity");
 
   const found = await read("repo.get", { repo: "OCTO-ORG/legacy-api" });
   expect(found).toMatchObject({ owner: "octo-org", visibility: "internal", archived: true });

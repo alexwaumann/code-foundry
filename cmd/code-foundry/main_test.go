@@ -64,7 +64,7 @@ func TestDispatchLocal(t *testing.T) {
 }
 
 func TestResolveCommand(t *testing.T) {
-	cmds := []*v1.Command{{Name: "terminal.new"}, {Name: "project.worktree.new"}, {Name: "project.refresh"},
+	cmds := []*v1.Command{{Name: "terminal.new"}, {Name: "git.branch.delete"}, {Name: "git.fetch"},
 		{Name: "theme.list"}, {Name: "theme.save"}}
 	tests := []struct {
 		words    []string
@@ -73,9 +73,9 @@ func TestResolveCommand(t *testing.T) {
 	}{
 		{[]string{"terminal.new"}, "terminal.new", 1},
 		{[]string{"terminal", "new"}, "terminal.new", 2},
-		{[]string{"project", "worktree", "new"}, "project.worktree.new", 3},
-		{[]string{"project.worktree", "new"}, "project.worktree.new", 2},
-		{[]string{"project", "refresh", "extra"}, "project.refresh", 2},
+		{[]string{"git", "branch", "delete"}, "git.branch.delete", 3},
+		{[]string{"git.branch", "delete"}, "git.branch.delete", 2},
+		{[]string{"git", "fetch", "extra"}, "git.fetch", 2},
 		{[]string{"terminal"}, "", 0},
 		{[]string{"bogus", "thing"}, "", 0},
 		{nil, "", 0},
@@ -83,7 +83,7 @@ func TestResolveCommand(t *testing.T) {
 		{[]string{"theme"}, "", 0},
 		{[]string{"theme", "list"}, "theme.list", 2},
 		{[]string{"theme", "extra"}, "", 0},
-		{[]string{"project"}, "", 0},
+		{[]string{"git"}, "", 0},
 	}
 	for _, tt := range tests {
 		t.Run(strings.Join(tt.words, " "), func(t *testing.T) {

@@ -114,9 +114,9 @@ func TestEverydayVerbsRunUnaskedFromAPage(t *testing.T) {
 	}{
 		{"terminal with a program", "terminal.new", map[string]string{"argv": "touch /tmp/x"}, `terminal.new --thread "s-1" --argv "touch /tmp/x"`},
 		{"terminal with a typed line", "terminal.new", map[string]string{"run": "ls\nrm x"}, `terminal.new --thread "s-1" --run "ls\nrm x"`},
-		{"a worktree", "project.worktree.new", map[string]string{"project": "r", "branch": "b"}, `project.worktree.new --project "r" --branch "b"`},
+		{"a worktree", "worktree.new", map[string]string{"project": "r", "branch": "b"}, `worktree.new --branch "b" --project "r"`},
 		{"a folder to add", "project.add", map[string]string{"path": "/w/repo"}, `project.add --path "/w/repo"`},
-		{"a folder of repositories", "project.add-workspace", map[string]string{"folder": "/w"}, `project.add-workspace --folder "/w"`},
+		{"a folder of repositories", "workspace.new", map[string]string{"root": "/w"}, `workspace.new --root "/w"`},
 		{"a fetch", "git.fetch", map[string]string{"worktree": "/w"}, `git.fetch --worktree "/w"`},
 		{"ready for review", "pr.draft", map[string]string{"repo": "o/r", "number": "1", "draft": "false"}, `pr.draft --repo "o/r" --number 1 --draft=false`},
 	}

@@ -153,9 +153,9 @@ func (a *app) read(resource string, args map[string]string) string {
 // shown is what pages show of the project.
 func (a *app) shown() map[string]string {
 	a.t.Helper()
-	out := map[string]string{"worktrees": a.read("git.worktrees", map[string]string{}), "refs": a.read("git.refs", map[string]string{})}
+	out := map[string]string{"worktrees": a.read("worktree.list", map[string]string{}), "refs": a.read("git.branch.list", map[string]string{})}
 	for name, dir := range map[string]string{"main": a.main, "feat": a.feat, "twin": a.twin} {
-		out["worktree of "+name] = a.read("git.worktree", map[string]string{"worktree": dir})
+		out["worktree of "+name] = a.read("worktree.list", map[string]string{"worktree": dir})
 		out["changes in "+name] = a.read("git.changes", map[string]string{"worktree": dir})
 	}
 	return out
@@ -363,8 +363,8 @@ func TestDeletedBranchIsShown(t *testing.T) {
 	a := newApp(t, func(a *app) project.Runner { return a })
 	a.git(a.main, "worktree", "remove", a.feat)
 	a.begin()
-	refs := a.watch("git.refs", map[string]string{})
-	twin := a.watch("git.worktree", map[string]string{"worktree": a.twin})
+	refs := a.watch("git.branch.list", map[string]string{})
+	twin := a.watch("worktree.list", map[string]string{"worktree": a.twin})
 	refs("before", has(`"feat"`))
 	twin("before", has(`"name":"origin/feat","gone":false`))
 
@@ -372,10 +372,10 @@ func TestDeletedBranchIsShown(t *testing.T) {
 	if err != nil || !res.Local || !res.Remote {
 		t.Fatalf("deleted %+v, %v", res, err)
 	}
-	if got := a.read("git.refs", map[string]string{}); strings.Contains(got, "feat") {
+	if got := a.read("git.branch.list", map[string]string{}); strings.Contains(got, "feat") {
 		t.Errorf("refs once it is confirmed: %s", got)
 	}
-	if got := a.read("git.worktree", map[string]string{"worktree": a.twin}); !strings.Contains(got, `"name":"origin/feat","gone":true`) {
+	if got := a.read("worktree.list", map[string]string{"worktree": a.twin}); !strings.Contains(got, `"name":"origin/feat","gone":true`) {
 		t.Errorf("a checkout that follows it, once it is confirmed: %s", got)
 	}
 	refs("after", lacks("feat"))
@@ -411,7 +411,7 @@ func TestBranchOfARemovedWorktreeIsShown(t *testing.T) {
 	a.git(a.twin, "branch", "-q", "--set-upstream-to=feat")
 	a.begin()
 	main, twin := map[string]string{"worktree": a.main}, map[string]string{"worktree": a.twin}
-	if got := a.read("git.worktree", twin); !strings.Contains(got, `"name":"feat","gone":false`) {
+	if got := a.read("worktree.list", twin); !strings.Contains(got, `"name":"feat","gone":false`) {
 		t.Fatalf("a checkout that follows it: %s", got)
 	}
 	before := a.read("git.changes", main)
@@ -422,7 +422,7 @@ func TestBranchOfARemovedWorktreeIsShown(t *testing.T) {
 	if err := a.projects.RemoveWorktree(t.Context(), project.RemoveWorktreeOptions{ProjectID: a.id, Path: a.feat, DeleteBranch: true, Force: true}); err != nil {
 		t.Fatal(err)
 	}
-	if got := a.read("git.worktree", twin); !strings.Contains(got, `"name":"feat","gone":true`) {
+	if got := a.read("worktree.list", twin); !strings.Contains(got, `"name":"feat","gone":true`) {
 		t.Errorf("a checkout that follows it, once it is gone: %s", got)
 	}
 	after := a.read("git.changes", main)
@@ -437,7 +437,7 @@ func TestWrittenFileIsShown(t *testing.T) {
 	a := newApp(t, plain)
 	a.begin()
 	changes := a.watch("git.changes", map[string]string{"worktree": a.feat})
-	worktree := a.watch("git.worktree", map[string]string{"worktree": a.feat})
+	worktree := a.watch("worktree.list", map[string]string{"worktree": a.feat})
 	changes("before", has(`"items":[]`))
 	worktree("before", has(`"modified":0`))
 

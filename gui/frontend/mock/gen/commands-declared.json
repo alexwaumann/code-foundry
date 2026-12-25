@@ -713,15 +713,50 @@
         "whyUnavailable"
       ]
     },
+    "git.branch.delete": {
+      "confirm": "Delete branch {branch} of project {project}?",
+      "confirmLabel": "Delete",
+      "computed": [
+        "confirm",
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "branch": {
+          "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
     "git.fetch": {
       "computed": [
         "when",
         "whyUnavailable"
       ],
       "args": {
+        "project": {
+          "context": "project",
+          "id": "project"
+        },
         "worktree": {
-          "context": "worktree",
-          "required": true
+          "context": "worktree"
+        }
+      }
+    },
+    "git.init": {
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
         }
       }
     },
@@ -1472,46 +1507,6 @@
       }
     },
     "project.add": {},
-    "project.add-workspace": {
-      "args": {
-        "folder": {
-          "required": true
-        }
-      }
-    },
-    "project.branch.delete": {
-      "confirm": "Delete branch {branch} of project {project}?",
-      "confirmLabel": "Delete",
-      "computed": [
-        "confirm",
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "branch": {
-          "required": true
-        },
-        "project": {
-          "context": "project",
-          "required": true,
-          "id": "project"
-        }
-      }
-    },
-    "project.clone": {
-      "args": {
-        "repo": {
-          "required": true
-        }
-      }
-    },
-    "project.create": {
-      "args": {
-        "name": {
-          "required": true
-        }
-      }
-    },
     "project.delete": {
       "confirm": "Delete project {project} and its folder on disk? This cannot be undone.",
       "confirmLabel": "Delete",
@@ -1528,12 +1523,13 @@
         }
       }
     },
-    "project.files.include": {
+    "project.edit": {
+      "noKeybinding": true,
       "computed": [
         "when"
       ],
       "args": {
-        "patterns": {
+        "include-ignored": {
           "required": true,
           "allowEmpty": true
         },
@@ -1544,45 +1540,55 @@
         }
       }
     },
-    "project.git.init": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "project": {
-          "context": "project",
-          "required": true,
-          "id": "project"
-        }
-      }
-    },
-    "project.github.publish": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "owner": {
-          "required": true
-        },
-        "project": {
-          "context": "project",
-          "required": true,
-          "id": "project"
-        },
-        "visibility": {
-          "required": true
-        }
-      }
-    },
     "project.list": {
-      "noKeybinding": true
+      "noKeybinding": true,
+      "args": {
+        "project": {
+          "id": "project"
+        }
+      }
     },
-    "project.refresh": {
+    "project.new": {
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "project.open": {
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "project": {
+          "id": "project"
+        }
+      }
+    },
+    "project.publish": {
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
       "args": {
         "project": {
           "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "project.remove": {
+      "confirm": "Remove project {project} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.",
+      "confirmLabel": "Remove",
+      "computed": [
+        "confirm",
+        "when"
+      ],
+      "args": {
+        "project": {
+          "context": "project",
+          "required": true,
           "id": "project"
         }
       }
@@ -1598,72 +1604,6 @@
         "project": {
           "context": "project",
           "required": true,
-          "id": "project"
-        }
-      }
-    },
-    "project.unregister": {
-      "confirm": "Remove project {project} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.",
-      "confirmLabel": "Remove",
-      "computed": [
-        "confirm",
-        "when"
-      ],
-      "args": {
-        "project": {
-          "context": "project",
-          "required": true,
-          "id": "project"
-        }
-      }
-    },
-    "project.worktree.cleanup": {
-      "confirm": "Fetch {project} and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept.",
-      "confirmLabel": "Clean up",
-      "computed": [
-        "confirm",
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "project": {
-          "context": "project",
-          "required": true,
-          "id": "project"
-        }
-      }
-    },
-    "project.worktree.new": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "branch": {
-          "required": true
-        },
-        "project": {
-          "context": "project",
-          "required": true,
-          "id": "project"
-        }
-      }
-    },
-    "project.worktree.remove": {
-      "confirm": "Remove worktree {path}? This deletes files on disk.",
-      "confirmLabel": "Remove",
-      "computed": [
-        "confirm",
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "path": {
-          "context": "worktree",
-          "required": true
-        },
-        "project": {
-          "context": "project",
           "id": "project"
         }
       }
@@ -2279,14 +2219,6 @@
         },
         "usd": {
           "required": true
-        }
-      }
-    },
-    "thread.checkouts": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "id": "thread"
         }
       }
     },
@@ -3108,19 +3040,6 @@
         }
       }
     },
-    "ui.focus.project": {
-      "noKeybinding": true,
-      "args": {
-        "project": {
-          "context": "project",
-          "required": true,
-          "id": "project"
-        },
-        "worktree": {
-          "context": "worktree"
-        }
-      }
-    },
     "url.open": {
       "noKeybinding": true,
       "args": {
@@ -3185,16 +3104,6 @@
         }
       }
     },
-    "view.projects": {
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "project": {
-          "id": "project"
-        }
-      }
-    },
     "view.thread-diff": {
       "args": {
         "tab": {
@@ -3219,24 +3128,27 @@
         }
       }
     },
-    "workspace.add-project": {
+    "workspace.edit": {
+      "confirm": "Remove {remove-project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
+      "confirmLabel": "Remove",
+      "noKeybinding": true,
+      "computed": [
+        "confirm",
+        "confirmIf"
+      ],
       "args": {
-        "project": {
-          "required": true,
+        "add-project": {
           "id": "project"
+        },
+        "workspace": {
+          "required": true
         }
       }
     },
     "workspace.list": {
       "noKeybinding": true
     },
-    "workspace.new": {
-      "args": {
-        "name": {
-          "required": true
-        }
-      }
-    },
+    "workspace.new": {},
     "workspace.open.editor": {
       "computed": [
         "when"
@@ -3259,18 +3171,6 @@
         }
       }
     },
-    "workspace.remove-project": {
-      "confirm": "Remove {project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
-      "confirmLabel": "Remove",
-      "computed": [
-        "confirm"
-      ],
-      "args": {
-        "project": {
-          "required": true
-        }
-      }
-    },
     "workspace.rename": {
       "args": {
         "name": {
@@ -3283,17 +3183,61 @@
         "when"
       ]
     },
-    "workspace.set-primary": {
+    "worktree.cleanup": {
+      "confirm": "Fetch {project} and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept.",
+      "confirmLabel": "Clean up",
+      "computed": [
+        "confirm",
+        "when",
+        "whyUnavailable"
+      ],
       "args": {
-        "primary": {
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "worktree.delete": {
+      "confirm": "Remove worktree {worktree}? This deletes files on disk.",
+      "confirmLabel": "Remove",
+      "computed": [
+        "confirm",
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "worktree": {
+          "context": "worktree",
           "required": true
         }
       }
     },
-    "workspace.set-root": {
+    "worktree.list": {
+      "noKeybinding": true,
       "args": {
-        "root": {
+        "project": {
+          "id": "project"
+        },
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
+    "worktree.new": {
+      "computed": [
+        "when",
+        "whyUnavailable"
+      ],
+      "args": {
+        "branch": {
           "required": true
+        },
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
         }
       }
     },

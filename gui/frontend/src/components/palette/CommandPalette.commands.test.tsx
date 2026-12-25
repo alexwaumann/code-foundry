@@ -48,7 +48,7 @@ const COMMANDS: CommandView[] = [
   cmd("terminal.new", "New Terminal", { category: "Terminal", keybindings: ["cmd+t"] }),
   cmd("terminal.kill", "Kill Terminal", { category: "Terminal" }),
   cmd("terminal.remove", "Remove Terminal", { category: "Terminal", noPalette: true }),
-  cmd("project.refresh", "Refresh Project", { category: "Project" }),
+  cmd("git.fetch", "Refresh Project Status", { category: "Git" }),
   cmd("worktree.create", "Create Worktree", { category: "Project", args: [arg("branch", { description: "Branch name" })] }),
   cmd("plugin.install", "Install Plugin", { category: "Plugin", noPalette: true, args: [arg("ref", { description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder" }), arg("enable", { type: "bool", required: false })] }),
   cmd("plugin.install", "Develop Plugin", { call: "plugin.install --enable", given: { enable: "true" }, category: "Plugin", noPalette: true, args: [arg("ref", { description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder" }), arg("enable", { type: "bool", required: false })] }),
@@ -316,7 +316,7 @@ describe("a pick while the palette closes (its exit animation keeps it on screen
     await type("refresh project");
     doubleEnter();
     await settle();
-    expect(invocationsOf("project.refresh")).toHaveLength(1);
+    expect(invocationsOf("git.fetch")).toHaveLength(1);
   });
 
   it("a double Enter on an arg prompt's choice runs the command once", async () => {
@@ -351,7 +351,7 @@ describe("a pick while the palette closes (its exit animation keeps it on screen
     expect(useUiStore.getState().palette.open).toBe(true);
     await type("refresh project");
     await enter();
-    expect(invocationsOf("project.refresh")).toHaveLength(1);
+    expect(invocationsOf("git.fetch")).toHaveLength(1);
   });
 
   it("a command with an arg prompt still takes the second Enter: the prompt's", async () => {
@@ -460,6 +460,6 @@ describe("the openPalette and notify intents", () => {
     });
     await settle();
     expect((input() as HTMLInputElement).value).toBe("refresh");
-    expect(row("project.refresh")).not.toBeNull();
+    expect(row("git.fetch")).not.toBeNull();
   });
 });

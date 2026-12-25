@@ -70,12 +70,12 @@ func TestProjectsAreWatched(t *testing.T) {
 		store.Put(one)
 		store.Put(two)
 		const (
-			first  = `"path":"/one","name":"one","defaultBranch":"main","repo":"o/one","git":true,"registeredAt":"1970-01-01T00:01:00Z","originPath":"o/one.git","includeIgnored":["dist/"]}`
-			second = `{"id":"p-2","path":"/two","name":"two","registeredAt":"1970-01-01T00:01:00Z","error":"project directory: gone","includeIgnored":[]}`
+			first  = `"path":"/one","name":"one","defaultBranch":"main","repo":"o/one","remotes":[],"git":true,"registeredAt":"1970-01-01T00:01:00Z","originPath":"o/one.git","includeIgnored":["dist/"]}`
+			second = `{"id":"p-2","path":"/two","name":"two","remotes":[],"registeredAt":"1970-01-01T00:01:00Z","error":"project directory: gone","includeIgnored":[]}`
 		)
-		list, get := watch(t, d, "project.list", `{}`), watch(t, d, "project.get", `{"id":"p-1"}`)
+		list, get := watch(t, d, "project.list", `{}`), watch(t, d, "project.list", `{"project":"p-1"}`)
 		list.want("at first", `{"items":[{"id":"p-1",`+first+`,`+second+`]}`)
-		get.want("at first", `{"id":"p-1",`+first)
+		get.want("at first", `{"items":[{"id":"p-1",`+first+`]}`)
 
 		store.UpdateWorktree(project.Worktree{ProjectID: "p-1", Path: "/one", Branch: "x"})
 		list.want("a checkout changed", "")
@@ -94,7 +94,7 @@ func TestProjectsAreWatched(t *testing.T) {
 			t.Errorf("removed: %s", got)
 		}
 		store.Put(one)
-		get.want("added again", `{"id":"p-1",`+first)
+		get.want("added again", `{"items":[{"id":"p-1",`+first+`]}`)
 	})
 }
 
@@ -111,9 +111,9 @@ func TestWorkspacesAreWatched(t *testing.T) {
 		store.Put(workspace.Workspace{ID: "w-2", Name: "two", ManagedDir: "/m2"})
 		const first = `{"id":"w-1","name":"one","projectIds":["p-1"],"rootPath":"/root","rootMissing":true,"createdAt":"1970-01-01T00:01:00Z",` +
 			`"defaultPrimary":"workspace","managedDir":"/managed","instructions":"/managed/CLAUDE.md","skills":["ship"]}`
-		list, get := watch(t, d, "workspace.list", `{}`), watch(t, d, "workspace.get", `{"id":"w-1"}`)
+		list, get := watch(t, d, "workspace.list", `{}`), watch(t, d, "workspace.list", `{"workspace":"w-1"}`)
 		list.want("at first", `{"items":[`+first+`,{"id":"w-2","name":"two","projectIds":[],"managedDir":"/m2","skills":[]}]}`)
-		get.want("at first", first)
+		get.want("at first", `{"items":[`+first+`]}`)
 		// The store does not follow the folders by itself, so a read looks at them.
 		if calls := store.Calls(); !slices.Contains(calls, "EnsureDirs") || !slices.Contains(calls, "EnsureDirs w-1") {
 			t.Errorf("the folders were not read: %q", calls)
@@ -139,7 +139,7 @@ type runsOf struct {
 func (s runsOf) Snapshot() *action.Snapshot { return &action.Snapshot{Runs: *s.runs} }
 
 // A watch of one checkout reads for that one, and for the project's list, where it may go.
-func TestGitWorktreeIsItsRow(t *testing.T) {
+func TestOneWorktreeIsItsRow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, git := oneCheckout(t)
 		var runs []action.Run
@@ -153,9 +153,10 @@ func TestGitWorktreeIsItsRow(t *testing.T) {
 				{Path: "/p", State: project.GitCurrent, Staged: staged}, {Path: "/q", State: project.GitCurrent},
 			}})
 		}
-		w := watch(t, d, "git.worktree", with(""))
-		const row = `{"path":"/p","main":false,"managed":false,"state":"current","status":{"staged":0,"modified":0,"untracked":0,"conflicted":0},"cleanup":{"removable":false}`
-		w.want("at first", row+`,"setup":[]}`)
+		w := watch(t, d, "worktree.list", with(""))
+		const row = `{"project":"p","path":"/p","main":false,"managed":false,"state":"current","status":{"staged":0,"modified":0,"untracked":0,"conflicted":0},"cleanup":{"removable":false}`
+		const one = `{"items":[%]}`
+		w.want("at first", strings.Replace(one, "%", row+`,"setup":[],"operations":[]}`, 1))
 		reads := git.Reads()
 		bus.Publish(d.Bus, project.GitStatusChanged{ProjectID: "p", Path: "/q"})
 		ran(action.Run{ID: "r-0", ActionID: "a", ActionName: "Install", ProjectID: "p", Worktree: "/q", Trigger: action.TriggerWorktreeCreate, State: action.RunRunning})
@@ -171,21 +172,21 @@ func TestGitWorktreeIsItsRow(t *testing.T) {
 			return action.Run{ID: id, ActionID: action2, ActionName: action2, ThreadID: thread, ProjectID: "p", Worktree: "/p", Trigger: action.TriggerWorktreeCreate, State: state, ExitCode: exit}
 		}
 		ran(setup("r-2", "Old", "s-1", action.RunExited, 0))
-		w.want("set up", row+`,"setup":[{"action":"Old","state":"done"}]}`)
+		w.want("set up", strings.Replace(one, "%", row+`,"setup":[{"action":"Old","state":"done"}],"operations":[]}`, 1))
 		ran(setup("r-3", "Install", "s-2", action.RunExited, 3))
-		w.want("made again for another thread", row+`,"setup":[{"action":"Install","state":"failed","exitCode":3}]}`)
+		w.want("made again for another thread", strings.Replace(one, "%", row+`,"setup":[{"action":"Install","state":"failed","exitCode":3}],"operations":[]}`, 1))
 		ran(setup("r-4", "Build", "s-2", action.RunRunning, 0))
-		const full = row + `,"setup":[{"action":"Install","state":"failed","exitCode":3},{"action":"Build","state":"running"}]}`
-		w.want("and the next", full)
-		res := manager(t, d).ReadArtifactResource(t.Context(), "git.worktrees", `{"project":"p"}`)
-		if got := told(res); got != `{"state":"current","remotes":[],"worktrees":[`+full+`]}` {
-			t.Errorf("git.worktrees has another row: %s", got)
+		const full = row + `,"setup":[{"action":"Install","state":"failed","exitCode":3},{"action":"Build","state":"running"}],"operations":[]}`
+		w.want("and the next", strings.Replace(one, "%", full, 1))
+		res := manager(t, d).ReadArtifactResource(t.Context(), "worktree.list", `{"project":"p"}`)
+		if got := told(res); got != `{"items":[`+full+`]}` {
+			t.Errorf("the project's list has another row: %s", got)
 		}
 
 		status(1)
-		w.want("a change", strings.Replace(full, `"staged":0`, `"staged":1`, 1))
+		w.want("a change", strings.Replace(one, "%", strings.Replace(full, `"staged":0`, `"staged":1`, 1), 1))
 		git.Set("p", project.GitStatus{State: project.GitNone})
-		w.want("without .git", "not-found: the project's folder is not a Git repository")
+		w.want("without .git", `not-found: the project has no checkout at "/p"`)
 		git.Remove("p")
 		w.want("without the project", `not-found: no project with the id "p"`)
 	})
@@ -193,7 +194,7 @@ func TestGitWorktreeIsItsRow(t *testing.T) {
 
 // Listing the refs is a git command, so a watch does it only when one moved, however often
 // the store looks.
-func TestGitRefsAreListedWhenOneMoved(t *testing.T) {
+func TestGitBranchListIsReadWhenOneMoved(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, git := oneCheckout(t)
 		lists, branch := 0, "a"
@@ -202,7 +203,7 @@ func TestGitRefsAreListedWhenOneMoved(t *testing.T) {
 			return project.Refs{Local: []string{branch}, LocalAt: []time.Time{{}}, DefaultBranch: "a"}, nil
 		}
 		git.SetRefsRevision("p", "1")
-		w := watch(t, d, "git.refs", `{"project":"p"}`)
+		w := watch(t, d, "git.branch.list", `{"project":"p"}`)
 		const of = `{"defaultBranch":"a","items":[{"name":"%","remote":false}],"more":false,"total":1}`
 		w.want("at first", strings.Replace(of, "%", "a", 1))
 		for range 5 {

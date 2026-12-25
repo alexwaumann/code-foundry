@@ -6,7 +6,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import type { RemovedThread, SnoozeEventsResponse, Thread } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import type { ThreadCheckoutDetails, ThreadCheckoutList } from "../../src/pagelib/operations";
+import type { Worktree, WorktreeListResult } from "../../src/pagelib/operations";
 import { ThreadKind, ThreadReportStatus, ThreadSetupPhase, ThreadState, ThreadStatus } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { InvokeOut } from "../gitops";
 import { kindOf } from "../artifacts";
@@ -656,7 +656,7 @@ export function createdMessage(req: { backgroundSetup: boolean; noProject: boole
   if (req.backgroundSetup) return `created thread ${threadLabel(s)}; it is being set up`;
   let msg = `created thread ${threadLabel(s)} in ${s.worktreePath}`;
   const n = s.projectIds.length;
-  if (n > 1) msg += ` (${String(n)} projects: ${s.projectIds.map(name).join(", ")}; thread checkouts lists them)`;
+  if (n > 1) msg += ` (${String(n)} projects: ${s.projectIds.map(name).join(", ")}; worktree list lists them)`;
   if (s.workspaceId) msg += ` (workspace ${s.workspaceId})`;
   if (req.noProject || (req.likeThreadId && s.projectIds.length === 0 && !s.projectId && !s.workspaceId)) msg += " (no project)";
   if (res.madeWorktree && res.madeBranch && s.baseRef) msg += ` (new worktree from ${s.baseRef})`;
@@ -714,56 +714,89 @@ export function keptClause(kept: readonly string[]): string {
   return kept.length === 0 ? "" : `; kept for the work in them: ${kept.join(", ")}`;
 }
 
-// ---- thread.checkouts, thread.snooze.events ----------------------------------------
+// ---- worktree.list (commands_worktree_list.go), thread.snooze.events -----------------
 
-/** currentCheckout: the checkout that holds cwd, the deepest one, or without cwd the primary one; -1 for none. */
-function currentCheckout(list: readonly ThreadCheckoutDetails[], cwd: string): number {
-  if (!cwd) return list.findIndex((c) => c.primary === true);
+/** currentCheckout: the checkout that holds cwd, the deepest one, or without cwd a thread's primary one; -1 for none. */
+function currentCheckout(list: readonly Worktree[], cwd: string): number {
+  if (!cwd) return list.findIndex((w) => w.thread?.primary === true);
   let current = -1;
   list.forEach((c, i) => {
-    const path = c.path ?? "";
+    const path = c.path;
     if (!path || (cwd !== path && !cwd.startsWith(`${path.replace(/\/$/, "")}/`))) return;
     if (current < 0 || path.length > (list[current]?.path ?? "").length) current = i;
   });
   return current;
 }
 
-/** FormatCheckouts: thread.checkouts as the read has it. */
-export function formatCheckouts(id: string, l: ThreadCheckoutList, cwd: string): string {
+/** branchOf: the branch checked out in w, or what stands for one. */
+function branchOf(w: Worktree): string {
+  if (w.branch) return w.branch;
+  if (w.head) return `(detached ${w.head.slice(0, 7)})`;
+  if (w.state === "not-git") return "(folder)";
+  return "-";
+}
+
+/** checkoutState: what Git says of w in a few words. */
+function checkoutState(w: Worktree): string {
+  const parts: string[] = [];
+  if (w.state !== "current") parts.push(w.state);
+  const s = w.status;
+  if (s) {
+    const n = s.staged + s.modified + s.untracked + s.conflicted;
+    if (n > 0) parts.push(`${String(n)} changed`);
+    const u = s.upstream;
+    if (u && (u.ahead > 0 || u.behind > 0)) parts.push(`${String(u.ahead)} ahead, ${String(u.behind)} behind ${u.name}`);
+    if (s.base?.landed && s.base.ahead > 0) parts.push(`landed in ${s.base.name}`);
+  }
+  for (const op of w.operations) if (op.state === "queued" || op.state === "running") parts.push(`${op.title} ${op.state}`);
+  return parts.length === 0 ? "clean" : parts.join(", ");
+}
+
+/** formatWorktrees: one aligned line per checkout, the current one marked. names: the registered projects' by id. */
+export function formatWorktrees(l: WorktreeListResult, cwd: string, names: ReadonlyMap<string, string>): string {
+  if (l.items.length === 0) return "no worktrees";
+  const current = currentCheckout(l.items, cwd);
+  const rows = ["PROJECT\tPATH\tBRANCH\tSTATUS"];
+  l.items.forEach((w, i) => {
+    rows.push(`${names.get(w.project) || w.project}\t${w.path || "-"}\t${branchOf(w) + (i === current ? " (current)" : "")}\t${checkoutState(w)}`);
+  });
+  return tabwrite(rows, 0, 2).replace(/\n+$/, "");
+}
+
+/** formatCheckouts: worktree.list --thread as the read has it. names: the registered projects' by id. */
+export function formatCheckouts(id: string, l: WorktreeListResult, cwd: string, names: ReadonlyMap<string, string>): string {
   let out = "";
   let mode = "each project in its own checkout";
-  const made = l.checkouts.find((c) => c.createdWorktree === true && Boolean(c.createdBranch));
-  if (made) mode = `worktrees made for branch ${made.createdBranch ?? ""}`;
-  if (!l.checkouts.some((c) => c.primary === true) && l.workspaceDir) mode += `; runs in its workspace's folder ${l.workspaceDir}`;
+  const made = l.items.find((w) => w.thread?.createdWorktree === true && Boolean(w.thread.createdBranch));
+  if (made) mode = `worktrees made for branch ${made.thread?.createdBranch ?? ""}`;
+  if (!l.items.some((w) => w.thread?.primary === true) && l.workspace?.dir) mode += `; runs in its workspace's folder ${l.workspace.dir}`;
   out += `thread ${id}: ${mode}\n`;
-  if (l.checkouts.length === 0) out += "no projects\n";
+  if (l.items.length === 0) out += "no projects\n";
   else {
-    const current = currentCheckout(l.checkouts, cwd);
+    const current = currentCheckout(l.items, cwd);
     const rows = ["PROJECT\tPATH\tBRANCH\tINSTRUCTIONS"];
-    l.checkouts.forEach((c, i) => {
-      const name = c.projectName || `${c.projectId} (not registered)`;
-      let branch = c.worktree?.branch ?? "";
-      const head = c.worktree?.head ?? "";
-      if (branch) {
-        // as it is
-      } else if (head) branch = `(detached ${head.slice(0, 7)})`;
-      else if (c.missing && c.createdBranch) branch = c.createdBranch;
-      else if (!c.git && c.projectName) branch = "(folder)";
-      else branch = "-";
-      if (c.moved) branch += ` (moved from ${c.createdBranch ?? ""})`;
+    l.items.forEach((w, i) => {
+      const t = w.thread ?? {};
+      const name = names.get(w.project) ?? `${w.project} (not registered)`;
+      const missing = w.state === "missing";
+      let branch = branchOf(w);
+      // Made on it at the next start.
+      if (branch === "-" && missing && t.createdBranch) branch = t.createdBranch;
+      if (t.moved) branch += ` (moved from ${t.createdBranch ?? ""})`;
       if (i === current) branch += " (current)";
-      if (c.missing) branch += " (missing)";
-      rows.push(`${name}\t${c.path || "-"}\t${branch}\t${c.instructions || "-"}`);
+      if (missing) branch += " (missing)";
+      rows.push(`${name}\t${w.path || "-"}\t${branch}\t${t.instructions || "-"}`);
     });
     out += `${tabwrite(rows, 0, 2)}\n`;
   }
-  if (l.workspaceId) {
-    const name = l.workspaceName || `${l.workspaceId} (gone)`;
-    let dir = l.workspaceDir ?? "";
+  const ws = l.workspace;
+  if (ws) {
+    const name = ws.name || `${ws.id} (gone)`;
+    let dir = ws.dir ?? "";
     if (!dir) dir = "-";
-    else if (l.workspaceDirMissing) dir += " (missing)";
+    else if (ws.dirMissing) dir += " (missing)";
     out += `WORKSPACE ${name}  ${dir}\n`;
-    for (const p of l.workspaceStrays) out += `${p} is a real file; the workspace's root has the one Claude loads\n`;
+    for (const p of ws.strays) out += `${p} is a real file; the workspace's root has the one Claude loads\n`;
   }
   return out.replace(/\n+$/, "");
 }

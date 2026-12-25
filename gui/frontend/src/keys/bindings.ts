@@ -259,7 +259,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", "thread.new-like", "thread.interrupt", "thread.run-in", "thread.move.open", "thread.snooze", "project.clone", "project.create", "project.github.publish", "workspace.new", "theme.open"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", "thread.new-like", "thread.interrupt", "thread.run-in", "thread.move.open", "thread.snooze", "project.new", "project.publish", "workspace.new", "theme.open"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -527,24 +527,20 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // thread.snooze like a menu pick (stores/snoozeDefault.ts).
   "thread.snooze.default": () => presentSnoozeDefault(getUiContext().activeThreadId),
   // The Add Project dialog; its tabs call ProjectService.Register (project.add's CLI form with
-  // a folder), stream ProjectService.Clone (project.clone's CLI form), or invoke project.create.
-  // project.add's optional path is never prompted for. project.clone opens it on the GitHub tab.
+  // a folder), stream ProjectService.Clone (project.add's CLI form with a repo), or invoke
+  // project.new. project.add's optional path and repo are never prompted for.
   "project.add": () => {
     openAddProject();
     return true;
   },
-  "project.clone": () => {
-    openAddProject("github");
-    return true;
-  },
-  // The New tab invokes project.create itself; from the palette it opens the dialog there.
-  "project.create": () => {
+  // The New tab invokes project.new itself; from the palette it opens the dialog there.
+  "project.new": () => {
     openAddProject("new");
     return true;
   },
   // The publish dialog (owner and visibility pickers) for the active project; it
-  // invokes project.github.publish.
-  "project.github.publish": () => openPublishDialog(getUiContext().activeProjectId),
+  // invokes project.publish.
+  "project.publish": () => openPublishDialog(getUiContext().activeProjectId),
   // The New workspace dialog (a name and its projects); it invokes workspace.new.
   "workspace.new": () => openNewWorkspaceDialog(),
   // Window-local: only this window opens, without a round trip (the CLI and palette

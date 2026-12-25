@@ -80,11 +80,11 @@ type ViewDeps struct {
 	// Settings lists the settings pages settings.open --page takes (SettingsService.GetSchema).
 	// Nil: only the GUI's own pages (SettingsGUIPages).
 	Settings SettingsSchemaReader
-	// Workspaces resolves view.projects --workspace (an id or a name) to its id. Nil: the
+	// Workspaces resolves project.open --workspace (an id or a name) to its id. Nil: the
 	// value goes to the GUI as given.
 	Workspaces WorkspaceLister
 	// Layout is the shell window's layout: the item verbs, pr.dashboard.open and
-	// view.projects open their tabs in it, and view.thread-diff moves between a thread and
+	// project.open open their tabs in it, and view.thread-diff moves between a thread and
 	// its diff (commands_view_open.go). Nil: those verbs refuse (there is nowhere to open a tab).
 	Layout layoutstore.Store
 	// PageShown records a thread as the owner of a page that page.open or artifact.open showed;
@@ -154,7 +154,7 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 // RegisterView registers the View category's verbs:
 //
 //   - the pages: view.usage, settings.open and help.open, which move every window
-//     (UiIntent.ShowView, showPage), and pr.dashboard.open and view.projects, a tab of the
+//     (UiIntent.ShowView, showPage), and pr.dashboard.open and project.open, a tab of the
 //     layout (showPageTab);
 //   - actions on each window's state (ShowView): view.back, view.forward, thread.previous
 //     and thread.next, and thread.needs.next (commands_view_needs.go);

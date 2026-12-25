@@ -50,14 +50,14 @@ func newFixture(t *testing.T) fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A worktree that project.worktree.new made reads as git.worktree has it: a checkout
-	// whose status is current.
-	f.reg.SetData(commandtest.NewData().AnswerFunc("git.worktree", func(args json.RawMessage) (any, error) {
+	// A worktree that worktree.new made reads as worktree.list has it: a checkout whose status
+	// is current.
+	f.reg.SetData(commandtest.NewData().AnswerFunc("worktree.list", func(args json.RawMessage) (any, error) {
 		var a struct {
 			Worktree string `json:"worktree"`
 		}
 		err := json.Unmarshal(args, &a)
-		return map[string]any{"path": a.Worktree, "state": "current"}, err
+		return map[string]any{"items": []any{map[string]any{"path": a.Worktree, "state": "current"}}}, err
 	}))
 	return f
 }
@@ -91,24 +91,26 @@ func TestAvailability(t *testing.T) {
 		{"page.find", command.Context{}, true},
 		{"page.find", command.Context{Window: true, ActiveView: "prs"}, true}, // a page is in any view: the window knows
 		{"project.add", command.Context{}, true},
-		{"project.unregister", command.Context{}, false},
-		{"project.unregister", command.Context{ActiveProjectID: "r1"}, true},
-		{"project.worktree.new", command.Context{}, false},
-		{"project.worktree.new", command.Context{ActiveProjectID: "r1"}, true},
-		{"project.worktree.remove", command.Context{ActiveProjectID: "r1"}, false},
-		{"project.worktree.remove", command.Context{ActiveProjectID: "r1", ActiveWorktreePath: "/wt"}, true},
-		{"project.worktree.remove", command.Context{ActiveWorktreePath: "/wt"}, true}, // the path names the project
-		{"project.refresh", command.Context{}, true},
+		{"project.remove", command.Context{}, false},
+		{"project.remove", command.Context{ActiveProjectID: "r1"}, true},
+		{"worktree.new", command.Context{}, false},
+		{"worktree.new", command.Context{ActiveProjectID: "r1"}, true},
+		{"worktree.delete", command.Context{ActiveProjectID: "r1"}, false},
+		{"worktree.delete", command.Context{ActiveProjectID: "r1", ActiveWorktreePath: "/wt"}, true},
+		{"worktree.delete", command.Context{ActiveWorktreePath: "/wt"}, true}, // the path names the project
+		// Neither a worktree nor a project: nothing to fetch or read again.
+		{"git.fetch", command.Context{}, false},
 		// A project without git: its one checkout, no worktrees, Initialize Git.
-		{"project.worktree.new", command.Context{ActiveProjectID: "plain"}, false},
-		{"project.worktree.remove", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, false},
-		{"project.git.init", command.Context{}, false},
-		{"project.git.init", command.Context{ActiveProjectID: "r1"}, false},
-		{"project.git.init", command.Context{ActiveProjectID: "plain"}, true},
-		{"project.git.init", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
-		{"project.unregister", command.Context{ActiveProjectID: "plain"}, true},
-		{"project.refresh", command.Context{ActiveProjectID: "plain"}, true},
-		{"git.fetch", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, false},
+		{"worktree.new", command.Context{ActiveProjectID: "plain"}, false},
+		{"worktree.delete", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, false},
+		{"git.init", command.Context{}, false},
+		{"git.init", command.Context{ActiveProjectID: "r1"}, false},
+		{"git.init", command.Context{ActiveProjectID: "plain"}, true},
+		{"git.init", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
+		{"project.remove", command.Context{ActiveProjectID: "plain"}, true},
+		// Refresh Project Status reads it again, in its folder too.
+		{"git.fetch", command.Context{ActiveProjectID: "plain"}, true},
+		{"git.fetch", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
 		{"git.push", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, false},
 		{"pr.create", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, false},
 		{"worktree.reveal", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
@@ -167,8 +169,6 @@ func TestBuiltinCommands(t *testing.T) {
 		{name: "terminal.open needs an id", cmd: "terminal.open", wantErr: command.ErrInvalidArgs},
 		// A short id passes resolution through; it is not delivered as if it named one.
 		{name: "terminal.open of no terminal", cmd: "terminal.open", args: map[string]string{"id": "x"}, wantCode: connect.CodeNotFound},
-		{name: "ui.focus.project", cmd: "ui.focus.project", args: map[string]string{"project": "r1", "worktree": "~/wt"},
-			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_FocusProject_{FocusProject: &v1.UiIntent_FocusProject{ProjectId: "r1", WorktreePath: "/Users/me/wt"}}}},
 		// terminal.new's owners and defaults: commands_terminal_test.go.
 		{name: "terminal.new relative cwd", cmd: "terminal.new", args: map[string]string{"cwd": "rel"}, wantErr: command.ErrInvalidArgs},
 		{name: "terminal.kill", cmd: "terminal.kill", args: map[string]string{"id": "t3"}, wantMsg: "killed terminal t3",
@@ -182,37 +182,29 @@ func TestBuiltinCommands(t *testing.T) {
 			wantReq: &v1.RegisterProjectRequest{Path: "/Users/me/src/app"}},
 		{name: "project.add without a folder opens the dialog in the windows", cmd: "project.add", wantMsg: "windows=2"},
 		{name: "project.list without projects", cmd: "project.list", wantMsg: "no projects"},
-		{name: "project.unregister without a project", cmd: "project.unregister", wantErr: command.ErrInvalidArgs},
-		{name: "project.worktree.new with explicit project", cmd: "project.worktree.new", args: map[string]string{"project": "r2", "branch": "feat", "base": "main"},
+		{name: "project.remove without a project", cmd: "project.remove", wantErr: command.ErrInvalidArgs},
+		{name: "worktree.new with explicit project", cmd: "worktree.new", args: map[string]string{"project": "r2", "branch": "feat", "base": "main"},
 			wantMsg: "created worktree /wt/feat on feat",
 			wantReq: command.CreateWorktreeParams{ProjectID: "r2", Branch: "feat", BaseRef: "main", Fetch: true}},
-		{name: "project.worktree.new from context", cmd: "project.worktree.new", ctx: command.Context{ActiveProjectID: "r1"}, args: map[string]string{"branch": "x"},
+		{name: "worktree.new from context", cmd: "worktree.new", ctx: command.Context{ActiveProjectID: "r1"}, args: map[string]string{"branch": "x"},
 			wantReq: command.CreateWorktreeParams{ProjectID: "r1", Branch: "x", Fetch: true}},
-		{name: "project.worktree.new without fetch", cmd: "project.worktree.new", ctx: command.Context{ActiveProjectID: "r1"},
-			args:    map[string]string{"branch": "x", "base": "origin/dev", "fetch": "false"},
-			wantReq: command.CreateWorktreeParams{ProjectID: "r1", Branch: "x", BaseRef: "origin/dev"}},
-		{name: "project.worktree.new from a local branch", cmd: "project.worktree.new", ctx: command.Context{ActiveProjectID: "r1"},
+		{name: "worktree.new from a local branch", cmd: "worktree.new", ctx: command.Context{ActiveProjectID: "r1"},
 			args:    map[string]string{"branch": "x", "base": "feat/lead", "base-from-origin": "no"},
 			wantReq: command.CreateWorktreeParams{ProjectID: "r1", Branch: "x", BaseRef: "feat/lead", Fetch: true, BaseFromOrigin: new(false)}},
-		{name: "project.worktree.new from origin's copy", cmd: "project.worktree.new", ctx: command.Context{ActiveProjectID: "r1"},
+		{name: "worktree.new from origin's copy", cmd: "worktree.new", ctx: command.Context{ActiveProjectID: "r1"},
 			args:    map[string]string{"branch": "x", "base": "main", "base-from-origin": "yes"},
 			wantReq: command.CreateWorktreeParams{ProjectID: "r1", Branch: "x", BaseRef: "main", Fetch: true, BaseFromOrigin: new(true)}},
-		{name: "project.worktree.new base-from-origin takes yes or no", cmd: "project.worktree.new", ctx: command.Context{ActiveProjectID: "r1"},
+		{name: "worktree.new base-from-origin takes yes or no", cmd: "worktree.new", ctx: command.Context{ActiveProjectID: "r1"},
 			args: map[string]string{"branch": "x", "base-from-origin": "off"}, wantErr: command.ErrInvalidArgs},
-		{name: "project.worktree.new needs a branch", cmd: "project.worktree.new", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrInvalidArgs},
-		{name: "project.worktree.new without a project", cmd: "project.worktree.new", args: map[string]string{"branch": "x"}, wantErr: command.ErrInvalidArgs},
-		{name: "project.worktree.remove", cmd: "project.worktree.remove", ctx: command.Context{ActiveProjectID: "r1", ActiveWorktreePath: "/wt/x"},
-			args: map[string]string{"force": "true"}, wantMsg: "removed worktree /wt/x",
-			wantReq: command.RemoveWorktreeParams{ProjectID: "r1", Path: "/wt/x", Force: true}},
-		{name: "project.refresh all", cmd: "project.refresh", wantMsg: "refreshed all projects", wantReq: commandtest.RefreshProject{}},
-		{name: "project.refresh active", cmd: "project.refresh", ctx: command.Context{ActiveProjectID: "r1"}, wantMsg: "refreshed r1",
-			wantReq: commandtest.RefreshProject{ID: "r1"}},
-		{name: "project.git.init from context", cmd: "project.git.init", ctx: command.Context{ActiveProjectID: "plain"},
+		{name: "worktree.new needs a branch", cmd: "worktree.new", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrInvalidArgs},
+		{name: "worktree.new without a project", cmd: "worktree.new", args: map[string]string{"branch": "x"}, wantErr: command.ErrInvalidArgs},
+		// worktree.delete's project: TestWorktreeDeleteProject; git.fetch --project: TestGitFetchProject.
+		{name: "git.init from context", cmd: "git.init", ctx: command.Context{ActiveProjectID: "plain"},
 			wantMsg: "initialized git in notes on main", wantJSON: `"id":"plain"`, wantReq: commandtest.InitGit{ID: "plain"}},
-		{name: "project.git.init with an explicit project", cmd: "project.git.init", args: map[string]string{"project": "plain"},
+		{name: "git.init with an explicit project", cmd: "git.init", args: map[string]string{"project": "plain"},
 			wantReq: commandtest.InitGit{ID: "plain"}},
-		{name: "project.git.init in a git project", cmd: "project.git.init", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrUnavailable},
-		{name: "project.worktree.new in a project without git", cmd: "project.worktree.new", ctx: command.Context{ActiveProjectID: "plain"},
+		{name: "git.init in a git project", cmd: "git.init", ctx: command.Context{ActiveProjectID: "r1"}, wantErr: command.ErrUnavailable},
+		{name: "worktree.new in a project without git", cmd: "worktree.new", ctx: command.Context{ActiveProjectID: "plain"},
 			args: map[string]string{"branch": "x"}, wantErr: command.ErrUnavailable},
 	}
 	for _, tt := range tests {

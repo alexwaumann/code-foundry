@@ -34,12 +34,12 @@ const pr = (number: number) => ({ repo: "o/r", number });
 it("reads after a dwell that nothing ended: the page, its way out of view, or the page's own limit", async () => {
   const p = page();
   const left = p.ask("pr.get", pr(1));
-  p.ask("git.worktrees", { projectId: "p" });
+  p.ask("worktree.list", { project: "p" });
   p.end(left);
   await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS - 1);
   expect(p.read).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
-  expect(p.read.mock.calls).toEqual([["git.worktrees", '{"projectId":"p"}']]);
+  expect(p.read.mock.calls).toEqual([["worktree.list", '{"project":"p"}']]);
   p.ask("pr.get", pr(2));
   p.prefetches.stop();
   await p.rest("pr.get", pr(3), false);
@@ -60,7 +60,7 @@ it("counts each operation for itself, and all that run together", async () => {
   expect(p.read).toHaveBeenCalledTimes(PREFETCH_MAX_PER_WINDOW);
   p.read.mockImplementation(() => new Promise(() => {}));
   await p.rest("pr.diff", { ...pr(1), headSha: "a" });
-  await p.rest("git.worktrees");
+  await p.rest("worktree.list");
   expect(p.read).toHaveBeenCalledTimes(PREFETCH_MAX_PER_WINDOW + PREFETCH_MAX_CONCURRENT);
   await p.rest("pr.list");
   expect(p.read).toHaveBeenCalledTimes(PREFETCH_MAX_PER_WINDOW + PREFETCH_MAX_CONCURRENT);
@@ -79,13 +79,13 @@ it("does not ask again for what the daemon keeps", async () => {
 it("a failure stops its operation for a while, but not one that is only about its arguments", async () => {
   const p = page();
   p.read.mockRejectedValueOnce(failure("not-found")).mockRejectedValueOnce(failure("invalid")).mockRejectedValueOnce(failure("unavailable"));
-  for (const commit of ["a", "b", "c", "d"]) await p.rest("git.commit", { commit });
+  for (const commit of ["a", "b", "c", "d"]) await p.rest("git.log", { commit });
   expect(p.read.mock.calls.map(([, args]) => args)).toEqual(['{"commit":"a"}', '{"commit":"b"}', '{"commit":"c"}']);
   expect(p.refused()).toEqual(["no such commit"]);
   await p.rest("pr.get", pr(1));
   expect(p.read).toHaveBeenCalledTimes(4);
   await vi.advanceTimersByTimeAsync(PREFETCH_BACKOFF_MS);
-  await p.rest("git.commit", { commit: "d" });
+  await p.rest("git.log", { commit: "d" });
   expect(p.read).toHaveBeenCalledTimes(5);
 });
 

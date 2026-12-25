@@ -12,9 +12,9 @@ var (
 	// ThreadGet is thread.get.
 	ThreadGet = watch[ThreadGetArgs, ThreadSummary]("thread.get", AnyPage, "One thread, with the same fields as in thread.list.")
 	// ProjectList is project.list.
-	ProjectList = watch[None, ProjectListResult]("project.list", AnyPage, "The user's projects. Their checkouts come from git.worktrees.")
+	ProjectList = watch[ProjectListArgs, ProjectListResult]("project.list", AnyPage, "The user's projects, with their default branch and what GitHub has of their repository. Their checkouts come from worktree.list.")
 	// WorkspaceList is workspace.list.
-	WorkspaceList = watch[None, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces: projects that threads work in together.")
+	WorkspaceList = watch[WorkspaceListArgs, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces: projects that threads work in together.")
 
 	// ThreadRename is thread.rename.
 	ThreadRename = action[ThreadRenameArgs, None]("thread.rename", LinkedThread, changes("thread.get", "thread.list"), "Renames the thread.")
@@ -63,9 +63,25 @@ type ThreadListResult struct {
 	Depths []int32         `json:"depths" doc:"With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf."`
 }
 
+// ProjectListArgs are project.list's.
+type ProjectListArgs struct {
+	Project string `json:"project,omitempty" doc:"Only this project, by its id. One that is not there is not-found. A watch of it is not woken by the others."`
+}
+
 // ProjectListResult is project.list's result.
 type ProjectListResult struct {
-	Items []ProjectSummary `json:"items"`
+	Items []ProjectListItem `json:"items" doc:"In the order the user added them."`
+}
+
+// ProjectListItem is a project, and what the app knows of its repository on GitHub.
+type ProjectListItem struct {
+	ProjectSummary
+	Activity *RepositoryActivity `json:"activity,omitempty" doc:"The checks of the repository's default branch, and what the user did in it lately. Left out for a project that is not on GitHub, and while the app cannot tell. GitHub is polled for it anyway: only who selects it is woken by the polls."`
+}
+
+// WorkspaceListArgs are workspace.list's.
+type WorkspaceListArgs struct {
+	Workspace string `json:"workspace,omitempty" doc:"Only this workspace, by its id. One that is not there is not-found. A watch of it is not woken by the others."`
 }
 
 // WorkspaceListResult is workspace.list's result.
@@ -232,7 +248,7 @@ type ThreadSummary struct {
 // ThreadCheckout is a checkout that a thread works in.
 type ThreadCheckout struct {
 	ProjectID string `json:"projectId"`
-	Path      string `json:"path" doc:"Spelled like the path of git.worktrees, so compare the two as they are."`
+	Path      string `json:"path" doc:"Spelled like the path of worktree.list, so compare the two as they are."`
 }
 
 // LinkedPullRequest is a pull request of a thread.
@@ -376,22 +392,22 @@ type ThreadTokens struct {
 	CacheWrite int `json:"cacheWrite"`
 }
 
-// ProjectSummary is a project, as project.list, project.get and the app's project events have it.
+// ProjectSummary is a project, as project.list and the app's project events have it.
 type ProjectSummary struct {
 	ID             string    `json:"id"`
 	Path           string    `json:"path" doc:"Its folder: of a Git repository the main checkout."`
 	Name           string    `json:"name"`
 	DefaultBranch  string    `json:"defaultBranch,omitempty"`
 	Repo           string    `json:"repo,omitempty" doc:"owner/name, if its origin is on GitHub."`
+	Remotes        []string  `json:"remotes" doc:"The names of its Git remotes. Without any there is nothing to push to or pull from."`
 	Git            bool      `json:"git,omitempty"`
 	RegisteredAt   time.Time `json:"registeredAt,omitzero" doc:"When it was added to the app."`
-	Error          string    `json:"error,omitempty" doc:"Why its folder cannot be read, such as that it was moved. The project stays, and git.worktrees is unavailable until the folder is back."`
+	Error          string    `json:"error,omitempty" doc:"Why its folder cannot be read, such as that it was moved. The project stays, and worktree.list is unavailable for it until the folder is back."`
 	OriginPath     string    `json:"originPath,omitempty" doc:"The path in its origin's address, such as owner/name.git, without the host and any credentials. An origin on this Mac has its whole path."`
 	IncludeIgnored []string  `json:"includeIgnored" doc:"Patterns, as in a .gitignore, of ignored files that searches of this project include. Those of the setting files.include_ignored come on top."`
 }
 
-// WorkspaceSummary is a workspace, as workspace.list, workspace.get and the app's workspace
-// events have it.
+// WorkspaceSummary is a workspace, as workspace.list and the app's workspace events have it.
 type WorkspaceSummary struct {
 	ID             string    `json:"id"`
 	Name           string    `json:"name"`

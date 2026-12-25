@@ -51,6 +51,11 @@ var to100 = []Step{
 		Does: "Keys you changed for the plugin, skill and MCP commands follow them to their new names",
 		Run:  renameKeys(keysPlugins),
 	},
+	{
+		To: "1.0.0", Name: "keys-projects",
+		Does: "Keys you changed for the project, workspace and worktree commands follow them to their new names",
+		Run:  renameKeys(keysProjects),
+	},
 }
 
 // keysWindow are the commands of the area "Window" (space, pane, tab, layout, help, url) that
@@ -123,6 +128,30 @@ var keysPlugins = map[string]string{
 	"skill.refresh":        "skill.search --fresh",
 	"thread.mcp-reconnect": "mcp.reconnect",
 	"view.open.mcp":        "mcp.open",
+}
+
+// keysProjects are the commands of the area "Projects" (project, workspace, worktree, git) that
+// 1.0.0 renamed and a key could run, as keysWindow is for the window's. project.clone and
+// project.add-workspace lost their palette rows, since a row has to give a value: their keys run
+// the commands that took them in, which ask for the rest. workspace.add-project,
+// workspace.remove-project and workspace.set-primary are left out: workspace.edit, which took them
+// in, has one row only (the root's), and a key on it could not say which part it changes.
+// thread.checkouts and ui.focus.project were NoKeybinding.
+var keysProjects = map[string]string{
+	"project.add-workspace":    "workspace.new",
+	"project.branch.delete":    "git.branch.delete",
+	"project.clone":            "project.add",
+	"project.create":           "project.new",
+	"project.files.include":    "project.edit active",
+	"project.git.init":         "git.init",
+	"project.github.publish":   "project.publish",
+	"project.refresh":          "git.fetch --project active",
+	"project.unregister":       "project.remove",
+	"project.worktree.cleanup": "worktree.cleanup",
+	"project.worktree.new":     "worktree.new",
+	"project.worktree.remove":  "worktree.delete",
+	"view.projects":            "project.open",
+	"workspace.set-root":       "workspace.edit active",
 }
 
 // defaultModel takes the default model of new threads out of a settings file that still has an

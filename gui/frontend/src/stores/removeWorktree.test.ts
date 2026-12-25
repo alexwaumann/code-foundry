@@ -21,8 +21,8 @@ const { answerRemoveWorktree, useRemoveWorktreeStore } = await import("./removeW
 const P = "/src/app";
 const W = "/wt/app/cf-a";
 const ctx = { activeTerminalId: "", activeThreadId: "", activeProjectId: "p1", activeWorktreePath: W, activeView: "projects", activeWorkspaceId: "" };
-const first = new NeedsConfirm({ command: "project.worktree.remove", title: "Remove Worktree", message: `Remove worktree ${W}? This deletes files on disk.` });
-const second = new NeedsConfirm({ command: "project.worktree.remove", title: "Delete Uncommitted Work", message: "uncommitted work", args: { force: "true" } });
+const first = new NeedsConfirm({ command: "worktree.delete", title: "Remove Worktree", message: `Remove worktree ${W}? This deletes files on disk.` });
+const second = new NeedsConfirm({ command: "worktree.delete", title: "Delete Uncommitted Work", message: "uncommitted work", args: { force: "true" } });
 const ok = { message: `removed worktree ${W}`, resultJson: "" };
 
 function seed(untracked: number) {
@@ -38,7 +38,7 @@ async function dialogOpen() {
   });
 }
 
-describe("project.worktree.remove's own dialog", () => {
+describe("worktree.delete's own dialog", () => {
   beforeEach(() => {
     invokeCommand.mockReset();
   });
@@ -46,29 +46,29 @@ describe("project.worktree.remove's own dialog", () => {
   it("asks in the remove-worktree dialog, not the generic confirm", async () => {
     seed(0);
     invokeCommand.mockRejectedValueOnce(first).mockResolvedValue(ok);
-    const done = invokeConfirmed("project.worktree.remove", { path: W }, ctx);
+    const done = invokeConfirmed("worktree.delete", { worktree: W }, ctx);
     await dialogOpen();
     expect(useConfirmStore.getState().pending).toBeNull();
     answerRemoveWorktree(true);
     expect(await done).toEqual(ok);
-    expect(invokeCommand).toHaveBeenLastCalledWith("project.worktree.remove", ctx, { path: W }, undefined, { confirmed: true });
+    expect(invokeCommand).toHaveBeenLastCalledWith("worktree.delete", ctx, { worktree: W }, undefined, { confirmed: true });
   });
 
   it("a yes while it showed the uncommitted files answers the daemon's second stage too", async () => {
     seed(3);
     invokeCommand.mockRejectedValueOnce(first).mockRejectedValueOnce(second).mockResolvedValue(ok);
-    const done = invokeConfirmed("project.worktree.remove", { path: W }, ctx);
+    const done = invokeConfirmed("worktree.delete", { worktree: W }, ctx);
     await dialogOpen();
     answerRemoveWorktree(true);
     expect(await done).toEqual(ok);
     expect(useConfirmStore.getState().pending).toBeNull();
-    expect(invokeCommand).toHaveBeenLastCalledWith("project.worktree.remove", ctx, { path: W, force: "true" }, undefined, { confirmed: true });
+    expect(invokeCommand).toHaveBeenLastCalledWith("worktree.delete", ctx, { worktree: W, force: "true" }, undefined, { confirmed: true });
   });
 
   it("files that appeared after it opened: the dialog asks again, now with them", async () => {
     seed(0);
     invokeCommand.mockRejectedValueOnce(first).mockRejectedValueOnce(second).mockResolvedValue(ok);
-    const done = invokeConfirmed("project.worktree.remove", { path: W }, ctx);
+    const done = invokeConfirmed("worktree.delete", { worktree: W }, ctx);
     await dialogOpen();
     answerRemoveWorktree(true);
     await vi.waitFor(() => {
@@ -81,10 +81,10 @@ describe("project.worktree.remove's own dialog", () => {
     expect(invokeCommand).toHaveBeenCalledTimes(2);
   });
 
-  it("without a path (the palette's context-only invoke) the generic confirm asks", async () => {
+  it("without a worktree (the palette's context-only invoke) the generic confirm asks", async () => {
     seed(0);
     invokeCommand.mockRejectedValueOnce(first).mockResolvedValue(ok);
-    const done = invokeConfirmed("project.worktree.remove", {}, ctx);
+    const done = invokeConfirmed("worktree.delete", {}, ctx);
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.message).toBe(first.confirm.message);
     });

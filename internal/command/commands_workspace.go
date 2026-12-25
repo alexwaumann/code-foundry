@@ -1,11 +1,12 @@
 package command
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"reflect"
 	"strings"
+
+	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
@@ -37,18 +38,22 @@ type WorkspaceBackend interface {
 	Remove(ctx context.Context, ref string) error
 }
 
-// RegisterWorkspace registers workspace.new, workspace.list, workspace.add-project,
-// workspace.remove-project, workspace.rename, workspace.set-primary, workspace.set-root
-// and workspace.remove. Messages name projects (the registry's project names), not ids.
-// A workspace is a saved set of projects with a managed dir for the instructions and
-// skills that span them; it has no branch and no worktrees (a thread's project set and
-// branch decide those).
-func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
-	// A workspace is named by id or name, else the active one (the GUI's, or
-	// --context-workspace).
+// RegisterWorkspace registers workspace.new, workspace.list, workspace.edit,
+// workspace.rename and workspace.remove. Messages name projects (the registry's project
+// names), not ids. A workspace is a saved set of projects with a managed dir for the
+// instructions and skills that span them; it has no branch and no worktrees (a thread's
+// project set and branch decide those). folders adds the repositories of a root folder
+// as projects (workspace.new with only a root).
+func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) error {
+	// A workspace is named by id or name, activeWord for the active one (a row's), else the
+	// active one (the GUI's, or --context-workspace) where the arg is optional.
 	wsArg := ArgSpec{Name: "workspace", Type: String, Description: "Workspace id or name (default: the active workspace)"}
 	ws := func(c Context, a Args) (string, error) {
-		if w := strings.TrimSpace(a.String("workspace")); w != "" {
+		w := strings.TrimSpace(a.String("workspace"))
+		if w == activeWord {
+			w = ""
+		}
+		if w != "" {
 			return w, nil
 		}
 		if c.ActiveWorkspaceID != "" {
@@ -62,10 +67,12 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 			JSON:  workspaceJSON,
 			Title: "New Workspace",
 			Description: "Save a set of projects as a workspace, with a folder of its own for the instructions and skills that span them " +
-				"(with root: links to the root's CLAUDE.md, AGENTS.md and .claude). Nothing else is created.",
+				"(with root: links to the root's CLAUDE.md, AGENTS.md and .claude). With only root, every git repository directly " +
+				"inside it becomes a project (ones already added are reused) and the workspace is named after the folder unless " +
+				"name is given; a workspace that has that root already gets the projects it lacks (its name and primary stay).",
 			Category: "Workspace",
 			Args: []ArgSpec{
-				{Name: "name", Type: String, Required: true, Positional: true, Description: "Workspace name"},
+				{Name: "name", Type: String, Positional: true, Description: "Workspace name (with only root: default the folder's name)"},
 				{Name: "projects", Type: String, Repeatable: true, Description: "Projects (id, name, or absolute path)"},
 				{Name: "root", Type: Path, Description: "A folder the workspace comes from (its CLAUDE.md, AGENTS.md and .claude reach its threads)"},
 				{Name: "primary", Type: String, Description: "Where new threads start: a project, or workspace (its folder; a project named workspace wins) (default: workspace with root, else the first project)"},
@@ -75,6 +82,19 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					RootPath: a.Path("root"), DefaultPrimary: a.String("primary")}
 				if len(req.Members) == 0 && req.RootPath == "" {
 					return Result{}, InvalidArg("projects", "argument \"projects\": name at least one project (or a root)")
+				}
+				if len(req.Members) == 0 {
+					if folders == nil {
+						return Result{}, connect.NewError(connect.CodeUnimplemented, errNoBackend("workspace.new --root"))
+					}
+					res, err := addFolderAsWorkspace(ctx, folders, b, req, r.projectNamer(ctx))
+					if w, ok := res.JSON.(*v1.Workspace); err == nil && ok {
+						return workspaceResult(res.Message, w)
+					}
+					return res, err
+				}
+				if strings.TrimSpace(req.Name) == "" {
+					return Result{}, InvalidArg("name", "argument \"name\": name the workspace")
 				}
 				w, err := b.Create(ctx, req)
 				if err != nil {
@@ -89,12 +109,24 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 			NoPalette:    true,
 			ReadOnly:     true,
 			Title:        "List Workspaces",
-			Description:  "List workspaces with their projects, default primary and folder.",
+			Description:  "List workspaces with their projects, default primary and folder; with workspace, that one.",
 			Category:     "Workspace",
 			NoKeybinding: true,
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+			Args: []ArgSpec{
+				{Name: "workspace", Type: String, Positional: true, Description: "Only this workspace (id or name)"},
+			},
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				// The read takes an id; a person writes a name too.
+				var more map[string]any
+				if ref := strings.TrimSpace(a.String("workspace")); ref != "" {
+					w, err := findWorkspace(ctx, b, ref)
+					if err != nil {
+						return Result{}, err
+					}
+					more = map[string]any{"workspace": w.GetId()}
+				}
 				// One read, which the text shows and --json is.
-				list, err := readOperation[pageapi.WorkspaceListResult](ctx, r, "workspace.list", nil)
+				list, err := readOnce[pageapi.WorkspaceListResult](ctx, r, uctx, "workspace.list", a, more)
 				if err != nil {
 					return Result{}, err
 				}
@@ -110,57 +142,71 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 			},
 		},
 		Command{
-			Name:        "workspace.add-project",
-			JSON:        workspaceJSON,
-			NoPalette:   true,
-			Title:       "Add Project to Workspace",
-			Description: "Add a project to a workspace. Nothing on disk changes.",
-			Category:    "Workspace",
+			Name:      "workspace.edit",
+			JSON:      workspaceJSON,
+			NoPalette: true, NoKeybinding: true,
+			Title: "Edit Workspace",
+			Description: "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new " +
+				"threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a " +
+				"workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. " +
+				"The parts run in that order and stop at the first refusal.",
+			Category: "Workspace",
 			Args: []ArgSpec{
-				{Name: "project", Type: String, Required: true, Positional: true, ID: ProjectID, Description: "Project id, name, or absolute path"},
-				wsArg,
+				{Name: "workspace", Type: String, Required: true, Positional: true, Description: "Workspace id or name (`" + activeWord + "`: the active one)"},
+				{Name: "add-project", Type: String, ID: ProjectID, Description: "Add this project (id, name, or absolute path)"},
+				{Name: "remove-project", Type: String, Description: "Take this project out (id or name)"},
+				{Name: "primary", Type: String, Description: "Where new threads start: a project of the workspace (id or name), or workspace"},
+				{Name: "root", Type: Path, Description: "The folder the workspace's root moved to, under home"},
 			},
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				w, err := ws(c, a)
-				if err != nil {
-					return Result{}, err
-				}
-				res, err := b.AddProject(ctx, w, a.String("project"))
-				if err != nil {
-					return Result{}, err
-				}
-				name := r.projectNamer(ctx)
-				return workspaceResult("added "+name(a.String("project"))+" to workspace "+describeWorkspace(publicrecord.Workspace(res), name), res)
-			},
-		},
-		Command{
-			Name:        "workspace.remove-project",
-			JSON:        workspaceJSON,
-			NoPalette:   true,
-			Title:       "Remove Project from Workspace",
-			Description: "Drop a project from a workspace. Nothing on disk changes; threads keep their projects.",
-			Category:    "Workspace",
-			Args: []ArgSpec{
-				{Name: "project", Type: String, Required: true, Positional: true, Description: "Project id or name"},
-				wsArg,
-			},
-			Confirm:      "Remove {project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
+			Rows: []Row{{Args: map[string]string{"workspace": activeWord}, Title: "Set Workspace Root", Ask: []string{"root"}}},
+			// Only taking a project out asks: nothing else here loses anything.
+			Confirm:      "Remove {remove-project} from the workspace? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.",
 			ConfirmLabel: "Remove",
+			ConfirmIf:    func(_ context.Context, _ Context, a Args) bool { return a.String("remove-project") != "" },
 			// The GUI names the project by its id: the prompt says its name, and the workspace's.
 			DynamicConfirm: func(ctx context.Context, c Context, a Args) string {
-				return removeProjectConfirm(ctx, b, r.projectNamer(ctx)(a.String("project")), cmp.Or(strings.TrimSpace(a.String("workspace")), c.ActiveWorkspaceID))
+				w, _ := ws(c, a)
+				return removeProjectConfirm(ctx, b, r.projectNamer(ctx)(a.String("remove-project")), w)
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				w, err := ws(c, a)
 				if err != nil {
 					return Result{}, err
 				}
-				res, err := b.RemoveProject(ctx, w, a.String("project"))
-				if err != nil {
-					return Result{}, err
+				add, rm, primary, root := a.String("add-project"), a.String("remove-project"), a.String("primary"), a.Path("root")
+				if add == "" && rm == "" && primary == "" && root == "" {
+					return Result{}, InvalidArg("workspace", "say what to change: --add-project, --remove-project, --primary or --root")
 				}
 				name := r.projectNamer(ctx)
-				return workspaceResult("removed "+name(a.String("project"))+" from workspace "+describeWorkspace(publicrecord.Workspace(res), name), res)
+				var res *v1.Workspace
+				var did []string
+				if add != "" {
+					if res, err = b.AddProject(ctx, w, add); err != nil {
+						return Result{}, err
+					}
+					did = append(did, "added "+name(add))
+				}
+				if rm != "" {
+					if res, err = b.RemoveProject(ctx, w, rm); err != nil {
+						return Result{}, err
+					}
+					did = append(did, "removed "+name(rm))
+				}
+				if primary != "" {
+					if res, err = b.SetDefaultPrimary(ctx, w, primary); err != nil {
+						return Result{}, err
+					}
+				}
+				if root != "" {
+					if res, err = b.SetRoot(ctx, w, root); err != nil {
+						return Result{}, err
+					}
+				}
+				msg := "workspace " + describeWorkspace(publicrecord.Workspace(res), name)
+				if len(did) > 0 {
+					msg = strings.Join(did, ", ") + "; " + msg
+				}
+				return workspaceResult(msg, res)
 			},
 		},
 		Command{
@@ -183,51 +229,6 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend) error {
 					return Result{}, err
 				}
 				return workspaceResult("renamed workspace "+describeWorkspace(publicrecord.Workspace(res), r.projectNamer(ctx)), res)
-			},
-		},
-		Command{
-			Name:        "workspace.set-primary",
-			JSON:        workspaceJSON,
-			NoPalette:   true,
-			Title:       "Set Workspace Default Primary",
-			Description: "Set where new threads in a workspace start: one of its projects, or workspace (its folder). A project named workspace wins over the keyword.",
-			Category:    "Workspace",
-			Args: []ArgSpec{
-				{Name: "primary", Type: String, Required: true, Positional: true, Description: "A project of the workspace (id or name), or workspace"},
-				wsArg,
-			},
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				w, err := ws(c, a)
-				if err != nil {
-					return Result{}, err
-				}
-				res, err := b.SetDefaultPrimary(ctx, w, a.String("primary"))
-				if err != nil {
-					return Result{}, err
-				}
-				return workspaceResult("workspace "+describeWorkspace(publicrecord.Workspace(res), r.projectNamer(ctx)), res)
-			},
-		},
-		Command{
-			Name:        "workspace.set-root",
-			JSON:        workspaceJSON,
-			Title:       "Set Workspace Root",
-			Description: "Point a workspace with a root at the folder it moved to; its links are made again.",
-			Category:    "Workspace",
-			Args: []ArgSpec{
-				{Name: "root", Type: Path, Required: true, Positional: true, Description: "The folder, under home"},
-				wsArg,
-			},
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				w, err := ws(c, a)
-				if err != nil {
-					return Result{}, err
-				}
-				res, err := b.SetRoot(ctx, w, a.Path("root"))
-				if err != nil {
-					return Result{}, err
-				}
-				return workspaceResult("workspace "+describeWorkspace(publicrecord.Workspace(res), r.projectNamer(ctx)), res)
 			},
 		},
 		Command{
@@ -283,7 +284,7 @@ func describeWorkspace(w pageapi.WorkspaceSummary, name func(string) string) str
 	if r := w.RootPath; r != "" {
 		s += ", root " + r
 		if w.RootMissing {
-			s += " (missing: workspace set-root)"
+			s += " (missing: workspace edit --root)"
 		}
 	}
 	return s + ", folder " + w.ManagedDir

@@ -1098,7 +1098,7 @@ function countCommand(c: CommandCounts, segment: string, vars: Map<string, strin
   else if (/\bthread send\b/.test(s)) c.sentTo.push(SEND_TARGET.exec(s)?.[1] ?? "");
   else if (/\bthread respond\b/.test(s)) c.answered++;
   else if (/\bthread archive\b/.test(s)) c.archived++;
-  else if (/\bproject worktree cleanup\b/.test(s)) c.cleanups++;
+  else if (/\b(?:project )?worktree cleanup\b/.test(s)) c.cleanups++;
   else if (/\bthread (?:read|get|items|events|show|list|wait|reports?|subscriptions)\b/.test(s)) c.readThreads++;
   else if (/(?:^|[\s(|])git\s/.test(s)) {
     const withDir = GIT_C.exec(s);

@@ -4,10 +4,8 @@ import "time"
 
 // Local Git.
 var (
-	// GitWorktrees is git.worktrees.
-	GitWorktrees = watch[GitWorktreesArgs, ProjectWorktrees]("git.worktrees", AnyPage, "A project's checkouts with their branch, changed files and sync state. Reading starts no Git command.")
-	// GitWorktree is git.worktree.
-	GitWorktree = watch[CheckoutTarget, Worktree]("git.worktree", AnyPage, "One checkout, as git.worktrees has it. A watch of it is woken by its own changes and not by those of the project's other checkouts. Reading starts no Git command.")
+	// WorktreeList is worktree.list.
+	WorktreeList = watch[WorktreeListArgs, WorktreeListResult]("worktree.list", AnyPage, "Checkouts with their Git status, their base, and the fetch, pull or push that the app runs in them or ran last. Of one project, one checkout, a thread's, or every project's. Reading starts no Git command, and a watch is woken only by what it selects.")
 	// GitChanges is git.changes.
 	GitChanges = watch[CheckoutTarget, CheckoutChanges]("git.changes", AnyPage, "The files of one checkout with changes that are not committed, and an etag that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command.")
 	// GitCompare is git.compare.
@@ -15,11 +13,9 @@ var (
 	// GitFile is git.file.
 	GitFile = read[GitFileArgs, GitFileVersion]("git.file", AnyPage, "One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.")
 	// GitLog is git.log.
-	GitLog = read[GitLogArgs, GitHistory]("git.log", AnyPage, "The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison.")
-	// GitCommit is git.commit.
-	GitCommit = readFixed[GitCommitArgs, CommitDetails]("git.commit", AnyPage, "One commit with its whole message, author, date and parents. A commit never changes, so ask once.")
-	// GitRefs is git.refs.
-	GitRefs = watch[GitRefsArgs, ProjectRefs]("git.refs", AnyPage, "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.")
+	GitLog = readFixed[GitLogArgs, GitHistory]("git.log", AnyPage, "The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison. With commit, that one commit with its whole message: a commit never changes, so ask once.")
+	// GitBranchList is git.branch.list.
+	GitBranchList = watch[GitBranchListArgs, ProjectRefs]("git.branch.list", AnyPage, "A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command.")
 	// DiffShow is diff.show.
 	DiffShow = navigation[DiffShowArgs, NavigationResult]("diff.show", AnyPage, changes(), "Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it.")
 )
@@ -27,49 +23,57 @@ var (
 // Comparing. A page watches git.changes, asks git.compare for the list at each new etag, and
 // git.file for the two sides of the files on screen, with the etags from the list. It
 // never shows two versions as one: git.file answers Changed once the side is another one.
-// git.log has the commits between the same two sides, and git.refs the names to pick one by.
+// git.log has the commits between the same two sides, and git.branch.list the names to pick one by.
 
-// GitWorktreesArgs are git.worktrees's.
-type GitWorktreesArgs struct {
-	Project string `json:"project" doc:"Any registered project's id, as project.list gives it."`
+// WorktreeListArgs are worktree.list's. Each one given narrows the list; none gives every
+// checkout of every project.
+type WorktreeListArgs struct {
+	Project  string `json:"project,omitempty" doc:"Only the checkouts of this project, by its id as project.list gives it."`
+	Worktree string `json:"worktree,omitempty" doc:"Only this checkout, by its path. One that no project has is not-found."`
+	Thread   string `json:"thread,omitempty" doc:"Only the checkouts that this thread works in, one for each of its projects, with what the thread has of each (thread) and of its workspace."`
 }
 
-// ProjectWorktrees is git.worktrees's result. A project whose checkouts cannot be listed is
+// WorktreeListResult is worktree.list's result. A project whose checkouts cannot be read yet is
 // the error unavailable, so an empty list never stands for a failure.
-type ProjectWorktrees struct {
-	State         WorktreeListState `json:"state" doc:"not-git: the project's folder is no Git repository, so it has no checkouts. cached: the app just started, and this is what it knew when it last ran. current follows."`
-	DefaultBranch string            `json:"defaultBranch,omitempty" doc:"The branch new worktrees start from, such as main."`
-	Remotes       []string          `json:"remotes" doc:"The names of the Git remotes. Without any there is nothing to push to or pull from."`
-	Worktrees     []Worktree        `json:"worktrees" doc:"The main checkout first, then by path."`
+type WorktreeListResult struct {
+	Items     []Worktree       `json:"items" doc:"By project, each one's main checkout first, then by path. A thread's in the order of its projects."`
+	Workspace *ThreadWorkspace `json:"workspace,omitempty" doc:"With thread: the workspace it works in, if it has one."`
 }
 
-// WorktreeListState is how far a project's list of checkouts can be trusted.
-type WorktreeListState string
-
-// The values of WorktreeListState.
-const (
-	WorktreesCurrent WorktreeListState = "current"
-	WorktreesCached  WorktreeListState = "cached"
-	WorktreesNotGit  WorktreeListState = "not-git"
-)
-
-func (WorktreeListState) Values() []string {
-	return []string{string(WorktreesCurrent), string(WorktreesCached), string(WorktreesNotGit)}
+// ThreadWorkspace is the workspace that a thread works in.
+type ThreadWorkspace struct {
+	ID         string   `json:"id"`
+	Name       string   `json:"name,omitempty" doc:"Left out when the workspace is gone."`
+	Dir        string   `json:"dir,omitempty" doc:"The folder with the workspace's instructions and skills."`
+	DirMissing bool     `json:"dirMissing,omitempty" doc:"That folder is not there."`
+	Strays     []string `json:"strays" doc:"Files with instructions that the thread does not follow, since those of dir count."`
 }
 
 // Worktree is one checkout of a project: its main one or a linked worktree.
 type Worktree struct {
-	Path    string          `json:"path" doc:"The checkout's folder, absolute and with symlinks resolved. It identifies the checkout."`
-	Main    bool            `json:"main" doc:"The repository's main checkout, not a linked worktree."`
-	Managed bool            `json:"managed" doc:"Code Foundry made this worktree."`
-	Branch  string          `json:"branch,omitempty" doc:"Left out when HEAD is detached. During a rebase, status.operation.branch names the branch."`
-	Head    string          `json:"head,omitempty" doc:"The full SHA of the commit checked out. Left out on a branch without a commit."`
-	State   WorktreeState   `json:"state" doc:"How far status can be trusted. loading: not read yet. cached: from when the app last ran. stale: reading failed, and status is what was read before. unavailable: reading failed, and there is nothing from before."`
-	Error   string          `json:"error,omitempty" doc:"Why reading the status failed, when state is stale or unavailable."`
-	ReadAt  time.Time       `json:"readAt,omitzero" doc:"When status was read, if state is cached or stale. A current status is kept up to date and has no time, so a watch is not woken only because it was checked again."`
-	Status  *WorktreeStatus `json:"status,omitempty" doc:"Left out when state is loading or unavailable."`
-	Cleanup WorktreeCleanup `json:"cleanup"`
-	Setup   []WorktreeSetup `json:"setup" doc:"The project's actions that ran because the worktree was made, in the order they started. The app forgets old runs, and all of them when it restarts."`
+	Project    string            `json:"project" doc:"Its project's id."`
+	Path       string            `json:"path" doc:"The checkout's folder, absolute and with symlinks resolved. It identifies the checkout. Left out of a thread's checkout that is not known yet."`
+	Main       bool              `json:"main" doc:"The repository's main checkout, not a linked worktree."`
+	Managed    bool              `json:"managed" doc:"Code Foundry made this worktree."`
+	Branch     string            `json:"branch,omitempty" doc:"Left out when HEAD is detached. During a rebase, status.operation.branch names the branch."`
+	Head       string            `json:"head,omitempty" doc:"The full SHA of the commit checked out. Left out on a branch without a commit."`
+	State      WorktreeState     `json:"state" doc:"How far status can be trusted. loading: not read yet. cached: from when the app last ran. stale: reading failed, and status is what was read before. unavailable: reading failed, and there is nothing from before. not-git: the project's folder is no Git repository, and this is that folder. missing: a thread's checkout that Git does not list, as nothing is at its path or its project is gone."`
+	Error      string            `json:"error,omitempty" doc:"Why reading the status failed, when state is stale or unavailable."`
+	ReadAt     time.Time         `json:"readAt,omitzero" doc:"When status was read, if state is cached or stale. A current status is kept up to date and has no time, so a watch is not woken only because it was checked again."`
+	Status     *WorktreeStatus   `json:"status,omitempty" doc:"Left out when state is loading, unavailable, not-git or missing."`
+	Cleanup    WorktreeCleanup   `json:"cleanup"`
+	Setup      []WorktreeSetup   `json:"setup" doc:"The project's actions that ran because the worktree was made, in the order they started. The app forgets old runs, and all of them when it restarts."`
+	Operations []GitOp           `json:"operations" doc:"The fetches, pulls and pushes that the app runs or will run here, in the order they were asked for, then the last one that ended here. Not what somebody does with Git elsewhere, and not the app's own fetches in between. Since the app started."`
+	Thread     *WorktreeOfThread `json:"thread,omitempty" doc:"With thread: what the thread has of this checkout."`
+}
+
+// WorktreeOfThread is what a thread has of a checkout that it works in.
+type WorktreeOfThread struct {
+	Primary       bool   `json:"primary,omitempty" doc:"The thread runs in it."`
+	Own           bool   `json:"createdWorktree,omitempty" doc:"The worktree was made for the thread. When it is missing, the next start makes it again."`
+	CreatedBranch string `json:"createdBranch,omitempty" doc:"The branch it was made for."`
+	Moved         bool   `json:"moved,omitempty" doc:"Another branch than that one is checked out now."`
+	Instructions  string `json:"instructions,omitempty" doc:"The path of its CLAUDE.md, if it has one."`
 }
 
 // WorktreeCleanup is whether Git has a reason to keep a worktree.
@@ -95,10 +99,12 @@ const (
 	WorktreeCurrent     WorktreeState = "current"
 	WorktreeStale       WorktreeState = "stale"
 	WorktreeUnavailable WorktreeState = "unavailable"
+	WorktreeNotGit      WorktreeState = "not-git"
+	WorktreeMissing     WorktreeState = "missing"
 )
 
 func (WorktreeState) Values() []string {
-	return []string{string(WorktreeLoading), string(WorktreeCached), string(WorktreeCurrent), string(WorktreeStale), string(WorktreeUnavailable)}
+	return []string{string(WorktreeLoading), string(WorktreeCached), string(WorktreeCurrent), string(WorktreeStale), string(WorktreeUnavailable), string(WorktreeNotGit), string(WorktreeMissing)}
 }
 
 // WorktreeStatus is the state of a checkout's files and commits.
@@ -146,7 +152,7 @@ func (GitOperation) Values() []string {
 // CheckoutTarget names one checkout of a project.
 type CheckoutTarget struct {
 	Project  string `json:"project" doc:"The project's id, as project.list gives it."`
-	Worktree string `json:"worktree" doc:"The checkout's path, as git.worktrees gives it."`
+	Worktree string `json:"worktree" doc:"The checkout's path, as worktree.list gives it."`
 }
 
 // CheckoutChanges is git.changes's result.
@@ -167,7 +173,7 @@ type ChangedFile struct {
 
 // DiffSource is one side of a comparison.
 type DiffSource struct {
-	Kind DiffSourceKind `json:"kind" doc:"merge-base: where the checkout's branch left the base branch, git.worktrees's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository."`
+	Kind DiffSourceKind `json:"kind" doc:"merge-base: where the checkout's branch left the base branch, worktree.list's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository."`
 	Ref  string         `json:"ref,omitempty" doc:"With the kind ref, and only then: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. A range or a path in a commit is invalid."`
 }
 
@@ -290,10 +296,13 @@ type GitFileVersion struct {
 
 // GitLogArgs are git.log's.
 type GitLogArgs struct {
-	CheckoutTarget
-	Base  *DiffSource `json:"base,omitempty" doc:"The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head."`
-	Head  *DiffSource `json:"head,omitempty" doc:"The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed."`
-	After string      `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it."`
+	Project  string      `json:"project,omitempty" doc:"The checkout's project, by its id. Left out, the one that has the checkout."`
+	Worktree string      `json:"worktree" doc:"The checkout's path, as worktree.list gives it."`
+	Base     *DiffSource `json:"base,omitempty" doc:"The side whose commits are left out. {kind: \"merge-base\"} if left out. {kind: \"empty\"} leaves out none, so that the result is the whole history of head."`
+	Head     *DiffSource `json:"head,omitempty" doc:"The side whose commits are listed. {kind: \"working-tree\"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed."`
+	Commit   string      `json:"commit,omitempty" doc:"Only this commit, by its full SHA as git.log, git.compare or worktree.list gives it, with its whole message (body). Not with base, head, after or limit."`
+	After    string      `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it."`
+	Limit    int         `json:"limit,omitempty" doc:"At most this many commits on a page, up to 500, the default."`
 }
 
 // GitHistory is git.log's result: a page of the commits, with what is the same on every page.
@@ -329,35 +338,27 @@ type CheckoutCommit struct {
 	ShortSHA string   `json:"shortSha" doc:"As much of sha as names the commit in this repository, for showing."`
 	Parents  []string `json:"parents" doc:"Full SHAs, more than one for a merge. Compare with the first to see what the commit changed. Without any, compare with {kind: \"empty\"}."`
 	Shallow  bool     `json:"shallow" doc:"The commit has parents that this clone did not download, so parents is empty and what the commit changed is not known."`
+	Body     string   `json:"body,omitempty" doc:"With commit: the message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end."`
 }
 
-// GitCommitArgs are git.commit's.
-type GitCommitArgs struct {
-	CheckoutTarget
-	Commit string `json:"commit" doc:"The full SHA, as git.log, git.compare or git.worktrees gives it. Anything else is invalid."`
-}
-
-// CommitDetails is git.commit's result.
-type CommitDetails struct {
-	CheckoutCommit
-	Body string `json:"body" doc:"The message after the subject, without blank lines around it. Cut at 64 KiB with an … at the end. It can be \"\"."`
-}
-
-// GitRefsArgs are git.refs's.
-type GitRefsArgs struct {
+// GitBranchListArgs are git.branch.list's.
+type GitBranchListArgs struct {
 	Project string `json:"project" doc:"The project's id, as project.list gives it."`
+	Query   string `json:"query,omitempty" doc:"Only the branches whose names have this in them, whatever the case."`
+	Branch  string `json:"branch,omitempty" doc:"Only this branch, local and of the remotes (origin/<branch>): whether it is there."`
 	After   string `json:"after,omitempty" doc:"next of the page before. If the branches are others by now, the error is changed: start again without it."`
+	Limit   int    `json:"limit,omitempty" doc:"At most this many branches on a page, up to 2000, the default."`
 }
 
-// ProjectRefs is git.refs's result: a page of the branches, with what is the same on every
+// ProjectRefs is git.branch.list's result: a page of the branches, with what is the same on every
 // page.
 type ProjectRefs struct {
 	DefaultBranch string   `json:"defaultBranch,omitempty" doc:"Such as main. Left out if it is not known."`
 	DefaultRef    string   `json:"defaultRef,omitempty" doc:"The same branch as a ref to compare with: origin/main if there is no local main."`
 	Items         []GitRef `json:"items" doc:"The branches, local ones first, then those of the remotes, each by name. Up to 2000 on a page."`
 	More          bool     `json:"more" doc:"More branches follow on another page."`
-	Next          string   `json:"next,omitempty" doc:"Give it to git.refs as after for the branches that follow. Left out on the last page."`
-	Total         int      `json:"total" doc:"The branches of all pages."`
+	Next          string   `json:"next,omitempty" doc:"Give it to git.branch.list as after for the branches that follow. Left out on the last page."`
+	Total         int      `json:"total" doc:"The branches of all pages that match."`
 }
 
 // GitRef is one branch.

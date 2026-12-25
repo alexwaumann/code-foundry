@@ -128,22 +128,24 @@ export function pageFailureOf(err: unknown) {
 const SOURCES: Record<string, readonly EventSource[]> = {
   action: [EventSource.ACTION, EventSource.PROJECT],
   git: [EventSource.PROJECT, EventSource.ACTION], // a worktree's setup is actions
-  "git.operation": [EventSource.GITOPS, EventSource.PROJECT],
   pr: [EventSource.GH],
   "pr.get": [EventSource.GH, EventSource.PROJECT, EventSource.THREAD_LIST], // a thread's pull request is the one of its branch or the last one linked
   project: [EventSource.PROJECT],
+  "project.list": [EventSource.PROJECT, EventSource.GH], // the activity of each one's repository
   repo: [EventSource.GH],
   terminal: [EventSource.TERMINAL],
   thread: [EventSource.THREAD_LIST, EventSource.PROJECT, EventSource.WORKSPACE, EventSource.ACTION],
   // How the target of a subscription is doing: a thread, a run, a pull request or a plugin.
   "thread.subscriptions": [EventSource.THREAD_LIST, EventSource.ACTION, EventSource.GH, EventSource.PLUGIN],
   workspace: [EventSource.WORKSPACE],
+  // Checkouts, their setup and the Git operations in them; a thread's as it moves.
+  worktree: [EventSource.PROJECT, EventSource.ACTION, EventSource.GITOPS, EventSource.THREAD_LIST, EventSource.WORKSPACE],
 };
 
 /** The reasons to read a watch's value, first at once (the provider's Changes). `outdated` hears of each later one when it comes, whenever it is read. */
 async function* changes(world: World, resource: string, signal: AbortSignal, outdated: () => void) {
   const own = ownSources(world, resource, signal), ofThreads = resource.startsWith("thread.");
-  const area = resource.startsWith("git.operation") ? "git.operation" : resource.slice(0, resource.indexOf("."));
+  const area = resource.slice(0, resource.indexOf("."));
   const from = own?.events ?? appSources[resource] ?? SOURCES[resource] ?? SOURCES[area] ?? [];
   const reasons = new Hub<null>();
   const pass = async (from: AsyncIterable<unknown>) => { for await (const reason of from) { void reason; outdated(); reasons.publish(null); } };
@@ -152,7 +154,7 @@ async function* changes(world: World, resource: string, signal: AbortSignal, out
   };
   // The stream ends with the events', as when the daemon goes away.
   void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
-  if (resource === "git.changes" || resource === "git.refs" || resource === "file.stat") void pass(world.checkoutReads.subscribe(signal));
+  if (resource === "git.changes" || resource === "git.branch.list" || resource === "file.stat") void pass(world.checkoutReads.subscribe(signal));
   for (const other of own?.others ?? []) void pass(other).catch(() => {});
   if (ofThreads) void pass(world.logs.follow(signal));
   // Nothing tells of a timer that is due.

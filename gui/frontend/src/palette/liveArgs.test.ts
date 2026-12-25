@@ -95,6 +95,6 @@ describe("hasLiveChoices", () => {
   });
 
   it("true for a command with no live arg", () => {
-    expect(hasLiveChoices("project.refresh")).toBe(true);
+    expect(hasLiveChoices("git.fetch")).toBe(true);
   });
 });

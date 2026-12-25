@@ -15,7 +15,7 @@ func threadRunIn(b ThreadBackend, idArg ArgSpec) Command {
 		Name:        "thread.run-in",
 		JSON:        threadRecord,
 		Title:       "Run Thread In…",
-		Description: "Move a thread to another of its checkouts (thread checkouts) once it is idle at its prompt (at once when Claude is not running).",
+		Description: "Move a thread to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
 		Category:    "Thread",
 		Args: []ArgSpec{
 			idArg,

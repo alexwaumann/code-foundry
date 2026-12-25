@@ -976,7 +976,7 @@ func (x *ThreadSetup) GetBackground() bool {
 // (project_id and worktree_path: its cwd). The thread owns one checkout per member, by
 // path (checkout_paths): in worktree mode (created_worktree) a git member's worktree the
 // app made (or reused) for branch, a plain folder the folder; otherwise each member's own
-// checkout. What a checkout has checked out is read from it (thread.checkouts,
+// checkout. What a checkout has checked out is read from it (worktree.list,
 // ProjectService's worktree at the path), never from the thread: a checkout whose branch
 // moved is the same checkout. A thread without a project (thread.new --no-project)
 // has an empty set and runs in the daemon's home directory. workspace_id is an optional
@@ -2748,7 +2748,7 @@ func (x *LinkedPullRequest) GetReviewedAt() *timestamppb.Timestamp {
 type NewWorktree struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Ref to branch from. Defaults to the default branch; projects.base_from_origin
-	// (see the base of project.worktree.new) says whether that, or a bare branch name, is
+	// (see the base of worktree.new) says whether that, or a bare branch name, is
 	// origin's copy unless the local branch is ahead of it. Ignored when branch names an
 	// existing branch.
 	BaseRef string `protobuf:"bytes,1,opt,name=base_ref,json=baseRef,proto3" json:"base_ref,omitempty"`
@@ -2759,7 +2759,7 @@ type NewWorktree struct {
 	// cf/<thread id>.
 	Branch string `protobuf:"bytes,2,opt,name=branch,proto3" json:"branch,omitempty"`
 	// Overrides projects.base_from_origin for this worktree, as
-	// base-from-origin of project.worktree.new. Unset: the setting.
+	// base-from-origin of worktree.new. Unset: the setting.
 	BaseFromOrigin *bool `protobuf:"varint,3,opt,name=base_from_origin,json=baseFromOrigin,proto3,oneof" json:"base_from_origin,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

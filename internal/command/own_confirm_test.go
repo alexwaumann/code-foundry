@@ -11,9 +11,8 @@ import (
 
 // asksAlways asks before every call.
 var asksAlways = []string{
-	"artifact.delete", "daemon.stop", "plugin.uninstall", "pr.revert", "project.branch.delete", "project.delete",
-	"project.unregister", "project.worktree.cleanup", "project.worktree.remove", "skill.uninstall", "terminal.kill", "workspace.remove",
-	"workspace.remove-project",
+	"artifact.delete", "daemon.stop", "git.branch.delete", "plugin.uninstall", "pr.revert", "project.delete",
+	"project.remove", "skill.uninstall", "terminal.kill", "workspace.remove", "worktree.cleanup", "worktree.delete",
 }
 
 // asksWhen asks when ConfirmIf says this call loses something (a file replaced, work that
@@ -24,6 +23,7 @@ var asksWhen = []string{
 	"plugin.enable", "plugin.install", "plugin.secrets.delete",
 	"pr.auto-merge", "pr.close", "pr.merge", "search.remove", "settings.set", "skill.enable", "space.remove", "tab.close", "theme.delete", "thread.archive",
 	"thread.project.remove", "thread.remove", "thread.restart", "thread.stop-waiting",
+	"workspace.edit", // taking a project out
 }
 
 func TestCommandsThatAskEverybody(t *testing.T) {

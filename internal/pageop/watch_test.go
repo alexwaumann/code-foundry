@@ -2,6 +2,7 @@ package pageop_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -141,16 +142,15 @@ func TestWatches(t *testing.T) {
 		"a change of it":             publish(gh.PullRequestChanged{Slug: "o/r", Number: 7}),
 	}
 	tested := map[string]bool{ // in their own files
-		"git.worktrees": true, "git.worktree": true, "git.changes": true, "git.refs": true, "file.stat": true,
-		"project.list": true, "project.get": true, "workspace.list": true, "workspace.get": true,
-		"ember.status": true, "ember.task.list": true, "ember.request.list": true, "ember.request.messages": true, "ember.followup.list": true,
+		"worktree.list": true, "git.changes": true, "git.branch.list": true, "file.stat": true,
+		"workspace.list": true,
+		"ember.status":   true, "ember.task.list": true, "ember.request.list": true, "ember.request.messages": true, "ember.followup.list": true,
 		"ember.memory.list": true, "ember.task.versions": true, "ember.archive.list": true, "memory.list": true, "search.list": true,
 		"dictation.status": true, "dictation.vocabulary.list": true, "request.list": true,
 		"action.list": true, "action.get": true, "action.last": true, "action.runs": true, "action.run.get": true, "action.run.output": true,
 		"terminal.list": true, "terminal.get": true, "terminal.text": true,
 		"plugin.logs": true, "plugin.menu": true, "daemon.capabilities": true,
-		"artifact.list":  true,
-		"git.operations": true, "git.operation.get": true, "git.operation.output": true,
+		"artifact.list": true,
 	}
 	for _, tc := range threadWatches {
 		tested[tc.op] = true
@@ -173,7 +173,10 @@ func TestWatches(t *testing.T) {
 		// A page that draws a row costs what that row does, and one with its checks those too.
 		{"pr.get", `{"repo":"O/R","number":7}`, []string{"pullRequest"}, []string{"summary o/r#7"}, []string{"another viewer", "its record"}, lease},
 		{"pr.get", `{"repo":"O/R","number":7}`, []string{"pullRequest.title", "commit.checks"}, []string{"summary o/r#7", "checks o/r#7"}, []string{"another viewer", "its record"}, lease},
-		{"repo.activity", `{"repo":"O/R"}`, nil, []string{"activity o/r"}, []string{"a poll", "another viewer", "the dashboard", "the repo"}, 0},
+		// The activity of a project's repository is what the polls find; its record is not.
+		{"project.list", `{}`, nil, []string{"activity o/r"}, []string{"a poll", "another viewer", "the dashboard", "the repo"}, 0},
+		{"project.list", `{"project":"p-1"}`, []string{"items.activity.recentlyMerged"}, []string{"activity o/r"}, []string{"a poll", "another viewer", "the dashboard", "the repo"}, 0},
+		{"project.list", `{}`, []string{"items.name"}, nil, nil, 0},
 		{"pr.reviewers", `{"repo":"O/R","number":7,"query":" a b"}`, nil, []string{`reviewers o/r#7 " a b"`}, []string{"another viewer", "the pull request"}, 0},
 	} {
 		tested[tc.op] = true
@@ -181,6 +184,7 @@ func TestWatches(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				d, github := deps(), &askedGitHub{}
 				d.Gh, d.PullRequests = github, github
+				d.Project = onRepo{d.Project}
 				m := manager(t, d)
 				ctx, cancel := context.WithCancel(t.Context())
 				defer cancel()
@@ -227,6 +231,21 @@ func TestWatches(t *testing.T) {
 			t.Errorf("%s can be watched and has no case", op.Name)
 		}
 	}
+}
+
+// onRepo is Projects with one project, p-1, on GitHub as o/r.
+type onRepo struct{ pageop.Projects }
+
+func (onRepo) Get(_ context.Context, id string) (*v1.Project, error) {
+	if id != "p-1" {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("no project"))
+	}
+	return &v1.Project{Id: id, Name: "p", GithubSlug: "o/r"}, nil
+}
+
+func (p onRepo) List(ctx context.Context) ([]*v1.Project, error) {
+	one, err := p.Get(ctx, "p-1")
+	return []*v1.Project{one}, err
 }
 
 func publish[T any](event T) func(*bus.Bus) int {

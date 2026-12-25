@@ -1358,11 +1358,11 @@ func (g *Git) deleteRemovedBranch(ctx context.Context, m *projectMeta, branch st
 		n, base, err := g.unmergedTip(ctx, m, tip)
 		switch {
 		case err != nil:
-			return fmt.Errorf("%w: worktree removed, but kept branch %s: %w (code-foundry project branch delete --force deletes it)", ErrFailedPrecondition, branch, err)
+			return fmt.Errorf("%w: worktree removed, but kept branch %s: %w (code-foundry git branch delete %s --project %s --force deletes it)", ErrFailedPrecondition, branch, err, branch, m.ID)
 		case n > 0:
 			g.log.Info("branch kept: not merged", "project", m.ID, "branch", branch, "commits", n, "base", base)
-			return fmt.Errorf("%w: worktree removed, but kept branch %s: it has %s not in %s (code-foundry project branch delete --force deletes it)",
-				ErrFailedPrecondition, branch, commits(n), base)
+			return fmt.Errorf("%w: worktree removed, but kept branch %s: it has %s not in %s (code-foundry git branch delete %s --project %s --force deletes it)",
+				ErrFailedPrecondition, branch, commits(n), base, branch, m.ID)
 		}
 	}
 	if err := g.deleteBranchRef(ctx, m, branch); err != nil {

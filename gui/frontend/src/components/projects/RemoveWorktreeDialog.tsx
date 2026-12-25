@@ -49,7 +49,7 @@ function Loss({ projectId, path, count }: { projectId: string; path: string; cou
 }
 
 /**
- * project.worktree.remove's confirm (stores/removeWorktree.ts): "Remove the worktree on
+ * worktree.delete's confirm (stores/removeWorktree.ts): "Remove the worktree on
  * <branch>?", "<path> is deleted. The branch <branch> stays.", and while it has uncommitted
  * entries a warning naming them. Remove has focus, so Enter removes and Escape cancels; with
  * uncommitted files to lose Cancel has it, so Enter never deletes work.

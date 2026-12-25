@@ -334,10 +334,13 @@ function useSearch(active: boolean): ProjectsSearch {
   );
 }
 
-/** Opens the Add Project dialog on a tab, through its command when the daemon lists it. */
+/**
+ * Opens the Add Project dialog on a tab, through its command when the daemon lists it. The
+ * GitHub tab has none of its own: project.add opens the dialog on its first tab.
+ */
 function addFrom(tab: AddProjectTab): void {
-  const cmd = tab === "github" ? "project.clone" : tab === "new" ? "project.create" : "project.add";
-  if (!startCommandNamed(cmd)) openAddProject(tab);
+  const cmd = tab === "new" ? "project.new" : tab === "local" ? "project.add" : "";
+  if (!cmd || !startCommandNamed(cmd)) openAddProject(tab);
 }
 
 function EmptyIndex() {

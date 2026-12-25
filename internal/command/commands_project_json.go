@@ -11,31 +11,37 @@ import (
 )
 
 // projectJSON is the --json of a verb that makes or changes one project: the project as
-// project.get has it.
+// project.list has it.
 var projectJSON = reflect.TypeFor[pageapi.ProjectSummary]()
 
 // projectResult is a change to project p: msg, and the project as the change answered it, the
-// record project.get gives.
+// record project.list gives.
 func projectResult(msg string, p *v1.Project) (Result, error) {
 	return Result{Message: msg, JSON: publicrecord.Project(p)}, nil
 }
 
-// worktreeJSON is the --json of a verb that makes a checkout: the checkout as git.worktree has it.
+// worktreeJSON is the --json of a verb that makes a checkout: the checkout as worktree.list has it.
 var worktreeJSON = reflect.TypeFor[pageapi.Worktree]()
 
-// worktreeResult is the checkout path of project: msg, and the checkout as git.worktree has it.
+// worktreeResult is the checkout path of project: msg, and the checkout as worktree.list has it.
 func worktreeResult(ctx context.Context, r *Registry, msg, project, path string) (Result, error) {
-	return changed[pageapi.Worktree](ctx, r, Result{Message: msg}, "git.worktree", pageapi.CheckoutTarget{Project: project, Worktree: path}, nil), nil
+	return changed(ctx, r, Result{Message: msg}, "worktree.list", pageapi.WorktreeListArgs{Project: project, Worktree: path},
+		func(l pageapi.WorktreeListResult) any {
+			if len(l.Items) == 0 {
+				return nil
+			}
+			return l.Items[0]
+		}), nil
 }
 
-// DeletedBranch is project.branch.delete's --json.
+// DeletedBranch is git.branch.delete's --json.
 type DeletedBranch struct {
 	Branch string `json:"branch"`
 	Local  bool   `json:"local" doc:"The branch was here, and is deleted."`
 	Remote bool   `json:"remote" doc:"With --remote: origin had it, and it is deleted there."`
 }
 
-// WorktreeCleanup is project.worktree.cleanup's --json.
+// WorktreeCleanup is worktree.cleanup's --json.
 type WorktreeCleanup struct {
 	ProjectID string            `json:"projectId"`
 	Removed   []CleanedWorktree `json:"removed" doc:"In the project's order. Those that stay are not listed."`
@@ -54,7 +60,7 @@ type CleanedWorktree struct {
 	Reason string      `json:"reason" doc:"Why it could go, for people to read."`
 }
 
-// worktreeCleanupOf is res as project.worktree.cleanup prints it.
+// worktreeCleanupOf is res as worktree.cleanup prints it.
 func worktreeCleanupOf(res *v1.CleanupWorktreesResponse) WorktreeCleanup {
 	out := WorktreeCleanup{ProjectID: res.GetProjectId(), Removed: []CleanedWorktree{}}
 	for _, rm := range res.GetRemoved() {
@@ -67,11 +73,11 @@ func worktreeCleanupOf(res *v1.CleanupWorktreesResponse) WorktreeCleanup {
 }
 
 // workspaceJSON is the --json of a verb that makes or changes one workspace: the workspace as
-// workspace.get has it.
+// workspace.list has it.
 var workspaceJSON = reflect.TypeFor[pageapi.WorkspaceSummary]()
 
 // workspaceResult is a change to workspace w: msg, and the workspace as the change answered it,
-// the record workspace.get gives.
+// the record workspace.list gives.
 func workspaceResult(msg string, w *v1.Workspace) (Result, error) {
 	return Result{Message: msg, JSON: publicrecord.Workspace(w)}, nil
 }

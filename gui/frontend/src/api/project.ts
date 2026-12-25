@@ -202,7 +202,7 @@ export async function listRefs(projectId: string, conn: DaemonConnection = daemo
 /** Why a cleanup removes a worktree, in a few words (the dialog's right column). */
 export type CleanupKindView = "merged" | "squash-merged" | "no commits" | "";
 
-/** A worktree project.worktree.cleanup would remove (ProjectService.CleanupWorktrees dry_run). */
+/** A worktree worktree.cleanup would remove (ProjectService.CleanupWorktrees dry_run). */
 export interface CleanupRowView {
   path: string;
   /** Its branch, else its directory's name. */
@@ -226,7 +226,7 @@ function toCleanupKind(k: CleanupKind): CleanupKindView {
 }
 
 /**
- * What project.worktree.cleanup would remove now (ProjectService.CleanupWorktrees with
+ * What worktree.cleanup would remove now (ProjectService.CleanupWorktrees with
  * dry_run: the daemon's snapshot, before the fetch the command runs). `path` narrows it
  * to one worktree.
  */
@@ -240,7 +240,7 @@ export async function previewCleanup(project: string, path = "", conn: DaemonCon
   });
 }
 
-/** The branches (else directory names) a project.worktree.cleanup result removed, from its JSON. */
+/** The branches (else directory names) a worktree.cleanup result removed, from its JSON. */
 export function removedByCleanup(resultJson: string): string[] {
   let v: unknown;
   try {

@@ -88,21 +88,21 @@ async function pick(menu: HTMLElement, testId: string) {
   await settle();
 }
 
-/** The daemon's project.worktree.remove: asks, then (for uncommitted work, without force) asks again with force. */
+/** The daemon's worktree.delete: asks, then (for uncommitted work, without force) asks again with force. */
 function fakeRemove() {
-  daemon.handlers.set("project.worktree.remove", (inv) => {
-    if (!inv.confirmed) throw needsConfirm({ command: inv.name, title: "Remove Worktree", message: `Remove worktree ${inv.args.path ?? ""}? This deletes files on disk.` });
-    const w = useProjectsStore.getState().byId["repo-cf"]?.worktrees.find((x) => x.path === inv.args.path);
+  daemon.handlers.set("worktree.delete", (inv) => {
+    if (!inv.confirmed) throw needsConfirm({ command: inv.name, title: "Remove Worktree", message: `Remove worktree ${inv.args.worktree ?? ""}? This deletes files on disk.` });
+    const w = useProjectsStore.getState().byId["repo-cf"]?.worktrees.find((x) => x.path === inv.args.worktree);
     if (w?.status.dirty && inv.args.force !== "true") throw needsConfirm({ command: inv.name, title: "Delete Uncommitted Work", message: "uncommitted work", args: { force: "true" } });
     // The daemon's worktreeRemoved event.
-    removeWorktrees("repo-cf", inv.args.path ?? "");
+    removeWorktrees("repo-cf", inv.args.worktree ?? "");
     return { message: "", resultJson: "" };
   });
 }
 
-/** The daemon's project.worktree.cleanup once confirmed: removes the merged, clean worktrees no thread is on. */
+/** The daemon's worktree.cleanup once confirmed: removes the merged, clean worktrees no thread is on. */
 function fakeCleanup(message: string) {
-  confirmFirst("project.worktree.cleanup", message, (inv) => {
+  confirmFirst("worktree.cleanup", message, (inv) => {
     const p = useProjectsStore.getState().byId[inv.args.project ?? ""];
     const gone = (p?.worktrees ?? []).filter((w) => w.mergedClean === true && !w.isMain).map((w) => w.path);
     removeWorktrees(inv.args.project ?? "", ...gone);
@@ -214,7 +214,7 @@ describe("a project's page", () => {
     expect((await screen.findByTestId("remove-worktree-title")).textContent).toBe("Remove the worktree on fix/resize?");
     fireEvent.click(screen.getByTestId("remove-worktree-ok"));
     await settle();
-    const removes = invocationsOf("project.worktree.remove");
+    const removes = invocationsOf("worktree.delete");
     expect(removes.map((i) => i.confirmed)).toEqual([false, true]);
     expect(removes.at(-1)?.context).toMatchObject({ activeProjectId: "repo-cf", activeWorktreePath: FIX });
     // Once the daemon removed it: gone from the table and from Details' count.
@@ -315,7 +315,7 @@ describe("a project's page", () => {
     expect(screen.getByTestId("details-add-action").textContent).toBe("Add action");
     fireEvent.click(screen.getByTestId("project-init-git"));
     await settle();
-    const init = lastInvocation("project.git.init");
+    const init = lastInvocation("git.init");
     expect(init?.args).toEqual({ project: "repo-wr" });
     expect(init?.context).toMatchObject({ activeProjectId: "repo-wr", activeView: "projects" });
     // Once the daemon made it a git repository without a remote: its checkout on main and the Publish note.
@@ -327,21 +327,21 @@ describe("a project's page", () => {
     expect(successes()).toEqual([]);
   });
 
-  it("a project without git: the header menu's Initialize git runs project.git.init on it; then it is a git repository on main", async () => {
+  it("a project without git: the header menu's Initialize git runs git.init on it; then it is a git repository on main", async () => {
     fakeGitInit();
     renderPage("repo-wr");
     await settle();
     const menu = openDropdown(screen.getByTestId("project-more"), "project-more-menu");
     expect(menuEntries(menu)).toContain("Initialize git");
     await pick(menu, "project-menu-init-git");
-    expect(lastInvocation("project.git.init")?.context).toMatchObject({ activeProjectId: "repo-wr" });
+    expect(lastInvocation("git.init")?.context).toMatchObject({ activeProjectId: "repo-wr" });
     expect(page().getAttribute("data-kind")).toBe("git");
     expect(texts(document, "worktree-branch")).toEqual(["main"]);
     // The page's kind changing is the result, from its menu too: no success toast.
     expect(successes()).toEqual([]);
   });
 
-  it("Refresh fetches (with a remote) then refreshes, disabled and spinning meanwhile; without a remote only refreshes", async () => {
+  it("Refresh runs git.fetch on the project, disabled and spinning meanwhile; on one without a remote too (the daemon only reads it again)", async () => {
     let answer: () => void = () => undefined;
     daemon.handlers.set("git.fetch", () => new Promise((resolve) => (answer = () => { resolve({ message: "", resultJson: "" }); })));
     const r = renderPage("repo-cf");
@@ -353,16 +353,13 @@ describe("a project's page", () => {
     answer();
     await settle();
     expect(refresh.disabled).toBe(false);
-    expect(lastInvocation("git.fetch")?.args).toEqual({ worktree: CF });
-    expect(daemon.invocations.map((i) => i.name).filter((n) => n === "git.fetch" || n === "project.refresh")).toEqual(["git.fetch", "project.refresh"]);
-    expect(lastInvocation("project.refresh")?.args).toEqual({ project: "repo-cf" });
+    expect(invocationsOf("git.fetch").map((i) => i.args)).toEqual([{ project: "repo-cf" }]);
     r.unmount();
 
     renderPage("repo-sk");
     fireEvent.click(screen.getByTestId("project-refresh"));
     await settle();
-    expect(invocationsOf("project.refresh")).toHaveLength(2);
-    expect(invocationsOf("git.fetch")).toHaveLength(1);
+    expect(invocationsOf("git.fetch").map((i) => i.args)).toEqual([{ project: "repo-cf" }, { project: "repo-sk" }]);
   });
 
   it("a failed refresh turns the title block's refreshed part red with the error as its tooltip; everything else keeps the last known state", async () => {
@@ -418,8 +415,8 @@ describe("Clean up merged worktrees", () => {
     expect(within(dialog).getAllByTestId("cleanup-branch").map((b) => b.textContent)).toEqual(["cf/usage-polish", "cf/old-docs"]);
     fireEvent.click(within(dialog).getByTestId("cleanup-ok"));
     await settle();
-    expect(invocationsOf("project.worktree.cleanup").map((i) => i.confirmed)).toEqual([false, true]);
-    expect(lastInvocation("project.worktree.cleanup")?.args).toEqual({ project: "repo-cf" });
+    expect(invocationsOf("worktree.cleanup").map((i) => i.confirmed)).toEqual([false, true]);
+    expect(lastInvocation("worktree.cleanup")?.args).toEqual({ project: "repo-cf" });
     expect(texts(document, "worktree-branch")).toHaveLength(3);
     toIndex();
     await settle();
@@ -557,7 +554,7 @@ describe("Worktrees without threads", () => {
     fireEvent.click(screen.getByTestId("remove-worktree-show-diff"));
     await settle();
     expect(screen.queryByTestId("remove-worktree-dialog")).toBeNull();
-    expect(invocationsOf("project.worktree.remove").map((i) => i.confirmed)).toEqual([false]);
+    expect(invocationsOf("worktree.delete").map((i) => i.confirmed)).toEqual([false]);
     // ... and opens the worktree's Changes tab; the leftover stays.
     expect(pagePanel()).toMatchObject({ open: true, kind: "diff", params: { project: "repo-cf", worktree: COPY } });
     expect(leftover(COPY)).not.toBeNull();
@@ -571,15 +568,15 @@ describe("Worktrees without threads", () => {
     fireEvent.click(screen.getByTestId("remove-worktree-cancel"));
     await settle();
     expect(screen.queryByTestId("remove-worktree-dialog")).toBeNull();
-    expect(invocationsOf("project.worktree.remove").filter((i) => i.args.path === SPIKE).map((i) => i.confirmed)).toEqual([false]);
+    expect(invocationsOf("worktree.delete").filter((i) => i.args.worktree === SPIKE).map((i) => i.confirmed)).toEqual([false]);
 
     // One yes removes the dirty one: the daemon's second question (force) is answered by it.
     fireEvent.click(inEl(leftover(COPY), "leftover-remove") as HTMLElement);
     fireEvent.click(await screen.findByTestId("remove-worktree-ok"));
     await settle();
     expect(screen.queryByTestId("confirm-dialog")).toBeNull();
-    const last = lastInvocation("project.worktree.remove");
-    expect(last?.args).toEqual({ path: COPY, force: "true" });
+    const last = lastInvocation("worktree.delete");
+    expect(last?.args).toEqual({ worktree: COPY, force: "true" });
     expect(last?.confirmed).toBe(true);
     // The daemon's removal: its row goes.
     expect(leftover(COPY)).toBeNull();
@@ -590,7 +587,7 @@ describe("Worktrees without threads", () => {
     expect(screen.queryByTestId("remove-worktree-loss")).toBeNull();
     fireEvent.click(screen.getByTestId("remove-worktree-ok"));
     await settle();
-    expect(lastInvocation("project.worktree.remove")?.args).toEqual({ path: SHADERS });
+    expect(lastInvocation("worktree.delete")?.args).toEqual({ worktree: SHADERS });
     expect(leftover(SHADERS)).toBeNull();
     expect(leftover(SPIKE)).not.toBeNull();
     expect(within(screen.getByTestId("leftover-title")).getByTestId("section-count").textContent).toBe("(1)");
@@ -606,8 +603,8 @@ describe("Worktrees without threads", () => {
     expect(within(dialog).getAllByTestId("cleanup-branch").map((b) => b.textContent)).toEqual(["cf/usage-polish"]);
     fireEvent.click(within(dialog).getByTestId("cleanup-ok"));
     await settle();
-    expect(lastInvocation("project.worktree.cleanup")?.args).toEqual({ project: "repo-cf" });
-    expect(lastInvocation("project.worktree.cleanup")?.confirmed).toBe(true);
+    expect(lastInvocation("worktree.cleanup")?.args).toEqual({ project: "repo-cf" });
+    expect(lastInvocation("worktree.cleanup")?.confirmed).toBe(true);
     expect(leftover(MERGED)).toBeNull();
     expect(screen.queryByTestId("leftover-remove-clean")).toBeNull();
     // Only the cleanable one goes: the others still hold something (or were made outside the app).

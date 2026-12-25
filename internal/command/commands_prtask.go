@@ -450,7 +450,7 @@ func uncloneablePRTask(task prTask, slug string, n int, head prHead) error {
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("#%d has no head branch to check out: pass --worktree", n))
 	case head.Cross:
 		return connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf(
-			"#%d comes from a fork and %s is not a project yet: clone it (`code-foundry project clone %s`), check out the head in a worktree there (`gh pr checkout %d`), and pass --worktree",
+			"#%d comes from a fork and %s is not a project yet: clone it (`code-foundry project add --repo %s`), check out the head in a worktree there (`gh pr checkout %d`), and pass --worktree",
 			n, slug, slug, n))
 	}
 	return nil

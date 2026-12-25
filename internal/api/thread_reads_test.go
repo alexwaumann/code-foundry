@@ -174,7 +174,7 @@ func threadReads() []pageReadCase {
 					{ThreadID: tabThread, ItemID: "prompt", Ordinal: 3, Speaker: thread.SpeakerUser, CreatedAt: readAt, Snippet: "\U0001F63A fix", Ranges: []thread.MatchRange{{Start: 2, End: 5}}, ParentToolUseID: "toolu_2"},
 				}}}})
 		}},
-		{op: "thread.checkouts", name: "full", args: `{` + id + `}`, watch: true, set: with(func(p *operationPages) {
+		{op: "worktree.list", name: "thread", args: `{"thread":"` + tabThread + `"}`, watch: true, set: with(func(p *operationPages) {
 			p.git.Set("p-1", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{{Path: "/w/one", State: project.GitCurrent, Branch: "Feature/One", Head: readHead, Modified: 2}}})
 		})},
 		{op: "thread.placement", name: "full", args: `{"projects":["p-1"],"branch":"topic"}`, set: func(p *operationPages) {

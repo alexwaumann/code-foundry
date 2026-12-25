@@ -25,8 +25,8 @@ const command = (name: string, title: string, o: Partial<CommandView> = {}): Com
 
 const COMMANDS: CommandView[] = [
   command("project.add", "Add Project", { args: [{ name: "path", type: "path", required: true, description: "Folder", enumValues: [], defaultValue: "" }] }),
-  command("project.create", "New Project", { args: [{ name: "name", type: "string", required: true, description: "Name", enumValues: [], defaultValue: "" }] }),
-  command("project.github.publish", "Publish to GitHub", { args: [{ name: "name", type: "string", required: false, description: "Name", enumValues: [], defaultValue: "" }] }),
+  command("project.new", "New Project", { args: [{ name: "name", type: "string", required: true, description: "Name", enumValues: [], defaultValue: "" }] }),
+  command("project.publish", "Publish to GitHub", { args: [{ name: "name", type: "string", required: false, description: "Name", enumValues: [], defaultValue: "" }] }),
   command("dev.path", "Echo Path", { category: "Developer", description: "Report a folder (the palette's path prompt)", args: [{ name: "path", type: "path", required: true, description: "Folder", enumValues: [], defaultValue: "" }] }),
 ];
 
@@ -70,26 +70,26 @@ afterEach(() => {
 });
 
 describe("the palette's project commands", () => {
-  it("project.github.publish opens the publish dialog for the composer's project; project.create opens New; neither invokes", async () => {
+  it("project.publish opens the publish dialog for the composer's project; project.new opens New; neither invokes", async () => {
     // The composer for sketches (its page's New thread) gives the palette the project's context.
     act(() => {
       useUiStore.getState().select({ kind: "compose", projectId: "repo-sk" });
     });
     await openPalette();
-    fireEvent.click(row("project.github.publish") as HTMLElement);
+    fireEvent.click(row("project.publish") as HTMLElement);
     await settle();
     expect(screen.queryByTestId("palette")).toBeNull();
     expect(usePublishDialogStore.getState()).toMatchObject({ open: true, projectId: "repo-sk" });
     cleanup();
 
     // A project with origin: the daemon lists publish as unavailable there, so the palette leaves it out.
-    daemon.commands = COMMANDS.map((c) => (c.name === "project.github.publish" ? { ...c, available: false } : c));
+    daemon.commands = COMMANDS.map((c) => (c.name === "project.publish" ? { ...c, available: false } : c));
     act(() => {
       useUiStore.getState().select({ kind: "thread", id: "s-1" });
     });
     await openPalette();
-    expect(row("project.github.publish")).toBeNull();
-    fireEvent.click(row("project.create") as HTMLElement);
+    expect(row("project.publish")).toBeNull();
+    fireEvent.click(row("project.new") as HTMLElement);
     await settle();
     expect(useAddProjectStore.getState()).toMatchObject({ open: true, tab: "new" });
     expect(daemon.invocations.filter((i) => i.name.startsWith("project."))).toEqual([]);

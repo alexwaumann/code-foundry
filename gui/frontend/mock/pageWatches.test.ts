@@ -76,15 +76,16 @@ it("has the last value beside a failure for all who watch, and none once the thi
   const { world, next, change } = await open();
   const project = [...world.projects.values()].find(p => p.git !== false);
   if (!project) throw new Error("no project");
-  const args = JSON.stringify({ project: project.id });
+  const args = JSON.stringify({ project: project.id, worktree: project.path });
   const published = () => { world.projectEvents.publish({ event: { case: "projectUpdated", value: world.projectMsg(project) } }); };
   const failing = (why: string) => { project.error = why; published(); };
-  change([[1, "git.worktrees", ["state"], args]]);
-  expect(await next()).toEqual([{ id: 1, data: { state: "current" } }]);
+  const state = { items: [{ state: "current" }] }, path = { items: [{ path: project.path }] };
+  change([[1, "worktree.list", ["items.state"], args]]);
+  expect(await next()).toEqual([{ id: 1, data: state }]);
   failing("offline");
-  expect(await next()).toMatchObject([{ id: 1, code: "unavailable", data: { state: "current" } }]);
-  change([[2, "git.worktrees", ["defaultBranch"], args]]);
-  expect(await next()).toMatchObject([{ id: 2, code: "unavailable", data: { defaultBranch: project.defaultBranch } }]);
+  expect(await next()).toMatchObject([{ id: 1, code: "unavailable", data: state }]);
+  change([[2, "worktree.list", ["items.path"], args]]);
+  expect(await next()).toMatchObject([{ id: 2, code: "unavailable", data: path }]);
 
   world.projects.delete(project.id);
   published();
@@ -95,7 +96,7 @@ it("has the last value beside a failure for all who watch, and none once the thi
   expect(offline).toMatchObject({ id: 1, code: "unavailable", cleared: true });
   expect(offline).not.toHaveProperty("data");
   failing("");
-  expect(await next()).toEqual([{ id: 1, data: { state: "current" } }, { id: 2, data: { defaultBranch: project.defaultBranch } }]);
+  expect(await next()).toEqual([{ id: 1, data: state }, { id: 2, data: path }]);
 });
 
 it("refuses a watch alone, has room for a thousand, and ends with the page", async () => {

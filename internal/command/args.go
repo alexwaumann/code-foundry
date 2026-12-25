@@ -76,8 +76,8 @@ type ArgSpec struct {
 	Positional bool
 	// DefaultToCwd makes the CLI send its working directory when the flag is not
 	// given (Path args, and ProjectID args, which take a path inside the project). A
-	// Claude session runs the CLI from its worktree, so `code-foundry thread checkouts`
-	// finds the thread from its checkout, and `project github publish` its project.
+	// Claude session runs the CLI from its worktree, so `code-foundry worktree list`
+	// marks the checkout it runs in, and `project publish` finds its project.
 	DefaultToCwd bool
 	// DefaultToThreadEnv makes the CLI send $CODE_FOUNDRY_THREAD (the thread its Claude
 	// runs in) when the flag is not given; --flag= opts out (String args only). Unlike

@@ -17,7 +17,7 @@ function answers(changed: readonly { path: string; base: string; head: string }[
   const version = (text: string, revision: number) => ({ exists: true, etag: String(revision), size: text.length, binary: false, submodule: false, truncated: false, text });
   return {
     "git.changes": { items: [], more: false, etag: String(revision) },
-    "git.worktree": { head: sha, status: { base: { name: "origin/main" } } },
+    "worktree.list": { items: [{ head: sha, status: { base: { name: "origin/main" } } }] },
     "git.log": { base: { kind: "merge-base" }, head: { kind: "working-tree" }, items: [], more: false, total: 0 },
     "git.compare": {
       base: { kind: "merge-base", ref: "origin/main", commit: sha }, head: { kind: "working-tree" },

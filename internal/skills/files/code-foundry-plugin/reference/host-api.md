@@ -90,7 +90,7 @@ cache of their own: `manifest.md`). A thread's pull request:
 `pr.get` with the thread's context answers "the thread has no pull request" when there is
 none (a new thread's branch is linked by the next poll). A thread's `branch` ("thread.get")
 is the one Code Foundry made the thread's worktree on, empty in an existing checkout; the
-branch checked out now is in "git.worktrees".
+branch checked out now is in "worktree.list".
 
 ## Notify: the bell
 

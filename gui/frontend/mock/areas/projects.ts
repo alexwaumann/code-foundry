@@ -16,6 +16,8 @@ import { CommandError } from "../errors";
 import { HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
 import { callerThread } from "../invoke";
+import type { WorktreeListResult } from "../../src/pagelib/operations";
+import { formatCheckouts, formatWorktrees } from "./lifecycleWords";
 import { publicValue } from "../publicValue";
 import { renameProjectIn } from "../projectRename";
 import { setIncludeIgnoredIn } from "../includeIgnored";
@@ -43,8 +45,13 @@ function requireGit(p: MockProject): void {
   if (p.git === false) throw notGitRepository(p.name);
 }
 
-/** A change to project id: the message, and the project as project.get has it now. */
-const projectOut = async (world: World, message: string, id: string): Promise<InvokeOut> => ({ message, resultJson: JSON.stringify(await world.operationResult("project.get", { id })) });
+/** A change to project id: the message, and the project as project.list has it now, without its activity (publicrecord.Project). */
+async function projectOut(world: World, message: string, id: string): Promise<InvokeOut> {
+  const { items } = (await world.operationResult("project.list", { project: id })) as { items: Record<string, unknown>[] };
+  const record = { ...items[0] };
+  delete record.activity;
+  return { message, resultJson: JSON.stringify(record) };
+}
 
 /** Status.HasUncommitted. */
 function uncommitted(w: MockWorktree): boolean {
@@ -116,7 +123,7 @@ function removeWorktree(world: World, o: { projectId: string; path: string; dele
   // The branch stays a local branch (ListRefs lists it).
   project.branches = [...new Set([...(project.branches ?? []), branch])];
   if (o.deleteBranch) {
-    throw new CommandError("unavailable", `failed precondition: worktree removed, but kept branch ${branch}: it has ${commits(n)} not in ${mergeBase(project, w)} (code-foundry project branch delete --force deletes it)`);
+    throw new CommandError("unavailable", `failed precondition: worktree removed, but kept branch ${branch}: it has ${commits(n)} not in ${mergeBase(project, w)} (code-foundry git branch delete ${branch} --project ${project.id} --force deletes it)`);
   }
 }
 
@@ -153,16 +160,35 @@ function deleteBranch(world: World, o: { projectId: string; branch: string; forc
 
 /** Store.Refresh: one project (unknown: NotFound) or all; each git project's main worktree published with a fresh refreshed_at. */
 function refresh(world: World, id: string): void {
-  const list = id ? [projectOf(world, id)] : [...world.projects.values()];
-  for (const p of list) {
-    if (p.git === false) continue;
-    const main = p.worktrees.find((w) => w.isMain);
-    if (main) world.projectEvents.publish({ event: { case: "worktreeUpdated", value: world.worktreeMsg(p.id, main) } });
+  const p = projectOf(world, id);
+  if (p.git === false) return;
+  const main = p.worktrees.find((w) => w.isMain);
+  if (main) world.projectEvents.publish({ event: { case: "worktreeUpdated", value: world.worktreeMsg(p.id, main) } });
+}
+
+/** git.fetch --project (fetchProject): a fetch in its main checkout if it has a remote, then its status read again. */
+async function fetchProject(world: World, id: string): Promise<InvokeOut> {
+  if (!id) throw new CommandError("invalid", "invalid argument: project: name a worktree or a project");
+  const p = world.projects.get(id);
+  const main = p && p.git !== false && p.remotes.length > 0 ? (p.worktrees.find((w) => w.isMain)?.path ?? p.path) : "";
+  let fetched: InvokeOut | undefined;
+  let failed: Error | undefined;
+  if (main) {
+    try {
+      fetched = gitOpResult(await fetchOp(world, main));
+    } catch (err) {
+      failed = err instanceof Error ? err : new Error(String(err));
+    }
   }
+  refresh(world, id);
+  if (failed !== undefined) throw failed;
+  const name = p?.name ?? id;
+  if (!fetched) return { message: `read the status of ${name} again`, resultJson: "" };
+  return { ...fetched, message: `${fetched.message}; read the status of ${name} again` };
 }
 
 /**
- * project.unregister: first the worktrees the app made that are clean and that no
+ * project.remove: first the worktrees the app made that are clean and that no
  * thread, terminal or workspace holds (WithBeforeUnregister), then the project.
  */
 function unregister(world: World, id: string): void {
@@ -213,9 +239,9 @@ function deleteWorkConfirm(command: string, wts: MockWorktree[], what: string): 
   return new ConfirmNeeded(command, "Delete Uncommitted Work", message, "Delete", { force: "true" });
 }
 
-// ---- project.add, project.add-workspace, project.clone ----------------------------
+// ---- project.add, workspace.new --root -------------------------------------------
 
-const ADD_PROJECT_HINT = "Add a project from the CLI with `code-foundry project add <folder>` or `code-foundry project clone <owner/repo>`; in the app, project.add opens the Add Project dialog.";
+const ADD_PROJECT_HINT = "Add a project from the CLI with `code-foundry project add <folder>` or `code-foundry project add --repo <owner/repo>`; in the app, project.add opens the Add Project dialog.";
 
 /** gh.ParseRepoRef: owner/repo or an https://github.com URL. */
 function parseRepoRef(ref: string): { owner: string; name: string } {
@@ -273,7 +299,7 @@ function freeWorkspaceName(raw: string, taken: (n: string) => boolean): string {
 }
 
 /** addFolderAsWorkspace. Test control: a child repository named "broken" fails to register. */
-function addFolderAsWorkspace(world: World, folder: string): Promise<InvokeOut> {
+function addFolderAsWorkspace(world: World, folder: string, given = "", primary = ""): Promise<InvokeOut> {
   const ins = world.inspectFolder(folder);
   const dir = ins.path;
   if (ins.isRepo) throw new CommandError("unavailable", `${dir} is a git repository: add it as a project (\`code-foundry project add ${dir}\`)`);
@@ -325,9 +351,9 @@ function addFolderAsWorkspace(world: World, folder: string): Promise<InvokeOut> 
   }
   const taken = new Set(world.workspaceList().map((w) => w.name.toLowerCase()));
   const w = world.addWorkspace(
-    freeWorkspaceName(base(dir), (n) => taken.has(n.toLowerCase())),
+    given.trim() || freeWorkspaceName(base(dir), (n) => taken.has(n.toLowerCase())),
     ids,
-    { root: dir },
+    { root: dir, primary },
   );
   let msg = `created workspace ${describe(world, w)}`;
   if (reused.length > 0 && added.length === 0) msg += "; every project was already added";
@@ -358,53 +384,63 @@ function projectCommands(world: World): CommandEntry[] {
   const ctxProject = (ctx: UiContext | undefined) => world.projects.get(ctx?.activeProjectId ?? "");
   return [
     verb("project.list", {
-      run: async () => {
-        const ps = world.projectsInOrder();
-        const json = JSON.stringify(await world.operationResult("project.list"));
+      run: async (_ctx, a) => {
+        const one = a.project ?? "";
+        const ps = one ? [projectOf(world, one)] : world.projectsInOrder();
+        const json = JSON.stringify(await world.operationResult("project.list", one ? { project: one } : {}));
         const lines = ps.map((p) => `${p.name} (${p.id}) ${p.path}${p.git === false ? " (no git)" : ""}`);
         return { message: lines.length === 0 ? "no projects" : lines.join("\n"), resultJson: json };
       },
     }),
-    verb("project.unregister", {
+    verb("worktree.list", {
+      run: async (_ctx, a) => {
+        // One read, which the text shows and --json is.
+        const args = Object.fromEntries(["project", "worktree", "thread"].flatMap((k) => (a[k] ? [[k, a[k]]] : [])));
+        const list = (await world.operationResult("worktree.list", args)) as WorktreeListResult;
+        const names = new Map([...world.projects.values()].map((p) => [p.id, p.name]));
+        const thread = (a.thread ?? "").trim();
+        return { message: thread ? formatCheckouts(thread, list, a.cwd ?? "", names) : formatWorktrees(list, a.cwd ?? "", names), resultJson: JSON.stringify(list) };
+      },
+    }),
+    verb("project.remove", {
       when: hasProject,
       confirm: (_ctx, a) =>
         `Remove project ${name(a.project ?? "")} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.`,
       run: (_ctx, a) => {
         unregister(world, a.project ?? "");
-        return `unregistered ${a.project ?? ""}`;
+        return `removed project ${a.project ?? ""}`;
       },
     }),
-    verb("project.worktree.new", {
+    verb("worktree.new", {
       when: git,
       whyUnavailable: (ctx) => whyNotGit(world, ctx),
       run: async (_ctx, a) => {
         const { project, w } = createWorktree(world, { projectId: a.project ?? "", branch: a.branch ?? "", base: a.base ?? "", fromOrigin: a["base-from-origin"] });
-        // The checkout as git.worktree has it.
-        return { message: `created worktree ${w.path} on ${w.branch}`, resultJson: JSON.stringify(await world.operationResult("git.worktree", { project: project.id, worktree: w.path })) };
+        // The checkout as worktree.list has it.
+        const { items } = (await world.operationResult("worktree.list", { project: project.id, worktree: w.path })) as { items: unknown[] };
+        return { message: `created worktree ${w.path} on ${w.branch}`, resultJson: JSON.stringify(items[0]) };
       },
     }),
-    verb("project.worktree.remove", {
+    verb("worktree.delete", {
       when: (ctx) => hasWorktree(ctx) && !notGit(world, ctx),
-      whyUnavailable: (ctx) => (hasWorktree(ctx) ? whyNotGit(world, ctx) : "give the worktree with --path"),
-      confirm: (_ctx, a) => (a["delete-branch"] === "true" && a.force !== "true" ? `Remove worktree ${a.path ?? ""} and delete its branch? This deletes files on disk. A branch with commits not in the default branch is kept.` : ""),
+      whyUnavailable: (ctx) => (hasWorktree(ctx) ? whyNotGit(world, ctx) : "give the worktree"),
+      confirm: (_ctx, a) => (a["delete-branch"] === "true" && a.force !== "true" ? `Remove worktree ${a.worktree ?? ""} and delete its branch? This deletes files on disk. A branch with commits not in the default branch is kept.` : ""),
       run: (_ctx, a) => {
-        const path = a.path ?? "";
-        let projectId = a.project ?? "";
-        if (!projectId) {
-          projectId = [...world.projects.values()].find((p) => p.worktrees.some((w) => w.path === path))?.id ?? "";
-          if (!projectId) throw new CommandError("invalid", `${path} is not a worktree of a registered project; give its project with --project (code-foundry project list)`);
-        }
+        const path = a.worktree ?? "";
+        // The worktree names its project.
+        const projectId = [...world.projects.values()].find((p) => p.worktrees.some((w) => w.path === path))?.id ?? "";
+        if (!projectId) throw new CommandError("invalid", `invalid argument: worktree: ${path} is not a worktree of a registered project (code-foundry worktree list)`);
         const force = a.force === "true";
         try {
           removeWorktree(world, { projectId, path, deleteBranch: a["delete-branch"] === "true", force });
         } catch (err) {
-          if (err instanceof UncommittedError && !force) throw deleteWorkConfirm("project.worktree.remove", err.worktrees.map((x) => x.w), a["delete-branch"] === "true" ? "the worktree and its branch (merged or not)" : "the worktree");
+          if (err instanceof UncommittedError && !force) throw deleteWorkConfirm("worktree.delete", err.worktrees.map((x) => x.w), a["delete-branch"] === "true" ? "the worktree and its branch (merged or not)" : "the worktree");
           throw err;
         }
         return `removed worktree ${path}`;
       },
     }),
-    verb("project.branch.delete", {
+    verb("git.branch.delete", {
       when: git,
       whyUnavailable: (ctx) => whyNotGit(world, ctx),
       confirm: (_ctx, a) => `Delete branch ${a.branch ?? ""} of project ${name(a.project ?? "")}${a.remote === "true" ? ", and on origin?" : "?"}`,
@@ -420,14 +456,7 @@ function projectCommands(world: World): CommandEntry[] {
         return Promise.resolve({ message, resultJson: JSON.stringify({ branch, local: res.localDeleted, remote: res.remoteDeleted }) });
       },
     }),
-    verb("project.refresh", {
-      run: (_ctx, a) => {
-        const id = a.project ?? "";
-        refresh(world, id);
-        return id ? `refreshed ${id}` : "refreshed all projects";
-      },
-    }),
-    verb("project.git.init", {
+    verb("git.init", {
       when: (ctx) => hasProject(ctx) && notGit(world, ctx),
       whyUnavailable: (ctx) => (hasProject(ctx) && !notGit(world, ctx) ? "project is already a git repository" : ""),
       run: (_ctx, a) => {
@@ -435,17 +464,17 @@ function projectCommands(world: World): CommandEntry[] {
         return projectOut(world, `initialized git in ${p.name}${p.defaultBranch ? ` on ${p.defaultBranch}` : ""}`, p.id);
       },
     }),
-    verb("project.worktree.cleanup", {
+    verb("worktree.cleanup", {
       when: git,
       whyUnavailable: (ctx) => whyNotGit(world, ctx),
       confirm: (_ctx, a) => {
         try {
-          const rm = world.cleanupWorktreesMsg(a.project ?? "", a.path ?? "", true).removed;
+          const rm = world.cleanupWorktreesMsg(a.project ?? "", "", true).removed;
           const first = rm[0]?.worktree;
           if (first) {
             const label = (w: { branch?: string; path?: string }) => w.branch || base(w.path ?? "");
             const where = rm.map((r) => r.worktree.status?.baseRef ?? "").find(Boolean) ?? "the default branch";
-            if (a.path || rm.length === 1) return `Remove the merged worktree ${label(first)}? Its work is already in ${where}. The branch is kept.`;
+            if (rm.length === 1) return `Remove the merged worktree ${label(first)}? Its work is already in ${where}. The branch is kept.`;
             return `Remove ${String(rm.length)} merged worktrees? Their work is already in ${where}. Branches are kept.` + rm.map((r) => `\n- ${label(r.worktree)} (${r.kind === 2 ? "squash-merged" : "merged"})`).join("");
           }
         } catch {
@@ -454,13 +483,13 @@ function projectCommands(world: World): CommandEntry[] {
         return `Fetch ${name(a.project ?? "")} and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept.`;
       },
       run: async (_ctx, a) => {
-        const dry = world.cleanupWorktreesMsg(a.project ?? "", a.path ?? "", true);
+        const dry = world.cleanupWorktreesMsg(a.project ?? "", "", true);
         const project = projectOf(world, dry.projectId);
         if (project.remotes.includes("origin")) {
           const main = project.worktrees.find((w) => w.isMain)?.path ?? project.path;
           gitOpResult(await fetchOp(world, main));
         }
-        const res = world.cleanupWorktreesMsg(a.project ?? "", a.path ?? "", false);
+        const res = world.cleanupWorktreesMsg(a.project ?? "", "", false);
         const names = res.removed.map((r) => r.worktree.branch || base(r.worktree.path ?? ""));
         const message = names.length === 0 ? "No merged worktrees to remove" : `Removed ${plural(names.length, "worktree")}: ${names.join(", ")}`;
         const removed = res.removed.map((r) => ({
@@ -471,7 +500,13 @@ function projectCommands(world: World): CommandEntry[] {
       },
     }),
     verb("project.add", {
-      run: (ctx, a) => {
+      run: async (ctx, a) => {
+        if (a.path && a.repo) throw new CommandError("invalid", "invalid argument: repo: give a folder or a repository, not both");
+        if (a.repo) {
+          const { owner, name: repo } = parseRepoRef(a.repo);
+          const p = await cloneNow(world, owner, repo);
+          return projectOut(world, `cloned ${p.name ?? ""} into ${p.path ?? ""} (${p.id ?? ""})`, p.id ?? "");
+        }
         if (a.path) {
           const p = world.registerFolder(a.path);
           return projectOut(world, `registered ${p.name} (${p.id})`, p.id);
@@ -479,25 +514,17 @@ function projectCommands(world: World): CommandEntry[] {
         // The dialog opens when a window is open and, from a thread's CLI, a window shows that thread.
         const caller = callerThread(ctx);
         const fromThread = !ctx?.activeView && caller !== "";
-        if (world.clients.windows() === 0 || (fromThread && !world.logs.viewed(caller))) return ADD_PROJECT_HINT;
+        if (world.clients.windows() === 0 || (fromThread && !world.logs.viewed(caller))) return { message: ADD_PROJECT_HINT, resultJson: "" };
         return world.emitTo({ intent: { case: "showView", value: { name: "project.add" } } }).cliResult(ctx);
       },
     }),
-    verb("project.add-workspace", { run: (_ctx, a) => addFolderAsWorkspace(world, a.folder ?? "") }),
-    verb("project.clone", {
-      run: async (_ctx, a) => {
-        const { owner, name: repo } = parseRepoRef(a.repo ?? "");
-        const p = await cloneNow(world, owner, repo);
-        return projectOut(world, `cloned ${p.name ?? ""} into ${p.path ?? ""} (${p.id ?? ""})`, p.id ?? "");
-      },
-    }),
-    verb("project.create", {
+    verb("project.new", {
       run: (_ctx, a) => {
         const r = createProject(world, a.name ?? "");
         return projectOut(world, `created ${r.name} in ${r.path} (${r.id})`, r.id);
       },
     }),
-    verb("project.github.publish", {
+    verb("project.publish", {
       when: (ctx) => git(ctx) && !(ctxProject(ctx)?.remotes.includes("origin") ?? false),
       whyUnavailable: (ctx) => whyNotGit(world, ctx) || (hasProject(ctx) && ctxProject(ctx)?.remotes.includes("origin") ? "project already has an origin remote" : ""),
       run: async (_ctx, a) => {
@@ -525,11 +552,11 @@ function projectCommands(world: World): CommandEntry[] {
         return projectOut(world, `renamed project ${r.id} to ${r.name}`, r.id);
       },
     }),
-    verb("project.files.include", {
+    verb("project.edit", {
       when: hasProject,
       run: (_ctx, a) => {
         const p = projectOf(world, a.project ?? "");
-        const list = (a.patterns ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+        const list = (a["include-ignored"] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
         const set = setIncludeIgnoredIn(world, p.id, list);
         return projectOut(world, set.length > 0 ? `project ${p.name} includes ignored files matching ${set.join(", ")}` : `project ${p.name} includes no ignored files of its own`, p.id);
       },
@@ -537,4 +564,4 @@ function projectCommands(world: World): CommandEntry[] {
   ];
 }
 
-export const commands: AreaCommands = (world) => [...projectCommands(world), ...gitOpsCommands(world), ...workspaceCommands(world)];
+export const commands: AreaCommands = (world) => [...projectCommands(world), ...gitOpsCommands(world, (id) => fetchProject(world, id)), ...workspaceCommands(world, (root, name, primary) => addFolderAsWorkspace(world, root, name, primary))];

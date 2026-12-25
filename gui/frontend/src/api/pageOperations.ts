@@ -400,18 +400,20 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["git.branch.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      project: { type: "string", required: true },
+      query: { type: "string", required: false },
+      branch: { type: "string", required: false },
+      after: { type: "string", required: false },
+      limit: { type: "number", required: false },
+    },
+    argsLimit: 8192,
+  }],
   ["git.changes", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       project: { type: "string", required: true },
       worktree: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
-  ["git.commit", {
-    kind: "read", watch: false, prefetch: true, needs: "", args: {
-      project: { type: "string", required: true },
-      worktree: { type: "string", required: true },
-      commit: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],
@@ -437,51 +439,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["git.log", {
-    kind: "read", watch: false, needs: "", args: {
-      project: { type: "string", required: true },
+    kind: "read", watch: false, prefetch: true, needs: "", args: {
+      project: { type: "string", required: false },
       worktree: { type: "string", required: true },
       base: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
       head: { type: "object", required: false, fields: { kind: { type: "string", required: true, values: ["merge-base", "working-tree", "index", "ref", "empty"] }, ref: { type: "string", required: false } } },
+      commit: { type: "string", required: false },
       after: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["git.operation.get", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
-  ["git.operation.output", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
-  ["git.operations", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      project: { type: "string", required: false },
-      worktree: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["git.refs", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      project: { type: "string", required: true },
-      after: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["git.worktree", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      project: { type: "string", required: true },
-      worktree: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
-  ["git.worktrees", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      project: { type: "string", required: true },
+      limit: { type: "number", required: false },
     },
     argsLimit: 8192,
   }],
@@ -668,7 +633,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       deleteBranch: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["pr.get", "pr.list", "repo.activity"],
+    changes: ["pr.get", "pr.list", "project.list"],
   }],
   ["pr.open", {
     kind: "navigation", watch: false, needs: "", args: {
@@ -726,12 +691,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["thread.get", "thread.list", "mcp.list", "thread.transcript"],
   }],
-  ["project.get", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
   ["project.inspect", {
     kind: "read", watch: false, needs: "", args: {
       path: { type: "string", required: true },
@@ -739,18 +698,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["project.list", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      project: { type: "string", required: false },
+    },
     argsLimit: 8192,
   }],
   ["project.publish-owners", {
     kind: "read", watch: false, needs: "", args: {
       allowStale: { type: "boolean", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["repo.activity", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      repo: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],
@@ -877,12 +832,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: false, needs: "", args: {
       path: { type: "string", required: true },
       offset: { type: "number", required: false, min: 0 },
-    },
-    argsLimit: 8192,
-  }],
-  ["thread.checkouts", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],
@@ -1040,14 +989,18 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: [],
   }],
-  ["workspace.get", {
+  ["workspace.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
+      workspace: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
-  ["workspace.list", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+  ["worktree.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      project: { type: "string", required: false },
+      worktree: { type: "string", required: false },
+      thread: { type: "string", required: false },
+    },
     argsLimit: 8192,
   }],
 ]);

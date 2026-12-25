@@ -9,12 +9,12 @@ import { World } from "./world";
 it.each([
   { force: "false", says: "; moved #145 to main", baseRef: "main", state: PullRequestState.OPEN },
   { force: "true", says: "; GitHub closes #145, based on it", baseRef: "release/v0.3", state: PullRequestState.CLOSED },
-])("project.branch.delete --remote with force $force$says", async ({ force, says, baseRef, state }) => {
+])("git.branch.delete --remote with force $force$says", async ({ force, says, baseRef, state }) => {
   const world = new World();
   const project = [...world.projects.values()].find((p) => p.name === "code-foundry");
   if (!project) throw new Error("no project");
   world.gh.mark(project.githubSlug, 145, { baseRef: "release/v0.3" });
-  const res = await world.invoke("project.branch.delete", create(UiContextSchema), { project: project.id, branch: "release/v0.3", remote: "true", force }, true);
+  const res = await world.invoke("git.branch.delete", create(UiContextSchema), { project: project.id, branch: "release/v0.3", remote: "true", force }, true);
   expect(typeof res === "string" ? res : res.message).toMatch(new RegExp(`^deleted branch release/v0\\.3 .*on origin${says}$`));
   expect(world.gh.prDetails.get(project.githubSlug, 145, false).pullRequest).toMatchObject({ baseRef, state });
 });

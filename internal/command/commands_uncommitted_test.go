@@ -40,7 +40,7 @@ func TestRemovalsAskBeforeDeletingUncommittedWork(t *testing.T) {
 		message []string // in the second-stage prompt
 	}{
 		{
-			name: "project.worktree.remove", cmd: "project.worktree.remove", args: map[string]string{"path": "/wt/app-fix"},
+			name: "worktree.delete", cmd: "worktree.delete", args: map[string]string{"worktree": "/wt/app-fix"},
 			setup: func(t *testing.T) (*command.Registry, func() []string) {
 				p := &commandtest.Project{
 					Projects: []*v1.Project{{Id: "r1", Name: "app", Path: "/src/app", Git: true, Worktrees: []*v1.Worktree{{Path: "/src/app"}, {Path: "/wt/app-fix", Branch: "cf/fix"}}}},
@@ -118,7 +118,7 @@ func TestRemovalOtherRefusalStaysAnError(t *testing.T) {
 	if err := command.RegisterProject(reg, p, nil); err != nil {
 		t.Fatal(err)
 	}
-	_, err := reg.Invoke(context.Background(), command.Context{}, "project.worktree.remove", map[string]string{"path": "/wt/x"}, command.Confirmed(true))
+	_, err := reg.Invoke(context.Background(), command.Context{}, "worktree.delete", map[string]string{"worktree": "/wt/x"}, command.Confirmed(true))
 	var ce *command.ConfirmError
 	if err == nil || errors.As(err, &ce) || !strings.Contains(err.Error(), "locked") {
 		t.Fatalf("err = %v, want the refusal as is", err)
