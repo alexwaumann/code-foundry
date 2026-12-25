@@ -22,7 +22,7 @@ func TestResource(t *testing.T) {
 		{"thread.search", true, "cannot be watched"},
 		{"pr.merge", false, "is not a resource"},
 		{"pr.open", false, "is not a resource"},
-		{"plugin.enable", false, `there is no resource "plugin.enable"`},
+		{"plugin.new", false, `there is no resource "plugin.new"`},
 	}
 	for _, tc := range tests {
 		op, err := Resource(tc.name, tc.watch)

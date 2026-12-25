@@ -92,6 +92,12 @@ func TestArtifactActions(t *testing.T) {
 		{"skill.install", `{"skill":"pdf"}`, map[string]string{"skill": "pdf"}},
 		{"settings.set", `{"key":["dictation.enabled"],"value":["true"]}`, map[string]string{"key": "dictation.enabled", "value": "true"}},
 		{"theme.delete", `{"theme":"mine"}`, map[string]string{"theme": "mine"}},
+		// What a plugin's page may not (frontend_rest_test.go), an HTML page may, asked as its
+		// thread is: type into a shell, and bring in, start or remove a plugin.
+		{"terminal.send", `{"terminal":"t-1","run":"make"}`, map[string]string{"terminal": "t-1", "run": "make"}},
+		{"terminal.quick", `{"thread":"s-abc","run":"make"}`, map[string]string{"thread": "s-abc", "run": "make", "focus": "true"}},
+		{"plugin.install", `{"ref":"/w/demo","enable":true}`, map[string]string{"ref": "/w/demo", "enable": "true"}},
+		{"plugin.enable", `{"plugin":"demo"}`, map[string]string{"plugin": "demo"}},
 	} {
 		tried[tc.name] = true
 		a, err := m.ArtifactAction(tc.name, tc.raw, "a file", "", false)
@@ -118,8 +124,8 @@ func TestArtifactActions(t *testing.T) {
 	}
 	reg.name = ""
 	for _, tc := range []struct{ name, raw string }{
-		{"pr.list", "{}"}, {"pr.task", "{}"}, {"thread.list", `{"thread":["s-abc"]}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"thread":"s-abc"}`},
-		{"plugin.enable", `{"plugin":"demo"}`}, {"plugin.open", `{"view":"main"}`}, {"terminal.new", `{"key":"a"}`}, {"pr.merge ", target + "}"},
+		{"pr.list", "{}"}, {"pr.task", "{}"}, {"thread.list", `{"thread":["s-abc"]}`}, {"terminal.new", `{"cwd":"lib"}`}, {"plugin.new", `{"name":"mine"}`}, {"thread.remove", `{"thread":"s-abc"}`},
+		{"plugin.act", `{"plugin":"demo"}`}, {"plugin.open", `{"view":"main"}`}, {"terminal.new", `{"key":"a"}`}, {"pr.merge ", target + "}"},
 		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"thread":"suffix","pinned":true}`}, {"thread.pin", `{"thread":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"thread":"s-a,s-b"}`},
 		// No page says who it is: the window does.

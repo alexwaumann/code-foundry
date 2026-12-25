@@ -17,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/version"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func newUpdateRegistry(t *testing.T, u *commandtest.Update, s *commandtest.Thread, restart func()) *command.Registry {
@@ -256,7 +257,7 @@ func TestAppRestart(t *testing.T) {
 		// installErr fails Install (the status is DOWNLOADED).
 		installErr error
 		wantMsg    string
-		wantJSON   command.AppRestart
+		wantJSON   pageapi.AppRestart
 		restarts   int
 		// wantConfirm is the confirmation message of an unconfirmed invoke.
 		wantConfirm string
@@ -264,28 +265,28 @@ func TestAppRestart(t *testing.T) {
 		{
 			name: "two busy threads and a question", threads: []*v1.Thread{busy, busy2, idle, asking}, status: v1.UpdateState_UPDATE_STATE_INSTALLED, restart: true, windows: 1,
 			wantMsg:     "restarting Code Foundry (cuts off 3 threads working or waiting on you); the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{ThreadsInterrupted: 3, Windows: 1},
+			wantJSON:    pageapi.AppRestart{ThreadsInterrupted: 3, Windows: 1},
 			restarts:    1,
 			wantConfirm: "3 threads working or waiting on you will be cut off. Restart Code Foundry anyway?",
 		},
 		{
 			name: "one busy thread", threads: []*v1.Thread{busy}, status: v1.UpdateState_UPDATE_STATE_RESTART_REQUIRED, restart: true, windows: 1,
 			wantMsg:     "restarting Code Foundry (cuts off 1 thread working or waiting on you); the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{ThreadsInterrupted: 1, Windows: 1},
+			wantJSON:    pageapi.AppRestart{ThreadsInterrupted: 1, Windows: 1},
 			restarts:    1,
 			wantConfirm: "1 thread working or waiting on you will be cut off. Restart Code Foundry anyway?",
 		},
 		{
 			name: "nothing working", threads: []*v1.Thread{idle, dead}, status: v1.UpdateState_UPDATE_STATE_IDLE, restart: true, windows: 2,
 			wantMsg:     "restarting Code Foundry; the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{Windows: 2},
+			wantJSON:    pageapi.AppRestart{Windows: 2},
 			restarts:    1,
 			wantConfirm: quiet,
 		},
 		{
 			name: "no window connected", status: v1.UpdateState_UPDATE_STATE_INSTALLED, restart: true, windows: 0,
 			wantMsg:     "restarting the daemon; no app window is connected (open it with `code-foundry app open`)",
-			wantJSON:    command.AppRestart{},
+			wantJSON:    pageapi.AppRestart{},
 			restarts:    1,
 			wantConfirm: quiet,
 		},
@@ -293,21 +294,21 @@ func TestAppRestart(t *testing.T) {
 			// The download is cut off; the restarted daemon downloads again.
 			name: "restarts while downloading", threads: []*v1.Thread{busy}, status: v1.UpdateState_UPDATE_STATE_DOWNLOADING, restart: true, windows: 1,
 			wantMsg:     "restarting Code Foundry (cuts off 1 thread working or waiting on you); the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{ThreadsInterrupted: 1, Windows: 1},
+			wantJSON:    pageapi.AppRestart{ThreadsInterrupted: 1, Windows: 1},
 			restarts:    1,
 			wantConfirm: "1 thread working or waiting on you will be cut off. Restart Code Foundry anyway?",
 		},
 		{
 			name: "installs a download first", threads: []*v1.Thread{busy}, status: v1.UpdateState_UPDATE_STATE_DOWNLOADED, restart: true, windows: 1,
 			wantMsg:     "installed v0.2.0; restarting Code Foundry (cuts off 1 thread working or waiting on you); the app relaunches once the daemon has stopped",
-			wantJSON:    command.AppRestart{ThreadsInterrupted: 1, Windows: 1, Installed: "v0.2.0"},
+			wantJSON:    pageapi.AppRestart{ThreadsInterrupted: 1, Windows: 1, Installed: "v0.2.0"},
 			restarts:    1,
 			wantConfirm: "1 thread working or waiting on you will be cut off. Install v0.2.0 and restart Code Foundry anyway?",
 		},
 		{
 			name: "installs a download, no window", status: v1.UpdateState_UPDATE_STATE_DOWNLOADED, restart: true,
 			wantMsg:     "installed v0.2.0; restarting the daemon; no app window is connected (open it with `code-foundry app open`)",
-			wantJSON:    command.AppRestart{Installed: "v0.2.0"},
+			wantJSON:    pageapi.AppRestart{Installed: "v0.2.0"},
 			restarts:    1,
 			wantConfirm: "Install v0.2.0 and restart Code Foundry? Threads keep their history; a message starts each again.",
 		},
@@ -378,7 +379,7 @@ func TestAppRestart(t *testing.T) {
 				if err != nil || res.Message != tt.wantMsg {
 					t.Fatalf("got %q, %v; want %q", res.Message, err, tt.wantMsg)
 				}
-				if got, ok := res.JSON.(command.AppRestart); !ok || got != tt.wantJSON {
+				if got, ok := res.JSON.(pageapi.AppRestart); !ok || got != tt.wantJSON {
 					t.Fatalf("JSON = %#v, want %#v", res.JSON, tt.wantJSON)
 				}
 			}

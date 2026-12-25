@@ -81,3 +81,19 @@ type UpdateStatus struct {
 	Progress       string        `json:"progress,omitempty" doc:"The latest line of the download, while there is one."`
 	FailureReason  string        `json:"failureReason,omitempty" doc:"Why the update failed, when state is failed."`
 }
+
+// AppRestart is app.restart's JSON result.
+type AppRestart struct {
+	ThreadsInterrupted int `json:"threadsInterrupted" doc:"The threads the restart cut off."`
+	// Windows is how many app windows heard the restart and relaunch; 0 when none is
+	// connected (nothing relaunches; `code-foundry app open` opens one).
+	Windows int `json:"windows"`
+	// Installed is the downloaded version the restart installed first; left out when
+	// nothing was downloaded.
+	Installed string `json:"installed,omitempty"`
+}
+
+// DaemonStopped is daemon.stop's JSON result.
+type DaemonStopped struct {
+	ThreadsInterrupted int `json:"threadsInterrupted" doc:"The threads the stop cut off."`
+}

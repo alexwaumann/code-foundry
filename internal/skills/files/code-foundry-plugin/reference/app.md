@@ -59,10 +59,17 @@ function PluginRow({ plugin }) {
 | `skill.install`, `skill.enable`, `skill.update`, `skill.uninstall`, `skill.setup` | `{ skill }`, also `enabled`, `plugin` | Claude Code's skills; with `plugin`, one of a Code Foundry plugin's skills for every thread. |
 | `dictation.model.download`, `dictation.model.remove`, `dictation.vocabulary.add`, `dictation.vocabulary.remove` | `{}`, `{ term, misheard? }` | The model dictation uses, and the words it knows. |
 | `mcp.reconnect` | `{ thread, server }` | Connects a thread's MCP server again. |
+| `app.update`, `app.restart`, `daemon.stop` | `{}`, `{ window? }`, `{}` | Looks for a newer Code Foundry and downloads it; restarts the app, installing a download, or only its `window`; stops the daemon. The last two ask first, as the app does before something is deleted, and the page may end before their reply comes. |
+| `plugin.install`, `plugin.enable`, `plugin.update`, `plugin.restart`, `plugin.uninstall` | `{ ref, enable? }`, `{ plugin, enabled? }`, `{ plugin? }`, `{ plugin }`, `{ plugin, purge? }` | Plugins. For an HTML page only: a plugin's view is refused them, as its backend is. |
+| `terminal.quick`, `terminal.send`, `terminal.remove` | `{ thread?, open?, run? }`, `{ terminal, run?, text?, keys? }`, `{ terminal }` | A thread's quick terminal; a command line, text or keys typed into a shell; a terminal ended and gone. A plugin's view opens a quick terminal without `run`, and is refused terminal.send: it types nothing into a shell. |
+| `artifact.attach`, `page.export` | `{ path, thread, title? }`, `{ path, to }` | A card for files in a thread; a page as one .html file that needs no app. |
 
-What shows something ("settings.open", "theme.open", "mcp.open") is in `navigation.md`.
+What shows something ("settings.open", "theme.open", "mcp.open", "ember.open", "page.open", "app.open") is in `navigation.md`.
 
 - A user-only setting is refused to a view, as it is to a thread.
 - A view of an installed plugin is asked nothing beyond what the app asks before something is
   deleted (`theme.delete`, `memory.remove`, `skill.uninstall`, `dictation.model.remove`), which
   `yes` answers. Installing the plugin was the question. An HTML page is asked what a thread is.
+- What a plugin's backend may not do, its view may not either: it installs, turns on or off,
+  updates, restarts and removes no plugin, itself included, and types nothing into a shell. The
+  window says that a page is a view; what the page says does not count.

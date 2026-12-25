@@ -295,3 +295,37 @@ type PluginRegistry struct {
 	Plugins   int32     `json:"plugins" doc:"How many it lists."`
 	Issues    []string  `json:"issues" doc:"What in it could not be used."`
 }
+
+// PluginInstalled is plugin.install's JSON.
+type PluginInstalled struct {
+	Plugin           PluginDetails `json:"plugin" doc:"As plugin.list has it now. needsConsent: it was not enabled, since the user has not agreed to it yet."`
+	PreviousVersion  string        `json:"previousVersion,omitempty" doc:"The version it replaced."`
+	Changed          bool          `json:"changed" doc:"False when that version was installed already and nothing was done."`
+	Warnings         []string      `json:"warnings" doc:"Such as a download that could not be checked, or what is wrong with its manifest."`
+	RemovedThreadIDs []string      `json:"removedThreadIds" doc:"With --force, the threads of the plugin of another source whose name it took, which were removed."`
+}
+
+// PluginUpdateList is plugin.update's --json.
+type PluginUpdateList struct {
+	Items []PluginUpdateOutcome `json:"items" doc:"Each plugin that has a newer version, also one that is not offered or was not installed."`
+}
+
+// PluginUpdateOutcome is one plugin in plugin.update's JSON.
+type PluginUpdateOutcome struct {
+	Name           string          `json:"name"`
+	CurrentVersion string          `json:"currentVersion"`
+	Version        string          `json:"version" doc:"The newer version."`
+	Registry       string          `json:"registry"`
+	Updated        bool            `json:"updated" doc:"It was installed. False with --check, and when it failed."`
+	Error          string          `json:"error,omitempty" doc:"Why the update failed."`
+	InstalledFrom  string          `json:"installedFrom,omitempty" doc:"It is not offered, since the plugin was installed from here and not from registry. plugin install --force switches."`
+	NeedsHost      *PluginHostNeed `json:"needsHost,omitempty" doc:"It is not offered, since this Code Foundry is too old for it."`
+}
+
+// PluginUninstalled is plugin.uninstall's JSON.
+type PluginUninstalled struct {
+	Name             string   `json:"name"`
+	Removed          string   `json:"removed,omitempty" doc:"The package or dev link that it deleted."`
+	RemovedThreadIDs []string `json:"removedThreadIds"`
+	Purged           []string `json:"purged" doc:"With --purge, what else it deleted: its data, secrets, logs and consent."`
+}

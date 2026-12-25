@@ -327,23 +327,36 @@ func (g *gen) command(c command.Command) {
 		g.time = true
 	}
 	fmt.Fprintf(&g.vars, "\t// %s is %s.\n\t%s = %s[%s, %s](%q, AnyPage, changes(%s), %q%s)\n",
-		v, c.Name, v, kind, args, result, c.Name, strings.Join(changes, ", "), prose(c.Description), more)
+		v, c.Name, v, kind, args, result, c.Name, strings.Join(changes, ", "), prose(c.Description)+forPages(c.Page), more)
 	fmt.Fprintf(&g.names, "\t%q: true,\n", c.Name)
+	var provider string
 	switch {
 	case c.Page.Navigation:
-		fmt.Fprintf(&g.provide, "\t\tplugin.ToOwnTab(pageapi.%s, nil),\n", v)
+		provider = fmt.Sprintf("plugin.ToOwnTab(pageapi.%s, nil)", v)
 	case c.Page.NewTab:
-		fmt.Fprintf(&g.provide, "\t\tplugin.InNewTab(pageapi.%s, nil),\n", v)
+		provider = fmt.Sprintf("plugin.InNewTab(pageapi.%s, nil%s)", v, quotedList(c.Page.HTMLOnly))
 	case c.Page.AfterClick:
 		if hasFocus(c) {
 			g.fail("%s: it has a focus argument, which leaves the user where they are: it needs no AfterClick", c.Name)
 		}
-		fmt.Fprintf(&g.provide, "\t\tplugin.AfterClick(pageapi.%s, nil),\n", v)
+		provider = fmt.Sprintf("plugin.AfterClick(pageapi.%s, nil)", v)
 	case hasFocus(c):
-		fmt.Fprintf(&g.provide, "\t\tplugin.MovesFocus(pageapi.%s, nil),\n", v)
+		provider = fmt.Sprintf("plugin.MovesFocus(pageapi.%s, nil%s)", v, quotedList(c.Page.HTMLOnly))
 	default:
-		fmt.Fprintf(&g.provide, "\t\tplugin.ByCommand(pageapi.%s, nil, nil),\n", v)
+		provider = fmt.Sprintf("plugin.ByCommand(pageapi.%s, nil, nil)", v)
 	}
+	if len(c.Page.HTMLOnly) > 0 && !c.Page.NewTab && !hasFocus(c) {
+		g.fail("%s: HTMLOnly is for an action that opens a tab or has a focus argument; refuse the whole action to plugins' pages with HTMLPages", c.Name)
+	}
+	for _, name := range c.Page.HTMLOnly {
+		if !slices.ContainsFunc(c.Args, func(a command.ArgSpec) bool { return a.Name == name && !a.CLIOnly && a.Internal == command.Public }) {
+			g.fail("%s: HTMLOnly names %s, which is no argument that a page gives", c.Name, name)
+		}
+	}
+	if c.Page.HTMLPages != "" {
+		provider = fmt.Sprintf("plugin.ForHTMLPages(%s, %q)", provider, c.Page.HTMLPages)
+	}
+	fmt.Fprintf(&g.provide, "\t\t%s,\n", provider)
 	var fields bytes.Buffer
 	for _, a := range c.Args {
 		if a.CLIOnly || a.Internal != command.Public {
@@ -352,6 +365,27 @@ func (g *gen) command(c command.Command) {
 		fields.WriteString(g.field(c, v, a))
 	}
 	fmt.Fprintf(&g.types, "// %s are the arguments of %s.\ntype %s struct {\n%s}\n\n", args, c.Name, args, fields.String())
+}
+
+// forPages is what the description of an action adds of the pages that call it.
+func forPages(p *command.PageAction) string {
+	var b strings.Builder
+	if len(p.HTMLOnly) > 0 {
+		b.WriteString(" Only an HTML page gives " + strings.Join(p.HTMLOnly, " or ") + ".")
+	}
+	if p.HTMLPages != "" {
+		b.WriteString(" An HTML page calls it, and a plugin's page does not: " + p.HTMLPages + ".")
+	}
+	return b.String()
+}
+
+// quotedList is names as further arguments of a call: ", "a", "b"", or "" for none.
+func quotedList(names []string) string {
+	var b strings.Builder
+	for _, n := range names {
+		b.WriteString(", " + strconv.Quote(n))
+	}
+	return b.String()
 }
 
 // hasFocus reports whether a page gives c's focus argument: whether it moves the user's focus.

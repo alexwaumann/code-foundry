@@ -446,7 +446,7 @@ var threads = []Action{
 		Changes: "layout.get terminal.list"},
 	{Name: "terminal.quick", Args: Args{"thread": "$thread", "open": true},
 		Changes: "layout.get terminal.list"},
-	{Name: "artifact.attach", Args: Args{"path": "$page", "thread": "$thread"}, Before: steps{folder("page", "page.html")}, Makes: ids{"artifact": "artifact.id"},
+	{Name: "artifact.attach", Args: Args{"path": []string{"$page"}, "thread": "$thread"}, Before: steps{folder("page", "page.html")}, Makes: ids{"artifact": "artifact.id"},
 		Changes: "artifact.list thread.read"},
 	{Name: "artifact.edit", Args: Args{"artifact": "$artifact", "title": "Usage"},
 		Changes: "artifact.list"},
@@ -762,7 +762,8 @@ var app = []Action{
 		Changes: "plugin.list plugin.logs", Later: "plugin.list plugin.logs"},
 	{Name: "plugin.enable", Args: Args{"plugin": "$plugin", "enabled": false},
 		Changes: "command.list plugin.list plugin.logs settings.get"},
-	{Name: "plugin.uninstall", Args: Args{"plugin": "$plugin"},
+	// An HTML page's call asks the user (SpeaksForUser), whose yes it is: the user's own here.
+	{Name: "plugin.uninstall", User: true, Args: Args{"plugin": "$plugin"},
 		Changes: "plugin.list plugin.logs"},
 	{Name: "plugin.install", User: true, Args: Args{"ref": "$plug", "enable": true}, Until: []string{ready, running},
 		Changes: "command.list plugin.list plugin.logs settings.get", Later: "plugin.list plugin.logs"},

@@ -124,11 +124,41 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["action.list", "action.output", "action.runs"],
   }],
+  ["app.open", {
+    kind: "action", watch: false, needs: "", args: {},
+    argsLimit: 8192,
+    changes: [],
+  }],
+  ["app.restart", {
+    kind: "action", watch: false, takesMs: 60000, needs: "", args: {
+      window: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: [],
+  }],
   ["app.status", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       fresh: { type: "boolean", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["app.update", {
+    kind: "action", watch: false, takesMs: 180000, needs: "", args: {},
+    argsLimit: 8192,
+    changes: ["app.status"],
+  }],
+  ["artifact.attach", {
+    kind: "action", watch: false, needs: "", args: {
+      path: { type: "strings", required: true },
+      title: { type: "string", required: false },
+      description: { type: "string", required: false },
+      icon: { type: "string", required: false },
+      artifact: { type: "string", required: false },
+      again: { type: "boolean", required: false },
+      thread: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["artifact.list", "thread.read"],
   }],
   ["artifact.delete", {
     kind: "action", watch: false, needs: "", args: {
@@ -221,6 +251,11 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false },
     },
     argsLimit: 106496,
+    changes: [],
+  }],
+  ["daemon.stop", {
+    kind: "action", watch: false, needs: "", args: {},
+    argsLimit: 8192,
     changes: [],
   }],
   ["dictation.model.download", {
@@ -329,6 +364,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["ember.memory.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
+  }],
+  ["ember.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      task: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
   }],
   ["ember.recall", {
     kind: "read", watch: false, needs: "", args: {
@@ -697,6 +740,25 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["notification.list"],
   }],
+  ["page.export", {
+    kind: "action", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+      to: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["file.stat"],
+  }],
+  ["page.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+      title: { type: "string", required: false },
+      browser: { type: "boolean", required: false },
+      thread: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["artifact.list", "layout.get"],
+  }],
   ["pane.close", {
     kind: "action", watch: false, needs: "", args: {
       pane: { type: "string", required: false },
@@ -754,6 +816,25 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["layout.get"],
   }],
+  ["plugin.enable", {
+    kind: "action", watch: false, takesMs: 360000, needs: "", args: {
+      plugin: { type: "string", required: true },
+      enabled: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["command.list", "plugin.list", "plugin.logs", "settings.get"],
+  }],
+  ["plugin.install", {
+    kind: "action", watch: false, takesMs: 660000, needs: "", args: {
+      ref: { type: "string", required: true },
+      enable: { type: "boolean", required: false },
+      watch: { type: "boolean", required: false },
+      build: { type: "string", required: false },
+      force: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["command.list", "plugin.list", "plugin.logs", "settings.get"],
+  }],
   ["plugin.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       plugin: { type: "string", required: false },
@@ -789,12 +870,35 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["layout.get"],
   }],
+  ["plugin.restart", {
+    kind: "action", watch: false, takesMs: 360000, needs: "", args: {
+      plugin: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["plugin.list", "plugin.logs"],
+  }],
   ["plugin.search", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       query: { type: "string", required: false },
       fresh: { type: "boolean", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["plugin.uninstall", {
+    kind: "action", watch: false, takesMs: 30000, needs: "", args: {
+      plugin: { type: "string", required: true },
+      purge: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["command.list", "plugin.list", "plugin.logs", "settings.get"],
+  }],
+  ["plugin.update", {
+    kind: "action", watch: false, takesMs: 660000, needs: "", args: {
+      plugin: { type: "string", required: false },
+      check: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["command.list", "plugin.list", "plugin.logs"],
   }],
   ["pr.auto-merge", {
     kind: "action", watch: false, takesMs: 120000, needs: "", args: {
@@ -1311,6 +1415,33 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
     changes: ["layout.get"],
+  }],
+  ["terminal.quick", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false },
+      open: { type: "boolean", required: false },
+      run: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get", "terminal.list"],
+  }],
+  ["terminal.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      terminal: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get", "terminal.list", "terminal.text"],
+  }],
+  ["terminal.send", {
+    kind: "action", watch: false, needs: "", args: {
+      terminal: { type: "string", required: true },
+      run: { type: "string", required: false },
+      text: { type: "string", required: false },
+      keys: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["terminal.text"],
   }],
   ["terminal.text", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {

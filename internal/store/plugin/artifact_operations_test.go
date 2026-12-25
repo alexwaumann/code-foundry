@@ -31,7 +31,7 @@ func TestArtifactOperations(t *testing.T) {
 	if want := []string{"file.discard", "file.edit", "file.unsaved", "plugin.open"}; !slices.Equal(plugins, want) {
 		t.Errorf("only for plugins: %v, want %v", plugins, want)
 	}
-	for _, name := range []string{"", "terminal.quick", "plugin.enable", "pr.merge "} {
+	for _, name := range []string{"", "plugin.new", "plugin.act", "pr.merge "} {
 		if plugin.ArtifactAction(name) || plugin.ArtifactRead(name, false) {
 			t.Errorf("admitted %q", name)
 		}

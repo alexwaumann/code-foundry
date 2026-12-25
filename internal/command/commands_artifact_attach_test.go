@@ -11,6 +11,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // What artifact.attach says a page misses, in the order of the checks, and the next step after
@@ -143,7 +144,7 @@ func TestPageWarnings(t *testing.T) {
 			if _, next, _ := strings.Cut(res.Message, "\n"); next != command.NextCheckLine("/wt/docs/page.html", len(tt.wantWarn)) {
 				t.Errorf("message = %q, want the next step after %d warnings", res.Message, len(tt.wantWarn))
 			}
-			if out := res.JSON.(command.ArtifactAttached); !slices.Equal(out.Warnings, tt.wantWarn) || !slices.Equal(res.Warnings, tt.wantWarn) {
+			if out := res.JSON.(pageapi.ArtifactAttached); !slices.Equal(out.Warnings, tt.wantWarn) || !slices.Equal(res.Warnings, tt.wantWarn) {
 				t.Errorf("warnings = %q (result %q), want %q", out.Warnings, res.Warnings, tt.wantWarn)
 			}
 		})
@@ -217,7 +218,7 @@ func TestArtifactAttach(t *testing.T) {
 			if res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			out := res.JSON.(command.ArtifactAttached)
+			out := res.JSON.(pageapi.ArtifactAttached)
 			if out.ItemID != "html-1" || out.ThreadID != tt.want.ThreadID || out.Artifact.ID != "a-1" || out.Reused != (th.CardShown && !tt.want.Again) || !slices.Equal(out.Warnings, tt.wantWarn) {
 				t.Errorf("JSON = %+v", out)
 			}

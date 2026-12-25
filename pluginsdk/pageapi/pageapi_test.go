@@ -417,8 +417,8 @@ func TestLookup(t *testing.T) {
 	if op, ok := Lookup("pr.list"); !ok || op != PRList.Operation || !op.Watch {
 		t.Errorf("pr.list is %+v, %v", op, ok)
 	}
-	if _, ok := Lookup("plugin.enable"); ok {
-		t.Error("plugin management is open to pages")
+	if _, ok := Lookup("plugin.new"); ok {
+		t.Error("a new plugin can be started from a page")
 	}
 	archive, _ := Lookup("thread.archive")
 	if got := Names(archive.OutsideArgs()); !slices.Equal(Names(archive.Args()), []string{"archived"}) || !slices.Equal(got, []string{"archived", "thread"}) {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -63,7 +64,8 @@ func installRefused(a Args) error {
 func pluginInstallCommand(r *Registry, b PluginRegistryBackend, dev PluginBackend, freshArg ArgSpec) Command {
 	return Command{
 		Name:      "plugin.install",
-		JSON:      reflect.TypeFor[PluginInstalled](),
+		Page:      &PageAction{Changes: []string{"command.list", "plugin.list", "plugin.logs", "settings.get"}, HTMLPages: managesPlugins, Takes: 11 * time.Minute},
+		JSON:      reflect.TypeFor[pageapi.PluginInstalled](),
 		NoPalette: true,
 		Title:     "Install Plugin",
 		Description: "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub " +
@@ -199,6 +201,6 @@ func linkFolder(ctx context.Context, r *Registry, dev PluginBackend, a Args) (Re
 		msg += "\nremoved the replaced plugin's threads: " + strings.Join(ids, ", ")
 	}
 	return pluginChanged(ctx, r, Result{Message: msg}, p.GetName(), func(details pageapi.PluginDetails) any {
-		return PluginInstalled{Plugin: details, Changed: true, Warnings: []string{}, RemovedThreadIDs: append([]string{}, res.RemovedThreadIDs...)}
+		return pageapi.PluginInstalled{Plugin: details, Changed: true, Warnings: []string{}, RemovedThreadIDs: append([]string{}, res.RemovedThreadIDs...)}
 	}), nil
 }

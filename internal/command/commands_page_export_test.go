@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // page.export writes what the exporter made with the File tab's writer: a new file, or one there
@@ -47,8 +48,8 @@ func TestPageExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := res.JSON.(command.PageExportResult)
-	if got, _ := os.ReadFile(to); string(got) != "<p>"+big || out.Replaced || out.Size != int64(len(big)+3) || len(out.Warnings) != 1 {
+	out := res.JSON.(pageapi.PageExported)
+	if got, _ := os.ReadFile(to); string(got) != "<p>"+big || out.Replaced || out.Size != len(big)+3 || len(out.Warnings) != 1 {
 		t.Errorf("JSON %+v; file %d bytes", out, len(got))
 	}
 	if !strings.Contains(res.Message, "warning: the bridge is left out") {
@@ -64,7 +65,7 @@ func TestPageExport(t *testing.T) {
 	if res, err = reg.Invoke(ctx, cli, "page.export", map[string]string{"path": page, "to": to}, command.Confirmed(true)); err != nil {
 		t.Fatal(err)
 	}
-	if !res.JSON.(command.PageExportResult).Replaced {
+	if !res.JSON.(pageapi.PageExported).Replaced {
 		t.Errorf("JSON %+v", res.JSON)
 	}
 

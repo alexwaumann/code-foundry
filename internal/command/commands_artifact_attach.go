@@ -12,15 +12,6 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// ArtifactAttached is artifact.attach's --json.
-type ArtifactAttached struct {
-	ThreadID string           `json:"threadId"`
-	Artifact pageapi.Artifact `json:"artifact"`
-	ItemID   string           `json:"itemId" doc:"Its card in the thread's conversation."`
-	Reused   bool             `json:"reused,omitempty" doc:"A card of it was added since the user last wrote, so there is no other: itemId is that one."`
-	Warnings []string         `json:"warnings" doc:"What a page misses to look and fit right, and what the thread should know of the card."`
-}
-
 const (
 	// WarnShownBefore takes the earlier card's item id.
 	WarnShownBefore = "this thread attached it before (%s), and both cards open it as it is now: an edit needs no other card"
@@ -35,7 +26,8 @@ const artifactIcons = "activity/chart/dashboard/calendar/checklist/document/tabl
 func (d ViewDeps) attachCommand() Command {
 	return Command{
 		Name:         "artifact.attach",
-		JSON:         reflect.TypeFor[ArtifactAttached](),
+		Page:         &PageAction{Changes: []string{"artifact.list", "thread.read"}},
+		JSON:         reflect.TypeFor[pageapi.ArtifactAttached](),
 		NoPalette:    true,
 		Title:        "Attach Artifact",
 		Description:  "Add a card for a page, a document or images to the thread, and link it.",
@@ -106,7 +98,7 @@ func (d ViewDeps) runAttach(ctx context.Context, _ Context, a Args) (Result, err
 	if kept {
 		rec = k.Shown(rec, k.who)
 	}
-	out := ArtifactAttached{ThreadID: id, Artifact: publicrecord.Artifact(rec), ItemID: res.ItemID, Reused: res.Reused, Warnings: []string{}}
+	out := pageapi.ArtifactAttached{ThreadID: id, Artifact: publicrecord.Artifact(rec), ItemID: res.ItemID, Reused: res.Reused, Warnings: []string{}}
 	msg := fmt.Sprintf("attached %s to thread %s: artifact %s", strings.Join(files, ", "), name, res.Artifact.ID)
 	if out.Reused {
 		msg = fmt.Sprintf("updated the card that thread %s has of artifact %s (%s): it opens the artifact as it is now, so an edit needs no other card", name, res.Artifact.ID, strings.Join(files, ", "))

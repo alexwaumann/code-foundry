@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/pageexport"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // page.export writes a page as one file that shows the same outside the app: the daemon reads it
@@ -28,14 +29,6 @@ type PageExportDeps struct {
 	Files  FileExporter
 }
 
-// PageExportResult is page.export's JSON.
-type PageExportResult struct {
-	Path     string   `json:"path"`
-	Size     int64    `json:"size"`
-	Replaced bool     `json:"replaced"`
-	Warnings []string `json:"warnings"`
-}
-
 // RegisterPageExport registers page.export.
 func RegisterPageExport(r *Registry, d PageExportDeps) error {
 	if d.Files == nil {
@@ -43,13 +36,14 @@ func RegisterPageExport(r *Registry, d PageExportDeps) error {
 	}
 	return r.RegisterAll(Command{
 		Name:  "page.export",
+		Page:  &PageAction{Changes: []string{"file.stat"}},
 		Title: "Export Page",
 		Description: "Write a page as one HTML file that looks the same anywhere: its styles, the app's theme among them, its own scripts and its images go into it. " +
 			"What one file cannot hold, the bridge and the page library's React modules, is said in a warning. A file already there is replaced only after the user agrees.",
 		Category:     pageCategory,
 		NoPalette:    true,
 		NoKeybinding: true,
-		JSON:         reflect.TypeFor[PageExportResult](),
+		JSON:         reflect.TypeFor[pageapi.PageExported](),
 		Args: []ArgSpec{
 			{Name: "path", Type: Path, Required: true, Positional: true, Description: "The page: an .html or .htm file"},
 			{Name: "to", Type: Path, Required: true, Positional: true, Description: "The file to write, under the home directory, in a folder that exists"},
@@ -147,7 +141,7 @@ func (d PageExportDeps) run(ctx context.Context, uctx Context, a Args) (Result, 
 	}
 	return Result{
 		Message: msg,
-		JSON:    PageExportResult{Path: written.Path, Size: written.Size, Replaced: t.Exists, Warnings: warnings},
+		JSON:    pageapi.PageExported{Path: written.Path, Size: int(written.Size), Replaced: t.Exists, Warnings: warnings},
 	}, nil
 }
 

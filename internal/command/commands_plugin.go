@@ -141,6 +141,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 		},
 		Command{
 			Name:      "plugin.enable",
+			Page:      &PageAction{Changes: []string{"command.list", "plugin.list", "plugin.logs", "settings.get"}, HTMLPages: managesPlugins, Takes: 6 * time.Minute},
 			JSON:      pluginJSON,
 			NoPalette: true,
 			Title:     "Enable Plugin",
@@ -187,6 +188,7 @@ func RegisterPlugin(r *Registry, b PluginBackend) error {
 		},
 		Command{
 			Name:        "plugin.restart",
+			Page:        &PageAction{Changes: []string{"plugin.list", "plugin.logs"}, HTMLPages: managesPlugins, Takes: 6 * time.Minute},
 			JSON:        pluginJSON,
 			NoPalette:   true,
 			Title:       "Restart Plugin",
