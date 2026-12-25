@@ -22,9 +22,7 @@ const ARG_TYPES: Partial<Record<ArgType, CommandArgType>> = {
 };
 
 /** A plugin's command as the registry has it (plugin commands.go): an action of the plugin's display name. */
-function pluginCommand(world: World, name: string): Command | undefined {
-  const c = world.listCommands(undefined, true).find((x) => x.name === name);
-  if (!c) return undefined;
+function pluginCommand(c: ReturnType<World["listCommands"]>[number]): Command {
   // catalogArgs: the positional ones first.
   const args: CommandArgument[] = c.args.map((a) => ({
     name: a.name, type: ARG_TYPES[a.type] ?? "string",
@@ -40,8 +38,8 @@ function pluginCommand(world: World, name: string): Command | undefined {
 
 /** Every command the registry has now, in full: the daemon's and the running plugins'. */
 function registered(world: World): Command[] {
-  const plugins = world.listCommands(undefined, true).filter((c) => !daemonCommands.has(c.name)).map((c) => pluginCommand(world, c.name));
-  return [...CATALOG.items, ...plugins.filter((c) => c !== undefined)];
+  const plugins = world.listCommands(undefined, true).filter((c) => !daemonCommands.has(c.name));
+  return [...CATALOG.items, ...plugins.map(pluginCommand)];
 }
 
 /** The line of a command without what command gives in full. */
