@@ -4,11 +4,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
 	"github.com/alexwaumann/code-foundry/internal/store/newproject"
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin/registry"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
@@ -28,11 +31,35 @@ var takes = map[string]struct {
 	"action.run":    {time.Hour, "with wait, as long as the run, which has no limit: a page waits an hour, and the run goes on past that"},
 	"action.stop":   {0, "SIGTERM, and SIGKILL 3 s later (action.DefaultKillGrace)"},
 
+	"artifact.attach":      {0, "a record, and a card in the thread"},
 	"artifact.delete":      {0, "a record and the artifact's own files"},
 	"artifact.edit":        {0, "a record"},
 	"artifact.open":        {0, "a tab"},
 	"artifact.save":        {0, "a record"},
 	"thread.artifact.link": {0, "a record"},
+
+	"page.open":   {0, "a tab, or the user's browser"},
+	"page.export": {0, "the page and what it loads read from disk, and one file written"},
+	"ember.open":  {0, "a tab"},
+	"app.open":    {0, "the window opens, or comes to the front"},
+
+	// The update store gives a request to GitHub 30 s (sourceTimeout) and asks once more without
+	// the token; installing a download is two renames, given a minute (applyTimeout).
+	"app.update":  {3 * 2 * 30 * time.Second, "a check of GitHub's releases, and up to two more before the download starts; the download goes on after the call"},
+	"app.restart": {time.Minute, "a download installed; the app restarts after the call"},
+	"daemon.stop": {0, "the daemon stops after the call"},
+
+	// A plugin stops in DefaultShutdownTimeout and DefaultKillGrace, starts in DefaultInitTimeout,
+	// and a dev plugin's build is given DefaultDevBuildTimeout.
+	"plugin.install":   {registry.IndexTimeout + registry.DownloadTimeout + plugin.DefaultInitTimeout, "the registry's index read and the package downloaded (a folder with watch is built instead, in less), then it starts"},
+	"plugin.update":    {registry.IndexTimeout + registry.DownloadTimeout + plugin.DefaultShutdownTimeout + plugin.DefaultKillGrace + plugin.DefaultInitTimeout, "as plugin.install, then it starts afresh; without a name, one after another, past this"},
+	"plugin.enable":    {plugin.DefaultDevBuildTimeout + plugin.DefaultInitTimeout, "a watched dev plugin is built, then it starts"},
+	"plugin.restart":   {plugin.DefaultShutdownTimeout + plugin.DefaultKillGrace + plugin.DefaultDevBuildTimeout + plugin.DefaultInitTimeout, "it stops, a dev plugin whose last build failed is built again, and it starts"},
+	"plugin.uninstall": {plugin.DefaultShutdownTimeout + plugin.DefaultKillGrace + 20*time.Second, "it stops, and its threads are archived together, given 20 s (ownedArchiveTimeout)"},
+
+	"terminal.quick":  {command.DefaultRunWait, "a shell starts, and with run its first output is waited for"},
+	"terminal.send":   {command.DefaultRunWait, "the shell's first output waited for, then the line typed"},
+	"terminal.remove": {3*time.Second + time.Second, "SIGHUP, SIGKILL 3 s later (terminal's KillGrace), and the exit read"},
 
 	"composer.open":  {0, "a tab"},
 	"composer.stage": {0, "text in a composer"},

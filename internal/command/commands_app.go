@@ -128,26 +128,10 @@ func (d AppDeps) unsavedCard(unless string) string {
 	return fmt.Sprintf("The unsaved text of %d files is lost%s: %s.", len(files), unless, strings.Join(names, ", "))
 }
 
-// AppRestart is app.restart's JSON result.
-type AppRestart struct {
-	ThreadsInterrupted int `json:"threadsInterrupted" doc:"The threads the restart cut off."`
-	// Windows is how many app windows heard the restart and relaunch; 0 when none is
-	// connected (nothing relaunches; `code-foundry app open` opens one).
-	Windows int `json:"windows"`
-	// Installed is the downloaded version the restart installed first; left out when
-	// nothing was downloaded.
-	Installed string `json:"installed,omitempty"`
-}
-
 // DaemonStarted is daemon.start's JSON result.
 type DaemonStarted struct {
 	PID     int  `json:"pid"`
 	Started bool `json:"started" doc:"False when it ran already."`
-}
-
-// DaemonStopped is daemon.stop's JSON result.
-type DaemonStopped struct {
-	ThreadsInterrupted int `json:"threadsInterrupted" doc:"The threads the stop cut off."`
 }
 
 // updateOf is the update in app.status, read after the command has changed it.
@@ -403,6 +387,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 		},
 		{
 			Name:         "app.open",
+			Page:         &PageAction{AfterClick: true},
 			NoPalette:    true,
 			NoKeybinding: true,
 			Title:        "Open Code Foundry",
@@ -422,6 +407,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 		},
 		{
 			Name:     "app.restart",
+			Page:     &PageAction{AfterClick: true, Takes: time.Minute},
 			Title:    "Restart Code Foundry",
 			Category: "App",
 			Description: "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. " +
@@ -436,7 +422,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 				}
 				return ""
 			},
-			JSON:         reflect.TypeFor[AppRestart](),
+			JSON:         reflect.TypeFor[pageapi.AppRestart](),
 			Confirm:      restartConfirm("Restart Code Foundry", RestartCost{}),
 			ConfirmLabel: "Restart",
 			// The window alone cuts nothing off, so it asks nothing: the unsaved text it shows is the
@@ -466,9 +452,9 @@ func RegisterApp(r *Registry, d AppDeps) error {
 						return Result{}, err
 					}
 					if n == 0 {
-						return Result{Message: "no app window is connected; open it with `code-foundry app open`", JSON: AppRestart{}}, nil
+						return Result{Message: "no app window is connected; open it with `code-foundry app open`", JSON: pageapi.AppRestart{}}, nil
 					}
-					return Result{Message: "relaunching the app", JSON: AppRestart{Windows: n}}, nil
+					return Result{Message: "relaunching the app", JSON: pageapi.AppRestart{Windows: n}}, nil
 				}
 				if d.Restart == nil {
 					return Result{}, errors.New("this daemon cannot restart itself")
@@ -501,11 +487,12 @@ func RegisterApp(r *Registry, d AppDeps) error {
 				if installed != "" {
 					msg = "installed " + installed + "; " + msg
 				}
-				return Result{Message: msg, JSON: AppRestart{ThreadsInterrupted: n.Threads, Windows: notified, Installed: installed}}, nil
+				return Result{Message: msg, JSON: pageapi.AppRestart{ThreadsInterrupted: n.Threads, Windows: notified, Installed: installed}}, nil
 			},
 		},
 		{
 			Name:  "app.update",
+			Page:  &PageAction{Changes: []string{"app.status"}, Takes: 3 * time.Minute},
 			Title: "Check for Updates",
 			Description: "Ask GitHub for the latest release now and download it in the background if it is newer (the daemon also checks every hour). " +
 				"Nothing changes on disk until `app.restart` installs it; until then the app and daemon keep running the current version.",
@@ -561,11 +548,12 @@ func RegisterApp(r *Registry, d AppDeps) error {
 		},
 		{
 			Name:  "daemon.stop",
+			Page:  &PageAction{AfterClick: true},
 			Title: "Stop Daemon",
 			Description: "Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. " +
 				"Threads keep their history; a turn or background work running is cut off.",
 			Category:     "Daemon",
-			JSON:         reflect.TypeFor[DaemonStopped](),
+			JSON:         reflect.TypeFor[pageapi.DaemonStopped](),
 			Args:         []ArgSpec{askedUnsavedArg},
 			Confirm:      stopConfirm(RestartCost{}),
 			ConfirmLabel: "Stop",
@@ -590,7 +578,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 				}
 				return Result{
 					Message: "stopping the daemon" + cutOff(n) + "; it stays off until `code-foundry daemon start` starts it",
-					JSON:    DaemonStopped{ThreadsInterrupted: n.Threads},
+					JSON:    pageapi.DaemonStopped{ThreadsInterrupted: n.Threads},
 				}, nil
 			},
 		},

@@ -268,6 +268,7 @@ func newTerminalCommand(r *Registry, d TerminalDeps, quick *sync.Mutex) Command 
 func removeTerminalCommand(d TerminalDeps) Command {
 	return Command{
 		Name:  "terminal.remove",
+		Page:  &PageAction{Changes: []string{"layout.get", "terminal.list", "terminal.text"}},
 		JSON:  NoJSON,
 		Title: "Close Terminal",
 		Description: "Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). " +

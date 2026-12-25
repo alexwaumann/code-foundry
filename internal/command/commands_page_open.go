@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/store/artifact"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // page.open: an HTML page in a tab beside a thread, with no card in its conversation: the File tab
@@ -28,7 +30,8 @@ import (
 func (d ViewDeps) pageOpenCommand() Command {
 	return Command{
 		Name:      "page.open",
-		JSON:      panelJSON,
+		Page:      &PageAction{Changes: []string{"artifact.list", "layout.get"}, Navigation: true},
+		JSON:      reflect.TypeFor[pageapi.NavigationResult](),
 		NoPalette: true,
 		Title:     "Open Page",
 		Description: "Open an HTML page in a tab " + openLead +
@@ -43,8 +46,15 @@ func (d ViewDeps) pageOpenCommand() Command {
 			{Name: "title", Type: String, Description: fmt.Sprintf("The tab's title (default: the file's name), at most %d characters", maxDiffTitle)},
 			{Name: "browser", Type: Bool, Description: "Open it in the user's browser, not in a tab; it needs no thread"},
 			openThreadArg,
-		}, placeArgs()...),
-		Run: d.runPageOpen,
+		}, placeArgsFocusForPages()...),
+		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+			res, err := d.runPageOpen(ctx, uctx, a)
+			// What a page's page.open gives: the message says where the tab is.
+			if r, ok := res.JSON.(PanelResult); ok {
+				res.JSON, res.panel = pageapi.NavigationResult{Existing: r.Existing, Focused: r.TabFocused}, &r
+			}
+			return res, err
+		},
 	}
 }
 

@@ -574,7 +574,11 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "threadsInterrupted",
+        "windows",
+        "installed"
+      ]
     },
     {
       "name": "app.status",
@@ -647,7 +651,22 @@
       "category": "App",
       "description": "Ask GitHub for the latest release now and download it in the background if it is newer (the daemon also checks every hour). Nothing changes on disk until `app.restart` installs it; until then the app and daemon keep running the current version.",
       "args": [],
-      "result": []
+      "result": [
+        "state",
+        "currentVersion",
+        "latestVersion",
+        "targetVersion",
+        "channel",
+        "enabled",
+        "disabledReason",
+        "releaseRepo",
+        "refreshing",
+        "fetchedAt",
+        "error",
+        "notesUrl",
+        "progress",
+        "failureReason"
+      ]
     },
     {
       "name": "artifact.attach",
@@ -702,7 +721,36 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "threadId",
+        "artifact",
+        "artifact.id",
+        "artifact.kind",
+        "artifact.title",
+        "artifact.description",
+        "artifact.icon",
+        "artifact.files",
+        "artifact.threads",
+        "artifact.threads.threadId",
+        "artifact.threads.source",
+        "artifact.threads.viaThreadId",
+        "artifact.threads.linkedAt",
+        "artifact.projectIds",
+        "artifact.createdAt",
+        "artifact.updatedAt",
+        "artifact.saved",
+        "artifact.current",
+        "artifact.versions",
+        "artifact.versions.number",
+        "artifact.versions.createdAt",
+        "artifact.versions.size",
+        "artifact.versions.threadId",
+        "artifact.versions.assets",
+        "artifact.versions.assetsMissing",
+        "itemId",
+        "reused",
+        "warnings"
+      ]
     },
     {
       "name": "artifact.delete",
@@ -1574,7 +1622,9 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "threadsInterrupted"
+      ]
     },
     {
       "name": "dictation.allow",
@@ -2674,19 +2724,22 @@
           "name": "pane",
           "type": "string",
           "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "index",
           "type": "int",
           "description": "With --pane: its place in the strip, from 0 (default: the end)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "beside",
           "type": "string",
           "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "edge",
@@ -2697,7 +2750,8 @@
             "right",
             "top",
             "bottom"
-          ]
+          ],
+          "commandLine": true
         },
         {
           "name": "outer",
@@ -2708,13 +2762,15 @@
             "right",
             "top",
             "bottom"
-          ]
+          ],
+          "commandLine": true
         },
         {
           "name": "size",
           "type": "string",
           "description": "The share of the room the new pane takes, between 0 and 1 (default: half)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "focus",
@@ -2723,7 +2779,10 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "existing",
+        "focused"
+      ]
     },
     {
       "name": "ember.recall",
@@ -5694,7 +5753,12 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "path",
+        "size",
+        "replaced",
+        "warnings"
+      ]
     },
     {
       "name": "page.find",
@@ -5781,19 +5845,22 @@
           "name": "pane",
           "type": "string",
           "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "index",
           "type": "int",
           "description": "With --pane: its place in the strip, from 0 (default: the end)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "beside",
           "type": "string",
           "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "edge",
@@ -5804,7 +5871,8 @@
             "right",
             "top",
             "bottom"
-          ]
+          ],
+          "commandLine": true
         },
         {
           "name": "outer",
@@ -5815,13 +5883,15 @@
             "right",
             "top",
             "bottom"
-          ]
+          ],
+          "commandLine": true
         },
         {
           "name": "size",
           "type": "string",
           "description": "The share of the room the new pane takes, between 0 and 1 (default: half)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "focus",
@@ -5830,7 +5900,10 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "existing",
+        "focused"
+      ]
     },
     {
       "name": "page.trust",
@@ -6453,7 +6526,91 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "name",
+        "displayName",
+        "version",
+        "description",
+        "state",
+        "needsUpdate",
+        "enabled",
+        "needsConsent",
+        "consentText",
+        "consentedAt",
+        "error",
+        "issues",
+        "startedAt",
+        "nextRestartAt",
+        "restarts",
+        "pid",
+        "updateAvailable",
+        "updateVersion",
+        "updateRegistry",
+        "heldUpdate",
+        "heldUpdate.version",
+        "heldUpdate.minHostVersion",
+        "heldUpdate.hostVersion",
+        "commands",
+        "commands.name",
+        "commands.title",
+        "commands.description",
+        "commands.menus",
+        "surfaces",
+        "surfaces.id",
+        "surfaces.title",
+        "surfaces.icon",
+        "surfaces.scope",
+        "surfaces.when",
+        "surfaces.showCommand",
+        "surfaces.kind",
+        "surfaces.provides",
+        "wakes",
+        "wakes.name",
+        "wakes.title",
+        "wakes.description",
+        "wakes.args",
+        "wakes.args.name",
+        "wakes.args.type",
+        "wakes.args.description",
+        "wakes.args.required",
+        "wakes.args.enumValues",
+        "wakes.args.defaultValue",
+        "wakes.args.context",
+        "wakes.subscribeLine",
+        "skills",
+        "skills.name",
+        "skills.description",
+        "skills.enabled",
+        "install",
+        "install.kind",
+        "install.source",
+        "install.version",
+        "install.sha256",
+        "install.installedAt",
+        "dir",
+        "logPath",
+        "dev",
+        "devPath",
+        "devWatch",
+        "devBuild",
+        "devBuild.command",
+        "devBuild.state",
+        "devBuild.exitCode",
+        "devBuild.endedAt",
+        "protocol",
+        "minHostVersion",
+        "backgroundTabs",
+        "environment",
+        "environment.plugin",
+        "environment.variables",
+        "environment.pathPrepend",
+        "environment.addDirs",
+        "environment.scope",
+        "environment.scope.projects",
+        "environment.scope.noProject",
+        "environment.issues",
+        "environment.updatedAt"
+      ]
     },
     {
       "name": "plugin.install",
@@ -6518,7 +6675,96 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "plugin",
+        "plugin.name",
+        "plugin.displayName",
+        "plugin.version",
+        "plugin.description",
+        "plugin.state",
+        "plugin.needsUpdate",
+        "plugin.enabled",
+        "plugin.needsConsent",
+        "plugin.consentText",
+        "plugin.consentedAt",
+        "plugin.error",
+        "plugin.issues",
+        "plugin.startedAt",
+        "plugin.nextRestartAt",
+        "plugin.restarts",
+        "plugin.pid",
+        "plugin.updateAvailable",
+        "plugin.updateVersion",
+        "plugin.updateRegistry",
+        "plugin.heldUpdate",
+        "plugin.heldUpdate.version",
+        "plugin.heldUpdate.minHostVersion",
+        "plugin.heldUpdate.hostVersion",
+        "plugin.commands",
+        "plugin.commands.name",
+        "plugin.commands.title",
+        "plugin.commands.description",
+        "plugin.commands.menus",
+        "plugin.surfaces",
+        "plugin.surfaces.id",
+        "plugin.surfaces.title",
+        "plugin.surfaces.icon",
+        "plugin.surfaces.scope",
+        "plugin.surfaces.when",
+        "plugin.surfaces.showCommand",
+        "plugin.surfaces.kind",
+        "plugin.surfaces.provides",
+        "plugin.wakes",
+        "plugin.wakes.name",
+        "plugin.wakes.title",
+        "plugin.wakes.description",
+        "plugin.wakes.args",
+        "plugin.wakes.args.name",
+        "plugin.wakes.args.type",
+        "plugin.wakes.args.description",
+        "plugin.wakes.args.required",
+        "plugin.wakes.args.enumValues",
+        "plugin.wakes.args.defaultValue",
+        "plugin.wakes.args.context",
+        "plugin.wakes.subscribeLine",
+        "plugin.skills",
+        "plugin.skills.name",
+        "plugin.skills.description",
+        "plugin.skills.enabled",
+        "plugin.install",
+        "plugin.install.kind",
+        "plugin.install.source",
+        "plugin.install.version",
+        "plugin.install.sha256",
+        "plugin.install.installedAt",
+        "plugin.dir",
+        "plugin.logPath",
+        "plugin.dev",
+        "plugin.devPath",
+        "plugin.devWatch",
+        "plugin.devBuild",
+        "plugin.devBuild.command",
+        "plugin.devBuild.state",
+        "plugin.devBuild.exitCode",
+        "plugin.devBuild.endedAt",
+        "plugin.protocol",
+        "plugin.minHostVersion",
+        "plugin.backgroundTabs",
+        "plugin.environment",
+        "plugin.environment.plugin",
+        "plugin.environment.variables",
+        "plugin.environment.pathPrepend",
+        "plugin.environment.addDirs",
+        "plugin.environment.scope",
+        "plugin.environment.scope.projects",
+        "plugin.environment.scope.noProject",
+        "plugin.environment.issues",
+        "plugin.environment.updatedAt",
+        "previousVersion",
+        "changed",
+        "warnings",
+        "removedThreadIds"
+      ]
     },
     {
       "name": "plugin.list",
@@ -6877,7 +7123,91 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "name",
+        "displayName",
+        "version",
+        "description",
+        "state",
+        "needsUpdate",
+        "enabled",
+        "needsConsent",
+        "consentText",
+        "consentedAt",
+        "error",
+        "issues",
+        "startedAt",
+        "nextRestartAt",
+        "restarts",
+        "pid",
+        "updateAvailable",
+        "updateVersion",
+        "updateRegistry",
+        "heldUpdate",
+        "heldUpdate.version",
+        "heldUpdate.minHostVersion",
+        "heldUpdate.hostVersion",
+        "commands",
+        "commands.name",
+        "commands.title",
+        "commands.description",
+        "commands.menus",
+        "surfaces",
+        "surfaces.id",
+        "surfaces.title",
+        "surfaces.icon",
+        "surfaces.scope",
+        "surfaces.when",
+        "surfaces.showCommand",
+        "surfaces.kind",
+        "surfaces.provides",
+        "wakes",
+        "wakes.name",
+        "wakes.title",
+        "wakes.description",
+        "wakes.args",
+        "wakes.args.name",
+        "wakes.args.type",
+        "wakes.args.description",
+        "wakes.args.required",
+        "wakes.args.enumValues",
+        "wakes.args.defaultValue",
+        "wakes.args.context",
+        "wakes.subscribeLine",
+        "skills",
+        "skills.name",
+        "skills.description",
+        "skills.enabled",
+        "install",
+        "install.kind",
+        "install.source",
+        "install.version",
+        "install.sha256",
+        "install.installedAt",
+        "dir",
+        "logPath",
+        "dev",
+        "devPath",
+        "devWatch",
+        "devBuild",
+        "devBuild.command",
+        "devBuild.state",
+        "devBuild.exitCode",
+        "devBuild.endedAt",
+        "protocol",
+        "minHostVersion",
+        "backgroundTabs",
+        "environment",
+        "environment.plugin",
+        "environment.variables",
+        "environment.pathPrepend",
+        "environment.addDirs",
+        "environment.scope",
+        "environment.scope.projects",
+        "environment.scope.noProject",
+        "environment.issues",
+        "environment.updatedAt"
+      ]
     },
     {
       "name": "plugin.search",
@@ -7026,7 +7356,12 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "name",
+        "removed",
+        "removedThreadIds",
+        "purged"
+      ]
     },
     {
       "name": "plugin.update",
@@ -7064,7 +7399,20 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "items",
+        "items.name",
+        "items.currentVersion",
+        "items.version",
+        "items.registry",
+        "items.updated",
+        "items.error",
+        "items.installedFrom",
+        "items.needsHost",
+        "items.needsHost.version",
+        "items.needsHost.minHostVersion",
+        "items.needsHost.hostVersion"
+      ]
     },
     {
       "name": "pr.auto-merge",
@@ -10779,7 +11127,12 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "threadId",
+        "open",
+        "terminalId"
+      ]
     },
     {
       "name": "terminal.remove",

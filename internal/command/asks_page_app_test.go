@@ -57,6 +57,7 @@ func pageAppDeps(t *testing.T, d *all.Deps, op string) {
 	model := &v1.DictationModel{Name: "whisper", Downloaded: op != "dictation.model.download"}
 	d.Dictation = pageDictation{}
 	d.DictationStatus = func() *v1.DictationSnapshot { return &v1.DictationSnapshot{Enabled: true, Model: model} }
+	pageRestDeps(d, op)
 }
 
 // pageNotification is the notification that pageCalls dismiss and snooze.

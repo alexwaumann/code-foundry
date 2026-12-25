@@ -23,14 +23,14 @@ const (
 
 func emberOpen(d EmberDeps) Command {
 	return Command{
-		Name: "ember.open", Title: "Show Ember", Category: emberCategory,
+		Name: "ember.open", Page: &PageAction{Changes: []string{"layout.get"}, Navigation: true}, Title: "Show Ember", Category: emberCategory,
 		JSON: reflect.TypeFor[pageapi.NavigationResult](),
 		Description: "Show Ember's chat, in a tab of its own (--pane with --index, --beside a tab or a pane with --edge, or " +
 			"--outer); with --task, its Board beside the chat too, scrolled to that task. From inside a thread it opens without " +
 			"taking the user's focus unless --focus.",
 		Args: append([]ArgSpec{
 			{Name: "task", Type: String, ID: EmberTaskID, Description: "Show this task on the Board (t-…; a unique suffix of 4+ characters)"},
-		}, placeArgs()...),
+		}, placeArgsFocusForPages()...),
 		NoPalette: true, NoKeybinding: true,
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			l := layout{store: d.Layout}

@@ -134,7 +134,7 @@ func TestTerminalQuick(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q := res.JSON.(command.QuickResult)
+	q := res.JSON.(pageapi.QuickTerminal)
 	if !open() || !q.Open || q.TerminalID == "" || len(creates(f.term.Requests())) != 1 {
 		t.Fatalf("open %v, %+v, creates %d", open(), q, len(creates(f.term.Requests())))
 	}
@@ -200,7 +200,7 @@ func TestTerminalQuickHeight(t *testing.T) {
 	if q := quick(); q == nil || !q.Open || q.Height != 240 {
 		t.Fatalf("opened: %+v", q)
 	}
-	if r := res.JSON.(command.QuickResult); r.Revision == 0 || !r.Open {
+	if r := res.JSON.(pageapi.QuickTerminal); r.Revision == 0 || !r.Open {
 		t.Errorf("result %+v", r)
 	}
 	if _, err := f.run(t, fromApp, "terminal.quick", with("height", "300")); err != nil {

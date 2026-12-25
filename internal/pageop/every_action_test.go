@@ -1,7 +1,6 @@
 package pageop_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -56,25 +55,20 @@ const (
 	// Rule 8: what decides trust or guards a secret is the user's alone. The command refuses
 	// every caller but the window's own controls and a terminal that no thread runs.
 	usersAlone = "the user's alone (rule 8): the command refuses any page"
-	// What the next pull request of this work brings.
-	withRest = "comes with the rest of the actions"
+	// plugin.act clicks in a plugin's view without a window, for the same author.
+	actsInViews = "it clicks in a plugin's views without a window, for its author at the command line"
+	// plugin.new runs go (go mod init, go get) outside any sandbox, and links a copy as a dev
+	// plugin: docs/PLUGIN-ACTIONS.md does not say who is asked when a page does that.
+	startsPlugins = "it runs go and links a new plugin for its author, which no rule for pages settles yet"
 )
 
-// notForViews are the public actions that no page can call, each with its reason. Those with
-// "comes with" are a list of what is still to do, and go as it is done.
+// notForViews are the public actions that no page can call, each with its reason.
 var notForViews = map[string]string{
 	"daemon.start":          hasDaemon,
 	"plugin.check":          checksViews,
 	"page.trust":            usersAlone,
 	"plugin.secrets.delete": usersAlone,
 	"request.answer":        usersAlone,
-}
-
-func init() {
-	for _, n := range strings.Fields(`app.open app.restart app.update artifact.attach daemon.stop
-		ember.open page.export page.open
-		plugin.act plugin.enable plugin.install plugin.new plugin.restart plugin.uninstall plugin.update
-		terminal.quick terminal.remove terminal.send`) {
-		notForViews[n] = withRest
-	}
+	"plugin.act":            actsInViews,
+	"plugin.new":            startsPlugins,
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"reflect"
 
 	"connectrpc.com/connect"
 
@@ -73,9 +72,6 @@ type PanelResult struct {
 	OtherSpace    bool   `json:"otherSpace,omitempty" doc:"It is in another space than the one the user is in."`
 	TabFocused    bool   `json:"tabFocused,omitempty" doc:"It took the user's focus."`
 }
-
-// panelJSON is the --json of the verbs that open an item's tab.
-var panelJSON = reflect.TypeFor[PanelResult]()
 
 // showViewIntent is a ShowView of name with params.
 func showViewIntent(name string, params map[string]string) *v1.UiIntent {

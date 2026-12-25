@@ -115,3 +115,12 @@ type TerminalRows struct {
 	Before int    `json:"before,omitempty" doc:"There are rows above these: give it as before to read them. Left out when there are none."`
 	Total  int    `json:"total" doc:"How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width."`
 }
+
+// QuickTerminal is terminal.quick's JSON.
+type QuickTerminal struct {
+	// Revision is the layout commit's (the window waits for it before it moves the keyboard).
+	Revision   int    `json:"revision" doc:"The layout's revision once the change is in it."`
+	ThreadID   string `json:"threadId"`
+	Open       bool   `json:"open" doc:"Whether the thread's quick terminal is open now."`
+	TerminalID string `json:"terminalId,omitempty" doc:"The quick terminal, when it is open."`
+}

@@ -793,6 +793,32 @@ export interface CommandTypes {
     /** Run id (r-...) (or a unique suffix of 4+ characters) */
     run: string;
   }, ActionRunOutcome | null];
+  /** Open the app's window, or bring it to the front. Changes no watch: the result does not wait. */
+  "app.open": [Record<string, never>, null];
+  /** Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. Threads keep their history and a message starts each again; a turn or background work running is cut off. With window, only the window closes and opens again, and the threads go on. A call may take up to a minute. Changes no watch: the result does not wait. */
+  "app.restart": [{
+    /** Only the window: it closes and opens again, and threads go on. A downloaded update waits */
+    window?: boolean;
+  }, AppRestart | null];
+  /** Ask GitHub for the latest release now and download it in the background if it is newer (the daemon also checks every hour). Nothing changes on disk until `app.restart` installs it; until then the app and daemon keep running the current version. A call may take up to 3 minutes. The result waits for the page's watches of app.status. */
+  "app.update": [Record<string, never>, UpdateStatus | null];
+  /** Add a card for a page, a document or images to the thread, and link it. The result waits for the page's watches of artifact.list, thread.read. */
+  "artifact.attach": [{
+    /** An HTML or Markdown file under home, or images */
+    path: string[];
+    /** Default: what the file calls itself */
+    title?: string;
+    /** Subtitle */
+    description?: string;
+    /** activity/chart/dashboard/calendar/checklist/document/table/code/page */
+    icon?: string;
+    /** Put these files in the place of this artifact's: images made anew, a file that moved */
+    artifact?: string;
+    /** Repeat the card */
+    again?: boolean;
+    /** Default: yours */
+    thread?: string;
+  }, ArtifactAttached | null];
   /** Deletes an artifact, its versions and its files in the artifacts folder. A file elsewhere, such as in a checkout, stays. Asks the user first. The result waits for the page's watches of artifact.list. */
   "artifact.delete": [{
     /** The artifact's id. */
@@ -857,6 +883,8 @@ export interface CommandTypes {
     /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
     thread?: string;
   }, ComposerStaged | null];
+  /** Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. Threads keep their history; a turn or background work running is cut off. Changes no watch: the result does not wait. */
+  "daemon.stop": [Record<string, never>, DaemonStopped | null];
   /** Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes. The result waits for the page's watches of dictation.status. */
   "dictation.model.download": [Record<string, never>, DictationSummary | null];
   /** Delete the dictation model from this Mac, stopping dictation until it is downloaded again. While it downloads, stop the download instead, keeping what arrived so the next download resumes. The result waits for the page's watches of dictation.status. */
@@ -898,6 +926,13 @@ export interface CommandTypes {
     endLine?: number;
     /** The version of the file that line counts in: head, the newer one, if left out. */
     side?: DiffSide;
+  }, NavigationResult];
+  /** Show Ember's chat, in a tab of its own (pane with index, beside a tab or a pane with edge, or outer); with task, its Board beside the chat too, scrolled to that task. From inside a thread it opens without taking the user's focus unless focus. The result waits for the page's watches of layout.get. */
+  "ember.open": [{
+    /** Show this task on the Board (t-…; a unique suffix of 4+ characters) */
+    task?: string;
+    /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there */
+    focus?: boolean;
   }, NavigationResult];
   /** Drops what the user typed in the view's file and did not save, as they asked. With etag, only while the text is still that one: another tab's newer text stays, and the error is changed. Only a plugin's view of a File tab does it, and only for that tab's file. The result waits for the page's watches of file.stat. */
   "file.discard": [{
@@ -1077,6 +1112,26 @@ export interface CommandTypes {
     /** The key it was posted with */
     key: string;
   }, Notification | null];
+  /** Write a page as one HTML file that looks the same anywhere: its styles, the app's theme among them, its own scripts and its images go into it. What one file cannot hold, the bridge and the page library's React modules, is said in a warning. A file already there is replaced only after the user agrees. The result waits for the page's watches of file.stat. */
+  "page.export": [{
+    /** The page: an .html or .htm file */
+    path: string;
+    /** The file to write, under the home directory, in a folder that exists */
+    to: string;
+  }, PageExported | null];
+  /** Open an HTML page in a tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no card in the conversation, with the thread's /cf/v1/bridge.js. browser opens it in the user's browser instead, through the daemon, so that it has its styles; there it has no bridge. The result waits for the page's watches of artifact.list, layout.get. */
+  "page.open": [{
+    /** The .html or .htm file: absolute, ~/…, or relative to the current directory; under the home directory */
+    path: string;
+    /** The tab's title (default: the file's name), at most 100 characters */
+    title?: string;
+    /** Open it in the user's browser, not in a tab; it needs no thread */
+    browser?: boolean;
+    /** Thread the tab belongs to; it opens beside it without taking the user's focus (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the selected thread) (or a unique suffix of 4+ characters) */
+    thread?: string;
+    /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there */
+    focus?: boolean;
+  }, NavigationResult];
   /** Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen). The result waits for the page's watches of layout.get, terminal.list, terminal.text. */
   "pane.close": [{
     /** The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
@@ -1137,6 +1192,26 @@ export interface CommandTypes {
     /** A pane's share of its split, between 0 and 1; a split's: one share per child, comma separated, which are scaled to sum to 1 */
     size: string;
   }, LayoutChange | null];
+  /** Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (yes consents in your own terminal; a thread's call asks you). Updates never ask again. enabled=false stops it and removes its commands; its secrets and the consent given stay. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not. A call may take up to 6 minutes. The result waits for the page's watches of command.list, plugin.list, plugin.logs, settings.get. */
+  "plugin.enable": [{
+    /** Plugin name (code-foundry plugin list) */
+    plugin: string;
+    /** false turns it off */
+    enabled?: boolean;
+  }, PluginDetails | null];
+  /** Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums.txt, without which it is refused), or an absolute folder with its plugin.json, which is linked into ~/.code-foundry/plugins under the manifest's name as a dev plugin. It downloads, checks the SHA-256 and installs into ~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you enable it; enable yes enables it at once. A dev plugin restarts within 2 s after a crash and never gives up; with watch the daemon builds it and restarts it on every change in its folder. Edits confined to a packaged ui/ directory reload the pages of a running executable in place. A failed build leaves the running plugin in place. From a terminal the CLI then follows the log of a folder it enabled (follow=false to skip). For a removed bundled plugin, its name restores the app version without a download. A name that another source's plugin has, or left its data behind under, is taken only after asking, naming what is deleted; yes does not answer that question (the command fails as without it), force does. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not. A call may take up to 11 minutes. The result waits for the page's watches of command.list, plugin.list, plugin.logs, settings.get. */
+  "plugin.install": [{
+    /** name[@version], owner/repo[@vX.Y.Z], or /absolute/folder */
+    ref: string;
+    /** Enable it afterwards (asks; yes confirms in your own terminal, and a thread's call asks you) */
+    enable?: boolean;
+    /** With a folder: enable it, build it now and watch it for source and page changes (kept across daemon restarts; watch=false stops; not given: as it was) */
+    watch?: boolean;
+    /** With a folder: the build command the watch runs there with your login shell (default: make build for executables, no build for frontend pages) */
+    build?: string;
+    /** Replace a dev link, reinstall the version already installed, or take the name from a plugin of another source (deleting its secrets, data and consent and removing its threads) */
+    force?: boolean;
+  }, PluginInstalled | null];
   /** Run one of the commands that command.list with menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when the menu does not offer it there now, and asks the user what the command asks. The message is the command's. A call may take up to 10 minutes and 15 s. Changes no watch: the result does not wait. */
   "plugin.menu.run": [{
     /** Its whole name, as command.list gives it: plugin.<plugin>.<command>. */
@@ -1154,6 +1229,25 @@ export interface CommandTypes {
     number?: number;
     item?: string;
   }, NavigationResult];
+  /** Re-read a plugin's manifest and start it afresh, also after it failed. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not. A call may take up to 6 minutes. The result waits for the page's watches of plugin.list, plugin.logs. */
+  "plugin.restart": [{
+    /** Plugin name (code-foundry plugin list) */
+    plugin: string;
+  }, PluginDetails | null];
+  /** Disable a plugin, stop it, remove its threads (as thread remove does) and its package (for a dev plugin only the link, never your folder). Its data, secrets and consent stay for a reinstall; purge deletes them too. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not. A call may take up to 30 s. The result waits for the page's watches of command.list, plugin.list, plugin.logs, settings.get. */
+  "plugin.uninstall": [{
+    /** Plugin name (code-foundry plugin list) */
+    plugin: string;
+    /** Also delete its data directory, its secrets in the Keychain, its logs and the consent given */
+    purge?: boolean;
+  }, PluginUninstalled | null];
+  /** Install the newer versions the registries list, of one plugin or of every installed plugin; check only lists them. A plugin updates only from the source it was installed from: its registry, or for <owner>/<repo> a registry entry of that repository, else the repository's latest release. Another source's newer version is listed as not offered (plugin install force switches). An enabled plugin stays enabled. Dev plugins are never updated. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not. A call may take up to 11 minutes. The result waits for the page's watches of command.list, plugin.list, plugin.logs. */
+  "plugin.update": [{
+    /** Plugin name (default: every plugin with an update) */
+    plugin?: string;
+    /** List the updates and install none */
+    check?: boolean;
+  }, PluginUpdateList | null];
   /** Merges the pull request once its requirements are met, or stops waiting with on: false. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list. */
   "pr.auto-merge": [{
     /** owner/name */
@@ -1519,6 +1613,33 @@ export interface CommandTypes {
     /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
     focus?: boolean;
   }, NavigationResult];
+  /** Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one). With run, the command line is typed into it while its shell is at its prompt; when a command still runs in it (or that cannot be read), a new terminal of the thread runs it instead, and that one is returned. Only an HTML page gives run. The result waits for the page's watches of layout.get, terminal.list. */
+  "terminal.quick": [{
+    /** The thread (default: the active one; from inside a thread, required) (or a unique suffix of 4+ characters) */
+    thread?: string;
+    /** Open it (true) or close it (false); default: the opposite of now, and open with run */
+    open?: boolean;
+    /** A command line typed into it once it is at its prompt, then Return (busy: a new terminal of the thread runs it) */
+    run?: string;
+    /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there */
+    focus?: boolean;
+  }, QuickTerminal | null];
+  /** Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). A terminal that is neither a shell nor an action's run asks first while it runs. The result waits for the page's watches of layout.get, terminal.list, terminal.text. */
+  "terminal.remove": [{
+    /** Terminal id (or a unique suffix of 4+ characters) */
+    terminal: string;
+  }, null];
+  /** Type into a terminal. A command line into a shell, then Return: run, else its last command again. The last command is the last foreground job's command line as the process list gave it. It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself. Or text or keys, into any terminal that runs, at once: what a program there reads, such as an answer to its prompt. An HTML page calls it, and a plugin's page does not: a plugin's page types nothing into a shell. The result waits for the page's watches of terminal.text. */
+  "terminal.send": [{
+    /** Terminal id (or a unique suffix of 4+ characters) */
+    terminal: string;
+    /** The command line to run instead of the last command (a restored terminal's, which its new shell never ran) */
+    run?: string;
+    /** Text to type as it is, 4,096 bytes at most; a newline is Return. Not with run or keys */
+    text?: string;
+    /** Keys to press, by name, separated by spaces: enter, tab, shift-tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown, ctrl-a to ctrl-z. Not with run or text */
+    keys?: string;
+  }, null];
   /** Delete one of your themes. A slot that used it shows the theme it was copied from, else the default. file removes a file of the themes directory that did not load (theme list names them). The result waits for the page's watches of settings.get, theme.list. */
   "theme.delete": [{
     /** One of your themes' ids (theme list marks them) */
@@ -2126,6 +2247,14 @@ export interface ActionRun {
   ports: number[];
 }
 
+/** AppRestart is app.restart's JSON result. */
+export interface AppRestart {
+  /** The threads the restart cut off. */
+  threadsInterrupted: number;
+  windows: number;
+  installed?: string;
+}
+
 /** AppStatus is app.status's result. */
 export interface AppStatus {
   /** dev for a build from source. */
@@ -2210,14 +2339,16 @@ export type UpdateChannel = "stable" | "tip";
 /** NetworkState is whether the Mac is online. */
 export type NetworkState = "online" | "offline";
 
-/** ArtifactDeleted is artifact.delete's result. */
-export interface ArtifactDeleted {
-  /** Its files that were deleted: those in the artifacts folder. */
-  deleted: string[];
-  /** Its files that stay: those elsewhere, such as in a checkout, which are the user's. */
-  left: string[];
-  /** How many of its versions were deleted. */
-  versions: number;
+/** ArtifactAttached is artifact.attach's --json. */
+export interface ArtifactAttached {
+  threadId: string;
+  artifact: Artifact;
+  /** Its card in the thread's conversation. */
+  itemId: string;
+  /** A card of it was added since the user last wrote, so there is no other: itemId is that one. */
+  reused?: boolean;
+  /** What a page misses to look and fit right, and what the thread should know of the card. */
+  warnings: string[];
 }
 
 /**
@@ -2285,6 +2416,16 @@ export interface ArtifactVersion {
   assets?: number;
   /** For a page: how many files that it loads the version could not keep, which do not load when it is open: past 200 files or 64 MiB, above its folder or by an absolute path, protected, behind a link, or failed. Versions from before Code Foundry kept them have neither. */
   assetsMissing?: number;
+}
+
+/** ArtifactDeleted is artifact.delete's result. */
+export interface ArtifactDeleted {
+  /** Its files that were deleted: those in the artifacts folder. */
+  deleted: string[];
+  /** Its files that stay: those elsewhere, such as in a checkout, which are the user's. */
+  left: string[];
+  /** How many of its versions were deleted. */
+  versions: number;
 }
 
 /** ArtifactListResult is artifact.list's result. */
@@ -2422,6 +2563,12 @@ export interface ComposerStaged {
   shown: boolean;
   /** The thread whose composer it is for. */
   threadId: string;
+}
+
+/** DaemonStopped is daemon.stop's JSON result. */
+export interface DaemonStopped {
+  /** The threads the stop cut off. */
+  threadsInterrupted: number;
 }
 
 /** DictationSummary is dictation.status's result. */
@@ -3839,6 +3986,14 @@ export interface NotificationPosted {
  */
 export type NotificationPostOutcome = "posted" | "scheduled" | "updated" | "unchanged";
 
+/** PageExported is page.export's JSON. */
+export interface PageExported {
+  path: string;
+  size: number;
+  replaced: boolean;
+  warnings: string[];
+}
+
 /** LayoutChange is what an action that changes the layout did. */
 export interface LayoutChange {
   /** The layout's revision once the change is in it. layout.get has it from this one on. */
@@ -3866,16 +4021,6 @@ export type Direction = "left" | "down" | "up" | "right";
 
 /** PaneMoveEdge is the --edge of pane.move. */
 export type PaneMoveEdge = "left" | "right" | "top" | "bottom";
-
-/** Plugins is plugin.list's result. */
-export interface Plugins {
-  /** By name. */
-  items: PluginDetails[];
-  /** Where they are installed. */
-  pluginsDir: string;
-  /** Where each has a folder of its own for its data. */
-  dataDir: string;
-}
 
 /** PluginDetails is an installed plugin. */
 export interface PluginDetails {
@@ -4069,6 +4214,30 @@ export interface PluginEnvironmentScope {
   noProject?: boolean;
 }
 
+/** PluginInstalled is plugin.install's JSON. */
+export interface PluginInstalled {
+  /** As plugin.list has it now. needsConsent: it was not enabled, since the user has not agreed to it yet. */
+  plugin: PluginDetails;
+  /** The version it replaced. */
+  previousVersion?: string;
+  /** False when that version was installed already and nothing was done. */
+  changed: boolean;
+  /** Such as a download that could not be checked, or what is wrong with its manifest. */
+  warnings: string[];
+  /** With --force, the threads of the plugin of another source whose name it took, which were removed. */
+  removedThreadIds: string[];
+}
+
+/** Plugins is plugin.list's result. */
+export interface Plugins {
+  /** By name. */
+  items: PluginDetails[];
+  /** Where they are installed. */
+  pluginsDir: string;
+  /** Where each has a folder of its own for its data. */
+  dataDir: string;
+}
+
 /**
  * PluginLog is plugin.logs' result. A log is read from its end back, and on from a line, so it
  * has before and after where a list read one way has more and next.
@@ -4162,6 +4331,39 @@ export interface PluginRegistry {
   plugins: number;
   /** What in it could not be used. */
   issues: string[];
+}
+
+/** PluginUninstalled is plugin.uninstall's JSON. */
+export interface PluginUninstalled {
+  name: string;
+  /** The package or dev link that it deleted. */
+  removed?: string;
+  removedThreadIds: string[];
+  /** With --purge, what else it deleted: its data, secrets, logs and consent. */
+  purged: string[];
+}
+
+/** PluginUpdateList is plugin.update's --json. */
+export interface PluginUpdateList {
+  /** Each plugin that has a newer version, also one that is not offered or was not installed. */
+  items: PluginUpdateOutcome[];
+}
+
+/** PluginUpdateOutcome is one plugin in plugin.update's JSON. */
+export interface PluginUpdateOutcome {
+  name: string;
+  currentVersion: string;
+  /** The newer version. */
+  version: string;
+  registry: string;
+  /** It was installed. False with --check, and when it failed. */
+  updated: boolean;
+  /** Why the update failed. */
+  error?: string;
+  /** It is not offered, since the plugin was installed from here and not from registry. plugin install --force switches. */
+  installedFrom?: string;
+  /** It is not offered, since this Code Foundry is too old for it. */
+  needsHost?: PluginHostNeed;
 }
 
 /** MergeMethod is how to merge. */
@@ -5465,6 +5667,17 @@ export type TabFocusStep = "next" | "previous";
 /** TerminalListResult is terminal.list's result. */
 export interface TerminalListResult {
   items: Terminal[];
+}
+
+/** QuickTerminal is terminal.quick's JSON. */
+export interface QuickTerminal {
+  /** The layout's revision once the change is in it. */
+  revision: number;
+  threadId: string;
+  /** Whether the thread's quick terminal is open now. */
+  open: boolean;
+  /** The quick terminal, when it is open. */
+  terminalId?: string;
 }
 
 /** TerminalRows is terminal.text's result. */

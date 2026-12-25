@@ -18,6 +18,16 @@ var (
 	ActionRunOp = action[ActionRunArgs, *ActionRunOutcome]("action.run", AnyPage, changes("action.list", "action.runs", "terminal.list"), "Run an action for a thread (thread; default: the active one): an action of any of its projects, in its checkout of that project; else for a worktree (worktree; default: the active one), else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); mode says where instead. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane (pane: in that pane); it stays after the run ends. wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.", takes(time.Hour))
 	// ActionStop is action.stop.
 	ActionStop = action[ActionStopArgs, *ActionRunOutcome]("action.stop", AnyPage, changes("action.list", "action.output", "action.runs"), "Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's terminal is killed. A finished run is left as it is. `code-foundry action output <run> --watch` waits for the end.")
+	// AppOpen is app.open.
+	AppOpen = action[AppOpenArgs, None]("app.open", AnyPage, changes(), "Open the app's window, or bring it to the front.")
+	// AppRestartOp is app.restart.
+	AppRestartOp = action[AppRestartArgs, *AppRestart]("app.restart", AnyPage, changes(), "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. Threads keep their history and a message starts each again; a turn or background work running is cut off. With window, only the window closes and opens again, and the threads go on.", takes(time.Minute))
+	// AppUpdate is app.update.
+	AppUpdate = action[AppUpdateArgs, *UpdateStatus]("app.update", AnyPage, changes("app.status"), "Ask GitHub for the latest release now and download it in the background if it is newer (the daemon also checks every hour). Nothing changes on disk until `app.restart` installs it; until then the app and daemon keep running the current version.", takes(3*time.Minute))
+	// ArtifactAttach is artifact.attach.
+	ArtifactAttach = action[ArtifactAttachArgs, *ArtifactAttached]("artifact.attach", AnyPage, changes("artifact.list", "thread.read"), "Add a card for a page, a document or images to the thread, and link it.")
+	// DaemonStop is daemon.stop.
+	DaemonStop = action[DaemonStopArgs, *DaemonStopped]("daemon.stop", AnyPage, changes(), "Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. Threads keep their history; a turn or background work running is cut off.")
 	// DictationModelDownload is dictation.model.download.
 	DictationModelDownload = action[DictationModelDownloadArgs, *DictationSummary]("dictation.model.download", AnyPage, changes("dictation.status"), "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.")
 	// DictationModelRemove is dictation.model.remove.
@@ -26,6 +36,8 @@ var (
 	DictationVocabularyAdd = action[DictationVocabularyAddArgs, *DictationSummary]("dictation.vocabulary.add", AnyPage, changes("dictation.vocabulary.list"), "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. With replaces, it takes the place of a term it has: that term's forms stay, unless misheard gives new ones (\"\" leaves none). Without a term it opens the form in Settings → Dictation.")
 	// DictationVocabularyRemove is dictation.vocabulary.remove.
 	DictationVocabularyRemove = action[DictationVocabularyRemoveArgs, *DictationSummary]("dictation.vocabulary.remove", AnyPage, changes("dictation.vocabulary.list"), "Take a term and the forms it is misheard as off the dictation vocabulary.")
+	// EmberOpen is ember.open.
+	EmberOpen = navigation[EmberOpenArgs, NavigationResult]("ember.open", AnyPage, changes("layout.get"), "Show Ember's chat, in a tab of its own (pane with index, beside a tab or a pane with edge, or outer); with task, its Board beside the chat too, scrolled to that task. From inside a thread it opens without taking the user's focus unless focus.")
 	// FileGoto is file.goto.
 	FileGoto = action[FileGotoArgs, *ShownInWindows]("file.goto", AnyPage, changes(), "Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with text, by what is in it, at the line.")
 	// GitBranchDelete is git.branch.delete.
@@ -56,6 +68,10 @@ var (
 	NotificationSnooze = action[NotificationSnoozeArgs, *Notification]("notification.snooze", AnyPage, changes("notification.list"), "Hide a notification until a time, when it comes back to the bell as if it had just arrived.")
 	// NotificationWithdraw is notification.withdraw.
 	NotificationWithdraw = action[NotificationWithdrawArgs, *Notification]("notification.withdraw", AnyPage, changes("notification.list"), "Take back a notification notification post put up with a key, once what it says no longer holds.")
+	// PageExport is page.export.
+	PageExport = action[PageExportArgs, *PageExported]("page.export", AnyPage, changes("file.stat"), "Write a page as one HTML file that looks the same anywhere: its styles, the app's theme among them, its own scripts and its images go into it. What one file cannot hold, the bridge and the page library's React modules, is said in a warning. A file already there is replaced only after the user agrees.")
+	// PageOpen is page.open.
+	PageOpen = navigation[PageOpenArgs, NavigationResult]("page.open", AnyPage, changes("artifact.list", "layout.get"), "Open an HTML page in a tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the page alone, no card in the conversation, with the thread's /cf/v1/bridge.js. browser opens it in the user's browser instead, through the daemon, so that it has its styles; there it has no bridge.")
 	// PaneClose is pane.close.
 	PaneClose = action[PaneCloseArgs, *LayoutChange]("pane.close", AnyPage, changes("layout.get", "terminal.list", "terminal.text"), "Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen).")
 	// PaneCollapse is pane.collapse.
@@ -68,6 +84,16 @@ var (
 	PaneMove = action[PaneMoveArgs, *LayoutChange]("pane.move", AnyPage, changes("layout.get", "thread.list"), "Move a whole pane: trade places with its neighbour in a direction, beside another pane (beside with edge), into another pane's strip (into, its tabs join at index), onto an edge of the whole pane area (outer), or to another space (space). A pane moved to another space goes whole: each thread whose tab it holds moves there too, with its linked tabs (as thread.space.move).")
 	// PaneResize is pane.resize.
 	PaneResize = action[PaneResizeArgs, *LayoutChange]("pane.resize", AnyPage, changes("layout.get"), "Give a pane a share of the split it is in, e.g. `pane resize p-3k2j7a9d 0.6`; the panes beside it share the rest as they did. Or set the share of each child of a split, e.g. `pane resize s-9f4m2c7x 0.5,0.3,0.2` (layout.get has the ids and the shares).")
+	// PluginEnable is plugin.enable.
+	PluginEnable = action[PluginEnableArgs, *PluginDetails]("plugin.enable", AnyPage, changes("command.list", "plugin.list", "plugin.logs", "settings.get"), "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (yes consents in your own terminal; a thread's call asks you). Updates never ask again. enabled=false stops it and removes its commands; its secrets and the consent given stay. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not.", takes(6*time.Minute))
+	// PluginInstall is plugin.install.
+	PluginInstall = action[PluginInstallArgs, *PluginInstalled]("plugin.install", AnyPage, changes("command.list", "plugin.list", "plugin.logs", "settings.get"), "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums.txt, without which it is refused), or an absolute folder with its plugin.json, which is linked into ~/.code-foundry/plugins under the manifest's name as a dev plugin. It downloads, checks the SHA-256 and installs into ~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you enable it; enable yes enables it at once. A dev plugin restarts within 2 s after a crash and never gives up; with watch the daemon builds it and restarts it on every change in its folder. Edits confined to a packaged ui/ directory reload the pages of a running executable in place. A failed build leaves the running plugin in place. From a terminal the CLI then follows the log of a folder it enabled (follow=false to skip). For a removed bundled plugin, its name restores the app version without a download. A name that another source's plugin has, or left its data behind under, is taken only after asking, naming what is deleted; yes does not answer that question (the command fails as without it), force does. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not.", takes(11*time.Minute))
+	// PluginRestart is plugin.restart.
+	PluginRestart = action[PluginRestartArgs, *PluginDetails]("plugin.restart", AnyPage, changes("plugin.list", "plugin.logs"), "Re-read a plugin's manifest and start it afresh, also after it failed. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not.", takes(6*time.Minute))
+	// PluginUninstall is plugin.uninstall.
+	PluginUninstall = action[PluginUninstallArgs, *PluginUninstalled]("plugin.uninstall", AnyPage, changes("command.list", "plugin.list", "plugin.logs", "settings.get"), "Disable a plugin, stop it, remove its threads (as thread remove does) and its package (for a dev plugin only the link, never your folder). Its data, secrets and consent stay for a reinstall; purge deletes them too. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not.", takes(30*time.Second))
+	// PluginUpdate is plugin.update.
+	PluginUpdate = action[PluginUpdateArgs, *PluginUpdateList]("plugin.update", AnyPage, changes("command.list", "plugin.list", "plugin.logs"), "Install the newer versions the registries list, of one plugin or of every installed plugin; check only lists them. A plugin updates only from the source it was installed from: its registry, or for <owner>/<repo> a registry entry of that repository, else the repository's latest release. Another source's newer version is listed as not offered (plugin install force switches). An enabled plugin stays enabled. Dev plugins are never updated. An HTML page calls it, and a plugin's page does not: plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not.", takes(11*time.Minute))
 	// PRCreate is pr.create.
 	PRCreate = action[PRCreateArgs, *PullRequestCreated]("pr.create", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "pr.get", "pr.list", "thread.list", "worktree.list"), "Push the branch under its own name and open a GitHub pull request for it (gh pr create); refused, with nothing pushed, on the default or the base branch. The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.", takes(5*time.Minute))
 	// PRDashboardOpen is pr.dashboard.open.
@@ -134,6 +160,12 @@ var (
 	TabRename = action[TabRenameArgs, *LayoutChange]("tab.rename", AnyPage, changes("layout.get", "thread.list"), "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until auto gives it back its automatic name. Other tabs are named by what they show.")
 	// TabReopen is tab.reopen.
 	TabReopen = action[TabReopenArgs, *LayoutChange]("tab.reopen", AnyPage, changes("layout.get", "terminal.list"), "Reopen the most recently closed tab or pane of a space (default: the current one), as the user closed it (the app's closes and the CLI's outside a thread are recorded, at most 20 per space). A tab goes back into its pane at its place, a pane beside the panes it sat beside; a thread's tab opens the thread with its remembered tabs; a terminal's starts a fresh shell where the old one started. What can no longer come back (a thread archived, a file gone) is skipped and dropped; what is open again is focused.")
+	// TerminalQuick is terminal.quick.
+	TerminalQuick = action[TerminalQuickArgs, *QuickTerminal]("terminal.quick", AnyPage, changes("layout.get", "terminal.list"), "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one). With run, the command line is typed into it while its shell is at its prompt; when a command still runs in it (or that cannot be read), a new terminal of the thread runs it instead, and that one is returned. Only an HTML page gives run.")
+	// TerminalRemove is terminal.remove.
+	TerminalRemove = action[TerminalRemoveArgs, None]("terminal.remove", AnyPage, changes("layout.get", "terminal.list", "terminal.text"), "Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). A terminal that is neither a shell nor an action's run asks first while it runs.")
+	// TerminalSend is terminal.send.
+	TerminalSend = action[TerminalSendArgs, None]("terminal.send", AnyPage, changes("terminal.text"), "Type into a terminal. A command line into a shell, then Return: run, else its last command again. The last command is the last foreground job's command line as the process list gave it. It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself. Or text or keys, into any terminal that runs, at once: what a program there reads, such as an answer to its prompt. An HTML page calls it, and a plugin's page does not: a plugin's page types nothing into a shell.")
 	// ThemeDelete is theme.delete.
 	ThemeDelete = action[ThemeDeleteArgs, *ThemeDeleted]("theme.delete", AnyPage, changes("settings.get", "theme.list"), "Delete one of your themes. A slot that used it shows the theme it was copied from, else the default. file removes a file of the themes directory that did not load (theme list names them).")
 	// ThemeOpen is theme.open.
@@ -257,6 +289,34 @@ type ActionStopArgs struct {
 	Run string `json:"run" doc:"Run id (r-...) (or a unique suffix of 4+ characters)"`
 }
 
+// AppOpenArgs are the arguments of app.open.
+type AppOpenArgs struct {
+}
+
+// AppRestartArgs are the arguments of app.restart.
+type AppRestartArgs struct {
+	Window *bool `json:"window,omitempty" doc:"Only the window: it closes and opens again, and threads go on. A downloaded update waits"`
+}
+
+// AppUpdateArgs are the arguments of app.update.
+type AppUpdateArgs struct {
+}
+
+// ArtifactAttachArgs are the arguments of artifact.attach.
+type ArtifactAttachArgs struct {
+	Path        []string `json:"path" doc:"An HTML or Markdown file under home, or images"`
+	Title       string   `json:"title,omitempty" doc:"Default: what the file calls itself"`
+	Description string   `json:"description,omitempty" doc:"Subtitle"`
+	Icon        string   `json:"icon,omitempty" doc:"activity/chart/dashboard/calendar/checklist/document/table/code/page"`
+	Artifact    string   `json:"artifact,omitempty" doc:"Put these files in the place of this artifact's: images made anew, a file that moved"`
+	Again       *bool    `json:"again,omitempty" doc:"Repeat the card"`
+	Thread      string   `json:"thread,omitempty" doc:"Default: yours"`
+}
+
+// DaemonStopArgs are the arguments of daemon.stop.
+type DaemonStopArgs struct {
+}
+
 // DictationModelDownloadArgs are the arguments of dictation.model.download.
 type DictationModelDownloadArgs struct {
 }
@@ -275,6 +335,12 @@ type DictationVocabularyAddArgs struct {
 // DictationVocabularyRemoveArgs are the arguments of dictation.vocabulary.remove.
 type DictationVocabularyRemoveArgs struct {
 	Term string `json:"term" doc:"The term, in any case (several words need no quotes)"`
+}
+
+// EmberOpenArgs are the arguments of ember.open.
+type EmberOpenArgs struct {
+	Task  string `json:"task,omitempty" doc:"Show this task on the Board (t-…; a unique suffix of 4+ characters)"`
+	Focus *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"`
 }
 
 // FileGotoArgs are the arguments of file.goto.
@@ -385,6 +451,21 @@ type NotificationWithdrawArgs struct {
 	Key string `json:"key" doc:"The key it was posted with"`
 }
 
+// PageExportArgs are the arguments of page.export.
+type PageExportArgs struct {
+	Path string `json:"path" doc:"The page: an .html or .htm file"`
+	To   string `json:"to" doc:"The file to write, under the home directory, in a folder that exists"`
+}
+
+// PageOpenArgs are the arguments of page.open.
+type PageOpenArgs struct {
+	Path    string `json:"path" doc:"The .html or .htm file: absolute, ~/…, or relative to the current directory; under the home directory"`
+	Title   string `json:"title,omitempty" doc:"The tab's title (default: the file's name), at most 100 characters"`
+	Browser *bool  `json:"browser,omitempty" doc:"Open it in the user's browser, not in a tab; it needs no thread"`
+	Thread  string `json:"thread,omitempty" doc:"Thread the tab belongs to; it opens beside it without taking the user's focus (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the selected thread) (or a unique suffix of 4+ characters)"`
+	Focus   *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"`
+}
+
 // PaneCloseArgs are the arguments of pane.close.
 type PaneCloseArgs struct {
 	Pane string `json:"pane,omitempty" doc:"The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
@@ -438,6 +519,38 @@ type PaneMoveArgs struct {
 type PaneResizeArgs struct {
 	Pane string `json:"pane" doc:"The pane, or a split (or a unique suffix of 4+ characters)"`
 	Size string `json:"size" doc:"A pane's share of its split, between 0 and 1; a split's: one share per child, comma separated, which are scaled to sum to 1"`
+}
+
+// PluginEnableArgs are the arguments of plugin.enable.
+type PluginEnableArgs struct {
+	Plugin  string `json:"plugin" doc:"Plugin name (code-foundry plugin list)"`
+	Enabled *bool  `json:"enabled,omitempty" doc:"false turns it off"`
+}
+
+// PluginInstallArgs are the arguments of plugin.install.
+type PluginInstallArgs struct {
+	Ref    string `json:"ref" doc:"name[@version], owner/repo[@vX.Y.Z], or /absolute/folder"`
+	Enable *bool  `json:"enable,omitempty" doc:"Enable it afterwards (asks; yes confirms in your own terminal, and a thread's call asks you)"`
+	Watch  *bool  `json:"watch,omitempty" doc:"With a folder: enable it, build it now and watch it for source and page changes (kept across daemon restarts; watch=false stops; not given: as it was)"`
+	Build  string `json:"build,omitempty" doc:"With a folder: the build command the watch runs there with your login shell (default: make build for executables, no build for frontend pages)"`
+	Force  *bool  `json:"force,omitempty" doc:"Replace a dev link, reinstall the version already installed, or take the name from a plugin of another source (deleting its secrets, data and consent and removing its threads)"`
+}
+
+// PluginRestartArgs are the arguments of plugin.restart.
+type PluginRestartArgs struct {
+	Plugin string `json:"plugin" doc:"Plugin name (code-foundry plugin list)"`
+}
+
+// PluginUninstallArgs are the arguments of plugin.uninstall.
+type PluginUninstallArgs struct {
+	Plugin string `json:"plugin" doc:"Plugin name (code-foundry plugin list)"`
+	Purge  *bool  `json:"purge,omitempty" doc:"Also delete its data directory, its secrets in the Keychain, its logs and the consent given"`
+}
+
+// PluginUpdateArgs are the arguments of plugin.update.
+type PluginUpdateArgs struct {
+	Plugin string `json:"plugin,omitempty" doc:"Plugin name (default: every plugin with an update)"`
+	Check  *bool  `json:"check,omitempty" doc:"List the updates and install none"`
 }
 
 // PRCreateArgs are the arguments of pr.create.
@@ -653,6 +766,27 @@ type TabRenameArgs struct {
 type TabReopenArgs struct {
 	Space string `json:"space,omitempty" doc:"The space (default: the current one; from inside a thread, required) (an id, a unique id suffix, or its name)"`
 	Focus *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// TerminalQuickArgs are the arguments of terminal.quick.
+type TerminalQuickArgs struct {
+	Thread string `json:"thread,omitempty" doc:"The thread (default: the active one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
+	Open   *bool  `json:"open,omitempty" doc:"Open it (true) or close it (false); default: the opposite of now, and open with run"`
+	Run    string `json:"run,omitempty" doc:"A command line typed into it once it is at its prompt, then Return (busy: a new terminal of the thread runs it)"`
+	Focus  *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"`
+}
+
+// TerminalRemoveArgs are the arguments of terminal.remove.
+type TerminalRemoveArgs struct {
+	Terminal string `json:"terminal" doc:"Terminal id (or a unique suffix of 4+ characters)"`
+}
+
+// TerminalSendArgs are the arguments of terminal.send.
+type TerminalSendArgs struct {
+	Terminal string `json:"terminal" doc:"Terminal id (or a unique suffix of 4+ characters)"`
+	Run      string `json:"run,omitempty" doc:"The command line to run instead of the last command (a restored terminal's, which its new shell never ran)"`
+	Text     string `json:"text,omitempty" doc:"Text to type as it is, 4,096 bytes at most; a newline is Return. Not with run or keys"`
+	Keys     string `json:"keys,omitempty" doc:"Keys to press, by name, separated by spaces: enter, tab, shift-tab, escape, backspace, delete, space, up, down, left, right, home, end, pageup, pagedown, ctrl-a to ctrl-z. Not with run or text"`
 }
 
 // ThemeDeleteArgs are the arguments of theme.delete.

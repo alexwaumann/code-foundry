@@ -47,12 +47,15 @@ result's `data` is the action's own, often null.
 | `cf.invoke("search.start")`, `cf.invoke("search.stop")`, `cf.invoke("search.promote")`, `cf.invoke("search.remove")` | `question` for an agent search; `search` an id from "search.list"; promote makes the search a thread, its id in the data |
 | `cf.invoke("skill.install")`, `cf.invoke("skill.enable")`, `cf.invoke("skill.update")`, `cf.invoke("skill.uninstall")` (asks first) | `skill` a name from "skill.search" or "skill.list"; `enabled` false disables it |
 | `cf.invoke("dictation.model.download")`, `cf.invoke("dictation.model.remove")` (asks first), `cf.invoke("dictation.vocabulary.add")`, `cf.invoke("dictation.vocabulary.remove")` | the model in the background, its progress in "dictation.status"; `term`, with `misheard` the forms it is heard as |
+| `cf.invoke("page.open")` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab; `browser` true opens it in the user's browser instead; `focus` false as above |
+| `cf.invoke("artifact.attach")`, `cf.invoke("page.export")` | `path` a list of files under home, `thread` an id: a card for them in that thread; `path` a page and `to` an .html path: the page as one file that needs no app (asks before it replaces a file) |
+| `cf.invoke("terminal.quick")`, `cf.invoke("terminal.send")` (asks first), `cf.invoke("terminal.remove")` | `thread`, `open` false closes it, `run` a command line for it; `terminal` an id from "terminal.list", `run` a command line, or `text` or `keys` typed into it; `terminal` ends and goes. A plugin's page may open a quick terminal, never with `run`, and is refused terminal.send |
 
 To copy text call `cf.copyText(text)` in the click handler: it resolves to whether it did.
 
 ## Commands: cf.run
 
-Every verb of the CLI that is no operation works the same way (`thread.wait`, `page.open`…), as
+Every verb of the CLI that is no operation works the same way (`thread.wait`…), as
 `cf.run(verb, {flag: value})`: flags by name without the dashes; a value is a text, a number,
 a boolean, or a list of these for a flag that takes several;
 `code-foundry help <verb>` has the rest. A result's `data` is what the verb prints with `--json`,
@@ -60,7 +63,7 @@ and `message` what it prints without.
 
 | Verb | Args |
 |---|---|
-| `cf.run("page.open")` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab |
+| `cf.run("thread.wait")` (read) | `thread` an id; `until` settled, idle, attention, error or disconnected; `for` at most this long, such as 2m (pass `{timeout: 0}` as a third arg when it is longer than 60 s); the data says why it ended |
 
 **Skipping the question.** Where a table says "asks", the app's dialog asks on the click.
 `cf.invoke("pr.merge", {…}, {yes: true})` says yes to it up front and merges at once. Only when the

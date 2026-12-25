@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -14,45 +15,11 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// PluginInstalled is plugin.install's JSON.
-type PluginInstalled struct {
-	Plugin           pageapi.PluginDetails `json:"plugin" doc:"As plugin.list has it now. needsConsent: it was not enabled, since the user has not agreed to it yet."`
-	PreviousVersion  string                `json:"previousVersion,omitempty" doc:"The version it replaced."`
-	Changed          bool                  `json:"changed" doc:"False when that version was installed already and nothing was done."`
-	Warnings         []string              `json:"warnings" doc:"Such as a download that could not be checked, or what is wrong with its manifest."`
-	RemovedThreadIDs []string              `json:"removedThreadIds" doc:"With --force, the threads of the plugin of another source whose name it took, which were removed."`
-}
-
-// PluginUpdateList is plugin.update's --json.
-type PluginUpdateList struct {
-	Items []PluginUpdateOutcome `json:"items" doc:"Each plugin that has a newer version, also one that is not offered or was not installed."`
-}
-
-// PluginUpdateOutcome is one plugin in plugin.update's JSON.
-type PluginUpdateOutcome struct {
-	Name           string                  `json:"name"`
-	CurrentVersion string                  `json:"currentVersion"`
-	Version        string                  `json:"version" doc:"The newer version."`
-	Registry       string                  `json:"registry"`
-	Updated        bool                    `json:"updated" doc:"It was installed. False with --check, and when it failed."`
-	Error          string                  `json:"error,omitempty" doc:"Why the update failed."`
-	InstalledFrom  string                  `json:"installedFrom,omitempty" doc:"It is not offered, since the plugin was installed from here and not from registry. plugin install --force switches."`
-	NeedsHost      *pageapi.PluginHostNeed `json:"needsHost,omitempty" doc:"It is not offered, since this Code Foundry is too old for it."`
-}
-
-// PluginUninstalled is plugin.uninstall's JSON.
-type PluginUninstalled struct {
-	Name             string   `json:"name"`
-	Removed          string   `json:"removed,omitempty" doc:"The package or dev link that it deleted."`
-	RemovedThreadIDs []string `json:"removedThreadIds"`
-	Purged           []string `json:"purged" doc:"With --purge, what else it deleted: its data, secrets, logs and consent."`
-}
-
 // pluginInstalled is out, plugin.install's result for res, with its JSON: the plugin read as
 // plugin.list has it (changed).
 func pluginInstalled(ctx context.Context, r *Registry, out Result, res *InstallPluginResult) Result {
 	return pluginChanged(ctx, r, out, res.Plugin.GetName(), func(p pageapi.PluginDetails) any {
-		return PluginInstalled{
+		return pageapi.PluginInstalled{
 			Plugin: p, PreviousVersion: res.PreviousVersion, Changed: res.Changed,
 			Warnings: res.Warnings, RemovedThreadIDs: res.RemovedThreadIDs,
 		}
@@ -60,10 +27,10 @@ func pluginInstalled(ctx context.Context, r *Registry, out Result, res *InstallP
 }
 
 // pluginUpdates is plugin.update's JSON.
-func pluginUpdates(ups []PluginUpdate) []PluginUpdateOutcome {
-	out := make([]PluginUpdateOutcome, 0, len(ups))
+func pluginUpdates(ups []PluginUpdate) []pageapi.PluginUpdateOutcome {
+	out := make([]pageapi.PluginUpdateOutcome, 0, len(ups))
 	for _, u := range ups {
-		o := PluginUpdateOutcome{
+		o := pageapi.PluginUpdateOutcome{
 			Name: u.Name, CurrentVersion: u.CurrentVersion, Version: u.Version, Registry: u.Registry,
 			Updated: u.Updated, Error: u.Error, InstalledFrom: u.InstalledFrom,
 		}
@@ -204,7 +171,8 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBack
 		pluginInstallCommand(r, b, dev, freshArg),
 		Command{
 			Name:  "plugin.update",
-			JSON:  reflect.TypeFor[PluginUpdateList](),
+			Page:  &PageAction{Changes: []string{"command.list", "plugin.list", "plugin.logs"}, HTMLPages: managesPlugins, Takes: 11 * time.Minute},
+			JSON:  reflect.TypeFor[pageapi.PluginUpdateList](),
 			Title: "Update Plugins",
 			Description: "Install the newer versions the registries list, of one plugin or of every installed plugin; " +
 				"--check only lists them. A plugin updates only from the source it was installed from: its registry, or for " +
@@ -232,12 +200,13 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBack
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatUpdates(ups, waitingForUpdate(ctx, r, a.String("plugin"), ups), a.Bool("check")), JSON: PluginUpdateList{Items: pluginUpdates(ups)}}, nil
+				return Result{Message: formatUpdates(ups, waitingForUpdate(ctx, r, a.String("plugin"), ups), a.Bool("check")), JSON: pageapi.PluginUpdateList{Items: pluginUpdates(ups)}}, nil
 			},
 		},
 		Command{
 			Name:      "plugin.uninstall",
-			JSON:      reflect.TypeFor[PluginUninstalled](),
+			Page:      &PageAction{Changes: []string{"command.list", "plugin.list", "plugin.logs", "settings.get"}, HTMLPages: managesPlugins, Takes: 30 * time.Second},
+			JSON:      reflect.TypeFor[pageapi.PluginUninstalled](),
 			NoPalette: true,
 			Title:     "Uninstall Plugin",
 			Description: "Disable a plugin, stop it, remove its threads (as thread remove does) and its package (for a dev " +
@@ -270,7 +239,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBack
 				if p := res.Purged; len(p) > 0 {
 					msg += "\ndeleted " + strings.Join(p, ", ")
 				}
-				return Result{Message: msg, JSON: PluginUninstalled{
+				return Result{Message: msg, JSON: pageapi.PluginUninstalled{
 					Name: name, Removed: res.Removed,
 					RemovedThreadIDs: res.RemovedThreadIDs, Purged: res.Purged,
 				}}, nil

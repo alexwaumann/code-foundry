@@ -206,6 +206,7 @@ AppMemory.Items []MemoryEntry `json:"items"`
 AppMemory.MaxBytes int `json:"maxBytes"`
 AppMemory.MaxEntries int `json:"maxEntries"`
 AppMemory.MaxEntryChars int `json:"maxEntryChars"`
+type AppOpenArgs struct
 type AppRequest struct
 AppRequest.Action string `json:"action"`
 AppRequest.AllowLabel string `json:"allowLabel"`
@@ -214,6 +215,12 @@ AppRequest.DenyLabel string `json:"denyLabel"`
 AppRequest.InThread bool `json:"inThread,omitempty"`
 AppRequest.Note string `json:"note,omitempty"`
 AppRequest.Summary string `json:"summary"`
+type AppRestart struct
+AppRestart.Installed string `json:"installed,omitempty"`
+AppRestart.ThreadsInterrupted int `json:"threadsInterrupted"`
+AppRestart.Windows int `json:"windows"`
+type AppRestartArgs struct
+AppRestartArgs.Window *bool `json:"window,omitempty"`
 type AppStatus struct
 AppStatus.Commit string `json:"commit,omitempty"`
 AppStatus.Daemon AppDaemon `json:"daemon"`
@@ -227,6 +234,7 @@ AppStatus.WelcomePage string `json:"welcomePage"`
 AppStatus.Window AppWindow `json:"window"`
 type AppStatusArgs struct
 AppStatusArgs.Fresh bool `json:"fresh,omitempty"`
+type AppUpdateArgs struct
 type AppWindow struct
 AppWindow.Attended bool `json:"attended"`
 AppWindow.State AppWindowState `json:"state"`
@@ -250,6 +258,20 @@ Artifact.Threads []ArtifactThread `json:"threads"`
 Artifact.Title string `json:"title"`
 Artifact.UpdatedAt time.Time `json:"updatedAt,omitzero"`
 Artifact.Versions []ArtifactVersion `json:"versions"`
+type ArtifactAttachArgs struct
+ArtifactAttachArgs.Again *bool `json:"again,omitempty"`
+ArtifactAttachArgs.Artifact string `json:"artifact,omitempty"`
+ArtifactAttachArgs.Description string `json:"description,omitempty"`
+ArtifactAttachArgs.Icon string `json:"icon,omitempty"`
+ArtifactAttachArgs.Path []string `json:"path"`
+ArtifactAttachArgs.Thread string `json:"thread,omitempty"`
+ArtifactAttachArgs.Title string `json:"title,omitempty"`
+type ArtifactAttached struct
+ArtifactAttached.Artifact Artifact `json:"artifact"`
+ArtifactAttached.ItemID string `json:"itemId"`
+ArtifactAttached.Reused bool `json:"reused,omitempty"`
+ArtifactAttached.ThreadID string `json:"threadId"`
+ArtifactAttached.Warnings []string `json:"warnings"`
 type ArtifactDeleteArgs struct
 ArtifactDeleteArgs.Artifact string `json:"artifact"`
 type ArtifactDeleted struct
@@ -547,6 +569,9 @@ ComposerStageArgs.Thread string `json:"thread,omitempty"`
 type ComposerStaged struct
 ComposerStaged.Shown bool `json:"shown"`
 ComposerStaged.ThreadID string `json:"threadId"`
+type DaemonStopArgs struct
+type DaemonStopped struct
+DaemonStopped.ThreadsInterrupted int `json:"threadsInterrupted"`
 type DefaultBranchStatus struct
 DefaultBranchStatus.Branch string `json:"branch"`
 DefaultBranchStatus.Checks *CheckRollup `json:"checks,omitempty"`
@@ -815,6 +840,9 @@ type EmberMessagePage struct
 EmberMessagePage.Items []EmberMessage `json:"items"`
 EmberMessagePage.More bool `json:"more"`
 EmberMessagePage.Next string `json:"next,omitempty"`
+type EmberOpenArgs struct
+EmberOpenArgs.Focus *bool `json:"focus,omitempty"`
+EmberOpenArgs.Task string `json:"task,omitempty"`
 type EmberRecallArgs struct
 EmberRecallArgs.After string `json:"after,omitempty"`
 EmberRecallArgs.Around string `json:"around,omitempty"`
@@ -1708,6 +1736,20 @@ type PRTaskArgs struct
 PRTaskArgs embeds PullRequestTarget
 PRTaskArgs.Kind PullRequestTaskKind `json:"kind"`
 PRTaskArgs.Pick *bool `json:"pick,omitempty"`
+type PageExportArgs struct
+PageExportArgs.Path string `json:"path"`
+PageExportArgs.To string `json:"to"`
+type PageExported struct
+PageExported.Path string `json:"path"`
+PageExported.Replaced bool `json:"replaced"`
+PageExported.Size int `json:"size"`
+PageExported.Warnings []string `json:"warnings"`
+type PageOpenArgs struct
+PageOpenArgs.Browser *bool `json:"browser,omitempty"`
+PageOpenArgs.Focus *bool `json:"focus,omitempty"`
+PageOpenArgs.Path string `json:"path"`
+PageOpenArgs.Thread string `json:"thread,omitempty"`
+PageOpenArgs.Title string `json:"title,omitempty"`
 type PaneCloseArgs struct
 PaneCloseArgs.Pane string `json:"pane,omitempty"`
 type PaneCollapseArgs struct
@@ -1870,6 +1912,9 @@ PluginDevBuildState has "running"
 PluginDevBuildState has "done"
 PluginDevBuildState has "failed"
 func (PluginDevBuildState) Values() []string
+type PluginEnableArgs struct
+PluginEnableArgs.Enabled *bool `json:"enabled,omitempty"`
+PluginEnableArgs.Plugin string `json:"plugin"`
 type PluginEnvironment struct
 PluginEnvironment.AddDirs []string `json:"addDirs"`
 PluginEnvironment.Issues []string `json:"issues"`
@@ -1885,12 +1930,24 @@ type PluginHostNeed struct
 PluginHostNeed.HostVersion string `json:"hostVersion"`
 PluginHostNeed.MinHostVersion string `json:"minHostVersion,omitempty"`
 PluginHostNeed.Version string `json:"version"`
+type PluginInstallArgs struct
+PluginInstallArgs.Build string `json:"build,omitempty"`
+PluginInstallArgs.Enable *bool `json:"enable,omitempty"`
+PluginInstallArgs.Force *bool `json:"force,omitempty"`
+PluginInstallArgs.Ref string `json:"ref"`
+PluginInstallArgs.Watch *bool `json:"watch,omitempty"`
 type PluginInstallSource struct
 PluginInstallSource.InstalledAt time.Time `json:"installedAt,omitzero"`
 PluginInstallSource.Kind PluginSourceKind `json:"kind"`
 PluginInstallSource.Sha256 string `json:"sha256,omitempty"`
 PluginInstallSource.Source string `json:"source"`
 PluginInstallSource.Version string `json:"version"`
+type PluginInstalled struct
+PluginInstalled.Changed bool `json:"changed"`
+PluginInstalled.Plugin PluginDetails `json:"plugin"`
+PluginInstalled.PreviousVersion string `json:"previousVersion,omitempty"`
+PluginInstalled.RemovedThreadIDs []string `json:"removedThreadIds"`
+PluginInstalled.Warnings []string `json:"warnings"`
 type PluginListArgs struct
 PluginListArgs.Plugin string `json:"plugin,omitempty"`
 type PluginLog struct
@@ -1966,6 +2023,8 @@ PluginRelation has "update"
 PluginRelation has "dev"
 PluginRelation has "other-source"
 func (PluginRelation) Values() []string
+type PluginRestartArgs struct
+PluginRestartArgs.Plugin string `json:"plugin"`
 type PluginScope string
 PluginScope has "global"
 PluginScope has "thread"
@@ -2007,10 +2066,32 @@ PluginSurface.Scope PluginScope `json:"scope"`
 PluginSurface.ShowCommand string `json:"showCommand"`
 PluginSurface.Title string `json:"title"`
 PluginSurface.When string `json:"when,omitempty"`
+type PluginUninstallArgs struct
+PluginUninstallArgs.Plugin string `json:"plugin"`
+PluginUninstallArgs.Purge *bool `json:"purge,omitempty"`
+type PluginUninstalled struct
+PluginUninstalled.Name string `json:"name"`
+PluginUninstalled.Purged []string `json:"purged"`
+PluginUninstalled.Removed string `json:"removed,omitempty"`
+PluginUninstalled.RemovedThreadIDs []string `json:"removedThreadIds"`
+type PluginUpdateArgs struct
+PluginUpdateArgs.Check *bool `json:"check,omitempty"`
+PluginUpdateArgs.Plugin string `json:"plugin,omitempty"`
+type PluginUpdateList struct
+PluginUpdateList.Items []PluginUpdateOutcome `json:"items"`
 type PluginUpdateNeed string
 PluginUpdateNeed has "plugin"
 PluginUpdateNeed has "app"
 func (PluginUpdateNeed) Values() []string
+type PluginUpdateOutcome struct
+PluginUpdateOutcome.CurrentVersion string `json:"currentVersion"`
+PluginUpdateOutcome.Error string `json:"error,omitempty"`
+PluginUpdateOutcome.InstalledFrom string `json:"installedFrom,omitempty"`
+PluginUpdateOutcome.Name string `json:"name"`
+PluginUpdateOutcome.NeedsHost *PluginHostNeed `json:"needsHost,omitempty"`
+PluginUpdateOutcome.Registry string `json:"registry"`
+PluginUpdateOutcome.Updated bool `json:"updated"`
+PluginUpdateOutcome.Version string `json:"version"`
 type PluginWake struct
 PluginWake.Args []PluginWakeArg `json:"args"`
 PluginWake.Description string `json:"description,omitempty"`
@@ -2317,6 +2398,11 @@ QuestionAnswer.Question string `json:"question"`
 type QuestionOption struct
 QuestionOption.Description string `json:"description,omitempty"`
 QuestionOption.Label string `json:"label"`
+type QuickTerminal struct
+QuickTerminal.Open bool `json:"open"`
+QuickTerminal.Revision int `json:"revision"`
+QuickTerminal.TerminalID string `json:"terminalId,omitempty"`
+QuickTerminal.ThreadID string `json:"threadId"`
 type ReadOp[A, R any] struct
 ReadOp embeds Operation
 type Readable[A, R any] interface{ Declaration; types }
@@ -2876,12 +2962,24 @@ TerminalNewArgs.Thread string `json:"thread,omitempty"`
 type TerminalOpenArgs struct
 TerminalOpenArgs.Focus *bool `json:"focus,omitempty"`
 TerminalOpenArgs.Terminal string `json:"terminal"`
+type TerminalQuickArgs struct
+TerminalQuickArgs.Focus *bool `json:"focus,omitempty"`
+TerminalQuickArgs.Open *bool `json:"open,omitempty"`
+TerminalQuickArgs.Run string `json:"run,omitempty"`
+TerminalQuickArgs.Thread string `json:"thread,omitempty"`
+type TerminalRemoveArgs struct
+TerminalRemoveArgs.Terminal string `json:"terminal"`
 type TerminalRows struct
 TerminalRows.Before int `json:"before,omitempty"`
 TerminalRows.End int `json:"end"`
 TerminalRows.Start int `json:"start"`
 TerminalRows.Text string `json:"text"`
 TerminalRows.Total int `json:"total"`
+type TerminalSendArgs struct
+TerminalSendArgs.Keys string `json:"keys,omitempty"`
+TerminalSendArgs.Run string `json:"run,omitempty"`
+TerminalSendArgs.Terminal string `json:"terminal"`
+TerminalSendArgs.Text string `json:"text,omitempty"`
 type TerminalState string
 TerminalState has "running"
 TerminalState has "exited"
@@ -4024,7 +4122,11 @@ var ActionRemove = action[ActionRemoveArgs, None]("action.remove", AnyPage)
 var ActionRunOp = action[ActionRunArgs, *ActionRunOutcome]("action.run", AnyPage)
 var ActionRuns = watch[ActionRunsArgs, ActionRunsResult]("action.runs", AnyPage)
 var ActionStop = action[ActionStopArgs, *ActionRunOutcome]("action.stop", AnyPage)
+var AppOpen = action[AppOpenArgs, None]("app.open", AnyPage)
+var AppRestartOp = action[AppRestartArgs, *AppRestart]("app.restart", AnyPage)
 var AppStatusRead = watch[AppStatusArgs, AppStatus]("app.status", AnyPage)
+var AppUpdate = action[AppUpdateArgs, *UpdateStatus]("app.update", AnyPage)
+var ArtifactAttach = action[ArtifactAttachArgs, *ArtifactAttached]("artifact.attach", AnyPage)
 var ArtifactDelete = action[ArtifactDeleteArgs, *ArtifactDeleted]("artifact.delete", AnyPage)
 var ArtifactEdit = action[ArtifactEditArgs, *Artifact]("artifact.edit", AnyPage)
 var ArtifactList = watch[ArtifactListArgs, ArtifactListResult]("artifact.list", AnyPage)
@@ -4035,6 +4137,7 @@ var BackdropRead = readFixed[BackdropReadArgs, BackdropPart]("backdrop.read", An
 var CommandList = watch[CommandListArgs, Commands]("command.list", AnyPage)
 var ComposerOpen = navigation[ComposerOpenArgs, NavigationResult]("composer.open", AnyPage)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
+var DaemonStop = action[DaemonStopArgs, *DaemonStopped]("daemon.stop", AnyPage)
 var DictationModelDownload = action[DictationModelDownloadArgs, *DictationSummary]("dictation.model.download", AnyPage)
 var DictationModelRemove = action[DictationModelRemoveArgs, *DictationSummary]("dictation.model.remove", AnyPage)
 var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)
@@ -4048,6 +4151,7 @@ var EmberArchiveList = watch[None, EmberArchiveListResult]("ember.archive.list",
 var EmberArchiveRead = read[EmberArchiveArgs, EmberArchivePage]("ember.archive.read", AnyPage)
 var EmberFollowUpList = watch[EmberFollowUpListArgs, EmberFollowUpListResult]("ember.followup.list", AnyPage)
 var EmberMemoryList = watch[None, EmberMemoryListResult]("ember.memory.list", AnyPage)
+var EmberOpen = navigation[EmberOpenArgs, NavigationResult]("ember.open", AnyPage)
 var EmberRecall = read[EmberRecallArgs, EmberRecallResult]("ember.recall", AnyPage)
 var EmberRequestList = watch[EmberRequestListArgs, EmberRequestListResult]("ember.request.list", AnyPage)
 var EmberRequestMessages = watch[EmberSearchArgs, EmberMessagePage]("ember.request.messages", AnyPage)
@@ -4109,17 +4213,24 @@ var PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage)
 var PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage)
 var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage)
 var PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage)
+var PageExport = action[PageExportArgs, *PageExported]("page.export", AnyPage)
+var PageOpen = navigation[PageOpenArgs, NavigationResult]("page.open", AnyPage)
 var PaneClose = action[PaneCloseArgs, *LayoutChange]("pane.close", AnyPage)
 var PaneCollapse = action[PaneCollapseArgs, *LayoutChange]("pane.collapse", AnyPage)
 var PaneFocus = action[PaneFocusArgs, *LayoutChange]("pane.focus", AnyPage)
 var PaneFullscreen = action[PaneFullscreenArgs, *ShownInWindows]("pane.fullscreen", AnyPage)
 var PaneMove = action[PaneMoveArgs, *LayoutChange]("pane.move", AnyPage)
 var PaneResize = action[PaneResizeArgs, *LayoutChange]("pane.resize", AnyPage)
+var PluginEnable = action[PluginEnableArgs, *PluginDetails]("plugin.enable", AnyPage)
+var PluginInstall = action[PluginInstallArgs, *PluginInstalled]("plugin.install", AnyPage)
 var PluginList = watch[PluginListArgs, Plugins]("plugin.list", AnyPage)
 var PluginLogs = watch[PluginLogsArgs, PluginLog]("plugin.logs", AnyPage)
 var PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage)
 var PluginOpen = navigation[PluginOpenArgs, NavigationResult]("plugin.open", InstalledPlugin)
+var PluginRestart = action[PluginRestartArgs, *PluginDetails]("plugin.restart", AnyPage)
 var PluginSearch = watch[PluginSearchArgs, PluginCatalog]("plugin.search", AnyPage)
+var PluginUninstall = action[PluginUninstallArgs, *PluginUninstalled]("plugin.uninstall", AnyPage)
+var PluginUpdate = action[PluginUpdateArgs, *PluginUpdateList]("plugin.update", AnyPage)
 var ProjectAdd = action[ProjectAddArgs, *ProjectSummary]("project.add", AnyPage)
 var ProjectDelete = action[ProjectDeleteArgs, None]("project.delete", AnyPage)
 var ProjectEdit = action[ProjectEditArgs, *ProjectSummary]("project.edit", AnyPage)
@@ -4163,6 +4274,9 @@ var TabReopen = action[TabReopenArgs, *LayoutChange]("tab.reopen", AnyPage)
 var TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage)
 var TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage)
 var TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage)
+var TerminalQuick = action[TerminalQuickArgs, *QuickTerminal]("terminal.quick", AnyPage)
+var TerminalRemove = action[TerminalRemoveArgs, None]("terminal.remove", AnyPage)
+var TerminalSend = action[TerminalSendArgs, None]("terminal.send", AnyPage)
 var TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage)
 var ThemeDelete = action[ThemeDeleteArgs, *ThemeDeleted]("theme.delete", AnyPage)
 var ThemeList = watch[ThemeListArgs, Themes]("theme.list", AnyPage)

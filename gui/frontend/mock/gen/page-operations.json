@@ -21,8 +21,17 @@
     "action.stop": {
       "result": "ActionRunOutcome"
     },
+    "app.restart": {
+      "result": "AppRestart"
+    },
     "app.status": {
       "result": "AppStatus"
+    },
+    "app.update": {
+      "result": "UpdateStatus"
+    },
+    "artifact.attach": {
+      "result": "ArtifactAttached"
     },
     "artifact.delete": {
       "result": "ArtifactDeleted"
@@ -53,6 +62,9 @@
     },
     "composer.stage": {
       "result": "ComposerStaged"
+    },
+    "daemon.stop": {
+      "result": "DaemonStopped"
     },
     "dictation.model.download": {
       "result": "DictationSummary"
@@ -92,6 +104,9 @@
     },
     "ember.memory.list": {
       "result": "EmberMemoryListResult"
+    },
+    "ember.open": {
+      "result": "NavigationResult"
     },
     "ember.recall": {
       "result": "EmberRecallResult"
@@ -219,6 +234,12 @@
     "notification.withdraw": {
       "result": "Notification"
     },
+    "page.export": {
+      "result": "PageExported"
+    },
+    "page.open": {
+      "result": "NavigationResult"
+    },
     "pane.close": {
       "result": "LayoutChange"
     },
@@ -237,6 +258,12 @@
     "pane.resize": {
       "result": "LayoutChange"
     },
+    "plugin.enable": {
+      "result": "PluginDetails"
+    },
+    "plugin.install": {
+      "result": "PluginInstalled"
+    },
     "plugin.list": {
       "result": "Plugins"
     },
@@ -246,8 +273,17 @@
     "plugin.open": {
       "result": "NavigationResult"
     },
+    "plugin.restart": {
+      "result": "PluginDetails"
+    },
     "plugin.search": {
       "result": "PluginCatalog"
+    },
+    "plugin.uninstall": {
+      "result": "PluginUninstalled"
+    },
+    "plugin.update": {
+      "result": "PluginUpdateList"
     },
     "pr.create": {
       "result": "PullRequestCreated"
@@ -404,6 +440,9 @@
     },
     "terminal.open": {
       "result": "NavigationResult"
+    },
+    "terminal.quick": {
+      "result": "QuickTerminal"
     },
     "terminal.text": {
       "result": "TerminalRows"
@@ -973,6 +1012,23 @@
         }
       ]
     },
+    "AppRestart": {
+      "fields": [
+        {
+          "name": "threadsInterrupted",
+          "type": "number"
+        },
+        {
+          "name": "windows",
+          "type": "number"
+        },
+        {
+          "name": "installed",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "AppStatus": {
       "fields": [
         {
@@ -1102,6 +1158,31 @@
         {
           "name": "versions",
           "type": "ArtifactVersion[]"
+        }
+      ]
+    },
+    "ArtifactAttached": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "artifact",
+          "type": "Artifact"
+        },
+        {
+          "name": "itemId",
+          "type": "string"
+        },
+        {
+          "name": "reused",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "warnings",
+          "type": "string[]"
         }
       ]
     },
@@ -1970,6 +2051,14 @@
         {
           "name": "threadId",
           "type": "string"
+        }
+      ]
+    },
+    "DaemonStopped": {
+      "fields": [
+        {
+          "name": "threadsInterrupted",
+          "type": "number"
         }
       ]
     },
@@ -4949,6 +5038,26 @@
         }
       ]
     },
+    "PageExported": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "replaced",
+          "type": "boolean"
+        },
+        {
+          "name": "warnings",
+          "type": "string[]"
+        }
+      ]
+    },
     "PassedUp": {
       "fields": [
         {
@@ -5635,6 +5744,31 @@
         }
       ]
     },
+    "PluginInstalled": {
+      "fields": [
+        {
+          "name": "plugin",
+          "type": "PluginDetails"
+        },
+        {
+          "name": "previousVersion",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "changed",
+          "type": "boolean"
+        },
+        {
+          "name": "warnings",
+          "type": "string[]"
+        },
+        {
+          "name": "removedThreadIds",
+          "type": "string[]"
+        }
+      ]
+    },
     "PluginLog": {
       "fields": [
         {
@@ -5908,10 +6042,79 @@
         }
       ]
     },
+    "PluginUninstalled": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "removed",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "removedThreadIds",
+          "type": "string[]"
+        },
+        {
+          "name": "purged",
+          "type": "string[]"
+        }
+      ]
+    },
+    "PluginUpdateList": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "PluginUpdateOutcome[]"
+        }
+      ]
+    },
     "PluginUpdateNeed": {
       "values": [
         "plugin",
         "app"
+      ]
+    },
+    "PluginUpdateOutcome": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "currentVersion",
+          "type": "string"
+        },
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "registry",
+          "type": "string"
+        },
+        {
+          "name": "updated",
+          "type": "boolean"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "installedFrom",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "needsHost",
+          "type": "PluginHostNeed",
+          "optional": true,
+          "empty": true
+        }
       ]
     },
     "PluginWake": {
@@ -7014,6 +7217,27 @@
         },
         {
           "name": "description",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "QuickTerminal": {
+      "fields": [
+        {
+          "name": "revision",
+          "type": "number"
+        },
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "open",
+          "type": "boolean"
+        },
+        {
+          "name": "terminalId",
           "type": "string",
           "optional": true
         }

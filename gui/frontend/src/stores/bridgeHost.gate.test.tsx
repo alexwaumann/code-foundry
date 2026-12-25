@@ -21,16 +21,20 @@ vi.mock("@/api/command", async (orig) => ({
 }));
 const { createBridgeHost } = await import("./bridgeHost");
 
-/** The daemon's answer to a page's call of a command that asks everybody (Command.Confirm). */
-const question = "Kill terminal t-9? Its process is terminated.";
-const ask = new NeedsConfirm({ command: "terminal.remove", title: "Close Terminal", message: question, confirmLabel: "Kill" });
-const args = { id: "t-9" };
+/**
+ * The daemon's answer to a page's call of a command that asks everybody (Command.Confirm): a
+ * plugin's command with a confirm in its manifest, since the app's own actions are cf.invoke's.
+ */
+const verb = "plugin.deploy.ship";
+const question = "Ship build 42 to production?";
+const ask = new NeedsConfirm({ command: verb, title: "Ship", message: question, confirmLabel: "Ship" });
+const args = { build: "42" };
 const confirmedCalls = () => invokeCommand.mock.calls.filter((c) => (c[4] as { confirmed?: boolean } | undefined)?.confirmed);
 
 beforeEach(() => {
   invokeCommand.mockReset();
   invokeCommand.mockImplementation((_n: string, _c: unknown, _a: unknown, _conn: unknown, opts?: { confirmed?: boolean }) =>
-    opts?.confirmed ? Promise.resolve({ message: "killed t-9", resultJson: "" }) : Promise.reject(ask),
+    opts?.confirmed ? Promise.resolve({ message: "shipped 42", resultJson: "" }) : Promise.reject(ask),
   );
   useThreadsStore.setState({ byId: { "t-1": { id: "t-1", name: "Fix stale badge", projectId: "", worktreePath: "", workspaceId: "" } as ThreadView }, order: ["t-1"] });
 });
@@ -43,7 +47,7 @@ afterEach(() => {
 function page(callArgs: Record<string, string> = args) {
   const posts: Record<string, unknown>[] = [];
   const h = createBridgeHost({ page: { kind: "trusted", path: "/board.html", thread: "t-1" }, pageName: "board.html", resources: framedResources, userPresent: () => true, post: (m) => posts.push(m as unknown as Record<string, unknown>) });
-  h.receive({ cf: 1, type: "cf:run", id: "a", verb: "terminal.remove", args: callArgs });
+  h.receive({ cf: 1, type: "cf:run", id: "a", verb, args: callArgs });
   return posts;
 }
 
@@ -56,7 +60,7 @@ describe("a page's call of a command that asks", () => {
     expect(screen.getByTestId("confirm-caller").textContent).toBe("Asked by a page");
     expect(screen.getByTestId("confirm-caller-detail").textContent).toBe('Page "board.html" in thread "Fix stale badge"');
     const ok = screen.getByTestId<HTMLButtonElement>("confirm-ok");
-    expect(ok.textContent).toBe("Kill");
+    expect(ok.textContent).toBe("Ship");
     expect(confirmedCalls()).toEqual([]);
     await vi.waitFor(
       () => {
@@ -64,10 +68,10 @@ describe("a page's call of a command that asks", () => {
       });
     fireEvent.click(ok);
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true, message: "killed t-9" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true, message: "shipped 42" } });
     });
     expect(confirmedCalls()).toHaveLength(1);
-    expect(confirmedCalls()[0]?.slice(0, 3)).toEqual(["terminal.remove", expect.objectContaining({ origin: "page", activeView: "" }), args]);
+    expect(confirmedCalls()[0]?.slice(0, 3)).toEqual([verb, expect.objectContaining({ origin: "page", activeView: "" }), args]);
   });
 
   // The host's check is that the user is in the page, which a page's own timer also passes, so

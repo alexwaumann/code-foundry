@@ -144,3 +144,20 @@ type ArtifactOpenArgs struct {
 	Version  *int32 `json:"version,omitempty" doc:"An earlier version, read-only. Left out: the files as they are."`
 	Focus    *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
 }
+
+// PageExported is page.export's JSON.
+type PageExported struct {
+	Path     string   `json:"path"`
+	Size     int      `json:"size"`
+	Replaced bool     `json:"replaced"`
+	Warnings []string `json:"warnings"`
+}
+
+// ArtifactAttached is artifact.attach's --json.
+type ArtifactAttached struct {
+	ThreadID string   `json:"threadId"`
+	Artifact Artifact `json:"artifact"`
+	ItemID   string   `json:"itemId" doc:"Its card in the thread's conversation."`
+	Reused   bool     `json:"reused,omitempty" doc:"A card of it was added since the user last wrote, so there is no other: itemId is that one."`
+	Warnings []string `json:"warnings" doc:"What a page misses to look and fit right, and what the thread should know of the card."`
+}

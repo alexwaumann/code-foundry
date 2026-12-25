@@ -516,6 +516,14 @@ with `enable`, `plugin.enable`), which every thread asks. A thread's `--yes` ans
 rest, and only the window and the user's own terminal answer for the user. A call whose question cannot be worked out is
 refused, a yes carries out only what the card named, and the card names all that it carries out. How it works is in [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md#4-asking-the-user-settled).
 
+A plugin's page is not asked what its plugin was asked when it was installed, and so it may not do what its backend may
+not: it installs, turns on or off, updates, restarts and removes no plugin (`plugin.install`, `plugin.enable`,
+`plugin.update`, `plugin.restart`, `plugin.uninstall`), and it types nothing into a shell (`terminal.send`, and `run` of
+`terminal.new` and `terminal.quick`), since nobody was asked whether it may run programs there. Each is refused with
+that reason. The window says that a page is a plugin's view, never the page. An HTML page calls them as its thread does,
+asked as the thread is. `plugin.act` and `plugin.new` are no page's: the first clicks in views for an author at the
+command line, the second runs `go` and links a new plugin.
+
 A page that belongs to a thread is held to that thread: what it calls runs as the thread's call, and asks what the thread would be asked. The window says which thread that is, never the page, and one that is archived or gone is none. A page of no thread is held to a new thread: "its own" mode is then the one a new thread gets, auto while no setting chooses another, so `thread.new` without a mode asks nothing.
 
 | Why | Actions |
@@ -572,7 +580,6 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 | Change | Size | Needed for |
 | --- | --- | --- |
-| Every public action can be called from a plugin's view. Projects, workspaces, worktrees, Git, actions, pull requests, threads, the window, settings, themes, memory, the bell, searches, skills, dictation and MCP servers can; plugins, terminals, pages, the app and the daemon follow | medium | the projects view |
 | A fetch, pull or push can be cancelled (`git.cancel`), and a clone is an operation that `worktree.list` follows. The app cannot cancel one either | small | can come after 1.0.0 |
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is on hold | large | plugins |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |

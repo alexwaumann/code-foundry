@@ -31,8 +31,9 @@ vi.mock("@/lib/frameAttention", () => ({ watchFrameAttention: () => ({ present: 
 vi.mock("@/stores/fileStamps", () => ({ fileWatcher: { watch: () => () => {}, check: () => {} } }));
 
 const PAGES = "http://127.0.0.1:4100";
-/** One of each kind of write a trusted page runs without a question. */
-const WRITES = ["search.record", "search.seen", "notification.seen", "terminal.remove", "page.export", "ember.task.add"];
+/** One of each kind of write a trusted page runs without a question: commands, and the app's actions. */
+const WRITES = ["search.record", "search.seen", "notification.seen", "ember.task.add"];
+const ACTIONS = ["terminal.remove", "page.export"];
 const { PageCheckStage } = await import("./PageCheckStage");
 const { usePageCheckStage } = await import("./pageCheckRunner");
 
@@ -74,11 +75,13 @@ it("runs a page's reads and none of its writes", async () => {
   send({ type: "cf:run", id: "read", verb: "page.check", args: {} });
   await vi.waitFor(() => { expect(calls.invoke).toHaveBeenCalled(); });
   for (const verb of WRITES) send({ type: "cf:run", id: verb, verb, args: {} });
-  await vi.waitFor(() => { expect(problem).toHaveBeenCalledTimes(WRITES.length); });
-  for (const verb of WRITES) expect(problem).toHaveBeenCalledWith(expect.objectContaining({ kind: "bridge", call: verb, code: "gesture" }));
+  for (const name of ACTIONS) send({ type: "cf:invoke", id: name, name, args: {} });
+  await vi.waitFor(() => { expect(problem).toHaveBeenCalledTimes(WRITES.length + ACTIONS.length); });
+  for (const verb of [...WRITES, ...ACTIONS]) expect(problem).toHaveBeenCalledWith(expect.objectContaining({ kind: "bridge", call: verb, code: "gesture" }));
   send({ type: "cf:store", id: "s", key: "k", value: "v" });
   send({ type: "cf:open", url: "https://example.org" });
   expect(calls.invoke.mock.calls.map((c) => c[0] as string)).toEqual(["page.check"]);
+  expect(calls.action).not.toHaveBeenCalled();
   expect(calls.store).not.toHaveBeenCalled();
   expect(calls.open).not.toHaveBeenCalled();
   expect(useConfirmStore.getState().pending).toBeNull();

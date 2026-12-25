@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/paths"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // daemonLocal is daemon.start, and daemon.stop with no daemon there: the CLI does them itself,
@@ -179,7 +180,7 @@ func runDaemonStop(ctx context.Context, cl *cli, args []string) error {
 	if err := d.MarkStopped(); err != nil {
 		return err
 	}
-	return cl.localResult("no daemon runs; it stays off until `code-foundry daemon start` starts it", command.DaemonStopped{})
+	return cl.localResult("no daemon runs; it stays off until `code-foundry daemon start` starts it", pageapi.DaemonStopped{})
 }
 
 // localResult prints what a local verb did: its JSON with --json, else msg.

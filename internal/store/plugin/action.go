@@ -95,8 +95,22 @@ func InNewTab[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, htm
 // MovesFocus is ByCommand for an action whose command can move the user's focus, as its focus
 // argument says: they are taken there if they clicked in the page, as by a navigation, and not
 // when the page says false. A command that does nothing but move the focus then refuses.
-func MovesFocus[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error) Provider {
-	return byCommand(op, normalize, nil, true)
+// htmlOnly are the command's names of the arguments that no plugin's page may give.
+func MovesFocus[A, R any](op pageapi.ActionOp[A, R], normalize func(*A) error, htmlOnly ...string) Provider {
+	return byCommand(op, normalize, nil, true, htmlOnly...)
+}
+
+// ForHTMLPages refuses p to a plugin's page, for the reason why: an HTML page has it as its
+// thread has it. Which page is a plugin's the window says, never the page.
+func ForHTMLPages(p Provider, why string) Provider {
+	act := p.act
+	p.act = func(m *Manager, call pageCall) (*PageAction, error) {
+		if call.plugin != "" {
+			return nil, fmt.Errorf("%w: a plugin's page does not call %s: %s", ErrFailedPrecondition, p.op.Name, why)
+		}
+		return act(m, call)
+	}
+	return p
 }
 
 // AfterClick is ByCommand for an action whose command shows the user something in the app's

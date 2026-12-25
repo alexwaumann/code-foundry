@@ -103,6 +103,7 @@ func replaceShell(ctx context.Context, r *Registry, d TerminalDeps, quick *sync.
 func sendTerminalCommand(d TerminalDeps) Command {
 	return Command{
 		Name:  "terminal.send",
+		Page:  &PageAction{Changes: []string{"terminal.text"}, HTMLPages: typesNothing},
 		JSON:  NoJSON,
 		Title: "Run Last Command Again",
 		Description: "Type into a terminal. A command line into a shell, then Return: --run, else its last command again. " +

@@ -14,6 +14,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Terminals in the shell window's layout: the tab a new shell gets, the thread's quick
@@ -44,15 +45,6 @@ func openTerminalTab(ctx context.Context, store layoutstore.Store, uctx Context,
 func OpenThreadTerminal(ctx context.Context, store layoutstore.Store, thread, id string) error {
 	_, err := openTerminalTab(ctx, store, Context{ActiveThreadID: thread, CallerThreadID: thread}.ByAgent(thread), thread, id, "", false)
 	return err
-}
-
-// QuickResult is terminal.quick's JSON.
-type QuickResult struct {
-	// Revision is the layout commit's (the window waits for it before it moves the keyboard).
-	Revision   int64  `json:"revision" doc:"The layout's revision once the change is in it."`
-	ThreadID   string `json:"threadId"`
-	Open       bool   `json:"open" doc:"Whether the thread's quick terminal is open now."`
-	TerminalID string `json:"terminalId,omitempty" doc:"The quick terminal, when it is open."`
 }
 
 // terminalPaneArg is terminal.new's --pane: the pane's "+" menu.
@@ -98,7 +90,8 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 		},
 		{
 			Name:  "terminal.quick",
-			JSON:  reflect.TypeFor[QuickResult](),
+			Page:  &PageAction{Changes: []string{"layout.get", "terminal.list"}, HTMLOnly: []string{"run"}},
+			JSON:  reflect.TypeFor[pageapi.QuickTerminal](),
 			Title: "Toggle Quick Terminal",
 			Description: "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. " +
 				"Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; " +
@@ -156,11 +149,11 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 						return Result{}, err
 					}
 					out := layoutResult(uctx, c, fmt.Sprintf("thread %s's quick terminal is %d px high", thread, height))
-					out.JSON = QuickResult{Revision: int64(c.Rev), ThreadID: thread, Open: open}
+					out.JSON = pageapi.QuickTerminal{Revision: int(c.Rev), ThreadID: thread, Open: open}
 					return out, nil
 				}
 				focus := wantsFocus(uctx, a)
-				res := QuickResult{ThreadID: thread, Open: want}
+				res := pageapi.QuickTerminal{ThreadID: thread, Open: want}
 				msg := "closed thread " + thread + "'s quick terminal"
 				if want {
 					t, created, err := ensureQuick(ctx, d, quick, uctx, thread)
@@ -183,7 +176,7 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 					return Result{}, err
 				}
 				out := layoutResult(uctx, c, msg)
-				res.Revision = int64(c.Rev)
+				res.Revision = int(c.Rev)
 				out.JSON = res
 				return out, nil
 			},
@@ -293,7 +286,7 @@ func quickRun(ctx context.Context, d TerminalDeps, quick *sync.Mutex, uctx Conte
 }
 
 func quickRunResult(thread, terminal, msg string) Result {
-	return Result{Message: msg, JSON: QuickResult{ThreadID: thread, TerminalID: terminal}}
+	return Result{Message: msg, JSON: pageapi.QuickTerminal{ThreadID: thread, TerminalID: terminal}}
 }
 
 // ensureQuick returns thread's running quick terminal, starting one in the thread's checkout

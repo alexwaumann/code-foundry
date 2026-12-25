@@ -29,4 +29,23 @@ type PageAction struct {
 	// turn (pageapi.Operation.Takes). Zero is CallTime. internal/pageop's TestEveryActionSaysHowLongItTakes
 	// holds every action to it.
 	Takes time.Duration
+	// HTMLOnly are the arguments that only an HTML page may give, such as a command line for a
+	// shell: no plugin's page types anything into a shell (plugin.MovesFocus). A plugin runs a
+	// command with its own program, which the user agreed to when they installed it.
+	HTMLOnly []string
+	// HTMLPages, when set, says why a plugin's page may not call the action at all, while an
+	// HTML page may, as its thread can (plugin.ForHTMLPages). The window says which page is a
+	// plugin's, never the page.
+	HTMLPages string
 }
+
+// Why a plugin's page does not call an action that an HTML page may (PageAction.HTMLPages).
+const (
+	// A shell runs whatever is typed into it, and a plugin's page was given no program to run
+	// when its plugin was installed. A command for the user goes in the composer or on the
+	// clipboard; a plugin runs one with its own program.
+	typesNothing = "a plugin's page types nothing into a shell"
+	// A plugin's backend may not run them either (host/invoke): what plugins the user has, and
+	// which run, is the user's choice and their threads', not a plugin's.
+	managesPlugins = "plugins do not install, turn on or off, update, restart or remove plugins, as their backends do not"
+)

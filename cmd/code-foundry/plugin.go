@@ -60,7 +60,7 @@ var cliFollowers = map[string]cliFollower{
 		if !folder || vals["enable"] != "true" && vals["watch"] == "" && vals["build"] == "" {
 			return "", 0, false
 		}
-		var got command.PluginInstalled
+		var got pageapi.PluginInstalled
 		if err := json.Unmarshal([]byte(res.GetResultJson()), &got); err != nil || got.Plugin.Name == "" {
 			return "", 0, false
 		}
