@@ -181,7 +181,7 @@ func (d ViewDeps) runPanelFile(ctx context.Context, uctx Context, a Args) (Resul
 		return d.fileCheck(ctx, t, a)
 	})
 	if err == nil {
-		d.Artifacts.Opened(ctx, id, a.Path("path"), openedBy(uctx))
+		artifactsFor(ctx, d.Artifacts).Opened(ctx, id, a.Path("path"), openedBy(uctx))
 	}
 	if out, ok := res.JSON.(PanelResult); ok && err == nil && a.Bool("edit") && out.Windows > 0 && res.Message != "" {
 		res.Message += editNext

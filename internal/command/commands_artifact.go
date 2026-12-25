@@ -26,14 +26,7 @@ func RegisterArtifact(r *Registry, d ArtifactDeps) error {
 	if d.Artifacts == nil {
 		d.Artifacts = noArtifacts{}
 	}
-	r.SetIDLister(ArtifactID, func(context.Context) ([]string, error) {
-		all := d.Artifacts.Snapshot().Artifacts
-		ids := make([]string, len(all))
-		for i, a := range all {
-			ids[i] = a.ID
-		}
-		return ids, nil
-	})
+	r.SetIDLister(ArtifactID, func(ctx context.Context) ([]string, error) { return visibleIDs(ctx, d.Artifacts), nil })
 	return r.RegisterAll(artifactListCommand(r), artifactEditCommand(d.Artifacts), artifactSaveCommand(d.Artifacts),
 		artifactDeleteCommand(d.Artifacts), threadArtifactLinkCommand(d))
 }
@@ -124,6 +117,7 @@ func artifactEditCommand(b ArtifactBackend) Command {
 			versionArg("Make this version current: it is written to the artifact's files"),
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			b := artifactsFor(ctx, b)
 			text := func(name string) *string {
 				if !a.Given(name) && !a.Blank(name) {
 					return nil
@@ -188,7 +182,7 @@ func threadArtifactLinkCommand(d ArtifactDeps) Command {
 				}
 				id, name = t.GetId(), threadLabel(t)
 			}
-			rec, changed, err := d.Artifacts.Link(ctx, a.String("artifact"), id, artifact.Manual, a.Bool("linked"))
+			rec, changed, err := artifactsFor(ctx, d.Artifacts).Link(ctx, a.String("artifact"), id, artifact.Manual, a.Bool("linked"))
 			if err != nil {
 				return Result{}, artifactErr(err)
 			}

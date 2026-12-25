@@ -58,6 +58,8 @@ type Thread struct {
 	InTurn bool
 	// TurnStartedAt is when its latest turn began.
 	TurnStartedAt time.Time
+	// Resident: Ember's chat, whose artifacts are its own while no other thread links them (private.go).
+	Resident bool
 }
 
 // Store keeps the records. Safe for concurrent use. What its Options call must not call it back.

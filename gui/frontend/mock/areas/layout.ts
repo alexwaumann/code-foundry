@@ -16,6 +16,7 @@
  * gallery; commands_view_items.go, commands_view_diff*.go, commands_view_panel_*.go) check
  * their item over the mock's disk (mock/files.ts) as the daemon checks it over its own.
  */
+import { artifactsKeptFor } from "../artifactsKept";
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
@@ -1582,6 +1583,7 @@ function itemCommands(world: World): CommandEntry[] {
         const res = showTab(world, ctx, a, id, "file", (t) => {
           base = world.thread(t).worktreePath;
           const params = pageCheck(world, ctx, t, a);
+          artifactsKeptFor(world, ctx)?.checkFiles([a.path ?? ""]);
           world.artifacts.attach(t, callerIsUser(ctx) ? "user" : "open", { files: [a.path ?? ""] });
           return params;
         });
@@ -1613,7 +1615,8 @@ function itemCommands(world: World): CommandEntry[] {
           if (givenArg(ctx, "note")) invalid("only with --edit: it tells the user what to put in the file");
           return readCheck(world, ctx, t, a).params;
         });
-        world.artifacts.opened(id, a.path, callerIsUser(ctx) ? "user" : "open");
+        // Opening the file of an artifact kept from the caller is no way into it (artifactsKept.ts).
+        if (!world.artifacts.find(a.path).some((r) => artifactsKeptFor(world, ctx)?.kept(r))) world.artifacts.opened(id, a.path, callerIsUser(ctx) ? "user" : "open");
         if (edit && windowsOf(world) > 0 && res.message) res.message += EDIT_NEXT;
         return Promise.resolve(res);
       },
@@ -1675,6 +1678,7 @@ function pageInBrowser(world: World, ctx: UiContext | undefined, a: Record<strin
     if (givenArg(ctx, other)) throw new CommandError("invalid", `--${other} is for a tab: it does not go with --browser`);
   }
   if (!world.files) throw new ConnectError("no browser here", Code.Unimplemented);
+  artifactsKeptFor(world, ctx)?.checkFiles([path]);
   const url = world.files.previewFile("", path, true).url ?? "";
   if (thread) world.artifacts.attach(thread, callerIsUser(ctx) ? "user" : "open", { files: [path] });
   return Promise.resolve({ message: `opened ${path} in the browser at ${url}`, resultJson: JSON.stringify({ windows: windowsOf(world), ...(thread && { threadId: thread }) }) });

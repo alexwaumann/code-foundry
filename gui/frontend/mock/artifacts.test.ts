@@ -3,6 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { expect, it } from "vitest";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import type { Artifact, ArtifactListResult } from "../src/pagelib/operations";
+import { EMBER_THREAD } from "./ember";
 import { MockFiles } from "./files";
 import { PAGES_ROOT } from "./pages";
 import { World } from "./world";
@@ -85,4 +86,47 @@ it("opens an artifact in a new pane beside a thread's, on the edge asked for", a
   expect(hit?.tabs).toHaveLength(1);
   expect(leadPane()).toBe(before);
   await expect(run(lead, "artifact.open", { artifact: artifact.id, beside: "s-cccccccccccc" })).rejects.toThrow(/nor a thread whose tab is open/);
+});
+
+// internal/command TestEmbersArtifactsAreKept, internal/pageop TestArtifactListKeepsEmbers.
+it("keeps what Ember's thread alone links from another thread, until Ember gives it to one", async () => {
+  const { world, run, listed, worker } = setup();
+  await world.invoke("settings.set", undefined, { key: "ember.enabled", value: "true" });
+  const path = `${PAGES_ROOT}/${EMBER_THREAD}/talk.md`;
+  world.files?.write(path, "# What we said\n");
+  const { artifact } = await run<{ artifact: Artifact }>(EMBER_THREAD, "artifact.attach", { path, thread: EMBER_THREAD });
+  const user = async () => {
+    const r = await world.invoke("artifact.list", create(UiContextSchema, { origin: CallOrigin.CLI }), { thread: EMBER_THREAD }, true, true);
+    return (JSON.parse((typeof r === "string" ? undefined : r.resultJson) ?? "null") as ArtifactListResult).items.map((a) => a.id);
+  };
+  expect(await user()).toEqual([artifact.id]);
+  expect(await listed(EMBER_THREAD)).toEqual([artifact.id]);
+  expect(await run<ArtifactListResult>(worker, "artifact.list", { thread: EMBER_THREAD })).toMatchObject({ items: [] });
+  for (const [name, args] of [
+    ["artifact.open", { artifact: artifact.id }], ["artifact.edit", { artifact: artifact.id, title: "Seen" }], ["artifact.save", { artifact: artifact.id }],
+    ["artifact.save", { path }], ["artifact.delete", { artifact: artifact.id }], ["thread.artifact.link", { artifact: artifact.id, thread: worker }],
+    ["artifact.list", { artifact: artifact.id }],
+  ] as const) {
+    await expect(run(worker, name, args), name).rejects.toThrow(/no artifact|no file at/);
+  }
+  await expect(run(worker, "artifact.attach", { path, thread: worker })).rejects.toThrow(`no file at ${path}`);
+
+  await run(EMBER_THREAD, "thread.artifact.link", { artifact: artifact.id, thread: worker });
+  const [given] = (await run<ArtifactListResult>(worker, "artifact.list", { artifact: artifact.id })).items;
+  const links = given?.threads.map((t) => t.threadId) ?? [];
+  expect(links).toContain(worker);
+  expect(links).not.toContain(EMBER_THREAD);
+});
+
+// internal/command TestEmbersSavedArtifactTakenOut.
+it("keeps a saved artifact that only Ember links, as Ember's, when another thread takes it out of the library", async () => {
+  const { world, run, worker } = setup();
+  await world.invoke("settings.set", undefined, { key: "ember.enabled", value: "true" });
+  const path = `${PAGES_ROOT}/${EMBER_THREAD}/talk.md`;
+  world.files?.write(path, "# What we said\n");
+  const { artifact } = await run<{ artifact: Artifact }>(EMBER_THREAD, "artifact.attach", { path, thread: EMBER_THREAD });
+  await run(EMBER_THREAD, "artifact.save", { artifact: artifact.id });
+  const r = await world.invoke("artifact.save", create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: worker }), { artifact: artifact.id, saved: "false" }, false, true);
+  expect(typeof r === "string" ? r : r.message).toBe(`took artifact ${artifact.id} out of the library: it is not listed for you any more`);
+  expect(world.artifacts.get(artifact.id).links.map((l) => l.threadId)).toEqual([EMBER_THREAD]);
 });

@@ -30,6 +30,7 @@ func openArtifacts(ctx context.Context, log *slog.Logger, p paths.Paths, st *sto
 			return artifact.Thread{
 				CreatedBy: t.CreatedBy, ProjectIDs: t.Projects(),
 				InTurn: t.Status == thread.StatusBusy || t.PendingRequestID != "", TurnStartedAt: t.TurnStartedAt,
+				Resident: t.Kind == thread.KindResident,
 			}, ok
 		},
 		FolderRemoved: pages.ThreadRemoved,

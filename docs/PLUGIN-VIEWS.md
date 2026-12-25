@@ -288,6 +288,10 @@ artifact's record, found by its id:
   current one. What a page stored is not part of a version.
 - **How long it lives:** one that is saved stays until the user deletes it. One that is not goes with the last thread that links it.
   An archived thread still links it. A saved file in a checkout is copied by the daemon, so it outlives the checkout.
+- **Ember's are Ember's.** One that only Ember's thread links, and that the user has not saved, is for Ember, the window and the
+  user's own terminal, as Ember's chat is: its title and its file say what was talked about. For another thread, a page or a plugin
+  it does not exist, in every action and in watches. Once another thread links it too, as when Ember gives it to one, or the user
+  saves it, it is everybody's, and Ember is not named among the threads that link it.
 
 | Action | |
 | --- | --- |

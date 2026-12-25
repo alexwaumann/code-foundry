@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/listpage"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/artifact"
@@ -27,7 +28,12 @@ func init() {
 }
 
 // Artifacts are the records (artifact.Store).
-type Artifacts interface{ Snapshot() *artifact.Snapshot }
+type Artifacts interface {
+	Snapshot() *artifact.Snapshot
+	KeptFrom(a *artifact.Artifact, who artifact.Who) bool
+	Shown(a *artifact.Artifact, who artifact.Who) *artifact.Artifact
+	Resident(thread string) bool
+}
 
 // artifactList is artifact.list.
 type artifactList struct{ Deps }
@@ -39,10 +45,51 @@ func (artifactList) Normalize(a *pageapi.ArtifactListArgs) error {
 	return limited(&a.Limit, 50, 200)
 }
 
-func (p artifactList) Read(ctx context.Context, a pageapi.ArtifactListArgs) (out pageapi.ArtifactListResult, err error) {
-	all := p.Artifacts.Snapshot()
+var _ plugin.CallerGuard[pageapi.ArtifactListArgs, pageapi.ArtifactListResult] = artifactList{}
+
+// Keep leaves Ember's artifacts out for another thread, a page and a plugin
+// (artifact.Store.Private), and Ember out of the links of the others. All of them see the same,
+// so that they share a read: kept is the rule for one who is neither the user nor Ember. drop
+// lists again rather than taking items out of the page, which would then be short, with a cursor
+// that names one of those left out.
+func (p artifactList) Keep(by command.Asker, a pageapi.ArtifactListArgs) (func(pageapi.ArtifactListResult) pageapi.ArtifactListResult, error) {
+	who := command.ArtifactWho(by)
+	if who.User || who.Thread != "" && p.Artifacts.Resident(who.Thread) {
+		return nil, nil
+	}
+	kept := artifact.Who{}
 	if a.Artifact != "" {
-		if rec := all.Get(a.Artifact); rec == nil || !rec.Listed() {
+		if rec := p.Artifacts.Snapshot().Get(a.Artifact); rec != nil && p.Artifacts.KeptFrom(rec, kept) {
+			return nil, pageapi.Errorf(pageapi.NotFound, "no artifact with the id %q", a.Artifact)
+		}
+	}
+	return func(pageapi.ArtifactListResult) pageapi.ArtifactListResult {
+		out, err := p.list(context.Background(), a, &kept)
+		if err != nil {
+			return pageapi.ArtifactListResult{Items: []pageapi.Artifact{}}
+		}
+		return out
+	}, nil
+}
+
+func (p artifactList) Read(ctx context.Context, a pageapi.ArtifactListArgs) (pageapi.ArtifactListResult, error) {
+	return p.list(ctx, a, nil)
+}
+
+// list is the read as who sees it, or as the user does when who is nil.
+func (p artifactList) list(ctx context.Context, a pageapi.ArtifactListArgs, who *artifact.Who) (out pageapi.ArtifactListResult, err error) {
+	all := p.Artifacts.Snapshot()
+	visible := func(rec *artifact.Artifact) *artifact.Artifact {
+		if who == nil {
+			return rec
+		}
+		if p.Artifacts.KeptFrom(rec, *who) {
+			return nil
+		}
+		return p.Artifacts.Shown(rec, *who)
+	}
+	if a.Artifact != "" {
+		if rec := all.Get(a.Artifact); rec == nil || !rec.Listed() || visible(rec) == nil {
 			return out, pageapi.Errorf(pageapi.NotFound, "no artifact with the id %q", a.Artifact)
 		}
 	}
@@ -62,7 +109,7 @@ func (p artifactList) Read(ctx context.Context, a pageapi.ArtifactListArgs) (out
 	}
 	found := []*artifact.Artifact{}
 	for _, rec := range all.Artifacts {
-		if rec.Listed() && (a.Artifact == "" || rec.ID == a.Artifact) && (a.Thread == "" || rec.LinkedBy(a.Thread)) &&
+		if rec = visible(rec); rec != nil && rec.Listed() && (a.Artifact == "" || rec.ID == a.Artifact) && (a.Thread == "" || rec.LinkedBy(a.Thread)) &&
 			(project == "" || slices.Contains(rec.ProjectIDs, project)) && (a.Saved == nil || rec.Saved == *a.Saved) {
 			found = append(found, rec)
 		}

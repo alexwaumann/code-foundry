@@ -36,6 +36,9 @@ type ArtifactBackend interface {
 	Delete(ctx context.Context, id string) (artifact.Deleting, error)
 	// KeptFile is where file i of version n is kept.
 	KeptFile(id string, n, i int) (string, error)
+	// KeptFrom and Shown are the rule of Ember's artifacts (artifacts_kept.go).
+	KeptFrom(a *artifact.Artifact, who artifact.Who) bool
+	Shown(a *artifact.Artifact, who artifact.Who) *artifact.Artifact
 }
 
 var _ ArtifactBackend = (*artifact.Store)(nil)
@@ -107,7 +110,11 @@ func (noArtifacts) Deleting(string) (artifact.Deleting, error) {
 func (noArtifacts) Delete(context.Context, string) (artifact.Deleting, error) {
 	return artifact.Deleting{}, errNoArtifacts
 }
-func (noArtifacts) KeptFile(string, int, int) (string, error) { return "", errNoArtifacts }
+func (noArtifacts) KeptFile(string, int, int) (string, error)      { return "", errNoArtifacts }
+func (noArtifacts) KeptFrom(*artifact.Artifact, artifact.Who) bool { return false }
+func (noArtifacts) Shown(a *artifact.Artifact, _ artifact.Who) *artifact.Artifact {
+	return a
+}
 func (noArtifacts) AttachArtifact(context.Context, AttachArtifactParams) (*AttachArtifactResult, error) {
 	return nil, errNoArtifacts
 }

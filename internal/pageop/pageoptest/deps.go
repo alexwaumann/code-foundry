@@ -138,7 +138,10 @@ func (noPullRequests) PollLists(context.Context) error { return errors.New("no G
 
 type noArtifacts struct{}
 
-func (noArtifacts) Snapshot() *artifact.Snapshot { return &artifact.Snapshot{} }
+func (noArtifacts) Snapshot() *artifact.Snapshot                                  { return &artifact.Snapshot{} }
+func (noArtifacts) KeptFrom(*artifact.Artifact, artifact.Who) bool                { return false }
+func (noArtifacts) Shown(a *artifact.Artifact, _ artifact.Who) *artifact.Artifact { return a }
+func (noArtifacts) Resident(string) bool                                          { return false }
 
 type noFinder struct{}
 

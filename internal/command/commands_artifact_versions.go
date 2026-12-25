@@ -84,7 +84,14 @@ func savedArtifact(ctx context.Context, b ArtifactBackend, a Args, adopt bool) (
 }
 
 // goesWhenUnsaved reports whether taking rec out of the library deletes it: no thread links it.
-func goesWhenUnsaved(rec *artifact.Artifact) bool { return rec.Saved && len(rec.Links) == 0 }
+// It asks b, which sees every link, since what the caller is shown of rec may leave some out
+// (artifacts_kept.go).
+func goesWhenUnsaved(b ArtifactBackend, rec *artifact.Artifact) bool {
+	if all, err := b.Get(rec.ID); err == nil {
+		rec = all
+	}
+	return rec.Saved && len(rec.Links) == 0
+}
 
 // artifactSaveCommand is artifact.save.
 func artifactSaveCommand(b ArtifactBackend) Command {
@@ -105,10 +112,11 @@ func artifactSaveCommand(b ArtifactBackend) Command {
 		Confirm:      "Take artifact {artifact} out of the library? No thread links it, so it is deleted.",
 		ConfirmLabel: "Delete",
 		ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
-			rec, err := savedArtifact(ctx, b, a, false)
-			return err == nil && rec != nil && !a.Bool("saved") && goesWhenUnsaved(rec)
+			rec, err := savedArtifact(ctx, artifactsFor(ctx, b), a, false)
+			return err == nil && rec != nil && !a.Bool("saved") && goesWhenUnsaved(b, rec)
 		},
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+			b := artifactsFor(ctx, b)
 			rec, err := savedArtifact(ctx, b, a, false)
 			if err != nil || rec == nil {
 				return ""
@@ -117,27 +125,35 @@ func artifactSaveCommand(b ArtifactBackend) Command {
 			return fmt.Sprintf("Take %s out of the library? No thread links it, so it is deleted%s.%s", rec.Title(), what, left)
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			k := artifactsFor(ctx, b)
 			saved := a.Bool("saved")
-			rec, err := savedArtifact(ctx, b, a, saved)
+			rec, err := savedArtifact(ctx, k, a, saved)
 			if err == nil && rec == nil {
 				return Result{}, InvalidArg("path", "no artifact has the file %s", a.Path("path"))
 			}
 			if err != nil {
 				return Result{}, artifactErr(err)
 			}
-			if !saved && goesWhenUnsaved(rec) && !ConfirmedIn(ctx) {
+			if !saved && goesWhenUnsaved(b, rec) && !ConfirmedIn(ctx) {
 				// Its last link went between the question and this call.
 				return Result{}, InvalidArg("saved", "no thread links artifact %s now, so taking it out deletes it: ask again", rec.ID)
 			}
+			// The record whole, as b has it: who the caller may not know of still links it.
 			if rec, err = b.Save(ctx, rec.ID, saved); err != nil {
 				return Result{}, artifactErr(err)
 			}
+			kept, hidden := k.(keptArtifacts)
 			msg := fmt.Sprintf("saved artifact %s: %s, at version %d", rec.ID, rec.Title(), rec.Current)
 			switch {
 			case !saved && len(rec.Links) == 0:
 				msg = fmt.Sprintf("took artifact %s out of the library and deleted it: no thread linked it", rec.ID)
+			case !saved && hidden && kept.kept(rec):
+				msg = fmt.Sprintf("took artifact %s out of the library: it is not listed for you any more", rec.ID)
 			case !saved:
 				msg = fmt.Sprintf("took artifact %s out of the library: it goes with the last thread that links it", rec.ID)
+			}
+			if hidden {
+				rec = kept.Shown(rec, kept.who)
 			}
 			return Result{Message: msg, JSON: publicrecord.Artifact(rec)}, nil
 		},
@@ -185,7 +201,8 @@ func artifactDeleteCommand(b ArtifactBackend) Command {
 		Args:         []ArgSpec{artifactArg},
 		Confirm:      "Delete artifact {artifact}?",
 		ConfirmLabel: "Delete",
-		DynamicConfirm: func(_ context.Context, _ Context, a Args) string {
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+			b := artifactsFor(ctx, b)
 			rec, err := b.Get(a.String("artifact"))
 			if err != nil {
 				return ""
@@ -194,7 +211,7 @@ func artifactDeleteCommand(b ArtifactBackend) Command {
 			return fmt.Sprintf("Delete %s%s?%s", rec.Title(), what, left)
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			d, err := b.Delete(ctx, a.String("artifact"))
+			d, err := artifactsFor(ctx, b).Delete(ctx, a.String("artifact"))
 			if err != nil {
 				return Result{}, artifactErr(err)
 			}
