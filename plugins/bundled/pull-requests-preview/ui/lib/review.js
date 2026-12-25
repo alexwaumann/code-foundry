@@ -64,7 +64,8 @@ export function Review({ prTarget, hosted }) {
             window.scrollTo(0, 0);
         setTab(next);
     }
-    const diff = (path) => void run("diff", () => view.invoke("diff.open", { ...prTarget, ...(path && { path: [path] }) }));
+    // The Diff tab marks a line of path when given one (and side, the version it counts in).
+    const diff = (path, at) => void run("diff", () => view.invoke("diff.open", { ...prTarget, ...(path && { path: [path] }), ...at }));
     const external = (url) => void run("link", () => view.invoke("url.open", { url }));
     function follow(url) {
         const ref = parsePullRequestUrl(url);
@@ -76,7 +77,8 @@ export function Review({ prTarget, hosted }) {
         void run("open", () => hosted ? view.invoke("pr.open", next) : view.invoke("plugin.open", { view: "detail", ...next }));
     }
     const links = {
-        thread: t => diff(t.path),
+        // An outdated thread's line is where it was written, which the diff no longer has: the file alone.
+        thread: t => diff(t.path, !t.outdated && t.line > 0 && t.side ? { line: t.line, side: t.side } : undefined),
         external, github: () => external(address(prTarget)),
         markdown: { image: attachment, linkBase: "https://github.com/", onLink: follow, onExternalLink: external },
     };

@@ -60,7 +60,7 @@ Code Foundry collects questions and destinations and checks the request
 when you confirm.
 
 **Diff** opens the changes in the app's diff tab. Select a review location
-to open its file there.
+to open its file there, with its line marked unless the thread is outdated.
 
 Version 0.7 adds **Comments** to Overview, with the full review threads
 and an independent sort direction. Activity shows when the PR opened,
