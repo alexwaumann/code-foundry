@@ -231,10 +231,11 @@ var records = map[string]record{
 			"viewerCanUpdate":        "viewer.canUpdate", "viewerCanClose": "viewer.canClose", "viewerCanReopen": "viewer.canReopen",
 			"viewerPermission": "viewer.permission", "mergeMethodsAllowed": "merging.methods", "autoMergeAllowed": "merging.autoMerge.allowed",
 			"autoMergeEnabled": "merging.autoMerge.enabled", "autoMergeMethod": "merging.autoMerge.method", "mergedBy": "mergedBy.login",
-			"lastError": "error", "fetchFailed": "error",
+			"lastError": "error", "fetchFailed": "error", "mergeability": "merging",
 		},
 	},
-	"PullRequestLabel": {resource: "pr.get", at: "labels.items"},
+	"PullRequestMergeability": {resource: "pr.get", at: "merging"},
+	"PullRequestLabel":        {resource: "pr.get", at: "labels.items"},
 	"PullRequestReviewer": {
 		resource: "pr.get", at: "reviewers.items",
 		as: map[string]string{"isTeam": "kind", "isBot": "bot"},

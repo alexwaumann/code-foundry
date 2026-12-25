@@ -489,7 +489,10 @@ func TestDecisionsWaitForAFetch(t *testing.T) {
 			return err
 		}, "is merged"},
 		{"a merge finds another head than the copy's", func(g *fakeGitHub) {
-			g.edit("PR_a", func(p *PullRequest) { p.HeadSHA = strings.Repeat("b", 40) })
+			// Mergeable, so that only the head refuses.
+			g.edit("PR_a", func(p *PullRequest) {
+				p.HeadSHA, p.ReviewDecision, p.MergeStateStatus = strings.Repeat("b", 40), ReviewApproved, "CLEAN"
+			})
 		}, func(s *Store) error {
 			_, err := s.MergePullRequest(ctx, "o/r", 1, MergeRequest{Method: MergeSquash, ExpectedHeadSHA: strings.Repeat("a", 40)})
 			return err

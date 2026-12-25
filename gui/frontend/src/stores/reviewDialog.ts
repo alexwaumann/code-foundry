@@ -8,7 +8,7 @@
  *
  * `open` is set only while the dialog can show (reviewDialogShows), so that wait never
  * outlasts it: openReviewDialog does nothing otherwise, and a change in what decides it (the
- * detail, the viewer, a review being sent) shuts the dialog where it lands, in the stores
+ * detail, a review being sent) shuts the dialog where it lands, in the stores
  * that hold them. Shut means gone: the pull request taking reviews again does not bring
  * the dialog back.
  */
@@ -17,7 +17,7 @@ import type { PullRequestDetailView } from "@/api/gh";
 import { reviewVisible, type Verdict } from "@/components/pr/review";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { registerOwnDialog } from "./confirm";
-import { onPullRequestDetails, pullRequestDetail, pullRequestKey, VIEWER_KEY, viewerResource } from "./gh";
+import { onPullRequestDetails, pullRequestDetail, pullRequestKey } from "./gh";
 import { usePrPanelStore } from "./prPanel";
 
 export interface ReviewDraft {
@@ -41,19 +41,18 @@ export const useReviewDialogStore = create<ReviewDialogState>()(() => ({ open: n
 registerOwnDialog(useReviewDialogStore, (s) => s.open !== null);
 
 /**
- * Whether the dialog can show for a pull request: its detail read, `viewer` may review it
- * (reviewVisible: open, and theirs to update or their review requested), and no review of
+ * Whether the dialog can show for a pull request: its detail read, the viewer may review it
+ * (reviewVisible: open, and theirs to update or their review asked for), and no review of
  * it being sent (`busy`). The dialog's view and this store decide it the same way.
  */
-export function reviewDialogShows(detail: PullRequestDetailView | null, viewer: string, busy: boolean): boolean {
-  return detail !== null && reviewVisible(detail, viewer) && !busy;
+export function reviewDialogShows(detail: PullRequestDetailView | null, busy: boolean): boolean {
+  return detail !== null && reviewVisible(detail) && !busy;
 }
 
 /** reviewDialogShows for ref, from the stores now. */
 function showsNow(ref: PrRef): boolean {
   const key = pullRequestKey(ref.slug, ref.number);
-  const viewer = viewerResource.store.getState().entries[VIEWER_KEY]?.data?.login ?? "";
-  return reviewDialogShows(pullRequestDetail(key), viewer, usePrPanelStore.getState().reviewing[key] !== undefined);
+  return reviewDialogShows(pullRequestDetail(key), usePrPanelStore.getState().reviewing[key] !== undefined);
 }
 
 /** Shuts the dialog when what it shows went (merged meanwhile, the review sent from elsewhere). */
@@ -63,7 +62,6 @@ function shutIfGone(): void {
 }
 
 onPullRequestDetails(shutIfGone);
-viewerResource.store.subscribe(shutIfGone);
 usePrPanelStore.subscribe(shutIfGone);
 
 /** The draft's verdict when its text is worth keeping (null: none). */

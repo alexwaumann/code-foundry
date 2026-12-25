@@ -34,7 +34,7 @@ it.each<[string, number, [string, (d: PrDetailWorld, n: number) => unknown, stri
   const gh = new GhWorld((e) => events.push(e), () => {}, { setting: () => undefined, projects: () => [{ id: "cf", githubSlug: CF }] as never });
   // Nothing is in the way of the viewer's writes.
   gh.prDetails.get(CF, number, false);
-  for (const d of gh.prDetails["details"].values()) d.viewerCanUpdate = true;
+  for (const d of gh.prDetails["details"].values()) Object.assign(d, { viewerCanUpdate: true, viewerPermission: "write" });
   gh.mark(CF, number, { mergeStateStatus: MergeStateStatus.CLEAN });
   const look = () => {
     const d = gh.getDashboard();

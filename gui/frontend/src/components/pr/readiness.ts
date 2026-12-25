@@ -5,10 +5,9 @@
  * only says what the detail shows.
  */
 import type { CheckView, PullRequestDetailView, PullRequestReviewerView } from "@/api/gh";
-import { asksForReview, reviewNeed } from "@/components/prs/reviewQueue";
-import { mergeAvailability } from "./merge";
+import { reviewNeed } from "@/components/prs/reviewQueue";
 import { ago, checkTone, threadLocation, type Tone } from "./model";
-import { reviewVisible, sameLogin } from "./review";
+import { asksForReview, reviewVisible, sameLogin } from "./review";
 
 /** A row's or the headline's colour: the PR tones plus info (auto-merge). */
 export type ReadyTone = Tone | "info";
@@ -462,22 +461,17 @@ export function mergeableNow(d: PullRequestDetailView): boolean {
  */
 function openFooter(d: PullRequestDetailView, viewer: string, fresh: boolean, reviewPrimary: boolean): ReadinessFooter {
   const pr = d.pullRequest;
-  const review = reviewVisible(d, viewer);
+  const review = reviewVisible(d);
   const out = (main: MainAction | null, mergeNote: string | null = null): ReadinessFooter => ({ review, reviewPrimary: review && reviewPrimary, main, mergeNote });
   if (pr.draft) return out(d.viewerCanUpdate || sameLogin(pr.author, viewer) ? "ready" : null);
-  if (!d.viewerCanUpdate) return out(null);
+  const { blocker } = d.mergeability;
+  if (blocker === "access") return out(null);
   if (d.autoMergeEnabled) return out("cancel-auto-merge");
-  if (mergeAvailability(d).reason === null) return out("merge");
+  if (blocker === null) return out("merge");
   // Requirements still pending (checks, reviews, an update): GitHub can merge it once they pass.
-  const pending = pr.mergeable !== "conflicting" && (pr.mergeState === "blocked" || pr.mergeState === "behind");
+  const pending = blocker === "blocked" || blocker === "behind";
   if (!pending || !fresh) return out("merge");
   return d.autoMergeAllowed ? out("auto-merge") : out("merge", AUTO_MERGE_OFF_NOTE);
-}
-
-/** GitHub has computed neither mergeability nor the merge state yet. */
-function computingMergeability(d: PullRequestDetailView): boolean {
-  const pr = d.pullRequest;
-  return (pr.mergeable === "unknown" || pr.mergeable === null) && (pr.mergeState === "unknown" || pr.mergeState === "");
 }
 
 /**
@@ -488,12 +482,13 @@ function openHeadline(d: PullRequestDetailView, rows: ReadinessRow[]): Readiness
   if (d.pullRequest.draft) return { icon: "draft", tone: "draft", title: "Draft", meta: "" };
   if (d.autoMergeEnabled) return { icon: "auto-merge", tone: "pending", title: "Auto-merge on", meta: "" };
   if (rows.some((r) => r.id === "review-request")) return { icon: "eye", tone: "pending", title: "Waiting on your review", meta: "" };
-  if (!d.viewerCanUpdate) return { icon: "lock", tone: "neutral", title: "You can't merge this", meta: "" };
+  const m = d.mergeability;
+  if (m.blocker === "access") return { icon: "lock", tone: "neutral", title: "You can't merge this", meta: "" };
   const blocking = rows.filter((r) => r.blocking);
   if (blocking.length === 0) {
     // GitHub is still computing (just after a push): say so, not "Ready". Merge stays as GitHub allows.
-    if (computingMergeability(d)) return { icon: "clock", tone: "neutral", title: "Checking mergeability", meta: "" };
-    if (mergeAvailability(d).reason === null) return { icon: "success", tone: "success", title: "Ready to merge", meta: "" };
+    if (m.unknown) return { icon: "clock", tone: "neutral", title: "Checking mergeability", meta: "" };
+    if (m.blocker === null) return { icon: "success", tone: "success", title: "Ready to merge", meta: "" };
     return { icon: "warning", tone: "pending", title: "Not ready to merge", meta: "" };
   }
   const [only] = blocking;

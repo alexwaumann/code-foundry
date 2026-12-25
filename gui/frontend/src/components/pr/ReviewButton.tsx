@@ -1,13 +1,12 @@
 import { Eye, Loader2 } from "lucide-react";
 import type { PullRequestDetailView } from "@/api/gh";
-import { asksForReview } from "@/components/prs/reviewQueue";
 import { cn } from "@/lib/utils";
 import { pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
 import { pullRequestDiffResource } from "@/stores/prDiff";
 import { useReviewingVerdict } from "@/stores/prPanel";
 import { draftVerdict, openReviewDialog } from "@/stores/reviewDialog";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { disabledVerdicts, initialVerdict, reviewVisible, VERDICT_SPECS, YOUR_REVIEW_SPECS, yourReview } from "./review";
+import { asksForReview, disabledVerdicts, initialVerdict, reviewVisible, VERDICT_SPECS, YOUR_REVIEW_SPECS, yourReview } from "./review";
 import { yourReviewIcon } from "./reviewIcons";
 import { toneBadge } from "./tones";
 
@@ -29,7 +28,7 @@ const sizes = {
 export function ReviewButton({ prRef, detail, primary = false, size = "default", head }: { prRef: PrRef; detail: PullRequestDetailView; primary?: boolean; size?: keyof typeof sizes; head?: string }) {
   const viewer = useViewerLogin();
   const busy = useReviewingVerdict(prRef);
-  if (!reviewVisible(detail, viewer)) return null;
+  if (!reviewVisible(detail)) return null;
   const mine = primary ? null : yourReview(detail.reviewers, viewer);
   const Icon = mine ? yourReviewIcon[mine] : Eye;
   return (

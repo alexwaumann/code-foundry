@@ -34,12 +34,6 @@ export function reviewNeed(pr: Pick<PullRequestView, "needs">): NeedsWhy | null 
   return n ? n.reason || "requested" : null;
 }
 
-/** Whether the daemon says that pr asks for the viewer's review: by name or through a team. */
-export function asksForReview(pr: Pick<PullRequestView, "needs">): boolean {
-  const why = reviewNeed(pr);
-  return why === "requested" || why === "team";
-}
-
 /**
  * Splits the dashboard's review lists into what needs the viewer's review and what they
  * reviewed that waits on the author. The daemon says which needs it, and why: requested (by

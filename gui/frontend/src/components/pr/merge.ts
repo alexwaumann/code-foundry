@@ -73,10 +73,8 @@ export interface MergeAvailability {
 }
 
 /**
- * Whether the merge button shows and works for d. The daemon and GitHub check again; this
- * only keeps the button from offering what GitHub refuses. GitHub reports BEHIND only when
- * the repository requires up-to-date branches, so it blocks; mergeability GitHub has not
- * computed yet is allowed.
+ * Whether the merge button shows and works for d: the daemon's mergeability, which pr.merge
+ * holds to, and GitHub decides what neither knows yet. Its reason is the button's tooltip.
  */
 export function mergeAvailability(d: PullRequestDetailView): MergeAvailability {
   const pr = d.pullRequest;
@@ -90,14 +88,8 @@ export function mergeAvailability(d: PullRequestDetailView): MergeAvailability {
     const running = failed === 0 && (state === "pending" || state === "expected" || (pending > 0 && state !== "failure" && state !== "error"));
     notes.push(`Some checks that are not required are ${running ? "still running" : "failing"}.`);
   }
-  const out = (reason: string | null): MergeAvailability => ({ visible: pr.state === "open", reason, methods, notes });
-  if (pr.state !== "open") return out(null);
-  if (pr.draft || pr.mergeState === "draft") return out("Draft pull requests cannot be merged");
-  if (!d.viewerCanUpdate) return out("Merging needs write access");
-  if (pr.mergeable === "conflicting" || pr.mergeState === "dirty") return out("Resolve conflicts first");
-  if (pr.mergeState === "behind") return out(`Behind ${pr.baseRef || "the base branch"}: this repository merges only up-to-date branches`);
-  if (pr.mergeState === "blocked") return out("Blocked: required checks or reviews are missing");
-  return out(null);
+  const { blocker, reason } = d.mergeability;
+  return { visible: pr.state === "open", reason: pr.state === "open" && blocker !== null ? reason : null, methods, notes };
 }
 
 export interface BranchDelete {

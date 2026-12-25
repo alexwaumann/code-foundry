@@ -391,7 +391,9 @@ Claude Code's own transcripts stay where it puts them. The app reads them for us
 - **A pull request has one record**, and every answer from GitHub goes into it by one rule for which
   is newer. Lists and details from separate caches would contradict each other. What it waits for
   and what it needs of the user are worked out with the record, so the lists, the bell, the CLI and
-  every view read one answer, and a place may only pick from it.
+  every view read one answer, and a place may only pick from it. Whether the user can merge it is
+  worked out with the detail, and `pr.merge` holds every caller to that answer; what GitHub has not
+  said yet refuses nothing, since GitHub decides.
 - **Files are watched with one FSEvents stream**, with a slow poll behind it. What the app does itself
   it does not wait to be told of: after a push it reads what that moved.
 - **Only a worktree that the app made is ever cleaned up**, and never one with work that is nowhere
@@ -484,7 +486,7 @@ every replacement, and the copies would differ, as they do already.
 
 | Before | What moves to the daemon |
 | --- | --- |
-| The pull request views | whether it can be merged and why not; which thread gets a task about it. What it needs from the user has moved: each record says it |
+| The pull request views | which thread gets a task about it. What it needs from the user has moved, and so has whether it can be merged and why not: each record says the one, its detail the other |
 | The diff view | one way to read a diff, for a checkout and for a pull request |
 | The file view | nothing more: the daemon holds the unsaved text, the questions before a restart or a stop come from it, and it tells a thread that the file it asked the user to edit was saved |
 | The projects view | the actions for projects, worktrees and Git, open to a plugin's view |

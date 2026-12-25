@@ -102,6 +102,14 @@ func reviewStateOf(s string) v1.PullRequestReviewState {
 	return enumOf[v1.PullRequestReviewState](v1.PullRequestReviewState_value, "PULL_REQUEST_REVIEW_STATE_", s)
 }
 
+func mergeabilityToProto(m gh.Mergeability) *v1.PullRequestMergeability {
+	return &v1.PullRequestMergeability{
+		Blocker: wordEnumOf[v1.MergeBlocker](v1.MergeBlocker_value, "MERGE_BLOCKER_", m.Blocker),
+		Unknown: m.Unknown,
+		Reason:  m.Reason,
+	}
+}
+
 func fullPullRequestToProto(slug string, d *gh.FullPullRequest) *v1.PullRequestDetail {
 	out := &v1.PullRequestDetail{
 		PullRequest:            pullRequestToProto(slug, &d.PullRequest),
@@ -128,6 +136,7 @@ func fullPullRequestToProto(slug string, d *gh.FullPullRequest) *v1.PullRequestD
 		AutoMergeEnabled:       d.AutoMerge,
 		AutoMergeAllowed:       d.AutoMergeAllowed,
 		AutoMergeMethod:        mergeMethodToProto(d.AutoMergeMethod),
+		Mergeability:           mergeabilityToProto(d.Mergeability()),
 		DefaultBranch:          d.DefaultBranch,
 	}
 	for _, m := range d.MergeMethods {

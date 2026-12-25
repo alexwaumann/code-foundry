@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CheckView, PrNeedView, PullRequestDetailView, PullRequestReviewerView, PullRequestView, ReviewThreadView } from "@/api/gh";
+import { withMergeability } from "@/test/prWorld";
 import { AUTO_MERGE_OFF_NOTE, awaitingApproval, cardChecks, detailFresh, readiness, readinessCards, statusTone, type ReadinessRow, type SubLine } from "./readiness";
 
 /** What the daemon says that the pull request needs of the viewer: their review, and why. */
@@ -76,7 +77,7 @@ function detail(s: Shape = {}): PullRequestDetailView {
     partial: false, nodeId: "", revision: 0, status: "open", needs: [],
     ...s.pr,
   };
-  return {
+  const d: PullRequestDetailView = {
     pullRequest: pr,
     body: "",
     labels: [],
@@ -109,8 +110,11 @@ function detail(s: Shape = {}): PullRequestDetailView {
     lastError: "",
     fetchFailed: false,
     refreshing: false,
+    mergeability: { blocker: null, unknown: false, reason: "" },
     ...s.d,
   };
+  // Whether it can merge is the daemon's: as it says it of these facts, unless the case says.
+  return s.d && "mergeability" in s.d ? d : withMergeability(d);
 }
 
 /** A row as "id tone: title · meta" for compact expectations. */

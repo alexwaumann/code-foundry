@@ -149,10 +149,11 @@ export function readiness(d: Detail, login: string): Readiness {
   if (d.viewer.canClose) secondary.push("close");
   const result = (title: string, tone: Tone, main?: Change | Operation): Readiness => ({ title, tone, main, rows, secondary });
   const { sha: headSha, mergeable, mergeStatus: state } = d.commit;
-  const { methods: allowed, autoMerge } = d.merging;
+  // Whether it can merge, and why not, is the daemon's: pr.merge holds every caller to it. The rows show GitHub's facts.
+  const { methods: allowed, autoMerge, blocker, unknown, reason } = d.merging;
   const conflict = mergeable === "conflicting" || state === "dirty";
   const behind = state === "behind";
-  const blocked = behind || state === "blocked";
+  const blocked = blocker === "behind" || blocker === "blocked";
   if (conflict) rows.unshift({ tone: "error", task: "conflicts", text: "Resolve conflicts with " + base });
   else if (behind) rows.unshift({ tone: "warning", task: "behind", text: "Update this branch from " + base });
   else if (mergeable === "mergeable") rows.push({ tone: "success", text: "No conflicts with " + base });
@@ -167,19 +168,19 @@ export function readiness(d: Detail, login: string): Readiness {
     return result("Auto-merge on" + (method ? " · " + methods[method].title : ""), "accent", writer ? "cancel" : undefined);
   }
   if (pr.draft) return result("Draft pull request", "muted", writer || own ? "ready" : undefined);
-  if (conflict) return result("Merge conflicts", "error");
-  if (!writer) return result(requested ? "Waiting on your review" : "Write access required to merge", "muted");
+  if (blocker === "access") return result(requested ? "Waiting on your review" : "Write access required to merge", "muted");
+  if (blocker === "conflicts") return result("Merge conflicts", "error");
   if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(headSha) || !pr.base.branch) return result("Refresh to verify the merge target", "warning");
   if (!allowedMethods(allowed).length) return result("No supported merge methods", "warning");
   if (blocked) {
     if (!autoMerge.allowed) rows.push({ tone: "muted", text: "Auto-merge is off for this repository" });
-    const title = behind ? "Branch is behind " + base : requested ? "Waiting on your review" :
+    const title = blocker === "behind" ? "Branch is behind " + base : requested ? "Waiting on your review" :
       rows.find(r => r.tone === "error" || r.tone === "warning")?.text ?? "Merge blocked";
     return result(title, "warning", autoMerge.allowed ? "auto" : undefined);
   }
-  if (state !== "clean" && state !== "unstable" && state !== "has-hooks") {
-    return result("Checking mergeability", "muted", state === "draft" ? undefined : "merge");
-  }
+  if (blocker) return result(reason ?? "Merge blocked", "warning");
+  // GitHub has not said yet: the merge is tried, and GitHub decides.
+  if (unknown) return result("Checking mergeability", "muted", "merge");
   const failing = optionalChecks(d) === "failing";
   if (failing) rows.unshift({ tone: "warning", text: "GitHub allows merging with failing optional checks" });
   if (state === "has-hooks") rows.push({ tone: "muted", text: "Repository hooks run at merge time" });
@@ -191,12 +192,11 @@ export function readiness(d: Detail, login: string): Readiness {
 export function mergeGuard(previous: Detail, current: Detail, operation: Operation, method: Method | undefined,
   deleteBranch: boolean, enabled: boolean, login: string) {
   const before = previous.pullRequest, pr = current.pullRequest;
-  const { sha: headSha, baseSha, current: isHead, mergeStatus } = current.commit;
+  const { sha: headSha, baseSha, current: isHead } = current.commit;
   if (!isHead || previous.commit.sha !== headSha || before.head.branch !== pr.head.branch || before.base.branch !== pr.base.branch || previous.commit.baseSha !== baseSha) {
     return "The head or base changed. Close this dialog and review the latest diff.";
   }
   if (!enabled || readiness(current, login).main !== operation) return "Merge availability changed. Check the latest status.";
-  if (operation === "merge" && (!mergeStatus || mergeStatus === "unknown")) return "Waiting for GitHub to check mergeability.";
   if (!method || !allowedMethods(current.merging.methods).includes(method)) return "Choose an available method.";
   if (deleteBranch && (operation !== "merge" || keepBranchReason(current))) return "Branch deletion is unavailable. Review the latest status.";
   return "";

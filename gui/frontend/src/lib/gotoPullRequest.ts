@@ -13,7 +13,7 @@ import type { PullRequestView } from "@/api/gh";
 import { authoredStatus } from "@/components/prs/authoredStatus";
 import { PR_AGE, repoName } from "@/components/prs/format";
 import { otherStatus } from "@/components/prs/pageModel";
-import { asksForReview } from "@/components/prs/reviewQueue";
+import { asksForReview } from "@/components/pr/review";
 import { formatAge } from "./duration";
 import { nameMatch } from "./gotoThread";
 import { knownTitle, type KnownPr } from "./knownPrs";

@@ -58,6 +58,8 @@ export function seedDetail(pr: PullRequestView): PullRequestDetailView {
     viewerPermission: "",
     viewerCanClose: false,
     viewerCanReopen: false,
+    // Nothing is known until the detail comes: the footer waits for it.
+    mergeability: { blocker: null, unknown: true, reason: "" },
     fetchedAtMs: null,
     lastError: "",
     fetchFailed: false,

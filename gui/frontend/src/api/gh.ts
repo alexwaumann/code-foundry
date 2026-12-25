@@ -5,6 +5,7 @@ import {
   CheckStatus,
   DiffSide,
   GhService,
+  MergeBlocker,
   Mergeable,
   MergeStateStatus,
   PullRequestCommentKind,
@@ -386,6 +387,20 @@ export interface PullRequestDetailView {
   fetchFailed: boolean;
   /** The cached copy, not current: a fetch is on its way, and pull_request_detail_updated says when it ended. */
   refreshing: boolean;
+  /** Whether the viewer can merge it now, as the daemon decides it; pr.merge holds to the same. */
+  mergeability: MergeabilityView;
+}
+
+/** What keeps the viewer from merging a pull request now (internal/store/gh/pr_mergeability.go). */
+export type MergeBlockerView = "closed" | "merged" | "draft" | "access" | "conflicts" | "behind" | "blocked";
+
+export interface MergeabilityView {
+  /** What keeps the viewer from merging it; null when nothing does, as far as GitHub has said. */
+  blocker: MergeBlockerView | null;
+  /** With no blocker: GitHub has not said yet whether it can merge, or the viewer's access is not known. A merge is tried. */
+  unknown: boolean;
+  /** The blocker, or what is not known, for people to read; "" when it can merge. */
+  reason: string;
 }
 
 /** pr.merge's method arg: a merge commit, squash, or rebase. */
@@ -789,7 +804,25 @@ export function toPullRequestDetailView(d: PullRequestDetail): PullRequestDetail
     lastError: d.lastError,
     fetchFailed: d.fetchFailed,
     refreshing: d.refreshing,
+    mergeability: toMergeabilityView(d.mergeability),
   };
+}
+
+const mergeBlockers: Record<MergeBlocker, MergeBlockerView | null> = {
+  [MergeBlocker.UNSPECIFIED]: null,
+  [MergeBlocker.CLOSED]: "closed",
+  [MergeBlocker.MERGED]: "merged",
+  [MergeBlocker.DRAFT]: "draft",
+  [MergeBlocker.ACCESS]: "access",
+  [MergeBlocker.CONFLICTS]: "conflicts",
+  [MergeBlocker.BEHIND]: "behind",
+  [MergeBlocker.BLOCKED]: "blocked",
+};
+
+/** A newer daemon's blocker this build does not know still blocks: its reason says why. */
+function toMergeabilityView(m: PullRequestDetail["mergeability"]): MergeabilityView {
+  const blocker = m === undefined ? null : m.blocker in mergeBlockers ? mergeBlockers[m.blocker] : "blocked";
+  return { blocker, unknown: m?.unknown ?? false, reason: m?.reason ?? "" };
 }
 
 export function toReviewerCandidateView(c: ReviewerCandidate): ReviewerCandidateView {

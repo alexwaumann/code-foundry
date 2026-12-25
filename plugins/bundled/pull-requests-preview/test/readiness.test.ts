@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import type { Check, Checks, Mergeable, MergeMethod, MergeStatus, PullRequestDetail, PullRequestNeed, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision, ReviewReason } from "@cf/view";
+import type { Check, Checks, Mergeable, MergeBlocker, MergeMethod, MergeStatus, PullRequestDetail, PullRequestNeed, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision, ReviewReason } from "@cf/view";
 import { allowedMethods, checkSummary, checkTone, keepBranchReason, mergeGuard, optionalChecks, preferredMethod, readiness, stands } from "../src/readiness";
 
 const sha = "1".repeat(40);
@@ -10,6 +10,8 @@ type Change = {
   canUpdate?: boolean; canClose?: boolean; canReopen?: boolean; autoMergeAllowed?: boolean; autoMergeEnabled?: boolean;
   methods?: MergeMethod[]; reviewers?: PullRequestReviewer[]; reviewThreads?: Partial<PullRequestReviewThread>[];
   defaultBranch?: string; rollup?: Partial<Checks>; needs?: PullRequestNeed[];
+  /** What the app says keeps the viewer from merging; nothing unless the case says. */
+  blocker?: MergeBlocker; unknown?: boolean;
 };
 /** What the app says of a pull request that needs the user's review. */
 const asked = (reason: ReviewReason): PullRequestNeed[] => [{ kind: "review", reason }];
@@ -35,13 +37,14 @@ function detail(c: Change = {}, items: Check[] = []): PullRequestDetail {
     reviewThreads: { items: (c.reviewThreads ?? []) as PullRequestReviewThread[], more: false },
     defaultBranch: "defaultBranch" in c ? c.defaultBranch : "main",
     viewer: { canUpdate: c.canUpdate ?? true, canClose: c.canClose ?? true, canReopen: !!c.canReopen },
-    merging: { methods: c.methods ?? methods, autoMerge: { allowed: !!c.autoMergeAllowed, enabled: !!c.autoMergeEnabled } },
+    merging: { methods: c.methods ?? methods, autoMerge: { allowed: !!c.autoMergeAllowed, enabled: !!c.autoMergeEnabled },
+      ...(c.blocker && { blocker: c.blocker, reason: "Not now: " + c.blocker }), ...(c.unknown && { unknown: true }) },
     refreshing: false,
   } as PullRequestDetail;
 }
 
 it("separates author, reviewer, close, reopen and revert permissions", () => {
-  const reader = { canUpdate: false, canClose: false };
+  const reader = { canUpdate: false, canClose: false, blocker: "access" } as const;
   expect(readiness(detail(reader), "reader")).toMatchObject({ secondary: [] });
   expect(readiness(detail(reader), "reader").main).toBeUndefined();
   expect(readiness(detail(reader), "Aria").secondary).toEqual(["draft"]);
@@ -60,14 +63,15 @@ it("distinguishes immediate merge, auto-merge and unavailable states", () => {
   for (const mergeStatus of ["clean", "has-hooks", "unstable"] as const) {
     expect(readiness(detail({ mergeStatus }), "me").main).toBe("merge");
   }
-  for (const mergeStatus of ["behind", "blocked"] as const) {
-    expect(readiness(detail({ mergeStatus }), "me").main).toBeUndefined();
-    expect(readiness(detail({ mergeStatus, autoMergeAllowed: true }), "me").main).toBe("auto");
-    expect(readiness(detail({ mergeStatus, mergeable: "conflicting", autoMergeAllowed: true }), "me").main).toBeUndefined();
+  // Whether it can merge is the app's (merging.blocker): GitHub's facts only make the rows.
+  for (const blocker of ["behind", "blocked"] as const) {
+    expect(readiness(detail({ mergeStatus: blocker, blocker }), "me").main).toBeUndefined();
+    expect(readiness(detail({ mergeStatus: blocker, blocker, autoMergeAllowed: true }), "me").main).toBe("auto");
   }
-  for (const mergeStatus of ["dirty", "draft"] as const) {
-    expect(readiness(detail({ mergeStatus, autoMergeAllowed: true }), "me").main).toBeUndefined();
+  for (const blocker of ["conflicts", "draft", "access"] as const) {
+    expect(readiness(detail({ blocker, autoMergeAllowed: true }), "me").main).toBeUndefined();
   }
+  expect(readiness(detail({ blocker: "draft" }), "me").title).toBe("Not now: draft");
   expect(readiness(detail({ sha: "short" }), "me").main).toBeUndefined();
   expect(readiness(detail({ sha: "x".repeat(40) }), "me").main).toBeUndefined();
   expect(readiness(detail({ sha: "a".repeat(64) }), "me").main).toBe("merge");
@@ -109,7 +113,7 @@ it("guards stale dialogs and rechecks permission, action, method and remote bran
   for (const change of [{ sha: "3".repeat(40) }, { baseSha: "4".repeat(40) }, { headRef: "new" }, { baseRef: "release" }]) {
     expect(guard(detail(change))).toContain("changed");
   }
-  expect(guard(detail({ canUpdate: false }))).toBeTruthy();
+  expect(guard(detail({ canUpdate: false, blocker: "access" }))).toBeTruthy();
   expect(guard(detail({ autoMergeEnabled: true }))).toBeTruthy();
   expect(guard(detail({ methods: ["rebase"] }))).toContain("method");
   expect(mergeGuard(start, start, "merge", "squash", false, false, "me")).toBeTruthy();
@@ -153,11 +157,10 @@ it("offers a single personal review and restricts tasks that push to the author 
   expect(tasks("me")).toEqual([]);
 });
 
-it("allows preparing options while GitHub checks the head, without submitting early", () => {
-  const checking = detail({ mergeStatus: "unknown" });
-  expect(readiness(checking, "me").main).toBe("merge");
-  expect(mergeGuard(checking, checking, "merge", "squash", true, true, "me")).toContain("Waiting for GitHub");
-  expect(mergeGuard(checking, detail({}), "merge", "squash", true, true, "me")).toBe("");
+it("lets a merge go while GitHub checks the head: GitHub decides", () => {
+  const checking = detail({ mergeable: "unknown", mergeStatus: "unknown", unknown: true });
+  expect(readiness(checking, "me")).toMatchObject({ title: "Checking mergeability", main: "merge" });
+  expect(mergeGuard(checking, checking, "merge", "squash", true, true, "me")).toBe("");
 });
 
 it("says that optional checks fail only when one did, also while the others run", () => {

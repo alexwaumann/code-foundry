@@ -18,29 +18,34 @@ import (
 // mergeWorld is the fake GitHub for merges: #1 open, #2 draft, #3 merged, #4 open from
 // a fork, #5 open on a branch whose name needs escaping, #6 open from the default
 // branch (main) into release, #7 open with release as head and base. All on o/r,
-// whose default branch is main.
+// whose default branch is main, and the open ones approved and clean: GitHub would merge them.
 func mergeWorld(t *testing.T, opt ...func(*Options)) (*fakeGitHub, *fakeWriter, *Store, *testClock, *bus.Subscription[PullRequestDetailUpdated]) {
 	t.Helper()
 	g := newFakeGitHub()
 	t0 := time.Date(2026, 10, 9, 12, 0, 0, 0, time.UTC)
 	g.setRepo("o/r", &fakeRepo{branch: "main", sha: "m1"})
-	g.addPR(fakePR("PR_1", "o/r", 1, t0), sectionAuthored)
+	ready := func(id string, number int) PullRequest {
+		p := fakePR(id, "o/r", number, t0)
+		p.ReviewDecision, p.MergeStateStatus = ReviewApproved, "CLEAN"
+		return p
+	}
+	g.addPR(ready("PR_1", 1), sectionAuthored)
 	draft := fakePR("PR_2", "o/r", 2, t0)
 	draft.Draft = true
 	g.addPR(draft)
 	merged := fakePR("PR_3", "o/r", 3, t0)
 	merged.State, merged.MergedAt = PullRequestMerged, t0
 	g.addPR(merged)
-	fork := fakePR("PR_4", "o/r", 4, t0)
+	fork := ready("PR_4", 4)
 	fork.IsCrossRepository, fork.HeadRepoSlug = true, "someone/r"
 	g.addPR(fork)
-	odd := fakePR("PR_5", "o/r", 5, t0)
+	odd := ready("PR_5", 5)
 	odd.HeadRef = "feat/a#b"
 	g.addPR(odd)
-	fromMain := fakePR("PR_6", "o/r", 6, t0)
+	fromMain := ready("PR_6", 6)
 	fromMain.HeadRef, fromMain.BaseRef = "main", "release"
 	g.addPR(fromMain)
-	same := fakePR("PR_7", "o/r", 7, t0)
+	same := ready("PR_7", 7)
 	same.HeadRef, same.BaseRef = "release", "release"
 	g.addPR(same)
 	w := &fakeWriter{fakeRunner: (&fakeRunner{}).serve(g)}
@@ -120,12 +125,36 @@ func TestMergePullRequest(t *testing.T) {
 			err: ErrFailedPrecondition, errHas: "changed on GitHub since it was loaded (branch-1 has new commits); refresh",
 			mutations: 1},
 		{name: "merged: refused after a fresh look, no mutation", number: 3, req: MergeRequest{Method: MergeSquash},
-			err: ErrFailedPrecondition, errHas: "pull request #3 is merged, not open"},
+			err: ErrFailedPrecondition, errHas: "pull request #3: It is merged already"},
 		{name: "draft: refused, no mutation", number: 2, req: MergeRequest{Method: MergeSquash},
-			err: ErrFailedPrecondition, errHas: "pull request #2 is a draft"},
+			err: ErrFailedPrecondition, errHas: "pull request #2: Draft pull requests cannot be merged"},
+		// The rule of pr_mergeability.go, which a fresh look holds to.
+		{name: "conflicts: refused after a fresh look, no mutation", number: 1, req: MergeRequest{Method: MergeSquash},
+			setup: func(g *fakeGitHub, _ *fakeWriter, _ *Store) {
+				g.edit("PR_1", func(p *PullRequest) { p.Mergeable = MergeableConflicting })
+			},
+			err: ErrFailedPrecondition, errHas: "pull request #1: Resolve conflicts first"},
+		{name: "blocked: refused, no mutation", number: 1, req: MergeRequest{Method: MergeSquash},
+			setup: func(g *fakeGitHub, _ *fakeWriter, _ *Store) {
+				g.edit("PR_1", func(p *PullRequest) { p.MergeStateStatus = "BLOCKED" })
+			},
+			err: ErrFailedPrecondition, errHas: "pull request #1: Blocked: required checks or reviews are missing; an admin can still merge it on GitHub"},
+		{name: "read access: refused, no mutation", number: 1, req: MergeRequest{Method: MergeSquash},
+			setup: func(g *fakeGitHub, _ *fakeWriter, _ *Store) {
+				g.mu.Lock()
+				defer g.mu.Unlock()
+				g.detail.permission = "READ"
+			},
+			err: ErrFailedPrecondition, errHas: "pull request #1: Merging needs write access"},
+		{name: "a merge state GitHub is still computing: tried, GitHub decides", number: 1, req: MergeRequest{Method: MergeSquash},
+			setup: func(g *fakeGitHub, _ *fakeWriter, _ *Store) {
+				g.edit("PR_1", func(p *PullRequest) { p.Mergeable, p.MergeStateStatus = MergeableUnknown, "UNKNOWN" })
+			},
+			want:      MergeResult{Merged: true, SHA: "5e1f" + strings.Repeat("0", 36), Message: "Merged #1 (5e1f000)"},
+			mutations: 1},
 		{name: "method the repository disallows: refused, no mutation", number: 1, req: MergeRequest{Method: MergeRebase},
 			setup: func(g *fakeGitHub, _ *fakeWriter, _ *Store) { g.disallowMerge(MergeRebase) },
-			err:   ErrFailedPrecondition, errHas: "cannot be merged with rebase"},
+			err:   ErrFailedPrecondition, errHas: "does not allow merging with rebase"},
 		{name: "FORBIDDEN is permission denied", number: 1, req: MergeRequest{Method: MergeSquash, DeleteBranch: true},
 			setup: func(g *fakeGitHub, _ *fakeWriter, _ *Store) {
 				g.refuseMerges("FORBIDDEN", "Resource not accessible by integration")

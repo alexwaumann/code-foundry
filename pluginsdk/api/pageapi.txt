@@ -1254,6 +1254,15 @@ MemoryLeftOut has "too-long"
 MemoryLeftOut has "entries"
 MemoryLeftOut has "bytes"
 func (MemoryLeftOut) Values() []string
+type MergeBlocker string
+MergeBlocker has "closed"
+MergeBlocker has "merged"
+MergeBlocker has "draft"
+MergeBlocker has "access"
+MergeBlocker has "conflicts"
+MergeBlocker has "behind"
+MergeBlocker has "blocked"
+func (MergeBlocker) Values() []string
 type MergeMethod string
 MergeMethod has "merge"
 MergeMethod has "squash"
@@ -1279,7 +1288,10 @@ Mergeable has "unknown"
 func (Mergeable) Values() []string
 type Merging struct
 Merging.AutoMerge AutoMerge `json:"autoMerge"`
+Merging.Blocker MergeBlocker `json:"blocker,omitempty"`
 Merging.Methods []MergeMethod `json:"methods"`
+Merging.Reason string `json:"reason,omitempty"`
+Merging.Unknown bool `json:"unknown,omitempty"`
 type MessageDelivery string
 MessageDelivery has "queued"
 MessageDelivery has "read"

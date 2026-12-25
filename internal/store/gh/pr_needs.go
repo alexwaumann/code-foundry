@@ -189,8 +189,9 @@ func checksRunning(p PullRequest) bool {
 	return !checksFailing(p) && (c.Pending > 0 || c.State == RollupPending || c.State == RollupExpected)
 }
 
-// changesRequested reports whether a reviewer asks for changes: GitHub's decision says so, or,
-// where no review is required and GitHub decides nothing, a reviewer's latest review does.
+// changesRequested reports whether a reviewer asks for changes: GitHub's decision says so, or a
+// reviewer's latest review does, whatever the decision. An approval by someone else does not
+// answer the reviewer who asked; where no review is required, GitHub decides nothing at all.
 func changesRequested(p PullRequest) bool {
 	return p.ReviewDecision == ReviewChangesRequested ||
 		slices.ContainsFunc(p.LatestReviews, func(r Review) bool { return r.State == string(ReviewChangesRequested) })

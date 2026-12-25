@@ -201,6 +201,21 @@ func countsLine(c pageapi.Checks, now time.Time) string {
 	return line
 }
 
+// mergeText says what keeps the user from merging an open pull request now, as the daemon decides
+// it (pr.merge holds to the same), or what GitHub has not said yet. "" when nothing does, and for
+// a detail read without it, such as the checks alone: silence claims nothing.
+func mergeText(p pageapi.PullRequest, m pageapi.Merging) string {
+	switch {
+	case p.State != "open":
+		return ""
+	case m.Blocker != "":
+		return "Cannot merge: " + m.Reason
+	case m.Unknown:
+		return "Merge: " + m.Reason
+	}
+	return ""
+}
+
 // formatPullRequest is pr.get's text: the pull request, and the checks of the commit that the
 // rest of it is of.
 func formatPullRequest(d pageapi.PullRequestDetail, now time.Time) string {
@@ -228,6 +243,9 @@ func formatPullRequest(d pageapi.PullRequestDetail, now time.Time) string {
 	}
 	if n := needsText(p.Needs); n != "" {
 		sb.WriteString("\n" + strings.ToUpper(n[:1]) + n[1:])
+	}
+	if m := mergeText(p, d.Merging); m != "" {
+		sb.WriteString("\n" + m)
 	}
 	return formatChecks(&sb, d.Commit.Checks, now)
 }

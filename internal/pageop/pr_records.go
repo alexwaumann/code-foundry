@@ -246,7 +246,8 @@ func detailOf(d *v1.PullRequestDetail, now *v1.PullRequest) pageapi.PullRequestD
 		},
 		Merging: pageapi.Merging{Methods: mergeMethodsOf(d.GetMergeMethodsAllowed()), AutoMerge: pageapi.AutoMerge{
 			Allowed: d.GetAutoMergeAllowed(), Enabled: d.GetAutoMergeEnabled(), Method: wordOf[pageapi.MergeMethod](d.GetAutoMergeMethod()),
-		}},
+		}, Blocker: wordOf[pageapi.MergeBlocker](d.GetMergeability().GetBlocker()), Unknown: d.GetMergeability().GetUnknown(),
+			Reason: d.GetMergeability().GetReason()},
 		MergedBy: someone(d.GetMergedBy()), MergeCommitSHA: d.GetMergeCommitSha(), ClosedAt: timeOf(d.GetClosedAt()),
 		FetchedAt: timeOf(d.GetFetchedAt()), Refreshing: d.GetRefreshing(),
 	}

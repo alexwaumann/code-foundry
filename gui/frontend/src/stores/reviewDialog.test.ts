@@ -8,10 +8,12 @@ import { closeReviewDialog, openReviewDialog, reviewDialogShows, useReviewDialog
 const REF = { slug: "acme/repo", number: 7 };
 const KEY = pullRequestKey(REF.slug, REF.number);
 
-function detail(over: { state?: string; write?: boolean; requested?: string } = {}): PullRequestDetailView {
+/** asked: the daemon says the pull request asks for the viewer's review, for that reason. */
+function detail(over: { state?: string; write?: boolean; asked?: "requested" | "team" } = {}): PullRequestDetailView {
+  const needs = over.asked ? [{ kind: "review", reason: over.asked, pushedSince: false }] : [];
   return {
-    pullRequest: { state: over.state ?? "open", author: "kim", repoSlug: REF.slug, number: REF.number, title: "A change", revision: 0 },
-    reviewers: over.requested ? [{ login: over.requested, isTeam: false, state: "", requested: true }] : [],
+    pullRequest: { state: over.state ?? "open", author: "kim", repoSlug: REF.slug, number: REF.number, title: "A change", revision: 0, needs },
+    reviewers: [],
     viewerCanUpdate: over.write ?? true,
   } as unknown as PullRequestDetailView;
 }
@@ -43,14 +45,15 @@ afterEach(() => {
 
 describe("reviewDialogShows", () => {
   it.each([
-    { name: "open, the viewer can write", d: detail(), viewer: "me", busy: false, shows: true },
-    { name: "open, the viewer's review requested", d: detail({ write: false, requested: "Me" }), viewer: "me", busy: false, shows: true },
-    { name: "open, read access and not asked", d: detail({ write: false }), viewer: "me", busy: false, shows: false },
-    { name: "merged", d: detail({ state: "merged" }), viewer: "me", busy: false, shows: false },
-    { name: "no detail", d: null, viewer: "me", busy: false, shows: false },
-    { name: "a review being sent", d: detail(), viewer: "me", busy: true, shows: false },
-  ])("$name: $shows", ({ d, viewer, busy, shows }) => {
-    expect(reviewDialogShows(d, viewer, busy)).toBe(shows);
+    { name: "open, the viewer can write", d: detail(), busy: false, shows: true },
+    { name: "open, the viewer's review requested", d: detail({ write: false, asked: "requested" }), busy: false, shows: true },
+    { name: "open, asked through a team", d: detail({ write: false, asked: "team" }), busy: false, shows: true },
+    { name: "open, read access and not asked", d: detail({ write: false }), busy: false, shows: false },
+    { name: "merged", d: detail({ state: "merged" }), busy: false, shows: false },
+    { name: "no detail", d: null, busy: false, shows: false },
+    { name: "a review being sent", d: detail(), busy: true, shows: false },
+  ])("$name: $shows", ({ d, busy, shows }) => {
+    expect(reviewDialogShows(d, busy)).toBe(shows);
   });
 });
 
@@ -70,20 +73,17 @@ describe("the review dialog's open flag", () => {
   const sent = () => {
     usePrPanelStore.setState({ reviewing: {} });
   };
-  const someoneElse = () => {
-    setViewer("someone");
-  };
-  const meAgain = () => {
-    setViewer("me");
-  };
   const askedOnly = () => {
-    setDetail(detail({ write: false, requested: "me" }));
+    setDetail(detail({ write: false, asked: "requested" }));
+  };
+  const notAsked = () => {
+    setDetail(detail({ write: false }));
   };
   it.each([
     { name: "the pull request merged", change: merged, restore: back, before: undefined },
     { name: "its detail gone", change: gone, restore: back, before: undefined },
     { name: "a review of it being sent", change: sending, restore: sent, before: undefined },
-    { name: "the viewer no longer asked", change: someoneElse, restore: meAgain, before: askedOnly },
+    { name: "the viewer no longer asked", change: notAsked, restore: askedOnly, before: askedOnly },
   ])("shuts where it lands: $name; and stays shut when it comes back", ({ change, restore, before }) => {
     before?.();
     openReviewDialog(REF, "comment");
@@ -96,7 +96,7 @@ describe("the review dialog's open flag", () => {
 
   it("stays open through a change that keeps it showable", () => {
     openReviewDialog(REF, "approve");
-    setDetail(detail({ requested: "me" }));
+    setDetail(detail({ asked: "requested" }));
     usePrPanelStore.setState({ reviewing: { [pullRequestKey(REF.slug, 8)]: "comment" } });
     expect(isOpen()).toBe(true);
   });

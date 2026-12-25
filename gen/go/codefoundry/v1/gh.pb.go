@@ -904,6 +904,73 @@ func (PullRequestCommentKind) EnumDescriptor() ([]byte, []int) {
 	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{13}
 }
 
+type MergeBlocker int32
+
+const (
+	MergeBlocker_MERGE_BLOCKER_UNSPECIFIED MergeBlocker = 0
+	MergeBlocker_MERGE_BLOCKER_CLOSED      MergeBlocker = 1
+	MergeBlocker_MERGE_BLOCKER_MERGED      MergeBlocker = 2
+	MergeBlocker_MERGE_BLOCKER_DRAFT       MergeBlocker = 3
+	// The viewer has no write access.
+	MergeBlocker_MERGE_BLOCKER_ACCESS    MergeBlocker = 4
+	MergeBlocker_MERGE_BLOCKER_CONFLICTS MergeBlocker = 5
+	// The repository merges only up-to-date branches, and it is behind its base.
+	MergeBlocker_MERGE_BLOCKER_BEHIND MergeBlocker = 6
+	// Required checks or reviews are missing.
+	MergeBlocker_MERGE_BLOCKER_BLOCKED MergeBlocker = 7
+)
+
+// Enum value maps for MergeBlocker.
+var (
+	MergeBlocker_name = map[int32]string{
+		0: "MERGE_BLOCKER_UNSPECIFIED",
+		1: "MERGE_BLOCKER_CLOSED",
+		2: "MERGE_BLOCKER_MERGED",
+		3: "MERGE_BLOCKER_DRAFT",
+		4: "MERGE_BLOCKER_ACCESS",
+		5: "MERGE_BLOCKER_CONFLICTS",
+		6: "MERGE_BLOCKER_BEHIND",
+		7: "MERGE_BLOCKER_BLOCKED",
+	}
+	MergeBlocker_value = map[string]int32{
+		"MERGE_BLOCKER_UNSPECIFIED": 0,
+		"MERGE_BLOCKER_CLOSED":      1,
+		"MERGE_BLOCKER_MERGED":      2,
+		"MERGE_BLOCKER_DRAFT":       3,
+		"MERGE_BLOCKER_ACCESS":      4,
+		"MERGE_BLOCKER_CONFLICTS":   5,
+		"MERGE_BLOCKER_BEHIND":      6,
+		"MERGE_BLOCKER_BLOCKED":     7,
+	}
+)
+
+func (x MergeBlocker) Enum() *MergeBlocker {
+	p := new(MergeBlocker)
+	*p = x
+	return p
+}
+
+func (x MergeBlocker) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MergeBlocker) Descriptor() protoreflect.EnumDescriptor {
+	return file_codefoundry_v1_gh_proto_enumTypes[14].Descriptor()
+}
+
+func (MergeBlocker) Type() protoreflect.EnumType {
+	return &file_codefoundry_v1_gh_proto_enumTypes[14]
+}
+
+func (x MergeBlocker) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MergeBlocker.Descriptor instead.
+func (MergeBlocker) EnumDescriptor() ([]byte, []int) {
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{14}
+}
+
 type ReviewerKind int32
 
 const (
@@ -937,11 +1004,11 @@ func (x ReviewerKind) String() string {
 }
 
 func (ReviewerKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_codefoundry_v1_gh_proto_enumTypes[14].Descriptor()
+	return file_codefoundry_v1_gh_proto_enumTypes[15].Descriptor()
 }
 
 func (ReviewerKind) Type() protoreflect.EnumType {
-	return &file_codefoundry_v1_gh_proto_enumTypes[14]
+	return &file_codefoundry_v1_gh_proto_enumTypes[15]
 }
 
 func (x ReviewerKind) Number() protoreflect.EnumNumber {
@@ -950,7 +1017,7 @@ func (x ReviewerKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ReviewerKind.Descriptor instead.
 func (ReviewerKind) EnumDescriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{14}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{15}
 }
 
 // GitHub's PullRequestMergeMethod.
@@ -993,11 +1060,11 @@ func (x PullRequestMergeMethod) String() string {
 }
 
 func (PullRequestMergeMethod) Descriptor() protoreflect.EnumDescriptor {
-	return file_codefoundry_v1_gh_proto_enumTypes[15].Descriptor()
+	return file_codefoundry_v1_gh_proto_enumTypes[16].Descriptor()
 }
 
 func (PullRequestMergeMethod) Type() protoreflect.EnumType {
-	return &file_codefoundry_v1_gh_proto_enumTypes[15]
+	return &file_codefoundry_v1_gh_proto_enumTypes[16]
 }
 
 func (x PullRequestMergeMethod) Number() protoreflect.EnumNumber {
@@ -1006,7 +1073,7 @@ func (x PullRequestMergeMethod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PullRequestMergeMethod.Descriptor instead.
 func (PullRequestMergeMethod) EnumDescriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{16}
 }
 
 // GitHub's PullRequestReviewEvent, minus DISMISS.
@@ -1046,11 +1113,11 @@ func (x PullRequestReviewEvent) String() string {
 }
 
 func (PullRequestReviewEvent) Descriptor() protoreflect.EnumDescriptor {
-	return file_codefoundry_v1_gh_proto_enumTypes[16].Descriptor()
+	return file_codefoundry_v1_gh_proto_enumTypes[17].Descriptor()
 }
 
 func (PullRequestReviewEvent) Type() protoreflect.EnumType {
-	return &file_codefoundry_v1_gh_proto_enumTypes[16]
+	return &file_codefoundry_v1_gh_proto_enumTypes[17]
 }
 
 func (x PullRequestReviewEvent) Number() protoreflect.EnumNumber {
@@ -1059,7 +1126,7 @@ func (x PullRequestReviewEvent) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PullRequestReviewEvent.Descriptor instead.
 func (PullRequestReviewEvent) EnumDescriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{17}
 }
 
 type GhViewer struct {
@@ -3491,8 +3558,10 @@ type PullRequestDetail struct {
 	// GitHub's viewerCanReopen: the pull request is closed, not merged, and the viewer
 	// may reopen it; false when unknown.
 	ViewerCanReopen bool `protobuf:"varint,31,opt,name=viewer_can_reopen,json=viewerCanReopen,proto3" json:"viewer_can_reopen,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Whether the viewer can merge it now, by the rule that MergePullRequest holds to.
+	Mergeability  *PullRequestMergeability `protobuf:"bytes,32,opt,name=mergeability,proto3" json:"mergeability,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PullRequestDetail) Reset() {
@@ -3742,6 +3811,78 @@ func (x *PullRequestDetail) GetViewerCanReopen() bool {
 	return false
 }
 
+func (x *PullRequestDetail) GetMergeability() *PullRequestMergeability {
+	if x != nil {
+		return x.Mergeability
+	}
+	return nil
+}
+
+// Whether the viewer can merge a pull request now, and if not why (internal/store/gh/pr_mergeability.go).
+type PullRequestMergeability struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What keeps the viewer from merging it; UNSPECIFIED when nothing does, as far as GitHub has said.
+	Blocker MergeBlocker `protobuf:"varint,1,opt,name=blocker,proto3,enum=codefoundry.v1.MergeBlocker" json:"blocker,omitempty"`
+	// With no blocker: GitHub has not said yet whether it conflicts or what its rules ask, or the
+	// viewer's access is not read yet. A merge is tried, and GitHub decides.
+	Unknown bool `protobuf:"varint,2,opt,name=unknown,proto3" json:"unknown,omitempty"`
+	// The blocker, or what is not known, for people to read; empty when it can merge.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PullRequestMergeability) Reset() {
+	*x = PullRequestMergeability{}
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PullRequestMergeability) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PullRequestMergeability) ProtoMessage() {}
+
+func (x *PullRequestMergeability) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PullRequestMergeability.ProtoReflect.Descriptor instead.
+func (*PullRequestMergeability) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *PullRequestMergeability) GetBlocker() MergeBlocker {
+	if x != nil {
+		return x.Blocker
+	}
+	return MergeBlocker_MERGE_BLOCKER_UNSPECIFIED
+}
+
+func (x *PullRequestMergeability) GetUnknown() bool {
+	if x != nil {
+		return x.Unknown
+	}
+	return false
+}
+
+func (x *PullRequestMergeability) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
 type PullRequestLabel struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -3753,7 +3894,7 @@ type PullRequestLabel struct {
 
 func (x *PullRequestLabel) Reset() {
 	*x = PullRequestLabel{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3765,7 +3906,7 @@ func (x *PullRequestLabel) String() string {
 func (*PullRequestLabel) ProtoMessage() {}
 
 func (x *PullRequestLabel) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3778,7 +3919,7 @@ func (x *PullRequestLabel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullRequestLabel.ProtoReflect.Descriptor instead.
 func (*PullRequestLabel) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{27}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *PullRequestLabel) GetName() string {
@@ -3816,7 +3957,7 @@ type PullRequestReviewer struct {
 
 func (x *PullRequestReviewer) Reset() {
 	*x = PullRequestReviewer{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3828,7 +3969,7 @@ func (x *PullRequestReviewer) String() string {
 func (*PullRequestReviewer) ProtoMessage() {}
 
 func (x *PullRequestReviewer) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3841,7 +3982,7 @@ func (x *PullRequestReviewer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullRequestReviewer.ProtoReflect.Descriptor instead.
 func (*PullRequestReviewer) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{28}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *PullRequestReviewer) GetLogin() string {
@@ -3915,7 +4056,7 @@ type PullRequestCommit struct {
 
 func (x *PullRequestCommit) Reset() {
 	*x = PullRequestCommit{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3927,7 +4068,7 @@ func (x *PullRequestCommit) String() string {
 func (*PullRequestCommit) ProtoMessage() {}
 
 func (x *PullRequestCommit) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3940,7 +4081,7 @@ func (x *PullRequestCommit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullRequestCommit.ProtoReflect.Descriptor instead.
 func (*PullRequestCommit) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{29}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *PullRequestCommit) GetSha() string {
@@ -4004,7 +4145,7 @@ type PullRequestComment struct {
 
 func (x *PullRequestComment) Reset() {
 	*x = PullRequestComment{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4016,7 +4157,7 @@ func (x *PullRequestComment) String() string {
 func (*PullRequestComment) ProtoMessage() {}
 
 func (x *PullRequestComment) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4029,7 +4170,7 @@ func (x *PullRequestComment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullRequestComment.ProtoReflect.Descriptor instead.
 func (*PullRequestComment) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{30}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *PullRequestComment) GetId() string {
@@ -4129,7 +4270,7 @@ type PullRequestReviewThread struct {
 
 func (x *PullRequestReviewThread) Reset() {
 	*x = PullRequestReviewThread{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4141,7 +4282,7 @@ func (x *PullRequestReviewThread) String() string {
 func (*PullRequestReviewThread) ProtoMessage() {}
 
 func (x *PullRequestReviewThread) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4154,7 +4295,7 @@ func (x *PullRequestReviewThread) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PullRequestReviewThread.ProtoReflect.Descriptor instead.
 func (*PullRequestReviewThread) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{31}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *PullRequestReviewThread) GetId() string {
@@ -4226,7 +4367,7 @@ type ListReviewerCandidatesRequest struct {
 
 func (x *ListReviewerCandidatesRequest) Reset() {
 	*x = ListReviewerCandidatesRequest{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4238,7 +4379,7 @@ func (x *ListReviewerCandidatesRequest) String() string {
 func (*ListReviewerCandidatesRequest) ProtoMessage() {}
 
 func (x *ListReviewerCandidatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4251,7 +4392,7 @@ func (x *ListReviewerCandidatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewerCandidatesRequest.ProtoReflect.Descriptor instead.
 func (*ListReviewerCandidatesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{32}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListReviewerCandidatesRequest) GetRepoSlug() string {
@@ -4286,7 +4427,7 @@ type ListReviewerCandidatesResponse struct {
 
 func (x *ListReviewerCandidatesResponse) Reset() {
 	*x = ListReviewerCandidatesResponse{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4298,7 +4439,7 @@ func (x *ListReviewerCandidatesResponse) String() string {
 func (*ListReviewerCandidatesResponse) ProtoMessage() {}
 
 func (x *ListReviewerCandidatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4311,7 +4452,7 @@ func (x *ListReviewerCandidatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListReviewerCandidatesResponse.ProtoReflect.Descriptor instead.
 func (*ListReviewerCandidatesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{33}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListReviewerCandidatesResponse) GetCandidates() []*ReviewerCandidate {
@@ -4345,7 +4486,7 @@ type ReviewerCandidate struct {
 
 func (x *ReviewerCandidate) Reset() {
 	*x = ReviewerCandidate{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4357,7 +4498,7 @@ func (x *ReviewerCandidate) String() string {
 func (*ReviewerCandidate) ProtoMessage() {}
 
 func (x *ReviewerCandidate) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4370,7 +4511,7 @@ func (x *ReviewerCandidate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReviewerCandidate.ProtoReflect.Descriptor instead.
 func (*ReviewerCandidate) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{34}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ReviewerCandidate) GetId() string {
@@ -4427,7 +4568,7 @@ type GetPullRequestDiffRequest struct {
 
 func (x *GetPullRequestDiffRequest) Reset() {
 	*x = GetPullRequestDiffRequest{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4439,7 +4580,7 @@ func (x *GetPullRequestDiffRequest) String() string {
 func (*GetPullRequestDiffRequest) ProtoMessage() {}
 
 func (x *GetPullRequestDiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4452,7 +4593,7 @@ func (x *GetPullRequestDiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPullRequestDiffRequest.ProtoReflect.Descriptor instead.
 func (*GetPullRequestDiffRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{35}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *GetPullRequestDiffRequest) GetRepoSlug() string {
@@ -4494,7 +4635,7 @@ type GetPullRequestDiffResponse struct {
 
 func (x *GetPullRequestDiffResponse) Reset() {
 	*x = GetPullRequestDiffResponse{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4506,7 +4647,7 @@ func (x *GetPullRequestDiffResponse) String() string {
 func (*GetPullRequestDiffResponse) ProtoMessage() {}
 
 func (x *GetPullRequestDiffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4519,7 +4660,7 @@ func (x *GetPullRequestDiffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPullRequestDiffResponse.ProtoReflect.Descriptor instead.
 func (*GetPullRequestDiffResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{36}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *GetPullRequestDiffResponse) GetDiff() string {
@@ -4572,7 +4713,7 @@ type GetPullRequestFileRequest struct {
 
 func (x *GetPullRequestFileRequest) Reset() {
 	*x = GetPullRequestFileRequest{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4584,7 +4725,7 @@ func (x *GetPullRequestFileRequest) String() string {
 func (*GetPullRequestFileRequest) ProtoMessage() {}
 
 func (x *GetPullRequestFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4597,7 +4738,7 @@ func (x *GetPullRequestFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPullRequestFileRequest.ProtoReflect.Descriptor instead.
 func (*GetPullRequestFileRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{37}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GetPullRequestFileRequest) GetRepoSlug() string {
@@ -4636,7 +4777,7 @@ type GetPullRequestFileResponse struct {
 
 func (x *GetPullRequestFileResponse) Reset() {
 	*x = GetPullRequestFileResponse{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[38]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4648,7 +4789,7 @@ func (x *GetPullRequestFileResponse) String() string {
 func (*GetPullRequestFileResponse) ProtoMessage() {}
 
 func (x *GetPullRequestFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[38]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4661,7 +4802,7 @@ func (x *GetPullRequestFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPullRequestFileResponse.ProtoReflect.Descriptor instead.
 func (*GetPullRequestFileResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{38}
+	return file_codefoundry_v1_gh_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *GetPullRequestFileResponse) GetContents() []byte {
@@ -4712,7 +4853,7 @@ type GhEvent_PullRequestChanged struct {
 
 func (x *GhEvent_PullRequestChanged) Reset() {
 	*x = GhEvent_PullRequestChanged{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[39]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4724,7 +4865,7 @@ func (x *GhEvent_PullRequestChanged) String() string {
 func (*GhEvent_PullRequestChanged) ProtoMessage() {}
 
 func (x *GhEvent_PullRequestChanged) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[39]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4795,7 +4936,7 @@ type GhEvent_PullRequestDetailUpdated struct {
 
 func (x *GhEvent_PullRequestDetailUpdated) Reset() {
 	*x = GhEvent_PullRequestDetailUpdated{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[40]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4807,7 +4948,7 @@ func (x *GhEvent_PullRequestDetailUpdated) String() string {
 func (*GhEvent_PullRequestDetailUpdated) ProtoMessage() {}
 
 func (x *GhEvent_PullRequestDetailUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[40]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4848,7 +4989,7 @@ type GhEvent_DashboardUpdated struct {
 
 func (x *GhEvent_DashboardUpdated) Reset() {
 	*x = GhEvent_DashboardUpdated{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[41]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4860,7 +5001,7 @@ func (x *GhEvent_DashboardUpdated) String() string {
 func (*GhEvent_DashboardUpdated) ProtoMessage() {}
 
 func (x *GhEvent_DashboardUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[41]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4895,7 +5036,7 @@ type GhEvent_RepoActivityUpdated struct {
 
 func (x *GhEvent_RepoActivityUpdated) Reset() {
 	*x = GhEvent_RepoActivityUpdated{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[42]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4907,7 +5048,7 @@ func (x *GhEvent_RepoActivityUpdated) String() string {
 func (*GhEvent_RepoActivityUpdated) ProtoMessage() {}
 
 func (x *GhEvent_RepoActivityUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[42]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4950,7 +5091,7 @@ type GhEvent_BranchPullRequestsUpdated struct {
 
 func (x *GhEvent_BranchPullRequestsUpdated) Reset() {
 	*x = GhEvent_BranchPullRequestsUpdated{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[43]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4962,7 +5103,7 @@ func (x *GhEvent_BranchPullRequestsUpdated) String() string {
 func (*GhEvent_BranchPullRequestsUpdated) ProtoMessage() {}
 
 func (x *GhEvent_BranchPullRequestsUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[43]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5009,7 +5150,7 @@ type GhEvent_ViewerUpdated struct {
 
 func (x *GhEvent_ViewerUpdated) Reset() {
 	*x = GhEvent_ViewerUpdated{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[44]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5021,7 +5162,7 @@ func (x *GhEvent_ViewerUpdated) String() string {
 func (*GhEvent_ViewerUpdated) ProtoMessage() {}
 
 func (x *GhEvent_ViewerUpdated) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[44]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5063,7 +5204,7 @@ type GhEvent_Polled struct {
 
 func (x *GhEvent_Polled) Reset() {
 	*x = GhEvent_Polled{}
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[45]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5075,7 +5216,7 @@ func (x *GhEvent_Polled) String() string {
 func (*GhEvent_Polled) ProtoMessage() {}
 
 func (x *GhEvent_Polled) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gh_proto_msgTypes[45]
+	mi := &file_codefoundry_v1_gh_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5370,7 +5511,7 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"\x06number\x18\x02 \x01(\x05R\x06number\x12\x18\n" +
 	"\arefresh\x18\x03 \x01(\bR\arefresh\"Y\n" +
 	"\x1cGetPullRequestDetailResponse\x129\n" +
-	"\x06detail\x18\x01 \x01(\v2!.codefoundry.v1.PullRequestDetailR\x06detail\"\x8e\f\n" +
+	"\x06detail\x18\x01 \x01(\v2!.codefoundry.v1.PullRequestDetailR\x06detail\"\xdb\f\n" +
 	"\x11PullRequestDetail\x12>\n" +
 	"\fpull_request\x18\x01 \x01(\v2\x1b.codefoundry.v1.PullRequestR\vpullRequest\x12\x12\n" +
 	"\x04body\x18\x02 \x01(\tR\x04body\x128\n" +
@@ -5407,7 +5548,12 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"refreshing\x18\x1d \x01(\bR\n" +
 	"refreshing\x12(\n" +
 	"\x10viewer_can_close\x18\x1e \x01(\bR\x0eviewerCanClose\x12*\n" +
-	"\x11viewer_can_reopen\x18\x1f \x01(\bR\x0fviewerCanReopen\"<\n" +
+	"\x11viewer_can_reopen\x18\x1f \x01(\bR\x0fviewerCanReopen\x12K\n" +
+	"\fmergeability\x18  \x01(\v2'.codefoundry.v1.PullRequestMergeabilityR\fmergeability\"\x83\x01\n" +
+	"\x17PullRequestMergeability\x126\n" +
+	"\ablocker\x18\x01 \x01(\x0e2\x1c.codefoundry.v1.MergeBlockerR\ablocker\x12\x18\n" +
+	"\aunknown\x18\x02 \x01(\bR\aunknown\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"<\n" +
 	"\x10PullRequestLabel\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05color\x18\x02 \x01(\tR\x05color\"\xab\x02\n" +
@@ -5599,7 +5745,16 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"%PULL_REQUEST_COMMENT_KIND_UNSPECIFIED\x10\x00\x12+\n" +
 	"'PULL_REQUEST_COMMENT_KIND_ISSUE_COMMENT\x10\x01\x12$\n" +
 	" PULL_REQUEST_COMMENT_KIND_REVIEW\x10\x02\x12,\n" +
-	"(PULL_REQUEST_COMMENT_KIND_REVIEW_COMMENT\x10\x03*]\n" +
+	"(PULL_REQUEST_COMMENT_KIND_REVIEW_COMMENT\x10\x03*\xe6\x01\n" +
+	"\fMergeBlocker\x12\x1d\n" +
+	"\x19MERGE_BLOCKER_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14MERGE_BLOCKER_CLOSED\x10\x01\x12\x18\n" +
+	"\x14MERGE_BLOCKER_MERGED\x10\x02\x12\x17\n" +
+	"\x13MERGE_BLOCKER_DRAFT\x10\x03\x12\x18\n" +
+	"\x14MERGE_BLOCKER_ACCESS\x10\x04\x12\x1b\n" +
+	"\x17MERGE_BLOCKER_CONFLICTS\x10\x05\x12\x18\n" +
+	"\x14MERGE_BLOCKER_BEHIND\x10\x06\x12\x19\n" +
+	"\x15MERGE_BLOCKER_BLOCKED\x10\a*]\n" +
 	"\fReviewerKind\x12\x1d\n" +
 	"\x19REVIEWER_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12REVIEWER_KIND_USER\x10\x01\x12\x16\n" +
@@ -5638,8 +5793,8 @@ func file_codefoundry_v1_gh_proto_rawDescGZIP() []byte {
 	return file_codefoundry_v1_gh_proto_rawDescData
 }
 
-var file_codefoundry_v1_gh_proto_enumTypes = make([]protoimpl.EnumInfo, 17)
-var file_codefoundry_v1_gh_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_codefoundry_v1_gh_proto_enumTypes = make([]protoimpl.EnumInfo, 18)
+var file_codefoundry_v1_gh_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
 var file_codefoundry_v1_gh_proto_goTypes = []any{
 	(PullRequestState)(0),                     // 0: codefoundry.v1.PullRequestState
 	(ReviewDecision)(0),                       // 1: codefoundry.v1.ReviewDecision
@@ -5655,174 +5810,178 @@ var file_codefoundry_v1_gh_proto_goTypes = []any{
 	(PullRequestChangeKind)(0),                // 11: codefoundry.v1.PullRequestChangeKind
 	(DiffSide)(0),                             // 12: codefoundry.v1.DiffSide
 	(PullRequestCommentKind)(0),               // 13: codefoundry.v1.PullRequestCommentKind
-	(ReviewerKind)(0),                         // 14: codefoundry.v1.ReviewerKind
-	(PullRequestMergeMethod)(0),               // 15: codefoundry.v1.PullRequestMergeMethod
-	(PullRequestReviewEvent)(0),               // 16: codefoundry.v1.PullRequestReviewEvent
-	(*GhViewer)(nil),                          // 17: codefoundry.v1.GhViewer
-	(*CheckRollup)(nil),                       // 18: codefoundry.v1.CheckRollup
-	(*PullRequest)(nil),                       // 19: codefoundry.v1.PullRequest
-	(*PullRequestNeed)(nil),                   // 20: codefoundry.v1.PullRequestNeed
-	(*PullRequestReview)(nil),                 // 21: codefoundry.v1.PullRequestReview
-	(*CheckRun)(nil),                          // 22: codefoundry.v1.CheckRun
-	(*GetViewerRequest)(nil),                  // 23: codefoundry.v1.GetViewerRequest
-	(*GetViewerResponse)(nil),                 // 24: codefoundry.v1.GetViewerResponse
-	(*GhEvent)(nil),                           // 25: codefoundry.v1.GhEvent
-	(*PullRequestChange)(nil),                 // 26: codefoundry.v1.PullRequestChange
-	(*MonthActivity)(nil),                     // 27: codefoundry.v1.MonthActivity
-	(*ActivityStats)(nil),                     // 28: codefoundry.v1.ActivityStats
-	(*GetDashboardRequest)(nil),               // 29: codefoundry.v1.GetDashboardRequest
-	(*GetDashboardResponse)(nil),              // 30: codefoundry.v1.GetDashboardResponse
-	(*ProjectPullRequests)(nil),               // 31: codefoundry.v1.ProjectPullRequests
-	(*GetRepoActivityRequest)(nil),            // 32: codefoundry.v1.GetRepoActivityRequest
-	(*DefaultBranchStatus)(nil),               // 33: codefoundry.v1.DefaultBranchStatus
-	(*GetRepoActivityResponse)(nil),           // 34: codefoundry.v1.GetRepoActivityResponse
-	(*GetBranchPullRequestsRequest)(nil),      // 35: codefoundry.v1.GetBranchPullRequestsRequest
-	(*GetBranchPullRequestsResponse)(nil),     // 36: codefoundry.v1.GetBranchPullRequestsResponse
-	(*BranchPullRequestsQuery)(nil),           // 37: codefoundry.v1.BranchPullRequestsQuery
-	(*GetBranchesPullRequestsRequest)(nil),    // 38: codefoundry.v1.GetBranchesPullRequestsRequest
-	(*BranchPullRequestsEntry)(nil),           // 39: codefoundry.v1.BranchPullRequestsEntry
-	(*GetBranchesPullRequestsResponse)(nil),   // 40: codefoundry.v1.GetBranchesPullRequestsResponse
-	(*GetPullRequestDetailRequest)(nil),       // 41: codefoundry.v1.GetPullRequestDetailRequest
-	(*GetPullRequestDetailResponse)(nil),      // 42: codefoundry.v1.GetPullRequestDetailResponse
-	(*PullRequestDetail)(nil),                 // 43: codefoundry.v1.PullRequestDetail
-	(*PullRequestLabel)(nil),                  // 44: codefoundry.v1.PullRequestLabel
-	(*PullRequestReviewer)(nil),               // 45: codefoundry.v1.PullRequestReviewer
-	(*PullRequestCommit)(nil),                 // 46: codefoundry.v1.PullRequestCommit
-	(*PullRequestComment)(nil),                // 47: codefoundry.v1.PullRequestComment
-	(*PullRequestReviewThread)(nil),           // 48: codefoundry.v1.PullRequestReviewThread
-	(*ListReviewerCandidatesRequest)(nil),     // 49: codefoundry.v1.ListReviewerCandidatesRequest
-	(*ListReviewerCandidatesResponse)(nil),    // 50: codefoundry.v1.ListReviewerCandidatesResponse
-	(*ReviewerCandidate)(nil),                 // 51: codefoundry.v1.ReviewerCandidate
-	(*GetPullRequestDiffRequest)(nil),         // 52: codefoundry.v1.GetPullRequestDiffRequest
-	(*GetPullRequestDiffResponse)(nil),        // 53: codefoundry.v1.GetPullRequestDiffResponse
-	(*GetPullRequestFileRequest)(nil),         // 54: codefoundry.v1.GetPullRequestFileRequest
-	(*GetPullRequestFileResponse)(nil),        // 55: codefoundry.v1.GetPullRequestFileResponse
-	(*GhEvent_PullRequestChanged)(nil),        // 56: codefoundry.v1.GhEvent.PullRequestChanged
-	(*GhEvent_PullRequestDetailUpdated)(nil),  // 57: codefoundry.v1.GhEvent.PullRequestDetailUpdated
-	(*GhEvent_DashboardUpdated)(nil),          // 58: codefoundry.v1.GhEvent.DashboardUpdated
-	(*GhEvent_RepoActivityUpdated)(nil),       // 59: codefoundry.v1.GhEvent.RepoActivityUpdated
-	(*GhEvent_BranchPullRequestsUpdated)(nil), // 60: codefoundry.v1.GhEvent.BranchPullRequestsUpdated
-	(*GhEvent_ViewerUpdated)(nil),             // 61: codefoundry.v1.GhEvent.ViewerUpdated
-	(*GhEvent_Polled)(nil),                    // 62: codefoundry.v1.GhEvent.Polled
-	(*timestamppb.Timestamp)(nil),             // 63: google.protobuf.Timestamp
+	(MergeBlocker)(0),                         // 14: codefoundry.v1.MergeBlocker
+	(ReviewerKind)(0),                         // 15: codefoundry.v1.ReviewerKind
+	(PullRequestMergeMethod)(0),               // 16: codefoundry.v1.PullRequestMergeMethod
+	(PullRequestReviewEvent)(0),               // 17: codefoundry.v1.PullRequestReviewEvent
+	(*GhViewer)(nil),                          // 18: codefoundry.v1.GhViewer
+	(*CheckRollup)(nil),                       // 19: codefoundry.v1.CheckRollup
+	(*PullRequest)(nil),                       // 20: codefoundry.v1.PullRequest
+	(*PullRequestNeed)(nil),                   // 21: codefoundry.v1.PullRequestNeed
+	(*PullRequestReview)(nil),                 // 22: codefoundry.v1.PullRequestReview
+	(*CheckRun)(nil),                          // 23: codefoundry.v1.CheckRun
+	(*GetViewerRequest)(nil),                  // 24: codefoundry.v1.GetViewerRequest
+	(*GetViewerResponse)(nil),                 // 25: codefoundry.v1.GetViewerResponse
+	(*GhEvent)(nil),                           // 26: codefoundry.v1.GhEvent
+	(*PullRequestChange)(nil),                 // 27: codefoundry.v1.PullRequestChange
+	(*MonthActivity)(nil),                     // 28: codefoundry.v1.MonthActivity
+	(*ActivityStats)(nil),                     // 29: codefoundry.v1.ActivityStats
+	(*GetDashboardRequest)(nil),               // 30: codefoundry.v1.GetDashboardRequest
+	(*GetDashboardResponse)(nil),              // 31: codefoundry.v1.GetDashboardResponse
+	(*ProjectPullRequests)(nil),               // 32: codefoundry.v1.ProjectPullRequests
+	(*GetRepoActivityRequest)(nil),            // 33: codefoundry.v1.GetRepoActivityRequest
+	(*DefaultBranchStatus)(nil),               // 34: codefoundry.v1.DefaultBranchStatus
+	(*GetRepoActivityResponse)(nil),           // 35: codefoundry.v1.GetRepoActivityResponse
+	(*GetBranchPullRequestsRequest)(nil),      // 36: codefoundry.v1.GetBranchPullRequestsRequest
+	(*GetBranchPullRequestsResponse)(nil),     // 37: codefoundry.v1.GetBranchPullRequestsResponse
+	(*BranchPullRequestsQuery)(nil),           // 38: codefoundry.v1.BranchPullRequestsQuery
+	(*GetBranchesPullRequestsRequest)(nil),    // 39: codefoundry.v1.GetBranchesPullRequestsRequest
+	(*BranchPullRequestsEntry)(nil),           // 40: codefoundry.v1.BranchPullRequestsEntry
+	(*GetBranchesPullRequestsResponse)(nil),   // 41: codefoundry.v1.GetBranchesPullRequestsResponse
+	(*GetPullRequestDetailRequest)(nil),       // 42: codefoundry.v1.GetPullRequestDetailRequest
+	(*GetPullRequestDetailResponse)(nil),      // 43: codefoundry.v1.GetPullRequestDetailResponse
+	(*PullRequestDetail)(nil),                 // 44: codefoundry.v1.PullRequestDetail
+	(*PullRequestMergeability)(nil),           // 45: codefoundry.v1.PullRequestMergeability
+	(*PullRequestLabel)(nil),                  // 46: codefoundry.v1.PullRequestLabel
+	(*PullRequestReviewer)(nil),               // 47: codefoundry.v1.PullRequestReviewer
+	(*PullRequestCommit)(nil),                 // 48: codefoundry.v1.PullRequestCommit
+	(*PullRequestComment)(nil),                // 49: codefoundry.v1.PullRequestComment
+	(*PullRequestReviewThread)(nil),           // 50: codefoundry.v1.PullRequestReviewThread
+	(*ListReviewerCandidatesRequest)(nil),     // 51: codefoundry.v1.ListReviewerCandidatesRequest
+	(*ListReviewerCandidatesResponse)(nil),    // 52: codefoundry.v1.ListReviewerCandidatesResponse
+	(*ReviewerCandidate)(nil),                 // 53: codefoundry.v1.ReviewerCandidate
+	(*GetPullRequestDiffRequest)(nil),         // 54: codefoundry.v1.GetPullRequestDiffRequest
+	(*GetPullRequestDiffResponse)(nil),        // 55: codefoundry.v1.GetPullRequestDiffResponse
+	(*GetPullRequestFileRequest)(nil),         // 56: codefoundry.v1.GetPullRequestFileRequest
+	(*GetPullRequestFileResponse)(nil),        // 57: codefoundry.v1.GetPullRequestFileResponse
+	(*GhEvent_PullRequestChanged)(nil),        // 58: codefoundry.v1.GhEvent.PullRequestChanged
+	(*GhEvent_PullRequestDetailUpdated)(nil),  // 59: codefoundry.v1.GhEvent.PullRequestDetailUpdated
+	(*GhEvent_DashboardUpdated)(nil),          // 60: codefoundry.v1.GhEvent.DashboardUpdated
+	(*GhEvent_RepoActivityUpdated)(nil),       // 61: codefoundry.v1.GhEvent.RepoActivityUpdated
+	(*GhEvent_BranchPullRequestsUpdated)(nil), // 62: codefoundry.v1.GhEvent.BranchPullRequestsUpdated
+	(*GhEvent_ViewerUpdated)(nil),             // 63: codefoundry.v1.GhEvent.ViewerUpdated
+	(*GhEvent_Polled)(nil),                    // 64: codefoundry.v1.GhEvent.Polled
+	(*timestamppb.Timestamp)(nil),             // 65: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_gh_proto_depIdxs = []int32{
 	5,   // 0: codefoundry.v1.CheckRollup.state:type_name -> codefoundry.v1.CheckRollupState
 	1,   // 1: codefoundry.v1.PullRequest.review_decision:type_name -> codefoundry.v1.ReviewDecision
 	2,   // 2: codefoundry.v1.PullRequest.mergeable:type_name -> codefoundry.v1.Mergeable
 	3,   // 3: codefoundry.v1.PullRequest.merge_state_status:type_name -> codefoundry.v1.MergeStateStatus
-	63,  // 4: codefoundry.v1.PullRequest.updated_at:type_name -> google.protobuf.Timestamp
-	18,  // 5: codefoundry.v1.PullRequest.checks:type_name -> codefoundry.v1.CheckRollup
+	65,  // 4: codefoundry.v1.PullRequest.updated_at:type_name -> google.protobuf.Timestamp
+	19,  // 5: codefoundry.v1.PullRequest.checks:type_name -> codefoundry.v1.CheckRollup
 	0,   // 6: codefoundry.v1.PullRequest.state:type_name -> codefoundry.v1.PullRequestState
-	63,  // 7: codefoundry.v1.PullRequest.created_at:type_name -> google.protobuf.Timestamp
-	63,  // 8: codefoundry.v1.PullRequest.merged_at:type_name -> google.protobuf.Timestamp
-	21,  // 9: codefoundry.v1.PullRequest.latest_reviews:type_name -> codefoundry.v1.PullRequestReview
+	65,  // 7: codefoundry.v1.PullRequest.created_at:type_name -> google.protobuf.Timestamp
+	65,  // 8: codefoundry.v1.PullRequest.merged_at:type_name -> google.protobuf.Timestamp
+	22,  // 9: codefoundry.v1.PullRequest.latest_reviews:type_name -> codefoundry.v1.PullRequestReview
 	8,   // 10: codefoundry.v1.PullRequest.status:type_name -> codefoundry.v1.PullRequestStatus
-	20,  // 11: codefoundry.v1.PullRequest.needs:type_name -> codefoundry.v1.PullRequestNeed
+	21,  // 11: codefoundry.v1.PullRequest.needs:type_name -> codefoundry.v1.PullRequestNeed
 	9,   // 12: codefoundry.v1.PullRequestNeed.kind:type_name -> codefoundry.v1.PullRequestNeedKind
 	10,  // 13: codefoundry.v1.PullRequestNeed.reason:type_name -> codefoundry.v1.ReviewReason
 	4,   // 14: codefoundry.v1.PullRequestReview.state:type_name -> codefoundry.v1.PullRequestReviewState
-	63,  // 15: codefoundry.v1.PullRequestReview.submitted_at:type_name -> google.protobuf.Timestamp
+	65,  // 15: codefoundry.v1.PullRequestReview.submitted_at:type_name -> google.protobuf.Timestamp
 	6,   // 16: codefoundry.v1.CheckRun.status:type_name -> codefoundry.v1.CheckStatus
 	7,   // 17: codefoundry.v1.CheckRun.conclusion:type_name -> codefoundry.v1.CheckConclusion
-	63,  // 18: codefoundry.v1.CheckRun.started_at:type_name -> google.protobuf.Timestamp
-	63,  // 19: codefoundry.v1.CheckRun.completed_at:type_name -> google.protobuf.Timestamp
-	17,  // 20: codefoundry.v1.GetViewerResponse.viewer:type_name -> codefoundry.v1.GhViewer
-	63,  // 21: codefoundry.v1.GetViewerResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	61,  // 22: codefoundry.v1.GhEvent.viewer_updated:type_name -> codefoundry.v1.GhEvent.ViewerUpdated
-	58,  // 23: codefoundry.v1.GhEvent.dashboard_updated:type_name -> codefoundry.v1.GhEvent.DashboardUpdated
-	59,  // 24: codefoundry.v1.GhEvent.repo_activity_updated:type_name -> codefoundry.v1.GhEvent.RepoActivityUpdated
-	60,  // 25: codefoundry.v1.GhEvent.branch_pull_requests_updated:type_name -> codefoundry.v1.GhEvent.BranchPullRequestsUpdated
-	62,  // 26: codefoundry.v1.GhEvent.polled:type_name -> codefoundry.v1.GhEvent.Polled
-	57,  // 27: codefoundry.v1.GhEvent.pull_request_detail_updated:type_name -> codefoundry.v1.GhEvent.PullRequestDetailUpdated
-	56,  // 28: codefoundry.v1.GhEvent.pull_request_changed:type_name -> codefoundry.v1.GhEvent.PullRequestChanged
+	65,  // 18: codefoundry.v1.CheckRun.started_at:type_name -> google.protobuf.Timestamp
+	65,  // 19: codefoundry.v1.CheckRun.completed_at:type_name -> google.protobuf.Timestamp
+	18,  // 20: codefoundry.v1.GetViewerResponse.viewer:type_name -> codefoundry.v1.GhViewer
+	65,  // 21: codefoundry.v1.GetViewerResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	63,  // 22: codefoundry.v1.GhEvent.viewer_updated:type_name -> codefoundry.v1.GhEvent.ViewerUpdated
+	60,  // 23: codefoundry.v1.GhEvent.dashboard_updated:type_name -> codefoundry.v1.GhEvent.DashboardUpdated
+	61,  // 24: codefoundry.v1.GhEvent.repo_activity_updated:type_name -> codefoundry.v1.GhEvent.RepoActivityUpdated
+	62,  // 25: codefoundry.v1.GhEvent.branch_pull_requests_updated:type_name -> codefoundry.v1.GhEvent.BranchPullRequestsUpdated
+	64,  // 26: codefoundry.v1.GhEvent.polled:type_name -> codefoundry.v1.GhEvent.Polled
+	59,  // 27: codefoundry.v1.GhEvent.pull_request_detail_updated:type_name -> codefoundry.v1.GhEvent.PullRequestDetailUpdated
+	58,  // 28: codefoundry.v1.GhEvent.pull_request_changed:type_name -> codefoundry.v1.GhEvent.PullRequestChanged
 	11,  // 29: codefoundry.v1.PullRequestChange.kind:type_name -> codefoundry.v1.PullRequestChangeKind
 	0,   // 30: codefoundry.v1.PullRequestChange.old_state:type_name -> codefoundry.v1.PullRequestState
 	0,   // 31: codefoundry.v1.PullRequestChange.new_state:type_name -> codefoundry.v1.PullRequestState
-	18,  // 32: codefoundry.v1.PullRequestChange.old_checks:type_name -> codefoundry.v1.CheckRollup
-	18,  // 33: codefoundry.v1.PullRequestChange.new_checks:type_name -> codefoundry.v1.CheckRollup
+	19,  // 32: codefoundry.v1.PullRequestChange.old_checks:type_name -> codefoundry.v1.CheckRollup
+	19,  // 33: codefoundry.v1.PullRequestChange.new_checks:type_name -> codefoundry.v1.CheckRollup
 	1,   // 34: codefoundry.v1.PullRequestChange.old_review_decision:type_name -> codefoundry.v1.ReviewDecision
 	1,   // 35: codefoundry.v1.PullRequestChange.new_review_decision:type_name -> codefoundry.v1.ReviewDecision
-	27,  // 36: codefoundry.v1.ActivityStats.months:type_name -> codefoundry.v1.MonthActivity
-	63,  // 37: codefoundry.v1.ActivityStats.fetched_at:type_name -> google.protobuf.Timestamp
-	17,  // 38: codefoundry.v1.GetDashboardResponse.viewer:type_name -> codefoundry.v1.GhViewer
-	19,  // 39: codefoundry.v1.GetDashboardResponse.authored:type_name -> codefoundry.v1.PullRequest
-	19,  // 40: codefoundry.v1.GetDashboardResponse.review_requested:type_name -> codefoundry.v1.PullRequest
-	19,  // 41: codefoundry.v1.GetDashboardResponse.recently_merged:type_name -> codefoundry.v1.PullRequest
-	28,  // 42: codefoundry.v1.GetDashboardResponse.stats:type_name -> codefoundry.v1.ActivityStats
-	63,  // 43: codefoundry.v1.GetDashboardResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	19,  // 44: codefoundry.v1.GetDashboardResponse.reviewed:type_name -> codefoundry.v1.PullRequest
-	31,  // 45: codefoundry.v1.GetDashboardResponse.project_open:type_name -> codefoundry.v1.ProjectPullRequests
-	31,  // 46: codefoundry.v1.GetDashboardResponse.project_merged:type_name -> codefoundry.v1.ProjectPullRequests
-	63,  // 47: codefoundry.v1.GetDashboardResponse.projects_fetched_at:type_name -> google.protobuf.Timestamp
-	19,  // 48: codefoundry.v1.ProjectPullRequests.pull_requests:type_name -> codefoundry.v1.PullRequest
-	63,  // 49: codefoundry.v1.DefaultBranchStatus.committed_at:type_name -> google.protobuf.Timestamp
-	18,  // 50: codefoundry.v1.DefaultBranchStatus.rollup:type_name -> codefoundry.v1.CheckRollup
-	22,  // 51: codefoundry.v1.DefaultBranchStatus.failing:type_name -> codefoundry.v1.CheckRun
-	63,  // 52: codefoundry.v1.DefaultBranchStatus.fetched_at:type_name -> google.protobuf.Timestamp
-	28,  // 53: codefoundry.v1.GetRepoActivityResponse.stats:type_name -> codefoundry.v1.ActivityStats
-	33,  // 54: codefoundry.v1.GetRepoActivityResponse.default_branch:type_name -> codefoundry.v1.DefaultBranchStatus
-	19,  // 55: codefoundry.v1.GetRepoActivityResponse.recently_merged:type_name -> codefoundry.v1.PullRequest
-	19,  // 56: codefoundry.v1.GetBranchPullRequestsResponse.pull_requests:type_name -> codefoundry.v1.PullRequest
-	63,  // 57: codefoundry.v1.GetBranchPullRequestsResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	37,  // 58: codefoundry.v1.GetBranchesPullRequestsRequest.branches:type_name -> codefoundry.v1.BranchPullRequestsQuery
-	19,  // 59: codefoundry.v1.BranchPullRequestsEntry.pull_requests:type_name -> codefoundry.v1.PullRequest
-	63,  // 60: codefoundry.v1.BranchPullRequestsEntry.fetched_at:type_name -> google.protobuf.Timestamp
-	39,  // 61: codefoundry.v1.GetBranchesPullRequestsResponse.entries:type_name -> codefoundry.v1.BranchPullRequestsEntry
-	43,  // 62: codefoundry.v1.GetPullRequestDetailResponse.detail:type_name -> codefoundry.v1.PullRequestDetail
-	19,  // 63: codefoundry.v1.PullRequestDetail.pull_request:type_name -> codefoundry.v1.PullRequest
-	44,  // 64: codefoundry.v1.PullRequestDetail.labels:type_name -> codefoundry.v1.PullRequestLabel
-	45,  // 65: codefoundry.v1.PullRequestDetail.reviewers:type_name -> codefoundry.v1.PullRequestReviewer
-	46,  // 66: codefoundry.v1.PullRequestDetail.commits:type_name -> codefoundry.v1.PullRequestCommit
-	47,  // 67: codefoundry.v1.PullRequestDetail.comments:type_name -> codefoundry.v1.PullRequestComment
-	48,  // 68: codefoundry.v1.PullRequestDetail.review_threads:type_name -> codefoundry.v1.PullRequestReviewThread
-	22,  // 69: codefoundry.v1.PullRequestDetail.checks:type_name -> codefoundry.v1.CheckRun
-	63,  // 70: codefoundry.v1.PullRequestDetail.closed_at:type_name -> google.protobuf.Timestamp
-	63,  // 71: codefoundry.v1.PullRequestDetail.fetched_at:type_name -> google.protobuf.Timestamp
-	15,  // 72: codefoundry.v1.PullRequestDetail.merge_methods_allowed:type_name -> codefoundry.v1.PullRequestMergeMethod
-	15,  // 73: codefoundry.v1.PullRequestDetail.auto_merge_method:type_name -> codefoundry.v1.PullRequestMergeMethod
-	4,   // 74: codefoundry.v1.PullRequestReviewer.state:type_name -> codefoundry.v1.PullRequestReviewState
-	63,  // 75: codefoundry.v1.PullRequestReviewer.submitted_at:type_name -> google.protobuf.Timestamp
-	63,  // 76: codefoundry.v1.PullRequestCommit.committed_at:type_name -> google.protobuf.Timestamp
-	13,  // 77: codefoundry.v1.PullRequestComment.kind:type_name -> codefoundry.v1.PullRequestCommentKind
-	63,  // 78: codefoundry.v1.PullRequestComment.created_at:type_name -> google.protobuf.Timestamp
-	4,   // 79: codefoundry.v1.PullRequestComment.review_state:type_name -> codefoundry.v1.PullRequestReviewState
-	12,  // 80: codefoundry.v1.PullRequestReviewThread.side:type_name -> codefoundry.v1.DiffSide
-	47,  // 81: codefoundry.v1.PullRequestReviewThread.comments:type_name -> codefoundry.v1.PullRequestComment
-	51,  // 82: codefoundry.v1.ListReviewerCandidatesResponse.candidates:type_name -> codefoundry.v1.ReviewerCandidate
-	14,  // 83: codefoundry.v1.ReviewerCandidate.kind:type_name -> codefoundry.v1.ReviewerKind
-	63,  // 84: codefoundry.v1.GetPullRequestDiffResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	19,  // 85: codefoundry.v1.GhEvent.PullRequestChanged.pull_request:type_name -> codefoundry.v1.PullRequest
-	26,  // 86: codefoundry.v1.GhEvent.PullRequestChanged.changes:type_name -> codefoundry.v1.PullRequestChange
-	63,  // 87: codefoundry.v1.GhEvent.DashboardUpdated.fetched_at:type_name -> google.protobuf.Timestamp
-	63,  // 88: codefoundry.v1.GhEvent.RepoActivityUpdated.fetched_at:type_name -> google.protobuf.Timestamp
-	63,  // 89: codefoundry.v1.GhEvent.BranchPullRequestsUpdated.fetched_at:type_name -> google.protobuf.Timestamp
-	63,  // 90: codefoundry.v1.GhEvent.ViewerUpdated.fetched_at:type_name -> google.protobuf.Timestamp
-	63,  // 91: codefoundry.v1.GhEvent.Polled.fetched_at:type_name -> google.protobuf.Timestamp
-	63,  // 92: codefoundry.v1.GhEvent.Polled.projects_fetched_at:type_name -> google.protobuf.Timestamp
-	23,  // 93: codefoundry.v1.GhService.GetViewer:input_type -> codefoundry.v1.GetViewerRequest
-	29,  // 94: codefoundry.v1.GhService.GetDashboard:input_type -> codefoundry.v1.GetDashboardRequest
-	32,  // 95: codefoundry.v1.GhService.GetRepoActivity:input_type -> codefoundry.v1.GetRepoActivityRequest
-	35,  // 96: codefoundry.v1.GhService.GetBranchPullRequests:input_type -> codefoundry.v1.GetBranchPullRequestsRequest
-	38,  // 97: codefoundry.v1.GhService.GetBranchesPullRequests:input_type -> codefoundry.v1.GetBranchesPullRequestsRequest
-	41,  // 98: codefoundry.v1.GhService.GetPullRequestDetail:input_type -> codefoundry.v1.GetPullRequestDetailRequest
-	49,  // 99: codefoundry.v1.GhService.ListReviewerCandidates:input_type -> codefoundry.v1.ListReviewerCandidatesRequest
-	52,  // 100: codefoundry.v1.GhService.GetPullRequestDiff:input_type -> codefoundry.v1.GetPullRequestDiffRequest
-	54,  // 101: codefoundry.v1.GhService.GetPullRequestFile:input_type -> codefoundry.v1.GetPullRequestFileRequest
-	24,  // 102: codefoundry.v1.GhService.GetViewer:output_type -> codefoundry.v1.GetViewerResponse
-	30,  // 103: codefoundry.v1.GhService.GetDashboard:output_type -> codefoundry.v1.GetDashboardResponse
-	34,  // 104: codefoundry.v1.GhService.GetRepoActivity:output_type -> codefoundry.v1.GetRepoActivityResponse
-	36,  // 105: codefoundry.v1.GhService.GetBranchPullRequests:output_type -> codefoundry.v1.GetBranchPullRequestsResponse
-	40,  // 106: codefoundry.v1.GhService.GetBranchesPullRequests:output_type -> codefoundry.v1.GetBranchesPullRequestsResponse
-	42,  // 107: codefoundry.v1.GhService.GetPullRequestDetail:output_type -> codefoundry.v1.GetPullRequestDetailResponse
-	50,  // 108: codefoundry.v1.GhService.ListReviewerCandidates:output_type -> codefoundry.v1.ListReviewerCandidatesResponse
-	53,  // 109: codefoundry.v1.GhService.GetPullRequestDiff:output_type -> codefoundry.v1.GetPullRequestDiffResponse
-	55,  // 110: codefoundry.v1.GhService.GetPullRequestFile:output_type -> codefoundry.v1.GetPullRequestFileResponse
-	102, // [102:111] is the sub-list for method output_type
-	93,  // [93:102] is the sub-list for method input_type
-	93,  // [93:93] is the sub-list for extension type_name
-	93,  // [93:93] is the sub-list for extension extendee
-	0,   // [0:93] is the sub-list for field type_name
+	28,  // 36: codefoundry.v1.ActivityStats.months:type_name -> codefoundry.v1.MonthActivity
+	65,  // 37: codefoundry.v1.ActivityStats.fetched_at:type_name -> google.protobuf.Timestamp
+	18,  // 38: codefoundry.v1.GetDashboardResponse.viewer:type_name -> codefoundry.v1.GhViewer
+	20,  // 39: codefoundry.v1.GetDashboardResponse.authored:type_name -> codefoundry.v1.PullRequest
+	20,  // 40: codefoundry.v1.GetDashboardResponse.review_requested:type_name -> codefoundry.v1.PullRequest
+	20,  // 41: codefoundry.v1.GetDashboardResponse.recently_merged:type_name -> codefoundry.v1.PullRequest
+	29,  // 42: codefoundry.v1.GetDashboardResponse.stats:type_name -> codefoundry.v1.ActivityStats
+	65,  // 43: codefoundry.v1.GetDashboardResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	20,  // 44: codefoundry.v1.GetDashboardResponse.reviewed:type_name -> codefoundry.v1.PullRequest
+	32,  // 45: codefoundry.v1.GetDashboardResponse.project_open:type_name -> codefoundry.v1.ProjectPullRequests
+	32,  // 46: codefoundry.v1.GetDashboardResponse.project_merged:type_name -> codefoundry.v1.ProjectPullRequests
+	65,  // 47: codefoundry.v1.GetDashboardResponse.projects_fetched_at:type_name -> google.protobuf.Timestamp
+	20,  // 48: codefoundry.v1.ProjectPullRequests.pull_requests:type_name -> codefoundry.v1.PullRequest
+	65,  // 49: codefoundry.v1.DefaultBranchStatus.committed_at:type_name -> google.protobuf.Timestamp
+	19,  // 50: codefoundry.v1.DefaultBranchStatus.rollup:type_name -> codefoundry.v1.CheckRollup
+	23,  // 51: codefoundry.v1.DefaultBranchStatus.failing:type_name -> codefoundry.v1.CheckRun
+	65,  // 52: codefoundry.v1.DefaultBranchStatus.fetched_at:type_name -> google.protobuf.Timestamp
+	29,  // 53: codefoundry.v1.GetRepoActivityResponse.stats:type_name -> codefoundry.v1.ActivityStats
+	34,  // 54: codefoundry.v1.GetRepoActivityResponse.default_branch:type_name -> codefoundry.v1.DefaultBranchStatus
+	20,  // 55: codefoundry.v1.GetRepoActivityResponse.recently_merged:type_name -> codefoundry.v1.PullRequest
+	20,  // 56: codefoundry.v1.GetBranchPullRequestsResponse.pull_requests:type_name -> codefoundry.v1.PullRequest
+	65,  // 57: codefoundry.v1.GetBranchPullRequestsResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	38,  // 58: codefoundry.v1.GetBranchesPullRequestsRequest.branches:type_name -> codefoundry.v1.BranchPullRequestsQuery
+	20,  // 59: codefoundry.v1.BranchPullRequestsEntry.pull_requests:type_name -> codefoundry.v1.PullRequest
+	65,  // 60: codefoundry.v1.BranchPullRequestsEntry.fetched_at:type_name -> google.protobuf.Timestamp
+	40,  // 61: codefoundry.v1.GetBranchesPullRequestsResponse.entries:type_name -> codefoundry.v1.BranchPullRequestsEntry
+	44,  // 62: codefoundry.v1.GetPullRequestDetailResponse.detail:type_name -> codefoundry.v1.PullRequestDetail
+	20,  // 63: codefoundry.v1.PullRequestDetail.pull_request:type_name -> codefoundry.v1.PullRequest
+	46,  // 64: codefoundry.v1.PullRequestDetail.labels:type_name -> codefoundry.v1.PullRequestLabel
+	47,  // 65: codefoundry.v1.PullRequestDetail.reviewers:type_name -> codefoundry.v1.PullRequestReviewer
+	48,  // 66: codefoundry.v1.PullRequestDetail.commits:type_name -> codefoundry.v1.PullRequestCommit
+	49,  // 67: codefoundry.v1.PullRequestDetail.comments:type_name -> codefoundry.v1.PullRequestComment
+	50,  // 68: codefoundry.v1.PullRequestDetail.review_threads:type_name -> codefoundry.v1.PullRequestReviewThread
+	23,  // 69: codefoundry.v1.PullRequestDetail.checks:type_name -> codefoundry.v1.CheckRun
+	65,  // 70: codefoundry.v1.PullRequestDetail.closed_at:type_name -> google.protobuf.Timestamp
+	65,  // 71: codefoundry.v1.PullRequestDetail.fetched_at:type_name -> google.protobuf.Timestamp
+	16,  // 72: codefoundry.v1.PullRequestDetail.merge_methods_allowed:type_name -> codefoundry.v1.PullRequestMergeMethod
+	16,  // 73: codefoundry.v1.PullRequestDetail.auto_merge_method:type_name -> codefoundry.v1.PullRequestMergeMethod
+	45,  // 74: codefoundry.v1.PullRequestDetail.mergeability:type_name -> codefoundry.v1.PullRequestMergeability
+	14,  // 75: codefoundry.v1.PullRequestMergeability.blocker:type_name -> codefoundry.v1.MergeBlocker
+	4,   // 76: codefoundry.v1.PullRequestReviewer.state:type_name -> codefoundry.v1.PullRequestReviewState
+	65,  // 77: codefoundry.v1.PullRequestReviewer.submitted_at:type_name -> google.protobuf.Timestamp
+	65,  // 78: codefoundry.v1.PullRequestCommit.committed_at:type_name -> google.protobuf.Timestamp
+	13,  // 79: codefoundry.v1.PullRequestComment.kind:type_name -> codefoundry.v1.PullRequestCommentKind
+	65,  // 80: codefoundry.v1.PullRequestComment.created_at:type_name -> google.protobuf.Timestamp
+	4,   // 81: codefoundry.v1.PullRequestComment.review_state:type_name -> codefoundry.v1.PullRequestReviewState
+	12,  // 82: codefoundry.v1.PullRequestReviewThread.side:type_name -> codefoundry.v1.DiffSide
+	49,  // 83: codefoundry.v1.PullRequestReviewThread.comments:type_name -> codefoundry.v1.PullRequestComment
+	53,  // 84: codefoundry.v1.ListReviewerCandidatesResponse.candidates:type_name -> codefoundry.v1.ReviewerCandidate
+	15,  // 85: codefoundry.v1.ReviewerCandidate.kind:type_name -> codefoundry.v1.ReviewerKind
+	65,  // 86: codefoundry.v1.GetPullRequestDiffResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	20,  // 87: codefoundry.v1.GhEvent.PullRequestChanged.pull_request:type_name -> codefoundry.v1.PullRequest
+	27,  // 88: codefoundry.v1.GhEvent.PullRequestChanged.changes:type_name -> codefoundry.v1.PullRequestChange
+	65,  // 89: codefoundry.v1.GhEvent.DashboardUpdated.fetched_at:type_name -> google.protobuf.Timestamp
+	65,  // 90: codefoundry.v1.GhEvent.RepoActivityUpdated.fetched_at:type_name -> google.protobuf.Timestamp
+	65,  // 91: codefoundry.v1.GhEvent.BranchPullRequestsUpdated.fetched_at:type_name -> google.protobuf.Timestamp
+	65,  // 92: codefoundry.v1.GhEvent.ViewerUpdated.fetched_at:type_name -> google.protobuf.Timestamp
+	65,  // 93: codefoundry.v1.GhEvent.Polled.fetched_at:type_name -> google.protobuf.Timestamp
+	65,  // 94: codefoundry.v1.GhEvent.Polled.projects_fetched_at:type_name -> google.protobuf.Timestamp
+	24,  // 95: codefoundry.v1.GhService.GetViewer:input_type -> codefoundry.v1.GetViewerRequest
+	30,  // 96: codefoundry.v1.GhService.GetDashboard:input_type -> codefoundry.v1.GetDashboardRequest
+	33,  // 97: codefoundry.v1.GhService.GetRepoActivity:input_type -> codefoundry.v1.GetRepoActivityRequest
+	36,  // 98: codefoundry.v1.GhService.GetBranchPullRequests:input_type -> codefoundry.v1.GetBranchPullRequestsRequest
+	39,  // 99: codefoundry.v1.GhService.GetBranchesPullRequests:input_type -> codefoundry.v1.GetBranchesPullRequestsRequest
+	42,  // 100: codefoundry.v1.GhService.GetPullRequestDetail:input_type -> codefoundry.v1.GetPullRequestDetailRequest
+	51,  // 101: codefoundry.v1.GhService.ListReviewerCandidates:input_type -> codefoundry.v1.ListReviewerCandidatesRequest
+	54,  // 102: codefoundry.v1.GhService.GetPullRequestDiff:input_type -> codefoundry.v1.GetPullRequestDiffRequest
+	56,  // 103: codefoundry.v1.GhService.GetPullRequestFile:input_type -> codefoundry.v1.GetPullRequestFileRequest
+	25,  // 104: codefoundry.v1.GhService.GetViewer:output_type -> codefoundry.v1.GetViewerResponse
+	31,  // 105: codefoundry.v1.GhService.GetDashboard:output_type -> codefoundry.v1.GetDashboardResponse
+	35,  // 106: codefoundry.v1.GhService.GetRepoActivity:output_type -> codefoundry.v1.GetRepoActivityResponse
+	37,  // 107: codefoundry.v1.GhService.GetBranchPullRequests:output_type -> codefoundry.v1.GetBranchPullRequestsResponse
+	41,  // 108: codefoundry.v1.GhService.GetBranchesPullRequests:output_type -> codefoundry.v1.GetBranchesPullRequestsResponse
+	43,  // 109: codefoundry.v1.GhService.GetPullRequestDetail:output_type -> codefoundry.v1.GetPullRequestDetailResponse
+	52,  // 110: codefoundry.v1.GhService.ListReviewerCandidates:output_type -> codefoundry.v1.ListReviewerCandidatesResponse
+	55,  // 111: codefoundry.v1.GhService.GetPullRequestDiff:output_type -> codefoundry.v1.GetPullRequestDiffResponse
+	57,  // 112: codefoundry.v1.GhService.GetPullRequestFile:output_type -> codefoundry.v1.GetPullRequestFileResponse
+	104, // [104:113] is the sub-list for method output_type
+	95,  // [95:104] is the sub-list for method input_type
+	95,  // [95:95] is the sub-list for extension type_name
+	95,  // [95:95] is the sub-list for extension extendee
+	0,   // [0:95] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_gh_proto_init() }
@@ -5845,8 +6004,8 @@ func file_codefoundry_v1_gh_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_gh_proto_rawDesc), len(file_codefoundry_v1_gh_proto_rawDesc)),
-			NumEnums:      17,
-			NumMessages:   46,
+			NumEnums:      18,
+			NumMessages:   47,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
