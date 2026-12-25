@@ -406,6 +406,12 @@ test("nine projects in a workspace: the project menu spans the card less 6px a s
 // ThreadInfoCard.test.tsx ("a working thread", "a child thread").
 
 const overlay = (page: Page) => page.getByTestId("thread-info-overlay");
+/**
+ * The body has measured that the inline card has no room. It measures after it draws (it starts
+ * out as wide as a window) and again after each resize, and the chord reads that measure: one
+ * pressed before it toggles the inline card instead of floating it.
+ */
+const noRoom = (page: Page) => expect(page.getByTestId("thread-pane-body")).not.toHaveAttribute("data-info-room");
 
 test("a narrow pane: the card steps aside, the toggle floats it over the conversation, and the inline card returns with room", async ({ page }) => {
   await openWithCard(page, "single");
@@ -464,6 +470,7 @@ test("the overlay: off at narrow turns the card on, Escape and a press outside h
   await row(page, `s:${id}`).click();
   await expect(toggle(page)).toHaveAttribute("aria-pressed", "false");
   // The chord shows it focused; Escape hides it and gives focus to the toggle.
+  await noRoom(page);
   await page.getByTestId("thread-pane").focus();
   await page.keyboard.press("Meta+Shift+i");
   await expect(overlay(page)).toBeVisible();
@@ -478,6 +485,7 @@ test("the overlay: off at narrow turns the card on, Escape and a press outside h
 
   // A tooltip open elsewhere (a sidebar row's hover card, open at once under the pointer)
   // does not take Escape from the focused overlay.
+  await noRoom(page);
   await page.getByTestId("thread-pane").focus();
   await page.keyboard.press("Meta+Shift+i");
   await expect(overlay(page)).toBeVisible();
