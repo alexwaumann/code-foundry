@@ -16,7 +16,7 @@ import {
 } from "@/lib/completion";
 import { cancelFiles, requestFiles, useFilesEntry } from "@/stores/files";
 import { useBuiltinCommands } from "@/stores/builtinCommands";
-import { useSkills } from "@/stores/skills";
+import { useSkills, useSkillsLoading } from "@/stores/skills";
 import type { CompletionKey, EditorTrigger, PromptEditorHandle } from "./PromptEditor";
 
 export type { CompletionGroup, CompletionItem } from "@/lib/completion";
@@ -63,12 +63,15 @@ export interface CompletionSource {
  * commandItems), the app's and the plugins' under "Skills", where a running thread has them
  * too, and Claude Code's own commands (stores/builtinCommands.ts, loaded by the composer)
  * under "Claude Code". A skill named like one of those is left out: "/name"
- * runs Claude's.
+ * runs Claude's. Until the scan's first answer nothing is answered (a pick of the built-ins
+ * alone could be a different one once the project's skills come: "/review" is /code-review's
+ * alias), so the card waits as for a file search; a failed scan goes on without it.
  */
 export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string, members: readonly string[]): CompletionSource {
   const scanned = useSkills(sourcesKey);
+  const loading = useSkillsLoading(sourcesKey);
   const builtins = useBuiltinCommands();
-  const query = trigger?.char === "/" ? trigger.query : null;
+  const query = trigger?.char === "/" && loading === null ? trigger.query : null;
   const skills = useMemo(() => {
     if (builtins.length === 0) return scanned;
     const own = new Set(builtins.map((c) => c.name));
@@ -94,10 +97,10 @@ export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string
   return {
     char: "/",
     label: commands ? "Slash commands" : "Skills",
-    available: skills.length > 0 || commands,
+    available: loading !== null || skills.length > 0 || commands,
     groups,
     query,
-    searching: false,
+    searching: trigger?.char === "/" && loading === "slow",
     emptyText: commands ? "No commands match" : "No skills match",
   };
 }
@@ -108,12 +111,23 @@ export function useSkillSource(trigger: EditorTrigger | null, sourcesKey: string
  * (`sourcesKey`, loaded by the composer) knows keep their project and "User" groups and
  * their tags, other skills go under "Skills", Claude Code's own under "Claude Code" as
  * plain text. The composer uses it while the list is not empty, useSkillSource otherwise.
+ * It waits for the scan's first answer as useSkillSource does: the scan moves a skill into its
+ * project's group, and makes its row a tag.
  */
 function useCommandSource(trigger: EditorTrigger | null, commands: readonly SlashCommandView[], sourcesKey: string, members: readonly string[]): CompletionSource {
   const skills = useSkills(sourcesKey);
-  const query = trigger?.char === "/" ? trigger.query : null;
+  const loading = useSkillsLoading(sourcesKey);
+  const query = trigger?.char === "/" && loading === null ? trigger.query : null;
   const groups = useMemo<CompletionGroup[]>(() => (query === null ? [] : commandItems(commands, skills, query, members)), [commands, skills, query, members]);
-  return { char: "/", label: "Slash commands", available: commands.length > 0, groups, query, searching: false, emptyText: "No commands match" };
+  return {
+    char: "/",
+    label: "Slash commands",
+    available: commands.length > 0,
+    groups,
+    query,
+    searching: trigger?.char === "/" && loading === "slow",
+    emptyText: "No commands match",
+  };
 }
 
 /**
@@ -188,16 +202,30 @@ export interface Completion {
 }
 
 interface CardState {
-  /** The inputs the state was derived from (trigger position, answered query, row count). */
+  /** The inputs the state was derived from (trigger position, answered query, the rows' keys). */
   key: string;
   memo: CardMemo | null;
   show: CardShow;
   selected: number;
+  /** The highlighted row's key: rows that change under the same query keep it highlighted. */
+  row: string;
   /** The arrow keys moved the highlight (an `enterPicks` source's intent to pick). */
   moved: boolean;
 }
 
-const CLOSED: CardState = { key: "", memo: null, show: "none", selected: 0, moved: false };
+const CLOSED: CardState = { key: "", memo: null, show: "none", selected: 0, row: "", moved: false };
+
+/**
+ * The highlight on new rows: the row it was on while the query is the one answered before (a
+ * late list, an answer that ranks again), with its arrow-key intent; else, or once that row is
+ * gone, the first.
+ */
+function keptHighlight(prev: CardState, rows: readonly CompletionItem[], answered: { at: number; query: string }): Pick<CardState, "selected" | "row" | "moved"> {
+  const same = prev.memo !== null && prev.memo.at === answered.at && prev.memo.query === answered.query && prev.row !== "";
+  const i = same ? rows.findIndex((item) => item.key === prev.row) : -1;
+  if (i < 0) return { selected: 0, row: rows[0]?.key ?? "", moved: false };
+  return { selected: i, row: prev.row, moved: prev.moved };
+}
 
 /**
  * The row Enter inserts on an open card: the highlighted one, except that a source with
@@ -218,11 +246,13 @@ function enterRowOf(rows: readonly CompletionItem[], c: Pick<CardState, "selecte
  * the trigger.
  *
  * An asynchronous source may answer an earlier query than the trigger's: while this
- * trigger has been answered before, the card goes on with the latest answer (as if that
- * query were typed); a trigger nothing has answered yet waits with the card closed and
- * Enter does nothing (it would send the half-typed reference) until Escape dismisses the
- * trigger. A slow answer shows
- * "Searching…". A source with `enterPicks` (the `#` card) takes Enter only on intent.
+ * trigger has been answered before, the card goes on showing the latest answer, but Enter
+ * and Tab pick nothing from it (the answer for what was typed may rank another row first) and
+ * do nothing until it lands; a click picks the row it is on. A trigger nothing has answered
+ * yet waits with the card closed and Enter does nothing (it would send the half-typed
+ * reference) until Escape dismisses the trigger. A slow answer shows "Searching…". Rows that
+ * change under the same query keep the highlighted row highlighted. A source with
+ * `enterPicks` (the `#` card) takes Enter only on intent.
  */
 export function useCompletion(
   trigger: EditorTrigger | null,
@@ -237,24 +267,28 @@ export function useCompletion(
   const [state, setState] = useState<CardState>(CLOSED);
   const answered =
     live && source.query !== null && (source.query === live.query || state.memo?.at === live.at) ? { at: live.at, query: source.query } : null;
-  const key = answered ? `${String(answered.at)}\u0001${answered.query}\u0001${String(items.length)}` : live ? `${String(live.at)}\u0001wait` : "";
+  const rowKeys = useMemo(() => items.map((item) => item.key).join("\u0002"), [items]);
+  const key = answered ? `${String(answered.at)}\u0001${answered.query}\u0001${rowKeys}` : live ? `${String(live.at)}\u0001wait` : "";
   let cur = state;
   if (state.key !== key) {
     // Derived from the trigger and the rows: recomputed during render when they change.
     const r = answered ? nextCard(state.memo, answered, items.length) : { show: "none" as const, memo: null };
-    cur = { key, memo: r.memo, show: r.show, selected: 0, moved: false };
+    const highlight = answered ? keptHighlight(state, items, answered) : { selected: 0, row: "", moved: false };
+    cur = { key, memo: r.memo, show: r.show, ...highlight };
     setState(cur);
   }
   const dismissed = live !== null && cur.memo?.at === live.at && cur.memo.dismissed;
   const show: CompletionShow = live && source.searching && !dismissed ? "searching" : source.quietEmpty && cur.show === "empty" ? "none" : cur.show;
   // Nothing has answered this trigger yet: Enter must not send what is about to be completed.
   const waiting = live !== null && answered === null && !dismissed;
+  // The rows answer an earlier query than the one typed: Enter and Tab wait for its answer.
+  const stale = live !== null && answered !== null && answered.query !== live.query;
 
   // The editor calls onKey from its own handlers: it reads the latest render through this.
   const enterPicks = source.enterPicks;
-  const latest = useRef({ show, waiting, cur, items, trigger, live, enterPicks });
+  const latest = useRef({ show, waiting, stale, cur, items, trigger, live, enterPicks });
   useLayoutEffect(() => {
-    latest.current = { show, waiting, cur, items, trigger, live, enterPicks };
+    latest.current = { show, waiting, stale, cur, items, trigger, live, enterPicks };
   });
 
   const insert = (index: number) => {
@@ -267,11 +301,12 @@ export function useCompletion(
   };
 
   const select = (index: number) => {
-    setState((s) => (s.selected === index ? s : { ...s, selected: index }));
+    const row = latest.current.items[index]?.key ?? "";
+    setState((s) => (s.selected === index ? s : { ...s, selected: index, row }));
   };
 
   const onKey = (k: CompletionKey): boolean => {
-    const { show: sh, waiting: w, cur: c, items: rows, live: l, enterPicks: picks } = latest.current;
+    const { show: sh, waiting: w, stale: old, cur: c, items: rows, live: l, enterPicks: picks } = latest.current;
     if (sh === "none" && w && k === "enter") return true;
     // Escape before the first answer dismisses the trigger too (the card must not open
     // when the answer lands, and Enter sends again).
@@ -283,9 +318,14 @@ export function useCompletion(
     if (sh !== "list") return false;
     if (k === "up" || k === "down") {
       const n = rows.length;
-      setState((s) => ({ ...s, selected: (s.selected + (k === "down" ? 1 : n - 1)) % n, moved: true }));
+      setState((s) => {
+        const selected = (s.selected + (k === "down" ? 1 : n - 1)) % n;
+        return { ...s, selected, row: rows[selected]?.key ?? "", moved: true };
+      });
       return true;
     }
+    // Enter or Tab: a pick from an earlier query's rows could be another than the typed query's answer gives.
+    if (old) return true;
     if (k === "enter") {
       // An `enterPicks` source with no intent to pick and no row the query names: close and let Enter send.
       const i = enterRowOf(rows, c, l.query, picks);

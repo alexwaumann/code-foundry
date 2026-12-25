@@ -237,3 +237,47 @@ test("a second project: skills grouped by project", async ({ page }) => {
   // composer-files.spec.ts; the confirm's wording, Cancel, and no confirm without references: unit-tested in
   // src/components/compose/ComposerSets.test.tsx.
 });
+
+async function holdSkills(ms: number): Promise<void> {
+  await fetch(`${mockUrl}/__mock/skills/delay?ms=${String(ms)}`, { method: "POST" });
+}
+
+// What the card does while the scan loads (it waits, Searching… after a while, the highlight
+// follows its row): useCompletion.test.tsx and SlashCommandCard.test.tsx. Here, the real
+// editor's Enter: it neither picks nor sends.
+test("while the project's skills load, Enter neither picks nor sends; once they are in, /review is the project's", async ({ page }) => {
+  await openApp(page);
+  await holdSkills(1500);
+  await composeProject(page);
+  await page.keyboard.type("/review");
+  await expect(page.getByTestId("completion-searching")).toHaveText("Searching…");
+  await page.keyboard.press("Enter"); // closes the card, as for a slow file search
+  await expect(card(page)).toHaveCount(0);
+  await expect(value(page)).toHaveAttribute("data-value", "/review");
+  await expect(tags(page)).toHaveCount(0);
+  expect(await newThreads()).toBe(0);
+  // A new trigger once the list is in: the project's /review first.
+  await page.keyboard.type(" /review");
+  await expect(rows(page).nth(0)).toContainText("Review the diff against the base branch.");
+  await page.keyboard.press("Enter");
+  await expect(value(page)).toHaveAttribute("data-value", "/review [/review](cf-skill://repo-cf/review) ");
+  expect(await newThreads()).toBe(0);
+});
+
+for (const scheme of ["dark", "light"] as const) {
+  test.describe(`the / card while skills load, shots (${scheme})`, () => {
+    test.use({ colorScheme: scheme, deviceScaleFactor: 2, viewport: { width: 1280, height: 800 } });
+    test.beforeEach(({ browserName }) => {
+      test.skip(!process.env.SHOTS || browserName !== "webkit", "SHOTS=<dir> with WebKit only");
+    });
+
+    test("typed /review before the project's skills are in", async ({ page }) => {
+      await openApp(page);
+      await holdSkills(60_000);
+      await composeProject(page);
+      await page.keyboard.type("/review");
+      await page.waitForTimeout(800); // past the Searching… delay, for the picture only
+      await page.screenshot({ path: `${String(process.env.SHOTS)}/skills-loading-${scheme}.png` });
+    });
+  });
+}

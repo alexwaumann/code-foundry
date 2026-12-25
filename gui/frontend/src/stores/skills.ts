@@ -4,16 +4,20 @@
  * checkouts) with the user's, the app's and the enabled plugins' included. The composer
  * loads its list on mount, whenever its members change, and when "/" is typed after a
  * plugin's skills came or went (useSkillsLoaded); a reload keeps showing the previous list.
+ * Until a list's first answer the "/" card waits (useSkillsLoading), as for a file search.
  */
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { listSkills, type SkillSourceView, type SkillView } from "@/api/filesystem";
 import { skillSourcesKey } from "@/lib/completion";
+import { SEARCHING_AFTER_MS } from "./files";
 import { usePluginsStore } from "./plugins";
 
 export interface SkillsEntry {
   status: "loading" | "ready" | "error";
   skills: readonly SkillView[];
+  /** The first load has taken longer than SEARCHING_AFTER_MS: the card says "Searching…". */
+  slow?: boolean;
 }
 
 interface SkillsState {
@@ -40,7 +44,14 @@ export function loadSkills(sources: readonly SkillSourceView[], list: ListSkills
   const pending = inFlight.get(key);
   if (pending) return pending;
   const prev = useSkillsStore.getState().byKey[key];
-  if (!prev) set(key, { status: "loading", skills: [] });
+  let slow: ReturnType<typeof setTimeout> | undefined;
+  if (!prev) {
+    set(key, { status: "loading", skills: [] });
+    slow = setTimeout(() => {
+      const now = useSkillsStore.getState().byKey[key];
+      if (now?.status === "loading") set(key, { ...now, slow: true });
+    }, SEARCHING_AFTER_MS);
+  }
   const run = (async () => {
     try {
       const skills = await list(sources, true);
@@ -49,6 +60,7 @@ export function loadSkills(sources: readonly SkillSourceView[], list: ListSkills
       if (prev?.status === "ready") return;
       set(key, { status: "error", skills: [] });
     } finally {
+      clearTimeout(slow);
       inFlight.delete(key);
     }
   })();
@@ -85,6 +97,21 @@ export function useSkillsLoaded(sources: readonly SkillSourceView[], slash: bool
 }
 
 const NONE: readonly SkillView[] = [];
+
+/**
+ * Whether a source list's skills have not answered yet: "loading", "slow" past
+ * SEARCHING_AFTER_MS, null once loaded or failed. A list nothing has asked for yet counts as
+ * loading: the composer asks in an effect after the render that shows its new members. A
+ * reload is not loading: it keeps the list it had.
+ */
+export function useSkillsLoading(key: string): "loading" | "slow" | null {
+  return useSkillsStore((s) => {
+    const entry = s.byKey[key];
+    if (!entry) return "loading";
+    if (entry.status !== "loading") return null;
+    return entry.slow ? "slow" : "loading";
+  });
+}
 
 /** The loaded skills of a source list (empty while loading or on error). */
 export function useSkills(key: string): readonly SkillView[] {
