@@ -61,9 +61,9 @@ What the app is for.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `thread.list` ᴿ | thread (several), all, archived, removed, snoozed, pinned, status, state, report, project, workspace, labels, sidebar, created-by, descendants-of, plugin, resident, *list* | Threads with their report, what they wait for from the user, and whether they need the user. | `thread.get`, `thread.pending`, `thread.removed`, `thread.reports` |
+| `thread.list` ᴿ | thread (several), all, archived, removed, snoozed, pinned, status, state, report, project, workspace, labels, sidebar, created-by, descendants-of, plugin, resident, limit | Threads with their report, what they wait for from the user (`pending`), and whether they need the user. A removed one is a row with `removedAt`. The most recently active first, with no `after`: that order changes while one reads on. | `thread.get`, `thread.pending`, `thread.removed`, `thread.reports` |
 | `thread.read` ᴿ | thread, item, agent, kinds, full, *history* | A conversation: text in the CLI, items elsewhere. With `item`, that one with nothing cut. | `thread.transcript`, `thread.item` |
-| `thread.search` ᴿ | query, role, projects, children, subagents, plugin, all, limit, per-thread | Names and what was said. With `role=user` and no query, the prompts the user sent. | `thread.prompts` |
+| `thread.search` ᴿ | query, role, projects, children, subagents, plugin, limit, per-thread; all in the CLI | Names and what was said. With `role=user` and no query, the prompts the user sent. | `thread.prompts` |
 | `thread.agents` ᴿ | thread | The subagents a thread has started, those of its subagents among them, the oldest first. |  |
 | `thread.subscriptions` ᴿ | thread, all | What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers. |  |
 | `thread.wait` ᴿ | thread, until, for, after | Wait for Thread. |  |
@@ -488,7 +488,7 @@ terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](P
 
 `ember.followup.answer` approves or turns down a batch of follow-ups that Ember proposed, until the request queue asks it. `ember.reset.*` and `ember.archive.*` stay the window's alone: the reset is reviewed on the Settings page, and the user's own terminal reads the archive with `data.read`.
 
-**Ember's own.** How Ember keeps its tasks, requests and memory, and what it knows of the user. Only Ember, the window and the user's own terminal can use them. Everybody else sends Ember a message. Its chat is as private: `thread.read`, `thread.prompts`, `thread.search` and the reads of a transcript refuse it, or leave it out, to every other thread, page and plugin. Sending Ember a message and its workers' messages from Ember are not touched. A page and a plugin read only `ember.status` and `ember.task.list` of Ember's data.
+**Ember's own.** How Ember keeps its tasks, requests and memory, and what it knows of the user. Only Ember, the window and the user's own terminal can use them. Everybody else sends Ember a message. Its chat is as private: `thread.read`, `thread.search` and the reads of a transcript refuse it, or leave it out, to every other thread, page and plugin. Sending Ember a message and its workers' messages from Ember are not touched. A page and a plugin read only `ember.status` and `ember.task.list` of Ember's data.
 
 `ember.recall`, `ember.request.list`, `ember.request.get`, `ember.request.messages`, `ember.request.add`, `ember.request.link`, `ember.memory.list`, `ember.memory.add`, `ember.memory.edit`, `ember.memory.remove`, `ember.followup.list`, `ember.followup.propose`, `ember.followup.act`, `ember.task.add`, `ember.task.start`, `ember.task.edit`, `ember.task.done`, `ember.task.versions`.
 
@@ -530,7 +530,6 @@ terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](P
 | `diff.get` and `diff.file` read a checkout and a pull request alike, and can be followed | large | the diff view |
 | `pr.get` and `pr.list` say what a pull request needs, whether it can merge, and where its work would go | medium | the pull request views |
 | `composer.stage` takes quotes and images, and works for a thread that is not on screen | large | pointing at things |
-| `thread.read` replaces three reads. `thread.list` has reports, removed threads and what is waited for | large | |
 | Every public action can be called from a plugin's view | medium | the projects view |
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal | large | plugins, sandboxed threads |
 | The daemon knows whether the Mac is online | medium | |

@@ -78,7 +78,7 @@ Children started with `--notify-group` come as one wake once they all settled; a
 prompt or a question comes at once, and the others still come when the group settles. Use
 plain `--notify` when one piece starts the next.
 
-On a wake for a batch, look at the whole batch (`thread reports --created-by
+On a wake for a batch, look at the whole batch (`thread list --report any --created-by
 $CODE_FOUNDRY_THREAD --all`; wakes can arrive seconds apart), and talk to the user only
 when something needs them (a question, a failure, a conflict) or the batch is complete;
 otherwise end the turn with `[nothing new]` or one short line ("done pushed; 2 still working").
@@ -113,7 +113,7 @@ When a wake says the app restarted, or the user does: the restart wake lists the
 interrupted children (`error (interrupted)`, reason "daemon stopped"); each lost its
 current turn only. For each, check its worktree (`git status`, `git diff`), then `thread
 send --thread <child> --reply wanted "the app restarted; continue"` once. Subscriptions survive a restart:
-do not subscribe again. `thread reports --created-by $CODE_FOUNDRY_THREAD --all` shows
+do not subscribe again. `thread list --report any --created-by $CODE_FOUNDRY_THREAD --all` shows
 what had been reported before the stop.
 
 ## Plugin wake sources

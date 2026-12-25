@@ -225,7 +225,7 @@ export function waitCommands(world: World): CommandEntry[] {
       when: (ctx) => Boolean(ctx?.activeThreadId),
       run: (ctx, a) => {
         const limit = waitLimitOf(a.for ?? "");
-        return waitThread(world, { id: a.id ?? "", until: a.until || "settled", after: a.after ?? "", limitMs: limit, what: "", by: askingThread(ctx, callerThread(ctx)) }, callSignal(ctx));
+        return waitThread(world, { id: a.thread ?? "", until: a.until || "settled", after: a.after ?? "", limitMs: limit, what: "", by: askingThread(ctx, callerThread(ctx)) }, callSignal(ctx));
       },
     }),
   ];

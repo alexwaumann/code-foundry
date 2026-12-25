@@ -18,6 +18,8 @@ import { MessageOrigin, ThreadItemRole, ThreadRequestState, type ListThreadItems
 import { SearchInclude, SearchSpeaker, type SearchThreadsRequest, type SearchThreadsResponseSchema } from "../src/gen/codefoundry/v1/thread_search_pb";
 import { CommandError } from "./errors";
 import { promptText } from "./prompts";
+import { itemKind, list, message, text } from "./publicRecords";
+import { ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import type { World } from "./world";
 
 type ItemInit = MessageInitShape<typeof ThreadItemSchema>;
@@ -295,9 +297,24 @@ export function listItems(world: World, req: ListThreadItemsRequest) {
   const q = req.query;
   if (!q) return { snapshot: snap };
   const items = snap.items;
-  const since = sinceOrdinal(items, q.since), before = sinceOrdinal(items, q.before);
   const ord = (it: ItemInit) => Number(it.ordinal ?? 0);
-  const all = items.filter((it) => roleMatches(q.role, it));
+  if (q.since && q.before) throw new CommandError("invalid", "give before or after, not both");
+  if (q.item) {
+    // The page of that one item: the item with that id, else that ordinal.
+    if (q.since || q.before) throw new CommandError("invalid", "item is one item: give it without before or after");
+    const at = sinceOrdinal(items, q.item), it = items.find((i) => ord(i) === at);
+    if (!it) throw new CommandError("notfound", `the thread has no item ${q.item}`);
+    return { page: { threadId: req.threadId, items: [it], nextSince: it.id ?? "", more: false, before: "" } };
+  }
+  let call = "";
+  if (q.agent) {
+    // The items of a subagent name the Agent call that started it.
+    const runs = list(message(ThreadSchema, world.threadMsg(world.thread(req.threadId))).agentRuns);
+    call = text(runs.find((r) => r.id === q.agent && r.toolUseId)?.toolUseId);
+    if (!call) throw new CommandError("notfound", `the thread has no subagent with the id ${JSON.stringify(q.agent)} (thread agents lists them)`);
+  }
+  const since = sinceOrdinal(items, q.since), before = sinceOrdinal(items, q.before);
+  const all = items.filter((it) => roleMatches(q.role, it) && (!q.kinds.length || q.kinds.includes(itemKind(it))) && (!call || it.parentToolUseId === call));
   const sel = all.filter((it) => (since === null || ord(it) > since) && (before === null || ord(it) < before));
   let page = sel;
   let more = before !== null && all.some((it) => ord(it) >= before);

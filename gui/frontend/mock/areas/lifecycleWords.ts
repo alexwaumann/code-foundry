@@ -370,7 +370,7 @@ export function threadStatusWord(s: Thread): string {
   return s.statusReason ? `${w} (${s.statusReason})` : w;
 }
 
-/** waitStatus: thread.get's status line. */
+/** waitStatus: the status line of one thread's thread.list. */
 export function waitStatus(s: Thread): string {
   let st = ThreadStatus[s.status].toLowerCase().replaceAll("_", " ");
   if (s.status === ThreadStatus.UNSPECIFIED) {
@@ -445,7 +445,8 @@ export interface ListShape {
   all: boolean;
   includeArchived: boolean;
   descendantsOf: string;
-  limit: number;
+  /** The line after a list that the limit cut (listShown.cut). */
+  cut: string;
 }
 
 /** formatThreadList. */
@@ -483,11 +484,10 @@ export function formatThreadList(threads: Thread[], removed: RemovedThread[], pr
   for (const r of removed) lines.push(removedListLine(r, names, now));
   let out = tabwrite(lines, 0, 2).replace(/\n+$/, "");
   if (tree) out += `\ntotal: ${plural(threads.length, "thread")}, ${formatUsd(cost)}`;
-  if (f.limit > 0 && threads.length === f.limit) out += `\n(the ${String(f.limit)} most recently active; a larger --limit lists more)`;
-  return out;
+  return out + f.cut;
 }
 
-// ---- thread.get (commands_thread_metadata.go) --------------------------------------
+// ---- thread.list <thread> (commands_thread_metadata.go) -----------------------------
 
 /** pendingLine. */
 function pendingLine(p: NonNullable<Thread["pending"]>): string {
@@ -532,7 +532,7 @@ function shellLines(s: Thread): string[] {
   });
 }
 
-/** threadDetail: thread.get's text. */
+/** threadDetail: the text of thread.list with one thread. */
 export function threadDetail(s: Thread, names: Map<string, string>): string {
   const lines = [`thread ${threadLabel(s)}`, `status: ${waitStatus(s)}`];
   if (s.pending) lines.push(`pending: ${pendingLine(s.pending)}`);
@@ -610,27 +610,14 @@ function withReportAndCost(msg: string, r: RemovedThread): string {
   return out;
 }
 
-/** removedReport: a removed thread as thread.reports' --json has it (ReportedThread, publicrecord.Removed). */
-export function removedReport(r: RemovedThread): Record<string, unknown> {
-  const m = removedRecord(r);
-  return {
-    id: m.id,
-    ...(m.name ? { name: m.name } : {}),
-    ...(m.report ? { report: m.report } : {}),
-    ...(m.createdByThreadId ? { createdByThreadId: m.createdByThreadId } : {}),
-    labels: m.labels,
-    ...(m.removedAt ? { removedAt: m.removedAt } : {}),
-    costUsd: m.costUsd ?? 0,
-  };
-}
 
 /** removedWaitResult: thread.send's (and pr.task's) answer for a removed thread, exit 1. */
 export function removedWaitResult(r: RemovedThread, what: string): InvokeResult {
-  return { ...result(withReportAndCost(what + removedLine(r), r), removedReport(r)), exitCode: 1 };
+  return { ...result(withReportAndCost(what + removedLine(r), r), removedRecord(r)), exitCode: 1 };
 }
 
 /**
- * removedError: thread.get's, thread.wait's, thread.send's and thread.read's answer
+ * removedError: thread.list's of one thread, thread.wait's, thread.send's and thread.read's answer
  * for a removed thread: not found (exit 1), with what is known of it.
  */
 export function removedError(r: RemovedThread, what: string): CommandError {
@@ -714,7 +701,7 @@ export function keptClause(kept: readonly string[]): string {
   return kept.length === 0 ? "" : `; kept for the work in them: ${kept.join(", ")}`;
 }
 
-// ---- worktree.list (commands_worktree_list.go), thread.snooze.events -----------------
+// ---- worktree.list (commands_worktree_list.go), thread.snooze-options ---------------
 
 /** currentCheckout: the checkout that holds cwd, the deepest one, or without cwd a thread's primary one; -1 for none. */
 function currentCheckout(list: readonly Worktree[], cwd: string): number {

@@ -91,16 +91,8 @@ func (noThreads) Checkouts(context.Context, string, string) (*command.ThreadChec
 	return nil, errors.New("no thread")
 }
 
-func (noThreads) SlashCommands(context.Context, string) ([]*v1.SlashCommand, error) {
-	return nil, errors.New("no thread")
-}
-
 func (noThreads) ListSubscriptions(context.Context, string) ([]*v1.ThreadSubscription, error) {
 	return nil, errors.New("no threads")
-}
-
-func (noThreads) SnoozeEvents(context.Context, string) (*v1.SnoozeEventsResponse, error) {
-	return nil, errors.New("no thread")
 }
 
 // ReadAttachment has none, as the thread store says of a path that is no attachment.

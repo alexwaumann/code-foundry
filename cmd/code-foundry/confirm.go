@@ -322,7 +322,7 @@ func positionalWords(flags []*argFlag) []command.PositionalWord {
 }
 
 // switchHint names the unset yes/no flag a stray word is the name of: `thread
-// subscriptions all` says " (did you mean --all?)".
+// subscriptions s-1 all` says " (did you mean --all?)".
 func switchHint(flags []*argFlag, rest []string) string {
 	for _, f := range flags {
 		if !f.set && f.spec.GetType() == v1.ArgType_ARG_TYPE_BOOL && f.spec.GetName() == rest[0] {

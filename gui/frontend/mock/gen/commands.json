@@ -6735,49 +6735,15 @@
       "noPalette": true
     },
     {
-      "name": "thread.prompts",
-      "title": "List Sent Prompts",
-      "description": "List the prompts you sent, newest first: one line each, `<age>  <thread id>  <thread name>  <prompt>`. Only your own: wakes, messages threads sent, and attachment-only messages are left out, and so are hidden child threads outside a thread's own; archived threads count. A run of the same prompt in a thread shows once. One thread's (id), the projects' (projects), or every thread's when there is neither, as the read thread.prompts. In a thread, yours are --id \"$CODE_FOUNDRY_THREAD\".",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only this thread's (or a unique suffix of 4+ characters) (default: every thread's)",
-          "id": true
-        },
-        {
-          "name": "projects",
-          "type": "ARG_TYPE_STRING",
-          "description": "Projects (id, name, or a path inside one) whose threads' prompts to list, instead of one thread's",
-          "repeatable": true
-        },
-        {
-          "name": "query",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only prompts containing this text (case-insensitive)"
-        },
-        {
-          "name": "limit",
-          "type": "ARG_TYPE_INT",
-          "description": "At most this many prompts (at most 200)",
-          "defaultValue": "50"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "thread.snooze.events",
+      "name": "thread.snooze-options",
       "title": "List Snooze Events",
       "description": "List the events a thread can be snoozed until now: its open pull requests' pending events and plugins' wake sources.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
@@ -6785,7 +6751,7 @@
       ],
       "readOnly": true,
       "noPalette": true,
-      "noIndex": true
+      "internal": true
     },
     {
       "name": "thread.subscriptions",
@@ -6794,9 +6760,10 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Subscribed thread id (default: the thread this runs in) (or a unique suffix of 4+ characters)",
+          "description": "The subscribed thread (default: the thread this runs in) (or a unique suffix of 4+ characters)",
+          "positional": true,
           "id": true,
           "contextBound": true
         },
@@ -6812,25 +6779,35 @@
     {
       "name": "thread.list",
       "title": "List Threads",
-      "description": "List threads: one line each, `<id>  <status>  <name>  <project>@<branch>  <age>` and `↳ <creator>` if a thread created it; `(you)` marks your own.",
+      "description": "List threads: one line each, `<id>  <status>  <name>  <project>@<branch>  <age>` and `↳ <creator>` if a thread created it; `(you)` marks your own. One thread named: all that is known of it (removed: what is kept, exit 1). --report: each one's report instead (`-`: none yet; `(data)`: it has JSON data; `*`: older than its last message). --json: items, with what they wait for in pending.",
       "category": "Thread",
       "args": [
         {
-          "name": "ids",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Only these threads, archived or not",
+          "description": "Only these threads, archived or removed ones too (or a unique suffix of 4+ characters)",
+          "positional": true,
           "repeatable": true,
           "id": true
         },
         {
           "name": "all",
           "type": "ARG_TYPE_BOOL",
-          "description": "Every thread, those left out too (the text: removed ones as well); the other filters still apply"
+          "description": "Every thread, removed ones too; the other filters still apply"
         },
         {
           "name": "archived",
           "type": "ARG_TYPE_ENUM",
           "description": "Archived threads, else left out",
+          "enumValues": [
+            "include",
+            "only"
+          ]
+        },
+        {
+          "name": "removed",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Threads removed in the last day, else left out",
           "enumValues": [
             "include",
             "only"
@@ -6866,6 +6843,20 @@
             "connected",
             "closing",
             "disconnected"
+          ]
+        },
+        {
+          "name": "report",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Reports instead: those of this status (none: not reported), or any",
+          "enumValues": [
+            "done",
+            "blocked",
+            "failed",
+            "progress",
+            "finished",
+            "none",
+            "any"
           ]
         },
         {
@@ -7072,7 +7063,7 @@
         {
           "name": "permission",
           "type": "ARG_TYPE_ENUM",
-          "description": "supervised (asks before edits and commands, not read-only ones or thread report(s)/ask/get/list/read, project list), accept-edits (edits allowed) or auto",
+          "description": "supervised (asks before edits and commands, not read-only ones or thread report/ask/list/read, project list), accept-edits (edits allowed) or auto",
           "enumValues": [
             "supervised",
             "accept-edits",
@@ -7288,13 +7279,13 @@
     {
       "name": "thread.read",
       "title": "Read Thread",
-      "description": "Print a thread's latest items as a readable log, or those before or after an item. --json: {items, before, after, mark}.",
+      "description": "Print a thread's latest items as a readable log, or those before or after an item, or one item whole. --json: the page that the read of the same name gives, {items, before, after, mark, etag}.",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
@@ -7316,16 +7307,20 @@
           "description": "Only items after this one, given alike (after or mark of a previous read)"
         },
         {
-          "name": "role",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Only of this role: assistant is Claude's text; tool is calls, permission requests, questions",
-          "enumValues": [
-            "user",
-            "assistant",
-            "tool",
-            "note",
-            "wake"
-          ]
+          "name": "item",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this item, whole: its id or ordinal (#N in the log)"
+        },
+        {
+          "name": "agent",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only what this subagent did: its id in thread agents"
+        },
+        {
+          "name": "kinds",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only items of these kinds, comma-separated or the flag again: user-message, assistant-text, thinking, tool-call, permission, question, turn-end, error, compaction, command-output, note, artifact, visual, theme. assistant-text is Claude's text; tool-call, permission and question what it asked for",
+          "repeatable": true
         },
         {
           "name": "full",
@@ -7428,7 +7423,7 @@
     {
       "name": "thread.report",
       "title": "Report on Thread",
-      "description": "Record how a thread's task went: done, blocked, failed or progress, a summary and optional JSON data. A new report replaces the previous one; the thread's creator reads it with thread reports.",
+      "description": "Record how a thread's task went: done, blocked, failed or progress, a summary and optional JSON data. A new report replaces the previous one; the thread's creator reads it with thread list --report.",
       "category": "Thread",
       "args": [
         {
@@ -7487,16 +7482,23 @@
     {
       "name": "thread.search",
       "title": "Search Threads",
-      "description": "Find threads by name and messages by their text (the user's, Claude's replies, questions and answers; not tool calls) in the threads the sidebar shows, archived too. All words must occur (\"a phrase\" is one); a capital makes it case-sensitive; words under 3 characters match names only. Hits print as `#<ordinal> <speaker> <age> <snippet>` by thread: thread.read --after reads around one.",
+      "description": "Find threads by name and messages by their text (the user's, Claude's replies, questions and answers; not tool calls) in the threads the sidebar shows, archived too. All words must occur (\"a phrase\" is one); a capital makes it case-sensitive; words under 3 characters match names only. --role user lists the prompts you sent instead, newest first, `<age>  <thread id>  <thread name>  <prompt>`: not wakes, messages from threads or attachments alone, nor hidden child threads; a prompt repeated in a thread once; with a query, those that hold its text. Hits print as `#<ordinal> <speaker> <age> <snippet>` by thread: thread.read --after reads around one.",
       "category": "Thread",
       "args": [
         {
           "name": "query",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The words to find",
+          "description": "The words to find (with --role user: the text, in any case)",
           "positional": true,
           "rest": true
+        },
+        {
+          "name": "role",
+          "type": "ARG_TYPE_ENUM",
+          "description": "user: the prompts you sent, instead of names and messages",
+          "enumValues": [
+            "user"
+          ]
         },
         {
           "name": "projects",
@@ -7535,7 +7537,7 @@
         {
           "name": "limit",
           "type": "ARG_TYPE_INT",
-          "description": "Most hits (and names) shown, up to 500",
+          "description": "Most hits (and names) shown, up to 500; prompts up to 200",
           "defaultValue": "50"
         },
         {
@@ -7611,115 +7613,15 @@
       "noPalette": true
     },
     {
-      "name": "thread.get",
-      "title": "Show Thread",
-      "description": "Print one thread: its status and pending request, worktree, who created it and why, labels, report (`*`: from before its last message) and cost.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
       "name": "thread.agents",
       "title": "Show Thread Agents",
       "description": "Print a thread's subagent runs in spawn order, nested ones under their parent: type, model, mode, status, elapsed time, tool uses and tokens, and what each does or reported. The header counts the thread's own running background shells (Bash run_in_background, Monitor).",
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "thread.reports",
-      "title": "Show Thread Reports",
-      "description": "The reports of threads: one line each (`-`: no report yet; `(data)`: it has JSON data, see full; `*`: from before its last message). --json: items, with more and total.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "created-by",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only threads created by this thread (id or suffix); user: by the user"
-        },
-        {
-          "name": "labels",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only threads carrying all of these labels",
-          "repeatable": true
-        },
-        {
-          "name": "status",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Only threads with this report; none: not reported",
-          "enumValues": [
-            "done",
-            "blocked",
-            "failed",
-            "progress",
-            "finished",
-            "none"
-          ]
-        },
-        {
-          "name": "archived",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Archived threads, else left out",
-          "enumValues": [
-            "include",
-            "only"
-          ]
-        },
-        {
-          "name": "all",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Every thread, archived and removed ones too"
-        },
-        {
-          "name": "full",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Print each report's JSON data"
-        },
-        {
-          "name": "limit",
-          "type": "ARG_TYPE_INT",
-          "description": "At most this many, most recently active first (0: all)"
-        },
-        {
-          "name": "descendants-of",
-          "type": "ARG_TYPE_STRING",
-          "description": "A thread (id or suffix): only it and the threads below it, as a tree (each lead before its workers) with costs and a total line, up to 8 levels down; composes with the other filters",
-          "id": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "thread.commands",
-      "title": "Show Thread Slash Commands",
-      "description": "Print the slash commands a running thread offers: Claude's own list (skills, user and project commands, plugin skills, built-ins), minus those the app replaces or that only a terminal has use for.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
@@ -7731,7 +7633,7 @@
     {
       "name": "thread.snooze",
       "title": "Snooze Thread",
-      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
+      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
       "category": "Thread",
       "args": [
         {
@@ -7812,7 +7714,7 @@
             "snoozed": "true"
           },
           "title": "Snooze to Default",
-          "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
+          "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
           "category": "Thread",
           "keybindings": [
             "cmd+shift+s"
@@ -7825,7 +7727,7 @@
             "snoozed": "false"
           },
           "title": "Unsnooze Thread",
-          "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
+          "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
           "category": "Thread",
           "available": true
         }
@@ -7841,7 +7743,7 @@
           "name": "task",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The shell's task id (thread get lists them)",
+          "description": "The shell's task id (thread list <thread> lists them)",
           "positional": true
         },
         {
@@ -8039,9 +7941,9 @@
       "category": "Thread",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "The thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
@@ -8860,15 +8762,15 @@
       ]
     },
     {
-      "name": "thread.usage",
+      "name": "usage.get",
       "title": "Show Token Usage",
       "description": "Print the tokens used and their cost at Claude API rates, per model with totals: of one thread (default inside a thread: that thread) or one of its subagents, else of every thread there ever was. --json has them by day and model.",
       "category": "View",
       "args": [
         {
-          "name": "id",
+          "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (default: the thread this runs in, $CODE_FOUNDRY_THREAD; outside a thread: every thread, removed ones too) (or a unique suffix of 4+ characters)",
+          "description": "The thread (default: the thread this runs in, $CODE_FOUNDRY_THREAD; outside a thread: every thread, removed ones too) (or a unique suffix of 4+ characters)",
           "positional": true,
           "id": true,
           "contextBound": true
@@ -8879,14 +8781,19 @@
           "description": "Only this subagent of the thread: its id in thread agents"
         },
         {
-          "name": "since",
+          "name": "all",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Every thread, removed ones too, also inside a thread"
+        },
+        {
+          "name": "from",
           "type": "ARG_TYPE_STRING",
           "description": "Only what was used on this day and later (YYYY-MM-DD, UTC)"
         },
         {
-          "name": "all",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Every thread, removed ones too, also inside a thread"
+          "name": "to",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only what was used on this day and earlier (YYYY-MM-DD, UTC)"
         }
       ],
       "readOnly": true,

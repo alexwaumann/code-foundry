@@ -8,20 +8,18 @@ import (
 // Threads, projects and workspaces.
 var (
 	// ThreadList is thread.list.
-	ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage, "The user's threads, all or those a filter matches, the most recently active first. A watch hears of those threads alone, at most 10 times a second.")
-	// ThreadGet is thread.get.
-	ThreadGet = watch[ThreadGetArgs, ThreadSummary]("thread.get", AnyPage, "One thread, with the same fields as in thread.list.")
+	ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage, "The user's threads, all or those a filter matches, the most recently active first, with their reports and what they wait for the user to answer. A watch hears of those threads alone, at most 10 times a second.")
 	// ProjectList is project.list.
 	ProjectList = watch[ProjectListArgs, ProjectListResult]("project.list", AnyPage, "The user's projects, with their default branch and what GitHub has of their repository. Their checkouts come from worktree.list.")
 	// WorkspaceList is workspace.list.
 	WorkspaceList = watch[WorkspaceListArgs, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces: projects that threads work in together.")
 
 	// ThreadRename is thread.rename.
-	ThreadRename = action[ThreadRenameArgs, *ThreadSummary]("thread.rename", LinkedThread, changes("thread.get", "thread.list"), "Renames the thread, or with auto names it again by its overall task.")
+	ThreadRename = action[ThreadRenameArgs, *ThreadSummary]("thread.rename", LinkedThread, changes("thread.list"), "Renames the thread, or with auto names it again by its overall task.")
 	// ThreadPin is thread.pin.
-	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, changes("thread.get", "thread.list"), "Pins the thread in the sidebar, or unpins it.")
+	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, changes("thread.list"), "Pins the thread in the sidebar, or unpins it.")
 	// ThreadArchive is thread.archive.
-	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("terminal.list", "thread.get", "thread.list", "thread.transcript"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
+	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("terminal.list", "thread.list", "thread.read"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
 	// ThreadOpen is thread.open.
 	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
@@ -30,16 +28,13 @@ var (
 	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, changes(), "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
 )
 
-// ThreadGetArgs are thread.get's.
-type ThreadGetArgs struct {
-	ID Thread `json:"id" doc:"The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one."`
-}
-
 // ThreadFilter narrows thread.list. A thread has to match all that is given.
 type ThreadFilter struct {
-	IDs           []string     `json:"ids,omitempty" doc:"Only the threads with these ids. Archived ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise."`
-	All           bool         `json:"all,omitempty" doc:"Every thread: the archived ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them."`
+	Thread        []string     `json:"thread,omitempty" doc:"Only the threads with these ids. Archived ones, removed ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise. One that the app does not know is an error."`
+	All           bool         `json:"all,omitempty" doc:"Every thread: the archived ones, the removed ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them."`
 	Archived      Inclusion    `json:"archived,omitempty" doc:"Archived threads are left out otherwise."`
+	Removed       Inclusion    `json:"removed,omitempty" doc:"The threads removed in the last 24 hours, after the others, the latest first. They are left out otherwise. Those from before the app last started are forgotten."`
+	Report        ReportFilter `json:"report,omitempty" doc:"Only threads whose last report has this status, none for those without one. any: every thread, as without it."`
 	Snoozed       *bool        `json:"snoozed,omitempty" doc:"true: only those that are snoozed or saved for later. false: only the others."`
 	Pinned        *bool        `json:"pinned,omitempty" doc:"true: only the pinned ones. false: only the others."`
 	Status        ThreadStatus `json:"status,omitempty"`
@@ -57,10 +52,18 @@ type ThreadFilter struct {
 
 // ThreadListResult is thread.list's result.
 type ThreadListResult struct {
-	Items  []ThreadSummary `json:"items"`
-	More   bool            `json:"more" doc:"There are more than the limit let in."`
-	Total  int32           `json:"total" doc:"How many there are without the limit."`
-	Depths []int32         `json:"depths" doc:"With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf."`
+	Items   []ThreadSummary  `json:"items"`
+	More    bool             `json:"more" doc:"There are more than the limit let in."`
+	Total   int32            `json:"total" doc:"How many there are without the limit."`
+	Depths  []int32          `json:"depths" doc:"With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf."`
+	Pending []PendingRequest `json:"pending" doc:"What the threads of items wait for the user to answer: permissions, questions and plans, the oldest first. The command thread.respond answers one."`
+}
+
+// ReportFilter is the report that thread.list asks for: a status of one, none, or any.
+type ReportFilter string
+
+func (ReportFilter) Values() []string {
+	return []string{"done", "blocked", "failed", "progress", "finished", "none", "any"}
 }
 
 // ProjectListArgs are project.list's.
@@ -175,8 +178,9 @@ func (PermissionMode) Values() []string {
 }
 
 // ThreadSummary is everything the app knows about a thread but for what was said in it, which
-// is thread.transcript, and lists that grow with its work: thread.agents and thread.usage. A
-// field without a value is left out. The app's thread events have the same fields, so that a
+// is thread.read, and lists that grow with its work: thread.agents and usage.get. A field
+// without a value is left out. Of a removed thread only id, name, removedAt, createdByThreadId,
+// labels, projectId, report, costUsd, unpriced and budgetUsd are kept. The app's thread events have the same fields, so that a
 // page can follow a list it read.
 type ThreadSummary struct {
 	ID                 string              `json:"id"`
@@ -228,7 +232,7 @@ type ThreadSummary struct {
 	CostUSD            float64             `json:"costUsd,omitempty" doc:"What it has used so far, its subagents included, in US dollars at the prices of the Claude API. Usage of a model whose price the app does not know is not in it. Left out when there is nothing it could price."`
 	Unpriced           bool                `json:"unpriced,omitempty" doc:"It also used a model whose price the app does not know, so costUsd is too low."`
 	BudgetUSD          float64             `json:"budgetUsd,omitempty" doc:"The app stops its turn when costUsd reaches this."`
-	UsageTotal         *ThreadTokens       `json:"usageTotal,omitempty" doc:"The tokens it has used so far, its subagents included. thread.usage has them by model and day."`
+	UsageTotal         *ThreadTokens       `json:"usageTotal,omitempty" doc:"The tokens it has used so far, its subagents included. usage.get has them by model and day."`
 	ContextTokens      int                 `json:"contextTokens,omitempty" doc:"How many tokens its conversation had after its last turn. Left out before the first one has ended, also of a conversation that was cleared or started over."`
 	ContextWindow      int                 `json:"contextWindow,omitempty" doc:"How many tokens fit in its model's context, so that contextTokens / contextWindow is how full it is. Left out for a model the app does not know."`
 	CacheExpiresAt     time.Time           `json:"cacheExpiresAt,omitzero" doc:"When Claude's cache of the conversation ends. The next message then costs contextRereadUsd more."`
@@ -244,6 +248,7 @@ type ThreadSummary struct {
 	PluginEnvChange    string              `json:"pluginEnvChange,omitempty" doc:"What changed, with the names of variables and never their values."`
 	Plugin             string              `json:"plugin,omitempty" doc:"The plugin that keeps the thread for itself. The app does not list such a thread."`
 	ResidentName       string              `json:"residentName,omitempty" doc:"The name of one of the app's own agents, such as ember. Left out for any other thread."`
+	RemovedAt          time.Time           `json:"removedAt,omitzero" doc:"It was removed, and the app keeps only a few fields of it for a day."`
 }
 
 // ThreadCheckout is a checkout that a thread works in.

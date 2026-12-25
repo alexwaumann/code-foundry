@@ -1688,11 +1688,11 @@ export function subscriptionCommands(world: World): CommandEntry[] {
     }),
     verb("thread.subscriptions", {
       run: async (_ctx, a) => {
-        let id = a.id ?? "";
+        let id = a.thread ?? "";
         if (a.all === "true") id = "";
-        else if (id === "") throw new CommandError("invalid", "give a thread with --id, or --all for every thread");
+        else if (id === "") throw new CommandError("invalid", "give a thread, or --all for every thread");
         const subs = listSubscriptions(world, id);
-        return plainResult(formatSubscriptions(subs, id), await readFor(world, "thread.subscriptions", { id }));
+        return plainResult(formatSubscriptions(subs, id), await readFor(world, "thread.subscriptions", { ...(id ? { thread: id } : {}) }));
       },
     }),
   ];

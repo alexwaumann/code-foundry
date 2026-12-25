@@ -33,9 +33,9 @@ var (
 	// PROpen is pr.open.
 	PROpen = navigation[PullRequestTarget, NavigationResult]("pr.open", AnyPage, changes(), "Opens the pull request in a tab.")
 	// PRTask is pr.task.
-	PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage, changes("thread.get", "thread.list", "mcp.list", "thread.transcript"), "Gives an agent something to do about the pull request, in a thread that the user picks or a new one.")
+	PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage, changes("thread.list", "mcp.list", "thread.read"), "Gives an agent something to do about the pull request, in a thread that the user picks or a new one.")
 	// ThreadPRLink is thread.pr.link.
-	ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage, changes("thread.get", "thread.list"), "Links the pull request to a thread that the user picks.")
+	ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage, changes("thread.list"), "Links the pull request to a thread that the user picks.")
 )
 
 // PullRequestTarget names a pull request.

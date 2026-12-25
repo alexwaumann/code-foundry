@@ -4,24 +4,18 @@
 
 Every read here works in a page, in a Go backend and in a terminal. `reads.md` says how, and
 what `select` and a failure's `code` are. All fields, with what each means, are in the types of
-`@cf/view` and `pluginsdk/pageapi`, and `code-foundry data list thread.get --paths` lists them.
+`@cf/view` and `pluginsdk/pageapi`, and `code-foundry data list thread.list --paths` lists them.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "thread.list" | All optional, see below. | `items`, `more` when the limit left some out, and `total` without the limit. |
-| "thread.get" | `{ id }`, any thread's. A linked view may leave it out for its own. | One thread, with the same fields. |
-| "thread.pending" | `{ id? }` | What threads wait for the user to answer. |
-| "thread.transcript" | `{ id, limit?, before?, after?, agent?, kinds? }` | The conversation, a page at a time. |
-| "thread.item" | `{ id, item }` | One item of it, with nothing cut. Not to watch. |
-| "thread.agents" | `{ id }` | The subagents and what they do. |
-| "thread.usage" | `{ id?, agent?, since? }` | Tokens and cost by model and day, without `id` of all threads there ever were. |
-| "thread.subscriptions" | `{ id? }` | What wakes threads: other threads, pull requests, timers and so on. |
-| "thread.commands", "thread.commands.builtin" | `{ id }`, `{}` | Slash commands. The second is not to watch. |
+| "thread.list" | All optional, see below. | `items`, `more` when the limit left some out, `total` without the limit, and `pending`: what they wait for the user to answer. |
+| "thread.read" | `{ thread, limit?, before?, after?, agent?, kinds?, full?, item? }`. A linked view may leave `thread` out for its own. | The conversation, a page at a time. With `item`, that one with nothing cut. |
+| "thread.agents" | `{ thread }` | The subagents and what they do. |
+| "usage.get" | `{ thread?, agent?, from?, to? }` | Tokens and cost by model and day, without `thread` of all threads there ever were. |
+| "thread.subscriptions" | `{ thread? }` | What wakes threads: other threads, pull requests, timers and so on. |
 | "mcp.list" | `{ thread }` | MCP servers, their state and tools. |
-| "thread.removed" | `{}` | Threads removed in the last 24 hours. |
-| "thread.search" | `{ query, projects?, … }` | Finds names (`threads`) and what was said, by thread (`groups`). `children` and `subagents` take `"include"` or `"only"`, `plugin` a name. Not to watch. |
-| "thread.prompts" | `{ id?, projects?, query?, limit? }` | What the user sent, newest first: `items`, and `more`. One thread's with `id`, the projects' with `projects`, else every thread's. Not to watch. |
-| "thread.snooze.events", "thread.placement" | | What a thread can be snoozed until, where a new one would work. Not to watch. |
+| "thread.commands.builtin", "thread.placement" | `{}`, `{ projects, branch? }` | Claude Code's own slash commands; where a new thread would work. Not to watch. |
+| "thread.search" | `{ query, role?, projects?, … }` | Finds names (`threads`) and what was said, by thread (`groups`). `children` and `subagents` take `"include"` or `"only"`, `plugin` a name. With `role: "user"`, what the user sent instead, newest first, in `prompts` (`items` and `more`); `query` is then optional. Not to watch. |
 
 A page can read any thread, not only its own. Nothing here has the value of a secret or of an
 environment variable from the app's settings. What was said in a conversation is there as it was said.
@@ -44,7 +38,11 @@ const { data } = useResource("thread.list", { sidebar: true, snoozed: false, lim
   how far below it each of `items` is.
 - `sidebar`, `snoozed` and `pinned` are for both answers: `true` has only those, `false` only the
   others.
-- `ids` is for threads you know. It also finds archived ones and those of plugins.
+- `thread` takes the ids of threads you know. It also finds archived ones, those of plugins and
+  removed ones.
+- `removed: "include"` (or `"only"`) adds the threads removed in the last 24 hours, with
+  `removedAt` and what was kept of them.
+- `report` takes a report's status, or `"any"`: only the threads that made such a report.
 
 A watch of a list hears only of threads that are in it, come into it or leave it. Filter in the
 arguments and not in the page. `busyTool`, `lastActivityAt`, `usageTotal`, `costUsd` and
@@ -60,7 +58,7 @@ What a status means to the user, as the sidebar has it:
 
 What a thread waits for is a `target` with its `kind`: `thread` has `threadId`, `action-run` has
 `runId`, `pr` has `repo` and `number`, `plugin` has `plugin` and `event`, `timer` has `at` or
-`every`. A subscription, a thread's `snoozeEvent` and "thread.snooze.events" all have it. The command
+`every`. A subscription and a thread's `snoozeEvent` both have it. The command
 `thread.snooze` takes one as text: `until-pr` as `owner/name#123`, `until-plugin` as `plugin/event`.
 
 ## Artifacts
@@ -83,7 +81,7 @@ deletes it once the user agrees, and leaves a file in a checkout.
 
 ## What waits for an answer
 
-"thread.pending" has them in `items`, the oldest first. `kind` is `permission`, `question` or `plan`.
+"thread.list" has those of its threads in `pending`, the oldest first. `kind` is `permission`, `question` or `plan`.
 `summary` is the request in one line, and `input`, `questions` and `plan` are the whole of it.
 One that a thread passed up for another has `passedUp`.
 
@@ -95,10 +93,10 @@ Without one, open the thread for the user ("thread.open").
 ## A conversation
 
 ```js
-const stop = cfView.watch("thread.transcript", { id, limit: 30 }, result => {
+const stop = cfView.watch("thread.read", { thread, limit: 30 }, result => {
   if (result.ok) draw(result.data)
 })
-const older = await cfView.read("thread.transcript", { id, limit: 30, before: latest.before })
+const older = await cfView.read("thread.read", { thread, limit: 30, before: latest.before })
 ```
 
 - The last `limit` items come, oldest first. A page is read both ways: `before` is there when
@@ -110,9 +108,9 @@ const older = await cfView.read("thread.transcript", { id, limit: 30, before: la
   `turn`, `compaction`, `note`, `artifact`, `visual` or `theme`. A later app may have kinds that you do not
   know. Skip them.
 - Texts over 32 KiB, and a tool's input and output over 4 KiB, are cut. `truncated` is then set, and
-  "thread.item" has all of it, for when the user opens it.
+  "thread.read" with its `item` has all of it, for when the user opens it.
 - While Claude writes, the watch gives the whole page again up to 10 times a second. Key the rows
   by `id`, and watch few items: the ones above no longer change. For only the state of a
   conversation, such as the last message, use `limit: 1` and `kinds: ["assistant-text"]`.
 - A subagent's items are left out. With its `id` of "thread.agents" as `agent` you get those.
-  `agent` is that id everywhere: in "thread.usage" and in a request a subagent makes.
+  `agent` is that id everywhere: in "usage.get" and in a request a subagent makes.

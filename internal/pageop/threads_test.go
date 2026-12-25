@@ -1,6 +1,7 @@
 package pageop_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -65,7 +66,7 @@ func (d *threaded) count() *readCounter {
 	agents, message := messages.Agents, messages.Thread
 	messages.Agents = func(runs []thread.AgentRun) []*v1.ThreadAgentRun { c.n.Add(1); return agents(runs) }
 	messages.Thread = func(t thread.Thread) *v1.Thread {
-		if t.ID == "" { // thread.usage has its prices from a thread that is none
+		if t.ID == "" { // usage.get has its prices from a thread that is none
 			c.n.Add(1)
 		}
 		return message(t)
@@ -101,7 +102,7 @@ func (c *readCounter) PendingItems(ctx context.Context, id string) ([]thread.Ite
 	return c.ThreadStore.PendingItems(ctx, id)
 }
 
-// List is how thread.get finds a thread by the end of its id.
+// List is how a read finds a thread by the end of its id.
 func (c *readCounter) List(ctx context.Context, q *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error) {
 	c.n.Add(1)
 	return c.ThreadReads.List(ctx, q)
@@ -110,11 +111,6 @@ func (c *readCounter) List(ctx context.Context, q *connect.Request[v1.ListThread
 func (c *readCounter) McpStatus(ctx context.Context, q *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error) {
 	c.n.Add(1)
 	return c.ThreadReads.McpStatus(ctx, q)
-}
-
-func (c *readCounter) SlashCommands(ctx context.Context, threadID string) ([]*v1.SlashCommand, error) {
-	c.n.Add(1)
-	return c.ThreadReads.SlashCommands(ctx, threadID)
 }
 
 func (c *readCounter) ListSubscriptions(ctx context.Context, subscriberThreadID string) ([]*v1.ThreadSubscription, error) {
@@ -133,22 +129,29 @@ var threadWatches = []struct {
 	at       []string
 	every    time.Duration // it also reads at this interval
 }{
-	{"thread.list", `{}`, []string{"the thread", "another thread"}, 0},
-	{"thread.list", `{"project":"p-1"}`, []string{"the thread", "a project", "its project"}, 0},
-	{"thread.list", `{"workspace":"w-1"}`, []string{"the thread", "a workspace"}, 0},
-	{"thread.get", `{"id":"00a1"}`, []string{"the thread"}, 0},
-	{"thread.agents", `{"id":"s-0000000000a1"}`, []string{"the thread"}, 0},
-	{"thread.usage", `{"id":"s-0000000000a1"}`, []string{"the thread"}, 0},
-	{"thread.usage", `{}`, []string{"the thread", "another thread", "a removed thread", "the usage of removed ones"}, 0},
-	{"thread.pending", `{"id":"s-0000000000a1"}`, []string{"the thread", "its requests"}, 0},
-	{"thread.pending", `{}`, []string{"the thread", "another thread", "a removed thread", "its requests", "another's requests"}, 0},
-	{"thread.transcript", `{"id":"s-0000000000a1"}`, []string{"an item", "an item's change", "an item's text", "a new conversation"}, 0},
+	{"thread.list", `{}`, []string{"the thread", "another thread", "its requests", "another's requests"}, 0},
+	{"thread.list", `{"project":"p-1"}`, []string{"the thread", "a project", "its project", "its requests"}, 0},
+	{"thread.list", `{"workspace":"w-1"}`, []string{"the thread", "a workspace", "its requests"}, 0},
+	{"thread.list", `{"thread":["00a1"]}`, []string{"the thread", "its requests"}, 0},
+	{"thread.list", `{"removed":"only"}`, []string{"a removed thread"}, 10 * time.Minute},
+	{"thread.agents", `{"thread":"s-0000000000a1"}`, []string{"the thread"}, 0},
+	{"usage.get", `{"thread":"s-0000000000a1"}`, []string{"the thread"}, 0},
+	{"usage.get", `{}`, []string{"the thread", "another thread", "a removed thread", "the usage of removed ones"}, 0},
+	{"thread.read", `{"thread":"s-0000000000a1"}`, []string{"an item", "an item's change", "an item's text", "a new conversation"}, 0},
 	{"mcp.list", `{"thread":"s-0000000000a1"}`, []string{"its MCP servers"}, 0},
-	{"thread.commands", `{"id":"s-0000000000a1"}`, []string{"its slash commands"}, 0},
-	{"thread.subscriptions", `{"id":"s-0000000000a1"}`, []string{"its subscriptions"}, 10 * time.Minute},
+	{"thread.subscriptions", `{"thread":"s-0000000000a1"}`, []string{"its subscriptions"}, 10 * time.Minute},
 	{"thread.subscriptions", `{}`, []string{"its subscriptions", "another's subscriptions"}, 10 * time.Minute},
 	{"worktree.list", `{"thread":"s-0000000000a1"}`, []string{"the thread", "a workspace", "its project", "its project's checkouts", "its project's setup"}, 0},
-	{"thread.removed", `{}`, []string{"a removed thread"}, 10 * time.Minute},
+}
+
+// watchReads is how many reads of the store one value of a watch takes, where that is more than
+// one: a list asks what each of its running threads waits for, and one that names threads also
+// for the removed ones.
+var watchReads = map[string]int{
+	`thread.list {}`:                  3,
+	`thread.list {"project":"p-1"}`:   2,
+	`thread.list {"workspace":"w-1"}`: 2,
+	`thread.list {"thread":["00a1"]}`: 3,
 }
 
 // Each watch of threads reads again at what may change its value and at nothing else.
@@ -202,10 +205,7 @@ func TestThreadWatches(t *testing.T) {
 				if first := <-values; first.Err != nil || c.take() == 0 {
 					t.Fatalf("the first value: %s %v", first.Data, first.Err)
 				}
-				reads := 1
-				if tc.op == "thread.pending" && tc.args == `{}` {
-					reads = 2 // it asks for each thread
-				}
+				reads := cmp.Or(watchReads[tc.op+" "+tc.args], 1)
 				for _, name := range slices.Sorted(maps.Keys(events)) {
 					time.Sleep(1100 * time.Millisecond) // the longest that one value keeps the next waiting
 					synctest.Wait()
@@ -278,12 +278,12 @@ func TestThreadListHearsOnlyItsThreads(t *testing.T) {
 			{"one of another project", named(idle), false},
 			{"one that came to it", is(idle, func(t *thread.Thread) { t.ProjectIDs = []string{"p-2", "p-1"} }), true},
 		},
-		`{"labels":["x"]}`:       {{"one without it", named(busy), false}, {"one with it", named(idle), true}},
-		`{"ids":["old","new"]}`:  {{"another", named(busy), false}, {"an archived one", named(old), true}, {"one that was not there", thread.Thread{ID: "new"}, true}},
-		`{"resident":"include"}`: {{"one of the app's agents", named(ember), true}},
-		`{"resident":"only"}`:    {{"one of the app's agents", named(ember), true}, {"the user's", named(busy), false}},
-		`{"plugin":"ci"}`:        {{"its own", named(owned), true}, {"the user's", named(busy), false}},
-		`{"createdBy":"busy"}`:   {{"the one that made it", named(busy), false}, {"the one it made", named(child), true}},
+		`{"labels":["x"]}`:         {{"one without it", named(busy), false}, {"one with it", named(idle), true}},
+		`{"thread":["old","new"]}`: {{"another", named(busy), false}, {"an archived one", named(old), true}, {"one that was not there", thread.Thread{ID: "new"}, true}},
+		`{"resident":"include"}`:   {{"one of the app's agents", named(ember), true}},
+		`{"resident":"only"}`:      {{"one of the app's agents", named(ember), true}, {"the user's", named(busy), false}},
+		`{"plugin":"ci"}`:          {{"its own", named(owned), true}, {"the user's", named(busy), false}},
+		`{"createdBy":"busy"}`:     {{"the one that made it", named(busy), false}, {"the one it made", named(child), true}},
 		`{"descendantsOf":"busy"}`: {
 			{"the thread itself", named(busy), true},
 			{"one below it", named(child), true},
@@ -355,7 +355,7 @@ func TestThreadListThatCannotBeRead(t *testing.T) {
 		c.refused.Store(false)
 		time.Sleep(time.Second)
 		bus.Publish[project.Event](d.Bus, project.ProjectUpdated{Project: project.Project{ID: "later"}})
-		if v := <-values; v.Err != nil || string(v.Data) != `{"items":[],"more":false,"total":0,"depths":[]}` {
+		if v := <-values; v.Err != nil || string(v.Data) != `{"items":[],"more":false,"total":0,"depths":[],"pending":[]}` {
 			t.Errorf("%s %v", v.Data, v.Err)
 		}
 	})
@@ -400,7 +400,7 @@ func TestThreadIsWrittenOnceForEveryList(t *testing.T) {
 		for _, args := range []string{`{}`, `{"limit":3}`, `{"labels":["a"]}`, `{"descendantsOf":"s-1"}`} {
 			read("thread.list", args)
 		}
-		read("thread.get", `{"id":"s-2"}`)
+		read("thread.list", `{"thread":["s-2"]}`)
 	}
 	for _, step := range []struct {
 		what string
@@ -422,7 +422,7 @@ func TestThreadIsWrittenOnceForEveryList(t *testing.T) {
 	}
 }
 
-// transcriptPage is what a test reads of thread.transcript.
+// transcriptPage is what a test reads of thread.read.
 type transcriptPage struct {
 	Items []struct {
 		ID, Text  string
@@ -442,14 +442,14 @@ func (p transcriptPage) ids() (out []string) {
 func readTranscript(t *testing.T, m *plugin.Manager, args map[string]any) (p transcriptPage, size int, err error) {
 	t.Helper()
 	raw, _ := json.Marshal(args)
-	v := m.ReadArtifactResource(t.Context(), "thread.transcript", string(raw))
+	v := m.ReadArtifactResource(t.Context(), "thread.read", string(raw))
 	if v.Err != nil {
 		return p, 0, v.Err
 	}
 	if err := json.Unmarshal(v.Data, &p); err != nil {
 		t.Fatal(err)
 	}
-	if err := plugintest.CheckResult(pageapi.ThreadTranscript.Operation, v.Data, false); err != nil {
+	if err := plugintest.CheckResult(pageapi.ThreadRead.Operation, v.Data, false); err != nil {
 		t.Error(err)
 	}
 	return p, len(v.Data), nil
@@ -506,17 +506,17 @@ func TestTranscriptPages(t *testing.T) {
 		t.Fatal("there is no end")
 		return nil
 	}
-	if got := walk("before", map[string]any{"id": "s-1", "limit": 200}); !slices.Equal(got, want) {
+	if got := walk("before", map[string]any{"thread": "s-1", "limit": 200}); !slices.Equal(got, want) {
 		t.Errorf("backwards: %v", got)
 	}
-	if got := walk("after", map[string]any{"id": "s-1", "limit": 200, "after": "i-0"}); !slices.Equal(got, want[1:]) {
+	if got := walk("after", map[string]any{"thread": "s-1", "limit": 200, "after": "i-0"}); !slices.Equal(got, want[1:]) {
 		t.Errorf("forwards: %v", got)
 	}
 
-	if _, _, err := readTranscript(t, m, map[string]any{"id": "s-1", "before": "gone"}); plugin.ReadErrorCode(err) != pageapi.Changed {
+	if _, _, err := readTranscript(t, m, map[string]any{"thread": "s-1", "before": "gone"}); plugin.ReadErrorCode(err) != pageapi.Changed {
 		t.Errorf("before an item that is gone: %v", err)
 	}
-	last := map[string]any{"id": "s-1", "limit": 1}
+	last := map[string]any{"thread": "s-1", "limit": 1}
 	before, _, _ := readTranscript(t, m, last)
 	if again, _, _ := readTranscript(t, m, last); again.ETag != before.ETag {
 		t.Errorf("another etag of the same page: %s and %s", before.ETag, again.ETag)
@@ -541,12 +541,12 @@ func TestTranscriptOfASubagent(t *testing.T) {
 		agent string
 		want  []string
 	}{{"", []string{"own"}}, {"a1", []string{"its"}}, {"a2", nil}} {
-		p, _, err := readTranscript(t, m, map[string]any{"id": "s-1", "agent": tc.agent})
+		p, _, err := readTranscript(t, m, map[string]any{"thread": "s-1", "agent": tc.agent})
 		if err != nil || !slices.Equal(p.ids(), tc.want) {
 			t.Errorf("agent %q: %v %v, want %v", tc.agent, p.ids(), err, tc.want)
 		}
 	}
-	if _, _, err := readTranscript(t, m, map[string]any{"id": "s-1", "agent": "toolu_1"}); plugin.ReadErrorCode(err) != pageapi.NotFound {
+	if _, _, err := readTranscript(t, m, map[string]any{"thread": "s-1", "agent": "toolu_1"}); plugin.ReadErrorCode(err) != pageapi.NotFound {
 		t.Errorf("by the call's id: %v", err)
 	}
 }
@@ -567,7 +567,7 @@ func TestTranscriptItemWhole(t *testing.T) {
 		}
 	}
 	var page struct{ Items []item }
-	v := m.ReadArtifactResource(t.Context(), "thread.transcript", `{"id":"s-1"}`)
+	v := m.ReadArtifactResource(t.Context(), "thread.read", `{"thread":"s-1"}`)
 	if err := json.Unmarshal(v.Data, &page); err != nil {
 		t.Fatal(err, v.Err)
 	}
@@ -575,15 +575,15 @@ func TestTranscriptItemWhole(t *testing.T) {
 		t.Errorf("in a page: cut %t, %d bytes, result %q", it.Truncated, len(it.Tool.Output), it.Tool.Result)
 	}
 	// All of it is over the limit of one value, so what is needed is selected.
-	if v := m.ReadArtifactResource(t.Context(), "thread.item", `{"id":"s-1","item":"tool"}`); plugin.ReadErrorCode(v.Err) != pageapi.TooLarge {
+	if v := m.ReadArtifactResource(t.Context(), "thread.read", `{"thread":"s-1","item":"tool"}`); plugin.ReadErrorCode(v.Err) != pageapi.TooLarge {
 		t.Errorf("3 MiB in one value: %v", v.Err)
 	}
-	var whole item
-	v = m.ReadArtifactResource(t.Context(), "thread.item", `{"id":"s-1","item":"tool"}`, "truncated", "tool.result")
-	if err := json.Unmarshal(v.Data, &whole); err != nil {
-		t.Fatal(err, v.Err)
+	var one struct{ Items []item }
+	v = m.ReadArtifactResource(t.Context(), "thread.read", `{"thread":"s-1","item":"tool"}`, "items.truncated", "items.tool.result")
+	if err := json.Unmarshal(v.Data, &one); err != nil || len(one.Items) != 1 {
+		t.Fatal(err, v.Err, string(v.Data))
 	}
-	if whole.Truncated || whole.Tool.Result != `{"a":1}` {
+	if whole := one.Items[0]; whole.Truncated || whole.Tool.Result != `{"a":1}` {
 		t.Errorf("the item: %s", v.Data)
 	}
 }
@@ -598,7 +598,7 @@ func TestTranscriptWhileClaudeWrites(t *testing.T) {
 		m := manager(t, d.Deps)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		values, err := m.WatchData(ctx, plugin.DataCall{Resource: "thread.transcript", Args: `{"id":"s-1"}`})
+		values, err := m.WatchData(ctx, plugin.DataCall{Resource: "thread.read", Args: `{"thread":"s-1"}`})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -669,17 +669,15 @@ func TestWrongThreadArguments(t *testing.T) {
 	d.store.Put(thread.Thread{ID: "s-1"})
 	m := manager(t, d.Deps)
 	for op, args := range map[string][]string{
-		"thread.transcript": {
-			`{}`, `{"id":" "}`, `{"id":"s-1","limit":0}`, `{"id":"s-1","limit":201}`, `{"id":"s-1","before":"a","after":"b"}`, `{"id":"s-1","kinds":["text"]}`,
+		"thread.read": {
+			`{}`, `{"thread":" "}`, `{"thread":"s-1","limit":0}`, `{"thread":"s-1","limit":201}`, `{"thread":"s-1","before":"a","after":"b"}`, `{"thread":"s-1","kinds":["text"]}`,
+			`{"thread":"","item":"a"}`, `{"thread":"s-1","item":"a","before":"b"}`, `{"thread":"s-1","item":"a","kinds":["user-message"]}`, `{"thread":"s-1","itemId":"a"}`,
 		},
-		"thread.item":               {`{"id":"s-1"}`, `{"id":"","item":"a"}`, `{"id":"s-1","item":""}`, `{"id":"s-1","itemId":"a"}`},
-		"thread.usage":              {`{"agent":"a"}`, `{"since":"yesterday"}`, `{"since":"2026-13-01"}`},
+		"usage.get":                 {`{"agent":"a"}`, `{"from":"yesterday"}`, `{"to":"2026-13-01"}`, `{"from":"2026-10-02","to":"2026-10-01"}`, `{"all":true,"thread":"s-1"}`},
 		"thread.agents":             {`{}`},
 		"mcp.list":                  {`{}`},
-		"thread.commands":           {`{}`},
-		"thread.snooze.events":      {`{}`},
-		"thread.prompts":            {`{"limit":201}`, `{"id":"s-1","projects":["p-1"]}`},
-		"thread.search":             {`{}`, `{"query":"  "}`, `{"query":"a","limit":501}`},
+		"thread.search":             {`{}`, `{"query":"  "}`, `{"query":"a","limit":501}`, `{"role":"user","children":"include"}`},
+		"thread.list":               {`{"report":"shipped"}`, `{"removed":"all"}`},
 		"thread.placement":          {`{"projects":[]}`},
 		"thread.pull-request-owner": {`{"id":"s-1","repo":"nowhere","number":1}`, `{"id":"s-1","repo":"o/r","number":0}`},
 	} {
@@ -690,10 +688,10 @@ func TestWrongThreadArguments(t *testing.T) {
 		}
 	}
 	for op, args := range map[string]string{
-		"thread.transcript": `{"id":"s-9"}`, "thread.item": `{"id":"s-1","item":"gone"}`, "thread.agents": `{"id":"s-9"}`, "thread.usage": `{"id":"s-9"}`,
-		"thread.pending": `{"id":"s-9"}`, "mcp.list": `{"thread":"s-9"}`, "thread.commands": `{"id":"s-9"}`, "worktree.list": `{"thread":"s-9"}`,
+		"thread.read": `{"thread":"s-9"}`, "thread.read ": `{"thread":"s-1","item":"gone"}`, "thread.agents": `{"thread":"s-9"}`, "usage.get": `{"thread":"s-9"}`,
+		"thread.list": `{"thread":["s-9"]}`, "mcp.list": `{"thread":"s-9"}`, "worktree.list": `{"thread":"s-9"}`,
 	} {
-		if v := m.ReadArtifactResource(t.Context(), op, args); plugin.ReadErrorCode(v.Err) != pageapi.NotFound {
+		if v := m.ReadArtifactResource(t.Context(), strings.TrimSpace(op), args); plugin.ReadErrorCode(v.Err) != pageapi.NotFound { // two of thread.read
 			t.Errorf("%s %s: %s %v", op, args, v.Data, v.Err)
 		}
 	}
@@ -709,7 +707,7 @@ func TestThreadWords(t *testing.T) {
 		"MessageDelivery": pageapi.MessageDelivery("").Values(), "ToolCallStatus": pageapi.ToolCallState("").Values(),
 		"ThreadRequestState": pageapi.ThreadRequestState("").Values(), "ThreadAgentStatus": pageapi.ThreadAgentState("").Values(),
 		"ThreadSubscriptionTarget": pageapi.WaitTargetKind("").Values(), "ThreadSubscriptionCondition": pageapi.ThreadSubscriptionCondition("").Values(),
-		"McpServerStatus": pageapi.MCPServerState("").Values(), "PlacementOutcome": pageapi.PlacementOutcome("").Values(), "SearchSpeaker": pageapi.SearchSpeaker("").Values(),
+		"McpServerStatus": pageapi.MCPServerState("").Values(), "SearchSpeaker": pageapi.SearchSpeaker("").Values(),
 	} {
 		d, err := protoregistry.GlobalFiles.FindDescriptorByName(protoreflect.FullName("codefoundry.v1." + name))
 		if err != nil {
@@ -773,8 +771,9 @@ func TestThreadSearchCommandSearchesOnce(t *testing.T) {
 	equal(t, "as thread.search reads it", got, read[pageapi.ThreadSearchResult](t, manager(t, d.Deps), "thread.search", `{"query":"found"}`))
 }
 
-// thread get prints the thread as thread.get reads it, made of the one answer its text shows.
-func TestThreadGetCommandIsTheRead(t *testing.T) {
+// thread list with one thread prints it as thread.list reads it, and its text is what the
+// thread's own answer says.
+func TestThreadListOneCommandIsTheRead(t *testing.T) {
 	d := threadDeps()
 	// Not the clock: json.Marshal writes .05 where the CLI writes .050.
 	now := time.Date(2026, 12, 1, 9, 30, 0, 123_000_000, time.UTC)
@@ -786,20 +785,20 @@ func TestThreadGetCommandIsTheRead(t *testing.T) {
 	r := command.NewRegistry()
 	m := manager(t, d.Deps)
 	r.SetData(api.NewData(m))
-	if err := command.RegisterThreadLifecycle(r, d.Thread.(command.ThreadBackend), &commandtest.Emitter{}); err != nil {
+	if err := command.RegisterThreadList(r, command.ThreadListDeps{Thread: d.Thread.(command.ThreadBackend), Project: &commandtest.Project{}}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := r.Invoke(t.Context(), command.Context{}, "thread.get", map[string]string{"id": "s-1"})
+	res, err := r.Invoke(t.Context(), command.Context{}, "thread.list", map[string]string{"thread": "s-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, ok := res.JSON.(pageapi.ThreadSummary)
+	got, ok := res.JSON.(pageapi.ThreadListResult)
 	if !ok || !strings.Contains(res.Message, "report: done: done") {
 		t.Fatalf("text %q, --json %T", res.Message, res.JSON)
 	}
-	gotJSON, _ := publicrecord.Encode(got, "thread") // as the CLI prints it
-	readJSON, _ := json.Marshal(read[pageapi.ThreadSummary](t, m, "thread.get", `{"id":"s-1"}`))
+	gotJSON, _ := publicrecord.Encode(got, "threads") // as the CLI prints it
+	readJSON, _ := json.Marshal(read[pageapi.ThreadListResult](t, m, "thread.list", `{"thread":["s-1"]}`))
 	if string(gotJSON) != string(readJSON) {
-		t.Errorf("--json\n%s\nthread.get reads\n%s", gotJSON, readJSON)
+		t.Errorf("--json\n%s\nthread.list reads\n%s", gotJSON, readJSON)
 	}
 }

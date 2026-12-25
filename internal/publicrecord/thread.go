@@ -18,7 +18,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Thread is a thread as thread.get, thread.list and the app's thread events give it.
+// Thread is a thread as thread.list and the app's thread events give it.
 func Thread(t *v1.Thread) pageapi.ThreadSummary {
 	plugin, _ := strings.CutPrefix(t.GetOwner(), "plugin:")
 	out := pageapi.ThreadSummary{
@@ -188,7 +188,7 @@ func Subscriptions(list []*v1.ThreadSubscription) []pageapi.ThreadSubscription {
 	return out
 }
 
-// SlashCommands are a thread's slash commands as thread.commands gives them.
+// SlashCommands are Claude Code's own slash commands as thread.commands.builtin gives them.
 func SlashCommands(list []*v1.SlashCommand) (out []pageapi.SlashCommand) {
 	for _, c := range list {
 		out = append(out, pageapi.SlashCommand{

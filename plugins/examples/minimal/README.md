@@ -27,8 +27,8 @@ Nothing outside its own tab. (Say in the user's words what the plugin does on th
 
 ## How it works
 
-The packaged HTML in `ui/` receives the count through `cfView.subscribe`, and watches the
-thread's name itself with `cfView.watch`.
+The packaged HTML in `ui/` receives the count and the tab's thread through `cfView.subscribe`,
+and watches the thread's name itself with `cfView.watch`.
 The Go backend publishes a page model and the available actions with
 `Host.UpdatePage`. Reset becomes available after the first click. The same
 actions work in Details and from `code-foundry plugin act`. Set count sends

@@ -47,7 +47,7 @@ func TestDataList(t *testing.T) {
 	if len(lines) != len(pageapi.Resources())+1 {
 		t.Errorf("%d lines for %d resources", len(lines), len(pageapi.Resources()))
 	}
-	for _, want := range []string{"pr.get", "thread.get"} {
+	for _, want := range []string{"pr.get", "thread.read"} {
 		if !strings.Contains(all.Message, "\n"+want+" ") {
 			t.Errorf("%s is not listed", want)
 		}

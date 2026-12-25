@@ -11,12 +11,12 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Removed threads. The daemon remembers a removed thread for a day (v1.RemovedThread):
-// thread.wait, thread.send and thread.get on its id say it was removed and exit 1,
-// instead of the usage exit 2 of an unknown id, and thread.reports --all and
-// thread.list --all list it.
+// thread.wait and thread.send on its id say it was removed and exit 1, instead of the usage
+// exit 2 of an unknown id, and thread.list lists it when asked.
 
 // removedFrom returns the RemovedThread a NOT_FOUND error carries, when it does.
 func removedFrom(err error) (*v1.RemovedThread, bool) {
@@ -35,7 +35,7 @@ func removedFrom(err error) (*v1.RemovedThread, bool) {
 }
 
 // removedLine is the first line every command prints for a removed thread: "thread
-// <name> (<id>) was removed at <time>". thread.get, thread.wait, thread.send and
+// <name> (<id>) was removed at <time>". thread.list, thread.wait, thread.send and
 // thread.read print it alike.
 func removedLine(r *v1.RemovedThread) string {
 	line := "thread " + r.GetId()
@@ -51,13 +51,12 @@ func removedLine(r *v1.RemovedThread) string {
 
 // removedWaitResult is pr.task's answer for a removed thread: removedLine, its last report
 // and cost, exit 1 (not the usage exit 2 of an unknown id). --json: the thread as
-// thread.reports has it. what, when set, starts the message ("sent to thread s-1; ").
+// thread.list has it. what, when set, starts the message ("sent to thread s-1; ").
 func removedWaitResult(r *v1.RemovedThread, what string) Result {
-	return Result{Message: removedText(r, what), JSON: removedReport(r), ExitCode: 1}
+	return Result{Message: removedText(r, what), JSON: publicrecord.Removed(r), ExitCode: 1}
 }
 
-// removedError is thread.get's, thread.wait's, thread.send's and thread.read's
-// answer for a removed thread: as a read of it, not found, which exits 1 (not the usage exit 2
+// removedError is thread.wait's, thread.send's and thread.read's answer for a removed thread: as a read of it, not found, which exits 1 (not the usage exit 2
 // of an unknown id), with what removedText says of it. what, when set, starts the message.
 func removedError(r *v1.RemovedThread, what string) error {
 	text := what + removedLine(r)
@@ -117,28 +116,11 @@ func indentJSON(data string) string {
 	return "    " + string(out)
 }
 
-// removedReport is r as thread.reports lists it.
-func removedReport(r *v1.RemovedThread) ReportedThread {
-	gone := publicrecord.Removed(r)
-	return ReportedThread{
-		ID: gone.ID, Name: gone.Name, Report: gone.Report, CreatedBy: gone.CreatedBy, Labels: gone.Labels,
-		RemovedAt: gone.RemovedAt, CostUSD: gone.CostUSD,
-	}
-}
-
 // removedListLine is a removed thread's line in thread.list: the columns of a thread's,
 // with "-" for its status and place, and [removed]. names resolves its creator.
-func removedListLine(r *v1.RemovedThread, names map[string]string, now time.Time) string {
-	name := r.GetName()
-	if name == "" {
-		name = "(unnamed)"
-	}
-	var removed time.Time
-	if at := r.GetRemovedAt(); at != nil {
-		removed = at.AsTime()
-	}
-	line := r.GetId() + "\t-\t" + name + "\t-\t" + age(removed, now) + "  [removed]"
-	if by := r.GetCreatedBy(); by != "" {
+func removedListLine(s pageapi.ThreadSummary, names map[string]string, now time.Time) string {
+	line := s.ID + "\t-\t" + cmp.Or(s.Name, "(unnamed)") + "\t-\t" + age(s.RemovedAt, now) + "  [removed]"
+	if by := s.CreatedBy; by != "" {
 		line += "  ↳ " + cmp.Or(names[by], by)
 	}
 	return line

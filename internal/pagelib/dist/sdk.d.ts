@@ -1325,9 +1325,9 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.list" | "worktree.list";
+  export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.log" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.list" | "worktree.list";
+  export type PrefetchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.log" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** The actions of one project or of all, each with the last time it ran, or with action the one. The runs of now are in action.runs. */
@@ -1639,7 +1639,7 @@ declare module "@cf/view" {
           },
           FileMatches
       ];
-      /** The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses, except an image or a PDF that was sent to a thread: by the path that a message of thread.transcript has, it is read by offset, 1 MiB at most at once, and never changes. */
+      /** The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses, except an image or a PDF that was sent to a thread: by the path that a message of thread.read has, it is read by offset, 1 MiB at most at once, and never changes. */
       "file.read": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -1870,7 +1870,7 @@ declare module "@cf/view" {
           },
           GitHubRepositories
       ];
-      /** What threads asked the app to do and the user has to allow first, the oldest first: what waits for their answer, and what they allowed that is being done now. Only the user answers one. A question of Claude itself is in thread.pending, and so is one of these while it waits. */
+      /** What threads asked the app to do and the user has to allow first, the oldest first: what waits for their answer, and what they allowed that is being done now. Only the user answers one. A question of Claude itself is in pending of thread.list, and so is one of these while it waits. */
       "request.list": [
           {
               /** Only what this thread asked for, by its id. */
@@ -1964,51 +1964,11 @@ declare module "@cf/view" {
           Themes
       ];
       /** The subagents a thread has started, those of its subagents among them, the oldest first. While one runs, its activity, contextTokens, toolUses and durationMs change up to once a second. */
-      "thread.agents": [
-          {
-              /** The thread's id. A plugin's page in a thread's tab has it from its view. */
-              id: string;
-          },
-          ThreadAgentList
-      ];
-      /** The slash commands of a thread, as its Claude last gave them. There are none before its first start. */
-      "thread.commands": [
-          {
-              /** The thread's id. A plugin's page in a thread's tab has it from its view. */
-              id: string;
-          },
-          SlashCommandList
-      ];
+      "thread.agents": [OnThread, ThreadAgentList];
       /** The slash commands that Claude Code has by itself, for a thread that has not started yet. */
       "thread.commands.builtin": [Record<string, never>, BuiltinCommands];
-      /** One thread, with the same fields as in thread.list. */
-      "thread.get": [
-          {
-              /** The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one. */
-              id?: string;
-          },
-          ThreadSummary
-      ];
-      /** One item of a conversation, with nothing cut. Select the field you need of one that is large. */
-      "thread.item": [
-          {
-              /** The thread's id. */
-              id: string;
-              /** The item's id, as thread.transcript gives it. */
-              item: string;
-          },
-          TranscriptItem
-      ];
-      /** The user's threads, all or those a filter matches, the most recently active first. A watch hears of those threads alone, at most 10 times a second. */
+      /** The user's threads, all or those a filter matches, the most recently active first, with their reports and what they wait for the user to answer. A watch hears of those threads alone, at most 10 times a second. */
       "thread.list": [ThreadFilter, ThreadListResult];
-      /** What threads wait for the user to answer: permissions, questions and plans, of one thread or of all of them, the oldest first. The command thread.respond answers one. */
-      "thread.pending": [
-          {
-              /** Only what this thread waits for. */
-              id?: string;
-          },
-          PendingRequests
-      ];
       /** Where a new thread in these projects would work, without making anything. */
       "thread.placement": [
           {
@@ -2021,27 +1981,35 @@ declare module "@cf/view" {
           },
           PlacementReport
       ];
-      /** The messages the user sent, the newest first: in one thread, in the threads of projects, or in all of them. */
-      "thread.prompts": [
+      /** The conversation of a thread as the items the app shows, oldest first: its last ones, or those before or after another, or one item. Long texts and what tools were given and returned are cut, unless full or item asks for them whole. While Claude writes, a watch gives the page again at most 10 times a second. */
+      "thread.read": [
           {
-              /** Only what was sent to this thread. */
-              id?: string;
-              /** Ids of projects: only what was sent to threads that work in one of them. Not with id. */
-              projects?: string[];
-              /** Only messages that have this text, in any case. */
-              query?: string;
-              /** At most this many, up to 200. 50 if left out. */
+              /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+              thread?: string;
+              /** The id of one item: the page has it alone, with nothing cut. Select the field you need of one that is large. Not with before, after, limit or kinds. */
+              item?: string;
+              /** At most this many items, up to 200. 20 if left out. Fewer come when they are long, and before or after then says that there are more. */
               limit?: number;
+              /** before of a page: the items before that page, the last of them. */
+              before?: string;
+              /** after of a page: the items after that page, the first of them. Not with before. */
+              after?: string;
+              /** The id of a subagent in thread.agents: its own conversation. Without it those of subagents are left out. */
+              agent?: string;
+              /** Only items of these kinds. */
+              kinds?: TranscriptItemKind[];
+              /** Long texts and what tools were given and returned whole, so fewer items fit in a page. */
+              full?: boolean;
           },
-          PromptList
+          TranscriptPage
       ];
-      /** The threads that were removed in the last 24 hours, the latest first, with what they reported and cost. Those from before the app last started are forgotten. */
-      "thread.removed": [Record<string, never>, RemovedThreads];
-      /** Searches the names of threads and what was said in them. */
+      /** Searches the names of threads and what was said in them. With role user, lists the messages the user sent instead. */
       "thread.search": [
           {
-              /** Words that must all be there. Text in quotes is one of them. */
-              query: string;
+              /** Words that must all be there. Text in quotes is one of them. With role user: text that a message has, in any case. Required without role. */
+              query?: string;
+              /** user: only the messages that the user sent, in prompts, instead of names and what was said. Wakes, messages of threads and those with only attachments are left out, and so are the threads that another thread made but for their own. children, subagents, plugin and perThread do not go with it, and limit is at most 200. */
+              role?: SearchRole;
               /** Only threads that work in one of these projects, by id or name. */
               projects?: string[];
               /** Threads that another thread made are not searched otherwise. */
@@ -2057,49 +2025,27 @@ declare module "@cf/view" {
           },
           ThreadSearchResult
       ];
-      /** What a thread can be snoozed until, as the app's menu lists it. It may ask GitHub about the thread's pull requests. */
-      "thread.snooze.events": [
-          {
-              /** The thread's id. A plugin's page in a thread's tab has it from its view. */
-              id: string;
-          },
-          SnoozeChoices
-      ];
       /** What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers. */
       "thread.subscriptions": [
           {
-              /** Only what wakes this thread. */
-              id?: string;
+              /** Only what wakes this thread. Left out: what wakes every thread. */
+              thread?: string;
           },
           ThreadSubscriptionList
       ];
-      /** The conversation of a thread as the items the app shows, oldest first: its last ones, or those before or after another. Long texts and what tools were given and returned are cut, and thread.item has them whole. While Claude writes, a watch gives the page again at most 10 times a second. */
-      "thread.transcript": [
-          {
-              /** The thread's id. A plugin's page in a thread's tab has it from its view. */
-              id: string;
-              /** At most this many items, up to 200. 50 if left out. Fewer come when they are long, and before or after then says that there are more. */
-              limit?: number;
-              /** before of a page: the items before that page, the last of them. */
-              before?: string;
-              /** after of a page: the items after that page, the first of them. Not with before. */
-              after?: string;
-              /** The id of a subagent in thread.agents: its own conversation. Without it those of subagents are left out. */
-              agent?: string;
-              /** Only items of these kinds. */
-              kinds?: TranscriptItemKind[];
-          },
-          TranscriptPage
-      ];
       /** The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second. */
-      "thread.usage": [
+      "usage.get": [
           {
               /** A thread's id: what it and its subagents used. Without it, what all threads used, with those that were removed, a plugin's own and the app's agents. */
-              id?: string;
-              /** The id of one of its subagents in thread.agents: what that one used. Only with id. */
+              thread?: string;
+              /** The id of one of its subagents in thread.agents: what that one used. Only with thread. */
               agent?: string;
+              /** What all threads used, as without thread. Not with thread. */
+              all?: boolean;
               /** YYYY-MM-DD in UTC: only what was used on that day and later. */
-              since?: string;
+              from?: string;
+              /** YYYY-MM-DD in UTC: only what was used on that day and earlier. */
+              to?: string;
           },
           UsageReport
       ];
@@ -2359,7 +2305,7 @@ declare module "@cf/view" {
           },
           ReviewOutcome | null
       ];
-      /** Gives an agent something to do about the pull request, in a thread that the user picks or a new one. The result waits for the page's watches of thread.get, thread.list, mcp.list, thread.transcript. */
+      /** Gives an agent something to do about the pull request, in a thread that the user picks or a new one. The result waits for the page's watches of thread.list, mcp.list, thread.read. */
       "pr.task": [
           {
               /** owner/name */
@@ -2399,7 +2345,7 @@ declare module "@cf/view" {
           },
           NavigationResult
       ];
-      /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.list, thread.get, thread.list, thread.transcript. */
+      /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.list, thread.list, thread.read. */
       "thread.archive": [
           {
               /** false: unarchive it. true if left out. */
@@ -2431,7 +2377,7 @@ declare module "@cf/view" {
           },
           NavigationResult
       ];
-      /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.get, thread.list. */
+      /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.list. */
       "thread.pin": [
           {
               /** false: unpin it. true if left out. */
@@ -2441,7 +2387,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Links the pull request to a thread that the user picks. The result waits for the page's watches of thread.get, thread.list. */
+      /** Links the pull request to a thread that the user picks. The result waits for the page's watches of thread.list. */
       "thread.pr.link": [
           {
               /** owner/name */
@@ -2452,7 +2398,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Renames the thread, or with auto names it again by its overall task. The result waits for the page's watches of thread.get, thread.list. */
+      /** Renames the thread, or with auto names it again by its overall task. The result waits for the page's watches of thread.list. */
       "thread.rename": [
           {
               /** The new name, which turns off automatic naming. Required without auto. */
@@ -3237,7 +3183,7 @@ declare module "@cf/view" {
       state?: ThreadState;
       status?: ThreadStatus;
       statusReason?: string;
-      /** Its last report, as thread.get has it. Left out if there is none since the task was last changed. */
+      /** Its last report, as thread.list has it. Left out if there is none since the task was last changed. */
       report?: ThreadReport;
       createdAt?: string;
       lastActivityAt?: string;
@@ -5242,13 +5188,18 @@ declare module "@cf/view" {
       file: string;
       message: string;
   }
+  /** OnThread is the argument of an operation on one thread. */
+  export interface OnThread {
+      /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+      thread: string;
+  }
   /** ThreadAgentList is thread.agents's result. */
   export interface ThreadAgentList {
       items: ThreadAgent[];
   }
   /** ThreadAgent is a subagent of a thread. */
   export interface ThreadAgent {
-      /** Claude Code's id of the subagent: what thread.transcript, thread.usage and a request of the thread call it agent. */
+      /** Claude Code's id of the subagent: what thread.read, usage.get and a request of the thread call it agent. */
       id: string;
       /** The call that started it, as parentToolUseId of its items has it. Left out when that call is not known. */
       toolUseId?: string;
@@ -5281,7 +5232,7 @@ declare module "@cf/view" {
       endedAt?: string;
       /** The note in the transcript that says it ended. */
       noteItemId?: string;
-      /** As costUsd of thread.get, which it is part of. */
+      /** As costUsd of thread.list, which it is part of. */
       costUsd?: number;
       unpriced?: boolean;
       usage?: ThreadTokens;
@@ -5320,9 +5271,11 @@ declare module "@cf/view" {
       changed: boolean;
       artifact: Artifact;
   }
-  /** SlashCommandList is thread.commands's result. */
-  export interface SlashCommandList {
+  /** BuiltinCommands is thread.commands.builtin's result. */
+  export interface BuiltinCommands {
       items: SlashCommand[];
+      /** The Claude Code they are of. */
+      claudeCodeVersion?: string;
   }
   /** SlashCommand is a command that Claude Code takes as a message. */
   export interface SlashCommand {
@@ -5334,16 +5287,67 @@ declare module "@cf/view" {
       /** Claude Code's own, not a skill or command of the user, a project or a plugin. */
       builtin?: boolean;
   }
-  /** BuiltinCommands is thread.commands.builtin's result. */
-  export interface BuiltinCommands {
-      items: SlashCommand[];
-      /** The Claude Code they are of. */
-      claudeCodeVersion?: string;
+  /** ThreadFilter narrows thread.list. A thread has to match all that is given. */
+  export interface ThreadFilter {
+      /** Only the threads with these ids. Archived ones, removed ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise. One that the app does not know is an error. */
+      thread?: string[];
+      /** Every thread: the archived ones, the removed ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them. */
+      all?: boolean;
+      /** Archived threads are left out otherwise. */
+      archived?: Inclusion;
+      /** The threads removed in the last 24 hours, after the others, the latest first. They are left out otherwise. Those from before the app last started are forgotten. */
+      removed?: Inclusion;
+      /** Only threads whose last report has this status, none for those without one. any: every thread, as without it. */
+      report?: ReportFilter;
+      /** true: only those that are snoozed or saved for later. false: only the others. */
+      snoozed?: boolean;
+      /** true: only the pinned ones. false: only the others. */
+      pinned?: boolean;
+      status?: ThreadStatus;
+      state?: ThreadState;
+      /** An id, a name or an absolute path inside it. */
+      project?: string;
+      /** An id or a name. */
+      workspace?: string;
+      /** Only the threads that have all of these. */
+      labels?: string[];
+      /** true: only those the app's sidebar can list, so not one that another thread made, for as long as that other thread is there. false: only the others. */
+      sidebar?: boolean;
+      /** Only those that the thread with this id made. user: only those that no thread made. */
+      createdBy?: string;
+      /** Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them. */
+      descendantsOf?: string;
+      /** Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. */
+      plugin?: string;
+      /** The app's own agents, such as Ember, are left out otherwise. */
+      resident?: Inclusion;
+      /** At most this many, the most recently active. 50 if left out. */
+      limit?: number;
+  }
+  /**
+   * Inclusion asks a list for what it leaves out when it is not asked. include: those too. only:
+   * those and no others.
+   */
+  export type Inclusion = "include" | "only";
+  /** ReportFilter is the report that thread.list asks for: a status of one, none, or any. */
+  export type ReportFilter = "done" | "blocked" | "failed" | "progress" | "finished" | "none" | "any";
+  /** ThreadListResult is thread.list's result. */
+  export interface ThreadListResult {
+      items: ThreadSummary[];
+      /** There are more than the limit let in. */
+      more: boolean;
+      /** How many there are without the limit. */
+      total: number;
+      /** With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf. */
+      depths: number[];
+      /** What the threads of items wait for the user to answer: permissions, questions and plans, the oldest first. The command thread.respond answers one. */
+      pending: PendingRequest[];
   }
   /**
    * ThreadSummary is everything the app knows about a thread but for what was said in it, which
-   * is thread.transcript, and lists that grow with its work: thread.agents and thread.usage. A
-   * field without a value is left out. The app's thread events have the same fields, so that a
+   * is thread.read, and lists that grow with its work: thread.agents and usage.get. A field
+   * without a value is left out. Of a removed thread only id, name, removedAt, createdByThreadId,
+   * labels, projectId, report, costUsd, unpriced and budgetUsd are kept. The app's thread events have the same fields, so that a
    * page can follow a list it read.
    */
   export interface ThreadSummary {
@@ -5429,7 +5433,7 @@ declare module "@cf/view" {
       unpriced?: boolean;
       /** The app stops its turn when costUsd reaches this. */
       budgetUsd?: number;
-      /** The tokens it has used so far, its subagents included. thread.usage has them by model and day. */
+      /** The tokens it has used so far, its subagents included. usage.get has them by model and day. */
       usageTotal?: ThreadTokens;
       /** How many tokens its conversation had after its last turn. Left out before the first one has ended, also of a conversation that was cleared or started over. */
       contextTokens?: number;
@@ -5461,6 +5465,8 @@ declare module "@cf/view" {
       plugin?: string;
       /** The name of one of the app's own agents, such as ember. Left out for any other thread. */
       residentName?: string;
+      /** It was removed, and the app keeps only a few fields of it for a day. */
+      removedAt?: string;
   }
   /** ThreadCheckout is a checkout that a thread works in. */
   export interface ThreadCheckout {
@@ -5609,107 +5615,27 @@ declare module "@cf/view" {
    * memory. reseed: it was started over.
    */
   export type DisconnectReason = "idle" | "closed" | "exited" | "crashed" | "daemon-stopped" | "daemon-restarted" | "spawn-failed" | "setup-failed" | "setup-cancelled" | "reseed";
-  /**
-   * TranscriptItem is one item of a conversation. Beside text it has the one object that its
-   * kind is about.
-   */
-  export interface TranscriptItem {
-      /** Stays the same for as long as the item is there. */
-      id: string;
-      kind: TranscriptItemKind;
-      /** Counts up as items arrive. A message that Claude read later than it was sent is further down than its ordinal says, so keep the order of the list. */
-      ordinal: number;
-      /** Of a subagent's item: the toolUseId of the call that started the subagent, as thread.agents has it. */
-      parentToolUseId?: string;
+  /** PendingRequest is something a thread waits for the user to answer, as thread.list has it. */
+  export interface PendingRequest {
+      threadId: string;
+      threadName?: string;
+      /** Where it is in thread.read. */
+      itemId: string;
       createdAt?: string;
-      updatedAt?: string;
-      /** It is still being written. */
-      streaming?: boolean;
-      /** The message, Claude's text or thinking, the error, a command's output, a note, or what a compaction kept. */
-      text?: string;
-      /** Something in it is cut, which thread.item has whole. */
-      truncated?: boolean;
-      /** The text is about a request that failed, and not Claude's. */
-      apiError?: boolean;
-      message?: TranscriptMessage;
-      tool?: TranscriptTool;
-      /** Of a permission or a question. */
-      request?: TranscriptRequest;
-      turn?: TranscriptTurn;
-      compaction?: Compaction;
-      note?: TranscriptNote;
-      artifact?: TranscriptArtifact;
-      visual?: TranscriptVisual;
-      theme?: TranscriptTheme;
-  }
-  /** TranscriptItemKind is what an item of a conversation is. */
-  export type TranscriptItemKind = "user-message" | "assistant-text" | "thinking" | "tool-call" | "permission" | "question" | "turn-end" | "error" | "compaction" | "command-output" | "note" | "artifact" | "visual" | "theme";
-  /** TranscriptMessage is what a message to Claude has beside its text. */
-  export interface TranscriptMessage {
-      /** wake: something that the thread waited for woke it. */
-      origin: MessageOrigin;
-      /** Images and PDFs, as paths that file.read takes. */
-      attachments: string[];
-      /** The text as the composer had it, with its tags. */
-      composerText?: string;
-      /** The thread that sent it. Left out for the user. */
-      sentByThreadId?: string;
-      /** What that thread is to this one. */
-      senderRelation?: ThreadRelation;
-      /** Whether that thread wants a reply. */
-      reply?: ReplyMark;
-      /** What became of a message that was sent while Claude worked. Left out for any other. */
-      delivery?: MessageDelivery;
-      /** When Claude read such a message. */
-      readAt?: string;
-      /** What woke the thread. */
-      wakeTitle?: string;
-      /** The same for a program, as the text of a JSON object. */
-      wake?: string;
-      /** What the app told Claude before the text about a turn that was interrupted. */
-      resumeNote?: string;
-      /** What the app told Claude before the text in a conversation that was started over. */
-      seedPrefix?: string;
-  }
-  /** MessageOrigin is who sent a message. */
-  export type MessageOrigin = "user" | "wake";
-  /** ThreadRelation is what another thread is to a thread. */
-  export type ThreadRelation = "lead" | "worker" | "other";
-  /** ReplyMark is whether the sender of a message wants a reply. */
-  export type ReplyMark = "wanted" | "none";
-  /** MessageDelivery is what became of a message that was sent while Claude worked. */
-  export type MessageDelivery = "queued" | "read" | "unsent" | "cancelled";
-  /** TranscriptTool is a call of a tool. */
-  export interface TranscriptTool {
-      toolUseId: string;
-      name: string;
-      /** failed: it returned an error, or it was cut off, which output then says. */
-      state: ToolCallState;
-      /** What it was given, as the text of a JSON object. A cut one, and one still being written, is no whole object. */
-      input?: string;
-      /** What it returned, as Claude reads it. */
-      output?: string;
-      /** The tool also returned data, such as the patch of an edit. thread.item has it as result. */
-      hasResult?: boolean;
-      /** That data, as JSON text. Only in thread.item. */
-      result?: string;
-  }
-  /** ToolCallState is how far a call of a tool is. */
-  export type ToolCallState = "running" | "done" | "failed";
-  /** TranscriptRequest is a permission or a question with its answer. */
-  export interface TranscriptRequest {
+      /** It in one line, such as Write hello.txt or the question. */
+      summary: string;
       /** What an answer names it by. */
       requestId: string;
       kind: ThreadRequestKind;
       /** The tool that would run. */
       tool: string;
-      /** Its call in thread.transcript. */
+      /** Its call in thread.read. */
       toolUseId?: string;
       /** What to call the tool. */
       displayName?: string;
       title?: string;
       description?: string;
-      /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.item has all of it. */
+      /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.read with item has all of it. */
       input?: string;
       inputTruncated?: boolean;
       /** The path it may not touch without being asked for. */
@@ -5728,13 +5654,6 @@ declare module "@cf/view" {
       passedUp?: PassedUpRequest;
       /** The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well. */
       app?: AppRequest;
-      state: ThreadRequestState;
-      /** How it was answered. auto-denied: Claude Code denied it without asking. */
-      decision?: RequestDecision;
-      /** What was said when it was denied, or why it was withdrawn. */
-      message?: string;
-      /** Empty until a question is answered, and for a permission. */
-      answers: QuestionAnswer[];
   }
   /** ThreadRequestKind is what a thread asks for. */
   export type ThreadRequestKind = "permission" | "question" | "plan";
@@ -5781,6 +5700,168 @@ declare module "@cf/view" {
       danger?: boolean;
       /** The user can also allow the same thing for the rest of the thread. */
       inThread?: boolean;
+  }
+  /** PlacementReport is thread.placement's result. */
+  export interface PlacementReport {
+      /** The branch of the new worktrees. */
+      branch?: string;
+      /** The app names it from the first message. */
+      branchNamedAtCreate?: boolean;
+      projects: PlacedInProject[];
+  }
+  /** PlacedInProject is where a new thread would work in one project. */
+  export interface PlacedInProject {
+      projectId: string;
+      projectName: string;
+      /** new: a worktree is made. share: it works in a checkout that is there. folder: the project has no Git, so it works in its folder. refused: message says why not. */
+      outcome: PlacementOutcome;
+      path?: string;
+      branch?: string;
+      message?: string;
+  }
+  /** PlacementOutcome is where a new thread would work. */
+  export type PlacementOutcome = "new" | "share" | "folder" | "refused";
+  /** TranscriptItemKind is what an item of a conversation is. */
+  export type TranscriptItemKind = "user-message" | "assistant-text" | "thinking" | "tool-call" | "permission" | "question" | "turn-end" | "error" | "compaction" | "command-output" | "note" | "artifact" | "visual" | "theme";
+  /**
+   * TranscriptPage is thread.read's result. It is read both ways, so it has before and
+   * after where a list read one way has more and next.
+   */
+  export interface TranscriptPage {
+      items: TranscriptItem[];
+      /** There are items before these: give it as before to read them. Left out when there are none, and on a page without items. */
+      before?: string;
+      /** There are items after these: give it as after to read them. Left out when there are none, and on a page without items. */
+      after?: string;
+      /** Where these end: give it as after later, for what the thread said since. A text that was still being written comes again then, whole. Left out when there is nothing to read after. */
+      mark?: string;
+      /** Another one whenever the page is. Only compare it with an earlier one. */
+      etag: string;
+  }
+  /**
+   * TranscriptItem is one item of a conversation. Beside text it has the one object that its
+   * kind is about.
+   */
+  export interface TranscriptItem {
+      /** Stays the same for as long as the item is there. */
+      id: string;
+      kind: TranscriptItemKind;
+      /** Counts up as items arrive. A message that Claude read later than it was sent is further down than its ordinal says, so keep the order of the list. */
+      ordinal: number;
+      /** Of a subagent's item: the toolUseId of the call that started the subagent, as thread.agents has it. */
+      parentToolUseId?: string;
+      createdAt?: string;
+      updatedAt?: string;
+      /** It is still being written. */
+      streaming?: boolean;
+      /** The message, Claude's text or thinking, the error, a command's output, a note, or what a compaction kept. */
+      text?: string;
+      /** Something in it is cut, which thread.read with item has whole. */
+      truncated?: boolean;
+      /** The text is about a request that failed, and not Claude's. */
+      apiError?: boolean;
+      message?: TranscriptMessage;
+      tool?: TranscriptTool;
+      /** Of a permission or a question. */
+      request?: TranscriptRequest;
+      turn?: TranscriptTurn;
+      compaction?: Compaction;
+      note?: TranscriptNote;
+      artifact?: TranscriptArtifact;
+      visual?: TranscriptVisual;
+      theme?: TranscriptTheme;
+  }
+  /** TranscriptMessage is what a message to Claude has beside its text. */
+  export interface TranscriptMessage {
+      /** wake: something that the thread waited for woke it. */
+      origin: MessageOrigin;
+      /** Images and PDFs, as paths that file.read takes. */
+      attachments: string[];
+      /** The text as the composer had it, with its tags. */
+      composerText?: string;
+      /** The thread that sent it. Left out for the user. */
+      sentByThreadId?: string;
+      /** What that thread is to this one. */
+      senderRelation?: ThreadRelation;
+      /** Whether that thread wants a reply. */
+      reply?: ReplyMark;
+      /** What became of a message that was sent while Claude worked. Left out for any other. */
+      delivery?: MessageDelivery;
+      /** When Claude read such a message. */
+      readAt?: string;
+      /** What woke the thread. */
+      wakeTitle?: string;
+      /** The same for a program, as the text of a JSON object. */
+      wake?: string;
+      /** What the app told Claude before the text about a turn that was interrupted. */
+      resumeNote?: string;
+      /** What the app told Claude before the text in a conversation that was started over. */
+      seedPrefix?: string;
+  }
+  /** MessageOrigin is who sent a message. */
+  export type MessageOrigin = "user" | "wake";
+  /** ThreadRelation is what another thread is to a thread. */
+  export type ThreadRelation = "lead" | "worker" | "other";
+  /** ReplyMark is whether the sender of a message wants a reply. */
+  export type ReplyMark = "wanted" | "none";
+  /** MessageDelivery is what became of a message that was sent while Claude worked. */
+  export type MessageDelivery = "queued" | "read" | "unsent" | "cancelled";
+  /** TranscriptTool is a call of a tool. */
+  export interface TranscriptTool {
+      toolUseId: string;
+      name: string;
+      /** failed: it returned an error, or it was cut off, which output then says. */
+      state: ToolCallState;
+      /** What it was given, as the text of a JSON object. A cut one, and one still being written, is no whole object. */
+      input?: string;
+      /** What it returned, as Claude reads it. */
+      output?: string;
+      /** The tool also returned data, such as the patch of an edit. thread.read with item has it as result. */
+      hasResult?: boolean;
+      /** That data, as JSON text. Only in thread.read with item. */
+      result?: string;
+  }
+  /** ToolCallState is how far a call of a tool is. */
+  export type ToolCallState = "running" | "done" | "failed";
+  /** TranscriptRequest is a permission or a question with its answer. */
+  export interface TranscriptRequest {
+      /** What an answer names it by. */
+      requestId: string;
+      kind: ThreadRequestKind;
+      /** The tool that would run. */
+      tool: string;
+      /** Its call in thread.read. */
+      toolUseId?: string;
+      /** What to call the tool. */
+      displayName?: string;
+      title?: string;
+      description?: string;
+      /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.read with item has all of it. */
+      input?: string;
+      inputTruncated?: boolean;
+      /** The path it may not touch without being asked for. */
+      blockedPath?: string;
+      /** Why it has to be asked for. */
+      decisionReason?: string;
+      /** The user can also allow it for the rest of the conversation. */
+      allowForSession?: boolean;
+      /** What a question asks. All of them are to be answered. Empty for a permission and a plan. */
+      questions: ThreadQuestion[];
+      /** The plan to approve, in Markdown. */
+      plan?: string;
+      /** The subagent that asks: its id in thread.agents. */
+      agentId?: string;
+      /** Another thread asks, and this one passed it on to the user. */
+      passedUp?: PassedUpRequest;
+      /** The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well. */
+      app?: AppRequest;
+      state: ThreadRequestState;
+      /** How it was answered. auto-denied: Claude Code denied it without asking. */
+      decision?: RequestDecision;
+      /** What was said when it was denied, or why it was withdrawn. */
+      message?: string;
+      /** Empty until a question is answered, and for a permission. */
+      answers: QuestionAnswer[];
   }
   /** ThreadRequestState is what became of a permission or a question. */
   export type ThreadRequestState = "pending" | "allowed" | "denied" | "cancelled";
@@ -5863,7 +5944,7 @@ declare module "@cf/view" {
   /** TranscriptVisual is a drawing in a reply. */
   export interface TranscriptVisual {
       title?: string;
-      /** Its HTML. Only in thread.item. */
+      /** Its HTML. Only in thread.read with item. */
       markup?: string;
   }
   /** TranscriptTheme is a color theme that a thread made. */
@@ -5877,156 +5958,8 @@ declare module "@cf/view" {
       previousVersion?: string;
       previousGone?: boolean;
   }
-  /** ThreadFilter narrows thread.list. A thread has to match all that is given. */
-  export interface ThreadFilter {
-      /** Only the threads with these ids. Archived ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise. */
-      ids?: string[];
-      /** Every thread: the archived ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them. */
-      all?: boolean;
-      /** Archived threads are left out otherwise. */
-      archived?: Inclusion;
-      /** true: only those that are snoozed or saved for later. false: only the others. */
-      snoozed?: boolean;
-      /** true: only the pinned ones. false: only the others. */
-      pinned?: boolean;
-      status?: ThreadStatus;
-      state?: ThreadState;
-      /** An id, a name or an absolute path inside it. */
-      project?: string;
-      /** An id or a name. */
-      workspace?: string;
-      /** Only the threads that have all of these. */
-      labels?: string[];
-      /** true: only those the app's sidebar can list, so not one that another thread made, for as long as that other thread is there. false: only the others. */
-      sidebar?: boolean;
-      /** Only those that the thread with this id made. user: only those that no thread made. */
-      createdBy?: string;
-      /** Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them. */
-      descendantsOf?: string;
-      /** Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. */
-      plugin?: string;
-      /** The app's own agents, such as Ember, are left out otherwise. */
-      resident?: Inclusion;
-      /** At most this many, the most recently active. 50 if left out. */
-      limit?: number;
-  }
-  /**
-   * Inclusion asks a list for what it leaves out when it is not asked. include: those too. only:
-   * those and no others.
-   */
-  export type Inclusion = "include" | "only";
-  /** ThreadListResult is thread.list's result. */
-  export interface ThreadListResult {
-      items: ThreadSummary[];
-      /** There are more than the limit let in. */
-      more: boolean;
-      /** How many there are without the limit. */
-      total: number;
-      /** With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf. */
-      depths: number[];
-  }
-  /** PendingRequests is thread.pending's result. */
-  export interface PendingRequests {
-      items: PendingRequest[];
-  }
-  /** PendingRequest is something a thread waits for the user to answer. */
-  export interface PendingRequest {
-      threadId: string;
-      threadName?: string;
-      /** Where it is in thread.transcript. */
-      itemId: string;
-      createdAt?: string;
-      /** It in one line, such as Write hello.txt or the question. */
-      summary: string;
-      /** What an answer names it by. */
-      requestId: string;
-      kind: ThreadRequestKind;
-      /** The tool that would run. */
-      tool: string;
-      /** Its call in thread.transcript. */
-      toolUseId?: string;
-      /** What to call the tool. */
-      displayName?: string;
-      title?: string;
-      description?: string;
-      /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.item has all of it. */
-      input?: string;
-      inputTruncated?: boolean;
-      /** The path it may not touch without being asked for. */
-      blockedPath?: string;
-      /** Why it has to be asked for. */
-      decisionReason?: string;
-      /** The user can also allow it for the rest of the conversation. */
-      allowForSession?: boolean;
-      /** What a question asks. All of them are to be answered. Empty for a permission and a plan. */
-      questions: ThreadQuestion[];
-      /** The plan to approve, in Markdown. */
-      plan?: string;
-      /** The subagent that asks: its id in thread.agents. */
-      agentId?: string;
-      /** Another thread asks, and this one passed it on to the user. */
-      passedUp?: PassedUpRequest;
-      /** The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well. */
-      app?: AppRequest;
-  }
-  /** PlacementReport is thread.placement's result. */
-  export interface PlacementReport {
-      /** The branch of the new worktrees. */
-      branch?: string;
-      /** The app names it from the first message. */
-      branchNamedAtCreate?: boolean;
-      projects: PlacedInProject[];
-  }
-  /** PlacedInProject is where a new thread would work in one project. */
-  export interface PlacedInProject {
-      projectId: string;
-      projectName: string;
-      /** new: a worktree is made. share: it works in a checkout that is there. folder: the project has no Git, so it works in its folder. refused: message says why not. */
-      outcome: PlacementOutcome;
-      path?: string;
-      branch?: string;
-      message?: string;
-  }
-  /** PlacementOutcome is where a new thread would work. */
-  export type PlacementOutcome = "new" | "share" | "folder" | "refused";
-  /** PromptList is thread.prompts's result. */
-  export interface PromptList {
-      items: SentPrompt[];
-      /** There are older ones: ask for more of them. */
-      more: boolean;
-  }
-  /**
-   * SentPrompt is a message that the user sent to a thread. One that was sent again has its
-   * latest time.
-   */
-  export interface SentPrompt {
-      threadId: string;
-      threadName?: string;
-      itemId: string;
-      text: string;
-      /** The text is cut, and thread.item has all of it. */
-      truncated?: boolean;
-      /** The text as the composer had it, with its tags. Left out of one that is cut. */
-      composerText?: string;
-      createdAt?: string;
-  }
-  /** RemovedThreads is thread.removed's result. */
-  export interface RemovedThreads {
-      items: RemovedThread[];
-  }
-  /** RemovedThread is what is kept of a thread that was removed. */
-  export interface RemovedThread {
-      id: string;
-      name?: string;
-      removedAt?: string;
-      createdByThreadId?: string;
-      labels: string[];
-      projectId?: string;
-      report?: ThreadReport;
-      costUsd?: number;
-      unpriced?: boolean;
-      budgetUsd?: number;
-  }
+  /** SearchRole is whose messages thread.search lists. */
+  export type SearchRole = "user";
   /** ThreadSearchResult is thread.search's result. */
   export interface ThreadSearchResult {
       /** The threads with a matching name, the most recently active first. */
@@ -6039,6 +5972,8 @@ declare module "@cf/view" {
       caseSensitive?: boolean;
       /** The query is too short to look for in what was said. */
       namesOnly?: boolean;
+      /** With role user: the messages the user sent. threads and groups are empty then. */
+      prompts?: PromptList;
   }
   /** ThreadNameMatches are the threads whose name matches a search, up to its limit. */
   export interface ThreadNameMatches {
@@ -6093,31 +6028,26 @@ declare module "@cf/view" {
       /** Of what a subagent said: the toolUseId of the call that started the subagent. */
       parentToolUseId?: string;
   }
-  /** SnoozeChoices is thread.snooze.events's result. */
-  export interface SnoozeChoices {
-      /** The thread's open pull requests that something can still happen to, the newest first. */
-      pullRequests: SnoozePullRequest[];
-      /** The events of plugins. */
-      plugins: SnoozePluginEvent[];
-      /** The targets of those that the user chose last, the latest first. */
-      recentPlugins: WaitTarget[];
+  /** PromptList is what the user sent, the newest first. */
+  export interface PromptList {
+      items: SentPrompt[];
+      /** There are older ones: ask for more of them. */
+      more: boolean;
   }
-  /** SnoozePullRequest is a pull request that a thread can be snoozed until something happens to. */
-  export interface SnoozePullRequest {
-      /** until-pr of thread.snooze takes it as repo#number. */
-      target: WaitTarget;
-      title: string;
-      /** What can still happen to it. */
-      conditions: ThreadSubscriptionCondition[];
-  }
-  /** SnoozePluginEvent is an event of a plugin that a thread can be snoozed until. */
-  export interface SnoozePluginEvent {
-      /** until-plugin of thread.snooze takes it as plugin/event. */
-      target: WaitTarget;
-      title: string;
-      pluginName: string;
-      /** What it would be asked for with. */
-      args: NameValue[];
+  /**
+   * SentPrompt is a message that the user sent to a thread. One that was sent again has its
+   * latest time.
+   */
+  export interface SentPrompt {
+      threadId: string;
+      threadName?: string;
+      itemId: string;
+      text: string;
+      /** The text is cut, and thread.read with item has all of it. */
+      truncated?: boolean;
+      /** The text as the composer had it, with its tags. Left out of one that is cut. */
+      composerText?: string;
+      createdAt?: string;
   }
   /** ThreadSubscriptionList is thread.subscriptions's result. */
   export interface ThreadSubscriptionList {
@@ -6144,20 +6074,7 @@ declare module "@cf/view" {
       firedCount: number;
       lastFiredAt?: string;
   }
-  /**
-   * TranscriptPage is thread.transcript's result. It is read both ways, so it has before and
-   * after where a list read one way has more and next.
-   */
-  export interface TranscriptPage {
-      items: TranscriptItem[];
-      /** There are items before these: give it as before to read them. Left out when there are none, and on a page without items. */
-      before?: string;
-      /** There are items after these: give it as after to read them. Left out when there are none, and on a page without items. */
-      after?: string;
-      /** Another one whenever the page is. Only compare it with an earlier one. */
-      etag: string;
-  }
-  /** UsageReport is thread.usage's result. */
+  /** UsageReport is usage.get's result. */
   export interface UsageReport {
       /** By day, then by model. */
       buckets: UsageBucket[];

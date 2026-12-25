@@ -1,6 +1,7 @@
 package thread
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,7 +9,7 @@ import (
 )
 
 // Pages of a conversation, for readers that want a few of its items and not all
-// (the resource thread.transcript). Store.Items copies every one.
+// (the resource thread.read). Store.Items copies every one.
 
 // TranscriptQuery selects items of a thread's log, in its order.
 type TranscriptQuery struct {
@@ -29,6 +30,20 @@ type TranscriptPage struct {
 	Items []Item
 	// Earlier and Later: there are more such items before the first one, or after the last.
 	Earlier, Later bool
+}
+
+// NextSince is where the next read goes on after items: the item with the highest ordinal
+// before the first one still streaming (in ordinal order: a placed message sits after items
+// with higher ordinals), else since. A text still being written then comes again, whole.
+func NextSince(items []Item, since string) string {
+	byOrd := slices.SortedFunc(slices.Values(items), func(a, b Item) int { return cmp.Compare(a.Ordinal, b.Ordinal) })
+	for _, it := range byOrd {
+		if it.Streaming {
+			break
+		}
+		since = it.ID
+	}
+	return since
 }
 
 // ErrItemGone: a TranscriptQuery names an item that the thread does not have, or has no more.

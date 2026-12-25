@@ -8,6 +8,7 @@ import { themeById, themesFor } from "../../src/themes";
 import { type CommandEntry, verb } from "../command";
 import { CommandError } from "../errors";
 import { goQuote } from "../invoke";
+import { threadRecord } from "../publicRecords";
 import { themeShowing, themeSchemeNote } from "../themeSlots";
 import type { World } from "../world";
 
@@ -146,7 +147,7 @@ export function commands(world: World): CommandEntry[] {
         const id = (JSON.parse(out.resultJson) as { id: string }).id;
         const th = world.threads.get(id);
         const label = th?.name ? `${th.name} (${id})` : id;
-        return { message: `started thread ${label} to make the theme (no project)`, resultJson: JSON.stringify(await world.operationResult("thread.get", { id })) };
+        return { message: `started thread ${label} to make the theme (no project)`, resultJson: JSON.stringify(threadRecord(world.threadMsg(world.thread(id)))) };
       },
     }),
   ];

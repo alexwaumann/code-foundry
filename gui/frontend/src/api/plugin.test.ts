@@ -34,7 +34,7 @@ describe("mapping", () => {
     const view = toSurfaceUpdateView(create(SurfaceUpdateSchema, { update: { case: "view", value: {
       instance: "pulse/activity/thread:s-1", version: 1n, pageJson: '{"key":"activity","title":"Activity","summary":"Pulse 1.0.0"}',
       frontend: {
-        entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.get"], commands: ["thread.pin"], contextJson: '{"threadId":"s-1"}',
+        entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.list"], commands: ["thread.pin"], contextJson: '{"threadId":"s-1"}',
         files: {
           "ui/index.html": { mime: "text/html", data: new TextEncoder().encode("<p>→</p>") },
           "ui/icon.png": { mime: "image/png", data: Uint8Array.of(0, 255, 0) },
@@ -43,7 +43,7 @@ describe("mapping", () => {
     } } }));
     expect(view !== HEARTBEAT && view?.kind === "view" && view.page).toEqual({
       key: "ui/index.html", title: "Activity", details: { summary: "Pulse 1.0.0", labels: {} }, html: "<p>→</p>", model: { threadId: "s-1" }, actions: [],
-      bundle: { entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.get"], commands: ["thread.pin"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
+      bundle: { entry: "ui/index.html", packageSession: "installation", backgroundOwner: "test", reads: ["thread.list"], commands: ["thread.pin"], assets: { "ui/icon.png": { mime: "image/png", data: "AP8A" } } },
     });
   });
 
@@ -51,7 +51,7 @@ describe("mapping", () => {
     const frame = (n: number, previous?: PluginPage, script?: string) => {
       const entry = "ui/index.html";
       const pageAssets = script && {
-        entry, reads: ["thread.get"], commands: ["thread.pin"], files: {
+        entry, reads: ["thread.list"], commands: ["thread.pin"], files: {
           [entry]: { mime: "text/html", data: new TextEncoder().encode("<main></main>") },
           "ui/app.js": { mime: "text/javascript", data: new TextEncoder().encode(script) },
         },
@@ -64,7 +64,7 @@ describe("mapping", () => {
       return u && u !== HEARTBEAT && u.kind === "view" ? u.page ?? undefined : undefined;
     };
     const first = frame(1, undefined, "a");
-    expect(first).toMatchObject({ html: "<main></main>", model: 1, preferencesId: "binding", bundle: { reads: ["thread.get"], commands: ["thread.pin"], assets: { "ui/app.js": { data: "YQ==" } } } });
+    expect(first).toMatchObject({ html: "<main></main>", model: 1, preferencesId: "binding", bundle: { reads: ["thread.list"], commands: ["thread.pin"], assets: { "ui/app.js": { data: "YQ==" } } } });
     const next = frame(2, first);
     expect(next).toMatchObject({ key: "board", title: "Board", model: 2, actions: ["2"] });
     expect(next?.bundle).toBe(first?.bundle);

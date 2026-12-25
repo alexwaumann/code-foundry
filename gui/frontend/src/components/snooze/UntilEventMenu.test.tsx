@@ -17,7 +17,7 @@ vi.mock("@/stores/commands", async (orig) => ({
   ...(await orig<typeof import("@/stores/commands")>()),
   runCommandForResult: (name: string, args: Record<string, string>, opts: { ctx?: { activeThreadId?: string } } = {}) => {
     runs.push({ name, args, thread: opts.ctx?.activeThreadId ?? "" });
-    return Promise.resolve({ message: "", resultJson: name === "thread.snooze.events" ? events : "" });
+    return Promise.resolve({ message: "", resultJson: name === "thread.snooze-options" ? events : "" });
   },
   runCommand: (name: string, args: Record<string, string>, ctx: { activeThreadId?: string }) => {
     runs.push({ name, args, thread: ctx.activeThreadId ?? "" });
@@ -103,14 +103,14 @@ describe("Until event", () => {
     // The plugin's name on the right of its event.
     const first = screen.getAllByTestId("snooze-event").find((b) => b.dataset.event === "doc-preview/deploy");
     expect(within(first as HTMLElement).getByTestId("snooze-event-plugin").textContent).toBe("Doc Preview");
-    expect(runs[0]).toEqual({ name: "thread.snooze.events", args: { id: "s-1" }, thread: "s-1" });
+    expect(runs[0]).toEqual({ name: "thread.snooze-options", args: { thread: "s-1" }, thread: "s-1" });
   });
 
   it("is hidden when the thread has nothing to wait on, and in the bulk menu", async () => {
     setEvents({ pullRequests: [pr(812, "Fix login", [])] });
     render(<SnoozePresetItems id="s-1" Item={Item} Separator={() => <hr />} kit={kit} />);
     await waitFor(() => {
-      expect(runs.some((r) => r.name === "thread.snooze.events")).toBe(true);
+      expect(runs.some((r) => r.name === "thread.snooze-options")).toBe(true);
     });
     await act(() => Promise.resolve());
     expect(screen.queryByTestId("snooze-until-event")).toBeNull();

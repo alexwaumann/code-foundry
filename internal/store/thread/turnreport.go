@@ -10,7 +10,7 @@ import (
 // A created thread's turn ends in a report whether or not it filed one. Its last message
 // reaches its creator whole in a wake, so asking it to summarise itself again in `thread
 // report` bought a second copy, and every turn that skipped it read as a stale or missing
-// report. The rows that read reports (`thread reports`, Ember's board, the lead hold) still
+// report. The rows that read reports (`thread list --report`, Ember's board, the lead hold) still
 // need a word for "this turn ended", so the daemon files ReportFinished, with the head of
 // the message as its summary. An explicit report for the turn stays: blocked and failed say
 // what prose cannot be read for.

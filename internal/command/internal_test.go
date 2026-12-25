@@ -25,7 +25,7 @@ var (
 		"ember.task.add", "ember.task.done", "ember.task.edit", "ember.task.start", "ember.task.versions",
 		"file.save", "notification.act", "notification.seen", "page.update.dismiss", "palette.open",
 		"search.record", "search.report", "search.seen", "terminal.detach-companion",
-		"thread.agent.up", "thread.diff", "thread.info", "thread.message.resend", "thread.setup.discard", "view.find",
+		"thread.agent.up", "thread.diff", "thread.info", "thread.message.resend", "thread.setup.discard", "thread.snooze-options", "view.find",
 	}
 	internalArgs = []string{
 		"file.export --replaces", "page.export --replaces", "pane.close --next",

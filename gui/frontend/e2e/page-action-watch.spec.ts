@@ -28,8 +28,8 @@ const component = (rename: string) => `
     };
     return h("main", null,
       ...rows(),
-      h(Kept, { id: "kept", name: "thread.get", args: { id: "s-1" }, select: ["name"], pick: (d) => d.name }),
-      h(Kept, { id: "list", name: "thread.list", args: { ids: ["s-1"] }, select: ["items.name"], pick: (d) => d.items[0].name }),
+      h(Kept, { id: "kept", name: "thread.list", args: {}, select: ["items.id", "items.name"], pick: (d) => d.items.find((t) => t.id === "s-1")?.name }),
+      h(Kept, { id: "list", name: "thread.list", args: { thread: ["s-1"] }, select: ["items.name"], pick: (d) => d.items[0].name }),
       h("button", { onClick: click }, "Rename"), h("output", null, names.join("; ")));
   }
   createRoot(document.getElementById("root")).render(h(App));`;
@@ -39,7 +39,7 @@ const PLUGIN = `<!doctype html><div id="root"></div><script type="module">
   import { createRoot } from "react-dom/client";
   import { useResource, view } from "@cf/view";
   const watch = view.watch;
-  const Resource = () => h("p", { id: "resource" }, useResource("thread.get", { id: "s-1" }, { select: ["name", "status"] }).data?.name);
+  const Resource = () => h("p", { id: "resource" }, useResource("thread.list", { thread: ["s-1"] }, { select: ["items.name", "items.status"] }).data?.items[0]?.name);
   const rows = () => [h(Resource, { key: "resource" })];
   ${component(`view.invoke("thread.rename", { name })`)}
 </script>`;

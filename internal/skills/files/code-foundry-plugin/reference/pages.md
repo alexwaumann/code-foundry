@@ -95,10 +95,10 @@ For example, import `view` from `@cf/view` or use `window.cfView`. A call made
 before the page is connected, such as a read in its first script, is sent once it is.
 
 ```js
-view.watch("thread.get", {}, result => { // the linked thread
+view.watch("thread.list", { pinned: true }, result => {
   statusLine.textContent = result.ok ? "" : result.error
-  heading.textContent = result.data?.name ?? ""
-}, { select: ["name"] })
+  heading.textContent = `${result.data?.items.length ?? 0} pinned`
+}, { select: ["items.id"] })
 
 view.subscribe(({ commands }) => {
   pinButton.hidden = !commands.includes("thread.pin")
@@ -118,7 +118,7 @@ same for every plugin page and trusted HTML file. An empty optional field is lef
 
 | Read | Arguments |
 | --- | --- |
-| `thread.list`, `thread.get` | Threads, also to watch. See `threads.md`. `thread.get` without `id` is the linked thread. |
+| `thread.list` | Threads, also to watch. See `threads.md`. Linked thread: `{ thread: [model.threadId] }`. |
 | The other `thread.*` reads | What was said in a thread, what it waits for, its subagents, usage and so on. See `threads.md`. |
 | `project.list`, `workspace.list` | None. All of the app's. `reads.md` has these and those for one of them. |
 | `worktree.list` | `{ project?, worktree?, thread? }`. Checkouts and their Git status, also to watch. See `git.md`. |

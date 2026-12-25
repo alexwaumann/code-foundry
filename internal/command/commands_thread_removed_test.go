@@ -15,7 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 )
 
-// thread.get, thread.send, thread.wait and thread.read on a removed thread say so alike,
+// thread.list of one thread, thread.send, thread.wait and thread.read on a removed thread say so alike,
 // with its cost, and exit 1, by full id or suffix; an id never seen stays a not-found
 // usage error.
 func TestRemovedThreadCommands(t *testing.T) {
@@ -30,6 +30,7 @@ func TestRemovedThreadCommands(t *testing.T) {
 	if err := command.RegisterThreadLifecycle(reg, h, nil); err != nil {
 		t.Fatal(err)
 	}
+	withListOne(t, reg, h)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	fake.Put(thread.Thread{ID: "s-2a058e5a795a", Name: "Add persistence", CreatedBy: "s-p", Labels: []string{"e4"}, State: thread.StateDisconnected,
@@ -55,20 +56,20 @@ func TestRemovedThreadCommands(t *testing.T) {
 		wantMsg  string
 		wantCode connect.Code
 	}{
-		{name: "get", cmd: "thread.get", args: map[string]string{"id": "s-2a058e5a795a"},
+		{name: "list one", cmd: "thread.list", args: map[string]string{"thread": "s-2a058e5a795a"},
 			wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
-		{name: "get by suffix", cmd: "thread.get", args: map[string]string{"id": "2a058e5a795a"},
+		{name: "list one by suffix", cmd: "thread.list", args: map[string]string{"thread": "2a058e5a795a"},
 			wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
-		{name: "get, unnamed and unreported", cmd: "thread.get", args: map[string]string{"id": "s-00000000000q"}, wantMsg: plain},
-		{name: "wait", cmd: "thread.wait", args: map[string]string{"id": "s-2a058e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
-		{name: "wait by suffix", cmd: "thread.wait", args: map[string]string{"id": "8e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
-		{name: "wait after an item", cmd: "thread.wait", args: map[string]string{"id": "s-00000000000q", "after": "3"}, wantMsg: plain},
-		{name: "read", cmd: "thread.read", args: map[string]string{"id": "s-2a058e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
-		{name: "read by suffix", cmd: "thread.read", args: map[string]string{"id": "000q"}, wantMsg: plain},
+		{name: "list one, unnamed and unreported", cmd: "thread.list", args: map[string]string{"thread": "s-00000000000q"}, wantMsg: plain},
+		{name: "wait", cmd: "thread.wait", args: map[string]string{"thread": "s-2a058e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
+		{name: "wait by suffix", cmd: "thread.wait", args: map[string]string{"thread": "8e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
+		{name: "wait after an item", cmd: "thread.wait", args: map[string]string{"thread": "s-00000000000q", "after": "3"}, wantMsg: plain},
+		{name: "read", cmd: "thread.read", args: map[string]string{"thread": "s-2a058e5a795a"}, wantMsg: removed + "created by: s-p\nlabels: e4\n" + report + cost},
+		{name: "read by suffix", cmd: "thread.read", args: map[string]string{"thread": "000q"}, wantMsg: plain},
 		{name: "send", cmd: "thread.send", args: map[string]string{"thread": "s-00000000000q", "text": "hi"}, wantMsg: plain},
 		{name: "send --wait", cmd: "thread.send", args: map[string]string{"thread": "s-00000000000q", "text": "hi", "wait": "true"}, wantMsg: plain},
-		{name: "get of an unknown id", cmd: "thread.get", args: map[string]string{"id": "s-nope"}, wantCode: connect.CodeNotFound},
-		{name: "an unknown suffix", cmd: "thread.get", args: map[string]string{"id": "ffff"}, wantCode: connect.CodeNotFound},
+		{name: "list one of an unknown id", cmd: "thread.list", args: map[string]string{"thread": "s-nope"}, wantCode: connect.CodeNotFound},
+		{name: "an unknown suffix", cmd: "thread.list", args: map[string]string{"thread": "ffff"}, wantCode: connect.CodeNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -87,8 +88,8 @@ func TestRemovedThreadCommands(t *testing.T) {
 		})
 	}
 	// A live thread wins a suffix both end in: removed threads are only the fallback.
-	res, err := reg.Invoke(ctx, command.Context{}, "thread.get", map[string]string{"id": "795a"})
+	res, err := reg.Invoke(ctx, command.Context{}, "thread.list", map[string]string{"thread": "795a"})
 	if err != nil || res.ExitCode != 0 {
-		t.Fatalf("get 795a = %q, %v", res.Message, err)
+		t.Fatalf("list 795a = %q, %v", res.Message, err)
 	}
 }

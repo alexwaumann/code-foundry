@@ -1,5 +1,5 @@
 /**
- * thread.usage (internal/command/commands_usage.go): the tokens used and their cost per model
+ * usage.get (internal/command/commands_usage.go): the tokens used and their cost per model
  * with totals, of one thread (with its subagents) or of every thread there ever was. CLI only.
  * The buckets and their prices are the read's (mock/threadReads.ts).
  */
@@ -108,20 +108,22 @@ function renderAgentUsage(agents: readonly ThreadAgent[]): string {
 
 export function usageCommands(world: World): CommandEntry[] {
   return [
-    verb("thread.usage", {
+    verb("usage.get", {
       // CLI only: the palette has usage.open, which opens the Usage page.
       when: (ctx) => !ctx?.activeView,
       run: async (_ctx, a) => {
         const all = a.all === "true";
-        if (all && a.id) throw new CommandError("invalid", "with a thread: pass one or the other");
-        const id = all ? "" : (a.id ?? "");
-        const rep = (await readFor(world, "thread.usage", { ...(id ? { id } : {}), ...(a.agent ? { agent: a.agent } : {}), ...(a.since ? { since: a.since } : {}) })) as UsageReport;
-        const since = a.since ? ` since ${a.since}` : "";
-        if (!id) return plainResult(renderUsage(`All threads, removed ones too${since}`, rep).trimEnd(), rep);
-        const { name } = (await readFor(world, "thread.get", { id })) as ThreadSummary;
+        if (all && a.thread) throw new CommandError("invalid", "with a thread: pass one or the other");
+        const id = all ? "" : (a.thread ?? "");
+        const rep = (await readFor(world, "usage.get", { ...(id ? { thread: id } : {}), ...(a.agent ? { agent: a.agent } : {}), ...(a.from ? { from: a.from } : {}), ...(a.to ? { to: a.to } : {}) })) as UsageReport;
+        const days = a.from && a.to ? ` from ${a.from} to ${a.to}` : a.from ? ` since ${a.from}` : a.to ? ` until ${a.to}` : "";
+        if (!id) return plainResult(renderUsage(`All threads, removed ones too${days}`, rep).trimEnd(), rep);
+        const { items } = (await readFor(world, "thread.list", { thread: [id] })) as { items: ThreadSummary[] };
+        const name = items.length === 1 ? items[0]?.name : "";
         const label = id + (name ? ` (${name})` : "");
-        let text = renderUsage((a.agent ? `Subagent ${a.agent} of thread ${label}` : `Thread ${label}`) + since, rep);
-        if (!since && !a.agent) text += renderAgentUsage(((await readFor(world, "thread.agents", { id })) as ThreadAgentList).items);
+        let text = renderUsage((a.agent ? `Subagent ${a.agent} of thread ${label}` : `Thread ${label}`) + days, rep);
+        // What a subagent used has no days here, so only the whole thread's report lists them.
+        if (!days && !a.agent) text += renderAgentUsage(((await readFor(world, "thread.agents", { thread: id })) as ThreadAgentList).items);
         return plainResult(text.trimEnd(), rep);
       },
     }),

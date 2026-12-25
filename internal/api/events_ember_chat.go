@@ -13,7 +13,7 @@ import (
 // chatKept is what Watch sends of an event to the caller of ctx: for a thread that is not
 // Ember, Ember's record without the words of its chat (withheldThread), its pending
 // requests without their summaries, and what it posted to the bell without its title and
-// body, as thread.get, thread.pending and notification.list give them. The hub
+// body, as thread.list and notification.list give them. The hub
 // shares an event among the streams, so a changed one is a copy.
 func (h *Events) chatKept(ctx context.Context) func(*v1.Event) *v1.Event {
 	c := capability.CallerFromContext(ctx)

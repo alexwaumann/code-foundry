@@ -14,10 +14,10 @@ func init() {
 // threadAgents is a thread's subagents. The store publishes what they do at most once a second.
 type threadAgents struct{ Deps }
 
-func (threadAgents) Normalize(a *pageapi.ThreadIDArgs) error { return needID(&a.ID) }
+func (threadAgents) Normalize(a *pageapi.OnThread) error { return needThread(&a.Thread) }
 
-func (p threadAgents) Read(_ context.Context, a pageapi.ThreadIDArgs) (out pageapi.ThreadAgentList, err error) {
-	t, err := p.Threads.thread(a.ID)
+func (p threadAgents) Read(_ context.Context, a pageapi.OnThread) (out pageapi.ThreadAgentList, err error) {
+	t, err := p.Threads.thread(string(a.Thread))
 	if err != nil {
 		return out, err
 	}
@@ -43,6 +43,6 @@ func (p threadAgents) Read(_ context.Context, a pageapi.ThreadIDArgs) (out pagea
 	return out, nil
 }
 
-func (p threadAgents) Changes(a pageapi.ThreadIDArgs) []plugin.Change {
-	return []plugin.Change{calm(p.onThread(a.ID))}
+func (p threadAgents) Changes(a pageapi.OnThread) []plugin.Change {
+	return []plugin.Change{calm(p.onThread(string(a.Thread)))}
 }

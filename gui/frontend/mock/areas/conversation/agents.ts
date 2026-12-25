@@ -102,12 +102,12 @@ export function agentCommands(world: World): CommandEntry[] {
     verb("thread.agents", {
       when: hasThread,
       run: async (ctx, a) => {
-        const id = a.id ?? "";
+        const id = a.thread ?? "";
         world.logs.calls.push(`agents ${id}`);
         world.thread(id);
         keepChat(world, ctx, id);
         // One read, which the text shows and the JSON is.
-        const list = (await readFor(world, "thread.agents", { id })) as ThreadAgentList;
+        const list = (await readFor(world, "thread.agents", { thread: id })) as ThreadAgentList;
         return { message: formatAgents(list.items), resultJson: JSON.stringify(list) };
       },
     }),

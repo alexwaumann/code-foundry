@@ -212,7 +212,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Title:       "Usage",
 			Description: "Show the Usage page in every app window: token usage and its cost per day and per model over every thread.",
 			Category:    "View",
-			// No default chord; bindable in settings. The CLI's report is thread.usage. A page in
+			// No default chord; bindable in settings. The CLI's report is usage.get. A page in
 			// every window, not a tab: the place that 1.0.0 gives it waits for its tab.
 			Args: pageArgs,
 			Run:  page(ViewUsage),

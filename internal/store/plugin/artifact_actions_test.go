@@ -104,7 +104,7 @@ func TestArtifactActions(t *testing.T) {
 	}
 	reg.name = ""
 	for _, tc := range []struct{ name, raw string }{
-		{"pr.list", "{}"}, {"pr.task", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"thread":"s-abc"}`},
+		{"pr.list", "{}"}, {"pr.task", "{}"}, {"thread.list", `{"thread":["s-abc"]}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"thread":"s-abc"}`},
 		{"plugin.enable", `{"plugin":"demo"}`}, {"plugin.open", `{"view":"main"}`}, {"terminal.new", `{"key":"a"}`}, {"pr.merge ", target + "}"},
 		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"thread":"suffix","pinned":true}`}, {"thread.pin", `{"thread":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"thread":"s-a,s-b"}`},

@@ -84,7 +84,7 @@ func (h *Host) notify(ctx context.Context, method string, params any) error {
 // such a command fails with CodeConfirmationRequired. With ConfirmAsk the app asks with the
 // command's own dialog: the result comes at once with Asked, and the command runs when the
 // user says yes. A plugin that has to know follows what the command changes with Watch
-// (thread.get for thread.archive): nothing tells it of a user who says no. Without an app
+// (thread.list for thread.archive): nothing tells it of a user who says no. Without an app
 // window it fails as without Confirm. ConfirmYes says yes, as the CLI's --yes does: only for
 // what the user has clearly chosen already, such as a button that says "Merge now".
 func (h *Host) Invoke(ctx context.Context, p InvokeParams) (InvokeResult, error) {

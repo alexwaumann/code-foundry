@@ -383,32 +383,32 @@ test("a run id already in flight is refused, and a page's cancel or reload abort
       addEventListener("message", (e: MessageEvent<{ type?: string; id?: string }>) => {
         if (e.data.type === "cf:result" && e.data.id === "dup") got.push(e.data);
       });
-      const run = { cf: 1, type: "cf:run", id: "dup", verb: "thread.wait", args: { id: "s-1" }, nonce };
+      const run = { cf: 1, type: "cf:run", id: "dup", verb: "thread.wait", args: { thread: "s-1" }, nonce };
       parent.postMessage(run, "*");
       parent.postMessage(run, "*");
       await new Promise((r) => setTimeout(r, 500));
       return got;
     });
   expect(results).toEqual([{ type: "cf:result", id: "dup", result: { ok: false, code: "invalid", error: "a call with id dup is already running" } }]);
-  await expect.poll(mockWaitList).toEqual([{ args: { id: "s-1" }, aborted: false }]);
+  await expect.poll(mockWaitList).toEqual([{ args: { thread: "s-1" }, aborted: false }]);
   await doc(page)
     .locator("body")
     .evaluate(() => {
       const nonce = /[?&]cf-nonce=([^&]+)/.exec(location.search)?.[1] ?? "";
       parent.postMessage({ cf: 1, type: "cf:cancel", id: "dup", nonce }, "*");
-      parent.postMessage({ cf: 1, type: "cf:run", id: "next", verb: "thread.wait", args: { id: "s-2" }, nonce }, "*");
+      parent.postMessage({ cf: 1, type: "cf:run", id: "next", verb: "thread.wait", args: { thread: "s-2" }, nonce }, "*");
     });
   await expect.poll(mockWaitList).toEqual([
-    { args: { id: "s-1" }, aborted: true },
-    { args: { id: "s-2" }, aborted: false },
+    { args: { thread: "s-1" }, aborted: true },
+    { args: { thread: "s-2" }, aborted: false },
   ]);
   // The page goes: its wait goes with it.
   await doc(page).locator("body").evaluate(() => {
     location.reload();
   });
   await expect.poll(mockWaitList).toEqual([
-    { args: { id: "s-1" }, aborted: true },
-    { args: { id: "s-2" }, aborted: true },
+    { args: { thread: "s-1" }, aborted: true },
+    { args: { thread: "s-2" }, aborted: true },
   ]);
 });
 

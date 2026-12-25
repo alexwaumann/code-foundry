@@ -49,9 +49,9 @@ var readOnly = []string{
 	"settings.get",
 	"terminal.list",
 	"theme.list",
-	"thread.agents", "thread.commands", "thread.get", "thread.list", "thread.prompts", "thread.search", "thread.snooze.events", "thread.read", "search.list", "thread.reports", "thread.subscriptions", "thread.wait",
+	"thread.agents", "thread.list", "thread.search", "thread.snooze-options", "thread.read", "search.list", "thread.subscriptions", "thread.wait",
 
-	"thread.usage",
+	"usage.get",
 	"workspace.list", "worktree.list", "file.apps",
 	"layout.get"}
 
@@ -83,7 +83,7 @@ func TestReadOnlyMarker(t *testing.T) {
 		name string
 		want bool
 	}{
-		{"thread.get", true},
+		{"thread.list", true},
 		{"thread.wait", true},
 		{"action.output", true},
 		{"pr.get", true},
@@ -142,7 +142,7 @@ func TestPageContextIsTheThreadsCLI(t *testing.T) {
 		name string
 		want bool
 	}{
-		{"thread.get", true},
+		{"thread.list", true},
 		{"thread.send", true},
 		{"thread.archive", true},
 		{"artifact.attach", true}, {"thread.visual.add", true},

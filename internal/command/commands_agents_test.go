@@ -56,16 +56,16 @@ func TestThreadAgentsCommandReadsOnce(t *testing.T) {
 	data := changingData(reg, "thread.agents", func(n int) any {
 		return pageapi.ThreadAgentList{Items: []pageapi.ThreadAgent{{ID: "a1", Description: fmt.Sprintf("answer %d", n), SpawnDepth: 1, State: "done"}}}
 	})
-	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"id": "s1"})
+	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"thread": "s1"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	readOnce(t, data, res, "answer 1")
-	if got := data.Asked()[0].ArgsJSON; got != `{"id":"s1"}` {
+	if got := data.Asked()[0].ArgsJSON; got != `{"thread":"s1"}` {
 		t.Errorf("read with %s", got)
 	}
 	data.AnswerFunc("thread.agents", func(json.RawMessage) (any, error) { return nil, pageapi.Errorf(pageapi.NotFound, "no thread") })
-	if _, err := reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"id": "nope"}); err == nil {
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "thread.agents", map[string]string{"thread": "nope"}); err == nil {
 		t.Error("a read that fails: no error")
 	}
 }

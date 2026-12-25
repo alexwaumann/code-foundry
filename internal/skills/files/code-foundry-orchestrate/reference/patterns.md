@@ -63,7 +63,7 @@ code-foundry thread respond --thread 7d10 --request 9c41… allow
 code-foundry thread wait 7d10 --for 1h
 # thread s-3f9a1c2b7d10 Fix the login redirect: needs attention (finished)
 
-code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD
+code-foundry thread list --report any --created-by $CODE_FOUNDRY_THREAD
 # s-3f9a1c2b7d10  finished  Fix the login redirect  Redirect to ?next after login; PR #41
 code-foundry thread read 7d10 --limit 5
 ```
@@ -99,7 +99,7 @@ batch rather than only the one that woke you, and reply to the user only when th
 done or a child needs them; otherwise end the turn with one short line:
 
 ```
-code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD --labels batch-1018
+code-foundry thread list --report any --created-by $CODE_FOUNDRY_THREAD --labels batch-1018
 # s-0c1d2e3f4a5b  -     Fix the docs typos
 # s-9a8b7c6d5e4f  finished  Fix the lint warnings  23 warnings fixed; PR #88
 # s-1a2b3c4d5e6f  finished  Bump the router        7.4.0, two call sites changed; PR #87
@@ -273,9 +273,9 @@ a child not to use its question tool.
 
 ## 6. Budget stops
 
-`--budget <usd>` stops a child at that cost; the wake and `thread get` say "budget
+`--budget <usd>` stops a child at that cost; the wake and `thread list <child>` say "budget
 reached". The budget is the child's whole cost, not per message: before a follow-up to
-a budgeted child, compare `thread get` cost with the cap, and if the follow-up needs
+a budgeted child, compare `thread list <child>` cost with the cap, and if the follow-up needs
 more than is left, ask the user; do not send. A budget stop is not finished work: tell
 the user what the child got done and what is left. A budget the user set is theirs:
 never raise it unasked, even when the child is close to done. Once they agree, raise it
@@ -310,8 +310,8 @@ or terminal still uses is refused. A pushed branch stays on origin until
 `code-foundry git branch delete <branch> --project <project> --remote --yes` (`--force` for
 unmerged work: without it nothing is deleted), again only on the user's say-so; the same
 command deletes a branch whose worktree is already gone. Never `git worktree remove` or
-raw git branch deletion. A removed child leaves a tombstone: `thread reports --all` lists it as
-removed.
+raw git branch deletion. A removed child leaves a tombstone: `thread list --report any --removed include`
+lists it as removed.
 
 ## 8. Checking a batch before the roll-up
 

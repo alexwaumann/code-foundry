@@ -62,7 +62,7 @@ func NewThreads(store ThreadStore, messages ThreadMessages) *Threads {
 	return &Threads{ThreadStore: store, messages: messages, rows: map[string]threadRow{}}
 }
 
-// row is t as thread.get gives it. It is written once for every list and every page that has
+// row is t as thread.list gives it. It is written once for every list and every page that has
 // it, until the thread changes: with hundreds of threads, writing them all again whenever one
 // of them does something is what a list would spend its time on. To see that a thread is as it
 // was costs next to nothing, since the store shares what it did not change.
@@ -115,10 +115,10 @@ func storeError(err error) error {
 	return &pageapi.Error{Code: code, Err: err}
 }
 
-// needID trims the id of a thread, which has to be there.
-func needID(id *string) error {
-	if *id = strings.TrimSpace(*id); *id == "" {
-		return errors.New("name a thread with id")
+// needThread trims the argument thread, which has to be there.
+func needThread[S ~string](thread *S) error {
+	if *thread = S(strings.TrimSpace(string(*thread))); *thread == "" {
+		return errors.New("name a thread with the argument thread")
 	}
 	return nil
 }
@@ -135,7 +135,7 @@ func limited(limit **int32, usual, most int32) error {
 }
 
 // onThread is a change at everything that happens to a thread itself: each change of what
-// thread.get gives, and its removal.
+// thread.list gives of it, and its removal.
 func (d Deps) onThread(id string) plugin.Change {
 	return plugin.On(d.Bus, func(e thread.Event) bool { return id == "" && threadOf(e) != "" || id != "" && threadOf(e) == id })
 }

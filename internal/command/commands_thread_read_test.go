@@ -10,6 +10,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestThreadRead(t *testing.T) {
@@ -24,7 +25,7 @@ func TestThreadRead(t *testing.T) {
 	}
 	fake.PutItems("s1", items...)
 	read := func(args map[string]string) (command.Result, error) {
-		args["id"] = "s1"
+		args["thread"] = "s1"
 		return reg.Invoke(context.Background(), command.Context{}, "thread.read", args)
 	}
 	tests := []struct {
@@ -41,7 +42,7 @@ func TestThreadRead(t *testing.T) {
 		{name: "after an ordinal, one", args: map[string]string{"after": "2", "limit": "1"}, want: "#3 you: three\n(more: --after i3 reads on)", before: "i3", after: "i3", mark: "i3"},
 		{name: "after its after", args: map[string]string{"after": "i3"}, want: "#4 claude: four\n#5 you: five", before: "i4", mark: "i5"},
 		{name: "nothing new", args: map[string]string{"after": "i5"}, want: "(nothing after i5 yet)", mark: "i5"},
-		{name: "a role", args: map[string]string{"role": "assistant"}, want: "#2 claude: two\n#4 claude: four", mark: "i4"},
+		{name: "a kind", args: map[string]string{"kinds": "assistant-text"}, want: "#2 claude: two\n#4 claude: four", mark: "i4"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -52,8 +53,8 @@ func TestThreadRead(t *testing.T) {
 			if res.Message != tt.want {
 				t.Errorf("message =\n%s\nwant\n%s", res.Message, tt.want)
 			}
-			p, ok := res.JSON.(command.ThreadReadPage)
-			if !ok || p.Before != tt.before || p.After != tt.after || p.Mark != tt.mark {
+			p, ok := res.JSON.(pageapi.TranscriptPage)
+			if !ok || p.Before != tt.before || p.After != tt.after || p.Mark != tt.mark || len(p.ETag) != 16 {
 				t.Errorf("JSON = %v", res.JSON)
 			}
 		})
@@ -67,7 +68,7 @@ func TestThreadRead(t *testing.T) {
 	if _, err := read(map[string]string{"limit": "-1"}); !errors.Is(err, command.ErrInvalidArgs) {
 		t.Errorf("negative limit: %v", err)
 	}
-	if c, _ := reg.Get("thread.read"); !c.NoKeybinding || !strings.Contains(c.Description, "{items, before, after, mark}") {
+	if c, _ := reg.Get("thread.read"); !c.NoKeybinding || !strings.Contains(c.Description, "{items, before, after, mark, etag}") {
 		t.Errorf("thread.read = %+v", c)
 	}
 }
@@ -84,7 +85,7 @@ func TestThreadReadSubagent(t *testing.T) {
 		thread.Item{ID: "i5", Kind: thread.KindAssistantText, Text: "It refetches on every rerun."},
 	)
 	for _, full := range []string{"false", "true"} {
-		res, err := reg.Invoke(context.Background(), command.Context{}, "thread.read", map[string]string{"id": "s1", "full": full})
+		res, err := reg.Invoke(context.Background(), command.Context{}, "thread.read", map[string]string{"thread": "s1", "full": full})
 		if err != nil {
 			t.Fatal(err)
 		}

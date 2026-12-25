@@ -12,28 +12,27 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// threadSnoozeEvents is thread.snooze.events: what a thread can be snoozed until now: its
+// threadSnoozeOptions is thread.snooze-options: what a thread can be snoozed until now: its
 // open, non-draft pull requests with their pending events, and running plugins' wake
-// sources, each with the thread.snooze flags that pick it. The GUI's Until event menu reads
-// its JSON.
-func threadSnoozeEvents(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
+// sources, each with the thread.snooze flags that pick it. It is the window's, for its Until
+// event menu, which reads its JSON.
+func threadSnoozeOptions(b ThreadBackend) Command {
 	return Command{
-		Name:         "thread.snooze.events",
+		Name:         "thread.snooze-options",
 		JSON:         reflect.TypeFor[pageapi.SnoozeChoices](),
+		Internal:     ForWindow,
 		ReadOnly:     true,
-		NoIndex:      true, // thread.snooze's description points here; the guide has no room
 		Title:        "List Snooze Events",
 		Description:  "List the events a thread can be snoozed until now: its open pull requests' pending events and plugins' wake sources.",
 		Category:     "Thread",
 		NoPalette:    true,
 		NoKeybinding: true,
-		Args:         []ArgSpec{positional(idArg)},
+		Args:         []ArgSpec{positional(threadArg())},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.SnoozeEvents(ctx, a.String("id"))
+			res, err := b.SnoozeEvents(ctx, a.String("thread"))
 			if err != nil {
 				return Result{}, err
 			}
-			// The text and --json (as the read of this name gives it) of one answer.
 			return Result{Message: snoozeEventsText(res), JSON: publicrecord.SnoozeChoices(res)}, nil
 		},
 	}

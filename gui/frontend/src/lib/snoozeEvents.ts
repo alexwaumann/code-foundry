@@ -1,6 +1,6 @@
 /**
  * The Until event menu, pure: what its submenu offers from what the thread can wait on now
- * (thread.snooze.events), the setting threads.snooze_events and the plugin sources the user
+ * (thread.snooze-options), the setting threads.snooze_events and the plugin sources the user
  * snoozed on lately; the More events list; and the thread.snooze args an event takes.
  */
 import type { SnoozeEventsView, SnoozePluginView } from "@/api/snoozeEvents";

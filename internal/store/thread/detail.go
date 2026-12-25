@@ -1,7 +1,7 @@
 package thread
 
 // Detail is what a thread's items say beyond its record, read by the same rules as its
-// wakes (wakeDetailOf), for thread.get: an agent that reads a thread instead of waiting
+// wakes (wakeDetailOf), for thread.list of one thread: an agent that reads a thread instead of waiting
 // for its wake sees the same facts. Whether its report is stale is on the record
 // (Thread.ReportStale).
 type Detail struct {

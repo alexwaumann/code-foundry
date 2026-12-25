@@ -28,7 +28,7 @@ _, err := s.h.Invoke(ctx, pluginsdk.InvokeParams{
 ```
 
 An archived thread opens too, and a message to it (`SendThread`) unarchives it. To show some of either in the page
-itself, put the id in the model and watch `thread.transcript` or `terminal.text` (`reads.md`).
+itself, put the id in the model and watch `thread.read` or `terminal.text` (`reads.md`).
 
 ## The calls
 

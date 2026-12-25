@@ -12,7 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
 )
 
-// thread read, prompts and search by another thread, a page or a plugin give nothing of what the
+// thread read and search (its prompts too) by another thread, a page or a plugin give nothing of what the
 // user and Ember say to each other; the user and Ember get it all, and the others every other
 // thread.
 func TestEmberChatKeptFromCommands(t *testing.T) {
@@ -27,6 +27,7 @@ func TestEmberChatKeptFromCommands(t *testing.T) {
 		Threads: []thread.ThreadNameMatch{{Thread: emberThread}, {Thread: work}}, TotalNames: 2, TotalThreads: 2, TotalHits: 2,
 		Groups: []thread.SearchGroup{{Thread: emberThread, TotalHits: 1, Hits: []thread.SearchHit{{ThreadID: "s-ember", ItemID: "e-1"}}}, {Thread: work, TotalHits: 1, Hits: []thread.SearchHit{{ThreadID: "s-work", ItemID: "w-1"}}}},
 	})
+	store.SetPrompts(thread.SentPrompt{ThreadID: "s-ember", ThreadName: "Ember", Text: "secret plans"}, thread.SentPrompt{ThreadID: "s-work", ThreadName: "Work", Text: "public plans"})
 	h := api.NewThread(store, b)
 	reg := command.NewRegistry()
 	if err := command.RegisterThread(reg, h); err != nil {
@@ -46,25 +47,28 @@ func TestEmberChatKeptFromCommands(t *testing.T) {
 		return res.Message, err
 	}
 	for _, c := range []command.Context{user, ember} {
-		if got, err := run(c, "thread.read", map[string]string{"id": "s-ember"}); err != nil || !strings.Contains(got, "secret") {
+		if got, err := run(c, "thread.read", map[string]string{"thread": "s-ember"}); err != nil || !strings.Contains(got, "secret") {
 			t.Errorf("%+v: read %q, %v", c, got, err)
 		}
 		if got, err := run(c, "thread.search", map[string]string{"query": "plans"}); err != nil || !strings.Contains(got, "Ember") {
 			t.Errorf("%+v: search %q, %v", c, got, err)
 		}
+		if got, err := run(c, "thread.search", map[string]string{"role": "user"}); err != nil || !strings.Contains(got, "secret") {
+			t.Errorf("%+v: prompts %q, %v", c, got, err)
+		}
 	}
 	for who, c := range others {
-		if got, err := run(c, "thread.read", map[string]string{"id": "s-ember"}); err == nil || !strings.Contains(err.Error(), "Ember's chat") {
+		if got, err := run(c, "thread.read", map[string]string{"thread": "s-ember"}); err == nil || !strings.Contains(err.Error(), "Ember's chat") {
 			t.Errorf("%s: read %q, %v", who, got, err)
 		}
-		if got, err := run(c, "thread.read", map[string]string{"id": "s-work"}); err != nil || !strings.Contains(got, "public") {
+		if got, err := run(c, "thread.read", map[string]string{"thread": "s-work"}); err != nil || !strings.Contains(got, "public") {
 			t.Errorf("%s: read of another %q, %v", who, got, err)
 		}
 		if got, err := run(c, "thread.search", map[string]string{"query": "plans"}); err != nil || strings.Contains(got, "Ember") || !strings.Contains(got, "Work") {
 			t.Errorf("%s: search %q, %v", who, got, err)
 		}
-		if got, err := run(c, "thread.prompts", map[string]string{"id": "s-ember"}); err == nil {
-			t.Errorf("%s: prompts %q", who, got)
+		if got, err := run(c, "thread.search", map[string]string{"role": "user"}); err != nil || strings.Contains(got, "secret") || !strings.Contains(got, "public") {
+			t.Errorf("%s: prompts %q, %v", who, got, err)
 		}
 	}
 }

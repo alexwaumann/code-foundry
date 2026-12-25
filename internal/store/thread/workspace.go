@@ -46,7 +46,7 @@ const ThreadPrompt = threadIntro + threadMemoryAdvice + threadCommands
 const threadIntro = "This thread runs inside code-foundry. Its skill code-foundry says what the app can do and which of its other skills to read (code-foundry-help, code-foundry-orchestrate to delegate work to other threads, code-foundry-plugin to build plugins). " +
 	"A rule or skill for a workspace's projects: the folder code-foundry worktree list prints (CLAUDE.md, .claude/skills), not a repo; "
 
-const threadCommands = "cost: code-foundry thread usage; " +
+const threadCommands = "cost: code-foundry usage get; " +
 	"show: code-foundry file.open, diff.open or pr.open (a tab beside you; --focus only if asked); " +
 	"secrets: file.open --edit --note, not chat; " +
 	"paths are chips: absolute or relative to your primary working directory, :line optional; where a chart or diagram helps, proactively pipe HTML to code-foundry thread.visual.add --html - (see --help); a document, images, form, tool or page to keep: write it in $CODE_FOUNDRY_PAGES, then artifact.attach <file> (.html: skill code-foundry-pages first); " +

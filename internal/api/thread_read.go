@@ -11,6 +11,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -25,15 +26,19 @@ type itemPage struct {
 	before    string
 }
 
-// pageItems selects q's page of items: those of q's role; after q.since (an item id, else an
-// ordinal) the first q.last of them by ordinal, else the last q.last, with q.before of those
-// before it; q.last 0 is every one. The page is in the log's order: by ordinal, except a
-// message Claude read later than it arrived sits where it read it; counting by ordinal keeps
-// since from skipping it. A since that names no item of the thread and is no number is
-// NotFound.
-func pageItems(items []thread.Item, q *v1.ThreadItemsQuery) (itemPage, error) {
+// pageItems selects q's page of items: those of q's role and kinds, and with agentCall those
+// of the subagent that this Agent call started; after q.since (an item id, else an ordinal)
+// the first q.last of them by ordinal, else the last q.last, with q.before of those before it;
+// q.last 0 is every one. The page is in the log's order: by ordinal, except a message Claude
+// read later than it arrived sits where it read it; counting by ordinal keeps since from
+// skipping it. A since that names no item of the thread and is no number is NotFound. With
+// q.item the page is that one item.
+func pageItems(items []thread.Item, q *v1.ThreadItemsQuery, agentCall string) (itemPage, error) {
 	if q.GetSince() != "" && q.GetBefore() != "" {
 		return itemPage{}, connect.NewError(connect.CodeInvalidArgument, errors.New("give before or after, not both"))
+	}
+	if q.GetItem() != "" {
+		return oneItem(items, q)
 	}
 	since, hasSince, err := itemOrdinal(items, q.GetSince())
 	if err != nil {
@@ -48,7 +53,8 @@ func pageItems(items []thread.Item, q *v1.ThreadItemsQuery) (itemPage, error) {
 	earlier := false
 	for _, it := range items {
 		switch {
-		case !roleMatches(q.GetRole(), it):
+		case !roleMatches(q.GetRole(), it), len(q.GetKinds()) > 0 && !slices.Contains(q.GetKinds(), string(publicrecord.ItemKind(it))),
+			agentCall != "" && it.ParentToolUseID != agentCall:
 		case hasSince && it.Ordinal <= since:
 			earlier = true
 		case hasBefore && it.Ordinal >= before:
@@ -69,25 +75,28 @@ func pageItems(items []thread.Item, q *v1.ThreadItemsQuery) (itemPage, error) {
 		lo, hi := keep[0].Ordinal, keep[len(keep)-1].Ordinal
 		p.items = slices.DeleteFunc(slices.Clone(sel), func(it thread.Item) bool { return it.Ordinal < lo || it.Ordinal > hi })
 	}
-	p.nextSince = nextSince(p.items, q.GetSince())
+	p.nextSince = thread.NextSince(p.items, q.GetSince())
 	if earlier && len(p.items) > 0 {
 		p.before = slices.MinFunc(p.items, func(a, b thread.Item) int { return cmp.Compare(a.Ordinal, b.Ordinal) }).ID
 	}
 	return p, nil
 }
 
-// nextSince is where the next read goes on after items: the item with the highest
-// ordinal before the first one still streaming (in ordinal order: a placed message sits
-// after items with higher ordinals), else since.
-func nextSince(items []thread.Item, since string) string {
-	byOrd := slices.SortedFunc(slices.Values(items), func(a, b thread.Item) int { return cmp.Compare(a.Ordinal, b.Ordinal) })
-	for _, it := range byOrd {
-		if it.Streaming {
-			break
-		}
-		since = it.ID
+// oneItem is the page of q.item alone: the item with that id, else that ordinal.
+func oneItem(items []thread.Item, q *v1.ThreadItemsQuery) (itemPage, error) {
+	if q.GetSince() != "" || q.GetBefore() != "" {
+		return itemPage{}, connect.NewError(connect.CodeInvalidArgument, errors.New("item is one item: give it without before or after"))
 	}
-	return since
+	ord, _, err := itemOrdinal(items, q.GetItem())
+	if err != nil {
+		return itemPage{}, err
+	}
+	for _, it := range items {
+		if it.Ordinal == ord {
+			return itemPage{items: []thread.Item{it}, nextSince: it.ID}, nil
+		}
+	}
+	return itemPage{}, connect.NewError(connect.CodeNotFound, fmt.Errorf("the thread has no item %s", q.GetItem()))
 }
 
 // itemOrdinal reads a since or a before: the ordinal of the item with that id, else the number

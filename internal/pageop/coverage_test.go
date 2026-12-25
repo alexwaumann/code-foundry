@@ -32,7 +32,7 @@ import (
 //
 //	rpc Gh.GetViewer      every rpc in proto/
 //	topic gh.Polled       every type published on the bus
-//	verb thread.usage       every command that only reads
+//	verb usage.get          every command that only reads
 //
 // What a store knows and shows in none of them is out of its sight, but then nobody reads it
 // in the app either.

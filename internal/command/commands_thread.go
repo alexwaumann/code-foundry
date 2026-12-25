@@ -359,8 +359,6 @@ type ThreadBackend interface {
 	Wait(context.Context, WaitThreadParams) (*WaitThreadResult, error)
 	// McpBackend backs mcp.list and mcp.reconnect (commands_mcp.go).
 	McpBackend
-	// SlashBackend backs thread.commands (commands_slash.go).
-	SlashBackend
 	// MetadataBackend backs thread.report and thread.edit's labels and budget
 	// (commands_thread_metadata.go).
 	MetadataBackend
@@ -395,16 +393,14 @@ type ThreadBackend interface {
 	// AttachmentBackend stages the files of thread.send and thread.new
 	// (commands_thread_attachments.go).
 	AttachmentBackend
-	// PromptsBackend backs thread.prompts (commands_thread_prompts.go).
-	PromptsBackend
-	// SearchBackend backs thread.search (commands_thread_search.go).
+	// SearchBackend backs thread.search (commands_thread_search.go), its prompts too.
 	SearchBackend
 	// MessageBackend backs thread.message.cancel and thread.message.resend
 	// (commands_thread_message.go).
 	MessageBackend
 }
 
-// threadRecord is the --json of a command that prints a thread, as thread.get does.
+// threadRecord is the --json of a command that prints a thread, as a row of thread.list.
 var threadRecord = reflect.TypeFor[pageapi.ThreadSummary]()
 
 // respondSettle is how long thread.respond (from the CLI) waits for Claude's next
@@ -424,7 +420,6 @@ var threadDecisions = map[string]v1.ThreadDecision{
 // thread.message.cancel, thread.message.resend, thread.read, thread.edit, thread.wait,
 // thread.subscribe, thread.unsubscribe and thread.subscriptions.
 func RegisterThread(r *Registry, b ThreadBackend) error {
-	idArg := ArgSpec{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}
 	if b != nil {
 		r.SetIDLister(ThreadID, threadIDs(b))
 		r.SetIDFallback(ThreadID, removedThreadIDs(b))
@@ -638,8 +633,8 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		threadMessageCancel(b),
 		threadMessageResend(b),
 		threadEditCmd(b),
-		threadWait(b, idArg),
-		threadRead(b, idArg),
+		threadWait(b),
+		threadRead(b),
 		threadSubscribe(b),
 		threadUnsubscribe(b),
 		threadSubscriptions(r, b),

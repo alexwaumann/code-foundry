@@ -4,12 +4,13 @@ import { Button } from '@cf/ui'
 import { useResource, useView, view } from '@cf/view'
 import { lastActive, mount, Status } from './app.js'
 
-const shown = /** @type {const} */ (['id', 'name', 'status', 'statusReason', 'lastActivityAt', 'createdAt', 'branch', 'model'])
+const shown = /** @type {const} */ (['items.id', 'items.name', 'items.status', 'items.statusReason', 'items.lastActivityAt', 'items.createdAt', 'items.branch', 'items.model'])
 
 function Thread() {
   const page = useView()
   const id = page?.model.threadId
-  const { data: thread, loading, code } = useResource('thread.get', id ? { id } : null, { select: shown })
+  const { data, loading, code } = useResource('thread.list', id ? { thread: [id] } : null, { select: shown })
+  const thread = data?.items[0]
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   if (loading || !page) return h('p', { role: 'status' }, 'Loading thread…')

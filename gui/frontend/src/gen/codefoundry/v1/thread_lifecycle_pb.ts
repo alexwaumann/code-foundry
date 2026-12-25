@@ -680,7 +680,7 @@ export type Thread = Message<"codefoundry.v1.Thread"> & {
 
   /**
    * The request a "permission: …" or "question: …" status describes; set for
-   * thread.get only, not in a list.
+   * one thread asked for alone (thread.list of one thread prints it), not in a list.
    *
    * @generated from field: codefoundry.v1.ThreadPendingDetail pending = 59;
    */
@@ -1703,7 +1703,7 @@ export type ThreadFilter = Message<"codefoundry.v1.ThreadFilter"> & {
    * Also answer with the threads removed within the last 24 hours that match
    * (ListThreadsResponse.removed): created_by, labels, project, workspace and owner
    * apply; a status or state leaves every removed thread out; limit applies to them
-   * separately. thread.reports --all and thread.list --all set it.
+   * separately. The resolution of a thread's id sets it.
    *
    * @generated from field: bool include_removed = 11;
    */

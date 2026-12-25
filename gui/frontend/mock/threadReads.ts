@@ -17,11 +17,11 @@ import { listSubscriptions } from "./areas/conversation/subscriptions";
 import * as lifecycle from "./areas/lifecycleBackend";
 import { LIST_STATES, LIST_STATUSES, pluginOwner } from "./areas/threadLifecycle";
 import { goQuote, resolveId } from "./invoke";
-import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import type { PageRead } from "./pageReads";
 import { declaredValue } from "./pageResults";
 import { listPrompts } from "./prompts";
-import { cut, ITEM_KINDS, itemKind, list, MAX_PAGE, MAX_TOOL_TEXT, message, number, removedRecord, snoozeChoices, strings, pendingRequest, subscriptionRecord, text, threadSummary, tokens, transcriptItem, type Json } from "./publicRecords";
+import { cut, ITEM_KINDS, itemKind, list, MAX_PAGE, MAX_TOOL_TEXT, message, number, removedRecord, strings, pendingRequest, subscriptionRecord, text, threadSummary, tokens, transcriptItem, type Json } from "./publicRecords";
 import { registerReads } from "./readRegistry";
 import { searchThreads } from "./search";
 import { builtinSlashCommandsFixture } from "./slashCommands";
@@ -30,9 +30,10 @@ import { retire, usageFields, type MockUsage } from "./usage";
 import { markOf } from "./pageFiles";
 import type { World } from "./world";
 
-function threadID(args: Json): string {
-  const id = text(args.id).trim();
-  if (!id) throw pageReadRefused("name a thread with id");
+/** The argument thread of the reads that 1.0.0 named (needThread). */
+function threadArg(args: Json): string {
+  const id = text(args.thread).trim();
+  if (!id) throw pageReadRefused("name a thread with the argument thread");
   return id;
 }
 
@@ -53,23 +54,61 @@ function limited(limit: unknown, usual: number, most: number): number {
 const picked = ({ archived, resident }: PageRead["args"]) =>
   ({ includeArchived: archived === "include", onlyArchived: archived === "only", includeResident: resident === "include", onlyResident: resident === "only" });
 
+/**
+ * The threads that refs name, by their ids or the ends of them, live or removed: gone says that
+ * one of them was removed (threadList.named). One that is neither is not found.
+ */
+function named(world: World, refs: string[]): { ids: string[]; gone: boolean } {
+  const known = [...world.threads.keys(), ...lifecycle.tombstones(world).map((r) => r.id ?? "")];
+  const ids = refs.map((ref) => {
+    let id: string;
+    try {
+      id = resolveId("thread", ref, known);
+    } catch (err) {
+      throw pageReadError(err);
+    }
+    if (!known.includes(id)) throw pageReadFailed(`thread ${id} not found`, "not-found");
+    return id;
+  });
+  return { ids, gone: ids.some((id) => !world.threads.has(id)) };
+}
+
+/** thread.list (thread_list.go): the live threads, the removed ones after them, and what they wait for. */
 function listThreads({ world, args }: PageRead) {
   const limit = Number(args.limit ?? 50);
   if (limit < 1) throw pageReadRefused("limit must be a positive integer");
-  const ids = strings(args.ids), trimmed = (name: string) => text(args[name]).trim();
-  const found = lifecycle.list(world, {
-    all: ids.length > 0 || !!args.all, ...picked(args),
+  const report = text(args.report) === "any" ? "" : text(args.report), removed = text(args.removed);
+  const { ids, gone } = named(world, strings(args.thread).map((ref) => ref.trim()));
+  const trimmed = (name: string) => text(args[name]).trim();
+  // Whatever the store does not choose by itself is chosen here, among all of them.
+  const whole = !!report || !!removed || !!args.all || gone;
+  const listed = lifecycle.list(world, {
+    all: ids.length > 0 || !!args.all, ...picked(args), includeRemoved: !!removed || !!args.all || gone,
     ...(LIST_STATUSES[text(args.status)] && { status: LIST_STATUSES[text(args.status)] }), ...(LIST_STATES[text(args.state)] && { state: LIST_STATES[text(args.state)] }),
     project: trimmed("project"), workspace: trimmed("workspace"), createdBy: trimmed("createdBy"), descendantsOf: trimmed("descendantsOf"),
     labels: strings(args.labels), owner: pluginOwner(text(args.plugin)),
-  }).threads.filter(({ s }) =>
+  });
+  const found = removed === "only" ? [] : listed.threads.filter(({ s }) =>
     (!ids.length || ids.includes(s.id)) && (args.sidebar === undefined || args.sidebar === world.inSidebar(s)) &&
     (args.snoozed === undefined || args.snoozed === (s.snoozedUntil !== null || s.savedAt !== null)) && (args.pinned === undefined || args.pinned === s.pinned));
-  const latest = new Set(found.map(({ s }) => s).sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime()).slice(0, limit));
-  const rows = found.filter(({ s }) => latest.has(s));
+  const summary = ({ s }: (typeof found)[number]) => threadSummary(message(ThreadSchema, lifecycle.getThread(world, s.id, false)));
+  const reported = (r: Json) => !report || ((r.report as Json | undefined)?.status ?? "none") === report;
+  let live = found.map((t) => ({ t, row: summary(t) })).filter(({ row }) => reported(row));
+  let gones = (removed || args.all || gone ? listed.removed : []).filter((r) => !ids.length || ids.includes(r.id ?? "")).map(removedRecord).filter(reported);
+  let total = live.length;
+  if (whole) {
+    total = live.length + gones.length;
+    live = live.slice(0, limit);
+    gones = gones.slice(0, limit - live.length);
+  } else {
+    const latest = new Set(live.map(({ t }) => t.s).sort((a, b) => b.lastActivityAt.getTime() - a.lastActivityAt.getTime()).slice(0, limit));
+    live = live.filter(({ t }) => latest.has(t.s));
+  }
+  const items = [...live.map(({ row }) => row), ...gones];
   return {
-    items: rows.map(({ s }) => threadSummary(message(ThreadSchema, lifecycle.getThread(world, s.id, false)))), more: rows.length < found.length, total: found.length,
-    depths: trimmed("descendantsOf") ? rows.map(({ depth }) => depth ?? 0) : [],
+    items, more: total > items.length, total,
+    depths: trimmed("descendantsOf") ? live.map(({ t }) => t.depth ?? 0) : [],
+    pending: pending(world, live.map(({ t }) => t.s)),
   };
 }
 
@@ -83,12 +122,15 @@ export function threadTotal(world: PageRead["world"]): number {
 // ---- What was said ---------------------------------------------------------------------
 
 
-/** A page of a thread's conversation (store.PageOf and thread_transcript.go). */
-function transcript({ world, args }: PageRead) {
-  const id = threadID(args), before = text(args.before), after = text(args.after), kinds = strings(args.kinds);
+/** A page of a thread's conversation, or one item of it whole (store.PageOf and thread_read.go). */
+function read({ world, args }: PageRead) {
+  const id = threadArg(args), before = text(args.before), after = text(args.after), kinds = strings(args.kinds);
+  const itemId = text(args.item).trim();
+  if (itemId && (before || after || args.limit !== undefined || kinds.length)) throw pageReadRefused("item is one item: give it without before, after, limit or kinds");
+  if (itemId) return item(world, id, itemId);
   if (before && after) throw pageReadRefused("give before or after, not both");
   for (const k of kinds) if (!ITEM_KINDS.includes(k)) throw pageReadRefused(`kinds has ${goQuote(k)}, not one of ${ITEM_KINDS.join(", ")}`);
-  const limit = limited(args.limit, 50, 200);
+  const limit = limited(args.limit, 20, 200);
   const agent = text(args.agent);
   let parent = "";
   if (agent) {
@@ -103,13 +145,14 @@ function transcript({ world, args }: PageRead) {
   if ((before || after) && at < 0) throw pageReadFailed("the item is no longer in the conversation: read its last page again", "changed");
   const among = (before ? all.slice(0, at) : after ? all.slice(at + 1) : all)
     .filter((it) => (it.parentToolUseId ?? "") === parent && itemKind(it) && (!kinds.length || kinds.includes(itemKind(it))));
-  const page: unknown[] = [];
+  const page: unknown[] = [], took: typeof all = [];
   let size = 0;
   for (const it of after ? among : among.toReversed()) {
-    const item = declaredValue("TranscriptItem", transcriptItem(it, false));
+    const item = declaredValue("TranscriptItem", transcriptItem(it, !!args.full));
     size += Buffer.byteLength(JSON.stringify(item)) + 1;
     if (page.length === limit || (size > MAX_PAGE && page.length)) break;
     page.push(item);
+    took.push(it);
   }
   const more = page.length < among.length;
   const items = (after ? page : page.reverse()) as Json[];
@@ -118,20 +161,30 @@ function transcript({ world, args }: PageRead) {
   const out = {
     items, ...(first !== undefined && (after || more) && { before: first }), ...(last !== undefined && (after ? more : !!before) && { after: last }),
   };
-  return { ...out, etag: etag(JSON.stringify(out)) };
+  const mark = nextSince(took, after);
+  return { ...out, ...(mark && { mark }), etag: etag(JSON.stringify(out)) };
+}
+
+/** Where a later read goes on (thread.NextSince): the highest-ordinal item before the first one still streaming, else since. */
+function nextSince(items: { id?: string; ordinal?: bigint | number; streaming?: boolean }[], since: string) {
+  for (const it of items.toSorted((a, b) => Number(a.ordinal ?? 0) - Number(b.ordinal ?? 0))) {
+    if (it.streaming) break;
+    since = it.id ?? "";
+  }
+  return since;
 }
 
 /** What the daemon compares a page by: the first 8 bytes of its sha256, in hex. */
 const etag = (page: string) => createHash("sha256").update(page).digest("hex").slice(0, 16);
 
-function item({ world, args }: PageRead) {
-  const itemId = text(args.item);
-  if (!itemId) throw pageReadRefused("name an item with item");
-  const id = threadID(args);
+/** The page of one item, whole. */
+function item(world: World, id: string, itemId: string) {
   threadOf(world, id);
   const it = world.logs.snapshotValue(id).items.find((i) => i.id === itemId);
   if (!it) throw pageReadFailed(`thread: no such item: ${itemId}`, "not-found");
-  return transcriptItem(it, true);
+  const out = { items: [declaredValue("TranscriptItem", transcriptItem(it, true))] };
+  // After the item, as thread.read of one item on the command line.
+  return { ...out, mark: itemId, etag: etag(JSON.stringify(out)) };
 }
 
 /** file.read of an image or PDF sent to a thread (file_read_attachment.go); undefined for a path that is none. */
@@ -150,19 +203,19 @@ export function attachmentPart(world: World, args: Record<string, unknown>) {
   };
 }
 
-function pending({ world, args }: PageRead) {
-  const id = text(args.id).trim();
-  const requests = (id ? [threadOf(world, id)] : [...world.threads.values()]).flatMap((t) => {
+/** What the threads wait for the user to answer, the oldest first: thread.list's pending. */
+function pending(world: World, threads: readonly { id: string; name: string }[]) {
+  const requests = threads.flatMap((t) => {
     const { items, pending: waiting } = world.logs.snapshotValue(t.id);
     return items.flatMap((it) => pendingRequest(t, it, waiting.find((w) => w.itemId === it.id)?.summary ?? "") ?? []);
   });
-  return { items: requests.sort((a, b) => a.createdAt.localeCompare(b.createdAt)) };
+  return requests.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 // ---- The rest --------------------------------------------------------------------------
 
 function agents({ world, args }: PageRead) {
-  const t = threadOf(world, threadID(args));
+  const t = threadOf(world, threadArg(args));
   const used = new Map(list(message(ThreadSchema, world.threadMsg(t)).agentRuns).map((r) => [r.id, r]));
   return {
     items: world.logs.agentsOf(t.id).map((init) => {
@@ -175,10 +228,15 @@ function agents({ world, args }: PageRead) {
   };
 }
 
+/** usage.get (usage_get.go). */
 function usage({ world, args }: PageRead) {
-  const id = text(args.id).trim(), agent = text(args.agent), since = text(args.since);
-  if (agent && !id) throw pageReadRefused("agent is one of a thread: name that with id");
-  if (since && (!/^\d{4}-\d\d-\d\d$/.test(since) || Number.isNaN(Date.parse(since)))) throw pageReadRefused(`since is ${goQuote(since)}, not a day as YYYY-MM-DD`);
+  const id = text(args.thread).trim(), agent = text(args.agent), from = text(args.from), to = text(args.to);
+  if (args.all && id) throw pageReadRefused("all is every thread: leave out thread, or all");
+  if (agent && !id) throw pageReadRefused("agent is one of a thread: name that with thread");
+  for (const [name, day] of [["from", from], ["to", to]] as const) {
+    if (day && (!/^\d{4}-\d\d-\d\d$/.test(day) || Number.isNaN(Date.parse(day)))) throw pageReadRefused(`${name} is ${goQuote(day)}, not a day as YYYY-MM-DD`);
+  }
+  if (from && to && to < from) throw pageReadRefused(`to (${to}) is before from (${from})`);
   let used: MockUsage[] = [];
   let buckets: Json[] | undefined;
   if (agent) {
@@ -191,32 +249,42 @@ function usage({ world, args }: PageRead) {
     for (const t of world.threads.values()) retire(used, t.usage);
   }
   buckets ??= list(message(ThreadSchema, usageFields(used)).usage);
-  if (since) buckets = buckets.filter((b) => text(b.day) >= since && b.day !== "unknown");
+  if (from || to) buckets = buckets.filter((b) => b.day !== "unknown" && (!from || text(b.day) >= from) && (!to || text(b.day) <= to));
   const counts = ["requests", "input", "output", "cacheRead", "cacheWrite5m", "cacheWrite1h"];
+  const day = (b: Json) => (b.day === "unknown" ? "" : text(b.day));
+  // By day, then by model.
+  buckets = buckets.toSorted((a, b) => day(a).localeCompare(day(b)) || text(a.model).localeCompare(text(b.model)));
   return {
-    buckets: buckets.map((b) => ({ ...b, day: b.day === "unknown" ? undefined : b.day, ...Object.fromEntries(counts.map((name) => [name, number(b[name])])) })),
+    buckets: buckets.map((b) => ({ ...b, day: day(b) || undefined, ...Object.fromEntries(counts.map((name) => [name, number(b[name])])) })),
     costUsd: buckets.reduce((sum, b) => sum + number(b.costUsd), 0), unpriced: buckets.some((b) => b.unpriced),
   };
 }
 
-function prompts({ world, args }: PageRead) {
-  const threadId = text(args.id).trim(), projectIds = strings(args.projects);
-  if (threadId && projectIds.length) throw pageReadRefused("give id or projects, not both");
-  const scope = threadId ? PromptScope.THREAD : projectIds.length ? PromptScope.PROJECT : PromptScope.ALL;
+/** thread.search with role user: what the user sent, in the projects' threads or in all of them. */
+function prompts(world: World, args: Json) {
+  if (args.children !== undefined || args.subagents !== undefined || args.plugin !== undefined || args.perThread !== undefined) {
+    throw pageReadRefused("role user is the user's own messages: children, subagents, plugin and perThread do not go with it");
+  }
+  const projectIds = strings(args.projects).toSorted();
+  const scope = projectIds.length ? PromptScope.PROJECT : PromptScope.ALL;
   const limit = limited(args.limit, 50, 200);
   // One more than the limit says whether there are more.
-  const res = listPrompts(world, create(ListPromptsRequestSchema, { scope, threadId, projectIds, query: text(args.query), limit: limit + 1 }));
+  const res = listPrompts(world, create(ListPromptsRequestSchema, { scope, projectIds, query: text(args.query).trim(), limit: limit + 1 }));
   const found = list(message(ListPromptsResponseSchema, res).prompts);
   return {
-    more: found.length > limit,
-    items: found.slice(0, limit).map((p) => {
-      const said = cut(text(p.text), MAX_TOOL_TEXT), composer = cut(text(p.composerText), MAX_TOOL_TEXT), long = said.cut || composer.cut;
-      return { ...p, createdAt: p.sentAt, text: said.text, truncated: long, composerText: long ? "" : composer.text };
-    }),
+    threads: { items: [], more: false, total: 0 }, groups: { items: [], more: false, total: 0, hitCount: 0 },
+    prompts: {
+      more: found.length > limit,
+      items: found.slice(0, limit).map((p) => {
+        const said = cut(text(p.text), MAX_TOOL_TEXT), composer = cut(text(p.composerText), MAX_TOOL_TEXT), long = said.cut || composer.cut;
+        return { ...p, createdAt: p.sentAt, text: said.text, truncated: long, composerText: long ? "" : composer.text };
+      }),
+    },
   };
 }
 
 function search({ world, args }: PageRead) {
+  if (text(args.role) === "user") return prompts(world, args);
   const query = text(args.query).trim();
   if (!query) throw pageReadRefused("query is empty");
   const limit = limited(args.limit, 50, 500), perThread = limited(args.perThread, 5, 500);
@@ -239,17 +307,12 @@ function search({ world, args }: PageRead) {
 
 export const threadReads: Record<string, (read: PageRead) => unknown> = {
   "thread.list": listThreads,
-  "thread.get": ({ world, args }) => threadSummary(message(ThreadSchema, lifecycle.getThread(world, resolveId("thread", threadID(args), [...world.threads.keys()]), false))),
-  "thread.pending": pending,
-  "thread.transcript": transcript,
-  "thread.item": item,
+  "thread.read": read,
   "thread.agents": agents,
-  "thread.usage": usage,
+  "usage.get": usage,
   "thread.subscriptions": ({ world, args }) => {
-    return { items: listSubscriptions(world, text(args.id)).map(subscriptionRecord) };
+    return { items: listSubscriptions(world, text(args.thread)).map(subscriptionRecord) };
   },
-  "thread.snooze.events": ({ world, args }) => snoozeChoices(lifecycle.snoozeEvents(world, threadID(args))),
-  "thread.commands": ({ world, args }) => ({ items: message(BuiltinSlashCommandsResponseSchema, { commands: world.logs.slashCommandsOf(threadID(args)) }).commands }),
   "thread.commands.builtin": () => ({ items: message(BuiltinSlashCommandsResponseSchema, { commands: builtinSlashCommandsFixture() }).commands, claudeCodeVersion: "2.1.339" }),
   "mcp.list": async ({ world, args }) => {
     const id = text(args.thread).trim();
@@ -257,18 +320,12 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
     const { status } = message(McpStatusResponseSchema, { status: await mcpStatusStarted(world, id, false) }) as { status?: Json };
     return { checked: !!status, checkedAt: status?.checkedAt, items: list(status?.servers).map((s) => ({ ...s, state: s.status })) };
   },
-  "thread.prompts": prompts,
   "thread.search": search,
   "thread.placement": ({ world, args }) => {
     if (!strings(args.projects).length) throw pageReadRefused("name at least one project with projects");
     const m = message(CheckPlacementResponseSchema, lifecycle.checkPlacement(world, strings(args.projects), text(args.branch), !!args.checkout));
     return { ...m, projects: m.members };
   },
-  "thread.removed": ({ world }) => ({
-    items: lifecycle.tombstones(world).sort((a, b) => b.removedAtMs - a.removedAtMs).map((r) => {
-      return removedRecord(r);
-    }),
-  }),
 };
 registerReads(threadReads);
 

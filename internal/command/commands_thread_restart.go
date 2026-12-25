@@ -98,7 +98,7 @@ func threadRestartCmd(b ThreadBackend) Command {
 	}
 }
 
-// pluginEnvLine is thread.get's line about a changed plugin environment; "" when the
+// pluginEnvLine is the line of thread.list of one thread about a changed plugin environment; "" when the
 // running process has the current one.
 func pluginEnvLine(s *v1.Thread) string {
 	if !s.GetPluginEnvStale() {

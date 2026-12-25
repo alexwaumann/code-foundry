@@ -303,7 +303,7 @@ func TestFrontendPageStream(t *testing.T) {
 		PackageSession: "installation",
 		Entry:          entry, Files: map[string]pack.Asset{entry: {MIME: "text/html", Data: []byte("hello")}},
 		Context: []byte(`{"threadId":"s-1"}`),
-	}, Reads: []string{"thread.get"}, Commands: []string{"thread.rename"}}
+	}, Reads: []string{"thread.list"}, Commands: []string{"thread.rename"}}
 	if v := surfaceViewToProto(view); v.Frontend != nil || v.PreferencesId != "" {
 		t.Fatal("attached page assets or binding to GetSurface")
 	}
@@ -312,7 +312,7 @@ func TestFrontendPageStream(t *testing.T) {
 		t.Fatal("missing streamed page binding")
 	}
 	pg := streamed.GetFrontend()
-	if strings.Join(pg.GetReads(), ",") != "thread.get" || strings.Join(pg.GetCommands(), ",") != "thread.rename" {
+	if strings.Join(pg.GetReads(), ",") != "thread.list" || strings.Join(pg.GetCommands(), ",") != "thread.rename" {
 		t.Fatalf("missing frontend grants: %v", pg)
 	}
 	if pg.GetPackageSession() != "installation" || pg.GetEntry() != entry || string(pg.GetFiles()[entry].GetData()) != "hello" || pg.GetContextJson() != string(view.Frontend.Context) {

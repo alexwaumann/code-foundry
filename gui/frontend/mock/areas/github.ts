@@ -202,7 +202,7 @@ export const commands: AreaCommands = (world) => {
         const label = s.name ? `${s.name} (${s.id})` : s.id;
         const pr = `${r.link.slug}#${String(r.link.number)}`;
         const msg = r.linked ? `linked ${pr} to thread ${label}` : `thread ${label} already has ${pr} linked`;
-        // PullRequestLinked: the thread as thread.get reads it, and the link as its record has it.
+        // PullRequestLinked: the thread as a row of thread.list, and the link as its record has it.
         const { slug, ...link } = publicJson(LinkedPullRequestSchema, linkedPullRequestMsg(r.link));
         return out(msg, { thread: threadRecord(world.threadMsg(s)), linked: r.linked, pullRequest: { ...link, repo: slug } });
       },

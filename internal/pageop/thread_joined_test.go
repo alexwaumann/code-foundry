@@ -104,7 +104,7 @@ func TestWhatOtherStoresSayOfAThread(t *testing.T) {
 			d.store.PutSubscription(target)
 		}
 		c := d.count()
-		f := follow(t, d.Deps, map[string]string{"thread.subscriptions": `{"id":"` + lead + `"}`, "worktree.list": `{"thread":"` + lead + `"}`})
+		f := follow(t, d.Deps, map[string]string{"thread.subscriptions": `{"thread":"` + lead + `"}`, "worktree.list": `{"thread":"` + lead + `"}`})
 		subscriptions := func(texts ...string) map[string][]string { return map[string][]string{"thread.subscriptions": texts} }
 		f.want("at first", map[string][]string{"thread.subscriptions": {`"targetName":"Worker","targetStatus":"idle"`}, "worktree.list": {`"project":"p-1"`}})
 
@@ -168,16 +168,13 @@ func TestThreadThatCannotAnswer(t *testing.T) {
 			d.store.Put(thread.Thread{ID: id, State: thread.StateDisconnected, TranscriptMissing: missing, BusyTool: tool})
 		}
 		put(true, "")
-		d.store.PutSlashCommands(id, []thread.SlashCommand{{Name: "deploy"}})
 		d.store.PutMcp(id, &thread.McpStatus{Servers: []thread.McpServer{{Name: "docs"}}})
 		c := d.count()
-		f := follow(t, d.Deps, map[string]string{"mcp.list": `{"thread":"` + id + `"}`, "thread.commands": `{"id":"` + id + `"}`})
-		both := func(mcp, commands string) map[string][]string {
-			return map[string][]string{"mcp.list": {mcp}, "thread.commands": {commands}}
-		}
-		f.want("its transcript is missing", both("failed: failed_precondition", "failed: failed_precondition"))
+		f := follow(t, d.Deps, map[string]string{"mcp.list": `{"thread":"` + id + `"}`})
+		mcp := func(text string) map[string][]string { return map[string][]string{"mcp.list": {text}} }
+		f.want("its transcript is missing", mcp("failed: failed_precondition"))
 		put(false, "")
-		f.want("it is there again", both(`"name":"docs"`, `"name":"deploy"`))
+		f.want("it is there again", mcp(`"name":"docs"`))
 		c.take()
 		for i := range 100 {
 			put(false, fmt.Sprint("step ", i))
@@ -190,6 +187,6 @@ func TestThreadThatCannotAnswer(t *testing.T) {
 		if err := d.store.Remove(t.Context(), id); err != nil {
 			t.Fatal(err)
 		}
-		f.want("it was removed", both("not-found: ", "not-found: "))
+		f.want("it was removed", mcp("not-found: "))
 	})
 }

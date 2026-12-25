@@ -29,17 +29,17 @@ func TestHeadlessPluginPage(t *testing.T) {
 		want  []string
 		fail  bool
 	}{
-		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`}, false},
-		{"read", map[string]string{"read": "thread.get", "version": "7", "select": "name,id"}, "", []string{`"data":{"name":"ready"}`}, false},
+		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"reads":[{"name":"thread.agents","args":["thread"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`}, false},
+		{"read", map[string]string{"read": "thread.agents", "version": "7", "select": "name,id"}, "", []string{`"data":{"name":"ready"}`}, false},
 		{"invoke", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, "", []string{`"asked":true`, `"message":"approval pending"`}, false},
 		{"navigate", map[string]string{"invoke": "plugin.open", "args": `{"view":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
 		{"act", map[string]string{"invoke": "composer.stage", "args": `{"text":"a"}`}, "", []string{`"data":{"staged":false,"thread":"s-1"}`}, false},
 		{"version changed", map[string]string{"invoke": "thread.pin", "version": "6"}, "", nil, true},
-		{"packaged", map[string]string{"model": "true"}, `{"key":"compare","title":"Compare","summary":"Two runs","model":[1,9007199254740993],"actions":[{"name":"retry","label":"Retry"}]}`, []string{`"kind":"packaged"`, `"key":"compare"`, `"title":"Compare"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`, `"model":[1,9007199254740993]`, `"summary":"Two runs"`, `"actions":[{"name":"retry","label":"Retry"}]`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
+		{"packaged", map[string]string{"model": "true"}, `{"key":"compare","title":"Compare","summary":"Two runs","model":[1,9007199254740993],"actions":[{"name":"retry","label":"Retry"}]}`, []string{`"kind":"packaged"`, `"key":"compare"`, `"title":"Compare"`, `"reads":[{"name":"thread.agents","args":["thread"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`, `"model":[1,9007199254740993]`, `"summary":"Two runs"`, `"actions":[{"name":"retry","label":"Retry"}]`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
 		{"requests", map[string]string{"model": "true"}, `{"key":"compare","requests":[{"name":"save"}]}`, []string{`"requests":[{"name":"save"}]`}, false},
 		{"request", map[string]string{"request": "save", "args": `{"count":0}`}, `{"key":"compare","requests":[{"name":"save"}]}`, []string{`"request":"save"`, `"data":{"previous":2}`}, false},
 		{"stale request", map[string]string{"request": "save", "version": "3"}, `{"key":"compare","requests":[{"name":"save"}]}`, nil, true},
-		{"read beside a backend", map[string]string{"read": "thread.get", "select": "name,id"}, `{"key":"page"}`, []string{`"data":{"name":"ready"}`}, false},
+		{"read beside a backend", map[string]string{"read": "thread.agents", "select": "name,id"}, `{"key":"page"}`, []string{`"data":{"name":"ready"}`}, false},
 		{"invoke beside a backend", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, `{"key":"page"}`, []string{`"asked":true`}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -53,7 +53,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 				t.Fatal(err)
 			}
 			view := &plugin.SurfaceView{Instance: key, Version: 7, PreferencesID: "private-binding", Frontend: frontend,
-				Reads: []string{"thread.get"}, Commands: []string{"thread.pin"},
+				Reads: []string{"thread.agents"}, Commands: []string{"thread.pin"},
 				JSON: []byte(`{"key":"main","title":"Main"}`)}
 			if tc.page != "" {
 				view.JSON = []byte(tc.page)
@@ -78,7 +78,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 				}
 				var out plugin.FrontendResult
 				if c.ReadOnly {
-					if c.Command != "thread.get" || c.ArgsJSON != "{}" || !slices.Equal(c.Select, []string{"name", "id"}) {
+					if c.Command != "thread.agents" || c.ArgsJSON != "{}" || !slices.Equal(c.Select, []string{"name", "id"}) {
 						t.Fatal(c)
 					}
 					out.JSON = json.RawMessage(`{"name":"ready"}`)

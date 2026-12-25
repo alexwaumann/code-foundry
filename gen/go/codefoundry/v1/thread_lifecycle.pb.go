@@ -1216,7 +1216,7 @@ type Thread struct {
 	// another's. Never set by ThreadService.
 	IsCaller bool `protobuf:"varint,58,opt,name=is_caller,json=isCaller,proto3" json:"is_caller,omitempty"`
 	// The request a "permission: …" or "question: …" status describes; set for
-	// thread.get only, not in a list.
+	// one thread asked for alone (thread.list of one thread prints it), not in a list.
 	Pending *ThreadPendingDetail `protobuf:"bytes,59,opt,name=pending,proto3" json:"pending,omitempty"`
 	// The report was made before turn_started_at (a follow-up or a wake), so it describes
 	// an older turn: the wake's report_stale rule, at millisecond precision. Set on every
@@ -3188,7 +3188,7 @@ type ThreadFilter struct {
 	// Also answer with the threads removed within the last 24 hours that match
 	// (ListThreadsResponse.removed): created_by, labels, project, workspace and owner
 	// apply; a status or state leaves every removed thread out; limit applies to them
-	// separately. thread.reports --all and thread.list --all set it.
+	// separately. The resolution of a thread's id sets it.
 	IncludeRemoved bool `protobuf:"varint,11,opt,name=include_removed,json=includeRemoved,proto3" json:"include_removed,omitempty"`
 	// Only this thread (by id) and the threads below it: those it created, those they
 	// created, and so on, at most 8 levels down; the other fields still apply. The answer

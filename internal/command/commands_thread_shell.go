@@ -9,7 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// A thread's own background shells (Thread.background_shells): thread.get lists them with
+// A thread's own background shells (Thread.background_shells): thread.list of one thread lists them with
 // the ports they listen on, thread.shell.stop stops one (the thread info card's stop square
 // on a server row).
 
@@ -30,7 +30,7 @@ func threadShellStopCmd(b ThreadBackend) Command {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "task", Type: String, Required: true, Positional: true, Description: "The shell's task id (thread get lists them)"},
+			{Name: "task", Type: String, Required: true, Positional: true, Description: "The shell's task id (thread list <thread> lists them)"},
 			threadArg(),
 		},
 		When: hasThread,
@@ -57,7 +57,7 @@ func shellName(sh *v1.BackgroundShell) string {
 	return what
 }
 
-// shellLines are thread.get's lines for the running background shells: "background
+// shellLines are the lines of thread.list of one thread for the running background shells: "background
 // shell b1x2: python3 -m http.server 9399 (localhost:9399)".
 func shellLines(s *v1.Thread) []string {
 	var out []string

@@ -60,9 +60,6 @@ func TestThreadCommandsAskOnce(t *testing.T) {
 		args map[string]string
 		text string // what the text shows of the answer
 	}{
-		{"thread.get", map[string]string{"id": "s1"}, "answer 1"},
-		{"thread.prompts", nil, "answer 1"},
-		{"thread.snooze.events", map[string]string{"id": "s1"}, "answer 1"},
 		{"mcp.list", map[string]string{"thread": "s1"}, "answer 1"},
 		{"mcp.reconnect", map[string]string{"thread": "s1", "server": "answer 1"}, "reconnected answer 1: connected"},
 	}

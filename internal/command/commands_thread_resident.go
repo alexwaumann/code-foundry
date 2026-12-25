@@ -8,7 +8,7 @@ import (
 )
 
 // A resident thread (Ember's) and its epochs: a reseed gives it a fresh Claude session with a
-// seed, which the daemon does itself (internal/store/ember). Here are thread.list's mark and thread.get's session line.
+// seed, which the daemon does itself (internal/store/ember). Here are thread.list's mark, and its session line of one thread.
 
 // residentMark is thread.list's mark of a resident thread: "resident ember"; "" for
 // another.
@@ -19,7 +19,7 @@ func residentMark(s *v1.Thread) string {
 	return "resident " + s.GetResidentName()
 }
 
-// sessionLine is thread.get's line about the thread's session: its resident name, its
+// sessionLine is the line of thread.list of one thread about the thread's session: its resident name, its
 // epoch (shown for a resident or after a reseed), its context size and a waiting
 // reseed or seed; "" when it has nothing to say.
 func sessionLine(s *v1.Thread) string {

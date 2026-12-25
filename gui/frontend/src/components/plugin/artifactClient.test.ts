@@ -104,9 +104,9 @@ it("sends an artifact's early reads at once and holds a plugin's until it is con
 
 it("forwards an artifact's explicit thread id without adding a caller", async () => {
   const { sdk, post, receive } = load(true);
-  const read = sdk.read("thread.get", { id: "s-1" });
-  expect(post).toHaveBeenCalledWith({ type: "cf:view:read", id: 1, command: "thread.get", args: { id: "s-1" }, version: 1 });
-  const result = { ok: true, data: { id: "s-1" } };
+  const read = sdk.read("thread.read", { thread: "s-1" });
+  expect(post).toHaveBeenCalledWith({ type: "cf:view:read", id: 1, command: "thread.read", args: { thread: "s-1" }, version: 1 });
+  const result = { ok: true, data: { items: [] } };
   receive("response", { id: 1, result });
   await expect(read).resolves.toEqual(result);
 });

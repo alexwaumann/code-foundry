@@ -19,8 +19,8 @@ import (
 
 // thread.list: the daemon filters, so an agent with hundreds of archived threads reads
 // the few it asks for. Its arguments are those of the read thread.list, and --json is
-// what that read gives. Text output is one compact line per thread, and with --all the
-// removed threads.
+// what that read gives. Text output is one compact line per thread; with one thread named,
+// all that is known of it; with report, each one's report.
 
 // ThreadListStatuses are thread.list's status values (ThreadStatus).
 var ThreadListStatuses = []string{"busy", "idle", "attention", "error"}
@@ -58,18 +58,23 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 		Title:     "List Threads",
 		Description: "List threads: one line each, " +
 			"`<id>  <status>  <name>  <project>@<branch>  <age>` and `↳ <creator>` if a thread created it; " +
-			"`(you)` marks your own.",
+			"`(you)` marks your own. One thread named: all that is known of it (removed: what is kept, exit 1). " +
+			"--report: each one's report instead (`-`: none yet; `(data)`: it has JSON data; `*`: older than its last message). " +
+			"--json: items, with what they wait for in pending.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "ids", Type: String, Repeatable: true, IDList: true, ID: ThreadID, Description: "Only these threads, archived or not"},
-			{Name: "all", Type: Bool, Description: "Every thread, those left out too (the text: removed ones as well); " +
-				"the other filters still apply"},
+			{Name: "thread", Type: String, Positional: true, Repeatable: true, IDList: true, ID: ThreadID,
+				Description: "Only these threads, archived or removed ones too" + IDHelp},
+			{Name: "all", Type: Bool, Description: "Every thread, removed ones too; the other filters still apply"},
 			inclusionArg("archived", "Archived threads, else left out"),
+			inclusionArg("removed", "Threads removed in the last day, else left out"),
 			{Name: "snoozed", Type: Bool, Description: "true: only snoozed or saved threads; false: the others"},
 			{Name: "pinned", Type: Bool, Description: "true: only pinned threads; false: the others"},
 			{Name: "status", Type: Enum, Enum: ThreadListStatuses, Description: "Only threads with this status (attention: a prompt, a question or a finished turn)"},
 			{Name: "state", Type: Enum, Enum: ThreadListStates, Description: "Only threads whose Claude process is in this state"},
+			{Name: "report", Type: Enum, Enum: pageapi.ReportFilter("").Values(),
+				Description: "Reports instead: those of this status (none: not reported), or any"},
 			{Name: "project", Type: String, Description: "Only threads in this project: its id, name, or an absolute path inside it"},
 			{Name: "workspace", Type: String, Description: "Only threads of this workspace: its id or name"},
 			{Name: "labels", Type: String, Repeatable: true, Description: "Only threads carrying all of these labels"},
@@ -84,35 +89,31 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 			if a.Int("limit") < 1 {
 				return Result{}, InvalidArg("limit", "limit must be 1 or more, not %d", a.Int("limit"))
 			}
-			f := &v1.ThreadFilter{
-				All: a.Bool("all"), IncludeArchived: a.String("archived") != "", IncludeRemoved: a.Bool("all"),
-				Status: ThreadListStatus(a.String("status")), State: ThreadListState(a.String("state")),
-				Project: strings.TrimSpace(a.String("project")), Workspace: strings.TrimSpace(a.String("workspace")),
-				Labels: splitList(a.String("labels")), Limit: int32(a.Int("limit")), Owner: PluginOwner(a.String("plugin")),
-				DescendantsOf: a.String("descendants-of"), IncludeResident: a.String("resident") != "",
-			}
 			by, err := resolveCreatedBy(ctx, d.Thread, a.String("created-by"))
 			if err != nil {
 				return Result{}, err
 			}
-			f.CreatedBy = by
 			more := map[string]any{}
 			if by != "" {
 				more["createdBy"] = by
 			}
 			// One read, which the text shows and --json is. The rest is what the text adds: the
-			// names of projects, workspaces and creators, and with --all the removed threads.
+			// names of projects, workspaces and creators, and of one thread all that is known.
 			list, err := readOnce[pageapi.ThreadListResult](ctx, r, uctx, "thread.list", a, more)
 			if err != nil {
 				return Result{}, err
 			}
-			var removed []*v1.RemovedThread
-			if f.GetIncludeRemoved() {
-				res, err := d.Thread.List(ctx, connect.NewRequest(&v1.ListThreadsRequest{Filter: &v1.ThreadFilter{All: true, IncludeRemoved: true, DescendantsOf: f.GetDescendantsOf()}}))
+			if named := splitList(a.String("thread")); len(named) == 1 && len(list.Items) == 1 && a.String("report") == "" {
+				msg, err := threadAlone(ctx, d.Thread, list.Items[0].ID)
 				if err != nil {
 					return Result{}, err
 				}
-				removed = res.Msg.GetRemoved()
+				return Result{Message: msg, JSON: list}, nil
+			}
+			f := listShown{plugin: a.String("plugin") != "", all: a.Bool("all"), archived: a.String("archived") != "",
+				tree: a.String("descendants-of") != "", limit: a.Int("limit")}
+			if a.String("report") != "" {
+				return Result{Message: formatThreadReports(list, f), JSON: list}, nil
 			}
 			projects, err := d.Project.List(ctx)
 			if err != nil {
@@ -124,9 +125,49 @@ func RegisterThreadList(r *Registry, d ThreadListDeps) error {
 			}
 			rows := threadRows{list: list, caller: uctx.CallerThreadID, projects: projects,
 				workspaces: rowWorkspaceNames(ctx, d.Workspace, list.Items), names: names}
-			return Result{Message: rows.format(removed, f, time.Now()), JSON: list}, nil
+			return Result{Message: rows.format(f, time.Now()), JSON: list}, nil
 		},
 	})...)
+}
+
+// threadAlone is the text of thread.list with one thread: all that is known of it. Of one that
+// was removed it is what is kept, as a not-found error (exit 1) like thread.read and thread.wait
+// give.
+func threadAlone(ctx context.Context, b ThreadBackend, id string) (string, error) {
+	s, err := b.Get(ctx, id, true)
+	if gone, ok := removedFrom(err); ok {
+		return "", removedError(gone, "")
+	}
+	if err != nil {
+		return "", err
+	}
+	names, err := creatorNames(ctx, b, s)
+	if err != nil {
+		return "", err
+	}
+	return threadDetail(s, names), nil
+}
+
+// listShown is what a thread list's text says of the arguments that chose it.
+type listShown struct {
+	plugin, all, archived, tree bool
+	limit                       int
+}
+
+// empty is the text of a list without threads, and why it may be empty.
+func (f listShown) empty() string {
+	if !f.plugin && !f.all && !f.archived {
+		return "no threads (archived threads are left out; --archived include adds them)"
+	}
+	return "no threads"
+}
+
+// cut is the line after a list that the limit cut.
+func (f listShown) cut(list pageapi.ThreadListResult) string {
+	if !list.More {
+		return ""
+	}
+	return fmt.Sprintf("\n(the %d most recently active of %d; a larger --limit lists more)", len(list.Items), list.Total)
 }
 
 // inclusionArg is the flag that asks a list for those it leaves out by itself, as a page's
@@ -224,36 +265,32 @@ type threadRows struct {
 	names      map[string]string
 }
 
-// format is thread.list's text: one aligned line per thread, then one per removed thread
-// (removedListLine), then a hint when the limit cut the list, or why it is empty. With
-// f.descendants_of the threads are a subtree in tree order: each name indented for its
-// depth (subtreeName) instead of the creator after it, its cost after its age, and a total
-// line.
-func (rows threadRows) format(removed []*v1.RemovedThread, f *v1.ThreadFilter, now time.Time) string {
+// format is thread.list's text: one aligned line per thread, removed ones as removedListLine,
+// then a hint when the limit cut the list, or why it is empty. With descendants-of the threads
+// are a subtree in tree order: each name indented for its depth (subtreeName) instead of the
+// creator after it, its cost after its age, and a total line.
+func (rows threadRows) format(f listShown, now time.Time) string {
 	threads := rows.list.Items
-	if len(threads) == 0 && len(removed) == 0 {
-		if f.GetOwner() != "" {
-			return "no threads"
-		}
-		if !f.GetAll() && !f.GetIncludeArchived() {
-			return "no threads (archived threads are left out; --archived include adds them)"
-		}
-		return "no threads"
+	if len(threads) == 0 {
+		return f.empty()
 	}
-	tree := f.GetDescendantsOf() != ""
 	var cost float64
 	var sb strings.Builder
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 	for i, s := range threads {
+		if !s.RemovedAt.IsZero() {
+			_, _ = fmt.Fprintln(tw, removedListLine(s, rows.names, now))
+			continue
+		}
 		name := cmp.Or(s.Name, "(unnamed)")
 		if s.ID == rows.caller && rows.caller != "" {
 			name += " (you)"
 		}
-		if tree && i < len(rows.list.Depths) {
+		if f.tree && i < len(rows.list.Depths) {
 			name = subtreeName(name, rows.list.Depths[i])
 		}
 		line := fmt.Sprintf("%s\t%s\t%s\t%s\t%s", s.ID, rowStatusWord(s), name, rows.place(s), age(cmp.Or(s.LastActivityAt, s.CreatedAt), now))
-		if tree {
+		if f.tree {
 			line += "\t" + formatUSD(s.CostUSD)
 			cost += s.CostUSD
 		}
@@ -278,7 +315,7 @@ func (rows threadRows) format(removed []*v1.RemovedThread, f *v1.ThreadFilter, n
 		if len(marks) > 0 {
 			line += "  [" + strings.Join(marks, ", ") + "]"
 		}
-		if s.CreatedBy != "" && !tree {
+		if s.CreatedBy != "" && !f.tree {
 			line += "  ↳ " + rowCreatorName(s, rows.names)
 		}
 		if s.Plugin != "" {
@@ -286,18 +323,12 @@ func (rows threadRows) format(removed []*v1.RemovedThread, f *v1.ThreadFilter, n
 		}
 		_, _ = fmt.Fprintln(tw, line)
 	}
-	for _, r := range removed {
-		_, _ = fmt.Fprintln(tw, removedListLine(r, rows.names, now))
-	}
 	_ = tw.Flush()
 	out := strings.TrimRight(sb.String(), "\n")
-	if tree {
+	if f.tree {
 		out += "\n" + subtreeTotal(len(threads), cost)
 	}
-	if n := f.GetLimit(); n > 0 && len(threads) == int(n) {
-		out += fmt.Sprintf("\n(the %d most recently active; a larger --limit lists more)", n)
-	}
-	return out
+	return out + f.cut(rows.list)
 }
 
 // rowStatusWord is threadStatusWord of a thread as the read has it.

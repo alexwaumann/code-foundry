@@ -86,7 +86,7 @@ func (p *shownPage) settle(each func(message int)) (messages int) {
 // A thread is in one of the two lists at each moment, whichever the page watches first, and what
 // shows the thread itself says the same of it.
 func TestThreadMovesBetweenListsInOneMessage(t *testing.T) {
-	const open, archived, one = `thread.list {"limit":1000}`, `thread.list {"archived":"only","limit":1000}`, `thread.get {"id":"s-0000000000a1"}`
+	const open, archived, one = `thread.list {"limit":1000}`, `thread.list {"archived":"only","limit":1000}`, `thread.list {"thread":["s-0000000000a1"]}`
 	const id = "s-0000000000a1"
 	for _, order := range [][]string{{open, archived, one}, {one, archived, open}} {
 		t.Run(order[0], func(t *testing.T) {
@@ -118,20 +118,28 @@ func TestThreadMovesBetweenListsInOneMessage(t *testing.T) {
 					{"archive", func(ctx context.Context) error { _, err := d.store.Archive(ctx, id, true); return err }, "[] [two] two archived"},
 					{"restore", func(ctx context.Context) error { _, err := d.store.Archive(ctx, id, false); return err }, "[two] [] two"},
 					{"archive again", func(ctx context.Context) error { _, err := d.store.Archive(ctx, id, true); return err }, "[] [two] two archived"},
-					{"delete", func(ctx context.Context) error { return d.store.Remove(ctx, id) }, "[] [] gone"},
+					{"delete", func(ctx context.Context) error { return d.store.Remove(ctx, id) }, "[] [] two removed"},
 				} {
 					if err := step.do(t.Context()); err != nil {
 						t.Fatal(err)
 					}
 					messages := p.settle(func(int) {
-						var th struct{ Name, ArchivedAt string }
+						var named struct {
+							Items []struct{ Name, ArchivedAt, RemovedAt string }
+						}
 						own := "gone"
 						if p.shows[one] != "" {
-							if err := json.Unmarshal([]byte(p.shows[one]), &th); err != nil {
+							if err := json.Unmarshal([]byte(p.shows[one]), &named); err != nil {
 								t.Fatal(err)
 							}
+						}
+						if len(named.Items) == 1 {
+							th := named.Items[0]
 							if own = th.Name; th.ArchivedAt != "" {
 								own += " archived"
+							}
+							if th.RemovedAt != "" {
+								own += " removed"
 							}
 						}
 						if got := fmt.Sprint(in(open), " ", in(archived), " ", own); got != step.want {

@@ -96,7 +96,7 @@ s-1  Fix the login redirect  (7 hits)
 s-22  (unnamed) (archived)  (1 hit)
   #40  subagent question  3h  Which login? Email
 
-Read around a hit: code-foundry thread read --id <thread> --after <#N-3> --limit 6`
+Read around a hit: code-foundry thread read <thread> --after <#N-3> --limit 6`
 	if got := command.FormatSearch(res, now); got != want {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}

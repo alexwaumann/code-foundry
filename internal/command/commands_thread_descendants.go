@@ -11,7 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// A thread's subtree: thread.list, thread.reports and thread.archive take
+// A thread's subtree: thread.list (with --report too) and thread.archive take
 // descendants-of, the thread whose tree to act on. The daemon selects it
 // (ThreadFilter.descendants_of: tree order, Thread.depth, totals), so it composes with
 // the other filters; created-by stays one level. The list and the reports indent each
@@ -20,8 +20,8 @@ import (
 // the root (the root too with include-root) and always confirms: the caller has not
 // seen the ids.
 
-// descendantsArg is the descendants-of arg of thread.list, thread.reports and
-// thread.archive, with what it does there.
+// descendantsArg is the descendants-of arg of thread.list and thread.archive, with what it
+// does there.
 func descendantsArg(what string) ArgSpec {
 	return ArgSpec{Name: "descendants-of", Type: String, ID: ThreadID,
 		Description: "A thread (id or suffix): " + what + ", up to 8 levels down; composes with the other filters"}

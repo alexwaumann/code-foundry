@@ -18,9 +18,9 @@ import (
 )
 
 // Ember's chat is what the user and Ember say to each other. A command that another thread, a
-// page or a plugin runs gets none of it here: thread items, thread read and thread fork refuse
-// it, as does an attachment of it; thread search leaves it out (thread.SearchQuery.Without),
-// and thread prompts too. thread.get, thread.list and thread.wait give Ember's record without
+// page or a plugin runs gets none of it here: thread read and thread fork refuse it, as does an
+// attachment of it; thread search leaves it out (thread.SearchQuery.Without), the prompts it
+// lists too. thread.list and thread.wait give Ember's record without
 // the words (withheldThread), and thread.wait the answer that is meant for the thread that
 // waits instead of Ember's last message (saidTo). The event stream does the same for a thread
 // (events_ember_chat.go), and a wake about Ember too (the thread store's resident_private.go).
@@ -86,7 +86,7 @@ func (h *Thread) recordFor(ctx context.Context, t thread.Thread) *v1.Thread {
 // without the words of the conversation: what it asks the user (its status reason keeps only
 // "question" or "permission"), what its running tool works on (the tool's name stays), its
 // report, its subagents' descriptions and its shells' commands. The event stream sends this
-// to a thread, as thread.get and thread.list do.
+// to a thread, as thread.list does.
 func withheldThread(p *v1.Thread) *v1.Thread {
 	w := proto.CloneOf(p)
 	w.StatusReason, _, _ = strings.Cut(w.StatusReason, ":")

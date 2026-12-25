@@ -13,7 +13,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
-import { keepChat, recordFor } from "../emberChatKept";
+import { askerOf, dropChat, keepChat, recordFor } from "../emberChatKept";
 import {
   ListThreadsResponseSchema,
   RemovedThreadSchema,
@@ -36,7 +36,8 @@ import { SNOOZE_DEFAULTS, TRANSCRIPT_MISSING_MESSAGE, type MockThread, type Worl
 import type { AreaCommands, AreaService } from "./area";
 import * as B from "./lifecycleBackend";
 import { readFor } from "../readRegistry";
-import { threadRecord } from "../publicRecords";
+import { snoozeChoices, threadRecord } from "../publicRecords";
+import { cutList, formatThreadReports } from "./conversation/metadata";
 import { resolveProject } from "./projectRules";
 import { checkNotify, notifyCreator } from "./conversation/subscriptions";
 import {
@@ -123,7 +124,7 @@ function waitsForTurn(c: Ctx, s: Thread): boolean {
   return askingThread(c) === s.id && midTurn(s) !== "";
 }
 
-/** The Thread as the command's JSON: the record thread.get reads (publicrecord.Thread). */
+/** The Thread as the command's JSON: the record thread.list reads (publicrecord.Thread). */
 function json(t: Thread): string {
   return JSON.stringify(threadRecord(t));
 }
@@ -733,7 +734,7 @@ function unsnooze(w: World, c: Ctx, id: string): InvokeResult {
   return result(`unsnoozed thread ${threadLabel(t)}`, oneThread(t.id));
 }
 
-// ---- thread.list, thread.get ---------------------------------------------------------------------
+// ---- thread.list -------------------------------------------------------------------------------
 
 export const LIST_STATUSES: Record<string, ThreadStatus> = { busy: ThreadStatus.BUSY, idle: ThreadStatus.IDLE, attention: ThreadStatus.NEEDS_ATTENTION, error: ThreadStatus.ERROR };
 export const LIST_STATES: Record<string, ThreadState> = { starting: ThreadState.STARTING, connected: ThreadState.CONNECTED, closing: ThreadState.CLOSING, disconnected: ThreadState.DISCONNECTED };
@@ -757,49 +758,48 @@ function listResponse(w: World, f: Parameters<typeof B.list>[1], caller: string)
   return out;
 }
 
-/** thread.list. */
+/** thread.list's read, as the text needs it. */
+interface ListRead {
+  items: { id: string; removedAt?: string }[];
+  more: boolean;
+  total: number;
+  depths: number[];
+}
+
+/** thread.list (commands_thread_list.go): one read, which the text shows and --json is. */
 async function runList(w: World, c: Ctx, a: Args): Promise<InvokeResult> {
   const limit = Number(a.limit ?? "50");
   if (limit < 1) throw B.argError(`limit must be 1 or more, not ${String(limit)}`);
   let by = trimSpace(a["created-by"] ?? "");
   if (by && by !== "user") by = resolveId("thread", by, [...w.threads.keys()]);
-  const f = {
-    all: bool(a, "all"),
-    includeArchived: has(a, "archived"),
-    includeRemoved: bool(a, "all"),
-    status: LIST_STATUSES[a.status ?? ""] ?? ThreadStatus.UNSPECIFIED,
-    state: LIST_STATES[a.state ?? ""] ?? ThreadState.UNSPECIFIED,
-    project: trimSpace(a.project ?? ""),
-    workspace: trimSpace(a.workspace ?? ""),
-    labels: splitList(a.labels),
-    limit,
-    owner: pluginOwner(a.plugin ?? ""),
-    descendantsOf: a["descendants-of"] ?? "",
-    includeResident: has(a, "resident"),
-    createdBy: by,
-  };
-  // The read chooses the threads (readArgs: a flag goes when given or true); the daemon's
-  // list adds only the removed ones, which the read has no argument for.
+  const named = splitList(a.thread), labels = splitList(a.labels);
+  // readArgs: a flag goes when given or true.
   const given = (name: string) => has(a, name) || bool(a, name);
   const read = await readFor(w, "thread.list", {
-    ...(has(a, "ids") ? { ids: splitList(a.ids) } : {}),
+    ...(named.length > 0 ? { thread: named } : {}),
     ...Object.fromEntries((["all", "snoozed", "pinned", "sidebar"] as const)
       .filter(given).map((name) => [name, bool(a, name)])),
-    ...Object.fromEntries((["archived", "resident", "status", "state", "project", "workspace", "descendants-of", "plugin"] as const)
+    ...Object.fromEntries((["archived", "removed", "resident", "status", "state", "report", "project", "workspace", "descendants-of", "plugin"] as const)
       .filter((name) => has(a, name)).map((name) => [name.replace(/-(.)/g, (_m, ch: string) => ch.toUpperCase()), a[name] ?? ""])),
-    ...(f.labels.length > 0 ? { labels: f.labels } : {}),
+    ...(labels.length > 0 ? { labels } : {}),
     ...(by ? { createdBy: by } : {}),
     limit,
-  }, callerThread(c)) as { items: { id: string }[] };
-  const res = create(ListThreadsResponseSchema, listResponse(w, { ...f, all: true, includeArchived: false, status: ThreadStatus.UNSPECIFIED, state: ThreadState.UNSPECIFIED,
-    project: "", workspace: "", labels: [], limit: 0, owner: "", includeResident: false, createdBy: "" }, callerThread(c)));
+  }, callerThread(c)).then((v) => dropChat(w, askerOf(c), "thread.list", v)) as ListRead;
+  const one = read.items[0];
+  if (named.length === 1 && read.items.length === 1 && one && !a.report) return runGet(w, one.id, c, read);
+  const tree = (a["descendants-of"] ?? "") !== "";
+  if (a.report) return result(formatThreadReports(read, { plugin: !!a.plugin, all: bool(a, "all"), archived: has(a, "archived"), tree }), read);
+  // The rest is what the text adds: the names of projects, workspaces and creators.
+  const res = create(ListThreadsResponseSchema, listResponse(w, { all: true, includeRemoved: true, descendantsOf: a["descendants-of"] ?? "" }, callerThread(c)));
   const byId = new Map(res.threads.map((t) => [t.id, t]));
-  const threads = read.items.flatMap(({ id }) => byId.get(id) ?? []);
+  const removedById = new Map(res.removed.map((r) => [r.id, r]));
+  const threads = read.items.flatMap(({ id, removedAt }) => (removedAt ? [] : (byId.get(id) ?? [])));
+  const removed = read.items.flatMap(({ id, removedAt }) => (removedAt ? (removedById.get(id) ?? []) : []));
   const names = new Map<string, string>([...w.threads.values()].map((t) => [t.id, t.name]));
   const projects = [...w.projects.values()].map((p) => ({ id: p.id, name: p.name, worktrees: p.worktrees.map((x) => ({ path: x.path, branch: x.branch })) }));
   const workspaces = Object.fromEntries([...w.workspaces.values()].map((x) => [x.id, x.name]));
-  const text = formatThreadList(threads, res.removed, projects, workspaces, names, { owner: f.owner, all: f.all, includeArchived: f.includeArchived, descendantsOf: f.descendantsOf, limit }, new Date());
-  return result(text, read);
+  const shape = { owner: pluginOwner(a.plugin ?? ""), all: bool(a, "all"), includeArchived: has(a, "archived"), descendantsOf: a["descendants-of"] ?? "", cut: cutList(read) };
+  return result(formatThreadList(threads, removed, projects, workspaces, names, shape, new Date()), read);
 }
 
 /** The removed thread a lookup error carries, if any. */
@@ -807,11 +807,11 @@ function removedOf(err: unknown) {
   return err instanceof CommandError && err.detail?.removed ? create(RemovedThreadSchema, err.detail.removed) : undefined;
 }
 
-/** thread.get. */
-function runGet(w: World, a: Args, c: UiContext | undefined): InvokeResult {
+/** thread.list's text of one thread: all that is known of it, and of a removed one what is kept, as not found (threadAlone). */
+function runGet(w: World, id: string, c: UiContext | undefined, read: unknown): InvokeResult {
   let t: Thread;
   try {
-    t = create(ThreadSchema, recordFor(w, c, B.getThread(w, a.id ?? "", true)));
+    t = create(ThreadSchema, recordFor(w, c, B.getThread(w, id, true)));
   } catch (err) {
     const r = removedOf(err);
     if (r) throw removedError(r, "");
@@ -822,7 +822,7 @@ function runGet(w: World, a: Args, c: UiContext | undefined): InvokeResult {
     const by = w.threads.get(t.createdBy);
     if (by) names.set(by.id, by.name);
   }
-  return result(threadDetail(t, names), json(t));
+  return result(threadDetail(t, names), read);
 }
 
 // ---- Commands -----------------------------------------------------------------------------------
@@ -929,10 +929,10 @@ export const commands: AreaCommands = (w) => {
       enums: { until: { miss: snoozeUntilMiss } },
       run: (c, a) => out(runSnooze(w, c, a)),
     }),
-    verb("thread.snooze.events", {
-      run: async (_c, a) => {
-        const m = create(SnoozeEventsResponseSchema, B.snoozeEvents(w, a.id ?? ""));
-        return result(snoozeEventsText(m), await readFor(w, "thread.snooze.events", { id: a.id ?? "" }));
+    verb("thread.snooze-options", {
+      run: (_c, a) => {
+        const m = create(SnoozeEventsResponseSchema, B.snoozeEvents(w, a.thread ?? ""));
+        return out(result(snoozeEventsText(m), snoozeChoices(m)));
       },
     }),
     verb("thread.unread", {
@@ -1045,7 +1045,6 @@ export const commands: AreaCommands = (w) => {
         return out(result(m, JSON.stringify({ thread: threadRecord(t), restarted, setup: false })));
       },
     }),
-    verb("thread.get", { when: hasThread, run: (c, a) => out(runGet(w, a, c)) }),
     verb("thread.list", { run: (c, a) => runList(w, c, a) }),
   ];
   return entries;

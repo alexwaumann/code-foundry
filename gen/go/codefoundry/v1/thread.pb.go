@@ -2762,7 +2762,7 @@ type ThreadItemsSnapshot struct {
 	// The thread's MCP servers as last checked, kept while it is not running; unset when
 	// Claude never reported them.
 	Mcp *ThreadMcpStatus `protobuf:"bytes,5,opt,name=mcp,proto3" json:"mcp,omitempty"`
-	// The slash commands the thread offers (thread.commands), kept while it
+	// The slash commands the thread offers (the composer's, as / is typed), kept while it
 	// is not running; empty when Claude never answered a handshake.
 	Commands []*SlashCommand `protobuf:"bytes,6,rep,name=commands,proto3" json:"commands,omitempty"`
 	// The thread's subagent runs, in spawn order (never reordered by status); also while
@@ -4079,10 +4079,10 @@ func (x *ListThreadItemsResponse) GetPage() *ThreadItemsPage {
 	return nil
 }
 
-// ThreadItemsQuery selects a page of a thread's items: those of role (every item when
-// UNSPECIFIED); with since, the first last of them after it (oldest first, so paging
-// with next_since leaves no gap); with before, the last last of them before it; else the
-// last last of them all. last 0: no limit.
+// ThreadItemsQuery selects a page of a thread's items: those of role and kinds (every item
+// when UNSPECIFIED and empty); with since, the first last of them after it (oldest first, so
+// paging with next_since leaves no gap); with before, the last last of them before it; else
+// the last last of them all. last 0: no limit.
 type ThreadItemsQuery struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Last  int32                  `protobuf:"varint,1,opt,name=last,proto3" json:"last,omitempty"`
@@ -4091,7 +4091,15 @@ type ThreadItemsQuery struct {
 	Since string         `protobuf:"bytes,2,opt,name=since,proto3" json:"since,omitempty"`
 	Role  ThreadItemRole `protobuf:"varint,3,opt,name=role,proto3,enum=codefoundry.v1.ThreadItemRole" json:"role,omitempty"`
 	// Like since: only items before it. Not with since (INVALID_ARGUMENT).
-	Before        string `protobuf:"bytes,4,opt,name=before,proto3" json:"before,omitempty"`
+	Before string `protobuf:"bytes,4,opt,name=before,proto3" json:"before,omitempty"`
+	// Only items of these kinds, as thread.read names them (user-message, tool-call, ...).
+	Kinds []string `protobuf:"bytes,5,rep,name=kinds,proto3" json:"kinds,omitempty"`
+	// Only this item: its id, or its ordinal. NOT_FOUND when the thread has none such. Not with
+	// since or before.
+	Item string `protobuf:"bytes,6,opt,name=item,proto3" json:"item,omitempty"`
+	// Only the items of this subagent: its id in thread.agents. NOT_FOUND for one the thread
+	// did not start.
+	Agent         string `protobuf:"bytes,7,opt,name=agent,proto3" json:"agent,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4150,6 +4158,27 @@ func (x *ThreadItemsQuery) GetRole() ThreadItemRole {
 func (x *ThreadItemsQuery) GetBefore() string {
 	if x != nil {
 		return x.Before
+	}
+	return ""
+}
+
+func (x *ThreadItemsQuery) GetKinds() []string {
+	if x != nil {
+		return x.Kinds
+	}
+	return nil
+}
+
+func (x *ThreadItemsQuery) GetItem() string {
+	if x != nil {
+		return x.Item
+	}
+	return ""
+}
+
+func (x *ThreadItemsQuery) GetAgent() string {
+	if x != nil {
+		return x.Agent
 	}
 	return ""
 }
@@ -4923,12 +4952,15 @@ const file_codefoundry_v1_thread_proto_rawDesc = "" +
 	"\x05query\x18\x02 \x01(\v2 .codefoundry.v1.ThreadItemsQueryR\x05query\"\x8f\x01\n" +
 	"\x17ListThreadItemsResponse\x12?\n" +
 	"\bsnapshot\x18\x01 \x01(\v2#.codefoundry.v1.ThreadItemsSnapshotR\bsnapshot\x123\n" +
-	"\x04page\x18\x02 \x01(\v2\x1f.codefoundry.v1.ThreadItemsPageR\x04page\"\x88\x01\n" +
+	"\x04page\x18\x02 \x01(\v2\x1f.codefoundry.v1.ThreadItemsPageR\x04page\"\xc8\x01\n" +
 	"\x10ThreadItemsQuery\x12\x12\n" +
 	"\x04last\x18\x01 \x01(\x05R\x04last\x12\x14\n" +
 	"\x05since\x18\x02 \x01(\tR\x05since\x122\n" +
 	"\x04role\x18\x03 \x01(\x0e2\x1e.codefoundry.v1.ThreadItemRoleR\x04role\x12\x16\n" +
-	"\x06before\x18\x04 \x01(\tR\x06before\"\xab\x01\n" +
+	"\x06before\x18\x04 \x01(\tR\x06before\x12\x14\n" +
+	"\x05kinds\x18\x05 \x03(\tR\x05kinds\x12\x12\n" +
+	"\x04item\x18\x06 \x01(\tR\x04item\x12\x14\n" +
+	"\x05agent\x18\a \x01(\tR\x05agent\"\xab\x01\n" +
 	"\x0fThreadItemsPage\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x120\n" +
 	"\x05items\x18\x02 \x03(\v2\x1a.codefoundry.v1.ThreadItemR\x05items\x12\x1d\n" +

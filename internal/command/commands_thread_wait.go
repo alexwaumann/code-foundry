@@ -43,8 +43,7 @@ const maxThreadWait = 24 * time.Hour
 // the daemon (Thread.Wait, which follows the thread list on the bus), like
 // action.output --watch. A timeout is an error (DEADLINE_EXCEEDED, the CLI exits 124)
 // naming the thread's status then.
-func threadWait(b ThreadBackend, idArg ArgSpec) Command {
-	idArg.Positional = true
+func threadWait(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.wait",
 		JSON:      reflect.TypeFor[ThreadWaited](),
@@ -58,7 +57,7 @@ func threadWait(b ThreadBackend, idArg ArgSpec) Command {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			idArg,
+			positional(threadArg()),
 			{Name: "until", Type: Enum, Enum: ThreadWaitConditions, Default: "settled",
 				Description: "The condition: settled is idle or attention; idle excludes a pending prompt or question; " +
 					"attention covers a prompt, a question and a finished turn"},
@@ -73,7 +72,7 @@ func threadWait(b ThreadBackend, idArg ArgSpec) Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return waitThread(ctx, b, a.String("id"), a.String("until"), a.String("after"), limit, "", askingThread(c))
+			return waitThread(ctx, b, a.String("thread"), a.String("until"), a.String("after"), limit, "", askingThread(c))
 		},
 	}
 }
@@ -200,7 +199,7 @@ func askedFor(ctx context.Context, b ThreadBackend, s *v1.Thread) *v1.ThreadItem
 }
 
 // pendingRecords are the requests that snap's thread, called name, waits to have answered, as
-// thread.pending gives them, oldest first and without the one with the id answered.
+// thread.list gives them as pending, oldest first and without the one with the id answered.
 func pendingRecords(snap *v1.ThreadItemsSnapshot, name, answered string) []pageapi.PendingRequest {
 	out := []pageapi.PendingRequest{}
 	for _, p := range snap.GetPending() {

@@ -28,7 +28,7 @@ type page struct {
 	messages chan *v1.WatchArtifactResourcesResponse
 	// taken is the number of the last message that the page has had.
 	taken   uint64
-	watches []string          // "thread.get {"id":"…"}", by the watch's id - 1. Empty: no longer
+	watches []string          // `thread.list {"thread":["…"]}`, by the watch's id - 1. Empty: no longer
 	shows   map[string]string // what each shows: its value, or the code of its error
 }
 

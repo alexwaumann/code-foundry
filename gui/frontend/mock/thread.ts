@@ -706,13 +706,6 @@ export class MockThreadLogs {
     this.world.agentsChanged(id);
   }
 
-  /** thread.commands: the running thread's list ([] when none). Throws for an unknown thread. */
-  slashCommandsOf(id: string): SlashCommandInit[] {
-    this.world.worktreeOf(id);
-    this.world.refuseTranscriptMissing(id); // a thread that cannot continue offers nothing
-    return this.commandsOf(id);
-  }
-
   /** A new thread's Claude has not answered initialize yet: it offers none (the daemon's nil list). */
   noCommandsYet(id: string): void {
     this.slash.set(id, []);

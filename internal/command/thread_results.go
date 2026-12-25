@@ -30,7 +30,7 @@ type ThreadWaited struct {
 	Thread      pageapi.ThreadSummary    `json:"thread" doc:"The thread as it was when the wait ended."`
 	Ended       WaitEnd                  `json:"ended" doc:"Why the wait ended. When a worker asked, what it was for has not come true: answer, then wait again."`
 	Asked       *AskedByWorker           `json:"asked,omitempty" doc:"The question that ended the wait."`
-	Pending     []pageapi.PendingRequest `json:"pending" doc:"What the thread waits for you to answer with thread.respond, as thread.pending gives it, the oldest first."`
+	Pending     []pageapi.PendingRequest `json:"pending" doc:"What the thread waits for you to answer with thread.respond, as pending of thread.list gives it, the oldest first."`
 	LastMessage string                   `json:"lastMessage,omitempty" doc:"What the thread said last, when it is idle. It is cut at 16 Ki characters."`
 }
 
@@ -45,14 +45,14 @@ type AskedByWorker struct {
 // ThreadSent is thread.send's --json: the message and, with wait, how the wait ended in the
 // same fields as thread.wait's.
 type ThreadSent struct {
-	Item *pageapi.TranscriptItem `json:"item,omitempty" doc:"The message, as thread.item gives it. Left out only when the daemon restarted during the wait."`
+	Item *pageapi.TranscriptItem `json:"item,omitempty" doc:"The message, as thread.read gives it with item. Left out only when the daemon restarted during the wait."`
 	*ThreadWaited
 }
 
 // ThreadResponded is thread.respond's --json.
 type ThreadResponded struct {
-	Item    pageapi.TranscriptItem   `json:"item" doc:"The request with its answer, as thread.item gives it."`
-	Pending []pageapi.PendingRequest `json:"pending" doc:"What the thread still waits for you to answer, as thread.pending gives it, the oldest first."`
+	Item    pageapi.TranscriptItem   `json:"item" doc:"The request with its answer, as thread.read gives it with item."`
+	Pending []pageapi.PendingRequest `json:"pending" doc:"What the thread still waits for you to answer, as pending of thread.list gives it, the oldest first."`
 }
 
 // ThreadRestarted is thread.restart's --json.

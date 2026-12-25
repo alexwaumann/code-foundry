@@ -195,18 +195,18 @@ func TestThreadSubscriptionCommands(t *testing.T) {
 			wantReqs: []any{commandtest.ListThreadSubscriptions{SubscriberThreadID: "s-me"}}},
 		{name: "list all", cmd: "thread.subscriptions", ctx: inThread, args: map[string]string{"all": "true"},
 			wantReqs: []any{commandtest.ListThreadSubscriptions{}}},
-		{name: "list a plugin target", cmd: "thread.subscriptions", args: map[string]string{"id": "s-other"},
+		{name: "list a plugin target", cmd: "thread.subscriptions", args: map[string]string{"thread": "s-other"},
 			wantMsg: "ID     SUBSCRIBER  TARGET                                        UNTIL      REPEAT  FIRED  LAST FIRED  TARGET STATUS\n" +
 				"sub-3  s-other     thread s-me                                   attention  no      0      -           busy (working)\n" +
 				"sub-5  s-other     plugin hello/tick a=b every=2s (Hello: Tick)  fired      no      0      -           running"},
-		{name: "list timers", cmd: "thread.subscriptions", args: map[string]string{"id": "s-timed"},
+		{name: "list timers", cmd: "thread.subscriptions", args: map[string]string{"thread": "s-timed"},
 			wantMsg: "ID     SUBSCRIBER  TARGET              UNTIL  REPEAT  FIRED  LAST FIRED  TARGET STATUS   NOTE\n" +
 				"sub-6  s-timed     timer every 30m     fired  yes     1      -           next 10:30 CDT\n" +
 				"sub-7  s-timed     timer at 14:00 CDT  fired  no      0      -           next 14:00 CDT  remind the user to review the PWA branch (t-aa39dec3)"},
-		{name: "list a notify subscription", cmd: "thread.subscriptions", args: map[string]string{"id": "s-lead"},
+		{name: "list a notify subscription", cmd: "thread.subscriptions", args: map[string]string{"thread": "s-lead"},
 			wantMsg: "ID     SUBSCRIBER  TARGET                    UNTIL    REPEAT      FIRED  LAST FIRED  TARGET STATUS\n" +
 				"sub-8  s-lead      thread s-k group=g (Kid)  settled  until done  0      -           busy (working)"},
-		{name: "list none", cmd: "thread.subscriptions", args: map[string]string{"id": "s-none"}, wantMsg: "thread s-none has no wake subscriptions"},
+		{name: "list none", cmd: "thread.subscriptions", args: map[string]string{"thread": "s-none"}, wantMsg: "thread s-none has no wake subscriptions"},
 		{name: "list needs a thread", cmd: "thread.subscriptions", wantErr: command.ErrInvalidArgs},
 
 		{name: "new with notify", cmd: "thread.new", args: map[string]string{"project": "r1", "created-by": "s-me", "notify": "true"},

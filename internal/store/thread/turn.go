@@ -3,7 +3,7 @@ package thread
 import "time"
 
 // The start of a thread's latest turn (Thread.TurnStartedAt). A report older than it
-// describes an earlier turn (Thread.ReportStale): thread.reports and thread.get say so
+// describes an earlier turn (Thread.ReportStale): thread.list says so
 // from the row, without reading the thread's items. The log keeps it by lastTurn's rule
 // (the wake's), re-read once a top-level message or turn end changed; the runner
 // publishes and persists it with the status, as it does HandledThrough.

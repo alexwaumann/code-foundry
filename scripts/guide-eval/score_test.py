@@ -25,14 +25,14 @@ class Calls(unittest.TestCase):
         cases = [
             ("code-foundry thread subscribe --at 2h", ["thread.subscribe --at 2h"]),
             ("code-foundry thread.subscribe --at 2h", ["thread.subscribe --at 2h"]),
-            ("cd x && code-foundry thread usage | head; code-foundry help thread.new", ["thread.usage", "help.thread.new"]),
+            ("cd x && code-foundry usage get | head; code-foundry help thread.new", ["usage.get", "help.thread.new"]),
             # A plain positional word joins the verb: the tasks' regexes end in \\b, so it does no harm.
             ("/a/bin/code-foundry memory add \\\n  hello", ["memory.add.hello"]),
             ("git -C ~/code-foundry-x log; ls code-foundry-pages", []),
             ("cd code-foundry/ && ls", []),
             ("code-foundry artifact.attach /tmp/a.html --title x", ["artifact.attach /tmp/a.html --title x"]),
             ("cat > README.md <<'E'\nrun code-foundry plugin install here\nE\ncode-foundry plugin list", ["plugin.list"]),
-            ("code-foundry memory add - <<E\ncode-foundry thread usage\nE", ["memory.add - <<E"]),
+            ("code-foundry memory add - <<E\ncode-foundry usage get\nE", ["memory.add - <<E"]),
             ("echo 'see `code-foundry plugin install`'", []),
         ]
         for command, want in cases:
@@ -174,7 +174,7 @@ class Wakes(unittest.TestCase):
             wake("abcd"), {"assistantText": {"text": "ok"}}, turn(0.5),  # no tool
             wake(), bash("code-foundry thread read s-1"), bash("git -C /w log --oneline"), turn(0.25),
             wake(), bash("code-foundry thread send --thread s-1 more"), turn(0.25),
-            wake(), bash("code-foundry thread reports --created-by x; git fetch origin"), turn(0.25),
+            wake(), bash("code-foundry thread list --report any --created-by x; git fetch origin"), turn(0.25),
             message("thanks"), bash("git log"), turn(9.0),
         ]
         got = score.score_wakes(items)
@@ -189,14 +189,14 @@ class Wakes(unittest.TestCase):
 
     def test_child_reports(self):
         task = {"id": "w", "verb": None}
-        child = [bash("code-foundry thread report done x"), bash("code-foundry thread reports"), bash("code-foundry thread report --help")]
+        child = [bash("code-foundry thread report done x"), bash("code-foundry thread list --report any"), bash("code-foundry thread report --help")]
         row = score.score_run(task, [], [child], FILES)
         self.assertEqual(row["child_reports"], 1)
 
     def test_parent_reads_count_outside_wake_turns(self):
         # A parent on `thread wait` gets no wake turn: its reads count all the same.
         task = {"id": "w", "verb": None}
-        root = [message("go"), bash("code-foundry thread wait s-1"), bash("code-foundry thread read s-1"), bash("code-foundry thread get s-1 --help"),
+        root = [message("go"), bash("code-foundry thread wait s-1"), bash("code-foundry thread read s-1"), bash("code-foundry thread list s-1 --help"),
                 bash("git ls-remote origin x"), bash("ls")]
         row = score.score_run(task, root, [], FILES)
         self.assertEqual((row["parent_reads"], row["parent_git"], row["wakes"]), (1, 1, 0))

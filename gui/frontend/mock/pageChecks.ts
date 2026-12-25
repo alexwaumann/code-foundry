@@ -96,7 +96,7 @@ const removedCalls: readonly [RegExp, string, string][] = [
   [/\bcfView\.open\s*\(/, "cfView.open", `cfView.invoke("thread.open", { thread }) opens a thread, and cfView.invoke("terminal.new", { thread }) a terminal`],
   [/\bcredentials\??\.connect\s*\(/, "credentials.connect", `credentials.configure(key, { origin }) sets up both`],
   [/\bdialogs\??\.register\s*\(/, "dialogs.register", `dialogs.open(spec, initial) takes the dialog itself, with an id for its draft`],
-  [/\buseThreads?\b/, "useThreads", `useResource("thread.list", {}, { select }) and useResource("thread.get", { id }, { select })`],
+  [/\buseThreads?\b/, "useThreads", `useResource("thread.list", {}, { select }), and of one thread with { thread: [id] }`],
   [/\bparsePatch\b/, "parsePatch", `Diff draws a patch, and usePullRequestDiff gives a pull request's files`],
   [/\breadPullRequest(?:Diff|File)\b/, "readPullRequestDiff", `usePullRequestDiff in React; cfView.read("diff.get", …) and cfView.read("diff.file", …) elsewhere`],
 ];

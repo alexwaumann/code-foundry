@@ -16,7 +16,7 @@ func TestArtifactReads(t *testing.T) {
 			t.Errorf("read %s: %+v", name, got)
 		}
 	}
-	for _, name := range []string{"diff.file", "repo.get", "thread.item", "thread.search", "project.inspect", "pr.merge"} {
+	for _, name := range []string{"diff.file", "repo.get", "thread.search", "project.inspect", "pr.merge"} {
 		if _, err := e.fileWatch(t.Context(), name, "{}"); !errors.Is(err, plugin.ErrInvalidArgument) {
 			t.Errorf("watched %s: %v", name, err)
 		}

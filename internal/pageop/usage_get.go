@@ -15,33 +15,44 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ThreadUsage, threadUsage{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.UsageGet, usageGet{d}) })
 }
 
-// threadUsage is what one thread, one of its subagents or all threads used, from the buckets
+// usageGet is what one thread, one of its subagents or all threads used, from the buckets
 // that the store keeps of each.
-type threadUsage struct{ Deps }
+type usageGet struct{ Deps }
 
-func (threadUsage) Normalize(a *pageapi.ThreadUsageArgs) error {
-	a.ID = strings.TrimSpace(a.ID)
-	if a.Agent != "" && a.ID == "" {
-		return errors.New("agent is one of a thread: name that with id")
+func (usageGet) Normalize(a *pageapi.UsageGetArgs) error {
+	a.Thread = strings.TrimSpace(a.Thread)
+	switch {
+	case a.All && a.Thread != "":
+		return errors.New("all is every thread: leave out thread, or all")
+	case a.Agent != "" && a.Thread == "":
+		return errors.New("agent is one of a thread: name that with thread")
 	}
-	if a.Since != "" {
-		if _, err := time.Parse(time.DateOnly, a.Since); err != nil {
-			return fmt.Errorf("since is %q, not a day as YYYY-MM-DD", a.Since)
+	for _, day := range []struct{ name, value string }{{"from", a.From}, {"to", a.To}} {
+		if day.value == "" {
+			continue
 		}
+		if _, err := time.Parse(time.DateOnly, day.value); err != nil {
+			return fmt.Errorf("%s is %q, not a day as YYYY-MM-DD", day.name, day.value)
+		}
+	}
+	if a.From != "" && a.To != "" && a.To < a.From {
+		return fmt.Errorf("to (%s) is before from (%s)", a.To, a.From)
 	}
 	return nil
 }
 
-func (p threadUsage) Read(_ context.Context, a pageapi.ThreadUsageArgs) (out pageapi.UsageReport, err error) {
+func (p usageGet) Read(_ context.Context, a pageapi.UsageGetArgs) (out pageapi.UsageReport, err error) {
 	used, err := p.used(a)
 	if err != nil {
 		return out, err
 	}
-	if a.Since != "" {
-		used = slices.DeleteFunc(slices.Clone(used), func(b thread.UsageBucket) bool { return b.Day < a.Since || b.Day == thread.UnknownDay })
+	if a.From != "" || a.To != "" {
+		used = slices.DeleteFunc(slices.Clone(used), func(b thread.UsageBucket) bool {
+			return b.Day == thread.UnknownDay || a.From != "" && b.Day < a.From || a.To != "" && b.Day > a.To
+		})
 	}
 	buckets, cost, unpriced := p.Threads.priced(used)
 	out.CostUSD, out.Unpriced = cost, unpriced
@@ -64,8 +75,8 @@ func (p threadUsage) Read(_ context.Context, a pageapi.ThreadUsageArgs) (out pag
 }
 
 // used are the buckets that a asks for.
-func (p threadUsage) used(a pageapi.ThreadUsageArgs) ([]thread.UsageBucket, error) {
-	if a.ID == "" {
+func (p usageGet) used(a pageapi.UsageGetArgs) ([]thread.UsageBucket, error) {
+	if a.Thread == "" {
 		s := p.Threads.Snapshot()
 		all := [][]thread.UsageBucket{s.RetiredUsage}
 		for _, t := range s.Threads {
@@ -73,7 +84,7 @@ func (p threadUsage) used(a pageapi.ThreadUsageArgs) ([]thread.UsageBucket, erro
 		}
 		return thread.SumUsage(all...), nil
 	}
-	t, err := p.Threads.thread(a.ID)
+	t, err := p.Threads.thread(a.Thread)
 	if err != nil || a.Agent == "" {
 		return t.Usage, err
 	}
@@ -84,9 +95,9 @@ func (p threadUsage) used(a pageapi.ThreadUsageArgs) ([]thread.UsageBucket, erro
 	return t.AgentRuns[i].Usage, nil
 }
 
-func (p threadUsage) Changes(a pageapi.ThreadUsageArgs) []plugin.Change {
-	return []plugin.Change{plugin.Paced(time.Second, p.onThread(a.ID), plugin.On(p.Bus, func(e thread.Event) bool {
+func (p usageGet) Changes(a pageapi.UsageGetArgs) []plugin.Change {
+	return []plugin.Change{plugin.Paced(time.Second, p.onThread(a.Thread), plugin.On(p.Bus, func(e thread.Event) bool {
 		_, removed := e.(thread.RetiredUsage) // what removed threads used, and conversations of the app's agents
-		return removed && a.ID == ""
+		return removed && a.Thread == ""
 	}))}
 }

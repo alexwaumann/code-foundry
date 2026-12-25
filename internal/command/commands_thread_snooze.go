@@ -30,7 +30,7 @@ func threadSnooze(b ThreadBackend, l layoutstore.Store) Command {
 		Description: "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin " +
 			"are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). " +
 			"Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; " +
-			"plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). " +
+			"plugin with arg ends it when a plugin's wake source fires. " +
 			"An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. " +
 			"A thread may snooze itself. " +
 			"snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. " +

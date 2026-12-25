@@ -159,9 +159,9 @@ after it needs the next major version.
   error, not an empty list. A `<thing>.get` stands beside a list only where it tells more about one
   than the list does (`pr.get`), or reads a thing that has no list (`settings.get`). `show` takes
   somebody somewhere, as `open` does (`diff.open`), so nothing that only reads is called that
-  (`read-show`). A name that is a part of another's family is under it (`thread.snooze.events`, beside
-  `thread.snooze`). Two reads of the same subject with different records are two things and keep two
-  names: `thread.transcript` is what a page draws, `thread.read` a log that an agent reads.
+  (`read-show`). A name that is a part of another's family is under it (`thread.find.next`, beside
+  `thread.find`). Two reads of the same subject with different records are two things and keep two
+  names: `thread.list` gives threads, `thread.read` what was said in one.
 * **Same name, same thing.** A command and a page operation that share a name take the same arguments
   (`deleteBranch` is `--delete-branch`), with the same defaults, and give the same JSON. A flag that makes sense
   at a command line alone (`--follow`) says so with `CLIOnly`. What only the app sets is no part of
@@ -172,7 +172,7 @@ after it needs the next major version.
   the two never disagree: a command with a read of its name (or that lists what a read lists)
   asks that read once and builds its text from the read's value (`readOnce` in
   `internal/command/same_read.go`), or makes both of one answer of the app with the read's own
-  converter in `internal/publicrecord` (`thread.get`, `thread.search`, `ember.task.list`). What the
+  converter in `internal/publicrecord` (`thread.list`, `thread.search`, `ember.task.list`). What the
   text would show and the read lacks is either added to the read, when a page would want it too,
   or left out of the text. A command that makes or changes a thing prints it as the change answered it
   when that answer is the record (a thread, a project, a workspace: `publicrecord`), else as the

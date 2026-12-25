@@ -17,7 +17,7 @@ import (
 // forgets them, like the wake limit): ids and names, the creator, the labels, the last
 // report and when. A lookup of the id is then a *RemovedError (it wraps ErrNotFound),
 // the Wait RPC answers "removed", a removal fires a CondRemoved wake
-// (subscriptions_removed.go), and thread.reports --all lists them.
+// (subscriptions_removed.go), and thread.list --removed lists them.
 //
 // While Remove closes the thread its record carries Thread.Removing: the thread meets no
 // condition then (Meets), so neither a wait nor a wake mistakes the closing snapshot

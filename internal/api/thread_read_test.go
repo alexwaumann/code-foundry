@@ -59,7 +59,7 @@ func TestPageItems(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p, err := pageItems(items, tt.q)
+			p, err := pageItems(items, tt.q, "")
 			if tt.notFound {
 				if connect.CodeOf(err) != connect.CodeNotFound {
 					t.Fatalf("err = %v, want NotFound", err)
@@ -105,7 +105,7 @@ func TestPageItemsPlaced(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p, err := pageItems(items, tt.q)
+			p, err := pageItems(items, tt.q, "")
 			if err != nil {
 				t.Fatal(err)
 			}

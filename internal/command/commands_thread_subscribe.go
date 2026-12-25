@@ -552,15 +552,15 @@ func threadSubscriptions(r *Registry, b ThreadBackend) Command {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "id", Type: String, Context: ContextThread, ID: ThreadID, Description: "Subscribed thread id (default: the thread this runs in)" + IDHelp},
+			{Name: "thread", Type: String, Positional: true, Context: ContextThread, ID: ThreadID, Description: "The subscribed thread (default: the thread this runs in)" + IDHelp},
 			{Name: "all", Type: Bool, CLIOnly: true, Description: "Every thread's subscriptions"},
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			id := a.String("id")
+			id := a.String("thread")
 			if a.Bool("all") {
 				id = ""
 			} else if id == "" {
-				return Result{}, InvalidArg("id", "give a thread with --id, or --all for every thread")
+				return Result{}, InvalidArg("thread", "give a thread, or --all for every thread")
 			}
 			res, err := b.ListSubscriptions(ctx, id)
 			if err != nil {

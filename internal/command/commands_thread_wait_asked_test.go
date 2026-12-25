@@ -36,7 +36,7 @@ func TestWaitEndedByAQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, args := range map[string]map[string]string{
-		"thread.wait": {"id": "s1"},
+		"thread.wait": {"thread": "s1"},
 		"thread.send": {"thread": "s1", "text": "go on", "wait": "true"},
 	} {
 		t.Run(name, func(t *testing.T) {

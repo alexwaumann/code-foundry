@@ -148,7 +148,7 @@ func TestRenderPagesSkill(t *testing.T) {
 			args[c.GetName()] = append(args[c.GetName()], a.GetName())
 		}
 	}
-	for _, v := range []string{"thread.get", "thread.list", "pr.get", "settings.get"} {
+	for _, v := range []string{"thread.read", "thread.list", "pr.get", "settings.get"} {
 		if op, ok := pageapi.Lookup(v); !ok || op.Kind != pageapi.Read || !strings.Contains(body, v) {
 			t.Errorf("%s is named as a read but is none (or not named)", v)
 		}
