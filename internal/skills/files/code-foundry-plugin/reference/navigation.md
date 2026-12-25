@@ -52,13 +52,13 @@ For example, add the following entries to a frontend-only manifest.
 ```
 
 Call directly from a user click or key press. This example uses the injected
-client. The typed equivalent is `view.invoke("surface.open", target)`.
+client. The typed equivalent is `view.invoke("plugin.open", target)`.
 
 ```js
 const pr = { repo: "owner/name", number: 42 }
-review.onclick = () => cfView.invoke("surface.open", { surface: "detail", ...pr })
-build.onclick = () => cfView.invoke("surface.open", { surface: "build", item: "build-7" })
-back.onclick = () => cfView.invoke("surface.open", { surface: "queue" })
+review.onclick = () => cfView.invoke("plugin.open", { view: "detail", ...pr })
+build.onclick = () => cfView.invoke("plugin.open", { view: "build", item: "build-7" })
+back.onclick = () => cfView.invoke("plugin.open", { view: "queue" })
 inApp.onclick = () => cfView.invoke("pr.open", pr)
 diff.onclick = () => cfView.invoke("pr.diff.show", { ...pr, path: "src/app.ts" })
 ```

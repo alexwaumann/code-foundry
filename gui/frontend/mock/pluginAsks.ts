@@ -6,6 +6,7 @@
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import type { PluginSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { wrapError } from "./errors";
+import { HOME } from "./filesystem";
 import { confirmDigest } from "./invoke";
 import { DENY_LABEL, shown, tildePath, type MockAsk } from "./requests";
 import type { World } from "./world";
@@ -63,11 +64,12 @@ export function installPluginAsk(world: World, a: Record<string, string>): MockA
   };
 }
 
-/** enablePluginAsk: plugin.enable's question; none for a plugin that is on, or none at all. */
+/** enablePluginAsk: plugin.enable's question; none for a plugin that is on, for turning one off, or for none at all. */
 export function enablePluginAsk(world: World, a: Record<string, string>): MockAsk | null {
-  const p = world.plugins.pluginMsg(a.name ?? "");
+  if (a.enabled === "false") return null;
+  const p = world.plugins.pluginMsg(a.plugin ?? "");
   if (!p || p.enabled) return null;
-  const args: Record<string, string> = { name: p.name ?? "" };
+  const args: Record<string, string> = { plugin: p.name ?? "", enabled: "true" };
   let note = "The user enabled it before. It starts again, with the access it had.";
   if (p.needsConsent) {
     note = consentFacts(p.consentText ?? "");
@@ -106,9 +108,12 @@ function buildNote(dir: string): string {
   return `The build runs in ${tildePath(dir)} with your login shell, now and each time a file there changes, and does what the files there say then.`;
 }
 
-/** devPluginAsk: plugin.dev's question, when it links a plugin not agreed to, turns one on again, or starts a build that is not running. */
+/**
+ * devPluginAsk: the question of plugin.install with a folder that it enables or builds, when it links a plugin not agreed to,
+ * turns one on again, or starts a build that is not running.
+ */
 export function devPluginAsk(world: World, a: Record<string, string>): MockAsk | null {
-  const path = a.path ?? "";
+  const path = folderPath(a.ref ?? "");
   let dry: ReturnType<World["plugins"]["dev"]>;
   try {
     dry = world.plugins.dev(path, { consent: false, dryRun: true, force: yes(a, "force") });
@@ -124,10 +129,11 @@ export function devPluginAsk(world: World, a: Record<string, string>): MockAsk |
   const enables = !(now?.enabled ?? false);
   if (!dry.needsConsent && !builds && !enables) return null;
   shown("build", build);
-  const args: Record<string, string> = { path, force: String(yes(a, "force")) };
+  // enable keeps the call on this way when it gives neither --watch nor --build.
+  const args: Record<string, string> = { ref: path, enable: "true", force: String(yes(a, "force")) };
   if (a.watch !== undefined) args.watch = String(watch);
   if (a.build !== undefined) args.build = a.build;
-  const ask: MockAsk = { title: "", summary: `Develop the plugin ${p.name ?? ""} in ${tildePath(p.devPath ?? "")}`, command: "", note: "", allow: "", deny: DENY_LABEL, inThread: false, call: { command: "plugin.dev", args } };
+  const ask: MockAsk = { title: "", summary: `Develop the plugin ${p.name ?? ""} in ${tildePath(p.devPath ?? "")}`, command: "", note: "", allow: "", deny: DENY_LABEL, inThread: false, call: { command: "plugin.install", args } };
   const notes: string[] = [];
   if (dry.needsConsent) {
     Object.assign(ask, { title: `Link and enable the plugin ${pluginTitle(p)}?`, allow: "Enable" });
@@ -145,4 +151,20 @@ export function devPluginAsk(world: World, a: Record<string, string>): MockAsk |
   }
   ask.note = notes.join(" ");
   return ask;
+}
+
+/** isFolderRef: a plugin.install ref that names a folder, rather than a registry's plugin or a GitHub repository. */
+export const isFolderRef = (ref: string) => ref.startsWith("/") || ref.startsWith("~");
+
+/** folderPath: a folder ref with ~ expanded, as plugin.install gives it to the dev link. */
+export const folderPath = (ref: string) => (ref === "~" || ref.startsWith("~/") ? HOME + ref.slice(1) : ref);
+
+/** runsFolder: a call of plugin.install that enables or builds a folder, the way of the dev link. */
+export const runsFolder = (a: Record<string, string>) => isFolderRef(a.ref ?? "") && (yes(a, "enable") || a.watch !== undefined || a.build !== undefined);
+
+/** installRefused: what is wrong with the combination of plugin.install's flags, "" when nothing is. */
+export function installRefused(a: Record<string, string>): string {
+  if (!isFolderRef(a.ref ?? "") && (a.watch !== undefined || a.build !== undefined)) return "--watch and --build are for a folder (an absolute path or ~/...), which is built there";
+  if (a.enable === "false" && (a.watch !== undefined || a.build !== undefined)) return "--watch and --build run the plugin, so they go with --enable";
+  return "";
 }

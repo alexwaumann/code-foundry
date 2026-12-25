@@ -13,7 +13,7 @@ linked thread, so the others cost it nothing.
 No dependency install or build step is required to run it.
 
 ```sh
-code-foundry plugin dev "$PWD" --watch --follow=false
+code-foundry plugin install "$PWD" --watch --follow=false
 code-foundry plugin pulse show overview
 ```
 
@@ -21,8 +21,8 @@ With the app open, use new output directories for each visual review. For
 the second command set `thread` to an existing thread ID.
 
 ```sh
-code-foundry plugin surface pulse overview --design ./overview-images
-code-foundry plugin surface pulse activity --thread "$thread" --design ./detail-images
+code-foundry plugin check pulse overview --design ./overview-images
+code-foundry plugin check pulse activity --thread "$thread" --design ./detail-images
 ```
 
 Compare light and dark at both widths. Check the empty state, long titles

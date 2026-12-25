@@ -103,7 +103,7 @@ var rules = []rule{
 		"never edit the themes folder", "theme list", `code-foundry-help/reference/themes\.md`}},
 	// The removed tabs' questions: what changed is the branch, not the uncommitted work.
 	{file: entryFile, description: true, says: []string{"worktree's changes or prs"}},
-	{file: entryFile, says: []string{"commits since its base", "thread mcp", "linkedpullrequests", `thread list --created-by`}},
+	{file: entryFile, says: []string{"commits since its base", "mcp list", "linkedpullrequests", `thread list --created-by`}},
 	// "Remember for this workspace" went to the app memory, then to the primary repo.
 	{file: scopesRef, says: []string{"memory add", "thread checkouts", "primary checkout", `\.claude/skills/<name>/skill\.md`}},
 	{file: entryFile, says: []string{`reference/making-a-theme\.md`}},

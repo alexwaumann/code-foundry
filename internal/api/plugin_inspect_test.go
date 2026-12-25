@@ -32,7 +32,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 		{"model", map[string]string{"model": "true"}, "", []string{`"model":{"threadId":"s-1"}`, `"kind":"frontend"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`}, false},
 		{"read", map[string]string{"read": "thread.get", "version": "7", "select": "name,id"}, "", []string{`"data":{"name":"ready"}`}, false},
 		{"invoke", map[string]string{"invoke": "thread.pin", "args": `{"pinned":false}`}, "", []string{`"asked":true`, `"message":"approval pending"`}, false},
-		{"navigate", map[string]string{"invoke": "surface.open", "args": `{"surface":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
+		{"navigate", map[string]string{"invoke": "plugin.open", "args": `{"view":"queue"}`}, "", []string{`"data":{"existing":true,"focused":false}`}, false},
 		{"act", map[string]string{"invoke": "composer.stage", "args": `{"text":"a"}`}, "", []string{`"data":{"staged":false,"thread":"s-1"}`}, false},
 		{"version changed", map[string]string{"invoke": "thread.pin", "version": "6"}, "", nil, true},
 		{"packaged", map[string]string{"model": "true"}, `{"key":"compare","title":"Compare","summary":"Two runs","model":[1,9007199254740993],"actions":[{"name":"retry","label":"Retry"}]}`, []string{`"kind":"packaged"`, `"key":"compare"`, `"title":"Compare"`, `"reads":[{"name":"thread.get","args":["id"]}]`, `"commands":[{"name":"thread.pin","args":["pinned"]}]`, `"model":[1,9007199254740993]`, `"summary":"Two runs"`, `"actions":[{"name":"retry","label":"Retry"}]`, `"entry":"ui/compare.html"`, `"pageErrors":[{"message":"boom (ui/app.js:3:5)","failed":true,"count":2}]`}, false},
@@ -49,7 +49,7 @@ func TestHeadlessPluginPage(t *testing.T) {
 			s.Available["demo/main"] = true
 			h := NewPlugin(plugintest.New(bus.New())).WithSurfaces(s)
 			reg := command.NewRegistry()
-			if err := command.RegisterPluginSurface(reg, h); err != nil {
+			if err := command.RegisterPluginSurface(reg, h, nil); err != nil {
 				t.Fatal(err)
 			}
 			view := &plugin.SurfaceView{Instance: key, Version: 7, PreferencesID: "private-binding", Frontend: frontend,
@@ -82,8 +82,8 @@ func TestHeadlessPluginPage(t *testing.T) {
 						t.Fatal(c)
 					}
 					out.JSON = json.RawMessage(`{"name":"ready"}`)
-				} else if c.Command == "surface.open" {
-					if c.Interactive || c.ArgsJSON != `{"surface":"queue"}` {
+				} else if c.Command == "plugin.open" {
+					if c.Interactive || c.ArgsJSON != `{"view":"queue"}` {
 						t.Fatal(c)
 					}
 					out.JSON = json.RawMessage(`{"existing":true,"focused":false}`)
@@ -103,11 +103,11 @@ func TestHeadlessPluginPage(t *testing.T) {
 				}
 				return json.RawMessage(`{"previous":2}`), nil
 			}
-			verb := "plugin.surface"
+			verb := "plugin.check"
 			if tc.flags["invoke"] != "" || tc.flags["request"] != "" {
 				verb = "plugin.act"
 			}
-			tc.flags["name"], tc.flags["surface"], tc.flags["thread"] = "demo", "main", "s-1"
+			tc.flags["plugin"], tc.flags["view"], tc.flags["thread"] = "demo", "main", "s-1"
 			r, err := reg.Invoke(ctx, command.Context{Origin: command.OriginCLI}, verb, tc.flags)
 			if (err != nil) != tc.fail {
 				t.Fatalf("error %v, want failure %v", err, tc.fail)

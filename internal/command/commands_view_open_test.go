@@ -124,7 +124,7 @@ var openVerbs = []struct {
 	{"view.open.diff", map[string]string{}, "diff"},
 	{"pr.open", map[string]string{"number": "7"}, "pullrequest"},
 	{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}, "gallery"},
-	{"view.open.mcp", map[string]string{}, "mcp"},
+	{"mcp.open", map[string]string{}, "mcp"},
 }
 
 // Each of them, from the thread's CLI: one open_surface of a
@@ -244,7 +244,7 @@ func TestViewOpenIdentity(t *testing.T) {
 		{name: "the same gallery title twice", kind: "gallery", tabs: 1, calls: []call{
 			{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}},
 			{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png","caption":"Now"}]`}}}},
-		{name: "mcp twice", kind: "mcp", tabs: 1, calls: []call{{"view.open.mcp", nil}, {"view.open.mcp", nil}}},
+		{name: "mcp twice", kind: "mcp", tabs: 1, calls: []call{{"mcp.open", nil}, {"mcp.open", nil}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

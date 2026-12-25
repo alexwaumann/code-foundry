@@ -89,7 +89,7 @@ message SearchSkillsRequest {
   // At most this many entries: 50 when 0, capped at 500.
   int32 limit = 4;
   // Update the marketplaces first (`claude plugin marketplace update`; network). The
-  // Settings page uses skill.refresh instead.
+  // Settings page refreshes with skill.search --fresh instead.
   bool refresh = 5;
   // Skip this many matches: the next page. Ranks are stable within an epoch.
   int32 offset = 6;
@@ -110,7 +110,7 @@ enum InstalledSkillState {
   // From a marketplace: a plugin, or a skill Code Foundry installed whose directory is
   // there.
   INSTALLED_SKILL_STATE_INSTALLED = 1;
-  // A skill directory in ~/.claude/skills Code Foundry did not install: only skill.remove.
+  // A skill directory in ~/.claude/skills Code Foundry did not install: only turned off or on, its folder the user's to delete.
   INSTALLED_SKILL_STATE_LOCAL = 2;
   // A skill Code Foundry installed whose directory is gone: skill.update reinstalls it,
   // skill.uninstall forgets it.
@@ -191,7 +191,7 @@ message SkillRegistry {
   bool shallow = 10;
   // When the checkout was last read; unset when it never was.
   google.protobuf.Timestamp read_at = 11;
-  // When Claude Code last updated it for us (skill.refresh, the hourly tick); unset
+  // When Claude Code last updated it for us (skill.search --fresh, the hourly tick); unset
   // when not since the daemon started.
   google.protobuf.Timestamp refreshed_at = 12;
   // Why the last read or refresh failed; the entries are the last good read's.

@@ -50,7 +50,7 @@ test("the palette's Show MCP Servers opens the MCP tab beside the thread", async
   await page.keyboard.press("Meta+k");
   await page.keyboard.type("Show MCP Servers");
   const palette = page.getByTestId("palette");
-  await palette.locator('[data-command="view.open.mcp"]').click();
+  await palette.locator('[data-command="mcp.open"]').click();
   await expect(palette).toHaveCount(0);
   await expectMcpTab(page);
   await expectTabs(page, [3, 2, 1], "connected", ["t3-code", "github", "filesystem"]);
@@ -60,9 +60,9 @@ test("the palette's Show MCP Servers opens the MCP tab beside the thread", async
 
 // The chosen tab per panel, reset when the MCP tab closes: unit-tested in src/stores/mcpTabs.test.ts
 
-/** The CLI's view.open.mcp for s-r1, taking the user there: the daemon opens the tab, no intent. */
+/** The CLI's mcp.open for s-r1, taking the user there: the daemon opens the tab, no intent. */
 async function openFromCli(): Promise<void> {
-  expect((await invokeAs("s-r1", "view.open.mcp", { focus: "true" })).ok).toBe(true);
+  expect((await invokeAs("s-r1", "mcp.open", { focus: "true" })).ok).toBe(true);
 }
 
 // Not in the + list, M opening nothing, the thread info card's Open MCP panel, the tools' expand

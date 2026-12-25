@@ -60,6 +60,11 @@ describe("optional enum prompts (thread.new model/effort)", () => {
     expect(promptedArgs(c).map((a) => a.name)).toEqual(["model", "effort"]);
   });
 
+  it("asks none of the place args: a tab it opens goes where the placement rules say", () => {
+    const place = ["edge", "outer"].map((name) => arg({ name, type: "enum", required: false, enumValues: ["left", "right", "top", "bottom"] }));
+    expect(promptedArgs(cmd({ name: "mcp.open", args: [arg({ name: "thread", required: false }), ...place] }))).toEqual([]);
+  });
+
   it("sends the picked value, and omits an optional enum left at Default", () => {
     const s1 = submitArg(startPrompt(c), "sonnet");
     if (s1.kind !== "next") throw new Error("expected next");

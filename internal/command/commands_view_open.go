@@ -36,15 +36,21 @@ const (
 // tabs opens surfaces as tabs of the layout.
 type tabs struct{ store layoutstore.Store }
 
-// open opens tb by the placement rules, or in pane when one is given (a pane's "+" menu),
-// taking the user's focus when focus. Uctx says who asked: the user (the starting value of a linked
-// tab's "Closes with thread", core.OpenSurface.User) or a thread, whose tab shows once it is on
-// screen (core.OpenSurface.By).
-func (o tabs) open(ctx context.Context, uctx Context, tb *core.Tab, pane string, focus bool) (*core.Result, error) {
+// open opens tb by the placement rules, or where a says: in --pane (a pane's "+" menu), and for a
+// verb with placeArgs at --index there, or in a new pane --beside or on an --outer edge. It
+// takes the user's focus when focus. Uctx says who asked: the user (the starting value of a
+// linked tab's "Closes with thread", core.OpenSurface.User) or a thread, whose tab shows once it
+// is on screen (core.OpenSurface.By).
+func (o tabs) open(ctx context.Context, uctx Context, tb *core.Tab, a Args, focus bool) (*core.Result, error) {
 	if o.store == nil {
 		return nil, errNoLayout
 	}
-	c, err := layout{store: o.store}.apply(ctx, &core.OpenSurface{Tab: tb, Pane: pane, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread()}, !focus)
+	l := layout{store: o.store}
+	p, err := l.place(o.store.Snapshot().State, a, "")
+	if err != nil {
+		return nil, err
+	}
+	c, err := l.apply(ctx, &core.OpenSurface{Tab: tb, Pane: p.Pane, Index: p.Index, Edge: p.Edge, Frac: p.Size, Focus: focus, User: uctx.FromUser(), By: uctx.AskingThread()}, !focus)
 	if err != nil {
 		return nil, fmt.Errorf("could not open its tab: %w", err)
 	}
@@ -156,7 +162,7 @@ func showTab(ctx context.Context, o tabs, t ThreadGetter, e Emitter, uctx Contex
 // openItem opens the tab of kind for thread id, or of no thread for "", and says where it is.
 func openItem(ctx context.Context, o tabs, e Emitter, uctx Context, a Args, id, kind string, params map[string]string) (PanelResult, error) {
 	focus := wantsFocus(uctx, a)
-	c, err := o.open(ctx, uctx, itemTab(kind, id, params), a.String("pane"), focus)
+	c, err := o.open(ctx, uctx, itemTab(kind, id, params), a, focus)
 	if err != nil {
 		return PanelResult{}, err
 	}
@@ -243,7 +249,7 @@ func (r PanelResult) tabMessage() string {
 // pageTab opens a page's tab (the Pull Requests or Projects page, one per space) in the current
 // space, or in --pane's. params nil keeps what an open tab shows; empty replaces it.
 func (d ViewDeps) pageTab(ctx context.Context, uctx Context, a Args, kind string, params map[string]string) (*core.Result, error) {
-	return tabs{d.Layout}.open(ctx, uctx, &core.Tab{Kind: kind, Params: maps.Clone(params)}, a.String("pane"), wantsFocus(uctx, a))
+	return tabs{d.Layout}.open(ctx, uctx, &core.Tab{Kind: kind, Params: maps.Clone(params)}, a, wantsFocus(uctx, a))
 }
 
 // PageTabResult is a page verb's JSON: the app windows connected, and where its tab is.

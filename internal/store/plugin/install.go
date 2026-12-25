@@ -299,7 +299,7 @@ func parseRef(ref string) (parsedRef, error) {
 		}
 		return parsedRef{kind: KindPath, target: dir}, nil
 	case strings.HasPrefix(ref, "."):
-		return parsedRef{}, fmt.Errorf("%w: %q is a relative path: give an absolute one, or run `code-foundry plugin dev %s`, which resolves it", ErrInvalidArgument, ref, ref)
+		return parsedRef{}, fmt.Errorf("%w: %q is a relative path: give an absolute one, or run `code-foundry plugin install %s` in a terminal, which resolves it", ErrInvalidArgument, ref, ref)
 	case strings.Contains(ref, "/"):
 		repo, tag, ok := registry.ParseRepoRef(ref)
 		if !ok {

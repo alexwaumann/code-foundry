@@ -417,7 +417,7 @@ func TestUpdateEvery(t *testing.T) {
 	}
 }
 
-func TestUninstallAndRemoveSkill(t *testing.T) {
+func TestUninstallSkill(t *testing.T) {
 	ctx := context.Background()
 	h := newHarness(t)
 	h.load(t)
@@ -427,18 +427,10 @@ func TestUninstallAndRemoveSkill(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeSkill(t, h.skillsDir, "mine", "name: mine", nil)
-	writeSkill(t, h.disabled, "old-mine", "name: old", nil)
-	// A local skill that is a symlink: Remove deletes the link, not its target.
-	linked := filepath.Join(t.TempDir(), "linked")
-	writeSkill(t, filepath.Dir(linked), "linked", "name: linked", nil)
-	if err := os.Symlink(linked, filepath.Join(h.skillsDir, "linked")); err != nil {
-		t.Fatal(err)
-	}
 	h.load(t)
 
 	tests := []struct {
 		name    string
-		remove  bool
 		target  string
 		wantErr error
 		gone    []string
@@ -446,21 +438,11 @@ func TestUninstallAndRemoveSkill(t *testing.T) {
 		{name: "uninstall enabled", target: "pr-review", gone: []string{filepath.Join(h.skillsDir, "pr-review")}},
 		{name: "uninstall disabled", target: "haiku-writer", gone: []string{filepath.Join(h.disabled, "haiku-writer")}},
 		{name: "uninstall local", target: "mine", wantErr: skill.ErrLocal},
-		{name: "remove recorded", remove: true, target: "pr-review", wantErr: skill.ErrNotFound}, // uninstalled above
-		{name: "remove local", remove: true, target: "mine", gone: []string{filepath.Join(h.skillsDir, "mine")}},
-		{name: "remove disabled local", remove: true, target: "old-mine", gone: []string{filepath.Join(h.disabled, "old-mine")}},
-		{name: "remove symlinked local", remove: true, target: "linked", gone: []string{filepath.Join(h.skillsDir, "linked")}},
-		{name: "remove unknown", remove: true, target: "nope", wantErr: skill.ErrNotFound},
 		{name: "uninstall unknown", target: "nope", wantErr: skill.ErrNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var err error
-			if tt.remove {
-				_, err = h.store.Remove(ctx, tt.target)
-			} else {
-				_, err = h.store.Uninstall(ctx, tt.target, "")
-			}
+			_, err := h.store.Uninstall(ctx, tt.target, "")
 			if !errors.Is(err, tt.wantErr) || tt.wantErr == nil && err != nil {
 				t.Fatalf("err = %v, want %v", err, tt.wantErr)
 			}
@@ -477,13 +459,8 @@ func TestUninstallAndRemoveSkill(t *testing.T) {
 			}
 		})
 	}
-	if readFile(t, filepath.Join(linked, "SKILL.md")) == "" {
-		t.Error("the symlink's target was deleted")
-	}
-	// Remove refuses a skill Code Foundry installed.
-	h.mustInstall(t, "pr-review")
-	if _, err := h.store.Remove(ctx, "pr-review"); !errors.Is(err, skill.ErrLocal) || !strings.Contains(err.Error(), "uninstall it instead") {
-		t.Errorf("remove recorded: %v", err)
+	if !exists(filepath.Join(h.skillsDir, "mine")) {
+		t.Error("the local skill's folder was deleted")
 	}
 }
 

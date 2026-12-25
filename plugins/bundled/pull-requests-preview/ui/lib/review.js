@@ -65,7 +65,7 @@ export function Review({ prTarget, hosted }) {
             return;
         }
         const next = { repo: ref.repo, number: ref.number };
-        void run("open", () => hosted ? view.invoke("pr.open", next) : view.invoke("surface.open", { surface: "detail", ...next }));
+        void run("open", () => hosted ? view.invoke("pr.open", next) : view.invoke("plugin.open", { view: "detail", ...next }));
     }
     const links = {
         thread: t => {

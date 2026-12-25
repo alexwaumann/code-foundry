@@ -27,7 +27,7 @@ function sent(world: World): string[] {
 it("asks before a sandboxed thread enables a plugin, and a yes enables what the card showed", async () => {
   const world = new World();
   const wakes = sent(world);
-  expect((await call(world, "s-3", "plugin.enable", { name: "acme-data" })).message).toMatch(/^This waits for the user's yes \(request rq-/);
+  expect((await call(world, "s-3", "plugin.enable", { plugin: "acme-data" })).message).toMatch(/^This waits for the user's yes \(request rq-/);
   expect(world.plugins.pluginMsg("acme-data")?.enabled).toBe(false);
   const [r] = world.requests.list("s-3");
   expect(r).toMatchObject({ title: "Enable the plugin Acme Data 1.2.0?", summary: "Enable the plugin acme-data", allow: "Enable", inThread: false });
@@ -42,27 +42,27 @@ it("asks before a sandboxed thread enables a plugin, and a yes enables what the 
 it("asks before a dev plugin's build starts to run outside the sandbox, and not again while it runs", async () => {
   const world = new World();
   const wakes = sent(world);
-  await call(world, "s-3", "plugin.dev", { path: HELLO_DEV_PATH, watch: "true" });
+  await call(world, "s-3", "plugin.install", { ref: HELLO_DEV_PATH, enable: "true", watch: "true" });
   const [r] = world.requests.list("s-3");
   expect(r).toMatchObject({ title: "Run the build of the plugin Hello 0.1.0 outside the sandbox?", command: "make build", allow: "Run the build", inThread: true });
   world.requests.answer(r?.id ?? "", { allow: true, inThread: false, message: "" });
   await vi.waitFor(() => { expect(wakes.length).toBe(1); });
   expect(world.plugins.pluginMsg("hello")?.devWatch).toBe(true);
   // It runs now: the same call asks nothing.
-  expect((await call(world, "s-3", "plugin.dev", { path: HELLO_DEV_PATH, watch: "true" })).message).toContain("watching");
+  expect((await call(world, "s-3", "plugin.install", { ref: HELLO_DEV_PATH, enable: "true", watch: "true" })).message).toContain("watching");
 
   // A thread out of the sandbox is not asked.
   world.requests.setSandboxed("s-4", false);
-  expect((await call(world, "s-4", "plugin.dev", { path: HELLO_DEV_PATH, build: "npm run build", watch: "true" })).message).toContain("npm run build");
+  expect((await call(world, "s-4", "plugin.install", { ref: HELLO_DEV_PATH, enable: "true", build: "npm run build", watch: "true" })).message).toContain("npm run build");
 });
 
 it("refuses to enable a dev plugin whose build cannot be read, and asks nothing", async () => {
   const world = new World();
-  await world.invoke("plugin.disable", create(UiContextSchema, { origin: CallOrigin.CLI }), { name: "hello" }, false, true);
+  await world.invoke("plugin.enable", create(UiContextSchema, { origin: CallOrigin.CLI }), { plugin: "hello", enabled: "false" }, false, true);
   vi.spyOn(world.plugins, "dev").mockImplementation(() => {
     throw new ConnectError(`invalid argument: ${HELLO_DEV_PATH}: no plugin.json`, Code.InvalidArgument);
   });
-  const err = await call(world, "s-3", "plugin.enable", { name: "hello" }).catch((e: unknown) => e);
+  const err = await call(world, "s-3", "plugin.enable", { plugin: "hello" }).catch((e: unknown) => e);
   expect(err).toBeInstanceOf(ConnectError);
   expect((err as ConnectError).code).toBe(Code.InvalidArgument);
   expect((err as ConnectError).rawMessage).toMatch(/^what enabling the plugin hello would build cannot be read from .*, so nothing was asked: invalid argument: .*no plugin\.json$/);
@@ -72,7 +72,7 @@ it("refuses to enable a dev plugin whose build cannot be read, and asks nothing"
 
 it("asks before a sandboxed thread installs a skill, saying where it comes from", async () => {
   const world = new World();
-  await call(world, "s-3", "skill.install", { name: "dbt-model" });
+  await call(world, "s-3", "skill.install", { skill: "dbt-model" });
   const [r] = world.requests.list("s-3");
   expect(r).toMatchObject({ title: "Install the skill dbt-model?", allow: "Install",
     note: "It comes from the marketplace ai-marketplace (enterprise), by Data Platform. Claude Code loads it in every new session, in Code Foundry and outside it." });

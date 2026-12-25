@@ -170,9 +170,9 @@ func TestThreadThatCannotAnswer(t *testing.T) {
 		d.store.PutSlashCommands(id, []thread.SlashCommand{{Name: "deploy"}})
 		d.store.PutMcp(id, &thread.McpStatus{Servers: []thread.McpServer{{Name: "docs"}}})
 		c := d.count()
-		f := follow(t, d.Deps, map[string]string{"thread.mcp": `{"id":"` + id + `"}`, "thread.commands": `{"id":"` + id + `"}`})
+		f := follow(t, d.Deps, map[string]string{"mcp.list": `{"thread":"` + id + `"}`, "thread.commands": `{"id":"` + id + `"}`})
 		both := func(mcp, commands string) map[string][]string {
-			return map[string][]string{"thread.mcp": {mcp}, "thread.commands": {commands}}
+			return map[string][]string{"mcp.list": {mcp}, "thread.commands": {commands}}
 		}
 		f.want("its transcript is missing", both("failed: failed_precondition", "failed: failed_precondition"))
 		put(false, "")

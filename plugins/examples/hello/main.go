@@ -8,12 +8,12 @@
 //
 // Build it with `make plugins`, then link it for development:
 //
-//	code-foundry plugin dev plugins/examples/hello
+//	code-foundry plugin install ./plugins/examples/hello --enable
 //	code-foundry plugin hello greet Ada
 //	code-foundry plugin hello send "hi" --context-thread <thread id>
 //	code-foundry plugin hello remember swordfish && code-foundry plugin hello recall
 //	code-foundry plugin hello mark --context-thread <thread id> --level warning --reason "look here"
-//	code-foundry plugin surface hello demo --context-thread <thread id>
+//	code-foundry plugin check hello demo --context-thread <thread id>
 //	code-foundry plugin act hello demo click --context-thread <thread id>
 //	code-foundry plugin hello read-shell
 //	code-foundry thread subscribe --plugin hello/tick --arg every=2s --id <thread id>

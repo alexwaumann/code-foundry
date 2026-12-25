@@ -41,8 +41,8 @@ func (b takenDev) Dev(ctx context.Context, p command.DevPluginParams) (*command.
 }
 
 // A name another source's plugin left its data behind under is a question, confirmed or not: what
-// would be deleted, answered by --force. plugin.dev enables too, so its question is the consent,
-// and the yes is bound to it.
+// would be deleted, answered by --force. plugin.install of a folder that it enables asks the
+// consent, and the yes is bound to it.
 func TestPluginTakeoverAsks(t *testing.T) {
 	const consent = "Enable Hello 0.1.0?\nIt replaces the plugin hello from the folder /a: it deletes the consent you gave it."
 	for _, tt := range []struct {
@@ -56,15 +56,15 @@ func TestPluginTakeoverAsks(t *testing.T) {
 			"Plugin hello came from the folder /a. The one from the registry r would take its name and start fresh.\n\n" +
 				"That deletes the consent you gave it and its 1 secret(s) in the Keychain for good. Replace it?",
 			nil, command.InstallPluginParams{Ref: "hello", Force: true}},
-		{"plugin.dev", map[string]string{"path": "/src/hello"}, consent, map[string]string{"consent-digest": command.ConfirmDigest(consent)},
+		{"plugin.install", map[string]string{"ref": "/src/hello", "enable": "true"}, consent, map[string]string{"consent-digest": command.ConfirmDigest(consent)},
 			command.DevPluginParams{Path: "/src/hello", Consent: true, Force: true, ConsentDigest: command.ConfirmDigest(consent)}},
 	} {
 		for _, confirmed := range []bool{false, true} {
-			t.Run(fmt.Sprintf("%s confirmed=%v", tt.cmd, confirmed), func(t *testing.T) {
+			t.Run(fmt.Sprintf("%s confirmed=%v", tt.args["ref"], confirmed), func(t *testing.T) {
 				reg := newRegistry()
 				installs := &commandtest.PluginRegistry{}
 				dev := &commandtest.Plugin{Plugins: []*v1.Plugin{{Name: "hello", DevPath: "/src/hello", NeedsConsent: true, ConsentText: consent}}}
-				if err := errors.Join(command.RegisterPluginRegistry(reg, takenRegistry{installs}, &commandtest.Thread{}), command.RegisterPlugin(reg, takenDev{dev})); err != nil {
+				if err := errors.Join(command.RegisterPluginRegistry(reg, takenRegistry{installs}, takenDev{dev}, &commandtest.Thread{}), command.RegisterPlugin(reg, takenDev{dev})); err != nil {
 					t.Fatal(err)
 				}
 				_, err := reg.Invoke(t.Context(), command.Context{}, tt.cmd, tt.args, command.Confirmed(confirmed))

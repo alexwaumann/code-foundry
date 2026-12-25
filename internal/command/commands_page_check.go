@@ -20,7 +20,7 @@ import (
 // no browser, so the app's host renders the page once in its hidden shot window, as a card
 // of the thread it acts for would, and the GUI's frame reports what it saw
 // (Page.CheckPage in internal/api). The CLI writes --shot's PNG itself (cmd/code-foundry,
-// cliOutputs), as plugin surface --shot does.
+// cliOutputs), as plugin check --shot does.
 
 // CheckPageParams is what Page.CheckPage takes.
 type CheckPageParams struct {

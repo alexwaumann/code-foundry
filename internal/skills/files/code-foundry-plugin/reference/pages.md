@@ -11,12 +11,12 @@ Choose a starting point by the data and interactions the plugin needs.
 
 | Starting point | Command | What to edit |
 | --- | --- | --- |
-| Standalone | `code-foundry plugin new review-list "$HOME" --template checklist` | Edit the labelled checkboxes and stable values in `ui/index.html`. Plain JavaScript stores completed IDs. |
-| React with host data | `code-foundry plugin new my-board "$HOME" --frontend` | Pulse includes a live board and a separate thread detail view. `--template pulse` selects the same starter. |
+| Standalone | `code-foundry plugin new review-list "$HOME" --from checklist` | Edit the labelled checkboxes and stable values in `ui/index.html`. Plain JavaScript stores completed IDs. |
+| React with host data | `code-foundry plugin new my-board "$HOME" --from pulse` | Pulse includes a live board and a separate thread detail view. |
 | Go executable | `code-foundry plugin new my-tool "$HOME"` | The default `minimal` template. See **Pair a packaged frontend with a Go backend**. |
 
 In the generated `code-foundry-plugin-<name>` folder, edit `plugin.json`
-and the files in `ui/`. Run `code-foundry plugin dev "$PWD" --watch --follow=false`.
+and the files in `ui/`. Run `code-foundry plugin install "$PWD" --watch --follow=false`.
 The first run asks the user once (see the skill). Saving a file reloads the
 tab. An explicit `--build` can run a bundler. Keep source files and build
 tools outside `ui/`.
@@ -74,7 +74,7 @@ itself is always true in an `if`, so look at its `ok`.
 For background work or custom commands use an executable.
 
 To inspect the page with the GUI closed, run
-`code-foundry plugin surface <name> <surface> --model --json`. Add
+`code-foundry plugin check <name> <surface> --model --json`. Add
 `--thread <id>` for a linked view. See `testing.md` for reads, snapshots,
 actions and version checks.
 
@@ -499,7 +499,7 @@ older Code Foundry"). Besides what that says:
    `h.UpdatePage`: a button without input becomes an action, a form a request, a secret field
    `cfView.credentials`.
 3. Open its own threads and terminals in tabs (`owned.md`).
-4. Check it with `plugin dev`, `plugin surface <name> <id> --model --json` and
+4. Check it with `plugin install <folder> --watch`, `plugin check <name> <id> --model --json` and
    `plugin act <name> <id> <action>`, then in both themes, a narrow pane and by keyboard.
 
 ## Choosing where to keep state
@@ -573,13 +573,13 @@ in the stylesheet are internal and can change.
 You control the CSS. Check contrast in light and dark themes and resize from a
 narrow pane to full screen. Provide keyboard alternatives to dragging and keep
 focus visible. With the macOS app open,
-run `code-foundry plugin surface my-board overview --design ./review-images`.
+run `code-foundry plugin check my-board overview --design ./review-images`.
 See **Review layout and accessibility** in `testing.md` for the report and
 interactive checks. For a specific size and your active theme, use `--shot`.
 
 ```sh
-code-foundry plugin surface pulse overview --shot /tmp/board.png --width 720 --height 540
-code-foundry plugin surface pulse activity --thread "$thread" --shot /tmp/detail.png --width 300
+code-foundry plugin check pulse overview --shot /tmp/board.png --width 720 --height 540
+code-foundry plugin check pulse activity --thread "$thread" --shot /tmp/detail.png --width 300
 ```
 
 A shot opens a fresh document with saved preferences, the current model,

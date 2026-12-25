@@ -314,15 +314,15 @@ describe("Settings → Plugins: the default list", () => {
 describe("Settings → Plugins: the switch", () => {
   const sw = (name: string) => within(installed(name)).getByTestId<HTMLButtonElement>("plugin-switch");
 
-  it("runs plugin.enable, whose consent is the daemon's confirm, and plugin.disable, with no confirm of the page's", async () => {
+  it("runs plugin.enable, whose consent is the daemon's confirm, and the same with enabled false, with no confirm of the page's", async () => {
     show();
     fireEvent.click(sw("acme-data"));
     await waitFor(() => {
-      expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.enable", { name: "acme-data" }, expect.anything());
+      expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.enable", { plugin: "acme-data" }, expect.anything());
     });
     fireEvent.click(sw("hello"));
     await waitFor(() => {
-      expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.disable", { name: "hello" }, expect.anything());
+      expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.enable", { plugin: "hello", enabled: "false" }, expect.anything());
     });
   });
 
@@ -387,7 +387,7 @@ describe("Settings → Plugins: built-in packages", () => {
     expect(screen.getByText("Creates ~/src/code-foundry-plugin-my-board")).toBeTruthy();
     fireEvent.click(button);
     await waitFor(() => { expect(screen.queryByTestId("plugin-copy-dialog")).toBeNull(); });
-    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.copy", { name: "sample", as: "my-board", dir: "~/src" }, expect.objectContaining({ quiet: true }));
+    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.new", { name: "my-board", from: "sample", dir: "~/src" }, expect.objectContaining({ quiet: true }));
     expect(m.runCommand).not.toHaveBeenCalled();
     expect(installedNames()).toEqual(["my-board"]);
     expect(within(installed("my-board")).getByTestId("catalog-details").textContent).toContain("/Users/dev/src/code-foundry-plugin-my-board");
@@ -461,15 +461,7 @@ describe("Settings → Plugins: a row's menu", () => {
     show();
     await pick("hello", "plugin-menu-restart");
     await waitFor(() => {
-      expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.restart", { name: "hello" }, expect.anything());
-    });
-  });
-
-  it("Reload rescans, from a dev plugin's menu only", async () => {
-    show();
-    await pick("hello", "plugin-menu-reload");
-    await waitFor(() => {
-      expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.reload", {}, expect.anything());
+      expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.restart", { plugin: "hello" }, expect.anything());
     });
   });
 
@@ -828,7 +820,7 @@ describe("Settings → Plugins: a plugin's secrets", () => {
     const word = await hello.findByTestId("plugin-secret");
     expect(word.textContent).toContain("word");
     fireEvent.click(within(word).getByTestId("plugin-secret-delete"));
-    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.secrets.delete", { name: "hello", key: "word" }, { quiet: true });
+    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.secrets.delete", { plugin: "hello", key: "word" }, { quiet: true });
     await waitFor(() => {
       expect(hello.getByTestId("plugin-secrets-none").textContent).toBe("No secrets in the Keychain.");
     });

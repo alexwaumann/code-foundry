@@ -17,8 +17,6 @@ var (
 	FileDirectories = read[DirectoriesArgs, DirectoryMatches]("file.directories", AnyPage, "The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none.")
 	// FileIgnored is file.ignored.
 	FileIgnored = read[FileIgnoredArgs, IgnoredFiles]("file.ignored", AnyPage, "What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include.")
-	// CheckoutSkills is checkout.skills.
-	CheckoutSkills = read[CheckoutSkillsArgs, CheckoutSkillList]("checkout.skills", AnyPage, "The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.")
 )
 
 // FileMatchArgs are file.match's.
@@ -164,24 +162,4 @@ type IgnoredFile struct {
 	Included        bool   `json:"included" doc:"Searches include all of it already."`
 	MatchesText     bool   `json:"matchesText" doc:"With text as a pattern they would."`
 	PathPositions   []int  `json:"pathPositions" doc:"As for file.match."`
-}
-
-// CheckoutSkillsArgs are checkout.skills's.
-type CheckoutSkillsArgs struct {
-	Checkouts []string `json:"checkouts,omitempty" doc:"The paths of checkouts, as git.worktrees gives them, up to 16. One that is gone is passed over."`
-	User      bool     `json:"user,omitempty" doc:"Those in the home folder, by themselves or beside the checkouts'."`
-}
-
-// CheckoutSkillList is checkout.skills's result.
-type CheckoutSkillList struct {
-	Items []CheckoutSkill `json:"items" doc:"By checkout, then the user's, each by name."`
-}
-
-// CheckoutSkill is a skill or a command.
-type CheckoutSkill struct {
-	Name        string `json:"name" doc:"What follows the slash."`
-	Description string `json:"description,omitempty"`
-	Path        string `json:"path" doc:"Its file, absolute."`
-	ProjectID   string `json:"projectId,omitempty" doc:"Left out, as checkout, for the user's own."`
-	Checkout    string `json:"checkout,omitempty"`
 }

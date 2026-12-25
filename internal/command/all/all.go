@@ -81,19 +81,21 @@ type Deps struct {
 	// Plugin backs plugin.* (the management verbs; a plugin's own commands come from the
 	// plugin store). Nil works like Terminal.
 	Plugin command.PluginBackend
-	// PluginSurface backs plugin.surface and plugin.act. Nil works like Terminal.
+	// PluginSurface backs plugin.check, plugin.act and plugin.open (which also uses Layout). Nil
+	// works like Terminal.
 	PluginSurface command.PluginSurfaceBackend
 	// Data backs data.read, and what the commands print of the app's resources. Nil makes
 	// those fail; data.list needs nothing.
 	Data command.DataBackend
-	// PluginRegistry backs plugin.browse, plugin.install, plugin.update and
-	// plugin.uninstall. Nil works like Terminal.
+	// PluginRegistry backs plugin.search, plugin.install (with Plugin for a folder that it
+	// enables), plugin.update, plugin.uninstall, and plugin.new's copies. Nil works like Terminal.
 	PluginRegistry command.PluginRegistryBackend
-	// PluginScaffolder backs plugin.new. Nil makes it fail with Unimplemented.
+	// PluginScaffolder backs plugin.new from a template. Nil makes it fail with Unimplemented.
 	PluginScaffolder command.PluginScaffolder
 	// PullRequests backs pr.open's check (a nil one works like Terminal).
 	PullRequests command.PullRequestChecksBackend
-	// Skills backs skill.* (skill.setup also uses Terminal, Project and Thread). Nil
+	// Skills backs skill.* (skill.setup also uses Terminal, Project and Thread, skill.enable
+	// Plugin for a plugin's skill). Nil
 	// registers them failing with Unimplemented.
 	Skills command.SkillBackend
 	// Ember backs ember.*. Nil: ember.status and ember.task.list read empty, and the rest fail
@@ -225,14 +227,14 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterWorkspaceOpen(r, command.WorkspaceOpenDeps{Workspace: d.Workspace, Editors: d.GitOps.Backend}),
 		command.RegisterAction(r, command.ActionDeps{Action: d.Action, Project: d.Project, Thread: d.Thread, Layout: d.Layout}),
 		command.RegisterPlugin(r, d.Plugin),
-		command.RegisterPluginSurface(r, d.PluginSurface),
+		command.RegisterPluginSurface(r, d.PluginSurface, d.Layout),
 		command.RegisterData(r, d.Data),
-		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Thread),
-		command.RegisterPluginNew(r, d.PluginScaffolder),
+		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Plugin, d.Thread),
+		command.RegisterPluginNew(r, d.PluginScaffolder, pluginCopier(d.PluginRegistry)),
 		command.RegisterPluginMenu(r),
 		command.RegisterPullRequestGet(r),
 		command.RegisterPullRequestList(r),
-		command.RegisterSkill(r, command.SkillDeps{Skills: d.Skills, Terminal: d.Terminal, Project: d.Project, Thread: d.Thread}),
+		command.RegisterSkill(r, command.SkillDeps{Skills: d.Skills, Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, Plugins: d.Plugin}),
 		command.RegisterEmber(r, command.EmberDeps{Ember: d.Ember, Thread: d.Thread, Layout: d.Layout}),
 		command.RegisterDictation(r, command.DictationDeps{Dictation: d.Dictation, Status: d.DictationStatus, Emitter: d.Emitter}),
 		command.RegisterSearch(r, command.SearchDeps{Search: d.Search, Wait: d.SearchWait}),
@@ -260,4 +262,10 @@ func (d Deps) deletedWith(threads []string) []string {
 		return nil
 	}
 	return d.Artifacts.DeletedWith(threads)
+}
+
+// pluginCopier is what copies a bundled plugin for plugin.new, when b can.
+func pluginCopier(b command.PluginRegistryBackend) command.PluginCopyBackend {
+	c, _ := b.(command.PluginCopyBackend)
+	return c
 }

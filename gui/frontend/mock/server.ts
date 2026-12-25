@@ -206,8 +206,8 @@
  *   POST /__mock/fs/write?path=…&text=…[&touch=1] (a file's contents on disk, the request's body without text, or touch=1: only its time; reset restores the fixtures)
  *   POST /__mock/fs/remove?path=…                 (a file or folder gone from disk, as rm -rf; a write under it brings the folders back; reset restores)
  *   POST /__mock/env?VISUAL=…&EDITOR=…            (the daemon's environment: each key set, or unset when empty; reset clears it: mock/daemonEnv.ts)
- *                                                 A plugin's folder is read by plugin.restart and plugin.reload: write its plugin.json
- *                                                 (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
+ *                                                 A plugin's folder is watched, as the daemon watches the plugins folder and each manifest:
+ *                                                 write its plugin.json (~/src/code-foundry/plugins/examples/hello/plugin.json for hello) or remove it.
  *   POST /__mock/fs/link?path=…&real=…            (ReadFile says a link leads from the path to real)
  *   POST /__mock/fs/log?path=…&bytes=N            (a generated log, default ~/src/code-foundry/logs/big.log of 3 MiB: ReadFile's tail)
  *   GET  /media/<grant>/<name>                    (StreamFile's URL: the media file, Range requests answered; mock/media.ts)
@@ -1876,7 +1876,10 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     case "POST /__mock/fs/write": {
       const write = (text: string) => {
-        mockFiles.write(q.get("path") ?? "", text, q.get("touch") === "1");
+        const path = q.get("path") ?? "";
+        mockFiles.write(path, text, q.get("touch") === "1");
+        // The daemon watches each plugin's manifest (plugin.WatchFolder).
+        if (path.endsWith("/plugin.json")) world.plugins.reload();
         json(res, 200, { ok: true });
       };
       const text = q.get("text");
@@ -1891,6 +1894,8 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
     }
     case "POST /__mock/fs/remove":
       mockFiles.removeTree(q.get("path") ?? "");
+      // A plugin's folder or manifest that went (plugin.WatchFolder).
+      world.plugins.reload();
       json(res, 200, { ok: true });
       break;
     case "POST /__mock/fs/link":

@@ -5,7 +5,7 @@ a TypeScript file, a README with links to the others, and a file of 30,000 lines
 the app for nothing and needs no build step. Link it from this folder.
 
 ```sh
-code-foundry plugin dev "$PWD" --watch --follow=false
+code-foundry plugin install "$PWD" --watch --follow=false
 code-foundry plugin reader show files
 ```
 

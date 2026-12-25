@@ -46,15 +46,13 @@ export type WatchName =
   | "git.refs"
   | "git.worktree"
   | "git.worktrees"
+  | "mcp.list"
   | "memory.list"
   | "notification.list"
-  | "plugin.browse"
-  | "plugin.environment"
-  | "plugin.get"
-  | "plugin.installs"
   | "plugin.list"
   | "plugin.logs"
   | "plugin.menu"
+  | "plugin.search"
   | "pr.get"
   | "pr.list"
   | "pr.reviewers"
@@ -64,8 +62,7 @@ export type WatchName =
   | "request.list"
   | "search.list"
   | "settings.get"
-  | "skill.installed"
-  | "skill.registries"
+  | "skill.list"
   | "skill.search"
   | "terminal.get"
   | "terminal.list"
@@ -76,7 +73,6 @@ export type WatchName =
   | "thread.commands"
   | "thread.get"
   | "thread.list"
-  | "thread.mcp"
   | "thread.pending"
   | "thread.removed"
   | "thread.subscriptions"
@@ -117,15 +113,13 @@ export type PrefetchName =
   | "git.refs"
   | "git.worktree"
   | "git.worktrees"
+  | "mcp.list"
   | "memory.list"
   | "notification.list"
-  | "plugin.browse"
-  | "plugin.environment"
-  | "plugin.get"
-  | "plugin.installs"
   | "plugin.list"
   | "plugin.logs"
   | "plugin.menu"
+  | "plugin.search"
   | "pr.diff"
   | "pr.file"
   | "pr.get"
@@ -137,8 +131,7 @@ export type PrefetchName =
   | "request.list"
   | "search.list"
   | "settings.get"
-  | "skill.installed"
-  | "skill.registries"
+  | "skill.list"
   | "skill.search"
   | "terminal.get"
   | "terminal.list"
@@ -149,7 +142,6 @@ export type PrefetchName =
   | "thread.commands"
   | "thread.get"
   | "thread.list"
-  | "thread.mcp"
   | "thread.pending"
   | "thread.removed"
   | "thread.subscriptions"
@@ -215,18 +207,11 @@ export interface ReadTypes {
     /** The byte to begin at: the next of the part before. */
     offset?: number;
   }, BackdropPart];
-  /** The skills and commands in the .claude folders of some checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins. */
-  "checkout.skills": [{
-    /** The paths of checkouts, as git.worktrees gives them, up to 16. One that is gone is passed over. */
-    checkouts?: string[];
-    /** Those in the home folder, by themselves or beside the checkouts'. */
-    user?: boolean;
-  }, CheckoutSkillList];
   /** Whether the task's companion terminal is open. */
   "companion.status": [{
     task: string;
   }, CompanionState];
-  /** What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.installed, and settings in settings.get. */
+  /** What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.list, and settings in settings.get. */
   "daemon.capabilities": [Record<string, never>, Capabilities];
   /** Whether dictation can be used, and whether the user dictates now. What they say is in no read. While the model is downloaded model.download moves often: select what you show. */
   "dictation.status": [Record<string, never>, DictationSummary];
@@ -502,6 +487,11 @@ export interface ReadTypes {
     /** Any registered project's id, as project.list gives it. */
     project: string;
   }, ProjectWorktrees];
+  /** The MCP servers of a thread and their tools, as they were last checked. How a server is set up is not in it. */
+  "mcp.list": [{
+    /** The thread's id. A plugin's page in a thread's tab has it from its view. */
+    thread: string;
+  }, ThreadMCPStatus];
   /** The user's standing preferences, which every thread is given when it starts. The user changes them with code-foundry memory add and remove, in Settings, or by editing the files. */
   "memory.list": [Record<string, never>, AppMemory];
   /** The bell's notifications: those it shows, and those that are snoozed or wait for their time. With notification, that one alone, whatever its state: a closed one is kept for 30 days. */
@@ -513,26 +503,15 @@ export interface ReadTypes {
     /** next of the page of closed ones before, with closed. The first page if left out. */
     after?: string;
   }, Notifications];
-  /** The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks. */
-  "plugin.browse": [Record<string, never>, PluginCatalog];
-  /** What plugins add to the environment of new threads. Of the variables it gives the names, never the values, which can be tokens. */
-  "plugin.environment": [{
-    /** One plugin. Every one that adds something if left out. */
-    name?: string;
-  }, PluginEnvironmentList];
-  /** One installed plugin, as plugin.list has it. */
-  "plugin.get": [{
-    /** As plugin.list gives it. */
-    name: string;
-  }, PluginDetails];
-  /** The installs and updates of plugins that run, with their progress, and the last 20 that ended since the app started. */
-  "plugin.installs": [Record<string, never>, PluginInstallList];
-  /** The installed plugins: their version, how each runs, its update, and the commands, surfaces and wakes it adds. */
-  "plugin.list": [Record<string, never>, Plugins];
+  /** The installed plugins: their version, how each runs, its update, the commands, surfaces and wakes it adds, and what it adds to the environment of new threads. Of the variables it gives the names, never the values, which can be tokens. Select what you show: the environment is read apart, and only for who selects it or everything. */
+  "plugin.list": [{
+    /** Only the one with this name. One that is not installed is an error. */
+    plugin?: string;
+  }, Plugins];
   /** The newest lines of a plugin's log. The app keeps the last 1000. A watch gives the newest ones again when there are more, at most ten times a second. The text is the plugin's own, and the app does not look for secrets in it. */
   "plugin.logs": [{
-    /** The plugin, as plugin.list gives it. */
-    name: string;
+    /** As plugin.list gives it. */
+    plugin: string;
     /** How many lines: 200 if left out, 1000 at most. There are fewer when they are long. */
     limit?: number;
     /** before of a page: the lines before that page, the last of them. */
@@ -548,6 +527,13 @@ export interface ReadTypes {
     repo?: string;
     number?: number;
   }, PluginMenuList];
+  /** The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks. */
+  "plugin.search": [{
+    /** Words that all have to be in the name, the display name or the description, in any case. Every plugin if left out. */
+    query?: string;
+    /** Read the registries again now rather than what the app read in the last hour. A watch gets what the reads bring. */
+    fresh?: boolean;
+  }, PluginCatalog];
   /** One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits. */
   "pr.diff": [{
     /** owner/name */
@@ -661,11 +647,16 @@ export interface ReadTypes {
     /** Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found. */
     keys?: string[];
   }, Settings];
-  /** The skills and Claude Code plugins on this Mac, with the update each has. */
-  "skill.installed": [Record<string, never>, InstalledSkills];
-  /** The marketplaces that Claude Code has. The app fetches them about once an hour, and readAt and fetchedAt move then. */
-  "skill.registries": [Record<string, never>, MarketplaceList];
-  /** A search of what the marketplaces offer, best match first. It searches what the app read last. */
+  /** The skills and Claude Code plugins on this Mac, with the update each has; or, with worktree or user, the skills and commands in the .claude folders of those checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins. */
+  "skill.list": [{
+    /** Only the one with this id or name. One that is not there is an error. */
+    skill?: string;
+    /** The skills and commands in the .claude folders of these checkouts, as git.worktrees gives them, up to 16, in place of what is installed. One that is gone is passed over. */
+    worktree?: string[];
+    /** The skills and commands in the user's own .claude folder, by themselves or beside the checkouts', in place of what is installed. */
+    user?: boolean;
+  }, SkillListResult];
+  /** A search of what the marketplaces offer, best match first, with the marketplaces themselves. It searches what the app read last, which it fetches about once an hour; readAt and fetchedAt move then. */
   "skill.search": [{
     /** Words that all have to be in the name, the description, the keywords or the author. Everything by name if left out. */
     query?: string;
@@ -676,6 +667,8 @@ export interface ReadTypes {
     limit?: number;
     /** next of the page before, with the same other arguments. If that page's last entry is at another place by now, the error is changed: start again without it. */
     after?: string;
+    /** Fetch the marketplaces from their sources now, which takes the network, rather than search what the app read last. A watch gets what the hourly fetches bring. */
+    fresh?: boolean;
   }, SkillSearchResult];
   /** One terminal. */
   "terminal.get": [TerminalTarget, Terminal];
@@ -738,11 +731,6 @@ export interface ReadTypes {
   }, TranscriptItem];
   /** The user's threads, all or those a filter matches, the most recently active first. A watch hears of those threads alone, at most 10 times a second. */
   "thread.list": [ThreadFilter, ThreadListResult];
-  /** The MCP servers of a thread and their tools, as they were last checked. How a server is set up is not in it. */
-  "thread.mcp": [{
-    /** The thread's id. A plugin's page in a thread's tab has it from its view. */
-    id: string;
-  }, ThreadMCPStatus];
   /** What threads wait for the user to answer: permissions, questions and plans, of one thread or of all of them, the oldest first. The command thread.respond answers one. */
   "thread.pending": [{
     /** Only what this thread waits for. */
@@ -934,6 +922,13 @@ export interface CommandTypes {
     repo?: string;
     number?: number;
   }, null];
+  /** Opens another view of this plugin, for an item or a pull request if it has that scope. Changes no watch: the result does not wait. */
+  "plugin.open": [{
+    view: string;
+    repo?: string;
+    number?: number;
+    item?: string;
+  }, NavigationResult];
   /** Merges the pull request once its requirements are met, or stops waiting with on: false. The result waits for the page's watches of pr.get, pr.list. */
   "pr.auto-merge": [{
     /** owner/name */
@@ -1022,7 +1017,7 @@ export interface CommandTypes {
     /** The full commit that the user reviewed: that of the diff, or commit.sha of pr.get. The review is of that commit, and refused when the pull request has new ones. */
     head: string;
   }, ReviewOutcome | null];
-  /** Gives an agent something to do about the pull request, in a thread that the user picks or a new one. The result waits for the page's watches of thread.get, thread.list, thread.mcp, thread.transcript. */
+  /** Gives an agent something to do about the pull request, in a thread that the user picks or a new one. The result waits for the page's watches of thread.get, thread.list, mcp.list, thread.transcript. */
   "pr.task": [{
     /** owner/name */
     repo: string;
@@ -1031,13 +1026,6 @@ export interface CommandTypes {
     /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
     pick?: boolean;
   }, null];
-  /** Opens another surface of this plugin, for an item or a pull request if it has that scope. Changes no watch: the result does not wait. */
-  "surface.open": [{
-    surface: string;
-    repo?: string;
-    number?: number;
-    item?: string;
-  }, NavigationResult];
   /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. The result waits for the page's watches of terminal.get, terminal.list. */
   "terminal.new": [{
     /** The id of the thread that it belongs to. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one, or a cwd. */
@@ -1424,24 +1412,6 @@ export interface BackdropPart {
   text?: string;
   /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
   contents?: string;
-}
-
-/** CheckoutSkillList is checkout.skills's result. */
-export interface CheckoutSkillList {
-  /** By checkout, then the user's, each by name. */
-  items: CheckoutSkill[];
-}
-
-/** CheckoutSkill is a skill or a command. */
-export interface CheckoutSkill {
-  /** What follows the slash. */
-  name: string;
-  description?: string;
-  /** Its file, absolute. */
-  path: string;
-  /** Left out, as checkout, for the user's own. */
-  projectId?: string;
-  checkout?: string;
 }
 
 /** CompanionState is companion.status's result. */
@@ -2657,6 +2627,47 @@ export interface ProjectWorktrees {
 /** WorktreeListState is how far a project's list of checkouts can be trusted. */
 export type WorktreeListState = "current" | "cached" | "not-git";
 
+/** ThreadMCPStatus is mcp.list's result. */
+export interface ThreadMCPStatus {
+  /** False for a thread whose Claude has not told its servers yet, so that no server is known. */
+  checked: boolean;
+  /** Moves with each check, also one that finds the same. */
+  checkedAt?: string;
+  items: MCPServer[];
+}
+
+/** MCPServer is an MCP server of a thread. */
+export interface MCPServer {
+  name: string;
+  state: MCPServerState;
+  /** What the server calls itself. */
+  serverName?: string;
+  version?: string;
+  /** Why it failed. The part of an address that can hold a key is taken out. */
+  error?: string;
+  /** Where it is set up, such as user or project. */
+  scope?: string;
+  /** As scope, also plugin and sdk. */
+  source?: string;
+  transport?: MCPTransport;
+  tools: MCPTool[];
+}
+
+/** MCPServerState is how an MCP server is. */
+export type MCPServerState = "connected" | "failed" | "needs-auth" | "pending" | "disabled";
+
+/** MCPTransport is how Claude Code talks to an MCP server. */
+export type MCPTransport = "stdio" | "http" | "sse" | "sdk" | "claudeai-proxy";
+
+/** MCPTool is a tool of an MCP server, with what the server says of it. */
+export interface MCPTool {
+  name: string;
+  description?: string;
+  readOnly?: boolean;
+  destructive?: boolean;
+  openWorld?: boolean;
+}
+
 /** AppMemory is memory.list's result. */
 export interface AppMemory {
   /** All of them in order, also those that threads are not given. */
@@ -2786,108 +2797,14 @@ export interface ClosedNotifications {
   next?: string;
 }
 
-/** PluginCatalog is plugin.browse's result. */
-export interface PluginCatalog {
+/** Plugins is plugin.list's result. */
+export interface Plugins {
   /** By name. */
-  entries: PluginOffer[];
-  registries: PluginRegistry[];
-  /** This Mac's, such as darwin/arm64. */
-  platform: string;
-}
-
-/** PluginOffer is a plugin that can be installed. */
-export interface PluginOffer {
-  /** plugin.get has the installed one of this name. */
-  name: string;
-  displayName: string;
-  description?: string;
-  /** owner/name on GitHub. */
-  repo?: string;
-  version: string;
-  protocol: number;
-  /** The address of the registry, or the app's name for one that comes with it. */
-  registry: string;
-  /** It comes with the app. */
-  bundled?: boolean;
-  /** There is a build for this Mac. */
-  available: boolean;
-  /** other-source: one of this name is installed from somewhere else. */
-  relation: PluginRelation;
-  updateAvailable?: boolean;
-  /** Where, if relation is other-source. */
-  installedFrom?: string;
-  minHostVersion?: string;
-  /** This Code Foundry is too old for it. */
-  needsHost?: PluginHostNeed;
-  /** Why it cannot be installed here: plugin if it was made for an older Code Foundry, app if it needs a newer one. */
-  needsUpdate?: PluginUpdateNeed;
-  /** Its builds. */
-  artifacts: PluginArtifact[];
-}
-
-/** PluginRelation is how a plugin on offer stands to the installed one. */
-export type PluginRelation = "not-installed" | "installed" | "update" | "dev" | "other-source";
-
-/** PluginHostNeed is a version of a plugin that needs a newer Code Foundry. */
-export interface PluginHostNeed {
-  version: string;
-  /** The oldest that runs it, if its author said which. */
-  minHostVersion?: string;
-  /** The one that runs. */
-  hostVersion: string;
-}
-
-/** PluginUpdateNeed is what has to be updated before this Code Foundry runs a plugin. */
-export type PluginUpdateNeed = "plugin" | "app";
-
-/** PluginArtifact is a build of a plugin. */
-export interface PluginArtifact {
-  platform: string;
-  url: string;
-  sha256: string;
-}
-
-/** PluginRegistry is a registry as it was last read. */
-export interface PluginRegistry {
-  url: string;
-  fetchedAt?: string;
-  /** This is what the app had from before. */
-  cached?: boolean;
-  error?: string;
-  /** How many it lists. */
-  plugins: number;
-  /** What in it could not be used. */
-  issues: string[];
-}
-
-/** PluginEnvironmentList is plugin.environment's result. */
-export interface PluginEnvironmentList {
-  /** By plugin. Empty for a plugin that adds nothing. */
-  items: PluginEnvironment[];
-}
-
-/** PluginEnvironment is what one plugin adds to new threads. */
-export interface PluginEnvironment {
-  plugin: string;
-  /** The names alone. */
-  variables: string[];
-  /** Folders put before the others in PATH. */
-  pathPrepend: string[];
-  /** Folders that Claude may work in as well. */
-  addDirs: string[];
-  /** The threads that get it. Left out when every thread does, with or without a project. */
-  scope?: PluginEnvironmentScope;
-  /** What was refused, and why. */
-  issues: string[];
-  updatedAt?: string;
-}
-
-/** PluginEnvironmentScope is exactly the threads that get what a plugin adds. */
-export interface PluginEnvironmentScope {
-  /** The ids of the projects whose threads get it. */
-  projects: string[];
-  /** Threads without a project get it. */
-  noProject?: boolean;
+  items: PluginDetails[];
+  /** Where they are installed. */
+  pluginsDir: string;
+  /** Where each has a folder of its own for its data. */
+  dataDir: string;
 }
 
 /** PluginDetails is an installed plugin. */
@@ -2944,10 +2861,24 @@ export interface PluginDetails {
   minHostVersion?: string;
   /** Its tabs go on while they are hidden. */
   backgroundTabs?: boolean;
+  /** What it adds to the environment of new threads. Left out when it adds nothing. */
+  environment?: PluginEnvironment;
 }
 
 /** PluginState is how a plugin runs. */
 export type PluginState = "disabled" | "starting" | "running" | "crashed" | "stopping" | "stopped" | "failed" | "incompatible";
+
+/** PluginUpdateNeed is what has to be updated before this Code Foundry runs a plugin. */
+export type PluginUpdateNeed = "plugin" | "app";
+
+/** PluginHostNeed is a version of a plugin that needs a newer Code Foundry. */
+export interface PluginHostNeed {
+  version: string;
+  /** The oldest that runs it, if its author said which. */
+  minHostVersion?: string;
+  /** The one that runs. */
+  hostVersion: string;
+}
 
 /** PluginCommand is a command that a plugin adds. */
 export interface PluginCommand {
@@ -3050,39 +2981,28 @@ export interface PluginDevBuild {
 /** PluginDevBuildState is how a plugin's last build went. */
 export type PluginDevBuildState = "running" | "done" | "failed";
 
-/** PluginInstallList is plugin.installs' result. */
-export interface PluginInstallList {
-  /** The one that moved last first. */
-  items: PluginInstall[];
-}
-
-/** PluginInstall is one install or update. */
-export interface PluginInstall {
-  /** What was asked for: a plugin's name, owner/repo or a folder. */
-  ref: string;
-  /** The plugin, once that is known. */
-  name?: string;
-  version?: string;
-  /** done and failed ended it. */
-  phase: PluginInstallPhase;
-  /** The phase in words, or why it failed. */
-  message?: string;
-  /** How much is downloaded, if that is known. */
-  bytes?: number;
+/** PluginEnvironment is what one plugin adds to new threads. */
+export interface PluginEnvironment {
+  plugin: string;
+  /** The names alone. */
+  variables: string[];
+  /** Folders put before the others in PATH. */
+  pathPrepend: string[];
+  /** Folders that Claude may work in as well. */
+  addDirs: string[];
+  /** The threads that get it. Left out when every thread does, with or without a project. */
+  scope?: PluginEnvironmentScope;
+  /** What was refused, and why. */
+  issues: string[];
   updatedAt?: string;
 }
 
-/** PluginInstallPhase is what an install is at. */
-export type PluginInstallPhase = "resolving" | "downloading" | "verifying" | "extracting" | "installing" | "done" | "failed";
-
-/** Plugins is plugin.list's result. */
-export interface Plugins {
-  /** By name. */
-  items: PluginDetails[];
-  /** Where they are installed. */
-  pluginsDir: string;
-  /** Where each has a folder of its own for its data. */
-  dataDir: string;
+/** PluginEnvironmentScope is exactly the threads that get what a plugin adds. */
+export interface PluginEnvironmentScope {
+  /** The ids of the projects whose threads get it. */
+  projects: string[];
+  /** Threads without a project get it. */
+  noProject?: boolean;
 }
 
 /**
@@ -3148,6 +3068,68 @@ export interface PluginMenuCommand {
   available: boolean;
   /** Why it is not available yet. */
   reason?: string;
+}
+
+/** PluginCatalog is plugin.search's result. */
+export interface PluginCatalog {
+  /** By name. */
+  entries: PluginOffer[];
+  registries: PluginRegistry[];
+  /** This Mac's, such as darwin/arm64. */
+  platform: string;
+}
+
+/** PluginOffer is a plugin that can be installed. */
+export interface PluginOffer {
+  /** plugin.list has the installed one of this name. */
+  name: string;
+  displayName: string;
+  description?: string;
+  /** owner/name on GitHub. */
+  repo?: string;
+  version: string;
+  protocol: number;
+  /** The address of the registry, or the app's name for one that comes with it. */
+  registry: string;
+  /** It comes with the app. */
+  bundled?: boolean;
+  /** There is a build for this Mac. */
+  available: boolean;
+  /** other-source: one of this name is installed from somewhere else. */
+  relation: PluginRelation;
+  updateAvailable?: boolean;
+  /** Where, if relation is other-source. */
+  installedFrom?: string;
+  minHostVersion?: string;
+  /** This Code Foundry is too old for it. */
+  needsHost?: PluginHostNeed;
+  /** Why it cannot be installed here: plugin if it was made for an older Code Foundry, app if it needs a newer one. */
+  needsUpdate?: PluginUpdateNeed;
+  /** Its builds. */
+  artifacts: PluginArtifact[];
+}
+
+/** PluginRelation is how a plugin on offer stands to the installed one. */
+export type PluginRelation = "not-installed" | "installed" | "update" | "dev" | "other-source";
+
+/** PluginArtifact is a build of a plugin. */
+export interface PluginArtifact {
+  platform: string;
+  url: string;
+  sha256: string;
+}
+
+/** PluginRegistry is a registry as it was last read. */
+export interface PluginRegistry {
+  url: string;
+  fetchedAt?: string;
+  /** This is what the app had from before. */
+  cached?: boolean;
+  error?: string;
+  /** How many it lists. */
+  plugins: number;
+  /** What in it could not be used. */
+  issues: string[];
 }
 
 /** MergeMethod is how to merge. */
@@ -4071,12 +4053,14 @@ export interface SettingSection {
   description?: string;
 }
 
-/** InstalledSkills is skill.installed's result. */
-export interface InstalledSkills {
-  /** By name. */
+/** SkillListResult is skill.list's result. */
+export interface SkillListResult {
+  /** What is installed, by name. Empty with worktree or user. */
   items: InstalledSkill[];
   /** Why Claude Code's plugins could not be listed. Those here are from the last time they could. */
   pluginsError?: string;
+  /** With worktree or user: their skills and commands, by checkout, then the user's, each by name. Empty without. */
+  folders: CheckoutSkill[];
 }
 
 /** InstalledSkill is a skill or a Claude Code plugin on this Mac. */
@@ -4132,44 +4116,16 @@ export interface SkillOffer {
   commitSha?: string;
 }
 
-/** MarketplaceList is skill.registries' result. */
-export interface MarketplaceList {
-  items: Marketplace[];
-  /** The app fetches them from their sources now. */
-  refreshing: boolean;
-  /** Why they could not be listed. Those here are from the last time they could. */
-  error?: string;
-  /** The one the app proposes when there is none. */
-  expectedMarketplace: string;
-}
-
-/** Marketplace is one that Claude Code has. */
-export interface Marketplace {
+/** CheckoutSkill is a skill or a command in a .claude folder. */
+export interface CheckoutSkill {
+  /** What follows the slash. */
   name: string;
-  /** github, git or directory, for example. */
-  source: string;
-  /** owner/name on GitHub. */
-  repo?: string;
-  /** Without a user name or a password, if it has one. */
-  url?: string;
-  ref?: string;
-  /** Its checkout on this Mac. */
-  dir: string;
-  owner?: string;
-  /** How many it offers. */
-  plugins: number;
-  /** How many it offers outside of plugins. */
-  skills: number;
-  /** The checkout has no history, so every date is that of its last commit. */
-  shallow?: boolean;
-  /** When the app last read its checkout. */
-  readAt?: string;
-  /** When it was last fetched from its source since the app started. */
-  fetchedAt?: string;
-  /** Why fetching or reading it failed. What it offers is then from before. */
-  error?: string;
-  /** What was left out of it, and why. */
-  issues: string[];
+  description?: string;
+  /** Its file, absolute. */
+  path: string;
+  /** Left out, as checkout, for the user's own. */
+  projectId?: string;
+  checkout?: string;
 }
 
 /** SkillSearchTier is a tier that has marketplaces to search. */
@@ -4184,6 +4140,14 @@ export interface SkillSearchResult {
   next?: string;
   /** How many match altogether. */
   total: number;
+  /** The marketplaces that Claude Code has. */
+  marketplaces: Marketplace[];
+  /** The app fetches them from their sources now. */
+  refreshing: boolean;
+  /** Why they could not be listed. Those here are from the last time they could. */
+  marketplacesError?: string;
+  /** The one the app proposes when there is none. */
+  expectedMarketplace: string;
 }
 
 /** SkillEntry is a skill or a plugin that a marketplace offers. */
@@ -4215,6 +4179,35 @@ export interface SkillEntry {
 
 /** SkillEntryState is how one on offer stands to what is installed. */
 export type SkillEntryState = "not-installed" | "enabled" | "disabled";
+
+/** Marketplace is one that Claude Code has. */
+export interface Marketplace {
+  name: string;
+  /** github, git or directory, for example. */
+  source: string;
+  /** owner/name on GitHub. */
+  repo?: string;
+  /** Without a user name or a password, if it has one. */
+  url?: string;
+  ref?: string;
+  /** Its checkout on this Mac. */
+  dir: string;
+  owner?: string;
+  /** How many it offers. */
+  plugins: number;
+  /** How many it offers outside of plugins. */
+  skills: number;
+  /** The checkout has no history, so every date is that of its last commit. */
+  shallow?: boolean;
+  /** When the app last read its checkout. */
+  readAt?: string;
+  /** When it was last fetched from its source since the app started. */
+  fetchedAt?: string;
+  /** Why fetching or reading it failed. What it offers is then from before. */
+  error?: string;
+  /** What was left out of it, and why. */
+  issues: string[];
+}
 
 /** TerminalTarget names one terminal. */
 export interface TerminalTarget {
@@ -4833,7 +4826,7 @@ export interface WaitTarget {
   /** Of a pull request. */
   number?: number;
   plugin?: string;
-  /** The name of the plugin's event, as wakes of plugin.get has it. */
+  /** The name of the plugin's event, as wakes of plugin.list has it. */
   event?: string;
   /** When a timer fires that does so once. */
   at?: string;
@@ -5219,47 +5212,6 @@ export interface ThreadListResult {
   total: number;
   /** With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf. */
   depths: number[];
-}
-
-/** ThreadMCPStatus is thread.mcp's result. */
-export interface ThreadMCPStatus {
-  /** False for a thread whose Claude has not told its servers yet, so that no server is known. */
-  checked: boolean;
-  /** Moves with each check, also one that finds the same. */
-  checkedAt?: string;
-  servers: MCPServer[];
-}
-
-/** MCPServer is an MCP server of a thread. */
-export interface MCPServer {
-  name: string;
-  state: MCPServerState;
-  /** What the server calls itself. */
-  serverName?: string;
-  version?: string;
-  /** Why it failed. The part of an address that can hold a key is taken out. */
-  error?: string;
-  /** Where it is set up, such as user or project. */
-  scope?: string;
-  /** As scope, also plugin and sdk. */
-  source?: string;
-  transport?: MCPTransport;
-  tools: MCPTool[];
-}
-
-/** MCPServerState is how an MCP server is. */
-export type MCPServerState = "connected" | "failed" | "needs-auth" | "pending" | "disabled";
-
-/** MCPTransport is how Claude Code talks to an MCP server. */
-export type MCPTransport = "stdio" | "http" | "sse" | "sdk" | "claudeai-proxy";
-
-/** MCPTool is a tool of an MCP server, with what the server says of it. */
-export interface MCPTool {
-  name: string;
-  description?: string;
-  readOnly?: boolean;
-  destructive?: boolean;
-  openWorld?: boolean;
 }
 
 /** PendingRequests is thread.pending's result. */

@@ -105,7 +105,7 @@ func TestArtifactActions(t *testing.T) {
 	reg.name = ""
 	for _, tc := range []struct{ name, raw string }{
 		{"pr.list", "{}"}, {"pr.task", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
-		{"plugin.enable", `{"name":"demo"}`}, {"surface.open", `{"surface":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
+		{"plugin.enable", `{"plugin":"demo"}`}, {"plugin.open", `{"view":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
 		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"ids":"s-a,s-b"}`},
 		// What an older page sends whose commit is no longer where it looks: JSON has no undefined.

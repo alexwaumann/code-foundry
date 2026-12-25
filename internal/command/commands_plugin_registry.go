@@ -2,7 +2,6 @@ package command
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -17,7 +16,7 @@ import (
 
 // PluginInstalled is plugin.install's JSON.
 type PluginInstalled struct {
-	Plugin           pageapi.PluginDetails `json:"plugin" doc:"As plugin.get has it now. needsConsent: it was not enabled, since the user has not agreed to it yet."`
+	Plugin           pageapi.PluginDetails `json:"plugin" doc:"As plugin.list has it now. needsConsent: it was not enabled, since the user has not agreed to it yet."`
 	PreviousVersion  string                `json:"previousVersion,omitempty" doc:"The version it replaced."`
 	Changed          bool                  `json:"changed" doc:"False when that version was installed already and nothing was done."`
 	Warnings         []string              `json:"warnings" doc:"Such as a download that could not be checked, or what is wrong with its manifest."`
@@ -50,9 +49,9 @@ type PluginUninstalled struct {
 }
 
 // pluginInstalled is out, plugin.install's result for res, with its JSON: the plugin read as
-// plugin.get has it (changed).
+// plugin.list has it (changed).
 func pluginInstalled(ctx context.Context, r *Registry, out Result, res *InstallPluginResult) Result {
-	return changed(ctx, r, out, "plugin.get", pageapi.PluginArgs{Name: res.Plugin.GetName()}, func(p pageapi.PluginDetails) any {
+	return pluginChanged(ctx, r, out, res.Plugin.GetName(), func(p pageapi.PluginDetails) any {
 		return PluginInstalled{
 			Plugin: p, PreviousVersion: res.PreviousVersion, Changed: res.Changed,
 			Warnings: res.Warnings, RemovedThreadIDs: res.RemovedThreadIDs,
@@ -76,7 +75,7 @@ func pluginUpdates(ups []PluginUpdate) []PluginUpdateOutcome {
 	return out
 }
 
-// plugin.browse, plugin.install, plugin.update and plugin.uninstall: the plugin
+// plugin.search, plugin.install, plugin.update and plugin.uninstall: the plugin
 // registries (the plugins.registries setting) and installing from them, from a
 // GitHub release, or from a folder.
 
@@ -165,101 +164,40 @@ type PluginCopyBackend interface {
 	CopyBundled(ctx context.Context, name, as, parent string) (string, error)
 }
 
-// RegisterPluginRegistry registers plugin.copy, plugin.browse, plugin.install, plugin.update and
-// plugin.uninstall. threads (may be nil) counts a plugin's threads for the uninstall
-// confirm.
-func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads PluginThreadLister) error {
-	refreshArg := ArgSpec{Name: "refresh", Type: Bool, CLIOnly: true, Description: "Read the registries again instead of their cached indexes (kept 1 hour)"}
+// RegisterPluginRegistry registers plugin.search, plugin.install, plugin.update and
+// plugin.uninstall. dev (may be nil) links a folder that is enabled or watched; threads (may be
+// nil) counts a plugin's threads for the uninstall confirm.
+func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, dev PluginBackend, threads PluginThreadLister) error {
+	freshArg := ArgSpec{Name: "fresh", Type: Bool, CLIOnly: true, Description: "Read the registries again instead of their cached indexes (kept 1 hour)"}
 	return r.RegisterAll(needs(b,
 		Command{
-			Name: "plugin.copy", JSON: pluginJSON, Title: "Create Editable Copy", Category: "Plugin", NoPalette: true, NoKeybinding: true,
-			Description: "Copy a bundled plugin to a new folder and link it as a disabled dev plugin. The copy has its own preferences and data.",
-			Args: []ArgSpec{
-				{Name: "name", Type: String, Positional: true, Required: true, Description: "Bundled plugin name"},
-				{Name: "as", Type: String, Description: "New plugin name (default my-<name>)"},
-				{Name: "dir", Type: Path, Description: "Existing parent folder inside your home directory (default home)"},
-			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				backend, ok := b.(PluginCopyBackend)
-				if !ok {
-					return Result{}, Failed(errors.New("copying plugins is unavailable"))
-				}
-				name, err := backend.CopyBundled(ctx, a.String("name"), a.String("as"), a.String("dir"))
-				if err != nil {
-					return Result{}, err
-				}
-				p, err := readOperation[pageapi.PluginDetails](ctx, r, "plugin.get", pageapi.PluginArgs{Name: name})
-				if err != nil {
-					return readFailed(Result{Message: fmt.Sprintf("Created %s. Review access with code-foundry plugin enable %s", name, name)}, "plugin.get", err), nil
-				}
-				return Result{Message: fmt.Sprintf("Created %s in %s. Review access with code-foundry plugin enable %s", p.Name, p.Dir, p.Name), JSON: p}, nil
-			},
-		},
-		Command{
-			Name:      "plugin.browse",
+			Name:      "plugin.search",
 			NoPalette: true,
-			Title:     "Browse Plugins",
+			// Not ReadOnly: --fresh, or an index older than an hour, fetches the registries.
+			Title: "Search Plugins",
 			Description: "List the plugins the registries offer (settings plugins.registries; the first registry listing a " +
-				"name wins): version, what is installed, and each registry's state.",
+				"name wins), those whose name or description has every word of the query: version, what is installed, and each registry's state.",
 			Category:     "Plugin",
 			NoKeybinding: true,
 			JSON:         reflect.TypeFor[pageapi.PluginCatalog](),
-			Args:         []ArgSpec{refreshArg},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{Refresh: a.Bool("refresh")}))
-				if err != nil {
-					return Result{}, err
-				}
-				// After the call above, which read the registries again if asked to.
-				cat, err := readOperation[pageapi.PluginCatalog](ctx, r, "plugin.browse", nil)
-				if err != nil {
-					return Result{}, err
-				}
-				return Result{Message: formatBrowse(res.Msg), JSON: cat}, nil
-			},
-		},
-		Command{
-			Name:      "plugin.install",
-			JSON:      reflect.TypeFor[PluginInstalled](),
-			NoPalette: true,
-			Title:     "Install Plugin",
-			Description: "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub " +
-				"release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums.txt, " +
-				"without which it is refused), " +
-				"or an absolute folder, linked like plugin dev. It downloads, checks the SHA-256 and installs into " +
-				"~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you " +
-				"enable it; --enable --yes enables it at once. " +
-				"For a removed bundled plugin, its name restores the app version without a download." + takeoverNote,
-			Category: "Plugin",
 			Args: []ArgSpec{
-				{Name: "ref", Type: String, Required: true, Positional: true, Description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder"},
-				{Name: "enable", Type: Bool, Description: "Enable it afterwards (asks; --yes confirms)"},
-				{Name: "force", Type: Bool, Description: "Replace a dev link, reinstall the version already installed, or take the name " +
-					"from a plugin of another source (deleting its secrets, data and consent and removing its threads)"},
-				refreshArg,
+				{Name: "query", Type: String, Positional: true, Description: "Words that all have to be in the name, the display name or the description (default: every plugin)"},
+				{Name: "fresh", Type: Bool, Description: "Read the registries again instead of their cached indexes (kept 1 hour)"},
 			},
-			Asks:         installPluginAsk(b),
-			Confirm:      "Install {ref} and enable it?",
-			Consent:      true,
-			ConfirmLabel: "Install",
-			ConfirmIf:    func(_ context.Context, _ Context, a Args) bool { return a.Bool("enable") },
-			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				return installConsent(ctx, b, a.String("ref"), a.Bool("force"))
-			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				enable := a.Bool("enable")
-				res, err := b.Install(ctx, InstallPluginParams{
-					Ref: a.String("ref"), Force: a.Bool("force"), Enable: enable, Consent: enable, Refresh: a.Bool("refresh"),
-				})
-				if t := takeoverOf(err); t != nil {
-					return Result{}, takeoverConfirm("plugin.install", t, "")
-				}
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				// Fresh reads the registries again first, so that the read after it has what they say.
+				res, err := b.Browse(ctx, connect.NewRequest(&v1.BrowsePluginsRequest{Refresh: a.Bool("fresh")}))
 				if err != nil {
 					return Result{}, err
 				}
-				return pluginInstalled(ctx, r, Result{Message: installedMessage(res, enable)}, res), nil
+				cat, err := readOnce[pageapi.PluginCatalog](ctx, r, uctx, "plugin.search", a, map[string]any{"fresh": nil})
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: formatSearch(res.Msg, cat), JSON: cat}, nil
 			},
 		},
+		pluginInstallCommand(r, b, dev, freshArg),
 		Command{
 			Name:  "plugin.update",
 			JSON:  reflect.TypeFor[PluginUpdateList](),
@@ -271,16 +209,16 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				"Dev plugins are never updated.",
 			Category: "Plugin",
 			Args: []ArgSpec{
-				{Name: "name", Type: String, Positional: true, Description: "Plugin name (default: every plugin with an update)"},
+				{Name: "plugin", Type: String, Positional: true, Description: "Plugin name (default: every plugin with an update)"},
 				{Name: "check", Type: Bool, Description: "List the updates and install none"},
-				refreshArg,
+				freshArg,
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				ups, err := b.Update(ctx, a.String("name"), a.Bool("check"), a.Bool("refresh"))
+				ups, err := b.Update(ctx, a.String("plugin"), a.Bool("check"), a.Bool("fresh"))
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatUpdates(ups, waitingForUpdate(ctx, r, a.String("name"), ups), a.Bool("check")), JSON: PluginUpdateList{Items: pluginUpdates(ups)}}, nil
+				return Result{Message: formatUpdates(ups, waitingForUpdate(ctx, r, a.String("plugin"), ups), a.Bool("check")), JSON: PluginUpdateList{Items: pluginUpdates(ups)}}, nil
 			},
 		},
 		Command{
@@ -293,20 +231,21 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 				"them too.",
 			Category: "Plugin",
 			Args: []ArgSpec{
-				{Name: "name", Type: String, Required: true, Positional: true, Description: "Plugin name (code-foundry plugin list)"},
+				pluginArg,
 				{Name: "purge", Type: Bool, Description: "Also delete its data directory, its secrets in the Keychain, its logs and the consent given"},
 			},
-			Confirm:      "Uninstall plugin {name}?",
+			Confirm:      "Uninstall plugin {plugin}?",
 			ConfirmLabel: "Uninstall",
 			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				return uninstallConfirm(a.String("name"), a.Bool("purge"), pluginThreadCount(ctx, threads, a.String("name")))
+				return uninstallConfirm(a.String("plugin"), a.Bool("purge"), pluginThreadCount(ctx, threads, a.String("plugin")))
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				res, err := b.Uninstall(ctx, a.String("name"), a.Bool("purge"))
+				name := a.String("plugin")
+				res, err := b.Uninstall(ctx, name, a.Bool("purge"))
 				if err != nil {
 					return Result{}, err
 				}
-				msg := "uninstalled " + a.String("name")
+				msg := "uninstalled " + name
 				if res.Removed != "" {
 					msg += " (removed " + res.Removed + ")"
 				}
@@ -317,7 +256,7 @@ func RegisterPluginRegistry(r *Registry, b PluginRegistryBackend, threads Plugin
 					msg += "\ndeleted " + strings.Join(p, ", ")
 				}
 				return Result{Message: msg, JSON: PluginUninstalled{
-					Name: a.String("name"), Removed: res.Removed,
+					Name: name, Removed: res.Removed,
 					RemovedThreadIDs: res.RemovedThreadIDs, Purged: res.Purged,
 				}}, nil
 			},
@@ -418,7 +357,7 @@ func installedMessage(r *InstallPluginResult, enable bool) string {
 	return strings.Join(lines, "\n")
 }
 
-// relationNote is what plugin.browse's INSTALLED column adds to the installed version:
+// relationNote is what plugin.search's INSTALLED column adds to the installed version:
 // the daemon's relation (PluginIndexEntry.relation), as Browse in the GUI shows it.
 func relationNote(e *v1.PluginIndexEntry) string {
 	switch e.GetRelation() {
@@ -539,21 +478,31 @@ func updatedLines(ups []PluginUpdate) []string {
 	return lines
 }
 
-// noRegistryMessage is plugin.browse's answer when plugins.registries lists none (its
+// noRegistryMessage is plugin.search's answer when plugins.registries lists none (its
 // default): nothing to browse, and how to add one.
 const noRegistryMessage = "no plugin registry is configured; add one in Settings → Plugins → Registries"
 
-func formatBrowse(r *v1.BrowsePluginsResponse) string {
+// formatSearch is plugin.search's text: r's entries that the read cat has (those the query
+// matched), and every registry.
+func formatSearch(r *v1.BrowsePluginsResponse, cat pageapi.PluginCatalog) string {
 	if len(r.GetRegistries()) == 0 && len(r.GetEntries()) == 0 {
 		return noRegistryMessage
 	}
+	found := map[string]bool{}
+	for _, e := range cat.Entries {
+		found[e.Name] = true
+	}
+	entries := slices.DeleteFunc(slices.Clone(r.GetEntries()), func(e *v1.PluginIndexEntry) bool { return !found[e.GetName()] })
 	var sb strings.Builder
-	if len(r.GetEntries()) == 0 {
+	switch {
+	case len(entries) == 0 && len(r.GetEntries()) > 0:
+		sb.WriteString("no plugin in the registries matches\n")
+	case len(entries) == 0:
 		sb.WriteString("no plugins in the registries\n")
-	} else {
+	default:
 		tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 		_, _ = fmt.Fprintln(tw, "NAME\tVERSION\tINSTALLED\tDESCRIPTION")
-		for _, e := range r.GetEntries() {
+		for _, e := range entries {
 			inst := "-"
 			if p := e.GetInstalled(); p != nil {
 				inst = p.GetVersion() + relationNote(e)

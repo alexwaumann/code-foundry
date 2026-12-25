@@ -76,8 +76,8 @@ func TestPluginNavigation(t *testing.T) {
 		}
 		return string(r.JSON)
 	}
-	const args = `{"surface":"detail","repo":"Owner/Repo","number":42}`
-	if got := call("surface.open", args, true, nil); got != `{"existing":false,"focused":true}` {
+	const args = `{"view":"detail","repo":"Owner/Repo","number":42}`
+	if got := call("plugin.open", args, true, nil); got != `{"existing":false,"focused":true}` {
 		t.Fatal(got)
 	}
 	first := open("detail", "pr:owner/repo#42", "", true)
@@ -125,16 +125,16 @@ func TestPluginNavigation(t *testing.T) {
 		}
 	}
 	for _, raw := range []string{
-		`{"surface":"build","item":"../x"}`, `{"surface":"board","item":"p"}`, `{"surface":"detail","item":"i"}`,
-		`{"surface":"detail","repo":"owner/repo","number":-1}`, `{"surface":"detail","repo":"owner/repo","number":"42"}`,
-		`{"surface":"detail","repo":"owner/repo","number":1,"item":"i"}`, `{"surface":"board","plugin":"other"}`,
-		`{"surface":"linked","thread":"s-1"}`, `{"surface":"board","focus":true}`, `{"surface":null}`,
+		`{"view":"build","item":"../x"}`, `{"view":"board","item":"p"}`, `{"view":"detail","item":"i"}`,
+		`{"view":"detail","repo":"owner/repo","number":-1}`, `{"view":"detail","repo":"owner/repo","number":"42"}`,
+		`{"view":"detail","repo":"owner/repo","number":1,"item":"i"}`, `{"view":"board","plugin":"other"}`,
+		`{"view":"linked","thread":"s-1"}`, `{"view":"board","focus":true}`, `{"view":null}`,
 	} {
-		call("surface.open", raw, true, plugin.ErrInvalidArgument)
+		call("plugin.open", raw, true, plugin.ErrInvalidArgument)
 	}
-	call("surface.open", `{"surface":"linked"}`, true, plugin.ErrFailedPrecondition)
-	call("surface.open", `{"surface":"hidden","item":"one"}`, true, plugin.ErrFailedPrecondition)
-	call("surface.open", `{"surface":"missing"}`, true, plugin.ErrNotFound)
+	call("plugin.open", `{"view":"linked"}`, true, plugin.ErrFailedPrecondition)
+	call("plugin.open", `{"view":"hidden","item":"one"}`, true, plugin.ErrFailedPrecondition)
+	call("plugin.open", `{"view":"missing"}`, true, plugin.ErrNotFound)
 	call("pr.diff.show", `{"repo":"owner/repo","number":42,"path":"../x"}`, true, plugin.ErrInvalidArgument)
 	call("pr.open", `{"repo":"owner/repo","number":42}`, true, nil)
 	for _, path := range []string{"foo", "bar"} {

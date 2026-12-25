@@ -48,7 +48,7 @@ One file open from two threads is two instances, and neither is told of the othe
 file whose project or worktree is added or removed while it is open is another instance too.
 
 A `file` surface has no tab of its own, so `plugin open` refuses it. Inspect it with
-`plugin surface <name> <id> --file <absolute path> --thread <id> --model`.
+`plugin check <name> <id> --file <absolute path> --thread <id> --model`.
 
 ## Go to the line
 
@@ -106,7 +106,7 @@ band above your page, with the button that brings everything back, so draw none 
 A checkout that is gone stays with the built-in view. In a tab of the plugin's own, a
 `worktree` surface shows the selected checkout and has no `location`: start from
 `{ kind: "merge-base" }` and `{ kind: "working-tree" }`, and keep the rest yourself. Inspect a
-page with `plugin surface <name> <id> --worktree <absolute path> --thread <id> --model`.
+page with `plugin check <name> <id> --worktree <absolute path> --thread <id> --model`.
 
 ## A pull request's diff
 

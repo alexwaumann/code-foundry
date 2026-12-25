@@ -1,6 +1,6 @@
 /**
  * Opening the MCP surface (surfaces/mcp.ts) from the window: the thread info card's MCP row.
- * The daemon's view.open.mcp opens the same tab in the layout itself.
+ * The daemon's mcp.open opens the same tab in the layout itself.
  */
 import { mcpTab, selectionMcpThread } from "@/surfaces/mcpTarget";
 import { openTab, targetOf } from "@/shell/host";

@@ -83,7 +83,7 @@ export function resolveWake(p: WakePlugin | undefined, plugin: string, source: s
   const target = `${plugin}/${source}`;
   if (!validName(plugin) || !validName(source)) {
     const bad = !validName(plugin) ? `${goQuote(plugin)} is not a plugin name` : `${goQuote(source)} is not a wake source name`;
-    throw new CommandError("invalid", `invalid argument: ${bad} (code-foundry plugin wakes lists the wake sources)`);
+    throw new CommandError("invalid", `invalid argument: ${bad} (code-foundry plugin list <plugin> lists its wake sources)`);
   }
   if (!p) throw new CommandError("notfound", `not found: no plugin ${goQuote(plugin)} (code-foundry plugin list)`);
   if (!p.enabled) throw new CommandError("unavailable", `failed precondition: plugin ${plugin} is disabled; enable it to subscribe to its wake sources`);
@@ -91,7 +91,7 @@ export function resolveWake(p: WakePlugin | undefined, plugin: string, source: s
   if (!spec) {
     const names = p.manifest.wakes.map((w) => w.name);
     const has = names.length > 0 ? `it has ${names.join(", ")}` : "it declares none";
-    throw new CommandError("notfound", `not found: plugin ${plugin} has no wake source ${goQuote(source)} (${has}; code-foundry plugin wakes ${plugin})`);
+    throw new CommandError("notfound", `not found: plugin ${plugin} has no wake source ${goQuote(source)} (${has}; code-foundry plugin list ${plugin})`);
   }
   const out: Record<string, string> = {};
   const problems: string[] = [];

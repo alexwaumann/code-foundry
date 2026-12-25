@@ -3,7 +3,7 @@
 {{cf.provenance}}
 
 Two layers: unit tests against a fake host (`pluginsdk/plugintest`, fast, in `go test`),
-then the real daemon (`plugin dev`, `plugin surface`, `plugin act`, `plugin logs`).
+then the real daemon (`plugin install <folder>`, `plugin check`, `plugin act`, `plugin logs`).
 
 ## plugintest
 
@@ -163,8 +163,8 @@ It does not evaluate `when` clauses, ask a command's `confirm`, coalesce pages o
 HTML. Those are the daemon's and the app's:
 after `go test ./...` passes, run the plugin for real (the skill's loop, steps 5 and 6)
 and check `code-foundry plugin list` (state, NOTE), `plugin logs <name>` (no refused
-pages or calls), `plugin surface` for each surface and `plugin act` for each action.
-`plugin surface` prints the model the page gets and the actions and requests it has.
+pages or calls), `plugin check` for each surface and `plugin act` for each action.
+`plugin check` prints the model the page gets and the actions and requests it has.
 
 ## Inspect a custom page without opening a window
 
@@ -173,9 +173,9 @@ surface in the requested context. It does not execute the HTML or simulate
 a mouse click. Executable plugins still run their normal surface handlers.
 
 ```sh
-code-foundry plugin surface pulse overview --model --json
-code-foundry plugin surface pulse overview --read thread.list --json
-code-foundry plugin surface pulse activity --thread "$thread" --model --json
+code-foundry plugin check pulse overview --model --json
+code-foundry plugin check pulse overview --read thread.list --json
+code-foundry plugin check pulse activity --thread "$thread" --model --json
 ```
 
 Read `instance`, `version`, `phase`, `pageErrors` and `model` (its `kind`,
@@ -207,9 +207,9 @@ pin a scratch thread and verify the result. Inspect the current version
 before acting.
 
 ```sh
-version=$(code-foundry plugin surface board detail --thread "$thread" --model --json | jq -r .version)
+version=$(code-foundry plugin check board detail --thread "$thread" --model --json | jq -r .version)
 code-foundry plugin act board detail --thread "$thread" --version "$version" --invoke thread.pin --args '{"pinned":true}' --json
-code-foundry plugin surface board detail --thread "$thread" --read thread.get --json
+code-foundry plugin check board detail --thread "$thread" --read thread.get --json
 ```
 
 The optional `--version` guards against changes to the inspected view in the
@@ -224,7 +224,7 @@ or take a `--shot`. The reason is then in three places, with the file and line w
 WebKit gives them:
 
 - the tab, under "Custom view failed";
-- `code-foundry plugin surface <name> <surface>`, under the instance line, while the tab
+- `code-foundry plugin check <name> <surface>`, under the instance line, while the tab
   is open, as "the page failed in the app: …", or "page error in the app: …" for one the
   page survived. `--model --json` has them as `pageErrors`;
 - `code-foundry plugin logs <name>`: "page <instance> failed: …", or
@@ -237,7 +237,7 @@ WebKit gives them:
 | `An error in a plain script, a timer or an event handler. …` | WebKit hides what was thrown there. Load the script with `type="module"`. In a timer or an event handler, catch the error and call `reportError(error)`: that one keeps its message and place. |
 | `The page was not ready after 5 seconds. …` | A script still runs, such as an endless loop. |
 
-Fix the file and save. With `plugin dev --watch` the tab opens the page again by itself.
+Fix the file and save. With `plugin install <folder> --watch` the tab opens the page again by itself.
 
 ## Review layout and accessibility
 
@@ -245,8 +245,8 @@ With the macOS app open, run a design check for each surface. Give each
 run a new output directory. These commands cover the two Pulse views.
 
 ```sh
-code-foundry plugin surface my-board overview --design ./board-check
-code-foundry plugin surface my-board activity --thread "$thread" --design ./linked-check
+code-foundry plugin check my-board overview --design ./board-check
+code-foundry plugin check my-board activity --thread "$thread" --design ./linked-check
 ```
 
 Each directory gets four PNGs and `report.json`. The app draws the
@@ -281,17 +281,17 @@ and contrast still need review. Custom CSS is welcome.
 
 ## Against the daemon
 
-What the unit tests cannot show, with the plugin linked by `plugin dev` (its folder, and
+What the unit tests cannot show, with the plugin linked by `plugin install <folder>` (its folder, and
 any scratch project you `code-foundry project add` to test against, must be under the
 home directory; so must an unpacked release tarball you try):
 
 - **Linked with `--watch`**, the daemon scans the folder (not `bin`, `dist`,
   `node_modules`, dot entries or the folder of `exec[0]`), runs the build after a change
-  and restarts the plugin. `plugin surface` and `plugin act` first wait for the build of
+  and restarts the plugin. `plugin check` and `plugin act` first wait for the build of
   any edit you just made and the restart, so their view is your source's; when the build
   failed they fail with `build failed: code-foundry plugin logs <name>`, where its output
   is (source `build`). A `plugin.json` that is refused fails them too, saying what is wrong
-  with it; saving it mended brings the plugin back. `plugin dev "$PWD" --watch` again rebuilds
+  with it; saving it mended brings the plugin back. `plugin install "$PWD" --watch` again rebuilds
   by hand, as `plugin restart <name>` does while the last build failed;
   `--build "<cmd>"` changes the command (kept), `--watch=false` stops watching. A build
   that rewrites a watched file with new content every time loops: generate into an
@@ -299,15 +299,15 @@ home directory; so must an unpacked release tarball you try):
 
 - `code-foundry plugin <name> <command> [args] --thread <id>`: a command, as the palette
   would run it.
-- `code-foundry plugin surface <name> <surface> --thread <id>` opens the surface for that
+- `code-foundry plugin check <name> <surface> --thread <id>` opens the surface for that
   thread as its tab would and prints what its page is given: the model, the actions and the
   requests. It returns at the first one: a surface that says it is loading first shows that; add `--settle 2s` to wait until no new view
   has come for 2 s (at most 30 s), or watch:
-  `code-foundry plugin surface <name> <surface> --thread <id> --watch > /tmp/view.txt &
+  `code-foundry plugin check <name> <surface> --thread <id> --watch > /tmp/view.txt &
   pid=$!; sleep 5; kill $pid`. The instance stays open 10 minutes after the last look.
   `--thread` (and `--project`) take a unique suffix; the global `--context-thread` works
   too.
-- **Look at what you drew**: `code-foundry plugin surface <name> <surface> --thread <id>
+- **Look at what you drew**: `code-foundry plugin check <name> <surface> --thread <id>
   --shot /tmp/s.png` prints the view, then writes a PNG of it as the open app draws it (in
   its theme, 420 by 900 CSS px, about a pane beside a thread; `--width`, `--height`: try 300). Read the PNG: a page can
   still be cramped, cut off or unreadable. A view taller than the shot says which
@@ -317,7 +317,7 @@ home directory; so must an unpacked release tarball you try):
   timers or capture the current tab's transient state.
 - `code-foundry plugin act <name> <surface> <action> --thread <id>` runs one of the page's
   actions, as a click in the page would. Then it prints the page once no new one has come for
-  `--settle` (default 500ms), so there is no need for a `plugin surface` after it; `--quiet`
+  `--settle` (default 500ms), so there is no need for a `plugin check` after it; `--quiet`
   prints only what happened. `--request <name> --args '{"…":…}'` sends a request and prints
   its reply.
 - **A `pr` surface** needs a thread whose worktree is on the pull request's head branch:
@@ -338,17 +338,17 @@ home directory; so must an unpacked release tarball you try):
   test against (no prompt: nothing is sent to Claude). Never send a prompt just to test.
 - `code-foundry plugin logs <name> --limit 50` after each step: refused pages and calls,
   errors of your pages, your own log lines.
-- **Wake sources**: `code-foundry plugin wakes <name>` lists them with the line that
+- **Wake sources**: `code-foundry plugin list <name>` lists them with the line that
   subscribes. Subscribe a test thread (`thread new --no-project --created-by=` as above):
   `code-foundry thread subscribe --id <thread> --plugin <name>/<source> --arg k=v`;
   `thread subscriptions --id <thread>` shows it; make the event happen (or a command that
   fires it), then `code-foundry thread read <thread>` shows `wake: <title>`. The
   wake starts the stopped thread's Claude (one cheap turn): unsubscribe when done.
 - **Ask again.** The user's yes, secrets and the data dir outlive `plugin uninstall <name>`
-  (for a dev plugin it removes only the link), so a reinstall or a new `plugin dev`
+  (for a dev plugin it removes only the link), so a reinstall or a new link of the folder
   starts without asking. To see the question as a new user does, `code-foundry plugin
   uninstall <name> --purge` first (it deletes the plugin's secrets and data too). Linking
-  the same name from another folder is another source: `plugin dev --force` deletes what
+  the same name from another folder is another source: `plugin install <folder> --enable --force` deletes what
   the old one left (secrets, data), removes its threads and asks again.
-  `plugin uninstall` removes the plugin's threads too (`plugin disable` only archives
+  `plugin uninstall` removes the plugin's threads too (`plugin enable --enabled=false` only archives
   them).

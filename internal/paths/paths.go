@@ -222,7 +222,7 @@ func (p Paths) PageFileStorage() string { return filepath.Join(p.home, "page-fil
 func (p Paths) Residents() string { return filepath.Join(p.home, "residents") }
 
 // Plugins is where plugin packages live: <Plugins>/<name>/plugin.json, a directory or,
-// for `plugin dev`, a symlink to the author's folder (internal/store/plugin).
+// for a folder that `plugin install` linked, a symlink to the author's folder (internal/store/plugin).
 func (p Paths) Plugins() string { return filepath.Join(p.home, "plugins") }
 
 // PluginData is a plugin's own state directory (0700), outside its package so an update

@@ -32,15 +32,15 @@ func TestSecretsAreTheUsers(t *testing.T) {
 			reg, b := pluginFixture(t)
 			b.Secrets = []*v1.PluginSecret{{Key: "token"}}
 			for name, args := range map[string]map[string]string{
-				"plugin.secrets.list":   {"name": "hello"},
-				"plugin.secrets.delete": {"name": "hello", "key": "token"},
+				"plugin.secrets.list":   {"plugin": "hello"},
+				"plugin.secrets.delete": {"plugin": "hello", "key": "token"},
 			} {
 				_, err := reg.Invoke(t.Context(), tt.caller, name, args, command.Confirmed(true))
 				if tt.user && err != nil || !tt.user && connect.CodeOf(err) != connect.CodePermissionDenied {
 					t.Errorf("%s: %v", name, err)
 				}
 			}
-			if _, err := reg.Invoke(t.Context(), tt.caller, "plugin.secrets.delete", map[string]string{"name": "hello", "key": "token"}); !tt.user && connect.CodeOf(err) != connect.CodePermissionDenied {
+			if _, err := reg.Invoke(t.Context(), tt.caller, "plugin.secrets.delete", map[string]string{"plugin": "hello", "key": "token"}); !tt.user && connect.CodeOf(err) != connect.CodePermissionDenied {
 				t.Errorf("it is asked before it is refused: %v", err)
 			}
 		})

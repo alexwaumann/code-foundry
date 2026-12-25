@@ -59,14 +59,14 @@ describe("PluginSkills", () => {
   });
 
   it.each([
-    ["test-watcher", "plugin.skills.disable", "false"],
-    ["test-watcher-setup", "plugin.skills.enable", "true"],
-  ])("flipping %s runs %s and shows the choice while it runs", async (skill, command, shown) => {
+    ["test-watcher", { enabled: "false" }, "false"],
+    ["test-watcher-setup", {}, "true"],
+  ])("flipping %s runs skill.enable %o and shows the choice while it runs", async (skill, enabled, shown) => {
     let done: (v: unknown) => void = () => undefined;
     m.runCommandForResult.mockReturnValue(new Promise((r) => (done = r)));
     render(<PluginSkills plugin="test-watcher" skills={SKILLS} />);
     fireEvent.click(sw(skill));
-    expect(m.runCommandForResult).toHaveBeenCalledWith(command, { name: "test-watcher", skill }, expect.objectContaining({ inView: true }));
+    expect(m.runCommandForResult).toHaveBeenCalledWith("skill.enable", { skill, plugin: "test-watcher", ...enabled }, expect.objectContaining({ inView: true }));
     expect(sw(skill).getAttribute("aria-checked")).toBe(shown);
     expect(sw(skill).disabled).toBe(true);
     done({ message: "", resultJson: "" });

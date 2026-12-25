@@ -193,14 +193,14 @@ describe("MCP surface", () => {
     expect(screen.getByTestId("mcp-surface")).toBeTruthy();
   });
 
-  it("Reconnect runs thread.mcp-reconnect; meanwhile the card says Connecting… with a spinner", async () => {
+  it("Reconnect runs mcp.reconnect; meanwhile the card says Connecting… with a spinner", async () => {
     let finish: (v: unknown) => void = () => undefined;
     commands.run.mockImplementation(() => new Promise((r) => (finish = r)));
     await openMcp();
     setMcpTab("thread:s-r", "failed");
     render(<ShellPanes />);
     fireEvent.click(within(card("playwright"), "mcp-reconnect") as HTMLElement);
-    expect(commands.run).toHaveBeenCalledWith("thread.mcp-reconnect", { id: "s-r", server: "playwright" }, expect.objectContaining({ quiet: true }));
+    expect(commands.run).toHaveBeenCalledWith("mcp.reconnect", { thread: "s-r", server: "playwright" }, expect.objectContaining({ quiet: true }));
     expect(card("playwright").getAttribute("data-status")).toBe("pending");
     expect(within(card("playwright"), "mcp-pill")?.textContent).toBe("Connecting…");
     expect((within(card("playwright"), "mcp-reconnect") as HTMLButtonElement).disabled).toBe(true);
@@ -229,12 +229,12 @@ describe("MCP surface", () => {
     expect(notify).toHaveBeenCalledWith({ level: "error", title: "Could not reconnect linear", description: "needs a login" });
   });
 
-  it("refresh runs thread.mcp --refresh", async () => {
+  it("refresh runs mcp.list --fresh", async () => {
     commands.run.mockResolvedValue({ message: "", resultJson: "{}" });
     await openMcp();
     render(<ShellPanes />);
     fireEvent.click(screen.getByTestId("mcp-refresh"));
-    expect(commands.run).toHaveBeenCalledWith("thread.mcp", { id: "s-r", refresh: "true" }, expect.objectContaining({ quiet: true }));
+    expect(commands.run).toHaveBeenCalledWith("mcp.list", { thread: "s-r", fresh: "true" }, expect.objectContaining({ quiet: true }));
   });
 
   it("asks once for a thread never checked, running or not; the empty state never mentions running", async () => {
@@ -270,9 +270,9 @@ describe("MCP surface", () => {
     const reconnect = within(card("linear"), "mcp-reconnect") as HTMLButtonElement;
     expect(reconnect.disabled).toBe(false);
     fireEvent.click(reconnect);
-    expect(commands.run).toHaveBeenCalledWith("thread.mcp-reconnect", { id: "s-off", server: "linear" }, expect.objectContaining({ quiet: true }));
+    expect(commands.run).toHaveBeenCalledWith("mcp.reconnect", { thread: "s-off", server: "linear" }, expect.objectContaining({ quiet: true }));
     fireEvent.click(screen.getByTestId("mcp-refresh"));
-    expect(commands.run).toHaveBeenCalledWith("thread.mcp", { id: "s-off", refresh: "true" }, expect.objectContaining({ quiet: true }));
+    expect(commands.run).toHaveBeenCalledWith("mcp.list", { thread: "s-off", fresh: "true" }, expect.objectContaining({ quiet: true }));
   });
 
   it("a linked tab shows its own thread whatever the selection; an unlinked one follows the selection", () => {
@@ -294,7 +294,7 @@ describe("MCP surface", () => {
     });
     expect(shows()).toEqual(["s-r", ["github", "filesystem"]]);
     fireEvent.click(screen.getByTestId("mcp-refresh"));
-    expect(commands.run).toHaveBeenCalledWith("thread.mcp", { id: "s-r", refresh: "true" }, expect.objectContaining({ quiet: true }));
+    expect(commands.run).toHaveBeenCalledWith("mcp.list", { thread: "s-r", fresh: "true" }, expect.objectContaining({ quiet: true }));
     linked.unmount();
 
     render(<McpSurface />);

@@ -18,7 +18,7 @@ what `select` and a failure's `code` are. All fields, with what each means, are 
 | "thread.usage" | `{ id?, agent?, since? }` | Tokens and cost by model and day, without `id` of all threads there ever were. |
 | "thread.subscriptions" | `{ id? }` | What wakes threads: other threads, pull requests, timers and so on. |
 | "thread.commands", "thread.commands.builtin" | `{ id }`, `{}` | Slash commands. The second is not to watch. |
-| "thread.mcp" | `{ id }` | MCP servers, their state and tools. |
+| "mcp.list" | `{ thread }` | MCP servers, their state and tools. |
 | "thread.checkouts" | `{ id }` | Where it works, with the Git status of each place. |
 | "thread.removed" | `{}` | Threads removed in the last 24 hours. |
 | "thread.search" | `{ query, projects?, … }` | Finds names (`threads`) and what was said, by thread (`groups`). `children` and `subagents` take `"include"` or `"only"`, `plugin` a name. Not to watch. |

@@ -1106,7 +1106,7 @@ export function subscribe(
   } else if (plugin !== "") {
     const i = plugin.indexOf("/");
     const [p, src] = i < 0 ? ["", ""] : [plugin.slice(0, i), plugin.slice(i + 1)];
-    if (p === "" || src === "" || src.includes("/")) throw new CommandError("invalid", `invalid argument: ${goQuote(plugin)} is not <plugin>/<source> (code-foundry plugin wakes lists them)`);
+    if (p === "" || src === "" || src.includes("/")) throw new CommandError("invalid", `invalid argument: ${goQuote(plugin)} is not <plugin>/<source> (code-foundry plugin list <plugin> lists them)`);
     if (condName !== "" && condName !== "fired" && condName !== "settled") throw new CommandError("invalid", `invalid argument: a plugin's wake source's only condition is fired, not ${condName}`);
     [kind, targetId, cond] = [ThreadSubscriptionTarget.PLUGIN, plugin, C.FIRED];
   } else if (run !== "") {
@@ -1576,7 +1576,7 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         if (targets !== 1) {
           throw new CommandError(
             "invalid",
-            "give exactly one target: thread (a thread id), run (an action run id), pr (owner/name#123 or a pull request URL), plugin (<plugin>/<source>; code-foundry plugin wakes lists them), or a timer (at or every)",
+            "give exactly one target: thread (a thread id), run (an action run id), pr (owner/name#123 or a pull request URL), plugin (<plugin>/<source>; code-foundry plugin list <plugin> lists them), or a timer (at or every)",
           );
         }
         let targetAt: number | undefined;

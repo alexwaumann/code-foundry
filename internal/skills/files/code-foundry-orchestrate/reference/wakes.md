@@ -119,7 +119,7 @@ what had been reported before the stop.
 ## Plugin wake sources
 
 When a plugin names a wake source (`code-foundry thread subscribe --plugin
-<plugin>/<source> --arg ...`), run it and end your turn; `code-foundry plugin wakes`.
+<plugin>/<source> --arg ...`), run it and end your turn; `code-foundry plugin list <plugin>` lists its wake sources.
 
 ## Timers
 

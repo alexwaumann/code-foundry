@@ -141,10 +141,11 @@ export interface Snapshot<Model = ViewContext, Location = ViewLocation> {
 type ReviewArgs = { head: string } & ({ verdict: "approve"; body?: string } | { verdict: "comment" | "request-changes"; body: string });
 type AutoMergeArgs = { on: false } | { on?: true; method: MergeMethod; head: string };
 
+/** What plugin.open opens: one of the plugin's views, and the target of its scope. */
 export type SurfaceTarget =
-  | { surface: string; item?: never; repo?: never; number?: never }
-  | { surface: string; item: string; repo?: never; number?: never }
-  | ({ surface: string; item?: never } & PullRequestTarget);
+  | { view: string; item?: never; repo?: never; number?: never }
+  | { view: string; item: string; repo?: never; number?: never }
+  | ({ view: string; item?: never } & PullRequestTarget);
 
 type Declared = ReadTypes & CommandTypes;
 type KeysOf<T> = T extends unknown ? keyof T : never;
@@ -157,7 +158,7 @@ type Narrowed<T extends {
 }> = T;
 /** Arguments that depend on each other, which a declaration cannot say. */
 type DependentArgs = Narrowed<{
-  "surface.open": SurfaceTarget;
+  "plugin.open": SurfaceTarget;
   "pr.review": PullRequestTarget & ReviewArgs;
   "pr.auto-merge": PullRequestTarget & AutoMergeArgs;
   /** A pull request, or without one the tab's thread's. */

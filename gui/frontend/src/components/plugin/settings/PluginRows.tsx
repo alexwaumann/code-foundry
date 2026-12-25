@@ -302,9 +302,6 @@ export function PluginRow({
           onLogs,
           onCopy,
           onSecrets,
-          onReload: () => {
-            void runPluginAction(p.name, "reload");
-          },
           onUninstall,
         }),
       }}

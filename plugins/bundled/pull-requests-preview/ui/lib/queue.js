@@ -235,6 +235,6 @@ function Board({ data, hosted }) {
                                             external();
                                     }
                                 }, onClick: e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.open", target(pr)) :
-                                    view.invoke("surface.open", { surface: "detail", ...target(pr) })), children: _jsx(Cells, { layout: layout, row: item.row, viewer: data.account?.login, now: now }) });
+                                    view.invoke("plugin.open", { view: "detail", ...target(pr) })), children: _jsx(Cells, { layout: layout, row: item.row, viewer: data.account?.login, now: now }) });
                         } })] })] });
 }

@@ -31,9 +31,9 @@ class Calls(unittest.TestCase):
             ("git -C ~/code-foundry-x log; ls code-foundry-pages", []),
             ("cd code-foundry/ && ls", []),
             ("code-foundry artifact.attach /tmp/a.html --title x", ["artifact.attach /tmp/a.html --title x"]),
-            ("cat > README.md <<'E'\nrun code-foundry plugin dev here\nE\ncode-foundry plugin list", ["plugin.list"]),
+            ("cat > README.md <<'E'\nrun code-foundry plugin install here\nE\ncode-foundry plugin list", ["plugin.list"]),
             ("code-foundry memory add - <<E\ncode-foundry thread usage\nE", ["memory.add - <<E"]),
-            ("echo 'see `code-foundry plugin dev`'", []),
+            ("echo 'see `code-foundry plugin install`'", []),
         ]
         for command, want in cases:
             self.assertEqual(score.calls(command), want, command)

@@ -96,7 +96,7 @@ describe("installPlugin", () => {
     expect(usePluginRegistryStore.getState().progress).toEqual({});
     expect(usePluginRegistryStore.getState().busy).toEqual({});
     // The row shows it enabled: no success toast.
-    expect(m.runCommand).toHaveBeenCalledWith("plugin.enable", { name: "gh-actions" }, undefined, { inView: true });
+    expect(m.runCommand).toHaveBeenCalledWith("plugin.enable", { plugin: "gh-actions" }, undefined, { inView: true });
     expect(m.browse).toHaveBeenCalled();
   });
 
@@ -124,12 +124,12 @@ describe("installPlugin", () => {
     await installPlugin("gh-actions");
     expect(during?.phase).toBe("resolving");
     expect(usePluginRegistryStore.getState().progress["gh-actions"]).toBeUndefined();
-    expect(m.runCommand).toHaveBeenCalledWith("plugin.enable", { name: "gh-actions" }, undefined, { inView: true });
+    expect(m.runCommand).toHaveBeenCalledWith("plugin.enable", { plugin: "gh-actions" }, undefined, { inView: true });
   });
 });
 
 describe("uninstallPlugin", () => {
-  const ask = (purge: string) => confirmPresenter("plugin.uninstall")?.({ title: "", message: "Uninstall?", confirmLabel: "", command: "plugin.uninstall", args: { name: "test-watcher", purge } });
+  const ask = (purge: string) => confirmPresenter("plugin.uninstall")?.({ title: "", message: "Uninstall?", confirmLabel: "", command: "plugin.uninstall", args: { plugin: "test-watcher", purge } });
 
   it("runs plugin.uninstall with the purge choice and answers its daemon confirm itself: no second dialog", async () => {
     let answered: boolean | undefined;
@@ -138,7 +138,7 @@ describe("uninstallPlugin", () => {
       return { message: "", resultJson: "" };
     });
     await uninstallPlugin("test-watcher", true);
-    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.uninstall", { name: "test-watcher", purge: "true" }, expect.anything());
+    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.uninstall", { plugin: "test-watcher", purge: "true" }, expect.anything());
     expect(answered).toBe(true);
     expect(useConfirmStore.getState().pending).toBeNull();
   });
@@ -189,11 +189,10 @@ describe("a row's actions", () => {
   });
 
   it.each([
-    ["enable", { name: "hello" }],
-    ["disable", { name: "hello" }],
-    ["restart", { name: "hello" }],
-    ["reload", {}],
-  ] as const)("%s is busy while it runs, then not, with no success toast (the row shows it)", async (action, args) => {
+    ["enable", "plugin.enable", { plugin: "hello" }],
+    ["disable", "plugin.enable", { plugin: "hello", enabled: "false" }],
+    ["restart", "plugin.restart", { plugin: "hello" }],
+  ] as const)("%s is busy while it runs, then not, with no success toast (the row shows it)", async (action, command, args) => {
     let during: string | undefined;
     m.runCommandForResult.mockImplementation(() => {
       during = usePluginRegistryStore.getState().busy.hello;
@@ -201,7 +200,7 @@ describe("a row's actions", () => {
     });
     expect(await runPluginAction("hello", action)).toBe(true);
     expect(during).toBe(action);
-    expect(m.runCommandForResult).toHaveBeenCalledWith(`plugin.${action}`, args, expect.objectContaining({ inView: true }));
+    expect(m.runCommandForResult).toHaveBeenCalledWith(command, args, expect.objectContaining({ inView: true }));
     expect(usePluginRegistryStore.getState().busy.hello).toBeUndefined();
   });
 
@@ -231,7 +230,7 @@ describe("a row's actions", () => {
 
   it("updatePlugin runs with no success toast (the row shows the version) and keeps a failure", async () => {
     expect(await updatePlugin("hello")).toBe(true);
-    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.update", { name: "hello" }, expect.objectContaining({ inView: true }));
+    expect(m.runCommandForResult).toHaveBeenCalledWith("plugin.update", { plugin: "hello" }, expect.objectContaining({ inView: true }));
     m.runCommandForResult.mockImplementationOnce(fails("offline"));
     expect(await updatePlugin("hello")).toBe(false);
     expect(usePluginRegistryStore.getState().failures.hello).toEqual({ action: "update", message: "offline" });

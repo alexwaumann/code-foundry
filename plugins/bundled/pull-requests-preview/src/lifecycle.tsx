@@ -144,7 +144,7 @@ export function Lifecycle(props: Omit<EditorProps, "close"> & { now: number; hos
       <span>{told.text}</span>
       {revert && <button className="text-link" disabled={busy} onClick={() => void actions.run("open", () => hosted
         ? view.invoke("pr.open", { repo: target.repo, number: revert })
-        : view.invoke("surface.open", { surface: "detail", repo: target.repo, number: revert }))}>Open #{revert}</button>}
+        : view.invoke("plugin.open", { view: "detail", repo: target.repo, number: revert }))}>Open #{revert}</button>}
       <button className="icon push" aria-label="Dismiss outcome" onClick={() => setOutcome(null)}><X /></button>
     </div>}
   </header>;

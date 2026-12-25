@@ -165,7 +165,7 @@ func commandError(name string, err error) error {
 		// transcriptmissing.go). The CLI prints the words and exits 1, no help pointer.
 		return commandError(name, command.Failed(thread.ErrTranscriptMissing))
 	case errors.Is(err, plugin.ErrDevBuildFailed):
-		// A watched dev plugin's build failed (plugin dev --watch, plugin surface and act
+		// A watched dev plugin's build failed (plugin install --watch, plugin check and act
 		// right after an edit): the build's words, exit 1, no help pointer.
 		msg := err.Error()
 		if errors.As(err, &ce) {

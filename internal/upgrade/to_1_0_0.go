@@ -46,6 +46,11 @@ var to100 = []Step{
 		Does: "Keys you changed for the app's commands (settings, theme, dictation, app, daemon) follow them to their new names",
 		Run:  renameKeys(keysApp),
 	},
+	{
+		To: "1.0.0", Name: "keys-plugins",
+		Does: "Keys you changed for the plugin, skill and MCP commands follow them to their new names",
+		Run:  renameKeys(keysPlugins),
+	},
 }
 
 // keysWindow are the commands of the area "Window" (space, pane, tab, layout, help, url) that
@@ -105,6 +110,19 @@ var keysApp = map[string]string{
 	"theme.set-light":           "theme.set",
 	"theme.set-scheme":          "settings.set appearance.theme",
 	"view.settings":             "settings.open",
+}
+
+// keysPlugins are the commands of the area "Artifacts and plugins" (artifact, page, plugin, skill,
+// mcp) that 1.0.0 renamed and a key could run, as keysApp is for the app's: a key on one that needs
+// a name opens the palette, which asks for it. Left out: skill.remove, which is gone, and what
+// was NoKeybinding (plugin.skills.*, the reads, surface.open and the like).
+var keysPlugins = map[string]string{
+	"plugin.dev":           "plugin.install --enable",
+	"plugin.disable":       "plugin.enable --enabled=false",
+	"skill.disable":        "skill.enable --enabled=false",
+	"skill.refresh":        "skill.search --fresh",
+	"thread.mcp-reconnect": "mcp.reconnect",
+	"view.open.mcp":        "mcp.open",
 }
 
 // defaultModel takes the default model of new threads out of a settings file that still has an

@@ -237,7 +237,7 @@ func hasSegment(op pageapi.Operation, name string) bool {
 	return slices.ContainsFunc(op.Paths(), func(p string) bool { return slices.Contains(strings.Split(p, "."), name) })
 }
 
-// cliRead is a read in a terminal: `data read|watch <name>`, or a page's `plugin surface
+// cliRead is a read in a terminal: `data read|watch <name>`, or a page's `plugin check
 // --read <name>`, with the --args and --select that follow it on its line.
 var cliRead = regexp.MustCompile(`(?:\bdata (?:read|watch)|--read) ([a-z][a-z0-9.-]*)(?:[ \t\\\n]+--args '([^']*)')?(?:[ \t\\\n]+--select ([^\s]+))?`)
 

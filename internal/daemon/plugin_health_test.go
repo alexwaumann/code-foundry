@@ -93,7 +93,7 @@ func TestPluginHealth(t *testing.T) {
 			if !slices.Equal(verbs, tt.wantVerbs) || !slices.Equal(labels, tt.wantLabels) {
 				t.Errorf("actions %v %v", labels, verbs)
 			}
-			if p.Actions[0].Command == "plugin.restart" && !maps.Equal(p.Actions[0].Args, map[string]string{"name": "hello"}) {
+			if p.Actions[0].Command == "plugin.restart" && !maps.Equal(p.Actions[0].Args, map[string]string{"plugin": "hello"}) {
 				t.Errorf("restart args %v", p.Actions[0].Args)
 			}
 			if last := p.Actions[len(p.Actions)-1]; !maps.Equal(last.Args, map[string]string{"page": "plugins"}) {

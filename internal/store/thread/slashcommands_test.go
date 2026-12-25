@@ -101,7 +101,7 @@ func TestRefusedSlashCommand(t *testing.T) {
 		{"model with an argument", "/model opus", nil, "model", "Change the model with the composer's model selector (or `thread.set-model`), not /model."},
 		{"effort", "/effort high", nil, "effort", "Change the reasoning level with the composer's reasoning picker (or `thread.set-effort`), not /effort."},
 		{"fast", "/fast on", nil, "fast", "Pick the model with the composer's model selector (or `thread.set-model`), not /fast."},
-		{"mcp", "/mcp reconnect github", nil, "mcp", "Manage MCP servers in the MCP panel (or `thread.mcp`), not /mcp."},
+		{"mcp", "/mcp reconnect github", nil, "mcp", "Manage MCP servers in the MCP panel (or `mcp.list`), not /mcp."},
 		{"rename", "/rename my thread", nil, "rename", "Rename the thread with Rename Thread (or `thread.rename`), not /rename."},
 		{"leading whitespace", "  \t/clear", nil, "clear", ""},
 		{"leading blank lines", "\n\n  /clear\n", nil, "clear", ""},

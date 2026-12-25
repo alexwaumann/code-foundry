@@ -124,7 +124,7 @@ it("finds files but those that a page may not read", async () => {
   const one = await read("file.match.text", { checkouts, query: "resize", limit: 1 });
   expect(one).toMatchObject({ more: true, caseSensitive: false, items: [{ path: "docs/resize.md", lines: { items: [{ line: 1 }], more: false, total: 1 } }] });
   expect(await read("file.infer", { checkouts, path: "resize.ts" })).toEqual({ items: [{ projectId: "repo-cf", checkout: root, path: "src/resize.ts", ignored: false }], more: false });
-  expect((await read("checkout.skills", { checkouts, user: true })).items.map((s) => s.checkout)).toContain(root);
+  expect((await read("skill.list", { worktree: checkouts, user: true })).folders.map((s) => s.checkout)).toContain(root);
   expect(await read("file.ignored", { project: "repo-cf", text: "*.local" })).toHaveProperty("items");
 
   // The home folder is a project of its own here, with a key in it.

@@ -6,13 +6,12 @@ import { runConfirmedSkill } from "@/stores/skillConfirm";
 import { confirmCopy, type ConfirmAction } from "./model";
 
 /**
- * Asks before Uninstall or Delete with the restart warning (the brief's words), then runs
- * the command without the daemon asking again (stores/skillConfirm.ts). Uninstall has focus
- * (it can be installed again); Delete erases a skill the user wrote, so Cancel has it.
+ * Asks before Uninstall with the restart warning (the brief's words), then runs the command
+ * without the daemon asking again (stores/skillConfirm.ts). Uninstall has focus: it can be
+ * installed again.
  */
 export function ConfirmSkillDialog({ action, row, onClose }: { action: ConfirmAction; row: InstalledSkillView; onClose: () => void }) {
   const copy = confirmCopy(action, row);
-  const permanent = action === "remove";
   return (
     <Dialog
       open
@@ -29,13 +28,13 @@ export function ConfirmSkillDialog({ action, row, onClose }: { action: ConfirmAc
           </div>
         </div>
         <div className="mt-5 flex justify-end gap-2">
-          <Button variant="ghost" size="sm" autoFocus={permanent} onClick={onClose} data-testid="skill-confirm-cancel">
+          <Button variant="ghost" size="sm" onClick={onClose} data-testid="skill-confirm-cancel">
             Cancel
           </Button>
           <Button
             variant="destructive"
             size="sm"
-            autoFocus={!permanent}
+            autoFocus
             onClick={() => {
               onClose();
               void runConfirmedSkill(action, row);

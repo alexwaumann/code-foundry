@@ -159,7 +159,7 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 //   - actions on each window's state (ShowView): view.back, view.forward, thread.previous
 //     and thread.next, and thread.needs.next (commands_view_needs.go);
 //   - the item verbs (commands_view_items.go): view.open.file, view.open.diff and
-//     pr.open (commands_pr_open.go), each a tab of the layout (commands_view_open.go) (view.open.mcp lives
+//     pr.open (commands_pr_open.go), each a tab of the layout (commands_view_open.go) (mcp.open lives
 //     with its domain);
 //   - artifact.attach (commands_artifact_attach.go), which adds an artifact's card to a
 //     thread's conversation, artifact.open (commands_artifact_open.go) and page.open

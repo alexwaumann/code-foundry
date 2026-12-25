@@ -25,7 +25,7 @@ func (h *Plugin) installer() (plugin.Installer, error) {
 
 var _ command.PluginCopyBackend = (*Plugin)(nil)
 
-// CopyBundled serves plugin.copy through the daemon command registry: the copy's name.
+// CopyBundled serves plugin.new --from through the daemon command registry: the copy's name.
 func (h *Plugin) CopyBundled(ctx context.Context, name, as, parent string) (string, error) {
 	copier, ok := h.store.(interface {
 		CopyBundled(context.Context, string, string, string) (plugin.Plugin, error)

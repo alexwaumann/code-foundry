@@ -155,12 +155,12 @@ func threadReads() []pageReadCase {
 		{op: "thread.commands.builtin", name: "full", args: `{}`, set: func(p *operationPages) {
 			p.threads.PutBuiltinSlashCommands(thread.BuiltinCommands{Commands: commands[:1], Version: "2.1.0"})
 		}},
-		{op: "thread.mcp", name: "full", args: `{` + id + `}`, watch: true, set: mcp(
+		{op: "mcp.list", name: "full", args: `{"thread":"` + tabThread + `"}`, watch: true, set: mcp(
 			thread.McpServer{Name: "docs", Status: thread.McpConnected, ServerName: "Docs", Version: "1", Scope: "user", Source: "plugin", Transport: "http",
 				Tools: []thread.McpTool{{Name: "find", Description: "Finds <it>", ReadOnly: true, Destructive: true, OpenWorld: true}}},
 			thread.McpServer{Name: "broken", Status: thread.McpFailed, Error: "GET https://me:pw@mcp.example.com/sse?key=abc: 401"},
 		)},
-		{op: "thread.mcp", name: "unchecked", args: `{"id":"` + lead.ID + `"}`, watch: true, set: threads},
+		{op: "mcp.list", name: "unchecked", args: `{"thread":"` + lead.ID + `"}`, watch: true, set: threads},
 		{op: "thread.prompts", name: "full", args: `{` + id + `}`, set: with(func(p *operationPages) {
 			p.threads.SetPrompts(
 				thread.SentPrompt{ThreadID: tabThread, ThreadName: "Fix", ItemID: "prompt", Text: "Fix <it>", ComposerText: "Fix @it", SentAt: readAt},

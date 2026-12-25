@@ -89,7 +89,7 @@ export type PluginMain =
   | { kind: "held"; version: string; minHostVersion: string }
   | null;
 
-const WORKING: Readonly<Partial<Record<RegistryAction, string>>> = { restart: "Restarting…", reload: "Reloading…", uninstall: "Uninstalling…" };
+const WORKING: Readonly<Partial<Record<RegistryAction, string>>> = { restart: "Restarting…", uninstall: "Uninstalling…" };
 
 /** A row's main action. A run's finished row says so; a failed update offers its retry (the failure is under the row); a held update says what it needs. */
 export function pluginMain(p: Pick<PluginView, "updateAvailable" | "dev" | "updateVersion" | "heldUpdate">, busy: RegistryAction | null, failure: PluginFailure | null, updatedTo: string | undefined): PluginMain {
@@ -123,11 +123,12 @@ export const NOT_AVAILABLE = "Not available for what is selected";
 /**
  * A row's ⋯ menu, also its right-click menu: text only. Open <surface> for each surface of
  * an enabled plugin (its show command, available or not for the selection), Restart, Logs,
- * Secrets, Reload for a dev link, then Uninstall. Disable and Update are on the row.
+ * Secrets, then Uninstall. Disable and Update are on the row. The app watches the plugins
+ * folder, so a dev link needs no Reload.
  */
 export function pluginMenu(
   p: Pick<PluginView, "name" | "enabled" | "dev" | "surfaces" | "install" | "state">,
-  o: { available: ReadonlySet<string>; busy: boolean; onSurface: (command: string) => void; onRestart: () => void; onLogs: () => void; onSecrets: () => void; onReload: () => void; onCopy: () => void; onUninstall: () => void },
+  o: { available: ReadonlySet<string>; busy: boolean; onSurface: (command: string) => void; onRestart: () => void; onLogs: () => void; onSecrets: () => void; onCopy: () => void; onUninstall: () => void },
 ): OverflowItem[] {
   const items: OverflowItem[] = [];
   // One made for another Code Foundry neither opens nor restarts until it is updated.
@@ -149,7 +150,6 @@ export function pluginMenu(
   if (p.install?.kind === "bundled") items.push({ label: "Create editable copy…", onSelect: o.onCopy, testId: "plugin-menu-copy", disabled: o.busy });
   items.push({ label: "Logs", onSelect: o.onLogs, testId: "plugin-menu-logs" });
   items.push({ label: "Secrets", onSelect: o.onSecrets, testId: "plugin-menu-secrets" });
-  if (p.dev) items.push({ label: "Reload", onSelect: o.onReload, testId: "plugin-menu-reload", disabled: o.busy });
   items.push("separator", { label: "Uninstall", onSelect: o.onUninstall, destructive: true, disabled: o.busy, testId: "plugin-menu-uninstall" });
   return items;
 }

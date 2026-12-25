@@ -2,16 +2,37 @@ package pageapi
 
 import "time"
 
-// Claude Code's skills and plugins. None of these asks the network: they give what the app read
-// last, which it does about once an hour.
+// Claude Code's skills and plugins. None of these asks the network unless fresh says so: they give
+// what the app read last, which it does about once an hour.
 var (
-	// SkillInstalled is skill.installed.
-	SkillInstalled = watch[None, InstalledSkills]("skill.installed", AnyPage, "The skills and Claude Code plugins on this Mac, with the update each has.")
-	// SkillRegistries is skill.registries.
-	SkillRegistries = watch[None, MarketplaceList]("skill.registries", AnyPage, "The marketplaces that Claude Code has. The app fetches them about once an hour, and readAt and fetchedAt move then.")
+	// SkillList is skill.list.
+	SkillList = watch[SkillListArgs, SkillListResult]("skill.list", AnyPage, "The skills and Claude Code plugins on this Mac, with the update each has; or, with worktree or user, the skills and commands in the .claude folders of those checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.")
 	// SkillSearch is skill.search.
-	SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage, "A search of what the marketplaces offer, best match first. It searches what the app read last.")
+	SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage, "A search of what the marketplaces offer, best match first, with the marketplaces themselves. It searches what the app read last, which it fetches about once an hour; readAt and fetchedAt move then.")
 )
+
+// SkillListArgs are skill.list's.
+type SkillListArgs struct {
+	Skill    string   `json:"skill,omitempty" doc:"Only the one with this id or name. One that is not there is an error."`
+	Worktree []string `json:"worktree,omitempty" doc:"The skills and commands in the .claude folders of these checkouts, as git.worktrees gives them, up to 16, in place of what is installed. One that is gone is passed over."`
+	User     bool     `json:"user,omitempty" doc:"The skills and commands in the user's own .claude folder, by themselves or beside the checkouts', in place of what is installed."`
+}
+
+// SkillListResult is skill.list's result.
+type SkillListResult struct {
+	Items        []InstalledSkill `json:"items" doc:"What is installed, by name. Empty with worktree or user."`
+	PluginsError string           `json:"pluginsError,omitempty" doc:"Why Claude Code's plugins could not be listed. Those here are from the last time they could."`
+	Folders      []CheckoutSkill  `json:"folders" doc:"With worktree or user: their skills and commands, by checkout, then the user's, each by name. Empty without."`
+}
+
+// CheckoutSkill is a skill or a command in a .claude folder.
+type CheckoutSkill struct {
+	Name        string `json:"name" doc:"What follows the slash."`
+	Description string `json:"description,omitempty"`
+	Path        string `json:"path" doc:"Its file, absolute."`
+	ProjectID   string `json:"projectId,omitempty" doc:"Left out, as checkout, for the user's own."`
+	Checkout    string `json:"checkout,omitempty"`
+}
 
 // SkillKind is what sort of thing it is.
 type SkillKind string
@@ -49,12 +70,6 @@ type SkillScope string
 
 func (SkillScope) Values() []string { return []string{"user", "project", "local", "managed"} }
 
-// InstalledSkills is skill.installed's result.
-type InstalledSkills struct {
-	Items        []InstalledSkill `json:"items" doc:"By name."`
-	PluginsError string           `json:"pluginsError,omitempty" doc:"Why Claude Code's plugins could not be listed. Those here are from the last time they could."`
-}
-
 // InstalledSkill is a skill or a Claude Code plugin on this Mac.
 type InstalledSkill struct {
 	ID          string              `json:"id" doc:"name@marketplace for a plugin, the name for a skill."`
@@ -84,14 +99,6 @@ type SkillOffer struct {
 	CommitSHA string    `json:"commitSha,omitempty"`
 }
 
-// MarketplaceList is skill.registries' result.
-type MarketplaceList struct {
-	Items               []Marketplace `json:"items"`
-	Refreshing          bool          `json:"refreshing" doc:"The app fetches them from their sources now."`
-	Error               string        `json:"error,omitempty" doc:"Why they could not be listed. Those here are from the last time they could."`
-	ExpectedMarketplace string        `json:"expectedMarketplace" doc:"The one the app proposes when there is none."`
-}
-
 // Marketplace is one that Claude Code has.
 type Marketplace struct {
 	Name      string    `json:"name"`
@@ -117,6 +124,7 @@ type SkillSearchArgs struct {
 	Tier  SkillSearchTier `json:"tier,omitempty" doc:"All of them if left out."`
 	Limit int             `json:"limit,omitempty" min:"1" doc:"50 if left out, 500 at most."`
 	After string          `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If that page's last entry is at another place by now, the error is changed: start again without it."`
+	Fresh bool            `json:"fresh,omitempty" doc:"Fetch the marketplaces from their sources now, which takes the network, rather than search what the app read last. A watch gets what the hourly fetches bring."`
 }
 
 // SkillSearchResult is skill.search's result.
@@ -125,6 +133,11 @@ type SkillSearchResult struct {
 	More  bool         `json:"more" doc:"More match after these."`
 	Next  string       `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
 	Total int32        `json:"total" doc:"How many match altogether."`
+	// What is searched.
+	Marketplaces        []Marketplace `json:"marketplaces" doc:"The marketplaces that Claude Code has."`
+	Refreshing          bool          `json:"refreshing" doc:"The app fetches them from their sources now."`
+	MarketplacesError   string        `json:"marketplacesError,omitempty" doc:"Why they could not be listed. Those here are from the last time they could."`
+	ExpectedMarketplace string        `json:"expectedMarketplace" doc:"The one the app proposes when there is none."`
 }
 
 // SkillEntry is a skill or a plugin that a marketplace offers.

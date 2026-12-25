@@ -195,7 +195,7 @@ func sameIntents(t *testing.T, got, want []*v1.UiIntent) {
 	}
 }
 
-// view.open.mcp, from the app and the CLI: the tab of the thread --thread names
+// mcp.open, from the app and the CLI: the tab of the thread --thread names
 // (the app's selected thread, the CLI's own), and no intent. --focus takes the user there.
 func TestItemVerbThreadScope(t *testing.T) {
 	gui := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", ActiveWorkspaceID: "w1", ActiveProjectID: "r1", ActiveWorktreePath: "/wt", Window: true, ActiveView: "thread"}
@@ -221,7 +221,7 @@ func TestItemVerbThreadScope(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, emit := panelRegistry(t, th)
-			res, err := reg.Invoke(context.Background(), tt.ctx, "view.open.mcp", tt.args)
+			res, err := reg.Invoke(context.Background(), tt.ctx, "mcp.open", tt.args)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -243,7 +243,7 @@ func TestItemVerbThreadScope(t *testing.T) {
 // window) and says no window is open.
 func TestItemVerbWithoutAWindow(t *testing.T) {
 	reg, _ := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 0})
-	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "view.open.mcp", map[string]string{"focus": "true"})
+	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "mcp.open", map[string]string{"focus": "true"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +260,7 @@ func TestItemVerbWithoutAWindow(t *testing.T) {
 func TestItemVerbChecksTheThread(t *testing.T) {
 	notFound := &commandtest.Thread{Err: connect.NewError(connect.CodeNotFound, errors.New("no thread"))}
 	reg, emit := panelRegistry(t, notFound)
-	_, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "view.open.mcp", map[string]string{"focus": "true"})
+	_, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, "mcp.open", map[string]string{"focus": "true"})
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("err = %v, want NotFound", err)
 	}

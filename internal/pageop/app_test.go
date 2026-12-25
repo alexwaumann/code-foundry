@@ -126,6 +126,10 @@ type askedSkill struct {
 	asked *v1.SearchSkillsRequest
 }
 
+func (s *askedSkill) Registries(context.Context, *connect.Request[v1.ListSkillRegistriesRequest]) (*connect.Response[v1.ListSkillRegistriesResponse], error) {
+	return connect.NewResponse(&v1.ListSkillRegistriesResponse{}), nil
+}
+
 func (s *askedSkill) Search(_ context.Context, req *connect.Request[v1.SearchSkillsRequest]) (*connect.Response[v1.SearchSkillsResponse], error) {
 	s.asked = req.Msg
 	return connect.NewResponse(&v1.SearchSkillsResponse{}), nil
@@ -202,8 +206,8 @@ func filledDeps(f *filled) pageop.Deps {
 // TestEveryFieldIsPublic's.
 func TestSameFields(t *testing.T) {
 	for _, op := range []pageapi.Operation{
-		pageapi.PluginList.Operation, pageapi.PluginBrowse.Operation, pageapi.PluginEnvironments.Operation, pageapi.SkillInstalled.Operation,
-		pageapi.SkillRegistries.Operation, pageapi.SkillSearch.Operation,
+		pageapi.PluginList.Operation, pageapi.PluginSearch.Operation, pageapi.SkillList.Operation,
+		pageapi.SkillSearch.Operation,
 	} {
 		for n := range 12 {
 			m := manager(t, filledDeps(&filled{n: n}))
@@ -232,13 +236,13 @@ var appWatches = []struct {
 	{"theme.list", `{"theme":"demo"}`, "settings", themeEvents},
 	{"app.status", `{}`, "update", []string{"update"}},
 	{"notification.list", `{}`, "notifications", []string{"a notification"}},
-	{"skill.installed", `{}`, "installed skills", []string{"skills"}},
-	{"skill.registries", `{}`, "marketplaces", []string{"skills"}},
+	{"skill.list", `{}`, "installed skills", []string{"skills"}},
 	{"skill.search", `{"query":"a"}`, "skill search", []string{"skills"}},
-	{"plugin.list", `{}`, "plugins", pluginEvents},
-	{"plugin.get", `{"name":"demo"}`, "plugins", []string{"the plugin", "the plugin removed"}},
-	{"plugin.environment", `{}`, "environments", append([]string{"a plugin environment"}, pluginEvents...)},
-	{"plugin.browse", `{}`, "registries", append([]string{"a registry"}, pluginEvents...)},
+	{"skill.search", `{"query":"a"}`, "marketplaces", []string{"skills"}},
+	{"plugin.list", `{}`, "plugins", append([]string{"a plugin environment"}, pluginEvents...)},
+	{"plugin.list", `{}`, "environments", append([]string{"a plugin environment"}, pluginEvents...)},
+	{"plugin.list", `{"plugin":"demo"}`, "plugins", []string{"a plugin environment", "the plugin", "the plugin removed"}},
+	{"plugin.search", `{}`, "registries", append([]string{"a registry"}, pluginEvents...)},
 }
 
 var (

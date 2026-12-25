@@ -79,14 +79,13 @@ func TestWrongArguments(t *testing.T) {
 		"git.operation.output": {`{"id":""}`},
 		"editor.icon":          {`{}`, `{"app":""}`},
 
-		"settings.get":       {`{"keys":"theme"}`, `{"keys":[""]}`, `{"keys":["theme"," "]}`, `{"keys":[" "]}`},
-		"backdrop.read":      {`{}`, `{"name":"a.png","offset":-1}`},
-		"theme.list":         {`{"theme":"../x"}`},
-		"notification.list":  {`{"closed":true}`, `{"closed":-1}`, `{"closed":501}`},
-		"skill.search":       {`{"limit":0}`, `{"limit":501}`, `{"after":"50"}`, `{"after":"0.x"}`, `{"kind":"SKILL_KIND_PLUGIN"}`, `{"tier":"public"}`},
-		"plugin.get":         {`{}`, `{"name":" "}`},
-		"plugin.logs":        {`{}`, `{"name":"a","limit":0}`, `{"name":"a","limit":1001}`, `{"name":"a","before":0}`},
-		"plugin.environment": {`{"plugin":"a"}`},
+		"settings.get":      {`{"keys":"theme"}`, `{"keys":[""]}`, `{"keys":["theme"," "]}`, `{"keys":[" "]}`},
+		"backdrop.read":     {`{}`, `{"name":"a.png","offset":-1}`},
+		"theme.list":        {`{"theme":"../x"}`},
+		"notification.list": {`{"closed":true}`, `{"closed":-1}`, `{"closed":501}`},
+		"skill.search":      {`{"limit":0}`, `{"limit":501}`, `{"after":"50"}`, `{"after":"0.x"}`, `{"kind":"SKILL_KIND_PLUGIN"}`, `{"tier":"public"}`},
+		"plugin.list":       {`{"plugin":" "}`, `{"name":"a"}`},
+		"plugin.logs":       {`{}`, `{"plugin":"a","limit":0}`, `{"plugin":"a","limit":1001}`, `{"plugin":"a","before":0}`},
 	} {
 		for _, raw := range args {
 			got := m.ReadArtifactResource(t.Context(), op, raw)

@@ -5,17 +5,19 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 )
 
-// PutEnvironment sets a plugin's applied session environment.
+// PutEnvironment sets a plugin's applied session environment, and says so as the store does.
 func (f *Fake) PutEnvironment(e plugin.Environment) {
 	f.mu.Lock()
-	defer f.mu.Unlock()
 	if f.envs == nil {
 		f.envs = map[string]plugin.Environment{}
 	}
 	f.envs[e.Plugin] = e
+	f.mu.Unlock()
+	bus.Publish[plugin.Event](f.bus, plugin.EnvironmentChanged{Plugin: e.Plugin})
 }
 
 // Environments implements plugin.Store: every environment put, or one plugin's (an

@@ -42,9 +42,6 @@
     "backdrop.read": {
       "result": "BackdropPart"
     },
-    "checkout.skills": {
-      "result": "CheckoutSkillList"
-    },
     "companion.status": {
       "result": "CompanionState"
     },
@@ -162,23 +159,14 @@
     "git.worktrees": {
       "result": "ProjectWorktrees"
     },
+    "mcp.list": {
+      "result": "ThreadMCPStatus"
+    },
     "memory.list": {
       "result": "AppMemory"
     },
     "notification.list": {
       "result": "Notifications"
-    },
-    "plugin.browse": {
-      "result": "PluginCatalog"
-    },
-    "plugin.environment": {
-      "result": "PluginEnvironmentList"
-    },
-    "plugin.get": {
-      "result": "PluginDetails"
-    },
-    "plugin.installs": {
-      "result": "PluginInstallList"
     },
     "plugin.list": {
       "result": "Plugins"
@@ -188,6 +176,12 @@
     },
     "plugin.menu": {
       "result": "PluginMenuList"
+    },
+    "plugin.open": {
+      "result": "NavigationResult"
+    },
+    "plugin.search": {
+      "result": "PluginCatalog"
     },
     "pr.diff": {
       "result": "DiffPart"
@@ -252,17 +246,11 @@
     "settings.get": {
       "result": "Settings"
     },
-    "skill.installed": {
-      "result": "InstalledSkills"
-    },
-    "skill.registries": {
-      "result": "MarketplaceList"
+    "skill.list": {
+      "result": "SkillListResult"
     },
     "skill.search": {
       "result": "SkillSearchResult"
-    },
-    "surface.open": {
-      "result": "NavigationResult"
     },
     "terminal.get": {
       "result": "Terminal"
@@ -311,9 +299,6 @@
     },
     "thread.list": {
       "result": "ThreadListResult"
-    },
-    "thread.mcp": {
-      "result": "ThreadMCPStatus"
     },
     "thread.open": {
       "result": "NavigationResult"
@@ -1365,14 +1350,6 @@
           "name": "checkout",
           "type": "string",
           "optional": true
-        }
-      ]
-    },
-    "CheckoutSkillList": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "CheckoutSkill[]"
         }
       ]
     },
@@ -3689,19 +3666,6 @@
         "missing"
       ]
     },
-    "InstalledSkills": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "InstalledSkill[]"
-        },
-        {
-          "name": "pluginsError",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
     "LinkedPullRequest": {
       "fields": [
         {
@@ -3900,27 +3864,6 @@
         {
           "name": "issues",
           "type": "string[]"
-        }
-      ]
-    },
-    "MarketplaceList": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "Marketplace[]"
-        },
-        {
-          "name": "refreshing",
-          "type": "boolean"
-        },
-        {
-          "name": "error",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "expectedMarketplace",
-          "type": "string"
         }
       ]
     },
@@ -4737,6 +4680,12 @@
           "name": "backgroundTabs",
           "type": "boolean",
           "optional": true
+        },
+        {
+          "name": "environment",
+          "type": "PluginEnvironment",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -4807,14 +4756,6 @@
         }
       ]
     },
-    "PluginEnvironmentList": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "PluginEnvironment[]"
-        }
-      ]
-    },
     "PluginEnvironmentScope": {
       "fields": [
         {
@@ -4843,62 +4784,6 @@
           "name": "hostVersion",
           "type": "string"
         }
-      ]
-    },
-    "PluginInstall": {
-      "fields": [
-        {
-          "name": "ref",
-          "type": "string"
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "version",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "phase",
-          "type": "PluginInstallPhase"
-        },
-        {
-          "name": "message",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "bytes",
-          "type": "number",
-          "optional": true
-        },
-        {
-          "name": "updatedAt",
-          "type": "time",
-          "optional": true
-        }
-      ]
-    },
-    "PluginInstallList": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "PluginInstall[]"
-        }
-      ]
-    },
-    "PluginInstallPhase": {
-      "values": [
-        "resolving",
-        "downloading",
-        "verifying",
-        "extracting",
-        "installing",
-        "done",
-        "failed"
       ]
     },
     "PluginInstallSource": {
@@ -7160,6 +7045,23 @@
         "skill"
       ]
     },
+    "SkillListResult": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "InstalledSkill[]"
+        },
+        {
+          "name": "pluginsError",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "folders",
+          "type": "CheckoutSkill[]"
+        }
+      ]
+    },
     "SkillOffer": {
       "fields": [
         {
@@ -7204,6 +7106,23 @@
         {
           "name": "total",
           "type": "number"
+        },
+        {
+          "name": "marketplaces",
+          "type": "Marketplace[]"
+        },
+        {
+          "name": "refreshing",
+          "type": "boolean"
+        },
+        {
+          "name": "marketplacesError",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "expectedMarketplace",
+          "type": "string"
         }
       ]
     },
@@ -8278,7 +8197,7 @@
           "optional": true
         },
         {
-          "name": "servers",
+          "name": "items",
           "type": "MCPServer[]"
         }
       ]

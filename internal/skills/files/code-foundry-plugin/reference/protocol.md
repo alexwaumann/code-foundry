@@ -63,14 +63,14 @@ has ids (`threadId`), and a list that is always whole is an array.
 answering `initialize` in 5 s, two missed pings, or a full stdin queue is a crash. The
 host restarts it after 1, 2, 4, … up to 60 s; 5 crashes within 10 minutes and it is
 **failed** until `code-foundry plugin restart <name>` (10 minutes of running forgives
-the count). A dev plugin (`plugin dev`) restarts within 2 s and never fails. A manifest
+the count). A dev plugin (a folder that `plugin install` linked) restarts within 2 s and never fails. A manifest
 of another `protocol` is never started (`manifest.md`, "A plugin made for an older Code
 Foundry"); an answer to `initialize` with another one, or a missing or non-executable
 `exec[0]`, fails at once (a dev
 plugin keeps retrying: you are about to build it). While it is down its commands stay
 listed and fail with the reason; its surfaces say so.
 
-**Rebuilds.** With `plugin dev --watch`, each successful build is a `shutdown` and a
+**Rebuilds.** With `plugin install <folder> --watch`, each successful build is a `shutdown` and a
 start: a new process, `initialize` again, and `surface/open` again for every surface
 someone has open (it shows the last view as updating meanwhile). Keep nothing in memory
 that must outlive a rebuild; `CODE_FOUNDRY_PLUGIN_DATA` does. A failed build changes
@@ -99,7 +99,7 @@ nothing: the old process keeps running.
 After `surface/open` the plugin sends the instance's page with `view/update` within 10 s
 (else the host shows "not responding"); a page sent before it answers the open counts, so
 publish inside the factory. A surface that fetches publishes a model that says it is loading
-there and the data from a goroutine; viewers, and `plugin surface`, see the first one
+there and the data from a goroutine; viewers, and `plugin check`, see the first one
 first. An error from the factory or from `Act` is shown to the user
 (the CLI's `plugin act` prints it and exits 1).
 

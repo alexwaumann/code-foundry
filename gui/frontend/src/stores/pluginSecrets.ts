@@ -45,7 +45,7 @@ export async function loadPluginSecrets(name: string): Promise<void> {
 
 /** Deletes one secret through plugin.secrets.delete (the daemon's confirm asks first), then reads the list again. */
 export async function deletePluginSecret(name: string, key: string): Promise<boolean> {
-  const res = await runCommandForResult("plugin.secrets.delete", { name, key }, { quiet: true });
+  const res = await runCommandForResult("plugin.secrets.delete", { plugin: name, key }, { quiet: true });
   await loadPluginSecrets(name);
   return res !== null;
 }

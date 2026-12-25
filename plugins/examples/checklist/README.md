@@ -3,7 +3,7 @@
 A standalone tab with no backend or build step. Link it from this folder.
 
 ```sh
-code-foundry plugin dev "$PWD" --watch --follow=false
+code-foundry plugin install "$PWD" --watch --follow=false
 code-foundry plugin checklist show review
 ```
 
@@ -14,7 +14,7 @@ app's theme variables and wraps into two columns when space permits.
 With the app open, write a visual review to a new folder.
 
 ```sh
-code-foundry plugin surface checklist review --design ./review-images
+code-foundry plugin check checklist review --design ./review-images
 ```
 
 Compare the four PNGs and inspect the overflow measurements in `report.json`.

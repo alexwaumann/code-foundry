@@ -9,16 +9,16 @@ it("gives the page of a plugin with a backend the app's operations", async () =>
   const world = new World();
   const thread = [...world.threads.values()].find(t => !t.archivedAt)?.id ?? "";
   const run = async (verb: string, args: Record<string, string>) => {
-    const out = await world.invoke(verb, create(UiContextSchema, { origin: CallOrigin.CLI }), { name: "hello", surface: "demo", thread, ...args });
+    const out = await world.invoke(verb, create(UiContextSchema, { origin: CallOrigin.CLI }), { plugin: "hello", view: "demo", thread, ...args });
     return JSON.parse(typeof out === "string" ? out : out.message) as Record<string, unknown>;
   };
-  const shown = await run("plugin.surface", { model: "true" });
+  const shown = await run("plugin.check", { model: "true" });
   const names = (list: unknown) => (list as { name: string }[]).map(o => o.name);
   const { kind, reads, commands, requests } = shown.model as Record<string, unknown>;
   expect({ kind, requests }).toEqual({ kind: "packaged", requests: [{ name: "ask-assistant" }] });
   expect(names(reads)).toContain("thread.get");
   expect(names(commands)).toContain("thread.pin");
-  expect(await run("plugin.surface", { read: "thread.get", select: "id" })).toMatchObject({ read: "thread.get", data: { id: thread } });
+  expect(await run("plugin.check", { read: "thread.get", select: "id" })).toMatchObject({ read: "thread.get", data: { id: thread } });
 
   // Another model is the same page.
   const { instance = "", version = 0 } = shown as { instance?: string; version?: number };

@@ -27,23 +27,24 @@ func withPlugins(t *testing.T) (*plugin.Manager, *plugintest.Fake) {
 	return manager(t, d), store
 }
 
-// The list and the read of one have the same record, and a watch of one hears only of it.
+// The list of all and that of one have the same record, and a watch of one hears only of it.
 func TestPluginRecord(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m, store := withPlugins(t)
 		demo := plugin.Plugin{Name: "demo", Manifest: pluginsdk.Manifest{DisplayName: "Demo", Version: "1.2.3"}, State: plugin.StateRunning, Enabled: true, LastError: "was slow", StartedAt: time.Unix(1000, 0)}
 		store.Put(demo)
 		list := read[pageapi.Plugins](t, m, "plugin.list", `{}`)
-		one := read[pageapi.PluginDetails](t, m, "plugin.get", `{"name":" demo "}`)
-		if len(list.Items) != 1 {
-			t.Fatalf("plugins = %+v", list.Items)
+		ones := read[pageapi.Plugins](t, m, "plugin.list", `{"plugin":" demo "}`)
+		if len(list.Items) != 1 || len(ones.Items) != 1 {
+			t.Fatalf("plugins = %+v, %+v", list.Items, ones.Items)
 		}
-		equal(t, "plugin.get", one, list.Items[0])
+		one := ones.Items[0]
+		equal(t, "plugin.list of one", one, list.Items[0])
 		if one.Version != "1.2.3" || one.State != "running" || one.StartedAt.Unix() != 1000 {
 			t.Errorf("record = %+v", one)
 		}
-		update := following(t, m, "plugin.get", `{"name":"demo"}`, "updateVersion", "state")
-		equal(t, "at first", update(), `{"state":"running"}`)
+		update := following(t, m, "plugin.list", `{"plugin":"demo"}`, "items.updateVersion", "items.state")
+		equal(t, "at first", update(), `{"items":[{"state":"running"}]}`)
 		demo.LastError = "was slow again"
 		store.Put(demo)
 		equal(t, "another field", update(), "")
@@ -52,7 +53,14 @@ func TestPluginRecord(t *testing.T) {
 		store.Remove("demo")
 		equal(t, "removed", update(), `not-found: no plugin "demo"`)
 		store.Put(demo)
-		equal(t, "installed again", update(), `{"state":"running"}`)
+		equal(t, "installed again", update(), `{"items":[{"state":"running"}]}`)
+		// The environment is read apart: who does not select it is not woken when one is pushed.
+		store.PutEnvironment(plugin.Environment{Plugin: "demo", Env: map[string]string{"A": "b"}})
+		equal(t, "an environment pushed", update(), "")
+		env := following(t, m, "plugin.list", `{"plugin":"demo"}`, "items.environment.variables")
+		equal(t, "with the environment", env(), `{"items":[{"environment":{"variables":["A"]}}]}`)
+		store.PutEnvironment(plugin.Environment{Plugin: "demo", Env: map[string]string{"A": "b", "C": "d"}})
+		equal(t, "another pushed", env(), `{"items":[{"environment":{"variables":["A","C"]}}]}`)
 	})
 }
 
@@ -63,13 +71,13 @@ func TestPluginReadsGiveNoSecret(t *testing.T) {
 	store.Put(plugin.Plugin{Name: "demo", State: plugin.StateRunning})
 	store.PutSecret("demo", "github-key-name")
 	store.PutEnvironment(plugin.Environment{Plugin: "demo", Env: map[string]string{"ZED": "v4lue-one", "API_TOKEN": "v4lue-two"}, PathPrepend: []string{"/bin"}})
-	got := read[pageapi.PluginEnvironmentList](t, m, "plugin.environment", `{"name":"demo"}`)
-	equal(t, "environment", got.Items, []pageapi.PluginEnvironment{{
+	got := read[pageapi.Plugins](t, m, "plugin.list", `{"plugin":"demo"}`)
+	equal(t, "environment", got.Items[0].Environment, &pageapi.PluginEnvironment{
 		Plugin: "demo", Variables: []string{"API_TOKEN", "ZED"}, PathPrepend: []string{"/bin"}, AddDirs: []string{}, Issues: []string{},
-	}})
+	})
 	all := ""
 	for op, args := range map[string]string{
-		"plugin.list": `{}`, "plugin.get": `{"name":"demo"}`, "plugin.environment": `{}`, "plugin.logs": `{"name":"demo"}`, "plugin.installs": `{}`,
+		"plugin.list": `{}`, "plugin.logs": `{"plugin":"demo"}`,
 	} {
 		res := told(m.ReadArtifactResource(t.Context(), op, args))
 		if !strings.HasPrefix(res, "{") {
@@ -82,7 +90,7 @@ func TestPluginReadsGiveNoSecret(t *testing.T) {
 			t.Errorf("%s is in %s", secret, all)
 		}
 	}
-	equal(t, "an unknown plugin's", told(m.ReadArtifactResource(t.Context(), "plugin.environment", `{"name":"nope"}`)), `not-found: no plugin "nope"`)
+	equal(t, "an unknown plugin's", told(m.ReadArtifactResource(t.Context(), "plugin.list", `{"plugin":"nope"}`)), `not-found: no plugin "nope"`)
 }
 
 func logLines(from, to int) (out []plugin.LogLine) {
@@ -107,17 +115,17 @@ func TestPluginLogIsReadInParts(t *testing.T) {
 		first, last   int32
 		before, after string
 	}{
-		{`{"name":"demo"}`, 701, 900, "701", ""},
-		{`{"name":"demo","limit":10}`, 891, 900, "891", ""},
-		{`{"name":"demo","limit":1000}`, 1, 900, "", ""},
-		{`{"name":"demo","limit":10,"before":"891"}`, 881, 890, "881", "890"},
-		{`{"name":"demo","limit":10,"before":"6"}`, 1, 5, "", "5"},
-		{`{"name":"demo","limit":10,"before":"2000"}`, 891, 900, "891", ""}, // from before the daemon started again
-		{`{"name":"demo","before":"1"}`, 0, 0, "", ""},
-		{`{"name":"demo","limit":10,"after":"880"}`, 881, 890, "881", "890"},
-		{`{"name":"demo","limit":10,"after":"895"}`, 896, 900, "896", ""},
-		{`{"name":"demo","after":"900"}`, 0, 0, "", ""},
-		{`{"name":"long"}`, 937, 1000, "937", ""}, // 64 lines of 8 KiB
+		{`{"plugin":"demo"}`, 701, 900, "701", ""},
+		{`{"plugin":"demo","limit":10}`, 891, 900, "891", ""},
+		{`{"plugin":"demo","limit":1000}`, 1, 900, "", ""},
+		{`{"plugin":"demo","limit":10,"before":"891"}`, 881, 890, "881", "890"},
+		{`{"plugin":"demo","limit":10,"before":"6"}`, 1, 5, "", "5"},
+		{`{"plugin":"demo","limit":10,"before":"2000"}`, 891, 900, "891", ""}, // from before the daemon started again
+		{`{"plugin":"demo","before":"1"}`, 0, 0, "", ""},
+		{`{"plugin":"demo","limit":10,"after":"880"}`, 881, 890, "881", "890"},
+		{`{"plugin":"demo","limit":10,"after":"895"}`, 896, 900, "896", ""},
+		{`{"plugin":"demo","after":"900"}`, 0, 0, "", ""},
+		{`{"plugin":"long"}`, 937, 1000, "937", ""}, // 64 lines of 8 KiB
 	} {
 		got := read[pageapi.PluginLog](t, m, "plugin.logs", tc.args)
 		first, last := int32(0), int32(0)
@@ -134,7 +142,7 @@ func TestPluginLogIsReadInParts(t *testing.T) {
 func TestPluginLogRefusesOtherCursors(t *testing.T) {
 	m, store := withPlugins(t)
 	store.Put(plugin.Plugin{Name: "demo"})
-	for _, args := range []string{`{"name":"demo","before":"5","after":"2"}`, `{"name":"demo","before":"x"}`, `{"name":"demo","after":"0"}`} {
+	for _, args := range []string{`{"plugin":"demo","before":"5","after":"2"}`, `{"plugin":"demo","before":"x"}`, `{"plugin":"demo","after":"0"}`} {
 		if got := m.ReadData(t.Context(), plugin.DataCall{Resource: "plugin.logs", Args: args}); plugin.ReadErrorCode(got.Err) != pageapi.Invalid {
 			t.Errorf("%s: %v, want invalid", args, got.Err)
 		}
@@ -148,7 +156,7 @@ func TestPluginLogIsWatched(t *testing.T) {
 		m, store := withPlugins(t)
 		ctx, leave := context.WithCancel(t.Context())
 		defer leave()
-		ch, err := m.WatchData(ctx, plugin.DataCall{Resource: "plugin.logs", Args: `{"name":"demo","limit":2}`, Select: []string{"items.seq"}})
+		ch, err := m.WatchData(ctx, plugin.DataCall{Resource: "plugin.logs", Args: `{"plugin":"demo","limit":2}`, Select: []string{"items.seq"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -198,28 +206,6 @@ func TestPluginLogIsWatched(t *testing.T) {
 		leave()
 		synctest.Wait()
 		equal(t, "after the page left", store.Follows("demo"), 0)
-	})
-}
-
-// The progress of an update is there without anything else about the plugin, and an address
-// with a login gives only the address.
-func TestPluginInstalls(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		m, store := withPlugins(t)
-		next := following(t, m, "plugin.installs", `{}`)
-		equal(t, "at first", next(), `{"items":[]}`)
-		store.PutInstall(plugin.Install{At: time.Unix(0, 0).UTC(), InstallProgress: plugin.InstallProgress{
-			Ref: "demo", Name: "demo", Version: "2.0.0", Phase: plugin.InstallDownloading, Message: "from https://me:pa55@example.com/x", Bytes: 1 << 20,
-		}})
-		equal(t, "downloading", next(), `{"items":[{"ref":"demo","name":"demo","version":"2.0.0","phase":"downloading",`+
-			`"message":"from https://example.com/x","bytes":1048576,"updatedAt":"1970-01-01T00:00:00Z"}]}`)
-		for p := plugin.InstallResolving; p <= plugin.InstallFailed; p++ {
-			store.PutInstall(plugin.Install{InstallProgress: plugin.InstallProgress{Ref: "demo", Phase: p}})
-			got := value[pageapi.PluginInstallList](t, m.ReadArtifactResource(t.Context(), "plugin.installs", `{}`))
-			if string(got.Items[0].Phase) != p.String() {
-				t.Errorf("%s is %s", p, got.Items[0].Phase)
-			}
-		}
 	})
 }
 

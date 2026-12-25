@@ -37,13 +37,13 @@ it("lists and runs what is the app's own for its window alone", async () => {
 it("takes what a question was about only from the answer to it", async () => {
   const world = new World();
   // One that another source took over has no consent yet.
-  await world.invoke("plugin.uninstall", window, { name: PLUGIN }, true, true);
+  await world.invoke("plugin.uninstall", window, { plugin: PLUGIN }, true, true);
   await world.invoke("plugin.install", window, { ref: "someone/code-foundry-plugin-test-watcher", force: "true" }, true, true);
-  expect(world.listCommands(window, true).find((c) => c.name === "plugin.enable")?.args.map((a) => a.name)).toEqual(["name", "reason"]);
-  const question = await outcome(world, "plugin.enable", window, { name: PLUGIN });
+  expect(world.listCommands(window, true).find((c) => c.name === "plugin.enable")?.args.map((a) => a.name)).toEqual(["plugin", "enabled", "reason"]);
+  const question = await outcome(world, "plugin.enable", window, { plugin: PLUGIN });
   if (!(question instanceof ConfirmNeeded)) throw new Error(`not asked: ${String(question)}`);
   const digest = question.bind["consent-digest"] ?? "";
   expect(digest).toMatch(/^[0-9a-f]{32}\.[0-9a-f]{64}$/);
-  expect(await outcome(world, "plugin.enable", window, { name: PLUGIN, "consent-digest": digest.slice(0, 32) }, true)).toMatchObject({ kind: "invalid" });
-  expect(await outcome(world, "plugin.enable", window, { name: PLUGIN, ...question.bind }, true)).toBe("ran");
+  expect(await outcome(world, "plugin.enable", window, { plugin: PLUGIN, "consent-digest": digest.slice(0, 32) }, true)).toMatchObject({ kind: "invalid" });
+  expect(await outcome(world, "plugin.enable", window, { plugin: PLUGIN, ...question.bind }, true)).toBe("ran");
 });

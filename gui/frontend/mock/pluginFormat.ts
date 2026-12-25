@@ -8,21 +8,19 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { HOME } from "./filesystem";
 import type { PluginMenuGroupJSON } from "./pluginManifests";
 import { timestampDate, timestampFromDate, type Timestamp, type TimestampSchema } from "@bufbuild/protobuf/wkt";
-import type { PluginDetails, PluginLog, PluginWake } from "../src/pagelib/operations";
+import type { PluginDetails, PluginEnvironment, PluginLog, PluginWake } from "../src/pagelib/operations";
 import {
   PluginDevBuildState,
   PluginIndexRelation,
   PluginState,
   SurfacePhase,
   type BrowsePluginsResponseSchema,
-  type PluginEnvironmentSchema,
   type PluginSchema,
   type SurfaceStateSchema,
   type SurfaceViewSchema,
 } from "../src/gen/codefoundry/v1/plugin_pb";
 
 type PluginInit = MessageInitShape<typeof PluginSchema>;
-type EnvInit = MessageInitShape<typeof PluginEnvironmentSchema>;
 type StateInit = MessageInitShape<typeof SurfaceStateSchema>;
 type BrowseInit = MessageInitShape<typeof BrowsePluginsResponseSchema>;
 
@@ -143,7 +141,7 @@ export function formatPlugins(ps: PluginInit[], dir: string): string {
   if (ps.length === 0) {
     const clean = dir.replace(/\/+$/, "");
     const where = clean === "" ? "the plugins folder" : `${tildePath(clean)}/<name>`;
-    return `no plugins (put one in ${where}, or: code-foundry plugin dev <folder>)`;
+    return `no plugins (put one in ${where}, or: code-foundry plugin install <folder>)`;
   }
   const lines = ["NAME\tVERSION\tSTATE\tCOMMANDS\tSURFACES\tWAKES\tNOTE"];
   for (const p of ps) {
@@ -186,9 +184,9 @@ export function formatPluginLog(log: PluginLog): string {
 }
 
 /** envScopeWords: which threads get a plugin's environment. */
-function envScopeWords(s: EnvInit["scope"]): string {
+function envScopeWords(s: PluginEnvironment["scope"]): string {
   if (!s) return "every thread";
-  const projects = s.projects ?? [];
+  const projects = s.projects;
   if (projects.length === 0) return s.noProject ? "threads without a project" : "no thread";
   return `projects ${projects.join(", ")}${s.noProject ? ", and threads without a project" : ""}`;
 }
@@ -197,35 +195,39 @@ function envScopeWords(s: EnvInit["scope"]): string {
 const PLUGIN_ENV_APPLIES =
   'New threads in scope get this, and new terminal shells in scope get the env and PATH entries too. Running threads and shells keep what they started with; a thread shows "Plugin environment changed" until restarted (thread restart <id>).';
 
-/** formatPluginEnvs: plugin.environment's text. */
-export function formatPluginEnvs(name: string, envs: EnvInit[]): string {
+/** formatPluginEnvs: what plugin.list <plugin> says the plugin adds to new threads. */
+function formatPluginEnvs(name: string, envs: PluginEnvironment[]): string {
   if (envs.length === 0) return name ? `plugin ${name} adds nothing to new threads` : "no plugin adds anything to new threads";
   const blocks = envs.map((e) => {
-    const lines = [`plugin ${e.plugin ?? ""}`];
+    const lines = [`plugin ${e.plugin}`];
     lines.push(`  scope: ${envScopeWords(e.scope)}`);
-    for (const kv of e.env ?? []) lines.push(`  env ${kv.key ?? ""}`);
-    for (const p of e.pathPrepend ?? []) lines.push(`  PATH += ${p}`);
-    for (const d of e.addDirs ?? []) lines.push(`  --add-dir ${d}`);
-    for (const is of e.issues ?? []) lines.push(`  issue: ${is}`);
-    const at = tsDate(e.updatedAt);
-    if (at) lines.push(`  pushed: ${localSecond(at)}`);
+    for (const v of e.variables) lines.push(`  env ${v}`); // the read never has the value
+    for (const p of e.pathPrepend) lines.push(`  PATH += ${p}`);
+    for (const d of e.addDirs) lines.push(`  --add-dir ${d}`);
+    for (const is of e.issues) lines.push(`  issue: ${is}`);
+    if (e.updatedAt) lines.push(`  pushed: ${localSecond(new Date(e.updatedAt))}`);
     return lines.join("\n");
   });
   return [...blocks, PLUGIN_ENV_APPLIES].join("\n\n");
 }
 
-/** WakeSource: one wake source in plugin.wakes --json, the plugin's event as plugin.list has it with the plugin it is of. */
-export type WakeSourceJson = PluginWake & { plugin: string; displayName: string; enabled: boolean; state: string; target: string };
+/** One of a plugin's wake sources, with the plugin it is of. */
+type WakeSource = PluginWake & { enabled: boolean; state: string; target: string };
 
-/** plugin.wakes' JSON from plugin.list's plugins. */
-export function wakeSourceJson(p: PluginDetails): WakeSourceJson[] {
-  return p.wakes.map((w) => ({ plugin: p.name, displayName: p.displayName, enabled: p.enabled, state: p.state, target: `${p.name}/${w.name}`, ...w }));
+/**
+ * pluginMore: what plugin.list <plugin> prints below the plugin's row, each after a blank line: its wake sources, the events
+ * a thread subscribes to with `thread subscribe --plugin <plugin>/<source>`, and what it adds to new threads.
+ */
+export function pluginMore(p: PluginDetails): string {
+  const sources = p.wakes.map((w) => ({ ...w, enabled: p.enabled, state: p.state, target: `${p.name}/${w.name}` }));
+  const wakes = `\n\nwake sources:\n${sources.length === 0 ? "  none" : formatWakeSources(sources)}`;
+  return `${wakes}\n\n${formatPluginEnvs(p.name, p.environment ? [p.environment] : [])}`;
 }
 
 const WAKE_CONTEXT_WORDS: Record<string, string> = { thread: "this thread's id", pr: "this thread's pull request", project: "this thread's project" };
 
-/** formatWakeSources: plugin.wakes' text. */
-export function formatWakeSources(sources: WakeSourceJson[]): string {
+/** formatWakeSources: the text of a plugin's wake sources. */
+function formatWakeSources(sources: WakeSource[]): string {
   let out = "";
   sources.forEach((s, i) => {
     if (i > 0) out += "\n";
@@ -275,7 +277,7 @@ function indentJson(text: string): string {
   }
 }
 
-/** FormatSurface: plugin.surface's text. */
+/** FormatSurface: plugin.check's text. */
 export function formatSurface(res: SurfaceInit): string {
   const st = res.state;
   let out = `instance ${st?.instance ?? ""}: ${surfaceStateWords(st)}\n`;
@@ -347,7 +349,7 @@ function truncateRunes(s: string, n: number): string {
   return r.length <= n ? s : `${r.slice(0, n - 1).join("")}…`;
 }
 
-/** formatBrowse: plugin.browse's text. */
+/** formatBrowse: plugin.search's text. */
 export function formatBrowse(r: BrowseInit): string {
   const entries = r.entries ?? [];
   const regs = r.registries ?? [];

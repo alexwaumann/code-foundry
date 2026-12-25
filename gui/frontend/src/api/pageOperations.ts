@@ -135,13 +135,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["checkout.skills", {
-    kind: "read", watch: false, needs: "", args: {
-      checkouts: { type: "strings", required: false },
-      user: { type: "boolean", required: false },
-    },
-    argsLimit: 8192,
-  }],
   ["companion.detach", {
     kind: "action", watch: false, needs: "plugin", args: {
       task: { type: "string", required: true },
@@ -492,6 +485,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["mcp.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      thread: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
   ["memory.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
@@ -504,33 +503,15 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["plugin.browse", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
-    argsLimit: 8192,
-  }],
-  ["plugin.environment", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      name: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["plugin.get", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      name: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
-  ["plugin.installs", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
-    argsLimit: 8192,
-  }],
   ["plugin.list", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      plugin: { type: "string", required: false },
+    },
     argsLimit: 8192,
   }],
   ["plugin.logs", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      name: { type: "string", required: true },
+      plugin: { type: "string", required: true },
       limit: { type: "number", required: false, min: 1 },
       before: { type: "string", required: false },
       after: { type: "string", required: false },
@@ -554,6 +535,23 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
     changes: [],
+  }],
+  ["plugin.open", {
+    kind: "navigation", watch: false, needs: "plugin", args: {
+      view: { type: "string", required: true },
+      repo: { type: "string", required: false },
+      number: { type: "number", required: false },
+      item: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: [],
+  }],
+  ["plugin.search", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      query: { type: "string", required: false },
+      fresh: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
   }],
   ["pr.auto-merge", {
     kind: "action", watch: false, needs: "", args: {
@@ -726,7 +724,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       pick: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["thread.get", "thread.list", "thread.mcp", "thread.transcript"],
+    changes: ["thread.get", "thread.list", "mcp.list", "thread.transcript"],
   }],
   ["project.get", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -788,12 +786,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["skill.installed", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
-    argsLimit: 8192,
-  }],
-  ["skill.registries", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+  ["skill.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      skill: { type: "string", required: false },
+      worktree: { type: "strings", required: false },
+      user: { type: "boolean", required: false },
+    },
     argsLimit: 8192,
   }],
   ["skill.search", {
@@ -803,18 +801,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       tier: { type: "string", required: false, values: ["enterprise", "community"] },
       limit: { type: "number", required: false, min: 1 },
       after: { type: "string", required: false },
+      fresh: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-  }],
-  ["surface.open", {
-    kind: "navigation", watch: false, needs: "plugin", args: {
-      surface: { type: "string", required: true },
-      repo: { type: "string", required: false },
-      number: { type: "number", required: false },
-      item: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-    changes: [],
   }],
   ["terminal.get", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -938,12 +927,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       plugin: { type: "string", required: false },
       resident: { type: "string", required: false, values: ["include", "only"] },
       limit: { type: "number", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["thread.mcp", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
     },
     argsLimit: 8192,
   }],

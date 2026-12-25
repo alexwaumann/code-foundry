@@ -28,30 +28,33 @@ func TestPluginRegistryCommands(t *testing.T) {
 			{Url: "https://x.example/index.json", Error: "HTTP 502", Issues: []string{"plugins[0]: bad"}}},
 	}
 	tests := []struct {
-		name      string
-		cmd       string
-		args      map[string]string
-		confirmed bool
-		browse    *v1.BrowsePluginsResponse // instead of the two-registry browse
-		install   *command.InstallPluginResult
-		update    []command.PluginUpdate
-		uninstall *command.UninstallPluginResult
-		threads   []*v1.Thread // the plugin's threads, which the uninstall confirm counts
-		wantErr   string       // a ConfirmError's message prefix, or a substring of the error
-		wantMsg   []string
-		want      any
+		name        string
+		cmd         string
+		args        map[string]string
+		confirmed   bool
+		browse      *v1.BrowsePluginsResponse // instead of the two-registry browse
+		install     *command.InstallPluginResult
+		update      []command.PluginUpdate
+		uninstall   *command.UninstallPluginResult
+		threads     []*v1.Thread // the plugin's threads, which the uninstall confirm counts
+		wantErr     string       // a ConfirmError's message prefix
+		wantErrText string       // a substring of another error
+		wantMsg     []string
+		want        any
 	}{
-		{name: "browse", cmd: "plugin.browse", args: map[string]string{"refresh": "true"}, want: &v1.BrowsePluginsRequest{Refresh: true},
+		{name: "search", cmd: "plugin.search", args: map[string]string{"fresh": "true"}, want: &v1.BrowsePluginsRequest{Refresh: true},
 			wantMsg: []string{"NAME   VERSION                        INSTALLED       DESCRIPTION\nhello  0.1.1                          0.1.0 (update)  Greets.\njobs   1.0.0 (no darwin/arm64 build)  -", "registry https://github.com/o/reg: 2 plugin(s), fetched", "(cached)", "  error: HTTP 502", "  issue: plugins[0]: bad"}},
-		{name: "browse names another source's install", cmd: "plugin.browse",
+		{name: "search names another source's install", cmd: "plugin.search",
 			browse: &v1.BrowsePluginsResponse{Platform: "darwin/arm64", Registries: []*v1.PluginRegistry{{Url: "https://github.com/o/reg"}},
 				Entries: []*v1.PluginIndexEntry{{Name: "acme", Version: "2.0.0", Available: true,
 					Installed: &v1.Plugin{Name: "acme", Version: "1.0.0"}, Relation: v1.PluginIndexRelation_PLUGIN_INDEX_RELATION_OTHER_SOURCE,
 					InstalledFrom: "127.0.0.1:8765/index.json"}}},
 			wantMsg: []string{"acme  2.0.0    1.0.0 (installed from 127.0.0.1:8765/index.json)"}},
-		{name: "browse with no registry configured", cmd: "plugin.browse", browse: &v1.BrowsePluginsResponse{Platform: "darwin/arm64"},
+		{name: "search with no registry configured", cmd: "plugin.search", browse: &v1.BrowsePluginsResponse{Platform: "darwin/arm64"},
 			wantMsg: []string{"no plugin registry is configured; add one in Settings → Plugins → Registries"}},
-		{name: "browse an empty registry", cmd: "plugin.browse",
+		{name: "search shows what the read matched", cmd: "plugin.search", args: map[string]string{"query": "hello"},
+			wantMsg: []string{"NAME   VERSION  INSTALLED       DESCRIPTION\nhello  0.1.1    0.1.0 (update)  Greets.\nregistry"}},
+		{name: "search an empty registry", cmd: "plugin.search",
 			browse:  &v1.BrowsePluginsResponse{Platform: "darwin/arm64", Registries: []*v1.PluginRegistry{{Url: "https://github.com/o/reg"}}},
 			wantMsg: []string{"no plugins in the registries\nregistry https://github.com/o/reg: 0 plugin(s)"}},
 		{name: "install", cmd: "plugin.install", args: map[string]string{"ref": "hello"}, want: command.InstallPluginParams{Ref: "hello"},
@@ -61,8 +64,10 @@ func TestPluginRegistryCommands(t *testing.T) {
 			wantErr: "Install and enable Hello 0.1.1 from https://github.com/o/reg? It can read your files and run programs as you."},
 		{name: "install --enable of a release asks", cmd: "plugin.install", args: map[string]string{"ref": "o/hello", "enable": "true"},
 			wantErr: "Install and enable o/hello from its GitHub releases? It can read your files and run programs as you."},
-		{name: "install --enable --force says what it replaces", cmd: "plugin.install", args: map[string]string{"ref": "/src/hello", "enable": "true", "force": "true"},
-			wantErr: "Install and enable the plugin in /src/hello? It can read your files and run programs as you. If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted."},
+		{name: "install --enable --force says what it replaces", cmd: "plugin.install", args: map[string]string{"ref": "o/hello", "enable": "true", "force": "true"},
+			wantErr: "Install and enable o/hello from its GitHub releases? It can read your files and run programs as you. If it takes the name of a plugin from another source, that plugin's secrets, data and threads are deleted."},
+		{name: "watch is for a folder", cmd: "plugin.install", args: map[string]string{"ref": "hello", "watch": "true"}, confirmed: true, wantErrText: "--watch and --build are for a folder"},
+		{name: "watch runs it", cmd: "plugin.install", args: map[string]string{"ref": "/src/hello", "enable": "false", "watch": "true"}, confirmed: true, wantErrText: "they go with --enable"},
 		{name: "install --enable --yes", cmd: "plugin.install", args: map[string]string{"ref": "hello", "enable": "true", "force": "true"}, confirmed: true,
 			want:    command.InstallPluginParams{Ref: "hello", Enable: true, Consent: true, Force: true},
 			install: &command.InstallPluginResult{Plugin: &v1.Plugin{Name: "hello", Version: "0.1.1", Enabled: true, State: v1.PluginState_PLUGIN_STATE_STARTING}, Source: "s", Version: "0.1.1", PreviousVersion: "0.1.0", Changed: true},
@@ -81,7 +86,7 @@ func TestPluginRegistryCommands(t *testing.T) {
 			},
 			wantMsg: []string{"NAME   INSTALLED  AVAILABLE  REGISTRY\nhello  0.1.0      0.1.1      r\ninstall with: code-foundry plugin update [<name>]\n" +
 				"not offered: acme 2.0.0 from https://github.com/o/reg (installed from 127.0.0.1:8765/index.json; `code-foundry plugin install acme --force` switches to it, deleting its secrets, data and consent)"}},
-		{name: "update with only another source's", cmd: "plugin.update", args: map[string]string{"name": "acme"},
+		{name: "update with only another source's", cmd: "plugin.update", args: map[string]string{"plugin": "acme"},
 			update: []command.PluginUpdate{
 				{Name: "acme", CurrentVersion: "1.0.0", Version: "2.0.0", Registry: "https://github.com/o/reg", InstalledFrom: "127.0.0.1:8765/index.json"},
 			},
@@ -94,23 +99,23 @@ func TestPluginRegistryCommands(t *testing.T) {
 			wantMsg: []string{"NAME   INSTALLED  AVAILABLE  REGISTRY\nhello  0.1.0      0.1.1      r\ninstall with: code-foundry plugin update [<name>]\n" +
 				"not offered: linear 1.4.0 needs Code Foundry 0.31.0 or newer; this is 0.29.2 (update Code Foundry first: code-foundry update)"}},
 		{name: "update none", cmd: "plugin.update", wantMsg: []string{"every plugin is up to date"}},
-		{name: "update", cmd: "plugin.update", args: map[string]string{"name": "hello"}, want: commandtest.UpdatePlugins{Name: "hello"},
+		{name: "update", cmd: "plugin.update", args: map[string]string{"plugin": "hello"}, want: commandtest.UpdatePlugins{Name: "hello"},
 			update: []command.PluginUpdate{
 				{Name: "hello", CurrentVersion: "0.1.0", Version: "0.1.1", Updated: true},
 				{Name: "jobs", Version: "2.0.0", Error: "sha256 mismatch"},
 			},
 			wantMsg: []string{"updated hello 0.1.0 → 0.1.1\njobs: update to 2.0.0 failed: sha256 mismatch"}},
-		{name: "uninstall asks", cmd: "plugin.uninstall", args: map[string]string{"name": "hello"}, wantErr: "Uninstall plugin hello? Its data, secrets and consent stay"},
-		{name: "uninstall purge asks", cmd: "plugin.uninstall", args: map[string]string{"name": "hello", "purge": "true"}, wantErr: "Uninstall plugin hello and delete its data"},
-		{name: "uninstall", cmd: "plugin.uninstall", args: map[string]string{"name": "hello", "purge": "true"}, confirmed: true,
+		{name: "uninstall asks", cmd: "plugin.uninstall", args: map[string]string{"plugin": "hello"}, wantErr: "Uninstall plugin hello? Its data, secrets and consent stay"},
+		{name: "uninstall purge asks", cmd: "plugin.uninstall", args: map[string]string{"plugin": "hello", "purge": "true"}, wantErr: "Uninstall plugin hello and delete its data"},
+		{name: "uninstall", cmd: "plugin.uninstall", args: map[string]string{"plugin": "hello", "purge": "true"}, confirmed: true,
 			want: commandtest.UninstallPlugin{Name: "hello", Purge: true}, wantMsg: []string{"uninstalled hello"}},
-		{name: "uninstall asks with the threads it removes", cmd: "plugin.uninstall", args: map[string]string{"name": "hello"},
+		{name: "uninstall asks with the threads it removes", cmd: "plugin.uninstall", args: map[string]string{"plugin": "hello"},
 			threads: []*v1.Thread{{Id: "s-1"}, {Id: "s-2"}},
 			wantErr: "Uninstall plugin hello? It removes its 2 threads; its data, secrets and consent stay (--purge deletes them)."},
-		{name: "uninstall purge asks with the thread it removes", cmd: "plugin.uninstall", args: map[string]string{"name": "hello", "purge": "true"},
+		{name: "uninstall purge asks with the thread it removes", cmd: "plugin.uninstall", args: map[string]string{"plugin": "hello", "purge": "true"},
 			threads: []*v1.Thread{{Id: "s-1"}},
 			wantErr: "Uninstall plugin hello? It removes its 1 thread and deletes its data, its secrets in the Keychain, its logs and the consent given."},
-		{name: "uninstall reports the threads removed", cmd: "plugin.uninstall", args: map[string]string{"name": "hello"}, confirmed: true,
+		{name: "uninstall reports the threads removed", cmd: "plugin.uninstall", args: map[string]string{"plugin": "hello"}, confirmed: true,
 			uninstall: &command.UninstallPluginResult{Removed: "/p/hello", RemovedThreadIDs: []string{"s-1", "s-2"}},
 			wantMsg:   []string{"uninstalled hello (removed /p/hello)\nremoved its 2 threads: s-1, s-2"}},
 	}
@@ -122,7 +127,15 @@ func TestPluginRegistryCommands(t *testing.T) {
 			}
 			b := &commandtest.PluginRegistry{BrowseRes: br, InstallRes: tt.install, UpdateRes: tt.update, UninstallRes: tt.uninstall}
 			reg := newRegistry()
-			if err := command.RegisterPluginRegistry(reg, b, &commandtest.Thread{Others: tt.threads}); err != nil {
+			// What the search matched is the read's: here every entry, but for a query, the first.
+			found := pageapi.PluginCatalog{Entries: []pageapi.PluginOffer{}}
+			for i, e := range br.GetEntries() {
+				if tt.args["query"] == "" || i == 0 {
+					found.Entries = append(found.Entries, pageapi.PluginOffer{Name: e.GetName()})
+				}
+			}
+			commandtest.WithData(reg).Answer("plugin.search", found)
+			if err := command.RegisterPluginRegistry(reg, b, nil, &commandtest.Thread{Others: tt.threads}); err != nil {
 				t.Fatal(err)
 			}
 			var opts []command.InvokeOption
@@ -130,6 +143,12 @@ func TestPluginRegistryCommands(t *testing.T) {
 				opts = append(opts, command.Confirmed(true))
 			}
 			res, err := reg.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args, opts...)
+			if tt.wantErrText != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErrText) {
+					t.Fatalf("err = %v, want %q", err, tt.wantErrText)
+				}
+				return
+			}
 			if tt.wantErr != "" {
 				var ce *command.ConfirmError
 				if !errors.As(err, &ce) || !strings.HasPrefix(ce.Message, tt.wantErr) {
@@ -187,15 +206,15 @@ func TestPluginUpdateNamesWhatWaits(t *testing.T) {
 	}{
 		{name: "every one", plugins: []pageapi.PluginDetails{actions, dev, hello, later}, want: older + "; no version for this one is available yet\n" + later.Error},
 		{name: "only listed", args: map[string]string{"check": "true"}, plugins: []pageapi.PluginDetails{actions}, want: older + "; no version for this one is available yet"},
-		{name: "the one named", args: map[string]string{"name": "gh-actions"}, plugins: []pageapi.PluginDetails{actions, later}, want: older + "; no version for this one is available yet"},
-		{name: "another one named", args: map[string]string{"name": "hello"}, plugins: []pageapi.PluginDetails{actions, hello}, want: "every plugin is up to date"},
+		{name: "the one named", args: map[string]string{"plugin": "gh-actions"}, plugins: []pageapi.PluginDetails{actions, later}, want: older + "; no version for this one is available yet"},
+		{name: "another one named", args: map[string]string{"plugin": "hello"}, plugins: []pageapi.PluginDetails{actions, hello}, want: "every plugin is up to date"},
 		{name: "it was updated", plugins: []pageapi.PluginDetails{actions}, update: offer("gh-actions"), want: "updated gh-actions 0.2.0 → 0.3.0"},
 		{name: "another was updated", plugins: []pageapi.PluginDetails{actions, hello}, update: offer("hello"), want: "updated hello 0.2.0 → 0.3.0\n" + older + "; no version for this one is available yet"},
 		{name: "the list cannot be read", err: errors.New("no"), want: "every plugin is up to date"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			reg := newRegistry()
-			if err := command.RegisterPluginRegistry(reg, &commandtest.PluginRegistry{UpdateRes: tt.update}, &commandtest.Thread{}); err != nil {
+			if err := command.RegisterPluginRegistry(reg, &commandtest.PluginRegistry{UpdateRes: tt.update}, nil, &commandtest.Thread{}); err != nil {
 				t.Fatal(err)
 			}
 			reg.SetData(pluginData{plugins: tt.plugins, err: tt.err})

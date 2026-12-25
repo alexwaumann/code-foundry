@@ -110,7 +110,7 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `phraseAtCaret(text, before, after)` | A line of your own: a space where the text around the caret has none |
 | `ember.task`, `thread.snooze-events` | `ember.task.list` with its `task`, `thread.snooze.events` |
 | `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.list` (its `theme`), `memory.list` and `ember.task.list` (its `task`); `cf.run` of `layout.get`. Ember's requests are for the user and Ember alone |
-| `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.environment`, `editor.list`, `skill.search`, `settings.get` |
+| `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.list`, `editor.list`, `skill.search`, `settings.get` |
 | `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.transcript`, of `thread.list` and `terminal.list` with a `plugin` |
 | `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of a project list of `pr.list` |
 | `pr.link.copy`, `pr.branch.copy` | `cf.copyText(text)`: the pull request's `url`, its `head.branch` |

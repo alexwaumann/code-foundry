@@ -1,5 +1,5 @@
 ---
-description: Use the hello example plugin's commands and its tick wake. Use when asked to greet, mark a thread, or try plugin wakes.
+description: Use the hello example plugin's commands and its tick wake. Use when asked to greet, mark a thread, or try a plugin's wake sources.
 ---
 
 # Hello

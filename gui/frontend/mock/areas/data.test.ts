@@ -52,9 +52,9 @@ it("says the code of a refusal", async () => {
   expect(await failure(run(world, "data.read", { resource: "git.worktrees", args: '{"project":"gone"}' }))).toMatchObject({ code: "not-found" });
 });
 
-it("selects only of what plugin.surface reads", async () => {
+it("selects only of what plugin.check reads", async () => {
   const cli = create(UiContextSchema, { origin: CallOrigin.CLI });
-  const surface = async (args: Record<string, string>) => new World().invoke("plugin.surface", cli, { name: "p", surface: "s", select: "id", ...args });
+  const surface = async (args: Record<string, string>) => new World().invoke("plugin.check", cli, { plugin: "p", view: "s", select: "id", ...args });
   expect(await failure(surface({ model: "true" }))).toEqual({ text: "requires --read" });
   expect((await failure(surface({}))).text).toContain("choose one operation");
 });

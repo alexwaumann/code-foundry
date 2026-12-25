@@ -72,7 +72,7 @@ func AllClosed[T interface {
 	return out
 }
 
-// ThreadMCP is thread.mcp: a thread's MCP servers as Claude last reported them, nil for never.
+// ThreadMCP is mcp.list: a thread's MCP servers as Claude last reported them, nil for never.
 // The app knows nothing of how one is set up, so its command, address, headers and environment
 // are nowhere here. Only the text of an error can quote them, and WithoutCredentials takes
 // what can be a credential out of it.
@@ -95,7 +95,7 @@ func ThreadMCP(st *v1.ThreadMcpStatus) pageapi.ThreadMCPStatus {
 				Name: t.GetName(), Description: t.GetDescription(), ReadOnly: t.GetReadOnly(), Destructive: t.GetDestructive(), OpenWorld: t.GetOpenWorld(),
 			})
 		}
-		out.Servers = append(out.Servers, server)
+		out.Items = append(out.Items, server)
 	}
 	return out
 }

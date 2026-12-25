@@ -35,10 +35,10 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 		return Result{}, Failed(errors.New("headless page operations require the CLI"))
 	}
 	if a.Bool("watch") || a.Has("shot") || a.Has("design") {
-		return Result{}, InvalidArg("surface", "inspect a page separately from --shot, --design and --watch")
+		return Result{}, InvalidArg("view", "inspect a page separately from --shot, --design and --watch")
 	}
 	if a.Has("action") || a.Has("asked") {
-		return Result{}, InvalidArg("surface", "choose either an action or a page operation")
+		return Result{}, InvalidArg("view", "choose either an action or a page operation")
 	}
 	n := 0
 	if a.Bool("model") {
@@ -53,7 +53,7 @@ func pluginPage(ctx context.Context, b PluginSurfaceBackend, c Context, a Args, 
 		}
 	}
 	if n != 1 {
-		return Result{}, InvalidArg("surface", "choose one operation (--model or --read on plugin surface, --invoke or --request on plugin act)")
+		return Result{}, InvalidArg("view", "choose one operation (--model or --read on plugin check, --invoke or --request on plugin act)")
 	}
 	if a.Has("select") && !a.Has("read") {
 		return Result{}, InvalidArg("select", "requires --read")

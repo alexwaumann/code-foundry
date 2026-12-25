@@ -132,13 +132,13 @@ describe("invokeConfirmed bind args", () => {
   it("asks through the command's own presenter and sends the bind args with the yes", async () => {
     const { useConsentStore, answerConsent } = await import("./pluginConsent");
     invokeCommand.mockRejectedValueOnce(consent).mockResolvedValue(ok);
-    const done = invokeConfirmed("plugin.enable", { name: "hello" }, ctx);
+    const done = invokeConfirmed("plugin.enable", { plugin: "hello" }, ctx);
     await vi.waitFor(() => {
       expect(useConsentStore.getState().pending?.text).toBe(consent.confirm.message);
     });
     answerConsent(true);
     expect(await done).toEqual(ok);
-    expect(invokeCommand).toHaveBeenLastCalledWith("plugin.enable", ctx, { name: "hello", "consent-digest": "d1" }, undefined, { confirmed: true });
+    expect(invokeCommand).toHaveBeenLastCalledWith("plugin.enable", ctx, { plugin: "hello", "consent-digest": "d1" }, undefined, { confirmed: true });
   });
 
   it("does not send another command's bind args (plugin.act's button)", async () => {

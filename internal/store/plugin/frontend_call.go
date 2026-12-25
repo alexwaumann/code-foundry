@@ -91,7 +91,7 @@ func (m *Manager) callingPage(req FrontendCall) (pageCaller, error) {
 func (m *Manager) pageOperation(g pageCaller, name string, readOnly bool) (pageapi.Operation, error) {
 	op, ok := m.operations[name]
 	if !ok || (op.Kind == pageapi.Read) != readOnly || !offers(op, g.uctx.ThreadID) {
-		return op, fmt.Errorf("%w: this page cannot run %q", ErrFailedPrecondition, name)
+		return op, fmt.Errorf("%w: this page cannot run %q%s", ErrFailedPrecondition, name, nowCalled(name))
 	}
 	return op, nil
 }

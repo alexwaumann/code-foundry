@@ -512,15 +512,53 @@
           "description": "An earlier version, by its number (artifact list --artifact): it opens as it was kept, to read, in a tab of its own"
         },
         {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Also take the user's focus to the tab; only when the user asked to be taken there"
-        },
-        {
           "name": "pane",
           "type": "ARG_TYPE_STRING",
-          "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
+          "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
           "id": true
+        },
+        {
+          "name": "index",
+          "type": "ARG_TYPE_INT",
+          "description": "With --pane: its place in the strip, from 0 (default: the end)"
+        },
+        {
+          "name": "beside",
+          "type": "ARG_TYPE_STRING",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "edge",
+          "type": "ARG_TYPE_ENUM",
+          "description": "With --beside: the side it goes on (default: right)",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "outer",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Into a new pane on this edge of the whole pane area",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "ARG_TYPE_STRING",
+          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
       ],
       "noPalette": true
@@ -2826,6 +2864,56 @@
       ]
     },
     {
+      "name": "mcp.reconnect",
+      "title": "Reconnect Thread MCP Server",
+      "description": "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. It picks up a login made with /mcp in an interactive claude (a terminal tab).",
+      "category": "MCP",
+      "args": [
+        {
+          "name": "server",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The server's name as mcp list prints it",
+          "positional": true
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread (or a unique suffix of 4+ characters) (default: the active thread)",
+          "id": true,
+          "contextBound": true
+        }
+      ],
+      "noPalette": true
+    },
+    {
+      "name": "mcp.list",
+      "title": "Show Thread MCP Servers",
+      "description": "Print a thread's MCP servers as Claude last reported them (checked at the start of every turn): status, scope, transport, version and tool count; --full adds each server's tools.",
+      "category": "MCP",
+      "args": [
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread (or a unique suffix of 4+ characters) (default: the active thread)",
+          "positional": true,
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "fresh",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Ask Claude now instead of showing the last check (starts Claude if it is not running)"
+        },
+        {
+          "name": "full",
+          "type": "ARG_TYPE_BOOL",
+          "description": "List each server's tools with their hints"
+        }
+      ],
+      "noPalette": true
+    },
+    {
       "name": "notification.dismiss",
       "title": "Notifications: Dismiss",
       "description": "Dismiss notifications, or with all every one in the bell (snoozed and scheduled ones stay). Its source posting one again with the same content leaves it dismissed.",
@@ -3190,15 +3278,53 @@
           "contextBound": true
         },
         {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Also take the user's focus to the tab; only when the user asked to be taken there"
-        },
-        {
           "name": "pane",
           "type": "ARG_TYPE_STRING",
-          "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
+          "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
           "id": true
+        },
+        {
+          "name": "index",
+          "type": "ARG_TYPE_INT",
+          "description": "With --pane: its place in the strip, from 0 (default: the end)"
+        },
+        {
+          "name": "beside",
+          "type": "ARG_TYPE_STRING",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "edge",
+          "type": "ARG_TYPE_ENUM",
+          "description": "With --beside: the side it goes on (default: right)",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "outer",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Into a new pane on this edge of the whole pane area",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "ARG_TYPE_STRING",
+          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
       ],
       "noPalette": true
@@ -3223,35 +3349,35 @@
     },
     {
       "name": "plugin.act",
-      "title": "Act on Plugin Surface",
-      "description": "Run one of the actions of a plugin surface's page, as a click in the page would. Name it by its key (code-foundry plugin surface lists them). It goes to the plugin, whose error is the command's. Then it prints the view once no new one has come for --settle (default 500ms); --quiet prints only what happened.",
+      "title": "Act on Plugin View",
+      "description": "Run one of the actions of a plugin view's page, as a click in the page would. Name it by its key (code-foundry plugin check lists them). It goes to the plugin, whose error is the command's. Then it prints the view once no new one has come for --settle (default 500ms); --quiet prints only what happened.",
       "category": "Plugin",
       "args": [
         {
-          "name": "name",
+          "name": "plugin",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Plugin name (code-foundry plugin list)",
           "positional": true
         },
         {
-          "name": "surface",
+          "name": "view",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "Surface id (code-foundry plugin list shows them)",
+          "description": "The view's id (code-foundry plugin list shows them)",
           "positional": true
         },
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread a thread or pr scoped surface is for (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "Thread a thread or pr scoped view is for (or a unique suffix of 4+ characters) (default: the active thread)",
           "id": true,
           "contextBound": true
         },
         {
           "name": "repo",
           "type": "ARG_TYPE_STRING",
-          "description": "Repository owner/name for a pr surface (with --number)"
+          "description": "Repository owner/name for a pr view (with --number)"
         },
         {
           "name": "number",
@@ -3261,22 +3387,22 @@
         {
           "name": "item",
           "type": "ARG_TYPE_STRING",
-          "description": "Stable id for an item surface"
+          "description": "Stable id for an item view"
         },
         {
           "name": "file",
           "type": "ARG_TYPE_PATH",
-          "description": "File for a file surface (with --thread as the thread of its tab)"
+          "description": "File for a file view (with --thread as the thread of its tab)"
         },
         {
           "name": "worktree",
           "type": "ARG_TYPE_PATH",
-          "description": "Checkout for a worktree surface, as the app's Diff tab gives it (with --thread as the thread of its tab)"
+          "description": "Checkout for a worktree view, as the app's Diff tab gives it (with --thread as the thread of its tab)"
         },
         {
           "name": "project",
           "type": "ARG_TYPE_STRING",
-          "description": "Project a project scoped surface is for (default: the active project)",
+          "description": "Project a project scoped view is for (default: the active project)",
           "contextBound": true
         },
         {
@@ -3293,7 +3419,7 @@
         {
           "name": "invoke",
           "type": "ARG_TYPE_STRING",
-          "description": "Run one of the actions of the app listed as commands by plugin surface --model and print its result. A question it has goes to the app's window, unless --yes answers it."
+          "description": "Run one of the actions of the app listed as commands by plugin check --model and print its result. A question it has goes to the app's window, unless --yes answers it."
         },
         {
           "name": "args",
@@ -3327,341 +3453,36 @@
       "noPalette": true
     },
     {
-      "name": "plugin.browse",
-      "title": "Browse Plugins",
-      "description": "List the plugins the registries offer (settings plugins.registries; the first registry listing a name wins): version, what is installed, and each registry's state.",
+      "name": "plugin.check",
+      "title": "Check Plugin View",
+      "description": "Open a plugin's view for a context (a thread for a thread scoped one: --context-thread) as the tab would, wait for its view, and print what its page is given: the model, the actions and the requests (code-foundry plugin act). It returns at the first view; --settle 2s waits until no new view has come for 2 s (a view that shows \"Loading\" first). --watch keeps printing new views and toasts (CLI). --shot out.png then writes a PNG of the view as the open app draws it (CLI).",
       "category": "Plugin",
       "args": [
         {
-          "name": "refresh",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Read the registries again instead of their cached indexes (kept 1 hour)"
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "plugin.copy",
-      "title": "Create Editable Copy",
-      "description": "Copy a bundled plugin to a new folder and link it as a disabled dev plugin. The copy has its own preferences and data.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Bundled plugin name",
-          "positional": true
-        },
-        {
-          "name": "as",
-          "type": "ARG_TYPE_STRING",
-          "description": "New plugin name (default my-<name>)"
-        },
-        {
-          "name": "dir",
-          "type": "ARG_TYPE_PATH",
-          "description": "Existing parent folder inside your home directory (default home)"
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "plugin.secrets.delete",
-      "title": "Delete Plugin Secret",
-      "description": "Delete one of a plugin's secrets from the Keychain. Only for the app or a CLI outside a thread.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
+          "name": "plugin",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Plugin name (code-foundry plugin list)",
           "positional": true
         },
         {
-          "name": "key",
+          "name": "view",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "Secret name (plugin secrets list)",
-          "positional": true
-        }
-      ],
-      "requiresConfirmation": true,
-      "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "plugin.dev",
-      "title": "Develop Plugin",
-      "description": "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name and enable it, asking for consent like plugin enable. A dev plugin restarts within 2 s after a crash and never gives up. With --watch the daemon rebuilds and restarts on source changes. Edits confined to a packaged ui/ directory reload the pages of a running executable in place. A failed build leaves the running plugin in place. From a terminal the CLI then follows its log (--follow=false to skip). A name that another source's plugin has, or left its data behind under, is taken only after asking, naming what is deleted; --yes does not answer that question (the command fails as without it), --force does.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "path",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "The plugin's folder",
-          "positional": true
-        },
-        {
-          "name": "watch",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Build now and watch for source and page changes (kept across daemon restarts; --watch=false stops; not given: as it was)"
-        },
-        {
-          "name": "build",
-          "type": "ARG_TYPE_STRING",
-          "description": "The build command the watch runs in the folder with your login shell (default: make build for executables, no build for frontend pages)"
-        },
-        {
-          "name": "force",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take the name from a plugin of another source (a link to another folder, an installed package, which it removes, or its leftovers), deleting its secrets, data and consent and removing its threads"
-        },
-        {
-          "name": "follow",
-          "type": "ARG_TYPE_BOOL",
-          "description": "CLI: keep printing new log lines until interrupted (text, so not with --json)"
-        },
-        {
-          "name": "consent-digest",
-          "type": "ARG_TYPE_STRING",
-          "description": "The digest of the text the user was shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is",
-          "internal": true
-        },
-        {
-          "name": "reason",
-          "type": "ARG_TYPE_STRING",
-          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
-        }
-      ],
-      "requiresConfirmation": true,
-      "noPalette": true
-    },
-    {
-      "name": "plugin.disable",
-      "title": "Disable Plugin",
-      "description": "Stop a plugin and remove its commands. Its secrets and the consent given stay.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Plugin name (code-foundry plugin list)",
-          "positional": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "plugin.enable",
-      "title": "Enable Plugin",
-      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Plugin name (code-foundry plugin list)",
-          "positional": true
-        },
-        {
-          "name": "consent-digest",
-          "type": "ARG_TYPE_STRING",
-          "description": "The digest of the text the user was shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is",
-          "internal": true
-        },
-        {
-          "name": "reason",
-          "type": "ARG_TYPE_STRING",
-          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
-        }
-      ],
-      "requiresConfirmation": true,
-      "noPalette": true
-    },
-    {
-      "name": "plugin.install",
-      "title": "Install Plugin",
-      "description": "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums.txt, without which it is refused), or an absolute folder, linked like plugin dev. It downloads, checks the SHA-256 and installs into ~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you enable it; --enable --yes enables it at once. For a removed bundled plugin, its name restores the app version without a download. A name that another source's plugin has, or left its data behind under, is taken only after asking, naming what is deleted; --yes does not answer that question (the command fails as without it), --force does.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "ref",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder",
-          "positional": true
-        },
-        {
-          "name": "enable",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Enable it afterwards (asks; --yes confirms)"
-        },
-        {
-          "name": "force",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Replace a dev link, reinstall the version already installed, or take the name from a plugin of another source (deleting its secrets, data and consent and removing its threads)"
-        },
-        {
-          "name": "refresh",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Read the registries again instead of their cached indexes (kept 1 hour)"
-        },
-        {
-          "name": "reason",
-          "type": "ARG_TYPE_STRING",
-          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
-        }
-      ],
-      "requiresConfirmation": true,
-      "noPalette": true
-    },
-    {
-      "name": "plugin.menu",
-      "title": "List Plugin Menu Commands",
-      "description": "List the plugin commands that the menu of a thread (--thread) or of a pull request (--repo, --number) offers, by plugin: those whose plugin lists that menu and whose condition holds for that thread or pull request. One whose condition waits on the pull request's checks is listed as not available yet. Run one with the item in its arg. As the read plugin.menu.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "thread",
-          "type": "ARG_TYPE_STRING",
-          "description": "The thread whose menu it is (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "repo",
-          "type": "ARG_TYPE_STRING",
-          "description": "The repository (owner/name) of the pull request whose menu it is, with --number"
-        },
-        {
-          "name": "number",
-          "type": "ARG_TYPE_INT",
-          "description": "The number of that pull request"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "plugin.secrets.list",
-      "title": "List Plugin Secrets",
-      "description": "List the names of the secrets a plugin keeps in the Keychain (service code-foundry-plugin), never their values. Only for the app or a CLI outside a thread.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Plugin name (code-foundry plugin list)",
-          "positional": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true,
-      "noIndex": true
-    },
-    {
-      "name": "plugin.wakes",
-      "title": "List Plugin Wake Sources",
-      "description": "List the plugins' wake sources: events a thread waits for with `code-foundry thread subscribe --plugin <plugin>/<source>` instead of polling. Each with its args (which default from the subscribing thread: its id, pull request or project), its scope and the line that subscribes.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only this plugin's (default: every plugin's)",
-          "positional": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "plugin.list",
-      "title": "List Plugins",
-      "description": "List the plugins in ~/.code-foundry/plugins: version, state (disabled, starting, running, crashed, failed), whether enabling needs consent, their commands, and their surfaces with whether each is available in the context (--context-thread, --context-project).",
-      "category": "Plugin",
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "plugin.new",
-      "title": "New Plugin",
-      "description": "Start a plugin repository: <dir>/code-foundry-plugin-<name> from the minimal example with its name filled in, then go mod init, go get the SDK at this daemon's pin and go mod tidy (up to 5 minutes). If go fails, the files stay and it prints the commands to finish by hand (exit 1). The frontend templates skip Go. --frontend selects Pulse by default. It runs neither git init nor plugin dev.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The plugin's name: lowercase letters, digits and single hyphens, a letter first",
-          "positional": true
-        },
-        {
-          "name": "dir",
-          "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "The folder to make the repository in, inside your home directory",
-          "positional": true
-        },
-        {
-          "name": "template",
-          "type": "ARG_TYPE_ENUM",
-          "description": "minimal (default Go plugin), checklist (standalone HTML with no host data), or pulse (React board and linked thread)",
-          "enumValues": [
-            "minimal",
-            "checklist",
-            "pulse"
-          ]
-        },
-        {
-          "name": "frontend",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Create a frontend-only plugin with packaged HTML, CSS and JavaScript"
-        },
-        {
-          "name": "owner",
-          "type": "ARG_TYPE_STRING",
-          "description": "GitHub owner for the module path github.com/<owner>/code-foundry-plugin-<name> (default: a bare module path)"
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "plugin.open",
-      "title": "Open Plugin Tab",
-      "description": "Open or find a plugin tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Plugin name (code-foundry plugin list)",
-          "positional": true
-        },
-        {
-          "name": "surface",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Surface id (code-foundry plugin list shows them)",
+          "description": "The view's id (code-foundry plugin list shows them)",
           "positional": true
         },
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread a thread or pr scoped surface is for (or a unique suffix of 4+ characters) (default: the active thread)",
+          "description": "Thread a thread or pr scoped view is for (or a unique suffix of 4+ characters) (default: the active thread)",
           "id": true,
           "contextBound": true
         },
         {
           "name": "repo",
           "type": "ARG_TYPE_STRING",
-          "description": "Repository owner/name for a pr surface (with --number)"
+          "description": "Repository owner/name for a pr view (with --number)"
         },
         {
           "name": "number",
@@ -3671,154 +3492,22 @@
         {
           "name": "item",
           "type": "ARG_TYPE_STRING",
-          "description": "Stable id for an item surface"
-        },
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "Place a new tab in this pane (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Take focus when the user asks to see the tab"
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "plugin.reload",
-      "title": "Reload Plugins",
-      "description": "Rescan ~/.code-foundry/plugins for added, changed and removed plugins.",
-      "category": "Plugin"
-    },
-    {
-      "name": "plugin.restart",
-      "title": "Restart Plugin",
-      "description": "Re-read a plugin's manifest and start it afresh, also after it failed.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Plugin name (code-foundry plugin list)",
-          "positional": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "plugin.logs",
-      "title": "Show Plugin Log",
-      "description": "Print the end of a plugin's log: its stderr, its log messages and the daemon's lines about it (starts, exits, refused calls), and the log file's path. --before reads further back, --after on; --follow keeps printing (CLI).",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Plugin name (code-foundry plugin list)",
-          "positional": true
-        },
-        {
-          "name": "limit",
-          "type": "ARG_TYPE_INT",
-          "description": "How many lines, 1000 at most",
-          "defaultValue": "200"
-        },
-        {
-          "name": "before",
-          "type": "ARG_TYPE_STRING",
-          "description": "The before of an earlier --json: the lines before those"
-        },
-        {
-          "name": "after",
-          "type": "ARG_TYPE_STRING",
-          "description": "The after of an earlier --json: the lines after those"
-        },
-        {
-          "name": "follow",
-          "type": "ARG_TYPE_BOOL",
-          "description": "CLI: keep printing new log lines until interrupted (text, so not with --json)"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "plugin.environment",
-      "title": "Show Plugin Session Environment",
-      "description": "Print what plugins add to new Claude threads (and, without the --add-dir directories, to new shells): environment variables (names only: a value may be a secret), PATH entries and --add-dir directories, which projects get them, and what was refused or lost to another plugin. One plugin's with a name.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "description": "Plugin name (default: every plugin)",
-          "positional": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "plugin.surface",
-      "title": "Show Plugin Surface View",
-      "description": "Open a plugin surface for a context (a thread for a thread scoped one: --context-thread) as the tab would, wait for its view, and print what its page is given: the model, the actions and the requests (code-foundry plugin act). It returns at the first view; --settle 2s waits until no new view has come for 2 s (a surface that shows \"Loading\" first). --watch keeps printing new views and toasts (CLI). --shot out.png then writes a PNG of the surface as the open app draws it (CLI).",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Plugin name (code-foundry plugin list)",
-          "positional": true
-        },
-        {
-          "name": "surface",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Surface id (code-foundry plugin list shows them)",
-          "positional": true
-        },
-        {
-          "name": "thread",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread a thread or pr scoped surface is for (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "repo",
-          "type": "ARG_TYPE_STRING",
-          "description": "Repository owner/name for a pr surface (with --number)"
-        },
-        {
-          "name": "number",
-          "type": "ARG_TYPE_INT",
-          "description": "Pull request number for --repo"
-        },
-        {
-          "name": "item",
-          "type": "ARG_TYPE_STRING",
-          "description": "Stable id for an item surface"
+          "description": "Stable id for an item view"
         },
         {
           "name": "file",
           "type": "ARG_TYPE_PATH",
-          "description": "File for a file surface (with --thread as the thread of its tab)"
+          "description": "File for a file view (with --thread as the thread of its tab)"
         },
         {
           "name": "worktree",
           "type": "ARG_TYPE_PATH",
-          "description": "Checkout for a worktree surface, as the app's Diff tab gives it (with --thread as the thread of its tab)"
+          "description": "Checkout for a worktree view, as the app's Diff tab gives it (with --thread as the thread of its tab)"
         },
         {
           "name": "project",
           "type": "ARG_TYPE_STRING",
-          "description": "Project a project scoped surface is for (default: the active project)",
+          "description": "Project a project scoped view is for (default: the active project)",
           "contextBound": true
         },
         {
@@ -3865,7 +3554,7 @@
         {
           "name": "shot",
           "type": "ARG_TYPE_PATH",
-          "description": "CLI: after the view, write a PNG of the surface as the app draws it to this file (the app must be open)"
+          "description": "CLI: after the view, write a PNG of the view as the app draws it to this file (the app must be open)"
         },
         {
           "name": "width",
@@ -3883,49 +3572,406 @@
       "noPalette": true
     },
     {
-      "name": "plugin.skills.disable",
-      "title": "Turn Off Plugin Skill",
-      "description": "Take one of a plugin's skills from every thread, running ones too, while the plugin stays on. The choice outlives updates; uninstalling the plugin forgets it.",
+      "name": "plugin.secrets.delete",
+      "title": "Delete Plugin Secret",
+      "description": "Delete one of a plugin's secrets from the Keychain. Only for the app or a CLI outside a thread.",
       "category": "Plugin",
       "args": [
         {
-          "name": "name",
+          "name": "plugin",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Plugin name (code-foundry plugin list)",
           "positional": true
         },
         {
-          "name": "skill",
+          "name": "key",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The skill, as plugin list --json names it (skills[].name)",
+          "description": "Secret name (plugin secrets list)",
+          "positional": true
+        }
+      ],
+      "requiresConfirmation": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "plugin.enable",
+      "title": "Enable Plugin",
+      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again. --enabled=false stops it and removes its commands; its secrets and the consent given stay.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "plugin",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Plugin name (code-foundry plugin list)",
+          "positional": true
+        },
+        {
+          "name": "enabled",
+          "type": "ARG_TYPE_BOOL",
+          "description": "false turns it off",
+          "defaultValue": "true"
+        },
+        {
+          "name": "consent-digest",
+          "type": "ARG_TYPE_STRING",
+          "description": "The digest of the text the user was shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is",
+          "internal": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
+        }
+      ],
+      "requiresConfirmation": true,
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "plugin.enable --enabled=false",
+          "args": {
+            "enabled": "false"
+          },
+          "title": "Disable Plugin",
+          "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again. --enabled=false stops it and removes its commands; its secrets and the consent given stay.",
+          "category": "Plugin",
+          "available": true,
+          "noPalette": true
+        }
+      ]
+    },
+    {
+      "name": "plugin.install",
+      "title": "Install Plugin",
+      "description": "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums.txt, without which it is refused), or an absolute folder with its plugin.json, which is linked into ~/.code-foundry/plugins under the manifest's name as a dev plugin. It downloads, checks the SHA-256 and installs into ~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you enable it; --enable --yes enables it at once. A dev plugin restarts within 2 s after a crash and never gives up; with --watch the daemon builds it and restarts it on every change in its folder. Edits confined to a packaged ui/ directory reload the pages of a running executable in place. A failed build leaves the running plugin in place. From a terminal the CLI then follows the log of a folder it enabled (--follow=false to skip). For a removed bundled plugin, its name restores the app version without a download. A name that another source's plugin has, or left its data behind under, is taken only after asking, naming what is deleted; --yes does not answer that question (the command fails as without it), --force does.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "ref",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder",
+          "positional": true
+        },
+        {
+          "name": "enable",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Enable it afterwards (asks; --yes confirms)"
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "With a folder: enable it, build it now and watch it for source and page changes (kept across daemon restarts; --watch=false stops; not given: as it was)"
+        },
+        {
+          "name": "build",
+          "type": "ARG_TYPE_STRING",
+          "description": "With a folder: the build command the watch runs there with your login shell (default: make build for executables, no build for frontend pages)"
+        },
+        {
+          "name": "force",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Replace a dev link, reinstall the version already installed, or take the name from a plugin of another source (deleting its secrets, data and consent and removing its threads)"
+        },
+        {
+          "name": "fresh",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Read the registries again instead of their cached indexes (kept 1 hour)"
+        },
+        {
+          "name": "follow",
+          "type": "ARG_TYPE_BOOL",
+          "description": "CLI: with a folder that it enables, follow its log until interrupted (default from a terminal)"
+        },
+        {
+          "name": "consent-digest",
+          "type": "ARG_TYPE_STRING",
+          "description": "The digest of the text the user was shown: enabling refuses if the plugin is another one by then. --yes alone consents to it as it is",
+          "internal": true
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
+        }
+      ],
+      "requiresConfirmation": true,
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "plugin.install --enable",
+          "args": {
+            "enable": "true"
+          },
+          "title": "Develop Plugin",
+          "description": "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name and enable it, asking for consent like plugin enable.",
+          "category": "Plugin",
+          "available": true,
+          "noPalette": true
+        }
+      ]
+    },
+    {
+      "name": "plugin.menu",
+      "title": "List Plugin Menu Commands",
+      "description": "List the plugin commands that the menu of a thread (--thread) or of a pull request (--repo, --number) offers, by plugin: those whose plugin lists that menu and whose condition holds for that thread or pull request. One whose condition waits on the pull request's checks is listed as not available yet. Run one with the item in its arg. As the read plugin.menu.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread whose menu it is (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "The repository (owner/name) of the pull request whose menu it is, with --number"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "The number of that pull request"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
+      "name": "plugin.secrets.list",
+      "title": "List Plugin Secrets",
+      "description": "List the names of the secrets a plugin keeps in the Keychain (service code-foundry-plugin), never their values. Only for the app or a CLI outside a thread.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "plugin",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Plugin name (code-foundry plugin list)",
+          "positional": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true
+    },
+    {
+      "name": "plugin.list",
+      "title": "List Plugins",
+      "description": "List the plugins in ~/.code-foundry/plugins: version, state (disabled, starting, running, crashed, failed), whether enabling needs consent, their commands, and their views with whether each is available in the context (--context-thread, --context-project). With a plugin, also its wake sources (the events `thread subscribe --plugin <plugin>/<source>` waits for) and what it adds to new threads: environment variables (names only: a value may be a secret), PATH entries and --add-dir directories.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "plugin",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this plugin, with its wake sources and environment",
+          "positional": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true
+    },
+    {
+      "name": "plugin.new",
+      "title": "New Plugin",
+      "description": "Start a plugin repository: <dir>/code-foundry-plugin-<name> from a template with its name filled in, then go mod init, go get the SDK at this daemon's pin and go mod tidy (up to 5 minutes). If go fails, the files stay and it prints the commands to finish by hand (exit 1). The frontend templates (checklist, pulse) skip Go. It runs neither git init nor plugin install. --from a bundled plugin instead copies it, with its own preferences and data, and links the copy as a disabled dev plugin.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "name",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The plugin's name: lowercase letters, digits and single hyphens, a letter first",
+          "positional": true
+        },
+        {
+          "name": "dir",
+          "type": "ARG_TYPE_PATH",
+          "description": "The folder to make the repository in, inside your home directory (default: your home directory)",
+          "positional": true
+        },
+        {
+          "name": "from",
+          "type": "ARG_TYPE_STRING",
+          "description": "minimal (default: a Go plugin), checklist (standalone HTML with no host data), pulse (React board and linked thread), or the name of a bundled plugin to copy"
+        },
+        {
+          "name": "owner",
+          "type": "ARG_TYPE_STRING",
+          "description": "GitHub owner for the module path github.com/<owner>/code-foundry-plugin-<name> (default: a bare module path)"
+        }
+      ],
+      "noPalette": true
+    },
+    {
+      "name": "plugin.open",
+      "title": "Open Plugin Tab",
+      "description": "Open or find a plugin's view in a tab. Address a pull request with --repo and --number, or a plugin item with --item. Link it with --thread if desired.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "plugin",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Plugin name (code-foundry plugin list)",
+          "positional": true
+        },
+        {
+          "name": "view",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The view's id (code-foundry plugin list shows them)",
+          "positional": true
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Thread a thread or pr scoped view is for (or a unique suffix of 4+ characters) (default: the active thread)",
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "Repository owner/name for a pr view (with --number)"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "Pull request number for --repo"
+        },
+        {
+          "name": "item",
+          "type": "ARG_TYPE_STRING",
+          "description": "Stable id for an item view"
+        },
+        {
+          "name": "pane",
+          "type": "ARG_TYPE_STRING",
+          "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "index",
+          "type": "ARG_TYPE_INT",
+          "description": "With --pane: its place in the strip, from 0 (default: the end)"
+        },
+        {
+          "name": "beside",
+          "type": "ARG_TYPE_STRING",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "edge",
+          "type": "ARG_TYPE_ENUM",
+          "description": "With --beside: the side it goes on (default: right)",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "outer",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Into a new pane on this edge of the whole pane area",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "ARG_TYPE_STRING",
+          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+        }
+      ],
+      "noPalette": true
+    },
+    {
+      "name": "plugin.restart",
+      "title": "Restart Plugin",
+      "description": "Re-read a plugin's manifest and start it afresh, also after it failed.",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "plugin",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "Plugin name (code-foundry plugin list)",
           "positional": true
         }
       ],
       "noPalette": true
     },
     {
-      "name": "plugin.skills.enable",
-      "title": "Turn On Plugin Skill",
-      "description": "Give one of a plugin's skills back to every thread, running ones too, while the plugin is on. Skills are on unless turned off.",
+      "name": "plugin.search",
+      "title": "Search Plugins",
+      "description": "List the plugins the registries offer (settings plugins.registries; the first registry listing a name wins), those whose name or description has every word of the query: version, what is installed, and each registry's state.",
       "category": "Plugin",
       "args": [
         {
-          "name": "name",
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "description": "Words that all have to be in the name, the display name or the description (default: every plugin)",
+          "positional": true
+        },
+        {
+          "name": "fresh",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Read the registries again instead of their cached indexes (kept 1 hour)"
+        }
+      ],
+      "noPalette": true
+    },
+    {
+      "name": "plugin.logs",
+      "title": "Show Plugin Log",
+      "description": "Print the end of a plugin's log: its stderr, its log messages and the daemon's lines about it (starts, exits, refused calls), and the log file's path. --before reads further back, --after on; --follow keeps printing (CLI).",
+      "category": "Plugin",
+      "args": [
+        {
+          "name": "plugin",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Plugin name (code-foundry plugin list)",
           "positional": true
         },
         {
-          "name": "skill",
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "How many lines, 1000 at most",
+          "defaultValue": "200"
+        },
+        {
+          "name": "before",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The skill, as plugin list --json names it (skills[].name)",
-          "positional": true
+          "description": "The before of an earlier --json: the lines before those"
+        },
+        {
+          "name": "after",
+          "type": "ARG_TYPE_STRING",
+          "description": "The after of an earlier --json: the lines after those"
+        },
+        {
+          "name": "follow",
+          "type": "ARG_TYPE_BOOL",
+          "description": "CLI: keep printing new log lines until interrupted (text, so not with --json)"
         }
       ],
+      "readOnly": true,
       "noPalette": true
     },
     {
@@ -3935,7 +3981,7 @@
       "category": "Plugin",
       "args": [
         {
-          "name": "name",
+          "name": "plugin",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "Plugin name (code-foundry plugin list)",
@@ -3957,7 +4003,7 @@
       "category": "Plugin",
       "args": [
         {
-          "name": "name",
+          "name": "plugin",
           "type": "ARG_TYPE_STRING",
           "description": "Plugin name (default: every plugin with an update)",
           "positional": true
@@ -3968,7 +4014,7 @@
           "description": "List the updates and install none"
         },
         {
-          "name": "refresh",
+          "name": "fresh",
           "type": "ARG_TYPE_BOOL",
           "description": "Read the registries again instead of their cached indexes (kept 1 hour)"
         }
@@ -5709,17 +5755,28 @@
       "noPalette": true
     },
     {
-      "name": "skill.disable",
-      "title": "Disable Skill",
-      "description": "Disable an installed marketplace plugin (claude plugin disable), or move a skill out of ~/.claude/skills into Code Foundry's disabled skills (skill enable brings it back). Threads that are running keep it until they restart. New threads pick this up at once.",
+      "name": "skill.enable",
+      "title": "Enable Skill",
+      "description": "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills; --enabled=false disables it (claude plugin disable), or moves a skill out of ~/.claude/skills into Code Foundry's disabled skills. With --plugin, give one of that Code Foundry plugin's skills back to every thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. Threads that are running keep it until they restart. New threads pick this up at once.",
       "category": "Skill",
       "args": [
         {
-          "name": "name",
+          "name": "skill",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
           "positional": true
+        },
+        {
+          "name": "plugin",
+          "type": "ARG_TYPE_STRING",
+          "description": "The Code Foundry plugin whose skill it is (code-foundry plugin list --json: skills[].name)"
+        },
+        {
+          "name": "enabled",
+          "type": "ARG_TYPE_BOOL",
+          "description": "On (default), or off (false)",
+          "defaultValue": "true"
         },
         {
           "name": "kind",
@@ -5732,32 +5789,20 @@
         }
       ],
       "requiresConfirmation": true,
-      "noPalette": true
-    },
-    {
-      "name": "skill.enable",
-      "title": "Enable Skill",
-      "description": "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills.",
-      "category": "Skill",
-      "args": [
+      "noPalette": true,
+      "rows": [
         {
-          "name": "name",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
-          "positional": true
-        },
-        {
-          "name": "kind",
-          "type": "ARG_TYPE_ENUM",
-          "description": "plugin or skill, when a plugin and a skill share the name",
-          "enumValues": [
-            "plugin",
-            "skill"
-          ]
+          "call": "skill.enable --enabled=false",
+          "args": {
+            "enabled": "false"
+          },
+          "title": "Disable Skill",
+          "description": "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills; --enabled=false disables it (claude plugin disable), or moves a skill out of ~/.claude/skills into Code Foundry's disabled skills. With --plugin, give one of that Code Foundry plugin's skills back to every thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. Threads that are running keep it until they restart. New threads pick this up at once.",
+          "category": "Skill",
+          "available": true,
+          "noPalette": true
         }
-      ],
-      "noPalette": true
+      ]
     },
     {
       "name": "skill.install",
@@ -5766,7 +5811,7 @@
       "category": "Skill",
       "args": [
         {
-          "name": "name",
+          "name": "skill",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
@@ -5790,26 +5835,30 @@
       "noPalette": true
     },
     {
-      "name": "skill.refresh",
-      "title": "Refresh Skill Marketplaces",
-      "description": "Update every marketplace Claude Code has (claude plugin marketplace update) and read them again. It also runs every hour.",
-      "category": "Skill"
-    },
-    {
-      "name": "skill.remove",
-      "title": "Remove Local Skill",
-      "description": "Delete a local skill: a directory in ~/.claude/skills Code Foundry did not install (a symlink is removed, not what it points at). Threads that are running keep it until they restart. New threads pick this up at once.",
+      "name": "skill.list",
+      "title": "List Skills",
+      "description": "List the skills and Claude Code plugins on this Mac, with the update each has; one with its name. With --worktree (again for more) or --user: the skills and commands in the .claude folders of those checkouts and of the user, which a slash offers beside Claude Code's own and those of plugins.",
       "category": "Skill",
       "args": [
         {
-          "name": "name",
+          "name": "skill",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The local skill's directory name",
+          "description": "Only this one, by its id or name",
           "positional": true
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "A checkout whose .claude folder to list, in place of what is installed",
+          "repeatable": true
+        },
+        {
+          "name": "user",
+          "type": "ARG_TYPE_BOOL",
+          "description": "The user's own .claude folder, in place of what is installed"
         }
       ],
-      "requiresConfirmation": true,
+      "readOnly": true,
       "noPalette": true
     },
     {
@@ -5819,7 +5868,7 @@
       "category": "Skill",
       "args": [
         {
-          "name": "name",
+          "name": "skill",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "The skill's name",
@@ -5831,7 +5880,7 @@
     {
       "name": "skill.search",
       "title": "Search Skills",
-      "description": "Search the plugins and skills of the marketplaces Claude Code has (claude plugin marketplace list): name, description, keywords and author, name matches first; no query lists them by name. Shows what is installed and each marketplace's state.",
+      "description": "Search the plugins and skills of the marketplaces Claude Code has (claude plugin marketplace list): name, description, keywords and author, name matches first; no query lists them by name. Shows what is installed and each marketplace's state. --fresh updates every marketplace first (claude plugin marketplace update; network), which the app also does every hour.",
       "category": "Skill",
       "args": [
         {
@@ -5870,21 +5919,33 @@
           "description": "Go on after a page of the same search: its next"
         },
         {
-          "name": "refresh",
+          "name": "fresh",
           "type": "ARG_TYPE_BOOL",
           "description": "Update the marketplaces first (claude plugin marketplace update; network)"
         }
       ],
-      "noPalette": true
+      "noPalette": true,
+      "rows": [
+        {
+          "call": "skill.search --fresh",
+          "args": {
+            "fresh": "true"
+          },
+          "title": "Refresh Skill Marketplaces",
+          "description": "Search the plugins and skills of the marketplaces Claude Code has (claude plugin marketplace list): name, description, keywords and author, name matches first; no query lists them by name. Shows what is installed and each marketplace's state. --fresh updates every marketplace first (claude plugin marketplace update; network), which the app also does every hour.",
+          "category": "Skill",
+          "available": true
+        }
+      ]
     },
     {
       "name": "skill.uninstall",
       "title": "Uninstall Skill",
-      "description": "Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill is deleted with skill remove. Threads that are running keep it until they restart. New threads pick this up at once.",
+      "description": "Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill, one that Code Foundry did not install, is the user's own folder, which it leaves alone. Threads that are running keep it until they restart. New threads pick this up at once.",
       "category": "Skill",
       "args": [
         {
-          "name": "name",
+          "name": "skill",
           "type": "ARG_TYPE_STRING",
           "required": true,
           "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
@@ -5910,7 +5971,7 @@
       "category": "Skill",
       "args": [
         {
-          "name": "name",
+          "name": "skill",
           "type": "ARG_TYPE_STRING",
           "description": "The plugin or skill (default: every one with an update)",
           "positional": true
@@ -7358,28 +7419,6 @@
       "noPalette": true
     },
     {
-      "name": "thread.mcp-reconnect",
-      "title": "Reconnect Thread MCP Server",
-      "description": "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. It picks up a login made with /mcp in an interactive claude (a terminal tab).",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "server",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The server's name as thread.mcp prints it"
-        }
-      ],
-      "noPalette": true
-    },
-    {
       "name": "thread.regenerate-name",
       "title": "Regenerate Thread Name",
       "description": "Name the thread again by its overall task, from its first message and latest turns.",
@@ -7911,33 +7950,6 @@
       "noPalette": true
     },
     {
-      "name": "thread.mcp",
-      "title": "Show Thread MCP Servers",
-      "description": "Print a thread's MCP servers as Claude last reported them (checked at the start of every turn): status, scope, transport, version and tool count; --full adds each server's tools.",
-      "category": "Thread",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Thread id (or a unique suffix of 4+ characters) (default: the active thread)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        },
-        {
-          "name": "refresh",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Ask Claude now instead of showing the last check (starts Claude if it is not running)"
-        },
-        {
-          "name": "full",
-          "type": "ARG_TYPE_BOOL",
-          "description": "List each server's tools with their hints"
-        }
-      ],
-      "noPalette": true
-    },
-    {
       "name": "thread.reports",
       "title": "Show Thread Reports",
       "description": "The reports of threads: one line each (`-`: no report yet; `(data)`: it has JSON data, see full; `*`: from before its last message). --json: items, with more and total.",
@@ -8174,7 +8186,7 @@
     {
       "name": "thread.subscribe",
       "title": "Subscribe Thread to Wakes",
-      "description": "Wake a thread with a message when another thread settles, an action run finishes, a pull request's checks finish, a plugin wake fires (plugin wakes), or at a time or every interval (at, every). Fires on each change into the condition, and at once when already met; once by default, every time with repeat. Refuses a wake that cannot fire; warns when it may not.",
+      "description": "Wake a thread with a message when another thread settles, an action run finishes, a pull request's checks finish, a plugin wake fires (plugin list <plugin>), or at a time or every interval (at, every). Fires on each change into the condition, and at once when already met; once by default, every time with repeat. Refuses a wake that cannot fire; warns when it may not.",
       "category": "Thread",
       "args": [
         {
@@ -8204,7 +8216,7 @@
         {
           "name": "plugin",
           "type": "ARG_TYPE_STRING",
-          "description": "Target wake source, <plugin>/<source> (code-foundry plugin wakes lists them)"
+          "description": "Target wake source, <plugin>/<source> (code-foundry plugin list <plugin> lists them)"
         },
         {
           "name": "arg",
@@ -8985,7 +8997,7 @@
       ]
     },
     {
-      "name": "view.open.mcp",
+      "name": "mcp.open",
       "title": "Show MCP Servers",
       "description": "Open the MCP surface beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the thread's MCP servers with status, errors and tools, and Reconnect.",
       "category": "View",
@@ -8998,15 +9010,53 @@
           "contextBound": true
         },
         {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Also take the user's focus to the tab; only when the user asked to be taken there"
-        },
-        {
           "name": "pane",
           "type": "ARG_TYPE_STRING",
-          "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
+          "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
           "id": true
+        },
+        {
+          "name": "index",
+          "type": "ARG_TYPE_INT",
+          "description": "With --pane: its place in the strip, from 0 (default: the end)"
+        },
+        {
+          "name": "beside",
+          "type": "ARG_TYPE_STRING",
+          "description": "Into a new pane beside this pane, or beside the pane of this tab (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "edge",
+          "type": "ARG_TYPE_ENUM",
+          "description": "With --beside: the side it goes on (default: right)",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "outer",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Into a new pane on this edge of the whole pane area",
+          "enumValues": [
+            "left",
+            "right",
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "size",
+          "type": "ARG_TYPE_STRING",
+          "description": "The share of the room the new pane takes, between 0 and 1 (default: half)"
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
       ]
     },

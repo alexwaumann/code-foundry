@@ -9,7 +9,7 @@ REPO    ?= $(shell gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/nu
 
 .PHONY: build test check dist release registry-entry clean
 
-## build: the executable plugin.json's exec names, for `code-foundry plugin dev`.
+## build: the executable plugin.json's exec names, for `code-foundry plugin install <folder>`.
 build:
 	go build -trimpath -o bin/$(NAME) .
 

@@ -23,7 +23,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// shotPlugins is plugin.surface's backend (a live hello/main with one view) and
+// shotPlugins is plugin.check's backend (a live hello/main with one view) and
 // PluginService.ShotSurface answering with res or err.
 type shotPlugins struct {
 	codefoundryv1connect.UnimplementedPluginServiceHandler
@@ -79,42 +79,42 @@ func TestPluginSurfaceShot(t *testing.T) {
 		wantShot     bool
 		wantW, wantH int32
 	}{
-		{name: "writes the PNG after the view", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png"},
+		{name: "writes the PNG after the view", args: []string{"plugin", "check", "hello", "main", "--shot", "out.png"},
 			res:      &v1.ShotSurfaceResponse{Png: pngBytes, Width: 420, Height: 900, ContentHeight: 600},
 			wantFile: true, wantShot: true,
 			wantStdout: []string{"view version 4:", `"title": "Main"`, "screenshot: /work/out.png (420 by 900 CSS px, 2 by 3 px)"}},
-		{name: "a taller view says what to pass", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png", "--width", "600", "--height", "800"},
+		{name: "a taller view says what to pass", args: []string{"plugin", "check", "hello", "main", "--shot", "out.png", "--width", "600", "--height", "800"},
 			res:      &v1.ShotSurfaceResponse{Png: pngBytes, Width: 600, Height: 800, ContentHeight: 1640},
 			wantFile: true, wantShot: true, wantW: 600, wantH: 800,
 			wantStdout: []string{"screenshot: /work/out.png (600 by 800 CSS px", "the view is 1640 px tall: pass --height 1640"}},
-		{name: "taller than any viewport", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png", "--height", "4000"},
+		{name: "taller than any viewport", args: []string{"plugin", "check", "hello", "main", "--shot", "out.png", "--height", "4000"},
 			res:      &v1.ShotSurfaceResponse{Png: pngBytes, Width: 420, Height: 4000, ContentHeight: 5200},
 			wantFile: true, wantShot: true, wantH: 4000,
 			wantStdout: []string{"the view is 5200 px tall; the shot shows the top 4000 px (--height is at most 4000)"}},
-		{name: "no app open: the view, then the reason and exit 1", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png"},
+		{name: "no app open: the view, then the reason and exit 1", args: []string{"plugin", "check", "hello", "main", "--shot", "out.png"},
 			err:     connect.NewError(connect.CodeFailedPrecondition, errors.New("no screenshot: the app is not open (code-foundry gui)")),
 			wantErr: exits(1), wantShot: true,
 			wantStdout: []string{"view version 4:"},
-			wantStderr: "code-foundry plugin.surface: no screenshot: the app is not open (code-foundry gui)\n"},
-		{name: "--json keeps stdout one value", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png", "--json"},
+			wantStderr: "code-foundry plugin.check: no screenshot: the app is not open (code-foundry gui)\n"},
+		{name: "--json keeps stdout one value", args: []string{"plugin", "check", "hello", "main", "--shot", "out.png", "--json"},
 			res:      &v1.ShotSurfaceResponse{Png: pngBytes, Width: 420, Height: 900, ContentHeight: 900},
 			wantFile: true, wantShot: true,
 			wantStdout: []string{`"instance":"hello/main/global"`},
 			wantStderr: "screenshot: /work/out.png (420 by 900 CSS px, 2 by 3 px)\n"},
-		{name: "a size out of bounds fails before anything", args: []string{"plugin", "surface", "hello", "main", "--shot", "out.png", "--width", "100"},
+		{name: "a size out of bounds fails before anything", args: []string{"plugin", "check", "hello", "main", "--shot", "out.png", "--width", "100"},
 			wantErr: exits(2), wantStderr: "--width 100 is out of bounds (280 to 1600)"},
-		{name: "design writes the full matrix and preserves json", design: true, args: []string{"plugin", "surface", "hello", "main", "--design", "review", "--json"},
+		{name: "design writes the full matrix and preserves json", design: true, args: []string{"plugin", "check", "hello", "main", "--design", "review", "--json"},
 			res: &v1.ShotSurfaceResponse{Png: pngBytes}, wantShot: true, wantW: 840, wantH: 720, wantStdout: []string{`"instance":"hello/main/global"`}, wantStderr: "horizontal overflow: 27 px"},
-		{name: "conflicting screenshot options", args: []string{"plugin", "surface", "hello", "main", "--design", "review", "--shot", "out.png"},
+		{name: "conflicting screenshot options", args: []string{"plugin", "check", "hello", "main", "--design", "review", "--shot", "out.png"},
 			wantErr: exits(2), wantStderr: "run --design separately"},
-		{name: "no --shot: no shot", args: []string{"plugin", "surface", "hello", "main"}, wantStdout: []string{"view version 4:"}},
+		{name: "no --shot: no shot", args: []string{"plugin", "check", "hello", "main"}, wantStdout: []string{"view version 4:"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
 			plugins := &shotPlugins{res: tt.res, err: tt.err}
 			reg := command.NewRegistry()
-			if err := command.RegisterPluginSurface(reg, plugins); err != nil {
+			if err := command.RegisterPluginSurface(reg, plugins, nil); err != nil {
 				t.Fatal(err)
 			}
 			mux := http.NewServeMux()

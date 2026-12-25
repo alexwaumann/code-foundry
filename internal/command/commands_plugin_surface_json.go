@@ -8,7 +8,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 )
 
-// PluginSurface is plugin.surface's and plugin.act's --json: an open surface of a plugin, and
+// PluginSurface is plugin.check's and plugin.act's --json: an open view of a plugin, and
 // what its page is given or what an operation on the page gave. A script that inspects a page
 // reads one shape, whichever of the two verbs and their flags it went through.
 type PluginSurface struct {
@@ -48,7 +48,7 @@ type SurfacePageKind string
 
 func (SurfacePageKind) Values() []string { return []string{"packaged", "frontend"} }
 
-// SurfacePageModel is what a page can see and call: plugin surface --model.
+// SurfacePageModel is what a page can see and call: plugin check --model.
 type SurfacePageModel struct {
 	Kind     SurfacePageKind    `json:"kind" doc:"packaged: a page that the plugin's program draws. frontend: one without a program, which reads the app itself."`
 	Key      string             `json:"key,omitempty"`
@@ -58,7 +58,7 @@ type SurfacePageModel struct {
 	Model    json.RawMessage    `json:"model" doc:"What the page is given: a packaged page's model, or a frontend page's context."`
 	Actions  []SurfaceAction    `json:"actions" doc:"A packaged page's actions, for plugin act."`
 	Requests []SurfaceRequest   `json:"requests" doc:"A packaged page's requests, for plugin act --request."`
-	Reads    []SurfaceOperation `json:"reads" doc:"A frontend page's reads, for plugin surface --read."`
+	Reads    []SurfaceOperation `json:"reads" doc:"A frontend page's reads, for plugin check --read."`
 	Commands []SurfaceOperation `json:"commands" doc:"A frontend page's commands, for plugin act --invoke."`
 }
 
@@ -79,8 +79,8 @@ type SurfaceOperation struct {
 	Args []string `json:"args" doc:"The names of its arguments."`
 }
 
-// PluginTab is plugin.open's --json, and that of a plugin's command that shows a surface: the
-// tab it opened or found.
+// PluginTab is the --json of a plugin's command that shows a surface: the tab it opened or found.
+// plugin.open gives what a page's plugin.open does (pageapi.NavigationResult), and says the ids.
 type PluginTab struct {
 	Thread   string `json:"threadId,omitempty" doc:"The thread the tab is linked to."`
 	Space    string `json:"spaceId"`
@@ -90,10 +90,10 @@ type PluginTab struct {
 	Focused  bool   `json:"focused,omitempty" doc:"It took the user's focus."`
 }
 
-// pluginSurfaceJSON is plugin.surface's and plugin.act's --json.
+// pluginSurfaceJSON is plugin.check's and plugin.act's --json.
 var pluginSurfaceJSON = reflect.TypeFor[PluginSurface]()
 
-// SurfaceOf is res as plugin.surface prints it. page says whether the view's page goes in.
+// SurfaceOf is res as plugin.check prints it. page says whether the view's page goes in.
 func SurfaceOf(res *GetSurfaceResult, page bool) PluginSurface {
 	out := SurfaceStateOf(res.State)
 	if v := res.View; v != nil {

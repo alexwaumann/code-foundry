@@ -13,7 +13,7 @@ not be sent (a refusal shows in the plugin's log).
 - `h.Name()`, `h.Dir()` (package folder, also the working directory), `h.DataDir()` (own
   state folder, 0700, kept across updates: caches, non-secret settings; never build the
   path yourself), `h.Dev()`
-  (running under `plugin dev`), `h.HostVersion()`.
+  (linked from a folder by `plugin install`), `h.HostVersion()`.
 - `h.Log()` is a `*slog.Logger` writing to the plugin's log (`code-foundry plugin logs
   <name>`) and, at its level, the daemon's. Log keys, ids and counts; never a secret's
   value. Integers print as written (`run=39128319017`). stderr lines land in the same
@@ -198,7 +198,7 @@ for _, issue := range res.Issues { h.Log().Warn("environment", "issue", issue) }
   thread, and `res.Issues` says so.
 - What breaks a rule is dropped with an issue in `res.Issues`; the rest applies
   (`res.Applied`). Plugins apply in name order: a variable an earlier plugin sets is
-  dropped from a later one, with an issue. `code-foundry plugin environment <name>` shows the
+  dropped from a later one, with an issue. `code-foundry plugin list <name>` shows the
   result (variable names, never their values).
 - A new thread waits up to 2 s for a plugin that is still starting, if its manifest says
   `"sessionEnv": true`, so push early in Init.
@@ -301,7 +301,7 @@ list, err := h.Secrets().List(ctx) // names and set times, never values
   non-empty UTF-8 up to 1800 bytes. Private Get reads only this plugin's indexed keys.
 - They belong to the plugin's source (its registry, release repository or dev folder):
   a package of the same name from elsewhere starts without them (`plugin install` /
-  `plugin dev --force` deletes them, data dir and the user's yes included). Linking the plugin
+  `plugin install <folder> --enable --force` deletes them, data dir and the user's yes included). Linking the plugin
   from another folder (a second checkout) is such a change.
 - Values travel host → plugin only. Never put one in a page's model, a log, a toast, a command
   arg, argv or an environment variable you push (the host shows pushed variables by name

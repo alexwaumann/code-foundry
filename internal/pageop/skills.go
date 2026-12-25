@@ -3,6 +3,7 @@ package pageop
 import (
 	"context"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -14,66 +15,97 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SkillInstalled, skillInstalled{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SkillRegistries, skillRegistries{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SkillList, skillList{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.SkillSearch, skillSearch{d}) })
 }
 
 // skillsRead is a change whenever the app has read the marketplaces or what is installed. The
-// three reads take it from memory.
+// reads take it from memory.
 func (d Deps) skillsRead() []plugin.Change {
 	return []plugin.Change{plugin.On[skill.Event](d.Bus, nil)}
 }
 
-// skillInstalled is what is on this Mac.
-type skillInstalled struct{ Deps }
+// skillList is what is on this Mac, or what the .claude folders of some checkouts and of the
+// user offer after a slash (checkoutSkills).
+type skillList struct{ Deps }
 
-func (skillInstalled) Normalize(*pageapi.None) error { return nil }
+// foldersRead is how often a watch of the folders reads them again: nothing tells the app when
+// a file in one changes.
+const foldersRead = 10 * time.Second
 
-func (s skillInstalled) Read(ctx context.Context, _ pageapi.None) (out pageapi.InstalledSkills, err error) {
+func (skillList) Normalize(a *pageapi.SkillListArgs) error {
+	a.Skill = strings.TrimSpace(a.Skill)
+	return checkCheckouts(a.Worktree, 0)
+}
+
+func (s skillList) Read(ctx context.Context, a pageapi.SkillListArgs) (out pageapi.SkillListResult, err error) {
+	out.Items, out.Folders = []pageapi.InstalledSkill{}, []pageapi.CheckoutSkill{}
+	if len(a.Worktree) > 0 || a.User {
+		found, err := checkoutSkills(s).Read(ctx, a.Worktree, a.User)
+		if err != nil {
+			return out, err
+		}
+		for _, f := range found {
+			if a.Skill == "" || f.Name == a.Skill {
+				out.Folders = append(out.Folders, f)
+			}
+		}
+		return out, nil
+	}
 	res, err := answer(s.Skill.Installed(ctx, connect.NewRequest(&v1.ListInstalledSkillsRequest{})))
 	if err != nil {
 		return out, err
 	}
 	out.PluginsError = withoutLogin(res.GetPluginsError())
-	out.Items, err = allSameFields[pageapi.InstalledSkill](res.GetInstalled())
-	for i, m := range res.GetInstalled() {
-		if i < len(out.Items) {
-			out.Items[i].UpdatedAt = timeOf(m.GetLastUpdated())
-			if u := out.Items[i].Update; u != nil {
-				u.UpdatedAt = timeOf(m.GetUpdate().GetLastUpdated())
-			}
-		}
-	}
-	return out, err
-}
-
-func (s skillInstalled) Changes(pageapi.None) []plugin.Change { return s.skillsRead() }
-
-// skillRegistries is the marketplaces.
-type skillRegistries struct{ Deps }
-
-func (skillRegistries) Normalize(*pageapi.None) error { return nil }
-
-func (s skillRegistries) Read(ctx context.Context, _ pageapi.None) (out pageapi.MarketplaceList, err error) {
-	res, err := answer(s.Skill.Registries(ctx, connect.NewRequest(&v1.ListSkillRegistriesRequest{})))
+	items, err := allSameFields[pageapi.InstalledSkill](res.GetInstalled())
 	if err != nil {
 		return out, err
 	}
-	out.Error, out.ExpectedMarketplace, out.Refreshing = withoutLogin(res.GetError()), res.GetExpectedMarketplace(), res.GetRefreshing()
-	out.Items, err = allSameFields[pageapi.Marketplace](res.GetRegistries())
-	for i := range out.Items {
-		r := &out.Items[i]
+	for i, m := range res.GetInstalled() {
+		if i >= len(items) {
+			break
+		}
+		items[i].UpdatedAt = timeOf(m.GetLastUpdated())
+		if u := items[i].Update; u != nil {
+			u.UpdatedAt = timeOf(m.GetUpdate().GetLastUpdated())
+		}
+		if a.Skill == "" || items[i].ID == a.Skill || items[i].Name == a.Skill {
+			out.Items = append(out.Items, items[i])
+		}
+	}
+	if a.Skill != "" && len(out.Items) == 0 {
+		return out, notFound("skill", a.Skill)
+	}
+	return out, nil
+}
+
+func (s skillList) Changes(a pageapi.SkillListArgs) []plugin.Change {
+	if len(a.Worktree) > 0 || a.User {
+		return []plugin.Change{plugin.Every(foldersRead)}
+	}
+	return s.skillsRead()
+}
+
+// marketplaces are the marketplaces that Claude Code has, into out.
+func (d Deps) marketplaces(ctx context.Context, out *pageapi.SkillSearchResult) error {
+	res, err := answer(d.Skill.Registries(ctx, connect.NewRequest(&v1.ListSkillRegistriesRequest{})))
+	if err != nil {
+		return err
+	}
+	out.MarketplacesError, out.ExpectedMarketplace, out.Refreshing = withoutLogin(res.GetError()), res.GetExpectedMarketplace(), res.GetRefreshing()
+	if out.Marketplaces, err = allSameFields[pageapi.Marketplace](res.GetRegistries()); err != nil {
+		return err
+	}
+	for i := range out.Marketplaces {
+		r := &out.Marketplaces[i]
 		r.FetchedAt = timeOf(res.GetRegistries()[i].GetRefreshedAt())
 		r.URL, r.Repo, r.Error = withoutLogin(r.URL), withoutLogin(r.Repo), withoutLogin(r.Error)
 		for j := range r.Issues {
 			r.Issues[j] = withoutLogin(r.Issues[j])
 		}
 	}
-	return out, err
+	return nil
 }
-
-func (s skillRegistries) Changes(pageapi.None) []plugin.Change { return s.skillsRead() }
 
 // skillSearch is what they offer.
 type skillSearch struct{ Deps }
@@ -94,11 +126,16 @@ func (skillSearch) Normalize(a *pageapi.SkillSearchArgs) error {
 }
 
 func (s skillSearch) Read(ctx context.Context, a pageapi.SkillSearchArgs) (out pageapi.SkillSearchResult, err error) {
+	// A watch gets what the hourly fetches bring; who reads once asked for a fetch now. What
+	// went wrong is the marketplaces' error then, and the search is of what there is.
+	refresh := a.Fresh && !plugin.Followed(ctx)
 	search := func(offset, limit int) (*v1.SearchSkillsResponse, error) {
-		return answer(s.Skill.Search(ctx, connect.NewRequest(&v1.SearchSkillsRequest{
+		res, err := answer(s.Skill.Search(ctx, connect.NewRequest(&v1.SearchSkillsRequest{
 			Query: a.Query, Kind: publicvalue.Parse[v1.SkillKind](string(a.Kind)), Tier: publicvalue.Parse[v1.SkillTier](string(a.Tier)),
-			Limit: int32(limit), Offset: int32(offset),
+			Limit: int32(limit), Offset: int32(offset), Refresh: refresh,
 		})))
+		refresh = false
+		return res, err
 	}
 	from, _, _ := cutCursor(a.After)
 	if from > 0 {
@@ -113,6 +150,12 @@ func (s skillSearch) Read(ctx context.Context, a pageapi.SkillSearchArgs) (out p
 	res, err := search(from, a.Limit)
 	if err != nil {
 		return out, err
+	}
+	if err := s.marketplaces(ctx, &out); err != nil {
+		return out, err
+	}
+	if e := res.GetRefreshError(); e != "" {
+		out.MarketplacesError = withoutLogin(e)
 	}
 	out.Total = res.GetTotal()
 	out.Items, err = allSameFields[pageapi.SkillEntry](res.GetEntries())
@@ -132,3 +175,6 @@ func afterSkill(from int, e *v1.SkillEntry) string {
 }
 
 func (s skillSearch) Changes(pageapi.SkillSearchArgs) []plugin.Change { return s.skillsRead() }
+
+// Names: a fresh read is no answer for one that is not.
+func (skillSearch) Names(a pageapi.SkillSearchArgs) bool { return !a.Fresh }

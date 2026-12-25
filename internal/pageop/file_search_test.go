@@ -190,13 +190,13 @@ func TestSearchesHideWhatFileReadRefuses(t *testing.T) {
 		}
 	}
 
-	skills, err := call[pageapi.CheckoutSkillList](p, "checkout.skills", pageapi.CheckoutSkillsArgs{Checkouts: append(p.in("app"), "/gone"), User: true})
+	skills, err := call[pageapi.SkillListResult](p, "skill.list", pageapi.SkillListArgs{Worktree: append(p.in("app"), "/gone"), User: true})
 	want := []pageapi.CheckoutSkill{
 		{Name: "ours", Description: "Of the app.", Path: p.at("app/.claude/skills/ours/SKILL.md"), ProjectID: "app", Checkout: p.at("app")},
 		{Name: "plain", Description: "A plain one.", Path: p.at(".claude/skills/plain/SKILL.md")},
 	}
-	if err != nil || !reflect.DeepEqual(skills.Items, want) {
-		t.Errorf("skills: %+v %v, want %+v", skills.Items, err, want)
+	if err != nil || !reflect.DeepEqual(skills.Folders, want) || len(skills.Items) != 0 {
+		t.Errorf("skills: %+v %v, want %+v", skills, err, want)
 	}
 }
 
@@ -277,7 +277,6 @@ func TestSearchArguments(t *testing.T) {
 		{"file.infer", `{"checkouts":` + one + `,"path":"a","after":"50"}`, "after is not the next of an earlier page"},
 		{"file.ignored", `{"project":""}`, "expected a project's id"},
 		{"file.ignored", `{"project":"home","limit":101}`, "limit is at most 100"},
-		{"checkout.skills", `{}`, "expected checkouts or user"},
 	} {
 		if got := told(p.m.ReadArtifactResource(t.Context(), tc.op, tc.args)); !strings.Contains(got, tc.want) || strings.HasPrefix(got, "{") {
 			t.Errorf("%s %s: %q, want %q", tc.op, tc.args, got, tc.want)

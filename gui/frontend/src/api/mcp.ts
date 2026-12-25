@@ -92,8 +92,8 @@ export function toMcpStatusView(s: ThreadMcpStatus | undefined): McpStatusView |
 /**
  * ThreadService.McpStatus without a refresh: the last check, or (for a connected thread
  * never checked) a first one, which also reaches the Watch as an `mcp` event. A read, not
- * a user action: the refresh button and Reconnect go through thread.mcp and
- * thread.mcp-reconnect.
+ * a user action: the refresh button and Reconnect go through mcp.list and
+ * mcp.reconnect.
  */
 export async function getMcpStatus(threadId: string, conn: DaemonConnection = daemon): Promise<McpStatusView | null> {
   const c = await conn.client(ThreadService);

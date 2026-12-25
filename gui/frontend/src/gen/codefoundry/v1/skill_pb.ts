@@ -164,7 +164,7 @@ export type SearchSkillsRequest = Message<"codefoundry.v1.SearchSkillsRequest"> 
 
   /**
    * Update the marketplaces first (`claude plugin marketplace update`; network). The
-   * Settings page uses skill.refresh instead.
+   * Settings page refreshes with skill.search --fresh instead.
    *
    * @generated from field: bool refresh = 5;
    */
@@ -503,7 +503,7 @@ export type SkillRegistry = Message<"codefoundry.v1.SkillRegistry"> & {
   readAt?: Timestamp | undefined;
 
   /**
-   * When Claude Code last updated it for us (skill.refresh, the hourly tick); unset
+   * When Claude Code last updated it for us (skill.search --fresh, the hourly tick); unset
    * when not since the daemon started.
    *
    * @generated from field: google.protobuf.Timestamp refreshed_at = 12;
@@ -722,7 +722,7 @@ export enum InstalledSkillState {
   INSTALLED = 1,
 
   /**
-   * A skill directory in ~/.claude/skills Code Foundry did not install: only skill.remove.
+   * A skill directory in ~/.claude/skills Code Foundry did not install: only turned off or on, its folder the user's to delete.
    *
    * @generated from enum value: INSTALLED_SKILL_STATE_LOCAL = 2;
    */

@@ -154,7 +154,7 @@ function groupsOf(world: World, ctx: UiContext | undefined): Record<string, () =
     },
     plugins: () => {
       const all = plugins();
-      let text = `plugins: ${String(all.length)} installed. \`code-foundry plugin list\` shows their state, \`plugin browse\` the registries' plugins; building one is the code-foundry-plugin skill.\n`;
+      let text = `plugins: ${String(all.length)} installed. \`code-foundry plugin list\` shows their state, \`plugin search\` the registries' plugins; building one is the code-foundry-plugin skill.\n`;
       for (const p of all) {
         const cp = {
           name: p.name ?? "",

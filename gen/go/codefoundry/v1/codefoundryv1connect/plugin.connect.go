@@ -129,7 +129,7 @@ type PluginServiceClient interface {
 	// Act forwards one of the page's actions to the plugin as surface/act and returns once
 	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
 	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
-	// ShotSurface is a PNG of a surface instance as the app draws it (plugin surface
+	// ShotSurface is a PNG of a surface instance as the app draws it (plugin check
 	// --shot). The daemon hands the request to the app's host, which holds
 	// UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
 	// and never starts the app. FailedPrecondition when no app is open or the app could not
@@ -430,7 +430,7 @@ type PluginServiceHandler interface {
 	// Act forwards one of the page's actions to the plugin as surface/act and returns once
 	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
 	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
-	// ShotSurface is a PNG of a surface instance as the app draws it (plugin surface
+	// ShotSurface is a PNG of a surface instance as the app draws it (plugin check
 	// --shot). The daemon hands the request to the app's host, which holds
 	// UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
 	// and never starts the app. FailedPrecondition when no app is open or the app could not

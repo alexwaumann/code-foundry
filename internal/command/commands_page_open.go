@@ -37,13 +37,13 @@ func (d ViewDeps) pageOpenCommand() Command {
 		Category:     pageCategory,
 		NoKeybinding: true,
 		When:         hasThreadOrCLI,
-		Args: []ArgSpec{
+		Args: append([]ArgSpec{
 			{Name: "path", Type: Path, Required: true, Positional: true,
 				Description: "The .html or .htm file: absolute, ~/…, or relative to the current directory; under the home directory"},
 			{Name: "title", Type: String, Description: fmt.Sprintf("The tab's title (default: the file's name), at most %d characters", maxDiffTitle)},
 			{Name: "browser", Type: Bool, Description: "Open it in the user's browser, not in a tab; it needs no thread"},
-			openThreadArg, openFocusArg, openPaneArg,
-		},
+			openThreadArg,
+		}, placeArgs()...),
 		Run: d.runPageOpen,
 	}
 }

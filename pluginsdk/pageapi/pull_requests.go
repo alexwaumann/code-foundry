@@ -39,7 +39,7 @@ var (
 	// PRDiffShow is pr.diff.show.
 	PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage, changes(), "Opens the pull request's diff in a tab, at a file.")
 	// PRTask is pr.task.
-	PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage, changes("thread.get", "thread.list", "thread.mcp", "thread.transcript"), "Gives an agent something to do about the pull request, in a thread that the user picks or a new one.")
+	PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage, changes("thread.get", "thread.list", "mcp.list", "thread.transcript"), "Gives an agent something to do about the pull request, in a thread that the user picks or a new one.")
 	// ThreadPRLink is thread.pr.link.
 	ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage, changes("thread.get", "thread.list"), "Links the pull request to a thread that the user picks.")
 )

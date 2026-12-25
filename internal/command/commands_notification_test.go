@@ -62,7 +62,7 @@ func newNotificationRegistry(t *testing.T, fail error) (*command.Registry, *noti
 	forget := stand("plugin.ci.forget", "build")
 	forget.Confirm = "Forget build {build}?"
 	if err := r.RegisterAll(stand("thread.send", "id", "text"), stand("thread.new", "prompt", "project", "no-project"),
-		stand("url.open", "url"), stand("plugin.ci.retry", "build"), forget, stand("plugin.restart", "name"),
+		stand("url.open", "url"), stand("plugin.ci.retry", "build"), forget, stand("plugin.restart", "plugin"),
 		stand("pr.open", "repo", "number", "focus"), stand("pr.task", "repo", "number", "kind", "thread", "clone")); err != nil {
 		t.Fatal(err)
 	}
@@ -208,8 +208,8 @@ func TestNotificationAct(t *testing.T) {
 			action:   notification.ActionSpec{Action: notification.Action{Label: "Retry", Kind: notification.KindCommand, Command: "retry", Args: map[string]string{"build": "7"}}},
 			wantCall: call{name: "plugin.ci.retry", args: map[string]string{"build": "7"}}, wantState: "resolved"},
 		{name: "the plugins source's command action runs the verb it names", source: notification.SourcePlugins,
-			action:   notification.ActionSpec{Action: notification.Action{Label: "Restart", Kind: notification.KindCommand, Command: "plugin.restart", Args: map[string]string{"name": "hello"}}, Resolves: new(false)},
-			wantCall: call{name: "plugin.restart", args: map[string]string{"name": "hello"}}, wantState: "shown"},
+			action:   notification.ActionSpec{Action: notification.Action{Label: "Restart", Kind: notification.KindCommand, Command: "plugin.restart", Args: map[string]string{"plugin": "hello"}}, Resolves: new(false)},
+			wantCall: call{name: "plugin.restart", args: map[string]string{"plugin": "hello"}}, wantState: "shown"},
 		{name: "the github source's Open PR runs pr.open and keeps the card", source: notification.SourceGitHub,
 			action: notification.ActionSpec{Action: notification.Action{Label: "Open PR", Kind: notification.KindCommand, Command: "pr.open",
 				Args: map[string]string{"repo": "acme/web", "number": "77", "focus": "true"}}, Resolves: new(false)},
@@ -227,7 +227,7 @@ func TestNotificationAct(t *testing.T) {
 				Args: map[string]string{"repo": "acme/web", "number": "77", "kind": "review", "thread": "s-1"}}, Resolves: new(false)},
 			wantCall: call{name: "pr.task", args: map[string]string{"repo": "acme/web", "number": "77", "kind": "review", "thread": "s-1"}}, wantState: "shown"},
 		{name: "a plugin's command action never names a verb", source: "ci",
-			action:    notification.ActionSpec{Action: notification.Action{Label: "Restart", Kind: notification.KindCommand, Command: "plugin.restart", Args: map[string]string{"name": "hello"}}},
+			action:    notification.ActionSpec{Action: notification.Action{Label: "Restart", Kind: notification.KindCommand, Command: "plugin.restart", Args: map[string]string{"plugin": "hello"}}},
 			wantState: "shown", wantErr: func(err error) bool { return errors.Is(err, command.ErrUnknownCommand) }},
 		{name: "a command that confirms asks first", source: "ci",
 			action:    notification.ActionSpec{Action: notification.Action{Label: "Forget", Kind: notification.KindCommand, Command: "forget", Args: map[string]string{"build": "7"}}},

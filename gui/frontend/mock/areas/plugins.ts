@@ -19,7 +19,7 @@ import {
   SurfaceActRequestSchema,
   SurfaceRefSchema,
 } from "../../src/gen/codefoundry/v1/plugin_pb";
-import type { PluginLog, Plugins } from "../../src/pagelib/operations";
+import type { PluginCatalog, PluginLog, Plugins } from "../../src/pagelib/operations";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
@@ -33,25 +33,23 @@ import { changePageWatches, settlePageWatches, watchPage } from "../pageWatches"
 import {
   enabledMessage,
   formatBrowse,
-  formatPluginEnvs,
   formatPluginLog,
   formatPluginMenu,
   formatPlugins,
   formatSurface,
   formatUpdates,
-  formatWakeSources,
   installedMessage,
   localMinute,
+  pluginMore,
   pluginStateWord,
   surfaceStateWords,
   tabulate,
   threadsWords,
   uninstallConfirm,
-  wakeSourceJson,
   type SurfaceInit,
 } from "../pluginFormat";
 import type { PluginMenuGroupJSON } from "../pluginManifests";
-import { devPluginAsk, enablePluginAsk, installPluginAsk } from "../pluginAsks";
+import { devPluginAsk, enablePluginAsk, folderPath, installPluginAsk, installRefused, runsFolder } from "../pluginAsks";
 import type { MockPage } from "../plugins";
 import { SHOT, takeoverOf } from "../pluginStore";
 import { ConfirmNeeded, type World } from "../world";
@@ -159,7 +157,14 @@ function quoteArg(s: string): string {
   return /^[A-Za-z0-9_@%+=:,./-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`;
 }
 
-function pluginNew(world: World, name: string, parent: string, owner: string, frontend: boolean): InvokeOut {
+/** The templates plugin.new --from takes; any other name is a bundled plugin to copy. */
+const PLUGIN_TEMPLATES = ["minimal", "checklist", "pulse"];
+
+/** The command that runs a new plugin's folder. */
+const PLUGIN_NEXT = `code-foundry plugin install "$PWD" --watch --follow=false`;
+
+function pluginNew(world: World, name: string, parent: string, owner: string, from: string): InvokeOut {
+  const frontend = from === "checklist" || from === "pulse";
   const bad = (msg: string) => new ConnectError(`invalid argument: ${msg}`, Code.InvalidArgument);
   if (!MANIFEST_NAME.test(name)) throw bad(`plugin name ${JSON.stringify(name)}: name: ${JSON.stringify(name)} must match ${MANIFEST_NAME.source}`);
   if (!parent.startsWith("/")) throw bad(`${JSON.stringify(parent)} is not an absolute path`);
@@ -171,16 +176,16 @@ function pluginNew(world: World, name: string, parent: string, owner: string, fr
   world.plugins.scaffolded.add(dir);
   if (frontend) {
     const files = ["plugin.json", "tsconfig.json", "ui/activity.svg", "ui/app.js", "ui/index.html", "ui/overview.js", "ui/style.css", "ui/thread.html", "ui/thread.js", "package.json", "sdk.d.ts"];
-    return { message: `created ${dir} (${String(files.length)} files)\ncd ${quoteArg(dir)} && code-foundry plugin dev "$PWD" --watch --follow=false`, resultJson: JSON.stringify({ dir, files, finish: [] }) };
+    return { message: `created ${dir} (${String(files.length)} files)\ncd ${quoteArg(dir)} && ${PLUGIN_NEXT}`, resultJson: JSON.stringify({ dir, files, finish: [] }) };
   }
   const module = owner ? `github.com/${owner}/${DIR_PREFIX}${name}` : `${DIR_PREFIX}${name}`;
-  const lines = [`created ${dir} (module ${module}, ${String(SCAFFOLD_FILES.length)} files)`, `next: cd ${quoteArg(dir)} && code-foundry plugin dev "$PWD" --watch --follow=false`];
+  const lines = [`created ${dir} (module ${module}, ${String(SCAFFOLD_FILES.length)} files)`, `next: cd ${quoteArg(dir)} && ${PLUGIN_NEXT}`];
   if (!owner) lines.push(`before publishing: go mod edit -module github.com/<owner>/${DIR_PREFIX}${name}`);
   return { message: lines.join("\n"), resultJson: JSON.stringify({ dir, module, files: SCAFFOLD_FILES, finish: [] }) };
 }
 
 // -------------------------------------------------------------------------------------
-// plugin.surface's and plugin.act's JSON (commands_plugin_surface_json.go PluginSurface)
+// plugin.check's and plugin.act's JSON (commands_plugin_surface_json.go PluginSurface)
 
 type StateInit = NonNullable<SurfaceInit["state"]>;
 
@@ -193,7 +198,7 @@ function surfaceStateOf(st: StateInit | undefined): Record<string, unknown> {
   };
 }
 
-/** SurfaceOf: res as plugin.surface prints it; page says whether the view's page goes in. */
+/** SurfaceOf: res as plugin.check prints it; page says whether the view's page goes in. */
 function surfaceOf(res: SurfaceInit, page: boolean): Record<string, unknown> {
   const out = surfaceStateOf(res.state);
   if (res.view) {
@@ -228,7 +233,7 @@ function agreedTo(ctx: UiContext | undefined, a: Record<string, string>, asked: 
 
 /** surfaceRef: the surface that the args name, for the caller's context or for the one target given. */
 function surfaceRef(ctx: UiContext | undefined, a: Record<string, string>) {
-  const ref = { plugin: a.name ?? "", surface: a.surface ?? "" };
+  const ref = { plugin: a.plugin ?? "", surface: a.view ?? "" };
   const given = ["file", "worktree", "item", "repo", "number"].filter((k) => a[k] !== undefined && (k !== "number" || a.repo === undefined));
   for (const k of given) if (!a[k]) throw new CommandError("invalid", "expected a non-empty target");
   const [kind] = given;
@@ -245,7 +250,7 @@ function surfaceRef(ctx: UiContext | undefined, a: Record<string, string>) {
 async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
   if (ctx?.origin !== CallOrigin.CLI) throw new CommandError("unavailable", "headless page operations require the CLI", true);
   if ([yes(a, "model") || undefined, a.read, a.invoke, a.request].filter((v) => v !== undefined).length !== 1) {
-    throw new CommandError("invalid", "choose one operation (--model or --read on plugin surface, --invoke or --request on plugin act)");
+    throw new CommandError("invalid", "choose one operation (--model or --read on plugin check, --invoke or --request on plugin act)");
   }
   if (a.select !== undefined && a.read === undefined) throw new CommandError("invalid", "requires --read");
   const ref = surfaceRef(ctx, a);
@@ -288,8 +293,8 @@ async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<st
 }
 
 async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
-  const name = a.name ?? "";
-  const surface = a.surface ?? "";
+  const name = a.plugin ?? "";
+  const surface = a.view ?? "";
   const key = a.action ?? "";
   if (key === "") throw new CommandError("invalid", "name the action");
   const settle = settleOf(a);
@@ -325,49 +330,67 @@ async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<str
 
 export const commands: AreaCommands = (world) => {
   const plugins = world.plugins;
-  // A change to plugin name: msg, and the plugin as plugin.get has it now.
-  const pluginResult = async (msg: string, name: string) => out(msg, await world.operationResult("plugin.get", { name }));
+  // A change to plugin name: msg, and the plugin as plugin.list has it now.
+  const pluginOf = async (name: string) => ((await world.operationResult("plugin.list", { plugin: name })) as Plugins).items[0];
+  const pluginResult = async (msg: string, name: string) => out(msg, await pluginOf(name));
+  // plugin.install of a folder that it enables, and builds with --watch.
+  const linkFolder = async (a: Record<string, string>): Promise<InvokeOut> => {
+    const path = folderPath(a.ref ?? "");
+    let res: ReturnType<typeof plugins.dev>;
+    try {
+      res = plugins.dev(path, {
+        consent: true,
+        dryRun: false,
+        force: yes(a, "force"),
+        shown: a["consent-digest"] ?? "",
+        ...(a.watch !== undefined ? { watch: yes(a, "watch") } : {}),
+        ...(a.build ? { build: a.build } : {}),
+      });
+    } catch (err) {
+      // The yes also enables it, so the question is the consent, which says what is deleted.
+      throw takeoverConfirm("plugin.install", err, () => plugins.dev(path, { consent: false, dryRun: true, force: true }).consentText ?? "");
+    }
+    const p = res.plugin;
+    let msg = `linked ${path} as dev plugin ${p.name ?? ""}; ${enabledMessage(p)}`;
+    if (p.devWatch) {
+      const build = p.devBuild?.command ?? "";
+      msg += `\nwatching ${p.devPath ?? ""}${build ? `: build command \`${build}\`` : ": every change reloads the pages"} (plugin logs ${p.name ?? ""})`;
+    }
+    if (res.removedThreadIds?.length) msg += `\nremoved the replaced plugin's threads: ${res.removedThreadIds.join(", ")}`;
+    return out(msg, { plugin: await pluginOf(p.name ?? ""), changed: true, warnings: [], removedThreadIds: res.removedThreadIds ?? [] });
+  };
   const entries: CommandEntry[] = [
     verb("plugin.list", {
-      run: async (ctx) => out(formatPlugins(plugins.list(uiContext(ctx)), plugins.dirs().pluginsDir), await world.operationResult("plugin.list")),
+      run: async (ctx, a) => {
+        const name = (a.plugin ?? "").trim();
+        const list = await world.operationResult("plugin.list", name ? { plugin: name } : {}) as Plugins;
+        // The table's availability is that of the caller's context, which the read has not.
+        const rows = plugins.list(uiContext(ctx)).filter((p) => !name || p.name === name);
+        let msg = formatPlugins(rows, plugins.dirs().pluginsDir);
+        const [one] = list.items;
+        if (name && one && list.items.length === 1) msg += pluginMore(one);
+        return out(msg, list);
+      },
     }),
     verb("plugin.enable", {
       asks: (_ctx, a) => enablePluginAsk(world, a),
-      confirmIf: (_ctx, a) => plugins.pluginMsg(a.name ?? "")?.needsConsent ?? false,
-      confirm: (_ctx, a) => plugins.pluginMsg(a.name ?? "")?.consentText ?? "",
+      // What the user is asked is the consent, which only turning on needs.
+      confirmIf: (_ctx, a) => a.enabled !== "false" && (plugins.pluginMsg(a.plugin ?? "")?.needsConsent ?? false),
+      confirm: (_ctx, a) => (a.enabled !== "false" ? plugins.pluginMsg(a.plugin ?? "")?.consentText ?? "" : ""),
       run: (_ctx, a) => {
-        const res = plugins.enable(a.name ?? "", true, a["consent-digest"] ?? "");
-        return pluginResult(enabledMessage(res.plugin), a.name ?? "");
-      },
-    }),
-    verb("plugin.disable", {
-      run: (_ctx, a) => {
-        plugins.disable(a.name ?? "");
-        return pluginResult(`disabled ${a.name ?? ""}`, a.name ?? "");
-      },
-    }),
-    verb("plugin.skills.enable", {
-      run: (_ctx, a) => {
-        plugins.setSkill(a.name ?? "", a.skill ?? "", true);
-        return pluginResult(`turned on skill ${a.skill ?? ""} of plugin ${a.name ?? ""}`, a.name ?? "");
-      },
-    }),
-    verb("plugin.skills.disable", {
-      run: (_ctx, a) => {
-        plugins.setSkill(a.name ?? "", a.skill ?? "", false);
-        return pluginResult(`turned off skill ${a.skill ?? ""} of plugin ${a.name ?? ""}`, a.name ?? "");
+        const name = a.plugin ?? "";
+        if (a.enabled === "false") {
+          plugins.disable(name);
+          return pluginResult(`disabled ${name}`, name);
+        }
+        const res = plugins.enable(name, true, a["consent-digest"] ?? "");
+        return pluginResult(enabledMessage(res.plugin), name);
       },
     }),
     verb("plugin.restart", {
       run: (_ctx, a) => {
-        const p = plugins.restart(a.name ?? "");
-        return pluginResult(`restarted ${a.name ?? ""} (${pluginStateWord(p.state)})`, a.name ?? "");
-      },
-    }),
-    verb("plugin.reload", {
-      run: () => {
-        plugins.reload();
-        return "rescanned the plugins directory";
+        const p = plugins.restart(a.plugin ?? "");
+        return pluginResult(`restarted ${a.plugin ?? ""} (${pluginStateWord(p.state)})`, a.plugin ?? "");
       },
     }),
     verb("plugin.logs", {
@@ -376,57 +399,18 @@ export const commands: AreaCommands = (world) => {
         if (limit < 1) throw new CommandError("invalid", `limit is 1 to 1000, not ${String(limit)}`);
         if (yes(a, "follow") && (a.before || a.after)) throw new CommandError("invalid", "--follow prints the newest lines and goes on: give it without --before or --after");
         const log = await world.operationResult("plugin.logs", {
-          name: a.name ?? "", limit, ...(a.before ? { before: a.before } : {}), ...(a.after ? { after: a.after } : {}),
+          plugin: a.plugin ?? "", limit, ...(a.before ? { before: a.before } : {}), ...(a.after ? { after: a.after } : {}),
         }) as PluginLog;
         // --follow: the CLI streams the tail itself (PluginService.FollowLogs).
         return out(yes(a, "follow") ? "" : formatPluginLog(log), log);
       },
     }),
-    verb("plugin.dev", {
-      asks: (_ctx, a) => devPluginAsk(world, a),
-      confirmIf: (_ctx, a) => {
-        try {
-          return plugins.dev(a.path ?? "", { consent: false, dryRun: true, force: yes(a, "force") }).needsConsent ?? false;
-        } catch {
-          return false;
-        }
-      },
-      confirm: (_ctx, a) => {
-        try {
-          return plugins.dev(a.path ?? "", { consent: false, dryRun: true, force: yes(a, "force") }).consentText ?? "";
-        } catch {
-          return "";
-        }
-      },
-      run: async (_ctx, a) => {
-        const path = a.path ?? "";
-        let res: ReturnType<typeof plugins.dev>;
-        try {
-          res = plugins.dev(path, {
-            consent: true,
-            dryRun: false,
-            force: yes(a, "force"),
-            shown: a["consent-digest"] ?? "",
-            ...(a.watch !== undefined ? { watch: yes(a, "watch") } : {}),
-            ...(a.build ? { build: a.build } : {}),
-          });
-        } catch (err) {
-          // The yes also enables it, so the question is the consent, which says what is deleted.
-          throw takeoverConfirm("plugin.dev", err, () => plugins.dev(path, { consent: false, dryRun: true, force: true }).consentText ?? "");
-        }
-        const p = res.plugin;
-        let msg = `linked ${path} as dev plugin ${p.name ?? ""}; ${enabledMessage(p)}`;
-        if (p.devWatch) msg += `\nwatching ${p.devPath ?? ""}: build command \`${p.devBuild?.command ?? ""}\` (plugin logs ${p.name ?? ""})`;
-        if (res.removedThreadIds?.length) msg += `\nremoved the replaced plugin's threads: ${res.removedThreadIds.join(", ")}`;
-        return out(msg, { plugin: await world.operationResult("plugin.get", { name: p.name ?? "" }), removedThreadIds: res.removedThreadIds ?? [] });
-      },
-    }),
     verb("plugin.secrets.list", {
       run: (ctx, a) => {
         secretsAccess(ctx);
-        const secrets = plugins.listSecrets(a.name ?? "");
+        const secrets = plugins.listSecrets(a.plugin ?? "");
         const json = { items: secrets.map((s) => ({ key: s.key, updatedAt: timestampDate(s.updatedAt).toISOString() })) };
-        if (secrets.length === 0) return out(`plugin ${a.name ?? ""} has no secrets`, json);
+        if (secrets.length === 0) return out(`plugin ${a.plugin ?? ""} has no secrets`, json);
         const table = tabulate(["KEY\tSET", ...secrets.map((s) => `${s.key}\t${localMinute(timestampDate(s.updatedAt))}`)]);
         return out(table, json);
       },
@@ -435,25 +419,8 @@ export const commands: AreaCommands = (world) => {
       confirmIf: byUser,
       run: (ctx, a) => {
         secretsAccess(ctx);
-        plugins.deleteSecret(a.name ?? "", a.key ?? "");
-        return `deleted secret ${a.key ?? ""} of plugin ${a.name ?? ""}`;
-      },
-    }),
-    verb("plugin.environment", {
-      run: async (_ctx, a) => {
-        const envs = plugins.environment(a.name ?? "");
-        return out(formatPluginEnvs(a.name ?? "", envs), await world.operationResult("plugin.environment", a.name ? { name: a.name } : {}));
-      },
-    }),
-    verb("plugin.wakes", {
-      run: async (_ctx, a) => {
-        const name = (a.name ?? "").trim();
-        const { items: list } = await world.operationResult("plugin.list") as Plugins;
-        const mine = name ? list.filter((p) => p.name === name) : list;
-        if (name && mine.length === 0) throw new CommandError("invalid", `no plugin ${JSON.stringify(name)} (code-foundry plugin list)`);
-        const sources = mine.flatMap((p) => wakeSourceJson(p));
-        if (sources.length === 0) return out(name ? `plugin ${name} declares no wake sources` : "no plugin declares wake sources", { items: sources });
-        return out(formatWakeSources(sources), { items: sources });
+        plugins.deleteSecret(a.plugin ?? "", a.key ?? "");
+        return `deleted secret ${a.key ?? ""} of plugin ${a.plugin ?? ""}`;
       },
     }),
     verb("plugin.menu", {
@@ -479,17 +446,19 @@ export const commands: AreaCommands = (world) => {
         return out(formatPluginMenu(list.items), list);
       },
     }),
-    verb("plugin.copy", {
+    verb("plugin.new", {
       run: (_ctx, a) => {
-        // This catalog only contains locally installed and registry plugins.
-        throw new CommandError("notfound", `no installed bundled plugin ${JSON.stringify(a.name ?? "")}`);
+        const from = a.from ?? "";
+        if (from && !PLUGIN_TEMPLATES.includes(from)) {
+          if (a.owner !== undefined) throw new CommandError("invalid", "a copy keeps the module of the plugin it copies: --owner goes with a template");
+          // This catalog only contains locally installed and registry plugins.
+          throw new CommandError("notfound", `no installed bundled plugin ${JSON.stringify(from)}`);
+        }
+        return Promise.resolve(pluginNew(world, a.name ?? "", a.dir || HOME, a.owner ?? "", from));
       },
     }),
-    verb("plugin.new", {
-      run: (_ctx, a) => Promise.resolve(pluginNew(world, a.name ?? "", a.dir ?? "", a.owner ?? "", yes(a, "frontend"))),
-    }),
     verb("plugin.open", { run: (ctx, a) => Promise.resolve(plugins.openPluginTab(ctx, a)) }),
-    verb("plugin.surface", {
+    verb("plugin.check", {
       run: async (ctx, a) => {
         const settle = settleOf(a);
         shotSizeOK(a);
@@ -507,23 +476,45 @@ export const commands: AreaCommands = (world) => {
         return pluginAct(world, ctx, a);
       },
     }),
-    verb("plugin.browse", {
+    verb("plugin.search", {
       run: async (_ctx, a) => {
-        const res = plugins.registry.browse(yes(a, "refresh"));
-        return out(formatBrowse(res), await world.operationResult("plugin.browse"));
+        const found = await world.operationResult("plugin.search", { ...(a.query ? { query: a.query } : {}), ...(yes(a, "fresh") ? { fresh: true } : {}) }) as PluginCatalog;
+        const { entries = [], registries, platform } = plugins.registry.browse(false);
+        const names = new Set(found.entries.map((e) => e.name));
+        return out(formatBrowse({ registries, platform, entries: entries.filter((e) => names.has(e.name ?? "")) }), found);
       },
     }),
     verb("plugin.install", {
-      asks: (_ctx, a) => installPluginAsk(world, a),
-      confirmIf: (_ctx, a) => yes(a, "enable"),
-      confirm: (_ctx, a) => installConsent(world, a.ref ?? "", yes(a, "force")),
+      asks: (_ctx, a) => {
+        if (installRefused(a)) return null; // the call says what is wrong
+        return runsFolder(a) ? devPluginAsk(world, a) : installPluginAsk(world, a);
+      },
+      confirmIf: (_ctx, a) => {
+        if (!runsFolder(a)) return yes(a, "enable");
+        try {
+          return plugins.dev(folderPath(a.ref ?? ""), { consent: false, dryRun: true, force: yes(a, "force") }).needsConsent ?? false;
+        } catch {
+          return false;
+        }
+      },
+      confirm: (_ctx, a) => {
+        if (!runsFolder(a)) return installConsent(world, a.ref ?? "", yes(a, "force"));
+        try {
+          return plugins.dev(folderPath(a.ref ?? ""), { consent: false, dryRun: true, force: yes(a, "force") }).consentText ?? "";
+        } catch {
+          return "";
+        }
+      },
       run: async (_ctx, a) => {
+        const refused = installRefused(a);
+        if (refused) throw new CommandError("invalid", refused);
+        if (runsFolder(a)) return linkFolder(a);
         const enable = yes(a, "enable");
         const res = await plugins.install({ ref: a.ref ?? "", force: yes(a, "force"), enable, consent: enable }).catch((err: unknown) => {
           throw takeoverConfirm("plugin.install", err);
         });
         return out(installedMessage(res, enable), {
-          plugin: await world.operationResult("plugin.get", { name: res.plugin.name ?? "" }),
+          plugin: await pluginOf(res.plugin.name ?? ""),
           ...(res.previousVersion ? { previousVersion: res.previousVersion } : {}), changed: res.changed,
           warnings: res.warnings, removedThreadIds: res.removedThreadIds,
         });
@@ -532,10 +523,10 @@ export const commands: AreaCommands = (world) => {
     verb("plugin.update", {
       run: async (_ctx, a) => {
         const check = yes(a, "check");
-        const updates = await plugins.update(a.name ?? "", check);
+        const updates = await plugins.update(a.plugin ?? "", check);
         const { items: list } = await world.operationResult("plugin.list") as Plugins;
         const waiting = list
-          .filter((p) => p.state === "incompatible" && !p.dev && (!a.name || p.name === a.name) && !updates.some((u) => u.name === p.name))
+          .filter((p) => p.state === "incompatible" && !p.dev && (!a.plugin || p.name === a.plugin) && !updates.some((u) => u.name === p.name))
           .map((p) => `${p.error ?? ""}${p.needsUpdate === "plugin" ? "; no version for this one is available yet" : ""}`);
         return out(formatUpdates(updates, waiting, check), { items: updates.map((u) => ({
           name: u.name, currentVersion: u.currentVersion, version: u.version, registry: u.registry, updated: u.updated ?? false,
@@ -545,9 +536,9 @@ export const commands: AreaCommands = (world) => {
       },
     }),
     verb("plugin.uninstall", {
-      confirm: (_ctx, a) => uninstallConfirm(a.name ?? "", yes(a, "purge"), plugins.threadCount(a.name ?? "")),
+      confirm: (_ctx, a) => uninstallConfirm(a.plugin ?? "", yes(a, "purge"), plugins.threadCount(a.plugin ?? "")),
       run: (_ctx, a) => {
-        const name = a.name ?? "";
+        const name = a.plugin ?? "";
         const res = plugins.uninstall(name, yes(a, "purge"));
         let msg = `uninstalled ${name}`;
         if (res.removed) msg += ` (removed ${res.removed})`;

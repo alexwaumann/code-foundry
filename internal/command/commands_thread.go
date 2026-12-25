@@ -358,7 +358,7 @@ type ThreadBackend interface {
 	SetEffort(ctx context.Context, threadID, effort string) (*v1.Thread, error)
 	// Wait backs thread.wait (commands_thread_wait.go).
 	Wait(context.Context, WaitThreadParams) (*WaitThreadResult, error)
-	// McpBackend backs thread.mcp and thread.mcp-reconnect (commands_mcp.go).
+	// McpBackend backs mcp.list and mcp.reconnect (commands_mcp.go).
 	McpBackend
 	// SlashBackend backs thread.commands (commands_slash.go).
 	SlashBackend

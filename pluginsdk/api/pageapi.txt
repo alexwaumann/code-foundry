@@ -384,11 +384,6 @@ CheckoutSkill.Description string `json:"description,omitempty"`
 CheckoutSkill.Name string `json:"name"`
 CheckoutSkill.Path string `json:"path"`
 CheckoutSkill.ProjectID string `json:"projectId,omitempty"`
-type CheckoutSkillList struct
-CheckoutSkillList.Items []CheckoutSkill `json:"items"`
-type CheckoutSkillsArgs struct
-CheckoutSkillsArgs.Checkouts []string `json:"checkouts,omitempty"`
-CheckoutSkillsArgs.User bool `json:"user,omitempty"`
 type CheckoutTarget struct
 CheckoutTarget.Project string `json:"project"`
 CheckoutTarget.Worktree string `json:"worktree"`
@@ -1146,9 +1141,6 @@ InstalledSkillState has "installed"
 InstalledSkillState has "local"
 InstalledSkillState has "missing"
 func (InstalledSkillState) Values() []string
-type InstalledSkills struct
-InstalledSkills.Items []InstalledSkill `json:"items"`
-InstalledSkills.PluginsError string `json:"pluginsError,omitempty"`
 type LinkedPullRequest struct
 LinkedPullRequest embeds PullRequestTarget
 LinkedPullRequest.LinkedAt time.Time `json:"linkedAt,omitzero"`
@@ -1159,6 +1151,8 @@ LinkedPullRequest.URL string `json:"url"`
 type LinkedPullRequestRole string
 LinkedPullRequestRole has "review"
 func (LinkedPullRequestRole) Values() []string
+type MCPListArgs struct
+MCPListArgs.Thread string `json:"thread"`
 type MCPServer struct
 MCPServer.Error string `json:"error,omitempty"`
 MCPServer.Name string `json:"name"`
@@ -1204,11 +1198,6 @@ Marketplace.Shallow bool `json:"shallow,omitempty"`
 Marketplace.Skills int32 `json:"skills"`
 Marketplace.Source string `json:"source"`
 Marketplace.URL string `json:"url,omitempty"`
-type MarketplaceList struct
-MarketplaceList.Error string `json:"error,omitempty"`
-MarketplaceList.ExpectedMarketplace string `json:"expectedMarketplace"`
-MarketplaceList.Items []Marketplace `json:"items"`
-MarketplaceList.Refreshing bool `json:"refreshing"`
 type MediaKind string
 MediaKind has "image"
 MediaKind has "pdf"
@@ -1465,8 +1454,6 @@ type PlacementReport struct
 PlacementReport.Branch string `json:"branch,omitempty"`
 PlacementReport.BranchNamedAtCreate bool `json:"branchNamedAtCreate,omitempty"`
 PlacementReport.Projects []PlacedInProject `json:"projects"`
-type PluginArgs struct
-PluginArgs.Name string `json:"name"`
 type PluginArtifact struct
 PluginArtifact.Platform string `json:"platform"`
 PluginArtifact.Sha256 string `json:"sha256"`
@@ -1493,6 +1480,7 @@ PluginDetails.DevWatch bool `json:"devWatch,omitempty"`
 PluginDetails.Dir string `json:"dir,omitempty"`
 PluginDetails.DisplayName string `json:"displayName"`
 PluginDetails.Enabled bool `json:"enabled"`
+PluginDetails.Environment *PluginEnvironment `json:"environment,omitempty"`
 PluginDetails.Error string `json:"error,omitempty"`
 PluginDetails.HeldUpdate *PluginHostNeed `json:"heldUpdate,omitempty"`
 PluginDetails.Install *PluginInstallSource `json:"install,omitempty"`
@@ -1533,10 +1521,6 @@ PluginEnvironment.Plugin string `json:"plugin"`
 PluginEnvironment.Scope *PluginEnvironmentScope `json:"scope,omitempty"`
 PluginEnvironment.UpdatedAt time.Time `json:"updatedAt,omitzero"`
 PluginEnvironment.Variables []string `json:"variables"`
-type PluginEnvironmentArgs struct
-PluginEnvironmentArgs.Name string `json:"name,omitempty"`
-type PluginEnvironmentList struct
-PluginEnvironmentList.Items []PluginEnvironment `json:"items"`
 type PluginEnvironmentScope struct
 PluginEnvironmentScope.NoProject bool `json:"noProject,omitempty"`
 PluginEnvironmentScope.Projects []string `json:"projects"`
@@ -1544,31 +1528,14 @@ type PluginHostNeed struct
 PluginHostNeed.HostVersion string `json:"hostVersion"`
 PluginHostNeed.MinHostVersion string `json:"minHostVersion,omitempty"`
 PluginHostNeed.Version string `json:"version"`
-type PluginInstall struct
-PluginInstall.Bytes float64 `json:"bytes,omitempty"`
-PluginInstall.Message string `json:"message,omitempty"`
-PluginInstall.Name string `json:"name,omitempty"`
-PluginInstall.Phase PluginInstallPhase `json:"phase"`
-PluginInstall.Ref string `json:"ref"`
-PluginInstall.UpdatedAt time.Time `json:"updatedAt,omitzero"`
-PluginInstall.Version string `json:"version,omitempty"`
-type PluginInstallList struct
-PluginInstallList.Items []PluginInstall `json:"items"`
-type PluginInstallPhase string
-PluginInstallPhase has "resolving"
-PluginInstallPhase has "downloading"
-PluginInstallPhase has "verifying"
-PluginInstallPhase has "extracting"
-PluginInstallPhase has "installing"
-PluginInstallPhase has "done"
-PluginInstallPhase has "failed"
-func (PluginInstallPhase) Values() []string
 type PluginInstallSource struct
 PluginInstallSource.InstalledAt time.Time `json:"installedAt,omitzero"`
 PluginInstallSource.Kind PluginSourceKind `json:"kind"`
 PluginInstallSource.Sha256 string `json:"sha256,omitempty"`
 PluginInstallSource.Source string `json:"source"`
 PluginInstallSource.Version string `json:"version"`
+type PluginListArgs struct
+PluginListArgs.Plugin string `json:"plugin,omitempty"`
 type PluginLog struct
 PluginLog.After string `json:"after,omitempty"`
 PluginLog.Before string `json:"before,omitempty"`
@@ -1596,7 +1563,7 @@ type PluginLogsArgs struct
 PluginLogsArgs.After string `json:"after,omitempty"`
 PluginLogsArgs.Before string `json:"before,omitempty"`
 PluginLogsArgs.Limit int `json:"limit,omitempty" min:"1"`
-PluginLogsArgs.Name string `json:"name"`
+PluginLogsArgs.Plugin string `json:"plugin"`
 type PluginMenu string
 PluginMenu has "thread"
 PluginMenu has "pr"
@@ -1638,6 +1605,11 @@ PluginOffer.Relation PluginRelation `json:"relation"`
 PluginOffer.Repo string `json:"repo,omitempty"`
 PluginOffer.UpdateAvailable bool `json:"updateAvailable,omitempty"`
 PluginOffer.Version string `json:"version"`
+type PluginOpenArgs struct
+PluginOpenArgs.Item string `json:"item,omitempty"`
+PluginOpenArgs.Number int32 `json:"number,omitempty"`
+PluginOpenArgs.Repo string `json:"repo,omitempty"`
+PluginOpenArgs.View string `json:"view"`
 type PluginRegistry struct
 PluginRegistry.Cached bool `json:"cached,omitempty"`
 PluginRegistry.Error string `json:"error,omitempty"`
@@ -1661,6 +1633,9 @@ PluginScope has "pr"
 PluginScope has "item"
 PluginScope has "file"
 func (PluginScope) Values() []string
+type PluginSearchArgs struct
+PluginSearchArgs.Fresh bool `json:"fresh,omitempty"`
+PluginSearchArgs.Query string `json:"query,omitempty"`
 type PluginSkill struct
 PluginSkill.Description string `json:"description"`
 PluginSkill.Enabled bool `json:"enabled"`
@@ -2238,6 +2213,14 @@ type SkillKind string
 SkillKind has "plugin"
 SkillKind has "skill"
 func (SkillKind) Values() []string
+type SkillListArgs struct
+SkillListArgs.Skill string `json:"skill,omitempty"`
+SkillListArgs.User bool `json:"user,omitempty"`
+SkillListArgs.Worktree []string `json:"worktree,omitempty"`
+type SkillListResult struct
+SkillListResult.Folders []CheckoutSkill `json:"folders"`
+SkillListResult.Items []InstalledSkill `json:"items"`
+SkillListResult.PluginsError string `json:"pluginsError,omitempty"`
 type SkillOffer struct
 SkillOffer.CommitSHA string `json:"commitSha,omitempty"`
 SkillOffer.UpdatedAt time.Time `json:"updatedAt,omitzero"`
@@ -2250,14 +2233,19 @@ SkillScope has "managed"
 func (SkillScope) Values() []string
 type SkillSearchArgs struct
 SkillSearchArgs.After string `json:"after,omitempty"`
+SkillSearchArgs.Fresh bool `json:"fresh,omitempty"`
 SkillSearchArgs.Kind SkillKind `json:"kind,omitempty"`
 SkillSearchArgs.Limit int `json:"limit,omitempty" min:"1"`
 SkillSearchArgs.Query string `json:"query,omitempty"`
 SkillSearchArgs.Tier SkillSearchTier `json:"tier,omitempty"`
 type SkillSearchResult struct
+SkillSearchResult.ExpectedMarketplace string `json:"expectedMarketplace"`
 SkillSearchResult.Items []SkillEntry `json:"items"`
+SkillSearchResult.Marketplaces []Marketplace `json:"marketplaces"`
+SkillSearchResult.MarketplacesError string `json:"marketplacesError,omitempty"`
 SkillSearchResult.More bool `json:"more"`
 SkillSearchResult.Next string `json:"next,omitempty"`
+SkillSearchResult.Refreshing bool `json:"refreshing"`
 SkillSearchResult.Total int32 `json:"total"`
 type SkillSearchTier string
 SkillSearchTier has "enterprise"
@@ -2289,11 +2277,6 @@ type SnoozePullRequest struct
 SnoozePullRequest.Conditions []ThreadSubscriptionCondition `json:"conditions"`
 SnoozePullRequest.Target WaitTarget `json:"target"`
 SnoozePullRequest.Title string `json:"title"`
-type SurfaceOpenArgs struct
-SurfaceOpenArgs.Item string `json:"item,omitempty"`
-SurfaceOpenArgs.Number int32 `json:"number,omitempty"`
-SurfaceOpenArgs.Repo string `json:"repo,omitempty"`
-SurfaceOpenArgs.Surface string `json:"surface"`
 type Terminal struct
 Terminal.ActionID string `json:"actionId,omitempty"`
 Terminal.ActionRunID string `json:"actionRunId,omitempty"`
@@ -2591,7 +2574,7 @@ ThreadListResult.Total int32 `json:"total"`
 type ThreadMCPStatus struct
 ThreadMCPStatus.Checked bool `json:"checked"`
 ThreadMCPStatus.CheckedAt time.Time `json:"checkedAt,omitzero"`
-ThreadMCPStatus.Servers []MCPServer `json:"servers"`
+ThreadMCPStatus.Items []MCPServer `json:"items"`
 type ThreadMessageSent struct
 ThreadMessageSent.ItemID string `json:"itemId"`
 ThreadMessageSent.Ordinal int `json:"ordinal,omitempty"`
@@ -3174,7 +3157,6 @@ var ArtifactOpen = navigation[ArtifactOpenArgs, NavigationResult]("artifact.open
 var ArtifactSave = action[ArtifactSaveArgs, *Artifact]("artifact.save", AnyPage)
 var BackdropList = watch[None, Backdrops]("backdrop.list", AnyPage)
 var BackdropRead = readFixed[BackdropReadArgs, BackdropPart]("backdrop.read", AnyPage)
-var CheckoutSkills = read[CheckoutSkillsArgs, CheckoutSkillList]("checkout.skills", AnyPage)
 var CompanionStatus = read[CompanionArgs, CompanionState]("companion.status", InstalledPlugin)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
 var DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage)
@@ -3215,6 +3197,7 @@ var GitOperations = watch[GitOperationsArgs, GitOperationsResult]("git.operation
 var GitRefs = watch[GitRefsArgs, ProjectRefs]("git.refs", AnyPage)
 var GitWorktree = watch[CheckoutTarget, Worktree]("git.worktree", AnyPage)
 var GitWorktrees = watch[GitWorktreesArgs, ProjectWorktrees]("git.worktrees", AnyPage)
+var MCPList = watch[MCPListArgs, ThreadMCPStatus]("mcp.list", AnyPage)
 var MatchFiles = read[FileMatchArgs, FileMatches]("file.match", AnyPage)
 var MatchText = read[FileMatchTextArgs, TextMatches]("file.match.text", AnyPage)
 var MemoryList = watch[None, AppMemory]("memory.list", AnyPage)
@@ -3237,14 +3220,12 @@ var PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage)
 var PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage)
 var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage)
 var PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage)
-var PluginBrowse = watch[None, PluginCatalog]("plugin.browse", AnyPage)
-var PluginEnvironments = watch[PluginEnvironmentArgs, PluginEnvironmentList]("plugin.environment", AnyPage)
-var PluginGet = watch[PluginArgs, PluginDetails]("plugin.get", AnyPage)
-var PluginInstalls = watch[None, PluginInstallList]("plugin.installs", AnyPage)
-var PluginList = watch[None, Plugins]("plugin.list", AnyPage)
+var PluginList = watch[PluginListArgs, Plugins]("plugin.list", AnyPage)
 var PluginLogs = watch[PluginLogsArgs, PluginLog]("plugin.logs", AnyPage)
 var PluginMenuCommands = watch[PluginMenuArgs, PluginMenuList]("plugin.menu", AnyPage)
 var PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage)
+var PluginOpen = navigation[PluginOpenArgs, NavigationResult]("plugin.open", InstalledPlugin)
+var PluginSearch = watch[PluginSearchArgs, PluginCatalog]("plugin.search", AnyPage)
 var ProjectGet = watch[ProjectGetArgs, ProjectSummary]("project.get", AnyPage)
 var ProjectInspect = read[ProjectInspectArgs, InspectedFolder]("project.inspect", AnyPage)
 var ProjectList = watch[None, ProjectListResult]("project.list", AnyPage)
@@ -3255,10 +3236,8 @@ var RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage
 var RequestList = watch[RequestListArgs, RequestListResult]("request.list", AnyPage)
 var SearchList = watch[SearchListArgs, SearchHistory]("search.list", AnyPage)
 var SettingsGet = watch[SettingsArgs, Settings]("settings.get", AnyPage)
-var SkillInstalled = watch[None, InstalledSkills]("skill.installed", AnyPage)
-var SkillRegistries = watch[None, MarketplaceList]("skill.registries", AnyPage)
+var SkillList = watch[SkillListArgs, SkillListResult]("skill.list", AnyPage)
 var SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage)
-var SurfaceOpen = navigation[SurfaceOpenArgs, NavigationResult]("surface.open", InstalledPlugin)
 var TerminalGet = watch[TerminalTarget, Terminal]("terminal.get", AnyPage)
 var TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage)
 var TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage)
@@ -3275,7 +3254,6 @@ var ThreadCommands = watch[ThreadIDArgs, SlashCommandList]("thread.commands", An
 var ThreadGet = watch[ThreadGetArgs, ThreadSummary]("thread.get", AnyPage)
 var ThreadItem = read[ThreadItemArgs, TranscriptItem]("thread.item", AnyPage)
 var ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage)
-var ThreadMCP = watch[ThreadIDArgs, ThreadMCPStatus]("thread.mcp", AnyPage)
 var ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage)
 var ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage)
 var ThreadPending = watch[ThreadPendingArgs, PendingRequests]("thread.pending", AnyPage)

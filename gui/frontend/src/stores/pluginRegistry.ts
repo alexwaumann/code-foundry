@@ -13,7 +13,7 @@ import { errorMessage } from "@/api/stream";
 import { requestConfirm, registerConfirmPresenter, type ConfirmRequest } from "./confirm";
 import { runCommand, runCommandForResult } from "./commands";
 
-export type RegistryAction = "install" | "update" | "uninstall" | "enable" | "disable" | "restart" | "reload" | "skill";
+export type RegistryAction = "install" | "update" | "uninstall" | "enable" | "disable" | "restart" | "skill";
 
 /** A failed action on a plugin, shown under its row (the daemon's words). */
 export interface PluginFailure {
@@ -99,10 +99,10 @@ function setBusy(name: string, action: RegistryAction | null): void {
   });
 }
 
-/** The daemon links a disabled dev plugin. The normal event stream adds its row. */
+/** plugin.new --from a bundled plugin: the daemon links a disabled dev plugin. The normal event stream adds its row. */
 export async function copyBundledPlugin(name: string, as: string, dir: string): Promise<string | null> {
   let failure = "";
-  const result = await runCommandForResult("plugin.copy", { name, as, dir }, {
+  const result = await runCommandForResult("plugin.new", { name: as, from: name, dir }, {
     quiet: true,
     expected: () => true,
     onError: (message) => { failure = message; },
@@ -127,7 +127,7 @@ export async function installPlugin(name: string): Promise<void> {
     usePluginRegistryStore.setState((s) => ({ progress: applyInstallProgress(s.progress, { ref: name, name, version: out?.version ?? "", phase: "done", message: "", bytes: 0 }) }));
     void loadBrowse();
     // The row shows it enabled: no success toast (Settings' rows).
-    if (out && !out.bundled && !out.enabled) await runCommand("plugin.enable", { name: out.name || name }, undefined, { inView: true });
+    if (out && !out.bundled && !out.enabled) await runCommand("plugin.enable", { plugin: out.name || name }, undefined, { inView: true });
   } catch (err) {
     usePluginRegistryStore.setState((s) => ({ progress: { ...s.progress, [name]: { ref: name, name, version: "", phase: "failed", message: errorMessage(err), bytes: 0 } } }));
   } finally {
@@ -190,35 +190,35 @@ export function dismissPluginFailure(name: string): void {
 
 /**
  * A row's switch and menu: plugin.enable (whose consent dialog asks first when it must, and
- * declining reads as no change), plugin.disable, plugin.restart, and plugin.reload (the
- * plugins folder as a whole, run from a dev plugin's row, which shows it busy).
+ * declining reads as no change), the same with enabled false, and plugin.restart.
  */
-export async function runPluginAction(name: string, action: "enable" | "disable" | "restart" | "reload"): Promise<boolean> {
-  return (await act(name, action, `plugin.${action}`, action === "reload" ? {} : { name })) !== null;
+export async function runPluginAction(name: string, action: "enable" | "disable" | "restart"): Promise<boolean> {
+  if (action === "restart") return (await act(name, action, "plugin.restart", { plugin: name })) !== null;
+  return (await act(name, action, "plugin.enable", { plugin: name, ...(action === "disable" && { enabled: "false" }) })) !== null;
 }
 
 /**
- * Turns one of a plugin's skills on or off (plugin.skills.enable|disable). Not a busy row: the
+ * Turns one of a plugin's skills on or off (skill.enable with the plugin). Not a busy row: the
  * plugin's own switch and menu stay usable. Its failure is kept under the row like the others';
  * false when it failed.
  */
 export async function setPluginSkill(name: string, skill: string, on: boolean): Promise<boolean> {
   let failure = "";
-  const res = await runCommandForResult(`plugin.skills.${on ? "enable" : "disable"}`, { name, skill }, { inView: true, onError: (m) => (failure = m) });
+  const res = await runCommandForResult("skill.enable", { skill, plugin: name, ...(!on && { enabled: "false" }) }, { inView: true, onError: (m) => (failure = m) });
   usePluginRegistryStore.setState((s) => ({ failures: applyPluginFailure(s.failures, name, res === null && failure ? { action: "skill", message: failure } : null) }));
   return res !== null;
 }
 
 /** Installs the newer version a registry lists (plugin.update <name>). */
 export async function updatePlugin(name: string): Promise<boolean> {
-  const done = (await act(name, "update", "plugin.update", { name })) !== null;
+  const done = (await act(name, "update", "plugin.update", { plugin: name })) !== null;
   if (done) void loadBrowse();
   return done;
 }
 
 /** Uninstalls a plugin the user already confirmed in the Settings dialog (purge as chosen there). */
 export async function uninstallPlugin(name: string, purge: boolean): Promise<void> {
-  const args = { name, purge: purge ? "true" : "false" };
+  const args = { plugin: name, purge: purge ? "true" : "false" };
   preconfirmed.add(confirmKey(args));
   try {
     if (await act(name, "uninstall", "plugin.uninstall", args)) void loadBrowse();
@@ -233,7 +233,7 @@ export async function uninstallPlugin(name: string, purge: boolean): Promise<voi
 const preconfirmed = new Set<string>();
 
 function confirmKey(args: Readonly<Record<string, string>> | undefined): string {
-  return `${args?.name ?? ""}\u0000${args?.purge === "true" ? "purge" : ""}`;
+  return `${args?.plugin ?? ""}\u0000${args?.purge === "true" ? "purge" : ""}`;
 }
 
 registerConfirmPresenter("plugin.uninstall", (req: ConfirmRequest) => (preconfirmed.has(confirmKey(req.args)) ? Promise.resolve(true) : requestConfirm(req)));

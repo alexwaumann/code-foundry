@@ -32,11 +32,10 @@ func (d ViewDeps) artifactOpenCommand() Command {
 		Description:  "Open an artifact in a tab, or show the tab it has. The thread beside which it opens links it.",
 		Category:     artifactCategory,
 		NoKeybinding: true,
-		Args: []ArgSpec{
+		Args: append([]ArgSpec{
 			artifactArg,
 			versionArg("An earlier version, by its number (artifact list --artifact): it opens as it was kept, to read, in a tab of its own"),
-			notForPages(openFocusArg), notForPages(openPaneArg),
-		},
+		}, placeArgsNotForPages()...),
 		Run: d.runArtifactOpen,
 	}
 }

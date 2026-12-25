@@ -1716,6 +1716,16 @@
       "section": "layout"
     },
     {
+      "key": "keybindings.mcp.reconnect",
+      "title": "Reconnect Thread MCP Server",
+      "description": "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. It picks up a login made with /mcp in an interactive claude (a terminal tab).",
+      "group": "keybindings",
+      "type": "SETTING_TYPE_KEYBINDING",
+      "placeholder": "mcp.reconnect",
+      "page": "keybindings",
+      "section": "mcp"
+    },
+    {
       "key": "keybindings.plugin.secrets.delete",
       "title": "Delete Plugin Secret",
       "description": "Delete one of a plugin's secrets from the Keychain. Only for the app or a CLI outside a thread.",
@@ -1726,29 +1736,29 @@
       "section": "plugin"
     },
     {
-      "key": "keybindings.plugin.dev",
+      "key": "keybindings.plugin.install --enable",
       "title": "Develop Plugin",
-      "description": "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name and enable it, asking for consent like plugin enable. A dev plugin restarts within 2 s after a crash and never gives up. With --watch the daemon rebuilds and restarts on source changes. Edits confined to a packaged ui/ directory reload the pages of a running executable in place. A failed build leaves the running plugin in place. From a terminal the CLI then follows its log (--follow=false to skip). A name that another source's plugin has, or left its data behind under, is taken only after asking, naming what is deleted; --yes does not answer that question (the command fails as without it), --force does.",
+      "description": "Link a plugin folder (with its plugin.json) into ~/.code-foundry/plugins under the manifest's name and enable it, asking for consent like plugin enable.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "plugin.dev",
+      "placeholder": "plugin.install --enable",
       "page": "keybindings",
       "section": "plugin"
     },
     {
-      "key": "keybindings.plugin.disable",
+      "key": "keybindings.plugin.enable --enabled=false",
       "title": "Disable Plugin",
-      "description": "Stop a plugin and remove its commands. Its secrets and the consent given stay.",
+      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again. --enabled=false stops it and removes its commands; its secrets and the consent given stay.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "plugin.disable",
+      "placeholder": "plugin.enable --enabled=false",
       "page": "keybindings",
       "section": "plugin"
     },
     {
       "key": "keybindings.plugin.enable",
       "title": "Enable Plugin",
-      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again.",
+      "description": "Enable a plugin: start it and register its commands. The first time it says where the plugin comes from and whether it runs programs as you, and asks for consent (--yes consents). Updates never ask again. --enabled=false stops it and removes its commands; its secrets and the consent given stay.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "plugin.enable",
@@ -1758,7 +1768,7 @@
     {
       "key": "keybindings.plugin.install",
       "title": "Install Plugin",
-      "description": "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums.txt, without which it is refused), or an absolute folder, linked like plugin dev. It downloads, checks the SHA-256 and installs into ~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you enable it; --enable --yes enables it at once. For a removed bundled plugin, its name restores the app version without a download. A name that another source's plugin has, or left its data behind under, is taken only after asking, naming what is deleted; --yes does not answer that question (the command fails as without it), --force does.",
+      "description": "Install a plugin: <name>[@<version>] from the registries, <owner>/<repo>[@vX.Y.Z] from a GitHub release (the tarball <name>-<version>-darwin-<arch>.tar.gz, checked against the release's checksums.txt, without which it is refused), or an absolute folder with its plugin.json, which is linked into ~/.code-foundry/plugins under the manifest's name as a dev plugin. It downloads, checks the SHA-256 and installs into ~/.code-foundry/plugins/<name>, replacing an older version (its data stays). It stays disabled until you enable it; --enable --yes enables it at once. A dev plugin restarts within 2 s after a crash and never gives up; with --watch the daemon builds it and restarts it on every change in its folder. Edits confined to a packaged ui/ directory reload the pages of a running executable in place. A failed build leaves the running plugin in place. From a terminal the CLI then follows the log of a folder it enabled (--follow=false to skip). For a removed bundled plugin, its name restores the app version without a download. A name that another source's plugin has, or left its data behind under, is taken only after asking, naming what is deleted; --yes does not answer that question (the command fails as without it), --force does.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "plugin.install",
@@ -2156,19 +2166,19 @@
       "section": "settings"
     },
     {
-      "key": "keybindings.skill.disable",
+      "key": "keybindings.skill.enable --enabled=false",
       "title": "Disable Skill",
-      "description": "Disable an installed marketplace plugin (claude plugin disable), or move a skill out of ~/.claude/skills into Code Foundry's disabled skills (skill enable brings it back). Threads that are running keep it until they restart. New threads pick this up at once.",
+      "description": "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills; --enabled=false disables it (claude plugin disable), or moves a skill out of ~/.claude/skills into Code Foundry's disabled skills. With --plugin, give one of that Code Foundry plugin's skills back to every thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. Threads that are running keep it until they restart. New threads pick this up at once.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "skill.disable",
+      "placeholder": "skill.enable --enabled=false",
       "page": "keybindings",
       "section": "skill"
     },
     {
       "key": "keybindings.skill.enable",
       "title": "Enable Skill",
-      "description": "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills.",
+      "description": "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills; --enabled=false disables it (claude plugin disable), or moves a skill out of ~/.claude/skills into Code Foundry's disabled skills. With --plugin, give one of that Code Foundry plugin's skills back to every thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. Threads that are running keep it until they restart. New threads pick this up at once.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "skill.enable",
@@ -2186,22 +2196,12 @@
       "section": "skill"
     },
     {
-      "key": "keybindings.skill.refresh",
+      "key": "keybindings.skill.search --fresh",
       "title": "Refresh Skill Marketplaces",
-      "description": "Update every marketplace Claude Code has (claude plugin marketplace update) and read them again. It also runs every hour.",
+      "description": "Search the plugins and skills of the marketplaces Claude Code has (claude plugin marketplace list): name, description, keywords and author, name matches first; no query lists them by name. Shows what is installed and each marketplace's state. --fresh updates every marketplace first (claude plugin marketplace update; network), which the app also does every hour.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "skill.refresh",
-      "page": "keybindings",
-      "section": "skill"
-    },
-    {
-      "key": "keybindings.skill.remove",
-      "title": "Remove Local Skill",
-      "description": "Delete a local skill: a directory in ~/.claude/skills Code Foundry did not install (a symlink is removed, not what it points at). Threads that are running keep it until they restart. New threads pick this up at once.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "skill.remove",
+      "placeholder": "skill.search --fresh",
       "page": "keybindings",
       "section": "skill"
     },
@@ -2218,7 +2218,7 @@
     {
       "key": "keybindings.skill.uninstall",
       "title": "Uninstall Skill",
-      "description": "Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill is deleted with skill remove. Threads that are running keep it until they restart. New threads pick this up at once.",
+      "description": "Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill, one that Code Foundry did not install, is the user's own folder, which it leaves alone. Threads that are running keep it until they restart. New threads pick this up at once.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "skill.uninstall",
@@ -2459,16 +2459,6 @@
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.pin",
-      "page": "keybindings",
-      "section": "thread"
-    },
-    {
-      "key": "keybindings.thread.mcp-reconnect",
-      "title": "Reconnect Thread MCP Server",
-      "description": "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. It picks up a login made with /mcp in an interactive claude (a terminal tab).",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.mcp-reconnect",
       "page": "keybindings",
       "section": "thread"
     },
@@ -2916,12 +2906,12 @@
       "section": "view"
     },
     {
-      "key": "keybindings.view.open.mcp",
+      "key": "keybindings.mcp.open",
       "title": "Show MCP Servers",
       "description": "Open the MCP surface beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the thread's MCP servers with status, errors and tools, and Reconnect.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "view.open.mcp",
+      "placeholder": "mcp.open",
       "page": "keybindings",
       "section": "view"
     },
@@ -3227,6 +3217,10 @@
         {
           "id": "layout",
           "title": "Layout"
+        },
+        {
+          "id": "mcp",
+          "title": "MCP"
         },
         {
           "id": "plugin",

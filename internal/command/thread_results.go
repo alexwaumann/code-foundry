@@ -113,7 +113,7 @@ type StoppedWaiting struct {
 	StoppedShells []pageapi.BackgroundShell    `json:"stoppedShells" doc:"The shells it is stopping."`
 }
 
-// McpReconnected is thread.mcp-reconnect's --json.
+// McpReconnected is mcp.reconnect's --json.
 type McpReconnected struct {
 	Status pageapi.ThreadMCPStatus `json:"status" doc:"The servers as checked after the attempt."`
 	Error  string                  `json:"error,omitempty" doc:"Claude's answer when the attempt failed, and the server still fails."`

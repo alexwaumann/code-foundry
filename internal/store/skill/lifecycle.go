@@ -29,7 +29,6 @@ const (
 	OpDisable   Op = "disable"
 	OpUpdate    Op = "update"
 	OpUninstall Op = "uninstall"
-	OpRemove    Op = "remove"
 )
 
 // Change is what one operation did.
@@ -271,7 +270,7 @@ func (s *Store) updateOne(ctx context.Context, t target) (Change, error) {
 
 // Uninstall uninstalls a plugin (`claude plugin uninstall <id> -y`, in its scope) or
 // deletes a skill's directory (from either place) and its record. A local skill is
-// ErrLocal: Remove deletes it.
+// ErrLocal: its folder is the user's to delete.
 func (s *Store) Uninstall(ctx context.Context, name string, kind marketplace.Kind) (Change, error) {
 	s.opMu.Lock()
 	defer s.opMu.Unlock()
@@ -310,30 +309,6 @@ func (s *Store) Uninstall(ctx context.Context, name string, kind marketplace.Kin
 	s.log.Info("skill uninstalled", "skill", sk.name, "registry", sk.rec.Registry)
 	s.reload(ctx, OpUninstall)
 	return Change{Op: OpUninstall, Kind: marketplace.KindSkill, Name: sk.name, Registry: sk.rec.Registry, Version: skillVersion(sk.rec)}, nil
-}
-
-// Remove deletes a local skill's directory (one Code Foundry did not install; a symlink
-// is removed, not what it points at). A recorded skill is ErrLocal: Uninstall it.
-func (s *Store) Remove(ctx context.Context, name string) (Change, error) {
-	s.opMu.Lock()
-	defer s.opMu.Unlock()
-	t, err := s.resolve(ctx, name, marketplace.KindSkill)
-	if err != nil {
-		return Change{}, err
-	}
-	sk := t.skill
-	if sk.recorded {
-		return Change{}, refuse(ErrLocal, "skill %s was installed from %s: uninstall it instead", sk.name, sk.rec.Registry)
-	}
-	dir := sk.dir()
-	for _, d := range []string{sk.enabledDir, sk.disabledDir} {
-		if err := os.RemoveAll(d); err != nil {
-			return Change{}, fmt.Errorf("remove skill %s: %w", sk.name, err)
-		}
-	}
-	s.log.Info("local skill removed", "skill", sk.name, "dir", dir)
-	s.reload(ctx, OpRemove)
-	return Change{Op: OpRemove, Kind: marketplace.KindSkill, Name: sk.name, Dir: ""}, nil
 }
 
 // installPlugin runs `claude plugin install <id> -y`.
@@ -487,7 +462,7 @@ func (k skillState) managed(op Op) error {
 	if k.recorded {
 		return nil
 	}
-	return refuse(ErrLocal, "skill %s is local (Code Foundry did not install it), so it cannot be %s; remove deletes it", k.name, pastTense(op))
+	return refuse(ErrLocal, "skill %s is local (Code Foundry did not install it), so it cannot be %s: its folder is yours to delete", k.name, pastTense(op))
 }
 
 func pastTense(op Op) string {

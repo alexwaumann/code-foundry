@@ -180,6 +180,9 @@
           "required": true,
           "id": "artifact"
         },
+        "beside": {
+          "id": "tabOrPane"
+        },
         "pane": {
           "id": "pane"
         }
@@ -758,6 +761,51 @@
         }
       }
     },
+    "mcp.list": {
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "thread": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
+    "mcp.open": {
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "beside": {
+          "id": "tabOrPane"
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "mcp.reconnect": {
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "server": {
+          "required": true
+        },
+        "thread": {
+          "context": "thread",
+          "required": true,
+          "id": "thread"
+        }
+      }
+    },
     "memory.add": {
       "noKeybinding": true,
       "args": {
@@ -905,6 +953,9 @@
         "when"
       ],
       "args": {
+        "beside": {
+          "id": "tabOrPane"
+        },
         "pane": {
           "id": "pane"
         },
@@ -1025,59 +1076,41 @@
         "asked": {
           "internal": "question"
         },
-        "name": {
+        "plugin": {
           "required": true
         },
         "project": {
           "context": "project"
         },
-        "surface": {
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "view": {
           "required": true
+        }
+      }
+    },
+    "plugin.check": {
+      "noKeybinding": true,
+      "args": {
+        "plugin": {
+          "required": true
+        },
+        "project": {
+          "context": "project"
         },
         "thread": {
           "context": "thread",
           "id": "thread"
-        }
-      }
-    },
-    "plugin.browse": {
-      "noKeybinding": true
-    },
-    "plugin.copy": {
-      "noKeybinding": true,
-      "args": {
-        "name": {
-          "required": true
-        }
-      }
-    },
-    "plugin.dev": {
-      "confirm": "Link {path} as a dev plugin and enable it?",
-      "confirmLabel": "Enable",
-      "bindConfirm": "consent-digest",
-      "consent": true,
-      "computed": [
-        "confirm",
-        "confirmIf"
-      ],
-      "args": {
-        "consent-digest": {
-          "internal": "question"
         },
-        "path": {
-          "required": true
-        }
-      }
-    },
-    "plugin.disable": {
-      "args": {
-        "name": {
+        "view": {
           "required": true
         }
       }
     },
     "plugin.enable": {
-      "confirm": "Enable plugin {name}?",
+      "confirm": "Enable plugin {plugin}?",
       "confirmLabel": "Enable",
       "bindConfirm": "consent-digest",
       "consent": true,
@@ -1089,23 +1122,24 @@
         "consent-digest": {
           "internal": "question"
         },
-        "name": {
+        "plugin": {
           "required": true
         }
       }
     },
-    "plugin.environment": {
-      "noKeybinding": true
-    },
     "plugin.install": {
       "confirm": "Install {ref} and enable it?",
       "confirmLabel": "Install",
+      "bindConfirm": "consent-digest",
       "consent": true,
       "computed": [
         "confirm",
         "confirmIf"
       ],
       "args": {
+        "consent-digest": {
+          "internal": "question"
+        },
         "ref": {
           "required": true
         }
@@ -1117,7 +1151,7 @@
     "plugin.logs": {
       "noKeybinding": true,
       "args": {
-        "name": {
+        "plugin": {
           "required": true
         }
       }
@@ -1133,9 +1167,6 @@
     "plugin.new": {
       "noKeybinding": true,
       "args": {
-        "dir": {
-          "required": true
-        },
         "name": {
           "required": true
         }
@@ -1144,33 +1175,36 @@
     "plugin.open": {
       "noKeybinding": true,
       "args": {
-        "name": {
-          "required": true
+        "beside": {
+          "id": "tabOrPane"
         },
         "pane": {
           "id": "pane"
         },
-        "surface": {
+        "plugin": {
           "required": true
         },
         "thread": {
           "context": "thread",
           "id": "thread"
-        }
-      }
-    },
-    "plugin.reload": {
-      "noKeybinding": true
-    },
-    "plugin.restart": {
-      "args": {
-        "name": {
+        },
+        "view": {
           "required": true
         }
       }
     },
+    "plugin.restart": {
+      "args": {
+        "plugin": {
+          "required": true
+        }
+      }
+    },
+    "plugin.search": {
+      "noKeybinding": true
+    },
     "plugin.secrets.delete": {
-      "confirm": "Delete secret {key} of plugin {name} from the Keychain?",
+      "confirm": "Delete secret {key} of plugin {plugin} from the Keychain?",
       "confirmLabel": "Delete",
       "computed": [
         "confirmIf"
@@ -1179,7 +1213,7 @@
         "key": {
           "required": true
         },
-        "name": {
+        "plugin": {
           "required": true
         }
       }
@@ -1187,67 +1221,24 @@
     "plugin.secrets.list": {
       "noKeybinding": true,
       "args": {
-        "name": {
+        "plugin": {
           "required": true
-        }
-      }
-    },
-    "plugin.skills.disable": {
-      "noKeybinding": true,
-      "args": {
-        "name": {
-          "required": true
-        },
-        "skill": {
-          "required": true
-        }
-      }
-    },
-    "plugin.skills.enable": {
-      "noKeybinding": true,
-      "args": {
-        "name": {
-          "required": true
-        },
-        "skill": {
-          "required": true
-        }
-      }
-    },
-    "plugin.surface": {
-      "noKeybinding": true,
-      "args": {
-        "name": {
-          "required": true
-        },
-        "project": {
-          "context": "project"
-        },
-        "surface": {
-          "required": true
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
         }
       }
     },
     "plugin.uninstall": {
-      "confirm": "Uninstall plugin {name}?",
+      "confirm": "Uninstall plugin {plugin}?",
       "confirmLabel": "Uninstall",
       "computed": [
         "confirm"
       ],
       "args": {
-        "name": {
+        "plugin": {
           "required": true
         }
       }
     },
     "plugin.update": {},
-    "plugin.wakes": {
-      "noKeybinding": true
-    },
     "pr.auto-merge": {
       "confirm": "Turn on auto-merge for #{number} in {repo} with {method}?",
       "confirmLabel": "Turn on",
@@ -1810,41 +1801,27 @@
         }
       }
     },
-    "skill.disable": {
-      "confirm": "Disable {name}? Threads that are running keep it until they restart. New threads pick this up at once.",
-      "confirmLabel": "Disable",
-      "args": {
-        "name": {
-          "required": true
-        }
-      }
-    },
     "skill.enable": {
+      "confirm": "Disable {skill}? Threads that are running keep it until they restart. New threads pick this up at once.",
+      "confirmLabel": "Disable",
+      "computed": [
+        "confirmIf"
+      ],
       "args": {
-        "name": {
+        "skill": {
           "required": true
         }
       }
     },
     "skill.install": {
       "args": {
-        "name": {
+        "skill": {
           "required": true
         }
       }
     },
-    "skill.refresh": {},
-    "skill.remove": {
-      "confirm": "Remove the local skill {name}? This deletes its directory. Threads that are running keep it until they restart. New threads pick this up at once.",
-      "confirmLabel": "Remove",
-      "computed": [
-        "confirm"
-      ],
-      "args": {
-        "name": {
-          "required": true
-        }
-      }
+    "skill.list": {
+      "noKeybinding": true
     },
     "skill.search": {
       "noKeybinding": true
@@ -1854,16 +1831,16 @@
         "callDetail"
       ],
       "args": {
-        "name": {
+        "skill": {
           "required": true
         }
       }
     },
     "skill.uninstall": {
-      "confirm": "Uninstall {name}? Threads that are running keep it until they restart. New threads pick this up at once.",
+      "confirm": "Uninstall {skill}? Threads that are running keep it until they restart. New threads pick this up at once.",
       "confirmLabel": "Uninstall",
       "args": {
-        "name": {
+        "skill": {
           "required": true
         }
       }
@@ -2440,34 +2417,6 @@
         "ids": {
           "id": "thread",
           "idList": true
-        }
-      }
-    },
-    "thread.mcp": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
-    "thread.mcp-reconnect": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        },
-        "server": {
-          "required": true
         }
       }
     },
@@ -3233,20 +3182,6 @@
         },
         "title": {
           "required": true
-        }
-      }
-    },
-    "view.open.mcp": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
         }
       }
     },

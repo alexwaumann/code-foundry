@@ -36,7 +36,7 @@ export function showPluginView(name: string): boolean {
     return true;
   }
   if (["repo", "number", "item"].some((key) => parsed.params.has(key))) {
-    const args: Record<string, string> = { name: m.plugin, surface: m.id };
+    const args: Record<string, string> = { plugin: m.plugin, view: m.id };
     for (const key of ["repo", "number", "item", "thread", "project"]) {
       const value = parsed.params.get(key);
       if (value !== null) args[key] = value;

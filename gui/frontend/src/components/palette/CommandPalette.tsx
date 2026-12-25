@@ -17,7 +17,7 @@ import { SearchDialog } from "@/components/search/SearchDialog";
 import { inPalette, invokeStarted, isStartable, presentCommand, presentInPalette } from "@/keys/bindings";
 import { formatChord } from "@/keys/chord";
 import { argChoices, groupByCategory, previousArg, promptedArgs, startPrompt, submitArg, UNSET_CHOICE, type ArgPrompt } from "@/palette/args";
-import { liveChoices } from "@/palette/liveArgs";
+import { liveChoices, pathPlaceholder } from "@/palette/liveArgs";
 import { rankCommands } from "@/palette/rank";
 import { refreshCommands, useCommandsStore } from "@/stores/commands";
 import { contextKey, getUiContext } from "@/stores/context";
@@ -193,7 +193,8 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
   // A live pick list (palette/liveArgs) is read once, when its step opens.
   const live = useMemo(() => (prompt && spec ? liveChoices(callOf(prompt.command), spec.name) : null), [prompt, spec]);
   const choices = live ? live.map((c) => c.value) : spec ? argChoices(spec) : null;
-  const isPath = spec?.type === "path";
+  const asPath = prompt && spec ? pathPlaceholder(callOf(prompt.command), spec.name) : undefined;
+  const isPath = spec?.type === "path" || asPath !== undefined;
   const changeQuery = (v: string) => {
     setQuery(v);
     setArgError(null);
@@ -280,7 +281,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
             />
           ) : undefined
         }
-        placeholder={spec ? spec.description || `${spec.name}${spec.type === "path" ? " (path)" : ""}` : "Type a command…"}
+        placeholder={spec ? asPath ?? (spec.description || `${spec.name}${spec.type === "path" ? " (path)" : ""}`) : "Type a command…"}
         leading={
           prompt && spec ? (
             <span className="flex shrink-0 items-center gap-1 text-body-sm whitespace-nowrap">
@@ -356,7 +357,7 @@ function PaletteBody({ initialQuery, initialCommand, initialContext, close }: Bo
           </>
         )}
         {prompt && spec && !choices && (
-          <CommandGroup heading={spec.description || spec.name}>
+          <CommandGroup heading={asPath ?? (spec.description || spec.name)}>
             <CommandItem
               value="__submit"
               onSelect={() => {

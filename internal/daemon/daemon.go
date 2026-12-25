@@ -251,7 +251,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// The GUI's active theme, published for pages the model writes (GET /cf/v1/theme.css),
 	// and its contrast reports on the user's themes (theme save, theme list).
 	liveTheme, themeReports := theme.NewLive(), theme.NewReports()
-	// Shots of plugin surfaces (plugin surface --shot): the app's host draws them.
+	// Shots of plugin surfaces (plugin check --shot): the app's host draws them.
 	shots := shot.New()
 	// Terminals answer color queries from the theme; dark until the GUI publishes one.
 	st.terminal.SetColors(ctx, terminalColors(theme.DefaultFrame(theme.SchemeDark)))
@@ -492,6 +492,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	if err := plugins.Start(ctx); err != nil {
 		log.Error("plugins did not start", "err", err)
 	}
+	// What is put in the plugins folder, or taken out, is seen without a rescan being asked for.
+	plugins.WatchFolder(ctx)
 	applyPluginRegistries(st.settings, plugins)
 	defer startPluginUpdateChecks(ctx, log.With("component", "plugins"), events, st.update, plugins)()
 	defer startSkills(ctx, log.With("store", "skill"), events, st.update, st.skills)()

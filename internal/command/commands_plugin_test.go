@@ -29,7 +29,8 @@ func pluginFixture(t *testing.T) (*command.Registry, *commandtest.Plugin) {
 			Surfaces: []*v1.PluginSurface{{Id: "runs", Available: true}, {Id: "checks", Unknown: true}, {Id: "logs"}}},
 	}}
 	reg := newRegistry()
-	if err := command.RegisterPlugin(reg, b); err != nil {
+	if err := errors.Join(command.RegisterPlugin(reg, b), command.RegisterPluginRegistry(reg, &commandtest.PluginRegistry{}, b, nil),
+		command.RegisterSkill(reg, command.SkillDeps{Plugins: b})); err != nil {
 		t.Fatal(err)
 	}
 	return reg, b
@@ -48,34 +49,36 @@ func TestPluginCommands(t *testing.T) {
 		{name: "list", cmd: "plugin.list", wantMsg: "hello  0.1.0    disabled  1         -                                   -      new: code-foundry plugin enable hello"},
 		{name: "list offers updates", cmd: "plugin.list", wantMsg: "1.1.0 available: code-foundry plugin update quiet"},
 		{name: "list says unknown for a clause not known yet", cmd: "plugin.list", wantMsg: "runs(on) checks(unknown) logs(off)"},
-		{name: "enable asks for consent", cmd: "plugin.enable", args: map[string]string{"name": "hello"},
+		{name: "enable asks for consent", cmd: "plugin.enable", args: map[string]string{"plugin": "hello"},
 			wantErr: "Enable Hello 0.1.0? It comes from the folder /src/hello. It can read your files and runs programs as you (bin/hello)."},
-		{name: "enable with consent", cmd: "plugin.enable", args: map[string]string{"name": "hello"}, confirmed: true,
+		{name: "enable with consent", cmd: "plugin.enable", args: map[string]string{"plugin": "hello"}, confirmed: true,
 			wantMsg: "enabled hello 0.1.0 (running)\ncommands: code-foundry plugin hello greet", want: commandtest.EnablePlugin{Name: "hello", Consent: true}},
-		{name: "enable without needed consent", cmd: "plugin.enable", args: map[string]string{"name": "quiet"},
+		{name: "enable without needed consent", cmd: "plugin.enable", args: map[string]string{"plugin": "quiet"},
 			wantMsg: "enabled quiet 1.0.0 (running)", want: commandtest.EnablePlugin{Name: "quiet", Consent: true}},
-		{name: "enable unknown runs and fails", cmd: "plugin.enable", args: map[string]string{"name": "nope"}, wantErr: "not_found"},
-		{name: "disable", cmd: "plugin.disable", args: map[string]string{"name": "hello"}, wantMsg: "disabled hello", want: commandtest.DisablePlugin{Name: "hello"}},
-		{name: "restart", cmd: "plugin.restart", args: map[string]string{"name": "hello"}, wantMsg: "restarted hello (running)"},
-		{name: "logs", cmd: "plugin.logs", args: map[string]string{"name": "hello"}, wantMsg: "stderr     boom\nlog file: /logs/hello.log"},
-		{name: "logs follow prints nothing", cmd: "plugin.logs", args: map[string]string{"name": "hello", "follow": "true"}},
-		{name: "logs refuse no lines", cmd: "plugin.logs", args: map[string]string{"name": "hello", "limit": "0"}, wantErr: "limit is 1 to 1000, not 0"},
-		{name: "logs follow from before refused", cmd: "plugin.logs", args: map[string]string{"name": "hello", "follow": "true", "before": "5"}, wantErr: "without --before or --after"},
-		{name: "logs follow from after refused", cmd: "plugin.logs", args: map[string]string{"name": "hello", "follow": "true", "after": "5"}, wantErr: "without --before or --after"},
-		{name: "dev asks", cmd: "plugin.dev", args: map[string]string{"path": "/src/hello"}, wantErr: "Enable Hello 0.1.0?"},
-		{name: "dev", cmd: "plugin.dev", args: map[string]string{"path": "/src/hello"}, confirmed: true,
+		{name: "enable unknown runs and fails", cmd: "plugin.enable", args: map[string]string{"plugin": "nope"}, wantErr: "not_found"},
+		{name: "disable", cmd: "plugin.enable", args: map[string]string{"plugin": "hello", "enabled": "false"}, wantMsg: "disabled hello", want: commandtest.DisablePlugin{Name: "hello"}},
+		{name: "restart", cmd: "plugin.restart", args: map[string]string{"plugin": "hello"}, wantMsg: "restarted hello (running)"},
+		{name: "logs", cmd: "plugin.logs", args: map[string]string{"plugin": "hello"}, wantMsg: "stderr     boom\nlog file: /logs/hello.log"},
+		{name: "logs follow prints nothing", cmd: "plugin.logs", args: map[string]string{"plugin": "hello", "follow": "true"}},
+		{name: "logs refuse no lines", cmd: "plugin.logs", args: map[string]string{"plugin": "hello", "limit": "0"}, wantErr: "limit is 1 to 1000, not 0"},
+		{name: "logs follow from before refused", cmd: "plugin.logs", args: map[string]string{"plugin": "hello", "follow": "true", "before": "5"}, wantErr: "without --before or --after"},
+		{name: "logs follow from after refused", cmd: "plugin.logs", args: map[string]string{"plugin": "hello", "follow": "true", "after": "5"}, wantErr: "without --before or --after"},
+		{name: "link and enable asks", cmd: "plugin.install", args: map[string]string{"ref": "/src/hello", "enable": "true"}, wantErr: "Enable Hello 0.1.0?"},
+		{name: "link and enable", cmd: "plugin.install", args: map[string]string{"ref": "/src/hello", "enable": "true"}, confirmed: true,
 			wantMsg: "linked /src/hello as dev plugin hello; enabled hello", want: command.DevPluginParams{Path: "/src/hello", Consent: true}},
-		{name: "secrets list", cmd: "plugin.secrets.list", args: map[string]string{"name": "hello"}, wantMsg: "KEY    SET\ntoken  "},
-		{name: "secrets delete asks", cmd: "plugin.secrets.delete", args: map[string]string{"name": "hello", "key": "token"},
+		{name: "link and watch", cmd: "plugin.install", args: map[string]string{"ref": "/src/hello", "watch": "true", "build": "make"}, confirmed: true,
+			wantMsg: "linked /src/hello as dev plugin hello", want: command.DevPluginParams{Path: "/src/hello", Consent: true, Watch: new(true), Build: "make"}},
+		{name: "secrets list", cmd: "plugin.secrets.list", args: map[string]string{"plugin": "hello"}, wantMsg: "KEY    SET\ntoken  "},
+		{name: "secrets delete asks", cmd: "plugin.secrets.delete", args: map[string]string{"plugin": "hello", "key": "token"},
 			wantErr: "Delete secret token of plugin hello from the Keychain?"},
-		{name: "secrets delete", cmd: "plugin.secrets.delete", args: map[string]string{"name": "hello", "key": "token"}, confirmed: true,
+		{name: "secrets delete", cmd: "plugin.secrets.delete", args: map[string]string{"plugin": "hello", "key": "token"}, confirmed: true,
 			wantMsg: "deleted secret token of plugin hello", want: commandtest.DeletePluginSecret{Name: "hello", Key: "token"}},
-		{name: "reload", cmd: "plugin.reload", wantMsg: "rescanned"},
-		{name: "skill off", cmd: "plugin.skills.disable", args: map[string]string{"name": "hello", "skill": "hello"},
+		{name: "skill off", cmd: "skill.enable", args: map[string]string{"plugin": "hello", "skill": "hello", "enabled": "false"},
 			wantMsg: "turned off skill hello of plugin hello", want: commandtest.SetPluginSkill{Name: "hello", Skill: "hello"}},
-		{name: "skill on", cmd: "plugin.skills.enable", args: map[string]string{"name": "hello", "skill": "/hello"},
+		{name: "skill on", cmd: "skill.enable", args: map[string]string{"plugin": "hello", "skill": "/hello"},
 			wantMsg: "turned on skill /hello of plugin hello", want: commandtest.SetPluginSkill{Name: "hello", Skill: "/hello", Enabled: true}},
-		{name: "skill unknown", cmd: "plugin.skills.enable", args: map[string]string{"name": "hello", "skill": "nope"}, wantErr: "not_found"},
+		{name: "skill unknown", cmd: "skill.enable", args: map[string]string{"plugin": "hello", "skill": "nope"}, wantErr: "not_found"},
+		{name: "skill of a plugin has no kind", cmd: "skill.enable", args: map[string]string{"plugin": "hello", "skill": "hello", "kind": "skill"}, wantErr: "--kind is for one of a marketplace"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -121,7 +124,7 @@ func TestPluginCommands(t *testing.T) {
 	}
 }
 
-// TestPluginConsentBind: plugin.enable's and plugin.dev's consent prompt binds the yes
+// TestPluginConsentBind: the consent prompt of plugin.enable and of plugin.install of a folder binds the yes
 // to the text shown: the confirmation carries its digest, and the confirmed re-invoke
 // sends it to the daemon, which refuses if the plugin is another one by then.
 func TestPluginConsentBind(t *testing.T) {
@@ -130,10 +133,10 @@ func TestPluginConsentBind(t *testing.T) {
 		args map[string]string
 		want func(digest string) any
 	}{
-		{"plugin.enable", map[string]string{"name": "hello"}, func(d string) any {
+		{"plugin.enable", map[string]string{"plugin": "hello"}, func(d string) any {
 			return commandtest.EnablePlugin{Name: "hello", Consent: true, ConsentDigest: d}
 		}},
-		{"plugin.dev", map[string]string{"path": "/src/hello"}, func(d string) any {
+		{"plugin.install", map[string]string{"ref": "/src/hello", "enable": "true"}, func(d string) any {
 			return command.DevPluginParams{Path: "/src/hello", Consent: true, ConsentDigest: d}
 		}},
 	} {
@@ -170,10 +173,10 @@ func TestPluginListNone(t *testing.T) {
 	tests := []struct {
 		name, dir, want string
 	}{
-		{"the default home", "/Users/me/.code-foundry/plugins", "no plugins (put one in ~/.code-foundry/plugins/<name>, or: code-foundry plugin dev <folder>)"},
-		{"another home", "/Users/me/scratch/cf/plugins/", "no plugins (put one in ~/scratch/cf/plugins/<name>, or: code-foundry plugin dev <folder>)"},
-		{"outside the home directory", "/tmp/cf-home/plugins", "no plugins (put one in /tmp/cf-home/plugins/<name>, or: code-foundry plugin dev <folder>)"},
-		{"not said", "", "no plugins (put one in the plugins folder, or: code-foundry plugin dev <folder>)"},
+		{"the default home", "/Users/me/.code-foundry/plugins", "no plugins (put one in ~/.code-foundry/plugins/<name>, or: code-foundry plugin install <folder>)"},
+		{"another home", "/Users/me/scratch/cf/plugins/", "no plugins (put one in ~/scratch/cf/plugins/<name>, or: code-foundry plugin install <folder>)"},
+		{"outside the home directory", "/tmp/cf-home/plugins", "no plugins (put one in /tmp/cf-home/plugins/<name>, or: code-foundry plugin install <folder>)"},
+		{"not said", "", "no plugins (put one in the plugins folder, or: code-foundry plugin install <folder>)"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -209,13 +212,13 @@ func TestPluginChangeStandsWhenItsReadFails(t *testing.T) {
 		wantMsg string
 		want    any
 	}{
-		{cmd: "plugin.disable", args: map[string]string{"name": "hello"}, wantMsg: "disabled hello", want: commandtest.DisablePlugin{Name: "hello"}},
-		{cmd: "plugin.enable", args: map[string]string{"name": "quiet"}, wantMsg: "enabled quiet 1.0.0 (running)", want: commandtest.EnablePlugin{Name: "quiet", Consent: true}},
-		{cmd: "plugin.dev", args: map[string]string{"path": "/src/hello"}, wantMsg: "linked /src/hello as dev plugin hello", want: command.DevPluginParams{Path: "/src/hello", Consent: true}},
+		{cmd: "plugin.enable", args: map[string]string{"plugin": "hello", "enabled": "false"}, wantMsg: "disabled hello", want: commandtest.DisablePlugin{Name: "hello"}},
+		{cmd: "plugin.enable", args: map[string]string{"plugin": "quiet"}, wantMsg: "enabled quiet 1.0.0 (running)", want: commandtest.EnablePlugin{Name: "quiet", Consent: true}},
+		{cmd: "plugin.install", args: map[string]string{"ref": "/src/hello", "enable": "true"}, wantMsg: "linked /src/hello as dev plugin hello", want: command.DevPluginParams{Path: "/src/hello", Consent: true}},
 	} {
-		t.Run(tt.cmd, func(t *testing.T) {
+		t.Run(tt.cmd+" "+tt.args["enabled"], func(t *testing.T) {
 			reg, b := pluginFixture(t)
-			commandtest.WithData(reg).AnswerFunc("plugin.get", func(json.RawMessage) (any, error) {
+			commandtest.WithData(reg).AnswerFunc("plugin.list", func(json.RawMessage) (any, error) {
 				return nil, errors.New("the daemon is shutting down")
 			})
 			res, err := reg.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args, command.Confirmed(true))
@@ -226,7 +229,7 @@ func TestPluginChangeStandsWhenItsReadFails(t *testing.T) {
 				t.Errorf("request %v, want %v", reqs[len(reqs)-1], tt.want)
 			}
 			if !strings.Contains(res.Message, tt.wantMsg) || res.JSON != nil ||
-				len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "plugin.get") || !strings.Contains(res.Warnings[0], "shutting down") {
+				len(res.Warnings) != 1 || !strings.Contains(res.Warnings[0], "plugin.list") || !strings.Contains(res.Warnings[0], "shutting down") {
 				t.Errorf("message %q, json %v, warnings %q", res.Message, res.JSON, res.Warnings)
 			}
 		})

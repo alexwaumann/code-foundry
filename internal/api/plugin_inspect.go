@@ -17,11 +17,13 @@ import (
 var _ command.PluginPageBackend = (*Plugin)(nil)
 var _ command.PluginTabBackend = (*Plugin)(nil)
 
-func (h *Plugin) OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, pane string, focus bool, by string) (command.Result, error) {
+func (h *Plugin) OpenPluginTab(ctx context.Context, ref *v1.SurfaceRef, at command.PluginPlacement) (command.Result, error) {
 	if err := h.needSurfaces(); err != nil {
 		return command.Result{}, err
 	}
-	result, err := h.surfaces.OpenPluginTab(ctx, surfaceRefFromProto(ref), plugin.Placement{Pane: pane, Focus: focus, By: by})
+	result, err := h.surfaces.OpenPluginTab(ctx, surfaceRefFromProto(ref), plugin.Placement{
+		Pane: at.Pane, Index: at.Index, Edge: at.Edge, Size: at.Size, Focus: at.Focus, By: at.By,
+	})
 	if err != nil {
 		return command.Result{}, pluginError(err)
 	}
@@ -72,7 +74,7 @@ func inspectPage(v *plugin.SurfaceView) (*command.SurfacePageModel, error) {
 	return p, nil
 }
 
-// RunPluginPage is the daemon-side implementation of plugin surface's
+// RunPluginPage is the daemon-side implementation of plugin check's
 // inspection flags and plugin act --invoke or --request. Keep the watch alive until the
 // request completes, including for a surface no window has ever opened.
 func (h *Plugin) RunPluginPage(ctx context.Context, q command.PluginPageRequest) (command.Result, error) {

@@ -107,7 +107,7 @@ compatibility).
 ### A.2 Discovery, enablement, consent
 
 * **Discovery.** The daemon scans `plugins/*/plugin.json` at start. An fsnotify watch on
-  `plugins/` (debounced 300 ms) and `plugin.reload` trigger a rescan. A bad manifest
+  `plugins/` (debounced 300 ms) triggers a rescan. A bad manifest
   still lists, as `failed` with the parse issue.
 * **Enablement** lives in SQLite (migration after actions' 0020):
   `plugins(name PK, enabled, granted_json, granted_version, dev_path, installed_at,
@@ -124,7 +124,7 @@ compatibility).
 | Story | v1 | Later |
 |---|---|---|
 | Install | `plugin install <dir>`: validate, copy into `plugins/.staging-<name>`, then atomic rename. Home-only paths (`fsx`) | `plugin install gh:owner/repo[@tag]`: the updater's path. `gh release download` of `<name>_<ver>_darwin_arm64.tar.gz` plus `checksums.txt`, sha256 check, unpack to staging, rename. Checked on the updater's 24 h tick. Bare executables, so MDM's bundle block does not apply (same as the app) |
-| Dev | `plugin dev <dir>`: records `dev_path` (no copy), enables the plugin (consent once) and watches the dir. The manifest, `exec[0]` and, for script plugins, every file except `.git` and `node_modules` restart it (debounced 300 ms). The backoff is capped at 2 s and never gives up. Logs go at debug level. The row shows a `dev` chip | — |
+| Dev | `plugin install <dir> --enable`: records `dev_path` (no copy), enables the plugin (consent once) and watches the dir. The manifest, `exec[0]` and, for script plugins, every file except `.git` and `node_modules` restart it (debounced 300 ms). The backoff is capped at 2 s and never gives up. Logs go at debug level. The row shows a `dev` chip | — |
 | Uninstall | stop, remove the package dir and the DB row; `--purge` also removes `plugin-data/<name>` | — |
 
 ## B. The protocol
@@ -603,14 +603,12 @@ message SurfaceActRequest {
 |---|---|
 | `plugin list` | NAME, VERSION, STATE, PERMISSIONS, SURFACES, ISSUES |
 | `plugin show <name>` | the manifest, state, env keys, issues, log path |
-| `plugin install <dir>` | `--dev` = `plugin dev` |
-| `plugin dev <dir>` | link + enable + watch |
+| `plugin install <dir>` | link; `--enable` also enables, `--watch` also watches |
 | `plugin uninstall <name> [--purge]` | Confirm |
-| `plugin enable <name>` / `plugin disable <name>` | enable's Confirm lists the permissions (consent) |
+| `plugin enable <name> [--enabled=false]` | enable's Confirm lists the permissions (consent) |
 | `plugin restart <name>` | also leaves `failed` |
 | `plugin logs <name> [--lines N]` | tail + path. `--follow` is not a command shape (Result is one-shot); `tail -f "$(code-foundry plugin logs jenkins --path)"` |
-| `plugin reload` | rescan `plugins/` |
-| `plugin surface <name> <surface> [--context-session id] [--wait-view]` | debug/e2e: opens an instance, prints the first view JSON and its action ids, closes. Agents can drive plugin surfaces with it |
+| `plugin check <name> <view> [--context-session id] [--wait-view]` | debug/e2e: opens an instance, prints the first view JSON and its action ids, closes. Agents can drive plugin surfaces with it |
 | `plugin act <instance> <action> [--value v] [--values k=v,…]` | debug/e2e |
 | `plugin <name> <verb> …` | the plugin's own commands (`plugin.<name>.<verb>`) |
 
@@ -734,8 +732,8 @@ used admin view. So:
 
 | PR | Contents | Acceptance (end to end) |
 |---|---|---|
-| **1. Daemon core + commands** | `internal/childproc` (moved out of `claudestream`); `pluginsdk` (manifest types, `jsonrpc.Conn`, `Serve` loop); `internal/store/plugin` (discovery, DB migration, actors, lifecycle, backoff, logs, ping); `Registry.ReplacePrefix`; `command/invoke`; `host/invoke` with allowlist; `PluginService` (minus surfaces); EventService `plugin` source; `plugin.*` verbs. Example `plugins/examples/hello` | CLI only: `plugin dev`, `plugin enable` (consent text), `plugin hello greet`, `plugin hello send --context-session s-…` (thread.send through the host), forced crash → backoff → `failed` → `restart`, `plugin logs` |
-| **2. Surfaces + predicates (daemon)** | Instances, view validation and coalescing, `WatchSurface`/`Act`, `surface/*`, `view/*`, `context/set`; predicate compiler and evaluator (table tests), facts incl. async PR checks; `plugin.<n>.show.<s>` commands; a `pr.checks` read command (GhService.GetPullRequest; agents want it too); `UiIntent.InvokeCommand`; debug verbs `plugin surface` / `plugin act`. `plugins/examples/jenkins` v0 against `fakejenkins` (httptest: `wfapi/describe`, node logs, `/stop`, `/build`, crumbs) | `plugin surface jenkins pipeline --context-session …` prints the running, failed and needs-auth views; `plugin act … build.rebuild` hits the fake; availability flips when the PR's checks gain a Jenkins URL |
+| **1. Daemon core + commands** | `internal/childproc` (moved out of `claudestream`); `pluginsdk` (manifest types, `jsonrpc.Conn`, `Serve` loop); `internal/store/plugin` (discovery, DB migration, actors, lifecycle, backoff, logs, ping); `Registry.ReplacePrefix`; `command/invoke`; `host/invoke` with allowlist; `PluginService` (minus surfaces); EventService `plugin` source; `plugin.*` verbs. Example `plugins/examples/hello` | CLI only: `plugin install --enable`, `plugin enable` (consent text), `plugin hello greet`, `plugin hello send --context-session s-…` (thread.send through the host), forced crash → backoff → `failed` → `restart`, `plugin logs` |
+| **2. Surfaces + predicates (daemon)** | Instances, view validation and coalescing, `WatchSurface`/`Act`, `surface/*`, `view/*`, `context/set`; predicate compiler and evaluator (table tests), facts incl. async PR checks; `plugin.<n>.show.<s>` commands; a `pr.checks` read command (GhService.GetPullRequest; agents want it too); `UiIntent.InvokeCommand`; debug verbs `plugin check` / `plugin act`. `plugins/examples/jenkins` v0 against `fakejenkins` (httptest: `wfapi/describe`, node logs, `/stop`, `/build`, crumbs) | `plugin check jenkins pipeline --context-session …` prints the running, failed and needs-auth views; `plugin act … build.rebuild` hits the fake; availability flips when the PR's checks gain a Jenkins URL |
 | **3. GUI renderer** | `api/plugin.ts`, `stores/plugins.ts` + `pluginSurfaces.ts`, `surfaces/plugin.ts` + registry fall-through, `components/plugin/*` (renderers, forms, icons), the Settings Plugins section, mock-daemon plugin fixtures, Playwright shots dark and light at 400 and 280 px | The Jenkins tab live on a thread whose PR has Jenkins checks: stages, log tail, Abort (confirm), Rebuild, Open in Jenkins, "Send failure to Claude" landing in the thread. Screenshots in the PR body |
 | **4. Events + thread flags** | `api.Events.Feed`, `events/subscribe`; `Session.flags` (store, proto, acknowledge clearing); GUI `isAttention`, sort, line-2 reason, dock | Jenkins raises "Jenkins: deploy stage failed" on a background thread: sidebar group, bell, badge, bounce; opening the thread clears it (untilSeen); disabling the plugin clears it |
 | **5. Session env hook** | `session.Options.SpawnExtras`, `claudeCommand` ctx, `--mcp-config` file, reserved keys, conflicts, scope, startup grace; `settings` placement inline; `plugins/examples/entdata` with a fake device-code IdP (RFC 8628) and a fake MCP server | Sign in via the wizard (open browser, copy code, choose environment) → a new thread in a scoped project shows the `entdata` server connected in the MCP tab and the env var in `printenv`; an effort restart keeps both; sign out → the next spawn has neither. **Run it once on a managed Mac** (open question 1) |

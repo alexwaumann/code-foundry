@@ -12,7 +12,6 @@ import {
   onSkillEpoch,
   openSkillMarketplace,
   refreshSkillMarketplaces,
-  removeLocalSkill,
   runSkillSetup,
   searchSkills,
   setSkillMarketplaceDeps,
@@ -269,11 +268,10 @@ describe("actions", () => {
   const skill = { kind: "skill" as const, name: "pr-review", registry: "ai-marketplace" };
 
   it.each([
-    ["install a plugin", () => installSkill(entry), "skill.install", { name: "enterprise-data@ai-marketplace", kind: "plugin" }],
-    ["install a skill", () => installSkill(skill), "skill.install", { name: "pr-review", kind: "skill" }],
-    ["disable", () => disableSkill(skill), "skill.disable", { name: "pr-review", kind: "skill" }],
-    ["update", () => updateSkill(entry), "skill.update", { name: "enterprise-data@ai-marketplace", kind: "plugin" }],
-    ["remove passes no kind", () => removeLocalSkill({ kind: "skill", name: "mine", registry: "" }), "skill.remove", { name: "mine" }],
+    ["install a plugin", () => installSkill(entry), "skill.install", { skill: "enterprise-data@ai-marketplace", kind: "plugin" }],
+    ["install a skill", () => installSkill(skill), "skill.install", { skill: "pr-review", kind: "skill" }],
+    ["disable", () => disableSkill(skill), "skill.enable", { skill: "pr-review", kind: "skill", enabled: "false" }],
+    ["update", () => updateSkill(entry), "skill.update", { skill: "enterprise-data@ai-marketplace", kind: "plugin" }],
   ] as const)("%s", async (_name, run, cmd, args) => {
     expect(await run()).toBe(true);
     expect(calls).toEqual([{ name: cmd, args }]);
@@ -332,7 +330,7 @@ describe("actions", () => {
     expect(revealed).toEqual([]);
     expect(await runSkillSetup(skill, { reveal: true })).toBe("t-9");
     expect(revealed).toEqual(["t-9"]);
-    expect(calls[0]).toEqual({ name: "skill.setup", args: { name: "pr-review" }, ctx: ctx({ activeThreadId: "s-1" }) });
+    expect(calls[0]).toEqual({ name: "skill.setup", args: { skill: "pr-review" }, ctx: ctx({ activeThreadId: "s-1" }) });
     runResult = () => null;
     expect(await runSkillSetup(skill, { reveal: true })).toBeNull();
   });
@@ -345,7 +343,7 @@ describe("actions", () => {
     expect(await refreshSkillMarketplaces()).toBe(false);
     answer.resolve({ message: "", resultJson: "[]" });
     expect(await p).toBe(true);
-    expect(calls).toEqual([{ name: "skill.refresh", args: {} }]);
+    expect(calls).toEqual([{ name: "skill.search", args: { fresh: "true" } }]);
     expect(useSkillMarketplaceStore.getState().refreshing).toBe(false);
   });
 });

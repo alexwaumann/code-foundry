@@ -1,8 +1,8 @@
 /**
  * The plugins' manifests in the mock daemon (pluginsdk.Manifest): the hello example's own
  * plugin.json, read from plugins/examples/hello so its commands, surfaces and wake sources
- * are the real ones; the other installed plugins' and the dev folders plugin.dev and a
- * folder install can link. Also what the daemon derives from a manifest: the consent text
+ * are the real ones; the other installed plugins' and the dev folders a folder install can
+ * link. Also what the daemon derives from a manifest: the consent text
  * (plugin.ConsentText), a wake source's subscribe line (WakeSubscribeLine) and a skill's name
  * (pluginskills.SkillName).
  */
@@ -189,11 +189,11 @@ export function helloManifest(): Manifest {
 
 /** Where the hello example lives (its dev link's folder). */
 export const HELLO_DEV_PATH = `${HOME}/src/code-foundry/plugins/examples/hello`;
-/** Where the minimal example lives: plugin.dev links it with its own plugin.json. */
+/** Where the minimal example lives: a folder install links it with its own plugin.json. */
 export const MINIMAL_DEV_PATH = `${HOME}/src/code-foundry/plugins/examples/minimal`;
 
 /**
- * The plugin folders plugin.dev and a folder install can link, by path: the hello and
+ * The plugin folders a folder install can link, by path: the hello and
  * minimal examples and an echo plugin. Any other folder has no plugin.json.
  */
 export function devFolder(path: string): Manifest | undefined {

@@ -252,7 +252,7 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
           }
         }}
         onClick={e => e.metaKey ? external() : void run("open", () => hosted ? view.invoke("pr.open", target(pr)) :
-          view.invoke("surface.open", { surface: "detail", ...target(pr) }))}>
+          view.invoke("plugin.open", { view: "detail", ...target(pr) }))}>
         <Cells layout={layout} row={item.row} viewer={data.account?.login} now={now} />
       </button>;
     }} />

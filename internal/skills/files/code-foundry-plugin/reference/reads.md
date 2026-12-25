@@ -99,11 +99,11 @@ The optional third argument is `{ signal, select }`. Abort the previous
 search when the input changes. Check `result.ok`
 before reading `result.data`.
 
-Inspect what a view may call with `code-foundry plugin surface <name> <surface> --model --json`.
+Inspect what a view may call with `code-foundry plugin check <name> <surface> --model --json`.
 To inspect a single result as that view gets it, run
 
 ```sh
-code-foundry plugin surface my-board board --read pr.get \
+code-foundry plugin check my-board board --read pr.get \
   --args '{"repo":"owner/name","number":42}' --select pullRequest.title --json
 ```
 
