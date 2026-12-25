@@ -245,7 +245,7 @@
  *        as GitHub failing the read), pr.merge as a moved head, and pr.review as unconfirmed)
  *   POST /__mock/gh/pr-delay?ms=800          (pr.task, pr.merge, pr.revert, pr.review take 800ms)
  *   POST /__mock/gh/pr-detail-delay?ms=1500  (GetPullRequestDetail and pr.get's whole read take 1500ms, as with nothing cached; 0: at once)
- *   POST /__mock/gh/pr-comment?repo=o/r&number=145&body=…   (a new comment on a PR detail;
+ *   POST /__mock/gh/pr-comment?repo=o/r&number=145&body=…&count=1   (a new comment on a PR detail, or count numbered ones;
  *        pull_request_detail_updated). PR detail fixtures: mock/prDetail.ts (#145 open,
  *        #138 merged, #131 closed, #140 read-only, #142 mergeable, #146 from a fork, #147 open
  *        with failing checks on no dashboard, #139 awaiting the viewer's review); its commands
@@ -1567,7 +1567,11 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     case "POST /__mock/gh/pr-comment": {
       // A poll saw a new comment on a pull request with a detail: pull_request_detail_updated.
-      const ok = world.gh.prDetails.addComment(q.get("repo") ?? "alexwaumann/code-foundry", Number(q.get("number") ?? "145"), q.get("body") ?? "New comment");
+      // count: that many, numbered, for a long conversation.
+      const count = Number(q.get("count") ?? "1");
+      const body = q.get("body") ?? "New comment";
+      let ok = true;
+      for (let i = 1; i <= count && ok; i++) ok = world.gh.prDetails.addComment(q.get("repo") ?? "alexwaumann/code-foundry", Number(q.get("number") ?? "145"), count > 1 ? `${body} ${String(i)}` : body);
       json(res, ok ? 200 : 404, { ok });
       break;
     }
