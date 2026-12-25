@@ -186,8 +186,6 @@ func startChecks(t *testing.T) checkDaemon {
 // age makes every copy held old, so that the next read asks GitHub.
 func (c checkDaemon) age() { c.clock.Add(int64(time.Minute)) }
 
-const checksTarget = `{"repo":"o/web","number":1}`
-
 // read reads resource once and says the check's status.
 func (c checkDaemon) read(ctx context.Context, resource string) (string, error) {
 	items, err := c.items(ctx, resource)
@@ -200,7 +198,7 @@ func (c checkDaemon) read(ctx context.Context, resource string) (string, error) 
 // items reads resource once: the checks in it.
 func (c checkDaemon) items(ctx context.Context, resource string) ([]pageapi.Check, error) {
 	res, err := c.d.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{
-		Name: "data.read", Args: map[string]string{"resource": "pr.get", "args": checksTarget, "select": strings.Join(selected[resource], "\n")},
+		Name: "pr.get", Args: map[string]string{"repo": "o/web", "number": "1", "select": strings.Join(selected[resource], "\n")},
 		Context: &v1.UiContext{ActiveView: "settings"}, Yes: true, Confirmed: true}))
 	if err != nil {
 		return nil, err
@@ -234,13 +232,15 @@ func itemsIn(data []byte) ([]pageapi.Check, error) {
 
 // checksWatch is a watch of the checks and every status it showed.
 type checksWatch struct {
-	stream *connect.ServerStreamForClient[v1.WatchDataResponse]
+	stream *connect.ServerStreamForClient[v1.WatchCommandResponse]
 	shown  []string
 }
 
 func (c checkDaemon) watch(t *testing.T) *checksWatch {
 	t.Helper()
-	stream, err := c.d.Data.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Resource: "pr.get", ArgsJson: checksTarget, Select: selected[checksPart]}))
+	stream, err := c.d.Command.Watch(t.Context(), connect.NewRequest(&v1.WatchCommandRequest{Name: "pr.get",
+		Args:    map[string]string{"repo": "o/web", "number": "1", "select": strings.Join(selected[checksPart], "\n")},
+		Context: &v1.UiContext{ActiveView: "settings"}}))
 	if err != nil {
 		t.Fatal(err)
 	}

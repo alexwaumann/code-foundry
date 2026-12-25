@@ -1,7 +1,6 @@
 package daemontest
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -12,10 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -129,7 +126,7 @@ func (w *world) kept(t *testing.T, call string) bool {
 		var status struct {
 			ThreadID string `json:"threadId"`
 		}
-		if err := json.Unmarshal([]byte(w.command(t, true, "data.read", map[string]any{"resource": "ember.status"})), &status); err != nil {
+		if err := json.Unmarshal([]byte(w.command(t, true, "ember.status", nil)), &status); err != nil {
 			t.Fatal(err)
 		}
 		w.ember = status.ThreadID // a reset keeps it
@@ -165,7 +162,7 @@ var times = []string{fetchedAt, "projectsFetchedAt", "searchUrl", "lastActivityA
 // big reports that reading the resource takes longer than reading all the others. The page
 // watches it like them, but it is read again only after an action that changed it or is to,
 // and when the story ends.
-func big(call string) bool { return call == "settings.get" || call == "daemon.capabilities" }
+func big(call string) bool { return call == "settings.get" || call == "command.list" }
 
 // quiet takes what comes until nothing does any more, and everything that the page shows is
 // what a new read gives. It fails for those where the two differ though nothing is on its way,
@@ -247,18 +244,18 @@ func (w *world) ownComes(t *testing.T, call, text string, least int) {
 		ctx, cancel = context.WithDeadline(t.Context(), end.Add(-10*time.Second))
 	}
 	defer cancel()
-	name, args, _ := strings.Cut(call, " ")
-	stream, err := w.Data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Resource: name, ArgsJson: cmp.Or(args, "{}")}))
+	name, args, fields := parseCall(call)
+	ch, err := w.reads.WatchData(ctx, plugin.DataCall{Resource: name, Args: args, Select: fields})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = stream.Close() }()
 	shows := ""
-	for stream.Receive() {
-		if m := stream.Msg(); m.GetHeartbeat() == nil {
-			if shows = cmp.Or(m.GetCode(), m.GetDataJson()); strings.Count(shows, text) >= least {
-				return
-			}
+	for v := range ch {
+		if shows = string(v.Data); v.Err != nil {
+			shows = string(plugin.ReadErrorCode(v.Err))
+		}
+		if strings.Count(shows, text) >= least {
+			return
 		}
 	}
 	t.Fatalf("it never came to %s has %s: %s", call, text, shows)

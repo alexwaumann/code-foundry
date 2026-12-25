@@ -13,57 +13,59 @@ import (
 
 // Menu is what the app's menu offers of the plugins' commands for the item it belongs to:
 // a thread's menu for the thread item (its id), a pull request's for the pull request
-// (owner/name#123). Each command that lists the menu and is registered, whose when clause
-// holds in the item's context (menuContext), or is not known yet (a pull request's checks
-// not fetched: available false, with why), grouped by plugin: the plugins by display name,
-// the commands in the manifest's order. One whose clause does not hold is left out.
-func (m *Manager) Menu(menu pageapi.PluginMenu, item string) []pageapi.PluginMenuGroup {
-	out := []pageapi.PluginMenuGroup{}
+// (owner/name#123), as command.list with menu gives it. Each command that lists the menu and is
+// registered, whose when clause holds in the item's context (menuContext), or is not known yet
+// (a pull request's checks not fetched: Unavailable says why), by plugin: the plugins by
+// display name, each one's commands in the manifest's order. One whose clause does not hold is
+// left out.
+func (m *Manager) Menu(menu pageapi.PluginMenu, item string) []pageapi.Command {
+	out := []pageapi.Command{}
 	uctx := m.menuContext(menu, item)
 	snap := m.Snapshot()
-	for _, p := range snap.Plugins {
-		g := pageapi.PluginMenuGroup{Plugin: p.Name, DisplayName: p.DisplayName(), Commands: []pageapi.PluginMenuCommand{}}
+	plugins := slices.Clone(snap.Plugins)
+	slices.SortStableFunc(plugins, func(a, b Plugin) int {
+		return cmp.Or(cmp.Compare(strings.ToLower(a.DisplayName()), strings.ToLower(b.DisplayName())), cmp.Compare(a.Name, b.Name))
+	})
+	for _, p := range plugins {
 		for _, spec := range p.Manifest.Commands {
-			if item, ok := m.menuCommand(p.Name, spec, menu, uctx); ok {
-				g.Commands = append(g.Commands, item)
+			if c, ok := m.menuCommand(p.Name, spec, menu, uctx); ok {
+				c.Category = p.DisplayName()
+				out = append(out, c)
 			}
 		}
-		if len(g.Commands) > 0 {
-			out = append(out, g)
-		}
 	}
-	slices.SortStableFunc(out, func(a, b pageapi.PluginMenuGroup) int {
-		return cmp.Or(cmp.Compare(strings.ToLower(a.DisplayName), strings.ToLower(b.DisplayName)), cmp.Compare(a.Plugin, b.Plugin))
-	})
 	return out
 }
 
 // menuCommand is spec as menu offers it in uctx; false when it does not.
-func (m *Manager) menuCommand(plugin string, spec pluginsdk.CommandSpec, menu pageapi.PluginMenu, uctx command.Context) (pageapi.PluginMenuCommand, bool) {
+func (m *Manager) menuCommand(plugin string, spec pluginsdk.CommandSpec, menu pageapi.PluginMenu, uctx command.Context) (pageapi.Command, bool) {
 	arg, ok := menuArg(spec, menu)
 	if !ok || !slices.Contains(spec.Menus, menu) {
-		return pageapi.PluginMenuCommand{}, false
+		return pageapi.Command{}, false
 	}
 	name := Prefix(plugin) + spec.Name
 	// Registered: the plugin is enabled and its manifest went in (a disabled plugin's
 	// commands are gone from the palette, and so from its menus).
 	if _, ok := m.opts.Commands.Get(name); !ok {
-		return pageapi.PluginMenuCommand{}, false
+		return pageapi.Command{}, false
 	}
 	a := availability{ok: true}
 	if spec.When != "" {
 		p, err := m.predicate(spec.When)
 		if err != nil {
-			return pageapi.PluginMenuCommand{}, false
+			return pageapi.Command{}, false
 		}
 		if a = m.evalPredicate(p, uctx); !a.ok && !a.unknown {
-			return pageapi.PluginMenuCommand{}, false
+			return pageapi.Command{}, false
 		}
 	}
-	return pageapi.PluginMenuCommand{
-		Name: name, Title: spec.Title, Confirm: spec.Confirm != "", Arg: arg.Name,
-		Available: a.ok, Reason: a.reason,
-	}, true
+	out := pageapi.Command{
+		Name: name, Title: spec.Title, Kind: "action", Confirm: spec.Confirm != "", Plugin: plugin, Arg: arg.Name,
+	}
+	if !a.ok {
+		out.Unavailable = cmp.Or(a.reason, "not known yet")
+	}
+	return out, true
 }
 
 // menuContext is the context a menu's commands are offered and run in: the thread's for a
@@ -135,21 +137,19 @@ func (m *Manager) menuStep(op pageapi.Operation, it MenuItem, agreed bool) actio
 }
 
 // offered is it's command as Menu offers it for its item, or why it is not.
-func (m *Manager) offered(it MenuItem) (pageapi.PluginMenuCommand, error) {
-	for _, g := range m.Menu(it.Menu, it.Item) {
-		for _, c := range g.Commands {
-			if c.Name != it.Command {
-				continue
-			}
-			if !c.Available {
-				return c, pageapi.Errorf(pageapi.Unavailable, "%s is not available yet: %s", it.Command, c.Reason)
-			}
-			return c, nil
+func (m *Manager) offered(it MenuItem) (pageapi.Command, error) {
+	for _, c := range m.Menu(it.Menu, it.Item) {
+		if c.Name != it.Command {
+			continue
 		}
+		if c.Unavailable != "" {
+			return c, pageapi.Errorf(pageapi.Unavailable, "%s is not available yet: %s", it.Command, c.Unavailable)
+		}
+		return c, nil
 	}
 	what := "this thread"
 	if it.Menu == pluginsdk.MenuPR {
 		what = "this pull request"
 	}
-	return pageapi.PluginMenuCommand{}, pageapi.Errorf(pageapi.NotFound, "%s is not offered for %s", it.Command, what)
+	return pageapi.Command{}, pageapi.Errorf(pageapi.NotFound, "%s is not offered for %s", it.Command, what)
 }

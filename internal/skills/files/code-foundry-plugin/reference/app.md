@@ -2,8 +2,8 @@
 
 {{cf.provenance}}
 
-How to call a read and a watch, select fields and tell failures apart: `reads.md`. Every field
-with its meaning: `code-foundry data list <read> --paths`. What threads used and cost is
+How to call a read and a watch, select fields and tell failures apart: `reads.md`. Every field:
+`code-foundry command list <read>`, and its meaning in the types. What threads used and cost is
 `usage.get`, in `threads.md`.
 
 | Read | Arguments | Gives |
@@ -18,7 +18,7 @@ with its meaning: `code-foundry data list <read> --paths`. What threads used and
 | `dictation.status`, `dictation.vocabulary.list` | `{}` | Whether dictation can be used and the user dictates now. The words it knows. |
 | `skill.list`, `skill.search` | `{ skill?, worktree?, user? }`, `{ query?, kind?, tier?, fresh?, limit?, after? }` | Claude Code's skills, or those in the `.claude` folders of checkouts. Its marketplaces (`marketplaces`) and what they offer. |
 | `app.status` | `{}` | Which version runs, whether there is a newer one and how far its download is, the daemon's process, whether the user has the window in front. |
-| `daemon.capabilities` | `{}` | Its commands, pages, panels and skills. |
+| `command.list` | `{ command?, kind?, menu?, thread?, repo?, number? }` | What a page may call, by name; with `command`, one in full. With `menu`, what **Plugins ▸** offers (`views.md`). |
 
 All can be watched but `backdrop.read`.
 

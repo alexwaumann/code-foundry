@@ -11,13 +11,12 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/client"
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// dataLine is what data watch --json prints of a value or a failure, which has the last value too
+// watchLine is what --watch --json prints of a value or a failure, which has the last value too
 // if that still stands.
-type dataLine struct {
+type watchLine struct {
 	Data  json.RawMessage `json:"data,omitempty"`
 	Error string          `json:"error,omitempty"`
 	Code  string          `json:"code,omitempty"`
@@ -35,37 +34,19 @@ func readFailure(ce *connect.Error) string {
 	return ""
 }
 
-// dataFailed reports a read or a watch of a resource that was refused or failed. Its code is on
-// stderr as well: pages and scripts name it.
-func (cl *cli) dataFailed(name string, code pageapi.ErrorCode, msg string) error {
+// readFailed reports a read or a watch that was refused or failed. Its code is on stderr as well:
+// pages and scripts name it.
+func (cl *cli) readFailed(name string, code pageapi.ErrorCode, msg string) error {
 	fmt.Fprintf(cl.stderr, "code-foundry %s: %s: %s\n", name, code, msg)
-	switch {
-	case code != pageapi.Invalid:
-	case name == "data.read" || name == "data.watch":
-		fmt.Fprintln(cl.stderr, "Run `code-foundry data list <resource> --paths` for its arguments and fields.")
-	default:
+	if code == pageapi.Invalid {
 		// The read's own command, whose flags are its arguments.
 		fmt.Fprintf(cl.stderr, "Run `code-foundry help %s` for usage.\n", name)
 	}
 	return &failure{code: code, msg: msg, said: true}
 }
 
-// dataReconnect is how long data watch looks for the daemon after losing it.
-var dataReconnect = time.Minute
-
-// presentDataWatch prints a resource's value and each later one, a line each (followWatch).
-func presentDataWatch(ctx context.Context, cl *cli, c *client.Client, uctx *v1.UiContext, vals map[string]string, asJSON bool) error {
-	req := &v1.WatchDataRequest{
-		Resource: vals["resource"], ArgsJson: vals["args"], Select: command.SelectPaths(vals["select"]), ThreadId: uctx.GetActiveThreadId(),
-	}
-	return cl.followWatch(ctx, c, &dataWatch{cl: cl, name: "data.watch", asJSON: asJSON, open: func(ctx context.Context, c *client.Client) (watchStream, error) {
-		s, err := c.Data.Watch(ctx, connect.NewRequest(req))
-		if err != nil {
-			return watchStream{}, err
-		}
-		return watchStream{s.Receive, func() watchMsg { return s.Msg() }, s.Err, s.Close}, nil
-	}})
-}
+// watchReconnect is how long --watch looks for the daemon after losing it.
+var watchReconnect = time.Minute
 
 // presentCommandWatch is a command's --watch: the read of its name with its own flags, a line
 // each time it changes (followWatch).
@@ -77,7 +58,7 @@ func presentCommandWatch(ctx context.Context, cl *cli, c *client.Client, name st
 		}
 	}
 	req := &v1.WatchCommandRequest{Name: name, Context: uctx, Args: args}
-	return cl.followWatch(ctx, c, &dataWatch{cl: cl, name: name, asJSON: asJSON, open: func(ctx context.Context, c *client.Client) (watchStream, error) {
+	return cl.followWatch(ctx, c, &readWatch{cl: cl, name: name, asJSON: asJSON, open: func(ctx context.Context, c *client.Client) (watchStream, error) {
 		s, err := c.Command.Watch(ctx, connect.NewRequest(req))
 		if err != nil {
 			return watchStream{}, err
@@ -90,7 +71,7 @@ func presentCommandWatch(ctx context.Context, cl *cli, c *client.Client, name st
 // stdin closes or nobody reads it any more. The daemon going away does not end it: it watches
 // again in the next one, and prints only what is different there. It ends when the watch itself
 // is refused.
-func (cl *cli) followWatch(ctx context.Context, c *client.Client, w *dataWatch) error {
+func (cl *cli) followWatch(ctx context.Context, c *client.Client, w *readWatch) error {
 	name := w.name
 	ctx, cancel := cl.untilStdinCloses(ctx)
 	defer cancel()
@@ -120,14 +101,14 @@ func (cl *cli) followWatch(ctx context.Context, c *client.Client, w *dataWatch) 
 			if next = cerr == nil; next {
 				c, cl.conn = d, d
 			}
-			if time.Since(lost) >= dataReconnect {
+			if time.Since(lost) >= watchReconnect {
 				return fmt.Errorf("%s: %w", name, errors.Join(errConnLost, err, cerr))
 			}
 		}
 	}
 }
 
-// watchMsg is a message of a watch: DataService's or CommandService's.
+// watchMsg is a message of a watch.
 type watchMsg interface {
 	GetDataJson() string
 	GetError() string
@@ -153,8 +134,8 @@ func startingUp(err error) bool {
 // errNobodyReads: stdout is closed, as after `| head`.
 var errNobodyReads = errors.New("stdout closed")
 
-// dataWatch is one watch over the daemons that answer it.
-type dataWatch struct {
+// readWatch is one watch over the daemons that answer it.
+type readWatch struct {
 	cl     *cli
 	name   string
 	open   func(ctx context.Context, c *client.Client) (watchStream, error)
@@ -165,7 +146,7 @@ type dataWatch struct {
 }
 
 // follow prints what one daemon sends until it ends. there is called once the watch is.
-func (w *dataWatch) follow(ctx context.Context, c *client.Client, there func()) error {
+func (w *readWatch) follow(ctx context.Context, c *client.Client, there func()) error {
 	stream, err := w.open(ctx, c)
 	if err != nil {
 		return err
@@ -183,7 +164,7 @@ func (w *dataWatch) follow(ctx context.Context, c *client.Client, there func()) 
 		if m.GetDataJson() != "" || m.GetCleared() {
 			w.value = m.GetDataJson()
 		}
-		v := dataLine{Data: json.RawMessage(w.value), Error: m.GetError(), Code: m.GetCode()}
+		v := watchLine{Data: json.RawMessage(w.value), Error: m.GetError(), Code: m.GetCode()}
 		// The first value of another daemon may be the last one of the one before.
 		if err := w.print(v, first); err != nil {
 			return err
@@ -193,7 +174,7 @@ func (w *dataWatch) follow(ctx context.Context, c *client.Client, there func()) 
 	return stream.err()
 }
 
-func (w *dataWatch) print(v dataLine, first bool) error {
+func (w *readWatch) print(v watchLine, first bool) error {
 	line := string(v.Data)
 	if w.asJSON {
 		b, err := json.Marshal(v)

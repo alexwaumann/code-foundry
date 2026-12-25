@@ -79,9 +79,7 @@ after it needs the next major version.
   instants: Ember writes the user's.
 * **Bytes** are `contents` (base64) with `mime`; text is `text`. Numbers are numbers, never text. A
   token that is only compared is `etag`; `revision` is a number that counts. What a plugin's page
-  declares itself (its model, a request's reply) is that JSON as it is (`json.RawMessage`), and so
-  is what `data.read` and `data.watch` print, the value of the resource the call names
-  (`command.ResourceValue`).
+  declares itself (its model, a request's reply) is that JSON as it is (`json.RawMessage`).
 * **A setting's value is the JSON its type says** (`pageapi.SettingData`): a number, a boolean, a text,
   or an array of texts for a `list`, wherever one is given (value, default, option, the value
   another setting depends on). Inside the app it travels as text (`internal/settingvalue` has every

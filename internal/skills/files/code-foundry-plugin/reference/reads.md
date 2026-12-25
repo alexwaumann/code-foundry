@@ -221,7 +221,8 @@ merge two watches, compare their revisions, or wait for a second one.
 
 The limit is a quarter of a second: a watch that needs longer, as one that has to ask GitHub,
 comes after the others. So where you join two lists, keep one row for each `id`: for that moment an
-item can be in both, or in neither. A backend and `data watch` have a stream for each watch, and no such promise.
+item can be in both, or in neither. A backend and `--watch` have a stream for each watch, and no
+such promise.
 
 ## After an action
 
@@ -249,7 +250,7 @@ save.onclick = async () => {
   message, the setup of a new thread, the checks of a merge, a push or a run that gave you its id, the
   end of a command that you stopped. Watch that.
 - A failed action replies at once. If it did change something, the watches show it soon after.
-- Only the watches of the page that asked. Other pages, a backend (`pluginsdk.Watch`) and `data watch`
+- Only the watches of the page that asked. Other pages, a backend (`pluginsdk.Watch`) and `--watch`
   hear of it as soon as it is read, which can be after `Invoke` has returned.
 - In React, a function made in one render keeps the `data` of that render, also after an `await`. Use
   the new value in the next render, or keep it in a ref.
@@ -339,17 +340,18 @@ and plugin that wants the same, also where they select other fields. In tests, `
 
 ## In a terminal
 
+Every read is a command of the same name, its arguments its flags:
+
 ```sh
-code-foundry data list                       # every resource, its arguments, whether it can be watched
-code-foundry data list pr.get --paths     # one, with what each argument is and the fields to select
-code-foundry data read pr.get --args '{"repo":"owner/name","number":42}' --select pullRequest.title
-code-foundry data watch worktree.list --args '{"project":"…"}' --select items.branch
+code-foundry command list --kind read     # every read; W: it can be watched
+code-foundry command list pr.get          # one, with its arguments and the fields to select
+code-foundry pr get owner/name 42 --json --select pullRequest.title
+code-foundry worktree list --project … --watch --select items.branch
 ```
 
-`data read` prints the JSON. `data watch` prints a line of JSON now and one for each change, until
-interrupted, and goes on when the daemon restarts. A thread that the arguments leave out is the
+`--json` prints what the read gives. `--watch` prints a line of JSON now and one for each change,
+until interrupted, and goes on when the daemon restarts. A thread that the flags leave out is the
 one you run in. A failure prints its code on stderr and exits 1, or 2 for `invalid` and 124 for
 `timeout`. With `--json` it is also `{"error":…,"code":…}` on stdout, as for every command, and a
-value of `data watch` is `{"data":…}`.
-A line of `data watch --json` with an `error` has the last good value as `data` too, as a page's
-watch does.
+value of `--watch --json` is `{"data":…}`, with the last good value as `data` beside an `error`, as
+a page's watch has it.

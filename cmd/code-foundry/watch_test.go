@@ -17,19 +17,20 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/client"
 )
 
-// dataDaemons answers each watch with the next of its scripts, as one daemon after the other.
-type dataDaemons struct {
-	scripts []dataScript
-	asked   []*v1.WatchDataRequest
+// watchDaemons answers each watch with the next of its scripts, as one daemon after the other.
+type watchDaemons struct {
+	codefoundryv1connect.UnimplementedCommandServiceHandler
+	scripts []watchScript
+	asked   []*v1.WatchCommandRequest
 }
 
-// dataScript is what one daemon sends, and what then ends the watch: nothing for nil.
-type dataScript struct {
-	sends []*v1.WatchDataResponse
+// watchScript is what one daemon sends, and what then ends the watch: nothing for nil.
+type watchScript struct {
+	sends []*v1.WatchCommandResponse
 	end   error
 }
 
-func (d *dataDaemons) Watch(ctx context.Context, req *connect.Request[v1.WatchDataRequest], stream *connect.ServerStream[v1.WatchDataResponse]) error {
+func (d *watchDaemons) Watch(ctx context.Context, req *connect.Request[v1.WatchCommandRequest], stream *connect.ServerStream[v1.WatchCommandResponse]) error {
 	d.asked = append(d.asked, req.Msg)
 	s := d.scripts[len(d.asked)-1]
 	for _, m := range s.sends {
@@ -64,9 +65,9 @@ func (w *interrupted) Write(b []byte) (int, error) {
 	return n, err
 }
 
-func dataValue(js string) *v1.WatchDataResponse { return &v1.WatchDataResponse{DataJson: js} }
+func watchValue(js string) *v1.WatchCommandResponse { return &v1.WatchCommandResponse{DataJson: js} }
 
-func readFailed(code connect.Code, reason, msg string) error {
+func failedRead(code connect.Code, reason, msg string) error {
 	err := connect.NewError(code, errors.New(msg))
 	if d, derr := connect.NewErrorDetail(&v1.PageCallFailure{Code: reason}); derr == nil {
 		err.AddDetail(d)
@@ -74,31 +75,31 @@ func readFailed(code connect.Code, reason, msg string) error {
 	return err
 }
 
-func TestDataWatch(t *testing.T) {
-	defer func(p, r time.Duration) { rewaitPause, dataReconnect = p, r }(rewaitPause, dataReconnect)
+func TestWatch(t *testing.T) {
+	defer func(p, r time.Duration) { rewaitPause, watchReconnect = p, r }(rewaitPause, watchReconnect)
 	rewaitPause = 0
-	const again = "code-foundry data.watch: the daemon stopped or restarted; watching again\n"
-	beat := &v1.WatchDataResponse{Heartbeat: &v1.StreamHeartbeat{}}
+	const again = "code-foundry pr.list: the daemon stopped or restarted; watching again\n"
+	beat := &v1.WatchCommandResponse{Heartbeat: &v1.StreamHeartbeat{}}
 	gone := connect.NewError(connect.CodeCanceled, errors.New("context canceled"))
 	// Over a restart: the next daemon is not ready at first, and begins with a value that has
 	// been printed.
-	restart := []dataScript{
-		{[]*v1.WatchDataResponse{beat, dataValue(`{"n":1}`), {DataJson: `{"n":1}`, Error: "offline", Code: "unavailable"}, dataValue(`{"n":2}`)}, gone},
-		{nil, readFailed(connect.CodeFailedPrecondition, "unavailable", "starting")},
-		{[]*v1.WatchDataResponse{beat, dataValue(`{"n":2}`), dataValue(`{"n":3}`), dataValue(`{"n":2}`)}, nil},
+	restart := []watchScript{
+		{[]*v1.WatchCommandResponse{beat, watchValue(`{"n":1}`), {DataJson: `{"n":1}`, Error: "offline", Code: "unavailable"}, watchValue(`{"n":2}`)}, gone},
+		{nil, failedRead(connect.CodeFailedPrecondition, "unavailable", "starting")},
+		{[]*v1.WatchCommandResponse{beat, watchValue(`{"n":2}`), watchValue(`{"n":3}`), watchValue(`{"n":2}`)}, nil},
 	}
-	killed := []dataScript{{[]*v1.WatchDataResponse{beat, dataValue(`{"n":1}`)}, errKilled}, {[]*v1.WatchDataResponse{beat, dataValue(`{"n":2}`)}, nil}}
+	killed := []watchScript{{[]*v1.WatchCommandResponse{beat, watchValue(`{"n":1}`)}, errKilled}, {[]*v1.WatchCommandResponse{beat, watchValue(`{"n":2}`)}, nil}}
 	// The first value comes with a failure, which the next daemon has without a value. Then it is
 	// gone, and no later failure brings it back.
-	outage := []dataScript{
-		{[]*v1.WatchDataResponse{beat, {DataJson: `{"n":1}`, Error: "offline", Code: "unavailable"}}, gone},
-		{[]*v1.WatchDataResponse{beat, {Error: "offline", Code: "unavailable"}, {Error: "starting", Code: "failed"},
-			{Error: "no such thing", Code: "not-found", Cleared: true}, {Error: "offline", Code: "unavailable", Cleared: true}, dataValue(`{"n":1}`)}, nil},
+	outage := []watchScript{
+		{[]*v1.WatchCommandResponse{beat, {DataJson: `{"n":1}`, Error: "offline", Code: "unavailable"}}, gone},
+		{[]*v1.WatchCommandResponse{beat, {Error: "offline", Code: "unavailable"}, {Error: "starting", Code: "failed"},
+			{Error: "no such thing", Code: "not-found", Cleared: true}, {Error: "offline", Code: "unavailable", Cleared: true}, watchValue(`{"n":1}`)}, nil},
 	}
-	refused := []dataScript{{nil, readFailed(connect.CodeInvalidArgument, "invalid", `there is no resource "x"`)}}
+	refused := []watchScript{{nil, failedRead(connect.CodeInvalidArgument, "invalid", `there is no field "x"`)}}
 	tests := []struct {
 		name      string
-		scripts   []dataScript
+		scripts   []watchScript
 		json      bool
 		reconnect time.Duration
 		stdout    string
@@ -106,33 +107,33 @@ func TestDataWatch(t *testing.T) {
 		wantErr   error
 	}{
 		{"values over a restart", restart, false, time.Minute,
-			"{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n{\"n\":2}\n", "code-foundry data.watch: unavailable: offline\n" + again, nil},
+			"{\"n\":1}\n{\"n\":2}\n{\"n\":3}\n{\"n\":2}\n", "code-foundry pr.list: unavailable: offline\n" + again, nil},
 		{"json", restart, true, time.Minute,
 			`{"data":{"n":1}}` + "\n" + `{"data":{"n":1},"error":"offline","code":"unavailable"}` + "\n" + `{"data":{"n":2}}` + "\n" + `{"data":{"n":3}}` + "\n" + `{"data":{"n":2}}` + "\n", again, nil},
-		{"an outage", outage, false, time.Minute, "{\"n\":1}\n{\"n\":1}\n", "code-foundry data.watch: unavailable: offline\n" + again +
-			"code-foundry data.watch: failed: starting\ncode-foundry data.watch: not-found: no such thing\ncode-foundry data.watch: unavailable: offline\n", nil},
+		{"an outage", outage, false, time.Minute, "{\"n\":1}\n{\"n\":1}\n", "code-foundry pr.list: unavailable: offline\n" + again +
+			"code-foundry pr.list: failed: starting\ncode-foundry pr.list: not-found: no such thing\ncode-foundry pr.list: unavailable: offline\n", nil},
 		{"an outage, json", outage, true, time.Minute, `{"data":{"n":1},"error":"offline","code":"unavailable"}` + "\n" + `{"data":{"n":1},"error":"starting","code":"failed"}` + "\n" +
 			`{"error":"no such thing","code":"not-found"}` + "\n" + `{"error":"offline","code":"unavailable"}` + "\n" + `{"data":{"n":1}}` + "\n", again, nil},
 		{"a daemon that is killed", killed, false, time.Minute, "{\"n\":1}\n{\"n\":2}\n", again, nil},
-		{"refused", refused, false, time.Minute, "", "code-foundry data.watch: invalid: there is no resource \"x\"\n" +
-			"Run `code-foundry data list <resource> --paths` for its arguments and fields.\n", exits(2)},
-		{"refused, json", refused, true, time.Minute, `{"error":"there is no resource \"x\"","code":"invalid"}` + "\n", "data.watch: invalid:", exits(2)},
-		{"no other daemon", []dataScript{{nil, gone}}, false, 0, "", again, errConnLost},
+		{"refused", refused, false, time.Minute, "", "code-foundry pr.list: invalid: there is no field \"x\"\n" +
+			"Run `code-foundry help pr.list` for usage.\n", exits(2)},
+		{"refused, json", refused, true, time.Minute, `{"error":"there is no field \"x\"","code":"invalid"}` + "\n", "pr.list: invalid:", exits(2)},
+		{"no other daemon", []watchScript{{nil, gone}}, false, 0, "", again, errConnLost},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			dataReconnect = tc.reconnect
+			watchReconnect = tc.reconnect
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			d := &dataDaemons{scripts: tc.scripts}
-			_, h := codefoundryv1connect.NewDataServiceHandler(d)
+			d := &watchDaemons{scripts: tc.scripts}
+			_, h := codefoundryv1connect.NewCommandServiceHandler(d)
 			srv := httptest.NewServer(h)
 			defer srv.Close()
-			c := &client.Client{Data: codefoundryv1connect.NewDataServiceClient(srv.Client(), srv.URL)}
+			c := &client.Client{Command: codefoundryv1connect.NewCommandServiceClient(srv.Client(), srv.URL)}
 			var stdout, stderr bytes.Buffer
 			out := &interrupted{&stdout, strings.Count(tc.stdout, "\n"), cancel}
 			cl := &cli{stdout: out, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil }}
-			err := presentDataWatch(ctx, cl, c, &v1.UiContext{ActiveThreadId: "s-1"}, map[string]string{"resource": "pr.list", "args": "{}", "select": "a,b.c"}, tc.json)
+			err := presentCommandWatch(ctx, cl, c, "pr.list", &v1.UiContext{ActiveThreadId: "s-1"}, map[string]string{"watch": "true", "mine": "true", "select": "a\nb.c"}, tc.json)
 			if !ended(err, tc.wantErr) || (err == nil) != (tc.wantErr == nil) {
 				t.Errorf("err = %v, want %v", err, tc.wantErr)
 			}
@@ -148,7 +149,7 @@ func TestDataWatch(t *testing.T) {
 				t.Errorf("%d watches, want %d", len(d.asked), len(tc.scripts))
 			}
 			for _, q := range d.asked {
-				if q.Resource != "pr.list" || q.ArgsJson != "{}" || q.ThreadId != "s-1" || strings.Join(q.Select, " ") != "a b.c" {
+				if q.Name != "pr.list" || len(q.Args) != 2 || q.Args["mine"] != "true" || q.Args["select"] != "a\nb.c" || q.Context.GetActiveThreadId() != "s-1" {
 					t.Errorf("asked %v", q)
 				}
 			}
@@ -156,7 +157,7 @@ func TestDataWatch(t *testing.T) {
 	}
 }
 
-// refusingRead is a daemon whose data.read fails.
+// refusingRead is a daemon whose worktree.list fails.
 type refusingRead struct {
 	codefoundryv1connect.UnimplementedCommandServiceHandler
 	err error
@@ -164,7 +165,7 @@ type refusingRead struct {
 
 func (refusingRead) List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error) {
 	return connect.NewResponse(&v1.ListCommandsResponse{Commands: []*v1.Command{
-		{Name: "data.read", Available: true, Args: []*v1.ArgSpec{{Name: "resource", Type: v1.ArgType_ARG_TYPE_STRING, Positional: true, Required: true}}},
+		{Name: "worktree.list", Available: true, Args: []*v1.ArgSpec{{Name: "project", Type: v1.ArgType_ARG_TYPE_STRING}}},
 	}}), nil
 }
 
@@ -172,17 +173,17 @@ func (r refusingRead) Invoke(context.Context, *connect.Request[v1.InvokeCommandR
 	return nil, r.err
 }
 
-func TestDataReadFailures(t *testing.T) {
+func TestReadFailures(t *testing.T) {
 	for _, tc := range []struct {
 		err    error
 		exit   exits
 		stdout string
 		stderr string
 	}{
-		{readFailed(connect.CodeFailedPrecondition, "not-found", "no such project"), exits(1),
-			`{"error":"no such project","code":"not-found"}` + "\n", "code-foundry data.read: not-found: no such project\n"},
-		{readFailed(connect.CodeInvalidArgument, "invalid", "invalid argument: no field"), exits(2),
-			`{"error":"no field","code":"invalid"}` + "\n", "code-foundry data.read: invalid: no field\n"},
+		{failedRead(connect.CodeFailedPrecondition, "not-found", "no such project"), exits(1),
+			`{"error":"no such project","code":"not-found"}` + "\n", "code-foundry worktree.list: not-found: no such project\n"},
+		{failedRead(connect.CodeInvalidArgument, "invalid", "invalid argument: no field"), exits(2),
+			`{"error":"no field","code":"invalid"}` + "\n", "code-foundry worktree.list: invalid: no field\nRun `code-foundry help worktree.list` for usage.\n"},
 	} {
 		_, h := codefoundryv1connect.NewCommandServiceHandler(refusingRead{err: tc.err})
 		srv := httptest.NewServer(h)
@@ -191,7 +192,7 @@ func TestDataReadFailures(t *testing.T) {
 			var stdout, stderr bytes.Buffer
 			cl := &cli{stdout: &stdout, stderr: &stderr, connect: func(context.Context) (*client.Client, error) { return c, nil },
 				getwd: func() (string, error) { return "/work", nil }}
-			args, want := []string{"data", "read", "worktree.list"}, ""
+			args, want := []string{"worktree", "list"}, ""
 			if js {
 				args, want = append(args, "--json"), tc.stdout
 			}

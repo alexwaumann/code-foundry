@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/daemon"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
@@ -33,6 +34,8 @@ type Daemon struct {
 	// Active is the checkout that the user has before them, none at first.
 	Active  string
 	commits time.Time
+	// reads are the app's resources as the commands of the reads have them.
+	reads api.DataSource
 }
 
 // Start runs a daemon until the test ends. github answers for GitHub, nil if nobody is logged in.
@@ -91,8 +94,10 @@ func Start(t *testing.T, github func(*gh.Options)) *Daemon {
 
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan error, 1)
+	reads := make(chan api.DataSource, 1)
 	go func() {
-		done <- daemon.Run(ctx, daemon.Options{Paths: d.Paths, Version: version.Info{Version: "test"}, GitHub: github})
+		done <- daemon.Run(ctx, daemon.Options{Paths: d.Paths, Version: version.Info{Version: "test"}, GitHub: github,
+			Reads: func(r api.DataSource) { reads <- r }})
 	}()
 	t.Cleanup(func() {
 		stop()
@@ -109,6 +114,7 @@ func Start(t *testing.T, github func(*gh.Options)) *Daemon {
 			}
 		}
 	}
+	d.reads = <-reads // before the daemon serves
 	return d
 }
 

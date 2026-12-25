@@ -1,7 +1,7 @@
 /**
- * plugin.menu: the plugin commands a thread's or a pull request's menu offers for that thread
- * or pull request (a manifest command's `menus`), by plugin, as the daemon evaluates them for
- * the item and not for what the window has open.
+ * command.list with a menu: the plugin commands a thread's or a pull request's menu offers for
+ * that thread or pull request (a manifest command's `menus`), by plugin, as the daemon evaluates
+ * them for the item and not for what the window has open.
  */
 import { invokeCommand, type UiContextView } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
@@ -9,7 +9,7 @@ import { daemon, type DaemonConnection } from "./endpoint";
 /** What a Plugins ▸ submenu is for: a thread (its id), or a pull request (owner/name#123). */
 export type PluginMenuTarget = { kind: "thread"; id: string } | { kind: "pr"; ref: string };
 
-/** One plugin command a menu offers (pageapi.PluginMenuCommand). */
+/** One plugin command a menu offers (pageapi.Command). */
 export interface PluginMenuCommandView {
   /** plugin.<plugin>.<command>: what picking it runs. */
   name: string;
@@ -22,7 +22,7 @@ export interface PluginMenuCommandView {
   available: boolean;
 }
 
-/** One plugin's commands in a menu (pageapi.PluginMenuGroup). */
+/** One plugin's commands in a menu, under its display name. */
 export interface PluginMenuGroupView {
   plugin: string;
   displayName: string;
@@ -34,14 +34,17 @@ export function pluginMenuKey(t: PluginMenuTarget): string {
   return t.kind === "thread" ? `thread:${t.id}` : `pr:${t.ref}`;
 }
 
-/** plugin.menu's args for a target: --thread, or --repo with --number. */
+/** command.list's args for a target's menu: --menu thread --thread, or --menu pr --repo --number. */
 export function pluginMenuArgs(t: PluginMenuTarget): Record<string, string> {
-  if (t.kind === "thread") return { thread: t.id };
+  if (t.kind === "thread") return { menu: "thread", thread: t.id };
   const i = t.ref.lastIndexOf("#");
-  return { repo: t.ref.slice(0, i), number: t.ref.slice(i + 1) };
+  return { menu: "pr", repo: t.ref.slice(0, i), number: t.ref.slice(i + 1) };
 }
 
-/** plugin.menu's JSON ({items}, pageapi.PluginMenuList) as view models; groups or commands it cannot read are left out. */
+/**
+ * command.list's JSON for a menu ({items}, pageapi.Commands, by plugin) as a group for each plugin;
+ * commands it cannot read are left out.
+ */
 export function parsePluginMenu(json: string): PluginMenuGroupView[] {
   let raw: unknown;
   try {
@@ -49,27 +52,23 @@ export function parsePluginMenu(json: string): PluginMenuGroupView[] {
   } catch {
     return [];
   }
-  const groups = raw && typeof raw === "object" ? (raw as { items?: unknown }).items : undefined;
-  if (!Array.isArray(groups)) return [];
+  const items = raw && typeof raw === "object" ? (raw as { items?: unknown }).items : undefined;
+  if (!Array.isArray(items)) return [];
   const out: PluginMenuGroupView[] = [];
-  for (const g of groups as unknown[]) {
-    if (!g || typeof g !== "object") continue;
-    const { plugin, displayName, commands } = g as Record<string, unknown>;
-    if (typeof plugin !== "string" || !Array.isArray(commands)) continue;
-    const cmds: PluginMenuCommandView[] = [];
-    for (const c of commands as unknown[]) {
-      if (!c || typeof c !== "object") continue;
-      const { name, title, confirm, arg, available } = c as Record<string, unknown>;
-      if (typeof name !== "string" || typeof arg !== "string" || arg === "") continue;
-      cmds.push({ name, title: typeof title === "string" && title ? title : name, confirm: confirm === true, arg, available: available !== false });
-    }
-    if (cmds.length > 0) out.push({ plugin, displayName: typeof displayName === "string" && displayName ? displayName : plugin, commands: cmds });
+  for (const c of items as unknown[]) {
+    if (!c || typeof c !== "object") continue;
+    const { name, title, confirm, arg, unavailable, plugin, category } = c as Record<string, unknown>;
+    if (typeof name !== "string" || typeof plugin !== "string" || typeof arg !== "string" || arg === "") continue;
+    const command = { name, title: typeof title === "string" && title ? title : name, confirm: confirm === true, arg, available: !unavailable };
+    const last = out.at(-1);
+    if (last?.plugin === plugin) last.commands.push(command);
+    else out.push({ plugin, displayName: typeof category === "string" && category ? category : plugin, commands: [command] });
   }
   return out;
 }
 
 /** What target's menu offers of the plugins' commands; ctx is the window's (the answer does not depend on it). */
 export async function fetchPluginMenu(t: PluginMenuTarget, ctx: UiContextView, conn: DaemonConnection = daemon): Promise<PluginMenuGroupView[]> {
-  const res = await invokeCommand("plugin.menu", ctx, pluginMenuArgs(t), conn);
+  const res = await invokeCommand("command.list", ctx, pluginMenuArgs(t), conn);
   return parsePluginMenu(res.resultJson);
 }

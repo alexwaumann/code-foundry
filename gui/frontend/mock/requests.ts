@@ -233,7 +233,7 @@ export class MockRequests {
     return this.allowed.get(thread)?.has(digest(READ_ACTION, { read: { terminal: t.id } } as MockAsk)) ?? false;
   }
 
-  /** terminalReadAsk and ReadAsk: data.read's and terminal.text's question before a sandboxed thread, or a page, reads a terminal other than its own command's. */
+  /** terminalReadAsk and ReadAsk: terminal.text's question before a sandboxed thread, or a page, reads a terminal other than its own command's. */
   readAsk(ctx: CallContext, a: Record<string, string>): MockAsk | null {
     if (a.resource !== READ_ACTION) return null;
     let id = "";

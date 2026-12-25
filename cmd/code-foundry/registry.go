@@ -554,7 +554,7 @@ func (cl *cli) invokeFailed(name string, err error) error {
 	// the code in words; the exit status already says it.
 	msg = strings.TrimPrefix(msg, strings.ReplaceAll(ce.Code().String(), "_", " ")+": ")
 	if code := readFailure(ce); code != "" {
-		return cl.dataFailed(name, pageapi.ErrorCode(code), msg)
+		return cl.readFailed(name, pageapi.ErrorCode(code), msg)
 	}
 	code := errorCode(ce)
 	if ce.Code() == connect.CodeUnknown && strings.Contains(msg, "\n") {

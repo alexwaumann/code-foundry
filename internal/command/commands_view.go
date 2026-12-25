@@ -267,3 +267,9 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadNextCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.threadGotoCommand(), d.prGotoCommand())
 	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.findCommand()), d.pageFindCommands()...)...)
 }
+
+// SettingsSchemaReader is SettingsService.GetSchema: settings.open --page takes the pages it
+// lists.
+type SettingsSchemaReader interface {
+	GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error)
+}

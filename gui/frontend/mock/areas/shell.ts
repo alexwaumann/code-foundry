@@ -21,10 +21,9 @@ import { CommandError } from "../errors";
 import { WELCOME_PAGE } from "../pages";
 import { daemonCommands, MOCK_BUILD } from "../daemonCommands";
 import { terminalCommands } from "../terminalCommands";
-import { capabilitiesCommand } from "../capabilities";
 import type { AreaCommands, AreaService } from "./area";
 
-export const commands: AreaCommands = (world) => [...daemonCommands(world), capabilitiesCommand(world), ...terminalCommands(world)];
+export const commands: AreaCommands = (world) => [...daemonCommands(world), ...terminalCommands(world)];
 
 /** HealthService (internal/api/health.go): this daemon instance's pid, build and uptime. */
 export const healthService: AreaService<typeof HealthService> = (world) => ({

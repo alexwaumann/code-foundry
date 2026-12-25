@@ -227,6 +227,7 @@ var renamed = map[string]string{
 	"plugin.get":                   "plugin.list <plugin>",
 	"plugin.install --refresh":     "plugin.install --fresh",
 	"plugin.logs --name":           "plugin.logs --plugin",
+	"plugin.menu":                  "command.list --menu thread --thread <thread>",
 	"plugin.new --frontend":        "plugin.new --from pulse",
 	"plugin.new --template":        "plugin.new --from",
 	"plugin.open --name":           "plugin.open --plugin",
@@ -284,13 +285,15 @@ var renamed = map[string]string{
 	"view.help":           "help.open",
 	"view.open.url":       "url.open",
 
-	// App: settings, theme, dictation, notification, app, daemon.
+	// App: settings, theme, dictation, notification, app, daemon, command.
 	"app.relaunch":                   "app.restart --window",
 	"app.update.check":               "app.update",
 	"app.version":                    "app.status",
+	"daemon.capabilities":            "command.list",
 	"daemon.restart":                 "app.restart",
 	"daemon.status":                  "app.status",
 	"daemon.version":                 "app.status",
+	"data.list":                      "command.list --kind read",
 	"dictation.download":             "dictation.model.download",
 	"dictation.download.cancel":      "dictation.model.remove",
 	"dictation.hold":                 "dictation.hold-key --phase <phase>",
@@ -367,7 +370,11 @@ var gone = map[string]string{
 	"tab.closes-with-thread": "it is a switch in the app, in the menu of a linked tab",
 	"tab.keep":               "it is only for the app; a tab that a thread opens or moves is kept",
 
-	// App: settings, theme, dictation, notification, app, daemon.
+	// App: settings, theme, dictation, notification, app, daemon, command.
+	"data.read": "every read is a command of its own, which prints it with --json and some of its fields with --select: " +
+		"`code-foundry pr get <repo> <number> --json --select commit.sha`; `code-foundry command list --kind read` lists them",
+	"data.watch": "every read that changes is a command of its own with --watch, a line of JSON now and on each change: " +
+		"`code-foundry worktree list --project <project> --watch --select items.branch`; `code-foundry command list --kind read` marks them W",
 	"dictation.start":    "a script that starts dictation never gets the words; the app's own window dictates",
 	"dictation.stop":     "a script that starts dictation never gets the words; the app's own window dictates",
 	"notifications.test": "the Play button beside the alert volume in Settings plays the sound in the app",

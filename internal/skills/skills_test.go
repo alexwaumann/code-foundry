@@ -92,7 +92,7 @@ func TestRender(t *testing.T) {
 	}
 	want := []string{
 		"code-foundry/SKILL.md", "code-foundry/reference/commands.md",
-		"code-foundry/reference/making-a-theme.md", "code-foundry/reference/scopes.md",
+		"code-foundry/reference/making-a-theme.md", "code-foundry/reference/scopes.md", "code-foundry/reference/rendering.md",
 		"code-foundry-orchestrate/SKILL.md",
 		"code-foundry-orchestrate/reference/patterns.md", "code-foundry-orchestrate/reference/wakes.md",
 		"code-foundry-orchestrate/reference/leads.md", "code-foundry-orchestrate/reference/sidebar.md",
@@ -159,17 +159,16 @@ func TestRender(t *testing.T) {
 		}
 	}
 
-	// The entry skill routes: to every other skill, and to every capabilities group.
+	// The entry skill routes: to every other skill, to the list of commands and to what the app
+	// renders.
 	entry := string(files[skills.Entry+"/SKILL.md"])
-	for _, s := range []string{skills.Help, skills.Orchestrate, skills.Plugin, skills.Pages} {
+	for _, s := range []string{skills.Help, skills.Orchestrate, skills.Plugin, skills.Pages, "code-foundry command list", "reference/rendering.md"} {
 		if !strings.Contains(entry, s) {
 			t.Errorf("entry SKILL.md does not route to %s", s)
 		}
 	}
-	for _, g := range command.CapabilityGroups() {
-		if !strings.Contains(entry, g) {
-			t.Errorf("entry SKILL.md does not name the capabilities group %s", g)
-		}
+	if !strings.Contains(string(files[skills.Entry+"/reference/rendering.md"]), "- **markdown**: ") {
+		t.Error("reference/rendering.md does not list what the app renders")
 	}
 
 	// The settings reference has one entry per setting with its type and default, and the
@@ -305,36 +304,6 @@ func TestEmberSkill(t *testing.T) {
 	}
 	if dynamicCommand.Match(ember[p]) {
 		t.Errorf("%s runs a shell command when it loads", p)
-	}
-}
-
-// Shipped lists what Render ships (not Ember's), each with its description's first
-// clause as a one-line purpose and its installed SKILL.md path.
-func TestShipped(t *testing.T) {
-	got, err := skills.Shipped("/home/.claude/skills")
-	if err != nil {
-		t.Fatal(err)
-	}
-	want := []skills.Skill{
-		{Name: skills.Entry, Purpose: "Start here for anything about Code Foundry, the app this thread runs in", Path: "/home/.claude/skills/code-foundry/SKILL.md"},
-		{Name: skills.Help, Purpose: "Answer how-to questions about Code Foundry, the app this thread runs in", Path: "/home/.claude/skills/code-foundry-help/SKILL.md"},
-		{Name: skills.Orchestrate, Purpose: "Run several pieces of work in parallel as Code Foundry threads, each in its own worktree and branch",
-			Path: "/home/.claude/skills/code-foundry-orchestrate/SKILL.md"},
-		{Name: skills.Pages, Purpose: "Build an HTML or React page that reads Code Foundry live and acts on it through /cf/v1/bridge.js",
-			Path: "/home/.claude/skills/code-foundry-pages/SKILL.md"},
-		{Name: skills.Plugin, Purpose: "Build, debug and publish a Code Foundry plugin", Path: "/home/.claude/skills/code-foundry-plugin/SKILL.md"},
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("Shipped = %+v\nwant %+v", got, want)
-	}
-	files, err := skills.Render(skills.Sources{Version: "v1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range got {
-		if _, ok := files[s.Name+"/SKILL.md"]; !ok {
-			t.Errorf("Shipped lists %s, which Render does not ship", s.Name)
-		}
 	}
 }
 

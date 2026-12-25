@@ -11,7 +11,6 @@ import { ListInstalledSkillsResponseSchema, ListSkillRegistriesResponseSchema, S
 import { GetUpdateStatusResponseSchema } from "../src/gen/codefoundry/v1/update_pb";
 import { CONFIG_HOME, daemonVersionJson, SOCKET } from "./daemonCommands";
 import { CommandError } from "./errors";
-import { CAPABILITIES } from "./gen";
 import { afterItem, cursor, moved } from "./gitCompare";
 import { goQuote } from "./invoke";
 import { checkoutSkills } from "./pageFileSearch";
@@ -19,7 +18,8 @@ import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { MAX_CLOSED_PAGE } from "./notifications";
 import { limited } from "./pageOwnReads";
 import { WELCOME_PAGE } from "./pages";
-import { pluginMenuList } from "./pluginMenu";
+import { commandList } from "./commandList";
+import type { ChatAsker } from "./emberChatKept";
 import { parsePublic, publicJson } from "./publicValue";
 import { publicSetting } from "./settingValue";
 import { groups as settingGroups, PATH as SETTINGS_PATH } from "./settings";
@@ -262,7 +262,7 @@ function marketplaces(world: World) {
 
 // ---- All of them --------------------------------------------------------------------
 
-export const appReads: Record<string, (read: { world: World; args: Args }) => unknown> = {
+export const appReads: Record<string, (read: { world: World; args: Args; by?: ChatAsker }) => unknown> = {
   "settings.get": ({ world, args }) => settingsGet(world, args),
   "backdrop.list": ({ world }) => ({
     items: list(message(ListBackdropsResponseSchema, { backdrops: world.backdrops.list() }).backdrops).map((b) => ({ ...b, size: Number(b.size) })),
@@ -281,10 +281,6 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
       window: { state: st.kind, attended: st.attended, windows: world.clients.windows() },
       update: { ...status, refreshing: checking, ...(lastCheckedAt ? { fetchedAt: lastCheckedAt } : {}), ...(lastCheckError ? { error: lastCheckError } : {}) },
     };
-  },
-  "daemon.capabilities": ({ world }) => {
-    const commands = world.listCommands(undefined, true).map(({ name, title, category }) => ({ name, title, category }));
-    return { ...CAPABILITIES.read, commands };
   },
 
   "notification.list": ({ world, args }) => notifications(world, args),
@@ -307,7 +303,7 @@ export const appReads: Record<string, (read: { world: World; args: Args }) => un
   "plugin.list": ({ world, args }) => plugins(world, args),
   "plugin.logs": ({ world, args }) => pluginLogs(world, args),
   "plugin.search": ({ world, args }) => pluginSearch(world, args),
-  "plugin.menu": ({ world, args }) => pluginMenuList(world, args),
+  "command.list": ({ world, args, by }) => commandList(world, args, by),
 
   // pageop/requests.go: what threads asked the app to do and the user has to allow first.
   "request.list": ({ world, args }) => {
@@ -323,7 +319,6 @@ export const appSources: Readonly<Record<string, readonly EventSource[]>> = {
 
   "backdrop.list": [EventSource.SETTINGS],
   "theme.list": [EventSource.THEME, EventSource.SETTINGS],
-  "daemon.capabilities": [EventSource.PLUGIN],
   "app.status": [EventSource.UPDATE],
   "artifact.list": [EventSource.PROJECT, EventSource.THREAD_LIST],
   "notification.list": [EventSource.NOTIFICATION],
@@ -332,8 +327,8 @@ export const appSources: Readonly<Record<string, readonly EventSource[]>> = {
   "plugin.list": [EventSource.PLUGIN],
   "plugin.logs": [EventSource.PLUGIN],
   "plugin.search": [EventSource.PLUGIN],
-  // A thread's facts, its project's and its branch's pull requests, and what the plugins say.
-  "plugin.menu": [EventSource.PLUGIN, EventSource.THREAD, EventSource.PROJECT, EventSource.GH],
+  // The plugins' commands; a menu's also follow a thread's facts, its project's and its branch's pull requests, and what the plugins say.
+  "command.list": [EventSource.PLUGIN, EventSource.THREAD, EventSource.PROJECT, EventSource.GH],
 };
 
 /** What changes one of them and is no event of the app's stream. */

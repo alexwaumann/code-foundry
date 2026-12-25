@@ -16,7 +16,6 @@ import (
 
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.AppStatusRead, appStatus{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.DaemonCapabilities, capabilities{d}) })
 }
 
 // AppProcess is the daemon's own process, and the windows that show the app.
@@ -96,34 +95,4 @@ func (d Deps) updateStatus(ctx context.Context) (pageapi.UpdateStatus, error) {
 	out, err := sameFields[pageapi.UpdateStatus](m)
 	out.Refreshing, out.FetchedAt, out.Error = m.GetChecking(), timeOf(m.GetLastCheckedAt()), m.GetLastCheckError()
 	return out, err
-}
-
-// capabilities is what the app can do, as far as nothing else gives it.
-type capabilities struct{ Deps }
-
-func (capabilities) Normalize(*pageapi.None) error { return nil }
-
-func (c capabilities) Read(context.Context, pageapi.None) (out pageapi.Capabilities, err error) {
-	has := c.Capabilities()
-	for _, x := range has.Commands {
-		out.Commands = append(out.Commands, pageapi.CapabilityCommand{Name: x.Name, Title: x.Title, Category: x.Category})
-	}
-	for _, x := range has.Pages {
-		out.Pages = append(out.Pages, pageapi.CapabilityView(x))
-	}
-	for _, x := range has.Panels {
-		out.Panels = append(out.Panels, pageapi.CapabilityView(x))
-	}
-	for _, x := range has.Rendering {
-		out.Rendering = append(out.Rendering, pageapi.CapabilityNote{Name: x.Name, Description: x.What})
-	}
-	for _, x := range has.Skills {
-		out.Skills = append(out.Skills, pageapi.CapabilitySkill(x))
-	}
-	return out, nil
-}
-
-// Only a plugin's commands come and go while the app runs.
-func (c capabilities) Changes(pageapi.None) []plugin.Change {
-	return []plugin.Change{plugin.Paced(schemaPace, plugin.On(c.Bus, installedChanged("")))}
 }

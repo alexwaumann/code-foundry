@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"net/http/httptest"
 	"reflect"
 	"slices"
 	"testing"
@@ -13,6 +12,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -40,19 +40,31 @@ func (f *fakeData) WatchData(_ context.Context, c plugin.DataCall) (<-chan plugi
 	return ch, f.err
 }
 
-// A watch sends the values and the failures with their codes, and goes on after a failure.
-func TestWatchData(t *testing.T) {
+// watchCommand serves CommandService with a registry whose command.list reads f, as caller
+// by.
+func watchCommand(t *testing.T, f *fakeData, by capability.Caller) codefoundryv1connect.CommandServiceClient {
+	t.Helper()
+	reg := command.NewRegistry()
+	reg.SetData(NewData(f))
+	if err := command.RegisterCommandList(reg); err != nil {
+		t.Fatal(err)
+	}
+	srv := asIf(t, by, NewCommand(reg).WithData(f).Route())
+	return codefoundryv1connect.NewCommandServiceClient(srv.Client(), srv.URL)
+}
+
+// A command's --watch sends the values and the failures with their codes, and goes on after a
+// failure.
+func TestWatchCommand(t *testing.T) {
 	f := &fakeData{values: []plugin.ResourceSnapshot{
 		{Data: json.RawMessage(`{"n":1}`)}, {Err: pageapi.Errorf(pageapi.Unavailable, "offline")}, {Data: json.RawMessage(`{"n":2}`)},
 		{Data: json.RawMessage(`{"n":2}`), Err: pageapi.Errorf(pageapi.Unavailable, "offline")}, {Err: pageapi.Errorf(pageapi.NotFound, "gone"), Cleared: true},
 	}}
-	r := NewData(f).Route()
-	srv := httptest.NewServer(r.Handler)
-	defer srv.Close()
-	c := codefoundryv1connect.NewDataServiceClient(srv.Client(), srv.URL)
+	c := watchCommand(t, f, capability.Caller{Agent: true, Thread: "s-1"})
 	watch := func() (got []string, err error) {
 		t.Helper()
-		s, err := c.Watch(t.Context(), connect.NewRequest(&v1.WatchDataRequest{Resource: "pr.list", ArgsJson: "{}", Select: []string{"n"}, ThreadId: "s-1"}))
+		s, err := c.Watch(t.Context(), connect.NewRequest(&v1.WatchCommandRequest{Name: "command.list", Args: map[string]string{"kind": "read", "select": "n"},
+			Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI, ActiveThreadId: "s-1"}}))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +83,7 @@ func TestWatchData(t *testing.T) {
 	if got, err := watch(); err != nil || !slices.Equal(got, want) {
 		t.Errorf("got %q %v, want %q", got, err, want)
 	}
-	if want := (plugin.DataCall{Resource: "pr.list", Args: "{}", Select: []string{"n"}, Thread: "s-1", By: command.Asker{Thread: "s-1"}}); !reflect.DeepEqual(f.asked, want) {
+	if want := (plugin.DataCall{Resource: "command.list", Args: `{"kind":"read"}`, Select: []string{"n"}, Thread: "s-1", By: command.Asker{Agent: true, Thread: "s-1"}}); !reflect.DeepEqual(f.asked, want) {
 		t.Errorf("asked %+v, want %+v", f.asked, want)
 	}
 	f.err = pageapi.Errorf(pageapi.Invalid, "no such field")

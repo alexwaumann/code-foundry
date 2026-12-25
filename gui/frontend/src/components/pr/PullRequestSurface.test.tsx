@@ -12,7 +12,7 @@ const copyText = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock("@/lib/clipboard", () => ({ copyText }));
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
 
-const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daemonFakes");
+const { daemon, invocationsOf, menuItems: pluginMenuItems, refuse, resetDaemon } = await import("@/test/daemonFakes");
 const { HEAD_142, prGhFakes, seedPrWorld, SLUG } = await import("@/test/prWorld");
 const { closePrTab, openPr, pick, press, prTabs, renderPrPanel, resetPrStores, selectPrTab, settle, texts, toastTexts, PR_PAGE } = await import("@/test/prPanelHarness");
 const { seedWorld, CF } = await import("@/test/projectsWorld");
@@ -2026,9 +2026,9 @@ describe("Review and its dialog", () => {
 });
 
 describe("⋯ → Plugins", () => {
-  /** plugin.menu answers for #145 alone: GitHub Actions' rerun and a cancel that asks first. */
+  /** command.list --menu pr answers for #145 alone: GitHub Actions' rerun and a cancel that asks first. */
   const offerFor145 = () => {
-    daemon.handlers.set("plugin.menu", (inv) => {
+    daemon.handlers.set("command.list", (inv) => {
       const groups =
         inv.args.repo === SLUG && inv.args.number === "145"
           ? [
@@ -2042,7 +2042,7 @@ describe("⋯ → Plugins", () => {
               },
             ]
           : [];
-      return { message: "", resultJson: JSON.stringify({ items: groups }) };
+      return { message: "", resultJson: JSON.stringify({ items: pluginMenuItems(groups) }) };
     });
   };
 
@@ -2056,7 +2056,7 @@ describe("⋯ → Plugins", () => {
     await vi.waitFor(() => {
       expect(within(menu).queryByTestId("pr-menu-plugins")).not.toBeNull();
     });
-    expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ repo: SLUG, number: "145" });
+    expect(invocationsOf("command.list").at(-1)?.args).toEqual({ menu: "pr", repo: SLUG, number: "145" });
     const items = menuItems(menu);
     expect(items.indexOf("Plugins")).toBe(items.indexOf("Link to thread") + 1);
     fireEvent.keyDown(byTestId("pr-menu-plugins"), { key: "ArrowRight" });
@@ -2076,7 +2076,7 @@ describe("⋯ → Plugins", () => {
     await openPr(142);
     const menu = openMenu();
     await vi.waitFor(() => {
-      expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ repo: SLUG, number: "142" });
+      expect(invocationsOf("command.list").at(-1)?.args).toEqual({ menu: "pr", repo: SLUG, number: "142" });
     });
     await settle();
     expect(menuItems(menu)).not.toContain("Plugins");

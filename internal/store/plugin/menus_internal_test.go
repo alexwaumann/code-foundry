@@ -76,20 +76,21 @@ func menuManager(registered ...string) *Manager {
 	return m
 }
 
-// menuWords is a menu as "Group: name title[ (unknown)]" lines.
-func menuWords(groups []pageapi.PluginMenuGroup) []string {
+// menuWords is a menu as "Plugin: name title[ (unknown)]" lines.
+func menuWords(items []pageapi.Command) []string {
 	out := []string{}
-	for _, g := range groups {
-		for _, c := range g.Commands {
-			w := g.DisplayName + ": " + strings.TrimPrefix(c.Name, "plugin.") + " --" + c.Arg
-			if c.Confirm {
-				w += " confirm"
-			}
-			if !c.Available {
-				w += " (unknown)"
-			}
-			out = append(out, w)
+	for _, c := range items {
+		w := c.Category + ": " + strings.TrimPrefix(c.Name, "plugin.") + " --" + c.Arg
+		if c.Confirm {
+			w += " confirm"
 		}
+		if c.Unavailable != "" {
+			w += " (unknown)"
+		}
+		if c.Plugin != strings.Split(strings.TrimPrefix(c.Name, "plugin."), ".")[0] || c.Kind != "action" {
+			w += " (plugin " + c.Plugin + ", " + string(c.Kind) + ")"
+		}
+		out = append(out, w)
 	}
 	return out
 }
@@ -130,12 +131,12 @@ func TestMenuIsForTheItem(t *testing.T) {
 func TestMenuWhileChecksAreUnknown(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := menuManager("plugin.gha.rerun-failed", "plugin.acme.ping")
-		groups := m.Menu(pluginsdk.MenuThread, "s-a")
+		items := m.Menu(pluginsdk.MenuThread, "s-a")
 		want := []string{"acme tools: acme.ping --thread", "GitHub Actions: gha.rerun-failed --thread (unknown)"}
-		if got := menuWords(groups); !slices.Equal(got, want) {
+		if got := menuWords(items); !slices.Equal(got, want) {
 			t.Fatalf("menu = %q\nwant %q", got, want)
 		}
-		if r := groups[1].Commands[0].Reason; !strings.Contains(r, "waits on a pull request's checks") {
+		if r := items[1].Unavailable; !strings.Contains(r, "waits on a pull request's checks") {
 			t.Errorf("reason %q", r)
 		}
 		synctest.Wait()

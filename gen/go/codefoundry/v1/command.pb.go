@@ -590,7 +590,7 @@ type Command struct {
 	// the palette can only take as typed text. The CLI, pages and chords still have it.
 	NoPalette bool `protobuf:"varint,10,opt,name=no_palette,json=noPalette,proto3" json:"no_palette,omitempty"`
 	// The agents' command index leaves it out: a control of the GUI or the user's own, with
-	// no use to a model. The CLI, --help and daemon.capabilities still have it.
+	// no use to a model. The CLI, --help and command.list still have it.
 	NoIndex bool `protobuf:"varint,11,opt,name=no_index,json=noIndex,proto3" json:"no_index,omitempty"`
 	// The command is the app's own: List has it for the window alone, which keeps it from the
 	// pages it shows, and Invoke refuses it from anybody else.
@@ -1081,7 +1081,7 @@ func (x *WatchCommandRequest) GetArgs() map[string]string {
 	return nil
 }
 
-// What a command's --watch sends, as DataService.Watch does.
+// What a command's --watch sends.
 type WatchCommandResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The value, the read's result as the command's --json gives it. With error it is the last

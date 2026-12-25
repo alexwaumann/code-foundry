@@ -16,7 +16,6 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -208,19 +207,4 @@ func TestSettingsSchemaValues(t *testing.T) {
 			t.Errorf("%s: %s", key, raw)
 		}
 	}
-}
-
-// What daemon.capabilities says is the registry's.
-func TestCapabilities(t *testing.T) {
-	d := deps()
-	d.Capabilities = func() command.Capabilities {
-		return command.Capabilities{
-			Commands: []command.Listed{{Command: command.Command{Name: "a.b", Title: "A", Category: "Cat"}}}, Panels: []command.CapabilityView{{}},
-			Rendering: []command.Rendering{{Name: "math", What: "formulas"}}, Skills: []command.ShippedSkill{{Name: "s", Purpose: "p", Path: "/s"}},
-		}
-	}
-	got := read[pageapi.Capabilities](t, manager(t, d), "daemon.capabilities", `{}`)
-	equal(t, "commands", got.Commands, []pageapi.CapabilityCommand{{Name: "a.b", Title: "A", Category: "Cat"}})
-	equal(t, "rendering", got.Rendering, []pageapi.CapabilityNote{{Name: "math", Description: "formulas"}})
-	equal(t, "skills", got.Skills, []pageapi.CapabilitySkill{{Name: "s", Purpose: "p", Path: "/s"}})
 }

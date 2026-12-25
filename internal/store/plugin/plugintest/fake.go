@@ -35,7 +35,7 @@ type Fake struct {
 	// follows are FollowLogs' channels, by plugin.
 	follows  map[string][]chan plugin.LogLine
 	installs []plugin.Install
-	menus    map[string][]pageapi.PluginMenuGroup
+	menus    map[string][]pageapi.Command
 	// Calls records mutations ("enable hello consent=true", "disable hello", …).
 	calls []string
 }
@@ -94,18 +94,18 @@ func (f *Fake) Installs() []plugin.Install {
 }
 
 // PutMenu sets what Menu gives for a menu's item, and publishes AvailabilityChanged.
-func (f *Fake) PutMenu(menu pageapi.PluginMenu, item string, groups []pageapi.PluginMenuGroup) {
+func (f *Fake) PutMenu(menu pageapi.PluginMenu, item string, commands []pageapi.Command) {
 	f.mu.Lock()
 	if f.menus == nil {
-		f.menus = map[string][]pageapi.PluginMenuGroup{}
+		f.menus = map[string][]pageapi.Command{}
 	}
-	f.menus[string(menu)+" "+item] = groups
+	f.menus[string(menu)+" "+item] = commands
 	f.mu.Unlock()
 	bus.Publish[plugin.Event](f.bus, plugin.AvailabilityChanged{})
 }
 
 // Menu is what PutMenu put for the menu's item, none if nothing.
-func (f *Fake) Menu(menu pageapi.PluginMenu, item string) []pageapi.PluginMenuGroup {
+func (f *Fake) Menu(menu pageapi.PluginMenu, item string) []pageapi.Command {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return slices.Clone(f.menus[string(menu)+" "+item])

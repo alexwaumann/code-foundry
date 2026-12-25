@@ -21,8 +21,8 @@ var credentialPaths = []string{
 // Foundry's own data: keys, and the files in which the user's tools keep their tokens. A page
 // reads everything else the File tab does, more than a grant serves, as a viewer of the user's
 // files is one: so these are the files themselves where a folder has others of use, such as
-// the rest of ~/.config and ~/.claude. A plugin's backend and the CLI's data read go by the
-// same list.
+// the rest of ~/.config and ~/.claude. A plugin's backend and a read's command on the CLI go by
+// the same list.
 var pageRefused = []string{
 	".ssh", ".gnupg", ".aws", ".azure", ".kube", ".netrc", ".git-credentials", ".npmrc", ".pypirc",
 	".claude.json", // the account, and the environment of MCP servers

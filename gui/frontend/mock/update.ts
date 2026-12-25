@@ -18,7 +18,6 @@ import { asDaemonDeclares, verb, type CommandEntry } from "./command";
 import { daemonCommand } from "./gen";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CommandError, wrapError } from "./errors";
-import { PRESENCE_WORDS } from "./capabilities";
 import { goSeconds, MOCK_BUILD } from "./daemonCommands";
 import { goJSON } from "./goJson";
 import type { World } from "./world";
@@ -108,6 +107,13 @@ function stopConfirm(c: RestartCost): string {
 function cutOff(c: RestartCost): string {
   return c.threads === 0 ? "" : ` (cuts off ${costText(c)})`;
 }
+
+/** presenceWords (internal/command presence.go): each state of the window, in words. */
+const PRESENCE_WORDS = {
+  none: "no app window is open",
+  background: "the app's windows are hidden, minimized or covered",
+  foreground: "an app window is visible, another app is in front",
+} as const;
 
 export class MockUpdater {
   status!: MockStatus;

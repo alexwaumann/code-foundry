@@ -51,6 +51,13 @@ export function invocationsOf(name: string): Invocation[] {
   return daemon.invocations.filter((i) => i.name === name);
 }
 
+/** A plugin menu's groups, as the GUI draws them, as the items command.list gives for the menu. */
+export function menuItems(groups: readonly { plugin: string; displayName: string; commands: readonly { name: string; title: string; confirm: boolean; arg: string; available: boolean; reason?: string }[] }[]): unknown[] {
+  return groups.flatMap((g) =>
+    g.commands.map(({ available, reason, ...c }) => ({ ...c, kind: "action", category: g.displayName, args: [], result: [], plugin: g.plugin, ...(!available && { unavailable: reason ?? "not known yet" }) })),
+  );
+}
+
 /** The last invocation of a command, or undefined. */
 export function lastInvocation(name: string): Invocation | undefined {
   return invocationsOf(name).at(-1);

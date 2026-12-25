@@ -291,27 +291,6 @@ BackgroundShell.TaskID string `json:"taskId"`
 type BuiltinCommands struct
 BuiltinCommands.Items []SlashCommand `json:"items"`
 BuiltinCommands.Version string `json:"claudeCodeVersion,omitempty"`
-type Capabilities struct
-Capabilities.Commands []CapabilityCommand `json:"commands"`
-Capabilities.Pages []CapabilityView `json:"pages"`
-Capabilities.Panels []CapabilityView `json:"panels"`
-Capabilities.Rendering []CapabilityNote `json:"rendering"`
-Capabilities.Skills []CapabilitySkill `json:"skills"`
-type CapabilityCommand struct
-CapabilityCommand.Category string `json:"category"`
-CapabilityCommand.Name string `json:"name"`
-CapabilityCommand.Title string `json:"title"`
-type CapabilityNote struct
-CapabilityNote.Description string `json:"description"`
-CapabilityNote.Name string `json:"name"`
-type CapabilitySkill struct
-CapabilitySkill.Name string `json:"name"`
-CapabilitySkill.Path string `json:"path"`
-CapabilitySkill.Purpose string `json:"purpose"`
-type CapabilityView struct
-CapabilityView.Command string `json:"command"`
-CapabilityView.Description string `json:"description"`
-CapabilityView.Name string `json:"name"`
 type Check struct
 Check.App string `json:"app,omitempty"`
 Check.CheckRunID int `json:"checkRunId,omitempty"`
@@ -385,6 +364,59 @@ ClosedNotifications.Items []Notification `json:"items"`
 ClosedNotifications.More bool `json:"more"`
 ClosedNotifications.Next string `json:"next,omitempty"`
 ClosedNotifications.Total int32 `json:"total"`
+type Command struct
+Command.Arg string `json:"arg,omitempty"`
+Command.Args []CommandArgument `json:"args"`
+Command.Asks bool `json:"asks,omitempty"`
+Command.Category string `json:"category"`
+Command.Confirm bool `json:"confirm,omitempty"`
+Command.Description string `json:"description,omitempty"`
+Command.Internal CommandOwner `json:"internal,omitempty"`
+Command.Kind CommandKind `json:"kind"`
+Command.Name string `json:"name"`
+Command.Plugin string `json:"plugin,omitempty"`
+Command.Result []string `json:"result"`
+Command.Title string `json:"title"`
+Command.Unavailable string `json:"unavailable,omitempty"`
+Command.Watch bool `json:"watch,omitempty"`
+type CommandArgType string
+CommandArgType has "string"
+CommandArgType has "path"
+CommandArgType has "int"
+CommandArgType has "bool"
+CommandArgType has "enum"
+CommandArgType has "json"
+func (CommandArgType) Values() []string
+type CommandArgument struct
+CommandArgument.CommandLine bool `json:"commandLine,omitempty"`
+CommandArgument.Default string `json:"default,omitempty"`
+CommandArgument.Description string `json:"description,omitempty"`
+CommandArgument.Name string `json:"name"`
+CommandArgument.Positional bool `json:"positional,omitempty"`
+CommandArgument.Repeatable bool `json:"repeatable,omitempty"`
+CommandArgument.Required bool `json:"required,omitempty"`
+CommandArgument.Type CommandArgType `json:"type"`
+CommandArgument.Values []string `json:"values"`
+type CommandKind string
+CommandKind has "action"
+CommandKind has "read"
+func (CommandKind) Values() []string
+type CommandListArgs struct
+CommandListArgs.All bool `json:"all,omitempty"`
+CommandListArgs.Command string `json:"command,omitempty"`
+CommandListArgs.Kind CommandKind `json:"kind,omitempty"`
+CommandListArgs.Menu PluginMenu `json:"menu,omitempty"`
+CommandListArgs.Number *int32 `json:"number,omitempty" min:"1"`
+CommandListArgs.Repo string `json:"repo,omitempty"`
+CommandListArgs.Thread string `json:"thread,omitempty"`
+type CommandOwner string
+CommandOwner has "window"
+CommandOwner has "user"
+CommandOwner has "ember"
+CommandOwner has "search"
+func (CommandOwner) Values() []string
+type Commands struct
+Commands.Items []Command `json:"items"`
 type Commit struct
 Commit.Author *CommitAuthor `json:"author,omitempty"`
 Commit.AuthoredAt time.Time `json:"authoredAt,omitzero"`
@@ -1531,26 +1563,11 @@ type PluginMenu string
 PluginMenu has "thread"
 PluginMenu has "pr"
 func (PluginMenu) Values() []string
-type PluginMenuArgs struct
-PluginMenuArgs.Number *int32 `json:"number,omitempty" min:"1"`
-PluginMenuArgs.Repo string `json:"repo,omitempty"`
-PluginMenuArgs.Thread string `json:"thread,omitempty"`
-type PluginMenuCommand struct
-PluginMenuCommand.Arg string `json:"arg"`
-PluginMenuCommand.Available bool `json:"available"`
-PluginMenuCommand.Confirm bool `json:"confirm"`
-PluginMenuCommand.Name string `json:"name"`
-PluginMenuCommand.Reason string `json:"reason,omitempty"`
-PluginMenuCommand.Title string `json:"title"`
-type PluginMenuGroup struct
-PluginMenuGroup.Commands []PluginMenuCommand `json:"commands"`
-PluginMenuGroup.DisplayName string `json:"displayName"`
-PluginMenuGroup.Plugin string `json:"plugin"`
-type PluginMenuList struct
-PluginMenuList.Items []PluginMenuGroup `json:"items"`
 type PluginMenuRunArgs struct
-PluginMenuRunArgs embeds PluginMenuArgs
 PluginMenuRunArgs.Command string `json:"command"`
+PluginMenuRunArgs.Number *int32 `json:"number,omitempty" min:"1"`
+PluginMenuRunArgs.Repo string `json:"repo,omitempty"`
+PluginMenuRunArgs.Thread string `json:"thread,omitempty"`
 type PluginOffer struct
 PluginOffer.Artifacts []PluginArtifact `json:"artifacts"`
 PluginOffer.Available bool `json:"available"`
@@ -3106,8 +3123,8 @@ var ArtifactOpen = navigation[ArtifactOpenArgs, NavigationResult]("artifact.open
 var ArtifactSave = action[ArtifactSaveArgs, *Artifact]("artifact.save", AnyPage)
 var BackdropList = watch[None, Backdrops]("backdrop.list", AnyPage)
 var BackdropRead = readFixed[BackdropReadArgs, BackdropPart]("backdrop.read", AnyPage)
+var CommandList = watch[CommandListArgs, Commands]("command.list", AnyPage)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
-var DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage)
 var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)
 var DictationVocabularyList = watch[None, DictationVocabulary]("dictation.vocabulary.list", AnyPage)
 var DiffFile = readFixed[DiffFileArgs, GitFileVersion]("diff.file", AnyPage)
@@ -3159,7 +3176,6 @@ var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", Any
 var PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage)
 var PluginList = watch[PluginListArgs, Plugins]("plugin.list", AnyPage)
 var PluginLogs = watch[PluginLogsArgs, PluginLog]("plugin.logs", AnyPage)
-var PluginMenuCommands = watch[PluginMenuArgs, PluginMenuList]("plugin.menu", AnyPage)
 var PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage)
 var PluginOpen = navigation[PluginOpenArgs, NavigationResult]("plugin.open", InstalledPlugin)
 var PluginSearch = watch[PluginSearchArgs, PluginCatalog]("plugin.search", AnyPage)

@@ -87,8 +87,11 @@ func TestOperationsChecker(t *testing.T) {
 		{"old field", `useResource("pr.get", pr, { select: ["pullRequest.title", "isDraft"] })`, []string{`pr.get has no field "isDraft"`}},
 		{"a signal alone", `cfView.read("file.read", { path }, signal)`, []string{`file.read: give the signal in the options, as { signal }`}},
 		{"a signal in the options", `cfView.read("file.read", { path }, { signal: controller.signal })`, nil},
-		{"a terminal", "code-foundry data read pr.get --args '{\"repo\":\"o/r\",\"number\":4}' --select pullRequest.title", nil},
-		{"a terminal's old field", "code-foundry data watch worktree.list --args '{\"projectId\":\"p\"}' --select worktrees.branchName", []string{`worktree.list takes no argument "projectId"`, `worktree.list has no field "worktrees.branchName"`}},
+		{"a page's read in a terminal", "code-foundry plugin check board main --read pr.get --args '{\"repo\":\"o/r\",\"number\":4}' --select pullRequest.title", nil},
+		{"an old field in a terminal", "code-foundry plugin check board main --read worktree.list --args '{\"projectId\":\"p\"}' --select worktrees.branchName", []string{`worktree.list takes no argument "projectId"`, `worktree.list has no field "worktrees.branchName"`}},
+		{"a read's command", "`code-foundry pr get <repo>\n  <n> --json --select commit.sha`; `code-foundry worktree list --watch --select items.branch`", nil},
+		{"a read's command with an old field", "```\ncode-foundry thread list --json\ncode-foundry worktree list --project p \\\n  --watch --select worktrees.branchName\n```", []string{`worktree.list has no field "worktrees.branchName"`}},
+		{"another command", "`code-foundry pr merge <repo> <n> --select x`", nil},
 		{"a table", "| \"pr.get\" | `{ repo, number }` | One. |\n| `worktree.list` | `{ project }`. Its checkouts. |", nil},
 		{"a table of two", "| \"action.runs\", \"action.output\" | `{ project? }`, `{ run }` | The runs. |", nil},
 		{"a gone operation in a table", "| \"pr.summary\" | `{ repo, number }` | One. |", []string{`no operation "pr.summary"`}},
@@ -119,6 +122,12 @@ func checkOperations(ops map[string]pageapi.Operation, text string) (problems []
 	for _, m := range cliRead.FindAllStringSubmatch(text, -1) {
 		calls++
 		problems = append(problems, checkCLIRead(ops, m[1], m[2], m[3])...)
+	}
+	for _, call := range commandCalls(text) {
+		if name, sel := commandRead(ops, call); name != "" {
+			calls++
+			problems = append(problems, checkCLIRead(ops, name, "", sel)...)
+		}
 	}
 	for line := range strings.Lines(text) {
 		if p, ok := checkRow(ops, line); ok {
@@ -237,9 +246,49 @@ func hasSegment(op pageapi.Operation, name string) bool {
 	return slices.ContainsFunc(op.Paths(), func(p string) bool { return slices.Contains(strings.Split(p, "."), name) })
 }
 
-// cliRead is a read in a terminal: `data read|watch <name>`, or a page's `plugin check
-// --read <name>`, with the --args and --select that follow it on its line.
-var cliRead = regexp.MustCompile(`(?:\bdata (?:read|watch)|--read) ([a-z][a-z0-9.-]*)(?:[ \t\\\n]+--args '([^']*)')?(?:[ \t\\\n]+--select ([^\s]+))?`)
+// cliRead is a page's read in a terminal, `plugin check --read <name>`, with the --args and
+// --select that follow it on its line.
+var cliRead = regexp.MustCompile(`--read ([a-z][a-z0-9.-]*)(?:[ \t\\\n]+--args '([^']*)')?(?:[ \t\\\n]+--select ([^\s]+))?`)
+
+// commandCalls are the calls of code-foundry in text, each up to the next one or the end of
+// the code it is in: a call wraps in prose, and in a block after a backslash.
+func commandCalls(text string) []string {
+	var out []string
+	for _, call := range strings.Split(text, "code-foundry ")[1:] {
+		call, _, _ = strings.Cut(call, "`")
+		out = append(out, call)
+	}
+	return out
+}
+
+// selectArg is the fields that a call selects, and commandWord a word of a command's name.
+var (
+	selectArg   = regexp.MustCompile(`--select ([^\s]+)`)
+	commandWord = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+)
+
+// commandRead is the read that call is the command of, by the longest run of its first words
+// that names one (`pr get <repo> <n>` is pr.get), and the fields that it selects: "" for a call
+// of something else, or one that selects nothing.
+func commandRead(ops map[string]pageapi.Operation, call string) (name, sel string) {
+	m := selectArg.FindStringSubmatch(call)
+	if m == nil {
+		return "", ""
+	}
+	var words []string
+	for _, w := range strings.Fields(call) {
+		if !commandWord.MatchString(w) {
+			break
+		}
+		words = append(words, w)
+	}
+	for n := len(words); n > 0; n-- {
+		if op, ok := ops[strings.Join(words[:n], ".")]; ok && op.Kind == pageapi.Read {
+			return op.Name, m[1]
+		}
+	}
+	return "", ""
+}
 
 func checkCLIRead(ops map[string]pageapi.Operation, name, args, sel string) []string {
 	op, ok := ops[name]

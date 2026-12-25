@@ -345,7 +345,6 @@ import { PluginService, SurfaceRefSchema } from "../src/gen/codefoundry/v1/plugi
 import { SkillService } from "../src/gen/codefoundry/v1/skill_pb";
 import { MemoryService } from "../src/gen/codefoundry/v1/memory_pb";
 import { UpdateService, UpdateState } from "../src/gen/codefoundry/v1/update_pb";
-import { DataService } from "../src/gen/codefoundry/v1/data_pb";
 import { EmberService } from "../src/gen/codefoundry/v1/ember_pb";
 import { DictationService } from "../src/gen/codefoundry/v1/dictation_pb";
 import { SearchService } from "../src/gen/codefoundry/v1/search_pb";
@@ -786,8 +785,6 @@ function routes(base: ConnectRouter): void {
     get: () => ({ memory: world.memory.snapshot() }),
   }));
 
-  // DataService is mock/areas/data.ts's.
-  router.service(DataService, areaService(DataService, world, {}));
 
   // Ember (mock/ember.ts): reads only; the board changes through the /__mock/ember controls.
   router.service(EmberService, areaService(EmberService, world, {

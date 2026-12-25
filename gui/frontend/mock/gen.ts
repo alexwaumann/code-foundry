@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { ListCommandsResponseSchema, type Command } from "../src/gen/codefoundry/v1/command_pb";
-import type { Capabilities } from "../src/pagelib/operations";
+import type { Commands } from "../src/pagelib/operations";
 import { GetSettingsSchemaResponseSchema, type SettingField, type SettingGroup, type SettingPage } from "../src/gen/codefoundry/v1/settings_pb";
 
 function read(name: string): JsonValue {
@@ -115,23 +115,7 @@ export const STATIC_SETTING_FIELDS: readonly SettingField[] = schema.fields.filt
 /** settings.Pages in order; the keybindings page's sections follow the commands registered now. */
 export const SETTING_PAGES: readonly SettingPage[] = schema.pages;
 
-/** One group of daemon.capabilities' index (command.CapabilityRow). */
-export interface CapabilityRow {
-  name: string;
-  count?: number;
-  description: string;
-  error?: string;
-}
-
-/**
- * daemon.capabilities as a daemon of this build with no backends answers it (cmd/mockgen
- * Capabilities): the index's groups, each group's --group text, and the page read
- * daemon.capabilities without its commands, which follow the plugins. A group whose backend
- * mockgen has not (settings) is left out of texts.
- */
-export const CAPABILITIES = read("capabilities.json") as unknown as { groups: CapabilityRow[]; texts: Record<string, string>; read: Capabilities };
-
-/** One resource as data.list has it with --paths (internal/command commands_data.go). */
+/** One read as a page may call it (pageapi.Resources): its arguments and the fields of its result. */
 export interface DataResource {
   name: string;
   doc: string;
@@ -140,10 +124,16 @@ export interface DataResource {
   paths: string[];
 }
 
-/** data.list's answers, and why an operation is no resource or cannot be watched (cmd/mockgen DataResources). */
+/** The reads, and why an operation is no read or cannot be watched (cmd/mockgen DataResources). */
 export const DATA = read("data-resources.json") as unknown as {
-  text: string; resources: DataResource[]; texts: Record<string, string>; refused: Record<string, string>; unwatched: Record<string, string>;
+  resources: DataResource[]; refused: Record<string, string>; unwatched: Record<string, string>;
 };
+
+/**
+ * Every command of the daemon's in full, as command.list names one (cmd/mockgen commandCatalog),
+ * internal ones too: the plugins' follow the plugins, so they are the mock's to add.
+ */
+export const CATALOG = read("command-catalog.json") as unknown as Commands;
 
 /** The host facts a plugin's when clause may name (plugin.HostFactNames), sorted. */
 export const HOST_FACTS = read("plugin-facts.json") as string[];

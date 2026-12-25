@@ -61,7 +61,7 @@ var rules = []rule{
 		// A "show me" is a tab beside the thread (it was "your own side panel"),
 		// with no presence check and no notification.
 		`a tab beside you`, "--focus", `file\.open`, `diff\.open`, `pr\.open`, `no notification\.post --toast`, `app\.status --json`,
-		`daemon\.capabilities --group panel`, "no window shows",
+		`plugin list`, "no window shows",
 		// Settings by the names the user sees, and nothing run before they say yes.
 		"settings page label", "user says yes"}},
 	// "show me what's running" listed the Mac's processes; a checklist came back as Markdown.
@@ -78,7 +78,7 @@ var rules = []rule{
 	{file: pagesFile, says: []string{"thread subscribe", "checks-passed", "--every", `never .{0,40}cron`, "--watch",
 		// A verb's result and a resource's, read with different names (now one JSON); the gesture
 		// window; duplicate cards.
-		"same JSON", `data list <resource> --paths`, "5 seconds", "once per file"}},
+		"same JSON", `command list <read>`, "5 seconds", "once per file"}},
 	// Pages of `--yes` lines to copy, and an API key left in localStorage (in
 	// trial page tasks): the page's own thread, its confirmations, its bulk actions, a password field.
 	{file: pagesFile, says: []string{`promise\.all`, "on change, not input", "never pass force", `\{yes: true\}`, `thread: cf\.thread\?\.id`, `"created-by": ""`, "password field"}},

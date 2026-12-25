@@ -33,11 +33,11 @@
     "backdrop.read": {
       "result": "BackdropPart"
     },
+    "command.list": {
+      "result": "Commands"
+    },
     "composer.stage": {
       "result": "ComposerStaged"
-    },
-    "daemon.capabilities": {
-      "result": "Capabilities"
     },
     "dictation.status": {
       "result": "DictationSummary"
@@ -143,9 +143,6 @@
     },
     "plugin.logs": {
       "result": "PluginLog"
-    },
-    "plugin.menu": {
-      "result": "PluginMenuList"
     },
     "plugin.open": {
       "result": "NavigationResult"
@@ -936,90 +933,6 @@
         }
       ]
     },
-    "Capabilities": {
-      "fields": [
-        {
-          "name": "commands",
-          "type": "CapabilityCommand[]"
-        },
-        {
-          "name": "pages",
-          "type": "CapabilityView[]"
-        },
-        {
-          "name": "panels",
-          "type": "CapabilityView[]"
-        },
-        {
-          "name": "rendering",
-          "type": "CapabilityNote[]"
-        },
-        {
-          "name": "skills",
-          "type": "CapabilitySkill[]"
-        }
-      ]
-    },
-    "CapabilityCommand": {
-      "fields": [
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "title",
-          "type": "string"
-        },
-        {
-          "name": "category",
-          "type": "string"
-        }
-      ]
-    },
-    "CapabilityNote": {
-      "fields": [
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "description",
-          "type": "string"
-        }
-      ]
-    },
-    "CapabilitySkill": {
-      "fields": [
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "purpose",
-          "type": "string"
-        },
-        {
-          "name": "path",
-          "type": "string"
-        }
-      ]
-    },
-    "CapabilityView": {
-      "fields": [
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "command",
-          "type": "string"
-        },
-        {
-          "name": "description",
-          "type": "string"
-        }
-      ]
-    },
     "Check": {
       "fields": [
         {
@@ -1284,6 +1197,152 @@
           "name": "next",
           "type": "string",
           "optional": true
+        }
+      ]
+    },
+    "Command": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "CommandKind"
+        },
+        {
+          "name": "category",
+          "type": "string"
+        },
+        {
+          "name": "watch",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "confirm",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "asks",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "internal",
+          "type": "CommandOwner",
+          "optional": true
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "args",
+          "type": "CommandArgument[]"
+        },
+        {
+          "name": "result",
+          "type": "string[]"
+        },
+        {
+          "name": "plugin",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "arg",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "unavailable",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "CommandArgType": {
+      "values": [
+        "string",
+        "path",
+        "int",
+        "bool",
+        "enum",
+        "json"
+      ]
+    },
+    "CommandArgument": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "type",
+          "type": "CommandArgType"
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "required",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "positional",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "repeatable",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "values",
+          "type": "string[]"
+        },
+        {
+          "name": "default",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "commandLine",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "CommandKind": {
+      "values": [
+        "action",
+        "read"
+      ]
+    },
+    "CommandOwner": {
+      "values": [
+        "window",
+        "user",
+        "ember",
+        "search"
+      ]
+    },
+    "Commands": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "Command[]"
         }
       ]
     },
@@ -4676,59 +4735,6 @@
       "values": [
         "thread",
         "pr"
-      ]
-    },
-    "PluginMenuCommand": {
-      "fields": [
-        {
-          "name": "name",
-          "type": "string"
-        },
-        {
-          "name": "title",
-          "type": "string"
-        },
-        {
-          "name": "confirm",
-          "type": "boolean"
-        },
-        {
-          "name": "arg",
-          "type": "string"
-        },
-        {
-          "name": "available",
-          "type": "boolean"
-        },
-        {
-          "name": "reason",
-          "type": "string",
-          "optional": true
-        }
-      ]
-    },
-    "PluginMenuGroup": {
-      "fields": [
-        {
-          "name": "plugin",
-          "type": "string"
-        },
-        {
-          "name": "displayName",
-          "type": "string"
-        },
-        {
-          "name": "commands",
-          "type": "PluginMenuCommand[]"
-        }
-      ]
-    },
-    "PluginMenuList": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "PluginMenuGroup[]"
-        }
       ]
     },
     "PluginOffer": {

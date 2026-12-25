@@ -1,6 +1,6 @@
 /**
- * The Plugins ▸ submenus of a thread's menus and a pull request's ⋯ menu: what plugin.menu
- * says each thread or pull request is offered, kept by target so a menu opened again shows
+ * The Plugins ▸ submenus of a thread's menus and a pull request's ⋯ menu: what command.list
+ * with a menu says each thread or pull request is offered, kept by target so a menu opened again shows
  * the last answer at once while it asks again, and running a picked command for the menu's
  * own item (not the focused thread). Components call these, never RPCs.
  */
@@ -10,7 +10,7 @@ import { runCommand } from "./commands";
 import { getUiContext } from "./context";
 
 interface PluginMenusState {
-  /** pluginMenuKey → the groups plugin.menu last gave for it. */
+  /** pluginMenuKey → the groups command.list last gave for it. */
   byKey: Readonly<Record<string, readonly PluginMenuGroupView[]>>;
 }
 
@@ -39,8 +39,8 @@ function menusClosed(key: string): Promise<void> {
 
 /**
  * A menu of target opened: asks the daemon again what it offers, and returns what to call when
- * the menu closes. A failure, v0.29.0 without plugin.menu among them, leaves the menu without
- * plugins. An answer can add or take away the Plugins item, which moves the items below it: with
+ * the menu closes. A failure, a daemon from before command.list among them, leaves the menu
+ * without plugins. An answer can add or take away the Plugins item, which moves the items below it: with
  * the pointer on an item it waits until the menu closes, or a click would land on another item
  * or, between press and release, on none. Counted per target rather than per call: StrictMode
  * closes a menu and opens it again in one commit, and its first answer must still wait.

@@ -31,8 +31,6 @@ var cliPresenters = map[string]cliPresenter{
 	// search.start streams SearchService.Watch so the run's steps and hits show as they
 	// come (search.go).
 	"search.start": presentAgentSearch,
-	// data.watch streams DataService.Watch (data.go).
-	"data.watch": presentDataWatch,
 }
 
 // presents says whether the presenter of name shows this call: search.start --wait=false

@@ -22,7 +22,7 @@ import (
 var noPalette = []string{
 	"action.edit", "action.list", "action.output", "action.remove", "action.run", "action.runs", "action.stop",
 	"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.vocabulary.list", "palette.open",
-	"artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "composer.stage", "daemon.capabilities", "data.list", "data.read", "data.watch",
+	"artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "command.list", "composer.stage",
 	"dictation.status",
 	"ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
@@ -32,7 +32,7 @@ var noPalette = []string{
 	"memory.list", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze",
 	"notification.withdraw", "page.check", "page.export", "page.get", "page.open", "page.trust", "page.update.dismiss",
 	"mcp.list", "mcp.reconnect", "plugin.act", "plugin.check", "plugin.enable", "plugin.enable --enabled=false",
-	"plugin.install", "plugin.install --enable", "plugin.list", "plugin.logs", "plugin.menu", "plugin.new", "plugin.open", "plugin.restart",
+	"plugin.install", "plugin.install --enable", "plugin.list", "plugin.logs", "plugin.new", "plugin.open", "plugin.restart",
 	"plugin.search", "plugin.secrets.delete", "plugin.secrets.list",
 	"plugin.uninstall", "pr.auto-merge", "pr.checkbox", "pr.close", "pr.close --closed=false", "pr.comment", "pr.draft", "pr.draft --draft=false",
 	"pr.get", "pr.get --fresh", "pr.list", "pr.merge", "pr.open", "pr.request-review", "pr.revert", "pr.review", "pr.task",

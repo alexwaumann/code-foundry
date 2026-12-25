@@ -4,10 +4,24 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/store/request"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // EarlierCall is earlierCall: a call of an earlier version as this one names it.
 func EarlierCall(c request.Call) request.Call { return earlierCall(c) }
+
+// RegisterRead registers the command that RegisterReads makes of the read called name, alone.
+func RegisterRead(r *Registry, name string) error {
+	op, err := pageapi.Resource(name, false)
+	if err != nil {
+		return err
+	}
+	c, err := r.readCommand(op)
+	if err != nil {
+		return err
+	}
+	return r.Register(c)
+}
 
 // PanelRule is how placement chose p's pane, which --json leaves out.
 func PanelRule(p PanelResult) string { return p.rule }

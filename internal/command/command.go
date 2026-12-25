@@ -59,7 +59,7 @@ type Command struct {
 	// NoIndex marks a command the agents' command index leaves out (the skills' and
 	// `code-foundry guide`'s list, internal/guide): one a control of the GUI runs, or the
 	// user's own, that a model has no use for or has a better verb for. Unset, a new verb
-	// is listed; nothing else needs editing. The CLI, --help and daemon.capabilities still
+	// is listed; nothing else needs editing. The CLI, --help and command.list still
 	// have it (index_test.go keeps the list).
 	NoIndex bool
 	// Internal: the command is the app's own part, such as a row's button that nobody else

@@ -1,14 +1,14 @@
 /**
  * The plugins' actions for a thread or a pull request, as the app's own menus offer them under
- * Plugins ▸ (components/plugins/PluginsSubmenu.tsx): the read plugin.menu, and plugin.menu.run to
- * run one for that thread or pull request (usePluginActions.ts). A page that stands in for one of the
+ * Plugins ▸ (components/plugins/PluginsSubmenu.tsx): the read command.list with a menu, and
+ * plugin.menu.run to run one for that thread or pull request (usePluginActions.ts). A page that stands in for one of the
  * app's views drops `PluginsMenu` into its own menu, so the user keeps these actions; one that
  * draws its own uses `usePluginActions`.
  */
 import { Fragment, type ReactNode } from "react";
 import { ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger } from "@/components/ui/context-menu";
 import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from "@/components/ui/dropdown-menu";
-import type { PluginMenuCommand } from "./operations";
+import type { Command } from "./operations";
 import type { PageResult } from "./result";
 import { usePluginActions, type PluginActionsTarget } from "./usePluginActions";
 
@@ -30,7 +30,7 @@ export interface PluginsMenuProps {
    * Called when the user picks an action, with what runs it: to show its message, or to wrap it in
    * the page's own busy state. Without it the action just runs.
    */
-  onRun?: (run: () => Promise<PageResult<null>>, command: PluginMenuCommand) => void;
+  onRun?: (run: () => Promise<PageResult<null>>, command: Command) => void;
 }
 
 /**

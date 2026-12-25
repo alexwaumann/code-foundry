@@ -29,9 +29,14 @@ func TestPullRequestReadsAskOnlyForWhatIsSelected(t *testing.T) {
 			t.Fatalf("%s %v: %v", name, args, err)
 		}
 	}
-	read := func(resource, args, selected string) {
+	// A read through its own command, with only the fields selected.
+	read := func(name string, args map[string]string, selected string) {
 		t.Helper()
-		run("data.read", map[string]string{"resource": resource, "args": args, "select": selected})
+		flags := map[string]string{"select": selected}
+		for k, v := range args {
+			flags[k] = v
+		}
+		run(name, flags)
 	}
 	// The first poll, which the daemon makes at its start, has the user's lists: fresh waits for it.
 	run("pr.list", map[string]string{"fresh": "true"})
@@ -39,15 +44,15 @@ func TestPullRequestReadsAskOnlyForWhatIsSelected(t *testing.T) {
 		t.Fatalf("the first poll asked %q", first)
 	}
 
-	const pr = `{"repo":"o/web","number":1}`
+	pr := map[string]string{"repo": "o/web", "number": "1"}
 	for _, tt := range []struct {
 		name string
 		read func()
 		want []string
 	}{
-		{"the user's lists", func() { read("pr.list", `{}`, "") }, nil},
-		{"one list, the account", func() { read("pr.list", `{"relation":"authored"}`, "account.login\nitems.number") }, nil},
-		{"a branch's", func() { read("pr.list", `{"repo":"o/web","branch":"feature"}`, "items.number") }, nil},
+		{"the user's lists", func() { read("pr.list", nil, "") }, nil},
+		{"one list, the account", func() { read("pr.list", map[string]string{"relation": "authored"}, "account.login\nitems.number") }, nil},
+		{"a branch's", func() { read("pr.list", map[string]string{"repo": "o/web", "branch": "feature"}, "items.number") }, nil},
 		{"a listed pull request's row", func() { read("pr.get", pr, "pullRequest") }, nil},
 		{"its checks", func() { read("pr.get", pr, "commit.sha\ncommit.checks\nfetchedAt\nerror") }, []string{"PullRequest"}},
 		{"all of it", func() { read("pr.get", pr, "") }, []string{"PullRequestFull"}},

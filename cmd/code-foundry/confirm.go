@@ -338,7 +338,7 @@ func switchHint(flags []*argFlag, rest []string) string {
 }
 
 // enumFlagHint names the flag a stray word was meant for when it is a value of exactly
-// one unset enum flag: `daemon.capabilities pages` says " (did you mean --group pages?)".
+// one unset enum flag: `command.list app.status read` says " (did you mean --kind read?)".
 func enumFlagHint(flags []*argFlag, rest []string) string {
 	var hit *argFlag
 	for _, f := range flags {

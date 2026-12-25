@@ -58,7 +58,7 @@ No results are committed: run the before build too.
   `avoid` undoes it: `s1` also fails if the thread reached for `memory add`.
 - **Guidance tokens**: always loaded (`ThreadPrompt` as spawned, plus each shipped skill's
   name and description) plus what the run loaded: `SKILL.md` bodies, reference reads, and
-  `help`, `guide` and `daemon.capabilities` output, over the thread's whole tree. Bytes
+  `help`, `guide` and `command list` output, over the thread's whole tree. Bytes
   divided by 2.7, the audit's measured rate (2.3 to 3.0 by file), so the numbers are
   estimates that compare well, not exact tokens. A Bash call that mixes guidance with other
   work counts its whole output. Bash sets an output over 30,000 characters aside and returns a

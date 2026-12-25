@@ -311,10 +311,6 @@ func kindOf(t reflect.Type) kind {
 	case t == reflect.TypeFor[json.RawMessage]():
 		// JSON whose shape a plugin's page declares, as it is: no bytes, and nothing to name.
 		return other
-	case t == reflect.TypeFor[command.ResourceValue]():
-		// What data.read and data.watch print is the value of the resource that the call names:
-		// that resource's result, which no type here can be. It is JSON, and no bytes.
-		return other
 	case t == reflect.TypeFor[pageapi.SettingData]():
 		// A setting's value is a number, a boolean, a text or a list, as the setting's type says.
 		return other

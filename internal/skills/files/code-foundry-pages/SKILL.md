@@ -26,11 +26,11 @@ code-foundry-plugin skill). One answer: a reply.
 
 ## Before you write it
 
-1. Find the actions and verbs (`reference/verbs.md`, `daemon.capabilities --group commands`)
+1. Find the actions and verbs (`reference/verbs.md`, `code-foundry command list`)
    and their args (`code-foundry help <verb>`); a setting's range: the code-foundry-help skill's
    `reference/settings.md`.
 2. Names: a call's `data` is the same JSON as that verb's `--json`: short words (`idle`), what is not set left out. A read's fields:
-   `code-foundry data list <resource> --paths`.
+   `code-foundry command list <read>`.
 3. One file, no build step: React (below, not a CDN), or plain DOM if tiny (`reference/examples.md`).
 4. Paint only with `@cf/ui`, `/cf/v1/ui.css`'s classes or `/cf/v1/theme.css`'s `--cf-<name>` variables:
    `canvas`, `surface`, `surface-raised`, `text`, `text-muted`, `accent`, `border`, and `success`,

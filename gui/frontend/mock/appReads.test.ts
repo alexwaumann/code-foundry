@@ -37,7 +37,7 @@ it("answers every read about the app in the declared shape", async () => {
   world.backdrops.import("/pictures/a.png");
   const args: Record<string, object> = {
     "plugin.logs": { plugin: "hello" },
-    "backdrop.read": { name: world.backdrops.list()[0]?.name }, "plugin.menu": { repo: "org/repo", number: 7 },
+    "backdrop.read": { name: world.backdrops.list()[0]?.name }, "command.list": { menu: "pr", repo: "org/repo", number: 7 },
   };
   for (const resource of Object.keys(appReads)) expect(await read(resource, args[resource]), resource).toBeTypeOf("object");
   expect(await read("theme.list", { theme: "ocean-dusk" })).toBeTypeOf("object");

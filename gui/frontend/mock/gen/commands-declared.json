@@ -205,6 +205,14 @@
         }
       }
     },
+    "command.list": {
+      "noKeybinding": true,
+      "args": {
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
     "composer.draft.clear": {
       "noKeybinding": true,
       "internal": "window",
@@ -281,9 +289,6 @@
         }
       }
     },
-    "daemon.capabilities": {
-      "noKeybinding": true
-    },
     "daemon.start": {
       "noKeybinding": true
     },
@@ -294,25 +299,6 @@
       "computed": [
         "confirm"
       ]
-    },
-    "data.list": {
-      "noKeybinding": true
-    },
-    "data.read": {
-      "noKeybinding": true,
-      "args": {
-        "resource": {
-          "required": true
-        }
-      }
-    },
-    "data.watch": {
-      "noKeybinding": true,
-      "args": {
-        "resource": {
-          "required": true
-        }
-      }
     },
     "dictation.allow": {
       "internal": "window",
@@ -1302,14 +1288,6 @@
       "args": {
         "plugin": {
           "required": true
-        }
-      }
-    },
-    "plugin.menu": {
-      "noKeybinding": true,
-      "args": {
-        "thread": {
-          "id": "thread"
         }
       }
     },

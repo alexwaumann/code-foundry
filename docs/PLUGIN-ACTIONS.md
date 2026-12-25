@@ -1,7 +1,7 @@
 # Actions and reads
 
 For decision 1 of [PLUGIN-VIEWS.md](PLUGIN-VIEWS.md). This is everything Code Foundry can be asked to do or tell in
-1.0.0: **204 public names** (50 reads, 154 actions), and 68 internal ones. The last draft had 394 public names.
+1.0.0: **205 public names** (50 reads, 155 actions), and 68 internal ones. The last draft had 394 public names.
 Eight reviews are combined in it, two for each part of the list, and every name of that draft is accounted for. The app
 does not have these names yet: this is what the workers build.
 
@@ -327,6 +327,7 @@ What agents make, and what people add to the app.
 | `plugin.restart` | **plugin** | Re-read a plugin's manifest and start it afresh, also after it failed. |  |
 | `plugin.update` ⚿ | plugin | Install the newer versions the registries list, of one plugin or of every installed plugin; --check only lists them. |  |
 | `plugin.uninstall` ⚿ | **plugin**, purge | Disable a plugin, stop it, remove its threads (as thread remove does) and its package (for a dev plugin only the link, never your folder). |  |
+| `plugin.menu.run` | **command**, thread, repo, number | Run a command that `command.list` with `menu` offers for a thread or a pull request, as the menu does: with the item in its argument and as its context. Refused when the menu does not offer it there now. |  |
 
 ### skill
 
@@ -478,7 +479,7 @@ The app itself.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `command.list` ᴿ | command, thread, kind, menu, all | Every action and read, or those a menu offers for one thing. | `plugin.menu`, `data.list`, `daemon.capabilities` |
+| `command.list` ᴿ | command, kind, all, menu, thread, repo, number | Every action and read by name, a line each; with `command`, one in full: its arguments, the fields of its result and who may call it. With `menu`, the plugins' commands that a thread's or a pull request's menu offers for it. A page and a plugin are given only what they may call. | `plugin.menu`, `data.list`, `daemon.capabilities` |
 
 ## What asks first
 
@@ -533,7 +534,6 @@ rest, and only the window and the user's own terminal answer for the user. How i
 | `action.last` | Only an offer in the window, which works it out itself. |
 | `terminal.stop` | Its one button stops an action's run: `action.stop`. |
 | `terminal.detach` | No plugin uses it. Another key gives another shell. |
-| `plugin.menu.run` | The menu runs the plugin's command by its own name. |
 | `plugin.reload` | The app watches the folder. |
 | `skill.delete` | Code Foundry did not install a local skill, so it cannot turn it off either: its folder is the user's to delete, or an agent's. |
 | `dictation.start`, `dictation.stop` | A script that calls them never gets the words. |

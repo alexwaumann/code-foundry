@@ -42,6 +42,8 @@ func TestCodeAsksOfAnEarlierVersion(t *testing.T) {
 			request.Call{Command: "action.edit", Args: map[string]string{"action": "a", "mode": "terminal"}}},
 		{request.Call{Command: "action.edit", Args: map[string]string{"action": "a", "name": "b"}},
 			request.Call{Command: "action.edit", Args: map[string]string{"action": "a", "name": "b"}}},
+		{request.Call{Command: "data.read", Args: map[string]string{"resource": "terminal.text", "args": `{"terminal":"t-1"}`, "reason": "why", "select": "text"}},
+			request.Call{Command: "terminal.text", Args: map[string]string{"terminal": "t-1", "reason": "why", "select": "text"}}},
 		{request.Call{Command: "project.remove", Args: map[string]string{"project": "p", "in-terminal": "true"}},
 			request.Call{Command: "project.remove", Args: map[string]string{"project": "p", "in-terminal": "true"}}},
 	} {

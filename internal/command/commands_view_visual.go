@@ -16,7 +16,7 @@ func (d ViewDeps) visualCommand() Command {
 	return Command{
 		Name: "thread.visual.add", NoPalette: true, NoKeybinding: true, Category: "Thread",
 		JSON:  reflect.TypeFor[VisualResult](),
-		Title: "Add Reply Visual", Description: "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
+		Title: "Add Reply Visual", Description: "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.",
 		When: hasThreadOrCLI,
 		Args: []ArgSpec{
 			{Name: "html", Type: String, FileOrStdin: true, Required: true, Description: "HTML fragment, up to 256 KiB" + FileInput},

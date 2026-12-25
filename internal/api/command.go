@@ -127,9 +127,7 @@ func (h *Command) Watch(ctx context.Context, req *connect.Request[v1.WatchComman
 	if err != nil {
 		return dataFailure(err)
 	}
-	return sendWatch(ctx, ch, func(m *v1.WatchDataResponse) error {
-		return stream.Send(&v1.WatchCommandResponse{DataJson: m.DataJson, Error: m.Error, Code: m.Code, Heartbeat: m.Heartbeat, Cleared: m.Cleared})
-	})
+	return sendWatch(ctx, ch, stream.Send)
 }
 
 // checkPage refuses a call from the page at path (UiContext.page_path) unless the page is

@@ -33,7 +33,7 @@ func runEvents(ctx context.Context, cl *cli, args []string) error {
 	sinceEpoch := fs.String("since-epoch", "", "with --since: the `epoch` that seq was read under (every --json event has it); "+
 		"another daemon's epoch (it restarted) starts with snapshots instead of resuming")
 	asJSON := fs.Bool("json", false, "print each event as one JSON object, with its seq and epoch. Diagnostic output, not part of the public contract: "+
-		"its shape is the daemon's internal events' and may change in any release. A script reads and watches the app with code-foundry data read and data watch")
+		"its shape is the daemon's internal events' and may change in any release. A script reads the app with the command of each read, which --watch follows: code-foundry command list --kind read")
 	if err := cl.parseFlags(fs, args); err != nil {
 		return quietHelp(err)
 	}

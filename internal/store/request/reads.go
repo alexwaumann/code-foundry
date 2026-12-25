@@ -19,7 +19,7 @@ import (
 // terminals too. So a sandboxed thread reads by itself only the terminal of a command that the
 // user allowed it, where everything is that command's output. To read another one it asks, and
 // a yes gives it the text once, or lets it read that terminal for the rest of the thread. Every
-// way to a terminal's text goes by ReadsFreely: data.read asks with ReadAsk, and a watch or a
+// way to a terminal's text goes by ReadsFreely: terminal.text asks with ReadAsk, and a watch or a
 // page of the thread's is refused what it would have to ask for.
 
 // ReadAction is the action of a request to read a terminal, however the thread came to it, so

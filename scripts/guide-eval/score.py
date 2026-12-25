@@ -116,7 +116,7 @@ def score_thread(items, task, files):
             s["cli"] += found
             helps = sum(is_help(c) for c in found)
             guides = sum(c.startswith("guide") for c in found)
-            caps = sum(c.startswith("daemon.capabilities") for c in found)
+            caps = sum(c.startswith("command.list") for c in found)
             s["help"] += helps
             s["guide"] += guides
             s["caps"] += caps

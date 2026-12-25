@@ -127,9 +127,9 @@ patch of this pull request, so offer the way to GitHub and not a retry.
 Commands that plugins offer for a thread or a pull request (a manifest command's `menus`) are
 under **Plugins ▸** in the app's own menus. A page that draws a pull request or a thread offers
 them too: drop `PluginsMenu` of `@cf/view` into your own `DropdownMenu` or `ContextMenu` of
-`@cf/ui`. It reads `plugin.menu` and runs a pick with `plugin.menu.run`: one group per plugin
-under its display name, its commands in the plugin's order, "…" after one that asks first, and
-nothing at all while no plugin offers one. The app asks the user what the command asks.
+`@cf/ui`. It reads `command.list` with `menu` and runs a pick with `plugin.menu.run`: one group
+per plugin under its display name, its commands in the plugin's order, "…" after one that asks
+first, and nothing at all while no plugin offers one. The app asks the user what the command asks.
 
 ```tsx
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger, Button } from "@cf/ui"
@@ -155,10 +155,11 @@ return groups.flatMap((g) => g.commands).map((c) =>
 ```
 
 An action whose condition waits on what is not known yet, such as the pull request's checks, has
-`available: false` and a `reason`; run, it is refused with that reason. In plain JavaScript read
-`plugin.menu` with `{ thread }` or `{ repo, number }` and invoke `plugin.menu.run` with the same and
-`command`, the `name` it gave. The tab's own right-click menu always has the same **Plugins ▸**
-for a tab about one thread or pull request, whichever page draws it.
+`unavailable`, the reason; run, it is refused with that reason. In plain JavaScript read
+`command.list` with `{ menu: "thread", thread }` or `{ menu: "pr", repo, number }`, and invoke
+`plugin.menu.run` with the same less `menu`, and `command`: the `name` it gave. The tab's own
+right-click menu always has the same **Plugins ▸** for a tab about one thread or pull request,
+whichever page draws it.
 
 ## Set what the tab shows
 
