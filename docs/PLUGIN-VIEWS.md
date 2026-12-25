@@ -93,8 +93,10 @@ still have it. In memory only, since an edited file is often a secret. A tab's d
 restart, and a thread's request to edit all come from that. So a view needs to say only: here is the text, save it, drop it.
 
 **Built:** the window hands its text in with `file.edit` a moment after typing stops, and at once before a save, a close,
-a hidden window or a restart; `file.write` without text saves it, and `file.discard` drops it. A plugin's view does the
-same once views call actions with a credential of their own. A save marks every request to edit that file
+a hidden window or a restart; `file.write` without text saves it, and `file.discard` drops it. A trusted plugin's view
+of a File tab does the same for that tab's file and no other, and reads the text back with `file.unsaved`: the daemon
+has the file from the tab, never from the view, and the window learns of each hand-in for the tab's dot and its
+questions. A save marks every request to edit that file
 (`file.open --edit`) as saved, in any window, and on the user's Save and tell the daemon tells the thread that asked,
 with no contents: so the band works whichever window saved.
 

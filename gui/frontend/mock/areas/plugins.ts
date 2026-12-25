@@ -580,7 +580,8 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
     callFrontend: async (req, ctx) => {
       const { command: resource, argsJson, prefetch, select } = req;
-      const page = plugins.pageCaller(req, resource, req.readOnly);
+      // The window relays its pages' calls (FrontendCall.Window): plugin check and plugin act, above, do not.
+      const page = plugins.pageCaller(req, resource, req.readOnly, true);
       return req.readOnly ? { dataJson: await pageResource(world, page, { resource, argsJson, prefetch, select }, ctx.signal) } : act(page, req, ctx.signal);
     },
     watchFrontendResources: (req, ctx) => {

@@ -202,8 +202,9 @@ Projects, their checkouts, and what is in them.
 | `file.open` | **path** or images, base, line, end-line, edit, note, title, thread, *place* | Open a file in a tab, in the viewer the user chose. Several images open as one set. | `view.open.file`, `view.open.gallery` |
 | `file.open-in` | path, base, workspace or settings, line, app | Open a file or folder in an editor or in Finder: a checkout's, with `workspace` a workspace's folder, with `settings` the settings file. A line is for an editor: Finder refuses it. | `workspace.open.editor`, `worktree.open.editor`, `editor.open`, `workspace.reveal`, `worktree.reveal`, `file.reveal`, `settings.reveal` |
 | `file.goto` | query, text | Let the user pick a file by name, or with `text` by what is in it. | `file.find`, `file.find.text` |
+| `file.unsaved` ᴿ | **path**, base | What the user typed in a File tab and did not save, with its etag. A plugin's view reads it of its own tab's file. | **new** |
 | `file.edit` | **path**, base, **text**, etag | Hand the daemon unsaved text. It keeps it in memory only. | **new** |
-| `file.discard` | **path**, base | Drop the unsaved text of a file. | **new** |
+| `file.discard` | **path**, base, etag | Drop the unsaved text of a file. | **new** |
 | `file.write` | **path**, base, text or contents, etag, create, save-as | Write a file. Without text, save what is held. Refused if the file changed since. With `save-as`, the user picks the place in the Mac's save dialog. Asks nothing, wherever it is. | `file.export` |
 
 Built so far: `file.write` with `text` or `contents`. A file that is there is replaced only with its etag, and
@@ -212,13 +213,19 @@ relay carries of any: about that much plain text, or 290 KiB of bytes in base64.
 is sent, not to the worst that JSON's escapes could make of it. The CLI and threads write 1 MiB.
 
 The daemon holds the unsaved text: one per file, by where its links lead, in memory only, at most 1 MiB of it and
-64 MiB in all. It is the user's, so `file.edit`, `file.discard` and `file.write` without text are the window's: a
-thread, the CLI, a page and Ember are refused them with the reason. Everybody learns from `file.stat` that there is
-unsaved text, and nothing else of it, and `file.read` gives what is on disk. Each `file.edit` answers with an etag for
-the next: a hand-in over an older one is refused, so that two tabs of the same file lose nothing. A write by a thread
+64 MiB in all. It is the user's, so `file.edit`, `file.unsaved`, `file.discard` and `file.write` without text are
+the window's, and a trusted plugin's view's of a File tab, for the file of that tab alone: the daemon knows which from
+the tab, never from what the view says, and compares where the links of both lead. A thread, the CLI, an HTML page,
+Ember, a view of another file and a view with no File tab are refused them with the reason, and so are `plugin check`
+and `plugin act`, which run a view's operations for whoever runs them. Everybody learns from
+`file.stat` that there is unsaved text, and nothing else of it, and `file.read` gives what is on disk. Each `file.edit`
+answers with an etag for the next: a hand-in over an older one is refused, so that two tabs of the same file lose
+nothing, and the one refused reads the other's with `file.unsaved`. A view's hand-in is held as the window's is, so a
+view that is unloaded or crashes, or whose plugin is turned off or no longer trusted, loses nothing: the tab's dot,
+the questions before a close, a restart or a stop count it, and the app's own viewer shows it. A write by a thread
 goes ahead, and the tab then says the file changed. A save marks the file's requests to edit (`file.open --edit`) as
-saved, and on the user's Save and tell the daemon tells the thread that asked; that too is the window's. Still to come:
-`save-as`, and a plugin's view handing in text.
+saved, and on the user's Save and tell the daemon tells the thread that asked; the window and the view do that. Still
+to come: `save-as`.
 
 ### diff
 
@@ -504,7 +511,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 ## Internal
 
-69 names that pages, plugins and threads cannot use. An internal action can have a key and a palette row. What became of the others, and the daemon's own calls, is in [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md).
+68 names that pages, plugins and threads cannot use. An internal action can have a key and a palette row. What became of the others, and the daemon's own calls, is in [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md).
 
 **Yours alone.** They decide who is trusted, or hold secrets. Only the user can do them, in the window or in their own terminal. Nobody can ask for them, and the setting that turns asking off is the same.
 
@@ -522,7 +529,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 **The window's reads and notes.** Each serves one field, menu or dialog of core. They are names and not RPCs, so that the window has one way in.
 
-`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `file.infer`, `file.directories`, `file.ignored`, `file.unsaved`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`.
+`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `file.infer`, `file.directories`, `file.ignored`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`.
 
 **A process of the app.**
 

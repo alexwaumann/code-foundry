@@ -70,7 +70,7 @@ function asked(reply: unknown) {
 it("answers every navigation that a trusted file can make", () => {
   // By hand in artifactNavigation, or by the command of its name.
   const unanswered = [...pageOperations].flatMap(([name, op]) =>
-    op.kind === "navigation" && op.needs !== "plugin" && !(name in navigations) && !(isOwnTab(name) && daemonCommand(name)) ? [name] : []);
+    op.kind === "navigation" && !op.pluginPagesOnly && !(name in navigations) && !(isOwnTab(name) && daemonCommand(name)) ? [name] : []);
   expect(unanswered).toEqual([]);
   // What artifactNavigation answers is a navigation, and none of the app's own tabs.
   expect(Object.keys(navigations).filter((name) => pageOperations.get(name)?.kind !== "navigation" || isOwnTab(name))).toEqual([]);
@@ -78,7 +78,7 @@ it("answers every navigation that a trusted file can make", () => {
 
 it("answers every action that a trusted file can ask for", () => {
   const unanswered = [...pageOperations].flatMap(([name, op]) =>
-    op.kind === "action" && op.needs !== "plugin" && !(name in launches) && !ownRuns.has(name) && !daemonCommand(name) ? [name] : []);
+    op.kind === "action" && !op.pluginPagesOnly && !(name in launches) && !ownRuns.has(name) && !daemonCommand(name) ? [name] : []);
   expect(unanswered).toEqual([]);
 });
 

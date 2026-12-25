@@ -27,7 +27,7 @@ import { gitBranchList, gitLog } from "./gitLog";
 import { worktreeList } from "./worktreeList";
 import { patchFiles } from "./patchFiles";
 import { goQuote } from "./invoke";
-import { fileRead, fileStat } from "./pageFiles";
+import { fileRead, fileStat, resolve } from "./pageFiles";
 import { fileSearchReads } from "./pageFileSearch";
 import { ownReads } from "./pageOwnReads";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
@@ -58,6 +58,8 @@ export interface PageRead {
   followed?: boolean;
   /** Who asks (command.Asker), for a read that keeps from a page what it may not call (plugin.CallerGuard). */
   by?: ChatAsker;
+  /** The file of the File tab whose plugin's view reads, where its links lead (plugin.FileGuard); "" for anybody else. */
+  file?: string;
 }
 export type Answer = (read: PageRead) => unknown;
 
@@ -212,6 +214,16 @@ const reads: Record<string, Answer> = {
   },
   // What a thread was sent is in Code Foundry's own data, which file.read reads of nothing else.
   "file.read": ({ world, args }) => attachmentPart(world, args) ?? fileRead(files(world), args),
+  // The user's unsaved text, which a plugin's view of a File tab reads of its tab's file alone
+  // (pageop file_unsaved.go). The file is the tab's, never what the page says.
+  "file.unsaved": ({ world, args, file = "" }) => {
+    const disk = files(world), real = disk.realOf(resolve(args));
+    if (!file) throw pageReadFailed("file.unsaved is only for a plugin's view of a File tab, of a file that pages may read");
+    if (real !== file) throw pageReadRefused(`a view reads what the user typed and did not save only of the file of its own File tab, ${file}, and not of ${real}`);
+    const t = disk.unsaved.get(real);
+    if (!t) throw pageReadFailed(`${real} has no unsaved text`, "not-found");
+    return { path: t.path, text: t.text, etag: t.etag, ...(t.base && { base: t.base }) };
+  },
   "worktree.list": ({ world, args }) => worktreeList(world, args),
   "diff.get": ({ world, args }) => {
     if (!byCheckout(args)) return pullRequestPatch(world, args);

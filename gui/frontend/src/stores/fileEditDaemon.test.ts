@@ -17,6 +17,7 @@ import {
   editorOpening,
   fileEditKey,
   flushUnsaved,
+  heldChanged,
   keepOwnText,
   noteDraft,
   noteEditor,
@@ -478,6 +479,22 @@ describe("the daemon", () => {
     } finally {
       stop();
     }
+  });
+
+  it("a plugin's view of the file hands in and drops: the window's dot and questions follow", async () => {
+    const shown = () => useFileEditStore.getState().held[ENV];
+    fakeUnsaved.edit(ENV, ENV, "a=2\n", versionEtag(view()));
+    heldChanged();
+    // Asked again while the first read runs: one more read, for what came meanwhile.
+    heldChanged();
+    await vi.waitFor(() => {
+      expect(shown()).toBe(ENV);
+    });
+    fakeUnsaved.discard(ENV, "");
+    heldChanged();
+    await vi.waitFor(() => {
+      expect(shown()).toBeUndefined();
+    });
   });
 
   it("unreachable (the Mac slept): nothing shown, and it goes once the daemon answers", async () => {

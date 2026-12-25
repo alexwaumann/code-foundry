@@ -7,7 +7,7 @@ import { pageReply, type PageReply } from "./plugin";
 /** What a trusted page that is not a plugin's may run. The daemon checks again, with the
  * arguments. */
 export const artifactActions: readonly string[] = [...pageOperations]
-  .flatMap(([name, op]) => op.kind !== "read" && op.needs !== "plugin" ? [name] : []);
+  .flatMap(([name, op]) => op.kind !== "read" && !op.pluginPagesOnly ? [name] : []);
 
 type End<R> = (reply: PageReply, signal: AbortSignal, answer: { agree: () => Promise<PageReply>; withdraw: () => void }) => Promise<R>;
 

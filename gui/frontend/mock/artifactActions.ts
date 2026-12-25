@@ -73,8 +73,9 @@ function checkedArgs(name: string, json: string, thread?: string): Args {
     try { args.repo = normalizeSlug(String(args.repo)); } catch { throw pageReadRefused("repo must be owner/name"); }
     if (Number(args.number) < 1) throw pageReadRefused("number must be a positive integer");
   }
-  // The path made absolute for the command, which refuses what it may not write (pageop fileWriteTarget).
-  if (name === "file.write") {
+  // The path made absolute for the command, which refuses what it may not write (pageop fileWriteTarget),
+  // or what is not the file of the view's own tab (fileEditTarget, fileDiscardTarget).
+  if (name === "file.write" || name === "file.edit" || name === "file.discard") {
     args.path = resolve(args);
     delete args.base;
   }
@@ -89,6 +90,10 @@ function checkedArgs(name: string, json: string, thread?: string): Args {
   }
   return args;
 }
+
+/** Who calls: the context the command runs with, and the file of the File tab of a plugin's view (Context.ViewFile), which only the plugin store says. */
+type By = MessageInitShape<typeof UiContextSchema> & { viewFile?: string };
+const contextOf = (by: By) => Object.assign(create(UiContextSchema, by), by.viewFile ? { viewFile: by.viewFile } : {});
 
 /** An action that is done, or that asks first. */
 interface Outcome extends Pick<Destination, "question"> { result?: MessageInitShape<typeof CallFrontendResponseSchema> }
@@ -115,12 +120,12 @@ function navigation(world: World, name: string, args: Args): Run {
 // command that becomes a page's navigation adds no line here.
 export function isOwnTab(name: string): boolean {
   const op = pageOperations.get(name);
-  return op?.kind === "navigation" && op.needs !== "plugin" && !(name in navigations);
+  return op?.kind === "navigation" && !op.pluginPagesOnly && !(name in navigations);
 }
 
-function ownTab(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>): Run {
+function ownTab(world: World, name: string, args: Args, by: By): Run {
   return async (_yes, signal) => {
-    const result = await world.invoke(name, create(UiContextSchema, by), { ...commandArgs(args), focus: String(args.focus !== false) }, false, true, signal);
+    const result = await world.invoke(name, contextOf(by), { ...commandArgs(args), focus: String(args.focus !== false) }, false, true, signal);
     return { result: dataJson(name, typeof result === "string" ? {} : JSON.parse(result.resultJson || "{}")) };
   };
 }
@@ -133,7 +138,7 @@ function launch(world: World, name: string, args: Args): Run {
 }
 
 // The command of the action's name does it (internal/store/plugin ByCommand).
-function byCommand(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
+function byCommand(world: World, name: string, args: Args, by: By, said: boolean): Run {
   const given = commandArgs(args);
   // InNewTab: a click takes the user to the tab, and no plugin's page types into the shell.
   if (name === "terminal.new") {
@@ -142,7 +147,7 @@ function byCommand(world: World, name: string, args: Args, by: MessageInitShape<
   }
   return async (yes, signal) => {
     try {
-      const result = await world.invoke(name, create(UiContextSchema, by), given, yes || (said && "yes"), true, signal);
+      const result = await world.invoke(name, contextOf(by), given, yes || (said && "yes"), true, signal);
       if (typeof result === "string") return { result: { message: result } };
       return { result: { message: result.message, ...dataJson(name, JSON.parse(result.resultJson || "null")) } };
     } catch (error) {
@@ -179,7 +184,7 @@ function byMenu(world: World, args: Args, by: MessageInitShape<typeof UiContextS
   };
 }
 
-function running(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
+function running(world: World, name: string, args: Args, by: By, said: boolean): Run {
   return name === "plugin.menu.run" ? byMenu(world, args, by, said)
     : isOwnTab(name) ? ownTab(world, name, args, by)
     : pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args)
@@ -189,7 +194,7 @@ function running(world: World, name: string, args: Args, by: MessageInitShape<ty
 /** CallFrontend for the actions of plugins' pages: what one asks is an answer, and the user's comes with a second call. */
 export function pluginPageActions(world: World) {
   const questions = new Map<string, { of: string; run: Run }>();
-  return async ({ view, thread }: PageCaller, req: Pick<CallFrontendRequest, "command" | "argsJson" | "yes" | "confirmationId" | "approved">, signal: AbortSignal): Promise<MessageInitShape<typeof CallFrontendResponseSchema>> => {
+  return async ({ view, thread, file }: PageCaller, req: Pick<CallFrontendRequest, "command" | "argsJson" | "yes" | "confirmationId" | "approved">, signal: AbortSignal): Promise<MessageInitShape<typeof CallFrontendResponseSchema>> => {
     const args = checkedArgs(req.command, req.argsJson, thread);
     const of = JSON.stringify([view, req.command, args]);
     const answered = questions.get(req.confirmationId);
@@ -198,7 +203,7 @@ export function pluginPageActions(world: World) {
       questions.delete(req.confirmationId);
       if (!req.approved) return {};
     }
-    const run = answered?.run ?? running(world, req.command, args, { origin: CallOrigin.PLUGIN, activeThreadId: thread ?? "" }, req.yes);
+    const run = answered?.run ?? running(world, req.command, args, { origin: CallOrigin.PLUGIN, activeThreadId: thread ?? "", ...(file && { viewFile: file }) }, req.yes);
     // One that has begun runs to its end and says how that was, though its page has gone.
     try {
       const { question, result = {} } = await run(req.approved, signal);
@@ -229,7 +234,7 @@ export function artifactActionHandlers(world: World): Handlers {
       // A page in a frame is named by its path.
       const document = req.documentId || req.path;
       const spec = pageOperations.get(command);
-      if (!spec || spec.kind === "read" || spec.needs === "plugin") throw pageReadRefused(`${goQuote(command)} is no action that a page has`);
+      if (!spec || spec.kind === "read" || spec.pluginPagesOnly) throw pageReadRefused(`${goQuote(command)} is no action that a page has`);
       const refused = new ConnectError("refused", Code.PermissionDenied);
       const check = () => {
         signal.throwIfAborted();

@@ -35,6 +35,7 @@ import type { PageDocument } from "@/components/files/pageDocuments";
 import { useShellPane } from "@/shell/paneContext";
 import { runPageAction, usePluginSurfacesStore } from "@/stores/pluginSurfaces";
 import { tellEnd } from "@/stores/leftAction";
+import { heldChanged } from "@/stores/fileEdit";
 import { usePluginsStore } from "@/stores/plugins";
 import { useViewCtx } from "./context";
 import { PageCaptureContext } from "./pageCapture";
@@ -63,6 +64,9 @@ const answers: Readonly<Record<string, "response" | "resource">> = {
   "cf:view:act": "response", "cf:view:watchResource": "resource", "cf:view:read": "response", "cf:view:invoke": "response", "cf:view:request": "response", "cf:view:dialog": "response",
   "cf:view:dictate": "response", "cf:view:fetch": "response", "cf:view:credential": "response", "cf:view:credentialStatus": "response", "cf:view:credentialFetch": "response",
 };
+
+/** What changes the user's unsaved text that the daemon holds, which only a view of a File tab may do of its own file. */
+const HOLDS_TEXT: ReadonlySet<string> = new Set(["file.edit", "file.discard", "file.write"]);
 
 const noCalls = failed("unavailable", "this page has no access to Code Foundry");
 const kept: PageResult<null> = { ok: true, data: null };
@@ -603,6 +607,8 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       void promise
         .then(async result => {
           declined = !result.ok && result.code === "declined";
+          // A view's editor hands the user's unsaved text in as the window's does: the window follows.
+          if (result.ok && !readOnly && HOLDS_TEXT.has(command)) heldChanged();
           if (result.ok && (windowPrompt || dictate || credential)) acts?.agreed();
           if (call.acts && !call.left && result.ok && !controller.signal.aborted) {
             call.done = true;

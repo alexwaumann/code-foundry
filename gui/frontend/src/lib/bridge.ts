@@ -420,7 +420,7 @@ export function unknownVerb(verb: string): PageFailure<never> {
  */
 export function runsAsOperation(name: string): PageFailure<never> | null {
   const op = pageOperations.get(name);
-  if (!op || op.needs === "plugin") return null;
+  if (!op || op.pluginPagesOnly) return null;
   const call = (method: string) => `cf.${method}(${JSON.stringify(name)}, …)`;
   const how = op.kind !== "read" ? call("invoke") : op.watch ? `${call("read")} or ${call("watch")}` : call("read");
   return failed("invalid", `${name} is an operation of the app and no verb for cf.run: call ${how}, with its arguments in camelCase`);

@@ -27,6 +27,8 @@ export interface PageCaller {
   thread?: string;
   /** Who reads, for what is kept from some (emberChatKept.ts): a page or a plugin if not said. */
   by?: ChatAsker;
+  /** The file of the File tab whose plugin's view reads or acts, where its links lead (Manager.viewFile); "" for anybody else. */
+  file?: string;
 }
 interface Query { resource: string; argsJson: string; prefetch?: boolean; select?: string[] }
 
@@ -48,7 +50,7 @@ export function operationResult(world: World, resource: string, args: Record<str
 }
 
 /** The value of a read; a watch's (followed) gets what the polls bring, never asking GitHub again itself. */
-async function wholeValue(world: World, { path, view, check, thread, by = { outside: path !== "" || view !== "" } }: PageCaller, { resource, argsJson, select }: Query, signal: AbortSignal, followed = false): Promise<unknown> {
+async function wholeValue(world: World, { path, view, check, thread, file = "", by = { outside: path !== "" || view !== "" } }: PageCaller, { resource, argsJson, select }: Query, signal: AbortSignal, followed = false): Promise<unknown> {
   const args = declaredArgs(resource, argsJson, thread);
   const answer = pageReads.get(resource);
   if (!answer) throw pageReadFailed(`${resource} is unavailable${nowCalled(resource)}`);
@@ -56,7 +58,7 @@ async function wholeValue(world: World, { path, view, check, thread, by = { outs
   let failure: unknown;
   try {
     keepRead(world, by, resource, args);
-    value = dropChat(world, by, resource, await answer({ world, args, path, view, thread, signal, select, followed, by }));
+    value = dropChat(world, by, resource, await answer({ world, args, path, view, thread, signal, select, followed, by, file }));
   } catch (err) { failure = pageReadError(err); }
   // A page that may not read any more hears neither the value nor what went wrong.
   signal.throwIfAborted();

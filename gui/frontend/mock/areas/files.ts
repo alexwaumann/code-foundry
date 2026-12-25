@@ -23,7 +23,8 @@ import { resolveCheckout, resolveSources, sourceEntries } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
 import { suggestIncludeIgnored } from "../includeIgnored";
-import { blankArg, byteSize, byUser, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed } from "../invoke";
+import { blankArg, byteSize, byUser, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed, viewFile, viewOf } from "../invoke";
+import { tildePath } from "../requests";
 import { probe } from "../pageFiles";
 import { MAX_TEXT, MAX_TOTAL } from "../unsaved";
 import { answerAsks, fileAsks } from "../fileAsks";
@@ -237,13 +238,14 @@ function saveConflict(create: boolean, at: string, found: { etag?: string; notFo
   return `${at} changed since the unsaved text was typed over it, so nothing was written: pass etag ${found.etag ?? ""}, which it has now, to replace it`;
 }
 
-/** file.write without text: the window saves the unsaved text it handed in, over the file it was typed over unless etag or create says otherwise. */
+/** file.write without text: the window, or a view of the file's own File tab, saves the unsaved text it handed in, over the file it was typed over unless etag or create says otherwise. */
 function saveUnsaved(world: World, ctx: UiContext | undefined, a: Record<string, string>) {
-  if (!fromWindow(ctx)) {
-    throw new CommandError("invalid", "needs what the file is to hold: --text, or --contents in base64 for bytes. Without either it saves what the user typed in the app's editor and did not save, which is theirs alone: only the app's window does that");
-  }
   const files = disk(world);
   const path = a.path ?? "", real = files.realOf(path);
+  if (viewFile(ctx) && !mayHoldText(ctx, real)) throw notTheirs(ctx, "file.write without text saves", path);
+  if (!mayHoldText(ctx, real)) {
+    throw new CommandError("invalid", "needs what the file is to hold: --text, or --contents in base64 for bytes. Without either it saves what the user typed in the app's editor and did not save, which is theirs alone: only the app's window and a plugin's view of the file's own File tab do that");
+  }
   const tell = (a.tell ?? "").trim();
   if (a.saved === "true") return Promise.resolve(tellSaved(world, files, path, real, tell));
   const t = files.unsaved.get(real);
@@ -314,21 +316,26 @@ function writeCommand(world: World): CommandEntry {
   });
 }
 
-/** notTheirs: a caller who may not touch the user's unsaved text. */
-function notTheirs(what: string): ConnectError {
-  return new ConnectError(`${what} what the user typed in the app's editor and did not save, which is theirs alone: only the app's window does`, Code.PermissionDenied);
+/** mayHoldText: the window, and a plugin's view of the File tab of the file whose links lead to real. */
+const mayHoldText = (ctx: UiContext | undefined, real: string) => fromWindow(ctx) || viewOf(ctx, real);
+
+/** notTheirs: a caller who may not touch the user's unsaved text of path. A view that names another file than its tab's hears which is its own. */
+function notTheirs(ctx: UiContext | undefined, what: string, path: string): Error {
+  const whose = "what the user typed in the app's editor and did not save, which is theirs alone";
+  const own = viewFile(ctx);
+  if (viewOf(ctx, own)) return new CommandError("invalid", `${what} ${whose}: a view does it only for the file of its own File tab, ${tildePath(own)}, and not for ${tildePath(path)}`);
+  return new ConnectError(`${what} ${whose}: only the app's window and a plugin's view of the file's own File tab do`, Code.PermissionDenied);
 }
 
-/** file.edit, file.discard and file.unsaved (commands_file_unsaved.go): the user's unsaved text, which only the window hands in, reads, saves and drops. */
+/** file.edit, file.discard and file.unsaved (commands_file_unsaved.go): the user's unsaved text, which only the window and a plugin's view of the file's own File tab hand in, read, save and drop. */
 function unsavedCommands(world: World): CommandEntry[] {
   return [
     verb("file.edit", {
       run: (ctx, a) => {
-        if (!fromWindow(ctx)) throw notTheirs("file.edit holds");
-        if (!givenArg(ctx, "text") && !blankArg(ctx, "text")) throw new CommandError("invalid", "needs the text, the whole file");
         const files = disk(world);
-        const path = a.path ?? "", text = a.text ?? "";
-        const t = files.unsaved.edit(files.realOf(path), path, text, (a.etag ?? "").trim());
+        const path = a.path ?? "", text = a.text ?? "", real = files.realOf(path);
+        if (!mayHoldText(ctx, real)) throw notTheirs(ctx, "file.edit holds", path);
+        const t = files.unsaved.edit(real, path, text, (a.etag ?? "").trim());
         if (t === "behind") throw new CommandError("unavailable", `newer unsaved text of ${path} is held, from another tab or window: this text was not taken`, true, { why: "changed" });
         if (t === "large") throw new CommandError("invalid", `is ${byteSize(Buffer.byteLength(text))}, more than the ${byteSize(MAX_TEXT)} the editor takes`);
         if (t === "full") throw new ConnectError(`unsaved text already takes ${byteSize(MAX_TOTAL)}, the most Code Foundry keeps: save or discard another file's to make room`, Code.ResourceExhausted);
@@ -337,9 +344,9 @@ function unsavedCommands(world: World): CommandEntry[] {
     }),
     verb("file.discard", {
       run: (ctx, a) => {
-        if (!fromWindow(ctx)) throw notTheirs("file.discard drops");
         const files = disk(world);
         const path = a.path ?? "", real = files.realOf(path);
+        if (!mayHoldText(ctx, real)) throw notTheirs(ctx, "file.discard drops", path);
         const ok = files.unsaved.discard(real, (a.etag ?? "").trim());
         if (ok === "behind") throw new CommandError("unavailable", `newer unsaved text of ${path} was handed in since, from another tab or window: nothing was dropped`, true, { why: "changed" });
         return Promise.resolve({ message: ok ? `dropped the unsaved text of ${path}` : `${path} has no unsaved text`, resultJson: JSON.stringify({ path: real, discarded: ok }) });
