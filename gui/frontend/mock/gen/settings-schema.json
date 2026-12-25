@@ -2891,7 +2891,7 @@
     {
       "key": "keybindings.usage.open",
       "title": "Usage",
-      "description": "Show the Usage page, its tab in the current space: token usage and its cost per day and per model over every thread (--pane with --index, --beside a tab, a pane or a thread with --edge, or --outer).",
+      "description": "Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "usage.open",

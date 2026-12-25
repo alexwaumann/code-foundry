@@ -120,6 +120,14 @@ func layoutErr(err error) error {
 }
 
 // focusArg is the --focus flag of every layout verb that can move the user's focus.
+// navFocus is a --focus that a page gives too, for a command a page calls as a navigation
+// (PageAction.Navigation): a page takes the user there only when they clicked in it
+// (plugin.ToOwnTab), so its false is all that it decides.
+func navFocus(a ArgSpec) ArgSpec {
+	a.Description += ". A page takes the user there only when they clicked in it, and not with false"
+	return a
+}
+
 var focusArg = ArgSpec{
 	Name: "focus", Type: Bool,
 	Description: "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, " +

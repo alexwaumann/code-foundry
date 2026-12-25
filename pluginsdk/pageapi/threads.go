@@ -21,10 +21,8 @@ var (
 	// ThreadArchive is thread.archive.
 	ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread, changes("pr.get", "terminal.list", "thread.list", "thread.read"), "Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred.")
 
-	// ThreadOpen is thread.open.
-	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
-
-	// ComposerOpen is composer.open.
+	// ComposerOpen is composer.open. It is declared here, not from its command (Command.Page):
+	// a page's text has a most that the command checks, and noProject is a bool.
 	ComposerOpen = navigation[ComposerOpenArgs, NavigationResult]("composer.open", AnyPage, changes(), "Opens a new thread's composer in a tab, or shows the space's empty one, with text and files in it for the user to read, change and send. Nothing is sent. Without project, workspace, like or noProject the composer starts from what it did.")
 
 	// ComposerStage is composer.stage.
@@ -103,13 +101,6 @@ type ThreadRenameArgs struct {
 	OnThread
 }
 
-// ThreadOpenArgs are thread.open's.
-type ThreadOpenArgs struct {
-	Thread string `json:"thread" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
-	Item   string `json:"item,omitempty" doc:"Then show this message, scrolled to the top of the conversation: its id or its ordinal (#12), as thread.read gives them."`
-	Focus  *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
-}
-
 // ThreadPinArgs are thread.pin's.
 type ThreadPinArgs struct {
 	Pinned *bool `json:"pinned,omitempty" doc:"false: unpin it. true if left out."`
@@ -137,8 +128,8 @@ type ThreadFailure struct {
 
 // ComposerOpenArgs are composer.open's.
 type ComposerOpenArgs struct {
-	Project     string   `json:"project,omitempty" doc:"The project the thread starts in: its id, as project.list gives it."`
-	Workspace   string   `json:"workspace,omitempty" doc:"The workspace the thread starts in: its id, as workspace.list gives it."`
+	Project     string   `json:"project,omitempty" doc:"The project the thread starts in: its id or its name, as project.list gives them."`
+	Workspace   string   `json:"workspace,omitempty" doc:"The workspace the thread starts in: its id or its name, as workspace.list gives them."`
 	Like        string   `json:"like,omitempty" doc:"The id of a thread that the new one starts like."`
 	NoProject   bool     `json:"noProject,omitempty" doc:"The thread starts in no project, in the user's home folder. Not with project, workspace or like."`
 	Text        string   `json:"text,omitempty" max:"16384" doc:"Words as the user would type them."`

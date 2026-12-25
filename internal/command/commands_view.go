@@ -183,10 +183,11 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	cmds := []Command{
 		{
 			Name:  "usage.open",
+			Page:  &PageAction{Navigation: true},
 			JSON:  reflect.TypeFor[pageapi.NavigationResult](),
 			Title: "Usage",
-			Description: "Show the Usage page, its tab in the current space: token usage and its cost per day and per model over every thread " +
-				"(--pane with --index, --beside a tab, a pane or a thread with --edge, or --outer).",
+			Description: "Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over " +
+				"every thread; usage.get has the numbers.",
 			Category: "View",
 			// No default chord; bindable in settings. The CLI's report is usage.get.
 			Args: usageOpenArgs(),
@@ -260,7 +261,7 @@ func usageOpenArgs() []ArgSpec {
 	args := placeArgs()
 	for i := range args {
 		if args[i].Name == pageFocusArg.Name {
-			args[i] = pageFocusArg
+			args[i] = navFocus(pageFocusArg)
 		} else {
 			args[i] = notForPages(args[i])
 		}

@@ -46,6 +46,10 @@ var (
 	ProjectRemove = action[ProjectRemoveArgs, None]("project.remove", AnyPage, changes("action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"), "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.")
 	// ProjectRename is project.rename.
 	ProjectRename = action[ProjectRenameArgs, *ProjectSummary]("project.rename", AnyPage, changes("project.list"), "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,.")
+	// ThreadOpen is thread.open.
+	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes(), "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's one thread pane; under tabs (the default) it opens as a tab as above.")
+	// UsageOpen is usage.open.
+	UsageOpen = navigation[UsageOpenArgs, NavigationResult]("usage.open", AnyPage, changes(), "Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.
 	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("workspace.list"), "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal.")
 	// WorkspaceNew is workspace.new.
@@ -195,6 +199,18 @@ type ProjectRemoveArgs struct {
 type ProjectRenameArgs struct {
 	Project string `json:"project" doc:"Project id, name, or a path inside it"`
 	Name    string `json:"name" doc:"New name"`
+}
+
+// ThreadOpenArgs are the arguments of thread.open.
+type ThreadOpenArgs struct {
+	Thread string `json:"thread" doc:"The thread (or a unique suffix of 4+ characters); a plugin's page in a thread's tab has its id from its view"`
+	Item   string `json:"item,omitempty" doc:"Then show this message, scrolled to the top of the conversation in each window that shows the thread, or when it next shows there: its id or its ordinal (#12), as thread.read gives them. A thread the user has on screen stays where they are reading unless they are taken there (focus), and the answer says so"`
+	Focus  *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// UsageOpenArgs are the arguments of usage.open.
+type UsageOpenArgs struct {
+	Focus *bool `json:"focus,omitempty" doc:"Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
 }
 
 // WorkspaceEditArgs are the arguments of workspace.edit.
