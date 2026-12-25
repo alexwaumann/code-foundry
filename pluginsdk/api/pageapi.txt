@@ -3007,6 +3007,7 @@ UserRequest.Reason string `json:"reason,omitempty"`
 UserRequest.State RequestState `json:"state"`
 UserRequest.Summary string `json:"summary"`
 UserRequest.TerminalID string `json:"terminalId,omitempty"`
+UserRequest.Text string `json:"text,omitempty"`
 UserRequest.ThreadID string `json:"threadId"`
 UserRequest.Title string `json:"title"`
 type ViewerScope struct
