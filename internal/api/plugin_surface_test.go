@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -479,6 +480,32 @@ func TestCallFrontendKnowsTheWindow(t *testing.T) {
 	}
 	if want := []bool{true, false, false}; !slices.Equal(window, want) {
 		t.Errorf("the calls were the window's: %v, want %v", window, want)
+	}
+}
+
+// The window reads ahead for a tab it is about to open, as the user in that tab's thread. A thread
+// or another process on the socket reads through its own reads, and is refused.
+func TestPrefetchResourceIsTheWindows(t *testing.T) {
+	h, surfaces, _ := newSurfaceServer(t)
+	var asked []plugin.DataCall
+	surfaces.Prefetch = func(_ context.Context, c plugin.DataCall) error {
+		asked = append(asked, c)
+		return nil
+	}
+	req := connect.NewRequest(&v1.PrefetchResourceRequest{Resource: "pr.get", ArgsJson: `{"repo":"o/r","number":7}`, ThreadId: "s-1"})
+	for _, by := range []context.Context{
+		capability.WithCaller(t.Context(), capability.Caller{Agent: true, Thread: "s-1"}),
+		t.Context(),
+	} {
+		if _, err := h.PrefetchResource(by, req); connect.CodeOf(err) != connect.CodePermissionDenied {
+			t.Errorf("not the window: %v", err)
+		}
+	}
+	if _, err := h.PrefetchResource(capability.WithCaller(t.Context(), capability.Caller{Window: true}), req); err != nil {
+		t.Fatal(err)
+	}
+	if want := []plugin.DataCall{{Resource: "pr.get", Args: `{"repo":"o/r","number":7}`, Thread: "s-1"}}; !reflect.DeepEqual(asked, want) {
+		t.Errorf("prefetched %+v, want %+v", asked, want)
 	}
 }
 

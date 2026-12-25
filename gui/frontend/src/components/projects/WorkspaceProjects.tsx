@@ -3,7 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { Folder, FolderPlus, MapPin, Unlink } from "lucide-react";
 import { ComposerPicker, type PickerGroup } from "@/components/compose/ComposerPicker";
 import { useProjectKind } from "@/components/icons/projectKind";
-import { RowList } from "@/components/prs/RowList";
+import { RowList } from "@/lib/RowList";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { NavRow } from "@/lib/NavRow";

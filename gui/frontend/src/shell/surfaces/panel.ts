@@ -35,7 +35,7 @@ export function panelSurface(kind: string, spec: SurfaceSpec | undefined): Shell
     // A linked tab's body acts for its thread as it did in that thread's side panel (a File tab's
     // page bridge, the MCP tab's state, a pull request's links): the panel key is the thread's.
     // It sits in a box like the old side panel's: it scrolls (overflow auto, the scroll root long lists
-    // virtualize against, components/pr/VirtualStack, and plugin nodes count as on screen in), and
+    // virtualize against, lib/VirtualStack, and plugin nodes count as on screen in), and
     // a press inside it takes the keyboard (the pane's focus root), so the surface's own keys
     // (SurfaceSpec.onKey, dispatched by the pane) reach it.
     render: (tab) =>

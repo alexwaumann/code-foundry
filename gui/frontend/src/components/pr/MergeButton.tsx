@@ -7,7 +7,7 @@ import { closeMergeDialog, openMergeDialog, useMergeDialogOpen } from "@/stores/
 import { setMergeMethodDefault, useMergeMethodDefault } from "@/stores/mergeDefaults";
 import { mergePullRequest, useMergingMethod } from "@/stores/prPanel";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { branchDelete, defaultMergeMethod, MERGE_BUSY_LABELS, MERGE_BUTTON_LABELS, MERGE_METHOD_LABELS, mergeAvailability, mergeMethodHint, type MergeAvailability } from "./merge";
+import { branchDelete, defaultMergeMethod, MERGE_BUSY_LABELS, MERGE_BUTTON_LABELS, MERGE_METHOD_LABELS, mergeAvailability, mergeMethodHint, type MergeAvailability } from "@/lib/pr/merge";
 import { MergeDialog } from "./MergeDialog";
 import { SplitButton } from "./SplitButton";
 

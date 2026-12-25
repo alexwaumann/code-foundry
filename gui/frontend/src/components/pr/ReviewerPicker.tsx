@@ -10,8 +10,8 @@ import { useResource } from "@/stores/resource";
 import { addRecentReviewer, removeRecentReviewer, useRecentReviewers, type RecentReviewer } from "@/stores/reviewerRecents";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { Avatar } from "./Avatar";
-import { POPUP_COLLISION_PADDING, POPUP_FIT, stopPlainKeys, usePanelBoundary } from "./keys";
-import { matchesReviewerSearch, REVIEWER_SEARCH_MIN_CHARS, reviewerSearchTerm, useReviewerSearchTerm } from "./reviewerSearch";
+import { POPUP_COLLISION_PADDING, POPUP_FIT, stopPlainKeys, usePanelBoundary } from "@/lib/pr/keys";
+import { matchesReviewerSearch, REVIEWER_SEARCH_MIN_CHARS, reviewerSearchTerm, useReviewerSearchTerm } from "@/lib/pr/reviewerSearch";
 
 const WRITE_ACCESS_HINT = "Asking someone to review needs write access on this repository.";
 

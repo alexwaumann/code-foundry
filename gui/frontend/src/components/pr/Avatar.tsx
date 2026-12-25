@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { avatarFor } from "./model";
+import { avatarFor } from "@/lib/pr/model";
 
 /**
  * A GitHub avatar. Falls back to the login's initial (a team icon for "org/team", "?"

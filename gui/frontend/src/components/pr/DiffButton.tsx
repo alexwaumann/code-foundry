@@ -2,7 +2,7 @@ import { FileDiff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { openPullRequestDiff } from "@/stores/prDiffPanel";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { toneText } from "./tones";
+import { toneText } from "@/lib/pr/tones";
 
 /** The diffstat the button shows: GitHub's own counts from the pull request's detail. */
 export interface DiffStat {

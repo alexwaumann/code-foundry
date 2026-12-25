@@ -1,5 +1,5 @@
-import { prStateText } from "@/components/pr/tones";
-import { prStateLook } from "@/components/prs/prState";
+import { prStateText } from "@/lib/pr/tones";
+import { prStateLook } from "@/lib/pr/prState";
 import { cn } from "@/lib/utils";
 import { linkedPrCardRows } from "./linkedPrTag";
 import { useLinkedPrFacts, useLinkKeys } from "./useLinkedPrs";

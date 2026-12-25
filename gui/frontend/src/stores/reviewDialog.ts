@@ -14,7 +14,7 @@
  */
 import { create } from "zustand";
 import type { PullRequestDetailView } from "@/api/gh";
-import { reviewVisible, type Verdict } from "@/components/pr/review";
+import { reviewVisible, type Verdict } from "@/lib/pr/review";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { registerOwnDialog } from "./confirm";
 import { onPullRequestDetails, pullRequestDetail, pullRequestKey } from "./gh";

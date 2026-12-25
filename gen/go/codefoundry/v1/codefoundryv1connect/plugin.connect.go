@@ -52,6 +52,9 @@ const (
 	// PluginServiceCallFrontendProcedure is the fully-qualified name of the PluginService's
 	// CallFrontend RPC.
 	PluginServiceCallFrontendProcedure = "/codefoundry.v1.PluginService/CallFrontend"
+	// PluginServicePrefetchResourceProcedure is the fully-qualified name of the PluginService's
+	// PrefetchResource RPC.
+	PluginServicePrefetchResourceProcedure = "/codefoundry.v1.PluginService/PrefetchResource"
 	// PluginServiceWatchFrontendResourcesProcedure is the fully-qualified name of the PluginService's
 	// WatchFrontendResources RPC.
 	PluginServiceWatchFrontendResourcesProcedure = "/codefoundry.v1.PluginService/WatchFrontendResources"
@@ -107,6 +110,10 @@ type PluginServiceClient interface {
 	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
+	// The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
+	// page that reads or watches the same, in a tab that the window is about to open (a pull
+	// request's, from the tag the pointer rests on). Only the window may ask, as the user.
+	PrefetchResource(context.Context, *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error)
 	// Everything that a mounted page watches, on one stream: none to begin with, and then what
 	// ChangePageWatches starts. The first message is empty: the stream's session can be changed.
 	// Uses the same page binding, exact grants and typed arguments as a one-shot read. A window
@@ -205,6 +212,12 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("CallFrontend")),
 			connect.WithClientOptions(opts...),
 		),
+		prefetchResource: connect.NewClient[v1.PrefetchResourceRequest, v1.PrefetchResourceResponse](
+			httpClient,
+			baseURL+PluginServicePrefetchResourceProcedure,
+			connect.WithSchema(pluginServiceMethods.ByName("PrefetchResource")),
+			connect.WithClientOptions(opts...),
+		),
 		watchFrontendResources: connect.NewClient[v1.WatchFrontendResourcesRequest, v1.WatchFrontendResourcesResponse](
 			httpClient,
 			baseURL+PluginServiceWatchFrontendResourcesProcedure,
@@ -283,6 +296,7 @@ type pluginServiceClient struct {
 	watchSurface           *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
 	requestPageBackend     *connect.Client[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse]
 	callFrontend           *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
+	prefetchResource       *connect.Client[v1.PrefetchResourceRequest, v1.PrefetchResourceResponse]
 	watchFrontendResources *connect.Client[v1.WatchFrontendResourcesRequest, v1.WatchFrontendResourcesResponse]
 	changePageWatches      *connect.Client[v1.ChangePageWatchesRequest, v1.ChangePageWatchesResponse]
 	settlePageWatches      *connect.Client[v1.SettlePageWatchesRequest, v1.SettlePageWatchesResponse]
@@ -329,6 +343,11 @@ func (c *pluginServiceClient) RequestPageBackend(ctx context.Context, req *conne
 // CallFrontend calls codefoundry.v1.PluginService.CallFrontend.
 func (c *pluginServiceClient) CallFrontend(ctx context.Context, req *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
 	return c.callFrontend.CallUnary(ctx, req)
+}
+
+// PrefetchResource calls codefoundry.v1.PluginService.PrefetchResource.
+func (c *pluginServiceClient) PrefetchResource(ctx context.Context, req *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error) {
+	return c.prefetchResource.CallUnary(ctx, req)
 }
 
 // WatchFrontendResources calls codefoundry.v1.PluginService.WatchFrontendResources.
@@ -408,6 +427,10 @@ type PluginServiceHandler interface {
 	RequestPageBackend(context.Context, *connect.Request[v1.RequestPageBackendRequest]) (*connect.Response[v1.RequestPageBackendResponse], error)
 	// Run a supported command on behalf of a mounted frontend.
 	CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error)
+	// The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
+	// page that reads or watches the same, in a tab that the window is about to open (a pull
+	// request's, from the tag the pointer rests on). Only the window may ask, as the user.
+	PrefetchResource(context.Context, *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error)
 	// Everything that a mounted page watches, on one stream: none to begin with, and then what
 	// ChangePageWatches starts. The first message is empty: the stream's session can be changed.
 	// Uses the same page binding, exact grants and typed arguments as a one-shot read. A window
@@ -502,6 +525,12 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("CallFrontend")),
 		connect.WithHandlerOptions(opts...),
 	)
+	pluginServicePrefetchResourceHandler := connect.NewUnaryHandler(
+		PluginServicePrefetchResourceProcedure,
+		svc.PrefetchResource,
+		connect.WithSchema(pluginServiceMethods.ByName("PrefetchResource")),
+		connect.WithHandlerOptions(opts...),
+	)
 	pluginServiceWatchFrontendResourcesHandler := connect.NewServerStreamHandler(
 		PluginServiceWatchFrontendResourcesProcedure,
 		svc.WatchFrontendResources,
@@ -584,6 +613,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServiceRequestPageBackendHandler.ServeHTTP(w, r)
 		case PluginServiceCallFrontendProcedure:
 			pluginServiceCallFrontendHandler.ServeHTTP(w, r)
+		case PluginServicePrefetchResourceProcedure:
+			pluginServicePrefetchResourceHandler.ServeHTTP(w, r)
 		case PluginServiceWatchFrontendResourcesProcedure:
 			pluginServiceWatchFrontendResourcesHandler.ServeHTTP(w, r)
 		case PluginServiceChangePageWatchesProcedure:
@@ -641,6 +672,10 @@ func (UnimplementedPluginServiceHandler) RequestPageBackend(context.Context, *co
 
 func (UnimplementedPluginServiceHandler) CallFrontend(context.Context, *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.CallFrontend is not implemented"))
+}
+
+func (UnimplementedPluginServiceHandler) PrefetchResource(context.Context, *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.PrefetchResource is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) WatchFrontendResources(context.Context, *connect.Request[v1.WatchFrontendResourcesRequest], *connect.ServerStream[v1.WatchFrontendResourcesResponse]) error {

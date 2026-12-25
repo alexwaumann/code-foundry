@@ -85,6 +85,16 @@ func (m *Manager) WatchData(ctx context.Context, c DataCall) (<-chan ResourceSna
 	return m.watchResource(ctx, c.Resource, c.call(), resourceOwner{caller: fmt.Sprintf("agent %t, thread %q", c.By.Agent, c.By.Thread)})
 }
 
+// PrefetchData reads a resource for the next page that reads or watches the same, and keeps all
+// of it (prefetchResource): the window's own, for a tab that it is about to open. Thread is that
+// tab's, which the page's reads are of.
+func (m *Manager) PrefetchData(ctx context.Context, c DataCall) error {
+	if err := m.checkCaller(c.Resource, c.By, false); err != nil {
+		return err
+	}
+	return m.prefetchResource(ctx, c.Resource, c.call())
+}
+
 func (c DataCall) call() pageCall {
 	args := c.Args
 	if args == "" {

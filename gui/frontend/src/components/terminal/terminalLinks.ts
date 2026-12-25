@@ -1,4 +1,4 @@
-import { openPullRequestLinkInCurrentPanel } from "@/components/pr/prLinks";
+import { openPullRequestLinkInCurrentPanel } from "@/components/markdown/prLinks";
 import { openUrl } from "@/stores/gh";
 
 /**

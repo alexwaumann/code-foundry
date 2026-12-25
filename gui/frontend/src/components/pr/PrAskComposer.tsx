@@ -2,7 +2,7 @@ import { CornerDownLeft, MessageCircleQuestion } from "lucide-react";
 import { useState } from "react";
 import { startingKey, startPrThread, usePrThreadsStore } from "@/stores/prThreads";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { PanelComposer } from "./PanelComposer";
+import { PanelComposer } from "@/components/compose/PanelComposer";
 
 /** The hint while nothing runs: narrow enough for a 280px panel. */
 export const ASK_KEYS_HINT = "⏎ send · ⇧⏎ newline";

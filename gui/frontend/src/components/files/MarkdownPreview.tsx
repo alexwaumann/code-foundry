@@ -3,7 +3,7 @@ import { ImageIcon } from "lucide-react";
 import { readFile, type FileReadView } from "@/api/files";
 import { isMermaidFence } from "@/components/mermaid/diagramInfo";
 import { MermaidFence } from "@/components/mermaid/MermaidFence";
-import { Markdown, type MarkdownExtras } from "@/components/pr/Markdown";
+import { Markdown, type MarkdownExtras } from "@/components/markdown/Markdown";
 import { CodeBlock } from "@/components/thread/Code";
 import { PathPlaceContext } from "@/components/thread/context";
 import { PathLabels } from "@/components/thread/PathLabels";
@@ -58,7 +58,7 @@ function LocalImage({ dir, src, alt }: { dir: string; src: string; alt: string }
 }
 
 /**
- * A markdown file rendered: the shared renderer (components/pr/Markdown) with the thread's
+ * A markdown file rendered: the shared renderer (components/markdown/Markdown) with the thread's
  * highlighted code blocks (a ```mermaid one drawn as its diagram) and framed tables, the file's HTML allowed (READMEs use it,
  * sanitized as GitHub bodies are), and relative images read from disk. Links open in the
  * browser; file paths are chips, relative ones resolved against `base` (the thread checkout

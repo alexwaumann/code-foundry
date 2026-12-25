@@ -1,7 +1,7 @@
 import { memo, useMemo, type ReactNode } from "react";
 import { ImageIcon } from "lucide-react";
-import { Markdown, MarkdownContent, type MarkdownExtras } from "@/components/pr/Markdown";
-import { openPullRequestLinkInCurrentPanel } from "@/components/pr/prLinks";
+import { Markdown, MarkdownContent, type MarkdownExtras } from "@/components/markdown/Markdown";
+import { openPullRequestLinkInCurrentPanel } from "@/components/markdown/prLinks";
 import { Tip } from "@/components/ui/tooltip";
 import { grammarFor, highlightLines, type Token } from "@/lib/highlight";
 import { markdownBlocks } from "@/lib/markdownBlocks";

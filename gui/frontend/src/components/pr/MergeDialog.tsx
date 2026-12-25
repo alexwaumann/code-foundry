@@ -7,7 +7,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";
 import { cn } from "@/lib/utils";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { MERGE_BUTTON_LABELS, MERGE_SHORT_LABELS, mergeOutcome } from "./merge";
+import { MERGE_BUTTON_LABELS, MERGE_SHORT_LABELS, mergeOutcome } from "@/lib/pr/merge";
 import { PrDialogHeading } from "./PrDialogHeading";
 
 /** The merge dialog's confirm: the merge button's success fill (SplitButton's tone). */

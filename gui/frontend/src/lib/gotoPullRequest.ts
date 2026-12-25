@@ -10,10 +10,10 @@
  * prScore scores it), then open ones, then the most recently updated.
  */
 import type { PullRequestView } from "@/api/gh";
-import { authoredStatus } from "@/components/prs/authoredStatus";
-import { PR_AGE, repoName } from "@/components/prs/format";
-import { otherStatus } from "@/components/prs/pageModel";
-import { asksForReview } from "@/components/pr/review";
+import { authoredStatus } from "@/lib/pr/authoredStatus";
+import { PR_AGE, repoName } from "@/lib/pr/format";
+import { otherStatus } from "@/lib/pr/pageModel";
+import { asksForReview } from "@/lib/pr/review";
 import { formatAge } from "./duration";
 import { nameMatch } from "./gotoThread";
 import { knownTitle, type KnownPr } from "./knownPrs";

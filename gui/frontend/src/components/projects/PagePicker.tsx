@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { PR_CELL_AGE } from "@/components/prs/format";
+import { PR_CELL_AGE } from "@/lib/pr/format";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useNow } from "@/lib/clock";
 import { formatAge } from "@/lib/duration";

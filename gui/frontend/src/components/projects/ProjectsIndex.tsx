@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { Broom, FolderOpen, FolderPlus, Folders, GitPullRequest, Layers, Search } from "lucide-react";
 import { GithubMark } from "@/components/icons/GithubMark";
-import { PR_CELL_AGE } from "@/components/prs/format";
+import { PR_CELL_AGE } from "@/lib/pr/format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";

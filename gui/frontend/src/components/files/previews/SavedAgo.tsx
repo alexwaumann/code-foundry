@@ -1,4 +1,4 @@
-import { ago } from "@/components/pr/model";
+import { ago } from "@/lib/pr/model";
 import { useNow } from "@/lib/clock";
 
 /** "saved 2m ago" for a rendered file's meta; nothing when the time is not known. */

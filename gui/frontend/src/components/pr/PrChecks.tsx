@@ -4,8 +4,8 @@ import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { openUrl } from "@/stores/gh";
 import { checkIcon, useChecksClock } from "./checkIcons";
-import { checkMeta, checkTip, checkTone } from "./model";
-import { toneText } from "./tones";
+import { checkMeta, checkTip, checkTone } from "@/lib/pr/model";
+import { toneText } from "@/lib/pr/tones";
 
 function CheckRow({ c, now }: { c: CheckView; now: number }) {
   const tone = checkTone(c);

@@ -8,7 +8,7 @@ import { CHIP_PROP, isRelativeHref, matchPath, type PathMatch } from "@/lib/path
 import { fitScrollbar } from "@/lib/scrollbarFit";
 import { taskItemOf, type TaskItem } from "@/lib/taskItems";
 import { cn } from "@/lib/utils";
-import { resolveLink } from "./model";
+import { resolveLink } from "@/lib/pr/model";
 
 /**
  * A link: a WebLink (a click opens the browser, or `open` first; a right-click shows the
@@ -74,7 +74,7 @@ export interface MarkdownExtras {
   link?: (href: string, children: ReactNode) => ReactNode;
   /**
    * A plain click on a link that goes somewhere (its resolved URL): true when the surface
-   * opened it itself (a GitHub pull request in a tab: components/pr/prLinks.ts),
+   * opened it itself (a GitHub pull request in a tab: components/markdown/prLinks.ts),
    * false to open the browser. Cmd, ctrl and middle clicks always open the browser. Without
    * it, every link opens the browser.
    */

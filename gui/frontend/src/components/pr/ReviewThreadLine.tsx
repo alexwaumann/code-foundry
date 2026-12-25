@@ -3,7 +3,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { isWorkingThread } from "@/lib/thread";
 import { openThread } from "@/stores/openThread";
 import { useThreadsStore } from "@/stores/threads";
-import { reviewLine, type ReviewRouting } from "./reviewRouting";
+import { reviewLine, type ReviewRouting } from "@/lib/pr/reviewRouting";
 
 /**
  * A review-request row's line once a thread reviewed the pull request (reviewLine):

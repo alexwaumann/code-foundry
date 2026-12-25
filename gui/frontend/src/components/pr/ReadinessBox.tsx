@@ -35,18 +35,18 @@ import type { PrRef } from "@/surfaces/pullrequestTarget";
 import { AutoMergeButton } from "./AutoMergeButton";
 import { Avatar } from "./Avatar";
 import { MergeButton } from "./MergeButton";
-import { stateBadge } from "./model";
+import { stateBadge } from "@/lib/pr/model";
 import { CheckList } from "./PrChecks";
-import { cardChecks, readinessCards, statusTone, type Readiness, type ReadinessRow, type ReadyIcon, type ReadyTone, type StatusTone, type SubLine } from "./readiness";
+import { cardChecks, readinessCards, statusTone, type Readiness, type ReadinessRow, type ReadyIcon, type ReadyTone, type StatusTone, type SubLine } from "@/lib/pr/readiness";
 import { ReviewButton } from "./ReviewButton";
-import type { SeedReadiness } from "./seed";
-import { reviewMenu, taskMenu } from "./reviewRouting";
+import type { SeedReadiness } from "@/lib/pr/seed";
+import { reviewMenu, taskMenu } from "@/lib/pr/reviewRouting";
 import { ReviewThreadLine } from "./ReviewThreadLine";
 import { TaskButton } from "./TaskButton";
-import { taskVerb } from "./taskRouting";
-import { useReadiness, useSeedReadiness } from "./useReadiness";
-import { useTaskRouting, type RowRouting } from "./useTaskRouting";
-import { toneText } from "./tones";
+import { taskVerb } from "@/lib/pr/taskRouting";
+import { useReadiness, useSeedReadiness } from "@/lib/pr/useReadiness";
+import { useTaskRouting, type RowRouting } from "@/lib/pr/useTaskRouting";
+import { toneText } from "@/lib/pr/tones";
 
 /**
  * A card's icon. Running checks take the app's "something is running" mark, the working circle

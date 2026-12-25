@@ -3,7 +3,7 @@ import { Code, FileDiff, FileQuestion } from "lucide-react";
 import type { CodeViewDiffItem, CodeViewItem, FileDiffMetadata } from "@pierre/diffs";
 import { CodeView, WorkerPoolContext, type CodeViewReactOptions } from "@pierre/diffs/react";
 import { diffPool } from "@/components/code/diffs";
-import { COLLAPSE_OVER } from "@/components/pr/diffModel";
+import { COLLAPSE_OVER } from "@/components/diff/diffModel";
 import { Button } from "@/components/ui/button";
 import { useCodeTheme } from "@/lib/codeTheme";
 import { SLOT_SCHEME_CSS, SLOT_THEME } from "@/pagelib/code/slotTheme";

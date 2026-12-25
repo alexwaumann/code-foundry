@@ -29,7 +29,7 @@ import type {
   ReviewThreadView,
   StatsView,
 } from "@/api/gh";
-import { matchesReviewerSearch, reviewerSearchTokens } from "@/components/pr/reviewerSearch";
+import { matchesReviewerSearch, reviewerSearchTokens } from "@/lib/pr/reviewerSearch";
 import { mergeabilityOf, mergeRefusalOf } from "../../mock/prMergeability";
 import { needsOf, statusOf, type NeedFacts } from "../../mock/prNeeds";
 import { routeOf } from "../../mock/prWork";

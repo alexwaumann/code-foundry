@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { COLUMNS, IMPORTANCE, visibleColumns } from "./columns";
-import { SECTIONS } from "./pageModel";
+import { SECTIONS } from "@/lib/pr/pageModel";
 
 describe("visibleColumns", () => {
   it("each table ranks exactly its own columns, and every shown set is a prefix of the ranking", () => {

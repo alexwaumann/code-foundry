@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { listCommands, type CommandView } from "@/api/command";
 import { errorMessage } from "@/api/stream";
-import { Markdown } from "@/components/pr/Markdown";
+import { Markdown } from "@/components/markdown/Markdown";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";

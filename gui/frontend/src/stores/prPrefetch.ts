@@ -1,5 +1,9 @@
 import { useEffect, useMemo, type PointerEvent } from "react";
+import { pageFailure } from "@/api/pageFailure";
+import { prefetchResource } from "@/api/plugin";
+import { threadOfTarget, type TabTarget } from "@/shell/host";
 import { pullRequestDetailResource, usePollStore } from "./gh";
+import { chosenSurface } from "./pluginViews";
 import { afterDwell, prefetchBackedOff, resetPrefetch as resetLimits, startPrefetch } from "./prefetch";
 
 /**
@@ -11,6 +15,9 @@ import { afterDwell, prefetchBackedOff, resetPrefetch as resetLimits, startPrefe
 
 /** What these read, as pages name it: they share its limits. */
 const DETAIL = "pr.get";
+
+/** How long the daemon's read ahead may take; it keeps the answer for the next page (prefetchKept). */
+const PAGE_PREFETCH_MS = 15_000;
 
 /** el: the row under the pointer, which a scroll cancels; null: the keyboard's cursor, which scrolls its row into view. */
 let armed: { key: string; el: Element | null; end: () => void } | null = null;
@@ -31,13 +38,43 @@ export function prefetchHeld(): boolean {
   return usePollStore.getState().lastError !== "" || prefetchBackedOff(DETAIL);
 }
 
-function prefetch(key: string): void {
+/**
+ * pr.get as the page of a plugin that draws the tab opened at `opens` asks for it: the pull
+ * request, and the tab's thread, which the daemon keys the read by (its work is that thread's).
+ */
+function pageRead(key: string, opens: TabTarget): { argsJson: string; thread: string } {
+  const i = key.lastIndexOf("#");
+  return { argsJson: JSON.stringify({ repo: key.slice(0, i), number: Number(key.slice(i + 1)) }), thread: threadOfTarget(opens) };
+}
+
+async function readOwn(key: string): Promise<void> {
+  await pullRequestDetailResource.readOnce(key);
+  const error = pullRequestDetailResource.store.getState().entries[key]?.error;
+  if (error) throw new Error(error);
+}
+
+async function readForPage({ argsJson, thread }: { argsJson: string; thread: string }): Promise<void> {
+  try {
+    await prefetchResource(DETAIL, argsJson, thread, AbortSignal.timeout(PAGE_PREFETCH_MS));
+  } catch (err) {
+    // A pull request that is gone, or not to be seen, says nothing of the next one.
+    if (pageFailure(err).code !== "not-found") throw err;
+  }
+}
+
+/**
+ * Reads key's detail into this window's resource, which the app's own view of the tab reads. With
+ * `opens`, where a click opens its tab, and a plugin drawing pull request tabs, the daemon also
+ * reads it ahead for that plugin's page, which reads the daemon's and not this window's.
+ */
+function prefetch(key: string, opens?: TabTarget): void {
+  if (prefetchHeld()) return;
   const entry = pullRequestDetailResource.store.getState().entries[key];
-  if (entry?.data || entry?.loading || prefetchHeld()) return;
-  startPrefetch(DETAIL, key, async () => {
-    await pullRequestDetailResource.readOnce(key);
-    const error = pullRequestDetailResource.store.getState().entries[key]?.error;
-    if (error) throw new Error(error);
+  const own = !entry?.data && !entry?.loading;
+  const page = opens !== undefined && chosenSurface("pr") ? pageRead(key, opens) : null;
+  if (!own && !page) return;
+  startPrefetch(DETAIL, page ? `${key} ${page.thread}` : key, async () => {
+    await Promise.all([own && readOwn(key), page && readForPage(page)]);
   });
 }
 
@@ -50,8 +87,8 @@ export function prefetchPullRequest(key: string): void {
   prefetch(key);
 }
 
-/** Starts key's dwell, replacing any other. */
-export function armPrefetch(key: string, el: Element | null = null): void {
+/** Starts key's dwell, replacing any other. `opens`: where a click opens the pull request's tab. */
+export function armPrefetch(key: string, el: Element | null = null, opens: TabTarget = "current"): void {
   disarm();
   if (!listening) {
     listening = true;
@@ -62,7 +99,7 @@ export function armPrefetch(key: string, el: Element | null = null): void {
     el,
     end: afterDwell(() => {
       armed = null;
-      prefetch(key);
+      prefetch(key, opens);
     }),
   };
 }
@@ -78,8 +115,11 @@ export function resetPrefetch(): void {
   resetLimits();
 }
 
-/** A pull request row's pointer handlers (key: pullRequestKey; null: none yet). A row that unmounts under the pointer ends its dwell. */
-export function usePrPrefetch(key: string | null) {
+/**
+ * A pull request row's pointer handlers (key: pullRequestKey; null: none yet; opens: where its
+ * click opens the tab). A row that unmounts under the pointer ends its dwell.
+ */
+export function usePrPrefetch(key: string | null, opens: TabTarget = "current") {
   useEffect(
     () => () => {
       if (key !== null) disarmPrefetch(key);
@@ -89,12 +129,12 @@ export function usePrPrefetch(key: string | null) {
   return useMemo(
     () => ({
       onPointerEnter: (e: PointerEvent<HTMLElement>) => {
-        if (key !== null) armPrefetch(key, e.currentTarget);
+        if (key !== null) armPrefetch(key, e.currentTarget, opens);
       },
       onPointerLeave: () => {
         if (key !== null) disarmPrefetch(key);
       },
     }),
-    [key],
+    [key, opens],
   );
 }

@@ -8,7 +8,7 @@ vi.mock("@/stores/gh", () => ({ openUrl }));
 vi.mock("@/lib/clipboard", () => ({ copyText }));
 vi.mock("@/lib/notify", () => ({ notify }));
 
-const { Markdown } = await import("@/components/pr/Markdown");
+const { Markdown } = await import("@/components/markdown/Markdown");
 
 const PR = "https://github.com/o/r/pull/42";
 

@@ -1,4 +1,4 @@
-/** Where a long VirtualStack list virtualizes (components/pr/VirtualStack.tsx). */
+/** Where a long VirtualStack list virtualizes (lib/VirtualStack.tsx). */
 import { createContext } from "react";
 
 /**

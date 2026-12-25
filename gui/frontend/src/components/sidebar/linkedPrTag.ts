@@ -4,7 +4,7 @@
  * LinkedPrsBadge feeds it what the window already has.
  */
 import type { PullRequestView } from "@/api/gh";
-import { stateBadge, type Tone } from "@/components/pr/model";
+import { stateBadge, type Tone } from "@/lib/pr/model";
 
 /** A linked pull request's state; "unknown" while the GUI has not read it (no poll yet, no gh). */
 export type LinkedPrState = "open" | "draft" | "merged" | "closed" | "unknown";

@@ -20,7 +20,7 @@ const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fake
 const { makeTab, openTab, tabPlace } = await import("@/shell/host");
 const { useLayoutStore } = await import("./layout");
 const { useMergeDefaultsStore } = await import("./mergeDefaults");
-const { openPullRequestLink } = await import("@/components/pr/prLinks");
+const { openPullRequestLink } = await import("@/components/markdown/prLinks");
 const { clearConfirmedRequests, openPullRequestInPanel, refreshPullRequest, requestingKey, reviewerCandidatesKey, reviewerCandidatesResource, revertPullRequest, reviewArgs, setAutoMerge, setInnerTab, setReviewRequest, submitReview, usePrPanelStore } = await import("./prPanel");
 
 const SLUG = "acme/repo";

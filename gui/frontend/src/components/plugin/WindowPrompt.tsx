@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Check, CircleX, Eye, MessageSquare } from "lucide-react";
 import { DEFAULT_DARK, DEFAULT_LIGHT, themeById } from "@/themes";
 import { useArmed } from "@/components/confirm/useArmed";
-import { PanelComposer } from "@/components/pr/PanelComposer";
+import { PanelComposer } from "@/components/compose/PanelComposer";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { RadioGroup, RadioGroupChoice } from "@/components/ui/radio-group";

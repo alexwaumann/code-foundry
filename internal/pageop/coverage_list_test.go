@@ -475,6 +475,7 @@ var private = map[reason]map[string]string{
 		"rpc Page.WatchArtifactResources":   "how a page watches resources",
 		"rpc Plugin.ChangePageWatches":      "starts and ends those watches",
 		"rpc Plugin.PagePreferences":        "what a plugin's page keeps for itself: its preferences",
+		"rpc Plugin.PrefetchResource":       "the window reads ahead for a tab it opens, and is told nothing; a page has the same with cfView.prefetch",
 		"rpc Plugin.ProxyFetch":             "a plugin page's own request",
 		"rpc Plugin.SettlePageWatches":      "has those watches show what an action did before its page goes on",
 		"rpc Plugin.ShotSurface":            "a picture of what a plugin draws",

@@ -447,6 +447,17 @@ export async function callFrontend(req: FrontendCall, signal: AbortSignal, answe
   }, { signal, timeoutMs: pageCallMs(req.command, callMs) }));
 }
 
+/**
+ * Reads `resource` ahead for the page of a tab that the window is about to open, as a page reads
+ * ahead for itself (FrontendCall.prefetch): the daemon keeps it for the next read or watch of the
+ * same (PluginService.PrefetchResource). threadId is that tab's thread, "" for none, which the
+ * page's reads are of.
+ */
+export async function prefetchResource(resource: string, argsJson: string, threadId: string, signal: AbortSignal): Promise<void> {
+  const c = await daemon.client(PluginService);
+  await c.prefetchResource({ resource, argsJson, threadId }, { signal });
+}
+
 /** A page's own values and what all pages of its surface share, as JSON ("" for none). With
  * `change`, one of them is written instead: `state` replaced, the members of `shared` merged. */
 export async function pagePreferences(instance: string, preferencesId: string, change: { state?: string; shared?: string } = {}, signal?: AbortSignal): Promise<{ state: string; shared: string }> {

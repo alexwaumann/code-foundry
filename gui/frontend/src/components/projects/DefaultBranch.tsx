@@ -1,4 +1,4 @@
-import { ChecksBadge } from "@/components/prs/PrBits";
+import { ChecksBadge } from "@/lib/pr/PrBits";
 import { defaultBranchCell } from "@/lib/projects";
 import { openUrl, repoActivityResource } from "@/stores/gh";
 import { useProjectsStore } from "@/stores/projects";

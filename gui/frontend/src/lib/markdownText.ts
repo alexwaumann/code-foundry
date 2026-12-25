@@ -6,7 +6,7 @@
  * next one is in another block, whitespace between blocks left out.
  *
  * It runs the parse the thread's renderer runs (the plugins of lib/markdownPlugins, which
- * components/pr/Markdown renders with: GFM, raw HTML as text but for the inline pairs of
+ * components/markdown/Markdown renders with: GFM, raw HTML as text but for the inline pairs of
  * lib/inlineHtml, the sanitizer, the prose path pass) and reads the tree as the thread's
  * components draw it (components/thread/Code threadExtras): a fenced block's code without
  * its last newline, an inline code span, relative link or prose token that is a path as

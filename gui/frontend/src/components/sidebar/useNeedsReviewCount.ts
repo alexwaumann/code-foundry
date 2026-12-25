@@ -1,4 +1,4 @@
-import { needsReviewCount } from "@/components/prs/reviewQueue";
+import { needsReviewCount } from "@/lib/pr/reviewQueue";
 import { DASHBOARD_KEY, dashboardResource, stillOpen } from "@/stores/gh";
 import { pullRequestsAt, usePullRequestsStore } from "@/stores/pullRequests";
 

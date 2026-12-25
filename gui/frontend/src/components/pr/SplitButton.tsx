@@ -3,7 +3,7 @@ import { useId, useState, type ReactNode } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { POPUP_COLLISION_PADDING, POPUP_FIT, stopPlainKeys, usePanelBoundary } from "./keys";
+import { POPUP_COLLISION_PADDING, POPUP_FIT, stopPlainKeys, usePanelBoundary } from "@/lib/pr/keys";
 
 /** A split button's colour: the merge's success fill, or the neutral control. */
 type SplitTone = "success" | "neutral";

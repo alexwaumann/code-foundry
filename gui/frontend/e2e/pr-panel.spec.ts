@@ -64,7 +64,7 @@ function copied(page: Page): Promise<string[]> {
 }
 
 // "a row on the Pull Requests page opens #145: header, readiness box, reviewers, …": src/components/pr/PullRequestSurface.test.tsx ("#145: header, readiness box, ...").
-// The readiness model: src/components/pr/readiness.test.ts.
+// The readiness model: src/lib/pr/readiness.test.ts.
 
 /**
  * Nothing in the header, the cards, the tab bar or Overview sticks out of the surface. The
@@ -108,7 +108,7 @@ async function layoutFits(page: Page): Promise<void> {
   expect(problems).toEqual([]);
 }
 
-// Which words, tone, buttons and cards each state has: src/components/pr/readiness.test.ts and
+// Which words, tone, buttons and cards each state has: src/lib/pr/readiness.test.ts and
 // src/components/pr/PullRequestSurface.test.tsx ("the header's status and the Overview's cards", "the merge button", "auto-merge").
 test("the header and the cards fit from 320 to 1000px in every state: nothing overflows or overlaps, the buttons right-aligned", async ({ page }) => {
   // Wide enough for a 1000px pane beside the page's 480px minimum and the sidebar.

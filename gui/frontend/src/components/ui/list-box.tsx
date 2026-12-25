@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { RowList } from "@/components/prs/RowList";
+import { RowList } from "@/lib/RowList";
 import { useNav, type NavItem } from "@/lib/nav";
 import { NavProvider, NavRow } from "@/lib/NavRow";
 import { cn } from "@/lib/utils";

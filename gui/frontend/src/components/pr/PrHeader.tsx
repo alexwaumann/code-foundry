@@ -4,7 +4,7 @@ import type { PullRequestDetailView } from "@/api/gh";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import type { StatusTone } from "./readiness";
+import type { StatusTone } from "@/lib/pr/readiness";
 import { RepoRef } from "./RepoRef";
 
 type HeaderDetail = Pick<PullRequestDetailView, "pullRequest">;

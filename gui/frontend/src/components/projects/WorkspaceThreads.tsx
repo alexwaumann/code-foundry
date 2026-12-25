@@ -1,7 +1,7 @@
 import { useShallow } from "zustand/react/shallow";
 import { ChevronRight, Layers } from "lucide-react";
 import { ProjectIcon } from "@/components/icons/ProjectKindIcon";
-import { RowList } from "@/components/prs/RowList";
+import { RowList } from "@/lib/RowList";
 import { NavRow } from "@/lib/NavRow";
 import { threadLabel } from "@/lib/prompt";
 import { isWorking } from "@/lib/projects";

@@ -3,7 +3,7 @@ import type { PluginView } from "@/api/plugin";
 import { viewRoles } from "@/api/viewRoles";
 import { surfaceManifestOf, usePluginsStore, type PluginsState, type SurfaceManifest } from "./plugins";
 import { usePluginSurfacesStore } from "./pluginSurfaces";
-import { useSettingValue } from "./settings";
+import { useSettingValue, useSettingsStore } from "./settings";
 
 /** A view of the app that a plugin's surface can draw. The roles are declared in
  * pluginsdk/unstable/hostkit/view_role.go: a new one needs a declaration there and its call site here. */
@@ -47,4 +47,9 @@ export function useChosenSurface(view: ProvidedView): SurfaceManifest | null {
   const choice = useSettingValue(viewRoles[view].setting);
   const onScreen = usePluginSurfacesStore((s) => Object.values(s.watches).some((w) => (w.away || w.phase === "live") && `plugin.${w.plugin}.${w.surface}` === choice));
   return usePluginsStore(useShallow((s) => selectedProvider(s, view, choice, onScreen)));
+}
+
+/** useChosenSurface for code outside React: the surface that draws `view` now, null for the app's own. */
+export function chosenSurface(view: ProvidedView): SurfaceManifest | null {
+  return selectedProvider(usePluginsStore.getState(), view, useSettingsStore.getState().snapshot?.values[viewRoles[view].setting]);
 }

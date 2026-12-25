@@ -1,6 +1,6 @@
 import { useShallow } from "zustand/react/shallow";
 import { ArrowDown, ArrowUp, Check, FolderRoot, Layers, Split, type LucideIcon } from "lucide-react";
-import { ChecksBadge, PrStateIcon } from "@/components/prs/PrBits";
+import { ChecksBadge, PrStateIcon } from "@/lib/pr/PrBits";
 import { Tip } from "@/components/ui/tooltip";
 import { NavRow } from "@/lib/NavRow";
 import { cn } from "@/lib/utils";

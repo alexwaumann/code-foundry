@@ -17,8 +17,8 @@ import {
 } from "lucide-react";
 import { createContext, Fragment, memo, useContext, useMemo, type ReactNode } from "react";
 import type { PullRequestView } from "@/api/gh";
-import { YOUR_REVIEW_SPECS } from "@/components/pr/review";
-import { statusPill, toneText } from "@/components/pr/tones";
+import { YOUR_REVIEW_SPECS } from "@/lib/pr/review";
+import { statusPill, toneText } from "@/lib/pr/tones";
 import { GroupLabel, RowGrid, TABLE_BODY, TABLE_BOX, TABLE_ROW, TABLE_ROW_H, TableHead } from "@/components/table/TableParts";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
@@ -28,13 +28,13 @@ import { useWidth } from "@/lib/useWidth";
 import { cn } from "@/lib/utils";
 import { openUrl, pullRequestKey } from "@/stores/gh";
 import { usePrPrefetch } from "@/stores/prPrefetch";
-import type { AuthoredRow, AuthoredStatus, AuthoredStatusKind } from "./authoredStatus";
+import type { AuthoredRow, AuthoredStatus, AuthoredStatusKind } from "@/lib/pr/authoredStatus";
 import { COLUMNS, gridTemplate, RIGHT, visibleColumns, type Column } from "./columns";
-import { prKey, repoName } from "./format";
-import { capKey, tableItems, type Cap, type MergedRowModel, type OtherRow, type Section } from "./pageModel";
-import { Age, ChecksBadge, Diff, PrStateIcon } from "./PrBits";
-import { needsLabel, type NeedsRow, type NeedsWhy, type ReviewedRow, type Verdict } from "./reviewQueue";
-import { RowList, VIRTUALIZE_OVER } from "./RowList";
+import { prKey, repoName } from "@/lib/pr/format";
+import { capKey, tableItems, type Cap, type MergedRowModel, type OtherRow, type Section } from "@/lib/pr/pageModel";
+import { Age, ChecksBadge, Diff, PrStateIcon } from "@/lib/pr/PrBits";
+import { needsLabel, type NeedsRow, type NeedsWhy, type ReviewedRow, type Verdict } from "@/lib/pr/reviewQueue";
+import { RowList, VIRTUALIZE_OVER } from "@/lib/RowList";
 
 /** The columns a table shows and their grid template, from its own width (PrTable); rows read it. */
 interface Shown {

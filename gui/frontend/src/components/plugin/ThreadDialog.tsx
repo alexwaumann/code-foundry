@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { useArmed } from "@/components/confirm/useArmed";
-import { detailFresh, type TaskKind } from "@/components/pr/readiness";
-import { reviewMenu, taskMenu } from "@/components/pr/reviewRouting";
-import { pushes, taskVerb } from "@/components/pr/taskRouting";
-import { useReadiness } from "@/components/pr/useReadiness";
-import { links, useSpaceThreads } from "@/components/pr/useSpaceThreads";
-import { useTaskRouting } from "@/components/pr/useTaskRouting";
+import { detailFresh, type TaskKind } from "@/lib/pr/readiness";
+import { reviewMenu, taskMenu } from "@/lib/pr/reviewRouting";
+import { pushes, taskVerb } from "@/lib/pr/taskRouting";
+import { useReadiness } from "@/lib/pr/useReadiness";
+import { links, useSpaceThreads } from "@/lib/pr/useSpaceThreads";
+import { useTaskRouting } from "@/lib/pr/useTaskRouting";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import ComposeDialog from "./ComposeDialog";

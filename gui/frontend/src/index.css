@@ -497,7 +497,7 @@
   }
 }
 
-/* Markdown bodies in the Pull request surface (components/pr/Markdown.tsx). */
+/* Markdown bodies in the Pull request surface (components/markdown/Markdown.tsx). */
 .cf-markdown {
   font-size: 13px;
   line-height: 1.55;

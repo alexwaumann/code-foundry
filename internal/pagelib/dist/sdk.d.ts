@@ -896,7 +896,7 @@ declare module "@cf/view" {
   export type Selected<T, P extends string> = [P] extends [never] ? T : Pruned<T, P>;
   /**
    * The GitHub pull request a URL is the page of, for links that open in a tab
-   * (components/pr/prLinks.ts): `http(s)://github.com/<owner>/<repo>/pull/<n>`, also
+   * (components/markdown/prLinks.ts): `http(s)://github.com/<owner>/<repo>/pull/<n>`, also
    * `www.github.com` (any case), with an optional tab (`/files`, `/commits`, `/checks`,
    * `/changes`), a trailing slash, a query and a fragment (`#discussion_r1`,
    * `#issuecomment-2`). Issues, commits, compare views, other hosts, and owners or names

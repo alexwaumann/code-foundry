@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Bell } from "lucide-react";
-import { VirtualStack } from "@/components/pr/VirtualStack";
-import { VirtualScrollRoot } from "@/components/pr/virtualRoot";
+import { VirtualStack } from "@/lib/VirtualStack";
+import { VirtualScrollRoot } from "@/lib/virtualRoot";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";

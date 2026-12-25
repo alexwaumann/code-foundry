@@ -7,7 +7,7 @@ import { slotColorVars, SWATCH_BG } from "@/lib/usage";
 import { useWidth } from "@/lib/useWidth";
 import { cn } from "@/lib/utils";
 import { axisLabel, chartMonths, countScale, labelledIndexes, labelledTicks, seriesUnit, tickLabel, type ActivityMonth } from "./activity";
-import { monthName } from "./format";
+import { monthName } from "@/lib/pr/format";
 
 type SeriesKey = "merged" | "commits";
 

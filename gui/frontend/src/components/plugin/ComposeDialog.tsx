@@ -1,7 +1,7 @@
 import { Check, Send } from "lucide-react";
 import { useState } from "react";
 import { useArmed } from "@/components/confirm/useArmed";
-import { PanelComposer } from "@/components/pr/PanelComposer";
+import { PanelComposer } from "@/components/compose/PanelComposer";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export interface ComposeRequest {
