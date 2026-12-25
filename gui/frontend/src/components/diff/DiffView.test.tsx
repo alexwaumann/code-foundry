@@ -93,7 +93,7 @@ vi.mock("@/components/code/CodeDiff", () => ({
 
 const { DiffView, RAIL_MIN } = await import("./DiffView");
 const { clearDiffReadCaches } = await import("./diffCaches");
-const { appliedOps, layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
+const { appliedOps, holdLayout, layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { tabPlace, useTabPlace } = await import("@/shell/host");
 
 const intoView = vi.fn<(this: Element) => void>();
@@ -390,6 +390,18 @@ describe("the file being read stays until the reader moves", () => {
     await settle();
     // Its params and its title: nothing opened or focused.
     expect(new Set(appliedOps.map((o) => o.op))).toEqual(new Set(["set_tab_params"]));
+  });
+
+  it("a file picked before the layout has the first one stays picked when the list answers again", async () => {
+    list([file("a.ts"), file("b.ts")]);
+    // A daemon slow to answer: the first file shown is on its way to the tab when the user picks another.
+    const release = holdLayout();
+    await show();
+    fireEvent.click(rowOf("b.ts"));
+    await again([file("a.ts"), file("b.ts"), file("c.ts")]);
+    await release();
+    expect(tabNow()?.params.path).toBe("b.ts");
+    expect(onScreen()).toBe("b.ts");
   });
 
   it("a picked file that goes stays on screen and says so, and comes back without moving", async () => {

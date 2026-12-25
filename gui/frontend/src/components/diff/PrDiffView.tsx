@@ -168,9 +168,15 @@ function Loaded({ tabId, target, rail, height, base, head, url, review }: { tabI
     [tabId, target],
   );
   // The first file shown is the tab's from here on, or the next one to sort above it would take over.
+  // It goes only in a tab with no file in its newest params: a pick still on its way to the layout
+  // is the tab's already, and the list answering again before the layout has it must not undo it.
   useEffect(() => {
-    if (!target.file && current) keep(current.path);
-  }, [target.file, current, keep]);
+    if (target.file || !current) return;
+    setTabParams("current", tabId, (now) => {
+      const was = prDiffOfTab({ params: now }) ?? target;
+      return was.file ? now : prDiffTab({ ...was, file: current.path, mark: undefined }).params;
+    });
+  }, [tabId, target, current]);
   const pick = useCallback(
     (r: FileRow) => {
       keep(r.path);
