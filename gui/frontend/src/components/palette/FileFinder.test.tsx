@@ -31,7 +31,7 @@ vi.mock("@/api/filesystem", async (orig) => ({
 vi.mock("@/api/worktreeDetail", async (orig) => ({ ...(await orig<typeof import("@/api/worktreeDetail")>()), ...(await import("@/test/daemonFakes")).detailFakes }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 
-const FILE_FIND: CommandView = { name: "file.find", title: "Go to File…", description: "", category: "View", args: [], keybindings: ["cmd+p"], available: true };
+const FILE_FIND: CommandView = { name: "file.goto", title: "Go to File…", description: "", category: "View", args: [], keybindings: ["cmd+p"], available: true };
 
 function detail(projectId: string, path: string, files: { path: string; status: string }[]): WorktreeDetailView {
   return {
@@ -97,7 +97,7 @@ async function openFinder(threadId: string): Promise<void> {
     useUiStore.getState().select({ kind: "thread", id: threadId });
   });
   act(() => {
-    presentCommand("file.find");
+    presentCommand("file.goto");
   });
   await settle(10);
 }
@@ -120,7 +120,7 @@ function rows(): string[] {
 }
 
 describe("opening the file finder", () => {
-  it("file.find opens it over a thread with a project, focused, named after the project", async () => {
+  it("file.goto opens it over a thread with a project, focused, named after the project", async () => {
     await openFinder("s-1");
     expect(mode()).toBe("files");
     expect(input().getAttribute("placeholder")).toBe("Go to file in code-foundry…");
@@ -139,7 +139,7 @@ describe("opening the file finder", () => {
     expect(useUiStore.getState().palette.open).toBe(false);
     act(() => {
       useUiStore.getState().select({ kind: "view", name: "pullrequests" });
-      presentCommand("file.find");
+      presentCommand("file.goto");
     });
     await settle(10);
     expect(useUiStore.getState().palette.open).toBe(false);
@@ -160,7 +160,7 @@ describe("opening the file finder", () => {
     expect(inPalette(FILE_FIND)).toBe(true);
   });
 
-  it("cmd+p runs file.find through the keymap", async () => {
+  it("cmd+p runs file.goto through the keymap", async () => {
     act(() => {
       useUiStore.getState().select({ kind: "thread", id: "s-1" });
     });

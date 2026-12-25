@@ -239,7 +239,7 @@ type Store interface {
 	// AtPrompt reports whether the terminal's own process (a shell) is in the PTY's
 	// foreground now, read when asked rather than from the sampled Foreground fact: false
 	// while a job it started runs, and false when the foreground group cannot be read or
-	// the process has exited. terminal.new --quick --run types into the quick terminal only
+	// the process has exited. terminal.quick --run types into the quick terminal only
 	// when it is at its prompt. Must not be called from an Observer.
 	AtPrompt(ctx context.Context, id string) (bool, error)
 }

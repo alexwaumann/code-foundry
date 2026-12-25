@@ -93,7 +93,7 @@ func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, _ := whereFixture(t, tt.st)
-			res, err := reg.Invoke(context.Background(), command.Context{Origin: command.OriginCLI}, "view.open.file",
+			res, err := reg.Invoke(context.Background(), command.Context{Origin: command.OriginCLI}, "file.open",
 				map[string]string{"path": "/wt/a.go", "thread": self, "focus": "false"})
 			if err != nil {
 				t.Fatal(err)
@@ -101,7 +101,7 @@ func TestViewOpenForAThreadWhoseTabIsNotOpen(t *testing.T) {
 			if res.Message != tt.want {
 				t.Errorf("message = %q\nwant      %q", res.Message, tt.want)
 			}
-			if got := res.JSON.(command.PanelResult); got != command.PanelWithRule(tt.json, tt.rule) {
+			if got := must(command.PanelOf(res)); got != command.PanelWithRule(tt.json, tt.rule) {
 				t.Errorf("JSON = %+v (rule %q)\nwant   %+v (rule %q)", got, command.PanelRule(got), tt.json, tt.rule)
 			}
 		})
@@ -128,7 +128,7 @@ func TestViewOpenWhileTheThreadIsNotOnScreen(t *testing.T) {
 		"opened tab t-n1 beside thread " + self + "; windows=1",
 		"thread " + self + "'s tab t-n1 is already open (nothing new opened); windows=1",
 	} {
-		if got := run("view.open.file", map[string]string{"path": "/wt/a.go"}).Message; got != want {
+		if got := run("file.open", map[string]string{"path": "/wt/a.go"}).Message; got != want {
 			t.Errorf("message = %q\nwant      %q", got, want)
 		}
 	}
@@ -168,14 +168,14 @@ func TestViewOpenAlreadyOpenNamesItsThread(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, _ := whereFixture(t, oneSpace(threadTab("t-a", self), fileTab("t-f", tt.owner)))
-			res, err := reg.Invoke(context.Background(), selfCLI, "view.open.file", map[string]string{"path": "/wt/a.go"})
+			res, err := reg.Invoke(context.Background(), selfCLI, "file.open", map[string]string{"path": "/wt/a.go"})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if res.Message != tt.want {
 				t.Errorf("message = %q\nwant      %q", res.Message, tt.want)
 			}
-			if out := res.JSON.(command.PanelResult); !out.Existing || out.TabThread != tt.owner || out.Thread != self || out.ThreadNotOpen {
+			if out := must(command.PanelOf(res)); !out.Existing || out.TabThread != tt.owner || out.Thread != self || out.ThreadNotOpen {
 				t.Errorf("JSON = %+v, want existing, tab_thread %q", out, tt.owner)
 			}
 		})

@@ -1,12 +1,14 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +21,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The item verbs that open one item of a thread: a file (File tab), a changed file's diff
@@ -65,18 +68,20 @@ var (
 	_ WorktreeComparer = codefoundryv1connect.ProjectServiceHandler(nil)
 )
 
-// itemCommands are view.open.file and view.open.diff; pr.open is the third (commands_pr_open.go).
+// itemCommands are file.open and diff.open; pr.open is the third (commands_pr_open.go).
 func (d ViewDeps) itemCommands() []Command {
 	thread := openThreadArg
 	return []Command{
 		{
-			Name:      "view.open.file",
-			JSON:      panelJSON,
+			Name:      "file.open",
+			JSON:      reflect.TypeFor[pageapi.NavigationResult](),
 			NoPalette: true,
 			Title:     "Open File Tab",
 			Description: "Open a file in a File tab " + openLead +
 				"text with syntax colors and an optional line marked, markdown rendered, images, PDFs, and HTML pages run interactively. " +
-				"With --edit the user edits it instead: for a secret, or a file you cannot read, never ask for the value in chat or try to read the file; " +
+				"With --images, a set of images in a Gallery tab instead: a grid of captioned images, each opening large over a filmstrip; opening the same --title again updates that tab, " +
+				"and an image that cannot be shown warns and stays as a failed tile (refused when none can). " +
+				"With --edit the user edits the file instead: for a secret, or a file you cannot read, never ask for the value in chat or try to read the file; " +
 				"run this with --line and a --note saying what to put where, then end your turn: a message tells you when it is saved, and you continue without reading its values. " +
 				"A missing file starts empty and is made on save, in a directory that must exist. Refused for what the tab cannot edit: tell the user.",
 			Category:     "View",
@@ -84,36 +89,78 @@ func (d ViewDeps) itemCommands() []Command {
 			// Any thread: a thread without a project reads files under home and in the temp folders.
 			When: hasThread,
 			Args: []ArgSpec{
-				{Name: "path", Type: Path, Required: true, Positional: true, Description: "File to show: absolute, ~/…, or relative to the current directory; under the home directory or in a temp folder (/tmp, $TMPDIR; not with --edit)"},
+				{Name: "path", Type: Path, Positional: true, Description: "File to show: absolute, ~/…, or relative to --base (default: the current directory); under the home directory or in a temp folder (/tmp, $TMPDIR; not with --edit). Not with --images"},
+				{Name: "base", Type: Path, Description: "The folder a relative path starts from (default: the thread's checkout; from the CLI, the current directory)"},
 				{Name: "line", Type: Int, Description: "1-based line to scroll to and mark"},
+				{Name: "end-line", Type: Int, Description: "The last line of a range that begins at --line; the viewer marks the first"},
 				{Name: "edit", Type: Bool, Description: "Ask the user to edit the file: the tab opens editing, with a band naming this thread and Save and tell thread, whose message says only that it was saved"},
-				{Name: "note", Type: String, Description: fmt.Sprintf("With --edit: what to put where, shown as one plain paragraph in the band, quoted as yours; at most %d characters", maxEditNote)},
-				thread, openFocusArg, openPaneArg,
+				notForPages(ArgSpec{Name: "note", Type: String, Description: fmt.Sprintf("With --edit: what to put where, shown as one plain paragraph in the band, quoted as yours; at most %d characters", maxEditNote)}),
+				notForPages(ArgSpec{Name: "images", Type: String, FileOrStdin: true,
+					Description: fmt.Sprintf(`Images in order instead of a file, a JSON array: [{"path":"/tmp/a.png","caption":"Before"},{"path":"b.png"}]`+FileInput+". "+
+						"Each path is absolute, ~/…, or relative to the thread's checkout, under the home directory or in a temp folder (/tmp, $TMPDIR). "+
+						"At most %d images; a caption is optional, at most %d characters", maxGalleryImages, maxGalleryCaption)}),
+				notForPages(ArgSpec{Name: "title", Type: String,
+					Description: fmt.Sprintf("With --images, the tab's title, at most %d characters; the same title updates the same tab", maxGalleryTitle)}),
+				notForPages(thread), notForPages(openFocusArg), notForPages(openPaneArg),
 			},
-			Run: d.runPanelFile,
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				// What a page's file.open gives: the message says where the tab is.
+				res, err := d.runFileOpen(ctx, uctx, a)
+				if r, ok := res.JSON.(PanelResult); ok {
+					res.JSON, res.panel = pageapi.NavigationResult{Existing: r.Existing, Focused: r.TabFocused}, &r
+				}
+				return res, err
+			},
 		},
 		{
-			Name:      "view.open.diff",
-			JSON:      panelJSON,
+			Name:      "diff.open",
+			JSON:      reflect.TypeFor[pageapi.NavigationResult](),
 			NoPalette: true,
 			Title:     "Open Diff Tab",
 			Description: "Open a Diff tab " + openLead +
 				"any two of the working tree, the index, or a ref, compared file by file, side by side or unified. " +
 				"With no flags, what the branch changed. Narrow it to the files you mean with --path and say why with --note; --title names a tab of your own, so the checkout's stays the user's. " +
-				"The user can change what it compares; --hide takes the controls away for a focused view, and they can bring them back.",
+				"The user can change what it compares; --hide takes the controls away for a focused view, and they can bring them back. " +
+				"With --repo and --number, a pull request's diff instead, at a file with --path.",
 			Category:     "View",
 			NoKeybinding: true,
 			When:         func(c Context) bool { return hasWorktreeThreadContext(c) || cliThread(c) },
-			Args:         append(diffArgs(), thread, openFocusArg, openPaneArg),
-			Run:          d.runPanelDiff,
+			Args:         append(diffArgs(), notForPages(thread), notForPages(openFocusArg), notForPages(openPaneArg)),
+			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				// What a page's diff.open gives: the message says where the tab is.
+				res, err := d.runDiffOpen(ctx, uctx, a)
+				if r, ok := res.JSON.(PanelResult); ok {
+					res.JSON, res.panel = pageapi.NavigationResult{Existing: r.Existing, Focused: r.TabFocused}, &r
+				}
+				return res, err
+			},
 		},
 	}
+}
+
+// runFileOpen is file.open: a File tab, or with --images a Gallery tab.
+func (d ViewDeps) runFileOpen(ctx context.Context, uctx Context, a Args) (Result, error) {
+	if a.Given("images") {
+		for _, arg := range []string{"path", "line", "end-line", "edit", "note"} {
+			if a.Given(arg) {
+				return Result{}, InvalidArg(arg, "a file or --images, not both")
+			}
+		}
+		return d.runPanelGallery(ctx, uctx, a)
+	}
+	if a.Given("title") {
+		return Result{}, InvalidArg("title", "only with --images: it names the Gallery tab")
+	}
+	if a.Path("path") == "" {
+		return Result{}, InvalidArg("path", "needs a file to open, or --images")
+	}
+	return d.runPanelFile(ctx, uctx, a)
 }
 
 // maxEditNote is the longest --note, in characters: a band above a file, not a message.
 const maxEditNote = 500
 
-// runPanelFile is view.open.file. An --edit is asked by the thread running it, which may
+// runPanelFile is file.open. An --edit is asked by the thread running it, which may
 // not be the thread whose tab opens: the message goes back to the one that asked.
 func (d ViewDeps) runPanelFile(ctx context.Context, uctx Context, a Args) (Result, error) {
 	id := a.String("thread")
@@ -145,7 +192,7 @@ func (d ViewDeps) runPanelFile(ctx context.Context, uctx Context, a Args) (Resul
 // editNext follows --edit's message: what the model does now.
 const editNext = "; the user is asked to edit it: end your turn, a message says when it is saved; then continue without reading its values"
 
-// editCheck is view.open.file --edit's check: the tab could edit and save the file, or
+// editCheck is file.open --edit's check: the tab could edit and save the file, or
 // make it. A file the agent may not read comes through here, so nothing from inside it
 // reaches the params, the result or an error.
 func (d ViewDeps) editCheck(ctx context.Context, t *v1.Thread, a Args, asker string) (map[string]string, error) {
@@ -157,8 +204,8 @@ func (d ViewDeps) editCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 	if n := utf8.RuneCountInString(note); n > maxEditNote {
 		return nil, InvalidArg("note", "%d characters, at most %d: say what to put where, in a line or two", n, maxEditNote)
 	}
-	base := t.GetWorktreePath()
-	path, err := d.FileEdits.CheckEdit(ctx, base, a.Path("path"))
+	base, rel := fileBase(t, a)
+	path, err := d.FileEdits.CheckEdit(ctx, rel, a.Path("path"))
 	if err != nil {
 		var ce *connect.Error
 		if errors.As(err, &ce) && ce.Code() == connect.CodeInvalidArgument {
@@ -168,7 +215,7 @@ func (d ViewDeps) editCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 	}
 	// Write takes a link in a temp folder that leads into home, but the tab shows such a file
 	// read-only (canEdit): anything could repoint the link while the user typed.
-	res, err := d.Files.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{BaseDir: base, Path: a.Path("path"), MaxBytes: 1}))
+	res, err := d.Files.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{BaseDir: rel, Path: a.Path("path"), MaxBytes: 1}))
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +223,7 @@ func (d ViewDeps) editCheck(ctx context.Context, t *v1.Thread, a Args, asker str
 		return nil, InvalidArg("path", "%s is reached through a temp folder, so the tab cannot edit it: pass the path it leads to", path)
 	}
 	params := map[string]string{"path": path, "project": t.GetProjectId(), "base": base}
-	atLine(params, line)
+	atLine(params, line, a.Int("end-line"))
 	maps.Copy(params, fileAskParams(asker, note, a.Bool("focus")))
 	return params, nil
 }
@@ -238,28 +285,42 @@ func plainNote(s string) string {
 	return b.String()
 }
 
-// fileLine is the file verbs' --line: 0 for none.
+// fileLine is the file verbs' --line: 0 for none. --end-line, where a verb has it, is the last
+// line of a range that begins there.
 func fileLine(a Args) (int, error) {
 	line := a.Int("line")
 	if line < 0 || (a.Given("line") && line == 0) {
 		return 0, InvalidArg("line", "want a line number from 1, got %d", line)
 	}
+	if end := a.Int("end-line"); a.Given("end-line") && (line == 0 || end < line) {
+		return 0, InvalidArg("end-line", "the last line of a range that begins at --line, so from --line on")
+	}
 	return line, nil
 }
 
-// atLine adds the line a File tab goes to, and seq: the number of this opening, so that
-// going to the same line once more is another request (gui/frontend/src/stores/filePanel.ts
-// numbers the window's own).
-func atLine(params map[string]string, line int) {
+// fileBase is the checkout whose File tab shows a file of thread t (the tab's base), and the
+// folder that a relative path starts from: --base, else that checkout.
+func fileBase(t *v1.Thread, a Args) (base, rel string) {
+	base = t.GetWorktreePath()
+	return base, cmp.Or(a.Path("base"), base)
+}
+
+// atLine adds the line a File tab goes to, the last of its range when end is past it, and seq:
+// the number of this opening, so that going to the same line once more is another request
+// (gui/frontend/src/stores/filePanel.ts numbers the window's own).
+func atLine(params map[string]string, line, end int) {
 	if line > 0 {
 		params["line"], params[core.SeqParam] = strconv.Itoa(line), openedNow()
+	}
+	if end > line && line > 0 {
+		params["endLine"] = strconv.Itoa(end)
 	}
 }
 
 // openedNow is the number of this opening, a tab's seq.
 func openedNow() string { return strconv.FormatInt(time.Now().UnixMilli(), 10) }
 
-// fileCheck is view.open.file's check: the file exists (and is not a directory) where
+// fileCheck is file.open's check: the file exists (and is not a directory) where
 // the File tab would read it, under the home directory or in a temp folder (ReadFile
 // refuses anything else, symlinks followed). The path is absolute: the CLI resolves a
 // relative one against its own directory, a thread's worktree when the model runs it.
@@ -274,8 +335,8 @@ func (d ViewDeps) readCheck(ctx context.Context, t *v1.Thread, a Args) (params m
 	if err != nil {
 		return nil, false, err
 	}
-	base := t.GetWorktreePath()
-	res, err := d.Files.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{BaseDir: base, Path: a.Path("path"), MaxBytes: 1}))
+	base, rel := fileBase(t, a)
+	res, err := d.Files.ReadFile(ctx, connect.NewRequest(&v1.ReadFileRequest{BaseDir: rel, Path: a.Path("path"), MaxBytes: 1}))
 	if err != nil {
 		return nil, false, err
 	}
@@ -287,7 +348,7 @@ func (d ViewDeps) readCheck(ctx context.Context, t *v1.Thread, a Args) (params m
 		return nil, false, InvalidArg("path", "%s is a directory, not a file", path)
 	}
 	params = map[string]string{"path": path, "project": t.GetProjectId(), "base": base}
-	atLine(params, line)
+	atLine(params, line, a.Int("end-line"))
 	return params, res.Msg.GetOutsideHome(), nil
 }
 

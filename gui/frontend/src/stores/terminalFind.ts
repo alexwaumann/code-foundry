@@ -99,7 +99,7 @@ function keyboardTerminal(): string | null {
 }
 
 /**
- * thread.find's sibling, for terminal.find, terminal.find.next and terminal.find.previous
+ * thread.find's sibling, for view.find terminal and its next and previous
  * in this window (keys/bindings.ts, stores/views.ts): on the terminal with the keyboard, else
  * (the palette has it, or the CLI asked) the last one that had it, else one on screen. True
  * when a terminal was there to act on.

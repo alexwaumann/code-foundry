@@ -208,7 +208,8 @@ func undeclared(file, source string) []string {
 	for _, literal := range dottedPattern.FindAllStringSubmatch(source, -1) {
 		name := literal[1]
 		isFile := slices.ContainsFunc(fileSuffixes, func(suffix string) bool { return strings.HasSuffix(name, suffix) })
-		if _, ok := kinds[name]; !ok && !isFile && !fields[name] {
+		// Finder's bundle id is a value that file.open-in takes as its app.
+		if _, ok := kinds[name]; !ok && !isFile && !fields[name] && name != pageapi.Finder {
 			out = append(out, name)
 		}
 	}

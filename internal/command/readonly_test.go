@@ -27,13 +27,13 @@ import (
 //     for pr.get --fresh unasked, under its name before 1.0.0.
 //   - pr.list reads the app's copy; --fresh polls at most once in 10 s however often it
 //     is asked (api.freshPollFloor).
-//   - thread.wait and action.wait can block for up to 24 h (action.wait without a
-//     limit). Both end with the request's context, and an aborted Connect call ends that
+//   - thread.wait and action.output --watch can block for up to 24 h (action.output without
+//     a limit). Both end with the request's context, and an aborted Connect call ends that
 //     (api.TestInvokeCancelReachesTheCommand): the GUI aborts a page's call when the page
-//     cancels it, times out or goes. action.wait may record a lost terminal run as
+//     cancels it, times out or goes. action.output --watch may record a lost terminal run as
 //     finished, which is the end it already had, not one it causes.
 var readOnly = []string{
-	"action.last", "action.list", "action.runs", "action.wait", "app.status", "dictation.vocabulary.list",
+	"action.list", "action.output", "action.runs", "app.status", "dictation.vocabulary.list",
 	"artifact.list",
 	"daemon.capabilities", "data.list", "data.read", "data.watch",
 	"dictation.status",
@@ -52,7 +52,7 @@ var readOnly = []string{
 	"thread.agents", "thread.commands", "thread.get", "thread.list", "thread.prompts", "thread.search", "thread.snooze.events", "thread.read", "search.list", "thread.reports", "thread.subscriptions", "thread.wait",
 
 	"thread.usage",
-	"workspace.list", "worktree.list", "editor.list",
+	"workspace.list", "worktree.list", "file.apps",
 	"layout.get"}
 
 // Every registered command is classified on purpose: the read-only ones are exactly the
@@ -85,7 +85,7 @@ func TestReadOnlyMarker(t *testing.T) {
 	}{
 		{"thread.get", true},
 		{"thread.wait", true},
-		{"action.wait", true},
+		{"action.output", true},
 		{"pr.get", true},
 		{"pr.list", true},
 		{"settings.get", true},
@@ -111,13 +111,13 @@ func TestReadOnlyMarker(t *testing.T) {
 		{"app.update", false},
 		// They move the user's screen.
 		{"artifact.attach", false}, {"artifact.open", false}, {"page.open", false}, {"view.visual", false},
-		{"view.open.file", false},
-		{"view.open.diff", false},
+		{"file.open", false},
+		{"diff.open", false},
 		{"project.open", false},
 		{"thread.focus", false},
 		{"notification.post", false},
 		{"palette.open", false},
-		{"worktree.reveal", false},
+		{"file.open-in", false},
 		{"url.open", false},
 	}
 	for _, tc := range tests {
@@ -147,8 +147,7 @@ func TestPageContextIsTheThreadsCLI(t *testing.T) {
 		{"thread.send", true},
 		{"thread.archive", true},
 		{"artifact.attach", true}, {"view.visual", true},
-		{"view.open.file", true},
-		{"view.open.gallery", true},
+		{"file.open", true},
 		{"terminal.new", true},
 		{"action.run", true},
 		{"thread.new", true},
@@ -156,7 +155,7 @@ func TestPageContextIsTheThreadsCLI(t *testing.T) {
 		// As for the CLI, a verb on a worktree or terminal needs one named in its args
 		// (Invoke overlays a context-bound arg before When), not the thread alone.
 		{"git.push", false},
-		{"terminal.kill", false},
+		{"terminal.remove", false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

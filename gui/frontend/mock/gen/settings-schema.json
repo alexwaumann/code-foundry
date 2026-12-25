@@ -1281,7 +1281,7 @@
     {
       "key": "keybindings.action.add",
       "title": "Add Action",
-      "description": "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with --in-terminal=false runs in the background with its output captured.",
+      "description": "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with --mode background runs in the background with its output captured.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "action.add",
@@ -1311,7 +1311,7 @@
     {
       "key": "keybindings.action.run",
       "title": "Run Action",
-      "description": "Run an action for the active thread (an action of any of its projects, in its checkout of that project), else the active worktree, else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); --background captures its output instead, --terminal opens it as a terminal. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane; it stays after the run ends. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.",
+      "description": "Run an action for a thread (--thread; default: the active one): an action of any of its projects, in its checkout of that project; else for a worktree (--worktree; default: the active one), else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); --mode says where instead. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane (--pane: in that pane); it stays after the run ends. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "action.run",
@@ -2096,12 +2096,12 @@
       "section": "settings"
     },
     {
-      "key": "keybindings.settings.reveal",
+      "key": "keybindings.file.open-in --app com.apple.finder --settings",
       "title": "Open Settings File in Finder",
       "description": "Show the settings file in Finder.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "settings.reveal",
+      "placeholder": "file.open-in --app com.apple.finder --settings",
       "page": "keybindings",
       "section": "settings"
     },
@@ -2216,12 +2216,12 @@
       "section": "skill"
     },
     {
-      "key": "keybindings.terminal.close",
+      "key": "keybindings.terminal.remove",
       "title": "Close Terminal",
-      "description": "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period) and remove it once it has exited.",
+      "description": "Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). A terminal that is neither a shell nor an action's run asks first while it runs.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "terminal.close",
+      "placeholder": "terminal.remove",
       "page": "keybindings",
       "section": "terminal"
     },
@@ -2237,19 +2237,9 @@
       "section": "terminal"
     },
     {
-      "key": "keybindings.terminal.kill",
-      "title": "Kill Terminal",
-      "description": "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period).",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "terminal.kill",
-      "page": "keybindings",
-      "section": "terminal"
-    },
-    {
       "key": "keybindings.terminal.new",
       "title": "New Terminal",
-      "description": "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, else to the registered worktree containing --cwd (from the CLI: the working directory). It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. With --run, a command line is typed into it once it has printed its prompt (the shell stays open). With --quick it is the thread's quick terminal: a thread has one, and when it is running that one is returned instead; with --run as well, the command is typed into it only while its shell is at its prompt: when a command is still running in it (or that cannot be read), a new terminal of the thread runs it instead, and that one is returned.",
+      "description": "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, else to the registered worktree containing --cwd (from the CLI: the working directory). It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. With --no-thread it belongs to nothing and starts in the home folder: it ends when it exits or is closed, never because a thread or project goes. With --replace it takes the place of a shell: a fresh one in its owner's folder (the thread's checkout, the worktree, or the home folder), with the old one's labels (a quick terminal stays the thread's quick terminal) and replaces=<old id>, so a tab showing the old one follows it; the old one is closed. With --run, a command line is typed into it once it has printed its prompt (the shell stays open).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+t",
@@ -2258,49 +2248,39 @@
       "section": "terminal"
     },
     {
-      "key": "keybindings.terminal.new-free",
+      "key": "keybindings.terminal.new --no-thread",
       "title": "New Terminal in Home Folder",
-      "description": "Start a shell in the home folder, owned by nothing. It belongs to no thread or project: it ends when it exits or is closed, never because a thread or project goes. --argv runs something else; with --run, a command line is typed into it once it has printed its prompt.",
+      "description": "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, else to the registered worktree containing --cwd (from the CLI: the working directory). It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. With --no-thread it belongs to nothing and starts in the home folder: it ends when it exits or is closed, never because a thread or project goes. With --replace it takes the place of a shell: a fresh one in its owner's folder (the thread's checkout, the worktree, or the home folder), with the old one's labels (a quick terminal stays the thread's quick terminal) and replaces=<old id>, so a tab showing the old one follows it; the old one is closed. With --run, a command line is typed into it once it has printed its prompt (the shell stays open).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "terminal.new-free",
+      "placeholder": "terminal.new --no-thread",
       "page": "keybindings",
       "section": "terminal"
     },
     {
-      "key": "keybindings.terminal.remove",
-      "title": "Remove Terminal",
-      "description": "Forget an exited terminal.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "terminal.remove",
-      "page": "keybindings",
-      "section": "terminal"
-    },
-    {
-      "key": "keybindings.terminal.reset",
+      "key": "keybindings.terminal.new --replace active",
       "title": "Reset Terminal",
-      "description": "Replace a shell with a fresh one in its owner's folder. That is the thread's checkout, the worktree, or the home directory for a free shell; the old shell is closed. The new shell keeps the old one's labels (a quick terminal stays the thread's quick terminal) and is labeled replaces=<old id>, so a tab showing the old one can follow it.",
+      "description": "Close the shell with the keyboard and start a fresh one in its place, in its owner's folder.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "terminal.reset",
+      "placeholder": "terminal.new --replace active",
       "page": "keybindings",
       "section": "terminal"
     },
     {
-      "key": "keybindings.terminal.rerun",
+      "key": "keybindings.terminal.send",
       "title": "Run Last Command Again",
-      "description": "Type a shell's last command into it again. The last command is the last foreground job's command line as the process list gave it; --command types another. It is typed once the shell has printed its prompt, then Return, and refused while something runs in it. Nothing ever reruns by itself.",
+      "description": "Type a command line into a shell, then Return: --run, else its last command again. The last command is the last foreground job's command line as the process list gave it. It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "terminal.rerun",
+      "placeholder": "terminal.send",
       "page": "keybindings",
       "section": "terminal"
     },
     {
       "key": "keybindings.terminal.quick",
       "title": "Toggle Quick Terminal",
-      "description": "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one).",
+      "description": "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one). With --run, the command line is typed into it while its shell is at its prompt; when a command still runs in it (or that cannot be read), a new terminal of the thread runs it instead, and that one is returned.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+j",
@@ -2606,13 +2586,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.file.search.next",
+      "key": "keybindings.view.find file next",
       "title": "Find Next in File",
       "description": "Next match in the File tab. Opens the File tab's find bar when it is closed.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+g",
-      "placeholder": "file.search.next",
+      "placeholder": "view.find file next",
       "page": "keybindings",
       "section": "view"
     },
@@ -2628,13 +2608,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.terminal.find.next",
+      "key": "keybindings.view.find terminal next",
       "title": "Find Next in Terminal",
       "description": "Go to the next match of the terminal's find bar (opens the bar when it is closed).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+g",
-      "placeholder": "terminal.find.next",
+      "placeholder": "view.find terminal next",
       "page": "keybindings",
       "section": "view"
     },
@@ -2650,13 +2630,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.file.search.previous",
+      "key": "keybindings.view.find file previous",
       "title": "Find Previous in File",
       "description": "Previous match in the File tab. Opens the File tab's find bar when it is closed.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+g",
-      "placeholder": "file.search.previous",
+      "placeholder": "view.find file previous",
       "page": "keybindings",
       "section": "view"
     },
@@ -2672,24 +2652,24 @@
       "section": "view"
     },
     {
-      "key": "keybindings.terminal.find.previous",
+      "key": "keybindings.view.find terminal previous",
       "title": "Find Previous in Terminal",
       "description": "Go to the previous match of the terminal's find bar (opens the bar when it is closed).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+g",
-      "placeholder": "terminal.find.previous",
+      "placeholder": "view.find terminal previous",
       "page": "keybindings",
       "section": "view"
     },
     {
-      "key": "keybindings.file.search",
+      "key": "keybindings.view.find file",
       "title": "Find in File",
       "description": "Find in the File tab. Searches the file a File tab shows, viewed or edited, or a markdown file as rendered; case-sensitive once the query has a capital letter.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+f",
-      "placeholder": "file.search",
+      "placeholder": "view.find file",
       "page": "keybindings",
       "section": "view"
     },
@@ -2705,13 +2685,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.terminal.find",
+      "key": "keybindings.view.find terminal",
       "title": "Find in Terminal",
       "description": "Find text in the terminal's scrollback, or only its screen under a full-screen program like vim (case-sensitive once the query has a capital letter).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+f",
-      "placeholder": "terminal.find",
+      "placeholder": "view.find terminal",
       "page": "keybindings",
       "section": "view"
     },
@@ -2738,13 +2718,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.file.find",
+      "key": "keybindings.file.goto",
       "title": "Go to File…",
-      "description": "Find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead).",
+      "description": "Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with --text, by what is in it, at the line.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+p",
-      "placeholder": "file.find",
+      "placeholder": "file.goto",
       "page": "keybindings",
       "section": "view"
     },
@@ -2864,13 +2844,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.file.find.text",
+      "key": "keybindings.file.goto --text",
       "title": "Search in Files…",
       "description": "Search the text of the thread's checkouts' files and open a match as a tab beside the thread at its line (⌘⏎ puts the file and line in the prompt as an @ file instead).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+p",
-      "placeholder": "file.find.text",
+      "placeholder": "file.goto --text",
       "page": "keybindings",
       "section": "view"
     },
@@ -2969,26 +2949,6 @@
       "section": "workspace"
     },
     {
-      "key": "keybindings.workspace.open.editor",
-      "title": "Open Workspace in Editor",
-      "description": "Open a workspace's folder (its root when it has one, else its own folder) in an installed editor app.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "workspace.open.editor",
-      "page": "keybindings",
-      "section": "workspace"
-    },
-    {
-      "key": "keybindings.workspace.reveal",
-      "title": "Open Workspace in Finder",
-      "description": "Show a workspace's folder in Finder: its root when it has one, else its own folder (where its CLAUDE.md, AGENTS.md and .claude/skills live).",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "workspace.reveal",
-      "page": "keybindings",
-      "section": "workspace"
-    },
-    {
       "key": "keybindings.workspace.remove",
       "title": "Remove Workspace",
       "description": "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.",
@@ -3019,23 +2979,23 @@
       "section": "workspace"
     },
     {
-      "key": "keybindings.worktree.open.editor",
+      "key": "keybindings.file.open-in",
       "title": "Open Worktree in Editor",
-      "description": "Open the worktree, or one file of it, in the configured editor (default: $VISUAL/$EDITOR if it is a GUI editor, else Cursor, VS Code, Zed, or Sublime Text).",
+      "description": "Open a file or a folder in the configured editor (default: $VISUAL/$EDITOR if it is a GUI editor, else Cursor, VS Code, Zed, or Sublime Text), in another installed editor (--app, a bundle id from file.apps), or show it in Finder (--app com.apple.finder). Without a path it is the worktree, else the workspace's folder (its root when it has one, else its own folder).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+o",
-      "placeholder": "worktree.open.editor",
+      "placeholder": "file.open-in",
       "page": "keybindings",
       "section": "worktree"
     },
     {
-      "key": "keybindings.worktree.reveal",
+      "key": "keybindings.file.open-in --app com.apple.finder",
       "title": "Open Worktree in Finder",
-      "description": "Show the worktree folder, or one file of it, in Finder.",
+      "description": "Show the worktree folder, or the workspace's, in Finder.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "worktree.reveal",
+      "placeholder": "file.open-in --app com.apple.finder",
       "page": "keybindings",
       "section": "worktree"
     }

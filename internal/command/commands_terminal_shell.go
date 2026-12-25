@@ -18,153 +18,128 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 )
 
-// The terminals of the shell window: a free shell that belongs to no thread or project, a
-// reset that starts a fresh shell in the owner's directory, and "Run again" for the last
-// command.
+// The terminals of the shell window: a free shell that belongs to no thread or project
+// (terminal.new --no-thread), a fresh shell in the owner's directory in place of another
+// (terminal.new --replace), and typing a command line into a shell (terminal.send), as "Run
+// again" does with the last one.
 
 // commandCut is how the daemon ends a command line it cut at its cap (Terminal.foreground
 // and last_command; terminal.CommandCut). A quoted line never ends in it.
 const commandCut = "…"
 
-func shellWindowTerminalCommands(r *Registry, d TerminalDeps, idArg ArgSpec, quick *sync.Mutex) []Command {
-	isShell := func(c Context) bool {
-		return hasTerminal(c) && (d.IsShell == nil || d.IsShell(c.ActiveTerminalID))
+// freeShell is terminal.new --no-thread: a shell of nobody in the home folder.
+func freeShell(ctx context.Context, r *Registry, d TerminalDeps, c Context, a Args, argv []string, run string) (Result, error) {
+	if a.Given("thread") || a.Path("cwd") != "" {
+		return Result{}, InvalidArg("no-thread", "a shell of no thread starts in the home folder: leave out --thread and --cwd")
 	}
-	notShell := func(c Context) string {
-		if !hasTerminal(c) {
-			return ""
-		}
-		if ids, err := terminalIDs(d.Terminal)(context.Background()); err == nil && !slices.Contains(ids, c.ActiveTerminalID) {
-			return "no terminal " + c.ActiveTerminalID
-		}
-		return "terminal " + c.ActiveTerminalID + " is not a shell"
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return Result{}, fmt.Errorf("terminal.new: home directory: %w", err)
 	}
-	return []Command{
-		{
-			Name:  "terminal.new-free",
-			JSON:  terminalJSON,
-			Title: "New Terminal in Home Folder",
-			Description: "Start a shell in the home folder, owned by nothing. " +
-				"It belongs to no thread or project: it ends when it exits or is closed, never because a thread or project goes. " +
-				"--argv runs something else; with --run, a command line is typed into it once it has printed its prompt.",
-			// No key of its own: cmd+t opens one where no thread is in context (the app's
-			// presenter), and cmd+shift+t reopens a closed tab.
-			Category: "Terminal",
-			Args: []ArgSpec{
-				{Name: "argv", Type: String, Description: `Command line, split like a shell would (e.g. "htop -d 5")`},
-				{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return"},
-				terminalPaneArg,
-			},
-			Asks: newTerminalAsk(d, true),
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				argv, err := a.Words("argv")
-				if err != nil {
-					return Result{}, err
-				}
-				if len(argv) == 0 {
-					argv = defaultShell()
-				}
-				run, err := runInput(a.String("run"))
-				if err != nil {
-					return Result{}, err
-				}
-				home, err := os.UserHomeDir()
-				if err != nil {
-					return Result{}, fmt.Errorf("terminal.new-free: home directory: %w", err)
-				}
-				t, err := d.Terminal.Create(ctx, CreateTerminalParams{Argv: argv, Cwd: home, Labels: termlabel.Free()})
-				if err != nil {
-					return Result{}, err
-				}
-				msg := "created terminal " + t.GetId() + " in " + home
-				tab, err := openTerminalTab(ctx, d.Layout, c, "", t.GetId(), a.String("pane"), c.FromUser())
-				if err != nil {
-					return Result{}, err
-				}
-				msg += tab
-				if run != "" {
-					if err := typeRun(ctx, d, t.GetId(), run); err != nil {
-						return Result{}, err
-					}
-					msg += " and ran the command in it"
-				}
-				return terminalResult(ctx, r, msg, t.GetId())
-			},
+	t, err := d.Terminal.Create(ctx, CreateTerminalParams{Argv: argv, Cwd: home, Labels: termlabel.Free()})
+	if err != nil {
+		return Result{}, err
+	}
+	msg := "created terminal " + t.GetId() + " in " + home
+	tab, err := openTerminalTab(ctx, d.Layout, c, "", t.GetId(), a.String("pane"), wantsFocus(c, a))
+	if err != nil {
+		return Result{}, err
+	}
+	msg += tab
+	if run != "" {
+		if err := typeRun(ctx, d, t.GetId(), run); err != nil {
+			return Result{}, err
+		}
+		msg += " and ran the command in it"
+	}
+	return terminalResult(ctx, r, msg, t.GetId())
+}
+
+// replaceShell is terminal.new --replace: a fresh shell in place of shell old, in its owner's
+// folder now, with its labels; argv, when given, runs instead of the old one's.
+func replaceShell(ctx context.Context, r *Registry, d TerminalDeps, quick *sync.Mutex, a Args, old string, argv []string, run string) (Result, error) {
+	if a.Bool("no-thread") || a.Path("cwd") != "" {
+		return Result{}, InvalidArg("replace", "a shell in place of another starts where its owner works: leave out --no-thread and --cwd")
+	}
+	prev, err := findShell(ctx, d.Terminal, old, "new --replace")
+	if err != nil {
+		return Result{}, err
+	}
+	if termlabel.IsQuick(prev.GetLabels()) {
+		quick.Lock()
+		defer quick.Unlock()
+	}
+	cwd, labels, err := resetPlace(ctx, d.Thread, prev)
+	if err != nil {
+		return Result{}, err
+	}
+	labels[termlabel.Replaces] = prev.GetId()
+	if len(argv) == 0 {
+		argv = prev.GetArgv()
+	}
+	t, err := d.Terminal.Create(ctx, CreateTerminalParams{
+		Argv: argv, Cwd: cwd, Labels: labels, Cols: prev.GetCols(), Rows: prev.GetRows(),
+	})
+	if err != nil {
+		return Result{}, err
+	}
+	if err := d.Terminal.Close(ctx, prev.GetId()); err != nil &&
+		connect.CodeOf(err) != connect.CodeNotFound {
+		return Result{}, fmt.Errorf("started terminal %s in %s, but could not close %s: %w", t.GetId(), cwd, prev.GetId(), err)
+	}
+	msg := "replaced terminal " + prev.GetId() + ": " + t.GetId() + " starts in " + cwd
+	if run != "" {
+		if err := typeRun(ctx, d, t.GetId(), run); err != nil {
+			return Result{}, err
+		}
+		msg += " and ran the command in it"
+	}
+	return terminalResult(ctx, r, msg, t.GetId())
+}
+
+// sendTerminalCommand is terminal.send: a command line typed into a shell of the app's, once it
+// is at its prompt. Without one, the shell's last command again ("Run Last Command Again").
+func sendTerminalCommand(d TerminalDeps) Command {
+	return Command{
+		Name:  "terminal.send",
+		JSON:  NoJSON,
+		Title: "Run Last Command Again",
+		Description: "Type a command line into a shell, then Return: --run, else its last command again. " +
+			"The last command is the last foreground job's command line as the process list gave it. " +
+			"It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself.",
+		Category: "Terminal",
+		Args: []ArgSpec{
+			terminalArg(true),
+			{Name: "run", Type: String, Description: "The command line to run instead of the last command " +
+				"(a restored terminal's, which its new shell never ran)"},
 		},
-		{
-			Name:  "terminal.reset",
-			JSON:  terminalJSON,
-			Title: "Reset Terminal",
-			Description: "Replace a shell with a fresh one in its owner's folder. " +
-				"That is the thread's checkout, the worktree, or the home directory for a free shell; the old shell is closed. The new shell keeps the old one's labels (a quick terminal stays the " +
-				"thread's quick terminal) and is labeled replaces=<old id>, so a tab showing the old one can follow it.",
-			Category:       "Terminal",
-			Args:           []ArgSpec{positional(idArg)},
-			When:           isShell,
-			WhyUnavailable: notShell,
-			CallDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
-				return resetDetail(ctx, d.Terminal, a.String("id"))
-			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				old, err := findShell(ctx, d.Terminal, a.String("id"), "reset")
-				if err != nil {
-					return Result{}, err
-				}
-				if termlabel.IsQuick(old.GetLabels()) {
-					quick.Lock()
-					defer quick.Unlock()
-				}
-				cwd, labels, err := resetPlace(ctx, d.Thread, old)
-				if err != nil {
-					return Result{}, err
-				}
-				labels[termlabel.Replaces] = old.GetId()
-				t, err := d.Terminal.Create(ctx, CreateTerminalParams{
-					Argv: old.GetArgv(), Cwd: cwd, Labels: labels, Cols: old.GetCols(), Rows: old.GetRows(),
-				})
-				if err != nil {
-					return Result{}, err
-				}
-				if err := d.Terminal.Close(ctx, old.GetId()); err != nil &&
-					connect.CodeOf(err) != connect.CodeNotFound {
-					return Result{}, fmt.Errorf("started terminal %s in %s, but could not close %s: %w", t.GetId(), cwd, old.GetId(), err)
-				}
-				return terminalResult(ctx, r, "reset terminal "+old.GetId()+": "+t.GetId()+" starts in "+cwd, t.GetId())
-			},
+		When: activeShell(d),
+		WhyUnavailable: func(c Context) string {
+			if !hasTerminal(c) {
+				return ""
+			}
+			if ids, err := terminalIDs(d.Terminal)(context.Background()); err == nil && !slices.Contains(ids, c.ActiveTerminalID) {
+				return "no terminal " + c.ActiveTerminalID
+			}
+			return "terminal " + c.ActiveTerminalID + " is not a shell"
 		},
-		{
-			Name:  "terminal.rerun",
-			JSON:  NoJSON,
-			Title: "Run Last Command Again",
-			Description: "Type a shell's last command into it again. " +
-				"The last command is the last foreground job's command line as the process list gave it; --command types another. " +
-				"It is typed once the shell has printed its prompt, then Return, and refused while something runs in it. Nothing ever reruns by itself.",
-			Category: "Terminal",
-			Args: []ArgSpec{
-				positional(idArg),
-				{Name: "command", Type: String, Description: "The command line to run instead of the last command " +
-					"(a restored terminal's, which its new shell never ran)"},
-			},
-			When:           isShell,
-			WhyUnavailable: notShell,
-			Asks:           rerunAsk(d),
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				t, text, err := rerunLine(ctx, d.Terminal, a)
-				if err != nil {
-					return Result{}, err
-				}
-				if err := typeRun(ctx, d, t.GetId(), text); err != nil {
-					return Result{}, err
-				}
-				return Result{Message: "ran " + text + " in terminal " + t.GetId()}, nil
-			},
+		Asks: sendAsk(d),
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			t, text, err := sendLine(ctx, d.Terminal, a)
+			if err != nil {
+				return Result{}, err
+			}
+			if err := typeRun(ctx, d, t.GetId(), text); err != nil {
+				return Result{}, err
+			}
+			return Result{Message: "ran " + text + " in terminal " + t.GetId()}, nil
 		},
 	}
 }
 
-// rerunLine is the shell that terminal.rerun types into, and the line.
-func rerunLine(ctx context.Context, terms TerminalBackend, a Args) (*v1.Terminal, string, error) {
-	t, err := findShell(ctx, terms, a.String("id"), "rerun")
+// sendLine is the shell that terminal.send types into, and the line.
+func sendLine(ctx context.Context, terms TerminalBackend, a Args) (*v1.Terminal, string, error) {
+	t, err := findShell(ctx, terms, a.String("terminal"), "send")
 	if err != nil {
 		return nil, "", err
 	}
@@ -174,7 +149,7 @@ func rerunLine(ctx context.Context, terms TerminalBackend, a Args) (*v1.Terminal
 	if fg := t.GetForeground(); fg != "" {
 		return nil, "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s is running %s; run it again once that has ended", t.GetId(), fg))
 	}
-	line := cmp.Or(a.String("command"), t.GetLastCommand())
+	line := cmp.Or(a.String("run"), t.GetLastCommand())
 	switch {
 	case strings.TrimSpace(line) == "":
 		return nil, "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("terminal %s has no last command", t.GetId()))
@@ -188,6 +163,9 @@ func rerunLine(ctx context.Context, terms TerminalBackend, a Args) (*v1.Terminal
 // findShell returns terminal id (a whole id: the registry resolves a suffix first) when it
 // is a shell; verb names the refusal.
 func findShell(ctx context.Context, terms TerminalBackend, id, verb string) (*v1.Terminal, error) {
+	if id == "" {
+		return nil, InvalidArg("terminal", "name a terminal")
+	}
 	res, err := terms.List(ctx)
 	if err != nil {
 		return nil, err
@@ -204,7 +182,7 @@ func findShell(ctx context.Context, terms TerminalBackend, id, verb string) (*v1
 	return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no terminal %s", id))
 }
 
-// resetPlace is where a reset of shell old starts and the labels it gets: a thread's
+// resetPlace is where a shell in place of shell old starts and the labels it gets: a thread's
 // shell in the thread's checkout now (its project and worktree as the thread has them),
 // a worktree's shell in that worktree, a free shell in the home directory. The labels
 // are a copy of old's (its slot kept), without replaces.
@@ -215,7 +193,7 @@ func resetPlace(ctx context.Context, threads ThreadBackend, old *v1.Terminal) (s
 	case termlabel.IsFree(labels):
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", nil, fmt.Errorf("terminal.reset: home directory: %w", err)
+			return "", nil, fmt.Errorf("terminal.new --replace: home directory: %w", err)
 		}
 		return home, labels, nil
 	case labels[termlabel.Thread] != "" && threads != nil:
@@ -249,10 +227,10 @@ func quickTerminal(ctx context.Context, terms TerminalBackend, thread string) (*
 	return nil, nil
 }
 
-// resetDetail is the command line a reset of terminal id starts again, when it is not the
-// plain shell's.
+// resetDetail is the command line that a shell in place of terminal id starts again, when it is
+// not the plain shell's.
 func resetDetail(ctx context.Context, terms TerminalBackend, id string) (string, error) {
-	old, err := findShell(ctx, terms, id, "reset")
+	old, err := findShell(ctx, terms, id, "new --replace")
 	if err != nil {
 		return "", err
 	}

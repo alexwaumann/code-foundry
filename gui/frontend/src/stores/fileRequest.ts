@@ -1,5 +1,5 @@
 /**
- * A thread's request that the user edit a file (view.open.file --edit). The request lives in
+ * A thread's request that the user edit a file (file.open --edit). The request lives in
  * the File tab's params, so it waits for a tab that is not on screen and survives a reload;
  * dropping them finishes it for good.
  *

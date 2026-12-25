@@ -11,55 +11,41 @@ import (
 
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ActionRuns, actionRuns{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ActionRunGet, actionRunGet{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ActionRunOutput, actionRunOutput{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ActionOutput, actionOutput{d}) })
 }
 
 // actionRuns are the runs that the action store remembers, without their output.
 type actionRuns struct{ Deps }
 
-func (actionRuns) Normalize(*pageapi.ActionListArgs) error { return nil }
+func (actionRuns) Normalize(*pageapi.ActionRunsArgs) error { return nil }
 
-func (p actionRuns) Read(_ context.Context, a pageapi.ActionListArgs) (pageapi.ActionRunsResult, error) {
+func (p actionRuns) Read(_ context.Context, a pageapi.ActionRunsArgs) (pageapi.ActionRunsResult, error) {
 	out := pageapi.ActionRunsResult{Items: []pageapi.ActionRun{}}
 	if err := p.knownProject(a.Project); err != nil {
 		return out, err
 	}
 	for _, r := range p.Actions.Snapshot().Runs {
-		if a.Project == "" || r.ProjectID == a.Project {
+		if (a.Project == "" || r.ProjectID == a.Project) && (a.Thread == "" || r.ThreadID == a.Thread) &&
+			(a.Worktree == "" || r.Worktree == a.Worktree) && (a.Run == "" || r.ID == a.Run) {
 			out.Items = append(out.Items, actionRun(r))
 		}
+	}
+	if a.Run != "" && len(out.Items) == 0 {
+		return out, pageapi.Errorf(pageapi.NotFound, "no run with the id %q", a.Run)
 	}
 	return out, nil
 }
 
-func (p actionRuns) Changes(a pageapi.ActionListArgs) []plugin.Change {
+func (p actionRuns) Changes(a pageapi.ActionRunsArgs) []plugin.Change {
 	return append(p.projectGone(a.Project), plugin.On(p.Bus, func(e action.Event) bool {
 		switch e := e.(type) {
 		case action.RunUpdated:
-			return a.Project == "" || e.Run.ProjectID == a.Project
+			return (a.Project == "" || e.Run.ProjectID == a.Project) && (a.Run == "" || e.Run.ID == a.Run)
 		case action.RunRemoved:
-			return true // it does not say whose it was
+			return a.Run == "" || e.ID == a.Run // it does not say whose it was
 		}
 		return false
 	}))
-}
-
-// actionRunGet is one run.
-type actionRunGet struct{ Deps }
-
-func (actionRunGet) Normalize(a *pageapi.ActionRunTarget) error { return wantID(a.ID, "a run's") }
-
-func (p actionRunGet) Read(_ context.Context, a pageapi.ActionRunTarget) (pageapi.ActionRun, error) {
-	r, ok := p.Actions.Snapshot().Run(a.ID)
-	if !ok {
-		return pageapi.ActionRun{}, pageapi.Errorf(pageapi.NotFound, "no run with the id %q", a.ID)
-	}
-	return actionRun(r), nil
-}
-
-func (p actionRunGet) Changes(a pageapi.ActionRunTarget) []plugin.Change {
-	return []plugin.Change{plugin.On(p.Bus, func(e action.Event) bool { return changesRun(e, a.ID) })}
 }
 
 func changesRun(e action.Event, id string) bool {
@@ -101,20 +87,20 @@ const (
 	maxRunOutput = action.DefaultOutputLimit
 )
 
-// actionRunOutput is what a run in the background printed.
-type actionRunOutput struct{ Deps }
+// actionOutput is what a run in the background printed, and how it ended.
+type actionOutput struct{ Deps }
 
-func (actionRunOutput) Normalize(a *pageapi.ActionRunOutputArgs) error {
+func (actionOutput) Normalize(a *pageapi.ActionOutputArgs) error {
 	if err := checkLimit(&a.Limit, runOutput, maxRunOutput); err != nil {
 		return err
 	}
-	return wantID(a.ID, "a run's")
+	return wantID(a.Run, "a run's")
 }
 
-func (p actionRunOutput) Read(ctx context.Context, a pageapi.ActionRunOutputArgs) (pageapi.ActionRunText, error) {
-	o, err := p.Actions.Output(ctx, a.ID, action.OutputOptions{Limit: a.Limit, Before: int64(a.Before)})
+func (p actionOutput) Read(ctx context.Context, a pageapi.ActionOutputArgs) (pageapi.ActionRunText, error) {
+	o, err := p.Actions.Output(ctx, a.Run, action.OutputOptions{Limit: a.Limit, Before: int64(a.Before)})
 	if errors.Is(err, action.ErrFailedPrecondition) {
-		r, _ := p.Actions.Snapshot().Run(a.ID)
+		r, _ := p.Actions.Snapshot().Run(a.Run)
 		return pageapi.ActionRunText{}, pageapi.Errorf(pageapi.Invalid, "the run prints to its terminal: read terminal.text with the id %q", r.TerminalID)
 	}
 	if err != nil {
@@ -124,12 +110,16 @@ func (p actionRunOutput) Read(ctx context.Context, a pageapi.ActionRunOutputArgs
 	if o.Start > o.First {
 		out.Before = out.Start
 	}
+	if r, ok := p.Actions.Snapshot().Run(a.Run); ok && r.Finished() {
+		code := r.ExitCode
+		out.ExitCode = &code
+	}
 	return out, nil
 }
 
-func (p actionRunOutput) Changes(a pageapi.ActionRunOutputArgs) []plugin.Change {
+func (p actionOutput) Changes(a pageapi.ActionOutputArgs) []plugin.Change {
 	return []plugin.Change{
-		plugin.On(p.Bus, func(e action.RunOutput) bool { return e.RunID == a.ID }),
-		plugin.On(p.Bus, func(e action.Event) bool { return changesRun(e, a.ID) }),
+		plugin.On(p.Bus, func(e action.RunOutput) bool { return e.RunID == a.Run }),
+		plugin.On(p.Bus, func(e action.Event) bool { return changesRun(e, a.Run) }),
 	}
 }

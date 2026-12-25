@@ -9,9 +9,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
-// GitOperation is the --json of git.fetch, git.pull, git.push, worktree.open.editor and
-// worktree.reveal: what ran, once it is done. One that failed is the
-// command's error, with its output.
+// GitOperation is the --json of git.fetch, git.pull and git.push: what ran, once it is done.
+// One that failed is the command's error, with its output. worktree.list has them.
 type GitOperation struct {
 	ID        string           `json:"id"`
 	Kind      GitOperationKind `json:"kind"`
@@ -58,11 +57,4 @@ func gitOperation(res Result, err error) (Result, error) {
 type PullRequestCreated struct {
 	GitOperation
 	ThreadLink *ThreadLink `json:"threadLink,omitempty"`
-}
-
-// OpenedFolder is the --json of workspace.open.editor, workspace.reveal and settings.reveal:
-// what the Finder or an editor opened.
-type OpenedFolder struct {
-	Path string `json:"path"`
-	App  string `json:"app,omitempty" doc:"The bundle id of the editor it opened in."`
 }

@@ -15,7 +15,7 @@ import (
 )
 
 // A caller that gives up on an Invoke ends the command: the GUI aborts a page's call when
-// the page cancels it or its frame goes, and thread.wait and action.wait (which can block
+// the page cancels it or its frame goes, and thread.wait and action.output --watch (which can block
 // for hours) stop with it.
 func TestInvokeCancelReachesTheCommand(t *testing.T) {
 	started, ended := make(chan struct{}), make(chan error, 1)

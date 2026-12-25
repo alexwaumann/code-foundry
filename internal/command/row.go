@@ -66,7 +66,8 @@ func callsOf(c *Command, eff Command, uctx Context, title string, avail bool) []
 	out = append(out, Call{
 		Call: c.Name, Title: title, Description: c.Description, Category: c.Category,
 		Keybindings: eff.Keybindings, DefaultKeybindings: slices.Clone(c.Keybindings),
-		KeybindingsYield: c.KeybindingsYield, NoKeybinding: c.NoKeybinding, NoPalette: c.NoPalette, Available: avail,
+		KeybindingsYield: c.KeybindingsYield, NoKeybinding: c.NoKeybinding, NoPalette: c.NoPalette,
+		Available: avail && (c.CallWhen == nil || c.CallWhen(uctx)),
 	})
 	for i, r := range eff.Rows {
 		title := r.Title

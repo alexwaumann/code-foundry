@@ -119,7 +119,8 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	if len(req.Select) > 0 && !req.ReadOnly {
 		return FrontendResult{}, fmt.Errorf("%w: only a read takes select", ErrInvalidArgument)
 	}
-	if req.ConfirmationID != "" && (!req.Interactive || isCompanion(req.Command)) ||
+	key, open, byKey := companionCall(req)
+	if req.ConfirmationID != "" && (!req.Interactive || byKey) ||
 		req.Approved && req.ConfirmationID == "" {
 		return FrontendResult{}, fmt.Errorf("%w: invalid confirmation", ErrInvalidArgument)
 	}
@@ -150,8 +151,8 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 			}
 		}()
 	}
-	if op, ok := companionOp(req.Command); ok {
-		return a.pageCompanion(ctx, in, req, op)
+	if byKey {
+		return a.pageCompanion(ctx, in, req, key, open)
 	}
 	if req.Prefetch {
 		return FrontendResult{}, m.prefetchResource(ctx, req.Command, g.call(req))

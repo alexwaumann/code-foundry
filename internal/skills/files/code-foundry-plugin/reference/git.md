@@ -5,9 +5,8 @@
 | Read | Gives |
 | --- | --- |
 | `worktree.list` | Checkouts with their branch, counts, sync state and the app's fetches, pulls and pushes in them: of one project, one checkout, a thread's, or every project's. Also to watch. |
-| `git.changes` | The uncommitted files of one checkout, and an `etag` that moves when a comparison in it may have another result. Also to watch. |
-| `git.compare` | The files that differ between two sides of a checkout. |
-| `git.file` | One side of one file. |
+| `diff.get` | The files that differ between two sides of a checkout, and an `etag` that moves when a comparison in it may have another result. Also to watch. Of a pull request, its patch. |
+| `diff.file` | One side of one file. |
 | `git.log` | The commits between two sides, or one commit with its whole message. |
 | `git.branch.list` | A project's default branch and its branches. Also to watch. |
 
@@ -44,7 +43,7 @@ removed is the error `not-found`, and the watch goes on if it comes back. **For 
 Each row's `operations` has the fetches, pulls and pushes that the app runs there, then the last
 that ended, each with `summary`, which says why one failed. Select `items.operations.output` for
 what its commands printed; only a watch that selects it is woken as they print. A push, pull or
-fetch is in every part of the row, and in "git.changes" and "git.branch.list", by the time its
+fetch is in every part of the row, and in "diff.get" and "git.branch.list", by the time its
 operation has ended. Only if reading it takes longer than 5 seconds
 does it come later.
 
@@ -98,19 +97,17 @@ the folder it runs in: one of these, or its workspace's folder, which is no chec
 
 ## Uncommitted files
 
-"git.changes" has the files of a checkout that differ from HEAD, as the app's panel marks them.
-No Git command runs for it, also in a watch.
+"diff.get" with `base: "HEAD"` has the files of a checkout that differ from HEAD, as the app's
+panel marks them, with the lines added and deleted.
 
 ```js
-cfView.watch("git.changes", { project, worktree }, result => {
-  if (result.ok) renderFiles(result.data.items) // [{ path, status: "modified" }, …]
+cfView.watch("diff.get", { project, worktree, base: "HEAD" }, result => {
+  if (result.ok) renderFiles(result.data.items) // [{ path, status: "modified", added, deleted }, …]
 }, { select: ["items", "more"] })
 ```
 
 Select `items` if you do not compare: `etag` moves at each save. `more` says that there were
-more files than the list has. With an `error` the last
-read failed, and the files are those of `readAt`. Lines added and deleted, and everything that
-the branch changed, come from "git.compare".
+more files than the first page has. Without `base` it is everything that the branch changed.
 
 ## Draw a diff
 
@@ -127,13 +124,13 @@ return <>
 </>
 ```
 
-- The hook takes the arguments of "git.compare": `base`, `head` and `paths` too, with the
-  [sides](#the-reads) below. Null compares nothing.
+- The hook takes `base`, `head` and `paths` too, with the sides as objects, as "git.log" takes
+  them ([sides](#the-reads) below). Null compares nothing.
 - It watches the checkout and compares again after a change, less often in a slow
   repository. The last files stay until the next are there. Do not add a watch or a timer.
 - **An `error` is never "no changes".** It can come with `data`, which is then the last that
   was read. `code` is one of those below.
-- A file has what "git.compare" says of it. `Diff` has its two sides read when it comes into
+- A file has what "diff.get" says of it. `Diff` has its two sides read when it comes into
   view, and shows on its row why one could not be, with Retry.
 - `more` is true while a list of over 2000 files is still coming. `totals` has all of them.
 
@@ -187,26 +184,27 @@ patch leaves out, or in your `inserts`.
 
 ## The reads
 
-This is what `useComparison` does, for a page without React. Watch "git.changes", and at each value ask "git.compare" for the list and "git.file" for
-the two sides of the files on screen. `worktree` is the checkout's `path` from
-"worktree.list".
+This is what `useComparison` does, for a page without React. Watch the `etag` of "diff.get", and
+at each value ask "diff.get" for the list and "diff.file" for the two sides of the files on
+screen. `worktree` is the checkout's `path` from "worktree.list". A watch that selects `etag`
+alone compares nothing: it only says when to.
 
 ```js
 const checkout = { project, worktree }
-const base = { kind: "merge-base" }, head = { kind: "working-tree" }
+const base = "merge-base", head = "working"
 let run = 0
 
-const stop = cfView.watch("git.changes", checkout, result => {
+const stop = cfView.watch("diff.get", checkout, result => {
   if (result.ok) void refresh()
   else showError(result.error, result.code)
-})
+}, { select: ["etag"] })
 
 async function refresh() {
   const mine = ++run
   let list, after
   const files = []
   do {
-    list = await cfView.read("git.compare", { ...checkout, base, head, ...(after && { after }) })
+    list = await cfView.read("diff.get", { ...checkout, base, head, ...(after && { after }) })
     if (mine !== run) return // a newer one is on its way
     if (!list.ok) return list.code === "changed" ? refresh() : showError(list.error, list.code)
     files.push(...list.data.items)
@@ -217,8 +215,8 @@ async function refresh() {
 
 async function open(file) {
   const [before, now] = await Promise.all([
-    cfView.read("git.file", { ...checkout, source: base, path: file.oldPath ?? file.path, etag: file.baseEtag }),
-    cfView.read("git.file", { ...checkout, source: head, path: file.path, etag: file.headEtag }),
+    cfView.read("diff.file", { ...checkout, side: base, path: file.oldPath ?? file.path, etag: file.baseEtag }),
+    cfView.read("diff.file", { ...checkout, side: head, path: file.path, etag: file.headEtag }),
   ])
   const failed = [before, now].find(side => !side.ok)
   if (failed) return failed.code === "changed" ? refresh() : showError(failed.error, failed.code)
@@ -226,25 +224,28 @@ async function open(file) {
 }
 ```
 
-A side is an object, so that a branch may have any name:
+A side is a word or a name of a commit:
 
 | Side | Its files |
 | --- | --- |
-| `{ kind: "merge-base" }` | Where the checkout's branch left its base branch. The default for `base`. |
-| `{ kind: "working-tree" }` | The files on disk, with the untracked ones. The default for `head`. |
-| `{ kind: "index" }` | What is staged. |
-| `{ kind: "ref", ref: "v1.2" }` | The commit that a branch, a tag, `origin/main`, a SHA, `HEAD` or `HEAD~2` names. |
-| `{ kind: "empty" }` | None. Compare the first commit of a repository with it. |
+| `merge-base` | Where the checkout's branch left its base branch. The default for `base`. |
+| `working` | The files on disk, with the untracked ones. The default for `head`. |
+| `staged` | What is staged. |
+| `v1.2`, `origin/main`, a SHA, `HEAD`, `HEAD~2` | The commit that a branch, a tag, a remote's branch or a SHA names. A branch named like one of the words is `name~0`. |
+| `empty` | None. Compare the first commit of a repository with it. |
 
-So unstaged changes are `index` to `working-tree`, staged ones `HEAD` to `index`, and
+"git.log" takes the same sides as objects: `{ kind: "merge-base" }`, `{ kind: "working-tree" }`,
+`{ kind: "index" }`, `{ kind: "ref", ref }` and `{ kind: "empty" }`.
+
+So unstaged changes are `staged` to `working`, staged ones `HEAD` to `staged`, and
 one commit is `<sha>^` to `<sha>`. The result's `base.commit` and `head.commit` say which
 commits these were.
 
 **Two versions never mix.** Each file has a `baseEtag` and a `headEtag`. Pass them as `etag`
-to "git.file": if that side of the file is another one by now, the read fails with the code
+to "diff.file": if that side of the file is another one by now, the read fails with the code
 `changed` instead of giving other contents. The etag of a side stays the same until that
 side of that file changes, so an edit elsewhere leaves what you show valid. Use it as a
-cache key. A file that was being written during the comparison has an etag that "git.file"
+cache key. A file that was being written during the comparison has an etag that "diff.file"
 refuses. Compare again, as for any `changed`.
 
 A file whose mode changed has `baseMode` and `headMode`: `100644` to `100755` became executable.
@@ -256,10 +257,10 @@ that cannot be listed because their name is not UTF-8 are counted in `skippedNam
 
 **Private files stay private.** What "file.read" refuses (see [files](files.md)) these reads
 refuse too, on every side, with the same error. It matters when the home folder is itself a
-project. "git.compare" leaves such files out of `items` and `totals` and counts them in
+project. "diff.get" leaves such files out of `items` and `totals` and counts them in
 `refusedFiles`, so say "3 private files are not shown" and not that nothing changed.
 
-"git.file" returns `text`, or `contents` in base64 for a binary file and for text that is
+"diff.file" returns `text`, or `contents` in base64 for a binary file and for text that is
 not UTF-8, with its `mime`: the same fields as "file.read". It gives at most 1 MiB, with
 `truncated: true` if the file is longer. A side without the
 file has `exists: false` and is no error.
@@ -274,28 +275,28 @@ file has `exists: false` and is no error.
 
 A comparison in a large repository is slow. Identical requests at the same time share one
 run of Git, which is stopped when nobody waits for it any more, so drop an answer you no
-longer need instead of asking in a loop. "git.changes" can move without a change in your
+longer need instead of asking in a loop. The `etag` can move without a change in your
 comparison, for example when another branch moves.
 
 ## Open the app's diff
 
-"diff.show" opens a checkout's diff in a tab of the app, in the viewer that the user has chosen.
+"diff.open" opens a checkout's diff in a tab of the app, in the viewer that the user has chosen.
 Call it from a click or key press.
 
 ```js
-row.onclick = () => cfView.invoke("diff.show", { project, worktree, path: "src/queue.ts" })
-staged.onclick = () => cfView.invoke("diff.show", { project, worktree, base: { kind: "ref", ref: "HEAD" }, head: { kind: "index" } })
+row.onclick = () => cfView.invoke("diff.open", { project, worktree, path: ["src/queue.ts"] })
+staged.onclick = () => cfView.invoke("diff.open", { project, worktree, base: "HEAD", head: "staged" })
 ```
 
 The checkout has one such tab, which is the user's. If it is open it comes forward, and a side or
 a file that you leave out stays as it is there. While the app's own viewer shows one commit, a side
 or a file that you name brings back the comparison from before that commit. The whole comparison
-stays listed. `path` is one that "git.file" takes, and one that does not differ is no error. For a
-pull request use "pr.diff.show".
+stays listed. `path` is one file that "diff.file" takes, and one that does not differ is no error.
+For a pull request give `repo` and `number` in place of the checkout, and no sides.
 
 ## List the commits
 
-"git.log" takes the same `base` and `head` as "git.compare" and gives the commits that
+"git.log" takes the `base` and `head` of "diff.get", as objects, and gives the commits that
 `head` has and `base` does not, newest first. Without both that is everything the branch
 committed.
 
@@ -327,7 +328,7 @@ no other name, and what it gives never changes. Ask for it when a commit is open
 each row.
 
 A page of commits is refused with `changed` once one of the sides is at another commit.
-List again when "git.changes" moves and `base.commit` or `head.commit` is another one.
+List again when the `etag` of "diff.get" moves and `base.commit` or `head.commit` is another one.
 
 ## Pick a branch
 

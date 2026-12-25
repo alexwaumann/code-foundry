@@ -23,11 +23,11 @@ result's `data` is the action's own, often null.
 | `cf.invoke("pr.comment")` | `repo`, `number`, `body` |
 | `cf.invoke("pr.draft")`, `cf.invoke("pr.close")` (asks first) | `repo`, `number`; `draft` false marks it ready, `closed` false opens it again |
 | `cf.invoke("thread.archive")` (asks when busy) | `id`; any thread; `archived` false unarchives it |
-| `cf.invoke("thread.open")`, `cf.invoke("terminal.open")` | `id`; takes the user there; with `focus` false its tab opens and they stay put |
-| `cf.invoke("terminal.new")` | `thread` an id, or `cwd` a folder in a checkout of a project; `run` a command line typed into the new shell; `focus` false as above |
+| `cf.invoke("thread.open")`, `cf.invoke("terminal.open")` | `id` of the thread, `terminal` of the terminal; takes the user there; with `focus` false its tab opens and they stay put |
+| `cf.invoke("terminal.new")` | `thread` an id, or `cwd` a folder in a checkout of a project, or `noThread` true for the home folder; `run` a command line typed into the new shell; `focus` false as above |
 | `cf.invoke("thread.pin")`, `cf.invoke("thread.rename")` | `id`; `pinned` true or false; `name` |
 | `cf.invoke("composer.stage")` | `text` goes in the composer for the user to send (never sent); `thread` an id, needed, also for this one (cf.thread.id); its data says staged false when the thread is not on screen |
-| `cf.invoke("url.open")`, `cf.invoke("file.open")`, `cf.invoke("file.reveal")`, `cf.invoke("editor.open")` | `url`; `path` (`line`) |
+| `cf.invoke("url.open")`, `cf.invoke("file.open")`, `cf.invoke("file.open-in")` | `url`; `path` (`line`); `path` with `line` or `app`, an editor's bundle id from file.apps, or com.apple.finder for Finder |
 
 To copy text call `cf.copyText(text)` in the click handler: it resolves to whether it did.
 

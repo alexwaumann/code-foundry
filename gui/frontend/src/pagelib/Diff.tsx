@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import type { FileChange } from "./operations";
 
-/** "base" is how the file was and "head" how it is, as in "git.compare". */
+/** "base" is how the file was and "head" how it is, as in "diff.get". */
 export type LineSide = "base" | "head";
 
 /** Lines of a file on one side, counted from 1, both ends included. */
@@ -34,7 +34,7 @@ export interface DiffInsert {
  * One file of a diff. Its contents are the two sides or a patch. Without either it is drawn as
  * loading, and `load` is called once it comes into view.
  *
- * A file that "git.compare" gives is one, with `base` and `head` still to come, and those that
+ * A file that "diff.get" gives is one, with `base` and `head` still to come, and those that
  * `useComparison` and `usePullRequestDiff` give are complete.
  */
 export interface DiffFile {

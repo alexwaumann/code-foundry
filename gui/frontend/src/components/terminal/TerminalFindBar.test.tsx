@@ -10,7 +10,7 @@ const { openTerminalLink } = await import("./terminalLinks");
 const { useCommandsStore } = await import("@/stores/commands");
 const { closeTerminalFind, openTerminalFind, useTerminalFindStore } = await import("@/stores/terminalFind");
 
-const cmd = (name: string, chord: string) => ({ name, title: name, description: "", category: "View", keybindings: [chord], args: [], available: true, noPalette: false });
+const cmd = (call: string, chord: string) => ({ name: "view.find", call, title: call, description: "", category: "View", keybindings: [chord], args: [], available: true, noPalette: false });
 const input = () => screen.getByTestId<HTMLInputElement>("terminal-find-input");
 const bar = () => screen.queryByTestId("terminal-find");
 const count = () => screen.getByTestId("terminal-find-count").textContent;
@@ -39,7 +39,7 @@ function type(query: string) {
 beforeEach(() => {
   finds.calls.length = 0;
   attach.reset();
-  useCommandsStore.setState({ commands: [cmd("terminal.find", "cmd+f"), cmd("terminal.find.next", "cmd+g"), cmd("terminal.find.previous", "cmd+shift+g")] as never });
+  useCommandsStore.setState({ commands: [cmd("view.find terminal", "cmd+f"), cmd("view.find terminal next", "cmd+g"), cmd("view.find terminal previous", "cmd+shift+g")] as never });
 });
 
 afterEach(() => {
@@ -126,7 +126,7 @@ describe("the terminal's find bar", () => {
     expect(finds.calls).toEqual([]);
   });
 
-  it("a second terminal.find selects the query; in the field its chord does", () => {
+  it("a second view.find terminal selects the query; in the field its chord does", () => {
     render(host("t1"));
     open("t1");
     type("resize");

@@ -143,7 +143,7 @@ func TestNextDaemonStopsWhatADeadOneLeft(t *testing.T) {
 		args map[string]string
 	}{
 		{"project.add", map[string]string{"path": project}},
-		{"action.add", map[string]string{"name": "Serve", "project": project, "in-terminal": "false",
+		{"action.add", map[string]string{"name": "Serve", "project": project, "mode": "background",
 			"command": `(set -m; sh -c 'echo $$ >> "$HOME/pids/left"; exec sleep 1000' >/dev/null 2>&1 &); ` + stays("action")}},
 		{"action.run", map[string]string{"action": "Serve"}},
 		{"terminal.new", map[string]string{"cwd": project, "argv": `/bin/sh -c "trap '' HUP; echo \$\$ >> $HOME/pids/terminal; exec sleep 1000"`}},

@@ -64,12 +64,12 @@ func TestActionRunOwnerAndMode(t *testing.T) {
 			args: map[string]string{"action": "test"}, want: command.RunActionParams{Action: "test", ProjectID: "r1", WorktreePath: actApp}},
 		{name: "the CLI's working directory", args: map[string]string{"action": "Lint", "here": actFeat + "/pkg"},
 			want: command.RunActionParams{Action: "Lint", ProjectID: "r1", WorktreePath: actFeat}},
-		{name: "--background", args: map[string]string{"action": "dev", "here": actLib, "background": "true"},
+		{name: "--mode background", args: map[string]string{"action": "dev", "here": actLib, "mode": "background"},
 			want: command.RunActionParams{Action: "dev", ProjectID: "r2", WorktreePath: actLib, Mode: v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND}},
-		{name: "--terminal", args: map[string]string{"action": "dev", "here": actLib, "terminal": "true"},
+		{name: "--mode terminal", args: map[string]string{"action": "dev", "here": actLib, "mode": "terminal"},
 			want: command.RunActionParams{Action: "dev", ProjectID: "r2", WorktreePath: actLib, Mode: v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL}},
-		{name: "--background with --terminal", args: map[string]string{"action": "dev", "here": actLib, "background": "true", "terminal": "true"},
-			wantErr: command.ErrInvalidArgs, wantMsg: "exclude each other"},
+		{name: "an unknown --mode", args: map[string]string{"action": "dev", "here": actLib, "mode": "window"},
+			wantErr: command.ErrInvalidArgs, wantMsg: "mode"},
 		{name: "outside every project", args: map[string]string{"action": "dev", "here": "/cf-test/elsewhere"},
 			wantErr: command.ErrInvalidArgs, wantMsg: "/cf-test/elsewhere is not inside a registered project"},
 		{name: "no owner at all", args: map[string]string{"action": "dev"}, wantErr: command.ErrInvalidArgs, wantMsg: "action.run needs a thread"},
@@ -132,10 +132,10 @@ func TestActionRunWait(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			act := &commandtest.Action{Finished: tt.finished}
 			reg := actionRegistry(t, act, nil)
-			for _, name := range []string{"action.run", "action.wait"} {
-				args := map[string]string{"action": "test", "wait": "true", "background": "true"}
-				if name == "action.wait" {
-					args = map[string]string{"run": "r1"}
+			for _, name := range []string{"action.run", "action.output"} {
+				args := map[string]string{"action": "test", "wait": "true", "mode": "background"}
+				if name == "action.output" {
+					args = map[string]string{"run": "r1", "watch": "true"}
 				}
 				res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1"}, name, args)
 				if err != nil {
@@ -166,7 +166,7 @@ func TestActionRunWaitInterrupted(t *testing.T) {
 			reg := actionRegistry(t, act, nil)
 			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 			defer cancel()
-			_, err := reg.Invoke(ctx, command.Context{ActiveThreadID: "s1"}, "action.run", map[string]string{"action": "test", "wait": "true", tt.mode: "true"})
+			_, err := reg.Invoke(ctx, command.Context{ActiveThreadID: "s1"}, "action.run", map[string]string{"action": "test", "wait": "true", "mode": tt.mode})
 			if !errors.Is(err, context.DeadlineExceeded) {
 				t.Fatalf("err = %v, want the deadline", err)
 			}
@@ -181,16 +181,16 @@ func TestActionRunWaitInterrupted(t *testing.T) {
 			}
 		})
 	}
-	// action.wait on a run someone else started does not stop it.
+	// action.output --watch on a run someone else started does not stop it.
 	act := &commandtest.Action{WaitBlocks: true}
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
-	if _, err := actionRegistry(t, act, nil).Invoke(ctx, command.Context{}, "action.wait", map[string]string{"run": "r1"}); err == nil {
-		t.Fatal("action.wait returned without its run")
+	if _, err := actionRegistry(t, act, nil).Invoke(ctx, command.Context{}, "action.output", map[string]string{"run": "r1", "watch": "true"}); err == nil {
+		t.Fatal("action.output --watch returned without its run")
 	}
 	for _, m := range act.Requests() {
 		if _, ok := m.(commandtest.StopActionRun); ok {
-			t.Errorf("action.wait stopped the run")
+			t.Errorf("action.output --watch stopped the run")
 		}
 	}
 }
@@ -238,9 +238,11 @@ func TestActionProject(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			reg := actionRegistry(t, &commandtest.Action{}, tt.thread)
-			data := commandtest.WithData(reg)
-			_, err := reg.Invoke(context.Background(), tt.ctx, "action.last", tt.args)
+			act := &commandtest.Action{}
+			reg := actionRegistry(t, act, tt.thread)
+			args := map[string]string{"name": "Lint", "command": "make lint"}
+			maps.Copy(args, tt.args)
+			_, err := reg.Invoke(context.Background(), tt.ctx, "action.add", args)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) || !strings.Contains(err.Error(), tt.wantMsg) {
 					t.Fatalf("err = %v, want %v containing %q", err, tt.wantErr, tt.wantMsg)
@@ -250,9 +252,9 @@ func TestActionProject(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := mustJSON(t, pageapi.ActionLastArgs{Project: tt.wantProject, Thread: tt.ctx.ActiveThreadID})
-			if asked := data.Asked(); len(asked) != 1 || asked[0].Resource != "action.last" || asked[0].ArgsJSON != want {
-				t.Errorf("read %+v, want action.last %s", asked, want)
+			reqs := act.Requests()
+			if len(reqs) != 1 || reqs[0].(command.CreateActionParams).ProjectID != tt.wantProject {
+				t.Errorf("requests %+v, want an action added to %s", reqs, tt.wantProject)
 			}
 		})
 	}
@@ -277,12 +279,12 @@ func TestActionAddEditRemove(t *testing.T) {
 		{name: "add with defaults", cmd: "action.add", args: map[string]string{"name": "Lint", "command": "make lint", "here": actApp},
 			want: command.CreateActionParams{ProjectID: "r1", Name: "Lint", Command: "make lint", Icon: v1.ActionIcon_ACTION_ICON_PLAY, InTerminal: true}},
 		{name: "add in the background for new worktrees", cmd: "action.add", ctx: command.Context{ActiveThreadID: "s1"},
-			args: map[string]string{"name": "Setup", "command": "pnpm i", "icon": "configure", "in-terminal": "false", "on-worktree-create": "true"},
+			args: map[string]string{"name": "Setup", "command": "pnpm i", "icon": "configure", "mode": "background", "on-worktree-create": "true"},
 			want: command.CreateActionParams{ProjectID: "r1", Name: "Setup", Command: "pnpm i", Icon: v1.ActionIcon_ACTION_ICON_CONFIGURE, OnWorktreeCreate: true}},
 		{name: "add with an unknown icon", cmd: "action.add", args: map[string]string{"name": "X", "command": "x", "icon": "rocket", "here": actApp},
 			wantErr: command.ErrInvalidArgs},
 		{name: "edit by name in the working directory's project", cmd: "action.edit",
-			args: map[string]string{"action": "test", "here": actLib, "command": "pnpm vitest", "in-terminal": "true"},
+			args: map[string]string{"action": "test", "here": actLib, "command": "pnpm vitest", "mode": "terminal"},
 			want: command.UpdateActionParams{ID: "a-2", Command: str("pnpm vitest"), InTerminal: ptr(true)}},
 		{name: "edit by id from anywhere", cmd: "action.edit", args: map[string]string{"action": "a-1", "name": "Unit", "position": "0", "icon": "test"},
 			want: command.UpdateActionParams{ID: "a-1", Name: str("Unit"), Position: new(0), Icon: v1.ActionIcon_ACTION_ICON_TEST.Enum()}},
@@ -315,62 +317,35 @@ func TestActionAddEditRemove(t *testing.T) {
 	}
 }
 
-// action.list shows when each action last ran; action.last is the action a thread's card offers.
-func TestActionLastRun(t *testing.T) {
+// action.list shows when each action last ran.
+func TestActionListLastRun(t *testing.T) {
 	ago := func(d time.Duration) time.Time { return time.Now().Add(-d) }
 	acts := []pageapi.ProjectAction{
-		{ID: "a-1", ProjectID: "r1", Name: "Test", Command: "go test ./...", InTerminal: true,
+		{ID: "a-1", ProjectID: "r1", Name: "Test", Command: "go test ./...", Mode: "terminal",
 			LastRun: &pageapi.ActionRunRecord{RunID: "r-1", ActionID: "a-1", ProjectID: "r1", ThreadID: "s9", StartedAt: ago(2 * time.Hour)}},
-		{ID: "a-2", ProjectID: "r1", Name: "Build", Command: "make",
+		{ID: "a-2", ProjectID: "r1", Name: "Build", Command: "make", Mode: "background",
 			LastRun: &pageapi.ActionRunRecord{RunID: "r-2", ActionID: "a-2", ProjectID: "r1", ThreadID: "s1", StartedAt: ago(3 * time.Minute)}},
-		{ID: "a-3", ProjectID: "r1", Name: "Lint", Command: "golangci-lint run",
+		{ID: "a-3", ProjectID: "r1", Name: "Lint", Command: "golangci-lint run", Mode: "background",
 			LastRun: &pageapi.ActionRunRecord{RunID: "r-3", ActionID: "a-3", ProjectID: "r1", StartedAt: ago(5 * time.Hour)}},
-		{ID: "a-4", ProjectID: "r1", Name: "Fmt", Command: "gofmt -l .", Icon: "play"},
+		{ID: "a-4", ProjectID: "r1", Name: "Fmt", Command: "gofmt -l .", Icon: "play", Mode: "background"},
 	}
-	tests := []struct {
-		name string
-		cmd  string
-		ctx  command.Context
-		args map[string]string
-		pick pageapi.OfferedAction
-		want []string
-		read string // the read's args
-	}{
-		{name: "list in a thread", cmd: "action.list", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"project": "app"},
-			want: []string{"LAST RUN", "3 min ago, here", "2 h ago, thread s9", "5 h ago, worktree", "Fmt    a-4  play  background  no               never"},
-			read: `{"project":"r1"}`},
-		{name: "last for another thread", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"}, args: map[string]string{"thread": "s2"},
-			pick: pageapi.OfferedAction{Source: "project", Action: &acts[1], LastRun: acts[1].LastRun},
-			want: []string{"to run again for thread s2: Build (a-2), ran last in this project, 3 min ago"},
-			read: `{"project":"r1","thread":"s2"}`},
-		{name: "last with nothing run", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "projects"},
-			pick: pageapi.OfferedAction{Source: "first", Action: &acts[0]},
-			want: []string{"to run again for the project: Test (a-1), the project's first action; none has run yet"},
-			read: `{"project":"r1"}`},
-		{name: "last without actions", cmd: "action.last", ctx: command.Context{ActiveProjectID: "r2", Window: true, ActiveView: "projects"},
-			pick: pageapi.OfferedAction{Source: "none"}, want: []string{"no actions in this project"}, read: `{"project":"r2"}`},
+	act := &commandtest.Action{}
+	reg := actionRegistry(t, act, nil)
+	data := commandtest.WithData(reg).Answer("action.list", pageapi.ActionListResult{Items: acts})
+	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1"}, "action.list", map[string]string{"project": "app"})
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			act := &commandtest.Action{}
-			reg := actionRegistry(t, act, nil)
-			data := commandtest.WithData(reg).Answer("action.list", pageapi.ActionListResult{Items: acts}).Answer("action.last", tt.pick)
-			res, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, w := range tt.want {
-				if !strings.Contains(res.Message, w) {
-					t.Errorf("message lacks %q:\n%s", w, res.Message)
-				}
-			}
-			if asked := data.Asked(); len(asked) != 1 || asked[0].Resource != tt.cmd || asked[0].ArgsJSON != tt.read {
-				t.Errorf("read %+v, want %s %s", asked, tt.cmd, tt.read)
-			}
-			if reqs := act.Requests(); len(reqs) != 0 {
-				t.Errorf("asked the action service %v; the read has it all", reqs)
-			}
-		})
+	for _, w := range []string{"LAST RUN", "3 min ago, here", "2 h ago, thread s9", "5 h ago, worktree", "Fmt    a-4  play  background  no               never"} {
+		if !strings.Contains(res.Message, w) {
+			t.Errorf("message lacks %q:\n%s", w, res.Message)
+		}
+	}
+	if asked := data.Asked(); len(asked) != 1 || asked[0].Resource != "action.list" || asked[0].ArgsJSON != `{"project":"r1"}` {
+		t.Errorf("read %+v, want action.list {\"project\":\"r1\"}", asked)
+	}
+	if reqs := act.Requests(); len(reqs) != 0 {
+		t.Errorf("asked the action service %v; the read has it all", reqs)
 	}
 }
 
@@ -467,9 +442,6 @@ func TestActionCommandsReadOnce(t *testing.T) {
 		{"action.runs", func(n int) any {
 			return pageapi.ActionRunsResult{Items: []pageapi.ActionRun{{ID: "x-1", ProjectID: "r1", ActionName: fmt.Sprintf("answer %d", n), Ports: []int{}}}}
 		}, "answer 1"},
-		{"action.last", func(n int) any {
-			return pageapi.OfferedAction{Source: "first", Action: &pageapi.ProjectAction{ID: "a-1", ProjectID: "r1", Name: fmt.Sprintf("answer %d", n)}}
-		}, "answer 1"},
 	} {
 		t.Run(tt.cmd, func(t *testing.T) {
 			reg := actionRegistry(t, &commandtest.Action{}, nil)
@@ -496,12 +468,12 @@ func TestActionRunOpensItsTerminalsTab(t *testing.T) {
 		focused      bool
 	}{
 		{name: "a thread's run from the app", uctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: thread},
-			args: map[string]string{"terminal": "true"}, pane: "p-right", linked: thread, focused: true},
+			args: map[string]string{"mode": "terminal"}, pane: "p-right", linked: thread, focused: true},
 		{name: "a thread's run from the thread", uctx: command.Context{Origin: command.OriginCLI, ActiveThreadID: thread},
-			args: map[string]string{"terminal": "true"}, pane: "p-right", linked: thread},
+			args: map[string]string{"mode": "terminal"}, pane: "p-right", linked: thread},
 		{name: "a worktree's run", uctx: command.Context{Window: true, ActiveView: "projects", ActiveProjectID: "r1", ActiveWorktreePath: actApp},
-			args: map[string]string{"terminal": "true"}, pane: "p-left", focused: true},
-		{name: "a background run", uctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: thread}, args: map[string]string{"background": "true"}},
+			args: map[string]string{"mode": "terminal"}, pane: "p-left", focused: true},
+		{name: "a background run", uctx: command.Context{Window: true, ActiveView: "thread", ActiveThreadID: thread}, args: map[string]string{"mode": "background"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := layouttest.New(nil)

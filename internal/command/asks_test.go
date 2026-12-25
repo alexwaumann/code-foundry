@@ -108,7 +108,7 @@ func (f askingFixture) ran() int {
 // adding one has the user asked more often. Both are the user's decision
 // (docs/PLUGIN-ACTIONS.md "What asks first").
 var (
-	asksInSandbox = []string{"action.add", "action.edit", "data.read", "plugin.enable", "plugin.install", "skill.install", "terminal.new", "terminal.new-free", "terminal.rerun"}
+	asksInSandbox = []string{"action.add", "action.edit", "data.read", "plugin.enable", "plugin.install", "skill.install", "terminal.new", "terminal.quick", "terminal.send"}
 	asksAnyThread []string
 )
 
@@ -219,13 +219,14 @@ func TestWhatIsAsked(t *testing.T) {
 		{"a command line", "terminal.new", map[string]string{"run": "make release\n"}, "make release", "Runs in " + actFeat + ", in a terminal of its own.", run(actFeat, shell, "-lc", "make release"), nil},
 		{"a program", "terminal.new", map[string]string{"argv": "git commit -m 'a b'"}, "git commit -m 'a b'", "Runs in", run(actFeat, "git", "commit", "-m", "a b"), nil},
 		{"in another folder", "terminal.new", map[string]string{"run": "make", "cwd": actLib}, "make", "Runs in " + actLib, run(actLib, shell, "-lc", "make"), nil},
-		{"in the home folder", "terminal.new-free", map[string]string{"run": "brew install jq"}, "brew install jq", "Runs in ~,", run(home, shell, "-lc", "brew install jq"), nil},
-		{"the last command again", "terminal.rerun", map[string]string{"id": "t-shell"}, "make release", "outside the sandbox", nil,
-			map[string]string{"id": "t-shell", "command": "make release"}},
-		{"a line for a shell", "terminal.rerun", map[string]string{"id": "t-shell", "command": "ls"}, "ls", "does not get its output", nil,
-			map[string]string{"id": "t-shell", "command": "ls"}},
+		{"in the home folder", "terminal.new", map[string]string{"no-thread": "true", "run": "brew install jq"}, "brew install jq", "Runs in ~,", run(home, shell, "-lc", "brew install jq"), nil},
+		{"the last command again", "terminal.send", map[string]string{"terminal": "t-shell"}, "make release", "outside the sandbox", nil,
+			map[string]string{"terminal": "t-shell", "run": "make release"}},
+		{"a line for a shell", "terminal.send", map[string]string{"terminal": "t-shell", "run": "ls"}, "ls", "does not get its output", nil,
+			map[string]string{"terminal": "t-shell", "run": "ls"}},
+		{"in the quick terminal", "terminal.quick", map[string]string{"run": "make"}, "make", "Runs in " + actFeat, run(actFeat, shell, "-lc", "make"), nil},
 		{"a new action", "action.add", map[string]string{"name": "ship", "command": "make ship", "on-worktree-create": "true"}, "make ship", "also runs by itself", nil,
-			map[string]string{"name": "ship", "command": "make ship", "icon": "play", "project": "r1", "in-terminal": "true", "on-worktree-create": "true"}},
+			map[string]string{"name": "ship", "command": "make ship", "icon": "play", "project": "r1", "mode": "terminal", "on-worktree-create": "true"}},
 		{"an action's command", "action.edit", map[string]string{"action": "test", "command": "make ship"}, "make ship", "without asking", nil,
 			map[string]string{"action": "a1", "command": "make ship", "project": "r1"}},
 	}
@@ -275,8 +276,8 @@ func TestWhatAsksNothing(t *testing.T) {
 	}{
 		{"a shell for the user", "terminal.new", nil},
 		{"a blank command line", "terminal.new", map[string]string{"run": " \n"}},
-		{"a shell in the home folder", "terminal.new-free", nil},
-		{"a fresh shell for an old one", "terminal.reset", map[string]string{"id": "t-shell"}},
+		{"a shell in the home folder", "terminal.new", map[string]string{"no-thread": "true"}},
+		{"a fresh shell for an old one", "terminal.new", map[string]string{"replace": "t-shell"}},
 		{"an action's name", "action.edit", map[string]string{"action": "test", "name": "tests"}},
 		{"the command it has", "action.edit", map[string]string{"action": "test", "command": "make test", "icon": "test"}},
 		{"running an action", "action.run", map[string]string{"action": "test"}},

@@ -64,7 +64,7 @@ function takesEdit(files: MockFiles, path: string): boolean {
 }
 
 /** pageop.markOf: the mark for the bytes of data up to end, from from or the last MiB before end. */
-function markOf(data: Uint8Array, from: number, end: number): string {
+export function markOf(data: Uint8Array, from: number, end: number): string {
   const at = Math.max(from, end - MAX_BYTES);
   return `${String(at)}.${String(end - at)}.${createHash("sha256").update(data.subarray(at, end)).digest("hex").slice(0, 32)}`;
 }

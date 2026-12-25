@@ -3,10 +3,10 @@ import { FindBarView, type FindBarCommands } from "@/components/find/FindBarView
 import { closeTerminalFind, setTerminalFindQuery, stepTerminalFind, terminalFindFocused, useTerminalFindFocusSeq, useTerminalFindQuery, useTerminalFindResults, useTerminalFindStore } from "@/stores/terminalFind";
 import { terminalCountLabel } from "@/terminal/results";
 
-const COMMANDS: FindBarCommands = { find: "terminal.find", next: "terminal.find.next", previous: "terminal.find.previous" };
+const COMMANDS: FindBarCommands = { find: "view.find terminal", next: "view.find terminal next", previous: "view.find terminal previous" };
 
 /**
- * The terminal's find bar (terminal.find): floating at the top right of the terminal. What
+ * The terminal's find bar (view.find terminal): floating at the top right of the terminal. What
  * is in it is FindBarView's; Escape closes and clears, and `onClosed` gives the keyboard
  * back to xterm. Typing here reaches the query, never the PTY.
  */

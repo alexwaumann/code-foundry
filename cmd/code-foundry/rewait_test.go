@@ -19,7 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/client"
 )
 
-// dropOnce serves thread.wait, thread.send and action.wait; its first Invoke fails as
+// dropOnce serves thread.wait, thread.send and action.output; its first Invoke fails as
 // a daemon going away does (code), the rest succeed.
 type dropOnce struct {
 	codefoundryv1connect.UnimplementedCommandServiceHandler
@@ -45,7 +45,7 @@ func (f *dropOnce) List(context.Context, *connect.Request[v1.ListCommandsRequest
 			{Name: "wait", Type: v1.ArgType_ARG_TYPE_BOOL},
 			{Name: "for", Type: str, DefaultValue: "10m"},
 		}},
-		{Name: "action.wait", Available: true, Args: []*v1.ArgSpec{{Name: "run", Type: str, Positional: true, Id: true}}},
+		{Name: "action.output", Available: true, Args: []*v1.ArgSpec{{Name: "run", Type: str, Positional: true, Id: true}, {Name: "watch", Type: v1.ArgType_ARG_TYPE_BOOL}}},
 	}}), nil
 }
 
@@ -86,8 +86,8 @@ func TestCLIWaitsAgainAfterADaemonRestart(t *testing.T) {
 			wantRetry: map[string]string{"id": "s-1", "for": "9m59s"}},
 		{name: "send without wait is not retried",
 			args: []string{"thread", "send", "--id", "s-1", "hi"}, wantErr: true},
-		{name: "action wait says what happened", code: connect.CodeCanceled,
-			args: []string{"action", "wait", "r-1"}, wantErr: true},
+		{name: "action output --watch says what happened", code: connect.CodeCanceled,
+			args: []string{"action", "output", "r-1", "--watch"}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -153,7 +153,7 @@ func TestCLIWaitsAgainAfterADaemonRestart(t *testing.T) {
 // A live daemon's own unavailable answer (GitHub is down) is its words, and no wait is
 // taken up again for it.
 func TestCLIUnavailableIsNotALostDaemon(t *testing.T) {
-	for _, args := range [][]string{{"thread", "wait", "s-1"}, {"action", "wait", "r-1"}} {
+	for _, args := range [][]string{{"thread", "wait", "s-1"}, {"action", "output", "r-1", "--watch"}} {
 		f := &dropOnce{code: connect.CodeUnavailable, msg: "cannot reach github"}
 		cl, _, stderr := fakeCommandCLI(t, f)
 		err := cl.dispatch(t.Context(), args)

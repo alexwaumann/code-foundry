@@ -17,11 +17,11 @@ import (
 )
 
 // page.open: an HTML page in a tab beside a thread, with no card in its conversation: the File tab
-// (view.open.file's check and the same frame, reloaded on every edit), with params page=1 and the
+// (file.open's check and the same frame, reloaded on every edit), with params page=1 and the
 // title, which tell the GUI that the tab is the thread's page. The page is an artifact from then on,
 // which the thread links. The daemon also records the thread as the page's owner (PageShown), so
 // that the page keeps its bridge without a card in the log (components/files/usePageThread.ts). So
-// the file must be under home: view.open.file also shows the temp folders, as plain pages without
+// the file must be under home: file.open also shows the temp folders, as plain pages without
 // the bridge.
 
 // pageOpenCommand is page.open.
@@ -111,13 +111,13 @@ func evalOr(p string) string {
 }
 
 // pageCheck is page.open's check: an .html or .htm file, then
-// view.open.file's, plus home only (a temp folder is everyone's, and the bridge acts as the
+// file.open's, plus home only (a temp folder is everyone's, and the bridge acts as the
 // thread) and the params that make the tab the thread's page.
 func (d ViewDeps) pageCheck(ctx context.Context, t *v1.Thread, a Args) (map[string]string, error) {
 	switch strings.ToLower(filepath.Ext(a.Path("path"))) {
 	case ".html", ".htm":
 	default:
-		return nil, InvalidArg("path", "%s is not an .html or .htm file (view.open.file shows any file)", a.Path("path"))
+		return nil, InvalidArg("path", "%s is not an .html or .htm file (file.open shows any file)", a.Path("path"))
 	}
 	params, outsideHome, err := d.readCheck(ctx, t, a)
 	if err != nil {
@@ -125,7 +125,7 @@ func (d ViewDeps) pageCheck(ctx context.Context, t *v1.Thread, a Args) (map[stri
 	}
 	if outsideHome && !d.inPagesRoot(params["path"]) {
 		return nil, InvalidArg("path", "%s is outside your home directory, and a page with the thread's bridge must be under it: "+
-			"move it to your artifacts folder ($%s) or elsewhere under home, or show it without the bridge with view.open.file",
+			"move it to your artifacts folder ($%s) or elsewhere under home, or show it without the bridge with file.open",
 			a.Path("path"), paths.EnvPages)
 	}
 	if err := d.refuseSelfContained(ctx, t.GetWorktreePath(), a.Path("path")); err != nil {

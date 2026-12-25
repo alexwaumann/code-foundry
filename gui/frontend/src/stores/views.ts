@@ -16,7 +16,7 @@ import { openNextNeedsPopup } from "./needs";
 import { openNextFinished } from "./finishedNext";
 import { toggleThreadInfo } from "./threadInfoOverlay";
 import { presentPromptHistory } from "./historyComposers";
-import { presentFileFinder, presentTextFinder } from "./fileFinder";
+import { presentFileFinder } from "./fileFinder";
 import { presentSearch } from "./threadSearch";
 import { presentGotoThread } from "./gotoThread";
 import { presentGotoPullRequest } from "./gotoPullRequest";
@@ -180,12 +180,9 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "composer.history":
       // composer.history: the focused composer's Previous prompts, else the palette's.
       return presentPromptHistory();
-    case "file.find":
-      // file.find: the palette's file finder over the selected thread (nothing on a page).
-      return presentFileFinder();
-    case "file.find.text":
-      // file.find.text: the same finder in its Text mode.
-      return presentTextFinder();
+    case "file.goto":
+      // file.goto: the palette's file finder over the selected thread (nothing on a page), with --text in its Text mode.
+      return presentFileFinder(params?.text === "true" ? "text" : "files", params?.query);
     case "thread.find":
       // thread.find: the find bar of the thread in the content pane (nothing on a page).
       return presentThreadFind("open");
@@ -193,20 +190,11 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       return presentThreadFind("next");
     case "thread.find.previous":
       return presentThreadFind("previous");
-    case "terminal.find":
-      // terminal.find: the find bar of the terminal with the keyboard, else of the one on screen.
-      return presentTerminalFind("open");
-    case "terminal.find.next":
-      return presentTerminalFind("next");
-    case "terminal.find.previous":
-      return presentTerminalFind("previous");
-    case "file.search":
-      // file.search: the find bar of the File tab with the keyboard, else of the one on screen.
-      return presentFileFind("open");
-    case "file.search.next":
-      return presentFileFind("next");
-    case "file.search.previous":
-      return presentFileFind("previous");
+    case "view.find": {
+      // view.find: the find bar of the terminal or the File tab with the keyboard, else of the one on screen, or a step through its matches.
+      const step = params?.to === "next" || params?.to === "previous" ? params.to : "open";
+      return params?.in === "file" ? presentFileFind(step) : presentTerminalFind(step);
+    }
     case "page.find":
       // page.find: the find bar of the plugin's page with the keyboard, else of the one on screen.
       return presentPageFind("open");

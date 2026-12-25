@@ -89,7 +89,7 @@ func prune(st *State, thread string) {
 
 // ReplaceTerminal points every tab of terminal Old at terminal New: the open tab (it stays
 // where it is, with its name and its other params) and the remembered tabs that still run.
-// terminal.reset starts a fresh shell for an old one, and the daemon restores a snoozed
+// terminal.new --replace starts a fresh shell for an old one, and the daemon restores a snoozed
 // thread's terminals as fresh shells, and a daemon restart's; the tab follows. Result.Tab is
 // the open tab, if any.
 type ReplaceTerminal struct {

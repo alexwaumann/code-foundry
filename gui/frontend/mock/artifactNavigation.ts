@@ -31,16 +31,19 @@ function openFile(world: World, a: Args): Destination {
 }
 
 function showDiff(world: World, a: Args): Destination {
-  const { title, params } = diffTabOf(world, a as never);
+  if (a.repo) {
+    const path = (a.path as unknown as string[] | undefined)?.[0];
+    return openTab(world, "prdiff", "Diff #" + String(a.number), { ...target(a), ...(path ? { path, seq: String(Date.now()) } : {}) });
+  }
+  const { title, params } = diffTabOf(world, a);
   return openTab(world, "diff", title, params, { merge: true });
 }
 
-/** What answers each navigation (internal/pageop file_open.go, diff_show.go, pr_navigation.go). */
+/** What answers each navigation (internal/pageop file_open.go, diff_open.go, pr_navigation.go). */
 export const navigations: Readonly<Record<string, (world: World, args: Args) => Destination>> = {
   "file.open": openFile,
-  "diff.show": showDiff,
+  "diff.open": showDiff,
   "pr.open": (world, a) => openTab(world, "pullrequest", "#" + String(a.number), target(a)),
-  "pr.diff.show": (world, a) => openTab(world, "prdiff", "Diff #" + String(a.number), { ...target(a), ...(a.path ? { path: String(a.path), seq: String(Date.now()) } : {}) }),
   "thread.pr.link": toThread("link"),
   "pr.task": toThread("task"),
 };

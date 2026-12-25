@@ -20,7 +20,7 @@ export interface FileTarget {
   /** The last line of the range the link named; absent for one line. The built-in viewer marks `line` alone. */
   endLine?: number;
   /**
-   * The number of this opening at `line` (openFileInPanel and view.open.file make it): opened at
+   * The number of this opening at `line` (openFileInPanel and file.open make it): opened at
    * the same line once more, the tab has another one, so a plugin's viewer goes there again.
    */
   seq?: number;
@@ -32,7 +32,7 @@ export interface FileTarget {
   page?: { title: string };
   /** The tab opens with its editor on, when the file is one it can edit. */
   edit?: boolean;
-  /** A thread asked the user to edit this file (view.open.file --edit); gone once saved or dismissed. With `edit`. */
+  /** A thread asked the user to edit this file (file.open --edit); gone once saved or dismissed. With `edit`. */
   ask?: FileAsk;
   /**
    * The thread whose panel this tab opened in while it had no checkout of its own, so the
@@ -60,7 +60,7 @@ export interface FileAsk {
 
 /**
  * The params a File tab's request lives in: dropping them finishes it, for good. The daemon
- * writes all but askSaved (view.open.file --edit, internal/command fileAskParams); focus=1 is
+ * writes all but askSaved (file.open --edit, internal/command fileAskParams); focus=1 is
  * the user's ask to be taken there (stores/fileRequestArrivals.ts).
  */
 export const ASK_PARAMS = ["edit", "askId", "asker", "note", "askSaved", "focus"] as const;

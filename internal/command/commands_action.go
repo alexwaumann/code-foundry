@@ -133,6 +133,9 @@ func canUseActions(c Context) bool {
 	return hasThread(c) || hasProjectOrWorktree(c) || c.ActiveView == ""
 }
 
+// actionModes are where an action runs: --mode of action.add, action.edit and action.run.
+var actionModes = pageapi.ActionRunMode("").Values()
+
 // noProject is how the action commands refuse a context without a project.
 const noProject = "actions belong to a project: pass --project, select a thread or a worktree, or run inside a registered project"
 
@@ -160,7 +163,7 @@ func actionCommandLines(ctx context.Context, b ActionBackend, ref string) (strin
 }
 
 // RegisterAction registers action.list, action.add, action.edit, action.remove,
-// action.run, action.wait, action.runs, action.last and action.stop.
+// action.run, action.output, action.runs and action.stop.
 func RegisterAction(r *Registry, d ActionDeps) error {
 	r.SetIDLister(RunID, runIDs(d.Action))
 	projectArg := ArgSpec{Name: "project", Type: String, Context: ContextProject,
@@ -173,6 +176,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 	// could not ask for every project then.
 	listProjectArg := ArgSpec{Name: "project", Type: String, Description: "Only this project's: its id, name, or a path inside it (default: every project's)"}
 	iconArg := ArgSpec{Name: "icon", Type: Enum, Enum: actionIconNames(), Description: "Icon"}
+	modeArg := ArgSpec{Name: "mode", Type: Enum, Enum: actionModes, Description: "Where it runs: terminal (a tab in the window) or background (its output captured)"}
 	whyNoProject := func(Context) string { return noProject }
 	return r.RegisterAll(needs(d.Action,
 		Command{
@@ -185,14 +189,15 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				"Every project's unless --project names one, as the read action.list.",
 			Category:     "Action",
 			NoKeybinding: true,
-			Args:         []ArgSpec{listProjectArg},
+			Args: []ArgSpec{listProjectArg,
+				{Name: "action", Type: String, Description: "Only this action, by its id; one that is not there is an error"}},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				projectID, names, err := actionListProject(ctx, d, a)
 				if err != nil {
 					return Result{}, err
 				}
 				// One read, which the text shows and --json is. The action a thread's card offers is
-				// action.last's, which `action last` prints.
+				// what the window offers to run again.
 				list, err := readOnce[pageapi.ActionListResult](ctx, r, c, "action.list", a, map[string]any{"project": nilIfEmpty(projectID)})
 				if err != nil {
 					return Result{}, err
@@ -206,13 +211,13 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			Title: "Add Action",
 			Description: "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with " +
 				"CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, " +
-				"or with --in-terminal=false runs in the background with its output captured.",
+				"or with --mode background runs in the background with its output captured.",
 			Category: "Action",
 			Args: []ArgSpec{
 				{Name: "name", Type: String, Required: true, Positional: true, Description: "Name, unique in the project (ignoring case)"},
 				{Name: "command", Type: String, Required: true, Description: "Command line (may span lines)"},
 				withDefault(iconArg, "play"),
-				{Name: "in-terminal", Type: Bool, Default: "true", Description: "Run in a terminal tab (--in-terminal=false: in the background)"},
+				withDefault(modeArg, "terminal"),
 				{Name: "on-worktree-create", Type: Bool, Default: "false", Description: "Also run (in the background) when a new thread creates its worktree"},
 				projectArg, hereArg,
 			},
@@ -226,7 +231,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				}
 				act, err := d.Action.Create(ctx, CreateActionParams{
 					ProjectID: projectID, Name: a.String("name"), Command: a.String("command"), Icon: actionIcon(a.String("icon")),
-					InTerminal: a.Bool("in-terminal"), OnWorktreeCreate: a.Bool("on-worktree-create"),
+					InTerminal: a.String("mode") != "background", OnWorktreeCreate: a.Bool("on-worktree-create"),
 				})
 				if err != nil {
 					return Result{}, err
@@ -246,7 +251,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				{Name: "name", Type: String, Description: "New name"},
 				{Name: "command", Type: String, Description: "New command line"},
 				iconArg,
-				{Name: "in-terminal", Type: Bool, Description: "Run in a terminal (--in-terminal=false: in the background)"},
+				modeArg,
 				{Name: "on-worktree-create", Type: Bool, Description: "Run when a new thread creates its worktree"},
 				{Name: "position", Type: Int, Description: "Move to this 0-based place in the project's list"},
 				projectArg, hereArg,
@@ -275,7 +280,11 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					return &v
 				}
 				req.Name, req.Command = str("name"), str("command")
-				req.InTerminal, req.OnWorktreeCreate = boolean("in-terminal"), boolean("on-worktree-create")
+				req.OnWorktreeCreate = boolean("on-worktree-create")
+				if a.Has("mode") {
+					inTerminal := a.String("mode") != "background"
+					req.InTerminal = &inTerminal
+				}
 				if a.Has("icon") {
 					icon := actionIcon(a.String("icon"))
 					req.Icon = &icon
@@ -285,7 +294,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					req.Position = &p
 				}
 				if req.Name == nil && req.Command == nil && req.Icon == nil && req.InTerminal == nil && req.OnWorktreeCreate == nil && req.Position == nil {
-					return Result{}, InvalidArg("action", "nothing to change: pass --name, --command, --icon, --in-terminal, --on-worktree-create or --position")
+					return Result{}, InvalidArg("action", "nothing to change: pass --name, --command, --icon, --mode, --on-worktree-create or --position")
 				}
 				out, err := d.Action.Update(ctx, req)
 				if err != nil {
@@ -320,22 +329,24 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			JSON:      actionRunJSON,
 			NoPalette: true,
 			Title:     "Run Action",
-			Description: "Run an action for the active thread (an action of any of its projects, in its checkout of that project), " +
-				"else the active worktree, else the registered worktree containing the working directory. " +
-				"It runs where the action says (a terminal, or the background); " +
-				"--background captures its output instead, --terminal opens it as a terminal. A terminal run gets a tab in the window: " +
-				"linked to the thread and placed beside it, or, for a worktree, in the focused pane; it stays after the run ends. " +
+			Description: "Run an action for a thread (--thread; default: the active one): an action of any of its projects, in its checkout of that project; " +
+				"else for a worktree (--worktree; default: the active one), else the registered worktree containing the working directory. " +
+				"It runs where the action says (a terminal, or the background); --mode says where instead. A terminal run gets a tab in the window: " +
+				"linked to the thread and placed beside it, or, for a worktree, in the focused pane (--pane: in that pane); it stays after the run ends. " +
 				"--wait waits for it to finish, " +
 				"prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.",
 			Category: "Action",
 			Args: []ArgSpec{
 				refArg,
-				{Name: "background", Type: Bool, Description: "Run in the background with captured output, whatever the action says"},
-				{Name: "terminal", Type: Bool, Description: "Run in a terminal (a tab in the window), whatever the action says"},
+				{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "The thread it runs for (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one)" + IDHelp},
+				{Name: "worktree", Type: Path, Context: ContextWorktree, Description: "Without a thread: the registered worktree it runs in"},
+				modeArg,
 				{Name: "wait", Type: Bool, Description: "Wait for the run to finish; print its output (background) and exit with its code. " +
 					"Interrupting the wait stops a background run"},
 				{Name: "here", Type: Path, DefaultToCwd: true, Description: "Where the CLI runs: without a thread or worktree, " +
 					"the registered worktree containing it owns the run (CLI default: the working directory)"},
+				notForPages(terminalPaneArg),
+				focusArg,
 			},
 			When: canStartShell,
 			WhyUnavailable: func(Context) string {
@@ -346,12 +357,10 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				mode := v1.ActionRunMode_ACTION_RUN_MODE_UNSPECIFIED
-				switch {
-				case a.Bool("background") && a.Bool("terminal"):
-					return Result{}, InvalidArg("background", "--background and --terminal exclude each other")
-				case a.Bool("background"):
+				switch a.String("mode") {
+				case "background":
 					mode = v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND
-				case a.Bool("terminal"):
+				case "terminal":
 					mode = v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL
 				}
 				o, err := shellOwner(ctx, d.Project, d.Thread, c, "", a.Path("here"),
@@ -371,40 +380,68 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				if run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL && run.GetTerminalId() != "" {
 					// The run is seen in its terminal's tab: linked to the run's thread and placed by the rules
 					// (a worktree's run: unlinked, in the focused pane). An exited run keeps it, to read its output.
-					if tab, err = openTerminalTab(ctx, d.Layout, c, o.thread, run.GetTerminalId(), "", c.FromUser()); err != nil {
+					if tab, err = openTerminalTab(ctx, d.Layout, c, o.thread, run.GetTerminalId(), a.String("pane"), wantsFocus(c, a)); err != nil {
 						return Result{}, err
 					}
 				}
 				if a.Bool("wait") {
-					out, err := waitRun(ctx, r, d, run.GetId())
+					out, ended, err := waitRun(ctx, d, run.GetId())
 					if err != nil && ctx.Err() != nil && run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {
 						// The caller went away (Ctrl-C, a timed-out tool call): the background
 						// run it started for itself would go on unseen, so it stops too. A
 						// terminal run stays: it is on screen and closes with its tab.
 						stopAbandoned(ctx, d, run.GetId())
 					}
-					return out, err
+					if err != nil {
+						return out, err
+					}
+					// action.run's --json is the run, as without --wait.
+					res, rerr := actionRunResult(ctx, r, out.Message, run.GetId())
+					if rerr != nil {
+						return Result{}, rerr
+					}
+					if rec, ok := res.JSON.(ActionRunOutcome); ok && run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {
+						rec.Output, rec.Truncated = ended.GetOutput(), ended.GetOutputTruncated()
+						res.JSON = rec
+					}
+					res.ExitCode = out.ExitCode
+					return res, nil
 				}
 				if run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL {
 					return actionRunResult(ctx, r, fmt.Sprintf("started %s in terminal %s (run %s)%s", run.GetActionName(), run.GetTerminalId(), run.GetId(), tab), run.GetId())
 				}
-				return actionRunResult(ctx, r, fmt.Sprintf("started %s in the background (run %s); `code-foundry action wait %s` prints its output",
+				return actionRunResult(ctx, r, fmt.Sprintf("started %s in the background (run %s); `code-foundry action output %s --watch` prints its output as it runs and waits for its end",
 					run.GetActionName(), run.GetId(), run.GetId()), run.GetId())
 			},
 		},
 		Command{
-			Name:      "action.wait",
-			JSON:      actionRunJSON,
+			Name:      "action.output",
+			JSON:      reflect.TypeFor[pageapi.ActionRunText](),
 			NoPalette: true,
 			ReadOnly:  true,
-			Title:     "Wait for Action Run",
-			Description: "Wait for an action run to finish, print its output (a background run's last 64 KiB), and exit with its exit code, or with 125 when code-foundry itself fails. " +
-				"Interrupting the wait leaves the run going (action stop ends it).",
+			Title:     "Action Run Output",
+			Description: "Print what a run in the background printed: its newest lines, or further back with --before. " +
+				"With --watch, wait for the run to finish, print its output (a background run's last 64 KiB), and exit with its exit code, " +
+				"or with 125 when code-foundry itself fails; interrupting the wait leaves the run going (action stop ends it). " +
+				"A run in a terminal has its output there (terminal.text), and --watch only waits for it.",
 			Category:     "Action",
 			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "run", Type: String, Required: true, Positional: true, ID: RunID, Description: "Run id (r-...)" + IDHelp}},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				return waitRun(ctx, r, d, a.String("run"))
+			Args: []ArgSpec{
+				{Name: "run", Type: String, Required: true, Positional: true, ID: RunID, Description: "Run id (r-...)" + IDHelp},
+				{Name: "before", Type: Int, Description: "The before of a part: what was printed before it (default: the newest)"},
+				{Name: "limit", Type: Int, Default: "16384", Description: "At most this many bytes, up to 65536"},
+				{Name: "watch", Type: Bool, CLIOnly: true, Description: "Follow the run: wait for its end, print its output, and exit with its exit code"},
+			},
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				if a.Bool("watch") {
+					out, _, err := waitRun(ctx, d, a.String("run"))
+					return out, err
+				}
+				text, err := readOnce[pageapi.ActionRunText](ctx, r, c, "action.output", a, nil)
+				if err != nil {
+					return Result{}, err
+				}
+				return Result{Message: strings.TrimRight(text.Text, "\n"), JSON: text}, nil
 			},
 		},
 		Command{
@@ -413,7 +450,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			NoPalette: true,
 			Title:     "Stop Action Run",
 			Description: "Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's " +
-				"terminal is killed. A finished run is left as it is. `code-foundry action wait <run>` waits for the end.",
+				"terminal is killed. A finished run is left as it is. `code-foundry action output <run> --watch` waits for the end.",
 			Category:     "Action",
 			NoKeybinding: true,
 			Args:         []ArgSpec{{Name: "run", Type: String, Required: true, Positional: true, ID: RunID, Description: "Run id (r-...)" + IDHelp}},
@@ -435,10 +472,13 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			ReadOnly:  true,
 			Title:     "List Action Runs",
 			Description: "List the recent runs of a project's actions, or of every project's (the daemon remembers the last 50 per project " +
-				"until it restarts), newest first. Every project's unless --project names one, as the read action.runs.",
+				"until it restarts), newest first. Every project's unless --project names one, as the read action.runs. A run matches all that is given.",
 			Category:     "Action",
 			NoKeybinding: true,
-			Args:         []ArgSpec{listProjectArg},
+			Args: []ArgSpec{listProjectArg,
+				{Name: "thread", Type: String, ID: ThreadID, Description: "Only the runs of this thread" + IDHelp},
+				{Name: "worktree", Type: Path, Description: "Only the runs in this checkout"},
+				{Name: "run", Type: String, ID: RunID, Description: "Only this run; one that is not there is an error" + IDHelp}},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				projectID, names, err := actionListProject(ctx, d, a)
 				if err != nil {
@@ -449,40 +489,6 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 					return Result{}, err
 				}
 				return Result{Message: formatRuns(runs.Items, names), JSON: runs}, nil
-			},
-		},
-		Command{
-			Name:      "action.last",
-			JSON:      reflect.TypeFor[pageapi.OfferedAction](),
-			NoIndex:   true,
-			NoPalette: true,
-			ReadOnly:  true,
-			Title:     "Action to Run Again",
-			Description: "The action a thread's info card offers: the one last run in the thread, else the project's most " +
-				"recently run one, else the project's first. Runs started for a new worktree do not count.",
-			Category:     "Action",
-			NoKeybinding: true,
-			Args: []ArgSpec{
-				{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "Thread id (default: the active thread; none: the project's pick)" + IDHelp},
-				projectArg, hereArg,
-			},
-			When:           canUseActions,
-			WhyUnavailable: whyNoProject,
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				thread := a.String("thread")
-				projectID, err := actionProject(ctx, d, c.With(ContextThread, thread), a)
-				if err != nil {
-					return Result{}, err
-				}
-				offered, err := readOperation[pageapi.OfferedAction](ctx, r, "action.last", pageapi.ActionLastArgs{Project: projectID, Thread: thread})
-				if err != nil {
-					return Result{}, err
-				}
-				msg := formatPick(offered, thread, time.Now())
-				if msg == "" {
-					msg = "no actions in this project (add one: code-foundry action add <name> --command '<command line>')"
-				}
-				return Result{Message: msg, JSON: offered}, nil
 			},
 		},
 	)...)
@@ -613,11 +619,11 @@ func stopAbandoned(ctx context.Context, d ActionDeps, id string) {
 }
 
 // waitRun waits for run id and reports it: a background run's output, then a line with
-// the exit code, which is also the result's ExitCode.
-func waitRun(ctx context.Context, r *Registry, d ActionDeps, id string) (Result, error) {
+// the exit code, which is also the result's ExitCode. Its JSON is action.output's.
+func waitRun(ctx context.Context, d ActionDeps, id string) (Result, *v1.ActionRun, error) {
 	run, err := d.Action.WaitRun(ctx, id)
 	if err != nil {
-		return Result{}, err
+		return Result{}, nil, err
 	}
 	code := int(run.GetExitCode())
 	var sb strings.Builder
@@ -637,19 +643,15 @@ func waitRun(ctx context.Context, r *Registry, d ActionDeps, id string) (Result,
 	default:
 		fmt.Fprintf(&sb, "%s exited with code %d (run %s)", run.GetActionName(), code, run.GetId())
 	}
+	exit := code // as the run has it; the CLI's own exit code is cut to 0-255 below
+	text := pageapi.ActionRunText{End: len(run.GetOutput()), ExitCode: &exit}
+	if run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {
+		text.Text = run.GetOutput()
+	}
 	if code < 0 || code > 255 {
 		code = 125 // no exit code to pass on (its terminal was closed): as a failure of the CLI itself
 	}
-	out, err := actionRunResult(ctx, r, sb.String(), run.GetId())
-	if err != nil {
-		return Result{}, err
-	}
-	if rec, ok := out.JSON.(ActionRunOutcome); ok && run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {
-		rec.Output, rec.Truncated = run.GetOutput(), run.GetOutputTruncated()
-		out.JSON = rec
-	}
-	out.ExitCode = code
-	return out, nil
+	return Result{Message: sb.String(), JSON: text, ExitCode: code}, run, nil
 }
 
 // formatActions is action.list's table: each action and when it last ran (its newest
@@ -666,10 +668,7 @@ func formatActions(acts []pageapi.ProjectAction, thread string, projects map[str
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, projectColumn(projects, "PROJECT\t")+"NAME\tID\tICON\tRUNS IN\tON NEW WORKTREE\tLAST RUN\tCOMMAND")
 	for _, a := range acts {
-		where, onCreate := "background", "no"
-		if a.InTerminal {
-			where = "terminal"
-		}
+		where, onCreate := string(a.Mode), "no"
 		if a.OnWorktreeCreate {
 			onCreate = "yes"
 		}
@@ -710,29 +709,6 @@ func lastRunCell(r *pageapi.ActionRunRecord, thread string, now time.Time) strin
 		where = "thread " + r.ThreadID
 	}
 	return mcpAgo(now.Sub(r.StartedAt)) + ", " + where
-}
-
-// actionPickReasons is why action.last chose its action, by source.
-var actionPickReasons = map[pageapi.OfferedActionSource]string{
-	"thread":  "ran last in this thread",
-	"project": "ran last in this project",
-	"first":   "the project's first action; none has run yet",
-}
-
-// formatPick is the action a thread's card offers and why; "" without one.
-func formatPick(p pageapi.OfferedAction, thread string, now time.Time) string {
-	if p.Action == nil {
-		return ""
-	}
-	who := "the project"
-	if thread != "" {
-		who = "thread " + thread
-	}
-	line := fmt.Sprintf("to run again for %s: %s (%s), %s", who, p.Action.Name, p.Action.ID, actionPickReasons[p.Source])
-	if l := p.LastRun; l != nil && !l.StartedAt.IsZero() {
-		line += ", " + mcpAgo(now.Sub(l.StartedAt))
-	}
-	return line
 }
 
 // formatRuns is action.runs' table.

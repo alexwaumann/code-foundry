@@ -135,16 +135,16 @@ func TestPluginNavigation(t *testing.T) {
 	call("plugin.open", `{"view":"linked"}`, true, plugin.ErrFailedPrecondition)
 	call("plugin.open", `{"view":"hidden","item":"one"}`, true, plugin.ErrFailedPrecondition)
 	call("plugin.open", `{"view":"missing"}`, true, plugin.ErrNotFound)
-	call("pr.diff.show", `{"repo":"owner/repo","number":42,"path":"../x"}`, true, plugin.ErrInvalidArgument)
+	call("diff.open", `{"repo":"owner/repo","number":42,"path":["../x"]}`, true, plugin.ErrInvalidArgument)
 	call("pr.open", `{"repo":"owner/repo","number":42}`, true, nil)
 	for _, path := range []string{"foo", "bar"} {
-		res := call("pr.diff.show", `{"repo":"owner/repo","number":42,"path":"`+path+`"}`, true, nil)
+		res := call("diff.open", `{"repo":"owner/repo","number":42,"path":["`+path+`"]}`, true, nil)
 		var status struct{ Existing bool }
 		if err := json.Unmarshal([]byte(res), &status); err != nil || status.Existing != (path == "bar") {
 			t.Fatal(res)
 		}
 	}
-	call("pr.diff.show", `{"repo":"Owner/Repo","number":42}`, true, nil)
+	call("diff.open", `{"repo":"Owner/Repo","number":42}`, true, nil)
 	state := store.Snapshot().State
 	_, _, diff := state.FindTab(state.Spaces[0].Root.Active)
 	if diff == nil || diff.Kind != "prdiff" || diff.Params["path"] != "bar" {

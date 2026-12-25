@@ -8,7 +8,7 @@ import { World } from "./world";
 /** Thread `thread`'s own CLI reads terminal `id`, as /__mock/request calls it. */
 async function read(world: World, thread: string, id: string) {
   const ctx = create(UiContextSchema, { activeThreadId: thread, origin: CallOrigin.CLI });
-  const out = await world.invoke("data.read", ctx, { resource: "terminal.text", args: JSON.stringify({ id }), reason: "to see why the release failed" }, false, true);
+  const out = await world.invoke("data.read", ctx, { resource: "terminal.text", args: JSON.stringify({ terminal: id }), reason: "to see why the release failed" }, false, true);
   if (typeof out === "string") throw new Error(out);
   return out;
 }

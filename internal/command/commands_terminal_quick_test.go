@@ -66,7 +66,7 @@ func (f termLayoutFixture) terminalTab(id string) (pane, thread string, focused 
 
 // A thread's new shell gets a linked tab placed by the rules (beside its diff); a shell of
 // no thread an unlinked tab in the focused pane. The user's own call focuses it, a thread's
-// never does. The quick terminal is no tab.
+// never does.
 func TestTerminalNewOpensATab(t *testing.T) {
 	for _, tc := range []struct {
 		name, verb   string
@@ -80,12 +80,11 @@ func TestTerminalNewOpensATab(t *testing.T) {
 			pane: "p-right", thread: threadA},
 		{name: "a worktree's shell", verb: "terminal.new", uctx: command.Context{Window: true, ActiveView: "projects", ActiveWorktreePath: "/w"},
 			pane: "p-left", focused: true},
-		{name: "a free shell", verb: "terminal.new-free", uctx: fromCLI, pane: "p-left", focused: true},
-		{name: "a free shell from a thread", verb: "terminal.new-free", uctx: fromThread, pane: "p-left"},
+		{name: "a free shell", verb: "terminal.new", uctx: fromCLI, args: map[string]string{"no-thread": "true"}, pane: "p-left", focused: true},
+		{name: "a free shell from a thread", verb: "terminal.new", uctx: fromThread, args: map[string]string{"no-thread": "true"}, pane: "p-left"},
 		// A pane's "+" menu: --pane puts the tab there, linked or not.
 		{name: "a thread's shell in a pane", verb: "terminal.new", uctx: fromApp, args: map[string]string{"pane": "p-left"}, pane: "p-left", thread: threadA, focused: true},
-		{name: "a free shell in a pane", verb: "terminal.new-free", uctx: fromCLI, args: map[string]string{"pane": "p-right"}, pane: "p-right", focused: true},
-		{name: "the quick terminal", verb: "terminal.new", uctx: fromApp, args: map[string]string{"quick": "true"}},
+		{name: "a free shell in a pane", verb: "terminal.new", uctx: fromCLI, args: map[string]string{"no-thread": "true", "pane": "p-right"}, pane: "p-right", focused: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newTermLayoutFixture(t)

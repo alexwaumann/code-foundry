@@ -197,7 +197,7 @@ func TestInvoke(t *testing.T) {
 	var got seen
 	r := NewRegistry()
 	err := r.Register(Command{
-		Name: "terminal.kill", Title: "Kill", Category: "Terminal",
+		Name: "demo.kill", Title: "Kill", Category: "Terminal",
 		Args: []ArgSpec{
 			{Name: "id", Type: String, Required: true, Context: ContextTerminal},
 			{Name: "signal", Type: Enum, Enum: []string{"hup", "kill"}, Default: "hup"},
@@ -223,35 +223,35 @@ func TestInvoke(t *testing.T) {
 		check   func(t *testing.T, s seen)
 	}{
 		{name: "unknown", cmd: "terminal.nope", wantErr: ErrUnknownCommand, wantMsg: `unknown command "terminal.nope"`},
-		{name: "unavailable", cmd: "terminal.kill", ctx: Context{Window: true, ActiveView: "pullrequests"}, wantErr: ErrUnavailable, wantMsg: "terminal.kill: not available in this context"},
+		{name: "unavailable", cmd: "demo.kill", ctx: Context{Window: true, ActiveView: "pullrequests"}, wantErr: ErrUnavailable, wantMsg: "demo.kill: not available in this context"},
 		// From the CLI (no view) a missing context-bound arg is the reason given.
-		{name: "missing context arg", cmd: "terminal.kill", wantErr: ErrInvalidArgs, wantMsg: "terminal.kill: missing --id (default: the active terminal; there is none)"},
-		{name: "context supplies id", cmd: "terminal.kill", ctx: Context{ActiveTerminalID: "t1"}, wantMsg: "killed t1",
+		{name: "missing context arg", cmd: "demo.kill", wantErr: ErrInvalidArgs, wantMsg: "demo.kill: missing --id (default: the active terminal; there is none)"},
+		{name: "context supplies id", cmd: "demo.kill", ctx: Context{ActiveTerminalID: "t1"}, wantMsg: "killed t1",
 			check: func(t *testing.T, s seen) {
 				if s.args.String("signal") != "hup" || s.args.Has("grace") || s.args.Bool("force") {
 					t.Errorf("defaults: signal=%q has(grace)=%v force=%v", s.args.String("signal"), s.args.Has("grace"), s.args.Bool("force"))
 				}
 			}},
-		{name: "explicit id stands in for context", cmd: "terminal.kill", args: map[string]string{"id": "t2"}, wantMsg: "killed t2",
+		{name: "explicit id stands in for context", cmd: "demo.kill", args: map[string]string{"id": "t2"}, wantMsg: "killed t2",
 			check: func(t *testing.T, s seen) {
 				if s.ctx.ActiveTerminalID != "t2" {
 					t.Errorf("Run ctx terminal = %q, want t2", s.ctx.ActiveTerminalID)
 				}
 			}},
-		{name: "explicit id beats context", cmd: "terminal.kill", ctx: Context{ActiveTerminalID: "t1"}, args: map[string]string{"id": "t2"}, wantMsg: "killed t2"},
-		{name: "typed args", cmd: "terminal.kill", args: map[string]string{"id": "t", "signal": "kill", "grace": "5", "force": "true"}, wantMsg: "killed t",
+		{name: "explicit id beats context", cmd: "demo.kill", ctx: Context{ActiveTerminalID: "t1"}, args: map[string]string{"id": "t2"}, wantMsg: "killed t2"},
+		{name: "typed args", cmd: "demo.kill", args: map[string]string{"id": "t", "signal": "kill", "grace": "5", "force": "true"}, wantMsg: "killed t",
 			check: func(t *testing.T, s seen) {
 				if s.args.String("signal") != "kill" || s.args.Int("grace") != 5 || !s.args.Bool("force") {
 					t.Errorf("args = %+v", s.args)
 				}
 			}},
-		{name: "empty string is absent", cmd: "terminal.kill", ctx: Context{ActiveTerminalID: "t1"}, args: map[string]string{"id": "", "grace": ""}, wantMsg: "killed t1"},
-		{name: "unknown arg", cmd: "terminal.kill", args: map[string]string{"id": "t", "bogus": "1"}, wantErr: ErrInvalidArgs, wantMsg: `unknown argument "bogus"`},
-		{name: "bad int", cmd: "terminal.kill", args: map[string]string{"id": "t", "grace": "soon"}, wantErr: ErrInvalidArgs, wantMsg: `argument "grace": want an integer, got "soon"`},
-		{name: "bad bool", cmd: "terminal.kill", args: map[string]string{"id": "t", "force": "yes"}, wantErr: ErrInvalidArgs, wantMsg: "want true or false"},
-		{name: "bad enum", cmd: "terminal.kill", args: map[string]string{"id": "t", "signal": "term"}, wantErr: ErrInvalidArgs, wantMsg: "want one of hup, kill"},
+		{name: "empty string is absent", cmd: "demo.kill", ctx: Context{ActiveTerminalID: "t1"}, args: map[string]string{"id": "", "grace": ""}, wantMsg: "killed t1"},
+		{name: "unknown arg", cmd: "demo.kill", args: map[string]string{"id": "t", "bogus": "1"}, wantErr: ErrInvalidArgs, wantMsg: `unknown argument "bogus"`},
+		{name: "bad int", cmd: "demo.kill", args: map[string]string{"id": "t", "grace": "soon"}, wantErr: ErrInvalidArgs, wantMsg: `argument "grace": want an integer, got "soon"`},
+		{name: "bad bool", cmd: "demo.kill", args: map[string]string{"id": "t", "force": "yes"}, wantErr: ErrInvalidArgs, wantMsg: "want true or false"},
+		{name: "bad enum", cmd: "demo.kill", args: map[string]string{"id": "t", "signal": "term"}, wantErr: ErrInvalidArgs, wantMsg: "want one of hup, kill"},
 		// Arg syntax is checked before availability, so a typo is reported as such.
-		{name: "bad arg before availability", cmd: "terminal.kill", args: map[string]string{"grace": "x"}, wantErr: ErrInvalidArgs},
+		{name: "bad arg before availability", cmd: "demo.kill", args: map[string]string{"grace": "x"}, wantErr: ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

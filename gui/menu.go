@@ -33,7 +33,7 @@ var settingsItem = menuCommand{"Settings…", "settings.open"}
 // Each inner slice is a group between separators. The window roles follow in appMenu.
 var fileMenu = [][]menuCommand{
 	{{"New Thread", "thread.new"}, {"Add Project…", "project.add"}},
-	{{"Go to File…", "file.find"}, {"Save File", "file.save"}},
+	{{"Go to File…", "file.goto"}, {"Save File", "file.save"}},
 	{{"Reopen Closed Tab or Pane", "tab.reopen"}, {"Close Tab", "tab.close"}, {"Close Pane", "pane.close"}},
 }
 
@@ -52,7 +52,7 @@ var threadMenu = [][]menuCommand{
 }
 
 var terminalMenu = [][]menuCommand{
-	{{"New Terminal", "terminal.new"}, {"New Terminal in Home Folder", "terminal.new-free"}},
+	{{"New Terminal", "terminal.new"}, {"New Terminal in Home Folder", "terminal.new --no-thread"}},
 	{{"Toggle Quick Terminal", "terminal.quick"}, {"Cycle Thread Terminals", "terminal.cycle"}},
 }
 

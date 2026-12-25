@@ -12,12 +12,10 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
-	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.PRDiff, prDiff{d}) })
 }
 
 // prDiff is a pull request's patch in parts, all of one patch. The page names the pull
@@ -27,7 +25,7 @@ type prDiff struct{ Deps }
 // diffPartBytes keeps a part under the host's limit for a result when it is base64.
 const diffPartBytes = 1 << 20
 
-func (prDiff) Normalize(a *pageapi.PRDiffArgs) error {
+func (prDiff) Normalize(a *prDiffArgs) error {
 	if a.Offset < 0 || a.Offset >= gh.PullRequestDiffMax || (a.Offset == 0) != (a.Etag == "") {
 		return errors.New("expected no offset and no etag, or the next and the etag of an earlier diff part")
 	}
@@ -38,17 +36,17 @@ func (prDiff) Normalize(a *pageapi.PRDiffArgs) error {
 		return errors.New("expected the full pull request base SHA")
 	}
 	a.BaseSHA = strings.ToLower(a.BaseSHA)
-	return normalizeRevision(&a.PullRequestRevision)
+	return normalizeRevision(&a.prRevision)
 }
 
 // Names: a head commit alone has another patch each time its base moves.
-func (prDiff) Names(a pageapi.PRDiffArgs) bool { return a.BaseSHA != "" }
+func (prDiff) Names(a prDiffArgs) bool { return a.BaseSHA != "" }
 
-func (p prDiff) Read(ctx context.Context, a pageapi.PRDiffArgs) (pageapi.DiffPart, error) {
-	var none pageapi.DiffPart
+func (p prDiff) Read(ctx context.Context, a prDiffArgs) (diffPart, error) {
+	var none diffPart
 	if a.Offset == 0 {
 		// Also so that the store knows the commits of the patch it fetches.
-		pr, err := p.pullRequestAt(ctx, a.PullRequestRevision)
+		pr, err := p.pullRequestAt(ctx, a.prRevision)
 		if err != nil {
 			return none, err
 		}
@@ -83,7 +81,7 @@ func (p prDiff) Read(ctx context.Context, a pageapi.PRDiffArgs) (pageapi.DiffPar
 	if cut { // its escapes make it too long as text
 		part = pageapi.FileContents{MIME: patchMIME, Contents: patch[start:end]}
 	}
-	out := pageapi.DiffPart{
+	out := diffPart{
 		Etag: etag, HeadSHA: d.GetHeadSha(), BaseSHA: d.GetBaseSha(), Truncated: d.GetTruncated(),
 		Size: len(patch), FileContents: part,
 	}

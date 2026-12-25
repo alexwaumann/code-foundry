@@ -98,7 +98,7 @@ function ListMessage({ children, error, testId }: { children: ReactNode; error?:
 }
 
 /**
- * The finder's Text mode (file.find.text, cmd+shift+P): the thread search dialog's shape. The
+ * The finder's Text mode (file.goto --text, cmd+shift+P): the thread search dialog's shape. The
  * query field with the match case, whole word and regex toggles and the Files / Text switch;
  * the matching lines grouped by file on the left (SearchText, streamed); the file around the
  * selected match on the right. Enter opens the file at the match's line (its find bar on the

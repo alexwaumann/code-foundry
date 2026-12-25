@@ -19,6 +19,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // kept are the files, and the directories (with a "/" after them), that name old commands on
@@ -67,7 +68,8 @@ func main() {
 	for _, name := range command.OldNames() {
 		// pr.checks was a command and is still a fact that a plugin's when clause reads
 		// (pr.checks.provider, ...): a text cannot say which it means, and the fact is current.
-		if !slices.Contains(plugin.HostFactNames(), name) {
+		// file.search was a command and is now a page's read: the same holds.
+		if _, read := pageapi.Lookup(name); !read && !slices.Contains(plugin.HostFactNames(), name) {
 			old[name] = command.WhyGone(name)
 		}
 	}

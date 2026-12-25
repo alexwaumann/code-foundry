@@ -59,7 +59,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const [tab, setTab] = useDraft<"overview" | "activity" | "files">("tab", "overview");
   const [, selectFile] = useDraft("file", "");
   const [location, locate] = useState<Location>();
-  const hasFiles = snapshot?.reads.includes("pr.diff");
+  const hasFiles = snapshot?.reads.includes("diff.get");
   const section = tab === "files" && !hasFiles ? "overview" : tab;
   const now = useClock();
   const actions = useActions();
@@ -72,7 +72,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
     if (next !== section) window.scrollTo(0, 0);
     setTab(next);
   }
-  const diff = (path?: string) => void run("diff", () => view.invoke("pr.diff.show", { ...prTarget, path }));
+  const diff = (path?: string) => void run("diff", () => view.invoke("diff.open", { ...prTarget, ...(path && { path: [path] }) }));
   const external = (url: string) => void run("link", () => view.invoke("url.open", { url }));
   function follow(url: string) {
     const ref = parsePullRequestUrl(url);
@@ -115,7 +115,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
   const fresh = !!d && !stale && !d.refreshing && !!pr && !pr.partial;
   // The patch is one click away, for the Files tab and the app's own diff tab.
   const headSha = fresh && hasFiles ? d.commit.sha : "", baseSha = commit?.baseSha;
-  useEffect(() => headSha && baseSha ? view.prefetch("pr.diff", { ...prTarget, headSha, baseSha }) : undefined, [prTarget.repo, prTarget.number, headSha, baseSha]);
+  useEffect(() => headSha && baseSha ? view.prefetch("diff.get", { ...prTarget, head: headSha, base: baseSha }) : undefined, [prTarget.repo, prTarget.number, headSha, baseSha]);
   const granted = {
     comment: snapshot?.commands.includes("pr.comment"),
     review: snapshot?.commands.includes("pr.review"),

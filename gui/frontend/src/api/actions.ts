@@ -247,7 +247,7 @@ export async function getActionRun(runId: string, conn: DaemonConnection = daemo
 }
 
 /**
- * The run in action.run's result JSON (the run as action.run.get has it): its id and terminal,
+ * The run in action.run's result JSON (the run as action.runs has it): its id and terminal,
  * or null when the JSON holds no run.
  */
 export function runFromResult(resultJson: string): { id: string; terminalId: string } | null {

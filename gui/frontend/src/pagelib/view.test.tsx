@@ -106,27 +106,27 @@ describe("the plugin SDK and injected client", () => {
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
     prefetch("pr.get", cyclic)();
-    deliver("prefetchRefused", { error: "git.compare cannot be prefetched" });
-    expect(errors()).toEqual(["prefetch: pr.merge is unavailable", "prefetch: invalid arguments", "prefetch: git.compare cannot be prefetched"]);
+    deliver("prefetchRefused", { error: "diff.get cannot be prefetched" });
+    expect(errors()).toEqual(["prefetch: pr.merge is unavailable", "prefetch: invalid arguments", "prefetch: diff.get cannot be prefetched"]);
   });
 
   it("puts parts of text and of bytes together, pins the patch and reads file flags", async () => {
     const { deliver, post } = await loadSDK();
     const { readPullRequestDiff, readPullRequestFile } = await import("./pullRequestDiff");
     const target = { repo: "o/r", number: 3, headSha: "abc" };
-    deliver("snapshot", { instance: "demo", version: 1, reads: ["pr.diff", "pr.file"], commands: [], actions: [], theme: {} });
-    const data = { headSha: "abc", baseSha: "def", truncated: true, etag: "hash" };
-    function part(id: number, of: { text: string } | { contents: string }, next?: number, etag = "hash") {
-      deliver("response", { id, result: { ok: true, data: { ...data, ...of, ...(next && { next }), etag } } });
+    deliver("snapshot", { instance: "demo", version: 1, reads: ["diff.get", "diff.file"], commands: [], actions: [], theme: {} });
+    const sides = { base: { kind: "ref", commit: "def" }, head: { kind: "ref", ref: "abc", commit: "abc" } };
+    function part(id: number, of: { text: string } | { contents: string }, next?: string, etag = "hash") {
+      deliver("response", { id, result: { ok: true, data: { ...sides, items: [], more: !!next, ...(next && { next }), etag, patch: { size: 5, offset: 0, truncated: true, ...of } } } });
     }
     const reading = readPullRequestDiff(target);
-    part(1, { text: "a" }, 1);
+    part(1, { text: "a" }, "1.hash");
     await Promise.resolve();
-    expect(post.mock.calls.at(-1)?.[0]).toMatchObject({ command: "pr.diff", args: { ...target, etag: "hash", offset: 1 } });
+    expect(post.mock.calls.at(-1)?.[0]).toMatchObject({ command: "diff.get", args: { repo: "o/r", number: 3, head: "abc", after: "1.hash" } });
     part(2, { contents: "8J+YgA==" });
     expect(await reading).toEqual({ text: "a😀", baseSha: "def", headSha: "abc", truncated: true });
     const next = readPullRequestDiff(target);
-    part(3, { text: "a" }, 1);
+    part(3, { text: "a" }, "1.hash");
     await Promise.resolve();
     part(4, { text: "b" }, undefined, "different");
     await expect(next).rejects.toThrow("changed");

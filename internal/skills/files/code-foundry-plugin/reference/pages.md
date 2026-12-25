@@ -82,8 +82,8 @@ actions and version checks.
 
 Read `navigation.md` for independent PR or item tabs, opening another
 surface of this plugin, a native PR or diff, a file or a link, staging text in a
-composer, host dialogs for PR threads and agent tasks, and opening,
-focusing or detaching a companion terminal.
+composer, host dialogs for PR threads and agent tasks, and a shell of the
+page's own (`terminal.new` with a `key`).
 
 ## Reading and changing application data
 
@@ -221,37 +221,35 @@ button.onclick = async () => {
 
 Disk files: `files.md`.
 
-Open the app's diff with "pr.diff.show" (`navigation.md`), or draw it with
+Open the app's diff with "diff.open" (`navigation.md`), or draw it with
 [`Diff`](git.md#draw-a-diff).
-For source read "pr.diff" for a PR patch or "pr.file" for any file at its
-head, changed or not. Use the full SHAs of `commit` of "pr.get" (`sha` and `baseSha`): both for the
-patch, the head for a file. On a new target cancel them and discard stale
-results.
+For source read "diff.get" with `repo` and `number` for a PR patch, or "diff.file" for any file at
+its head, changed or not. Use the full SHAs of `commit` of "pr.get" (`sha` and `baseSha`): both for
+the patch (`head` and `base`), the head for a file (`side`). On a new target cancel them and
+discard stale results.
 
 In React, `usePullRequestDiff({ repo, number, headSha, baseSha })` reads the whole patch as
 `files` for `Diff`, each with an `expand`.
 
 ```js
-const target = { repo, number, headSha }
-const file = await cfView.read("pr.file", { ...target, path }, { signal })
+const target = { repo, number }
+const file = await cfView.read("diff.file", { ...target, side: headSha, path }, { signal })
 if (!file.ok) showError(file.error)
 else if (file.data.exists && !file.data.binary && !file.data.truncated) showSource(file.data.text)
 
-let etag, offset = 0, patch = ""
+let after, patch = ""
 do {
-  const { ok, error, data } = await cfView.read("pr.diff", { ...target, baseSha, offset, etag }, { signal })
+  const { ok, error, data } = await cfView.read("diff.get", { ...target, head: headSha, base: baseSha, after }, { signal })
   if (!ok) return showError(error) // also when the head or the base moved meanwhile
-  patch += data.text ?? atob(data.contents)
-  ;({ etag, next: offset } = data)
-} while (offset !== undefined)
+  patch += data.patch.text ?? atob(data.patch.contents)
+  after = data.next
+} while (after)
 ```
 
-Of "pr.diff" give `next` back as `offset`, with the first part's `etag`, until there is none.
-Each part has its `text`, or its bytes in base64 `contents` where they are not
-text; each begins at a character, so the parts put together are the patch.
-The host caps patches at 4 MiB and files at 1 MiB. "pr.file"
-has `exists`, `binary` and `truncated`, and the file as "git.file" has it: `text`,
-or `contents` with its `mime`.
+Give `next` back as `after` until there is none. Each `patch` has its `text`, or its bytes in
+base64 `contents` where they are not text; each begins at a character, so the parts put together
+are the patch. The host caps patches at 4 MiB and files at 1 MiB. "diff.file" has `exists`,
+`binary`, `truncated`, and `text` or `contents` with its `mime`, as "file.read" has.
 
 For credentials use `cfView.credentials.status(key)` and open
 `cfView.credentials.configure(key)` from a click. See the Keychain example

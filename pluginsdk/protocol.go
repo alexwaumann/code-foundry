@@ -25,7 +25,7 @@ type UiContext struct {
 	// each is left out when there is none. In the app's Diff tab a worktree surface gets the
 	// tab's thread too, and so does a pr surface that provides one of the app's views.
 	Path string `json:"path,omitempty"`
-	// That file's path in WorktreePath, as Git has it: what git.file takes. Symlinks are
+	// That file's path in WorktreePath, as Git has it: what diff.file takes. Symlinks are
 	// resolved, so WorktreePath need not be a prefix of Path.
 	PathInWorktree string `json:"pathInWorktree,omitempty"`
 	// The stable target of an item or pull request surface, independent of selection.

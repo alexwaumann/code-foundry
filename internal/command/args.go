@@ -69,7 +69,7 @@ type ArgSpec struct {
 	Default string
 	// Context, when set, makes the arg default to that field of the caller's Context.
 	// It also works the other way: an explicit value stands in for that field when
-	// evaluating When, so `terminal.kill --id t1` is available without an active terminal.
+	// evaluating When, so `terminal.remove t1` is available without an active terminal.
 	Context ContextField
 	// Positional args also take bare words on the CLI, in declaration order:
 	// `code-foundry settings set <key> <value>`.

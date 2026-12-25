@@ -49,28 +49,28 @@ func TestDiffShow(t *testing.T) {
 	side := func(kind pageapi.DiffSourceKind, ref string) *pageapi.DiffSource {
 		return &pageapi.DiffSource{Kind: kind, Ref: ref}
 	}
-	in := func(worktree string, a pageapi.DiffShowArgs) pageapi.DiffShowArgs {
+	in := func(worktree string, a diffShowArgs) diffShowArgs {
 		a.CheckoutTarget = pageapi.CheckoutTarget{Project: "p-1", Worktree: worktree}
 		return a
 	}
 	for _, tc := range []struct {
 		name  string
-		args  pageapi.DiffShowArgs
+		args  diffShowArgs
 		title string
 		want  map[string]string // beside the checkout and seq
 	}{
-		{"nothing but the checkout", in("/w", pageapi.DiffShowArgs{}), "Diff · Web", nil},
-		{"from its own thread", in("/w", pageapi.DiffShowArgs{Thread: "s-1"}), "Diff", map[string]string{"own": "1"}},
-		{"from a thread that works elsewhere", in("/other", pageapi.DiffShowArgs{Thread: "s-1"}), "Diff · Web", nil},
-		{"from a thread that is gone", in("/w", pageapi.DiffShowArgs{Thread: "s-2"}), "Diff · Web", nil},
-		{"the sides of a new tab", in("/w", pageapi.DiffShowArgs{Base: side("merge-base", ""), Head: side("working-tree", "")}), "Diff · Web", map[string]string{"base": "", "head": ""}},
-		{"one side", in("/w", pageapi.DiffShowArgs{Head: side("index", "")}), "Diff · Web", map[string]string{"head": "staged"}},
-		{"a commit", in("/w", pageapi.DiffShowArgs{Base: side("ref", "HEAD~1"), Head: side("ref", "HEAD")}), "Diff · Web", map[string]string{"base": "ref:HEAD~1", "head": "ref:HEAD"}},
-		{"turned round", in("/w", pageapi.DiffShowArgs{Base: side("working-tree", ""), Head: side("merge-base", "")}), "Diff · Web", map[string]string{"base": "working", "head": "merge-base"}},
-		{"the first commit", in("/w", pageapi.DiffShowArgs{Base: side("empty", "")}), "Diff · Web", map[string]string{"base": "ref:" + project.EmptyTree}},
-		{"a file", in("/w", pageapi.DiffShowArgs{Path: "src/a b.go"}), "Diff · Web", map[string]string{"path": "src/a b.go", "oldPath": ""}},
-		{"a file, spelled another way", in("/w", pageapi.DiffShowArgs{Path: "./src//a.go"}), "Diff · Web", map[string]string{"path": "src/a.go", "oldPath": ""}},
-		{"a repository in the checkout", in("/w", pageapi.DiffShowArgs{Path: "vendor/lib/"}), "Diff · Web", map[string]string{"path": "vendor/lib/", "oldPath": ""}},
+		{"nothing but the checkout", in("/w", diffShowArgs{}), "Diff · Web", nil},
+		{"from its own thread", in("/w", diffShowArgs{Thread: "s-1"}), "Diff", map[string]string{"own": "1"}},
+		{"from a thread that works elsewhere", in("/other", diffShowArgs{Thread: "s-1"}), "Diff · Web", nil},
+		{"from a thread that is gone", in("/w", diffShowArgs{Thread: "s-2"}), "Diff · Web", nil},
+		{"the sides of a new tab", in("/w", diffShowArgs{Base: side("merge-base", ""), Head: side("working-tree", "")}), "Diff · Web", map[string]string{"base": "", "head": ""}},
+		{"one side", in("/w", diffShowArgs{Head: side("index", "")}), "Diff · Web", map[string]string{"head": "staged"}},
+		{"a commit", in("/w", diffShowArgs{Base: side("ref", "HEAD~1"), Head: side("ref", "HEAD")}), "Diff · Web", map[string]string{"base": "ref:HEAD~1", "head": "ref:HEAD"}},
+		{"turned round", in("/w", diffShowArgs{Base: side("working-tree", ""), Head: side("merge-base", "")}), "Diff · Web", map[string]string{"base": "working", "head": "merge-base"}},
+		{"the first commit", in("/w", diffShowArgs{Base: side("empty", "")}), "Diff · Web", map[string]string{"base": "ref:" + project.EmptyTree}},
+		{"a file", in("/w", diffShowArgs{Path: "src/a b.go"}), "Diff · Web", map[string]string{"path": "src/a b.go", "oldPath": ""}},
+		{"a file, spelled another way", in("/w", diffShowArgs{Path: "./src//a.go"}), "Diff · Web", map[string]string{"path": "src/a.go", "oldPath": ""}},
+		{"a repository in the checkout", in("/w", diffShowArgs{Path: "vendor/lib/"}), "Diff · Web", map[string]string{"path": "vendor/lib/", "oldPath": ""}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := op.Normalize(&tc.args); err != nil {
@@ -94,23 +94,23 @@ func TestDiffShow(t *testing.T) {
 
 	for _, tc := range []struct {
 		name string
-		args pageapi.DiffShowArgs
+		args diffShowArgs
 		want string
 	}{
-		{"no checkout named", pageapi.DiffShowArgs{}, "expected a project's id"},
-		{"a ref without its kind", in("/w", pageapi.DiffShowArgs{Base: side("index", "main")}), "has a ref only with the kind"},
-		{"a kind without its ref", in("/w", pageapi.DiffShowArgs{Head: side("ref", "")}), "needs a ref"},
-		{"a range", in("/w", pageapi.DiffShowArgs{Head: side("ref", "main..HEAD")}), "cannot be a range"},
-		{"an option", in("/w", pageapi.DiffShowArgs{Base: side("ref", "--all")}), "cannot start with -"},
-		{"a path out of the checkout", in("/w", pageapi.DiffShowArgs{Path: "../a.go"}), "must be a path inside the worktree"},
-		{"one of Git's own files", in("/w", pageapi.DiffShowArgs{Path: ".git/config"}), "is inside .git"},
+		{"no checkout named", diffShowArgs{}, "expected a project's id"},
+		{"a ref without its kind", in("/w", diffShowArgs{Base: side("index", "main")}), "has a ref only with the kind"},
+		{"a kind without its ref", in("/w", diffShowArgs{Head: side("ref", "")}), "needs a ref"},
+		{"a range", in("/w", diffShowArgs{Head: side("ref", "main..HEAD")}), "cannot be a range"},
+		{"an option", in("/w", diffShowArgs{Base: side("ref", "--all")}), "cannot start with -"},
+		{"a path out of the checkout", in("/w", diffShowArgs{Path: "../a.go"}), "must be a path inside the worktree"},
+		{"one of Git's own files", in("/w", diffShowArgs{Path: ".git/config"}), "is inside .git"},
 	} {
 		if err := op.Normalize(&tc.args); err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "invalid argument") {
 			t.Errorf("%s: %v, want %q", tc.name, err, tc.want)
 		}
 	}
 	for _, to := range []pageapi.CheckoutTarget{{Project: "p-1", Worktree: "/w/src"}, {Project: "p-2", Worktree: "/w"}, {Project: "folder", Worktree: "/w"}} {
-		if tb, err := op.Find(t.Context(), pageapi.DiffShowArgs{CheckoutTarget: to}); plugin.ReadErrorCode(err) != pageapi.NotFound {
+		if tb, err := op.Find(t.Context(), diffShowArgs{CheckoutTarget: to}); plugin.ReadErrorCode(err) != pageapi.NotFound {
 			t.Errorf("%+v leads to %v, %v", to, tb, err)
 		}
 	}

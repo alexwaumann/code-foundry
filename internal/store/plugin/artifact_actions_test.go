@@ -94,7 +94,7 @@ func TestArtifactActions(t *testing.T) {
 	}
 	// These are no commands. Their own tests are in internal/pageop, and plugin.menu.run's in
 	// menus_internal_test.go.
-	for _, name := range []string{"editor.open", "file.reveal", "url.open", "plugin.menu.run"} {
+	for _, name := range []string{"file.open-in", "url.open", "plugin.menu.run"} {
 		tried[name] = true
 	}
 	for _, op := range pageapi.Operations() {
@@ -105,7 +105,7 @@ func TestArtifactActions(t *testing.T) {
 	reg.name = ""
 	for _, tc := range []struct{ name, raw string }{
 		{"pr.list", "{}"}, {"pr.task", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
-		{"plugin.enable", `{"plugin":"demo"}`}, {"plugin.open", `{"view":"main"}`}, {"companion.open", `{"task":"a"}`}, {"pr.merge ", target + "}"},
+		{"plugin.enable", `{"plugin":"demo"}`}, {"plugin.open", `{"view":"main"}`}, {"terminal.new", `{"key":"a"}`}, {"pr.merge ", target + "}"},
 		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"ids":"s-a,s-b"}`},
 		// What an older page sends whose commit is no longer where it looks: JSON has no undefined.

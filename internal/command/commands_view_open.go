@@ -13,7 +13,7 @@ import (
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 )
 
-// view.open.*: a thread's surfaces as tabs of the shell window's layout.
+// file.open, diff.open, mcp.open: a thread's surfaces as tabs of the shell window's layout.
 //
 // Each verb checks its item as it always has, then opens a tab linked to the thread through the
 // layout's open_surface, placed by the rules (or focused where it is, when a tab of the same
@@ -27,6 +27,7 @@ const (
 	tabFile    = "file"
 	tabDiff    = "diff"
 	tabPR      = "pullrequest"
+	tabPRDiff  = "prdiff"
 	tabGallery = "gallery"
 	tabMcp     = "mcp"
 	tabPRs     = "prs"
@@ -132,6 +133,8 @@ func itemTab(kind, thread string, params map[string]string) *core.Tab {
 		}
 	case tabPR:
 		tb.Title = "#" + params["number"]
+	case tabPRDiff:
+		tb.Title = "Diff #" + params["number"]
 	case tabGallery, tabDiff:
 		tb.Title = params["title"]
 	}

@@ -24,7 +24,7 @@ type Deps struct {
 	Terminal command.TerminalBackend
 	// IsShellTerminal reports whether a terminal is one a terminal tab shows (a shell
 	// terminal.new started, or an action run; termlabel.IsPanel); it gates
-	// terminal.close. Nil: any terminal.
+	// terminal.remove. Nil: any terminal.
 	IsShellTerminal func(id string) bool
 	// AwaitTerminalOutput blocks until a new terminal has printed something (its
 	// prompt); terminal.new --run waits with it before typing. Nil: it types at once.
@@ -33,7 +33,7 @@ type Deps struct {
 	// terminal.new --run then pastes its command. Nil: it types it.
 	TerminalBracketedPaste func(ctx context.Context, id string) (bool, error)
 	// TerminalAtPrompt reports whether a terminal's shell is at its prompt now;
-	// terminal.new --quick --run types into a busy quick terminal never. Nil: not checked.
+	// terminal.quick --run types into a busy quick terminal never. Nil: not checked.
 	TerminalAtPrompt func(ctx context.Context, id string) (bool, error)
 	// Project backs project.*. Nil works like Terminal.
 	Project command.ProjectBackend
@@ -49,7 +49,7 @@ type Deps struct {
 	// Thread backs thread.*, and tells other commands of the thread they run in. Nil works like
 	// Terminal, for what only lists the commands.
 	Thread command.ThreadBackend
-	// GitOps backs git.*, pr.*, worktree.open.editor, worktree.reveal and url.open.
+	// GitOps backs git.*, pr.*, file.open-in and url.open.
 	// A nil Backend works like Terminal; a nil Link is Thread (pr.create links its pull
 	// request to the calling thread, as pr.revert does with Thread).
 	GitOps command.GitOpsDeps
@@ -61,7 +61,7 @@ type Deps struct {
 	// Settings backs settings.* and theme.*. Nil works like
 	// Terminal.
 	Settings command.SettingsBackend
-	// Reveal shows a file in Finder (settings.reveal). Nil: command.RevealInFinder.
+	// Reveal shows a file in Finder (file.open-in of a workspace or the settings file). Nil: command.RevealInFinder.
 	Reveal command.RevealFunc
 	// Update backs app.*. Nil works like Terminal.
 	Update command.UpdateBackend
@@ -127,21 +127,21 @@ type Deps struct {
 	// for a system scheme in the theme verbs' output; nil: unknown.
 	ThemeShowing func() (scheme string, ok bool)
 	// Files reads a file as the File tab does (FilesystemService.ReadFile), for
-	// view.open.file. Nil makes it fail with Unimplemented.
+	// file.open. Nil makes it fail with Unimplemented.
 	Files command.FileReader
 	// FileEdits checks a file the File tab is to edit (Filesystem.CheckEdit), for
-	// view.open.file --edit. Nil makes it fail with Unimplemented.
+	// file.open --edit. Nil makes it fail with Unimplemented.
 	FileEdits command.FileEditChecker
 	// FileExports writes a page's file into its thread's checkout (Filesystem.ExportFile),
 	// for file.export. Nil makes it fail with Unimplemented.
 	FileExports command.FileExporter
 	// FileDiffs reads what differs in a checkout as the Diff tab does
-	// (ProjectService.CompareWorktree), for view.open.diff. Nil makes it fail with
+	// (ProjectService.CompareWorktree), for diff.open. Nil makes it fail with
 	// Unimplemented.
 	FileDiffs command.WorktreeComparer
 	// Layout backs layout.get, space.*, pane.*, tab.*, thread.open and
 	// thread.space.move (which also use Thread). Nil registers them failing with
-	// Unimplemented. The view.open.* verbs, pr.open, pr.dashboard.open, project.open, thread.focus and
+	// Unimplemented. file.open, diff.open, mcp.open, pr.open, pr.dashboard.open, project.open, thread.focus and
 	// terminal.open also open their tabs in it; nil: the classic window's intent alone.
 	Layout layoutstore.Store
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
@@ -211,7 +211,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPullRequestThreads(r, command.PullRequestThreadDeps{
 			Gh: d.Gh, Project: d.Project, Thread: d.Thread, GitOps: d.GitOps.Backend, Emitter: d.Emitter, Clone: d.Clone,
 		}),
-		command.RegisterSettings(r, command.SettingsDeps{Settings: d.Settings, Reveal: d.Reveal, Layout: d.Layout, Settle: command.EmberSettle(d.Ember)}),
+		command.RegisterSettings(r, command.SettingsDeps{Settings: d.Settings, Layout: d.Layout, Settle: command.EmberSettle(d.Ember)}),
 		command.RegisterTheme(r, command.ThemeDeps{Settings: d.Settings, Themes: d.Themes, Cards: d.Thread, Emitter: d.Emitter, Reports: d.ThemeReports, Showing: d.ThemeShowing}),
 		command.RegisterThemeAsk(r, command.ThemeAskDeps{Thread: d.Thread, Settings: d.Settings, Themes: d.Themes, Emitter: d.Emitter}),
 		command.RegisterThemeOpen(r, d.Emitter, d.Themes),
@@ -229,8 +229,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
 		command.RegisterWorkspace(r, d.Workspace, folders(d.Project)),
-		command.RegisterWorkspaceReveal(r, d.Workspace, d.Reveal),
-		command.RegisterWorkspaceOpen(r, command.WorkspaceOpenDeps{Workspace: d.Workspace, Editors: d.GitOps.Backend}),
+		command.RegisterFileOpenIn(r, command.FileOpenInDeps{Desktop: d.GitOps.Backend, Workspace: d.Workspace, Settings: d.Settings, Reveal: d.Reveal}),
 		command.RegisterAction(r, command.ActionDeps{Action: d.Action, Project: d.Project, Thread: d.Thread, Layout: d.Layout}),
 		command.RegisterPlugin(r, d.Plugin),
 		command.RegisterPluginSurface(r, d.PluginSurface, d.Layout),

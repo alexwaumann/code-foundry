@@ -14,7 +14,7 @@ import { EMBER_DIR, unclosed } from "./ember";
 import { CommandError } from "./errors";
 import { pageRefused, cleanAbs } from "./fsRules";
 import { HOME } from "./filesystem";
-import { CHANGES, cursor, resolved, sideOf } from "./gitCompare";
+import { CHANGES, cursor, resolved, versionOf } from "./gitCompare";
 import { goQuote } from "./invoke";
 import { report, threadRecord } from "./publicRecords";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
@@ -175,7 +175,7 @@ export const ownReads: Readonly<Record<string, Answer>> = {
     if (refused(path) || refused(comparison.files.find((f) => f.path === path)?.oldPath ?? "")) throw pageReadRefused(`keys and Code Foundry's own data may not be read: ${path}`);
     const sides = files.get(path);
     if (!sides) throw pageReadFailed("this file was not saved with the version", "not-found");
-    return { base: sideOf(sides.old ?? {}, 1 << 19), head: sideOf(sides.new ?? {}, 1 << 19), error: sides.error };
+    return { base: versionOf(sides.old ?? {}, 1 << 19), head: versionOf(sides.new ?? {}, 1 << 19), error: sides.error };
   },
   "ember.archive.list": ({ world }) => ({ items: world.ember.archives.map(({ id, atMs, rows }) => ({ id, archivedAt: new Date(atMs).toISOString(), messages: rows.length })) }),
   "ember.archive.read": ({ world, args }) => {

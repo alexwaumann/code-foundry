@@ -11,7 +11,7 @@ import type { DiffCommit, DiffLocation, LocationChange, PullRequestDiffLocation 
 import { DEFAULT_BASE, DEFAULT_HEAD, EMPTY_TREE, sameSource, sourceOfParam, type DiffTarget } from "./diffTarget";
 import type { PrDiffTarget } from "./prDiffTarget";
 
-/** A side of a Diff tab as git.compare takes it. */
+/** A side of a Diff tab, as the location gives it. */
 function sideOf(s: CompareSource): DiffSource {
   if (s.kind === "ref") return s.ref === EMPTY_TREE ? { kind: "empty" } : { kind: "ref", ref: s.ref };
   return { kind: s.kind === "working" ? "working-tree" : s.kind === "staged" ? "index" : "merge-base" };
@@ -82,11 +82,11 @@ export function movedPrDiff(t: PrDiffTarget, { path }: LocationChange): PrDiffTa
 
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 
-/** Why git.compare would not take a side, as the daemon says it (internal/store/project/compare.go checkRef). */
+/** Why a side is not one of a Diff tab, as the daemon says it (internal/store/project/compare.go checkRef). */
 function sideProblem(value: unknown): string {
-  if (typeof value !== "object" || value === null) return "is not a side of git.compare";
+  if (typeof value !== "object" || value === null) return "is not a side of a diff";
   const { kind, ref, ...rest } = value as Record<string, unknown>;
-  if (!["merge-base", "working-tree", "index", "ref", "empty"].includes(kind as string) || Object.keys(rest).length > 0) return "is not a side of git.compare";
+  if (!["merge-base", "working-tree", "index", "ref", "empty"].includes(kind as string) || Object.keys(rest).length > 0) return "is not a side of a diff";
   if (kind !== "ref") return ref === undefined ? "" : 'has a ref only with the kind "ref"';
   if (typeof ref !== "string" || ref === "") return 'of the kind "ref" needs a ref';
   if (bytes(ref) > 256 || /^[-^]|\.\.|[:?*[\\\s\p{Cc}]/u.test(ref)) return "has a ref that names no one commit";
@@ -95,7 +95,7 @@ function sideProblem(value: unknown): string {
 
 type Role = keyof typeof viewRoles;
 
-/** A file as the view's reads take it: "git.file" in a checkout, "pr.file" of a pull request. */
+/** A file as the view's read "diff.file" takes it, in a checkout or of a pull request. */
 function fileOf(view: Role, value: unknown): CheckedPath {
   if (typeof value !== "string") return { refused: "expected a path" };
   if (view === "pr-diff") return isRepoPath(value) ? { path: value } : { refused: "expected a repository-relative file path" };

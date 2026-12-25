@@ -1,6 +1,7 @@
 package command_test
 
 import (
+	"maps"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -27,5 +28,30 @@ func TestPluginsAskOfAnEarlierVersion(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// The code area's requests of before 1.0.0 are carried out by the commands that do the same now.
+func TestCodeAsksOfAnEarlierVersion(t *testing.T) {
+	for _, tc := range []struct{ was, now request.Call }{
+		{request.Call{Command: "terminal.rerun", Args: map[string]string{"id": "t-1", "command": "make"}},
+			request.Call{Command: "terminal.send", Args: map[string]string{"terminal": "t-1", "run": "make"}}},
+		{request.Call{Command: "action.add", Args: map[string]string{"name": "Build", "command": "make", "in-terminal": "false"}},
+			request.Call{Command: "action.add", Args: map[string]string{"name": "Build", "command": "make", "mode": "background"}}},
+		{request.Call{Command: "action.edit", Args: map[string]string{"action": "a", "in-terminal": "true"}},
+			request.Call{Command: "action.edit", Args: map[string]string{"action": "a", "mode": "terminal"}}},
+		{request.Call{Command: "action.edit", Args: map[string]string{"action": "a", "name": "b"}},
+			request.Call{Command: "action.edit", Args: map[string]string{"action": "a", "name": "b"}}},
+		{request.Call{Command: "project.remove", Args: map[string]string{"project": "p", "in-terminal": "true"}},
+			request.Call{Command: "project.remove", Args: map[string]string{"project": "p", "in-terminal": "true"}}},
+	} {
+		was := maps.Clone(tc.was.Args)
+		got := command.EarlierCall(tc.was)
+		if got.Command != tc.now.Command || !maps.Equal(got.Args, tc.now.Args) {
+			t.Errorf("%s %v is %s %v, want %s %v", tc.was.Command, was, got.Command, got.Args, tc.now.Command, tc.now.Args)
+		}
+		if !maps.Equal(tc.was.Args, was) {
+			t.Errorf("%s: the stored call changed to %v", tc.was.Command, tc.was.Args)
+		}
 	}
 }

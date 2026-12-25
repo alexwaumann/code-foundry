@@ -23,7 +23,7 @@ const { createBridgeHost } = await import("./bridgeHost");
 
 /** The daemon's answer to a page's call of a command that asks everybody (Command.Confirm). */
 const question = "Kill terminal t-9? Its process is terminated.";
-const ask = new NeedsConfirm({ command: "terminal.kill", title: "Kill Terminal", message: question, confirmLabel: "Kill" });
+const ask = new NeedsConfirm({ command: "terminal.remove", title: "Close Terminal", message: question, confirmLabel: "Kill" });
 const args = { id: "t-9" };
 const confirmedCalls = () => invokeCommand.mock.calls.filter((c) => (c[4] as { confirmed?: boolean } | undefined)?.confirmed);
 
@@ -43,7 +43,7 @@ afterEach(() => {
 function page(callArgs: Record<string, string> = args) {
   const posts: Record<string, unknown>[] = [];
   const h = createBridgeHost({ page: { kind: "trusted", path: "/board.html", thread: "t-1" }, pageName: "board.html", resources: framedResources, userPresent: () => true, post: (m) => posts.push(m as unknown as Record<string, unknown>) });
-  h.receive({ cf: 1, type: "cf:run", id: "a", verb: "terminal.kill", args: callArgs });
+  h.receive({ cf: 1, type: "cf:run", id: "a", verb: "terminal.remove", args: callArgs });
   return posts;
 }
 
@@ -67,7 +67,7 @@ describe("a page's call of a command that asks", () => {
       expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: true, message: "killed t-9" } });
     });
     expect(confirmedCalls()).toHaveLength(1);
-    expect(confirmedCalls()[0]?.slice(0, 3)).toEqual(["terminal.kill", expect.objectContaining({ origin: "page", activeView: "" }), args]);
+    expect(confirmedCalls()[0]?.slice(0, 3)).toEqual(["terminal.remove", expect.objectContaining({ origin: "page", activeView: "" }), args]);
   });
 
   // The host's check is that the user is in the page, which a page's own timer also passes, so

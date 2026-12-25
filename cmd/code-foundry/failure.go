@@ -34,8 +34,8 @@ const (
 // programExits are the verbs that end with the exit code of a program they waited for, and the
 // yes/no flag without which they do not ("" is always).
 var programExits = map[string]string{
-	"action.run":  "wait",
-	"action.wait": "",
+	"action.run":    "wait",
+	"action.output": "watch",
 }
 
 // failure is a call that did not do what it was asked. finish says it: on stderr, once, and

@@ -16,7 +16,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Plugin companions are user shells, distinct from plugin-owned terminals.
@@ -37,46 +36,34 @@ func (c *pluginCompanions) focus(id string) {
 	}
 }
 
-func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequest) (pageapi.CompanionState, error) {
+func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequest) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	missing := pageapi.CompanionState{State: "missing"}
-	if r.Link == "" || !r.Op.Valid() {
-		return missing, fmt.Errorf("invalid companion request")
+	if r.Link == "" {
+		return "", fmt.Errorf("invalid companion request")
 	}
 	if err := ctx.Err(); err != nil {
-		return missing, err
+		return "", err
 	}
 	st := c.layout.Snapshot().State
-	if tb, hidden := core.FindCompanion(st, r.Link); tb != nil {
-		state := pageapi.CompanionState{State: "open", Retained: !tb.IsLinked() || tb.Stays}
-		if hidden {
-			state.State = "hidden"
-		}
-		if r.Op == plugin.CompanionStatus {
-			return state, nil
-		}
-		if r.Op == plugin.CompanionDetach {
-			_, err := c.layout.Apply(ctx, &core.SetTabParams{DetachCompanion: r.Link}, layoutstore.ApplyOptions{})
-			return missing, err
+	if tb, _ := core.FindCompanion(st, r.Link); tb != nil {
+		if !r.Open {
+			return tb.Params[core.TerminalParam], nil
 		}
 		if _, err := c.layout.Apply(ctx, &core.OpenSurface{ResumeCompanion: r.Link}, layoutstore.ApplyOptions{}); err != nil {
-			return missing, err
+			return "", err
 		}
 		// A reset may have replaced the shell since the original snapshot.
 		now, hidden := core.FindCompanion(c.layout.Snapshot().State, r.Link)
 		if now == nil || hidden {
-			return missing, fmt.Errorf("terminal is no longer open")
+			return "", fmt.Errorf("terminal is no longer open")
 		}
-		c.focus(now.Params[core.TerminalParam])
-		return pageapi.CompanionState{State: "open", Retained: !now.IsLinked() || now.Stays}, nil
+		id := now.Params[core.TerminalParam]
+		c.focus(id)
+		return id, nil
 	}
-	switch r.Op {
-	case plugin.CompanionStatus:
-		return missing, nil
-	case plugin.CompanionOpen:
-	default:
-		return missing, fmt.Errorf("no linked terminal for this task")
+	if !r.Open {
+		return "", nil
 	}
 
 	// A global surface never borrows the application's focused thread.
@@ -84,21 +71,21 @@ func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequ
 	if r.ThreadID != "" {
 		th, ok := c.threads().Thread(r.ThreadID)
 		if !ok || !th.ArchivedAt.IsZero() || th.WorktreePath == "" {
-			return missing, fmt.Errorf("linked thread has no active checkout")
+			return "", fmt.Errorf("linked thread has no active checkout")
 		}
 		spec.Cwd = th.WorktreePath
 		spec.Labels = termlabel.Shell(th.ID, th.ProjectID, th.WorktreePath)
 	} else {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return missing, fmt.Errorf("home directory unavailable")
+			return "", fmt.Errorf("home directory unavailable")
 		}
 		spec.Cwd = home
 		spec.Labels = termlabel.Free()
 	}
 	tm, err := c.terminals.Create(ctx, spec)
 	if err != nil {
-		return missing, fmt.Errorf("could not start the terminal")
+		return "", fmt.Errorf("could not start the terminal")
 	}
 	tab := &core.Tab{Kind: "terminal", Thread: r.ThreadID, Params: map[string]string{
 		core.TerminalParam: tm.ID, core.CompanionParam: r.Link, core.CompanionPluginParam: r.Label,
@@ -108,10 +95,10 @@ func (c *pluginCompanions) Companion(ctx context.Context, r plugin.CompanionRequ
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		_ = terminal.KillAndRemove(cleanup, c.terminals, tm.ID)
-		return missing, fmt.Errorf("could not place the terminal: %w", err)
+		return "", fmt.Errorf("could not place the terminal: %w", err)
 	}
 	c.focus(tm.ID)
-	return pageapi.CompanionState{State: "open", Retained: r.ThreadID == ""}, nil
+	return tm.ID, nil
 }
 
 // Place a new shell beside the originating surface when there is room.

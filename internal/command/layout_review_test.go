@@ -132,7 +132,7 @@ func TestDraftsAreTheUsers(t *testing.T) {
 	}
 }
 
-// terminal.reset starts the old terminal's argv again, so an unnamed caller's question shows a
+// terminal.new --replace starts the old terminal's argv again, so an unnamed caller's question shows a
 // command line that is not the plain shell's. Nobody else is asked.
 func TestTerminalResetShowsItsCommandLine(t *testing.T) {
 	t.Setenv("SHELL", "/bin/zsh")
@@ -154,7 +154,7 @@ func TestTerminalResetShowsItsCommandLine(t *testing.T) {
 			if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: term, Project: &commandtest.Project{}, Thread: &commandtest.Thread{}}); err != nil {
 				t.Fatal(err)
 			}
-			_, err := reg.Invoke(context.Background(), tt.uctx, "terminal.reset", map[string]string{"id": "t-old"})
+			_, err := reg.Invoke(context.Background(), tt.uctx, "terminal.new", map[string]string{"replace": "t-old"})
 			var ce *command.ConfirmError
 			if asked := errors.As(err, &ce); asked != tt.asks {
 				t.Fatalf("asked %v (%v); want %v", asked, err, tt.asks)
@@ -171,7 +171,7 @@ func TestTerminalResetShowsItsCommandLine(t *testing.T) {
 			if len(creates(term.Requests())) != 0 {
 				t.Fatal("it started the command line before the user answered")
 			}
-			if _, err := reg.Invoke(context.Background(), tt.uctx, "terminal.reset", map[string]string{"id": "t-old"}, command.Confirmed(true)); err != nil {
+			if _, err := reg.Invoke(context.Background(), tt.uctx, "terminal.new", map[string]string{"replace": "t-old"}, command.Confirmed(true)); err != nil {
 				t.Fatal(err)
 			}
 			if c := creates(term.Requests()); len(c) != 1 || !slices.Equal(c[0].Argv, tt.argv) {

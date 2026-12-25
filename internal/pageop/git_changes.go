@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"path/filepath"
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -12,65 +11,38 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.GitChanges, gitChanges{d}) })
-}
-
-// gitChanges is a checkout's uncommitted files and revision. They are not fields of
-// worktree.list, whose value would then change at every save of a file, and wake each page that
-// only shows counts.
-type gitChanges struct{ Deps }
-
-func (gitChanges) Normalize(a *pageapi.CheckoutTarget) error { return checkTarget(*a) }
-
-func (p gitChanges) Read(ctx context.Context, a pageapi.CheckoutTarget) (pageapi.CheckoutChanges, error) {
-	if _, err := p.findCheckout(a); err != nil {
-		return pageapi.CheckoutChanges{}, err
+// checkoutEtag is a checkout's revision: another one whenever a comparison in it could have
+// another result. It is no field of worktree.list, whose value would then change at every save
+// of a file, and wake each page that only shows counts.
+func (d Deps) checkoutEtag(ctx context.Context, a pageapi.CheckoutTarget) (string, error) {
+	if _, err := d.findCheckout(a); err != nil {
+		return "", err
 	}
-	// Before the files: if they change in between, the store says so and they are read again.
-	rev, err := p.Git.CheckoutRevision(ctx, a.Project, a.Worktree)
+	rev, err := d.Git.CheckoutRevision(ctx, a.Project, a.Worktree)
 	if err != nil && !errors.Is(err, project.ErrStatusUnread) {
-		return pageapi.CheckoutChanges{}, compareError(ctx, err, "reading the checkout's status")
+		return "", compareError(ctx, err, "reading the checkout's status")
 	}
-	c, gone := p.findCheckout(a) // again, since the first status may just have been read
+	c, gone := d.findCheckout(a) // again, since the first status may just have been read
 	if gone != nil {
-		return pageapi.CheckoutChanges{}, gone
+		return "", gone
 	}
 	if err != nil {
 		if c.Error != "" {
-			return pageapi.CheckoutChanges{}, pageapi.Errorf(pageapi.Unavailable, "the checkout's status could not be read: %s", c.Error)
+			return "", pageapi.Errorf(pageapi.Unavailable, "the checkout's status could not be read: %s", c.Error)
 		}
-		return pageapi.CheckoutChanges{}, compareError(ctx, err, "reading the checkout's status")
+		return "", compareError(ctx, err, "reading the checkout's status")
 	}
-	out := pageapi.CheckoutChanges{Etag: rev}
-	if c.Error != "" {
-		out.Error, out.ReadAt = c.Error, utc(c.ReadAt)
-	}
-	files, truncated := p.Git.Uncommitted(a.Project, a.Worktree)
-	check := p.Files.CheckEach()
-	refused := func(path string) bool { return path != "" && check(filepath.Join(a.Worktree, path)) != nil }
-	out.Items = make([]pageapi.ChangedFile, 0, len(files))
-	for _, f := range files {
-		if !refused(f.Path) && !refused(f.OldPath) {
-			out.Items = append(out.Items, pageapi.ChangedFile{Path: f.Path, OldPath: f.OldPath, Status: fileChange(f.Status)})
-		}
-	}
-	n, err := pageSize(out.Items, project.DetailFilesMax)
-	if err != nil {
-		return pageapi.CheckoutChanges{}, err
-	}
-	out.More = truncated || n < len(out.Items)
-	out.Items = out.Items[:n]
-	return out, nil
+	return rev, nil
 }
 
-func (p gitChanges) Changes(a pageapi.CheckoutTarget) []plugin.Change {
+// checkoutChanges wake who follows what differs in a checkout.
+func (d Deps) checkoutChanges(a pageapi.CheckoutTarget) []plugin.Change {
 	return []plugin.Change{
-		plugin.On(p.Bus, func(e project.CheckoutChanged) bool {
+		plugin.On(d.Bus, func(e project.CheckoutChanged) bool {
 			return e.ProjectID == a.Project && (e.Path == "" || e.Path == a.Worktree)
 		}),
-		p.statusChange(a.Project, a.Worktree), // it came or went, or cannot be read
-		p.followCheckout(a),
+		d.statusChange(a.Project, a.Worktree), // it came or went, or cannot be read
+		d.followCheckout(a),
 	}
 }
 

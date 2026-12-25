@@ -168,7 +168,7 @@ export type EditorApp = Message<"codefoundry.v1.EditorApp"> & {
   name: string;
 
   /**
-   * CFBundleIdentifier: what `worktree open editor --app` takes.
+   * CFBundleIdentifier: what `file open-in --app` takes.
    *
    * @generated from field: string bundle_id = 2;
    */
@@ -424,7 +424,7 @@ export const GitOpStateSchema: GenEnum<GitOpState> = /*@__PURE__*/
  * (invalid_argument) or the call was cancelled.
  *
  * The GUI calls only ListAppIcons and ListEditorApps here: user actions go through the
- * command registry (git.*, pr.*, worktree.open_editor, worktree.reveal, view.open_url),
+ * command registry (git.*, pr.*, file.open-in, url.open),
  * and progress arrives on EventService as GitOpsEvent.
  *
  * @generated from service codefoundry.v1.GitOpsService

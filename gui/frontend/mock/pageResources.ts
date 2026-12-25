@@ -127,6 +127,7 @@ export function pageFailureOf(err: unknown) {
 /** Whose events may change what a read of this area gives. What a terminal or a run prints is no event: World.printed says it. */
 const SOURCES: Record<string, readonly EventSource[]> = {
   action: [EventSource.ACTION, EventSource.PROJECT],
+  diff: [EventSource.PROJECT, EventSource.ACTION, EventSource.GH], // a checkout's, or a pull request's
   git: [EventSource.PROJECT, EventSource.ACTION], // a worktree's setup is actions
   pr: [EventSource.GH],
   "pr.get": [EventSource.GH, EventSource.PROJECT, EventSource.THREAD_LIST], // a thread's pull request is the one of its branch or the last one linked
@@ -154,12 +155,12 @@ async function* changes(world: World, resource: string, signal: AbortSignal, out
   };
   // The stream ends with the events', as when the daemon goes away.
   void pass(events()).catch(() => {}).finally(() => { reasons.endAll(); });
-  if (resource === "git.changes" || resource === "git.branch.list" || resource === "file.stat") void pass(world.checkoutReads.subscribe(signal));
+  if (resource === "diff.get" || resource === "git.branch.list" || resource === "file.stat") void pass(world.checkoutReads.subscribe(signal));
   for (const other of own?.others ?? []) void pass(other).catch(() => {});
   if (ofThreads) void pass(world.logs.follow(signal));
   // Nothing tells of a timer that is due.
   if (resource === "thread.subscriptions") void pass(setInterval(600_000, undefined, { signal })).catch(() => {});
-  if (resource === "terminal.text" || resource === "action.run.output") void pass(world.printed.subscribe(signal));
+  if (resource === "terminal.text" || resource === "action.output") void pass(world.printed.subscribe(signal));
   const others = appChanges(world, resource, signal);
   if (others) void pass(others);
   // As the daemon, a file is asked for every second, and only another answer is news.

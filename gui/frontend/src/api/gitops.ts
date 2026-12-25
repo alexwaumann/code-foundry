@@ -97,7 +97,7 @@ export function isGitOpFailure(err: unknown): boolean {
   return err instanceof ConnectError && err.findDetails(GitOpSchema).length > 0;
 }
 
-/** An editor installed as an app bundle: what "Open in <app>" offers (worktree.open.editor --app takes bundleId). */
+/** An editor installed as an app bundle: what "Open in <app>" offers (file.open-in --app takes bundleId). */
 export interface EditorAppView {
   name: string;
   bundleId: string;

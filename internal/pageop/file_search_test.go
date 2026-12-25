@@ -125,8 +125,8 @@ func TestSearchesHideWhatFileReadRefuses(t *testing.T) {
 		{"file.match", "as many as there are", pageapi.FileMatchArgs{Checkouts: home, Query: "config", FilesOnly: true, Limit: 1}, "src/config.go"},
 		{"file.match", "a link to the keys", pageapi.FileMatchArgs{Checkouts: home, Query: "keys"}, ""},
 		{"file.match", "an ignored one", pageapi.FileMatchArgs{Checkouts: home, Query: "npmrc"}, ""},
-		{"file.match.text", "", pageapi.FileMatchTextArgs{Checkouts: home, Query: "needle"}, "notes.txt src/config.go"},
-		{"file.match.text", "", pageapi.FileMatchTextArgs{Checkouts: home, Query: "SECRET|OUTSIDE", Regex: true}, ""},
+		{"file.search", "", pageapi.FileMatchTextArgs{Checkouts: home, Query: "needle"}, "notes.txt src/config.go"},
+		{"file.search", "", pageapi.FileMatchTextArgs{Checkouts: home, Query: "SECRET|OUTSIDE", Regex: true}, ""},
 		{"file.infer", "of every checkout", pageapi.FileInferArgs{Checkouts: p.in("app", ""), Path: ".netrc"}, ""},
 		{"file.infer", "a link", pageapi.FileInferArgs{Checkouts: home, Path: "config-link"}, ""},
 		{"file.ignored", "", pageapi.FileIgnoredArgs{Project: "home"}, ".config cache app"},
@@ -220,8 +220,8 @@ func TestSearchResults(t *testing.T) {
 		t.Errorf("an included file: %+v %v", ignored, err)
 	}
 
-	lines, err := call[pageapi.TextMatches](p, "file.match.text", pageapi.FileMatchTextArgs{Checkouts: both, Query: "needle", Limit: 2})
-	same("file.match.text", lines, pageapi.TextMatches{More: true, Items: []pageapi.TextFileMatch{
+	lines, err := call[pageapi.TextMatches](p, "file.search", pageapi.FileMatchTextArgs{Checkouts: both, Query: "needle", Limit: 2})
+	same("file.search", lines, pageapi.TextMatches{More: true, Items: []pageapi.TextFileMatch{
 		{ProjectID: "app", Checkout: p.at("app"), Path: "lib/notes.txt", Lines: pageapi.TextLineMatches{Total: new(1), Items: []pageapi.TextLineMatch{
 			{Line: 1, Text: "a needle here", Ranges: []pageapi.TextRange{{Start: 2, End: 8}}},
 		}}},
@@ -229,7 +229,7 @@ func TestSearchResults(t *testing.T) {
 			{Line: 1, Text: "needle one", Ranges: []pageapi.TextRange{{Start: 0, End: 6}}},
 		}}},
 	}}, err)
-	lines, err = call[pageapi.TextMatches](p, "file.match.text", pageapi.FileMatchTextArgs{Checkouts: p.in(""), Query: "CAFÉ|Needle", Regex: true})
+	lines, err = call[pageapi.TextMatches](p, "file.search", pageapi.FileMatchTextArgs{Checkouts: p.in(""), Query: "CAFÉ|Needle", Regex: true})
 	if err != nil || lines.More || !lines.CaseSensitive || len(lines.Items) != 1 || lines.Items[0].Lines.Items[0].Line != 3 {
 		t.Errorf("a regular expression: %+v %v", lines, err)
 	}
@@ -269,9 +269,9 @@ func TestSearchArguments(t *testing.T) {
 		{"file.match", `{"checkouts":["/elsewhere"]}`, "not-found: no project has a checkout at /elsewhere"},
 		{"file.match", `{"checkouts":` + one + `,"limit":201}`, "limit is at most 200"},
 		{"file.match", `{"checkouts":` + one + `,"query":"a b c d e f g h i"}`, "query has 9 words, at most 8"},
-		{"file.match.text", `{"checkouts":` + one + `,"query":""}`, "query is empty"},
-		{"file.match.text", `{"checkouts":` + one + `,"query":"a\nb"}`, "invalid: "},
-		{"file.match.text", `{"checkouts":` + one + `,"query":"a","limit":2001}`, "limit is at most 2000"},
+		{"file.search", `{"checkouts":` + one + `,"query":""}`, "query is empty"},
+		{"file.search", `{"checkouts":` + one + `,"query":"a\nb"}`, "invalid: "},
+		{"file.search", `{"checkouts":` + one + `,"query":"a","limit":2001}`, "limit is at most 2000"},
 		{"file.infer", `{"checkouts":` + one + `,"path":"../a"}`, "plain relative path"},
 		{"file.infer", `{"checkouts":` + one + `,"path":"~/a"}`, "plain relative path"},
 		{"file.infer", `{"checkouts":` + one + `,"path":"a","after":"50"}`, "after is not the next of an earlier page"},
@@ -296,7 +296,7 @@ func TestTextSearchEndsWithItsPage(t *testing.T) {
 	defer giveUp()
 	done := make(chan error, 1)
 	go func() {
-		_, err := callIn[pageapi.TextMatches](p, ctx, "file.match.text", pageapi.FileMatchTextArgs{Checkouts: p.in("app"), Query: "needle"})
+		_, err := callIn[pageapi.TextMatches](p, ctx, "file.search", pageapi.FileMatchTextArgs{Checkouts: p.in("app"), Query: "needle"})
 		done <- err
 	}()
 	var pid int

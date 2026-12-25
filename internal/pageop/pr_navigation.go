@@ -16,7 +16,6 @@ import (
 
 func init() {
 	provide(func(Deps) plugin.Provider { return plugin.ToTab(pageapi.PROpen, prOpen{}) })
-	provide(func(Deps) plugin.Provider { return plugin.ToTab(pageapi.PRDiffShow, prDiffShow{}) })
 	provide(func(Deps) plugin.Provider { return plugin.ToThread(pageapi.ThreadPRLink, prLink{}) })
 	provide(func(Deps) plugin.Provider { return plugin.ToThread(pageapi.PRTask, prTask{}) })
 }
@@ -36,7 +35,7 @@ func (prOpen) Find(_ context.Context, a pageapi.PullRequestTarget) (*layout.Tab,
 
 type prDiffShow struct{}
 
-func (prDiffShow) Normalize(a *pageapi.PRDiffShowArgs) error {
+func (prDiffShow) Normalize(a *prDiffShowArgs) error {
 	if a.Path != "" && !gh.IsRepoPath(a.Path) {
 		return errors.New("expected a repository-relative file path")
 	}
@@ -44,7 +43,7 @@ func (prDiffShow) Normalize(a *pageapi.PRDiffShowArgs) error {
 }
 
 // Find leaves the path out for the diff at the file it shows already (internal/layout).
-func (prDiffShow) Find(_ context.Context, a pageapi.PRDiffShowArgs) (*layout.Tab, error) {
+func (prDiffShow) Find(_ context.Context, a prDiffShowArgs) (*layout.Tab, error) {
 	tb := prTab("prdiff", "Diff ", a.PullRequestTarget)
 	if a.Path != "" {
 		tb.Params["path"], tb.Params[layout.SeqParam] = a.Path, openedNow()

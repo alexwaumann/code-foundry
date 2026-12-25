@@ -171,7 +171,7 @@ function keyboardTab(): string | null {
 }
 
 /**
- * file.search, file.search.next and file.search.previous in this window (keys/bindings.ts,
+ * view.find file and its next and previous in this window (keys/bindings.ts,
  * stores/views.ts): on the File tab with the keyboard, else (the palette has it, or the CLI
  * asked) the last one that had it, else one on screen. True when a tab was there to act on.
  */

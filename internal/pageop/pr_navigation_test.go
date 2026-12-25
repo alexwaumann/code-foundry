@@ -34,7 +34,7 @@ func TestPullRequestTabArgs(t *testing.T) {
 		refuses(t, m, "pr.open", args)
 	}
 	for _, path := range []string{"../x", "/x", "a//b", "."} {
-		refuses(t, m, "pr.diff.show", fmt.Sprintf(`%s,"path":%q}`, onPR, path))
+		refuses(t, m, "diff.open", fmt.Sprintf(`%s,"path":[%q]}`, onPR, path))
 	}
 }
 

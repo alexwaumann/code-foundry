@@ -10,19 +10,19 @@ import (
 //   - a query whose only output is a text toast (listings, thread.get, settings.get):
 //     the GUI shows the same thing in a panel or page;
 //   - a verb for the model or the CLI to drive the app (notification.post --toast, thread.respond,
-//     thread.subscribe, view.open.file) or Ember's task board (ember.*);
+//     thread.subscribe, file.open) or Ember's task board (ember.*);
 //   - a verb whose required arg is an opaque id the palette can only take as typed text
 //     (a plugin or skill name, a repo slug and PR number, an action id) while a page
 //     offers the action on the right row.
 //
 // Kept listed on purpose: anything with a presenter, a chord, an enum pick list or no
 // prompt at all, and a required id that defaults from the context (thread.fork,
-// terminal.kill run in one Enter on the active one). thread.interrupt stays for the
+// terminal.remove run in one Enter on the active one). thread.interrupt stays for the
 // keyboard; thread.budget is an Ember and agent knob, so it is out.
 var noPalette = []string{
-	"action.edit", "action.last", "action.list", "action.remove", "action.run", "action.runs", "action.stop",
+	"action.edit", "action.list", "action.output", "action.remove", "action.run", "action.runs", "action.stop",
 	"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.vocabulary.list", "palette.open",
-	"action.wait", "artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "composer.stage", "daemon.capabilities", "data.list", "data.read", "data.watch",
+	"artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "composer.stage", "daemon.capabilities", "data.list", "data.read", "data.watch",
 	"dictation.status",
 	"ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
 	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
@@ -46,9 +46,9 @@ var noPalette = []string{
 	"thread.reseed", "thread.respond", "thread.send", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.subscribe", "thread.subscriptions",
 	"thread.unsubscribe", "thread.wait", "thread.workspace",
 	"thread.usage",
-	"view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "url.open",
+	"view.visual", "diff.open", "file.open", "url.open", "view.find",
 	"workspace.edit", "workspace.list", "workspace.remove", "worktree.list",
-	"workspace.open.editor", "editor.list",
+	"file.apps",
 	"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
 	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.new",
 }

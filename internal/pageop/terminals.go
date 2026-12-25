@@ -15,7 +15,6 @@ import (
 
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.TerminalList, terminalList{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.TerminalGet, terminalGet{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.TerminalText, terminalText{d}) })
 }
 
@@ -23,46 +22,53 @@ func init() {
 // an update can come after the removal. So nothing here takes a terminal from an event. Each
 // one only says to ask the store again, which no longer has it.
 
-// terminalList is every terminal, or those of a plugin.
+// terminalList is every terminal, or one, or those of a thread or of a plugin. A plugin page's
+// own shell by its key is the plugin store's to answer (companion.go): that reaches no provider.
 type terminalList struct{ Deps }
 
-func (terminalList) Normalize(*pageapi.TerminalListArgs) error { return nil }
+func (terminalList) Normalize(a *pageapi.TerminalListArgs) error {
+	if a.Key != "" {
+		return pageapi.Errorf(pageapi.Invalid, "key names a plugin page's own shell: only that page reads it, and once, not followed")
+	}
+	return nil
+}
 
 func (p terminalList) Read(ctx context.Context, a pageapi.TerminalListArgs) (pageapi.TerminalListResult, error) {
 	out := pageapi.TerminalListResult{Items: []pageapi.Terminal{}}
+	if a.Terminal != "" {
+		t, err := p.Terminals.Get(ctx, a.Terminal)
+		if err != nil {
+			return out, terminalError(err)
+		}
+		if listed(t, a) {
+			out.Items = append(out.Items, pageTerminal(t))
+		}
+		return out, nil
+	}
 	for _, t := range p.Terminals.List(ctx) {
-		if a.Plugin == "" || t.Labels[termlabel.Plugin] == a.Plugin {
+		if listed(t, a) {
 			out.Items = append(out.Items, pageTerminal(t))
 		}
 	}
 	return out, nil
 }
 
-func (p terminalList) Changes(pageapi.TerminalListArgs) []plugin.Change {
+// listed is whether t is among what a asks for.
+func listed(t terminal.Terminal, a pageapi.TerminalListArgs) bool {
+	return (a.Plugin == "" || t.Labels[termlabel.Plugin] == a.Plugin) && (a.Thread == "" || t.Labels[termlabel.Thread] == a.Thread)
+}
+
+func (p terminalList) Changes(a pageapi.TerminalListArgs) []plugin.Change {
+	if a.Terminal != "" {
+		return []plugin.Change{calm(
+			plugin.On(p.Bus, func(e terminal.TerminalUpdated) bool { return e.Terminal.ID == a.Terminal }),
+			p.terminalGone(a.Terminal),
+		)}
+	}
 	// A program can write a new title all the time.
 	return []plugin.Change{calm(
 		plugin.On[terminal.TerminalUpdated](p.Bus, nil),
 		plugin.On[terminal.TerminalRemoved](p.Bus, nil),
-	)}
-}
-
-// terminalGet is one terminal.
-type terminalGet struct{ Deps }
-
-func (terminalGet) Normalize(a *pageapi.TerminalTarget) error { return wantID(a.ID, "a terminal's") }
-
-func (p terminalGet) Read(ctx context.Context, a pageapi.TerminalTarget) (pageapi.Terminal, error) {
-	t, err := p.Terminals.Get(ctx, a.ID)
-	if err != nil {
-		return pageapi.Terminal{}, terminalError(err)
-	}
-	return pageTerminal(t), nil
-}
-
-func (p terminalGet) Changes(a pageapi.TerminalTarget) []plugin.Change {
-	return []plugin.Change{calm(
-		plugin.On(p.Bus, func(e terminal.TerminalUpdated) bool { return e.Terminal.ID == a.ID }),
-		p.terminalGone(a.ID),
 	)}
 }
 
@@ -102,11 +108,11 @@ type terminalText struct{ Deps }
 
 func (terminalText) Normalize(a *pageapi.TerminalTextArgs) error {
 	a.Rows = min(a.Rows, maxTerminalRows)
-	return wantID(a.ID, "a terminal's")
+	return wantID(a.Terminal, "a terminal's")
 }
 
 func (p terminalText) Read(ctx context.Context, a pageapi.TerminalTextArgs) (pageapi.TerminalRows, error) {
-	t, err := p.Terminals.Text(ctx, a.ID, terminal.TextOptions{Rows: a.Rows, Before: a.Before, Unwrap: a.Unwrap})
+	t, err := p.Terminals.Text(ctx, a.Terminal, terminal.TextOptions{Rows: a.Rows, Before: a.Before, Unwrap: a.Unwrap})
 	if err != nil {
 		return pageapi.TerminalRows{}, terminalError(err)
 	}
@@ -120,15 +126,15 @@ func (p terminalText) CheckReaders(threads []string, a pageapi.TerminalTextArgs)
 	if p.Requests == nil {
 		return pageapi.Errorf(pageapi.Unavailable, "a thread's read of a terminal cannot be checked now")
 	}
-	t, err := p.Terminals.Get(context.Background(), a.ID)
+	t, err := p.Terminals.Get(context.Background(), a.Terminal)
 	if err != nil {
 		return terminalError(err)
 	}
 	for _, thread := range threads {
 		if !p.Requests.ReadsFreely(thread, t) {
 			return pageapi.Errorf(pageapi.Invalid, "terminal %s is not one that thread %s may read by itself: the user's terminals hold what they typed and saw. "+
-				"Ask with `code-foundry data read terminal.text --args '{\"id\":\"%s\"}' --reason …`: the user can let the thread read it once, or for the rest of the thread, "+
-				"which lets a watch and the thread's pages read it too", a.ID, cmp.Or(thread, "(none)"), a.ID)
+				"Ask with `code-foundry data read terminal.text --args '{\"terminal\":\"%s\"}' --reason …`: the user can let the thread read it once, or for the rest of the thread, "+
+				"which lets a watch and the thread's pages read it too", a.Terminal, cmp.Or(thread, "(none)"), a.Terminal)
 		}
 	}
 	return nil
@@ -136,8 +142,8 @@ func (p terminalText) CheckReaders(threads []string, a pageapi.TerminalTextArgs)
 
 func (p terminalText) Changes(a pageapi.TerminalTextArgs) []plugin.Change {
 	return []plugin.Change{
-		plugin.On(p.Bus, func(e terminal.TextChanged) bool { return e.ID == a.ID }),
-		p.terminalGone(a.ID),
+		plugin.On(p.Bus, func(e terminal.TextChanged) bool { return e.ID == a.Terminal }),
+		p.terminalGone(a.Terminal),
 	}
 }
 

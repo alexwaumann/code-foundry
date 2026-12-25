@@ -3,7 +3,6 @@ import { basename } from "node:path";
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import { pageOperations } from "../src/api/pageOperations";
-import { isRepoPath } from "../src/lib/repoPath";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import type { PageService } from "../src/gen/codefoundry/v1/page_pb";
@@ -40,7 +39,8 @@ function isWeb(url: string): boolean {
 // What an operation checks beyond its declaration (internal/pageop), as why it is refused.
 const refused: Readonly<Record<string, (args: Args) => string | false>> = {
   "file.open": (a) => !!a.endLine && Number(a.endLine) < Number(a.line ?? Infinity) && "endLine is the last line of a range, and line is its first",
-  "diff.show": (a) => diffRefused(a as never),
+  "diff.open": (a) => diffRefused(a),
+  "file.open-in": (a) => a.app === "com.apple.finder" && !!a.line && "line is for an editor: Finder shows the file",
   "url.open": (a) => !isWeb(String(a.url)) && NOT_WEB,
   "pr.merge": (a) => !isSha(a.head) && "pr.merge needs the full head shown in the review",
   "pr.auto-merge": (a) => a.on === false
@@ -48,7 +48,6 @@ const refused: Readonly<Record<string, (args: Args) => string | false>> = {
     : (!a.method || !isSha(a.head)) && "pr.auto-merge needs a method and the full head shown in the review",
   "pr.comment": (a) => !String(a.body).trim() && "a body is required",
   "pr.review": (a) => !isSha(a.head) ? "pr.review needs the full head shown in the review" : a.verdict !== "approve" && !String(a.body ?? "").trim() && "a body is required",
-  "pr.diff.show": (a) => !!a.path && !isRepoPath(String(a.path)) && "expected a repository-relative file path",
   // picked: a page cannot choose the thread itself.
   "pr.task": (a) => a.pick === false && "from a page the user picks the thread: leave pick out, or give true",
   "thread.pr.link": (a) => a.pick === false && "from a page the user picks the thread: leave pick out, or give true",
@@ -59,14 +58,15 @@ function checkedArgs(name: string, json: string, thread?: string): Args {
   const declared = pageOperations.get(name)?.args ?? {};
   const why = refused[name]?.(args);
   if (why) throw pageReadRefused(why);
-  if ("repo" in declared) {
+  // A pull request is optional where a checkout can be named instead (diff.open).
+  if (declared.repo && (declared.repo.required || args.repo !== undefined)) {
     try { args.repo = normalizeSlug(String(args.repo)); } catch { throw pageReadRefused("repo must be owner/name"); }
     if (Number(args.number) < 1) throw pageReadRefused("number must be a positive integer");
   }
   if (name === "terminal.new") {
     if (args.cwd && !String(args.cwd).startsWith("/")) throw pageReadRefused("cwd is an absolute path");
   } else if (name === "terminal.open") {
-    if (!args.id) throw pageReadRefused("expected a terminal's id");
+    if (!args.terminal) throw pageReadRefused("expected a terminal's id");
   } else if ("id" in declared && !/^s-[^,\s]+$/.test(String(args.id))) throw pageReadRefused("supply an explicit thread id");
   return args;
 }

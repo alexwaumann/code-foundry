@@ -122,16 +122,16 @@ function openPlus(paneId: string): HTMLElement {
 
 describe("the pane's + menu", () => {
   it("opens each general item in its pane", async () => {
-    for (const [item, verb] of [
-      ["new-thread", "composer.new"],
-      ["terminal", "terminal.new-free"],
-      ["prs", "pr.dashboard.open"],
-      ["projects", "project.open"],
+    for (const [item, verb, more] of [
+      ["new-thread", "composer.new", {}],
+      ["terminal", "terminal.new", { "no-thread": "true" }],
+      ["prs", "pr.dashboard.open", {}],
+      ["projects", "project.open", {}],
     ] as const) {
       const menu = openPlus("p-2");
       fireEvent.click(within(menu).getByText((_, el) => el?.getAttribute("data-item") === item));
       await settle();
-      expect(runs.at(-1), item).toEqual({ name: verb, args: { pane: "p-2" }, thread: "" });
+      expect(runs.at(-1), item).toEqual({ name: verb, args: { ...more, pane: "p-2" }, thread: "" });
       cleanup();
     }
   });
@@ -161,7 +161,7 @@ describe("the pane's + menu", () => {
     expect(entries(menu)).toEqual(["New thread⌘N", "Terminal", "make dev", "zsh · notes", "Pull Requests", "Projects"]);
     fireEvent.click(within(menu).getByText("make dev"));
     await settle();
-    expect(runs).toEqual([{ name: "terminal.open", args: { id: "t-dev", pane: "p-2" }, thread: "" }]);
+    expect(runs).toEqual([{ name: "terminal.open", args: { terminal: "t-dev", pane: "p-2" }, thread: "" }]);
   });
 });
 
@@ -244,7 +244,7 @@ describe("a thread's surfaces (Open ▸ and the + submenu)", () => {
     await settle();
     fireEvent.click(within(m).getByText("make dev"));
     await settle();
-    expect(runs).toEqual([{ name: "view.open.diff", args: { thread: "s-1", path: "/w/web" }, thread: "" }]);
+    expect(runs).toEqual([{ name: "diff.open", args: { thread: "s-1", path: "/w/web" }, thread: "" }]);
     expect(focused).toEqual(["t-d", "t-term"]);
   });
 

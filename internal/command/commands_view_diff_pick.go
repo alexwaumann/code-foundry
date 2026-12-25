@@ -11,7 +11,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 )
 
-// The checkout's own Diff tab is the user's: a view.open.diff that frames nothing (no side,
+// The checkout's own Diff tab is the user's: a diff.open that frames nothing (no side,
 // note, title, hide or narrowed list, so no asker) only picks a file in it, and what the user
 // compares, filters and folds there stays. The daemon does the pick in the open_surface it
 // sends, so the window only reads the tab's params (the window's half was
@@ -75,7 +75,7 @@ func setOrDrop(params map[string]string, k, v string) {
 // while it compared.
 const pickTries = 3
 
-// intoUsersDiff is the tab params of a view.open.diff for thread id whose check gave asked.
+// intoUsersDiff is the tab params of a diff.open for thread id whose check gave asked.
 // A call that frames nothing (asked names no asker) while the checkout's tab is open in the
 // thread's space gets that tab as the user has it: with its own flag from the call and, when
 // the call names a file, that file picked in the sides the user's tab compares (a commit the

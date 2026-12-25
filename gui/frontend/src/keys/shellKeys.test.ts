@@ -63,7 +63,7 @@ const WANT: Readonly<Record<string, readonly string[]>> = {
   "cmd+shift+j": ["terminal.cycle"],
   "cmd+shift+d": ["view.thread-diff"],
   "cmd+shift+i": ["view.thread-info"],
-  "cmd+p": ["file.find"],
+  "cmd+p": ["file.goto"],
   "cmd+k": [VIEW],
   "cmd+w": ["tab.close"],
   "cmd+shift+w": ["pane.close"],

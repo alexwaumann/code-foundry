@@ -169,7 +169,7 @@ describe("the other terminal keys", () => {
     await seed("p-2", "t-prs");
     useUiStore.setState({ selection: { kind: "none" } });
     await actions.newTerminalTab();
-    expect(names()).toEqual([["terminal.new-free", {}]]);
+    expect(names()).toEqual([["terminal.new", { "no-thread": "true" }]]);
   });
 
   it("cmd+t with no thread focused: a free shell, whatever the sidebar has selected", async () => {
@@ -177,7 +177,7 @@ describe("the other terminal keys", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
     await actions.newTerminalTab();
     useUiStore.setState({ selection: { kind: "none" } });
-    expect(names()).toEqual([["terminal.new-free", {}]]);
+    expect(names()).toEqual([["terminal.new", { "no-thread": "true" }]]);
   });
 
   it("cmd+t from a checkout's shell of no thread (a Projects page's): another in that checkout; the + menu's Terminal there is a free one", async () => {
@@ -186,7 +186,7 @@ describe("the other terminal keys", () => {
     await actions.newTerminalTab();
     await actions.newTerminalTab({ thread: "", pane: "p-1" });
     useTerminalsStore.setState({ byId: {}, order: [] });
-    expect(names()).toEqual([["terminal.new", {}], ["terminal.new-free", { pane: "p-1" }]]);
+    expect(names()).toEqual([["terminal.new", {}], ["terminal.new", { "no-thread": "true", pane: "p-1" }]]);
     expect(runs[0]).toMatchObject({ thread: "" });
   });
 
@@ -194,7 +194,7 @@ describe("the other terminal keys", () => {
     await seed("p-1");
     await actions.newFreeTerminalTab();
     await actions.newTerminalTab({ thread: "", pane: "p-2" });
-    expect(names()).toEqual([["terminal.new-free", {}], ["terminal.new-free", { pane: "p-2" }]]);
+    expect(names()).toEqual([["terminal.new", { "no-thread": "true" }], ["terminal.new", { "no-thread": "true", pane: "p-2" }]]);
   });
 
   it("cmd+shift+j: terminal.cycle from the focused tab", async () => {
@@ -203,12 +203,12 @@ describe("the other terminal keys", () => {
     expect(names()).toEqual([["terminal.cycle", { tab: "t-th", focus: "true" }]]);
   });
 
-  it("a code block's Run: the thread's quick terminal types it (terminal.new --quick --run), then opens with the keyboard in it", async () => {
+  it("a code block's Run: the thread's quick terminal types it (terminal.quick --run), then opens with the keyboard in it", async () => {
     await seed("p-2", "t-prs");
-    results.set("terminal.new", JSON.stringify({ id: "term-q", kind: "shell", threadId: "s-1", quick: true }));
+    results.set("terminal.quick", JSON.stringify({ revision: 0, threadId: "s-1", open: true, terminalId: "term-q" }));
     await actions.runInQuickTerminal("s-1", "make test");
     expect(runs).toEqual([
-      { name: "terminal.new", args: { quick: "true", run: "make test" }, thread: "s-1", terminal: "" },
+      { name: "terminal.quick", args: { thread: "s-1", run: "make test" }, thread: "s-1", terminal: "" },
       { name: "terminal.quick", args: { thread: "s-1", open: "true", focus: "true" }, thread: "", terminal: "" },
     ]);
     const focus = vi.fn();
@@ -219,9 +219,10 @@ describe("the other terminal keys", () => {
   it("a code block's Run while the quick terminal is busy: the daemon's new linked terminal ran it, its tab takes the keyboard, the quick terminal stays as it was", async () => {
     await seed("p-1");
     resetShellView();
-    results.set("terminal.new", JSON.stringify({ id: "term-1", kind: "shell", threadId: "s-1", quick: false }));
+    useTerminalsStore.setState({ byId: { "term-q": { id: "term-q", state: "running", labels: { kind: "shell", thread: "s-1", slot: "quick" } } } as never, order: ["term-q"], loaded: true });
+    results.set("terminal.quick", JSON.stringify({ revision: 0, threadId: "s-1", open: false, terminalId: "term-1" }));
     await actions.runInQuickTerminal("s-1", "make test");
-    expect(names()).toEqual([["terminal.new", { quick: "true", run: "make test" }]]);
+    expect(names()).toEqual([["terminal.quick", { thread: "s-1", run: "make test" }]]);
     expect(useShellViewStore.getState().focusRequest.paneId).toBe("p-2");
     const focus = vi.fn();
     registerQuickHost("s-1", focus);
@@ -230,9 +231,9 @@ describe("the other terminal keys", () => {
 
   it("a code block's Run the daemon refused: nothing opens", async () => {
     await seed("p-1");
-    results.set("terminal.new", "");
+    results.set("terminal.quick", "");
     await actions.runInQuickTerminal("s-1", "make test");
-    expect(names()).toEqual([["terminal.new", { quick: "true", run: "make test" }]]);
+    expect(names()).toEqual([["terminal.quick", { thread: "s-1", run: "make test" }]]);
   });
 });
 
@@ -268,14 +269,14 @@ describe("cmd+r and cmd+shift+r", () => {
 describe("Reset and Run again", () => {
   it("Reset runs terminal.reset on that terminal", async () => {
     await actions.resetTerminal("term-1");
-    expect(runs).toEqual([{ name: "terminal.reset", args: { id: "term-1" }, thread: "", terminal: "term-1" }]);
+    expect(runs).toEqual([{ name: "terminal.new", args: { replace: "term-1" }, thread: "", terminal: "term-1" }]);
   });
 
   it("Reset of a tab's shell: the keyboard goes into the tab once it shows the new shell", async () => {
     await seed("p-1");
     resetShellView();
-    results.set("terminal.reset", JSON.stringify({ id: "term-2" }));
-    during.set("terminal.reset", () => {
+    results.set("terminal.new", JSON.stringify({ id: "term-2" }));
+    during.set("terminal.new", () => {
       snapshot(layoutAt("p-1", "t-term", false, { terminal: "term-2" }), 2);
     });
     await actions.resetTerminal("term-1");
@@ -287,7 +288,7 @@ describe("Reset and Run again", () => {
     useTerminalsStore.setState({ byId: { "term-q": { labels: { kind: "shell", thread: "s-1", slot: "quick" } } } as never, order: ["term-q"] });
     const focus = vi.fn();
     registerQuickHost("s-1", focus);
-    results.set("terminal.reset", JSON.stringify({ id: "term-q2" }));
+    results.set("terminal.new", JSON.stringify({ id: "term-q2" }));
     await actions.resetTerminal("term-q");
     expect(focus).toHaveBeenCalledTimes(1);
   });
@@ -297,7 +298,7 @@ describe("Reset and Run again", () => {
     resetShellView();
     await actions.runAgain({ id: "t-term", params: { terminal: "term-1", ran: "make dev" } }, "make dev");
     expect(useShellViewStore.getState().focusRequest.paneId).toBe("p-2");
-    expect(runs).toEqual([{ name: "terminal.rerun", args: { id: "term-1", command: "make dev" }, thread: "", terminal: "term-1" }]);
+    expect(runs).toEqual([{ name: "terminal.send", args: { terminal: "term-1", run: "make dev" }, thread: "", terminal: "term-1" }]);
     expect(applied).toHaveLength(1);
     expect(JSON.stringify(applied[0])).toContain('"tab":"t-term"');
     expect(JSON.stringify(applied[0])).not.toContain("make dev");
@@ -307,7 +308,7 @@ describe("Reset and Run again", () => {
     const restored = { terminal: "term-1", ran: "make dev" };
     // A rename of the line's tab meanwhile (another param): kept, the line dropped.
     await seedLayout(layoutAt("p-2", "t-term", false, restored));
-    during.set("terminal.rerun", () => {
+    during.set("terminal.send", () => {
       snapshot(layoutAt("p-2", "t-term", false, { ...restored, cwd: "/w/sub" }), 2);
     });
     await actions.runAgain({ id: "t-term", params: restored }, "make dev");
@@ -316,7 +317,7 @@ describe("Reset and Run again", () => {
     // A Reset meanwhile: the tab shows a new shell, which never ran it; nothing is written.
     applied.length = 0;
     await seedLayout({ ...layoutAt("p-2", "t-term", false, restored), rev: 3 });
-    during.set("terminal.rerun", () => {
+    during.set("terminal.send", () => {
       snapshot(layoutAt("p-2", "t-term", false, { terminal: "term-2", ran: "make dev" }), 4);
     });
     await actions.runAgain({ id: "t-term", params: restored }, "make dev");
@@ -343,14 +344,14 @@ describe("a quick terminal restored after a snooze", () => {
     registerQuickHost("s-1", focus);
     await actions.runQuickAgain("s-1", "term-q", "make dev");
     expect(focus).toHaveBeenCalledTimes(1);
-    expect(runs).toEqual([{ name: "terminal.rerun", args: { id: "term-q", command: "make dev" }, thread: "", terminal: "term-q" }]);
+    expect(runs).toEqual([{ name: "terminal.send", args: { terminal: "term-q", run: "make dev" }, thread: "", terminal: "term-q" }]);
     expect(applied).toEqual([{ op: "set_quick", thread: "s-1", open: true, forget_ran: true }]);
   });
 
   it("a Reset while it waited put a new shell there, which never ran it: the line stays", async () => {
     await seedLayout(restored());
     quickShell("term-q");
-    during.set("terminal.rerun", () => {
+    during.set("terminal.send", () => {
       quickShell("term-q2");
     });
     await actions.runQuickAgain("s-1", "term-q", "make dev");

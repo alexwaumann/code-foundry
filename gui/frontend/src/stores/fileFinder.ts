@@ -1,6 +1,6 @@
 /**
- * The file finder's presentation and its two actions (file.find, cmd+P, and its Text mode,
- * file.find.text, cmd+shift+P). The finder is a page of the command palette
+ * The file finder's presentation and its two actions (file.goto, cmd+P, and its Text mode,
+ * file.goto --text, cmd+shift+P). The finder is a page of the command palette
  * (components/palette/FileFinder.tsx) over the thread on screen. Enter opens the file as a
  * File tab beside that thread (at a line, with its find bar on the searched text when the
  * bar can search it); ⌘⏎ puts it in the thread's prompt as an @ file (at a line).
@@ -32,22 +32,22 @@ export function canFindIn(threadId: string): boolean {
 }
 
 /**
- * file.find in this window: the palette's file finder over the selected thread. Deferred,
+ * file.goto in this window: the palette's file finder over the selected thread. Deferred,
  * so that picked in the palette (which closes after a presenter runs) it reopens on the
  * finder. Without a thread with a project on screen (the CLI's ShowView reaches every
  * window) nothing opens; the command is still handled, never invoked again.
  */
-export function presentFileFinder(mode: FileFinderMode = "files"): boolean {
+export function presentFileFinder(mode: FileFinderMode = "files", query = ""): boolean {
   const sel = useUiStore.getState().selection;
   if (sel.kind !== "thread" || !canFindIn(sel.id)) return true;
   const threadId = sel.id;
   queueMicrotask(() => {
-    useUiStore.getState().openFilesPalette(threadId, mode);
+    useUiStore.getState().openFilesPalette(threadId, mode, query);
   });
   return true;
 }
 
-/** file.find.text in this window: the finder in its Text mode (presentFileFinder's rules). */
+/** file.goto --text in this window: the finder in its Text mode (presentFileFinder's rules). */
 export function presentTextFinder(): boolean {
   return presentFileFinder("text");
 }

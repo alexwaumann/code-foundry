@@ -1,5 +1,5 @@
 /**
- * A thread's request that the user edit a file (view.open.file --edit) arrives whole in its File
+ * A thread's request that the user edit a file (file.open --edit) arrives whole in its File
  * tab's params, written by the daemon in the same open_surface that places the tab: edit, the
  * asker, the request's id, the note, and focus=1 when the user asked to be taken there
  * (internal/command fileAskParams). The tab reads them like any params (surfaces/fileTarget.ts

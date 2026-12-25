@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -30,20 +31,21 @@ const head = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 func TestWrongArguments(t *testing.T) {
 	m := manager(t, deps())
 	revision := strings.Repeat("f", 64)
-	at := func(rest string) string { return `{"repo":"o/r","number":7,"headSha":"` + head + `"` + rest + `}` }
+	at := func(rest string) string { return `{"repo":"o/r","number":7,"head":"` + head + `"` + rest + `}` }
+	side := func(rest string) string { return `{"repo":"o/r","number":7,"side":"` + head + `"` + rest + `}` }
 	for op, args := range map[string][]string{
 		"pr.list": {
 			`{"projects":true}`, `{"relation":"mine"}`, `{"branch":"topic"}`, `{"repo":"o/r","branch":"topic","relation":"authored"}`,
 			`{"repo":"a/.."}`, `{"state":"draft"}`, `{"limit":0}`, `{"query":"` + strings.Repeat("a", 257) + `"}`,
 		},
 		"pr.reviewers": {`{"repo":"o/r"}`, `{"repo":"o/r","number":7,"query":"` + strings.Repeat("a", 257) + `"}`},
-		"pr.diff": {
-			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":7,"headSha":"HEAD"}`, at(`,"path":"x"`), at(`,"baseSha":"main"`), at(`,"baseSha":"abc1234"`),
-			at(`,"offset":-1`), at(`,"offset":1`), at(`,"offset":4194304,"etag":"` + revision + `"`), at(`,"etag":"` + revision + `"`), at(`,"offset":1,"etag":"x"`),
+		"diff.get": {
+			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":7,"head":"HEAD"}`, at(`,"path":"x"`), at(`,"base":"main"`), at(`,"base":"abc1234"`),
+			at(`,"after":"-1.x"`), at(`,"after":"1"`), at(`,"after":"0.` + revision + `"`), at(`,"after":".` + revision + `"`), at(`,"paths":["a"]`),
 		},
-		"pr.file": {
-			at(``), at(`,"path":""`), at(`,"path":"/absolute"`), at(`,"path":"../escape"`), at(`,"path":"a/../b"`), at(`,"path":"."`),
-			`{"repo":"o/r","number":7,"headSha":"HEAD","path":"a"}`,
+		"diff.file": {
+			side(``), side(`,"path":""`), side(`,"path":"/absolute"`), side(`,"path":"../escape"`), side(`,"path":"a/../b"`), side(`,"path":"."`),
+			`{"repo":"o/r","number":7,"side":"HEAD","path":"a"}`, `{"repo":"o/r","number":7,"path":"a"}`,
 		},
 		"pr.image": {
 			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":0,"url":"` + "https://github.com/user-attachments/assets/photo" + `"}`,
@@ -68,13 +70,11 @@ func TestWrongArguments(t *testing.T) {
 		"repo.get":    {`{}`, `{"repo":"nowhere"}`, `{"repo":"a/.."}`},
 		"repo.search": {`{}`, `{"query":" "}`, `{"query":"` + strings.Repeat("a", 257) + `"}`},
 
-		"action.get":        {`{}`, `{"id":""}`},
-		"action.last":       {`{}`, `{"thread":"t"}`, `{"project":""}`},
-		"action.run.get":    {`{"id":""}`},
-		"action.run.output": {`{"id":""}`, `{"id":"r","limit":0}`, `{"id":"r","before":0}`},
-		"terminal.get":      {`{"id":""}`},
-		"terminal.text":     {`{"id":""}`, `{"id":"t","rows":0}`, `{"id":"t","before":0}`},
-		"editor.icon":       {`{}`, `{"app":""}`},
+		"action.list":   {`{"id":"a"}`, `{"action":7}`},
+		"action.runs":   {`{"id":"r"}`, `{"run":7}`},
+		"action.output": {`{"run":""}`, `{"run":"r","limit":0}`, `{"run":"r","before":0}`},
+		"terminal.list": {`{"id":"t"}`, `{"terminal":7}`},
+		"terminal.text": {`{"terminal":""}`, `{"terminal":"t","rows":0}`, `{"terminal":"t","before":0}`},
 
 		"settings.get":      {`{"keys":"theme"}`, `{"keys":[""]}`, `{"keys":["theme"," "]}`, `{"keys":[" "]}`},
 		"backdrop.read":     {`{}`, `{"name":"a.png","offset":-1}`},
@@ -123,18 +123,15 @@ func TestDiffParts(t *testing.T) {
 	d := deps()
 	d.Gh = github
 	m := manager(t, d)
-	type result = pageapi.DiffPart
-	read := func(offset int, revision string) (out result, err error) {
-		args := map[string]any{"repo": "O/R", "number": 7, "headSha": strings.ToUpper(head), "offset": offset}
-		if offset > 0 {
-			args["etag"] = revision
+	read := func(offset int, revision string) (out diffPart, err error) {
+		args := map[string]any{"repo": "O/R", "number": 7, "head": strings.ToUpper(head)}
+		if offset > 0 || revision != "" {
+			args["after"] = fmt.Sprintf("%d.%s", offset, revision)
 		}
 		raw, _ := json.Marshal(args)
-		got := m.ReadArtifactResource(t.Context(), "pr.diff", string(raw))
+		got := m.ReadArtifactResource(t.Context(), "diff.get", string(raw))
 		if got.Err == nil {
-			if err := json.Unmarshal(got.Data, &out); err != nil {
-				t.Fatal(err)
-			}
+			out = partOf(t, got.Data)
 		}
 		return out, got.Err
 	}
@@ -199,8 +196,8 @@ func TestDiffOfAMovedBase(t *testing.T) {
 	patchOf := func(base string) *v1.GetPullRequestDiffResponse {
 		return &v1.GetPullRequestDiffResponse{HeadSha: head, BaseSha: base, Diff: "patch on " + base[:1]}
 	}
-	at := func(more string) string { return `{"repo":"o/r","number":7,"headSha":"` + head + `"` + more + `}` }
-	onC, onD := at(`,"baseSha":"`+strings.ToUpper(baseC)+`"`), at(`,"offset":0,"baseSha":"`+baseD+`"`)
+	at := func(more string) string { return `{"repo":"o/r","number":7,"head":"` + head + `"` + more + `}` }
+	onC, onD := at(`,"base":"`+strings.ToUpper(baseC)+`"`), at(`,"base":"`+baseD+`"`)
 	for name, tc := range map[string]struct {
 		prefetched, read string
 		moves            bool
@@ -211,7 +208,7 @@ func TestDiffOfAMovedBase(t *testing.T) {
 		"the old base, then the new one":       {onC, onD, true, "patch on d", true},
 		"the old base, then the head alone":    {onC, at(""), true, "patch on d", true},
 		"the head alone, then the old base":    {at(""), onC, true, "changed", true},
-		"both commits, and nothing moves":      {onC, at(`,"baseSha":"` + baseC + `"`), false, "patch on c", false},
+		"both commits, and nothing moves":      {onC, at(`,"base":"` + baseC + `"`), false, "patch on c", false},
 		"the head alone, and nothing moves":    {at(""), at(""), false, "patch on c", true},
 		"the new base before the app knows it": {onD, onD, true, "patch on d", true},
 	} {
@@ -220,7 +217,7 @@ func TestDiffOfAMovedBase(t *testing.T) {
 			d := deps()
 			d.Gh = github
 			m := manager(t, d)
-			err := m.PrefetchArtifactResource(t.Context(), "pr.diff", tc.prefetched)
+			err := m.PrefetchArtifactResource(t.Context(), "diff.get", tc.prefetched)
 			if (err != nil) != (tc.prefetched == onD) {
 				t.Fatal(err)
 			}
@@ -228,12 +225,10 @@ func TestDiffOfAMovedBase(t *testing.T) {
 				github.patch = patchOf(baseD)
 			}
 			before := len(github.asked)
-			got := m.ReadArtifactResource(t.Context(), "pr.diff", tc.read)
-			var part pageapi.DiffPart
+			got := m.ReadArtifactResource(t.Context(), "diff.get", tc.read)
+			var part diffPart
 			if got.Err == nil {
-				if err := json.Unmarshal(got.Data, &part); err != nil {
-					t.Fatal(err)
-				}
+				part = partOf(t, got.Data)
 			}
 			if said := cmp.Or(patchText(part), string(plugin.ReadErrorCode(got.Err))); said != tc.want || len(github.asked) > before != tc.asks {
 				t.Errorf("read %q (%v) after asking %q, want %q", said, got.Err, github.asked[before:], tc.want)
@@ -246,8 +241,8 @@ func TestDiffOfAMovedBase(t *testing.T) {
 	d := deps()
 	d.Gh = github
 	m := manager(t, d)
-	for _, raw := range []string{onC, onD, at(`,"offset":1,"etag":"` + strings.Repeat("f", 64) + `","baseSha":"` + baseC + `"`)} {
-		if got := m.ReadArtifactResource(t.Context(), "pr.diff", raw); plugin.ReadErrorCode(got.Err) != pageapi.Changed || !strings.Contains(got.Err.Error(), "base changed") {
+	for _, raw := range []string{onC, onD, at(`,"after":"1.` + strings.Repeat("f", 64) + `","base":"` + baseC + `"`)} {
+		if got := m.ReadArtifactResource(t.Context(), "diff.get", raw); plugin.ReadErrorCode(got.Err) != pageapi.Changed || !strings.Contains(got.Err.Error(), "base changed") {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
 		}
 	}
@@ -415,8 +410,30 @@ func TestThreadCheckouts(t *testing.T) {
 	}
 }
 
+// diffPart is a part of a pull request's patch as diff.get gives it.
+type diffPart struct {
+	Etag, HeadSHA, BaseSHA string
+	Truncated              bool
+	Size, Next             int
+	pageapi.FileContents
+}
+
+func partOf(t *testing.T, data []byte) diffPart {
+	t.Helper()
+	var v pageapi.Differences
+	if err := json.Unmarshal(data, &v); err != nil || v.Patch == nil {
+		t.Fatalf("%.200s: %v", data, err)
+	}
+	next := 0
+	if at, _, ok := strings.Cut(v.Next, "."); ok {
+		next, _ = strconv.Atoi(at)
+	}
+	return diffPart{Etag: v.Etag, HeadSHA: v.Head.Commit, BaseSHA: v.Base.Commit, Truncated: v.Patch.Truncated,
+		Size: v.Patch.Size, Next: next, FileContents: v.Patch.FileContents}
+}
+
 // patchText is what a part of a patch has, as text or as bytes.
-func patchText(p pageapi.DiffPart) string {
+func patchText(p diffPart) string {
 	if p.Text != nil {
 		return *p.Text
 	}

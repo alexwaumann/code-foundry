@@ -217,7 +217,7 @@ export class MockRequests {
     if (a.resource !== READ_ACTION) return null;
     let id = "";
     try {
-      const given = (JSON.parse(a.args || "{}") as { id?: unknown }).id;
+      const given = (JSON.parse(a.args || "{}") as { terminal?: unknown }).terminal;
       if (typeof given === "string") id = given;
     } catch { /* the read refuses it */ }
     const t = id ? this.world.terms.get(id) : undefined;

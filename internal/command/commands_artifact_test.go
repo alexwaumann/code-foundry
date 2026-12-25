@@ -101,7 +101,7 @@ func sameJSON(t *testing.T, a, b any) bool {
 	return string(ja) == string(jb)
 }
 
-// page.open makes the page an artifact, and view.open.file links what is one already.
+// page.open makes the page an artifact, and file.open links what is one already.
 func TestOpeningAFileLinksIt(t *testing.T) {
 	inThread, inApp := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}, command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", Window: true, ActiveView: "thread"}
 	for _, tt := range []struct {
@@ -111,7 +111,7 @@ func TestOpeningAFileLinksIt(t *testing.T) {
 	}{
 		{"a thread's page", "page.open", "/wt/new.html", inThread, []string{"attach a-4 s-aaaaaaaaaaa1 open"}},
 		{"the user's page", "page.open", "/wt/usage.html", inApp, []string{"attach " + pageArtifact + " s-aaaaaaaaaaa1 user"}},
-		{"a file", "view.open.file", "/wt/plan.md", inThread, []string{"opened /wt/plan.md s-aaaaaaaaaaa1 open"}},
+		{"a file", "file.open", "/wt/plan.md", inThread, []string{"opened /wt/plan.md s-aaaaaaaaaaa1 open"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			arts := someArtifacts()

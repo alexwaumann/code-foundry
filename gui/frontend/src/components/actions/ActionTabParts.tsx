@@ -87,7 +87,7 @@ function Sep() {
  * Rerun", tinted red for a non-zero code. After Stop: "Stopping… · 0:12 · Stop" (disabled)
  * until the run exits (the daemon's SIGHUP, then SIGKILL after its grace period), then a
  * neutral "Stopped · 4.2s · Rerun". Times come from the run (started_at, finished_at), else
- * from the terminal. Stop is terminal.kill (the tab stays, exited); Rerun runs the action
+ * from the terminal. Stop is action.stop (the tab stays, exited); Rerun runs the action
  * again for the same owner and closes this tab.
  */
 export function ActionStatusLine({ id }: { id: string }) {

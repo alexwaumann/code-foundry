@@ -13,12 +13,12 @@ import { openShellApp, paneNode, seedLayout, tabOfKind, threadTab } from "./shel
 const PAGE = `<!-- cf:artifact v1 --><!doctype html><p id="heard">0</p><p id="files"></p><p id="failed"></p><script>
   const $ = (id) => document.getElementById(id);
   const at = { project: "repo-cf", worktree: ${JSON.stringify(CF)} };
-  cfView.watch("git.changes", at, async (changes) => {
+  cfView.watch("diff.get", at, async (changes) => {
     $("heard").textContent = Number($("heard").textContent) + 1;
-    const list = await cfView.read("git.compare", at);
+    const list = await cfView.read("diff.get", at);
     if (list.ok) $("files").textContent = list.data.items.map(({ path }) => path).join(", ");
     else $("failed").textContent += list.error;
-  });
+  }, { select: ["etag"] });
 </script>`;
 
 const write = (path: string, text: string) => mockPost(`fs/write?path=${encodeURIComponent(path)}&text=${encodeURIComponent(text)}`);

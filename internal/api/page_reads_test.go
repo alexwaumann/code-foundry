@@ -98,7 +98,8 @@ func readThread() thread.Thread {
 // pageReads are the reads of pluginsdk/pageapi with results worth keeping.
 func pageReads() []pageReadCase {
 	target := `{"repo":"O/R","number":7}`
-	at := func(more string) string { return `{"repo":"O/R","number":7,"headSha":"` + readHead + `"` + more + `}` }
+	at := func(more string) string { return `{"repo":"O/R","number":7,"head":"` + readHead + `"` + more + `}` }
+	side := func(more string) string { return `{"repo":"O/R","number":7,"side":"` + readHead + `"` + more + `}` }
 	viewer := gh.ViewerState{Authenticated: true, Viewer: &gh.Viewer{ID: "node", Login: "ada", Name: "Ada", AvatarURL: "https://avatars.githubusercontent.com/u/1", URL: "https://github.com/ada"}, FetchedAt: readAt}
 	detail := func(p *operationPages) { p.gh.SetFullPullRequest("o/r", readDetail()) }
 	checks := func(p *operationPages) {
@@ -169,19 +170,19 @@ func pageReads() []pageReadCase {
 				{ID: "T_1", Kind: gh.ReviewerTeam, Login: "acme/tools"},
 			}, More: true})
 		}},
-		{op: "pr.diff", name: "whole", args: at(""), set: func(p *operationPages) {
+		{op: "diff.get", name: "pr-whole", args: at(""), set: func(p *operationPages) {
 			detail(p)
 			p.gh.SetPullRequestDiff("o/r", 7, gh.PullRequestDiff{HeadSHA: readHead, BaseSHA: readBase, Diff: "diff --git a/a b/a\n-<a>\n+é\n", FetchedAt: readAt})
 		}},
-		{op: "pr.diff", name: "empty", args: at(`,"offset":0`), set: func(p *operationPages) {
+		{op: "diff.get", name: "pr-empty", args: at(""), set: func(p *operationPages) {
 			detail(p)
 			p.gh.SetPullRequestDiff("o/r", 7, gh.PullRequestDiff{HeadSHA: readHead, BaseSHA: readBase, Truncated: true})
 		}},
-		{op: "pr.file", name: "text", args: at(`,"path":"src/a.go"`), set: func(p *operationPages) {
+		{op: "diff.file", name: "pr-text", args: side(`,"path":"src/a.go"`), set: func(p *operationPages) {
 			detail(p)
 			p.gh.SetPullRequestFile("fork/repo", readHead, "src/a.go", gh.PullRequestFile{Contents: []byte("package a\n"), Truncated: true, Binary: true})
 		}},
-		{op: "pr.file", name: "absent", args: at(`,"path":"src/b.go"`), set: func(p *operationPages) {
+		{op: "diff.file", name: "pr-absent", args: side(`,"path":"src/b.go"`), set: func(p *operationPages) {
 			detail(p)
 			p.gh.SetPullRequestFile("fork/repo", readHead, "src/b.go", gh.PullRequestFile{NotFound: true})
 		}},
@@ -332,7 +333,10 @@ func (diffRefusing) GetPullRequestDiff(context.Context, *connect.Request[v1.GetP
 func TestPageCallFailures(t *testing.T) {
 	const target = `{"repo":"o/r","number":7}`
 	at := func(head, more string) string {
-		return `{"repo":"o/r","number":7,"headSha":"` + head + `"` + more + `}`
+		return `{"repo":"o/r","number":7,"head":"` + head + `"` + more + `}`
+	}
+	side := func(head, more string) string {
+		return `{"repo":"o/r","number":7,"side":"` + head + `"` + more + `}`
 	}
 	detail := func(p *operationPages) { p.gh.SetFullPullRequest("o/r", readDetail()) }
 	fails := func(err error) func(*operationPages) { return func(p *operationPages) { p.gh.SetError(err) } }
@@ -355,11 +359,11 @@ func TestPageCallFailures(t *testing.T) {
 		{"repo.get", `{"repo":"o/r"}`, nil, "not-found", nil},
 		{"repo.get", `{"repo":"o/r"}`, fails(gh.ErrNotAuthenticated), "unavailable", nil},
 		{"repo.search", `{"query":"a"}`, fails(gh.ErrRateLimited), "unavailable", nil},
-		{"pr.diff", at(readHead, ""), nil, "not-found", nil},
-		{"pr.diff", at(readHead, ""), detail, "too-large", nil},
-		{"pr.diff", at(readBase, ""), detail, "changed", nil},
-		{"pr.file", at(readHead, `,"path":"a"`), fails(gh.ErrNetwork), "unavailable", nil},
-		{"pr.file", at(readBase, `,"path":"a"`), detail, "changed", nil},
+		{"diff.get", at(readHead, ""), nil, "not-found", nil},
+		{"diff.get", at(readHead, ""), detail, "too-large", nil},
+		{"diff.get", at(readBase, ""), detail, "changed", nil},
+		{"diff.file", side(readHead, `,"path":"a"`), fails(gh.ErrNetwork), "unavailable", nil},
+		{"diff.file", side(readBase, `,"path":"a"`), detail, "changed", nil},
 		{"pr.image", `{"repo":"o/r","number":7,"url":"` + readPhoto + `2"}`, detail, "not-found", nil},
 		{"thread.get", `{"id":"` + tabThread + `"}`, nil, "not-found", nil},
 	} {

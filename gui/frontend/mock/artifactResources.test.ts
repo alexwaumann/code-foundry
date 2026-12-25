@@ -9,7 +9,7 @@ import { pageOperations } from "../src/api/pageOperations";
 import { ArtifactResourceQuerySchema, type ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  CheckoutChanges, DiffPart, GitComparison, GitFileVersion, GitHistory, ProjectRefs, PublishOwners, PullRequestDetail, PullRequestImage, PullRequestList, ThreadListResult, ThreadSummary, Worktree, WorktreeListResult,
+  Differences, GitFileVersion, GitHistory, ProjectRefs, PublishOwners, PullRequestDetail, PullRequestImage, PullRequestList, ThreadListResult, ThreadSummary, Worktree, WorktreeListResult,
 } from "../src/pagelib/operations";
 import { artifactCaller, artifactResource } from "./artifactResources";
 import { MockFiles } from "./files";
@@ -86,8 +86,8 @@ it("gives what is declared and nothing else, with the zero values the daemon wri
   expect(declaredResult("thread.list", {})).toEqual({ items: [], more: false, total: 0, depths: [] });
   // An empty file is not a file that is not there.
   const file = { exists: true, etag: "r", size: 0, binary: false, submodule: false, truncated: false };
-  expect(declaredResult("git.file", { ...file, text: "" })).toEqual({ ...file, text: "" });
-  expect(declaredResult("git.file", file)).toEqual(file);
+  expect(declaredResult("diff.file", { ...file, text: "" })).toEqual({ ...file, text: "" });
+  expect(declaredResult("diff.file", file)).toEqual(file);
   expect(() => declaredResult("thread.get", { id: "s", status: "ASLEEP" })).toThrow('thread.get.status: "ASLEEP" is not a ThreadStatus');
 });
 
@@ -129,10 +129,11 @@ it("refuses arguments as the daemon does", async () => {
     ["thread.get", {}, 'thread.get needs a thread'],
     ["pr.get", { repo: "nowhere", number }, "repo must be owner/name"],
     ["pr.get", { repo, number: 0 }, 'invalid pr.get argument "number": expected at least 1'],
-    ["pr.diff", { repo, number, headSha: "HEAD" }, "expected the full pull request head SHA"],
-    ["pr.diff", { repo, number, headSha, baseSha: "main" }, "expected the full pull request base SHA"],
-    ["pr.diff", { repo, number, headSha, offset: 1 }, "expected no offset and no etag, or the next and the etag of an earlier diff part"],
-    ["pr.file", { repo, number, headSha, path: "../x" }, "expected a repository-relative file path"],
+    ["diff.get", { repo, number, head: "HEAD" }, "a pull request's head is the full SHA of its commit"],
+    ["diff.get", { repo, number, head: headSha, base: "main" }, "a pull request's base is the full SHA of its commit"],
+    ["diff.get", { repo, number, head: headSha, after: "1" }, "after is not the next of an earlier page"],
+    ["diff.get", { repo, number, head: headSha, project: "p", worktree: "/w" }, "expected a checkout (project and worktree) or a pull request (repo and number), not both"],
+    ["diff.file", { repo, number, side: headSha, path: "../x" }, "expected a repository-relative file path"],
     ["pr.image", { repo, number, url: "https://example.com/x.png" }, "expected a GitHub image URL"],
     ["pr.get", {}, "name a pull request with repo and number, or a thread"],
     ["pr.get", { repo, "repo-slug": repo, number }, 'pr.get does not accept "repo-slug"'],
@@ -199,9 +200,9 @@ it("tells a page why a read failed", async () => {
   const stale = "a".repeat(40);
   expect(await failure("pr.get", { repo, number: 99999 })).toEqual({
     text: "not found on github: Could not resolve to a PullRequest with the number of 99999.", code: "not-found", refused: false });
-  expect(await failure("pr.diff", { repo, number, headSha: stale })).toMatchObject({ code: "changed", refused: false });
-  expect(await failure("pr.diff", { repo, number, headSha, baseSha: stale })).toEqual({ text: "pull request base changed, refresh before reading changes", code: "changed", refused: false });
-  expect(await failure("pr.file", { repo, number, headSha: stale, path: "a" })).toMatchObject({ code: "changed", refused: false });
+  expect(await failure("diff.get", { repo, number, head: stale })).toMatchObject({ code: "changed", refused: false });
+  expect(await failure("diff.get", { repo, number, head: headSha, base: stale })).toEqual({ text: "pull request base changed, refresh before reading changes", code: "changed", refused: false });
+  expect(await failure("diff.file", { repo, number, side: stale, path: "a" })).toMatchObject({ code: "changed", refused: false });
   expect(await failure("thread.get", { id: "s-000000009999" })).toEqual({ text: "thread not found: s-000000009999", code: "not-found", refused: false });
 });
 
@@ -224,11 +225,12 @@ it("reads threads, checks and patches of the mock's world", async () => {
   expect(checks.pullRequest).toEqual(withChecks);
   expect(checks.commit.checks.items).toHaveLength(7);
 
-  const whole = await read<DiffPart>("pr.diff", { repo, number, headSha });
-  expect(whole).toMatchObject({ headSha, size: Buffer.byteLength(whole.text ?? "") });
+  const whole = await read<Differences>("diff.get", { repo, number, head: headSha });
+  expect(whole).toMatchObject({ head: { commit: headSha }, items: [], patch: { offset: 0, size: Buffer.byteLength(whole.patch?.text ?? "") } });
   expect(whole).not.toHaveProperty("next");
-  expect(whole.text).toContain("diff --git");
-  expect(await read("pr.diff", { repo, number, headSha, baseSha: whole.baseSha.toUpperCase() })).toEqual(whole);
+  expect(whole.patch?.text).toContain("diff --git");
+  // The mock's pull request has no base commit; a base given is then none.
+  expect(await read("diff.get", { repo, number, head: headSha, ...(whole.base.commit && { base: whole.base.commit.toUpperCase() }) })).toMatchObject(whole);
 });
 
 it("gives a thread its pull requests and its checkout", async () => {
@@ -386,51 +388,49 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   const read = <T>(resource: string, args: object = {}) => askOnce<T>(resource, of(args));
   const failure = async (resource: string, args: object) => { const { code, text } = await fails(resource, of(args)); return `${code ?? ""}: ${text}`; };
 
-  const all = await read<GitComparison>("git.compare");
+  const all = await read<Differences>("diff.get");
   expect(all.items.map(f => [f.path, f.status])).toEqual([["README.md", "modified"], ["aaa.txt", "untracked"], ["src/app.ts", "renamed"]]);
   expect(all).toMatchObject({ base: { kind: "merge-base", ref: "origin/main" }, head: { kind: "working-tree" }, totals: { files: 3, added: 4, deleted: 1 }, unmatchedPaths: [] });
   expect(all.items.map(f => [f.baseMode, f.headMode])).toEqual([[undefined, undefined], [undefined, undefined], ["100644", "100755"]]);
   expect(all.base.commit).toMatch(/^[0-9a-f]{40}$/);
   for (const f of all.items) {
-    const sides = [{ source: { kind: "merge-base" }, path: f.oldPath ?? f.path, etag: f.baseEtag }, { source: { kind: "working-tree" }, path: f.path, etag: f.headEtag }];
-    for (const side of sides) expect(await read("git.file", side)).toMatchObject({ exists: side.etag !== "none", etag: side.etag });
+    const sides = [{ side: "merge-base", path: f.oldPath ?? f.path, etag: f.baseEtag }, { side: "working", path: f.path, etag: f.headEtag }];
+    for (const side of sides) expect(await read("diff.file", side)).toMatchObject({ exists: side.etag !== "none", etag: side.etag });
   }
-  expect((await read<GitComparison>("git.compare", { head: { kind: "ref", ref: "HEAD" }, paths: ["src", "nope"] }))).toMatchObject({ items: [{ path: "src/app.ts" }], unmatchedPaths: ["nope"] });
+  expect((await read<Differences>("diff.get", { head: "HEAD", paths: ["src", "nope"] }))).toMatchObject({ items: [{ path: "src/app.ts" }], unmatchedPaths: ["nope"] });
 
   const readme = all.items[0];
-  const updates = follow(world, ask("git.changes", of({})), stop.signal);
-  const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as CheckoutChanges;
+  const updates = follow(world, ask("diff.get", of({})), stop.signal);
+  const next = async () => JSON.parse(((await updates.next()).value as { dataJson: string }).dataJson) as Differences;
   const first = await next();
-  expect(first).toMatchObject({ items: [{ path: "README.md", status: "modified" }, { path: "aaa.txt", status: "untracked" }], more: false });
+  expect(first).toMatchObject({ items: [{ path: "README.md", status: "modified" }, { path: "aaa.txt", status: "untracked" }, {}], more: false });
   files.write(`${worktree}/README.md`, "# Other\n");
   expect((await next()).etag).not.toBe(first.etag);
-  const now = { source: { kind: "working-tree" }, path: "README.md" };
-  expect(await failure("git.file", { ...now, etag: readme?.headEtag })).toBe("changed: README.md has changed since the comparison");
-  expect((await read<GitFileVersion>("git.file", now)).text).toBe("# Other\n");
+  const now = { side: "working", path: "README.md" };
+  expect(await failure("diff.file", { ...now, etag: readme?.headEtag })).toBe("changed: README.md has changed since the comparison");
+  expect((await read<GitFileVersion>("diff.file", now)).text).toBe("# Other\n");
 
   files.extraCompareFiles = 2500;
-  const long = await read<GitComparison>("git.compare");
+  const long = await read<Differences>("diff.get");
   expect(long).toMatchObject({ more: true });
   expect(long.items).toHaveLength(2000);
-  expect((await read<GitComparison>("git.compare", { after: long.next })).items).toHaveLength(503);
+  expect((await read<Differences>("diff.get", { after: long.next })).items).toHaveLength(503);
   files.extraCompareFiles = 2400;
-  expect(await failure("git.compare", { after: long.next })).toBe("changed: the comparison has changed since its first page");
+  expect(await failure("diff.get", { after: long.next })).toBe("changed: the comparison has changed since its first page");
 
   for (const [args, want] of [
-    [{ base: { kind: "ref" } }, 'invalid: a side of the kind "ref" needs a ref'],
-    [{ base: { kind: "ref", ref: "-x" } }, 'invalid: ref "-x" cannot start with -'],
-    [{ base: { kind: "ref", ref: "gone/x" } }, "not-found: gone/x does not name a commit in this checkout"],
-    [{ base: { kind: "staged" } }, 'invalid: invalid git.compare argument "base.kind": expected one of ["merge-base" "working-tree" "index" "ref" "empty"]'],
-    [{ base: { kind: "index", more: 1 } }, 'invalid: git.compare base does not accept "more"'],
-    [{ base: {} }, 'invalid: git.compare argument "base" needs "kind"'],
-    [{ paths: [1] }, 'invalid: invalid git.compare argument "paths"'],
+    [{ base: "-x" }, 'invalid: ref "-x" cannot start with -'],
+    [{ base: "gone/x" }, "not-found: gone/x does not name a commit in this checkout"],
+    [{ base: { kind: "index" } }, 'invalid: invalid diff.get argument "base"'],
+    [{ paths: [1] }, 'invalid: invalid diff.get argument "paths"'],
     [{ worktree: "/nowhere" }, 'not-found: the project has no checkout at "/nowhere"'],
-  ] as const) expect(await failure("git.compare", args)).toBe(want);
+  ] as const) expect(await failure("diff.get", args)).toBe(want);
+  expect(await failure("diff.file", { path: "README.md" })).toBe('invalid: diff.file needs "side"');
 
   files.extraCompareCommits = 600;
   const log = await read<GitHistory>("git.log");
   expect(log).toMatchObject({ base: { kind: "merge-base", ref: "origin/main" }, head: { kind: "working-tree" }, total: 600 });
-  expect(log.head.commit).toBe((await read<GitComparison>("git.compare", { head: { kind: "ref", ref: "HEAD" } })).head.commit);
+  expect(log.head.commit).toBe((await read<Differences>("diff.get", { head: "HEAD" })).head.commit);
   expect(log).toMatchObject({ more: true });
   expect(log.items).toHaveLength(500);
   expect(log.items[0]?.parents).toEqual([log.items[1]?.sha]);
@@ -469,11 +469,11 @@ it("compares a checkout for a page and refuses what changed since", async () => 
   ] } : undefined);
   homeFiles.checkouts = () => [HOME];
   world.files = homeFiles;
-  const atHome = await read<GitComparison>("git.compare", { worktree: HOME });
+  const atHome = await read<Differences>("diff.get", { worktree: HOME });
   expect(atHome).toMatchObject({ items: [{ path: ".zshrc" }], totals: { files: 1, added: 1, deleted: 1 }, refusedFiles: 3 });
   const refusal = await failure("file.read", { project: undefined, worktree: undefined, path: `${HOME}/.ssh/config` });
   expect(refusal).toContain(`keys and Code Foundry's own data may not be read: ${HOME}/.ssh/config`);
-  for (const kind of ["working-tree", "index", "merge-base"]) expect(await failure("git.file", { worktree: HOME, path: ".ssh/config", source: { kind } })).toBe(refusal);
-  expect(await failure("git.compare", { worktree: HOME, paths: [".zshrc", ".ssh/config"] })).toBe(refusal);
+  for (const side of ["working", "staged", "merge-base"]) expect(await failure("diff.file", { worktree: HOME, path: ".ssh/config", side })).toBe(refusal);
+  expect(await failure("diff.get", { worktree: HOME, paths: [".zshrc", ".ssh/config"] })).toBe(refusal);
   stop.abort();
 });

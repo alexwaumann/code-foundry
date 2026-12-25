@@ -102,8 +102,8 @@ after it needs the next major version.
   skip or repeat an entry once the list changed. Where the order can change between two pages
   (`skill.search`, `file.infer`), the cursor also knows the last entry, and the call is refused as
   `changed` when that one is at another place. One text or file goes on with a number, `next` as
-  `offset`, and with the `etag` where it could be another one by then (`pr.diff`, `file.read`).
-  Output that is read from its end back (`action.run.output`, `terminal.text`) says `before` while
+  `offset`, and with the `etag` where it could be another one by then (`diff.get`, `file.read`).
+  Output that is read from its end back (`action.output`, `terminal.text`) says `before` while
   there is something earlier. All of these are left out where nothing follows, so that a loop
   ends. What to go on from later, when something new has come, is another thing and has another
   name: `mark` (`thread.read`, `file.read`), which is there at the end too. A list without `next`
@@ -158,7 +158,7 @@ after it needs the next major version.
   `theme.list {"theme": …}`), so that the two give the same record; one that is not there is an
   error, not an empty list. A `<thing>.get` stands beside a list only where it tells more about one
   than the list does (`pr.get`), or reads a thing that has no list (`settings.get`). `show` takes
-  somebody somewhere (`diff.show`, `pr.diff.show`), so nothing that only reads is called that
+  somebody somewhere, as `open` does (`diff.open`), so nothing that only reads is called that
   (`read-show`). A name that is a part of another's family is under it (`thread.snooze.events`, beside
   `thread.snooze`). Two reads of the same subject with different records are two things and keep two
   names: `thread.transcript` is what a page draws, `thread.read` a log that an agent reads.
@@ -201,7 +201,7 @@ after it needs the next major version.
   | 2 | the call itself is wrong: the same one fails again |
   | 3 | the command asks first and nobody was there to answer: nothing was done (`confirmation-required`) |
   | 124 | timed out, as `timeout(1)` says it |
-  | 125 | a verb that ends with a program's exit code (`action.run --wait`, `action.wait`) failed itself |
+  | 125 | a verb that ends with a program's exit code (`action.run --wait`, `action.output --watch`) failed itself |
 
   In the verbs of the last row every other code is the program's, also 2, 3 and 124
   (`programExits`). What a plugin's command returns as its `ExitCode` is passed on too; its author is

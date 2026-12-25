@@ -39,7 +39,7 @@ var renderings = []Rendering{
 	{"pdfs", "The user's attached PDFs show a first-page thumbnail and page count. A PDF path chip opens it in the " +
 		"File tab, which draws its pages. Replies do not render PDFs inline."},
 	{"html", "An .html or .htm file opens rendered and interactive in the File tab (scripts on, sandboxed, served " +
-		"by the daemon's preview), through its path chip or view.open.file; a toggle shows the source. A page that links " +
+		"by the daemon's preview), through its path chip or file.open; a toggle shows the source. A page that links " +
 		"<link rel=\"stylesheet\" href=\"/cf/v1/theme.css\"> gets the user's theme: the type-role classes (.text-body…) and the variables " +
 		"a page can rely on (" + pageTokens() + "; the others in it are internal and can change); /cf/v1/theme.json has the colors for scripts. " +
 		"On a theme change a page with the bridge script (below) keeps its state and hears of it in cf.onTheme(fn); any other reloads. " +
@@ -102,8 +102,8 @@ var renderingsAfter = []Rendering{
 		"another theme, or new colors for the theme in use) the user also gets a toast with Undo and Edit. A later save of the same theme adds a new card. " +
 		"The save prints the app's contrast check of the file (failing pairs, stale pins) while the app is open; theme list <id> prints it again."},
 	{"edits", "Edit, MultiEdit, Write and NotebookEdit calls show as diffs in the timeline."},
-	{"file tab", "Opened by a path chip the user clicks, or by view.open.file (view.open.diff for a changed file's diff). " +
-		"It renders markdown, images, PDFs and HTML, and highlights other text files; the user can edit a text file there, and view.open.file --edit asks them to."},
+	{"file tab", "Opened by a path chip the user clicks, or by file.open (diff.open for a changed file's diff). " +
+		"It renders markdown, images, PDFs and HTML, and highlights other text files; the user can edit a text file there, and file.open --edit asks them to."},
 	{"not rendered", "Math (LaTeX) and mermaid or other diagrams show as text or code; data: URI images and raw " +
 		"HTML blocks do not render."},
 }

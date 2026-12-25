@@ -1,5 +1,5 @@
 /**
- * The Gallery surface's images: the daemon's JSON (view.open.gallery, artifact.open) kept as it
+ * The Gallery surface's images: the daemon's JSON (file.open --images, artifact.open) kept as it
  * came, since a tab's params are strings. Which tab a set has is shell/identity.ts's. Pure.
  */
 import { fileName } from "@/lib/filePath";

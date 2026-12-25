@@ -57,8 +57,8 @@ export const OP_KIND_OF: Readonly<Record<string, GitOpKind>> = {
   "git.push": GitOpKind.PUSH,
   "pr.create": GitOpKind.PR_CREATE,
   "pr.open": GitOpKind.PR_OPEN,
-  "worktree.open.editor": GitOpKind.OPEN_EDITOR,
-  "worktree.reveal": GitOpKind.REVEAL,
+  "file.open-in": GitOpKind.OPEN_EDITOR,
+  "file.open-in --app com.apple.finder": GitOpKind.REVEAL,
   "url.open": GitOpKind.OPEN_URL,
 };
 

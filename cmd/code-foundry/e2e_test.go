@@ -97,7 +97,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		wantStdout string
 		wantStderr string
 	}{
-		{"commands lists everything", []string{"commands"}, nil, "terminal.kill", ""},
+		{"commands lists everything", []string{"commands"}, nil, "terminal.remove", ""},
 		{"dotted name", []string{"app.status"}, nil, "Code Foundry test", ""},
 		{"spaced name", []string{"app", "status"}, nil, "Code Foundry test", ""},
 		{"daemon start with one running", []string{"daemon", "start"}, nil, "the daemon runs already (pid ", ""},
@@ -117,7 +117,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 			"code-foundry: File Viewer is disabled: enable it in Settings → Plugins\n"},
 		{"missing required arg", []string{"workspace", "new"}, exits(2), "", `code-foundry workspace.new: argument "projects": name at least one project (or a root)`},
 		{"bad enum", []string{"notification.post", "x", "--level", "loud"}, exits(2), "", "want one of info, warning, error, success"},
-		{"missing the active id", []string{"terminal", "kill"}, exits(2), "", "terminal.kill: missing --id (default: the active terminal; there is none)"},
+		{"missing the active id", []string{"terminal", "remove"}, exits(2), "", "terminal.remove: missing --terminal (default: the active terminal; there is none)"},
 		{"unknown flag", []string{"notification.post", "--nope"}, exits(2), "", "flag provided but not defined: -nope"},
 		{"stray positional", []string{"app.status", "extra"}, exits(2), "", "unexpected arguments [extra]"},
 		{"no thread outside one", []string{"thread", "get"}, exits(2), "", "thread.get: missing --id (default: the active thread; there is none)"},
@@ -127,7 +127,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		// A refusal says what is wrong, and names only what can be typed.
 		{"an unknown workspace", []string{"workspace", "rename", "nope", "x"}, exits(1), "",
 			"code-foundry workspace.rename: no workspace \"nope\" (code-foundry workspace list)\n"},
-		{"an unknown run", []string{"action", "wait", "r-deadbeef"}, exits(1), "", "code-foundry action.wait: no run \"r-deadbeef\" (code-foundry action runs)\n"},
+		{"an unknown run", []string{"action", "output", "r-deadbeef", "--watch"}, exits(1), "", "code-foundry action.output: no run \"r-deadbeef\" (code-foundry action runs)\n"},
 		{"an unknown notification", []string{"notification", "snooze", "n-nope", "--until", "1h"}, exits(1), "", "code-foundry notification.snooze: no notification n-nope\n"},
 		{"a base without a new worktree", []string{"thread", "new", "--worktree", "/work", "--base", "main"}, exits(2), "",
 			"code-foundry thread.new: --base only applies with --new-worktree or --new-branch\n"},
@@ -183,8 +183,8 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"commands shows availability", []string{"commands"}, `(?m)^Terminal\s+terminal\.kill\s+no\s+Kill Terminal$`},
-		{"commands with context", []string{"commands", "--context-terminal", "t1"}, `(?m)^Terminal\s+terminal\.kill\s+yes\s`},
+		{"commands shows availability", []string{"commands"}, `(?m)^Terminal\s+terminal\.remove\s+no\s+Close Terminal$`},
+		{"commands with context", []string{"commands", "--context-terminal", "t1"}, `(?m)^Terminal\s+terminal\.remove\s+yes\s`},
 		{"project context enables worktree.new", []string{"commands", "--context-project", "r1"}, `(?m)^Project\s+worktree\.new\s+yes\s`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -198,8 +198,8 @@ func TestCLIAgainstDaemon(t *testing.T) {
 	t.Run("empty ids", func(t *testing.T) { testCLIRefusesEmptyIDs(t, c) })
 
 	t.Run("unknown terminal is a clean not-found error", func(t *testing.T) {
-		r := runCLI(c, "terminal.kill", "--id", "t1", "--yes")
-		if !ended(r.err, exits(1)) || !strings.Contains(r.stderr, "terminal not found: t1") || strings.Contains(r.stderr, "for usage") {
+		r := runCLI(c, "terminal.remove", "t-000000000000", "--yes")
+		if !ended(r.err, exits(1)) || !strings.Contains(r.stderr, "t-000000000000") || strings.Contains(r.stderr, "for usage") {
 			t.Fatalf("err = %v\nstderr: %s", r.err, r.stderr)
 		}
 	})

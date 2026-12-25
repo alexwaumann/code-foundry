@@ -26,7 +26,7 @@ func galleryFiles() *commandtest.Files {
 	}
 }
 
-// view.open.gallery: a ShowView with the images as the tab takes them, a warning for each one
+// file.open --images: a ShowView with the images as the tab takes them, a warning for each one
 // that will not show, and nothing sent when none can or the arguments are wrong.
 func TestPanelGallery(t *testing.T) {
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
@@ -85,7 +85,7 @@ func TestPanelGallery(t *testing.T) {
 				ctx = inThread
 			}
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: windows, files: galleryFiles()})
-			res, err := reg.Invoke(context.Background(), ctx, "view.open.gallery", tt.args)
+			res, err := reg.Invoke(context.Background(), ctx, "file.open", tt.args)
 			if checkItemErr(t, err, 0, tt.argErr) {
 				if !strings.Contains(err.Error(), tt.says) {
 					t.Errorf("error = %q, want it to say %q", err, tt.says)
@@ -121,7 +121,7 @@ func TestPanelGalleryLimits(t *testing.T) {
 	}
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: galleryFiles()})
-	res, err := reg.Invoke(context.Background(), inThread, "view.open.gallery", map[string]string{"title": "Many", "images": list(200)})
+	res, err := reg.Invoke(context.Background(), inThread, "file.open", map[string]string{"title": "Many", "images": list(200)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,16 +131,16 @@ func TestPanelGalleryLimits(t *testing.T) {
 	if n := len(res.Warnings); n != 6 || res.Warnings[5] != "and 194 more images that cannot be shown" {
 		t.Errorf("warnings = %q", res.Warnings)
 	}
-	_, err = reg.Invoke(context.Background(), inThread, "view.open.gallery", map[string]string{"title": "Many", "images": list(201)})
+	_, err = reg.Invoke(context.Background(), inThread, "file.open", map[string]string{"title": "Many", "images": list(201)})
 	if err == nil || !errors.Is(err, command.ErrInvalidArgs) || !strings.Contains(err.Error(), "201 images, at most 200") {
 		t.Errorf("err = %v", err)
 	}
 }
 
-// view.open.gallery needs a thread: the CLI outside one cannot run it.
+// file.open --images needs a thread: the CLI outside one cannot run it.
 func TestPanelGalleryNeedsAThread(t *testing.T) {
 	reg, _ := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: galleryFiles()})
-	_, err := reg.Invoke(context.Background(), command.Context{}, "view.open.gallery", map[string]string{"title": "x", "images": `[{"path":"/wt/a.png"}]`})
+	_, err := reg.Invoke(context.Background(), command.Context{}, "file.open", map[string]string{"title": "x", "images": `[{"path":"/wt/a.png"}]`})
 	if err == nil {
 		t.Fatal("ran without a thread")
 	}

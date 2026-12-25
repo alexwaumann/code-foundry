@@ -3,9 +3,9 @@
  * (mock/server.ts), the `action` event source, and the action.* commands. A terminal run
  * is a mock terminal (labels kind=action, internal/termlabel) whose output plays from
  * a script on timers; a background run keeps its output. Runs finish with their script's
- * exit code, or when their terminal is killed (129), exits (terminal.close,
+ * exit code, or when their terminal is killed (129), exits (terminal.remove,
  * ^C: 130) or is removed while running (-1). Debug daemon ignores SIGHUP
- * like a real `make dev` child: terminal.kill ends it with SIGKILL (137) after
+ * like a real `make dev` child: killing its terminal ends it with SIGKILL (137) after
  * KILL_GRACE_MS, like the daemon's grace period, as does a command that runs `trap '' HUP`
  * first.
  *
@@ -42,7 +42,7 @@ import {
   type ActionRunRecordSchema,
 } from "../src/gen/codefoundry/v1/action_pb";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import type { ActionListResult, ActionRunRecord, ActionRunsResult, OfferedAction } from "../src/pagelib/operations";
+import type { ActionListResult, ActionRunRecord, ActionRunsResult, ActionRunText } from "../src/pagelib/operations";
 import { verb, type CommandEntry } from "./command";
 import { callSignal, expandPath, goQuote } from "./invoke";
 import { CommandError } from "./errors";
@@ -125,7 +125,7 @@ interface MockRun {
   outputBytes: number;
   timers: ReturnType<typeof setTimeout>[];
   waiters: ((err?: Error) => void)[];
-  /** terminal.kill's SIGHUP does not end it; SIGKILL follows after KILL_GRACE_MS. */
+  /** A terminal kill's SIGHUP does not end it; SIGKILL follows after KILL_GRACE_MS. */
   ignoresHangup: boolean;
   /** The TCP ports it listens on (the daemon's probe), ascending; [] for none. */
   ports: number[];
@@ -137,11 +137,11 @@ interface Script {
   exit: { at: number; code: number } | null;
   /** The ports it starts listening on, at a time. */
   listen?: { at: number; ports: number[] };
-  /** terminal.kill's SIGHUP does not end it (SIGKILL, 137, follows after KILL_GRACE_MS). */
+  /** A terminal kill's SIGHUP does not end it (SIGKILL, 137, follows after KILL_GRACE_MS). */
   ignoresHangup?: boolean;
 }
 
-/** How long terminal.kill waits before SIGKILL for a run that ignores SIGHUP (the terminal store's KillGrace). */
+/** How long a terminal kill waits before SIGKILL for a run that ignores SIGHUP (the terminal store's KillGrace). */
 export const KILL_GRACE_MS = 3000;
 
 const RUNS_PER_PROJECT = 50;
@@ -361,7 +361,7 @@ const ACTION_RUNS_FREELY = "From then on threads run it outside the sandbox with
 const noProject = "actions belong to a project: pass --project, select a thread or a worktree, or run inside a registered project";
 
 /** InvokeOut with the command's exit code (InvokeCommandResponse.exit_code). */
-type InvokeWithCode = InvokeOut & { exitCode?: number };
+type InvokeWithCode = InvokeOut & { exitCode?: number; outputJson?: string };
 
 /** Space-padded columns, like the CLI's tabwriter. */
 function table(rows: string[][]): string {
@@ -383,13 +383,6 @@ function ago(ms: number): string {
   if (ms < 3_600_000) return `${String(Math.floor(ms / 60_000))} min ago`;
   return `${String(Math.floor(ms / 3_600_000))} h ago`;
 }
-
-/** actionPickReasons: why action.last chose its action. */
-const PICK_REASONS: Partial<Record<OfferedAction["source"], string>> = {
-  thread: "ran last in this thread",
-  project: "ran last in this project",
-  first: "the project's first action; none has run yet",
-};
 
 function recordMsg(r: MockRecord): RecordInit {
   return { runId: r.runId, actionId: r.actionId, projectId: r.projectId, threadId: r.threadId, mode: r.mode, trigger: r.trigger, startedAt: timestampFromDate(r.startedAt) };
@@ -838,7 +831,7 @@ export class MockActions {
     this.host.publish({ event: { case: "runRemovedId", value: r.id } });
   }
 
-  /** terminal.kill: how long its SIGHUP goes unheeded (0: it ends the run at once). */
+  /** A terminal kill: how long its SIGHUP goes unheeded (0: it ends the run at once). */
   hangupGraceMs(terminalId: string): number {
     const r = this.runs.find((x) => x.terminalId === terminalId && x.state === ActionRunState.RUNNING);
     return r?.ignoresHangup ? KILL_GRACE_MS : 0;
@@ -1008,19 +1001,12 @@ export class MockActions {
     if (run.mode === ActionRunMode.TERMINAL && code === -1) msg += `terminal ${term} was closed before ${name} finished (run ${runId})`;
     else if (run.mode === ActionRunMode.TERMINAL) msg += `${name} exited with code ${String(code)} in terminal ${term} (run ${runId})`;
     else msg += `${name} exited with code ${String(code)} (run ${runId})`;
-    // The run as action.run.get has it, with what a run in the background printed.
-    const got = await world.operationResult("action.run.get", { id: runId }) as Record<string, unknown>;
+    // The run as action.runs has it, with what a run in the background printed.
+    const got = (await world.operationResult("action.runs", { run: runId }) as ActionRunsResult).items[0];
     const printed = run.mode === ActionRunMode.BACKGROUND ? { ...(run.output ? { output: run.output } : {}), ...(run.outputTruncated ? { truncated: true } : {}) } : {};
-    return { message: msg, resultJson: JSON.stringify({ ...got, ...printed }), exitCode: code < 0 || code > 255 ? 1 : code };
-  }
-
-  /** formatPick: the action a thread's card offers and why, from action.last's read; "" without one. */
-  private pickLine(p: OfferedAction, thread: string, now: number): string {
-    if (!p.action) return "";
-    const who = thread ? `thread ${thread}` : "the project";
-    let line = `to run again for ${who}: ${p.action.name} (${p.action.id}), ${PICK_REASONS[p.source] ?? ""}`;
-    if (p.lastRun?.startedAt) line += `, ${ago(now - Date.parse(p.lastRun.startedAt))}`;
-    return line;
+    // action.output --watch: the output as action.output has it, and the exit code.
+    const text: ActionRunText = { text: run.mode === ActionRunMode.BACKGROUND ? run.output ?? "" : "", start: 0, end: (run.output ?? "").length, exitCode: code };
+    return { message: msg, resultJson: JSON.stringify({ ...got, ...printed }), outputJson: JSON.stringify(text), exitCode: code < 0 || code > 255 ? 125 : code };
   }
 
   /** The action.* commands (internal/command/commands_action.go). */
@@ -1030,10 +1016,10 @@ export class MockActions {
     const canRun = (ctx: UiContext | undefined) => Boolean(ctx?.activeThreadId || ctx?.activeWorktreePath || !ctx?.activeView);
     const whyNoProject = () => noProject;
     const icon = (name: string | undefined) => ICONS.find((x) => x.name === (name || "play"))?.icon ?? ActionIcon.UNSPECIFIED;
-    // The action as action.get has it, a run as action.run.get has it, and a read's result.
-    const read = async (name: string, args: Record<string, unknown>) => JSON.stringify(await world.operationResult(name, args));
-    const actionJson = (a: ActionInit) => read("action.get", { id: a.id ?? "" });
-    const runJson = (r: RunInit) => read("action.run.get", { id: r.id ?? "" });
+    // The action as action.list has it, a run as action.runs has it.
+    const first = async (name: string, args: Record<string, unknown>) => JSON.stringify(((await world.operationResult(name, args)) as { items: unknown[] }).items[0]);
+    const actionJson = (a: ActionInit) => first("action.list", { action: a.id ?? "" });
+    const runJson = (r: RunInit) => first("action.runs", { run: r.id ?? "" });
     const noActions = "no actions in this project (add one: code-foundry action add <name> --command '<command line>')";
     return [
       verb("action.list", {
@@ -1063,7 +1049,7 @@ export class MockActions {
                     a.name,
                     a.id,
                     a.icon,
-                    a.inTerminal ? "terminal" : "background",
+                    a.mode,
                     a.onWorktreeCreate ? "yes" : "no",
                     lastCell(a.lastRun),
                     oneLine(a.command),
@@ -1085,7 +1071,7 @@ export class MockActions {
           return {
             title: `Add the action “${name}” to ${this.projectName(projectId)}?`, summary: `Add the action ${name}`, command: line,
             note: ACTION_RUNS_FREELY + (onCreate ? " It also runs by itself when a new thread creates a worktree." : ""), allow: "Add action", deny: DENY_LABEL, inThread: false,
-            call: { command: "action.add", args: { name, command: line, icon: args.icon ?? "", project: projectId, "in-terminal": String(args["in-terminal"] === "true"), "on-worktree-create": String(onCreate) } },
+            call: { command: "action.add", args: { name, command: line, icon: args.icon ?? "", project: projectId, mode: args.mode || "terminal", "on-worktree-create": String(onCreate) } },
           };
         },
         run: async (ctx, args) => {
@@ -1094,7 +1080,7 @@ export class MockActions {
             name: args.name ?? "",
             command: args.command ?? "",
             icon: icon(args.icon),
-            inTerminal: args["in-terminal"] === "true",
+            inTerminal: args.mode !== "background",
             onWorktreeCreate: args["on-worktree-create"] === "true",
           });
           return { message: `added action ${a.name ?? ""} (${a.id ?? ""})`, resultJson: await actionJson(a) };
@@ -1120,7 +1106,7 @@ export class MockActions {
           shown("command", line);
           if (args.icon !== undefined) call.icon = args.icon;
           if (args.position !== undefined) call.position = args.position;
-          if (args["in-terminal"] !== undefined) call["in-terminal"] = String(args["in-terminal"] === "true");
+          if (args.mode !== undefined) call.mode = args.mode;
           if (args["on-worktree-create"] !== undefined) call["on-worktree-create"] = String(args["on-worktree-create"] === "true");
           if (args["on-worktree-create"] === "true" || (args["on-worktree-create"] === undefined && act.onWorktreeCreate)) note += " It also runs by itself when a new thread creates a worktree.";
           return {
@@ -1131,15 +1117,15 @@ export class MockActions {
         run: async (ctx, args) => {
           const a = this.find(ctx, args);
           const has = (name: string) => args[name] !== undefined;
-          if (!["name", "command", "icon", "in-terminal", "on-worktree-create", "position"].some(has)) {
-            throw new CommandError("invalid", "nothing to change: pass --name, --command, --icon, --in-terminal, --on-worktree-create or --position");
+          if (!["name", "command", "icon", "mode", "on-worktree-create", "position"].some(has)) {
+            throw new CommandError("invalid", "nothing to change: pass --name, --command, --icon, --mode, --on-worktree-create or --position");
           }
           const out = this.update({
             id: a.id,
             name: args.name,
             command: args.command,
             icon: has("icon") ? icon(args.icon) : undefined,
-            inTerminal: has("in-terminal") ? args["in-terminal"] === "true" : undefined,
+            inTerminal: has("mode") ? args.mode !== "background" : undefined,
             onWorktreeCreate: has("on-worktree-create") ? args["on-worktree-create"] === "true" : undefined,
             position: has("position") ? Number(args.position) : undefined,
           });
@@ -1166,10 +1152,7 @@ export class MockActions {
           return lines.join("\n");
         },
         run: async (ctx, args) => {
-          const bg = args.background === "true";
-          const term = args.terminal === "true";
-          if (bg && term) throw new CommandError("invalid", "--background and --terminal exclude each other");
-          const mode = bg ? ActionRunMode.BACKGROUND : term ? ActionRunMode.TERMINAL : ActionRunMode.UNSPECIFIED;
+          const mode = args.mode === "background" ? ActionRunMode.BACKGROUND : args.mode === "terminal" ? ActionRunMode.TERMINAL : ActionRunMode.UNSPECIFIED;
           const o = this.host.shellOwner(ctx, "", args.here ?? "", "action.run needs a thread, a worktree, or to run inside a registered project");
           // A thread's run: any project of the thread's, which the store finds the action among.
           const run = this.run({ action: args.action ?? "", threadId: o.thread, worktreePath: o.worktree, projectId: o.thread ? "" : o.project, mode });
@@ -1187,11 +1170,23 @@ export class MockActions {
             }
           }
           if (run.mode === ActionRunMode.TERMINAL) return { message: `started ${run.actionName ?? ""} in terminal ${run.terminalId ?? ""} (run ${run.id ?? ""})${tab}`, resultJson: await runJson(run) };
-          return { message: `started ${run.actionName ?? ""} in the background (run ${run.id ?? ""}); \`code-foundry action wait ${run.id ?? ""}\` prints its output`, resultJson: await runJson(run) };
+          return {
+            message: `started ${run.actionName ?? ""} in the background (run ${run.id ?? ""}); \`code-foundry action output ${run.id ?? ""} --watch\` prints its output as it runs and waits for its end`,
+            resultJson: await runJson(run),
+          };
         },
       }),
-      verb("action.wait", {
-        run: (ctx, args) => this.waitMessage(world, args.run ?? "", callSignal(ctx)),
+      verb("action.output", {
+        run: async (ctx, args) => {
+          if (args.watch === "true") {
+            const { message, outputJson, exitCode } = await this.waitMessage(world, args.run ?? "", callSignal(ctx));
+            return { message, resultJson: outputJson ?? "", ...(exitCode !== undefined && { exitCode }) };
+          }
+          const text = (await world.operationResult("action.output", {
+            run: args.run ?? "", ...(args.before && { before: Number(args.before) }), ...(args.limit && { limit: Number(args.limit) }),
+          })) as ActionRunText;
+          return { message: text.text.replace(/\n+$/, ""), resultJson: JSON.stringify(text) };
+        },
       }),
       verb("action.stop", {
         run: async (_ctx, args) => {
@@ -1226,16 +1221,6 @@ export class MockActions {
                   ]),
                 ]);
           return { message, resultJson: JSON.stringify(res) };
-        },
-      }),
-      verb("action.last", {
-        when: canUse,
-        whyUnavailable: whyNoProject,
-        run: async (ctx, args) => {
-          const thread = args.thread ?? "";
-          const projectId = this.projectFor({ ...(ctx ?? {}), activeThreadId: thread } as UiContext, args);
-          const pick = (await world.operationResult("action.last", { project: projectId, ...(thread ? { thread } : {}) })) as OfferedAction;
-          return { message: this.pickLine(pick, thread, Date.now()) || noActions, resultJson: JSON.stringify(pick) };
         },
       }),
     ];

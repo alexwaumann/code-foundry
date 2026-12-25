@@ -138,7 +138,7 @@ afterEach(() => {
 });
 
 describe("the workspace page's header", () => {
-  it("the title block: name, projects and contents; its ⋯ has the row's items (New thread first), Open in Finder (a split item) is workspace.reveal", async () => {
+  it("the title block: name, projects and contents; its ⋯ has the row's items (New thread first), Open in Finder (a split item) is file.open-in in Finder", async () => {
     const { mono } = twoWorkspaces();
     renderPage(mono);
     await settle();
@@ -151,11 +151,11 @@ describe("the workspace page's header", () => {
     let menu = openDropdown(within(title).getByTestId("workspace-page-more"), "workspace-page-more-menu");
     expect(menuEntries(menu)).toEqual(["New thread", "New terminal", "Open in Finder", "Rename", "Add project", "Remove workspace"]);
     await pick(menu, "workspace-menu-reveal");
-    expect(lastInvocation("workspace.reveal")?.args).toEqual({ workspace: mono });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ workspace: mono, app: "com.apple.finder" });
     expect(screen.queryByTestId("workspace-page-more-menu")).toBeNull();
     fireEvent.click(by(body(mono), "workspace-folder-reveal"));
     await settle();
-    expect(invocationsOf("workspace.reveal").map((i) => i.args)).toEqual([{ workspace: mono }, { workspace: mono }]);
+    expect(invocationsOf("file.open-in").map((i) => i.args)).toEqual([{ workspace: mono, app: "com.apple.finder" }, { workspace: mono, app: "com.apple.finder" }]);
     menu = openDropdown(within(title).getByTestId("workspace-page-more"), "workspace-page-more-menu");
     await pick(menu, "workspace-menu-new-thread");
     expect(selection()).toEqual({ kind: "compose", projectId: "repo-dot", workspaceId: mono });
@@ -172,7 +172,7 @@ describe("the workspace page's header", () => {
     expect(menuEntries(openSub(split, "workspace-menu-reveal-menu"), true)).toEqual(["Finder", "VS Code"]);
   });
 
-  it("the ⋯'s Open in Finder ›: Finder, the editors (workspace.open.editor on its folder), then Terminal in its folder", async () => {
+  it("the ⋯'s Open in Finder ›: Finder, the editors (file.open-in on its folder), then Terminal in its folder", async () => {
     const { mono } = twoWorkspaces();
     renderPage(mono);
     await settle();
@@ -182,8 +182,8 @@ describe("the workspace page's header", () => {
     fireEvent.click(within(apps).getByTestId("open-in-editor"));
     await settle();
     expect(screen.queryByTestId("workspace-page-more-menu")).toBeNull();
-    expect(lastInvocation("workspace.open.editor")?.args).toEqual({ workspace: mono, app: "com.microsoft.VSCode" });
-    expect(lastInvocation("workspace.open.editor")?.context).toMatchObject({ activeView: "projects", activeWorkspaceId: mono });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ workspace: mono, app: "com.microsoft.VSCode" });
+    expect(lastInvocation("file.open-in")?.context).toMatchObject({ activeView: "projects", activeWorkspaceId: mono });
     apps = openSub(split(), "workspace-menu-reveal-menu");
     fireEvent.click(within(apps).getByTestId("open-in-terminal"));
     await settle();
@@ -191,7 +191,7 @@ describe("the workspace page's header", () => {
     // A click on its › block opens the apps instead of revealing.
     fireEvent.click(within(split()).getByTestId("workspace-menu-reveal-more"));
     expect(screen.getByTestId("workspace-menu-reveal-menu")).toBeTruthy();
-    expect(invocationsOf("workspace.reveal")).toHaveLength(0);
+    expect(invocationsOf("file.open-in").filter((i) => i.args.app === "com.apple.finder")).toHaveLength(0);
   });
 
   it("rename from the header's menu: a taken name is refused, Escape keeps, Enter renames once, leaving the field renames once", async () => {
@@ -481,8 +481,8 @@ describe("the workspace's Threads table", () => {
     expect(page().getAttribute("data-page")).toBe("workspace");
     menu = openDropdown(by(d, "thread-more"), "thread-more-menu");
     await pick(menu, "thread-menu-reveal");
-    const reveal = lastInvocation("worktree.reveal");
-    expect(reveal?.args).toEqual({ worktree: driver.worktreePath });
+    const reveal = lastInvocation("file.open-in");
+    expect(reveal?.args).toEqual({ base: driver.worktreePath, app: "com.apple.finder" });
     expect(reveal?.context).toMatchObject({ activeProjectId: "repo-cf", activeWorktreePath: driver.worktreePath });
     // Open in Finder is a split item: its › lists Finder, the editors and Terminal, all on the checkout Runs in names.
     const split = () => within(openDropdown(by(d, "thread-more"), "thread-more-menu")).getByTestId("thread-menu-reveal");
@@ -490,7 +490,7 @@ describe("the workspace's Threads table", () => {
     expect(menuEntries(apps, true)).toEqual(["Finder", "VS Code", "—", "Terminal"]);
     fireEvent.click(within(apps).getByTestId("open-in-editor"));
     await settle();
-    expect(lastInvocation("worktree.open.editor")?.args).toEqual({ worktree: driver.worktreePath, app: "com.microsoft.VSCode" });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ base: driver.worktreePath, app: "com.microsoft.VSCode" });
     apps = openSub(split(), "thread-menu-reveal-menu");
     fireEvent.click(within(apps).getByTestId("open-in-terminal"));
     await settle();
@@ -521,14 +521,14 @@ describe("the workspace's Threads table", () => {
     const menu = openDropdown(by(r, "thread-more"), "thread-more-menu");
     expect(menuEntries(menu)).toEqual(["Open in Finder", "Copy path"]);
     await pick(menu, "thread-menu-reveal");
-    expect(lastInvocation("workspace.reveal")?.args).toEqual({ workspace: mono });
-    // Its › opens the workspace's folder: workspace.open.editor, and Terminal there.
+    expect(lastInvocation("file.open-in")?.args).toEqual({ workspace: mono, app: "com.apple.finder" });
+    // Its › opens the workspace's folder: file.open-in, and Terminal there.
     const split = within(openDropdown(by(r, "thread-more"), "thread-more-menu")).getByTestId("thread-menu-reveal");
     const apps = openSub(split, "thread-menu-reveal-menu");
     expect(menuEntries(apps, true)).toEqual(["Finder", "VS Code", "—", "Terminal"]);
     fireEvent.click(within(apps).getByTestId("open-in-editor"));
     await settle();
-    expect(lastInvocation("workspace.open.editor")?.args).toEqual({ workspace: mono, app: "com.microsoft.VSCode" });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ workspace: mono, app: "com.microsoft.VSCode" });
   });
 
   it("a narrow Threads table drops Runs in (its row menu's Open in still goes there)", async () => {
@@ -610,11 +610,11 @@ describe("the workspace's Instructions and skills", () => {
     expect(by(m, "workspace-folder-copy-path").getAttribute("aria-label")).toBe("Copy path");
     fireEvent.click(by(m, "workspace-folder-reveal"));
     await settle();
-    expect(lastInvocation("workspace.reveal")?.args).toEqual({ workspace: mono });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ workspace: mono, app: "com.apple.finder" });
     const apps = openDropdown(by(m, "workspace-folder-open-in-more"), "workspace-folder-open-in-menu");
     expect(menuEntries(apps, true)).toEqual(["Finder", "VS Code", "—", "Terminal"]);
     await pick(apps, "workspace-folder-open-editor");
-    expect(lastInvocation("workspace.open.editor")?.args).toEqual({ workspace: mono, app: "com.microsoft.VSCode" });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ workspace: mono, app: "com.microsoft.VSCode" });
 
     // View: the root's instructions as a File tab, for the workspace page.
     fireEvent.click(by(m, "workspace-instructions-open"));

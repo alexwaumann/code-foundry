@@ -138,7 +138,7 @@ func (o *owned) openShell(ctx context.Context, h *pluginsdk.Host, uctx pluginsdk
 	if err != nil {
 		return err
 	}
-	_, err = h.Invoke(ctx, pluginsdk.InvokeParams{Command: "terminal.open", Args: map[string]string{"id": id, "focus": "true"}, Context: uctx})
+	_, err = h.Invoke(ctx, pluginsdk.InvokeParams{Command: "terminal.open", Args: map[string]string{"terminal": id, "focus": "true"}, Context: uctx})
 	return err
 }
 

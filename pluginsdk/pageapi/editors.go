@@ -1,36 +1,30 @@
 package pageapi
 
-// The editors on this Mac.
+// The editors on this Mac, and Finder.
 var (
-	// EditorList is editor.list.
-	EditorList = read[EditorListArgs, EditorListResult]("editor.list", AnyPage, "The editors installed on this Mac, which editor.open can open a file or a folder in.")
-	// EditorIcon is editor.icon.
-	EditorIcon = read[EditorIconArgs, AppIcon]("editor.icon", AnyPage, "The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found.")
+	// FileApps is file.apps.
+	FileApps = read[FileAppsArgs, FileAppsResult]("file.apps", AnyPage, "The editors installed on this Mac, which file.open-in can open a file or a folder in, and Finder last, with their icons.")
 )
 
-// EditorListArgs are editor.list's.
-type EditorListArgs struct {
+// FileAppsArgs are file.apps'.
+type FileAppsArgs struct {
 	Refresh bool `json:"refresh,omitempty" doc:"Looks again, for one that was installed since the app last looked. Only when the user asks for it."`
 }
 
-// EditorListResult is editor.list's result.
-type EditorListResult struct {
+// FileAppsResult is file.apps' result.
+type FileAppsResult struct {
 	Items []EditorApp `json:"items"`
 }
 
-// EditorApp is an installed editor.
+// EditorApp is an installed editor, or Finder.
 type EditorApp struct {
-	Name     string `json:"name" doc:"Such as VS Code."`
-	BundleID string `json:"bundleId" doc:"What macOS knows it by, such as com.microsoft.VSCode."`
-	Path     string `json:"path" doc:"Where the app is."`
+	Name     string   `json:"name" doc:"Such as VS Code."`
+	BundleID string   `json:"bundleId" doc:"What macOS knows it by, such as com.microsoft.VSCode, and com.apple.finder for Finder."`
+	Path     string   `json:"path" doc:"Where the app is."`
+	Icon     *AppIcon `json:"icon,omitempty" doc:"Left out where it cannot be read."`
 }
 
-// EditorIconArgs are editor.icon's.
-type EditorIconArgs struct {
-	App string `json:"app" doc:"Its bundle id, as editor.list gives it, or com.apple.finder."`
-}
-
-// AppIcon is editor.icon's result.
+// AppIcon is the icon of an app.
 type AppIcon struct {
 	MIME     string `json:"mime" doc:"image/png."`
 	Contents []byte `json:"contents" doc:"Base64 bytes, 64 by 64 pixels."`

@@ -39,7 +39,7 @@ it("answers every read of threads in the form that is declared", async () => {
     "thread.item": { id, item: items[0]?.id }, "thread.search": { query: "the" }, "thread.placement": { projects: ["repo-cf"], branch: "main" },
     "thread.list": {}, "thread.commands.builtin": {}, "thread.removed": {},
   };
-  const names = [...pageReads.keys()].filter((name) => name.startsWith("thread.") && name !== "thread.attachment");
+  const names = [...pageReads.keys()].filter((name) => name.startsWith("thread.") );
   for (const name of names) expect(await read(name, args[name] ?? { id }), name).toBeTypeOf("object");
 });
 

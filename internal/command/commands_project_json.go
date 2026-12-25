@@ -82,36 +82,40 @@ func workspaceResult(msg string, w *v1.Workspace) (Result, error) {
 	return Result{Message: msg, JSON: publicrecord.Workspace(w)}, nil
 }
 
-// actionJSON is the --json of a verb that makes or changes an action: the action as action.get
+// actionJSON is the --json of a verb that makes or changes an action: the action as action.list
 // has it.
 var actionJSON = reflect.TypeFor[pageapi.ProjectAction]()
 
-// actionResult is a change to action id: msg, and the action as action.get has it now.
+// actionResult is a change to action id: msg, and the action as action.list has it now.
 func actionResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	return changed[pageapi.ProjectAction](ctx, r, Result{Message: msg}, "action.get", pageapi.ActionTarget{ID: id}, nil), nil
+	return changed(ctx, r, Result{Message: msg}, "action.list", pageapi.ActionListArgs{Action: id},
+		func(l pageapi.ActionListResult) any { return append(l.Items, pageapi.ProjectAction{})[0] }), nil
 }
 
-// ActionRunOutcome is the --json of action.run, action.wait and action.stop: the run as
-// action.run.get has it, and with action.wait what a run in the background printed.
+// ActionRunOutcome is the --json of action.run and action.stop: the run as action.runs has it,
+// and with action.run --wait what a run in the background printed.
 type ActionRunOutcome struct {
 	pageapi.ActionRun
-	Output    string `json:"output,omitempty" doc:"With action.wait, of a run in the background: its last 64 KiB, stdout and stderr together. action.run.output reads it in parts."`
+	Output    string `json:"output,omitempty" doc:"With action.run --wait, of a run in the background: its last 64 KiB, stdout and stderr together. action.output reads it in parts."`
 	Truncated bool   `json:"truncated,omitempty" doc:"output is only the end of what it printed."`
 }
 
-// actionRunJSON is the --json of action.run, action.wait and action.stop.
+// actionRunJSON is the --json of action.run and action.stop.
 var actionRunJSON = reflect.TypeFor[ActionRunOutcome]()
 
-// actionRunResult is run id: msg, and the run as action.run.get has it now.
+// actionRunResult is run id: msg, and the run as action.runs has it now.
 func actionRunResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	return changed(ctx, r, Result{Message: msg}, "action.run.get", pageapi.ActionRunTarget{ID: id},
-		func(run pageapi.ActionRun) any { return ActionRunOutcome{ActionRun: run} }), nil
+	return changed(ctx, r, Result{Message: msg}, "action.runs", pageapi.ActionRunsArgs{Run: id},
+		func(l pageapi.ActionRunsResult) any {
+			return ActionRunOutcome{ActionRun: append(l.Items, pageapi.ActionRun{})[0]}
+		}), nil
 }
 
-// terminalJSON is the --json of a verb that starts a terminal: the terminal as terminal.get has it.
+// terminalJSON is the --json of a verb that starts a terminal: the terminal as terminal.list has it.
 var terminalJSON = reflect.TypeFor[pageapi.Terminal]()
 
-// terminalResult is terminal id: msg, and the terminal as terminal.get has it now.
+// terminalResult is terminal id: msg, and the terminal as terminal.list has it now.
 func terminalResult(ctx context.Context, r *Registry, msg, id string) (Result, error) {
-	return changed[pageapi.Terminal](ctx, r, Result{Message: msg}, "terminal.get", pageapi.TerminalTarget{ID: id}, nil), nil
+	return changed(ctx, r, Result{Message: msg}, "terminal.list", pageapi.TerminalListArgs{Terminal: id},
+		func(l pageapi.TerminalListResult) any { return append(l.Items, pageapi.Terminal{})[0] }), nil
 }

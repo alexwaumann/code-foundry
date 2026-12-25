@@ -343,10 +343,10 @@ describe("the settings page", () => {
     expect(spin("appearance.font_size").value).toBe("13");
   });
 
-  it("Open settings file in Finder runs settings.reveal", () => {
+  it("Open settings file in Finder runs file.open-in on it", () => {
     open();
     fireEvent.click(screen.getByTestId("reveal-settings"));
-    expect(runCommand).toHaveBeenCalledWith("settings.reveal");
+    expect(runCommand).toHaveBeenCalledWith("file.open-in", { settings: "true", app: "com.apple.finder" });
   });
 
   it("Escape outside a field closes the page", () => {

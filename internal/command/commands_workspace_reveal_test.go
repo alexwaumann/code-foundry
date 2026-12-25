@@ -6,91 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"connectrpc.com/connect"
-
-	"github.com/alexwaumann/code-foundry/internal/api"
-	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
-	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
 )
-
-func TestWorkspaceReveal(t *testing.T) {
-	tests := []struct {
-		name     string
-		ctx      command.Context
-		args     map[string]string
-		want     string // the path revealed
-		wantCode connect.Code
-		wantErr  error
-	}{
-		{name: "a synthetic workspace: its managed dir", args: map[string]string{"workspace": "shop"}, want: "/workspaces/w-1"},
-		{name: "a rooted one by name in any case: its root", args: map[string]string{"workspace": "MONO"}, want: "/Users/me/mono"},
-		{name: "the active workspace", ctx: command.Context{ActiveWorkspaceID: "w-2", Window: true, ActiveView: "thread"}, want: "/Users/me/mono"},
-		{name: "unknown", args: map[string]string{"workspace": "nope"}, wantCode: connect.CodeNotFound},
-		{name: "none named", wantErr: command.ErrInvalidArgs},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			b := bus.New()
-			fake := workspacetest.New(b)
-			ctx := context.Background()
-			if _, err := fake.Create(ctx, workspace.CreateOptions{Name: "shop", Members: []string{"web"}}); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := fake.Create(ctx, workspace.CreateOptions{Name: "mono", RootPath: "/Users/me/mono"}); err != nil {
-				t.Fatal(err)
-			}
-			var revealed []string
-			reg := newRegistry()
-			if err := command.RegisterWorkspaceReveal(reg, api.NewWorkspace(fake), func(_ context.Context, p string) error {
-				revealed = append(revealed, p)
-				return nil
-			}); err != nil {
-				t.Fatal(err)
-			}
-			_, err := reg.Invoke(ctx, tt.ctx, "workspace.reveal", tt.args)
-			switch {
-			case tt.wantErr != nil:
-				if !errors.Is(err, tt.wantErr) {
-					t.Fatalf("err = %v, want %v", err, tt.wantErr)
-				}
-				return
-			case tt.wantCode != 0:
-				if connect.CodeOf(err) != tt.wantCode {
-					t.Fatalf("err = %v, want code %v", err, tt.wantCode)
-				}
-				return
-			case err != nil:
-				t.Fatal(err)
-			}
-			if len(revealed) != 1 || revealed[0] != tt.want {
-				t.Fatalf("revealed %v, want [%s]", revealed, tt.want)
-			}
-		})
-	}
-}
-
-// The daemon registers workspace.reveal with no RevealFunc: it falls back to
-// RevealInFinder (as settings.reveal does) rather than calling nil. The folder does not
-// exist, so `open -R` fails without showing Finder; the point is the error, not a panic.
-func TestWorkspaceRevealNilFunc(t *testing.T) {
-	b := bus.New()
-	fake := workspacetest.New(b)
-	ctx := context.Background()
-	missing := t.TempDir() + "/gone"
-	if _, err := fake.Create(ctx, workspace.CreateOptions{Name: "mono", RootPath: missing}); err != nil {
-		t.Fatal(err)
-	}
-	reg := newRegistry()
-	if err := command.RegisterWorkspaceReveal(reg, api.NewWorkspace(fake), nil); err != nil {
-		t.Fatal(err)
-	}
-	_, err := reg.Invoke(ctx, command.Context{}, "workspace.reveal", map[string]string{"workspace": "mono"})
-	if err == nil || !strings.Contains(err.Error(), "open -R "+missing) {
-		t.Fatalf("err = %v, want RevealInFinder's error for %s", err, missing)
-	}
-}
 
 // workspace.remove's confirm says what goes: a synthetic workspace's instructions and
 // skills, a rooted one's links only.

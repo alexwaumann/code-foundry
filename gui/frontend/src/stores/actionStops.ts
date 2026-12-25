@@ -23,7 +23,7 @@ export function markStopRequested(terminalId: string): void {
   });
 }
 
-/** The Stop did not go through (terminal.kill failed on a running terminal): back to Running. */
+/** The Stop did not go through (action.stop failed on a running terminal): back to Running. */
 export function clearStopRequested(terminalId: string): void {
   useActionStopsStore.setState((s) => {
     if (!(terminalId in s.byId)) return s;

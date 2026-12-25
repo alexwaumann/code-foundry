@@ -81,7 +81,7 @@ func (m *Manager) surfaceTab(ref SurfaceRef) (*layout.Tab, error) {
 	l, err := m.locate(ref)
 	// Before err, which without a target asks for one that no tab takes.
 	if l.spec.Scope == pluginsdk.ScopeFile {
-		return nil, fmt.Errorf("%w: a file surface has no tab of its own: it draws the app's File tabs once it is chosen in Settings, and view.open.file opens one", ErrFailedPrecondition)
+		return nil, fmt.Errorf("%w: a file surface has no tab of its own: it draws the app's File tabs once it is chosen in Settings, and file.open opens one", ErrFailedPrecondition)
 	}
 	if err != nil {
 		return nil, err

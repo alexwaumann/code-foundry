@@ -11,8 +11,7 @@ import (
 // a control of the GUI, or the user's own, that a model has no use for or has a better verb
 // for. Adding a verb here is a decision: the default is to be listed.
 //
-//   - The thread info card and its menus: action.last,
-//     thread.shell.stop, view.thread-info, editor.list.
+//   - The thread info card and its menus: thread.shell.stop, view.thread-info, file.apps.
 //   - GUI pickers, where agents call the verb behind them: composer.history, thread.move.open
 //     (thread.move), thread.new-like (thread new --like), thread.workspace (workspace new),
 //     pr.goto (the palette's Go to Pull Request; agents read pull requests with pr.* and gh;
@@ -25,7 +24,7 @@ import (
 //   - The shell's composer and its drafts (composer.new, composer.draft.*): a model starts
 //     threads with thread.new.
 //   - The shell window's key between a thread and its diff (view.thread-diff): the user's
-//     view; a model opens a diff with view.open.diff.
+//     view; a model opens a diff with diff.open.
 //   - The bell (notification.*): the user's. Posting is a verb any caller has (`commands`,
 //     `help notification post`), with no text steering agents to it.
 //   - The user's own: thread.prompts (their prompt history), thread.regenerate-name (agents
@@ -39,13 +38,12 @@ import (
 //   - Only Ember and the user may use Ember’s private memory, request and review commands. Ember learns
 //     them from its own rules.
 var noIndex = []string{
-	"action.last", "composer.history", "composer.new",
-	"editor.list",
+	"composer.history", "composer.new",
 	"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 	"ember.memory.add", "ember.memory.edit", "ember.memory.list", "ember.memory.remove", "ember.recall",
 	"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
 	"ember.task.versions",
-	"file.export",
+	"file.apps", "file.export",
 	"notification.dismiss", "notification.list", "notification.post",
 	"notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
 	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "request.answer", "request.list", "space.move", "tab.rename", "tab.reopen",

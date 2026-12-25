@@ -673,7 +673,6 @@ func TestWrongThreadArguments(t *testing.T) {
 			`{}`, `{"id":" "}`, `{"id":"s-1","limit":0}`, `{"id":"s-1","limit":201}`, `{"id":"s-1","before":"a","after":"b"}`, `{"id":"s-1","kinds":["text"]}`,
 		},
 		"thread.item":               {`{"id":"s-1"}`, `{"id":"","item":"a"}`, `{"id":"s-1","item":""}`, `{"id":"s-1","itemId":"a"}`},
-		"thread.attachment":         {`{}`, `{"path":"/a.png","offset":-1}`},
 		"thread.usage":              {`{"agent":"a"}`, `{"since":"yesterday"}`, `{"since":"2026-13-01"}`},
 		"thread.agents":             {`{}`},
 		"mcp.list":                  {`{}`},

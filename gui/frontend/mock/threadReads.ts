@@ -27,6 +27,7 @@ import { searchThreads } from "./search";
 import { builtinSlashCommandsFixture } from "./slashCommands";
 import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG } from "./thread";
 import { retire, usageFields, type MockUsage } from "./usage";
+import { markOf } from "./pageFiles";
 import type { World } from "./world";
 
 function threadID(args: Json): string {
@@ -133,17 +134,19 @@ function item({ world, args }: PageRead) {
   return transcriptItem(it, true);
 }
 
-function attachment({ world, args }: PageRead) {
-  const path = text(args.path), from = Number(args.offset ?? 0), size = 1 << 20;
-  if (!path) throw pageReadRefused("name an attachment with path");
+/** file.read of an image or PDF sent to a thread (file_read_attachment.go); undefined for a path that is none. */
+export function attachmentPart(world: World, args: Record<string, unknown>) {
+  const path = text(args.path), from = Number(args.offset ?? 0), length = Number(args.length ?? 0), size = 1 << 20;
   const bytes = world.attachmentBytes.get(path), known = path === MOCK_ATTACHMENT || world.attachments.has(path);
-  if (!bytes && !known) throw pageReadFailed(`thread not found: attachment ${goQuote(path)}`, "not-found");
+  if (!path || (!bytes && !known)) return undefined;
+  if (args.etag && args.etag !== "attachment") throw pageReadFailed(`${path} has changed`, "changed");
+  if (args.after || args.tail) throw pageReadRefused(`${path} was sent to a thread, and is read by offset`);
   const data = Buffer.from(bytes ?? MOCK_ATTACHMENT_PNG);
   if (from > data.length) throw pageReadRefused(`the attachment has only ${String(data.length)} bytes`);
-  const to = Math.min(from + size, data.length);
+  const to = Math.min(from + (length || size), from + size, data.length);
   return {
-    mime: (bytes && world.attachments.get(path)?.mimeType) ?? "image/png", size: data.length,
-    ...(to < data.length ? { next: to } : {}), contents: data.subarray(from, to).toString("base64"),
+    etag: "attachment", size: data.length, offset: from, ...(to < data.length ? { next: to } : {}), binary: true,
+    mark: markOf(data, from, to), mime: (bytes && world.attachments.get(path)?.mimeType) ?? "image/png", contents: data.subarray(from, to).toString("base64"),
   };
 }
 
@@ -240,7 +243,6 @@ export const threadReads: Record<string, (read: PageRead) => unknown> = {
   "thread.pending": pending,
   "thread.transcript": transcript,
   "thread.item": item,
-  "thread.attachment": attachment,
   "thread.agents": agents,
   "thread.usage": usage,
   "thread.subscriptions": ({ world, args }) => {

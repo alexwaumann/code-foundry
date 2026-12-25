@@ -14,13 +14,13 @@ import { unified } from "unified";
 import { GetRepoActivityResponseSchema, ListReviewerCandidatesResponseSchema, PullRequestDetailSchema } from "../src/gen/codefoundry/v1/gh_pb";
 import { GitHubRepositorySchema, ProjectSchema, PublishOwnerKind, RepositoryVisibility, SearchGitHubResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
-import type { CheckoutTarget, ReadTypes } from "../src/pagelib/operations";
+import type { ReadTypes } from "../src/pagelib/operations";
 import { lookupGitHub, searchGitHub } from "./clone";
 import { appReads } from "./appReads";
 import { artifactReads } from "./artifactReads";
 import { isCommitSha, normalizeSlug, prDetailCall } from "./ghRules";
 import { listPublishOwners } from "./create";
-import { asked, gitChanges, gitCompare, gitFile } from "./gitCompare";
+import { asked, diffFile, diffGet } from "./gitCompare";
 import { detectMime } from "./files";
 import { gitBranchList, gitLog } from "./gitLog";
 import { worktreeList } from "./worktreeList";
@@ -30,15 +30,15 @@ import { fileSearchReads } from "./pageFileSearch";
 import { ownReads } from "./pageOwnReads";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import {
-  actionGet, actionLast, actionList, actionRunGet, actionRunOutput, actionRuns, editorIcon, editorList,
-  terminalGet, terminalList, terminalText,
+  actionList, actionOutput, actionRuns, fileApps,
+  terminalList, terminalText,
 } from "./pageServices";
 import { fixturePng } from "./png";
 import { prGetRead, prListRead } from "./prGet";
 import { repoActivityOf, repositoryOf, reviewerCandidatesOf } from "./prRecords";
 import { workspaceRecord } from "./publicRecords";
 import { publicJson, publicWord } from "./publicValue";
-import { threadReads } from "./threadReads";
+import { attachmentPart, threadReads } from "./threadReads";
 import type { World } from "./world";
 
 export interface PageRead {
@@ -90,15 +90,81 @@ function utf8(bytes: Uint8Array, cut = false) {
   }
 }
 
-function revision(args: Record<string, unknown>) {
-  const headSha = text(args.headSha).toLowerCase();
-  const at = target(args);
-  if (!isCommitSha(headSha)) throw pageReadRefused("expected the full pull request head SHA");
-  return { ...at, headSha };
+/** Whether a diff.get or diff.file names a checkout, and not a pull request (pageop target). */
+function byCheckout(args: Record<string, unknown>) {
+  const checkout = !!args.project || !!args.worktree, pr = !!args.repo || !!args.number;
+  if (checkout && pr) throw pageReadRefused("expected a checkout (project and worktree) or a pull request (repo and number), not both");
+  if (!checkout && !pr) throw pageReadRefused("expected a checkout (project and worktree) or a pull request (repo and number)");
+  return checkout;
 }
 
 const detail = (world: World, repo: string, number: number) =>
   create(PullRequestDetailSchema, prDetailCall(() => world.gh.prDetails.get(repo, number, false)));
+
+/** A part of a pull request's patch, as diff.get has it (pr_diff.go). */
+function pullRequestPatch(world: World, args: Record<string, unknown>) {
+  if (args.paths !== undefined) throw pageReadRefused("paths is of a checkout: a pull request's patch is all of it");
+  const [offset = "", wanted = ""] = text(args.after).split(".");
+  const start = Number(offset || 0);
+  if (args.after !== undefined && (!/^[1-9]\d*$/.test(offset) || !wanted)) throw pageReadRefused("after is not the next of an earlier page");
+  if (start >= 4 << 20) throw pageReadRefused("after is not the next of an earlier page");
+  if (start && !/^[0-9a-f]{64}$/i.test(wanted)) throw pageReadRefused("invalid diff etag");
+  const base = text(args.base).toLowerCase();
+  if (base && !isCommitSha(base)) throw pageReadRefused("a pull request's base is the full SHA of its commit");
+  const head = text(args.head).toLowerCase();
+  if (!isCommitSha(head)) throw pageReadRefused("a pull request's head is the full SHA of its commit");
+  const at = { ...target(args), headSha: head };
+  const ofBase = (sha: string) => {
+    if (base && sha.toLowerCase() !== base) throw pageReadFailed("pull request base changed, refresh before reading changes", "changed");
+  };
+  if (!start) ofBase(pullRequestAt(world, at).baseSha);
+  let d;
+  try {
+    d = world.gh.prDiffs.diff(at.repo, at.number, false);
+  } catch (err) {
+    if (err instanceof ConnectError && err.code === Code.FailedPrecondition) throw pageReadFailed(err.rawMessage, "too-large");
+    throw err;
+  }
+  if (d.headSha.toLowerCase() !== at.headSha) throw pageReadFailed("diff head changed, refresh before reading changes", "changed");
+  ofBase(d.baseSha);
+  const patch = Buffer.from(d.diff);
+  const of = createHash("sha256").update(d.headSha + "\0" + d.baseSha + "\0" + d.diff).digest("hex");
+  if (start && of !== wanted) throw pageReadFailed("diff changed, reload the file list", "changed");
+  if (start > patch.length) throw pageReadRefused(`the patch has only ${String(patch.length)} bytes`);
+  // pr_diff.go: each part ends before a character, so that each is whole text.
+  const end = runeStart(patch, start + (1 << 20));
+  const bytes = patch.subarray(start, end), asText = utf8(bytes);
+  return {
+    base: { kind: "ref", ...(base && { ref: base }), commit: d.baseSha }, head: { kind: "ref", ref: at.headSha, commit: d.headSha },
+    items: [], more: end < patch.length, ...(end < patch.length && { next: `${String(end)}.${of}` }),
+    totals: { files: 0, added: 0, deleted: 0 }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [], etag: of,
+    patch: {
+      size: patch.length, offset: start, truncated: d.truncated, mime: "text/x-diff",
+      ...(asText !== undefined && JSON.stringify(asText).length <= CONTENTS_BYTES ? { text: asText } : { contents: bytes.toString("base64") }),
+    },
+  };
+}
+
+/** A file at a pull request's head, as diff.file has it (pr_file.go). */
+function pullRequestFile(world: World, args: Record<string, unknown>) {
+  const path = text(args.path);
+  if (Buffer.byteLength(path) > 4096 || /[\0\r\n]/.test(path) || path.split("/").some((p) => !p || p === "." || p === "..")) {
+    throw pageReadRefused("expected a repository-relative file path");
+  }
+  const side = text(args.side).toLowerCase();
+  if (!isCommitSha(side)) throw pageReadRefused("a pull request's side is the full SHA of its commit");
+  const at = { ...target(args), headSha: side };
+  const pr = pullRequestAt(world, at);
+  // pr_file.go: the file as a checkout's side gives one.
+  const f = world.gh.prDiffs.file(pr.headRepoSlug || at.repo, at.headSha, path);
+  if (f.notFound) return { exists: false, etag: side, size: 0, binary: false, submodule: false, truncated: f.truncated };
+  const asText = f.binary ? undefined : utf8(f.contents, f.truncated);
+  return {
+    exists: true, etag: side, size: asText === undefined ? f.contents.length : Buffer.byteLength(asText), binary: f.binary, submodule: false, truncated: f.truncated,
+    mime: detectMime(path, f.binary ? "application/octet-stream" : "text/plain; charset=utf-8"),
+    ...(asText === undefined ? { contents: Buffer.from(f.contents).toString("base64") } : { text: asText }),
+  };
+}
 
 function pullRequestAt(world: World, at: { repo: string; number: number; headSha: string }) {
   const pr = detail(world, at.repo, at.number).pullRequest;
@@ -118,15 +184,19 @@ function files({ files }: World) {
 
 const reads: Record<string, Answer> = {
   "file.stat": ({ world, args }) => fileStat(files(world), args),
-  "file.read": ({ world, args }) => fileRead(files(world), args),
+  // What a thread was sent is in Code Foundry's own data, which file.read reads of nothing else.
+  "file.read": ({ world, args }) => attachmentPart(world, args) ?? fileRead(files(world), args),
   "file.url": ({ world, args, view }) => {
     if (!world.pageLinks) throw pageReadFailed("this world has no files");
     return world.pageLinks.url(view, args);
   },
   "worktree.list": ({ world, args }) => worktreeList(world, args),
-  "git.changes": ({ world, args }) => gitChanges(world, args as unknown as CheckoutTarget),
-  "git.compare": ({ world, args }) => gitCompare(world, args as unknown as ReadTypes["git.compare"][0]),
-  "git.file": ({ world, args }) => gitFile(world, args as unknown as ReadTypes["git.file"][0]),
+  "diff.get": ({ world, args }) => {
+    if (!byCheckout(args)) return pullRequestPatch(world, args);
+    if (args.paths !== undefined && !Array.isArray(args.paths)) throw pageReadRefused("paths is a list");
+    return diffGet(world, args);
+  },
+  "diff.file": ({ world, args }) => byCheckout(args) ? diffFile(world, args as unknown as ReadTypes["diff.file"][0]) : pullRequestFile(world, args),
   "git.log": ({ world, args }) => gitLog(world, args as unknown as ReadTypes["git.log"][0]),
   "git.branch.list": ({ world, args }) => gitBranchList(world, args as unknown as ReadTypes["git.branch.list"][0]),
 
@@ -137,54 +207,6 @@ const reads: Record<string, Answer> = {
     if (Buffer.byteLength(query) > 256) throw pageReadRefused("reviewer search is limited to 256 bytes");
     const { repo, number } = target(args);
     return reviewerCandidatesOf(message(ListReviewerCandidatesResponseSchema, prDetailCall(() => world.gh.prDetails.listCandidates(repo, number, query))));
-  },
-  "pr.diff": ({ world, args }) => {
-    const start = Number(args.offset ?? 0), wanted = text(args.etag);
-    if (start < 0 || start >= 4 << 20 || (start === 0) !== (wanted === "")) throw pageReadRefused("expected no offset and no etag, or the next and the etag of an earlier diff part");
-    if (start && !/^[0-9a-f]{64}$/i.test(wanted)) throw pageReadRefused("invalid diff etag");
-    const base = text(args.baseSha).toLowerCase();
-    if (base && !isCommitSha(base)) throw pageReadRefused("expected the full pull request base SHA");
-    const at = revision(args);
-    const ofBase = (sha: string) => {
-      if (base && sha.toLowerCase() !== base) throw pageReadFailed("pull request base changed, refresh before reading changes", "changed");
-    };
-    if (!start) ofBase(pullRequestAt(world, at).baseSha);
-    let d;
-    try {
-      d = world.gh.prDiffs.diff(at.repo, at.number, false);
-    } catch (err) {
-      if (err instanceof ConnectError && err.code === Code.FailedPrecondition) throw pageReadFailed(err.rawMessage, "too-large");
-      throw err;
-    }
-    if (d.headSha.toLowerCase() !== at.headSha) throw pageReadFailed("diff head changed, refresh before reading changes", "changed");
-    ofBase(d.baseSha);
-    const patch = Buffer.from(d.diff);
-    const of = createHash("sha256").update(d.headSha + "\0" + d.baseSha + "\0" + d.diff).digest("hex");
-    if (start && of !== wanted) throw pageReadFailed("diff changed, reload the file list", "changed");
-    if (start > patch.length) throw pageReadRefused(`the patch has only ${String(patch.length)} bytes`);
-    // pr_diff.go: each part ends before a character, so that each is whole text.
-    const end = runeStart(patch, start + (1 << 20));
-    const bytes = patch.subarray(start, end), asText = utf8(bytes);
-    return {
-      etag: of, headSha: d.headSha, baseSha: d.baseSha, truncated: d.truncated, size: patch.length, ...(end < patch.length && { next: end }), mime: "text/x-diff",
-      ...(asText !== undefined && JSON.stringify(asText).length <= CONTENTS_BYTES ? { text: asText } : { contents: bytes.toString("base64") }),
-    };
-  },
-  "pr.file": ({ world, args }) => {
-    const path = text(args.path);
-    if (Buffer.byteLength(path) > 4096 || /[\0\r\n]/.test(path) || path.split("/").some((p) => !p || p === "." || p === "..")) {
-      throw pageReadRefused("expected a repository-relative file path");
-    }
-    const at = revision(args);
-    const pr = pullRequestAt(world, at);
-    // pr_file.go: the file as git.file gives one.
-    const f = world.gh.prDiffs.file(pr.headRepoSlug || at.repo, at.headSha, path);
-    if (f.notFound) return { exists: false, binary: false, truncated: f.truncated };
-    const asText = f.binary ? undefined : utf8(f.contents, f.truncated);
-    return {
-      exists: true, binary: f.binary, truncated: f.truncated, mime: detectMime(path, f.binary ? "application/octet-stream" : "text/plain; charset=utf-8"),
-      ...(asText === undefined ? { contents: Buffer.from(f.contents).toString("base64") } : { text: asText }),
-    };
   },
   "pr.image": ({ world, args }) => {
     const url = text(args.url);
@@ -217,16 +239,11 @@ const reads: Record<string, Answer> = {
   ...artifactReads,
 
   "action.list": ({ world, args }) => actionList(world, args),
-  "action.get": ({ world, args }) => actionGet(world, args as unknown as ReadTypes["action.get"][0]),
-  "action.last": ({ world, args }) => actionLast(world, args as unknown as ReadTypes["action.last"][0]),
   "action.runs": ({ world, args }) => actionRuns(world, args),
-  "action.run.get": ({ world, args }) => actionRunGet(world, args as unknown as ReadTypes["action.run.get"][0]),
-  "action.run.output": ({ world, args }) => actionRunOutput(world, args as unknown as ReadTypes["action.run.output"][0]),
+  "action.output": ({ world, args }) => actionOutput(world, args as unknown as ReadTypes["action.output"][0]),
   "terminal.list": ({ world, args }) => terminalList(world, args),
-  "terminal.get": ({ world, args }) => terminalGet(world, args as unknown as ReadTypes["terminal.get"][0]),
   "terminal.text": ({ world, args }) => terminalText(world, args as unknown as ReadTypes["terminal.text"][0]),
-  "editor.list": () => editorList(),
-  "editor.icon": ({ args }) => editorIcon(args as unknown as ReadTypes["editor.icon"][0]),
+  "file.apps": () => fileApps(),
 
   "project.list": ({ world, args }) => {
     const id = text(args.project).trim();

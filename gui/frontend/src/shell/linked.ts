@@ -106,7 +106,7 @@ export function surfaceAction(thread: string, item: ThreadSurfaceItem, pane = ""
   const at: Record<string, string> = pane ? { pane } : {};
   switch (item.kind) {
     case "diff":
-      return { run: "view.open.diff", args: { thread, ...(item.root ? { path: item.root } : {}), ...at } };
+      return { run: "diff.open", args: { thread, ...(item.root ? { path: item.root } : {}), ...at } };
     case "pullrequest":
       return { run: "pr.open", args: { number: String(item.number), thread, ...at } };
     case "terminal":

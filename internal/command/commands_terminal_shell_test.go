@@ -79,7 +79,9 @@ func TestTerminalNewFree(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			term := &commandtest.Terminal{}
 			reg := newTerminalRegistry(t, term, nil)
-			res, err := reg.Invoke(context.Background(), tt.ctx, "terminal.new-free", tt.args)
+			args := map[string]string{"no-thread": "true"}
+			maps.Copy(args, tt.args)
+			res, err := reg.Invoke(context.Background(), tt.ctx, "terminal.new", args)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) || len(term.Requests()) != 0 {
 					t.Fatalf("err = %v, requests %v; want %v and none", err, term.Requests(), tt.wantErr)
@@ -105,9 +107,24 @@ func TestTerminalNewFree(t *testing.T) {
 			}
 		})
 	}
-	c, _ := reg(t).Get("terminal.new-free")
-	if c.NoPalette || len(c.Keybindings) != 0 {
-		t.Errorf("terminal.new-free: NoPalette %v keybindings %v; want listed, with no key (cmd+t opens one where no thread is in context)", c.NoPalette, c.Keybindings)
+	c, _ := reg(t).Get("terminal.new")
+	i := slices.IndexFunc(c.Rows, func(r command.Row) bool { return r.Call() == "terminal.new --no-thread" })
+	if i < 0 || c.Rows[i].NoPalette || len(c.Rows[i].Keybindings) != 0 || c.Rows[i].Title != "New Terminal in Home Folder" {
+		t.Errorf("terminal.new rows %+v; want New Terminal in Home Folder listed, with no key (cmd+t opens one where no thread is in context)", c.Rows)
+	}
+	for _, tt := range []struct {
+		name string
+		args map[string]string
+	}{
+		{"with --thread", map[string]string{"thread": "s1"}},
+		{"with --cwd", map[string]string{"cwd": "/w"}},
+	} {
+		term := &commandtest.Terminal{}
+		args := map[string]string{"no-thread": "true"}
+		maps.Copy(args, tt.args)
+		if _, err := newTerminalRegistry(t, term, nil).Invoke(context.Background(), command.Context{}, "terminal.new", args); !errors.Is(err, command.ErrInvalidArgs) || len(term.Requests()) != 0 {
+			t.Errorf("--no-thread %s: err = %v, requests %v", tt.name, err, term.Requests())
+		}
 	}
 }
 
@@ -115,7 +132,9 @@ func reg(t *testing.T) *command.Registry {
 	return newTerminalRegistry(t, &commandtest.Terminal{}, nil)
 }
 
-func TestTerminalNewQuick(t *testing.T) {
+// terminal.quick --run types into the thread's quick terminal at its prompt, starting one when
+// it has none, and runs in a new shell of the thread when the quick one is busy.
+func TestTerminalQuickRun(t *testing.T) {
 	t.Setenv("SHELL", "/bin/fish")
 	const feat = "/cf-test/src/app/.claude/worktrees/feat"
 	thread := &v1.Thread{Id: "s1", ProjectId: "r1", WorktreePath: feat}
@@ -140,32 +159,29 @@ func TestTerminalNewQuick(t *testing.T) {
 		wantKeys   string
 		wantErr    error
 	}{
-		{name: "the first one is created", ctx: command.Context{ActiveThreadID: "s1"}, wantCreate: true, wantQuick: true,
-			wantMsg: "created thread s1's quick terminal t1"},
-		{name: "the first one is created and --run types into it", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"run": "ls"}, atPrompt: busy,
+		{name: "the first one is created and --run types into it", ctx: command.Context{ActiveThreadID: "s1"}, atPrompt: busy,
 			wantCreate: true, wantQuick: true, wantMsg: "created thread s1's quick terminal t1 and ran the command in it", wantKeys: "ls\r"},
-		{name: "a running one is returned", ctx: command.Context{ActiveThreadID: "s1"}, terminals: []*v1.Terminal{quickOf("t-q", "s1", running)},
-			wantMsg: "thread s1's quick terminal is t-q"},
-		{name: "--run types into the running one", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"run": "ls"},
+		{name: "--run types into the running one", ctx: command.Context{ActiveThreadID: "s1"},
 			terminals: []*v1.Terminal{quickOf("t-q", "s1", running)}, wantMsg: "thread s1's quick terminal is t-q; ran the command in it", wantKeys: "ls\r"},
-		{name: "--run types into the running one at its prompt", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"run": "ls"}, atPrompt: idle,
+		{name: "--run types into the running one at its prompt", ctx: command.Context{ActiveThreadID: "s1"}, atPrompt: idle,
 			terminals: []*v1.Terminal{quickOf("t-q", "s1", running)}, wantMsg: "thread s1's quick terminal is t-q; ran the command in it", wantKeys: "ls\r"},
-		{name: "--run on a busy one runs in a new shell of the thread", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"run": "ls"}, atPrompt: busy,
+		{name: "--run on a busy one runs in a new shell of the thread", ctx: command.Context{ActiveThreadID: "s1"}, atPrompt: busy,
 			terminals: []*v1.Terminal{quickOf("t-q", "s1", running)}, wantCreate: true,
 			wantMsg: "thread s1's quick terminal t-q is busy; created terminal t1 and ran the command in it", wantKeys: "ls\r"},
-		{name: "--run where the foreground cannot be read: busy", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"run": "ls"}, atPrompt: unknown,
+		{name: "--run where the foreground cannot be read: busy", ctx: command.Context{ActiveThreadID: "s1"}, atPrompt: unknown,
 			terminals: []*v1.Terminal{quickOf("t-q", "s1", running)}, wantCreate: true,
 			wantMsg: "thread s1's quick terminal t-q is busy; created terminal t1 and ran the command in it", wantKeys: "ls\r"},
-		{name: "a busy one without --run is still returned", ctx: command.Context{ActiveThreadID: "s1"}, atPrompt: busy,
-			terminals: []*v1.Terminal{quickOf("t-q", "s1", running)}, wantMsg: "thread s1's quick terminal is t-q"},
+		{name: "--thread names it", args: map[string]string{"thread": "s1"}, wantCreate: true, wantQuick: true,
+			wantMsg: "created thread s1's quick terminal t1 and ran the command in it", wantKeys: "ls\r"},
 		{name: "an exited one does not count", ctx: command.Context{ActiveThreadID: "s1"}, terminals: []*v1.Terminal{quickOf("t-q", "s1", exited)},
-			wantCreate: true, wantQuick: true, wantMsg: "created thread s1's quick terminal t1"},
+			wantCreate: true, wantQuick: true, wantMsg: "created thread s1's quick terminal t1 and ran the command in it", wantKeys: "ls\r"},
 		{name: "another thread's does not count", ctx: command.Context{ActiveThreadID: "s1"}, terminals: []*v1.Terminal{quickOf("t-q", "s2", running)},
-			wantCreate: true, wantQuick: true, wantMsg: "created thread s1's quick terminal t1"},
+			wantCreate: true, wantQuick: true, wantMsg: "created thread s1's quick terminal t1 and ran the command in it", wantKeys: "ls\r"},
 		{name: "an ordinary shell of the thread does not count", ctx: command.Context{ActiveThreadID: "s1"},
 			terminals:  []*v1.Terminal{{Id: "t-s", State: running, Labels: termlabel.Shell("s1", "r1", feat)}},
-			wantCreate: true, wantQuick: true, wantMsg: "created thread s1's quick terminal t1"},
-		{name: "without a thread", args: map[string]string{"here": feat}, wantErr: command.ErrInvalidArgs},
+			wantCreate: true, wantQuick: true, wantMsg: "created thread s1's quick terminal t1 and ran the command in it", wantKeys: "ls\r"},
+		{name: "without a thread", wantErr: command.ErrInvalidArgs},
+		{name: "--run does not close it", ctx: command.Context{ActiveThreadID: "s1"}, args: map[string]string{"open": "false"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -176,9 +192,9 @@ func TestTerminalNewQuick(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			args := map[string]string{"quick": "true"}
+			args := map[string]string{"run": "ls"}
 			maps.Copy(args, tt.args)
-			res, err := reg.Invoke(context.Background(), tt.ctx, "terminal.new", args)
+			res, err := reg.Invoke(context.Background(), tt.ctx, "terminal.quick", args)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) || len(creates(term.Requests())) != 0 {
 					t.Fatalf("err = %v, creates %v; want %v and none", err, creates(term.Requests()), tt.wantErr)
@@ -214,7 +230,7 @@ func TestTerminalNewQuick(t *testing.T) {
 }
 
 // listing is a fake terminal backend whose List shows what Create made, so two
-// concurrent terminal.new --quick calls can see each other's.
+// concurrent terminal.quick --run calls can see each other's.
 type listing struct {
 	*commandtest.Terminal
 	mu   sync.Mutex
@@ -239,7 +255,7 @@ func (l *listing) List(context.Context) ([]*v1.Terminal, error) {
 	return slices.Clone(l.made), nil
 }
 
-func TestTerminalNewQuickIsOnePerThread(t *testing.T) {
+func TestTerminalQuickIsOnePerThread(t *testing.T) {
 	t.Setenv("SHELL", "/bin/fish")
 	term := &listing{Terminal: &commandtest.Terminal{}}
 	reg := newRegistry()
@@ -252,7 +268,7 @@ func TestTerminalNewQuickIsOnePerThread(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 8 {
 		wg.Go(func() {
-			if _, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1"}, "terminal.new", map[string]string{"quick": "true"}); err != nil {
+			if _, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s1"}, "terminal.quick", map[string]string{"run": "ls"}); err != nil {
 				t.Error(err)
 			}
 		})
@@ -263,7 +279,8 @@ func TestTerminalNewQuickIsOnePerThread(t *testing.T) {
 	}
 }
 
-func TestTerminalReset(t *testing.T) {
+// terminal.new --replace, Reset Terminal: a fresh shell in place of another.
+func TestTerminalNewReplace(t *testing.T) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Fatal(err)
@@ -329,7 +346,7 @@ func TestTerminalReset(t *testing.T) {
 				Thread: &commandtest.Thread{Current: th, Err: tt.threadErr}}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{}, "terminal.reset", map[string]string{"id": "t-old"})
+			res, err := reg.Invoke(context.Background(), command.Context{}, "terminal.new", map[string]string{"replace": "t-old"})
 			c := creates(term.Requests())
 			if tt.wantCwd != "" {
 				if len(c) != 1 || c[0].Cwd != tt.wantCwd || !maps.Equal(c[0].Labels, tt.wantLabels) ||
@@ -354,7 +371,7 @@ func TestTerminalReset(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if res.Message != "reset terminal t-old: t1 starts in "+tt.wantCwd {
+			if res.Message != "replaced terminal t-old: t1 starts in "+tt.wantCwd {
 				t.Errorf("message = %q", res.Message)
 			}
 		})
@@ -372,7 +389,8 @@ func (c *closeErrTerminal) Close(ctx context.Context, id string) error {
 	return c.closeErr
 }
 
-func TestTerminalRerun(t *testing.T) {
+// terminal.send, Run Last Command Again.
+func TestTerminalSend(t *testing.T) {
 	running, exited := v1.TerminalState_TERMINAL_STATE_RUNNING, v1.TerminalState_TERMINAL_STATE_EXITED
 	shell := func(state v1.TerminalState, fg, last string) []*v1.Terminal {
 		return []*v1.Terminal{{Id: "t-sh", State: state, Foreground: fg, LastCommand: last, Labels: termlabel.Shell("s1", "r1", "/w")}}
@@ -388,14 +406,14 @@ func TestTerminalRerun(t *testing.T) {
 	}{
 		{name: "the last command", terminals: shell(running, "", "make test"), wantKeys: "make test\r"},
 		{name: "a quoted command line", terminals: shell(running, "", `git log '--format=%h %s'`), wantKeys: `git log '--format=%h %s'` + "\r"},
-		{name: "--command instead", terminals: shell(running, "", ""), args: map[string]string{"command": "npm run dev"}, wantKeys: "npm run dev\r"},
-		{name: "--command wins over the last command", terminals: shell(running, "", "ls"), args: map[string]string{"command": "pwd"}, wantKeys: "pwd\r"},
+		{name: "--run instead", terminals: shell(running, "", ""), args: map[string]string{"run": "npm run dev"}, wantKeys: "npm run dev\r"},
+		{name: "--run wins over the last command", terminals: shell(running, "", "ls"), args: map[string]string{"run": "pwd"}, wantKeys: "pwd\r"},
 		{name: "a free shell", terminals: []*v1.Terminal{{Id: "t-sh", State: running, LastCommand: "top", Labels: termlabel.Free()}}, wantKeys: "top\r"},
 		{name: "something runs", terminals: shell(running, "sleep 5", "ls"), wantCode: connect.CodeFailedPrecondition, wantMsg: "is running sleep 5"},
 		{name: "no last command", terminals: shell(running, "", ""), wantCode: connect.CodeFailedPrecondition, wantMsg: "has no last command"},
 		{name: "a cut command", terminals: shell(running, "", "echo aaaa…"), wantCode: connect.CodeFailedPrecondition, wantMsg: "too long"},
 		{name: "an exited shell", terminals: shell(exited, "", "ls"), wantCode: connect.CodeFailedPrecondition, wantMsg: "has exited"},
-		{name: "a control character", terminals: shell(running, "", ""), args: map[string]string{"command": "ls\x1b"}, wantErr: command.ErrInvalidArgs},
+		{name: "a control character", terminals: shell(running, "", ""), args: map[string]string{"run": "ls\x1b"}, wantErr: command.ErrInvalidArgs},
 		{name: "not a shell", terminals: []*v1.Terminal{{Id: "t-sh", State: running, LastCommand: "ls", Labels: termlabel.PluginTerminal("p", "x")}},
 			wantErr: command.ErrUnavailable, wantMsg: "terminal t-sh is not a shell"},
 		{name: "unknown", wantErr: command.ErrUnavailable, wantMsg: "no terminal t-sh"},
@@ -404,9 +422,9 @@ func TestTerminalRerun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			term := &commandtest.Terminal{Terminals: tt.terminals}
 			reg := newTerminalRegistry(t, term, nil)
-			args := map[string]string{"id": "t-sh"}
+			args := map[string]string{"terminal": "t-sh"}
 			maps.Copy(args, tt.args)
-			res, err := reg.Invoke(context.Background(), command.Context{}, "terminal.rerun", args)
+			res, err := reg.Invoke(context.Background(), command.Context{}, "terminal.send", args)
 			var keys string
 			for _, w := range writesOf(term.Requests()) {
 				keys += string(w.GetData())
@@ -443,20 +461,17 @@ func TestTerminalShellWindowAvailability(t *testing.T) {
 		ctx  command.Context
 		want bool
 	}{
-		{"terminal.new-free", command.Context{}, true},
-		{"terminal.new-free", command.Context{Window: true, ActiveView: "pullrequests"}, true},
-		{"terminal.reset", command.Context{}, false},
-		{"terminal.reset", command.Context{ActiveTerminalID: "t-shell"}, true},
-		{"terminal.reset", command.Context{ActiveTerminalID: "t-plugin"}, false},
-		{"terminal.rerun", command.Context{ActiveTerminalID: "t-shell"}, true},
-		{"terminal.rerun", command.Context{ActiveTerminalID: "t-plugin"}, false},
+		{"terminal.new --no-thread", command.Context{}, true},
+		{"terminal.new --no-thread", command.Context{Window: true, ActiveView: "pullrequests"}, true},
+		{"terminal.new", command.Context{Window: true, ActiveView: "pullrequests"}, false},
+		{"terminal.new --replace active", command.Context{}, false},
+		{"terminal.new --replace active", command.Context{ActiveTerminalID: "t-shell"}, true},
+		{"terminal.new --replace active", command.Context{ActiveTerminalID: "t-plugin"}, false},
+		{"terminal.send", command.Context{ActiveTerminalID: "t-shell"}, true},
+		{"terminal.send", command.Context{ActiveTerminalID: "t-plugin"}, false},
 	}
 	for _, tt := range tests {
-		c, ok := reg.Get(tt.cmd)
-		if !ok {
-			t.Fatalf("%s not registered", tt.cmd)
-		}
-		if got := c.Available(tt.ctx); got != tt.want {
+		if got := callAvailable(t, reg, tt.cmd, tt.ctx); got != tt.want {
 			t.Errorf("%s available in %+v = %v, want %v", tt.cmd, tt.ctx, got, tt.want)
 		}
 	}

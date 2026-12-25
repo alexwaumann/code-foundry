@@ -928,12 +928,12 @@ describe("bridge.js: cf.read and cf.watch", () => {
   it("starts a failed watch again for the next that asks, and the first hears it too", async () => {
     const h = open();
     const [a, b] = [vi.fn(), vi.fn()];
-    h.cf.watch("git.changes", {}, a);
+    h.cf.watch("diff.get", {}, a);
     await flush();
     const [first] = h.sent("cf:watch");
     const failed = { ok: false, code: "unavailable", error: "gone" };
     h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: first?.id, result: failed, ended: true }] });
-    h.cf.watch("git.changes", {}, b);
+    h.cf.watch("diff.get", {}, b);
     await flush();
     expect(h.sent("cf:unwatch").map((m) => m.id)).toEqual([first?.id]);
     expect(b).not.toHaveBeenCalled();
@@ -968,7 +968,7 @@ describe("bridge.js: cf.read and cf.watch", () => {
   it("gives the last value with a failure until that is cleared or the watch is over, also to one that joins", async () => {
     const h = open();
     const [a, b] = [vi.fn(), vi.fn()];
-    h.cf.watch("git.changes", {}, a);
+    h.cf.watch("diff.get", {}, a);
     await flush();
     const say = (result: object, more: object = {}) => {
       h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: h.sent("cf:watch").at(-1)?.id, result, ...more }] });
@@ -983,7 +983,7 @@ describe("bridge.js: cf.read and cf.watch", () => {
       expect(heard).toEqual({ ...offline, data: value });
       expect(heard.data).toBe(data);
     }
-    h.cf.watch("git.changes", {}, b);
+    h.cf.watch("diff.get", {}, b);
     await flush();
     expect(b.mock.calls).toEqual([[{ ...offline, data: value }]]);
     expect(say({ ...offline }, { cleared: true })).toEqual(offline);
@@ -1012,16 +1012,16 @@ describe("bridge.js: cf.read and cf.watch", () => {
     const h = open();
     const failed = { ok: false, code: "unavailable", error: "offline" };
     const [a, b, c] = [vi.fn(), vi.fn(), vi.fn()];
-    h.cf.watch("git.changes", {}, a);
+    h.cf.watch("diff.get", {}, a);
     await flush();
     const say = (ended: boolean) => { h.send({ type: "cf:resource", cf: 1, nonce: N, values: [{ id: h.sent("cf:watch").at(-1)?.id, result: failed, ...(ended && { ended }) }] }); };
     say(false);
-    h.cf.watch("git.changes", {}, b);
+    h.cf.watch("diff.get", {}, b);
     await flush();
     expect(b.mock.calls).toEqual([[failed]]);
     expect(h.sent("cf:watch")).toHaveLength(1);
     say(true);
-    h.cf.watch("git.changes", {}, c);
+    h.cf.watch("diff.get", {}, c);
     await flush();
     expect(h.sent("cf:watch")).toHaveLength(2);
     expect(c).not.toHaveBeenCalled();

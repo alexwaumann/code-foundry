@@ -21,12 +21,14 @@ type followed struct {
 	cut map[string]bool   // those with fields selected, which the declaration does not check
 }
 
-// follow watches each operation with its arguments. Call it in a synctest bubble.
+// follow watches each operation with its arguments. Call it in a synctest bubble. A key may
+// add #name to an operation, for a second watch of it.
 func follow(t *testing.T, d pageop.Deps, ops map[string]string) *followed {
 	t.Helper()
 	calls := map[string]plugin.DataCall{}
 	for op, args := range ops {
-		calls[op] = plugin.DataCall{Resource: op, Args: args}
+		resource, _, _ := strings.Cut(op, "#")
+		calls[op] = plugin.DataCall{Resource: resource, Args: args}
 	}
 	return followCalls(t, d, calls)
 }

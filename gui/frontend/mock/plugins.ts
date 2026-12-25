@@ -93,7 +93,7 @@ const BACKENDS: Record<string, Backend> = {
         host.pin(i.threadId, false);
       },
       "open-assistant": (_i, host, ctx) => host.invoke("thread.open", { id: HELLO_THREAD, focus: "true" }, ctx),
-      "open-clock": (_i, host, ctx) => host.invoke("terminal.open", { id: host.clock(), focus: "true" }, ctx),
+      "open-clock": (_i, host, ctx) => host.invoke("terminal.open", { terminal: host.clock(), focus: "true" }, ctx),
     },
     requests: {
       "ask-assistant": (_i, host, input) => {

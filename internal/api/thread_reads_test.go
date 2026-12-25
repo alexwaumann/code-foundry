@@ -134,7 +134,7 @@ func threadReads() []pageReadCase {
 		{op: "thread.item", name: "tool", args: `{` + id + `,"item":"toolu_1"}`, set: items},
 		{op: "thread.item", name: "artifact", args: `{` + id + `,"item":"html-1"}`, set: items},
 		{op: "thread.item", name: "visual", args: `{` + id + `,"item":"visual-1"}`, set: items},
-		{op: "thread.attachment", name: "whole", args: `{"path":"/attachments/1-a.png"}`},
+		{op: "file.read", name: "attachment", args: `{"path":"/attachments/1-a.png"}`},
 		{op: "thread.agents", name: "full", args: `{` + id + `}`, watch: true, set: threads},
 		{op: "thread.usage", name: "thread", args: `{` + id + `}`, watch: true, set: threads},
 		{op: "thread.usage", name: "agent", args: `{` + id + `,"agent":"a1"}`, watch: true, set: threads},

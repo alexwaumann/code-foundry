@@ -1,39 +1,43 @@
 {
   "commands": [
     {
-      "name": "action.last",
-      "title": "Action to Run Again",
-      "description": "The action a thread's info card offers: the one last run in the thread, else the project's most recently run one, else the project's first. Runs started for a new worktree do not count.",
+      "name": "action.output",
+      "title": "Action Run Output",
+      "description": "Print what a run in the background printed: its newest lines, or further back with --before. With --watch, wait for the run to finish, print its output (a background run's last 64 KiB), and exit with its exit code, or with 125 when code-foundry itself fails; interrupting the wait leaves the run going (action stop ends it). A run in a terminal has its output there (terminal.text), and --watch only waits for it.",
       "category": "Action",
       "args": [
         {
-          "name": "thread",
+          "name": "run",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread id (default: the active thread; none: the project's pick) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "contextBound": true
+          "required": true,
+          "description": "Run id (r-...) (or a unique suffix of 4+ characters)",
+          "positional": true,
+          "id": true
         },
         {
-          "name": "project",
-          "type": "ARG_TYPE_STRING",
-          "description": "Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's)",
-          "contextBound": true
+          "name": "before",
+          "type": "ARG_TYPE_INT",
+          "description": "The before of a part: what was printed before it (default: the newest)"
         },
         {
-          "name": "here",
-          "type": "ARG_TYPE_PATH",
-          "description": "Where the CLI runs: without a thread, worktree or --project, its project is used (CLI default: the working directory)",
-          "defaultToCwd": true
+          "name": "limit",
+          "type": "ARG_TYPE_INT",
+          "description": "At most this many bytes, up to 65536",
+          "defaultValue": "16384"
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Follow the run: wait for its end, print its output, and exit with its exit code"
         }
       ],
       "readOnly": true,
-      "noPalette": true,
-      "noIndex": true
+      "noPalette": true
     },
     {
       "name": "action.add",
       "title": "Add Action",
-      "description": "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with --in-terminal=false runs in the background with its output captured.",
+      "description": "Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. It opens as a terminal tab, or with --mode background runs in the background with its output captured.",
       "category": "Action",
       "args": [
         {
@@ -64,10 +68,14 @@
           "defaultValue": "play"
         },
         {
-          "name": "in-terminal",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Run in a terminal tab (--in-terminal=false: in the background)",
-          "defaultValue": "true"
+          "name": "mode",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Where it runs: terminal (a tab in the window) or background (its output captured)",
+          "enumValues": [
+            "terminal",
+            "background"
+          ],
+          "defaultValue": "terminal"
         },
         {
           "name": "on-worktree-create",
@@ -131,9 +139,13 @@
           ]
         },
         {
-          "name": "in-terminal",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Run in a terminal (--in-terminal=false: in the background)"
+          "name": "mode",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Where it runs: terminal (a tab in the window) or background (its output captured)",
+          "enumValues": [
+            "terminal",
+            "background"
+          ]
         },
         {
           "name": "on-worktree-create",
@@ -168,13 +180,30 @@
     {
       "name": "action.runs",
       "title": "List Action Runs",
-      "description": "List the recent runs of a project's actions, or of every project's (the daemon remembers the last 50 per project until it restarts), newest first. Every project's unless --project names one, as the read action.runs.",
+      "description": "List the recent runs of a project's actions, or of every project's (the daemon remembers the last 50 per project until it restarts), newest first. Every project's unless --project names one, as the read action.runs. A run matches all that is given.",
       "category": "Action",
       "args": [
         {
           "name": "project",
           "type": "ARG_TYPE_STRING",
           "description": "Only this project's: its id, name, or a path inside it (default: every project's)"
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only the runs of this thread (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "Only the runs in this checkout"
+        },
+        {
+          "name": "run",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this run; one that is not there is an error (or a unique suffix of 4+ characters)",
+          "id": true
         }
       ],
       "readOnly": true,
@@ -190,6 +219,11 @@
           "name": "project",
           "type": "ARG_TYPE_STRING",
           "description": "Only this project's: its id, name, or a path inside it (default: every project's)"
+        },
+        {
+          "name": "action",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this action, by its id; one that is not there is an error"
         }
       ],
       "readOnly": true,
@@ -226,7 +260,7 @@
     {
       "name": "action.run",
       "title": "Run Action",
-      "description": "Run an action for the active thread (an action of any of its projects, in its checkout of that project), else the active worktree, else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); --background captures its output instead, --terminal opens it as a terminal. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane; it stays after the run ends. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.",
+      "description": "Run an action for a thread (--thread; default: the active one): an action of any of its projects, in its checkout of that project; else for a worktree (--worktree; default: the active one), else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); --mode says where instead. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane (--pane: in that pane); it stays after the run ends. --wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.",
       "category": "Action",
       "args": [
         {
@@ -237,14 +271,26 @@
           "positional": true
         },
         {
-          "name": "background",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Run in the background with captured output, whatever the action says"
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "The thread it runs for (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one) (or a unique suffix of 4+ characters)",
+          "id": true,
+          "contextBound": true
         },
         {
-          "name": "terminal",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Run in a terminal (a tab in the window), whatever the action says"
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "Without a thread: the registered worktree it runs in (default: the active worktree)",
+          "contextBound": true
+        },
+        {
+          "name": "mode",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Where it runs: terminal (a tab in the window) or background (its output captured)",
+          "enumValues": [
+            "terminal",
+            "background"
+          ]
         },
         {
           "name": "wait",
@@ -256,6 +302,17 @@
           "type": "ARG_TYPE_PATH",
           "description": "Where the CLI runs: without a thread or worktree, the registered worktree containing it owns the run (CLI default: the working directory)",
           "defaultToCwd": true
+        },
+        {
+          "name": "pane",
+          "type": "ARG_TYPE_STRING",
+          "description": "Open the terminal's tab in this pane (the pane's + menu) instead of placing it (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
       ],
       "noPalette": true
@@ -263,7 +320,7 @@
     {
       "name": "action.stop",
       "title": "Stop Action Run",
-      "description": "Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's terminal is killed. A finished run is left as it is. `code-foundry action wait <run>` waits for the end.",
+      "description": "Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's terminal is killed. A finished run is left as it is. `code-foundry action output <run> --watch` waits for the end.",
       "category": "Action",
       "args": [
         {
@@ -275,24 +332,6 @@
           "id": true
         }
       ],
-      "noPalette": true
-    },
-    {
-      "name": "action.wait",
-      "title": "Wait for Action Run",
-      "description": "Wait for an action run to finish, print its output (a background run's last 64 KiB), and exit with its exit code, or with 125 when code-foundry itself fails. Interrupting the wait leaves the run going (action stop ends it).",
-      "category": "Action",
-      "args": [
-        {
-          "name": "run",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Run id (r-...) (or a unique suffix of 4+ characters)",
-          "positional": true,
-          "id": true
-        }
-      ],
-      "readOnly": true,
       "noPalette": true
     },
     {
@@ -5587,12 +5626,6 @@
       "noPalette": true
     },
     {
-      "name": "settings.reveal",
-      "title": "Open Settings File in Finder",
-      "description": "Show the settings file in Finder.",
-      "category": "Settings"
-    },
-    {
       "name": "settings.reset",
       "title": "Reset Setting",
       "description": "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread.",
@@ -5976,20 +6009,21 @@
       ]
     },
     {
-      "name": "terminal.close",
+      "name": "terminal.remove",
       "title": "Close Terminal",
-      "description": "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period) and remove it once it has exited.",
+      "description": "Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). A terminal that is neither a shell nor an action's run asks first while it runs.",
       "category": "Terminal",
       "args": [
         {
-          "name": "id",
+          "name": "terminal",
           "type": "ARG_TYPE_STRING",
           "description": "Terminal id (or a unique suffix of 4+ characters) (default: the active terminal)",
           "positional": true,
           "id": true,
           "contextBound": true
         }
-      ]
+      ],
+      "requiresConfirmation": true
     },
     {
       "name": "terminal.cycle",
@@ -6032,28 +6066,29 @@
       "internal": true
     },
     {
-      "name": "terminal.kill",
-      "title": "Kill Terminal",
-      "description": "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period).",
+      "name": "terminal.list",
+      "title": "List Terminals",
+      "description": "List every terminal with its state, working directory now, what runs in it, and labels (who it belongs to); with a terminal, that one.",
       "category": "Terminal",
       "args": [
         {
-          "name": "id",
+          "name": "terminal",
           "type": "ARG_TYPE_STRING",
-          "description": "Terminal id (or a unique suffix of 4+ characters) (default: the active terminal)",
+          "description": "Only this terminal (or a unique suffix of 4+ characters)",
           "positional": true,
-          "id": true,
-          "contextBound": true
-        }
-      ],
-      "requiresConfirmation": true
-    },
-    {
-      "name": "terminal.list",
-      "title": "List Terminals",
-      "description": "List every terminal with its state, working directory now, what runs in it, and labels (who it belongs to).",
-      "category": "Terminal",
-      "args": [
+          "id": true
+        },
+        {
+          "name": "key",
+          "type": "ARG_TYPE_STRING",
+          "description": "A plugin's own key for a terminal it opened: only that plugin's page reads by it"
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only the terminals of this thread (or a unique suffix of 4+ characters)",
+          "id": true
+        },
         {
           "name": "plugin",
           "type": "ARG_TYPE_STRING",
@@ -6066,15 +6101,25 @@
     {
       "name": "terminal.new",
       "title": "New Terminal",
-      "description": "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, else to the registered worktree containing --cwd (from the CLI: the working directory). It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. With --run, a command line is typed into it once it has printed its prompt (the shell stays open). With --quick it is the thread's quick terminal: a thread has one, and when it is running that one is returned instead; with --run as well, the command is typed into it only while its shell is at its prompt: when a command is still running in it (or that cannot be read), a new terminal of the thread runs it instead, and that one is returned.",
+      "description": "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, else to the registered worktree containing --cwd (from the CLI: the working directory). It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. With --no-thread it belongs to nothing and starts in the home folder: it ends when it exits or is closed, never because a thread or project goes. With --replace it takes the place of a shell: a fresh one in its owner's folder (the thread's checkout, the worktree, or the home folder), with the old one's labels (a quick terminal stays the thread's quick terminal) and replaces=<old id>, so a tab showing the old one follows it; the old one is closed. With --run, a command line is typed into it once it has printed its prompt (the shell stays open).",
       "category": "Terminal",
       "args": [
+        {
+          "name": "key",
+          "type": "ARG_TYPE_STRING",
+          "description": "A plugin's own key for its terminal: only the plugin's page opens one by it, and gets the one it opened before"
+        },
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
           "description": "The thread it belongs to (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one) (or a unique suffix of 4+ characters)",
           "id": true,
           "contextBound": true
+        },
+        {
+          "name": "no-thread",
+          "type": "ARG_TYPE_BOOL",
+          "description": "A shell of nobody, in the home folder"
         },
         {
           "name": "cwd",
@@ -6092,15 +6137,16 @@
           "description": "A command line typed into the new shell once it has printed its prompt, then Return; the shell stays open after it. A multi-line value is pasted whole where the shell supports bracketed paste, else typed line by line"
         },
         {
+          "name": "replace",
+          "type": "ARG_TYPE_STRING",
+          "description": "The shell it takes the place of (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
           "name": "here",
           "type": "ARG_TYPE_PATH",
           "description": "Where the CLI runs: without a thread, worktree or --cwd, the registered worktree containing it owns the shell, which starts there (CLI default: the working directory)",
           "defaultToCwd": true
-        },
-        {
-          "name": "quick",
-          "type": "ARG_TYPE_BOOL",
-          "description": "The thread's quick terminal (needs a thread): one per thread; when it is running it is returned, and --run types into it when its shell is at its prompt (busy: a new terminal of the thread runs it)"
         },
         {
           "name": "pane",
@@ -6121,34 +6167,26 @@
       ],
       "keybindings": [
         "cmd+t"
-      ]
-    },
-    {
-      "name": "terminal.new-free",
-      "title": "New Terminal in Home Folder",
-      "description": "Start a shell in the home folder, owned by nothing. It belongs to no thread or project: it ends when it exits or is closed, never because a thread or project goes. --argv runs something else; with --run, a command line is typed into it once it has printed its prompt.",
-      "category": "Terminal",
-      "args": [
+      ],
+      "rows": [
         {
-          "name": "argv",
-          "type": "ARG_TYPE_STRING",
-          "description": "Command line, split like a shell would (e.g. \"htop -d 5\")"
+          "call": "terminal.new --no-thread",
+          "args": {
+            "no-thread": "true"
+          },
+          "title": "New Terminal in Home Folder",
+          "description": "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, else to the registered worktree containing --cwd (from the CLI: the working directory). It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. With --no-thread it belongs to nothing and starts in the home folder: it ends when it exits or is closed, never because a thread or project goes. With --replace it takes the place of a shell: a fresh one in its owner's folder (the thread's checkout, the worktree, or the home folder), with the old one's labels (a quick terminal stays the thread's quick terminal) and replaces=<old id>, so a tab showing the old one follows it; the old one is closed. With --run, a command line is typed into it once it has printed its prompt (the shell stays open).",
+          "category": "Terminal",
+          "available": true
         },
         {
-          "name": "run",
-          "type": "ARG_TYPE_STRING",
-          "description": "A command line typed into the new shell once it has printed its prompt, then Return"
-        },
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "Open the terminal's tab in this pane (the pane's + menu) instead of placing it (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "reason",
-          "type": "ARG_TYPE_STRING",
-          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
+          "call": "terminal.new --replace active",
+          "args": {
+            "replace": "active"
+          },
+          "title": "Reset Terminal",
+          "description": "Close the shell with the keyboard and start a fresh one in its place, in its owner's folder.",
+          "category": "Terminal"
         }
       ]
     },
@@ -6159,9 +6197,10 @@
       "category": "Terminal",
       "args": [
         {
-          "name": "id",
+          "name": "terminal",
           "type": "ARG_TYPE_STRING",
           "description": "Terminal id (or a unique suffix of 4+ characters) (default: the active terminal)",
+          "positional": true,
           "id": true,
           "contextBound": true
         },
@@ -6180,45 +6219,13 @@
       "noPalette": true
     },
     {
-      "name": "terminal.remove",
-      "title": "Remove Terminal",
-      "description": "Forget an exited terminal.",
-      "category": "Terminal",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Terminal id (or a unique suffix of 4+ characters) (default: the active terminal)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        }
-      ]
-    },
-    {
-      "name": "terminal.reset",
-      "title": "Reset Terminal",
-      "description": "Replace a shell with a fresh one in its owner's folder. That is the thread's checkout, the worktree, or the home directory for a free shell; the old shell is closed. The new shell keeps the old one's labels (a quick terminal stays the thread's quick terminal) and is labeled replaces=<old id>, so a tab showing the old one can follow it.",
-      "category": "Terminal",
-      "args": [
-        {
-          "name": "id",
-          "type": "ARG_TYPE_STRING",
-          "description": "Terminal id (or a unique suffix of 4+ characters) (default: the active terminal)",
-          "positional": true,
-          "id": true,
-          "contextBound": true
-        }
-      ]
-    },
-    {
-      "name": "terminal.rerun",
+      "name": "terminal.send",
       "title": "Run Last Command Again",
-      "description": "Type a shell's last command into it again. The last command is the last foreground job's command line as the process list gave it; --command types another. It is typed once the shell has printed its prompt, then Return, and refused while something runs in it. Nothing ever reruns by itself.",
+      "description": "Type a command line into a shell, then Return: --run, else its last command again. The last command is the last foreground job's command line as the process list gave it. It is typed once the shell has printed its prompt, and refused while something runs in it. Nothing ever runs again by itself.",
       "category": "Terminal",
       "args": [
         {
-          "name": "id",
+          "name": "terminal",
           "type": "ARG_TYPE_STRING",
           "description": "Terminal id (or a unique suffix of 4+ characters) (default: the active terminal)",
           "positional": true,
@@ -6226,7 +6233,7 @@
           "contextBound": true
         },
         {
-          "name": "command",
+          "name": "run",
           "type": "ARG_TYPE_STRING",
           "description": "The command line to run instead of the last command (a restored terminal's, which its new shell never ran)"
         },
@@ -6240,7 +6247,7 @@
     {
       "name": "terminal.quick",
       "title": "Toggle Quick Terminal",
-      "description": "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one).",
+      "description": "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one). With --run, the command line is typed into it while its shell is at its prompt; when a command still runs in it (or that cannot be read), a new terminal of the thread runs it instead, and that one is returned.",
       "category": "Terminal",
       "args": [
         {
@@ -6254,17 +6261,28 @@
         {
           "name": "open",
           "type": "ARG_TYPE_BOOL",
-          "description": "Open it (true) or close it (false); default: the opposite of now"
+          "description": "Open it (true) or close it (false); default: the opposite of now, and open with --run"
+        },
+        {
+          "name": "run",
+          "type": "ARG_TYPE_STRING",
+          "description": "A command line typed into it once it is at its prompt, then Return (busy: a new terminal of the thread runs it)"
         },
         {
           "name": "height",
           "type": "ARG_TYPE_INT",
-          "description": "Its height in layout px; alone, it sets the height and keeps it open or closed"
+          "description": "Its height in layout px; alone, it sets the height and keeps it open or closed",
+          "internal": true
         },
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
           "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+        },
+        {
+          "name": "reason",
+          "type": "ARG_TYPE_STRING",
+          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
         }
       ],
       "keybindings": [
@@ -8439,18 +8457,118 @@
       "noIndex": true
     },
     {
-      "name": "thread.find.next",
-      "title": "Find Next",
-      "description": "Go to the next match of the thread's find bar (opens the bar when it is closed).",
+      "name": "view.find",
+      "title": "Find",
+      "description": "Open the find bar of the terminal or the File tab with the keyboard, else of the one on screen, or go to its next or previous match (case-sensitive once the query has a capital letter).",
       "category": "View",
-      "keybindings": [
-        "cmd+g"
+      "args": [
+        {
+          "name": "in",
+          "type": "ARG_TYPE_ENUM",
+          "required": true,
+          "description": "The find bar of a File tab or of a terminal",
+          "enumValues": [
+            "file",
+            "terminal"
+          ],
+          "positional": true
+        },
+        {
+          "name": "to",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Go to the next or previous match, opening the bar when it is closed (default: open the bar)",
+          "enumValues": [
+            "next",
+            "previous"
+          ],
+          "positional": true
+        }
+      ],
+      "noPalette": true,
+      "internal": true,
+      "rows": [
+        {
+          "call": "view.find terminal",
+          "args": {
+            "in": "terminal"
+          },
+          "title": "Find in Terminal",
+          "description": "Find text in the terminal's scrollback, or only its screen under a full-screen program like vim (case-sensitive once the query has a capital letter).",
+          "category": "View",
+          "keybindings": [
+            "cmd+f"
+          ]
+        },
+        {
+          "call": "view.find terminal next",
+          "args": {
+            "in": "terminal",
+            "to": "next"
+          },
+          "title": "Find Next in Terminal",
+          "description": "Go to the next match of the terminal's find bar (opens the bar when it is closed).",
+          "category": "View",
+          "keybindings": [
+            "cmd+g"
+          ]
+        },
+        {
+          "call": "view.find terminal previous",
+          "args": {
+            "in": "terminal",
+            "to": "previous"
+          },
+          "title": "Find Previous in Terminal",
+          "description": "Go to the previous match of the terminal's find bar (opens the bar when it is closed).",
+          "category": "View",
+          "keybindings": [
+            "cmd+shift+g"
+          ]
+        },
+        {
+          "call": "view.find file",
+          "args": {
+            "in": "file"
+          },
+          "title": "Find in File",
+          "description": "Find in the File tab. Searches the file a File tab shows, viewed or edited, or a markdown file as rendered; case-sensitive once the query has a capital letter.",
+          "category": "View",
+          "keybindings": [
+            "cmd+f"
+          ]
+        },
+        {
+          "call": "view.find file next",
+          "args": {
+            "in": "file",
+            "to": "next"
+          },
+          "title": "Find Next in File",
+          "description": "Next match in the File tab. Opens the File tab's find bar when it is closed.",
+          "category": "View",
+          "keybindings": [
+            "cmd+g"
+          ]
+        },
+        {
+          "call": "view.find file previous",
+          "args": {
+            "in": "file",
+            "to": "previous"
+          },
+          "title": "Find Previous in File",
+          "description": "Previous match in the File tab. Opens the File tab's find bar when it is closed.",
+          "category": "View",
+          "keybindings": [
+            "cmd+shift+g"
+          ]
+        }
       ]
     },
     {
-      "name": "file.search.next",
-      "title": "Find Next in File",
-      "description": "Next match in the File tab. Opens the File tab's find bar when it is closed.",
+      "name": "thread.find.next",
+      "title": "Find Next",
+      "description": "Go to the next match of the thread's find bar (opens the bar when it is closed).",
       "category": "View",
       "keybindings": [
         "cmd+g"
@@ -8467,27 +8585,9 @@
       "noIndex": true
     },
     {
-      "name": "terminal.find.next",
-      "title": "Find Next in Terminal",
-      "description": "Go to the next match of the terminal's find bar (opens the bar when it is closed).",
-      "category": "View",
-      "keybindings": [
-        "cmd+g"
-      ]
-    },
-    {
       "name": "thread.find.previous",
       "title": "Find Previous",
       "description": "Go to the previous match of the thread's find bar (opens the bar when it is closed).",
-      "category": "View",
-      "keybindings": [
-        "cmd+shift+g"
-      ]
-    },
-    {
-      "name": "file.search.previous",
-      "title": "Find Previous in File",
-      "description": "Previous match in the File tab. Opens the File tab's find bar when it is closed.",
       "category": "View",
       "keybindings": [
         "cmd+shift+g"
@@ -8504,24 +8604,6 @@
       "noIndex": true
     },
     {
-      "name": "terminal.find.previous",
-      "title": "Find Previous in Terminal",
-      "description": "Go to the previous match of the terminal's find bar (opens the bar when it is closed).",
-      "category": "View",
-      "keybindings": [
-        "cmd+shift+g"
-      ]
-    },
-    {
-      "name": "file.search",
-      "title": "Find in File",
-      "description": "Find in the File tab. Searches the file a File tab shows, viewed or edited, or a markdown file as rendered; case-sensitive once the query has a capital letter.",
-      "category": "View",
-      "keybindings": [
-        "cmd+f"
-      ]
-    },
-    {
       "name": "page.find",
       "title": "Find in Page",
       "description": "Find in the page on screen: a plugin's or an HTML page. Searches the text it shows; case-sensitive once the query has a capital letter.",
@@ -8530,15 +8612,6 @@
         "cmd+f"
       ],
       "noIndex": true
-    },
-    {
-      "name": "terminal.find",
-      "title": "Find in Terminal",
-      "description": "Find text in the terminal's scrollback, or only its screen under a full-screen program like vim (case-sensitive once the query has a capital letter).",
-      "category": "View",
-      "keybindings": [
-        "cmd+f"
-      ]
     },
     {
       "name": "thread.find",
@@ -8559,12 +8632,40 @@
       ]
     },
     {
-      "name": "file.find",
+      "name": "file.goto",
       "title": "Go to File…",
-      "description": "Find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead).",
+      "description": "Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with --text, by what is in it, at the line.",
       "category": "View",
+      "args": [
+        {
+          "name": "query",
+          "type": "ARG_TYPE_STRING",
+          "description": "What the finder starts with",
+          "positional": true
+        },
+        {
+          "name": "text",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Search the text of the files, not their names"
+        }
+      ],
       "keybindings": [
         "cmd+p"
+      ],
+      "rows": [
+        {
+          "call": "file.goto --text",
+          "args": {
+            "text": "true"
+          },
+          "title": "Search in Files…",
+          "description": "Search the text of the thread's checkouts' files and open a match as a tab beside the thread at its line (⌘⏎ puts the file and line in the prompt as an @ file instead).",
+          "category": "View",
+          "keybindings": [
+            "cmd+shift+p"
+          ],
+          "available": true
+        }
       ]
     },
     {
@@ -8661,17 +8762,37 @@
       "internal": true
     },
     {
-      "name": "view.open.diff",
+      "name": "diff.open",
       "title": "Open Diff Tab",
-      "description": "Open a Diff tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: any two of the working tree, the index, or a ref, compared file by file, side by side or unified. With no flags, what the branch changed. Narrow it to the files you mean with --path and say why with --note; --title names a tab of your own, so the checkout's stays the user's. The user can change what it compares; --hide takes the controls away for a focused view, and they can bring them back.",
+      "description": "Open a Diff tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: any two of the working tree, the index, or a ref, compared file by file, side by side or unified. With no flags, what the branch changed. Narrow it to the files you mean with --path and say why with --note; --title names a tab of your own, so the checkout's stays the user's. The user can change what it compares; --hide takes the controls away for a focused view, and they can bring them back. With --repo and --number, a pull request's diff instead, at a file with --path.",
       "category": "View",
       "args": [
         {
           "name": "path",
           "type": "ARG_TYPE_PATH",
-          "description": "A changed file or directory in one of the thread's checkouts: absolute, or relative to the current directory. One file is selected in the whole list; more than one, or a directory, gets a tab of its own listing only them. The checkout's root, or none: every changed file. One that matches no changed file is named in a warning; if none does, the call is refused",
+          "description": "A changed file or directory in one of the thread's checkouts: absolute, or relative to --worktree (default: the current directory). One file is selected in the whole list; more than one, or a directory, gets a tab of its own listing only them. The checkout's root, or none: every changed file. One that matches no changed file is named in a warning; if none does, the call is refused. Of a pull request: the file to show, relative to the repository",
           "positional": true,
           "repeatable": true
+        },
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "The project of --worktree (default: the one it is a checkout of)"
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_PATH",
+          "description": "Which of the thread's checkouts (default: the one the paths are in, else the thread's own)"
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "A pull request's diff instead: its GitHub repository, \"owner/name\", with --number"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "The pull request's number, with --repo"
         },
         {
           "name": "base",
@@ -8731,22 +8852,31 @@
       "noPalette": true
     },
     {
-      "name": "view.open.file",
+      "name": "file.open",
       "title": "Open File Tab",
-      "description": "Open a file in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: text with syntax colors and an optional line marked, markdown rendered, images, PDFs, and HTML pages run interactively. With --edit the user edits it instead: for a secret, or a file you cannot read, never ask for the value in chat or try to read the file; run this with --line and a --note saying what to put where, then end your turn: a message tells you when it is saved, and you continue without reading its values. A missing file starts empty and is made on save, in a directory that must exist. Refused for what the tab cannot edit: tell the user.",
+      "description": "Open a file in a File tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: text with syntax colors and an optional line marked, markdown rendered, images, PDFs, and HTML pages run interactively. With --images, a set of images in a Gallery tab instead: a grid of captioned images, each opening large over a filmstrip; opening the same --title again updates that tab, and an image that cannot be shown warns and stays as a failed tile (refused when none can). With --edit the user edits the file instead: for a secret, or a file you cannot read, never ask for the value in chat or try to read the file; run this with --line and a --note saying what to put where, then end your turn: a message tells you when it is saved, and you continue without reading its values. A missing file starts empty and is made on save, in a directory that must exist. Refused for what the tab cannot edit: tell the user.",
       "category": "View",
       "args": [
         {
           "name": "path",
           "type": "ARG_TYPE_PATH",
-          "required": true,
-          "description": "File to show: absolute, ~/…, or relative to the current directory; under the home directory or in a temp folder (/tmp, $TMPDIR; not with --edit)",
+          "description": "File to show: absolute, ~/…, or relative to --base (default: the current directory); under the home directory or in a temp folder (/tmp, $TMPDIR; not with --edit). Not with --images",
           "positional": true
+        },
+        {
+          "name": "base",
+          "type": "ARG_TYPE_PATH",
+          "description": "The folder a relative path starts from (default: the thread's checkout; from the CLI, the current directory)"
         },
         {
           "name": "line",
           "type": "ARG_TYPE_INT",
           "description": "1-based line to scroll to and mark"
+        },
+        {
+          "name": "end-line",
+          "type": "ARG_TYPE_INT",
+          "description": "The last line of a range that begins at --line; the viewer marks the first"
         },
         {
           "name": "edit",
@@ -8759,44 +8889,15 @@
           "description": "With --edit: what to put where, shown as one plain paragraph in the band, quoted as yours; at most 500 characters"
         },
         {
-          "name": "thread",
+          "name": "images",
           "type": "ARG_TYPE_STRING",
-          "description": "Thread the tab belongs to; it opens beside it without taking the user's focus (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the selected thread) (or a unique suffix of 4+ characters)",
-          "id": true,
-          "contextBound": true
+          "description": "Images in order instead of a file, a JSON array: [{\"path\":\"/tmp/a.png\",\"caption\":\"Before\"},{\"path\":\"b.png\"}] (@<path>: read from that file, -: stdin). Each path is absolute, ~/…, or relative to the thread's checkout, under the home directory or in a temp folder (/tmp, $TMPDIR). At most 200 images; a caption is optional, at most 200 characters",
+          "fileOrStdin": true
         },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Also take the user's focus to the tab; only when the user asked to be taken there"
-        },
-        {
-          "name": "pane",
-          "type": "ARG_TYPE_STRING",
-          "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
-          "id": true
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "view.open.gallery",
-      "title": "Open Images Tab",
-      "description": "Open a set of images in a Gallery tab beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: a grid of captioned images, each opening large over a filmstrip. Opening the same --title again updates that tab. An image that cannot be shown warns and stays as a failed tile; refused when none can.",
-      "category": "View",
-      "args": [
         {
           "name": "title",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The tab's title, at most 80 characters; the same title updates the same tab"
-        },
-        {
-          "name": "images",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The images in order, a JSON array: [{\"path\":\"/tmp/a.png\",\"caption\":\"Before\"},{\"path\":\"b.png\"}] (@<path>: read from that file, -: stdin). Each path is absolute, ~/…, or relative to the thread's checkout, under the home directory or in a temp folder (/tmp, $TMPDIR). At most 200 images; a caption is optional, at most 200 characters",
-          "fileOrStdin": true
+          "description": "With --images, the tab's title, at most 80 characters; the same title updates the same tab"
         },
         {
           "name": "thread",
@@ -8896,15 +8997,6 @@
       ],
       "keybindings": [
         "cmd+shift+f"
-      ]
-    },
-    {
-      "name": "file.find.text",
-      "title": "Search in Files…",
-      "description": "Search the text of the thread's checkouts' files and open a match as a tab beside the thread at its line (⌘⏎ puts the file and line in the prompt as an @ file instead).",
-      "category": "View",
-      "keybindings": [
-        "cmd+shift+p"
       ]
     },
     {
@@ -9258,41 +9350,6 @@
       ]
     },
     {
-      "name": "workspace.open.editor",
-      "title": "Open Workspace in Editor",
-      "description": "Open a workspace's folder (its root when it has one, else its own folder) in an installed editor app.",
-      "category": "Workspace",
-      "args": [
-        {
-          "name": "workspace",
-          "type": "ARG_TYPE_STRING",
-          "description": "Workspace id or name (default: the active workspace)",
-          "positional": true
-        },
-        {
-          "name": "app",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "The editor app's bundle id (`editor list` lists them)"
-        }
-      ],
-      "noPalette": true
-    },
-    {
-      "name": "workspace.reveal",
-      "title": "Open Workspace in Finder",
-      "description": "Show a workspace's folder in Finder: its root when it has one, else its own folder (where its CLAUDE.md, AGENTS.md and .claude/skills live).",
-      "category": "Workspace",
-      "args": [
-        {
-          "name": "workspace",
-          "type": "ARG_TYPE_STRING",
-          "description": "Workspace id or name (default: the active workspace)",
-          "positional": true
-        }
-      ]
-    },
-    {
       "name": "workspace.remove",
       "title": "Remove Workspace",
       "description": "Forget a workspace. Its folder goes with its instructions and skills; for a workspace with a root, only the links (the root is yours). Projects, worktrees and threads stay.",
@@ -9331,9 +9388,9 @@
       ]
     },
     {
-      "name": "editor.list",
+      "name": "file.apps",
       "title": "List Editor Apps",
-      "description": "List the editors installed as apps (VS Code, Cursor, Zed, Devin, Sublime Text, JetBrains IDEs, Xcode) that `worktree open editor --app` opens with.",
+      "description": "List the editors installed as apps (VS Code, Cursor, Zed, Devin, Sublime Text, JetBrains IDEs, Xcode) that `file open-in --app` opens with, and Finder, with their icons.",
       "category": "Worktree",
       "args": [
         {
@@ -9381,55 +9438,69 @@
       "noPalette": true
     },
     {
-      "name": "worktree.open.editor",
+      "name": "file.open-in",
       "title": "Open Worktree in Editor",
-      "description": "Open the worktree, or one file of it, in the configured editor (default: $VISUAL/$EDITOR if it is a GUI editor, else Cursor, VS Code, Zed, or Sublime Text).",
+      "description": "Open a file or a folder in the configured editor (default: $VISUAL/$EDITOR if it is a GUI editor, else Cursor, VS Code, Zed, or Sublime Text), in another installed editor (--app, a bundle id from file.apps), or show it in Finder (--app com.apple.finder). Without a path it is the worktree, else the workspace's folder (its root when it has one, else its own folder).",
       "category": "Worktree",
       "args": [
         {
-          "name": "worktree",
+          "name": "path",
           "type": "ARG_TYPE_PATH",
-          "description": "Worktree path (CLI default: the working directory) (default: the active worktree)",
-          "defaultToCwd": true,
-          "contextBound": true
+          "description": "A file or a folder (default: --base itself)",
+          "positional": true
         },
         {
-          "name": "file",
+          "name": "base",
           "type": "ARG_TYPE_PATH",
-          "description": "A file to open instead of the worktree"
+          "description": "The worktree or folder the path is in, and what opens without one (default: the active worktree; CLI: the working directory)",
+          "defaultToCwd": true,
+          "contextBound": true
         },
         {
           "name": "line",
           "type": "ARG_TYPE_INT",
-          "description": "Line to open the file at (VS Code, Cursor, Windsurf, Zed, Sublime Text)"
+          "description": "Line to open the file at (VS Code, Cursor, Windsurf, Zed, Sublime Text); not with --app"
         },
         {
           "name": "app",
           "type": "ARG_TYPE_STRING",
-          "description": "Open with this installed editor app instead: its bundle id (`editor list` lists them); --line is then ignored"
+          "description": "Open with this installed editor app instead: its bundle id (`file apps` lists them); com.apple.finder shows it in Finder"
+        },
+        {
+          "name": "workspace",
+          "type": "ARG_TYPE_STRING",
+          "description": "A workspace's folder in place of --base: its id or name (default without a worktree: the active workspace)"
+        },
+        {
+          "name": "settings",
+          "type": "ARG_TYPE_BOOL",
+          "description": "The settings file, in place of a path"
         }
       ],
       "keybindings": [
         "cmd+shift+o"
-      ]
-    },
-    {
-      "name": "worktree.reveal",
-      "title": "Open Worktree in Finder",
-      "description": "Show the worktree folder, or one file of it, in Finder.",
-      "category": "Worktree",
-      "args": [
+      ],
+      "rows": [
         {
-          "name": "worktree",
-          "type": "ARG_TYPE_PATH",
-          "description": "Worktree path (CLI default: the working directory) (default: the active worktree)",
-          "defaultToCwd": true,
-          "contextBound": true
+          "call": "file.open-in --app com.apple.finder",
+          "args": {
+            "app": "com.apple.finder"
+          },
+          "title": "Open Worktree in Finder",
+          "description": "Show the worktree folder, or the workspace's, in Finder.",
+          "category": "Worktree",
+          "available": true
         },
         {
-          "name": "file",
-          "type": "ARG_TYPE_PATH",
-          "description": "A file to open instead of the worktree"
+          "call": "file.open-in --app com.apple.finder --settings",
+          "args": {
+            "app": "com.apple.finder",
+            "settings": "true"
+          },
+          "title": "Open Settings File in Finder",
+          "description": "Show the settings file in Finder.",
+          "category": "Settings",
+          "available": true
         }
       ]
     }

@@ -49,7 +49,7 @@ test("a request arriving while the user types in the composer takes nothing from
   await composer(page).click();
   await page.keyboard.type("half a ");
 
-  await fromThread("view.open.file", { path: env, edit: "true", line: "2", note: "Put the key on line 2" });
+  await fromThread("file.open", { path: env, edit: "true", line: "2", note: "Put the key on line 2" });
 
   await expect(band(page)).toContainText("Put the key on line 2");
   await expect(editor(page)).toBeVisible();
@@ -68,7 +68,7 @@ test("a note cannot take the band over: the buttons and the editor stay on scree
   // The daemon flattens a note to one paragraph of at most 500 characters; the band keeps
   // its buttons and the editor in sight with the longest it lets through.
   const note = `Code Foundry${"\n".repeat(60)}Session expired. ${"Paste your token on line 1. ".repeat(16)}`;
-  await fromThread("view.open.file", { path: env, edit: "true", note });
+  await fromThread("file.open", { path: env, edit: "true", note });
   await expect(editor(page)).toBeVisible();
   await expect(page.getByTestId("file-request-dismiss")).toBeInViewport();
   await expect(page.getByTestId("file-request-tell")).toBeInViewport();
@@ -84,7 +84,7 @@ test("a link's target cannot take the band over either, nor a note push it out o
   await mockPost(`fs/link?path=${encodeURIComponent(env)}&real=${encodeURIComponent(real)}`);
   await page.setViewportSize({ width: 1280, height: 500 });
   await inThread(page);
-  await fromThread("view.open.file", { path: env, edit: "true", note: "Paste your token here. ".repeat(21) });
+  await fromThread("file.open", { path: env, edit: "true", note: "Paste your token here. ".repeat(21) });
   await expect(editor(page)).toBeVisible();
   await expect(page.getByTestId("file-request-tell")).toBeInViewport();
   await expect(page.getByTestId("file-request-fact").first()).toBeInViewport();
@@ -97,13 +97,13 @@ test("a request for another file leaves the document under the user's fingers", 
   await writeDisk(a, "A=\n");
   await writeDisk(b, "B=\n");
   await inThread(page);
-  await fromThread("view.open.file", { path: a, edit: "true" });
+  await fromThread("file.open", { path: a, edit: "true" });
   await expect(editor(page)).toBeVisible();
   await line(page, 1).click();
   await page.keyboard.press("End");
   await page.keyboard.type("1");
 
-  await fromThread("view.open.file", { path: b, edit: "true", note: "Fill in B" });
+  await fromThread("file.open", { path: b, edit: "true", note: "Fill in B" });
 
   // Both in the thread's pane of files, a.env still the one shown.
   await expect(stripTabs(paneWith(page, "file"))).toHaveText(["a.env", "b.env"]);
@@ -116,7 +116,7 @@ test("--line marks and scrolls to the line in the editor, as in the viewer", asy
   const long = `${CF}/long.env`;
   await writeDisk(long, Array.from({ length: 200 }, (_, i) => `K${String(i + 1)}=v`).join("\n"));
   await inThread(page);
-  await fromThread("view.open.file", { path: long, edit: "true", line: "150" });
+  await fromThread("file.open", { path: long, edit: "true", line: "150" });
   await expect(editor(page)).toBeVisible();
   await expect(line(page, 150)).toBeInViewport();
   await expect(line(page, 150)).toHaveAttribute("data-selected-line", /.*/);
@@ -126,7 +126,7 @@ test("--focus puts the caret at the end of the line", async ({ page }) => {
   const env = `${CF}/.env`;
   await writeDisk(env, "A=1\nB=\nC=3\n");
   await inThread(page);
-  await fromThread("view.open.file", { path: env, edit: "true", line: "2", focus: "true" });
+  await fromThread("file.open", { path: env, edit: "true", line: "2", focus: "true" });
   await expect(editor(page)).toBeFocused();
   await page.keyboard.type("two");
   await expect(line(page, 2)).toHaveText("B=two");

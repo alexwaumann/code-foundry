@@ -17,34 +17,38 @@ import (
 // buttons and links do. Nothing else here hands a path or an address to another program.
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.Action(pageapi.EditorOpen, editorOpen{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Action(pageapi.FileReveal, fileReveal{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Action(pageapi.FileOpenIn, fileOpenIn{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.Action(pageapi.URLOpen, urlOpen{d}) })
 }
 
-type editorOpen struct{ Deps }
+// fileOpenIn is a file or a folder in an editor, or in Finder.
+type fileOpenIn struct{ Deps }
 
-func (p editorOpen) Normalize(a *pageapi.EditorOpenArgs) error { return p.fileTarget(&a.FileTarget) }
+func (p fileOpenIn) Normalize(a *pageapi.FileOpenInArgs) error {
+	if a.App == pageapi.Finder && a.Line != 0 {
+		return errors.New("line is for an editor: Finder shows the file")
+	}
+	t := pageapi.FileTarget{Path: a.Path, Base: a.Base}
+	if t.Path == "" {
+		t.Path, t.Base = a.Base, ""
+	}
+	if err := p.fileTarget(&t); err != nil {
+		return err
+	}
+	a.Path, a.Base = t.Path, ""
+	return nil
+}
 
-func (p editorOpen) Act(ctx context.Context, a pageapi.EditorOpenArgs) (none pageapi.None, err error) {
+func (p fileOpenIn) Act(ctx context.Context, a pageapi.FileOpenInArgs) (none pageapi.None, err error) {
 	o, err := p.openOptions(a.Path)
 	if err != nil {
 		return none, err
+	}
+	if a.App == pageapi.Finder {
+		return none, launched(p.Desktop.Reveal(ctx, o))
 	}
 	o.Line, o.App = a.Line, a.App
 	return none, launched(p.Desktop.OpenEditor(ctx, o))
-}
-
-type fileReveal struct{ Deps }
-
-func (p fileReveal) Normalize(a *pageapi.FileTarget) error { return p.fileTarget(a) }
-
-func (p fileReveal) Act(ctx context.Context, a pageapi.FileTarget) (none pageapi.None, err error) {
-	o, err := p.openOptions(a.Path)
-	if err != nil {
-		return none, err
-	}
-	return none, launched(p.Desktop.Reveal(ctx, o))
 }
 
 // openOptions is what is at path, for another app. A path that no page may read is an error

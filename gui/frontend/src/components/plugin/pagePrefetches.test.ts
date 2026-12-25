@@ -49,9 +49,9 @@ it("reads after a dwell that nothing ended: the page, its way out of view, or th
 
 it("tells the page's author what cannot be prefetched, and asks for none of it", async () => {
   const p = page();
-  for (const command of ["git.compare", "pr.merge", "file.url", "companion.status", "nothing"]) await p.rest(command);
+  for (const command of ["action.run", "pr.merge", "file.url", "terminal.new", "nothing"]) await p.rest(command);
   expect(p.read).not.toHaveBeenCalled();
-  expect(p.refused()).toEqual(["git.compare", "pr.merge", "file.url", "companion.status", "nothing"].map(name => name + " cannot be prefetched"));
+  expect(p.refused()).toEqual(["action.run", "pr.merge", "file.url", "terminal.new", "nothing"].map(name => name + " cannot be prefetched"));
 });
 
 it("counts each operation for itself, and all that run together", async () => {
@@ -59,7 +59,7 @@ it("counts each operation for itself, and all that run together", async () => {
   for (let n = 0; n < 30; n++) await p.rest("pr.get", pr(n));
   expect(p.read).toHaveBeenCalledTimes(PREFETCH_MAX_PER_WINDOW);
   p.read.mockImplementation(() => new Promise(() => {}));
-  await p.rest("pr.diff", { ...pr(1), headSha: "a" });
+  await p.rest("diff.get", { ...pr(1), head: "a" });
   await p.rest("worktree.list");
   expect(p.read).toHaveBeenCalledTimes(PREFETCH_MAX_PER_WINDOW + PREFETCH_MAX_CONCURRENT);
   await p.rest("pr.list");

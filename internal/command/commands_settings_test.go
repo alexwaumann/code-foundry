@@ -54,7 +54,10 @@ func newSettingsRegistry(t *testing.T) (*command.Registry, *commandtest.Emitter,
 	d := pageoptest.Deps()
 	d.Settings = api.NewSettings(store)
 	reg.SetData(pageData(t, d))
-	if err := command.RegisterSettings(reg, command.SettingsDeps{Settings: d.Settings, Reveal: func(_ context.Context, p string) error {
+	if err := command.RegisterSettings(reg, command.SettingsDeps{Settings: d.Settings}); err != nil {
+		t.Fatal(err)
+	}
+	if err := command.RegisterFileOpenIn(reg, command.FileOpenInDeps{Settings: d.Settings, Reveal: func(_ context.Context, p string) error {
 		revealed = append(revealed, p)
 		return nil
 	}}); err != nil {
@@ -165,7 +168,7 @@ func slimSettings(t *testing.T, res command.Result) string {
 func TestSettingsRevealAndViews(t *testing.T) {
 	reg, e, store, revealed := newSettingsRegistry(t)
 	ctx := context.Background()
-	if _, err := reg.Invoke(ctx, command.Context{}, "settings.reveal", nil); err != nil {
+	if _, err := reg.Invoke(ctx, command.Context{}, "file.open-in", map[string]string{"settings": "true", "app": "com.apple.finder"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(*revealed) != 1 || (*revealed)[0] != store.Snapshot().Path {

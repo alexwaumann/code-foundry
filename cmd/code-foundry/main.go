@@ -199,7 +199,7 @@ func (cl *cli) usage(w io.Writer) {
 	fmt.Fprintln(w, "  2    bad usage: the same call fails again")
 	fmt.Fprintln(w, "  3    the command asks for confirmation and nothing was done (--yes)")
 	fmt.Fprintln(w, "  124  timed out")
-	fmt.Fprintln(w, "  125  `action run --wait` and `action wait` failed themselves: any other code is the action's")
+	fmt.Fprintln(w, "  125  `action run --wait` and `action output --watch` failed themselves: any other code is the action's")
 	fmt.Fprintln(w, "A failed call with --json prints {\"error\", \"code\", \"data\"?} on stdout: code says why, data is")
 	fmt.Fprintln(w, "what was done or found all the same.")
 }

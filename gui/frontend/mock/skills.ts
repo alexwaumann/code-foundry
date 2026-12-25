@@ -803,7 +803,7 @@ export class MockSkills {
           await this.step("skill.setup", 1);
           const t = this.deps.startSetup(ctx, i.name, this.dirOf(i), script);
           if (!t) throw new CommandError("invalid", "select a thread or project first");
-          return { message: `running ${i.name}'s setup (${script}) in terminal ${t.id}`, resultJson: JSON.stringify(await world.operationResult("terminal.get", { id: t.id })) };
+          return { message: `running ${i.name}'s setup (${script}) in terminal ${t.id}`, resultJson: JSON.stringify(((await world.operationResult("terminal.list", { terminal: t.id })) as { items: unknown[] }).items[0] ?? {}) };
         },
       }),
     ];

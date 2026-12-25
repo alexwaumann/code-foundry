@@ -57,8 +57,8 @@ export const fileSearchReads: Readonly<Record<string, Answer>> = {
     const { matches = [], truncated, includedCapped } = searchFiles(world.projects, { projectId: "", path: "", query, limit: most, sources, filesOnly }, includes(world), hidden);
     return { items: matches.map(({ isDir, ...m }) => ({ ...m, dir: isDir })), more: truncated, includedCapped };
   },
-  "file.match.text": async ({ world, args, signal }): Promise<TextMatches> => {
-    const { checkouts, query, matchCase = false, wholeWord = false, regex = false, limit } = args as unknown as ReadTypes["file.match.text"][0];
+  "file.search": async ({ world, args, signal }): Promise<TextMatches> => {
+    const { checkouts, query, matchCase = false, wholeWord = false, regex = false, limit } = args as unknown as ReadTypes["file.search"][0];
     if (!query) throw pageReadRefused("query is empty");
     const most = limited(limit, 500, 2000);
     checkCheckouts(checkouts);

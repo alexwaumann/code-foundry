@@ -243,7 +243,7 @@ export function inPalette(c: CommandView): boolean {
   if (call === "thread.move.open" && !canMoveThread(getUiContext().activeThreadId)) return false;
   // file.save: only with a File tab editing in front of it.
   if (call === "file.save" && !canSaveFile()) return false;
-  // file.search and its steps: only with a File tab that can search on screen.
+  // view.find file and its steps: only with a File tab that can search on screen.
   if (has(fileScoped, call) && !canSearchFile()) return false;
   // page.find and its steps: only with a page that can be searched on screen.
   if (has(pageScoped, call) && !canSearchPage()) return false;
@@ -269,8 +269,8 @@ const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", "thread.new-
  * Decided by where the keyboard is, not by availability: the list can be a debounce behind
  * a focus change.
  */
-const terminalScoped: ReadonlySet<string> = new Set(["terminal.find", "terminal.find.next", "terminal.find.previous"]);
-const fileScoped: ReadonlySet<string> = new Set(["file.search", "file.search.next", "file.search.previous"]);
+const terminalScoped: ReadonlySet<string> = new Set(["view.find terminal", "view.find terminal next", "view.find terminal previous"]);
+const fileScoped: ReadonlySet<string> = new Set(["view.find file", "view.find file next", "view.find file previous"]);
 const pageScoped: ReadonlySet<string> = new Set(["page.find", "page.find.next", "page.find.previous"]);
 
 let bindingCache: { commands: readonly CommandView[]; inSubagent: boolean; map: Map<string, CommandView> } | null = null;
@@ -329,7 +329,7 @@ function terminalCommand(chord: string): CommandView | undefined {
 /**
  * The command of fileScoped this chord runs with the keyboard in a File tab that can search
  * (its code, its editor, its header; not a text field of its own, whose keys are its own,
- * nor the editor's find and replace panel). Rebind file.search away and cmd+f there is the
+ * nor the editor's find and replace panel). Rebind view.find file away and cmd+f there is the
  * editor's own find again in edit mode (codeEditorChords), the thread's in view mode.
  */
 function fileCommand(e: KeyboardEvent, target: Element | null, code: boolean, chord: string): { command: CommandView; tab: string } | undefined {
@@ -617,9 +617,9 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "composer.history": () => presentPromptHistory(),
   // Window-local: the palette's file finder over the selected thread (stores/fileFinder.ts).
   // The CLI's reaches every window through ShowView.
-  "file.find": () => presentFileFinder(),
+  "file.goto": () => presentFileFinder(),
   // Window-local: the same finder in its Text mode (Search in Files…). The CLI's reaches every window through ShowView.
-  "file.find.text": () => presentTextFinder(),
+  "file.goto --text": () => presentTextFinder(),
   // Window-local, and only here: saves the File tab in front (stores/fileEdit.ts). The daemon
   // refuses every other caller, so an agent cannot save a user's half-typed draft.
   "file.save": () => presentFileSave(),
@@ -630,14 +630,14 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "thread.find.previous": () => presentThreadFind("previous") || true,
   // Window-local: the find bar of the terminal with the keyboard, or a step through its
   // matches (stores/terminalFind.ts). The CLI's reach every window through ShowView.
-  "terminal.find": () => presentTerminalFind("open") || true,
-  "terminal.find.next": () => presentTerminalFind("next") || true,
-  "terminal.find.previous": () => presentTerminalFind("previous") || true,
+  "view.find terminal": () => presentTerminalFind("open") || true,
+  "view.find terminal next": () => presentTerminalFind("next") || true,
+  "view.find terminal previous": () => presentTerminalFind("previous") || true,
   // Window-local: the find bar of the File tab with the keyboard, or a step through its
   // matches (stores/fileFind.ts). The CLI's reach every window through ShowView.
-  "file.search": () => presentFileFind("open") || true,
-  "file.search.next": () => presentFileFind("next") || true,
-  "file.search.previous": () => presentFileFind("previous") || true,
+  "view.find file": () => presentFileFind("open") || true,
+  "view.find file next": () => presentFileFind("next") || true,
+  "view.find file previous": () => presentFileFind("previous") || true,
   // Window-local: the page's find bar. They sit in the palette only while such a page is on screen.
   "page.find": () => presentPageFind("open") || true,
   "page.find.next": () => presentPageFind("next") || true,

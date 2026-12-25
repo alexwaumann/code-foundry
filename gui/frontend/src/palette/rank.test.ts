@@ -13,7 +13,7 @@ const commands = [
   cmd("plugin.secret.delete", "Delete Plugin Secret", "Plugin"),
   cmd("pr.get", "Refresh Pull Request", "Pull Request"),
   cmd("pr.fix", "Fix Pull Request Findings", "Pull Request"),
-  cmd("settings.reveal", "Open Settings File in Finder", "Settings"),
+  { ...cmd("file.open-in", "Open Settings File in Finder", "Settings"), call: "file.open-in --app com.apple.finder --settings", given: { app: "com.apple.finder", settings: "true" } },
   cmd("help.open", "Keyboard Shortcuts and Help", "View", ["cmd+/"]),
   cmd("settings.open", "Settings", "View", ["cmd+,"]),
   cmd("view.panel.expand", "Expand Side Panel", "View"),

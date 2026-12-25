@@ -41,7 +41,7 @@ const maxThreadWait = 24 * time.Hour
 // for a permission or an answer; or with until: is idle, needs attention, fails, or is
 // disconnected), for an agent that drives other threads from the CLI. It waits in
 // the daemon (Thread.Wait, which follows the thread list on the bus), like
-// action.wait. A timeout is an error (DEADLINE_EXCEEDED, the CLI exits 124)
+// action.output --watch. A timeout is an error (DEADLINE_EXCEEDED, the CLI exits 124)
 // naming the thread's status then.
 func threadWait(b ThreadBackend, idArg ArgSpec) Command {
 	idArg.Positional = true

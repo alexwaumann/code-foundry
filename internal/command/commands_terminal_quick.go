@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -22,7 +23,7 @@ import (
 // for a shell of no thread, unlinked in the focused pane of the current space. focus takes the
 // user there (wantsFocus). Without a layout it does nothing.
 // It returns a phrase for the command's message. pane (a pane's "+" menu) puts
-// the tab in that pane instead. terminal.new, terminal.new-free and action.run's terminal runs use it.
+// the tab in that pane instead. terminal.new and action.run's terminal runs use it.
 func openTerminalTab(ctx context.Context, store layoutstore.Store, uctx Context, thread, id, pane string, focus bool) (string, error) {
 	if store == nil {
 		return "", nil
@@ -54,7 +55,7 @@ type QuickResult struct {
 	TerminalID string `json:"terminalId,omitempty" doc:"The quick terminal, when it is open."`
 }
 
-// terminalPaneArg is terminal.new's and terminal.new-free's --pane: the pane's "+" menu.
+// terminalPaneArg is terminal.new's --pane: the pane's "+" menu.
 var terminalPaneArg = paneIDArg("pane", "Open the terminal's tab in this pane (the pane's + menu) instead of placing it")
 
 func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
@@ -101,17 +102,24 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 			Title: "Toggle Quick Terminal",
 			Description: "Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. " +
 				"Opening starts it when the thread has none running (one per thread) and, from the app, goes to the thread; " +
-				"closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one).",
+				"closing only hides it: the shell keeps running. Default: the thread of the focused tab (a thread or a surface linked to one). " +
+				"With --run, the command line is typed into it while its shell is at its prompt; when a command still runs in it " +
+				"(or that cannot be read), a new terminal of the thread runs it instead, and that one is returned.",
 			Category: "Terminal",
 			Args: []ArgSpec{
 				threadArg,
-				{Name: "open", Type: Bool, Description: "Open it (true) or close it (false); default: the opposite of now"},
-				{Name: "height", Type: Int, Description: "Its height in layout px; alone, it sets the height and keeps it open or closed"},
+				{Name: "open", Type: Bool, Description: "Open it (true) or close it (false); default: the opposite of now, and open with --run"},
+				{Name: "run", Type: String, Description: "A command line typed into it once it is at its prompt, then Return (busy: a new terminal of the thread runs it)"},
+				{Name: "height", Type: Int, Internal: ForWindow, Description: "Its height in layout px; alone, it sets the height and keeps it open or closed"},
 				focusArg,
 			},
 			Keybindings: []string{"cmd+j"},
 			NoIndex:     true,
+			Asks:        quickRunAsk(d),
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				if a.String("run") != "" {
+					return quickRun(ctx, d, quick, uctx, a)
+				}
 				snap, err := l.state()
 				if err != nil {
 					return Result{}, err
@@ -225,9 +233,71 @@ func terminalLayoutCommands(d TerminalDeps, quick *sync.Mutex) []Command {
 	}
 }
 
+// quickRun is terminal.quick --run: the line typed into the thread's quick terminal, started
+// when it has none, while its shell is at its prompt; a busy one is never typed into, and a new
+// terminal of the thread runs the line instead. The quick terminal is not opened or closed.
+func quickRun(ctx context.Context, d TerminalDeps, quick *sync.Mutex, uctx Context, a Args) (Result, error) {
+	if a.Has("open") && !a.Bool("open") {
+		return Result{}, InvalidArg("open", "--run types into the quick terminal, so it does not close it")
+	}
+	run, err := runInput(a.String("run"))
+	if err != nil {
+		return Result{}, err
+	}
+	thread := cmp.Or(a.String("thread"), uctx.ActiveThreadID)
+	if thread == "" {
+		return Result{}, InvalidArg("thread", "the quick terminal belongs to a thread: run it with a thread (--thread)")
+	}
+	quick.Lock()
+	running, err := quickTerminal(ctx, d.Terminal, thread)
+	if err != nil {
+		quick.Unlock()
+		return Result{}, err
+	}
+	if running != nil && atPrompt(ctx, d, running.GetId()) {
+		quick.Unlock()
+		if err := typeRun(ctx, d, running.GetId(), run); err != nil {
+			return Result{}, err
+		}
+		return quickRunResult(thread, running.GetId(), "thread "+thread+"'s quick terminal is "+running.GetId()+"; ran the command in it"), nil
+	}
+	c := uctx.With(ContextThread, thread)
+	owner, err := shellOwner(ctx, d.Project, d.Thread, c, "", "", "the quick terminal belongs to a thread")
+	if err != nil {
+		quick.Unlock()
+		return Result{}, err
+	}
+	labels, msg := termlabel.QuickShell(owner.thread, owner.project, owner.worktree), "created thread "+thread+"'s quick terminal "
+	if running != nil {
+		// Busy: never typed into a command that is running; a new shell of the thread runs it.
+		labels, msg = termlabel.Shell(owner.thread, owner.project, owner.worktree), "thread "+thread+"'s quick terminal "+running.GetId()+" is busy; created terminal "
+	}
+	t, err := d.Terminal.Create(ctx, CreateTerminalParams{Argv: defaultShell(), Cwd: owner.cwd, Labels: labels})
+	quick.Unlock()
+	if err != nil {
+		return Result{}, err
+	}
+	msg += t.GetId()
+	if running != nil {
+		tab, err := openTerminalTab(ctx, d.Layout, c, owner.thread, t.GetId(), "", wantsFocus(c, a))
+		if err != nil {
+			return Result{}, err
+		}
+		msg += tab
+	}
+	if err := typeRun(ctx, d, t.GetId(), run); err != nil {
+		return Result{}, err
+	}
+	return quickRunResult(thread, t.GetId(), msg+" and ran the command in it"), nil
+}
+
+func quickRunResult(thread, terminal, msg string) Result {
+	return Result{Message: msg, JSON: QuickResult{ThreadID: thread, TerminalID: terminal}}
+}
+
 // ensureQuick returns thread's running quick terminal, starting one in the thread's checkout
-// when it has none (created). quick serializes it with terminal.new --quick and
-// terminal.reset, so a thread never gets two.
+// when it has none (created). quick serializes it with terminal.quick --run and
+// terminal.new --replace, so a thread never gets two.
 func ensureQuick(ctx context.Context, d TerminalDeps, quick *sync.Mutex, uctx Context, thread string) (*v1.Terminal, bool, error) {
 	quick.Lock()
 	defer quick.Unlock()

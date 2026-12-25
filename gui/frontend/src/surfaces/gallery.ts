@@ -7,7 +7,7 @@ import type { SurfaceSpec } from "./types";
 /**
  * Gallery: a set of images a thread shows (components/gallery/GalleryTab.tsx), as a grid that
  * opens one image over a filmstrip. Never listed and no hotkey: the daemon opens its tab, for
- * view.open.gallery one per title and for artifact.open one per artifact: params { title, images,
+ * file.open --images one per title and for artifact.open one per artifact: params { title, images,
  * project, base, artifact } (surfaces/galleryTarget.ts).
  */
 export const gallerySurface: SurfaceSpec = {

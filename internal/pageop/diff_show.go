@@ -7,20 +7,18 @@ import (
 	"strings"
 
 	"github.com/alexwaumann/code-foundry/internal/layout"
-	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.IntoTab(pageapi.DiffShow, diffShow{d}) })
 }
 
 // diffShow is the checkout's Diff tab of the app, which is the user's: only what the page names
 // changes in it.
 type diffShow struct{ Deps }
 
-func (diffShow) Normalize(a *pageapi.DiffShowArgs) error {
+func (diffShow) Normalize(a *diffShowArgs) error {
 	if err := checkTarget(a.CheckoutTarget); err != nil {
 		return err
 	}
@@ -52,7 +50,7 @@ func bare(err error) error {
 	return errors.New(strings.TrimPrefix(err.Error(), project.ErrInvalidArgument.Error()+": "))
 }
 
-func (p diffShow) Find(ctx context.Context, a pageapi.DiffShowArgs) (*layout.Tab, error) {
+func (p diffShow) Find(ctx context.Context, a diffShowArgs) (*layout.Tab, error) {
 	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return nil, err
 	}

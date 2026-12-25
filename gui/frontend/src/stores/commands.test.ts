@@ -174,7 +174,7 @@ describe("runCommand toasts", () => {
     expect(notify).toHaveBeenCalledWith({ level: "error", title: "thread.rename failed", description: "no such thread" });
   });
 
-  it.each(["worktree.reveal", "worktree.open.editor", "url.open", "terminal.new", "thread.interrupt"])("%s shows itself: no success toast from anywhere", async (name) => {
+  it.each(["file.open-in", "url.open", "terminal.new", "thread.interrupt"])("%s shows itself: no success toast from anywhere", async (name) => {
     invokeCommand.mockResolvedValueOnce({ message: "revealed /w/a", resultJson: "" });
     expect(await runCommand(name, {}, ctx)).toBe(true);
     expect(notify).not.toHaveBeenCalled();

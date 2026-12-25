@@ -2,12 +2,13 @@ import type { KeyboardEvent, ReactNode, RefObject } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
+import { callOf } from "@/api/command";
 import { chordFromEvent, normalizeChord } from "@/keys/chord";
 import { caseSensitive } from "@/lib/threadFind";
 import { cn } from "@/lib/utils";
 import { useCommandsStore } from "@/stores/commands";
 
-/** The find verbs of one bar, whose chords also work while its field has the keyboard. */
+/** The find verbs of one bar, each a call (callOf), whose chords also work while its field has the keyboard. */
 export interface FindBarCommands {
   find: string;
   next: string;
@@ -18,7 +19,7 @@ export interface FindBarCommands {
 function barCommand(e: KeyboardEvent, commands: FindBarCommands): keyof FindBarCommands | undefined {
   const chord = chordFromEvent(e.nativeEvent);
   if (!chord) return undefined;
-  const bound = (name: string) => useCommandsStore.getState().commands.some((c) => c.name === name && c.keybindings.some((k) => normalizeChord(k) === chord));
+  const bound = (name: string) => useCommandsStore.getState().commands.some((c) => callOf(c) === name && c.keybindings.some((k) => normalizeChord(k) === chord));
   return (["find", "next", "previous"] as const).find((verb) => bound(commands[verb]));
 }
 

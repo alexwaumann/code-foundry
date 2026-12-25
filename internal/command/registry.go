@@ -257,7 +257,7 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 		return Result{}, fmt.Errorf("%s: %w", name, err)
 	}
 	// Id suffixes resolve first, so When sees the full id an explicit arg names
-	// (terminal.close --id 3ec0 looks the terminal up). A missing one is skipped.
+	// (terminal.remove 3ec0 looks the terminal up). A missing one is skipped.
 	if eff, err = r.resolveIDs(ctx, c.Args, args, eff); err != nil {
 		return Result{}, fmt.Errorf("%s: %w", name, err)
 	}

@@ -53,7 +53,7 @@ type Kind struct {
 	key func(t *Tab) (string, error)
 }
 
-// DiffAskerParam is the diff param naming the thread that framed the tab (view.open.diff),
+// DiffAskerParam is the diff param naming the thread that framed the tab (diff.open),
 // which makes it a tab of that thread's own rather than the checkout's.
 const DiffAskerParam = "thread"
 
@@ -73,7 +73,7 @@ var kinds = map[string]*Kind{
 		key: func(t *Tab) (string, error) { return "thread:" + t.Thread, nil },
 	},
 	// A diff is one per thread and checkout: the user's. What a thread frames for the user (a
-	// side, a narrowed list, a note, a title: view.open.diff's "thread" param, the thread that
+	// side, a narrowed list, a note, a title: diff.open's "thread" param, the thread that
 	// asked) is a tab of that thread's own, so a thread's call never takes over the user's tab
 	// (its filter, folds and sides); the same title updates the same tab.
 	"diff": {

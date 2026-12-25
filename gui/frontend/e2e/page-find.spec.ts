@@ -45,7 +45,7 @@ async function openFile(page: Page, dir: string, files: Record<string, string>, 
   await nativePages(page, files);
   await openApp(page);
   await row(page, "s:s-r1").click();
-  expect(await invokeAs("s-r1", "view.open.file", { path })).toMatchObject({ ok: true });
+  expect(await invokeAs("s-r1", "file.open", { path })).toMatchObject({ ok: true });
   // The page draws before the app has given it its target and its keys.
   await expect(page.locator('[data-native-page="ready"]')).toHaveCount(1);
 }
@@ -140,7 +140,7 @@ async function openHtml(page: Page, html: string) {
   await writeFile(path, html);
   await openApp(page);
   await row(page, "s:s-r1").click();
-  expect(await invokeAs("s-r1", "view.open.file", { path })).toMatchObject({ ok: true });
+  expect(await invokeAs("s-r1", "file.open", { path })).toMatchObject({ ok: true });
   await expect(htmlPage(page).locator("#start")).toBeVisible();
 }
 
@@ -249,7 +249,7 @@ test("the bundled diff viewer finds in the lines that a diff leaves out", async 
   await nativePages(page, bundled("diff-viewer"));
   await openApp(page);
   await row(page, "s:s-1").click();
-  expect(await invokeAs("s-1", "view.open.diff", { path: `${CF}/README.md` })).toMatchObject({ ok: true });
+  expect(await invokeAs("s-1", "diff.open", { path: `${CF}/README.md` })).toMatchObject({ ok: true });
   const lines = viewer(page).locator("[data-line]");
   await expect(lines.first()).toBeVisible();
   await lines.first().click();
@@ -298,7 +298,7 @@ for (const scheme of ["dark", "light"] as const) {
       await nativePages(page, bundled("diff-viewer"));
       await openApp(page);
       await row(page, "s:s-1").click();
-      await invokeAs("s-1", "view.open.diff", { path: `${CF}/README.md` });
+      await invokeAs("s-1", "diff.open", { path: `${CF}/README.md` });
       await viewer(page).locator("[data-line]").first().click();
       await expect(viewer(page).locator("[data-cf-loading]")).toHaveCount(0);
       await shot(page, "diff-viewer", "window");

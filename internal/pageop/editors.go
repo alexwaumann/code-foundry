@@ -8,34 +8,32 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.EditorList, editorList{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.EditorIcon, editorIcon{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileApps, fileApps{d}) })
 }
 
-// editorList is the editors that "Open in" offers.
-type editorList struct{ Deps }
+// finderPath is where Finder is.
+const finderPath = "/System/Library/CoreServices/Finder.app"
 
-func (editorList) Normalize(*pageapi.EditorListArgs) error { return nil }
+// fileApps is the editors that "Open in" offers, and Finder, with their icons.
+type fileApps struct{ Deps }
 
-func (p editorList) Read(ctx context.Context, a pageapi.EditorListArgs) (pageapi.EditorListResult, error) {
-	out := pageapi.EditorListResult{Items: []pageapi.EditorApp{}}
+func (fileApps) Normalize(*pageapi.FileAppsArgs) error { return nil }
+
+func (p fileApps) Read(ctx context.Context, a pageapi.FileAppsArgs) (pageapi.FileAppsResult, error) {
+	out := pageapi.FileAppsResult{Items: []pageapi.EditorApp{}}
 	for _, e := range p.Desktop.EditorApps(ctx, a.Refresh) {
 		out.Items = append(out.Items, pageapi.EditorApp{Name: e.Name, BundleID: e.BundleID, Path: e.Path})
 	}
-	return out, nil
-}
-
-// editorIcon is the icon of one.
-type editorIcon struct{ Deps }
-
-func (editorIcon) Normalize(a *pageapi.EditorIconArgs) error {
-	return wantID(a.App, "an app's bundle")
-}
-
-func (p editorIcon) Read(ctx context.Context, a pageapi.EditorIconArgs) (pageapi.AppIcon, error) {
-	png, ok := p.Desktop.AppIcons(ctx, []string{a.App})[a.App]
-	if !ok {
-		return pageapi.AppIcon{}, pageapi.Errorf(pageapi.NotFound, "no icon for %q: it is not an editor that the app found, or its icon cannot be read", a.App)
+	out.Items = append(out.Items, pageapi.EditorApp{Name: "Finder", BundleID: pageapi.Finder, Path: finderPath})
+	ids := make([]string, len(out.Items))
+	for i, e := range out.Items {
+		ids[i] = e.BundleID
 	}
-	return pageapi.AppIcon{MIME: "image/png", Contents: png}, nil
+	icons := p.Desktop.AppIcons(ctx, ids)
+	for i, e := range out.Items {
+		if png, ok := icons[e.BundleID]; ok && len(png) > 0 {
+			out.Items[i].Icon = &pageapi.AppIcon{MIME: "image/png", Contents: png}
+		}
+	}
+	return out, nil
 }

@@ -127,7 +127,7 @@ export const tabChanges = {
  * refreshed): the same kind, link and key params (shell/identity.ts), whatever else its params
  * hold. A new tab goes to the target's `group` (its pane), else where the daemon places it. The
  * user asked for it: it is shown and takes the focus and the keyboard. `focus: false` is a
- * thread's call (a view.open.* ShowView), which never moves the user's focus. `behind` names a tab
+ * thread's call (an open verb's ShowView), which never moves the user's focus. `behind` names a tab
  * the user is typing in: nothing takes the focus then, an open tab only takes the new params, and a
  * new one waits behind that tab if it lands in its pane, so nothing moves under someone typing.
  * False before the layout has loaded.

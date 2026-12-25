@@ -158,7 +158,7 @@ describe("a checkout row's Run action submenu", () => {
     await settle();
     openMenu();
     await pickItem(item("Build"));
-    expect(invocationsOf("action.run").map((c) => [c.args, c.context.activeProjectId, c.context.activeWorktreePath])).toEqual([[{ action: ACTION_IDS.build, terminal: "true" }, "repo-cf", CF]]);
+    expect(invocationsOf("action.run").map((c) => [c.args, c.context.activeProjectId, c.context.activeWorktreePath])).toEqual([[{ action: ACTION_IDS.build, mode: "terminal" }, "repo-cf", CF]]);
     expect(useShellViewStore.getState().focusRequest).toEqual({ paneId: "p-2", seq: seq + 1 });
   });
 

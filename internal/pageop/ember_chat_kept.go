@@ -24,7 +24,7 @@ import (
 // Ember's chat is what the user and Ember say to each other, as its memory and requests are
 // (emberPrivate): for Ember, the window and the user's own terminal. Another thread, a page or
 // a plugin does not read it in thread.transcript, thread.item, thread.agents or thread.pending,
-// nor an attachment of it, and does not find it with thread.search or thread.prompts
+// nor an attachment of it with file.read, and does not find it with thread.search or thread.prompts
 // (plugin.CallerGuard). Ember's name, status and numbers stay in thread.get and thread.list,
 // without the words: what it asks, what its tool works on, its report and its shells' commands
 // (ThreadMessages.Withheld). What Ember sends a worker is in the worker's own conversation, which
@@ -40,7 +40,7 @@ var (
 	_ plugin.CallerGuard[pageapi.ThreadPendingArgs, pageapi.PendingRequests]              = threadPending{}
 	_ plugin.CallerGuard[pageapi.ThreadIDArgs, pageapi.ThreadAgentList]                   = threadAgents{}
 	_ plugin.CallerGuard[pageapi.ThreadSubscriptionsArgs, pageapi.ThreadSubscriptionList] = threadSubscriptions{}
-	_ plugin.CallerGuard[pageapi.ThreadAttachmentArgs, pageapi.AttachmentPart]            = threadAttachment{}
+	_ plugin.CallerGuard[pageapi.FileReadArgs, pageapi.FilePart]                          = fileRead{}
 	_ plugin.CallerGuard[pageapi.RequestListArgs, pageapi.RequestListResult]              = requestList{}
 	_ plugin.CallerGuard[pageapi.NotificationListArgs, pageapi.Notifications]             = notificationList{}
 )
@@ -176,8 +176,9 @@ func (p threadSubscriptions) Keep(by command.Asker, _ pageapi.ThreadSubscription
 	}, nil
 }
 
-// Keep refuses an attachment of Ember's chat: the thread service knows which they are.
-func (p threadAttachment) Keep(by command.Asker, a pageapi.ThreadAttachmentArgs) (func(pageapi.AttachmentPart) pageapi.AttachmentPart, error) {
+// Keep refuses an attachment of Ember's chat: the thread service knows which they are. A file
+// elsewhere of the same name, which attachments' random names make unlikely, is refused too.
+func (p fileRead) Keep(by command.Asker, a pageapi.FileReadArgs) (func(pageapi.FilePart) pageapi.FilePart, error) {
 	chat := p.emberThread()
 	if chat == "" || !p.keptFromChat(by) {
 		return nil, nil

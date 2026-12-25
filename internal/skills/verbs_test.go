@@ -24,7 +24,7 @@ import (
 //   - `code-foundry <verb> [--flag]` in an inline span, a plain or sh fence, a heredoc or
 //     a quoted prompt, wherever a line wraps;
 //   - a span that starts with a verb and leaves out the program: `thread new --notify`,
-//     `view.open.file --edit`;
+//     `file.open --edit`;
 //   - h.Invoke and cf.run calls with a literal verb;
 //   - a flag with no verb near it (a span or prose): some command must have it.
 //

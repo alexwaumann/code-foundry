@@ -22,7 +22,7 @@ func writeLayoutConventions(w io.Writer) {
 	p("- Never move the user's focus: your verbs leave it where it is. A tab you open or move becomes active in its own")
 	p("  pane, and waits behind the focused tab in the focused pane. Pass `--focus` only when the user asked to be taken")
 	p("  there; `space focus` and `pane focus` do nothing else, so they need it.")
-	p("- Prefer letting placement work: `view open file|diff|pr|page|gallery|mcp` (and a plugin's `plugin.<name>.show.")
+	p("- Prefer letting placement work: `file open`, `diff open`, `pr open`, `page open`, `mcp open` (and a plugin's `plugin.<name>.show.")
 	p("  <surface>`) opens a thread's surface as a tab linked to it, beside it by the app's rules; opening the same one")
 	p("  again (a file's path, a pull request, a checkout's diff) uses the open tab. Arrange by hand (`tab move`, `pane")
 	p("  move`, `pane resize`) only when the user asked for an arrangement. `tab move` says where: `--beside <pane or tab>`")

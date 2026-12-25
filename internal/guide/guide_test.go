@@ -40,7 +40,7 @@ func TestIndexFollowsTheRegistry(t *testing.T) {
 		listed bool
 	}{
 		{"a new verb", &v1.Command{Name: "view.gallery", Title: "Show Gallery…", Category: "View"}, true},
-		{"a new category", &v1.Command{Name: "diff.show", Title: "Show Diff", Category: "Diff"}, true},
+		{"a new category", &v1.Command{Name: "chart.show", Title: "Show Chart", Category: "Chart"}, true},
 		{"marked", &v1.Command{Name: "view.gallery", Title: "Show Gallery", Category: "View", NoIndex: true}, false},
 		{"a plugin's", &v1.Command{Name: "plugin.hello.greet", Title: "Greet", Category: "Plugin"}, false},
 	} {

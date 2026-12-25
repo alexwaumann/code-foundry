@@ -156,7 +156,7 @@ func (a *app) shown() map[string]string {
 	out := map[string]string{"worktrees": a.read("worktree.list", map[string]string{}), "refs": a.read("git.branch.list", map[string]string{})}
 	for name, dir := range map[string]string{"main": a.main, "feat": a.feat, "twin": a.twin} {
 		out["worktree of "+name] = a.read("worktree.list", map[string]string{"worktree": dir})
-		out["changes in "+name] = a.read("git.changes", map[string]string{"worktree": dir})
+		out["changes in "+name] = a.read("diff.get", map[string]string{"worktree": dir, "base": "HEAD"})
 	}
 	return out
 }
@@ -410,12 +410,12 @@ func TestBranchOfARemovedWorktreeIsShown(t *testing.T) {
 	a := newApp(t, func(a *app) project.Runner { return a })
 	a.git(a.twin, "branch", "-q", "--set-upstream-to=feat")
 	a.begin()
-	main, twin := map[string]string{"worktree": a.main}, map[string]string{"worktree": a.twin}
+	main, twin := map[string]string{"worktree": a.main, "base": "HEAD"}, map[string]string{"worktree": a.twin}
 	if got := a.read("worktree.list", twin); !strings.Contains(got, `"name":"feat","gone":false`) {
 		t.Fatalf("a checkout that follows it: %s", got)
 	}
-	before := a.read("git.changes", main)
-	changes := a.watch("git.changes", main)
+	before := a.read("diff.get", main)
+	changes := a.watch("diff.get", main)
 	changes("before", func(data string) bool { return data == before })
 	a.removed = a.reread
 
@@ -425,7 +425,7 @@ func TestBranchOfARemovedWorktreeIsShown(t *testing.T) {
 	if got := a.read("worktree.list", twin); !strings.Contains(got, `"name":"feat","gone":true`) {
 		t.Errorf("a checkout that follows it, once it is gone: %s", got)
 	}
-	after := a.read("git.changes", main)
+	after := a.read("diff.get", main)
 	if after == before {
 		t.Fatal("the branch went, and no comparison is said to have another result")
 	}
@@ -436,7 +436,7 @@ func TestBranchOfARemovedWorktreeIsShown(t *testing.T) {
 func TestWrittenFileIsShown(t *testing.T) {
 	a := newApp(t, plain)
 	a.begin()
-	changes := a.watch("git.changes", map[string]string{"worktree": a.feat})
+	changes := a.watch("diff.get", map[string]string{"worktree": a.feat, "base": "HEAD"})
 	worktree := a.watch("worktree.list", map[string]string{"worktree": a.feat})
 	changes("before", has(`"items":[]`))
 	worktree("before", has(`"modified":0`))

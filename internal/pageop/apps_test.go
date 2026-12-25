@@ -26,23 +26,26 @@ func TestOtherApps(t *testing.T) {
 		code pageapi.ErrorCode
 		text string
 	}{
-		{"editor.open", args{"path": file}, "OpenEditor " + repo + " " + file + ":0", "", ""},
-		{"editor.open", args{"path": "src/a.go", "base": repo, "line": 7}, "OpenEditor " + repo + " " + file + ":7", "", ""},
-		{"editor.open", args{"path": "~/notes/b.md"}, "OpenEditor " + notes + " " + notes + "/b.md:0", "", ""},
-		{"editor.open", args{"path": notes, "line": 7}, "OpenEditor " + notes, "", ""},
-		{"editor.open", args{"path": notes + "/none"}, "", pageapi.NotFound, "there is nothing at"},
-		{"editor.open", args{"path": "~/.ssh/id"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
-		{"editor.open", args{"path": "~/.ssh/none"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
-		{"editor.open", args{"path": notes + "/key"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
-		{"editor.open", args{"path": "/etc/hosts"}, "", pageapi.Invalid, "outside"},
-		{"editor.open", args{"path": file, "line": 0}, "", pageapi.Invalid, "line"},
-		{"editor.open", args{"path": file, "app": "dev.zed.Zed"}, "OpenEditor " + repo + " " + file + ":0 app=dev.zed.Zed", "", ""},
-		{"editor.open", args{"path": file, "app": 7}, "", pageapi.Invalid, "app"},
-		{"file.reveal", args{"path": file}, "Reveal " + repo + " " + file, "", ""},
-		{"file.reveal", args{"path": notes}, "Reveal " + notes, "", ""},
-		{"file.reveal", args{"path": notes + "/none"}, "", pageapi.NotFound, "there is nothing at"},
-		{"file.reveal", args{"path": "~/.ssh/id"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
-		{"file.reveal", args{"path": file, "line": 7}, "", pageapi.Invalid, "line"},
+		{"file.open-in", args{"path": file}, "OpenEditor " + repo + " " + file + ":0", "", ""},
+		{"file.open-in", args{"path": "src/a.go", "base": repo, "line": 7}, "OpenEditor " + repo + " " + file + ":7", "", ""},
+		{"file.open-in", args{"path": "~/notes/b.md"}, "OpenEditor " + notes + " " + notes + "/b.md:0", "", ""},
+		{"file.open-in", args{"path": notes, "line": 7}, "OpenEditor " + notes, "", ""},
+		// Without a path it is base itself, as the command's is the checkout.
+		{"file.open-in", args{"base": notes}, "OpenEditor " + notes, "", ""},
+		{"file.open-in", args{}, "", pageapi.Invalid, ""},
+		{"file.open-in", args{"path": notes + "/none"}, "", pageapi.NotFound, "there is nothing at"},
+		{"file.open-in", args{"path": "~/.ssh/id"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
+		{"file.open-in", args{"path": "~/.ssh/none"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
+		{"file.open-in", args{"path": notes + "/key"}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
+		{"file.open-in", args{"path": "/etc/hosts"}, "", pageapi.Invalid, "outside"},
+		{"file.open-in", args{"path": file, "line": 0}, "", pageapi.Invalid, "line"},
+		{"file.open-in", args{"path": file, "app": "dev.zed.Zed"}, "OpenEditor " + repo + " " + file + ":0 app=dev.zed.Zed", "", ""},
+		{"file.open-in", args{"path": file, "app": 7}, "", pageapi.Invalid, "app"},
+		{"file.open-in", args{"path": file, "app": pageapi.Finder}, "Reveal " + repo + " " + file, "", ""},
+		{"file.open-in", args{"path": notes, "app": pageapi.Finder}, "Reveal " + notes, "", ""},
+		{"file.open-in", args{"path": notes + "/none", "app": pageapi.Finder}, "", pageapi.NotFound, "there is nothing at"},
+		{"file.open-in", args{"path": "~/.ssh/id", "app": pageapi.Finder}, "", pageapi.Invalid, "keys and Code Foundry's own data may not be read"},
+		{"file.open-in", args{"path": file, "line": 7, "app": pageapi.Finder}, "", pageapi.Invalid, "line"},
 		{"url.open", args{"url": "HTTPS://Example.org/a b"}, "OpenURL https://example.org/a%20b", "", ""},
 		{"url.open", args{"url": "http://localhost:3000/"}, "OpenURL http://localhost:3000/", "", ""},
 		{"url.open", args{"url": "https://github.com/owner/repo/pull/7"}, "OpenURL https://github.com/owner/repo/pull/7", "", ""},
@@ -67,7 +70,7 @@ func TestOtherApps(t *testing.T) {
 	}
 
 	// An app that does not open is an error, with the reason the app's own button gives.
-	calls := map[string]args{"editor.open": {"path": file}, "file.reveal": {"path": file}, "url.open": {"url": "https://example.org"}}
+	calls := map[string]args{"file.open-in": {"path": file}, "url.open": {"url": "https://example.org"}}
 	apps.Fail = "no editor found"
 	for op, a := range calls {
 		if _, code, err := p.does(op, a); code != pageapi.Failed || !strings.HasSuffix(plugin.PageErrorText(err), " failed: no editor found") {

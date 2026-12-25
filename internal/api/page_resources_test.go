@@ -70,7 +70,7 @@ func TestArtifactResourceDelivery(t *testing.T) {
 		}
 		q.DocumentId = e.trust(t, path, true).DocumentID
 	}
-	for _, name := range []string{"thread.archive", "pr.close", "companion.status", "layout.get"} {
+	for _, name := range []string{"thread.archive", "pr.close", "plugin.open", "layout.get"} {
 		other := &v1.ArtifactResourceQuery{Path: path, ArtifactId: p.ArtifactID, DocumentId: p.DocumentID, Resource: name, ArgsJson: "{}"}
 		if _, err := client.ReadArtifactResource(ctx, connect.NewRequest(&v1.ReadArtifactResourceRequest{Query: other})); connect.CodeOf(err) != connect.CodeInvalidArgument || len(provider.reading) != 0 {
 			t.Fatalf("read %s: %v", name, err)

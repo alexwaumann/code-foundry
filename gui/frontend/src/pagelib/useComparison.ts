@@ -4,10 +4,14 @@ import { ask, Cancelled, useInstance } from "./ask";
 import { bytes, client } from "./client";
 import type { DiffFile, LineSide } from "./Diff";
 import { Failure } from "./fileParts";
-import type { CheckoutTarget, ComparedFile, DiffSource, GitComparison, PageErrorCode } from "./operations";
+import type { ComparedFile, Differences, DiffSource, PageErrorCode } from "./operations";
 
-/** What to compare: the arguments of "git.compare". */
-export interface ComparisonTarget extends CheckoutTarget {
+/** What to compare: a checkout's, for "diff.get". */
+export interface ComparisonTarget {
+  /** The project's id, as "project.list" gives it. */
+  project: string;
+  /** The checkout's path, as "worktree.list" gives it. */
+  worktree: string;
   /** The old side. {kind: "merge-base"} if left out. */
   base?: DiffSource;
   /** The new side. {kind: "working-tree"} if left out. */
@@ -19,8 +23,8 @@ export interface ComparisonTarget extends CheckoutTarget {
 /** A file that differs, with its contents once `Diff` has shown it. */
 export type ComparisonFile = ComparedFile & DiffFile;
 
-export interface CheckoutComparison extends Omit<GitComparison, "items" | "next"> {
-  /** The files, in the order of "git.compare", each ready for `Diff`. One that did not change is the same object as before. */
+export interface CheckoutComparison extends Omit<Differences, "items" | "next" | "patch"> {
+  /** The files, in the order of "diff.get", each ready for `Diff`. One that did not change is the same object as before. */
   items: ComparisonFile[];
   /** A long list comes in parts, and the files after these are still being read. */
   more: boolean;
@@ -59,6 +63,19 @@ interface Held {
 }
 
 const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
+/** A side as "diff.get" and "diff.file" name it. A ref that has the name of a side's word is the commit it names (~0). */
+function sideName(source: DiffSource): string {
+  switch (source.kind) {
+    case "working-tree": return "working";
+    case "index": return "staged";
+    case "merge-base": case "empty": return source.kind;
+    default: {
+      const ref = source.ref ?? "";
+      return /^(?:working|staged|merge-base|empty)$/.test(ref) ? `${ref}~0` : ref;
+    }
+  }
+}
+
 /** The side can never be another one, so nothing needs to be watched for it. */
 const isFixed = (source: DiffSource | undefined) => source?.kind === "empty" || (source?.kind === "ref" && COMMIT.test(source.ref ?? ""));
 
@@ -105,8 +122,8 @@ function openComparison(key: string) {
   async function sideOf(one: Held, name: LineSide): Promise<Side | undefined> {
     const place = placeOf(one.compared, name);
     if (!target || !place || isCurrent(one.compared, name, one[name])) return one[name];
-    const source = target[name] ?? { kind: name === "base" ? "merge-base" : "working-tree" };
-    const { exists, text, contents = "", binary, truncated } = await ask("git.file", { project: target.project, worktree: target.worktree, source, ...place }, open.signal);
+    const side = sideName(target[name] ?? { kind: name === "base" ? "merge-base" : "working-tree" });
+    const { exists, text, contents = "", binary, truncated } = await ask("diff.file", { project: target.project, worktree: target.worktree, side, ...place }, open.signal);
     return { ...place, text: exists ? text ?? (binary ? "" : new TextDecoder().decode(bytes(contents))) : null, binary, truncated };
   }
 
@@ -147,7 +164,7 @@ function openComparison(key: string) {
     return one;
   }
 
-  function show(compared: readonly ComparedFile[], { items: _, next: __, ...rest }: GitComparison) {
+  function show(compared: readonly ComparedFile[], { items: _, next: __, patch: ___, ...rest }: Differences) {
     held = new Map(compared.map((file) => [file.path, take(file)]));
     const items = [...held.values()].map(({ file }) => file);
     const { items: before, ...last } = state.data ?? { items: [] };
@@ -169,7 +186,10 @@ function openComparison(key: string) {
     try {
       const compared: ComparedFile[] = [];
       for (let after: string | undefined, more = true; more; more = after !== undefined) {
-        const page = await ask("git.compare", { ...target, ...(target.paths && { paths: [...target.paths] }), ...(after !== undefined && { after }) } as Parameters<typeof ask<"git.compare">>[1], signal);
+        const { project, worktree, base, head, paths } = target;
+        const page = await ask("diff.get", {
+          project, worktree, ...(base && { base: sideName(base) }), ...(head && { head: sideName(head) }), ...(paths && { paths: [...paths] }), ...(after !== undefined && { after }),
+        }, signal);
         if (signal.aborted) return;
         compared.push(...page.items);
         after = page.next;
@@ -207,7 +227,8 @@ function openComparison(key: string) {
       let known = false;
       const { project, worktree } = target;
       // What the watch says first is from before the list is read, so no change is between them.
-      const unwatch = isFixed(target.base) && isFixed(target.head) ? void read() : client.watch("git.changes", { project, worktree }, (changes) => {
+      // Its etag alone costs no comparison: the list is read again here, at the pace of the checkout.
+      const unwatch = isFixed(target.base) && isFixed(target.head) ? void read() : client.watch("diff.get", { project, worktree }, (changes) => {
         unwatched = changes.ok ? {} : { error: changes.error, code: changes.code };
         const last = seen;
         if (changes.ok) seen = changes.data.etag;
@@ -224,7 +245,7 @@ function openComparison(key: string) {
         } else if (!changes.ok) set({ ...state, loading: false, ...unwatched });
         else if (seen !== last || state.error !== undefined) later();
         first = false;
-      });
+      }, { select: ["etag"] });
       return () => {
         unwatch?.();
         open.abort();

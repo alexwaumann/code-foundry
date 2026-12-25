@@ -30,7 +30,7 @@ operations on [the linked thread](pages.md#reading-and-changing-application-data
 | --- | --- |
 | `path` | The file's absolute path. |
 | `projectId`, `worktreePath` | The project and checkout that hold the file. Not there for a file outside every project. |
-| `pathInWorktree` | The file's path in that checkout, as "git.file" and "git.compare" take it. Never cut it out of `path`, which can lead through a symlink. |
+| `pathInWorktree` | The file's path in that checkout, as "diff.file" and "diff.get" take it. Never cut it out of `path`, which can lead through a symlink. |
 | `threadId` | The thread the tab belongs to. Not there for a tab without one. |
 
 A path that a thread got slightly wrong is put right before your page hears of it. The file can
@@ -73,25 +73,25 @@ when the snapshot has another one.
 ```
 
 The target is a checkout. `snapshot.model` has its `projectId` and `worktreePath`, which are
-`project` and `worktree` for "git.changes", "git.compare" and "git.file" ([Git](git.md#draw-a-diff)), and the
+`project` and `worktree` for "diff.get" and "diff.file" ([Git](git.md#draw-a-diff)), and the
 tab's `threadId` if it has a thread. What the tab shows of the checkout is `snapshot.location`.
 It changes while the page and its `instance` stay:
 
 | `snapshot.location` | |
 | --- | --- |
-| `base`, `head` | The two sides, as "git.compare" takes them. |
+| `base`, `head` | The two sides, as objects, as `useComparison` and "git.log" take them. "diff.get" takes each as a word: `ref` of a `ref`, `working` for `working-tree`, `staged` for `index`, and the `kind` of the others. |
 | `path`, `oldPath` | The file to show, and its path on the base side if it was renamed and the app knows. Not there while none is picked. The file can have left the comparison since. |
 | `commit` | The commit that the two sides are, if the user chose one: `{ sha, back }`. `back` has the `base`, `head`, `path` and `oldPath` to go back to. Not there for any other sides. |
-| `paths` | List only these files and folders: pass them to "git.compare". Not there for all of them. |
+| `paths` | List only these files and folders: pass them to "diff.get". Not there for all of them. |
 | `hide` | What to leave out: "compare", your controls for the two sides, and "files", the list. Not there if you show both. |
 | `seq` | Another number each time the tab is opened at a file, also at the same one, and 0 before that. It stays when the `path` goes. Go to the file when there is a `path` and `seq` is not the one you last followed. |
 
 More values of `hide` and more kinds of side may come. Ignore those that you do not know: the side
-still goes to "git.compare" as it is.
+still goes to `useComparison` as it is.
 
 ```js
 const { base, head, paths } = location
-const list = await cfView.read("git.compare", { project: model.projectId, worktree: model.worktreePath, base, head, ...(paths && { paths }) })
+const { data, error } = useComparison({ project: model.projectId, worktree: model.worktreePath, base, head, ...(paths && { paths }) })
 ```
 
 The same object comes back until something in it changes, so an effect can depend on it. A page
@@ -111,7 +111,7 @@ page with `plugin check <name> <id> --worktree <absolute path> --thread <id> --m
 ## A pull request's diff
 
 A `pr` surface with `provides: "pr-diff"` draws the Diff tab of a pull request, which
-"pr.diff.show" opens. `snapshot.model` has `repo`, `number` and the tab's `threadId` if it has a
+"diff.open" opens with `repo` and `number`. `snapshot.model` has `repo`, `number` and the tab's `threadId` if it has a
 thread, and `snapshot.location` is `{ path?, seq }`, with the meaning above. A plugin can offer
 this view without `pr`, whose `snapshot.model` has the same three.
 
@@ -176,7 +176,7 @@ cfView.setLocation({ path: file.path, oldPath: file.oldPath ?? null })
   `base` or `head` without a `commit` leaves it.
 - Draw from `snapshot.location`. Nothing changes at the call: the new location comes a moment
   later, in the next snapshot, and `seq` stays.
-- A path is one that the view's own read takes: "git.file" for a checkout, "pr.file" for a pull
+- A path is one that the view's own read takes: "diff.file" for a checkout and for a pull
   request. An `oldPath` needs a `path`, in the same call or already in the tab.
 - A change with a member or a value that is not allowed changes nothing. The reason is in the
   plugin's log.

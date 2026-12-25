@@ -167,8 +167,8 @@ it.each([true, false])("withdraws the thread chooser with the page's trust (%s)"
 it("opens an unlinked diff once", async () => {
   const { run, apply } = fixture();
   const target = { repo: "Org/Repo", number: 7 };
-  await expect(run("pr.diff.show", { ...target, path: "../bad" }).next()).rejects.toThrow();
-  const tab = run("pr.diff.show", { ...target, path: "src/main.go" });
+  await expect(run("diff.open", { ...target, path: ["../bad"] }).next()).rejects.toThrow();
+  const tab = run("diff.open", { ...target, path: ["src/main.go"] });
   expect((await tab.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
   expect(apply).toHaveBeenCalledExactlyOnceWith({
     op: "open_surface", focus: true, user: false,
@@ -260,10 +260,10 @@ it("opens a checkout's diff, with nothing said of what the page left out", async
   const at = { project: "p-1", worktree: HOME + "/notes" }, params = { project: "p-1", worktree: HOME + "/notes" };
   for (const [args, more] of [
     [{}, {}],
-    [{ base: { kind: "merge-base" }, head: { kind: "ref", ref: "HEAD" } }, { base: "", head: "ref:HEAD" }],
-    [{ base: { kind: "empty" }, head: { kind: "index" }, path: "./src/a.go" }, { base: "ref:4b825dc642cb6eb9a060e54bf8d69288fbee4904", head: "staged", path: "src/a.go", oldPath: "", seq: expect.any(String) as string }],
+    [{ base: "merge-base", head: "HEAD" }, { base: "", head: "ref:HEAD" }],
+    [{ base: "empty", head: "staged", path: ["./src/a.go"] }, { base: "ref:4b825dc642cb6eb9a060e54bf8d69288fbee4904", head: "staged", path: "src/a.go", oldPath: "", seq: expect.any(String) as string }],
   ] as const) {
-    const open = run("diff.show", { ...at, ...args });
+    const open = run("diff.open", { ...at, ...args });
     expect((await open.next()).value).toEqual({ result: { dataJson: '{"existing":true,"focused":true}' } });
     expect(apply).toHaveBeenLastCalledWith({ op: "open_surface", focus: true, user: false, merge: true, tab: { id: "", kind: "diff", title: "Diff · notes", params: { ...params, ...more } } });
     await open.return?.();
@@ -272,10 +272,10 @@ it("opens a checkout's diff, with nothing said of what the page left out", async
   for (const [args, rawMessage, code] of [
     [{ ...at, worktree: "" }, "expected a project's id and the path of one of its checkouts", Code.InvalidArgument],
     [{ ...at, worktree: HOME }, `the project has no checkout at "${HOME}"`, Code.FailedPrecondition],
-    [{ ...at, base: { kind: "ref" } }, 'a side of the kind "ref" needs a ref', Code.InvalidArgument],
-    [{ ...at, head: { kind: "ref", ref: "a..b" } }, 'ref "a..b" cannot be a range', Code.InvalidArgument],
-    [{ ...at, path: "../a.go" }, 'file "../a.go" must be a path inside the worktree', Code.InvalidArgument],
-  ] as const) await expect(run("diff.show", args).next(), rawMessage).rejects.toMatchObject({ rawMessage, code });
+    [{ ...at, head: "a..b" }, 'ref "a..b" cannot be a range', Code.InvalidArgument],
+    [{ ...at, path: ["../a.go"] }, 'file "../a.go" must be a path inside the worktree', Code.InvalidArgument],
+    [{ ...at, path: ["a.go", "b.go"] }, "path is one file: the tab lists the whole comparison", Code.InvalidArgument],
+  ] as const) await expect(run("diff.open", args).next(), rawMessage).rejects.toMatchObject({ rawMessage, code });
   expect(apply).not.toHaveBeenCalled();
 });
 
@@ -283,9 +283,9 @@ it("has another app open what a page may read, and only a web address", async ()
   const { run, submit } = fixture();
   const at = { path: HOME + "/notes", projectId: "p-1", branch: "main" };
   for (const [command, args, title, target] of [
-    ["editor.open", { path: "~/notes/a.go", line: 2 }, "Open a.go in editor", at],
-    ["editor.open", { path: "~/notes" }, "Open notes in editor", at],
-    ["file.reveal", { path: "~/notes/a.go" }, "Open a.go in Finder", at],
+    ["file.open-in", { path: "~/notes/a.go", line: 2 }, "Open a.go in editor", at],
+    ["file.open-in", { path: "~/notes" }, "Open notes in editor", at],
+    ["file.open-in", { path: "~/notes/a.go", app: "com.apple.finder" }, "Open a.go in Finder", at],
     ["url.open", { url: "https://Example.org" }, "Open https://example.org/", { path: "", projectId: "", branch: "" }],
   ] as const) {
     const launch = run(command, args);
@@ -295,12 +295,13 @@ it("has another app open what a page may read, and only a web address", async ()
   }
   submit.mockClear();
   for (const [command, args, rawMessage] of [
-    ["editor.open", { path: "~/notes/none" }, `there is nothing at ${HOME}/notes/none`],
-    ["editor.open", { path: "~/.ssh/id" }, `keys and Code Foundry's own data may not be read: ${HOME}/.ssh/id`],
-    ["file.reveal", { path: "~/.ssh/id" }, `keys and Code Foundry's own data may not be read: ${HOME}/.ssh/id`],
+    ["file.open-in", { path: "~/notes/none" }, `there is nothing at ${HOME}/notes/none`],
+    ["file.open-in", { path: "~/.ssh/id" }, `keys and Code Foundry's own data may not be read: ${HOME}/.ssh/id`],
+    ["file.open-in", { path: "~/.ssh/id", app: "com.apple.finder" }, `keys and Code Foundry's own data may not be read: ${HOME}/.ssh/id`],
+    ["file.open-in", { path: "~/notes/a.go", app: "com.apple.finder", line: 2 }, "line is for an editor: Finder shows the file"],
     ["url.open", { url: "file:///etc/hosts" }, "expected an http or https address without a user name or a password"],
   ] as const) await expect(run(command, args).next()).rejects.toMatchObject({ rawMessage });
   expect(submit).not.toHaveBeenCalled();
   submit.mockResolvedValueOnce({ state: GitOpState.FAILED, title: "Open a.go in Finder", summary: "exit 1" });
-  await expect(run("file.reveal", { path: "~/notes/a.go" }).next()).rejects.toMatchObject({ rawMessage: "Open a.go in Finder failed: exit 1", code: Code.FailedPrecondition });
+  await expect(run("file.open-in", { path: "~/notes/a.go", app: "com.apple.finder" }).next()).rejects.toMatchObject({ rawMessage: "Open a.go in Finder failed: exit 1", code: Code.FailedPrecondition });
 });

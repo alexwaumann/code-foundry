@@ -78,10 +78,13 @@ func layoutOf(t *testing.T, reg *command.Registry) *layouttest.Fake {
 func opened(t *testing.T, reg *command.Registry, res command.Result) *core.Tab {
 	t.Helper()
 	var id string
+	p, isPanel := command.PanelOf(res)
 	switch j := res.JSON.(type) {
-	case command.PanelResult:
-		id = j.Tab
-	case pageapi.NavigationResult: // pr.open's is a page's: its message names the tab
+	case command.PanelResult, pageapi.NavigationResult:
+		if isPanel {
+			id = p.Tab
+			break
+		} // pr.open's is a page's: its message names the tab
 		m := regexp.MustCompile(`\btab (t-[\w-]+)`).FindStringSubmatch(res.Message)
 		if m == nil {
 			t.Fatalf("message %q names no tab", res.Message)
@@ -332,7 +335,7 @@ func TestPageVerbs(t *testing.T) {
 	}
 }
 
-// view.open.file: the file must exist where ReadFile reads (it decides); the tab names it
+// file.open: the file must exist where ReadFile reads (it decides); the tab names it
 // absolute with the thread's checkout and project.
 func TestPanelFile(t *testing.T) {
 	inThread := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1"}
@@ -360,7 +363,7 @@ func TestPanelFile(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: tt.files})
-			res, err := reg.Invoke(context.Background(), inThread, "view.open.file", tt.args)
+			res, err := reg.Invoke(context.Background(), inThread, "file.open", tt.args)
 			if checkItemErr(t, err, tt.code, tt.argErr) {
 				openedNothing(t, reg, emit)
 				return
@@ -443,12 +446,12 @@ func TestPanelPR(t *testing.T) {
 func TestPanelItemVerbsScope(t *testing.T) {
 	files := &commandtest.Files{Files: []string{"/wt/a.go"}}
 	reg, emit := panelRegistryWith(t, &commandtest.Thread{Current: richThread()}, panelDeps{windows: 1, files: files})
-	_, err := reg.Invoke(context.Background(), command.Context{}, "view.open.file", map[string]string{"path": "/wt/a.go"})
+	_, err := reg.Invoke(context.Background(), command.Context{}, "file.open", map[string]string{"path": "/wt/a.go"})
 	if !errors.Is(err, command.ErrUnavailable) {
 		t.Errorf("outside a thread: err = %v, want ErrUnavailable", err)
 	}
 	gui := command.Context{ActiveThreadID: "s-aaaaaaaaaaa1", Window: true, ActiveView: "thread"}
-	res, err := reg.Invoke(context.Background(), gui, "view.open.file", map[string]string{"path": "/wt/a.go"})
+	res, err := reg.Invoke(context.Background(), gui, "file.open", map[string]string{"path": "/wt/a.go"})
 	if err != nil {
 		t.Fatal(err)
 	}

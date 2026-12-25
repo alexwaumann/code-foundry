@@ -32,8 +32,8 @@ export interface ViewContext {
   /** On a file scope, the file's absolute path. `projectId` and `worktreePath` are then those of
    * the checkout that holds it, and `threadId` is the thread its tab belongs to. */
   path?: string;
-  /** On a file scope, the file's path in `worktreePath` as Git has it, which "git.file" and
-   * "git.compare" take. `path` need not start with `worktreePath`: it can lead through a symlink. */
+  /** On a file scope, the file's path in `worktreePath` as Git has it, which "diff.file" and
+   * "diff.get" take. `path` need not start with `worktreePath`: it can lead through a symlink. */
   pathInWorktree?: string;
   threadId?: string;
   projectId?: string;
@@ -64,7 +64,7 @@ export interface DiffCommit {
 
 /** What a page with the role "diff" shows of its checkout. */
 export interface DiffLocation {
-  /** The two sides, as "git.compare" takes them. */
+  /** The two sides, as the Diff view keeps them; "diff.get" takes them as words. */
   base: DiffSource;
   head: DiffSource;
   /** The file to show, as the comparison's files have it. Left out when none was picked. */
@@ -74,7 +74,7 @@ export interface DiffLocation {
   /** The commit that the two sides are, if the user chose one. Left out for any other sides, also
    * when one of them happens to name a commit. */
   commit?: DiffCommit;
-  /** List only these files and folders: `paths` of "git.compare". Left out for all of them. */
+  /** List only these files and folders: `paths` of "diff.get". Left out for all of them. */
   paths?: readonly string[];
   /** What to leave out: "compare", the choice of the two sides, and "files", the list. The app's
    * band above the page says who asked for it, and has the way to bring them back. Ignore a value
@@ -94,7 +94,7 @@ export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq">;
 export interface LocationChange {
   base?: DiffSource | null;
   head?: DiffSource | null;
-  /** One that the view's own read takes: "git.file", or "pr.file" for a pull request. */
+  /** One that the view's own read takes: "diff.file", of a checkout or a pull request. */
   path?: string | null;
   /** A path without it has none. It needs a path, here or already in the tab. */
   oldPath?: string | null;

@@ -39,18 +39,17 @@ func TestActionsAreFollowed(t *testing.T) {
 		other := create("q", "other")
 		r := run(build, "t-1")
 		f := follow(t, d, map[string]string{
-			"action.list": `{"project":"p"}`, "action.get": `{"id":"` + serve.ID + `"}`, "action.last": `{"project":"p","thread":"t-1"}`,
-			"action.runs": `{"project":"p"}`, "action.run.get": `{"id":"` + r.ID + `"}`, "action.run.output": `{"id":"` + r.ID + `","limit":4}`,
+			"action.list": `{"project":"p"}`, "action.list#serve": `{"action":"` + serve.ID + `"}`,
+			"action.runs": `{"project":"p"}`, "action.runs#one": `{"run":"` + r.ID + `"}`, "action.output": `{"run":"` + r.ID + `","limit":4}`,
 		})
 		first := f.want("at first", map[string][]string{
 			"action.list":       {`"name":"build"`, `"icon":"play"`, `"lastRun":{"runId":"` + r.ID + `"`, `"name":"serve"`},
-			"action.get":        {`"name":"serve"`, `"position":1`},
-			"action.last":       {`"source":"thread"`, `"name":"build"`, `"threadId":"t-1"`},
+			"action.list#serve": {`"name":"serve"`, `"position":1`},
 			"action.runs":       {`"state":"running"`, `"ports":[]`, `"worktreePath":"/w"`},
-			"action.run.get":    {`"mode":"background"`, `"trigger":"user"`},
-			"action.run.output": {`{"text":"","start":0,"end":0}`},
+			"action.runs#one":   {`"mode":"background"`, `"trigger":"user"`},
+			"action.output":     {`{"text":"","start":0,"end":0}`},
 		})
-		if strings.Contains(first["action.list"], "other") || strings.Contains(first["action.get"], "lastRun") || strings.Contains(first["action.run.get"], "exitCode") {
+		if strings.Contains(first["action.list"], "other") || strings.Contains(first["action.list#serve"], "lastRun") || strings.Contains(first["action.runs#one"], "exitCode") {
 			t.Errorf("too much: %v", first)
 		}
 
@@ -58,22 +57,22 @@ func TestActionsAreFollowed(t *testing.T) {
 		create("q", "another")
 		f.want("another project's", nil)
 		_ = acts.Print(r.ID, "one two")
-		f.want("it printed", map[string][]string{"action.run.output": {`{"text":" two","start":3,"end":7,"before":3}`}})
+		f.want("it printed", map[string][]string{"action.output": {`{"text":" two","start":3,"end":7,"before":3}`}})
 		_ = acts.Finish(r.ID, 2, "one two")
-		f.want("it ended", map[string][]string{"action.runs": {`"exitCode":2`}, "action.run.get": {`"state":"failed","exitCode":2`, `"endedAt":"`}})
+		f.want("it ended", map[string][]string{"action.runs": {`"exitCode":2`}, "action.runs#one": {`"state":"failed","exitCode":2`, `"endedAt":"`}, "action.output": {`"exitCode":2`}})
 		run(serve, "t-2")
 		f.want("an action ran in another thread", map[string][]string{
-			"action.list": {`"threadId":"t-2"`}, "action.get": {`"lastRun":{`}, "action.runs": {`"actionName":"serve"`},
+			"action.list": {`"threadId":"t-2"`}, "action.list#serve": {`"lastRun":{`}, "action.runs": {`"actionName":"serve"`},
 		})
 		_ = acts.Delete(t.Context(), build.ID)
-		f.want("an action is deleted", map[string][]string{"action.list": nil, "action.last": {`"source":"project"`, `"name":"serve"`}})
+		f.want("an action is deleted", map[string][]string{"action.list": nil})
 		acts.Forget(r.ID)
 		f.want("the run is forgotten", map[string][]string{
-			"action.runs": nil, "action.run.get": {"not-found: "}, "action.run.output": {"not-found: "},
+			"action.runs": nil, "action.runs#one": {"not-found: "}, "action.output": {"not-found: "},
 		})
 		git.Remove("p")
 		bus.Publish[project.Event](d.Bus, project.ProjectRemoved{ID: "p"})
-		f.want("the project is gone", map[string][]string{"action.list": {"not-found: "}, "action.last": {"not-found: "}, "action.runs": {"not-found: "}})
+		f.want("the project is gone", map[string][]string{"action.list": {"not-found: "}, "action.runs": {"not-found: "}})
 	})
 }
 
@@ -92,13 +91,12 @@ func TestActionReadsThatFail(t *testing.T) {
 	m := manager(t, d)
 	for _, tc := range []struct{ op, args, want string }{
 		{"action.list", `{"project":"nope"}`, `not-found: no project with the id "nope"`},
-		{"action.get", `{"id":"nope"}`, `not-found: no action with the id "nope"`},
-		{"action.run.output", `{"id":"r","limit":65537}`, "invalid: invalid argument: limit is at most 65536"},
-		{"action.last", `{"project":"nope"}`, `not-found: no project with the id "nope"`},
+		{"action.list", `{"action":"nope"}`, `not-found: no action with the id "nope"`},
+		{"action.output", `{"run":"r","limit":65537}`, "invalid: invalid argument: limit is at most 65536"},
 		{"action.runs", `{"project":"nope"}`, `not-found: no project with the id "nope"`},
-		{"action.run.get", `{"id":"nope"}`, `not-found: no run with the id "nope"`},
-		{"action.run.output", `{"id":"nope"}`, `not-found: not found: no run "nope" (code-foundry action runs)`},
-		{"action.run.output", `{"id":"` + r.ID + `"}`, `invalid: the run prints to its terminal: read terminal.text with the id "` + r.TerminalID + `"`},
+		{"action.runs", `{"run":"nope"}`, `not-found: no run with the id "nope"`},
+		{"action.output", `{"run":"nope"}`, `not-found: not found: no run "nope" (code-foundry action runs)`},
+		{"action.output", `{"run":"` + r.ID + `"}`, `invalid: the run prints to its terminal: read terminal.text with the id "` + r.TerminalID + `"`},
 	} {
 		if got := told(m.ReadArtifactResource(t.Context(), tc.op, tc.args)); got != tc.want {
 			t.Errorf("%s %s: %s, want %s", tc.op, tc.args, got, tc.want)

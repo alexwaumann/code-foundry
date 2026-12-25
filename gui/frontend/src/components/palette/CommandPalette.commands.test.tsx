@@ -7,7 +7,7 @@ import { dropToasterTimers } from "@/test/toaster";
 /**
  * The daemon's List for a context: terminal commands are available with a terminal in it,
  * thread.new with a project; the rest always. Unavailable ones come too (the GUI asks for
- * them, for thread.new's picker); terminal.remove is a NoPalette verb.
+ * them, for thread.new's picker); terminal.detach-companion is a NoPalette verb.
  */
 const listed = vi.hoisted(() => ({ commands: [] as CommandView[], contexts: [] as UiContextView[], held: null as Promise<void> | null }));
 vi.mock("@/api/command", async (orig) => ({
@@ -46,8 +46,8 @@ const cmd = (name: string, title: string, o: Partial<CommandView> = {}): Command
 const COMMANDS: CommandView[] = [
   cmd("thread.new", "New Thread", { category: "Thread", keybindings: ["cmd+n"] }),
   cmd("terminal.new", "New Terminal", { category: "Terminal", keybindings: ["cmd+t"] }),
-  cmd("terminal.kill", "Kill Terminal", { category: "Terminal" }),
-  cmd("terminal.remove", "Remove Terminal", { category: "Terminal", noPalette: true }),
+  cmd("terminal.remove", "Close Terminal", { category: "Terminal" }),
+  cmd("terminal.detach-companion", "Detach Terminal from Plugin", { category: "Terminal", noPalette: true }),
   cmd("git.fetch", "Refresh Project Status", { category: "Git" }),
   cmd("worktree.create", "Create Worktree", { category: "Project", args: [arg("branch", { description: "Branch name" })] }),
   cmd("plugin.install", "Install Plugin", { category: "Plugin", noPalette: true, args: [arg("ref", { description: "name[@version], owner/repo[@vX.Y.Z], or /absolute/folder" }), arg("enable", { type: "bool", required: false })] }),
@@ -120,7 +120,7 @@ describe("what the palette lists", () => {
     expect(listed.contexts.at(-1)).toMatchObject({ activeThreadId: "", activeTerminalId: "" });
     expect(row("thread.new")).not.toBeNull();
     expect(row("terminal.new")).toBeNull();
-    expect(row("terminal.kill")).toBeNull();
+    expect(row("terminal.remove")).toBeNull();
     // Keybindings are shown.
     expect(row("thread.new")?.textContent).toContain("⌘N");
     act(() => {
@@ -143,9 +143,9 @@ describe("what the palette lists", () => {
     });
     await openPalette();
     expect(listed.contexts.at(-1)).toMatchObject({ activeThreadId: "s-1", activeTerminalId: "t-s1-shell" });
-    expect(row("terminal.kill")).not.toBeNull();
+    expect(row("terminal.remove")).not.toBeNull();
     expect(row("thread.new")).not.toBeNull();
-    expect(row("terminal.remove")).toBeNull();
+    expect(row("terminal.detach-companion")).toBeNull();
   });
 });
 
