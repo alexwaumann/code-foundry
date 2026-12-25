@@ -864,6 +864,21 @@
         }
       }
     },
+    "file.picked": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "answer": {
+          "required": true
+        },
+        "dialog": {
+          "required": true
+        },
+        "window": {
+          "required": true
+        }
+      }
+    },
     "file.read": {
       "noKeybinding": true,
       "args": {

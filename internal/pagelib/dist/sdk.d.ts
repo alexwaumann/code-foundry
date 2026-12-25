@@ -2371,7 +2371,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64. The result waits for the page's watches of file.stat, worktree.list. */
+      /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. With saveAs the user picks the place in the Mac's save dialog, which asks them before it replaces a file, and the call waits for them: up to 10 minutes. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64. The result waits for the page's watches of file.stat, worktree.list. */
       "file.write": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -2386,6 +2386,8 @@ declare module "@cf/view" {
               etag?: string;
               /** Make a new file: anything at the path is an error, also a file that appears during the write. */
               create?: boolean;
+              /** Let the user pick the place in the Mac's save dialog, in the window in front. The dialog opens in path's folder with its name filled in, and asks the user before it replaces a file, so give no etag and no create. With text or contents only. Refused with no window open, and in a browser, which has no such dialog. */
+              saveAs?: boolean;
           },
           FileWritten | null
       ];
@@ -4713,7 +4715,7 @@ declare module "@cf/view" {
   }
   /** FileWritten is file.write's result. */
   export interface FileWritten {
-      /** Absolute, as asked. Symlinks are not followed. */
+      /** Absolute, as asked, or with saveAs as the user picked it. Symlinks are not followed. */
       path: string;
       /** The file's now. Give it to the next file.write of this file. */
       etag: string;
@@ -4723,6 +4725,8 @@ declare module "@cf/view" {
       created: boolean;
       /** The user has unsaved text of this file in the app's editor, which now shows that the file changed under it. Their text stays theirs: it is not written, and not lost. */
       unsaved: boolean;
+      /** With saveAs: the user closed the save dialog without saving. Nothing was written, and the rest is empty. */
+      cancelled?: boolean;
   }
   /** DeletedBranch is what git.branch.delete deleted. */
   export interface DeletedBranch {

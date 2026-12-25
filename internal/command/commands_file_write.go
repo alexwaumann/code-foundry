@@ -25,21 +25,24 @@ import (
 const MaxWriteBytes = 1 << 20
 
 // FileWrite is one file.write: Contents at Path (absolute). Etag is the file it replaces; Create
-// makes a new one. Without either, a file that is there is not replaced.
+// makes a new one; Force replaces whatever file is there, as the user said in the save dialog.
+// Without any, a file that is there is not replaced.
 type FileWrite struct {
 	Path     string
 	Contents []byte
 	Etag     string
 	Create   bool
+	Force    bool
 }
 
 // FileWriteOutcome is what a write did. Conflict: nothing was written, as what is at Path is not
-// what the write expected; Etag is then what is there, empty with Gone for nothing.
+// what the write expected; Etag is then what is there, empty with Gone for nothing. Created: the
+// write made the file.
 type FileWriteOutcome struct {
-	Path           string
-	Etag           string
-	Size           int64
-	Conflict, Gone bool
+	Path                    string
+	Etag                    string
+	Size                    int64
+	Conflict, Gone, Created bool
 }
 
 // FileWriter writes for file.write (api.Filesystem.WriteAnywhere): symlinks resolved, refused in
@@ -62,11 +65,16 @@ type FileWriteDeps struct {
 	Layout layoutstore.Store
 	// Thread tells the thread that asked that its file was saved. Nil: none is told.
 	Thread ThreadSender
+	// Dialogs show the Mac's save dialog for --save-as in the window in front, which Emitter
+	// tells (commands_file_save_as.go). Nil: --save-as fails, as with no window open.
+	Dialogs SaveDialogs
+	Emitter Emitter
 }
 
-// RegisterFileWrite registers file.write, and file.edit, file.discard and file.unsaved.
+// RegisterFileWrite registers file.write, and file.edit, file.discard and file.unsaved, and
+// file.picked, the window's answer to the save dialog of file.write --save-as.
 func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
-	return r.RegisterAll(append([]Command{{
+	return r.RegisterAll(append([]Command{d.picked(), {
 		Name: "file.write",
 		// What cmd+S and the palette show: in the app, a key saves the File tab in front, which
 		// the window does itself (keys/bindings.ts), and a call with a path is the window's save.
@@ -74,7 +82,9 @@ func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
 		Description: fmt.Sprintf("Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most %d MiB. "+
 			"A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. "+
 			"With --create, refused if anything is there. Asks nobody. Prints the path it wrote. "+
-			"Without text it saves what the user typed in the app's editor and did not save: only the app's window does that (cmd+S in a File tab), and a plugin's view of the file's own File tab.", MaxWriteBytes>>20),
+			"Without text it saves what the user typed in the app's editor and did not save: only the app's window does that (cmd+S in a File tab), and a plugin's view of the file's own File tab. "+
+			"With --save-as the user picks the place in the Mac's save dialog, which opens in the path's folder with its name filled in, and asks them before it replaces a file: "+
+			"it shows in the app's window in front, and waits for them.", MaxWriteBytes>>20),
 		Category:    "View",
 		Keybindings: []string{"cmd+s"},
 		NoIndex:     true,
@@ -87,6 +97,7 @@ func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
 			{Name: "contents", Type: String, FileOrStdin: true, ShowSize: true, Description: "What the file is to hold, as base64, for bytes that are not text" + FileInput},
 			{Name: "etag", Type: String, Description: "The etag of the file that is there (file.stat, file.read): it is replaced only while it has this one"},
 			{Name: "create", Type: Bool, Description: "Make a new file: refused if anything is at the path"},
+			{Name: "save-as", Type: Bool, Description: "Let the user pick the place in the Mac's save dialog, in the app's window in front: the path is where it opens and the name it suggests. Not from a thread"},
 			{Name: "tell", Type: String, Internal: ForWindow, Description: "Without text: the request to edit the file (file.open --edit) whose thread to tell that it was saved, once the save stood; the request then ends"},
 			{Name: "saved", Type: Bool, Internal: ForWindow, Description: "With tell: write nothing, as the user saved the file already since the request, and tell only while the file is still what that save left"},
 		},
@@ -97,6 +108,9 @@ func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
 func (d FileWriteDeps) run(ctx context.Context, uctx Context, a Args) (Result, error) {
 	if d.Files == nil {
 		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("no file writes here"))
+	}
+	if a.Bool("save-as") {
+		return d.saveAs(ctx, uctx, a)
 	}
 	if !a.Given("text") && !a.Blank("text") && !a.Given("contents") && !a.Blank("contents") {
 		return d.save(ctx, uctx, a)

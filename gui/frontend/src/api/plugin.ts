@@ -32,6 +32,7 @@ import {
 import { toUiContext, type UiContextView } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { HEARTBEAT, type Heartbeat } from "./stream";
+import { pageOperations, userWaitMs } from "./pageOperations";
 import { ms } from "./timestamp";
 
 /** Text, pill and notice colour. "" is neutral. */
@@ -426,11 +427,20 @@ export function pageReply({ message, dataJson, exitCode, asked, confirmation }: 
   };
 }
 
+/**
+ * How long the window waits for a page's call of command: usualMs, and for one that waits for the
+ * user's answer in a dialog of the Mac's (the save dialog of file.write with saveAs) that wait as
+ * well, which the daemon ends first.
+ */
+export function pageCallMs(command: string, usualMs: number): number {
+  return pageOperations.get(command)?.waitsForUser ? userWaitMs + usualMs : usualMs;
+}
+
 export async function callFrontend(req: FrontendCall, signal: AbortSignal, answer?: { confirmationId: string; approved: boolean }) {
   const c = await daemon.client(PluginService);
   return pageReply(await c.callFrontend({
     ...req, version: BigInt(req.version), interactive: !req.readOnly, ...answer,
-  }, { signal, timeoutMs: 15000 }));
+  }, { signal, timeoutMs: pageCallMs(req.command, 15000) }));
 }
 
 /** A page's own values and what all pages of its surface share, as JSON ("" for none). With

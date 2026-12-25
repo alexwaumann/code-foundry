@@ -1,5 +1,5 @@
 import { Browser, Events } from "@wailsio/runtime";
-import { Bounce, Info, PickDirectory, PickFiles, PlaySound, SetBadge, SetMenuState, SetWindowBackground, SetZoom, TakesPaste } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
+import { Bounce, Info, PickDirectory, PickFiles, PlaySound, SaveFile, SetBadge, SetMenuState, SetWindowBackground, SetZoom, TakesPaste } from "../../bindings/github.com/alexwaumann/code-foundry/gui/appservice";
 
 /** The Wails host (window shell). */
 export interface AppInfoView {
@@ -68,6 +68,16 @@ export async function pickFiles(startDir: string): Promise<string[] | null> {
   if (!(await appInfo())) return null;
   const paths = await PickFiles(startDir);
   return paths ?? [];
+}
+
+/**
+ * Shows the Mac's save dialog as a sheet of this window, opened in folder (the nearest one that
+ * is there) with name filled in; it asks before it replaces a file. Resolves to the place the
+ * user picked, or null when they cancelled. Only call it when appInfo() found the host.
+ */
+export async function saveFile(folder: string, name: string): Promise<string | null> {
+  const path = await SaveFile(folder, name);
+  return path === "" ? null : path;
 }
 
 /** A native file drop (gui/filedrop.go FilesDropped). */

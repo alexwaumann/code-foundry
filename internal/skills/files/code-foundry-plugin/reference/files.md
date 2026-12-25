@@ -184,7 +184,7 @@ as the reads.
 
 | Operation | Arguments | Data |
 | --- | --- | --- |
-| "file.write" | `{ path, base?, text?, contents?, etag?, create? }` | `path`, `etag` (the file's now), `size`, `created`, `unsaved`. |
+| "file.write" | `{ path, base?, text?, contents?, etag?, create?, saveAs? }` | `path`, `etag` (the file's now), `size`, `created`, `unsaved`, and with `saveAs` `cancelled`. |
 
 ```js
 saveButton.onclick = async () => {
@@ -207,6 +207,24 @@ saveButton.onclick = async () => {
   app's editor then says that the file changed, and keeps their text. Only the window and
   [a view of the file's own File tab](#editing-in-a-file-tab) save or drop that text.
 - Refused as `invalid`: Code Foundry's own data, except its checkouts and pages.
+
+With `saveAs: true` the user picks the place in the Mac's save dialog, which opens in the
+folder of `path` with its name filled in:
+
+```js
+exportButton.onclick = async () => {
+  const r = await cfView.invoke("file.write", { path: "~/Desktop/report.md", text, saveAs: true })
+  if (r.ok && !r.data.cancelled) showSaved(r.data.path)
+}
+```
+
+- The dialog asks the user before it replaces a file, so give no `etag` and no `create`, and
+  `text` or `contents` always.
+- The call waits for the user, up to 10 minutes: `timeout` after that. Cancelling is no error:
+  `cancelled` is true, nothing was written, and the rest is empty.
+- `unavailable` with no window of the app open, and in a browser, which has no such dialog.
+  `too-many` while the window shows one already.
+- A thread cannot show it: it names the path, or asks the user in its reply.
 
 ## Editing in a File tab
 
@@ -231,12 +249,19 @@ const before = await cfView.read("file.unsaved", { path })
 let etag = before.ok ? before.data.etag : fileEtag
 if (before.ok) editor.setText(before.data.text)
 
-editor.onChange = debounce(async (text) => {
+// False when another tab or window of the file handed in newer text, which it shows.
+async function handIn(text) {
   const r = await cfView.invoke("file.edit", { path, text, etag })
   if (r.ok) etag = r.data.etag
   else if (r.code === "changed") showNewer(await cfView.read("file.unsaved", { path }))
-}, 300)
+  return r.ok
+}
+const handInSoon = debounce(handIn, 300)
+editor.onChange = handInSoon
 saveKey.onclick = async () => {
+  // First what is on screen: a Code Foundry that restarted since holds none of it.
+  handInSoon.cancel()
+  if (!(await handIn(editor.text))) return
   const r = await cfView.invoke("file.write", { path })
   if (r.ok) etag = r.data.etag
   else if (r.code === "changed") showChanged(r.error)
@@ -251,6 +276,10 @@ discardButton.onclick = () => cfView.invoke("file.discard", { path, etag })
   show it, as the app's editor does.
 - A save that answers `changed` wrote nothing: the file changed on disk since. `error` has
   its etag now, to pass to "file.write" with the save to write over it.
+- When Code Foundry restarts, the view keeps its text and the new one holds nothing: no dot on
+  the tab, and no question before a close, until the next hand-in. That one names an etag the
+  new one never gave, and is taken over the file the text was typed over. A view cannot hand in
+  without the user's input, so the save hands in first.
 
 ## Drawing code
 

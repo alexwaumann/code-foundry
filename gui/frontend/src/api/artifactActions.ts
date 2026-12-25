@@ -2,7 +2,7 @@ import { PageService } from "@/gen/codefoundry/v1/page_pb";
 import type { ArtifactDocument } from "./page";
 import { daemon } from "./endpoint";
 import { pageOperations } from "./pageOperations";
-import { pageReply, type PageReply } from "./plugin";
+import { pageCallMs, pageReply, type PageReply } from "./plugin";
 
 /** What a trusted page that is not a plugin's may run. The daemon checks again, with the
  * arguments. */
@@ -25,7 +25,7 @@ export async function runArtifactAction<R>(doc: ArtifactDocument, action: Artifa
   const cancel = () => { controller.abort(); };
   lifetime.addEventListener("abort", cancel, { once: true });
   try {
-    const messages = client.invokeArtifactAction({ ...doc, ...action }, { signal, timeoutMs: 123000 })[Symbol.asyncIterator]();
+    const messages = client.invokeArtifactAction({ ...doc, ...action }, { signal, timeoutMs: pageCallMs(action.command, 123000) })[Symbol.asyncIterator]();
     const next = async () => {
       const message = await messages.next();
       if (message.done || !message.value.result) throw new Error("Action ended without a result");

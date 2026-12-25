@@ -34,6 +34,7 @@ import { focusSetting } from "@/components/settings/focus";
 import { canStepFocusNow, stepFocus } from "./focusHistory";
 import { shellDrawn, useShellViewStore } from "./shellView";
 import { presentFullscreen } from "@/shell/fullscreen";
+import { answerSaveDialog } from "./saveDialog";
 
 interface ViewsState {
   settingsOpen: boolean;
@@ -153,6 +154,10 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "composer.history":
       // composer.history: the focused composer's Previous prompts, else the palette's.
       return presentPromptHistory();
+    case "file.save-as":
+      // file.write --save-as: the Mac's save dialog, in the one window that the daemon named.
+      void answerSaveDialog(params);
+      return true;
     case "file.goto":
       // file.goto: the palette's file finder over the selected thread (nothing on a page), with --text in its Text mode.
       return presentFileFinder(params?.text === "true" ? "text" : "files", params?.query);

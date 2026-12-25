@@ -77,6 +77,8 @@ type WriteResult struct {
 	// Etag is the same file's revision (RevisionOf), the baseline of a write by Etag. Empty
 	// for nothing there.
 	Etag string
+	// Created: the write made the file, as nothing was there.
+	Created bool
 }
 
 // Writer replaces files under Root (a resolved root, see ResolveRoot).
@@ -192,7 +194,9 @@ func (w *Writer) Write(req WriteRequest) (WriteResult, error) {
 		case err != nil:
 			return WriteResult{}, w.failed(p, t.real, err)
 		}
-		return writeResult(p, written), nil
+		made := writeResult(p, written)
+		made.Created = true
+		return made, nil
 	}
 	if !req.Force { // again, with the writing done: the file may have changed meanwhile
 		cur, err := t.lstat()

@@ -26,6 +26,8 @@ export interface PageOperation {
   needs: "" | "thread" | "plugin" | "file";
   /** Only a plugin's page has it, and no HTML page: what needs the plugin, or the file of the view's own tab. */
   pluginPagesOnly?: true;
+  /** A call may wait for the user's answer in a dialog of the Mac's, such as the place they pick in the save dialog: up to userWaitMs. */
+  waitsForUser?: true;
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
@@ -34,6 +36,9 @@ export interface PageOperation {
 }
 
 export const sharedArgs = 8192;
+
+/** The longest that an operation which waitsForUser waits for the user. */
+export const userWaitMs = 600000;
 
 /** Every operation a page can call. The daemon checks a call against the same declarations. */
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
@@ -486,13 +491,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["file.write", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, waitsForUser: true, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
       text: { type: "string", required: false },
       contents: { type: "string", required: false },
       etag: { type: "string", required: false },
       create: { type: "boolean", required: false },
+      saveAs: { type: "boolean", required: false },
     },
     argsLimit: 401408,
     changes: ["file.stat", "worktree.list"],

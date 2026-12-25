@@ -59,6 +59,8 @@ var elsewhere = []covered{
 		"dictation.vocabulary.list", "internal/pageop.TestDictationVocabularyWatch"},
 	{"file.edit file.discard", "the app's window or a plugin's view of a File tab, the only callers they take",
 		"file.stat", "internal/pageop.TestFileStatSaysUnsaved internal/command.TestOthersCannotTouchUnsavedText internal/store/plugin.TestAViewHoldsTheTextOfItsFile"},
+	{"file.picked", "the app's window, which shows the Mac's save dialog: what the user picks there is where file.write --save-as writes",
+		"file.stat", "internal/command.TestSaveAsWritesWhereTheUserPicked internal/command.TestOnlyTheWindowAnswers"},
 	{"plugin.search plugin.update", "a plugin registry",
 		"plugin.list plugin.search", "internal/store/plugin.TestRegistryInstallUpdateUninstall"},
 	{"thread.shell.stop", "a process that Claude has left running",

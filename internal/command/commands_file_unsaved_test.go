@@ -293,6 +293,35 @@ func TestHandInAgainAfterARestart(t *testing.T) {
 	wantChanged(t, err, "changed since")
 }
 
+// A plugin's view keeps its text in its page while the daemon restarts, and cannot hand it in
+// again by itself: a call needs the user's input. Its save after the restart finds nothing held,
+// which is `changed` and writes nothing. The save of the plugin skill's example (files.md, Editing
+// in a File tab) hands in first, with the etag of its last hand-in, and so saves what the user sees.
+func TestAViewSavesAfterARestart(t *testing.T) {
+	h := newWriteHome(t)
+	rows := filepath.Join(h.checkout, "rows.csv")
+	view := command.Context{Origin: command.OriginPlugin, ViewFile: rows}
+	ctx := context.Background()
+	res, err := h.reg.Invoke(ctx, view, "file.edit", map[string]string{"path": rows, "text": "typed\n", "etag": h.etag(t, rows)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	last := res.JSON.(pageapi.FileEdited).Etag
+	was := h.read(t, rows)
+	h = h.restarted(t)
+	_, err = h.reg.Invoke(ctx, view, "file.write", map[string]string{"path": rows})
+	wantChanged(t, err, "has no unsaved text", "restarted")
+	if h.read(t, rows) != was {
+		t.Fatal("a save of nothing held wrote")
+	}
+	if _, err := h.reg.Invoke(ctx, view, "file.edit", map[string]string{"path": rows, "text": "typed\n", "etag": last}); err != nil {
+		t.Fatalf("hand-in after the restart: %v", err)
+	}
+	if _, err := h.reg.Invoke(ctx, view, "file.write", map[string]string{"path": rows}); err != nil || h.read(t, rows) != "typed\n" {
+		t.Fatalf("save after the hand-in: %v, %q", err, h.read(t, rows))
+	}
+}
+
 // What ends the daemon names the unsaved text it loses, also asked from no window.
 func TestEndingTheDaemonNamesUnsavedText(t *testing.T) {
 	ctx := context.Background()

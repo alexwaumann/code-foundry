@@ -49,6 +49,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
+	"github.com/alexwaumann/code-foundry/internal/savedialog"
 	"github.com/alexwaumann/code-foundry/internal/shot"
 	"github.com/alexwaumann/code-foundry/internal/sidebar"
 	"github.com/alexwaumann/code-foundry/internal/skills"
@@ -62,6 +63,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/internal/version"
 	packages "github.com/alexwaumann/code-foundry/plugins"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // shutdownTimeout bounds graceful shutdown; open streams are cut after it.
@@ -203,6 +205,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// What each window's sidebar draws, for thread.next; a window that goes takes its own.
 	orders := sidebar.New(clients)
 	defer clients.OnChange(orders.Prune)()
+	// The save dialogs of file.write --save-as, in the window in front; one that goes ends its own.
+	dialogs := savedialog.New(clients, pageapi.UserWait)
+	defer clients.OnChange(dialogs.Prune)()
 	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
 	// listener accepts beside token.
 	caps := capability.NewRegistry(nil)
@@ -388,7 +393,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// page.check renders a page in the app's hidden shot window.
 	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins, liveThread(st.thread))
 	if err := all.Register(commands, all.Deps{
-		Sidebar: orders,
+		Sidebar:     orders,
+		SaveDialogs: dialogs,
 		Daemon: command.DaemonInfo{
 			PID: os.Getpid(), Version: opts.Version, Started: started, Home: p.Home(), Socket: p.Socket(),
 		},

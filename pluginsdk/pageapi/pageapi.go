@@ -57,6 +57,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 )
 
 // Kind is what a call does. Outside the promise: only the app uses it.
@@ -126,6 +127,8 @@ type Operation struct {
 	changes string
 	// sent is SentLimit.
 	sent int
+	// waits is WaitsForUser.
+	waits bool
 }
 
 // Changes are the watchable reads whose values an action or a navigation can change, by name.
@@ -216,9 +219,13 @@ func action[A, R any](name string, needs Needs, c changed, doc string) ActionOp[
 }
 
 // carryingAction is action for one that carries a file's contents: its call takes what one call
-// carries (SentLimit).
-func carryingAction[A, R any](name string, needs Needs, c changed, doc string) ActionOp[A, R] {
-	return ActionOp[A, R]{declare[A, R](Operation{Name: name, Kind: Action, Needs: needs, Doc: doc, changes: c.names, sent: SentArgs})}
+// carries (SentLimit). more says more of it, such as waitsForUser.
+func carryingAction[A, R any](name string, needs Needs, c changed, doc string, more ...func(*Operation)) ActionOp[A, R] {
+	op := Operation{Name: name, Kind: Action, Needs: needs, Doc: doc, changes: c.names, sent: SentArgs}
+	for _, f := range more {
+		f(&op)
+	}
+	return ActionOp[A, R]{declare[A, R](op)}
 }
 
 func navigation[A, R any](name string, needs Needs, c changed, doc string) NavigationOp[A, R] {
@@ -298,6 +305,19 @@ func (o Operation) ArgsLimit() int {
 	}
 	return limit
 }
+
+// UserWait is the longest that an operation which waits for the user (WaitsForUser) waits for
+// them, such as for the place they pick in the save dialog: the call itself may take that long,
+// and what the app keeps of it longer. Outside the promise: only the app uses it.
+const UserWait = 10 * time.Minute
+
+// WaitsForUser reports that a call of the operation may wait for the user's answer in a dialog
+// of the Mac's, as file.write with saveAs waits for the place they pick: the host gives the call
+// UserWait for that, where any other has seconds. Outside the promise: only the app uses it.
+func (o Operation) WaitsForUser() bool { return o.waits }
+
+// waitsForUser is said of an action that may wait for the user (WaitsForUser).
+func waitsForUser(op *Operation) { op.waits = true }
 
 // SentLimit is, for an action that carries a file's contents, how many bytes of JSON its
 // arguments may have together as they are sent, and 0 for any other. Its texts have no Max: what

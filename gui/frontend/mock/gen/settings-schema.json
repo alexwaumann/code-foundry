@@ -2784,7 +2784,7 @@
     {
       "key": "keybindings.file.write",
       "title": "Save File",
-      "description": "Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most 1 MiB. A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. With --create, refused if anything is there. Asks nobody. Prints the path it wrote. Without text it saves what the user typed in the app's editor and did not save: only the app's window does that (cmd+S in a File tab), and a plugin's view of the file's own File tab.",
+      "description": "Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most 1 MiB. A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. With --create, refused if anything is there. Asks nobody. Prints the path it wrote. Without text it saves what the user typed in the app's editor and did not save: only the app's window does that (cmd+S in a File tab), and a plugin's view of the file's own File tab. With --save-as the user picks the place in the Mac's save dialog, which opens in the path's folder with its name filled in, and asks them before it replaces a file: it shows in the app's window in front, and waits for them.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+s",

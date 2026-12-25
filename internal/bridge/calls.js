@@ -16,7 +16,9 @@
     // Those of an action: room for every one, as the daemon holds each to what it declares.
     invokeArgs: 392 * KB,
     readMs: 16000, // how long a read may take at the app, which gives up by itself after 15 s
-    invokeMs: 125000, // the app bounds its questions and each call by itself before that
+    // The app bounds its questions and each call by itself before that, also one that waits for
+    // the user's answer in a dialog of the Mac's: 10 minutes for that (pageapi.UserWait).
+    invokeMs: 725000,
     calls: 8, // reads and actions at the app at once: it refuses more
     reads: 6, // reads of them, so that an action, which cannot wait, finds a place
     waiting: 64, // calls that wait for a place

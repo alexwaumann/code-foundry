@@ -156,6 +156,9 @@ type Deps struct {
 	// Sidebar is the windows' sidebar orders, which thread.next goes by. Nil: it refuses, as
 	// with no window open.
 	Sidebar command.SidebarOrders
+	// SaveDialogs show the Mac's save dialog in the window in front, for file.write --save-as
+	// (savedialog.Dialogs). Nil: it refuses, as with no window open.
+	SaveDialogs command.SaveDialogs
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
 	// Unimplemented. PageShown records a page that page.open showed (ViewDeps.PageShown).
 	Pages     command.PageBackend
@@ -235,7 +238,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPage(r, d.Pages),
 		command.RegisterArtifact(r, command.ArtifactDeps{Artifacts: d.Artifacts, Thread: d.Thread}),
 		command.RegisterPageCheck(r, d.PageCheck),
-		command.RegisterFileWrite(r, command.FileWriteDeps{Files: d.FileWrites, Unsaved: d.Unsaved, Layout: d.Layout, Thread: d.Thread}),
+		command.RegisterFileWrite(r, command.FileWriteDeps{Files: d.FileWrites, Unsaved: d.Unsaved, Layout: d.Layout, Thread: d.Thread, Dialogs: d.SaveDialogs, Emitter: d.Emitter}),
 		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
 		command.RegisterWorkspace(r, d.Workspace, folders(d.Project)),

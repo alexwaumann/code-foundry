@@ -281,6 +281,8 @@ export interface PageOperation {
   needs: "" | "thread" | "plugin" | "file";
   /** Only a plugin's page has it, and no HTML page: what needs the plugin, or the file of the view's own tab. */
   pluginPagesOnly?: true;
+  /** A call may wait for the user's answer in a dialog of the Mac's, such as the place they pick in the save dialog: up to userWaitMs. */
+  waitsForUser?: true;
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
@@ -289,6 +291,9 @@ export interface PageOperation {
 }
 
 export const sharedArgs = ` + strconv.Itoa(pageapi.SharedArgs) + `;
+
+/** The longest that an operation which waitsForUser waits for the user. */
+export const userWaitMs = ` + strconv.FormatInt(pageapi.UserWait.Milliseconds(), 10) + `;
 
 /** Every operation a page can call. The daemon checks a call against the same declarations. */
 export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string, PageOperation>([
@@ -303,6 +308,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 		}
 		if op.PluginPagesOnly() {
 			also += "pluginPagesOnly: true, "
+		}
+		if op.WaitsForUser() {
+			also += "waitsForUser: true, "
 		}
 		fmt.Fprintf(&b, "  [%s, {\n    kind: %s, watch: %t, %sneeds: %s, args: {", quote(op.Name), quote(string(op.Kind)), op.Watch, also, quote(string(op.Needs)))
 		fields := op.OutsideArgs()
