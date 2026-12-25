@@ -417,6 +417,9 @@ const MULTI = {
   ],
 };
 
+/** The scripted reply to a message, in the pieces it streams in. */
+const REPLY_PARTS = ["Got it", ": I'll ", "take a look", " now."];
+
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
@@ -2681,7 +2684,7 @@ export class MockThreadLogs {
         return;
       }
       this.append(id, this.item(id, { case: "assistantText", value: { text: "" } }, { streaming: true }));
-      for (const part of ["Got it", ": I'll ", "take a look", " now."]) {
+      for (const part of REPLY_PARTS) {
         await sleep(120);
         if (gen !== this.generation) return;
         this.delta(id, part);
@@ -2690,6 +2693,16 @@ export class MockThreadLogs {
       if (gen !== this.generation || !this.log(id).items.some((x) => x.streaming)) return;
       this.finish(id);
     })();
+  }
+
+  /**
+   * A turn that already ran, all at once (POST /__mock/thread/turn): the user's message, the
+   * scripted reply and the turn's end, without the second that reply takes to stream.
+   */
+  pastTurn(id: string, text: string): void {
+    this.append(id, this.item(id, { case: "userMessage", value: { text: trimSpace(text), attachments: [] } }));
+    this.append(id, this.item(id, { case: "assistantText", value: { text: REPLY_PARTS.join("") } }));
+    this.append(id, this.item(id, { case: "turnEnd", value: { subtype: "success", durationMs: 1_000n, numTurns: 1, costUsd: 0.04, turnCostUsd: 0.04, stopReason: "end_turn" } }));
   }
 
   /** Text for the streaming answer's remainder (finish). */
