@@ -6,9 +6,19 @@ import { noteOf, wordsOf } from "./fileRow";
 const file = (path: string, base: string | null, head: string | null, more: Partial<DiffFile> = {}): DiffFile => ({ path, status: "modified", base, head, ...more });
 const entry = (models: DiffModels, id: string) => models.get().find((one) => one.id === id);
 const drawn = (models: DiffModels, id: string) => entry(models, id)?.drawn;
+/**
+ * No time passes: update reads every file at once however slow the machine, where it reads for
+ * 50 ms of it, and a loaded one can take that for the first file alone. The time running out is
+ * "shows a file's last diff…".
+ */
+const stillClock = () => {
+  vi.spyOn(performance, "now").mockReturnValue(0);
+  onTestFinished(() => { vi.restoreAllMocks(); });
+};
 
 describe("DiffModels", () => {
   it("draws small files at once, and says what there is when no line differs", () => {
+    stillClock();
     const models = new DiffModels();
     models.update([
       file("a.txt", "one\ntwo\n", "one\n2\n"), file("new.txt", null, "", { status: "added" }), file("gone.txt", "", null, { status: "deleted" }),
@@ -23,6 +33,7 @@ describe("DiffModels", () => {
   });
 
   it("says of each file that its mode changed, once", () => {
+    stillClock();
     const mode = { baseMode: "100644", headMode: "100755" };
     const patch = "diff --git a/p.txt b/p.txt\nold mode 100644\nnew mode 100755\n";
     const models = new DiffModels();
@@ -40,6 +51,7 @@ describe("DiffModels", () => {
   });
 
   it("keeps the entry of a file that is the same, and its diff when only the file's other fields are others", () => {
+    stillClock();
     const models = new DiffModels();
     const same = file("a.txt", "1\n", "2\n");
     models.update([same, file("b.txt", "1\n", "2\n")]);
@@ -79,9 +91,7 @@ describe("DiffModels", () => {
   });
 
   it("knows a long file before and after it is read, and never takes that back", () => {
-    // Every file is read at once: no time passes, however slow the machine (update reads for 50 ms).
-    vi.spyOn(performance, "now").mockReturnValue(0);
-    onTestFinished(() => { vi.restoreAllMocks(); });
+    stillClock();
     const models = new DiffModels();
     const many = "x\n".repeat(FOLDED_OVER + 10);
     models.update([{ path: "a.txt", added: 4000, deleted: 0 }, file("b.txt", null, many), file("c.txt", null, "x\n")]);
