@@ -93,7 +93,7 @@ func TestFilesystemPreviewFile(t *testing.T) {
 		{name: "outside every checkout, in a subfolder", path: "~/loose/mock.html", scope: filepath.Join(root, "loose"), rel: "mock.html"},
 		{name: "at the home root: the file alone", path: "~/report.html", scope: filepath.Join(root, "report.html"), rel: "report.html", single: true},
 		{name: "symlink at the home root into a project", path: "~/linked.html", scope: filepath.Join(root, "linked.html"), rel: "linked.html", single: true},
-		{name: "symlink in a subfolder to a home-root file", path: "~/loose/home-report.html", scope: filepath.Join(root, "loose"), rel: "home-report.html"},
+		{name: "symlink in a subfolder to a home-root file: the file alone", path: "~/loose/home-report.html", scope: filepath.Join(root, "loose/home-report.html"), rel: "home-report.html", single: true},
 		{name: "the daemon token", path: "~/.code-foundry/daemon.token", code: connect.CodeInvalidArgument},
 		{name: "symlink in a project to the daemon token", path: filepath.Join(proj, "docs/token.html"), code: connect.CodeInvalidArgument},
 		{name: "in ~/.ssh", path: "~/.ssh/page.html", code: connect.CodeInvalidArgument},

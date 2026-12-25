@@ -39,8 +39,8 @@ func TestPageExportReadsAsThePage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// A link in the page's folder is read where it leads, as the tab reads it, but not into what
-	// the preview guards.
+	// A link in the page's folder that leads out of it is not read, as the tab does not read it,
+	// nor one into what the preview guards.
 	for link, to := range map[string]string{"site/link.png": "secret.png", "site/token.png": ".code-foundry/token.txt"} {
 		if err := os.Symlink(filepath.Join(root, to), filepath.Join(root, link)); err != nil {
 			t.Fatal(err)
@@ -64,11 +64,11 @@ func TestPageExportReadsAsThePage(t *testing.T) {
 			t.Errorf("the export has no %s", want)
 		}
 	}
-	if strings.Contains(html, "bridge.js") || strings.Count(html, "U0VDUkVU") != 1 { // SECRET in base64, by the link only
+	if strings.Contains(html, "bridge.js") || strings.Contains(html, "U0VDUkVU") { // SECRET in base64
 		t.Errorf("the export has the bridge, or not just what the page reads:\n%s", html)
 	}
 	joined := strings.Join(warnings, "\n")
-	for _, want := range []string{"bridge", "/cf/v1/jsx.js", "/secret.png is left out", "/token.png is left out"} {
+	for _, want := range []string{"bridge", "/cf/v1/jsx.js", "/secret.png is left out", "/link.png is left out", "/token.png is left out"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("no warning about %s in\n%s", want, joined)
 		}

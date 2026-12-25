@@ -24,7 +24,7 @@ func open(floor Floor, e entry, rel string) (*os.File, string, bool, error) {
 	if floor.inTemp(e.dir) {
 		return openTemp(floor, e, rel)
 	}
-	real, dir, err := resolve(floor, e.dir, rel)
+	real, dir, err := resolve(floor, e, rel)
 	if err != nil {
 		return nil, "", false, err
 	}
@@ -35,14 +35,20 @@ func open(floor Floor, e entry, rel string) (*os.File, string, bool, error) {
 	return f, real, dir, nil
 }
 
-// resolve maps a request path to the regular file it names under dir (a directory's
+// resolve maps a request path to the regular file it names under e's dir (a directory's
 // index.html, saying so), or ErrNotExist. The file
 // must be under home: only a grant in a temp folder serves what lies in one, so a link from
 // home into temp, which anything can repoint, is no way to give temp's bytes a home page's URL.
-func resolve(floor Floor, dir, rel string) (string, bool, error) {
+//
+// A tree's links are followed only as far as they stay in the tree. A checkout may link a
+// folder of its own, but a link that a repository or a thread puts beside a page does not
+// let the page read the rest of home. A one-file grant serves the file at its name, wherever
+// a link there leads: whoever previewed it could have previewed where it leads, and the page
+// reads nothing else through it.
+func resolve(floor Floor, e entry, rel string) (string, bool, error) {
 	clean := path.Clean("/" + rel)
-	p := filepath.Join(dir, filepath.FromSlash(clean))
-	if !fsx.Within(dir, p) {
+	p := filepath.Join(e.dir, filepath.FromSlash(clean))
+	if !fsx.Within(e.dir, p) {
 		return "", false, fs.ErrNotExist
 	}
 	real, err := filepath.EvalSymlinks(p)
@@ -52,18 +58,29 @@ func resolve(floor Floor, dir, rel string) (string, bool, error) {
 	if !fsx.Within(floor.home, real) || floor.Guarded(real) {
 		return "", false, fs.ErrNotExist
 	}
+	if e.file == "" && !InTree(e.dir, real) {
+		return "", false, fs.ErrNotExist
+	}
 	fi, err := os.Stat(real)
 	if err != nil {
 		return "", false, err
 	}
 	if fi.IsDir() {
-		real, _, err := resolve(floor, dir, path.Join(clean, "index.html"))
+		real, _, err := resolve(floor, e, path.Join(clean, "index.html"))
 		return real, true, err
 	}
 	if !fi.Mode().IsRegular() {
 		return "", false, fs.ErrNotExist
 	}
 	return real, false, nil
+}
+
+// InTree reports whether real, a path with its links followed, is in the tree dir, which may
+// itself be reached by a link (a folder that moved leaves one with its old name). real has no
+// link left, and the open after it takes none, so nothing swapped in since leads elsewhere.
+func InTree(dir, real string) bool {
+	top, err := filepath.EvalSymlinks(dir)
+	return err == nil && fsx.Within(top, real)
 }
 
 // openTemp is open for a grant in a temp folder, where anything on the machine can swap a name

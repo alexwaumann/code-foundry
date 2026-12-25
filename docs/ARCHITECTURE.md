@@ -305,6 +305,9 @@ How it works:
 - Trust belongs to the path and survives edits. An agent rewrites its page many times, and a
   question after each edit would teach the user to agree without reading. A page that an agent
   creates in its thread is trusted from the start.
+- A page's preview serves the files in its folder only: its checkout's, or its own folder's, and a
+  link is followed only as far as it stays there. A repository can carry links, so one beside a
+  page does not let it read the rest of home.
 - A page never reads the files where keys usually are, nor the app's own data
   (`internal/preview`). What it asks of the network with `cf.fetch` goes through the daemon, which
   refuses addresses on this machine and the local link.

@@ -500,6 +500,11 @@ func (h *Filesystem) PreviewFile(ctx context.Context, req *connect.Request[v1.Pr
 			fmt.Errorf("%s links into a temp folder, so it cannot be previewed from here: open %s", f.Path, f.RealPath))
 	}
 	scope, single := h.previewScope(f.Path)
+	if !single && !preview.InTree(scope, f.RealPath) {
+		// The page is a link out of its folder, where a tree's links are not followed
+		// (preview.InTree): it is served alone.
+		scope, single = f.Path, true
+	}
 	var grant, rel string
 	if single {
 		grant, err = h.grants.GrantFile(f.Path)
