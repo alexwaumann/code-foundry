@@ -12,7 +12,7 @@ import { useThreadsStore } from "./threads";
 
 const invokeCommand = vi.hoisted(() => vi.fn());
 const listCommands = vi.hoisted(() => vi.fn());
-const missingCommand = vi.hoisted(() => vi.fn());
+const whyNoCommand = vi.hoisted(() => vi.fn<typeof import("@/api/command").whyNoCommand>());
 class NeedsConfirm extends Error {
   constructor(readonly confirm: ConfirmationView) {
     super(confirm.message);
@@ -22,7 +22,7 @@ vi.mock("@/api/command", async (orig) => ({
   ...(await orig<typeof import("@/api/command")>()),
   invokeCommand,
   listCommands,
-  missingCommand,
+  whyNoCommand,
   confirmationOf: (err: unknown) => (err instanceof NeedsConfirm ? err.confirm : null),
 }));
 // PageService: each page file's storage in memory, full past 3 keys; fetch answered by the test.
@@ -131,8 +131,8 @@ beforeEach(() => {
   invokeCommand.mockReset();
   listCommands.mockReset();
   listCommands.mockResolvedValue(commands);
-  missingCommand.mockReset();
-  missingCommand.mockResolvedValue({ why: "", renamed: false });
+  whyNoCommand.mockReset();
+  whyNoCommand.mockResolvedValue(null);
   fileStore.values.clear();
   fileStore.sets = [];
   fileStore.reads = [];
@@ -313,7 +313,7 @@ describe("bridge host", () => {
   });
 
   it("answers a command of a plugin that does not run with what the daemon says it needs", async () => {
-    missingCommand.mockImplementation((name: string) => Promise.resolve({ why: name === "plugin.hello.open-run" ? "Hello is disabled: enable it in Settings → Plugins" : "", renamed: false }));
+    whyNoCommand.mockImplementation((name: string) => Promise.resolve(name === "plugin.hello.open-run" ? { ok: false, code: "unavailable", error: "Hello is disabled: enable it in Settings → Plugins" } : null));
     const { h, posts } = host();
     h.receive(run("a", "plugin.hello.open-run"));
     await vi.waitFor(() => {
@@ -323,12 +323,14 @@ describe("bridge host", () => {
   });
 
   it("answers a name from before 1.0.0 with the call to make instead", async () => {
-    missingCommand.mockResolvedValue({ why: "`old.left` is now `x.go left`", renamed: true });
+    whyNoCommand.mockResolvedValue({ ok: false, code: "invalid", error: 'there is no command "old.left"; `old.left` is now `x.go left`' });
     const { h, posts } = host();
     h.receive(run("a", "old.left"));
     await vi.waitFor(() => {
-      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "invalid", error: "`old.left` is now `x.go left`" } });
+      expect(posts.at(-1)).toMatchObject({ type: "cf:result", id: "a", result: { ok: false, code: "invalid", error: 'there is no command "old.left"; `old.left` is now `x.go left` (cf.readOnly lists the reads, and code-foundry help the rest)' } });
     });
+    // Asked as the page, so that it hears what a page hears.
+    expect(whyNoCommand.mock.lastCall?.[1].origin).toBe("page");
   });
 
   it("leaves a name to the daemon when the commands could not be listed", async () => {

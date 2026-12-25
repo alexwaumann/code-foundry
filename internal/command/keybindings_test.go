@@ -27,7 +27,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"ember.recall", "ember.request.add", "ember.request.link", "ember.request.list", "ember.request.messages", "ember.request.get", "ember.task.add", "ember.task.edit", "ember.open", "ember.task.done", "ember.task.versions", "ember.task.start", "ember.task.list", "file.discard", "file.edit", "file.unsaved", "memory.list", "memory.add", "memory.remove", "memory.remove --all", "notification.act", "notification.dismiss", "notification.list", "notification.post", "notification.seen", "notification.snooze", "notification.withdraw",
 		"page.check", "page.export", "page.get", "page.open", "page.trust", "page.update.dismiss",
 		"mcp.list", "plugin.act", "plugin.check", "plugin.list", "plugin.logs", "plugin.new", "plugin.open", "plugin.search", "plugin.secrets.list",
-		"pr.close --closed=false", "pr.draft --draft=false", "pr.get", "pr.get --fresh", "pr.list", "pr.open",
+		"pr.close --closed=false", "pr.draft --draft=false", "pr.branches", "pr.get", "pr.get --fresh", "pr.list", "pr.open",
 		"pr.task --kind ask", "pr.task --kind explain", "pr.task --kind findings", "project.edit", "project.list", "request.answer", "request.list",
 		"search.promote", "search.list", "search.record", "search.remove", "search.remove --all", "search.start", "search.report", "search.seen", "search.stop",
 		"settings.get", "settings.reset", "settings.set",
@@ -44,7 +44,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"file.picked",
 		// The reads that RegisterReads gives a command of their names, the window's own too.
 		"backdrop.list", "backdrop.read", "ember.task.version", "ember.task.version.file", "file.directories", "file.ignored", "file.infer", "file.viewable",
-		"project.inspect", "project.publish-owners", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement", "thread.request", "worktree.cleanable",
+		"project.inspect", "project.publish-owners", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement", "thread.request", "worktree.cleanable", "worktree.detail",
 		"diff.file", "diff.get", "file.match", "file.read", "file.search", "file.stat", "git.branch.list", "git.log", "pr.image", "pr.reviewers", "terminal.text",
 	}
 	var got []string

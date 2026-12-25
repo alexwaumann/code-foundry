@@ -124,6 +124,9 @@ type Deps struct {
 type GitHub interface {
 	codefoundryv1connect.GhServiceHandler
 	command.PullRequestChecksBackend
+	// The GitHub store's reads that are names alone: no RPC of GhService routes to them.
+	GetRepoActivity(context.Context, *connect.Request[v1.GetRepoActivityRequest]) (*connect.Response[v1.GetRepoActivityResponse], error)
+	GetBranchPullRequests(context.Context, *connect.Request[v1.GetBranchPullRequestsRequest]) (*connect.Response[v1.GetBranchPullRequestsResponse], error)
 }
 
 // Projects reads the registered projects (api.Project).

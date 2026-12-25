@@ -1,6 +1,6 @@
 import { ChecksBadge } from "@/lib/pr/PrBits";
 import { defaultBranchCell } from "@/lib/projects";
-import { openUrl, repoActivityResource } from "@/stores/gh";
+import { openUrl, repoActivityKey, repoActivityResource } from "@/stores/gh";
 import { useProjectsStore } from "@/stores/projects";
 import { useResource } from "@/stores/resource";
 
@@ -43,7 +43,7 @@ function Checks({ url, children, testId }: { url: string; children: React.ReactN
 export function DefaultBranch({ projectId, variant = "cell" }: { projectId: string; variant?: "cell" | "title" }) {
   const slug = useProjectsStore((s) => s.byId[projectId]?.githubSlug.toLowerCase() ?? "");
   const known = useProjectsStore((s) => s.byId[projectId]?.defaultBranch ?? "");
-  const entry = useResource(repoActivityResource, slug === "" ? null : slug);
+  const entry = useResource(repoActivityResource, slug === "" ? null : repoActivityKey(projectId, slug));
   const cell = defaultBranchCell(slug, entry?.data?.defaultBranch);
   if (variant === "title") {
     if (!cell) {

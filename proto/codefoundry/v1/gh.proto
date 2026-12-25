@@ -25,20 +25,6 @@ service GhService {
   // repositories only (fetched in the same poll cycle by a request of their own while
   // watch_projects is active).
   rpc GetDashboard(GetDashboardRequest) returns (GetDashboardResponse) {}
-  // GetRepoActivity returns the viewer's monthly stats in one repository, its default
-  // branch's CI, and the dashboard's recently merged PRs in it. Served from cache.
-  rpc GetRepoActivity(GetRepoActivityRequest) returns (GetRepoActivityResponse) {}
-  // GetBranchPullRequests returns the viewer's pull requests (any state) whose head is
-  // head_ref in the repository itself, from cache, and keeps that branch in the poll
-  // for 10 minutes after the last call. A first call returns an empty list with
-  // fetched_at unset; a branch_pull_requests_updated event follows the next poll.
-  rpc GetBranchPullRequests(GetBranchPullRequestsRequest) returns (GetBranchPullRequestsResponse) {}
-  // GetBranchesPullRequests is the batched form of GetBranchPullRequests: it returns the
-  // viewer's cached pull requests for each requested branch in input order and keeps
-  // every requested branch in the poll for 10 minutes after the call. Duplicate
-  // (repo_slug, head_ref) items are deduplicated internally, and newly watched branches
-  // share at most one poll wakeup.
-  rpc GetBranchesPullRequests(GetBranchesPullRequestsRequest) returns (GetBranchesPullRequestsResponse) {}
   // GetPullRequestDetail returns everything the pull request detail panel shows: the
   // summary, body, labels, reviewers, commits, comments and reviews, review threads, and
   // checks. On demand (one GraphQL request, more only for checks beyond 100), cached per
@@ -380,14 +366,14 @@ message GhEvent {
   }
 
   // A repository's monthly stats or default branch CI (or their errors, or whether it
-  // is tracked) changed. Re-read with GetRepoActivity.
+  // is tracked) changed. Re-read with project.list.
   message RepoActivityUpdated {
     string repo_slug = 1;
     google.protobuf.Timestamp fetched_at = 2;
   }
 
   // A watched branch's pull requests changed (or were polled for the first time).
-  // Re-read with GetBranchPullRequests.
+  // Re-read with pr.list, or the window's pr.branches.
   message BranchPullRequestsUpdated {
     string repo_slug = 1;
     string head_ref = 2;
@@ -559,6 +545,9 @@ message ProjectPullRequests {
   string search_url = 3;
 }
 
+// The viewer's monthly stats in one repository, its default branch's CI, and the dashboard's
+// recently merged pull requests in it, from the store's copy (api.Gh.GetRepoActivity), which no
+// RPC serves: project.list gives it as a project's activity.
 message GetRepoActivityRequest {
   string repo_slug = 1;
 }
@@ -595,6 +584,11 @@ message GetRepoActivityResponse {
   bool recently_merged_truncated = 6;
 }
 
+// The viewer's pull requests (any state) whose head is head_ref in the repository itself, from
+// the store's copy (api.Gh.GetBranchPullRequests), which no RPC serves: pr.list with a repo and a
+// branch. It keeps that branch in the poll for 10 minutes after the last read; a first read
+// answers an empty list with fetched_at unset, and a branch_pull_requests_updated event follows
+// the next poll.
 message GetBranchPullRequestsRequest {
   string repo_slug = 1;
   string head_ref = 2;
@@ -611,6 +605,9 @@ message BranchPullRequestsQuery {
   string head_ref = 2;
 }
 
+// GetBranchPullRequestsRequest for several branches (api.Gh.GetBranchesPullRequests), which no
+// RPC serves: the window's internal pr.branches. The entries are in the order asked, duplicates
+// are read once, and newly watched branches share at most one poll wakeup.
 message GetBranchesPullRequestsRequest {
   repeated BranchPullRequestsQuery branches = 1;
 }

@@ -1,5 +1,5 @@
 /**
- * Mock GhService dashboards/activity/branch PRs and ProjectService.GetWorktreeDetail data
+ * Mock GhService dashboards/activity/branch PRs and worktree.detail data
  * (Phase 3a). Deterministic, relative to the time the world was reset. Paths match
  * world.ts's projects.
  */
@@ -741,7 +741,7 @@ export class GhWorld {
     this.publishGh(this.polledEvent());
   }
 
-  /** GetRepoActivity: the slug normalized; tracked when a project's repository is it. */
+  /** api.Gh.GetRepoActivity, for project.list: the slug normalized; tracked when a project's repository is it. */
   getRepoActivity(repoSlug: string): ActivityInit {
     this.count("GetRepoActivity");
     const slug = normalizeSlug(repoSlug);
@@ -756,8 +756,9 @@ export class GhWorld {
     return { pullRequests: e?.pullRequests ?? [], fetchedAt: e?.fetchedAt, lastError: "" };
   }
 
+  /** api.Gh.GetBranchesPullRequests, for pr.branches. */
   getBranchesPullRequests(branches: readonly { repoSlug: string; headRef: string }[]) {
-    this.count("GetBranchesPullRequests");
+    this.count("pr.branches");
     return { entries: this.branchEntries(branches) };
   }
 
@@ -790,11 +791,11 @@ export class GhWorld {
   }
 
   /**
-   * ProjectService.GetWorktreeDetail (project/detail.go): only a registered worktree of the
+   * worktree.detail (project/detail.go): only a registered worktree of the
    * project (NotFound otherwise), in a project with git (FailedPrecondition otherwise).
    */
   getWorktreeDetail(projectId: string, path: string): DetailInit {
-    this.count("GetWorktreeDetail");
+    this.count("worktree.detail");
     const clean = cleanPath(path); // filepath.Clean
     const project = this.lookup.projects().find((p) => p.id === projectId);
     const wt = project?.worktrees.find((w) => w.path === clean);

@@ -6,7 +6,7 @@ const SEP = "\u0000";
 export const detailKey = (projectId: string, path: string): string => `${projectId}${SEP}${path}`;
 
 /**
- * ProjectService.GetWorktreeDetail for the worktree on screen. Re-read on
+ * worktree.detail for the worktree on screen. Re-read on
  * worktree_detail_updated, and every 5 minutes so the daemon keeps recomputing it (it
  * does so for worktrees asked about in the last 10 minutes).
  */

@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -246,11 +247,32 @@ func (cl *cli) unknown(ctx context.Context, c *client.Client, err error) error {
 		if why := command.WhyGone(strings.Join(u.words[:n], ".")); why != "" {
 			return cl.failedAt(pageapi.Invalid, why)
 		}
-		if why, werr := c.MissingCommand(ctx, strings.Join(u.words[:n], ".")); werr == nil && why != "" {
+		if why := cl.whyAbsent(ctx, c, strings.Join(u.words[:n], ".")); why != "" {
 			return cl.failedAt(pageapi.Unavailable, why)
 		}
 	}
 	return cl.failedAt(pageapi.Invalid, u.Error()+" (run `code-foundry commands` to list commands)")
+}
+
+// whyAbsent is why the caller has no command called name, as the read command.list by name says
+// it: what a plugin that does not run needs, or who alone may call one that is internal. It is ""
+// when the daemon knows nothing more than that there is none, as an older daemon that does not
+// say why answers (invalid), so that the name is then an unknown one.
+func (cl *cli) whyAbsent(ctx context.Context, c *client.Client, name string) string {
+	res, err := c.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{
+		Name: "command.list", Context: cl.listContext(), Args: map[string]string{"command": name},
+	}))
+	if ce := (*connect.Error)(nil); errors.As(err, &ce) && errorCode(ce) == pageapi.Unavailable {
+		return ce.Message()
+	}
+	if err != nil {
+		return ""
+	}
+	var list pageapi.Commands
+	if json.Unmarshal([]byte(res.Msg.GetResultJson()), &list) != nil || len(list.Items) != 1 {
+		return ""
+	}
+	return command.Refusal(list.Items[0].Internal, name)
 }
 
 // lookupIn resolves args to one of cmds; words that name none are an *unknownCommand.

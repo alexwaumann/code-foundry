@@ -29,8 +29,9 @@ func (r *Registry) SetAbsences(a Absences) {
 }
 
 // WhyAbsent is why the command called name is not registered, or is not a caller's to run
-// (Internal); "" when it is anybody's or when nothing knows. The CLI and a page's bridge ask
-// it (CommandService.Missing) for a name that is not in the list they resolve names against.
+// (Internal); "" when it is anybody's or when nothing knows. Invoke and command.list by name
+// say it, which the CLI and a page's bridge read for a name that is not in the list they resolve
+// names against.
 func (r *Registry) WhyAbsent(name string) string {
 	r.mu.RLock()
 	c, ok := r.cmds[name]

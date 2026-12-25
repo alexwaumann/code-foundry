@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -31,9 +32,10 @@ func ended(err, want error) bool {
 // answering is a daemon that answers every call the same.
 type answering struct {
 	codefoundryv1connect.UnimplementedCommandServiceHandler
-	res *v1.InvokeCommandResponse
-	err error
-	why string // why a command is missing
+	res   *v1.InvokeCommandResponse
+	err   error
+	why   string // why a command is missing
+	owner string // who alone may call it, as command.list says
 }
 
 func (answering) List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error) {
@@ -46,11 +48,18 @@ func (answering) List(context.Context, *connect.Request[v1.ListCommandsRequest])
 	}}), nil
 }
 
-func (a answering) Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error) {
-	return connect.NewResponse(&v1.MissingCommandResponse{Reason: a.why}), nil
-}
-
-func (a answering) Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error) {
+func (a answering) Invoke(_ context.Context, req *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error) {
+	// command.list by name says why a command is not there, as the daemon does.
+	if req.Msg.GetName() == "command.list" {
+		name := req.Msg.GetArgs()["command"]
+		switch {
+		case a.why != "":
+			return nil, detailed(connect.CodeFailedPrecondition, a.why, &v1.CommandFailed{Command: "command.list", Code: "unavailable"})
+		case a.owner != "":
+			return connect.NewResponse(&v1.InvokeCommandResponse{ResultJson: `{"items":[{"name":"` + name + `","internal":"` + a.owner + `"}]}`}), nil
+		}
+		return nil, detailed(connect.CodeInvalidArgument, "there is no command "+strconv.Quote(name), &v1.CommandFailed{Command: "command.list", Code: "invalid"})
+	}
 	if a.err != nil {
 		return nil, a.err
 	}
@@ -117,6 +126,7 @@ func TestFailures(t *testing.T) {
 		{"a group", "x", answering{}, 2, `{"error":"\"x\" is a group of commands: name one of them","code":"invalid"}`},
 		{"an unknown command", "y do", answering{}, 2, `{"error":"unknown command \"y do\" (run ` + "`code-foundry commands`" + ` to list commands)","code":"invalid"}`},
 		{"a command that is not there now", "y do", answering{why: "y is disabled"}, 1, `{"error":"y is disabled","code":"unavailable"}`},
+		{"a command of the window's", "y do", answering{owner: "window"}, 1, `{"error":"y.do is the app's own: only its window runs it","code":"unavailable"}`},
 		{"a flag of a local verb", "version --nope", answering{}, 2, `{"error":"flag provided but not defined: -nope","code":"invalid"}`},
 
 		{"a program's 1", "action run t --wait", ran(1), 1, exited},

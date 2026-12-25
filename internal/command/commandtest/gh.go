@@ -28,6 +28,20 @@ type Gh struct {
 
 var _ command.GhBackend = (*Gh)(nil)
 
+// GetBranchesPullRequests implements command.GhBackend: each branch with no pull requests, in the
+// order asked.
+func (f *Gh) GetBranchesPullRequests(_ context.Context, r *connect.Request[v1.GetBranchesPullRequestsRequest]) (*connect.Response[v1.GetBranchesPullRequestsResponse], error) {
+	f.record(r.Msg)
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	out := &v1.GetBranchesPullRequestsResponse{}
+	for _, b := range r.Msg.GetBranches() {
+		out.Entries = append(out.Entries, &v1.BranchPullRequestsEntry{RepoSlug: b.GetRepoSlug(), HeadRef: b.GetHeadRef()})
+	}
+	return connect.NewResponse(out), nil
+}
+
 // GetPullRequestDetail implements command.GhBackend.
 func (f *Gh) GetPullRequestDetail(_ context.Context, r *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {
 	f.record(r.Msg)

@@ -37,8 +37,6 @@ const (
 	CommandServiceListProcedure = "/codefoundry.v1.CommandService/List"
 	// CommandServiceInvokeProcedure is the fully-qualified name of the CommandService's Invoke RPC.
 	CommandServiceInvokeProcedure = "/codefoundry.v1.CommandService/Invoke"
-	// CommandServiceMissingProcedure is the fully-qualified name of the CommandService's Missing RPC.
-	CommandServiceMissingProcedure = "/codefoundry.v1.CommandService/Missing"
 	// CommandServiceWatchProcedure is the fully-qualified name of the CommandService's Watch RPC.
 	CommandServiceWatchProcedure = "/codefoundry.v1.CommandService/Watch"
 )
@@ -52,12 +50,6 @@ type CommandServiceClient interface {
 	List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error)
 	// Invoke runs a command with string-encoded args.
 	Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error)
-	// Missing says why a command that List does not have is not there, when the daemon knows:
-	// one of a plugin that is installed but does not run ("Hello is disabled: enable it in
-	// Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
-	// it before they call a name unknown. Invoke answers such a name with the same words. It
-	// also knows the names that commands had before 1.0.0, and what they are called now.
-	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
 	// Watch follows the read of a command's name, with the command's own arguments, as its --json
 	// reads it once: the value now and each later one, until the caller goes. Only a command with
 	// watch set has one. It is refused what Invoke refuses the command, and a flag that only
@@ -88,12 +80,6 @@ func NewCommandServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(commandServiceMethods.ByName("Invoke")),
 			connect.WithClientOptions(opts...),
 		),
-		missing: connect.NewClient[v1.MissingCommandRequest, v1.MissingCommandResponse](
-			httpClient,
-			baseURL+CommandServiceMissingProcedure,
-			connect.WithSchema(commandServiceMethods.ByName("Missing")),
-			connect.WithClientOptions(opts...),
-		),
 		watch: connect.NewClient[v1.WatchCommandRequest, v1.WatchCommandResponse](
 			httpClient,
 			baseURL+CommandServiceWatchProcedure,
@@ -105,10 +91,9 @@ func NewCommandServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // commandServiceClient implements CommandServiceClient.
 type commandServiceClient struct {
-	list    *connect.Client[v1.ListCommandsRequest, v1.ListCommandsResponse]
-	invoke  *connect.Client[v1.InvokeCommandRequest, v1.InvokeCommandResponse]
-	missing *connect.Client[v1.MissingCommandRequest, v1.MissingCommandResponse]
-	watch   *connect.Client[v1.WatchCommandRequest, v1.WatchCommandResponse]
+	list   *connect.Client[v1.ListCommandsRequest, v1.ListCommandsResponse]
+	invoke *connect.Client[v1.InvokeCommandRequest, v1.InvokeCommandResponse]
+	watch  *connect.Client[v1.WatchCommandRequest, v1.WatchCommandResponse]
 }
 
 // List calls codefoundry.v1.CommandService.List.
@@ -119,11 +104,6 @@ func (c *commandServiceClient) List(ctx context.Context, req *connect.Request[v1
 // Invoke calls codefoundry.v1.CommandService.Invoke.
 func (c *commandServiceClient) Invoke(ctx context.Context, req *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error) {
 	return c.invoke.CallUnary(ctx, req)
-}
-
-// Missing calls codefoundry.v1.CommandService.Missing.
-func (c *commandServiceClient) Missing(ctx context.Context, req *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error) {
-	return c.missing.CallUnary(ctx, req)
 }
 
 // Watch calls codefoundry.v1.CommandService.Watch.
@@ -140,12 +120,6 @@ type CommandServiceHandler interface {
 	List(context.Context, *connect.Request[v1.ListCommandsRequest]) (*connect.Response[v1.ListCommandsResponse], error)
 	// Invoke runs a command with string-encoded args.
 	Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error)
-	// Missing says why a command that List does not have is not there, when the daemon knows:
-	// one of a plugin that is installed but does not run ("Hello is disabled: enable it in
-	// Settings → Plugins"). The CLI and a page's bridge, which resolve names against List, ask
-	// it before they call a name unknown. Invoke answers such a name with the same words. It
-	// also knows the names that commands had before 1.0.0, and what they are called now.
-	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
 	// Watch follows the read of a command's name, with the command's own arguments, as its --json
 	// reads it once: the value now and each later one, until the caller goes. Only a command with
 	// watch set has one. It is refused what Invoke refuses the command, and a flag that only
@@ -172,12 +146,6 @@ func NewCommandServiceHandler(svc CommandServiceHandler, opts ...connect.Handler
 		connect.WithSchema(commandServiceMethods.ByName("Invoke")),
 		connect.WithHandlerOptions(opts...),
 	)
-	commandServiceMissingHandler := connect.NewUnaryHandler(
-		CommandServiceMissingProcedure,
-		svc.Missing,
-		connect.WithSchema(commandServiceMethods.ByName("Missing")),
-		connect.WithHandlerOptions(opts...),
-	)
 	commandServiceWatchHandler := connect.NewServerStreamHandler(
 		CommandServiceWatchProcedure,
 		svc.Watch,
@@ -190,8 +158,6 @@ func NewCommandServiceHandler(svc CommandServiceHandler, opts ...connect.Handler
 			commandServiceListHandler.ServeHTTP(w, r)
 		case CommandServiceInvokeProcedure:
 			commandServiceInvokeHandler.ServeHTTP(w, r)
-		case CommandServiceMissingProcedure:
-			commandServiceMissingHandler.ServeHTTP(w, r)
 		case CommandServiceWatchProcedure:
 			commandServiceWatchHandler.ServeHTTP(w, r)
 		default:
@@ -209,10 +175,6 @@ func (UnimplementedCommandServiceHandler) List(context.Context, *connect.Request
 
 func (UnimplementedCommandServiceHandler) Invoke(context.Context, *connect.Request[v1.InvokeCommandRequest]) (*connect.Response[v1.InvokeCommandResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.CommandService.Invoke is not implemented"))
-}
-
-func (UnimplementedCommandServiceHandler) Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.CommandService.Missing is not implemented"))
 }
 
 func (UnimplementedCommandServiceHandler) Watch(context.Context, *connect.Request[v1.WatchCommandRequest], *connect.ServerStream[v1.WatchCommandResponse]) error {

@@ -61,7 +61,7 @@ const (
 type DiffSourceKind int
 
 const (
-	// SourceMergeBase is the merge base GetWorktreeDetail uses: HEAD without a base or
+	// SourceMergeBase is the merge base WorktreeDetail uses: HEAD without a base or
 	// without one in common, the empty tree on an unborn branch.
 	SourceMergeBase DiffSourceKind = iota
 	// SourceWorkingTree is the files on disk, untracked ones included.

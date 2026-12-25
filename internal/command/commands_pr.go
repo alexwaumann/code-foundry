@@ -161,6 +161,7 @@ type SubmitPullRequestReviewResult struct {
 // pr.checkbox, pr.close). Reads the panel shows
 // (GetPullRequestDetail without refresh, ListReviewerCandidates) stay RPCs.
 type GhBackend interface {
+	BranchPullRequestsBackend
 	GetPullRequestDetail(context.Context, *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error)
 	SetReviewRequest(context.Context, SetReviewRequestParams) ([]string, error)
 	RevertPullRequest(ctx context.Context, repoSlug string, number int) (*RevertPullRequestResult, error)
@@ -192,6 +193,7 @@ func RegisterPullRequest(r *Registry, b GhBackend, link PullRequestLinkBackend) 
 	}
 	return r.RegisterAll(needs(b,
 		mergeCommand(b, slug, number),
+		prBranchesCommand(b),
 		Command{
 			Name:         "pr.revert",
 			NoPalette:    true,

@@ -145,9 +145,9 @@ type DiffSourceKind int32
 
 const (
 	// A request's base: MERGE_BASE; its head: WORKING_TREE. Unset, CompareWorktree is what
-	// GetWorktreeDetail lists.
+	// worktree.detail lists.
 	DiffSourceKind_DIFF_SOURCE_KIND_UNSPECIFIED DiffSourceKind = 0
-	// Where HEAD left the checkout's base ref: the merge base GetWorktreeDetail uses. With
+	// Where HEAD left the checkout's base ref: the merge base worktree.detail uses. With
 	// no base, or none in common, HEAD; on an unborn branch, the empty tree.
 	DiffSourceKind_DIFF_SOURCE_KIND_MERGE_BASE DiffSourceKind = 1
 	// The files on disk, untracked ones included.
@@ -1423,7 +1423,7 @@ type ProjectEvent_Snapshot struct {
 }
 
 type ProjectEvent_WorktreeDetailUpdated struct {
-	// A worktree's detail changed; re-read it with GetWorktreeDetail.
+	// A worktree's detail changed; re-read it with worktree.detail.
 	WorktreeDetailUpdated *WorktreeDetailRef `protobuf:"bytes,6,opt,name=worktree_detail_updated,json=worktreeDetailUpdated,proto3,oneof"`
 }
 
@@ -1639,102 +1639,6 @@ func (x *WorktreeDetailRef) GetComputedAt() *timestamppb.Timestamp {
 	return nil
 }
 
-type GetWorktreeDetailRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId     string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	Path          string                 `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetWorktreeDetailRequest) Reset() {
-	*x = GetWorktreeDetailRequest{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[16]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetWorktreeDetailRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetWorktreeDetailRequest) ProtoMessage() {}
-
-func (x *GetWorktreeDetailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[16]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetWorktreeDetailRequest.ProtoReflect.Descriptor instead.
-func (*GetWorktreeDetailRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{16}
-}
-
-func (x *GetWorktreeDetailRequest) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *GetWorktreeDetailRequest) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-type GetWorktreeDetailResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Detail        *WorktreeDetail        `protobuf:"bytes,1,opt,name=detail,proto3" json:"detail,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetWorktreeDetailResponse) Reset() {
-	*x = GetWorktreeDetailResponse{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetWorktreeDetailResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetWorktreeDetailResponse) ProtoMessage() {}
-
-func (x *GetWorktreeDetailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetWorktreeDetailResponse.ProtoReflect.Descriptor instead.
-func (*GetWorktreeDetailResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *GetWorktreeDetailResponse) GetDetail() *WorktreeDetail {
-	if x != nil {
-		return x.Detail
-	}
-	return nil
-}
-
 // One side of a file diff.
 type FileVersion struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -1757,7 +1661,7 @@ type FileVersion struct {
 
 func (x *FileVersion) Reset() {
 	*x = FileVersion{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1769,7 +1673,7 @@ func (x *FileVersion) String() string {
 func (*FileVersion) ProtoMessage() {}
 
 func (x *FileVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1782,7 +1686,7 @@ func (x *FileVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileVersion.ProtoReflect.Descriptor instead.
 func (*FileVersion) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{18}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *FileVersion) GetPresent() bool {
@@ -1834,7 +1738,7 @@ type DiffSource struct {
 
 func (x *DiffSource) Reset() {
 	*x = DiffSource{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1846,7 +1750,7 @@ func (x *DiffSource) String() string {
 func (*DiffSource) ProtoMessage() {}
 
 func (x *DiffSource) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1859,7 +1763,7 @@ func (x *DiffSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffSource.ProtoReflect.Descriptor instead.
 func (*DiffSource) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{19}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DiffSource) GetKind() DiffSourceKind {
@@ -1892,7 +1796,7 @@ type ResolvedDiffSource struct {
 
 func (x *ResolvedDiffSource) Reset() {
 	*x = ResolvedDiffSource{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1904,7 +1808,7 @@ func (x *ResolvedDiffSource) String() string {
 func (*ResolvedDiffSource) ProtoMessage() {}
 
 func (x *ResolvedDiffSource) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1917,7 +1821,7 @@ func (x *ResolvedDiffSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResolvedDiffSource.ProtoReflect.Descriptor instead.
 func (*ResolvedDiffSource) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{20}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ResolvedDiffSource) GetKind() DiffSourceKind {
@@ -1944,7 +1848,7 @@ func (x *ResolvedDiffSource) GetSha() string {
 type CompareWorktreeRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	// The worktree, as GetWorktreeDetail takes it. A thread with several checkouts is
+	// The worktree, as worktree.detail takes it. A thread with several checkouts is
 	// several worktrees: one call each (worktree.list --thread lists them).
 	Path string      `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
 	Base *DiffSource `protobuf:"bytes,3,opt,name=base,proto3" json:"base,omitempty"`
@@ -1959,7 +1863,7 @@ type CompareWorktreeRequest struct {
 
 func (x *CompareWorktreeRequest) Reset() {
 	*x = CompareWorktreeRequest{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1971,7 +1875,7 @@ func (x *CompareWorktreeRequest) String() string {
 func (*CompareWorktreeRequest) ProtoMessage() {}
 
 func (x *CompareWorktreeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1984,7 +1888,7 @@ func (x *CompareWorktreeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareWorktreeRequest.ProtoReflect.Descriptor instead.
 func (*CompareWorktreeRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{21}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CompareWorktreeRequest) GetProjectId() string {
@@ -2049,7 +1953,7 @@ type CompareFile struct {
 
 func (x *CompareFile) Reset() {
 	*x = CompareFile{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2061,7 +1965,7 @@ func (x *CompareFile) String() string {
 func (*CompareFile) ProtoMessage() {}
 
 func (x *CompareFile) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2074,7 +1978,7 @@ func (x *CompareFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareFile.ProtoReflect.Descriptor instead.
 func (*CompareFile) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{22}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CompareFile) GetPath() string {
@@ -2170,7 +2074,7 @@ type CompareWorktreeResponse struct {
 
 func (x *CompareWorktreeResponse) Reset() {
 	*x = CompareWorktreeResponse{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2182,7 +2086,7 @@ func (x *CompareWorktreeResponse) String() string {
 func (*CompareWorktreeResponse) ProtoMessage() {}
 
 func (x *CompareWorktreeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2195,7 +2099,7 @@ func (x *CompareWorktreeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareWorktreeResponse.ProtoReflect.Descriptor instead.
 func (*CompareWorktreeResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{23}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CompareWorktreeResponse) GetFiles() []*CompareFile {
@@ -2299,7 +2203,7 @@ type GetWorktreeCompareFileRequest struct {
 
 func (x *GetWorktreeCompareFileRequest) Reset() {
 	*x = GetWorktreeCompareFileRequest{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2311,7 +2215,7 @@ func (x *GetWorktreeCompareFileRequest) String() string {
 func (*GetWorktreeCompareFileRequest) ProtoMessage() {}
 
 func (x *GetWorktreeCompareFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2324,7 +2228,7 @@ func (x *GetWorktreeCompareFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorktreeCompareFileRequest.ProtoReflect.Descriptor instead.
 func (*GetWorktreeCompareFileRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{24}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *GetWorktreeCompareFileRequest) GetProjectId() string {
@@ -2385,7 +2289,7 @@ type GetWorktreeCompareFileResponse struct {
 
 func (x *GetWorktreeCompareFileResponse) Reset() {
 	*x = GetWorktreeCompareFileResponse{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2397,7 +2301,7 @@ func (x *GetWorktreeCompareFileResponse) String() string {
 func (*GetWorktreeCompareFileResponse) ProtoMessage() {}
 
 func (x *GetWorktreeCompareFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2410,7 +2314,7 @@ func (x *GetWorktreeCompareFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetWorktreeCompareFileResponse.ProtoReflect.Descriptor instead.
 func (*GetWorktreeCompareFileResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{25}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetWorktreeCompareFileResponse) GetOld() *FileVersion {
@@ -2453,7 +2357,7 @@ type ListCompareCommitsRequest struct {
 
 func (x *ListCompareCommitsRequest) Reset() {
 	*x = ListCompareCommitsRequest{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2465,7 +2369,7 @@ func (x *ListCompareCommitsRequest) String() string {
 func (*ListCompareCommitsRequest) ProtoMessage() {}
 
 func (x *ListCompareCommitsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2478,7 +2382,7 @@ func (x *ListCompareCommitsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCompareCommitsRequest.ProtoReflect.Descriptor instead.
 func (*ListCompareCommitsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{26}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListCompareCommitsRequest) GetProjectId() string {
@@ -2529,7 +2433,7 @@ type CompareCommit struct {
 
 func (x *CompareCommit) Reset() {
 	*x = CompareCommit{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2541,7 +2445,7 @@ func (x *CompareCommit) String() string {
 func (*CompareCommit) ProtoMessage() {}
 
 func (x *CompareCommit) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2554,7 +2458,7 @@ func (x *CompareCommit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompareCommit.ProtoReflect.Descriptor instead.
 func (*CompareCommit) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{27}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *CompareCommit) GetSha() string {
@@ -2612,7 +2516,7 @@ type ListCompareCommitsResponse struct {
 
 func (x *ListCompareCommitsResponse) Reset() {
 	*x = ListCompareCommitsResponse{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2624,7 +2528,7 @@ func (x *ListCompareCommitsResponse) String() string {
 func (*ListCompareCommitsResponse) ProtoMessage() {}
 
 func (x *ListCompareCommitsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[28]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2637,7 +2541,7 @@ func (x *ListCompareCommitsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCompareCommitsResponse.ProtoReflect.Descriptor instead.
 func (*ListCompareCommitsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{28}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListCompareCommitsResponse) GetCommits() []*CompareCommit {
@@ -2673,7 +2577,7 @@ type GetCompareCommitRequest struct {
 
 func (x *GetCompareCommitRequest) Reset() {
 	*x = GetCompareCommitRequest{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2685,7 +2589,7 @@ func (x *GetCompareCommitRequest) String() string {
 func (*GetCompareCommitRequest) ProtoMessage() {}
 
 func (x *GetCompareCommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[29]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2698,7 +2602,7 @@ func (x *GetCompareCommitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCompareCommitRequest.ProtoReflect.Descriptor instead.
 func (*GetCompareCommitRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{29}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *GetCompareCommitRequest) GetProjectId() string {
@@ -2734,7 +2638,7 @@ type GetCompareCommitResponse struct {
 
 func (x *GetCompareCommitResponse) Reset() {
 	*x = GetCompareCommitResponse{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2746,7 +2650,7 @@ func (x *GetCompareCommitResponse) String() string {
 func (*GetCompareCommitResponse) ProtoMessage() {}
 
 func (x *GetCompareCommitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[30]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2759,7 +2663,7 @@ func (x *GetCompareCommitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetCompareCommitResponse.ProtoReflect.Descriptor instead.
 func (*GetCompareCommitResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{30}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *GetCompareCommitResponse) GetBody() string {
@@ -2776,7 +2680,7 @@ func (x *GetCompareCommitResponse) GetError() string {
 	return ""
 }
 
-// A worktree compared with its base.
+// A worktree compared with its base, as the internal command worktree.detail gives it.
 type WorktreeDetail struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -2802,7 +2706,7 @@ type WorktreeDetail struct {
 
 func (x *WorktreeDetail) Reset() {
 	*x = WorktreeDetail{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2814,7 +2718,7 @@ func (x *WorktreeDetail) String() string {
 func (*WorktreeDetail) ProtoMessage() {}
 
 func (x *WorktreeDetail) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[31]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2827,7 +2731,7 @@ func (x *WorktreeDetail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorktreeDetail.ProtoReflect.Descriptor instead.
 func (*WorktreeDetail) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{31}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *WorktreeDetail) GetProjectId() string {
@@ -2915,7 +2819,7 @@ type FileChange struct {
 
 func (x *FileChange) Reset() {
 	*x = FileChange{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2927,7 +2831,7 @@ func (x *FileChange) String() string {
 func (*FileChange) ProtoMessage() {}
 
 func (x *FileChange) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[32]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2940,7 +2844,7 @@ func (x *FileChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileChange.ProtoReflect.Descriptor instead.
 func (*FileChange) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{32}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *FileChange) GetPath() string {
@@ -3001,7 +2905,7 @@ type ProjectSnapshot struct {
 
 func (x *ProjectSnapshot) Reset() {
 	*x = ProjectSnapshot{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3013,7 +2917,7 @@ func (x *ProjectSnapshot) String() string {
 func (*ProjectSnapshot) ProtoMessage() {}
 
 func (x *ProjectSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[33]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3026,7 +2930,7 @@ func (x *ProjectSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectSnapshot.ProtoReflect.Descriptor instead.
 func (*ProjectSnapshot) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{33}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ProjectSnapshot) GetProjects() []*Project {
@@ -3046,7 +2950,7 @@ type WorktreeRef struct {
 
 func (x *WorktreeRef) Reset() {
 	*x = WorktreeRef{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3058,7 +2962,7 @@ func (x *WorktreeRef) String() string {
 func (*WorktreeRef) ProtoMessage() {}
 
 func (x *WorktreeRef) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[34]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3071,7 +2975,7 @@ func (x *WorktreeRef) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorktreeRef.ProtoReflect.Descriptor instead.
 func (*WorktreeRef) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{34}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *WorktreeRef) GetProjectId() string {
@@ -3110,7 +3014,7 @@ type GitHubRepository struct {
 
 func (x *GitHubRepository) Reset() {
 	*x = GitHubRepository{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3122,7 +3026,7 @@ func (x *GitHubRepository) String() string {
 func (*GitHubRepository) ProtoMessage() {}
 
 func (x *GitHubRepository) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[35]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3135,7 +3039,7 @@ func (x *GitHubRepository) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitHubRepository.ProtoReflect.Descriptor instead.
 func (*GitHubRepository) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{35}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *GitHubRepository) GetOwner() string {
@@ -3212,7 +3116,7 @@ type SearchGitHubRequest struct {
 
 func (x *SearchGitHubRequest) Reset() {
 	*x = SearchGitHubRequest{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3224,7 +3128,7 @@ func (x *SearchGitHubRequest) String() string {
 func (*SearchGitHubRequest) ProtoMessage() {}
 
 func (x *SearchGitHubRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[36]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3237,7 +3141,7 @@ func (x *SearchGitHubRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchGitHubRequest.ProtoReflect.Descriptor instead.
 func (*SearchGitHubRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{36}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SearchGitHubRequest) GetQuery() string {
@@ -3258,7 +3162,7 @@ type SearchGitHubResponse struct {
 
 func (x *SearchGitHubResponse) Reset() {
 	*x = SearchGitHubResponse{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3270,7 +3174,7 @@ func (x *SearchGitHubResponse) String() string {
 func (*SearchGitHubResponse) ProtoMessage() {}
 
 func (x *SearchGitHubResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[37]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3283,7 +3187,7 @@ func (x *SearchGitHubResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchGitHubResponse.ProtoReflect.Descriptor instead.
 func (*SearchGitHubResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{37}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SearchGitHubResponse) GetRepositories() []*GitHubRepository {
@@ -3312,7 +3216,7 @@ type LookupGitHubRequest struct {
 
 func (x *LookupGitHubRequest) Reset() {
 	*x = LookupGitHubRequest{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[38]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3324,7 +3228,7 @@ func (x *LookupGitHubRequest) String() string {
 func (*LookupGitHubRequest) ProtoMessage() {}
 
 func (x *LookupGitHubRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[38]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3337,7 +3241,7 @@ func (x *LookupGitHubRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupGitHubRequest.ProtoReflect.Descriptor instead.
 func (*LookupGitHubRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{38}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *LookupGitHubRequest) GetOwner() string {
@@ -3363,7 +3267,7 @@ type LookupGitHubResponse struct {
 
 func (x *LookupGitHubResponse) Reset() {
 	*x = LookupGitHubResponse{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[39]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3375,7 +3279,7 @@ func (x *LookupGitHubResponse) String() string {
 func (*LookupGitHubResponse) ProtoMessage() {}
 
 func (x *LookupGitHubResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[39]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3388,7 +3292,7 @@ func (x *LookupGitHubResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookupGitHubResponse.ProtoReflect.Descriptor instead.
 func (*LookupGitHubResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{39}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *LookupGitHubResponse) GetRepository() *GitHubRepository {
@@ -3408,7 +3312,7 @@ type CloneProjectRequest struct {
 
 func (x *CloneProjectRequest) Reset() {
 	*x = CloneProjectRequest{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[40]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3420,7 +3324,7 @@ func (x *CloneProjectRequest) String() string {
 func (*CloneProjectRequest) ProtoMessage() {}
 
 func (x *CloneProjectRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[40]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3433,7 +3337,7 @@ func (x *CloneProjectRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloneProjectRequest.ProtoReflect.Descriptor instead.
 func (*CloneProjectRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{40}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *CloneProjectRequest) GetOwner() string {
@@ -3464,7 +3368,7 @@ type CloneProjectEvent struct {
 
 func (x *CloneProjectEvent) Reset() {
 	*x = CloneProjectEvent{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[41]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3476,7 +3380,7 @@ func (x *CloneProjectEvent) String() string {
 func (*CloneProjectEvent) ProtoMessage() {}
 
 func (x *CloneProjectEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[41]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3489,7 +3393,7 @@ func (x *CloneProjectEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloneProjectEvent.ProtoReflect.Descriptor instead.
 func (*CloneProjectEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{41}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *CloneProjectEvent) GetEvent() isCloneProjectEvent_Event {
@@ -3546,7 +3450,7 @@ type CloneProgress struct {
 
 func (x *CloneProgress) Reset() {
 	*x = CloneProgress{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[42]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3558,7 +3462,7 @@ func (x *CloneProgress) String() string {
 func (*CloneProgress) ProtoMessage() {}
 
 func (x *CloneProgress) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[42]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3571,7 +3475,7 @@ func (x *CloneProgress) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloneProgress.ProtoReflect.Descriptor instead.
 func (*CloneProgress) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{42}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CloneProgress) GetLine() string {
@@ -3603,7 +3507,7 @@ type ListPublishOwnersRequest struct {
 
 func (x *ListPublishOwnersRequest) Reset() {
 	*x = ListPublishOwnersRequest{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[43]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3615,7 +3519,7 @@ func (x *ListPublishOwnersRequest) String() string {
 func (*ListPublishOwnersRequest) ProtoMessage() {}
 
 func (x *ListPublishOwnersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[43]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3628,7 +3532,7 @@ func (x *ListPublishOwnersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPublishOwnersRequest.ProtoReflect.Descriptor instead.
 func (*ListPublishOwnersRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{43}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ListPublishOwnersRequest) GetAllowStale() bool {
@@ -3652,7 +3556,7 @@ type ListPublishOwnersResponse struct {
 
 func (x *ListPublishOwnersResponse) Reset() {
 	*x = ListPublishOwnersResponse{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[44]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3664,7 +3568,7 @@ func (x *ListPublishOwnersResponse) String() string {
 func (*ListPublishOwnersResponse) ProtoMessage() {}
 
 func (x *ListPublishOwnersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[44]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3677,7 +3581,7 @@ func (x *ListPublishOwnersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPublishOwnersResponse.ProtoReflect.Descriptor instead.
 func (*ListPublishOwnersResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{44}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListPublishOwnersResponse) GetOwners() []*PublishOwner {
@@ -3719,7 +3623,7 @@ type PublishOwner struct {
 
 func (x *PublishOwner) Reset() {
 	*x = PublishOwner{}
-	mi := &file_codefoundry_v1_project_proto_msgTypes[45]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3731,7 +3635,7 @@ func (x *PublishOwner) String() string {
 func (*PublishOwner) ProtoMessage() {}
 
 func (x *PublishOwner) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_project_proto_msgTypes[45]
+	mi := &file_codefoundry_v1_project_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3744,7 +3648,7 @@ func (x *PublishOwner) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishOwner.ProtoReflect.Descriptor instead.
 func (*PublishOwner) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{45}
+	return file_codefoundry_v1_project_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *PublishOwner) GetLogin() string {
@@ -3884,13 +3788,7 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12;\n" +
 	"\vcomputed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"computedAt\"M\n" +
-	"\x18GetWorktreeDetailRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"S\n" +
-	"\x19GetWorktreeDetailResponse\x126\n" +
-	"\x06detail\x18\x01 \x01(\v2\x1e.codefoundry.v1.WorktreeDetailR\x06detail\"\x97\x01\n" +
+	"computedAt\"\x97\x01\n" +
 	"\vFileVersion\x12\x18\n" +
 	"\apresent\x18\x01 \x01(\bR\apresent\x12\x1a\n" +
 	"\bcontents\x18\x02 \x01(\fR\bcontents\x12\x1c\n" +
@@ -4082,9 +3980,8 @@ const file_codefoundry_v1_project_proto_rawDesc = "" +
 	"\x10PublishOwnerKind\x12\"\n" +
 	"\x1ePUBLISH_OWNER_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17PUBLISH_OWNER_KIND_USER\x10\x01\x12#\n" +
-	"\x1fPUBLISH_OWNER_KIND_ORGANIZATION\x10\x022\x8a\x05\n" +
-	"\x0eProjectService\x12j\n" +
-	"\x11GetWorktreeDetail\x12(.codefoundry.v1.GetWorktreeDetailRequest\x1a).codefoundry.v1.GetWorktreeDetailResponse\"\x00\x12d\n" +
+	"\x1fPUBLISH_OWNER_KIND_ORGANIZATION\x10\x022\x9e\x04\n" +
+	"\x0eProjectService\x12d\n" +
 	"\x0fCompareWorktree\x12&.codefoundry.v1.CompareWorktreeRequest\x1a'.codefoundry.v1.CompareWorktreeResponse\"\x00\x12y\n" +
 	"\x16GetWorktreeCompareFile\x12-.codefoundry.v1.GetWorktreeCompareFileRequest\x1a..codefoundry.v1.GetWorktreeCompareFileResponse\"\x00\x12m\n" +
 	"\x12ListCompareCommits\x12).codefoundry.v1.ListCompareCommitsRequest\x1a*.codefoundry.v1.ListCompareCommitsResponse\"\x00\x12g\n" +
@@ -4105,7 +4002,7 @@ func file_codefoundry_v1_project_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_project_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_codefoundry_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
+var file_codefoundry_v1_project_proto_msgTypes = make([]protoimpl.MessageInfo, 44)
 var file_codefoundry_v1_project_proto_goTypes = []any{
 	(CleanupKind)(0),                       // 0: codefoundry.v1.CleanupKind
 	(FileOp)(0),                            // 1: codefoundry.v1.FileOp
@@ -4128,43 +4025,41 @@ var file_codefoundry_v1_project_proto_goTypes = []any{
 	(*WorktreeFilesChanged)(nil),           // 18: codefoundry.v1.WorktreeFilesChanged
 	(*ChangedFile)(nil),                    // 19: codefoundry.v1.ChangedFile
 	(*WorktreeDetailRef)(nil),              // 20: codefoundry.v1.WorktreeDetailRef
-	(*GetWorktreeDetailRequest)(nil),       // 21: codefoundry.v1.GetWorktreeDetailRequest
-	(*GetWorktreeDetailResponse)(nil),      // 22: codefoundry.v1.GetWorktreeDetailResponse
-	(*FileVersion)(nil),                    // 23: codefoundry.v1.FileVersion
-	(*DiffSource)(nil),                     // 24: codefoundry.v1.DiffSource
-	(*ResolvedDiffSource)(nil),             // 25: codefoundry.v1.ResolvedDiffSource
-	(*CompareWorktreeRequest)(nil),         // 26: codefoundry.v1.CompareWorktreeRequest
-	(*CompareFile)(nil),                    // 27: codefoundry.v1.CompareFile
-	(*CompareWorktreeResponse)(nil),        // 28: codefoundry.v1.CompareWorktreeResponse
-	(*GetWorktreeCompareFileRequest)(nil),  // 29: codefoundry.v1.GetWorktreeCompareFileRequest
-	(*GetWorktreeCompareFileResponse)(nil), // 30: codefoundry.v1.GetWorktreeCompareFileResponse
-	(*ListCompareCommitsRequest)(nil),      // 31: codefoundry.v1.ListCompareCommitsRequest
-	(*CompareCommit)(nil),                  // 32: codefoundry.v1.CompareCommit
-	(*ListCompareCommitsResponse)(nil),     // 33: codefoundry.v1.ListCompareCommitsResponse
-	(*GetCompareCommitRequest)(nil),        // 34: codefoundry.v1.GetCompareCommitRequest
-	(*GetCompareCommitResponse)(nil),       // 35: codefoundry.v1.GetCompareCommitResponse
-	(*WorktreeDetail)(nil),                 // 36: codefoundry.v1.WorktreeDetail
-	(*FileChange)(nil),                     // 37: codefoundry.v1.FileChange
-	(*ProjectSnapshot)(nil),                // 38: codefoundry.v1.ProjectSnapshot
-	(*WorktreeRef)(nil),                    // 39: codefoundry.v1.WorktreeRef
-	(*GitHubRepository)(nil),               // 40: codefoundry.v1.GitHubRepository
-	(*SearchGitHubRequest)(nil),            // 41: codefoundry.v1.SearchGitHubRequest
-	(*SearchGitHubResponse)(nil),           // 42: codefoundry.v1.SearchGitHubResponse
-	(*LookupGitHubRequest)(nil),            // 43: codefoundry.v1.LookupGitHubRequest
-	(*LookupGitHubResponse)(nil),           // 44: codefoundry.v1.LookupGitHubResponse
-	(*CloneProjectRequest)(nil),            // 45: codefoundry.v1.CloneProjectRequest
-	(*CloneProjectEvent)(nil),              // 46: codefoundry.v1.CloneProjectEvent
-	(*CloneProgress)(nil),                  // 47: codefoundry.v1.CloneProgress
-	(*ListPublishOwnersRequest)(nil),       // 48: codefoundry.v1.ListPublishOwnersRequest
-	(*ListPublishOwnersResponse)(nil),      // 49: codefoundry.v1.ListPublishOwnersResponse
-	(*PublishOwner)(nil),                   // 50: codefoundry.v1.PublishOwner
-	(*timestamppb.Timestamp)(nil),          // 51: google.protobuf.Timestamp
+	(*FileVersion)(nil),                    // 21: codefoundry.v1.FileVersion
+	(*DiffSource)(nil),                     // 22: codefoundry.v1.DiffSource
+	(*ResolvedDiffSource)(nil),             // 23: codefoundry.v1.ResolvedDiffSource
+	(*CompareWorktreeRequest)(nil),         // 24: codefoundry.v1.CompareWorktreeRequest
+	(*CompareFile)(nil),                    // 25: codefoundry.v1.CompareFile
+	(*CompareWorktreeResponse)(nil),        // 26: codefoundry.v1.CompareWorktreeResponse
+	(*GetWorktreeCompareFileRequest)(nil),  // 27: codefoundry.v1.GetWorktreeCompareFileRequest
+	(*GetWorktreeCompareFileResponse)(nil), // 28: codefoundry.v1.GetWorktreeCompareFileResponse
+	(*ListCompareCommitsRequest)(nil),      // 29: codefoundry.v1.ListCompareCommitsRequest
+	(*CompareCommit)(nil),                  // 30: codefoundry.v1.CompareCommit
+	(*ListCompareCommitsResponse)(nil),     // 31: codefoundry.v1.ListCompareCommitsResponse
+	(*GetCompareCommitRequest)(nil),        // 32: codefoundry.v1.GetCompareCommitRequest
+	(*GetCompareCommitResponse)(nil),       // 33: codefoundry.v1.GetCompareCommitResponse
+	(*WorktreeDetail)(nil),                 // 34: codefoundry.v1.WorktreeDetail
+	(*FileChange)(nil),                     // 35: codefoundry.v1.FileChange
+	(*ProjectSnapshot)(nil),                // 36: codefoundry.v1.ProjectSnapshot
+	(*WorktreeRef)(nil),                    // 37: codefoundry.v1.WorktreeRef
+	(*GitHubRepository)(nil),               // 38: codefoundry.v1.GitHubRepository
+	(*SearchGitHubRequest)(nil),            // 39: codefoundry.v1.SearchGitHubRequest
+	(*SearchGitHubResponse)(nil),           // 40: codefoundry.v1.SearchGitHubResponse
+	(*LookupGitHubRequest)(nil),            // 41: codefoundry.v1.LookupGitHubRequest
+	(*LookupGitHubResponse)(nil),           // 42: codefoundry.v1.LookupGitHubResponse
+	(*CloneProjectRequest)(nil),            // 43: codefoundry.v1.CloneProjectRequest
+	(*CloneProjectEvent)(nil),              // 44: codefoundry.v1.CloneProjectEvent
+	(*CloneProgress)(nil),                  // 45: codefoundry.v1.CloneProgress
+	(*ListPublishOwnersRequest)(nil),       // 46: codefoundry.v1.ListPublishOwnersRequest
+	(*ListPublishOwnersResponse)(nil),      // 47: codefoundry.v1.ListPublishOwnersResponse
+	(*PublishOwner)(nil),                   // 48: codefoundry.v1.PublishOwner
+	(*timestamppb.Timestamp)(nil),          // 49: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_project_proto_depIdxs = []int32{
 	6,  // 0: codefoundry.v1.Project.worktrees:type_name -> codefoundry.v1.Worktree
-	51, // 1: codefoundry.v1.Project.registered_at:type_name -> google.protobuf.Timestamp
+	49, // 1: codefoundry.v1.Project.registered_at:type_name -> google.protobuf.Timestamp
 	7,  // 2: codefoundry.v1.Worktree.status:type_name -> codefoundry.v1.GitStatus
-	51, // 3: codefoundry.v1.GitStatus.refreshed_at:type_name -> google.protobuf.Timestamp
+	49, // 3: codefoundry.v1.GitStatus.refreshed_at:type_name -> google.protobuf.Timestamp
 	5,  // 4: codefoundry.v1.RegisterProjectResponse.project:type_name -> codefoundry.v1.Project
 	12, // 5: codefoundry.v1.InspectFolderResponse.child_repos:type_name -> codefoundry.v1.ChildRepo
 	15, // 6: codefoundry.v1.CleanupWorktreesResponse.removed:type_name -> codefoundry.v1.RemovedWorktree
@@ -4173,58 +4068,55 @@ var file_codefoundry_v1_project_proto_depIdxs = []int32{
 	6,  // 9: codefoundry.v1.UncommittedWork.worktrees:type_name -> codefoundry.v1.Worktree
 	5,  // 10: codefoundry.v1.ProjectEvent.project_updated:type_name -> codefoundry.v1.Project
 	6,  // 11: codefoundry.v1.ProjectEvent.worktree_updated:type_name -> codefoundry.v1.Worktree
-	39, // 12: codefoundry.v1.ProjectEvent.worktree_removed:type_name -> codefoundry.v1.WorktreeRef
-	38, // 13: codefoundry.v1.ProjectEvent.snapshot:type_name -> codefoundry.v1.ProjectSnapshot
+	37, // 12: codefoundry.v1.ProjectEvent.worktree_removed:type_name -> codefoundry.v1.WorktreeRef
+	36, // 13: codefoundry.v1.ProjectEvent.snapshot:type_name -> codefoundry.v1.ProjectSnapshot
 	20, // 14: codefoundry.v1.ProjectEvent.worktree_detail_updated:type_name -> codefoundry.v1.WorktreeDetailRef
 	18, // 15: codefoundry.v1.ProjectEvent.worktree_files_changed:type_name -> codefoundry.v1.WorktreeFilesChanged
 	19, // 16: codefoundry.v1.WorktreeFilesChanged.files:type_name -> codefoundry.v1.ChangedFile
 	1,  // 17: codefoundry.v1.ChangedFile.op:type_name -> codefoundry.v1.FileOp
-	51, // 18: codefoundry.v1.WorktreeDetailRef.computed_at:type_name -> google.protobuf.Timestamp
-	36, // 19: codefoundry.v1.GetWorktreeDetailResponse.detail:type_name -> codefoundry.v1.WorktreeDetail
-	2,  // 20: codefoundry.v1.DiffSource.kind:type_name -> codefoundry.v1.DiffSourceKind
-	2,  // 21: codefoundry.v1.ResolvedDiffSource.kind:type_name -> codefoundry.v1.DiffSourceKind
-	24, // 22: codefoundry.v1.CompareWorktreeRequest.base:type_name -> codefoundry.v1.DiffSource
-	24, // 23: codefoundry.v1.CompareWorktreeRequest.head:type_name -> codefoundry.v1.DiffSource
-	27, // 24: codefoundry.v1.CompareWorktreeResponse.files:type_name -> codefoundry.v1.CompareFile
-	25, // 25: codefoundry.v1.CompareWorktreeResponse.base:type_name -> codefoundry.v1.ResolvedDiffSource
-	25, // 26: codefoundry.v1.CompareWorktreeResponse.head:type_name -> codefoundry.v1.ResolvedDiffSource
-	24, // 27: codefoundry.v1.GetWorktreeCompareFileRequest.base:type_name -> codefoundry.v1.DiffSource
-	24, // 28: codefoundry.v1.GetWorktreeCompareFileRequest.head:type_name -> codefoundry.v1.DiffSource
-	23, // 29: codefoundry.v1.GetWorktreeCompareFileResponse.old:type_name -> codefoundry.v1.FileVersion
-	23, // 30: codefoundry.v1.GetWorktreeCompareFileResponse.new:type_name -> codefoundry.v1.FileVersion
-	24, // 31: codefoundry.v1.ListCompareCommitsRequest.base:type_name -> codefoundry.v1.DiffSource
-	24, // 32: codefoundry.v1.ListCompareCommitsRequest.head:type_name -> codefoundry.v1.DiffSource
-	51, // 33: codefoundry.v1.CompareCommit.authored_at:type_name -> google.protobuf.Timestamp
-	32, // 34: codefoundry.v1.ListCompareCommitsResponse.commits:type_name -> codefoundry.v1.CompareCommit
-	37, // 35: codefoundry.v1.WorktreeDetail.files:type_name -> codefoundry.v1.FileChange
-	51, // 36: codefoundry.v1.WorktreeDetail.computed_at:type_name -> google.protobuf.Timestamp
-	5,  // 37: codefoundry.v1.ProjectSnapshot.projects:type_name -> codefoundry.v1.Project
-	3,  // 38: codefoundry.v1.GitHubRepository.visibility:type_name -> codefoundry.v1.RepositoryVisibility
-	40, // 39: codefoundry.v1.SearchGitHubResponse.repositories:type_name -> codefoundry.v1.GitHubRepository
-	40, // 40: codefoundry.v1.LookupGitHubResponse.repository:type_name -> codefoundry.v1.GitHubRepository
-	47, // 41: codefoundry.v1.CloneProjectEvent.progress:type_name -> codefoundry.v1.CloneProgress
-	5,  // 42: codefoundry.v1.CloneProjectEvent.project:type_name -> codefoundry.v1.Project
-	50, // 43: codefoundry.v1.ListPublishOwnersResponse.owners:type_name -> codefoundry.v1.PublishOwner
-	51, // 44: codefoundry.v1.ListPublishOwnersResponse.fetched_at:type_name -> google.protobuf.Timestamp
-	4,  // 45: codefoundry.v1.PublishOwner.kind:type_name -> codefoundry.v1.PublishOwnerKind
-	3,  // 46: codefoundry.v1.PublishOwner.allowed:type_name -> codefoundry.v1.RepositoryVisibility
-	21, // 47: codefoundry.v1.ProjectService.GetWorktreeDetail:input_type -> codefoundry.v1.GetWorktreeDetailRequest
-	26, // 48: codefoundry.v1.ProjectService.CompareWorktree:input_type -> codefoundry.v1.CompareWorktreeRequest
-	29, // 49: codefoundry.v1.ProjectService.GetWorktreeCompareFile:input_type -> codefoundry.v1.GetWorktreeCompareFileRequest
-	31, // 50: codefoundry.v1.ProjectService.ListCompareCommits:input_type -> codefoundry.v1.ListCompareCommitsRequest
-	34, // 51: codefoundry.v1.ProjectService.GetCompareCommit:input_type -> codefoundry.v1.GetCompareCommitRequest
-	45, // 52: codefoundry.v1.ProjectService.Clone:input_type -> codefoundry.v1.CloneProjectRequest
-	22, // 53: codefoundry.v1.ProjectService.GetWorktreeDetail:output_type -> codefoundry.v1.GetWorktreeDetailResponse
-	28, // 54: codefoundry.v1.ProjectService.CompareWorktree:output_type -> codefoundry.v1.CompareWorktreeResponse
-	30, // 55: codefoundry.v1.ProjectService.GetWorktreeCompareFile:output_type -> codefoundry.v1.GetWorktreeCompareFileResponse
-	33, // 56: codefoundry.v1.ProjectService.ListCompareCommits:output_type -> codefoundry.v1.ListCompareCommitsResponse
-	35, // 57: codefoundry.v1.ProjectService.GetCompareCommit:output_type -> codefoundry.v1.GetCompareCommitResponse
-	46, // 58: codefoundry.v1.ProjectService.Clone:output_type -> codefoundry.v1.CloneProjectEvent
-	53, // [53:59] is the sub-list for method output_type
-	47, // [47:53] is the sub-list for method input_type
-	47, // [47:47] is the sub-list for extension type_name
-	47, // [47:47] is the sub-list for extension extendee
-	0,  // [0:47] is the sub-list for field type_name
+	49, // 18: codefoundry.v1.WorktreeDetailRef.computed_at:type_name -> google.protobuf.Timestamp
+	2,  // 19: codefoundry.v1.DiffSource.kind:type_name -> codefoundry.v1.DiffSourceKind
+	2,  // 20: codefoundry.v1.ResolvedDiffSource.kind:type_name -> codefoundry.v1.DiffSourceKind
+	22, // 21: codefoundry.v1.CompareWorktreeRequest.base:type_name -> codefoundry.v1.DiffSource
+	22, // 22: codefoundry.v1.CompareWorktreeRequest.head:type_name -> codefoundry.v1.DiffSource
+	25, // 23: codefoundry.v1.CompareWorktreeResponse.files:type_name -> codefoundry.v1.CompareFile
+	23, // 24: codefoundry.v1.CompareWorktreeResponse.base:type_name -> codefoundry.v1.ResolvedDiffSource
+	23, // 25: codefoundry.v1.CompareWorktreeResponse.head:type_name -> codefoundry.v1.ResolvedDiffSource
+	22, // 26: codefoundry.v1.GetWorktreeCompareFileRequest.base:type_name -> codefoundry.v1.DiffSource
+	22, // 27: codefoundry.v1.GetWorktreeCompareFileRequest.head:type_name -> codefoundry.v1.DiffSource
+	21, // 28: codefoundry.v1.GetWorktreeCompareFileResponse.old:type_name -> codefoundry.v1.FileVersion
+	21, // 29: codefoundry.v1.GetWorktreeCompareFileResponse.new:type_name -> codefoundry.v1.FileVersion
+	22, // 30: codefoundry.v1.ListCompareCommitsRequest.base:type_name -> codefoundry.v1.DiffSource
+	22, // 31: codefoundry.v1.ListCompareCommitsRequest.head:type_name -> codefoundry.v1.DiffSource
+	49, // 32: codefoundry.v1.CompareCommit.authored_at:type_name -> google.protobuf.Timestamp
+	30, // 33: codefoundry.v1.ListCompareCommitsResponse.commits:type_name -> codefoundry.v1.CompareCommit
+	35, // 34: codefoundry.v1.WorktreeDetail.files:type_name -> codefoundry.v1.FileChange
+	49, // 35: codefoundry.v1.WorktreeDetail.computed_at:type_name -> google.protobuf.Timestamp
+	5,  // 36: codefoundry.v1.ProjectSnapshot.projects:type_name -> codefoundry.v1.Project
+	3,  // 37: codefoundry.v1.GitHubRepository.visibility:type_name -> codefoundry.v1.RepositoryVisibility
+	38, // 38: codefoundry.v1.SearchGitHubResponse.repositories:type_name -> codefoundry.v1.GitHubRepository
+	38, // 39: codefoundry.v1.LookupGitHubResponse.repository:type_name -> codefoundry.v1.GitHubRepository
+	45, // 40: codefoundry.v1.CloneProjectEvent.progress:type_name -> codefoundry.v1.CloneProgress
+	5,  // 41: codefoundry.v1.CloneProjectEvent.project:type_name -> codefoundry.v1.Project
+	48, // 42: codefoundry.v1.ListPublishOwnersResponse.owners:type_name -> codefoundry.v1.PublishOwner
+	49, // 43: codefoundry.v1.ListPublishOwnersResponse.fetched_at:type_name -> google.protobuf.Timestamp
+	4,  // 44: codefoundry.v1.PublishOwner.kind:type_name -> codefoundry.v1.PublishOwnerKind
+	3,  // 45: codefoundry.v1.PublishOwner.allowed:type_name -> codefoundry.v1.RepositoryVisibility
+	24, // 46: codefoundry.v1.ProjectService.CompareWorktree:input_type -> codefoundry.v1.CompareWorktreeRequest
+	27, // 47: codefoundry.v1.ProjectService.GetWorktreeCompareFile:input_type -> codefoundry.v1.GetWorktreeCompareFileRequest
+	29, // 48: codefoundry.v1.ProjectService.ListCompareCommits:input_type -> codefoundry.v1.ListCompareCommitsRequest
+	32, // 49: codefoundry.v1.ProjectService.GetCompareCommit:input_type -> codefoundry.v1.GetCompareCommitRequest
+	43, // 50: codefoundry.v1.ProjectService.Clone:input_type -> codefoundry.v1.CloneProjectRequest
+	26, // 51: codefoundry.v1.ProjectService.CompareWorktree:output_type -> codefoundry.v1.CompareWorktreeResponse
+	28, // 52: codefoundry.v1.ProjectService.GetWorktreeCompareFile:output_type -> codefoundry.v1.GetWorktreeCompareFileResponse
+	31, // 53: codefoundry.v1.ProjectService.ListCompareCommits:output_type -> codefoundry.v1.ListCompareCommitsResponse
+	33, // 54: codefoundry.v1.ProjectService.GetCompareCommit:output_type -> codefoundry.v1.GetCompareCommitResponse
+	44, // 55: codefoundry.v1.ProjectService.Clone:output_type -> codefoundry.v1.CloneProjectEvent
+	51, // [51:56] is the sub-list for method output_type
+	46, // [46:51] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_project_proto_init() }
@@ -4241,7 +4133,7 @@ func file_codefoundry_v1_project_proto_init() {
 		(*ProjectEvent_WorktreeDetailUpdated)(nil),
 		(*ProjectEvent_WorktreeFilesChanged)(nil),
 	}
-	file_codefoundry_v1_project_proto_msgTypes[41].OneofWrappers = []any{
+	file_codefoundry_v1_project_proto_msgTypes[39].OneofWrappers = []any{
 		(*CloneProjectEvent_Progress)(nil),
 		(*CloneProjectEvent_Project)(nil),
 	}
@@ -4251,7 +4143,7 @@ func file_codefoundry_v1_project_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_project_proto_rawDesc), len(file_codefoundry_v1_project_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   46,
+			NumMessages:   44,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

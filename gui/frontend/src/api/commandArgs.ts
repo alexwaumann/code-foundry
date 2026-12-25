@@ -150,6 +150,7 @@ export interface CommandArgNames {
   "plugin.uninstall": "plugin" | "purge" | "reason";
   "plugin.update": "asked-offers" | "check" | "fresh" | "plugin" | "reason";
   "pr.auto-merge": "head" | "method" | "number" | "on" | "repo";
+  "pr.branches": "branches";
   "pr.checkbox": "checked" | "index" | "number" | "repo" | "text";
   "pr.close": "closed" | "number" | "repo";
   "pr.comment": "body" | "number" | "repo";
@@ -290,6 +291,7 @@ export interface CommandArgNames {
   "worktree.cleanable": "project" | "select";
   "worktree.cleanup": "project";
   "worktree.delete": "delete-branch" | "force" | "worktree";
+  "worktree.detail": "project" | "worktree";
   "worktree.list": "cwd" | "project" | "select" | "thread" | "watch" | "worktree";
   "worktree.new": "base" | "base-from-origin" | "branch" | "project";
 }

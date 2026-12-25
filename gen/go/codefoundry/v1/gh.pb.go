@@ -2802,6 +2802,9 @@ func (x *ProjectPullRequests) GetSearchUrl() string {
 	return ""
 }
 
+// The viewer's monthly stats in one repository, its default branch's CI, and the dashboard's
+// recently merged pull requests in it, from the store's copy (api.Gh.GetRepoActivity), which no
+// RPC serves: project.list gives it as a project's activity.
 type GetRepoActivityRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RepoSlug      string                 `protobuf:"bytes,1,opt,name=repo_slug,json=repoSlug,proto3" json:"repo_slug,omitempty"`
@@ -3042,6 +3045,11 @@ func (x *GetRepoActivityResponse) GetRecentlyMergedTruncated() bool {
 	return false
 }
 
+// The viewer's pull requests (any state) whose head is head_ref in the repository itself, from
+// the store's copy (api.Gh.GetBranchPullRequests), which no RPC serves: pr.list with a repo and a
+// branch. It keeps that branch in the poll for 10 minutes after the last read; a first read
+// answers an empty list with fetched_at unset, and a branch_pull_requests_updated event follows
+// the next poll.
 type GetBranchPullRequestsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RepoSlug      string                 `protobuf:"bytes,1,opt,name=repo_slug,json=repoSlug,proto3" json:"repo_slug,omitempty"`
@@ -3206,6 +3214,9 @@ func (x *BranchPullRequestsQuery) GetHeadRef() string {
 	return ""
 }
 
+// GetBranchPullRequestsRequest for several branches (api.Gh.GetBranchesPullRequests), which no
+// RPC serves: the window's internal pr.branches. The entries are in the order asked, duplicates
+// are read once, and newly watched branches share at most one poll wakeup.
 type GetBranchesPullRequestsRequest struct {
 	state         protoimpl.MessageState     `protogen:"open.v1"`
 	Branches      []*BranchPullRequestsQuery `protobuf:"bytes,1,rep,name=branches,proto3" json:"branches,omitempty"`
@@ -5025,7 +5036,7 @@ func (x *GhEvent_DashboardUpdated) GetFetchedAt() *timestamppb.Timestamp {
 }
 
 // A repository's monthly stats or default branch CI (or their errors, or whether it
-// is tracked) changed. Re-read with GetRepoActivity.
+// is tracked) changed. Re-read with project.list.
 type GhEvent_RepoActivityUpdated struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RepoSlug      string                 `protobuf:"bytes,1,opt,name=repo_slug,json=repoSlug,proto3" json:"repo_slug,omitempty"`
@@ -5079,7 +5090,7 @@ func (x *GhEvent_RepoActivityUpdated) GetFetchedAt() *timestamppb.Timestamp {
 }
 
 // A watched branch's pull requests changed (or were polled for the first time).
-// Re-read with GetBranchPullRequests.
+// Re-read with pr.list, or the window's pr.branches.
 type GhEvent_BranchPullRequestsUpdated struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RepoSlug      string                 `protobuf:"bytes,1,opt,name=repo_slug,json=repoSlug,proto3" json:"repo_slug,omitempty"`
@@ -5768,13 +5779,10 @@ const file_codefoundry_v1_gh_proto_rawDesc = "" +
 	"%PULL_REQUEST_REVIEW_EVENT_UNSPECIFIED\x10\x00\x12%\n" +
 	"!PULL_REQUEST_REVIEW_EVENT_APPROVE\x10\x01\x12-\n" +
 	")PULL_REQUEST_REVIEW_EVENT_REQUEST_CHANGES\x10\x02\x12%\n" +
-	"!PULL_REQUEST_REVIEW_EVENT_COMMENT\x10\x032\xe6\a\n" +
+	"!PULL_REQUEST_REVIEW_EVENT_COMMENT\x10\x032\x8a\x05\n" +
 	"\tGhService\x12R\n" +
 	"\tGetViewer\x12 .codefoundry.v1.GetViewerRequest\x1a!.codefoundry.v1.GetViewerResponse\"\x00\x12[\n" +
-	"\fGetDashboard\x12#.codefoundry.v1.GetDashboardRequest\x1a$.codefoundry.v1.GetDashboardResponse\"\x00\x12d\n" +
-	"\x0fGetRepoActivity\x12&.codefoundry.v1.GetRepoActivityRequest\x1a'.codefoundry.v1.GetRepoActivityResponse\"\x00\x12v\n" +
-	"\x15GetBranchPullRequests\x12,.codefoundry.v1.GetBranchPullRequestsRequest\x1a-.codefoundry.v1.GetBranchPullRequestsResponse\"\x00\x12|\n" +
-	"\x17GetBranchesPullRequests\x12..codefoundry.v1.GetBranchesPullRequestsRequest\x1a/.codefoundry.v1.GetBranchesPullRequestsResponse\"\x00\x12s\n" +
+	"\fGetDashboard\x12#.codefoundry.v1.GetDashboardRequest\x1a$.codefoundry.v1.GetDashboardResponse\"\x00\x12s\n" +
 	"\x14GetPullRequestDetail\x12+.codefoundry.v1.GetPullRequestDetailRequest\x1a,.codefoundry.v1.GetPullRequestDetailResponse\"\x00\x12y\n" +
 	"\x16ListReviewerCandidates\x12-.codefoundry.v1.ListReviewerCandidatesRequest\x1a..codefoundry.v1.ListReviewerCandidatesResponse\"\x00\x12m\n" +
 	"\x12GetPullRequestDiff\x12).codefoundry.v1.GetPullRequestDiffRequest\x1a*.codefoundry.v1.GetPullRequestDiffResponse\"\x00\x12m\n" +
@@ -5961,24 +5969,18 @@ var file_codefoundry_v1_gh_proto_depIdxs = []int32{
 	65,  // 94: codefoundry.v1.GhEvent.Polled.projects_fetched_at:type_name -> google.protobuf.Timestamp
 	24,  // 95: codefoundry.v1.GhService.GetViewer:input_type -> codefoundry.v1.GetViewerRequest
 	30,  // 96: codefoundry.v1.GhService.GetDashboard:input_type -> codefoundry.v1.GetDashboardRequest
-	33,  // 97: codefoundry.v1.GhService.GetRepoActivity:input_type -> codefoundry.v1.GetRepoActivityRequest
-	36,  // 98: codefoundry.v1.GhService.GetBranchPullRequests:input_type -> codefoundry.v1.GetBranchPullRequestsRequest
-	39,  // 99: codefoundry.v1.GhService.GetBranchesPullRequests:input_type -> codefoundry.v1.GetBranchesPullRequestsRequest
-	42,  // 100: codefoundry.v1.GhService.GetPullRequestDetail:input_type -> codefoundry.v1.GetPullRequestDetailRequest
-	51,  // 101: codefoundry.v1.GhService.ListReviewerCandidates:input_type -> codefoundry.v1.ListReviewerCandidatesRequest
-	54,  // 102: codefoundry.v1.GhService.GetPullRequestDiff:input_type -> codefoundry.v1.GetPullRequestDiffRequest
-	56,  // 103: codefoundry.v1.GhService.GetPullRequestFile:input_type -> codefoundry.v1.GetPullRequestFileRequest
-	25,  // 104: codefoundry.v1.GhService.GetViewer:output_type -> codefoundry.v1.GetViewerResponse
-	31,  // 105: codefoundry.v1.GhService.GetDashboard:output_type -> codefoundry.v1.GetDashboardResponse
-	35,  // 106: codefoundry.v1.GhService.GetRepoActivity:output_type -> codefoundry.v1.GetRepoActivityResponse
-	37,  // 107: codefoundry.v1.GhService.GetBranchPullRequests:output_type -> codefoundry.v1.GetBranchPullRequestsResponse
-	41,  // 108: codefoundry.v1.GhService.GetBranchesPullRequests:output_type -> codefoundry.v1.GetBranchesPullRequestsResponse
-	43,  // 109: codefoundry.v1.GhService.GetPullRequestDetail:output_type -> codefoundry.v1.GetPullRequestDetailResponse
-	52,  // 110: codefoundry.v1.GhService.ListReviewerCandidates:output_type -> codefoundry.v1.ListReviewerCandidatesResponse
-	55,  // 111: codefoundry.v1.GhService.GetPullRequestDiff:output_type -> codefoundry.v1.GetPullRequestDiffResponse
-	57,  // 112: codefoundry.v1.GhService.GetPullRequestFile:output_type -> codefoundry.v1.GetPullRequestFileResponse
-	104, // [104:113] is the sub-list for method output_type
-	95,  // [95:104] is the sub-list for method input_type
+	42,  // 97: codefoundry.v1.GhService.GetPullRequestDetail:input_type -> codefoundry.v1.GetPullRequestDetailRequest
+	51,  // 98: codefoundry.v1.GhService.ListReviewerCandidates:input_type -> codefoundry.v1.ListReviewerCandidatesRequest
+	54,  // 99: codefoundry.v1.GhService.GetPullRequestDiff:input_type -> codefoundry.v1.GetPullRequestDiffRequest
+	56,  // 100: codefoundry.v1.GhService.GetPullRequestFile:input_type -> codefoundry.v1.GetPullRequestFileRequest
+	25,  // 101: codefoundry.v1.GhService.GetViewer:output_type -> codefoundry.v1.GetViewerResponse
+	31,  // 102: codefoundry.v1.GhService.GetDashboard:output_type -> codefoundry.v1.GetDashboardResponse
+	43,  // 103: codefoundry.v1.GhService.GetPullRequestDetail:output_type -> codefoundry.v1.GetPullRequestDetailResponse
+	52,  // 104: codefoundry.v1.GhService.ListReviewerCandidates:output_type -> codefoundry.v1.ListReviewerCandidatesResponse
+	55,  // 105: codefoundry.v1.GhService.GetPullRequestDiff:output_type -> codefoundry.v1.GetPullRequestDiffResponse
+	57,  // 106: codefoundry.v1.GhService.GetPullRequestFile:output_type -> codefoundry.v1.GetPullRequestFileResponse
+	101, // [101:107] is the sub-list for method output_type
+	95,  // [95:101] is the sub-list for method input_type
 	95,  // [95:95] is the sub-list for extension type_name
 	95,  // [95:95] is the sub-list for extension extendee
 	0,   // [0:95] is the sub-list for field type_name

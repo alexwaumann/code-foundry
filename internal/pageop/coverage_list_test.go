@@ -28,13 +28,10 @@ var inParts = []string{"rpc Filesystem.SearchText"}
 
 // covered is what public resources give, all of it, by the resources that do.
 var covered = map[string][]string{
-	"rpc Gh.GetBranchPullRequests":       {"pr.list"},
-	"rpc Gh.GetBranchesPullRequests":     {"pr.list"},
 	"rpc Gh.GetDashboard":                {"pr.list"},
 	"rpc Gh.GetPullRequestDetail":        {"pr.get"},
 	"rpc Gh.GetPullRequestDiff":          {"diff.get"}, // the patch between two commits is always the same
 	"rpc Gh.GetPullRequestFile":          {"diff.file", "pr.image"},
-	"rpc Gh.GetRepoActivity":             {"project.list"},
 	"rpc Gh.GetViewer":                   {"pr.list"},
 	"rpc Gh.ListReviewerCandidates":      {"pr.reviewers"},
 	"rpc Filesystem.ReadFile":            {"file.read", "file.stat"},
@@ -42,7 +39,6 @@ var covered = map[string][]string{
 	"rpc Project.GetCompareCommit":       {"git.log"},
 	"rpc Project.GetWorktreeCompareFile": {"diff.file"},
 	"rpc Project.ListCompareCommits":     {"git.log"},
-	"rpc Project.GetWorktreeDetail":      {"diff.get"}, // the branch's files with their lines are a comparison
 	"rpc Dictation.Watch":                {"dictation.status"},
 	"rpc Ember.GetVersionFile":           {"ember.task.version.file"},
 	"rpc Ember.WatchBoard":               {"ember.task.list", "ember.request.list", "ember.followup.list", "ember.status"},
@@ -120,6 +116,8 @@ var covered = map[string][]string{
 	"verb terminal.list":             {"terminal.list"},
 	"verb layout.get":                {"layout.get"},
 	"verb layout.window":             {"layout.get"},
+	"verb pr.branches":               {"pr.list"},
+	"verb worktree.detail":           {"diff.get"}, // the branch's files with their lines are a comparison
 	"verb workspace.list":            {"workspace.list"},
 	"verb action.list":               {"action.list", "action.runs"},
 	"verb action.runs":               {"action.list", "action.runs"},
@@ -456,7 +454,6 @@ var private = map[reason]map[string]string{
 	},
 	plumbing: {
 		"rpc Command.List":                  "what a client can invoke. `code-foundry help` prints it",
-		"rpc Command.Missing":               "why a name is not in Command.List; a page's cf.run gets the same words",
 		"rpc Command.Watch":                 "how the command line follows a read: its command's --watch",
 		"rpc Event.Watch":                   "the app's one stream of what the topics here say",
 		"rpc Filesystem.PreviewFile":        "an address for the app's viewer. A page has file.stat's url, and file.read gives the bytes",

@@ -37,15 +37,6 @@ const (
 	GhServiceGetViewerProcedure = "/codefoundry.v1.GhService/GetViewer"
 	// GhServiceGetDashboardProcedure is the fully-qualified name of the GhService's GetDashboard RPC.
 	GhServiceGetDashboardProcedure = "/codefoundry.v1.GhService/GetDashboard"
-	// GhServiceGetRepoActivityProcedure is the fully-qualified name of the GhService's GetRepoActivity
-	// RPC.
-	GhServiceGetRepoActivityProcedure = "/codefoundry.v1.GhService/GetRepoActivity"
-	// GhServiceGetBranchPullRequestsProcedure is the fully-qualified name of the GhService's
-	// GetBranchPullRequests RPC.
-	GhServiceGetBranchPullRequestsProcedure = "/codefoundry.v1.GhService/GetBranchPullRequests"
-	// GhServiceGetBranchesPullRequestsProcedure is the fully-qualified name of the GhService's
-	// GetBranchesPullRequests RPC.
-	GhServiceGetBranchesPullRequestsProcedure = "/codefoundry.v1.GhService/GetBranchesPullRequests"
 	// GhServiceGetPullRequestDetailProcedure is the fully-qualified name of the GhService's
 	// GetPullRequestDetail RPC.
 	GhServiceGetPullRequestDetailProcedure = "/codefoundry.v1.GhService/GetPullRequestDetail"
@@ -72,20 +63,6 @@ type GhServiceClient interface {
 	// repositories only (fetched in the same poll cycle by a request of their own while
 	// watch_projects is active).
 	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
-	// GetRepoActivity returns the viewer's monthly stats in one repository, its default
-	// branch's CI, and the dashboard's recently merged PRs in it. Served from cache.
-	GetRepoActivity(context.Context, *connect.Request[v1.GetRepoActivityRequest]) (*connect.Response[v1.GetRepoActivityResponse], error)
-	// GetBranchPullRequests returns the viewer's pull requests (any state) whose head is
-	// head_ref in the repository itself, from cache, and keeps that branch in the poll
-	// for 10 minutes after the last call. A first call returns an empty list with
-	// fetched_at unset; a branch_pull_requests_updated event follows the next poll.
-	GetBranchPullRequests(context.Context, *connect.Request[v1.GetBranchPullRequestsRequest]) (*connect.Response[v1.GetBranchPullRequestsResponse], error)
-	// GetBranchesPullRequests is the batched form of GetBranchPullRequests: it returns the
-	// viewer's cached pull requests for each requested branch in input order and keeps
-	// every requested branch in the poll for 10 minutes after the call. Duplicate
-	// (repo_slug, head_ref) items are deduplicated internally, and newly watched branches
-	// share at most one poll wakeup.
-	GetBranchesPullRequests(context.Context, *connect.Request[v1.GetBranchesPullRequestsRequest]) (*connect.Response[v1.GetBranchesPullRequestsResponse], error)
 	// GetPullRequestDetail returns everything the pull request detail panel shows: the
 	// summary, body, labels, reviewers, commits, comments and reviews, review threads, and
 	// checks. On demand (one GraphQL request, more only for checks beyond 100), cached per
@@ -141,24 +118,6 @@ func NewGhServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(ghServiceMethods.ByName("GetDashboard")),
 			connect.WithClientOptions(opts...),
 		),
-		getRepoActivity: connect.NewClient[v1.GetRepoActivityRequest, v1.GetRepoActivityResponse](
-			httpClient,
-			baseURL+GhServiceGetRepoActivityProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("GetRepoActivity")),
-			connect.WithClientOptions(opts...),
-		),
-		getBranchPullRequests: connect.NewClient[v1.GetBranchPullRequestsRequest, v1.GetBranchPullRequestsResponse](
-			httpClient,
-			baseURL+GhServiceGetBranchPullRequestsProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("GetBranchPullRequests")),
-			connect.WithClientOptions(opts...),
-		),
-		getBranchesPullRequests: connect.NewClient[v1.GetBranchesPullRequestsRequest, v1.GetBranchesPullRequestsResponse](
-			httpClient,
-			baseURL+GhServiceGetBranchesPullRequestsProcedure,
-			connect.WithSchema(ghServiceMethods.ByName("GetBranchesPullRequests")),
-			connect.WithClientOptions(opts...),
-		),
 		getPullRequestDetail: connect.NewClient[v1.GetPullRequestDetailRequest, v1.GetPullRequestDetailResponse](
 			httpClient,
 			baseURL+GhServiceGetPullRequestDetailProcedure,
@@ -188,15 +147,12 @@ func NewGhServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 
 // ghServiceClient implements GhServiceClient.
 type ghServiceClient struct {
-	getViewer               *connect.Client[v1.GetViewerRequest, v1.GetViewerResponse]
-	getDashboard            *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
-	getRepoActivity         *connect.Client[v1.GetRepoActivityRequest, v1.GetRepoActivityResponse]
-	getBranchPullRequests   *connect.Client[v1.GetBranchPullRequestsRequest, v1.GetBranchPullRequestsResponse]
-	getBranchesPullRequests *connect.Client[v1.GetBranchesPullRequestsRequest, v1.GetBranchesPullRequestsResponse]
-	getPullRequestDetail    *connect.Client[v1.GetPullRequestDetailRequest, v1.GetPullRequestDetailResponse]
-	listReviewerCandidates  *connect.Client[v1.ListReviewerCandidatesRequest, v1.ListReviewerCandidatesResponse]
-	getPullRequestDiff      *connect.Client[v1.GetPullRequestDiffRequest, v1.GetPullRequestDiffResponse]
-	getPullRequestFile      *connect.Client[v1.GetPullRequestFileRequest, v1.GetPullRequestFileResponse]
+	getViewer              *connect.Client[v1.GetViewerRequest, v1.GetViewerResponse]
+	getDashboard           *connect.Client[v1.GetDashboardRequest, v1.GetDashboardResponse]
+	getPullRequestDetail   *connect.Client[v1.GetPullRequestDetailRequest, v1.GetPullRequestDetailResponse]
+	listReviewerCandidates *connect.Client[v1.ListReviewerCandidatesRequest, v1.ListReviewerCandidatesResponse]
+	getPullRequestDiff     *connect.Client[v1.GetPullRequestDiffRequest, v1.GetPullRequestDiffResponse]
+	getPullRequestFile     *connect.Client[v1.GetPullRequestFileRequest, v1.GetPullRequestFileResponse]
 }
 
 // GetViewer calls codefoundry.v1.GhService.GetViewer.
@@ -207,21 +163,6 @@ func (c *ghServiceClient) GetViewer(ctx context.Context, req *connect.Request[v1
 // GetDashboard calls codefoundry.v1.GhService.GetDashboard.
 func (c *ghServiceClient) GetDashboard(ctx context.Context, req *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error) {
 	return c.getDashboard.CallUnary(ctx, req)
-}
-
-// GetRepoActivity calls codefoundry.v1.GhService.GetRepoActivity.
-func (c *ghServiceClient) GetRepoActivity(ctx context.Context, req *connect.Request[v1.GetRepoActivityRequest]) (*connect.Response[v1.GetRepoActivityResponse], error) {
-	return c.getRepoActivity.CallUnary(ctx, req)
-}
-
-// GetBranchPullRequests calls codefoundry.v1.GhService.GetBranchPullRequests.
-func (c *ghServiceClient) GetBranchPullRequests(ctx context.Context, req *connect.Request[v1.GetBranchPullRequestsRequest]) (*connect.Response[v1.GetBranchPullRequestsResponse], error) {
-	return c.getBranchPullRequests.CallUnary(ctx, req)
-}
-
-// GetBranchesPullRequests calls codefoundry.v1.GhService.GetBranchesPullRequests.
-func (c *ghServiceClient) GetBranchesPullRequests(ctx context.Context, req *connect.Request[v1.GetBranchesPullRequestsRequest]) (*connect.Response[v1.GetBranchesPullRequestsResponse], error) {
-	return c.getBranchesPullRequests.CallUnary(ctx, req)
 }
 
 // GetPullRequestDetail calls codefoundry.v1.GhService.GetPullRequestDetail.
@@ -256,20 +197,6 @@ type GhServiceHandler interface {
 	// repositories only (fetched in the same poll cycle by a request of their own while
 	// watch_projects is active).
 	GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error)
-	// GetRepoActivity returns the viewer's monthly stats in one repository, its default
-	// branch's CI, and the dashboard's recently merged PRs in it. Served from cache.
-	GetRepoActivity(context.Context, *connect.Request[v1.GetRepoActivityRequest]) (*connect.Response[v1.GetRepoActivityResponse], error)
-	// GetBranchPullRequests returns the viewer's pull requests (any state) whose head is
-	// head_ref in the repository itself, from cache, and keeps that branch in the poll
-	// for 10 minutes after the last call. A first call returns an empty list with
-	// fetched_at unset; a branch_pull_requests_updated event follows the next poll.
-	GetBranchPullRequests(context.Context, *connect.Request[v1.GetBranchPullRequestsRequest]) (*connect.Response[v1.GetBranchPullRequestsResponse], error)
-	// GetBranchesPullRequests is the batched form of GetBranchPullRequests: it returns the
-	// viewer's cached pull requests for each requested branch in input order and keeps
-	// every requested branch in the poll for 10 minutes after the call. Duplicate
-	// (repo_slug, head_ref) items are deduplicated internally, and newly watched branches
-	// share at most one poll wakeup.
-	GetBranchesPullRequests(context.Context, *connect.Request[v1.GetBranchesPullRequestsRequest]) (*connect.Response[v1.GetBranchesPullRequestsResponse], error)
 	// GetPullRequestDetail returns everything the pull request detail panel shows: the
 	// summary, body, labels, reviewers, commits, comments and reviews, review threads, and
 	// checks. On demand (one GraphQL request, more only for checks beyond 100), cached per
@@ -321,24 +248,6 @@ func NewGhServiceHandler(svc GhServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(ghServiceMethods.ByName("GetDashboard")),
 		connect.WithHandlerOptions(opts...),
 	)
-	ghServiceGetRepoActivityHandler := connect.NewUnaryHandler(
-		GhServiceGetRepoActivityProcedure,
-		svc.GetRepoActivity,
-		connect.WithSchema(ghServiceMethods.ByName("GetRepoActivity")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceGetBranchPullRequestsHandler := connect.NewUnaryHandler(
-		GhServiceGetBranchPullRequestsProcedure,
-		svc.GetBranchPullRequests,
-		connect.WithSchema(ghServiceMethods.ByName("GetBranchPullRequests")),
-		connect.WithHandlerOptions(opts...),
-	)
-	ghServiceGetBranchesPullRequestsHandler := connect.NewUnaryHandler(
-		GhServiceGetBranchesPullRequestsProcedure,
-		svc.GetBranchesPullRequests,
-		connect.WithSchema(ghServiceMethods.ByName("GetBranchesPullRequests")),
-		connect.WithHandlerOptions(opts...),
-	)
 	ghServiceGetPullRequestDetailHandler := connect.NewUnaryHandler(
 		GhServiceGetPullRequestDetailProcedure,
 		svc.GetPullRequestDetail,
@@ -369,12 +278,6 @@ func NewGhServiceHandler(svc GhServiceHandler, opts ...connect.HandlerOption) (s
 			ghServiceGetViewerHandler.ServeHTTP(w, r)
 		case GhServiceGetDashboardProcedure:
 			ghServiceGetDashboardHandler.ServeHTTP(w, r)
-		case GhServiceGetRepoActivityProcedure:
-			ghServiceGetRepoActivityHandler.ServeHTTP(w, r)
-		case GhServiceGetBranchPullRequestsProcedure:
-			ghServiceGetBranchPullRequestsHandler.ServeHTTP(w, r)
-		case GhServiceGetBranchesPullRequestsProcedure:
-			ghServiceGetBranchesPullRequestsHandler.ServeHTTP(w, r)
 		case GhServiceGetPullRequestDetailProcedure:
 			ghServiceGetPullRequestDetailHandler.ServeHTTP(w, r)
 		case GhServiceListReviewerCandidatesProcedure:
@@ -398,18 +301,6 @@ func (UnimplementedGhServiceHandler) GetViewer(context.Context, *connect.Request
 
 func (UnimplementedGhServiceHandler) GetDashboard(context.Context, *connect.Request[v1.GetDashboardRequest]) (*connect.Response[v1.GetDashboardResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.GetDashboard is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) GetRepoActivity(context.Context, *connect.Request[v1.GetRepoActivityRequest]) (*connect.Response[v1.GetRepoActivityResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.GetRepoActivity is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) GetBranchPullRequests(context.Context, *connect.Request[v1.GetBranchPullRequestsRequest]) (*connect.Response[v1.GetBranchPullRequestsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.GetBranchPullRequests is not implemented"))
-}
-
-func (UnimplementedGhServiceHandler) GetBranchesPullRequests(context.Context, *connect.Request[v1.GetBranchesPullRequestsRequest]) (*connect.Response[v1.GetBranchesPullRequestsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.GhService.GetBranchesPullRequests is not implemented"))
 }
 
 func (UnimplementedGhServiceHandler) GetPullRequestDetail(context.Context, *connect.Request[v1.GetPullRequestDetailRequest]) (*connect.Response[v1.GetPullRequestDetailResponse], error) {

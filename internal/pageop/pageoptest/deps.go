@@ -67,6 +67,14 @@ type noGitHub struct {
 	codefoundryv1connect.UnimplementedGhServiceHandler
 }
 
+func (noGitHub) GetRepoActivity(context.Context, *connect.Request[v1.GetRepoActivityRequest]) (*connect.Response[v1.GetRepoActivityResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errNone)
+}
+
+func (noGitHub) GetBranchPullRequests(context.Context, *connect.Request[v1.GetBranchPullRequestsRequest]) (*connect.Response[v1.GetBranchPullRequestsResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errNone)
+}
+
 func (noGitHub) GetPullRequest(context.Context, string, int) (*command.GetPullRequestResult, error) {
 	return nil, errors.New("no pull request")
 }

@@ -137,8 +137,8 @@ function branchPrs(prs: PullRequestView[]): BranchPullRequestsView {
 /** What the mock's GitHub says: code-foundry's main fails 2 of 16, ghostty-playground's passes; #142 on feat/sidebar, a draft on fix/resize. */
 function seedGitHub(): void {
   const failing = [{ name: "error", workflow: "Jenkins", url: "https://ci.example.com/job/code-foundry/main/812/", conclusion: "failure" }];
-  daemon.repoActivity.set("alexwaumann/code-foundry", { repoSlug: "alexwaumann/code-foundry", defaultBranch: { branch: "main", rollup: rollup({ state: "failure", total: 16, passed: 14, failed: 2 }), failing, fetchedAtMs: Date.now(), lastError: "" } });
-  daemon.repoActivity.set("alexwaumann/ghostty-playground", { repoSlug: "alexwaumann/ghostty-playground", defaultBranch: { branch: "main", rollup: rollup({ state: "success", total: 10, passed: 10 }), failing: [], fetchedAtMs: Date.now(), lastError: "" } });
+  daemon.repoActivity.set("repo-cf", { repoSlug: "alexwaumann/code-foundry", defaultBranch: { branch: "main", rollup: rollup({ state: "failure", total: 16, passed: 14, failed: 2 }), failing, fetchedAtMs: Date.now(), lastError: "" } });
+  daemon.repoActivity.set("repo-gp", { repoSlug: "alexwaumann/ghostty-playground", defaultBranch: { branch: "main", rollup: rollup({ state: "success", total: 10, passed: 10 }), failing: [], fetchedAtMs: Date.now(), lastError: "" } });
   const slug = "alexwaumann/code-foundry";
   daemon.branchPullRequests.set(`${slug}\u0000feat/sidebar`, branchPrs([pullRequest({ repoSlug: slug, number: 142, title: "Sidebar tree", state: "open", headRef: "feat/sidebar" })]));
   daemon.branchPullRequests.set(`${slug}\u0000fix/resize`, branchPrs([pullRequest({ repoSlug: slug, number: 151, title: "Fix resize", state: "open", draft: true, headRef: "fix/resize" })]));

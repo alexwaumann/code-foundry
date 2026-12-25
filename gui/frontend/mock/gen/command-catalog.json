@@ -7544,6 +7544,24 @@
       "result": []
     },
     {
+      "name": "pr.branches",
+      "title": "List Pull Requests of Branches",
+      "kind": "read",
+      "category": "Pull Request",
+      "internal": "window",
+      "description": "The pull requests whose head is each branch, in the order asked, from the app's copy; the branches stay in the GitHub poll for 10 minutes.",
+      "args": [
+        {
+          "name": "branches",
+          "type": "string",
+          "description": "The branches, as JSON: [{\"repo\": \"owner/name\", \"branch\": \"...\"}]",
+          "required": true,
+          "values": []
+        }
+      ],
+      "result": []
+    },
+    {
       "name": "pr.checkbox",
       "title": "Set Pull Request Task",
       "kind": "action",
@@ -17868,6 +17886,31 @@
           "name": "force",
           "type": "bool",
           "description": "Remove even with uncommitted changes, deleting them (without it: asked), or while a thread, terminal or workspace uses it; with --delete-branch, delete an unmerged branch too",
+          "values": []
+        }
+      ],
+      "result": []
+    },
+    {
+      "name": "worktree.detail",
+      "title": "Show a Worktree's Changes",
+      "kind": "read",
+      "category": "Project",
+      "internal": "window",
+      "description": "The files changed on a worktree against its base, with their lines, as the app keeps them while a window shows them.",
+      "args": [
+        {
+          "name": "project",
+          "type": "string",
+          "description": "Project id, name, or a path inside it",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "worktree",
+          "type": "string",
+          "description": "The worktree's path",
+          "required": true,
           "values": []
         }
       ],

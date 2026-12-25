@@ -1,12 +1,13 @@
 // @vitest-environment node
 import { beforeEach, expect, it } from "vitest";
+import { commandList } from "./commandList";
 import { CommandError } from "./errors";
 import { MockFiles } from "./files";
 import { HELLO_DEV_PATH } from "./pluginManifests";
 import { World } from "./world";
 
-// internal/store/plugin/absent_test.go's rules, which the mock's Registry.Invoke and
-// CommandService.Missing have too: a command of a plugin that does not run says what it needs.
+// internal/store/plugin/absent_test.go's rules, which the mock's Registry.Invoke and command.list
+// by name have too: a command of a plugin that does not run says what it needs.
 let world: World;
 beforeEach(() => {
   world = new World();
@@ -28,6 +29,7 @@ it("says that a disabled plugin is disabled, and where to enable it", async () =
   const err = await refusal("plugin.hello.greet");
   expect(err).toMatchObject({ kind: "unavailable", message: "Hello is disabled: enable it in Settings → Plugins", failed: false });
   expect(world.plugins.whyAbsent("plugin.hello.greet")).toBe(err.message);
+  expect(() => commandList(world, { command: "plugin.hello.greet" })).toThrow(expect.objectContaining({ rawMessage: err.message, details: [expect.objectContaining({ value: { code: "unavailable" } })] }));
 });
 
 it("tells the author of a plugin made for an older Code Foundry what to change", async () => {

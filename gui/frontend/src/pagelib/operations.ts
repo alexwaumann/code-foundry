@@ -182,7 +182,7 @@ export interface ReadTypes {
   }, BackdropPart];
   /** The app's actions and reads, also the plugins', each by name with its title; with command, one of them in full: its arguments, the fields of its result and who may call it. With menu, the plugins' commands that the app's menu of a thread or of a pull request offers for it, as the menu does under Plugins: plugin.menu.run runs one there. A page and a plugin are given only what they may call. */
   "command.list": [{
-    /** Only this one, in full. One that there is not, or that the caller may not call, is an error. */
+    /** Only this one, in full. One that there is not, or that the caller may not call, is an error: unavailable, with what to do, for one of a plugin that is installed but does not run. */
     command?: string;
     /** Only actions, or only reads. */
     kind?: CommandKind;

@@ -33,9 +33,6 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// ProjectServiceGetWorktreeDetailProcedure is the fully-qualified name of the ProjectService's
-	// GetWorktreeDetail RPC.
-	ProjectServiceGetWorktreeDetailProcedure = "/codefoundry.v1.ProjectService/GetWorktreeDetail"
 	// ProjectServiceCompareWorktreeProcedure is the fully-qualified name of the ProjectService's
 	// CompareWorktree RPC.
 	ProjectServiceCompareWorktreeProcedure = "/codefoundry.v1.ProjectService/CompareWorktree"
@@ -54,12 +51,6 @@ const (
 
 // ProjectServiceClient is a client for the codefoundry.v1.ProjectService service.
 type ProjectServiceClient interface {
-	// GetWorktreeDetail returns the files changed and commits on a worktree against its
-	// base (status.base_ref, else the local default branch). It computes on first call
-	// (or after 10 idle minutes) and serves the cached result otherwise. While a
-	// worktree has been asked about in the last 10 minutes, every status refresh of it
-	// recomputes the detail and announces changes as worktree_detail_updated.
-	GetWorktreeDetail(context.Context, *connect.Request[v1.GetWorktreeDetailRequest]) (*connect.Response[v1.GetWorktreeDetailResponse], error)
 	// CompareWorktree lists what differs between two sources of one checkout: the merge
 	// base, the working tree, the index or any commit a ref names, either way round. Only
 	// the file list and its line counts: GetWorktreeCompareFile reads one file's two sides
@@ -105,12 +96,6 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 	baseURL = strings.TrimRight(baseURL, "/")
 	projectServiceMethods := v1.File_codefoundry_v1_project_proto.Services().ByName("ProjectService").Methods()
 	return &projectServiceClient{
-		getWorktreeDetail: connect.NewClient[v1.GetWorktreeDetailRequest, v1.GetWorktreeDetailResponse](
-			httpClient,
-			baseURL+ProjectServiceGetWorktreeDetailProcedure,
-			connect.WithSchema(projectServiceMethods.ByName("GetWorktreeDetail")),
-			connect.WithClientOptions(opts...),
-		),
 		compareWorktree: connect.NewClient[v1.CompareWorktreeRequest, v1.CompareWorktreeResponse](
 			httpClient,
 			baseURL+ProjectServiceCompareWorktreeProcedure,
@@ -146,17 +131,11 @@ func NewProjectServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // projectServiceClient implements ProjectServiceClient.
 type projectServiceClient struct {
-	getWorktreeDetail      *connect.Client[v1.GetWorktreeDetailRequest, v1.GetWorktreeDetailResponse]
 	compareWorktree        *connect.Client[v1.CompareWorktreeRequest, v1.CompareWorktreeResponse]
 	getWorktreeCompareFile *connect.Client[v1.GetWorktreeCompareFileRequest, v1.GetWorktreeCompareFileResponse]
 	listCompareCommits     *connect.Client[v1.ListCompareCommitsRequest, v1.ListCompareCommitsResponse]
 	getCompareCommit       *connect.Client[v1.GetCompareCommitRequest, v1.GetCompareCommitResponse]
 	clone                  *connect.Client[v1.CloneProjectRequest, v1.CloneProjectEvent]
-}
-
-// GetWorktreeDetail calls codefoundry.v1.ProjectService.GetWorktreeDetail.
-func (c *projectServiceClient) GetWorktreeDetail(ctx context.Context, req *connect.Request[v1.GetWorktreeDetailRequest]) (*connect.Response[v1.GetWorktreeDetailResponse], error) {
-	return c.getWorktreeDetail.CallUnary(ctx, req)
 }
 
 // CompareWorktree calls codefoundry.v1.ProjectService.CompareWorktree.
@@ -186,12 +165,6 @@ func (c *projectServiceClient) Clone(ctx context.Context, req *connect.Request[v
 
 // ProjectServiceHandler is an implementation of the codefoundry.v1.ProjectService service.
 type ProjectServiceHandler interface {
-	// GetWorktreeDetail returns the files changed and commits on a worktree against its
-	// base (status.base_ref, else the local default branch). It computes on first call
-	// (or after 10 idle minutes) and serves the cached result otherwise. While a
-	// worktree has been asked about in the last 10 minutes, every status refresh of it
-	// recomputes the detail and announces changes as worktree_detail_updated.
-	GetWorktreeDetail(context.Context, *connect.Request[v1.GetWorktreeDetailRequest]) (*connect.Response[v1.GetWorktreeDetailResponse], error)
 	// CompareWorktree lists what differs between two sources of one checkout: the merge
 	// base, the working tree, the index or any commit a ref names, either way round. Only
 	// the file list and its line counts: GetWorktreeCompareFile reads one file's two sides
@@ -233,12 +206,6 @@ type ProjectServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	projectServiceMethods := v1.File_codefoundry_v1_project_proto.Services().ByName("ProjectService").Methods()
-	projectServiceGetWorktreeDetailHandler := connect.NewUnaryHandler(
-		ProjectServiceGetWorktreeDetailProcedure,
-		svc.GetWorktreeDetail,
-		connect.WithSchema(projectServiceMethods.ByName("GetWorktreeDetail")),
-		connect.WithHandlerOptions(opts...),
-	)
 	projectServiceCompareWorktreeHandler := connect.NewUnaryHandler(
 		ProjectServiceCompareWorktreeProcedure,
 		svc.CompareWorktree,
@@ -271,8 +238,6 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 	)
 	return "/codefoundry.v1.ProjectService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case ProjectServiceGetWorktreeDetailProcedure:
-			projectServiceGetWorktreeDetailHandler.ServeHTTP(w, r)
 		case ProjectServiceCompareWorktreeProcedure:
 			projectServiceCompareWorktreeHandler.ServeHTTP(w, r)
 		case ProjectServiceGetWorktreeCompareFileProcedure:
@@ -291,10 +256,6 @@ func NewProjectServiceHandler(svc ProjectServiceHandler, opts ...connect.Handler
 
 // UnimplementedProjectServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedProjectServiceHandler struct{}
-
-func (UnimplementedProjectServiceHandler) GetWorktreeDetail(context.Context, *connect.Request[v1.GetWorktreeDetailRequest]) (*connect.Response[v1.GetWorktreeDetailResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.GetWorktreeDetail is not implemented"))
-}
 
 func (UnimplementedProjectServiceHandler) CompareWorktree(context.Context, *connect.Request[v1.CompareWorktreeRequest]) (*connect.Response[v1.CompareWorktreeResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.ProjectService.CompareWorktree is not implemented"))

@@ -15,7 +15,7 @@ import (
 )
 
 func TestGhDashboardListsEveryRepository(t *testing.T) {
-	store, _, client := newGhTest(t)
+	store, h, client := newGhTest(t)
 	ctx := context.Background()
 	at := time.Date(2026, 10, 8, 6, 0, 0, 0, time.UTC)
 	store.SetViewer(gh.ViewerState{Viewer: &gh.Viewer{Login: "octocat"}, Authenticated: true, FetchedAt: at})
@@ -127,7 +127,7 @@ func TestGhDashboardListsEveryRepository(t *testing.T) {
 	if a := numbers(moved.Msg.GetAuthored()); a != "[o/tracked#11 x/other#2]" {
 		t.Errorf("renamed repository's authored = %v", a)
 	}
-	act, err := client.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "o/tracked"}))
+	act, err := h.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "o/tracked"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,12 +143,12 @@ func TestGhDashboardListsEveryRepository(t *testing.T) {
 }
 
 func TestGhRepoActivityAndBranch(t *testing.T) {
-	store, _, client := newGhTest(t)
+	store, h, _ := newGhTest(t)
 	ctx := context.Background()
 	at := time.Date(2026, 10, 8, 6, 0, 0, 0, time.UTC)
 
 	// Unknown repository: empty, no default branch yet.
-	res, err := client.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "O/Repo"}))
+	res, err := h.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "O/Repo"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestGhRepoActivityAndBranch(t *testing.T) {
 		{Repo: "o/repo", Number: 7, State: gh.PullRequestMerged, MergedAt: at},
 		{Repo: "o/else", Number: 8, State: gh.PullRequestMerged, MergedAt: at},
 	}, RecentlyMergedTotal: 3})
-	res, err = client.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "o/repo"}))
+	res, err = h.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "o/repo"}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,31 +183,31 @@ func TestGhRepoActivityAndBranch(t *testing.T) {
 	}
 	// A repository that failed in the last poll keeps its last state, with the error.
 	store.SetActivity("o/gone", gh.RepoActivity{DefaultBranch: gh.BranchCI{LastError: "not found on github"}})
-	gone, err := client.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "o/gone"}))
+	gone, err := h.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "o/gone"}))
 	if err != nil || gone.Msg.GetDefaultBranch().GetLastError() != "not found on github" {
 		t.Errorf("failed repository = %v, %v", gone.Msg, err)
 	}
-	if _, err := client.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "bad"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := h.GetRepoActivity(ctx, connect.NewRequest(&v1.GetRepoActivityRequest{RepoSlug: "bad"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("bad slug err = %v", err)
 	}
 
 	store.SetBranchPullRequests(gh.BranchPullRequests{Slug: "o/repo", HeadRef: "feat", FetchedAt: at,
 		PullRequests: []gh.PullRequest{{Repo: "o/repo", Number: 5, State: gh.PullRequestOpen, HeadRef: "feat"}}})
-	br, err := client.GetBranchPullRequests(ctx, connect.NewRequest(&v1.GetBranchPullRequestsRequest{RepoSlug: "o/repo", HeadRef: "feat"}))
+	br, err := h.GetBranchPullRequests(ctx, connect.NewRequest(&v1.GetBranchPullRequestsRequest{RepoSlug: "o/repo", HeadRef: "feat"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(br.Msg.GetPullRequests()) != 1 || br.Msg.GetPullRequests()[0].GetRepoSlug() != "o/repo" || br.Msg.GetFetchedAt() == nil {
 		t.Errorf("branch = %v", br.Msg)
 	}
-	if _, err := client.GetBranchPullRequests(ctx, connect.NewRequest(&v1.GetBranchPullRequestsRequest{RepoSlug: "o/repo"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
+	if _, err := h.GetBranchPullRequests(ctx, connect.NewRequest(&v1.GetBranchPullRequestsRequest{RepoSlug: "o/repo"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("empty head err = %v", err)
 	}
 
 	// Batched branch PRs: preserves input order, deduplicates duplicate entries, and validates.
 	store.SetBranchPullRequests(gh.BranchPullRequests{Slug: "o/other", HeadRef: "fix", FetchedAt: at,
 		PullRequests: []gh.PullRequest{{Repo: "o/other", Number: 9, State: gh.PullRequestOpen, HeadRef: "fix"}}})
-	batch, err := client.GetBranchesPullRequests(ctx, connect.NewRequest(&v1.GetBranchesPullRequestsRequest{
+	batch, err := h.GetBranchesPullRequests(ctx, connect.NewRequest(&v1.GetBranchesPullRequestsRequest{
 		Branches: []*v1.BranchPullRequestsQuery{
 			{RepoSlug: "O/Repo", HeadRef: "feat"},
 			{RepoSlug: "o/other", HeadRef: "fix"},
@@ -224,14 +224,14 @@ func TestGhRepoActivityAndBranch(t *testing.T) {
 		entries[2].GetRepoSlug() != "o/repo" || entries[2].GetHeadRef() != "feat" || len(entries[2].GetPullRequests()) != 1 || entries[2].GetPullRequests()[0].GetNumber() != 5 {
 		t.Errorf("batch = %v", entries)
 	}
-	if _, err := client.GetBranchesPullRequests(ctx, connect.NewRequest(&v1.GetBranchesPullRequestsRequest{
+	if _, err := h.GetBranchesPullRequests(ctx, connect.NewRequest(&v1.GetBranchesPullRequestsRequest{
 		Branches: []*v1.BranchPullRequestsQuery{{RepoSlug: "bad", HeadRef: "feat"}},
 	})); connect.CodeOf(err) != connect.CodeInvalidArgument {
 		t.Errorf("batch bad slug err = %v", err)
 	}
 }
 
-func TestProjectGetWorktreeDetail(t *testing.T) {
+func TestProjectWorktreeDetail(t *testing.T) {
 	fake, _, c := newProjectServer(t)
 	ctx := context.Background()
 	reg, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"}))
@@ -245,17 +245,16 @@ func TestProjectGetWorktreeDetail(t *testing.T) {
 		Files: []project.FileChange{{Path: "b", OldPath: "a", Status: "R", Added: 1, Deleted: 2, Uncommitted: true},
 			{Path: "d/notes.md", Status: "?", Added: 3, Uncommitted: true}},
 	})
-	res, err := c.GetWorktreeDetail(ctx, connect.NewRequest(&v1.GetWorktreeDetailRequest{ProjectId: id, Path: "/code/proj"}))
+	d, err := c.h.WorktreeDetail(ctx, id, "/code/proj")
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := res.Msg.GetDetail()
 	if d.GetBaseRef() != "origin/main" || len(d.GetFiles()) != 2 ||
 		d.GetFiles()[0].GetOldPath() != "a" || d.GetFiles()[1].GetStatus() != "?" || d.GetFiles()[1].GetAdded() != 3 ||
 		!d.GetComputedAt().AsTime().Equal(at) {
 		t.Errorf("detail = %v", d)
 	}
-	if _, err := c.GetWorktreeDetail(ctx, connect.NewRequest(&v1.GetWorktreeDetailRequest{ProjectId: id, Path: "/nope"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := c.h.WorktreeDetail(ctx, id, "/nope"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("unknown worktree err = %v", err)
 	}
 }
