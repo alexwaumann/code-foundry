@@ -173,6 +173,8 @@ type Surfaces interface {
 	RequestPageBackend(ctx context.Context, binding string, req pluginsdk.SurfaceRequest) (json.RawMessage, error)
 	// CallFrontend runs one read or action for a mounted page.
 	CallFrontend(ctx context.Context, req FrontendCall) (FrontendResult, error)
+	// PrefetchData reads ahead for the next page that reads the same.
+	PrefetchData(ctx context.Context, c DataCall) error
 	// PageCredential looks up metadata or saves a native editor submission.
 	PageCredential(ctx context.Context, req PageCredentialRequest) (PageCredentialInfo, error)
 	// PagePlugin names the plugin of a page a window shows now, from the shell's binding.

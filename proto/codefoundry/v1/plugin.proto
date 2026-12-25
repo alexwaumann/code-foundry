@@ -34,6 +34,10 @@ service PluginService {
   rpc RequestPageBackend(RequestPageBackendRequest) returns (RequestPageBackendResponse) {}
   // Run a supported command on behalf of a mounted frontend.
   rpc CallFrontend(CallFrontendRequest) returns (CallFrontendResponse) {}
+  // The window's own prefetch, as CallFrontendRequest.prefetch is a page's: a read for the next
+  // page that reads or watches the same, in a tab that the window is about to open (a pull
+  // request's, from the tag the pointer rests on). Only the window may ask, as the user.
+  rpc PrefetchResource(PrefetchResourceRequest) returns (PrefetchResourceResponse) {}
   // Everything that a mounted page watches, on one stream: none to begin with, and then what
   // ChangePageWatches starts. The first message is empty: the stream's session can be changed.
   // Uses the same page binding, exact grants and typed arguments as a one-shot read. A window
@@ -520,6 +524,17 @@ message CallFrontendRequest {
   // prefetch needs none: the daemon keeps the whole value, whatever the next read selects.
   repeated string select = 12;
 }
+
+message PrefetchResourceRequest {
+  string resource = 1;
+  // JSON object, as a page would send it.
+  string args_json = 2;
+  // The thread of the tab that would open, "" for a tab of none: a page's reads are of its tab's
+  // thread, and a read whose value depends on it (pr.get's work) is another for another thread.
+  string thread_id = 3;
+}
+
+message PrefetchResourceResponse {}
 
 message FrontendConfirmation {
   string id = 1;

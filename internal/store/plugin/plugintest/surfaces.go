@@ -24,6 +24,7 @@ type Surfaces struct {
 	Unknown     map[string]bool
 	Backend     func(context.Context, string, pluginsdk.SurfaceRequest) (json.RawMessage, error)
 	Call        func(context.Context, plugin.FrontendCall) (plugin.FrontendResult, error)
+	Prefetch    func(context.Context, plugin.DataCall) error
 	Preferences func(string, string, *string) (string, error)
 	Shared      func(string, string, *string) (string, error)
 	Credential  func(context.Context, plugin.PageCredentialRequest) (plugin.PageCredentialInfo, error)
@@ -219,6 +220,14 @@ func (s *Surfaces) RequestPageBackend(ctx context.Context, binding string, req p
 		return nil, plugin.ErrFailedPrecondition
 	}
 	return s.Backend(ctx, binding, req)
+}
+
+// PrefetchData implements plugin.Surfaces.
+func (s *Surfaces) PrefetchData(ctx context.Context, c plugin.DataCall) error {
+	if s.Prefetch == nil {
+		return plugin.ErrFailedPrecondition
+	}
+	return s.Prefetch(ctx, c)
 }
 
 // CallFrontend implements plugin.Surfaces.

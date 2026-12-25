@@ -26,6 +26,7 @@ import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
 import { answerIn, byUser, callerUnnamed, confirmDigest } from "../invoke";
 import { pageResource } from "../pageResources";
+import { prefetchForTab } from "./data";
 import { pageOperations } from "../../src/api/pageOperations";
 import { publicValue } from "../publicValue";
 import { pluginPageActions } from "../artifactActions";
@@ -583,6 +584,10 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
       // The window relays its pages' calls (FrontendCall.Window): plugin check and plugin act, above, do not.
       const page = plugins.pageCaller(req, resource, req.readOnly, true);
       return req.readOnly ? { dataJson: await pageResource(world, page, { resource, argsJson, prefetch, select }, ctx.signal) } : act(page, req, ctx.signal);
+    },
+    prefetchResource: async (req, ctx) => {
+      await prefetchForTab(world, req, ctx.signal);
+      return {};
     },
     watchFrontendResources: (req, ctx) => {
       plugins.pageCaller(req);

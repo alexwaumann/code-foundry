@@ -46,6 +46,16 @@ function asked(world: World, { resource, argsJson, select, threadId, ctx }: Aske
   return { caller, query: { resource, argsJson: JSON.stringify(given), select } };
 }
 
+/**
+ * Manager.PrefetchData (PluginService.PrefetchResource): the window reads ahead for the page of a
+ * tab it is about to open, as the user, in that tab's thread. The mock keeps nothing: it checks
+ * what the daemon checks, and its reads take no time.
+ */
+export async function prefetchForTab(world: World, { resource, argsJson, threadId }: { resource: string; argsJson: string; threadId: string }, signal: AbortSignal): Promise<void> {
+  const { caller, query } = asked(world, { resource, argsJson, select: [], threadId, ctx: undefined });
+  await pageResource(world, caller, { ...query, prefetch: true }, signal);
+}
+
 /** kebab (commands_reads.go): a read's argument as its command's flag, filesOnly as files-only. */
 const flagOf = (arg: string) => arg.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 

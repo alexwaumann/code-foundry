@@ -53,7 +53,7 @@ export function LinkedPrsBadge({ id }: { id: string }) {
   // The pull request the tag shows: the one a click lands on, so the one a hover warms.
   const lead = tag === null ? null : tag.kind === "one" ? tag.number : tag.lead;
   const shown = keys[facts.findIndex((f) => f.number === lead && f.state !== "closed")] ?? null;
-  const warm = usePrPrefetch(shown);
+  const warm = usePrPrefetch(shown, `thread:${id}`);
   if (tag === null) return null;
   const look = prStateLook(tag.state === "draft" ? "open" : tag.state === "unknown" ? null : tag.state, tag.state === "draft");
   return (

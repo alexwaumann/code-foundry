@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"connectrpc.com/connect"
 
@@ -103,6 +104,23 @@ func (h *Plugin) RequestPageBackend(ctx context.Context, req *connect.Request[v1
 		return nil, pluginError(err)
 	}
 	return connect.NewResponse(&v1.RequestPageBackendResponse{DataJson: string(data)}), nil
+}
+
+// PrefetchResource reads ahead for a tab that the window is about to open, as the user, in the
+// thread of that tab. Only the window's credential asks: what a thread or a page reads ahead is
+// theirs to ask for through their own reads.
+func (h *Plugin) PrefetchResource(ctx context.Context, req *connect.Request[v1.PrefetchResourceRequest]) (*connect.Response[v1.PrefetchResourceResponse], error) {
+	if err := h.needSurfaces(); err != nil {
+		return nil, err
+	}
+	if !capability.CallerFromContext(ctx).Window {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only the app's window reads ahead for its tabs"))
+	}
+	q := req.Msg
+	if err := h.surfaces.PrefetchData(ctx, plugin.DataCall{Resource: q.Resource, Args: q.ArgsJson, Thread: q.ThreadId}); err != nil {
+		return nil, pageCallError(err)
+	}
+	return connect.NewResponse(&v1.PrefetchResourceResponse{}), nil
 }
 
 // CallFrontend runs in the surface's own context. The window relays its pages' calls with its own
