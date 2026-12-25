@@ -2,8 +2,8 @@
  * The mock's operations (internal/store/gitops and internal/store/desktop, recorded in one
  * journal, internal/store/operation): fake Git operations, one at a time per worktree like
  * the real ones, and app launches, which wait for no Git operation; publishing queued (only when it waits),
- * started and finished GitOpsEvents that the mock's EventService carries. The commands and
- * GitOpsService that submit them are mock/areas/projectGitOps.ts. Test control:
+ * started and finished GitOpsEvents that the mock's EventService carries. The commands
+ * that submit them are in mock/areas/projectGitOps.ts. Test control:
  * POST /__mock/gitops/fail?command=git.push makes that kind's next op finish FAILED.
  */
 import { clone, create, type MessageInitShape } from "@bufbuild/protobuf";
@@ -45,7 +45,7 @@ export interface OpTarget {
 /** How long an op runs. */
 const OP_MS = 900;
 
-/** GitOpsService.ListEditorApps in the mock: the editor apps "installed". */
+/** file.apps in the mock: the editor apps "installed". */
 export const EDITOR_APPS = [
   { name: "VS Code", bundleId: "com.microsoft.VSCode", path: "/Applications/Visual Studio Code.app" },
   { name: "Zed", bundleId: "dev.zed.Zed", path: "/Applications/Zed.app" },

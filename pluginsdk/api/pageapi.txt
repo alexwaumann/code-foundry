@@ -105,6 +105,8 @@ func (ActionIcon) Values() []string
 type ActionListArgs struct
 ActionListArgs.Action string `json:"action,omitempty"`
 ActionListArgs.Project string `json:"project,omitempty"`
+ActionListArgs.Thread string `json:"thread,omitempty"`
+ActionListArgs.Trigger ActionRunTrigger `json:"trigger,omitempty"`
 type ActionListResult struct
 ActionListResult.Items []ProjectAction `json:"items"`
 type ActionOp[A, R any] struct
@@ -220,6 +222,8 @@ AppStatus.Update UpdateStatus `json:"update"`
 AppStatus.Version string `json:"version"`
 AppStatus.WelcomePage string `json:"welcomePage"`
 AppStatus.Window AppWindow `json:"window"`
+type AppStatusArgs struct
+AppStatusArgs.Fresh bool `json:"fresh,omitempty"`
 type AppWindow struct
 AppWindow.Attended bool `json:"attended"`
 AppWindow.State AppWindowState `json:"state"`
@@ -3362,7 +3366,7 @@ var ActionRemove = action[ActionRemoveArgs, None]("action.remove", AnyPage)
 var ActionRunOp = action[ActionRunArgs, *ActionRunOutcome]("action.run", AnyPage)
 var ActionRuns = watch[ActionRunsArgs, ActionRunsResult]("action.runs", AnyPage)
 var ActionStop = action[ActionStopArgs, *ActionRunOutcome]("action.stop", AnyPage)
-var AppStatusRead = watch[None, AppStatus]("app.status", AnyPage)
+var AppStatusRead = watch[AppStatusArgs, AppStatus]("app.status", AnyPage)
 var ArtifactDelete = action[ArtifactDeleteArgs, *ArtifactDeleted]("artifact.delete", AnyPage)
 var ArtifactEdit = action[ArtifactEditArgs, *Artifact]("artifact.edit", AnyPage)
 var ArtifactList = watch[ArtifactListArgs, ArtifactListResult]("artifact.list", AnyPage)

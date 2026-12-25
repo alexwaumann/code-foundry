@@ -2,8 +2,8 @@
 // @generated from file codefoundry/v1/gitops.proto (package codefoundry.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/gitops.proto.
  */
 export const file_codefoundry_v1_gitops: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS9naXRvcHMucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIoQDCgVHaXRPcBIKCgJpZBgBIAEoCRInCgRraW5kGAIgASgOMhkuY29kZWZvdW5kcnkudjEuR2l0T3BLaW5kEikKBXN0YXRlGAMgASgOMhouY29kZWZvdW5kcnkudjEuR2l0T3BTdGF0ZRINCgV0aXRsZRgEIAEoCRIVCg13b3JrdHJlZV9wYXRoGAUgASgJEhIKCnByb2plY3RfaWQYBiABKAkSDgoGYnJhbmNoGAcgASgJEi0KCXF1ZXVlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKc3RhcnRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAsgASgDEg8KB3N1bW1hcnkYDCABKAkSDgoGb3V0cHV0GA0gASgJEgsKA3VybBgOIAEoCSIoChVMaXN0RWRpdG9yQXBwc1JlcXVlc3QSDwoHcmVmcmVzaBgBIAEoCCJBChZMaXN0RWRpdG9yQXBwc1Jlc3BvbnNlEicKBGFwcHMYASADKAsyGS5jb2RlZm91bmRyeS52MS5FZGl0b3JBcHAiOgoJRWRpdG9yQXBwEgwKBG5hbWUYASABKAkSEQoJYnVuZGxlX2lkGAIgASgJEgwKBHBhdGgYAyABKAkiKQoTTGlzdEFwcEljb25zUmVxdWVzdBISCgpidW5kbGVfaWRzGAEgAygJIj4KFExpc3RBcHBJY29uc1Jlc3BvbnNlEiYKBWljb25zGAEgAygLMhcuY29kZWZvdW5kcnkudjEuQXBwSWNvbiIpCgdBcHBJY29uEhEKCWJ1bmRsZV9pZBgBIAEoCRILCgNwbmcYAiABKAwiyAEKC0dpdE9wc0V2ZW50EjIKCHNuYXBzaG90GAEgASgLMh4uY29kZWZvdW5kcnkudjEuR2l0T3BzU25hcHNob3RIABInCgZxdWV1ZWQYAiABKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcEgAEigKB3N0YXJ0ZWQYAyABKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcEgAEikKCGZpbmlzaGVkGAQgASgLMhUuY29kZWZvdW5kcnkudjEuR2l0T3BIAEIHCgVldmVudCI0Cg5HaXRPcHNTbmFwc2hvdBIiCgNvcHMYASADKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcCruAQoJR2l0T3BLaW5kEhsKF0dJVF9PUF9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRR0lUX09QX0tJTkRfRkVUQ0gQARIUChBHSVRfT1BfS0lORF9QVUxMEAISFAoQR0lUX09QX0tJTkRfUFVTSBADEhkKFUdJVF9PUF9LSU5EX1BSX0NSRUFURRAEEhcKE0dJVF9PUF9LSU5EX1BSX09QRU4QBRIbChdHSVRfT1BfS0lORF9PUEVOX0VESVRPUhAGEhYKEkdJVF9PUF9LSU5EX1JFVkVBTBAHEhgKFEdJVF9PUF9LSU5EX09QRU5fVVJMEAgqkgEKCkdpdE9wU3RhdGUSHAoYR0lUX09QX1NUQVRFX1VOU1BFQ0lGSUVEEAASFwoTR0lUX09QX1NUQVRFX1FVRVVFRBABEhgKFEdJVF9PUF9TVEFURV9SVU5OSU5HEAISGgoWR0lUX09QX1NUQVRFX1NVQ0NFRURFRBADEhcKE0dJVF9PUF9TVEFURV9GQUlMRUQQBDLPAQoNR2l0T3BzU2VydmljZRJhCg5MaXN0RWRpdG9yQXBwcxIlLmNvZGVmb3VuZHJ5LnYxLkxpc3RFZGl0b3JBcHBzUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkxpc3RFZGl0b3JBcHBzUmVzcG9uc2UiABJbCgxMaXN0QXBwSWNvbnMSIy5jb2RlZm91bmRyeS52MS5MaXN0QXBwSWNvbnNSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuTGlzdEFwcEljb25zUmVzcG9uc2UiAELDAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgtHaXRvcHNQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS9naXRvcHMucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIoQDCgVHaXRPcBIKCgJpZBgBIAEoCRInCgRraW5kGAIgASgOMhkuY29kZWZvdW5kcnkudjEuR2l0T3BLaW5kEikKBXN0YXRlGAMgASgOMhouY29kZWZvdW5kcnkudjEuR2l0T3BTdGF0ZRINCgV0aXRsZRgEIAEoCRIVCg13b3JrdHJlZV9wYXRoGAUgASgJEhIKCnByb2plY3RfaWQYBiABKAkSDgoGYnJhbmNoGAcgASgJEi0KCXF1ZXVlZF9hdBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKc3RhcnRlZF9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLZmluaXNoZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhMKC2R1cmF0aW9uX21zGAsgASgDEg8KB3N1bW1hcnkYDCABKAkSDgoGb3V0cHV0GA0gASgJEgsKA3VybBgOIAEoCSLIAQoLR2l0T3BzRXZlbnQSMgoIc25hcHNob3QYASABKAsyHi5jb2RlZm91bmRyeS52MS5HaXRPcHNTbmFwc2hvdEgAEicKBnF1ZXVlZBgCIAEoCzIVLmNvZGVmb3VuZHJ5LnYxLkdpdE9wSAASKAoHc3RhcnRlZBgDIAEoCzIVLmNvZGVmb3VuZHJ5LnYxLkdpdE9wSAASKQoIZmluaXNoZWQYBCABKAsyFS5jb2RlZm91bmRyeS52MS5HaXRPcEgAQgcKBWV2ZW50IjQKDkdpdE9wc1NuYXBzaG90EiIKA29wcxgBIAMoCzIVLmNvZGVmb3VuZHJ5LnYxLkdpdE9wKu4BCglHaXRPcEtpbmQSGwoXR0lUX09QX0tJTkRfVU5TUEVDSUZJRUQQABIVChFHSVRfT1BfS0lORF9GRVRDSBABEhQKEEdJVF9PUF9LSU5EX1BVTEwQAhIUChBHSVRfT1BfS0lORF9QVVNIEAMSGQoVR0lUX09QX0tJTkRfUFJfQ1JFQVRFEAQSFwoTR0lUX09QX0tJTkRfUFJfT1BFThAFEhsKF0dJVF9PUF9LSU5EX09QRU5fRURJVE9SEAYSFgoSR0lUX09QX0tJTkRfUkVWRUFMEAcSGAoUR0lUX09QX0tJTkRfT1BFTl9VUkwQCCqSAQoKR2l0T3BTdGF0ZRIcChhHSVRfT1BfU1RBVEVfVU5TUEVDSUZJRUQQABIXChNHSVRfT1BfU1RBVEVfUVVFVUVEEAESGAoUR0lUX09QX1NUQVRFX1JVTk5JTkcQAhIaChZHSVRfT1BfU1RBVEVfU1VDQ0VFREVEEAMSFwoTR0lUX09QX1NUQVRFX0ZBSUxFRBAEQsMBChJjb20uY29kZWZvdW5kcnkudjFCC0dpdG9wc1Byb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * GitOp is one operation and, once finished, its result.
@@ -117,143 +117,6 @@ export const GitOpSchema: GenMessage<GitOp> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_gitops, 0);
 
 /**
- * @generated from message codefoundry.v1.ListEditorAppsRequest
- */
-export type ListEditorAppsRequest = Message<"codefoundry.v1.ListEditorAppsRequest"> & {
-  /**
-   * Detect again instead of answering from the cache.
-   *
-   * @generated from field: bool refresh = 1;
-   */
-  refresh: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.ListEditorAppsRequest.
- * Use `create(ListEditorAppsRequestSchema)` to create a new message.
- */
-export const ListEditorAppsRequestSchema: GenMessage<ListEditorAppsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 1);
-
-/**
- * @generated from message codefoundry.v1.ListEditorAppsResponse
- */
-export type ListEditorAppsResponse = Message<"codefoundry.v1.ListEditorAppsResponse"> & {
-  /**
-   * In the daemon's registry order (editors, then JetBrains IDEs, then Xcode).
-   *
-   * @generated from field: repeated codefoundry.v1.EditorApp apps = 1;
-   */
-  apps: EditorApp[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListEditorAppsResponse.
- * Use `create(ListEditorAppsResponseSchema)` to create a new message.
- */
-export const ListEditorAppsResponseSchema: GenMessage<ListEditorAppsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 2);
-
-/**
- * EditorApp is an editor installed as an app bundle.
- *
- * @generated from message codefoundry.v1.EditorApp
- */
-export type EditorApp = Message<"codefoundry.v1.EditorApp"> & {
-  /**
-   * Display name: "VS Code", "Cursor", "GoLand", "Xcode".
-   *
-   * @generated from field: string name = 1;
-   */
-  name: string;
-
-  /**
-   * CFBundleIdentifier: what `file open-in --app` takes.
-   *
-   * @generated from field: string bundle_id = 2;
-   */
-  bundleId: string;
-
-  /**
-   * The .app found.
-   *
-   * @generated from field: string path = 3;
-   */
-  path: string;
-};
-
-/**
- * Describes the message codefoundry.v1.EditorApp.
- * Use `create(EditorAppSchema)` to create a new message.
- */
-export const EditorAppSchema: GenMessage<EditorApp> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 3);
-
-/**
- * @generated from message codefoundry.v1.ListAppIconsRequest
- */
-export type ListAppIconsRequest = Message<"codefoundry.v1.ListAppIconsRequest"> & {
-  /**
-   * Bundle ids: com.apple.finder and EditorApp.bundle_id values.
-   *
-   * @generated from field: repeated string bundle_ids = 1;
-   */
-  bundleIds: string[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListAppIconsRequest.
- * Use `create(ListAppIconsRequestSchema)` to create a new message.
- */
-export const ListAppIconsRequestSchema: GenMessage<ListAppIconsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 4);
-
-/**
- * @generated from message codefoundry.v1.ListAppIconsResponse
- */
-export type ListAppIconsResponse = Message<"codefoundry.v1.ListAppIconsResponse"> & {
-  /**
-   * One per requested id that has an icon, in request order; missing icons are absent.
-   *
-   * @generated from field: repeated codefoundry.v1.AppIcon icons = 1;
-   */
-  icons: AppIcon[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListAppIconsResponse.
- * Use `create(ListAppIconsResponseSchema)` to create a new message.
- */
-export const ListAppIconsResponseSchema: GenMessage<ListAppIconsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 5);
-
-/**
- * AppIcon is an installed app's icon.
- *
- * @generated from message codefoundry.v1.AppIcon
- */
-export type AppIcon = Message<"codefoundry.v1.AppIcon"> & {
-  /**
-   * @generated from field: string bundle_id = 1;
-   */
-  bundleId: string;
-
-  /**
-   * A 64x64 PNG.
-   *
-   * @generated from field: bytes png = 2;
-   */
-  png: Uint8Array;
-};
-
-/**
- * Describes the message codefoundry.v1.AppIcon.
- * Use `create(AppIconSchema)` to create a new message.
- */
-export const AppIconSchema: GenMessage<AppIcon> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 6);
-
-/**
  * @generated from message codefoundry.v1.GitOpsEvent
  */
 export type GitOpsEvent = Message<"codefoundry.v1.GitOpsEvent"> & {
@@ -301,7 +164,7 @@ export type GitOpsEvent = Message<"codefoundry.v1.GitOpsEvent"> & {
  * Use `create(GitOpsEventSchema)` to create a new message.
  */
 export const GitOpsEventSchema: GenMessage<GitOpsEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 7);
+  messageDesc(file_codefoundry_v1_gitops, 1);
 
 /**
  * @generated from message codefoundry.v1.GitOpsSnapshot
@@ -318,7 +181,7 @@ export type GitOpsSnapshot = Message<"codefoundry.v1.GitOpsSnapshot"> & {
  * Use `create(GitOpsSnapshotSchema)` to create a new message.
  */
 export const GitOpsSnapshotSchema: GenMessage<GitOpsSnapshot> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_gitops, 8);
+  messageDesc(file_codefoundry_v1_gitops, 2);
 
 /**
  * @generated from enum codefoundry.v1.GitOpKind
@@ -413,50 +276,4 @@ export enum GitOpState {
  */
 export const GitOpStateSchema: GenEnum<GitOpState> = /*@__PURE__*/
   enumDesc(file_codefoundry_v1_gitops, 1);
-
-/**
- * GitOpsService runs git and gh operations on worktrees: fetch, pull, push, pull
- * request create/open, and handing a worktree or URL to another app (editor, Finder,
- * browser). Git operations in one checkout run one at a time in request order; different
- * checkouts run in parallel (bounded). Opening an app waits for no Git operation. Every RPC waits for its operation to finish and
- * returns it. A failed operation is not an RPC error: the returned GitOp has state
- * FAILED with the tool's output. RPC errors mean the request itself was bad
- * (invalid_argument) or the call was cancelled.
- *
- * The GUI calls only ListAppIcons and ListEditorApps here: user actions go through the
- * command registry (git.*, pr.*, file.open-in, url.open),
- * and progress arrives on EventService as GitOpsEvent.
- *
- * @generated from service codefoundry.v1.GitOpsService
- */
-export const GitOpsService: GenService<{
-  /**
-   * ListEditorApps lists the known editors installed as app bundles (VS Code, Cursor,
-   * Zed, JetBrains IDEs, Xcode, ...) under /Applications and ~/Applications: what an
-   * "Open in" menu offers. Detected on first use and cached; a settings change or
-   * refresh detects again.
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.ListEditorApps
-   */
-  listEditorApps: {
-    methodKind: "unary";
-    input: typeof ListEditorAppsRequestSchema;
-    output: typeof ListEditorAppsResponseSchema;
-  },
-  /**
-   * ListAppIcons returns the icons of Finder (com.apple.finder) and the installed
-   * editor apps (EditorApp.bundle_id), read at runtime from the installed bundles (the
-   * Info.plist's CFBundleIconFile, rasterised with sips) and cached until the editors are
-   * detected again. Nothing is shipped: an unknown id, or an app whose icon cannot be
-   * read (an asset-catalog-only bundle), is simply absent from the response.
-   *
-   * @generated from rpc codefoundry.v1.GitOpsService.ListAppIcons
-   */
-  listAppIcons: {
-    methodKind: "unary";
-    input: typeof ListAppIconsRequestSchema;
-    output: typeof ListAppIconsResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_codefoundry_v1_gitops, 0);
 

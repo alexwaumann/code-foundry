@@ -10,6 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A page follows a project's actions and one run from its start until it is forgotten, and
@@ -74,6 +75,50 @@ func TestActionsAreFollowed(t *testing.T) {
 		bus.Publish[project.Event](d.Bus, project.ProjectRemoved{ID: "p"})
 		f.want("the project is gone", map[string][]string{"action.list": {"not-found: "}, "action.runs": {"not-found: "}})
 	})
+}
+
+// A thread's action card offers the action that the user last ran there: lastRun can be of one
+// thread, and of the runs that somebody started.
+func TestActionListLastRunOf(t *testing.T) {
+	d := deps()
+	git, acts := projecttest.NewGitStatuses(d.Bus), actiontest.New(d.Bus)
+	d.Git, d.Actions = git, acts
+	git.Set("p", project.GitStatus{})
+	ids := map[string]string{}
+	for _, name := range []string{"build", "serve"} {
+		a, err := acts.Create(t.Context(), action.CreateOptions{ProjectID: "p", Name: name, Command: "make " + name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[name] = a.ID
+	}
+	run := func(name, thread string) string {
+		r, err := acts.Run(t.Context(), action.RunOptions{Action: ids[name], ThreadID: thread})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r.ID
+	}
+	inT1, inT2, setup := run("build", "t-1"), run("build", "t-2"), run("serve", "t-1")
+	acts.SetTrigger(setup, action.TriggerWorktreeCreate)
+	m := manager(t, d)
+	for _, tt := range []struct{ args, build, serve string }{
+		{`{"project":"p"}`, inT2, setup},
+		{`{"project":"p","thread":"t-1"}`, inT1, setup},
+		{`{"project":"p","trigger":"user"}`, inT2, ""},
+		{`{"project":"p","thread":"t-1","trigger":"user"}`, inT1, ""},
+		{`{"project":"p","thread":"t-3"}`, "", ""},
+	} {
+		got := map[string]string{}
+		for _, a := range read[pageapi.ActionListResult](t, m, "action.list", tt.args).Items {
+			if a.LastRun != nil {
+				got[a.Name] = a.LastRun.RunID
+			}
+		}
+		if got["build"] != tt.build || got["serve"] != tt.serve {
+			t.Errorf("%s: last runs %v, want build %q serve %q", tt.args, got, tt.build, tt.serve)
+		}
+	}
 }
 
 func TestActionReadsThatFail(t *testing.T) {

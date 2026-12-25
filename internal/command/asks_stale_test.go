@@ -32,7 +32,7 @@ func TestRestartAskedAgainForUnsavedTextSince(t *testing.T) {
 	}
 	edit("a.go")
 	var restarts, stops atomic.Int32
-	u := &commandtest.Update{Status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE}}
+	u := &commandtest.Update{Current: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE}}
 	threads := &commandtest.Thread{Others: []*v1.Thread{{Id: "s-w", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}}}
 	reg := newAppRegistry(t, u, threads, command.AppDeps{Unsaved: held,
 		Restart: func() { restarts.Add(1) }, Stop: func() error { stops.Add(1); return nil }})

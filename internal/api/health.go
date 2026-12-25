@@ -13,7 +13,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/version"
 )
 
-// Health implements codefoundryv1connect.HealthServiceHandler.
+// Health implements codefoundryv1connect.HealthServiceHandler: whether the daemon is up. Its
+// build is app.status's (Build, WelcomePage).
 type Health struct {
 	started time.Time
 	pid     int32
@@ -45,12 +46,8 @@ func (h *Health) Ping(context.Context, *connect.Request[v1.PingRequest]) (*conne
 	}), nil
 }
 
-// Version reports build information and the welcome page's path.
-func (h *Health) Version(context.Context, *connect.Request[v1.VersionRequest]) (*connect.Response[v1.VersionResponse], error) {
-	return connect.NewResponse(&v1.VersionResponse{
-		Version:     h.info.Version,
-		Commit:      h.info.Commit,
-		GoVersion:   h.info.GoVersion,
-		WelcomePage: h.welcome,
-	}), nil
-}
+// Build is the daemon's build, which app.status reads.
+func (h *Health) Build() version.Info { return h.info }
+
+// WelcomePage is where the daemon places the first-run welcome page, which app.status reads.
+func (h *Health) WelcomePage() string { return h.welcome }

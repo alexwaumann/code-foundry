@@ -97,7 +97,7 @@ type stores struct {
 	// before thread, stopping its runs.
 	search *search.Store
 	// memory is the app memory (<home>/memory/), the user's standing preferences:
-	// thread reads it at every spawn, the memory.* commands write it, MemoryService and
+	// thread reads it at every spawn, the memory.* commands write it, memory.list reads it and
 	// EventService watch its snapshots. It holds no resources.
 	memory *memory.Store
 	// themes is the user's colour themes (<home>/themes/): the theme.* commands write it,

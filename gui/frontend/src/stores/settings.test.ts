@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SettingsSnapshotView } from "@/api/settings";
 import { activeTheme, effectiveScheme, themeSlots } from "@/lib/theme";
 import { answerConfirm, useConfirmStore } from "./confirm";
-import { applySettingsSnapshot, densityOf, threadWidthOf, useSettingsStore, zoomUi } from "./settings";
+import { applySettingsSnapshot, densityOf, saveSettings, threadWidthOf, useSettingsStore, zoomUi } from "./settings";
 import { useUiStore } from "./ui";
 
 const invokeCommand = vi.hoisted(() => vi.fn());
@@ -166,5 +166,34 @@ describe("runCommand confirmation", () => {
     expect(await done).toBe(yes);
     expect(invokeCommand).toHaveBeenCalledTimes(calls);
     if (yes) expect(invokeCommand).toHaveBeenLastCalledWith("thread.remove", ctx, {}, undefined, { confirmed: true });
+  });
+});
+
+describe("saveSettings", () => {
+  beforeEach(() => {
+    useSettingsStore.setState({ snapshot: null, schema: null });
+    updateSettings.mockReset();
+  });
+
+  it("is done once the events show the change, while the answer still waits for what follows from it", async () => {
+    applySettingsSnapshot(snap({ "ember.enabled": "false" }));
+    updateSettings.mockImplementation(() => new Promise(() => undefined)); // Ember's thread is still starting
+    const saved = saveSettings({ "ember.enabled": "true" });
+    applySettingsSnapshot(snap({ "ember.enabled": "true" }, 2));
+    expect(await saved).toEqual({ ok: true });
+  });
+
+  it("shows the answer's values before the events bring them", async () => {
+    applySettingsSnapshot(snap({ "appearance.theme": "dark" }));
+    updateSettings.mockResolvedValue({ values: { "appearance.theme": "light" }, restartPending: [] });
+    expect(await saveSettings({ "appearance.theme": "light" })).toEqual({ ok: true });
+    expect(useSettingsStore.getState().snapshot?.values["appearance.theme"]).toBe("light");
+  });
+
+  it("gives a list's key as one, from the schema", async () => {
+    useSettingsStore.setState({ schema: { groups: [], pages: [], fields: [{ key: "files.include_ignored", type: "list" } as never] } });
+    updateSettings.mockResolvedValue({ values: {}, restartPending: [] });
+    await saveSettings({ "files.include_ignored": '[".env"]' });
+    expect(updateSettings).toHaveBeenCalledWith({ "files.include_ignored": '[".env"]' }, new Set(["files.include_ignored"]));
   });
 });

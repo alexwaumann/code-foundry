@@ -7,33 +7,25 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 )
 
-// Settings implements codefoundryv1connect.SettingsServiceHandler over a settings
-// store.
+// Settings is what the settings.* and backdrop.* commands and reads do with the settings
+// store. It has no RPC: every client reads and changes the settings by name. Its errors carry
+// the Connect code that the command's caller gets.
 type Settings struct {
 	store settings.Service
 	// backdrops serves the backdrop images (WithBackdrops); nil: Unimplemented.
 	backdrops backdrop.Service
 }
 
-var _ codefoundryv1connect.SettingsServiceHandler = (*Settings)(nil)
-
-// NewSettings returns a SettingsService handler.
+// NewSettings returns the settings over store.
 func NewSettings(store settings.Service) *Settings { return &Settings{store: store} }
 
-// Route mounts the service.
-func (h *Settings) Route(opts ...connect.HandlerOption) Route {
-	path, handler := codefoundryv1connect.NewSettingsServiceHandler(h, opts...)
-	return Route{Path: path, Handler: handler}
-}
-
-// GetSchema returns the file groups, the fields in display order, and the pages and
-// sections they are shown under.
-func (h *Settings) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
+// Schema returns the file groups, the fields in display order, and the pages and sections
+// they are shown under.
+func (h *Settings) Schema(context.Context) *v1.SettingsSchema {
 	groups := make([]*v1.SettingGroup, len(settings.Groups))
 	for i, g := range settings.Groups {
 		groups[i] = &v1.SettingGroup{Id: g.ID, Title: g.Title, Description: g.Description}
@@ -57,7 +49,7 @@ func (h *Settings) GetSchema(context.Context, *connect.Request[v1.GetSettingsSch
 		}
 		outPages[i] = &v1.SettingPage{Id: p.ID, Title: p.Title, Description: p.Description, Sections: secs}
 	}
-	return connect.NewResponse(&v1.GetSettingsSchemaResponse{Groups: groups, Fields: out, Pages: outPages}), nil
+	return &v1.SettingsSchema{Groups: groups, Fields: out, Pages: outPages}
 }
 
 // Get returns the current values.
@@ -65,13 +57,15 @@ func (h *Settings) Get(context.Context) (*v1.SettingsSnapshot, error) {
 	return settingsSnapshotToProto(h.store.Snapshot()), nil
 }
 
-// Update applies a partial change.
-func (h *Settings) Update(ctx context.Context, req *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
-	snap, err := h.store.Update(ctx, req.Msg.GetValues())
+// Update applies a partial change: only the given keys change, and "" resets a key to its
+// default. The whole change is checked first and written at once; a value that is not allowed
+// is InvalidArgument with a SettingsValidationErrors detail, and nothing is written.
+func (h *Settings) Update(ctx context.Context, values map[string]string) (*v1.SettingsSnapshot, error) {
+	snap, err := h.store.Update(ctx, values)
 	if err != nil {
 		return nil, settingsError(err)
 	}
-	return connect.NewResponse(&v1.UpdateSettingsResponse{Settings: settingsSnapshotToProto(snap)}), nil
+	return settingsSnapshotToProto(snap), nil
 }
 
 var settingTypes = map[settings.Type]v1.SettingType{

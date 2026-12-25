@@ -2,8 +2,8 @@
 // @generated from file codefoundry/v1/update.proto (package codefoundry.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/update.proto.
  */
 export const file_codefoundry_v1_update: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS91cGRhdGUucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIvICCgxVcGRhdGVTdGF0dXMSKgoFc3RhdGUYASABKA4yGy5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0ZRIXCg9jdXJyZW50X3ZlcnNpb24YAiABKAkSDwoHZW5hYmxlZBgDIAEoCBIXCg9kaXNhYmxlZF9yZWFzb24YBCABKAkSFAoMcmVsZWFzZV9yZXBvGAUgASgJEhAKCGNoZWNraW5nGAYgASgIEjMKD2xhc3RfY2hlY2tlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQbGFzdF9jaGVja19lcnJvchgIIAEoCRIWCg5sYXRlc3RfdmVyc2lvbhgJIAEoCRIWCg50YXJnZXRfdmVyc2lvbhgKIAEoCRIRCglub3Rlc191cmwYCyABKAkSEAoIcHJvZ3Jlc3MYDCABKAkSFgoOZmFpbHVyZV9yZWFzb24YDSABKAkSDwoHY2hhbm5lbBgOIAEoCSITChFSZWxhdW5jaFJlcXVlc3RlZCISChBSZXN0YXJ0UmVxdWVzdGVkIsYBCgtVcGRhdGVFdmVudBIuCgZzdGF0dXMYASABKAsyHC5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0dXNIABI/ChJyZWxhdW5jaF9yZXF1ZXN0ZWQYAiABKAsyIS5jb2RlZm91bmRyeS52MS5SZWxhdW5jaFJlcXVlc3RlZEgAEj0KEXJlc3RhcnRfcmVxdWVzdGVkGAMgASgLMiAuY29kZWZvdW5kcnkudjEuUmVzdGFydFJlcXVlc3RlZEgAQgcKBWV2ZW50IhgKFkdldFVwZGF0ZVN0YXR1c1JlcXVlc3QiRwoXR2V0VXBkYXRlU3RhdHVzUmVzcG9uc2USLAoGc3RhdHVzGAEgASgLMhwuY29kZWZvdW5kcnkudjEuVXBkYXRlU3RhdHVzIhcKFUNoZWNrRm9yVXBkYXRlUmVxdWVzdCJGChZDaGVja0ZvclVwZGF0ZVJlc3BvbnNlEiwKBnN0YXR1cxgBIAEoCzIcLmNvZGVmb3VuZHJ5LnYxLlVwZGF0ZVN0YXR1cyIXChVEb3dubG9hZFVwZGF0ZVJlcXVlc3QiRgoWRG93bmxvYWRVcGRhdGVSZXNwb25zZRIsCgZzdGF0dXMYASABKAsyHC5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0dXMiFAoSV2F0Y2hVcGRhdGVSZXF1ZXN0KvEBCgtVcGRhdGVTdGF0ZRIcChhVUERBVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIVChFVUERBVEVfU1RBVEVfSURMRRABEhoKFlVQREFURV9TVEFURV9BVkFJTEFCTEUQAhIcChhVUERBVEVfU1RBVEVfRE9XTkxPQURJTkcQAxIaChZVUERBVEVfU1RBVEVfSU5TVEFMTEVEEAQSIQodVVBEQVRFX1NUQVRFX1JFU1RBUlRfUkVRVUlSRUQQBRIXChNVUERBVEVfU1RBVEVfRkFJTEVEEAYSGwoXVVBEQVRFX1NUQVRFX0RPV05MT0FERUQQBzLuAgoNVXBkYXRlU2VydmljZRJYCgNHZXQSJi5jb2RlZm91bmRyeS52MS5HZXRVcGRhdGVTdGF0dXNSZXF1ZXN0GicuY29kZWZvdW5kcnkudjEuR2V0VXBkYXRlU3RhdHVzUmVzcG9uc2UiABJYCgVDaGVjaxIlLmNvZGVmb3VuZHJ5LnYxLkNoZWNrRm9yVXBkYXRlUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkNoZWNrRm9yVXBkYXRlUmVzcG9uc2UiABJbCghEb3dubG9hZBIlLmNvZGVmb3VuZHJ5LnYxLkRvd25sb2FkVXBkYXRlUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLkRvd25sb2FkVXBkYXRlUmVzcG9uc2UiABJMCgVXYXRjaBIiLmNvZGVmb3VuZHJ5LnYxLldhdGNoVXBkYXRlUmVxdWVzdBobLmNvZGVmb3VuZHJ5LnYxLlVwZGF0ZUV2ZW50IgAwAULDAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgtVcGRhdGVQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS91cGRhdGUucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIvICCgxVcGRhdGVTdGF0dXMSKgoFc3RhdGUYASABKA4yGy5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0ZRIXCg9jdXJyZW50X3ZlcnNpb24YAiABKAkSDwoHZW5hYmxlZBgDIAEoCBIXCg9kaXNhYmxlZF9yZWFzb24YBCABKAkSFAoMcmVsZWFzZV9yZXBvGAUgASgJEhAKCGNoZWNraW5nGAYgASgIEjMKD2xhc3RfY2hlY2tlZF9hdBgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGAoQbGFzdF9jaGVja19lcnJvchgIIAEoCRIWCg5sYXRlc3RfdmVyc2lvbhgJIAEoCRIWCg50YXJnZXRfdmVyc2lvbhgKIAEoCRIRCglub3Rlc191cmwYCyABKAkSEAoIcHJvZ3Jlc3MYDCABKAkSFgoOZmFpbHVyZV9yZWFzb24YDSABKAkSDwoHY2hhbm5lbBgOIAEoCSITChFSZWxhdW5jaFJlcXVlc3RlZCISChBSZXN0YXJ0UmVxdWVzdGVkIsYBCgtVcGRhdGVFdmVudBIuCgZzdGF0dXMYASABKAsyHC5jb2RlZm91bmRyeS52MS5VcGRhdGVTdGF0dXNIABI/ChJyZWxhdW5jaF9yZXF1ZXN0ZWQYAiABKAsyIS5jb2RlZm91bmRyeS52MS5SZWxhdW5jaFJlcXVlc3RlZEgAEj0KEXJlc3RhcnRfcmVxdWVzdGVkGAMgASgLMiAuY29kZWZvdW5kcnkudjEuUmVzdGFydFJlcXVlc3RlZEgAQgcKBWV2ZW50KvEBCgtVcGRhdGVTdGF0ZRIcChhVUERBVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIVChFVUERBVEVfU1RBVEVfSURMRRABEhoKFlVQREFURV9TVEFURV9BVkFJTEFCTEUQAhIcChhVUERBVEVfU1RBVEVfRE9XTkxPQURJTkcQAxIaChZVUERBVEVfU1RBVEVfSU5TVEFMTEVEEAQSIQodVVBEQVRFX1NUQVRFX1JFU1RBUlRfUkVRVUlSRUQQBRIXChNVUERBVEVfU1RBVEVfRkFJTEVEEAYSGwoXVVBEQVRFX1NUQVRFX0RPV05MT0FERUQQB0LDAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgtVcGRhdGVQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.UpdateStatus
@@ -144,7 +144,7 @@ export const RelaunchRequestedSchema: GenMessage<RelaunchRequested> = /*@__PURE_
 
 /**
  * RestartRequested says the daemon is about to exit to restart into the installed
- * version (`app.restart`). A GUI relaunches once its Watch stream ends (the daemon is
+ * version (`app.restart`). A GUI relaunches once its event stream ends (the daemon is
  * gone), so the new window auto-starts the new daemon instead of reconnecting to the
  * dying one.
  *
@@ -194,109 +194,6 @@ export type UpdateEvent = Message<"codefoundry.v1.UpdateEvent"> & {
  */
 export const UpdateEventSchema: GenMessage<UpdateEvent> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_update, 3);
-
-/**
- * @generated from message codefoundry.v1.GetUpdateStatusRequest
- */
-export type GetUpdateStatusRequest = Message<"codefoundry.v1.GetUpdateStatusRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.GetUpdateStatusRequest.
- * Use `create(GetUpdateStatusRequestSchema)` to create a new message.
- */
-export const GetUpdateStatusRequestSchema: GenMessage<GetUpdateStatusRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 4);
-
-/**
- * @generated from message codefoundry.v1.GetUpdateStatusResponse
- */
-export type GetUpdateStatusResponse = Message<"codefoundry.v1.GetUpdateStatusResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.UpdateStatus status = 1;
-   */
-  status?: UpdateStatus | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GetUpdateStatusResponse.
- * Use `create(GetUpdateStatusResponseSchema)` to create a new message.
- */
-export const GetUpdateStatusResponseSchema: GenMessage<GetUpdateStatusResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 5);
-
-/**
- * @generated from message codefoundry.v1.CheckForUpdateRequest
- */
-export type CheckForUpdateRequest = Message<"codefoundry.v1.CheckForUpdateRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.CheckForUpdateRequest.
- * Use `create(CheckForUpdateRequestSchema)` to create a new message.
- */
-export const CheckForUpdateRequestSchema: GenMessage<CheckForUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 6);
-
-/**
- * @generated from message codefoundry.v1.CheckForUpdateResponse
- */
-export type CheckForUpdateResponse = Message<"codefoundry.v1.CheckForUpdateResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.UpdateStatus status = 1;
-   */
-  status?: UpdateStatus | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.CheckForUpdateResponse.
- * Use `create(CheckForUpdateResponseSchema)` to create a new message.
- */
-export const CheckForUpdateResponseSchema: GenMessage<CheckForUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 7);
-
-/**
- * @generated from message codefoundry.v1.DownloadUpdateRequest
- */
-export type DownloadUpdateRequest = Message<"codefoundry.v1.DownloadUpdateRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.DownloadUpdateRequest.
- * Use `create(DownloadUpdateRequestSchema)` to create a new message.
- */
-export const DownloadUpdateRequestSchema: GenMessage<DownloadUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 8);
-
-/**
- * @generated from message codefoundry.v1.DownloadUpdateResponse
- */
-export type DownloadUpdateResponse = Message<"codefoundry.v1.DownloadUpdateResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.UpdateStatus status = 1;
-   */
-  status?: UpdateStatus | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.DownloadUpdateResponse.
- * Use `create(DownloadUpdateResponseSchema)` to create a new message.
- */
-export const DownloadUpdateResponseSchema: GenMessage<DownloadUpdateResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 9);
-
-/**
- * @generated from message codefoundry.v1.WatchUpdateRequest
- */
-export type WatchUpdateRequest = Message<"codefoundry.v1.WatchUpdateRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.WatchUpdateRequest.
- * Use `create(WatchUpdateRequestSchema)` to create a new message.
- */
-export const WatchUpdateRequestSchema: GenMessage<WatchUpdateRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_update, 10);
 
 /**
  * @generated from enum codefoundry.v1.UpdateState
@@ -368,76 +265,4 @@ export enum UpdateState {
  */
 export const UpdateStateSchema: GenEnum<UpdateState> = /*@__PURE__*/
   enumDesc(file_codefoundry_v1_update, 0);
-
-/**
- * UpdateService is the in-app updater. The daemon checks the latest GitHub release of
- * the build's release repository through the user's authenticated `gh` (30s after start,
- * then every 24h) and runs the installer embedded in the binary in two steps. Download
- * (`app.update`) fetches, verifies and stages the release beside the app directory
- * without changing the install, so a window reopened meanwhile still matches its daemon
- * (GUI and daemon have no cross-version compatibility). Nothing restarts by itself,
- * because restarting the daemon stops every thread's Claude. `app.restart` (the GUI's "Restart
- * Now") applies a download in one step: Install swaps it into the app directory, then
- * RequestRestart announces RestartRequested on Watch and the daemon exits; GUI hosts
- * relaunch once their Watch stream ends, and the relaunched window auto-starts the
- * installed daemon. `app.restart --window` (Relaunch) and `app.restart` restart the two
- * halves separately.
- *
- * Dev builds (version not strict semver) and builds without a release repository do
- * not check: Get reports enabled=false with the reason.
- *
- * @generated from service codefoundry.v1.UpdateService
- */
-export const UpdateService: GenService<{
-  /**
-   * Get returns the current update status.
-   *
-   * @generated from rpc codefoundry.v1.UpdateService.Get
-   */
-  get: {
-    methodKind: "unary";
-    input: typeof GetUpdateStatusRequestSchema;
-    output: typeof GetUpdateStatusResponseSchema;
-  },
-  /**
-   * Check asks GitHub for the latest release now and returns the resulting status. A
-   * newer release starts downloading at once (DOWNLOADING); one newer than a download
-   * already staged downloads in the background while the state stays DOWNLOADED, and
-   * replaces it when done. A failed check keeps the previous state and sets
-   * last_check_error. FailedPrecondition when updates are disabled.
-   *
-   * @generated from rpc codefoundry.v1.UpdateService.Check
-   */
-  check: {
-    methodKind: "unary";
-    input: typeof CheckForUpdateRequestSchema;
-    output: typeof CheckForUpdateResponseSchema;
-  },
-  /**
-   * Download checks for the latest release, then starts downloading and staging the
-   * version that check offers and returns with state DOWNLOADING; progress and the
-   * outcome (DOWNLOADED or FAILED) arrive on Watch. Nothing on disk changes outside the
-   * staging directory. FailedPrecondition unless the state after the check is AVAILABLE
-   * or FAILED. (Checks download by themselves; this is the retry after a failure.)
-   *
-   * @generated from rpc codefoundry.v1.UpdateService.Download
-   */
-  download: {
-    methodKind: "unary";
-    input: typeof DownloadUpdateRequestSchema;
-    output: typeof DownloadUpdateResponseSchema;
-  },
-  /**
-   * Watch streams the status on connect and on every change, plus relaunch and restart
-   * requests.
-   *
-   * @generated from rpc codefoundry.v1.UpdateService.Watch
-   */
-  watch: {
-    methodKind: "server_streaming";
-    input: typeof WatchUpdateRequestSchema;
-    output: typeof UpdateEventSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_codefoundry_v1_update, 0);
 

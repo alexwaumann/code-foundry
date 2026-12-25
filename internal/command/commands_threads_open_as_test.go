@@ -58,17 +58,17 @@ type oneSetting struct {
 	updated    map[string]string
 }
 
-func (s *oneSetting) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
-	return connect.NewResponse(&v1.GetSettingsSchemaResponse{Fields: []*v1.SettingField{{Key: s.key, Type: v1.SettingType_SETTING_TYPE_ENUM}}}), nil
+func (s *oneSetting) Schema(context.Context) *v1.SettingsSchema {
+	return &v1.SettingsSchema{Fields: []*v1.SettingField{{Key: s.key, Type: v1.SettingType_SETTING_TYPE_ENUM}}}
 }
 
 func (s *oneSetting) Get(context.Context) (*v1.SettingsSnapshot, error) {
 	return &v1.SettingsSnapshot{Values: map[string]string{s.key: s.value}}, nil
 }
 
-func (s *oneSetting) Update(_ context.Context, req *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
-	s.updated = req.Msg.GetValues()
-	return connect.NewResponse(&v1.UpdateSettingsResponse{Settings: &v1.SettingsSnapshot{Values: s.updated}}), nil
+func (s *oneSetting) Update(_ context.Context, values map[string]string) (*v1.SettingsSnapshot, error) {
+	s.updated = values
+	return &v1.SettingsSnapshot{Values: s.updated}, nil
 }
 
 // thread.open under the three settings: tabs adds a tab, panes replaces the thread shown or

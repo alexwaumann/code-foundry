@@ -65,15 +65,12 @@ func renderSkills(ctx context.Context, v version.Info, skillsDir, pagesDir strin
 	if err != nil {
 		return nil, fmt.Errorf("list commands: %w", err)
 	}
-	schema, err := set.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{}))
-	if err != nil {
-		return nil, fmt.Errorf("settings schema: %w", err)
-	}
+	schema := set.Schema(ctx)
 	commands := listed.Msg.GetCommands()
 	dropSettingDefaults(commands, registryOverrides(st.Settings()).ArgDefaults)
 	return skills.Render(skills.Sources{
 		Version: v.Version, Commands: commands,
-		SettingGroups: schema.Msg.GetGroups(), Settings: schema.Msg.GetFields(),
+		SettingGroups: schema.GetGroups(), Settings: schema.GetFields(),
 		Commit: v.Commit, SDKTag: v.PluginSDKTag, SkillsDir: skillsDir, PagesDir: pagesDir, Facts: plugin.HostFactNames(),
 	})
 }

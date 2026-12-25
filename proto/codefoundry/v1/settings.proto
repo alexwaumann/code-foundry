@@ -2,44 +2,13 @@ syntax = "proto3";
 
 package codefoundry.v1;
 
-import "google/protobuf/timestamp.proto";
-
-// SettingsService reads and edits the user's settings file ($CONFIG/settings.toml).
-// The file is the source of truth: edits made by hand while the daemon runs are picked
-// up and published like edits made through Update.
+// The user's settings file ($CONFIG/settings.toml), which the settings.* commands read and
+// change. The file is the source of truth: edits made by hand while the daemon runs are picked
+// up and published like those of settings.set.
 //
-// Every value travels as a string, encoded by its field's type (bool "true"/"false",
-// int in decimal, a list as a JSON array of strings, everything else verbatim). The schema describes
-// each field, so a client renders a form without hardcoding any setting.
-service SettingsService {
-  // GetSchema returns every field, the file groups they belong to, and the pages and
-  // sections the settings page shows them under.
-  rpc GetSchema(GetSettingsSchemaRequest) returns (GetSettingsSchemaResponse) {}
-  // Update applies a partial change: only the given keys change. An empty value resets
-  // that key to its default. The whole change is validated first and applied atomically;
-  // on failure nothing is written and the error (InvalidArgument) carries a
-  // SettingsValidationErrors detail with one entry per rejected key.
-  rpc Update(UpdateSettingsRequest) returns (UpdateSettingsResponse) {}
-
-  // Backdrop images: copies of pictures the user added, in the backdrops directory of
-  // the Code Foundry home, that appearance.backdrop = custom shows (the one named by
-  // appearance.backdrop_file).
-  //
-  // ListBackdrops returns the images, oldest first.
-  rpc ListBackdrops(ListBackdropsRequest) returns (ListBackdropsResponse) {}
-  // ImportBackdrop copies the PNG, JPEG, WebP or GIF at an absolute path in (at most
-  // 24 MiB; the type is sniffed) and selects it: appearance.backdrop = custom and
-  // appearance.backdrop_file = its name. The name comes from the content, so adding the
-  // same picture again keeps one copy. Unsupported content, a directory or a file over
-  // the cap is InvalidArgument; a missing path NotFound.
-  rpc ImportBackdrop(ImportBackdropRequest) returns (ImportBackdropResponse) {}
-  // RemoveBackdrop deletes an image. When appearance.backdrop_file names it, that is
-  // cleared, and a custom backdrop falls back to forest. NotFound when it is gone.
-  rpc RemoveBackdrop(RemoveBackdropRequest) returns (RemoveBackdropResponse) {}
-  // ReadBackdrop returns an image's bytes. Only names directly inside the directory:
-  // anything with a separator, or hidden, is InvalidArgument; a missing file NotFound.
-  rpc ReadBackdrop(ReadBackdropRequest) returns (ReadBackdropResponse) {}
-}
+// Inside the app every value travels as a string, encoded by its field's type (bool
+// "true"/"false", int in decimal, a list as a JSON array of strings, everything else verbatim).
+// The schema describes each field, so a client renders a form without hardcoding any setting.
 
 enum SettingType {
   SETTING_TYPE_UNSPECIFIED = 0;
@@ -168,7 +137,8 @@ message SettingsSnapshot {
   repeated string restart_pending = 6;
 }
 
-// SettingsValidationErrors is the error detail of a rejected Update.
+// SettingsValidationErrors is the error detail of a change that settings.set refused: one entry
+// for each key whose value is not allowed. Nothing was written.
 message SettingsValidationErrors {
   repeated SettingIssue errors = 1;
 }
@@ -179,64 +149,13 @@ message SettingsEvent {
   }
 }
 
-message GetSettingsSchemaRequest {}
-
-message GetSettingsSchemaResponse {
+// SettingsSchema is every field, the file groups they belong to, and the pages and sections
+// the settings page shows them under.
+message SettingsSchema {
   // The file's tables, in file order.
   repeated SettingGroup groups = 1;
   // Every field. Within a section, fields are in display order.
   repeated SettingField fields = 2;
   // Pages in display order; every field's page and section are listed here.
   repeated SettingPage pages = 3;
-}
-
-message UpdateSettingsRequest {
-  map<string, string> values = 1;
-}
-
-message UpdateSettingsResponse {
-  SettingsSnapshot settings = 1;
-}
-
-// Backdrop is one image in the backdrops directory.
-message Backdrop {
-  // File name in the directory, <32 hex of the content>.<ext> for an import; the value
-  // of appearance.backdrop_file that shows it.
-  string name = 1;
-  int64 size = 2;
-  // Pixel size from the image's header; 0 when it does not say.
-  int32 width = 3;
-  int32 height = 4;
-  google.protobuf.Timestamp added_at = 5;
-}
-
-message ListBackdropsRequest {}
-
-message ListBackdropsResponse {
-  repeated Backdrop backdrops = 1;
-}
-
-message ImportBackdropRequest {
-  // Absolute path of the picture to copy in.
-  string path = 1;
-}
-
-message ImportBackdropResponse {
-  Backdrop backdrop = 1;
-}
-
-message RemoveBackdropRequest {
-  string name = 1;
-}
-
-message RemoveBackdropResponse {}
-
-message ReadBackdropRequest {
-  string name = 1;
-}
-
-message ReadBackdropResponse {
-  bytes data = 1;
-  // Sniffed: image/png, image/jpeg, image/webp or image/gif.
-  string mime_type = 2;
 }

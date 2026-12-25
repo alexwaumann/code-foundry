@@ -22,9 +22,9 @@ import (
 
 // UpdateBackend is what the app.* commands need of internal/api's Update.
 type UpdateBackend interface {
-	Get(context.Context, *connect.Request[v1.GetUpdateStatusRequest]) (*connect.Response[v1.GetUpdateStatusResponse], error)
-	Check(context.Context, *connect.Request[v1.CheckForUpdateRequest]) (*connect.Response[v1.CheckForUpdateResponse], error)
-	Download(context.Context, *connect.Request[v1.DownloadUpdateRequest]) (*connect.Response[v1.DownloadUpdateResponse], error)
+	Status() *v1.UpdateStatus
+	Check(context.Context) (*v1.UpdateStatus, error)
+	Download(context.Context) (*v1.UpdateStatus, error)
 	Install(context.Context) (*v1.UpdateStatus, error)
 	Relaunch(context.Context) (int, error)
 	RequestRestart(context.Context) (int, error)
@@ -153,16 +153,12 @@ type DaemonStopped struct {
 // updateOf is the update in app.status, read after the command has changed it.
 func updateOf(s pageapi.AppStatus) any { return s.Update }
 
-// updateStatus reads the updater's status; nil when the service is unavailable.
-func updateStatus(ctx context.Context, u UpdateBackend) *v1.UpdateStatus {
+// updateStatus reads the updater's status; nil without one.
+func updateStatus(u UpdateBackend) *v1.UpdateStatus {
 	if u == nil { // a registry without a daemon
 		return nil
 	}
-	res, err := u.Get(ctx, connect.NewRequest(&v1.GetUpdateStatusRequest{}))
-	if err != nil {
-		return nil
-	}
-	return res.Msg.GetStatus()
+	return u.Status()
 }
 
 // installable reports whether app.update downloads at once: an update is available, or the
@@ -395,12 +391,14 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			Category:     "App",
 			NoKeybinding: true,
 			JSON:         reflect.TypeFor[pageapi.AppStatus](),
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				s, err := readOperation[pageapi.AppStatus](ctx, r, "app.status", nil)
+			Args: []ArgSpec{{Name: "fresh", Type: Bool,
+				Description: "Ask GitHub for the newest version now, as the hourly check does: a newer one may then start to download"}},
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				s, err := readOperation[pageapi.AppStatus](ctx, r, "app.status", pageapi.AppStatusArgs{Fresh: a.Bool("fresh")})
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: formatAppStatus(s, updateStatus(ctx, d.Update), d.Daemon.Now().Sub(s.Daemon.StartedAt)), JSON: s}, nil
+				return Result{Message: formatAppStatus(s, updateStatus(d.Update), d.Daemon.Now().Sub(s.Daemon.StartedAt)), JSON: s}, nil
 			},
 		},
 		{
@@ -433,7 +431,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			Rows: []Row{{Args: map[string]string{"window": "true"}, Title: "Relaunch App",
 				Description: "Quit and reopen the app window, picking up an installed update. Threads keep running in the daemon."}},
 			DynamicTitle: func(Context) string {
-				if t := downloadedTarget(updateStatus(context.Background(), d.Update)); t != "" {
+				if t := downloadedTarget(updateStatus(d.Update)); t != "" {
 					return "Install " + t + " and Restart"
 				}
 				return ""
@@ -445,20 +443,20 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			// daemon's, and stays.
 			ConfirmIf: func(_ context.Context, _ Context, a Args) bool { return !a.Bool("window") },
 			DynamicConfirmLabel: func(ctx context.Context, _ Context, _ Args) string {
-				if downloadedTarget(updateStatus(ctx, d.Update)) != "" {
+				if downloadedTarget(updateStatus(d.Update)) != "" {
 					return "Install and restart"
 				}
 				return ""
 			},
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
-				return d.unsavedNote("") + restartConfirm(restartWhat(updateStatus(ctx, d.Update)), restartCost(ctx, d.Thread))
+				return d.unsavedNote("") + restartConfirm(restartWhat(updateStatus(d.Update)), restartCost(ctx, d.Thread))
 			},
 			BindConfirm: askedUnsavedArg.Name,
 			ConfirmBind: d.bindUnsaved,
 			AskedAgain:  d.unsavedSinceAsked,
 			// The card says the deed, and what it costs under it.
 			CardQuestion: func(ctx context.Context, _ Context, _ Args) (string, string) {
-				return restartWhat(updateStatus(ctx, d.Update)) + "?", sentences(d.unsavedCard(""), cutOffNote(restartCost(ctx, d.Thread)))
+				return restartWhat(updateStatus(d.Update)) + "?", sentences(d.unsavedCard(""), cutOffNote(restartCost(ctx, d.Thread)))
 			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
@@ -478,7 +476,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 				// A download still running is cut off (an earlier one staged stays) and the
 				// restarted daemon downloads again at its first check: checks download by
 				// themselves, so refusing would block restarts for as long as a download takes.
-				st := updateStatus(ctx, d.Update)
+				st := updateStatus(d.Update)
 				// Install the download now, while both processes are about to go down
 				// together: the window relaunched below and the daemon started after this
 				// one exits run the same new version. A failed install restarts nothing.
@@ -514,30 +512,30 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			Category: "App",
 			JSON:     reflect.TypeFor[pageapi.UpdateStatus](),
 			DynamicTitle: func(Context) string {
-				if st := updateStatus(context.Background(), d.Update); installable(st) {
+				if st := updateStatus(d.Update); installable(st) {
 					return "Download " + st.GetTargetVersion()
 				}
 				return ""
 			},
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				st := updateStatus(ctx, d.Update)
+				st := updateStatus(d.Update)
 				// An update that was found and not downloaded, or whose download failed, is
 				// downloaded at once: what to download is known.
 				if !installable(st) {
-					res, err := d.Update.Check(ctx, connect.NewRequest(&v1.CheckForUpdateRequest{}))
+					res, err := d.Update.Check(ctx)
 					if err != nil {
 						return Result{}, err
 					}
-					st = res.Msg.GetStatus()
+					st = res
 				}
 				var msg string
 				switch {
 				case installable(st):
-					res, err := d.Update.Download(ctx, connect.NewRequest(&v1.DownloadUpdateRequest{}))
+					res, err := d.Update.Download(ctx)
 					if err != nil {
 						return Result{}, err
 					}
-					msg = "downloading " + res.Msg.GetStatus().GetTargetVersion()
+					msg = "downloading " + res.GetTargetVersion()
 				case st.GetState() == v1.UpdateState_UPDATE_STATE_IDLE:
 					msg = "Code Foundry " + st.GetCurrentVersion() + " is up to date"
 					if note := olderStable(st); note != "" {

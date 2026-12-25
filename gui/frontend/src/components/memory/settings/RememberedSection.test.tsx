@@ -25,7 +25,7 @@ function entry(index: number, text: string, origin: MemoryEntryView["origin"], c
   return { file: `e${String(index)}.md`, id: `e${String(index)}`, index, text, createdMs, origin, injected: leftOut === "", leftOut };
 }
 function snapshot(entries: MemoryEntryView[]): MemorySnapshotView {
-  return { entries, injected: entries.length, injectedBytes: 0, maxEntries: 40, maxBytes: 4096, maxEntryChars: 500, dir: "/m", error: "", version: 1 };
+  return { entries, injected: entries.length, injectedBytes: 0, maxEntries: 40, maxBytes: 4096, maxEntryChars: 500, dir: "/m", error: "" };
 }
 const rowWith = (text: string) => {
   const row = screen.getAllByTestId("memory-row").find((r) => within(r).getByTestId("memory-text").textContent === text);

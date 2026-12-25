@@ -20,8 +20,7 @@ var ErrThread = errors.New("a thread's credential does not open this procedure")
 // and then its handler refuses a thread what the command does.
 var threadProcedures = map[string]bool{
 	// Whether the daemon answers, and which version it is.
-	v1connect.HealthServicePingProcedure:    true,
-	v1connect.HealthServiceVersionProcedure: true,
+	v1connect.HealthServicePingProcedure: true,
 
 	// Every verb. The registry decides what a thread may run (command.Context).
 	v1connect.CommandServiceListProcedure:    true,

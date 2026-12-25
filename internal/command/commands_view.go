@@ -56,7 +56,7 @@ type ViewDeps struct {
 	// (artifacts.go). Nil: they fail with Unimplemented.
 	Attach    ArtifactAttacher
 	Artifacts ArtifactBackend
-	// Settings lists the settings pages settings.open --page takes (SettingsService.GetSchema).
+	// Settings lists the settings pages settings.open --page takes (the settings schema).
 	// Nil: only the GUI's own pages (SettingsGUIPages).
 	Settings SettingsSchemaReader
 	// Workspaces resolves project.open --workspace (an id or a name) to its id. Nil: the
@@ -248,10 +248,9 @@ func RegisterView(r *Registry, d ViewDeps) error {
 	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.findCommand()), d.pageFindCommands()...)...)
 }
 
-// SettingsSchemaReader is SettingsService.GetSchema: settings.open --page takes the pages it
-// lists.
+// SettingsSchemaReader is the settings schema: settings.open --page takes the pages it lists.
 type SettingsSchemaReader interface {
-	GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error)
+	Schema(context.Context) *v1.SettingsSchema
 }
 
 // usageOpenArgs are usage.open's: a place, and the --focus of a page, which a thread that no

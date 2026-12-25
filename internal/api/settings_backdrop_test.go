@@ -14,13 +14,12 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop/backdroptest"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 )
 
-// The real store behind the handler: import selects, list shows, read returns the
+// The real store behind Settings: import selects, list shows, read returns the
 // bytes, remove of the selected one falls back to forest.
 func TestSettingsBackdrops(t *testing.T) {
 	set, path := newSettingsFake(t, nil)
@@ -36,36 +35,35 @@ func TestSettingsBackdrops(t *testing.T) {
 	if err := os.WriteFile(src, buf.Bytes(), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	imp, err := h.ImportBackdrop(ctx, connect.NewRequest(&v1.ImportBackdropRequest{Path: src}))
+	b, err := h.ImportBackdrop(ctx, src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := imp.Msg.GetBackdrop()
-	if len(b.GetName()) != 36 || b.GetWidth() != 32 || b.GetHeight() != 18 || b.GetSize() != int64(buf.Len()) || time.Since(b.GetAddedAt().AsTime()) > time.Minute {
+	if len(b.Name) != 36 || b.Width != 32 || b.Height != 18 || b.Size != buf.Len() || time.Since(b.AddedAt) > time.Minute {
 		t.Fatalf("imported = %v", b)
 	}
 	vals := set.Snapshot().Values
-	if vals[settings.KeyBackdrop] != "custom" || vals[settings.KeyBackdropFile] != b.GetName() {
+	if vals[settings.KeyBackdrop] != "custom" || vals[settings.KeyBackdropFile] != b.Name {
 		t.Fatalf("selection = %q %q", vals[settings.KeyBackdrop], vals[settings.KeyBackdropFile])
 	}
 
-	list, err := h.ListBackdrops(ctx, connect.NewRequest(&v1.ListBackdropsRequest{}))
-	if err != nil || len(list.Msg.GetBackdrops()) != 1 || list.Msg.GetBackdrops()[0].GetName() != b.GetName() {
+	list, err := h.Backdrops(ctx)
+	if err != nil || len(list) != 1 || list[0] != b {
 		t.Fatalf("list = %v, %v", list, err)
 	}
-	read, err := h.ReadBackdrop(ctx, connect.NewRequest(&v1.ReadBackdropRequest{Name: b.GetName()}))
-	if err != nil || read.Msg.GetMimeType() != "image/png" || !bytes.Equal(read.Msg.GetData(), buf.Bytes()) {
-		t.Fatalf("read = %q %d bytes, %v", read.Msg.GetMimeType(), len(read.Msg.GetData()), err)
+	data, mimeType, err := h.ReadBackdrop(ctx, b.Name)
+	if err != nil || mimeType != "image/png" || !bytes.Equal(data, buf.Bytes()) {
+		t.Fatalf("read = %q %d bytes, %v", mimeType, len(data), err)
 	}
-	if _, err := h.RemoveBackdrop(ctx, connect.NewRequest(&v1.RemoveBackdropRequest{Name: b.GetName()})); err != nil {
+	if err := h.RemoveBackdrop(ctx, b.Name); err != nil {
 		t.Fatal(err)
 	}
 	vals = set.Snapshot().Values
 	if vals[settings.KeyBackdrop] != "forest" || vals[settings.KeyBackdropFile] != "" {
 		t.Fatalf("after remove: %q %q", vals[settings.KeyBackdrop], vals[settings.KeyBackdropFile])
 	}
-	if list, _ := h.ListBackdrops(ctx, connect.NewRequest(&v1.ListBackdropsRequest{})); len(list.Msg.GetBackdrops()) != 0 {
-		t.Fatalf("list after remove = %v", list.Msg.GetBackdrops())
+	if list, _ := h.Backdrops(ctx); len(list) != 0 {
+		t.Fatalf("list after remove = %v", list)
 	}
 }
 
@@ -85,23 +83,22 @@ func TestSettingsBackdropErrors(t *testing.T) {
 		code connect.Code
 	}{
 		{"unsupported import", func(h *Settings) error {
-			_, err := h.ImportBackdrop(ctx, connect.NewRequest(&v1.ImportBackdropRequest{Path: "/x/notes.txt"}))
+			_, err := h.ImportBackdrop(ctx, "/x/notes.txt")
 			return err
 		}, connect.CodeInvalidArgument},
 		{"missing import", func(h *Settings) error {
-			_, err := h.ImportBackdrop(ctx, connect.NewRequest(&v1.ImportBackdropRequest{Path: "/x/gone.png"}))
+			_, err := h.ImportBackdrop(ctx, "/x/gone.png")
 			return err
 		}, connect.CodeNotFound},
 		{"remove unknown", func(h *Settings) error {
-			_, err := h.RemoveBackdrop(ctx, connect.NewRequest(&v1.RemoveBackdropRequest{Name: "nope.png"}))
-			return err
+			return h.RemoveBackdrop(ctx, "nope.png")
 		}, connect.CodeNotFound},
 		{"read unknown", func(h *Settings) error {
-			_, err := h.ReadBackdrop(ctx, connect.NewRequest(&v1.ReadBackdropRequest{Name: "nope.png"}))
+			_, _, err := h.ReadBackdrop(ctx, "nope.png")
 			return err
 		}, connect.CodeNotFound},
 		{"other failure", func(h *Settings) error {
-			_, err := h.ReadBackdrop(ctx, connect.NewRequest(&v1.ReadBackdropRequest{Name: "boom.png"}))
+			_, _, err := h.ReadBackdrop(ctx, "boom.png")
 			return err
 		}, connect.CodeInternal},
 	}

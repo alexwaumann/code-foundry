@@ -232,7 +232,7 @@ saved, and on the user's Save and tell the daemon tells the thread that asked; t
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `action.list` ᴿ | project, action | The actions of one project or of all, each with the last time it ran. | `action.get` |
+| `action.list` ᴿ | project, action, thread, trigger | The actions of one project or of all, each with the last time it ran: by anybody, or in one thread, or of one kind. | `action.get` |
 | `action.runs` ᴿ | project, thread, worktree, run | The runs of one project's actions or of all, newest first, those that ended too. | `action.run.list`, `action.run.get` |
 | `action.output` ᴿ | **run**, before, limit | What a run printed. Followed, it ends with the run and has its exit code. | `action.run.output`, `action.wait` |
 | `action.add` ⚿ | **name**, **command**, project, icon, mode, on-worktree-create | Add an action to a project: a command line run as `$SHELL -lc <command>` in a worktree, with CODE_FOUNDRY_PROJECT_ROOT and CODE_FOUNDRY_WORKTREE set. |  |
@@ -465,7 +465,7 @@ The app itself.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `app.status` ᴿ | – | Whether the app runs, its version and update, whether the user is looking, and whether the Mac is online. | `ui.presence`, `daemon.status`, `daemon.version`, `app.version`, `update.get` |
+| `app.status` ᴿ | fresh | Whether the app runs, its version and update, whether the user is looking, and whether the Mac is online. With fresh, it asks GitHub for the newest version first. | `ui.presence`, `daemon.status`, `daemon.version`, `app.version`, `update.get` |
 | `app.open` | – | Open the window, or bring it to the front. | **new** |
 | `app.restart` ⚿ | window | Restart the app. With `window`, only the window: threads go on. | `app.relaunch`, `daemon.restart` |
 | `app.update` | – | Look for a newer version and download it. `app.restart` installs it. | `app.update.check`, `update.download` |
@@ -520,7 +520,7 @@ refused, a yes carries out only what the card named, and the card names all that
 
 **The window's reads and notes.** Each serves one field, menu or dialog of core. They are names and not RPCs, so that the window has one way in.
 
-`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `file.infer`, `file.directories`, `file.ignored`, `file.unsaved`, `search.record`, `search.seen`, `ember.task.version`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`.
+`thread.placement`, `thread.commands.builtin`, `thread.snooze-options`, `thread.message.resend`, `thread.setup.discard`, `project.inspect`, `project.publish-owners`, `repo.search`, `repo.get`, `file.infer`, `file.directories`, `file.ignored`, `file.unsaved`, `search.record`, `search.seen`, `ember.task.version`, `ember.task.version.file`, `backdrop.list`, `backdrop.read`, `backdrop.import`, `backdrop.remove`, `dictation.learn`, `notification.act`, `notification.seen`, `page.update.dismiss`.
 
 **A process of the app.**
 

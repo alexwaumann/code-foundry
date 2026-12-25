@@ -1,5 +1,5 @@
 /**
- * Mock updater: the daemon's UpdateService state machine (internal/store/update), ported
+ * Mock updater: the daemon's updater state machine (internal/store/update), ported
  * transition for transition (decide, applyLatest, autoLocked, Download, Install,
  * RequestRelaunch, SetChannel), with timers instead of gh and the installer and a mock disk
  * (the version installed and the one staged) instead of the app directory. A check
@@ -312,7 +312,7 @@ export class MockUpdater {
     }
   }
 
-  /** UpdateService.Download: checks for the latest release, then stages it in the background (app.update). */
+  /** The download app.update starts: checks for the latest release, then stages it in the background (app.update). */
   download(): MockStatus {
     if (!this.status.enabled) throw this.disabled();
     try {
@@ -587,8 +587,9 @@ export class MockUpdater {
     const restartLabel = () => (this.downloadedTarget() ? "Install and restart" : "");
     return [
       verb("app.status", {
-        run: async () => {
-          const st = (await world.operationResult("app.status")) as { daemon: { pid: number; home: string }; window: { state: keyof typeof PRESENCE_WORDS; attended: boolean; windows: number }; network: string };
+        // --fresh asks GitHub first, as the read does.
+        run: async (_ctx, a) => {
+          const st = (await world.operationResult("app.status", a.fresh === "true" ? { fresh: true } : {})) as { daemon: { pid: number; home: string }; window: { state: keyof typeof PRESENCE_WORDS; attended: boolean; windows: number }; network: string };
           const w = st.window;
           const what = w.attended ? "the user is looking at the app" : PRESENCE_WORDS[w.state];
           const up = Math.round((Date.now() - world.startedAt) / 1000);

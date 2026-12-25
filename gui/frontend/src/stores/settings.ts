@@ -68,7 +68,7 @@ function keybindingsChanged(prev: SettingsSnapshotView, next: SettingsSnapshotVi
   return false;
 }
 
-/** Applies a snapshot from the events stream (or a newer one from an Update response). */
+/** Applies a snapshot from the events stream, or the values of a change that the window made. */
 export function applySettingsSnapshot(next: SettingsSnapshotView): void {
   const prev = useSettingsStore.getState().snapshot;
   useSettingsStore.setState({ snapshot: next });
@@ -143,19 +143,55 @@ export async function loadSettingsSchema(): Promise<void> {
 
 export type SaveResult = { ok: true } | { ok: false; error: string; issues: Record<string, string> };
 
+/** The keys of values that are lists: the schema's, else those whose value reads as one before it loads. */
+function listKeys(values: Record<string, string>): Set<string> {
+  const fields = useSettingsStore.getState().schema?.fields;
+  if (fields) return new Set(fields.filter((f) => f.type === "list").map((f) => f.key));
+  return new Set(Object.keys(values).filter((k) => (values[k]?.startsWith("[") && settingList(values[k]).length > 0) || values[k] === "[]"));
+}
+
+/**
+ * Resolves once a snapshot newer than revision has every value of set: the change is written.
+ * The answer to it can come later, after what follows from it is there too (Ember's thread),
+ * and the window shows that as it comes.
+ */
+function written(set: [string, string][], revision: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (set.length === 0) return;
+    const done = (s: SettingsState) => !!s.snapshot && s.snapshot.revision > revision && set.every(([k, v]) => s.snapshot?.values[k] === v);
+    const stop = useSettingsStore.subscribe((s) => {
+      if (!done(s)) return;
+      stop();
+      resolve();
+    });
+    signal.addEventListener("abort", stop, { once: true });
+  });
+}
+
 /** Saves a partial change; "" resets a key to its default. */
 export async function saveSettings(values: Record<string, string>): Promise<SaveResult> {
+  const ac = new AbortController();
   try {
-    const snap = await updateSettings(values);
-    const cur = useSettingsStore.getState().snapshot;
-    // The events stream delivers the same snapshot; apply the response only if newer.
-    if (snap && (!cur || snap.revision > cur.revision)) applySettingsSnapshot(snap);
+    const revision = useSettingsStore.getState().snapshot?.revision ?? -1;
+    const answer = updateSettings(values, listKeys(values)).then((change) => {
+      // The events stream delivers the same values, maybe after the answer: they show now.
+      const cur = useSettingsStore.getState().snapshot;
+      if (cur && Object.entries(change.values).some(([k, v]) => cur.values[k] !== v)) {
+        const restartPending = [...cur.restartPending.filter((k) => !(k in values)), ...change.restartPending];
+        applySettingsSnapshot({ ...cur, values: { ...cur.values, ...change.values }, restartPending });
+      }
+    });
+    // A change that is written is saved; a failure after that has nothing more to tell.
+    answer.catch(() => undefined);
+    await Promise.race([answer, written(Object.entries(values).filter(([, v]) => v !== ""), revision, ac.signal)]);
     return { ok: true };
   } catch (err) {
     if (err instanceof SettingsValidationError) {
       return { ok: false, error: err.message, issues: Object.fromEntries(err.issues.map((i) => [i.key, i.message])) };
     }
     return { ok: false, error: errorMessage(err), issues: {} };
+  } finally {
+    ac.abort();
   }
 }
 

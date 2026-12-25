@@ -5,8 +5,13 @@ import "time"
 // The app itself.
 var (
 	// AppStatusRead is app.status.
-	AppStatusRead = watch[None, AppStatus]("app.status", AnyPage, "Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, whether the user has the window in front, and whether the Mac is online. update.progress moves several times a second during a download, so leave it out of select if you do not show it.")
+	AppStatusRead = watch[AppStatusArgs, AppStatus]("app.status", AnyPage, "Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, whether the user has the window in front, and whether the Mac is online. update.progress moves several times a second during a download, so leave it out of select if you do not show it.")
 )
+
+// AppStatusArgs are app.status's.
+type AppStatusArgs struct {
+	Fresh bool `json:"fresh,omitempty" doc:"Ask GitHub for the newest version now, which takes the network, as the hourly check does: a newer one may then start to download. A watch gets what the hourly checks bring."`
+}
 
 // AppStatus is app.status's result.
 type AppStatus struct {

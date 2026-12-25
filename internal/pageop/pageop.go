@@ -45,6 +45,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/terminal"
 	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/internal/theme"
+	"github.com/alexwaumann/code-foundry/internal/version"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -100,12 +101,12 @@ type Deps struct {
 	Operations *operation.Journal
 
 	Settings Settings
-	Update   codefoundryv1connect.UpdateServiceHandler
+	Update   Updater
 	// App is the daemon's process and the app's windows.
 	App          *AppProcess
 	Notification Notifications
-	Skill        codefoundryv1connect.SkillServiceHandler
-	Health       codefoundryv1connect.HealthServiceHandler
+	Skill        Skills
+	Health       Build
 	Themes       UserThemes
 	// ThemeReports are the windows' checks of the user's themes.
 	ThemeReports *theme.Reports
@@ -142,10 +143,32 @@ type Workspaces interface {
 	List(context.Context) ([]*v1.Workspace, error)
 }
 
-// Settings reads the settings (api.Settings).
+// Settings reads the settings and the backdrops (api.Settings).
 type Settings interface {
-	codefoundryv1connect.SettingsServiceHandler
+	Schema(context.Context) *v1.SettingsSchema
 	Get(context.Context) (*v1.SettingsSnapshot, error)
+	Backdrops(context.Context) ([]pageapi.Backdrop, error)
+	ReadBackdrop(ctx context.Context, name string) (data []byte, mimeType string, err error)
+}
+
+// Updater is whether there is a newer version (api.Update).
+type Updater interface {
+	Status() *v1.UpdateStatus
+	// Check asks GitHub now; FailedPrecondition when updates are off.
+	Check(context.Context) (*v1.UpdateStatus, error)
+}
+
+// Skills reads the marketplaces and what is installed of them (api.Skill).
+type Skills interface {
+	Search(ctx context.Context, q *v1.SkillQuery) (*v1.SkillSearch, error)
+	Installed() *v1.InstalledSkills
+	Registries() *v1.SkillRegistries
+}
+
+// Build is the daemon's build (api.Health).
+type Build interface {
+	Build() version.Info
+	WelcomePage() string
 }
 
 // Notifications reads the bell (api.Notification): what is open, and with includeClosed also what

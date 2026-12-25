@@ -14,7 +14,7 @@ import { closeActionRunOutput, useActionDialogStore } from "@/stores/actionDialo
 type Load = { phase: "loading" } | { phase: "loaded"; data: ActionRunOutputView } | { phase: "error"; message: string };
 
 /**
- * A finished background run's captured output (ActionService.GetRun, a read), for the
+ * A finished background run's captured output (action.runs and action.output), for the
  * failed-setup toast's Open: the daemon runs worktree-create actions in the background, so
  * there is no tab to show. "Run in terminal" runs the action again for the thread, as a tab.
  */

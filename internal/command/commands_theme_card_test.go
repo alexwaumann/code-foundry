@@ -40,9 +40,10 @@ func newCardEnv(t *testing.T) cardEnv {
 	cards, emit := &commandtest.Thread{}, &commandtest.Emitter{}
 	reg := newRegistry()
 	d := pageoptest.Deps()
-	d.Settings, d.Themes = api.NewSettings(store), themes
+	set := api.NewSettings(store)
+	d.Settings, d.Themes = set, themes
 	reg.SetData(pageData(t, d))
-	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: d.Settings, Themes: themes, Cards: cards, Emitter: emit}); err != nil {
+	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: set, Themes: themes, Cards: cards, Emitter: emit}); err != nil {
 		t.Fatal(err)
 	}
 	return cardEnv{themeEnv: themeEnv{reg: reg, settings: store, themes: themes, dir: dir}, cards: cards, emit: emit}

@@ -18,8 +18,7 @@ import type { HealthService } from "../../src/gen/codefoundry/v1/health_pb";
 import type { TerminalService } from "../../src/gen/codefoundry/v1/terminal_pb";
 import type { UiService } from "../../src/gen/codefoundry/v1/ui_pb";
 import { CommandError } from "../errors";
-import { WELCOME_PAGE } from "../pages";
-import { daemonCommands, MOCK_BUILD } from "../daemonCommands";
+import { daemonCommands } from "../daemonCommands";
 import { terminalCommands } from "../terminalCommands";
 import type { AreaCommands, AreaService } from "./area";
 
@@ -28,7 +27,6 @@ export const commands: AreaCommands = (world) => [...daemonCommands(world), ...t
 /** HealthService (internal/api/health.go): this daemon instance's pid, build and uptime. */
 export const healthService: AreaService<typeof HealthService> = (world) => ({
   ping: () => ({ pid: world.pid, version: world.update.running, uptime: durationFromMs(Date.now() - world.startedAt) }),
-  version: () => ({ version: MOCK_BUILD.version, commit: MOCK_BUILD.commit, goVersion: MOCK_BUILD.goVersion, welcomePage: WELCOME_PAGE }),
 });
 
 /** EventService.SetClientState (internal/api/events_clients.go); Watch is mock/server.ts's (mock/eventStream.ts). */

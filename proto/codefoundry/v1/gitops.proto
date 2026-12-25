@@ -4,30 +4,12 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// GitOpsService runs git and gh operations on worktrees: fetch, pull, push, pull
-// request create/open, and handing a worktree or URL to another app (editor, Finder,
-// browser). Git operations in one checkout run one at a time in request order; different
-// checkouts run in parallel (bounded). Opening an app waits for no Git operation. Every RPC waits for its operation to finish and
-// returns it. A failed operation is not an RPC error: the returned GitOp has state
-// FAILED with the tool's output. RPC errors mean the request itself was bad
-// (invalid_argument) or the call was cancelled.
-//
-// The GUI calls only ListAppIcons and ListEditorApps here: user actions go through the
-// command registry (git.*, pr.*, file.open-in, url.open),
-// and progress arrives on EventService as GitOpsEvent.
-service GitOpsService {
-  // ListEditorApps lists the known editors installed as app bundles (VS Code, Cursor,
-  // Zed, JetBrains IDEs, Xcode, ...) under /Applications and ~/Applications: what an
-  // "Open in" menu offers. Detected on first use and cached; a settings change or
-  // refresh detects again.
-  rpc ListEditorApps(ListEditorAppsRequest) returns (ListEditorAppsResponse) {}
-  // ListAppIcons returns the icons of Finder (com.apple.finder) and the installed
-  // editor apps (EditorApp.bundle_id), read at runtime from the installed bundles (the
-  // Info.plist's CFBundleIconFile, rasterised with sips) and cached until the editors are
-  // detected again. Nothing is shipped: an unknown id, or an app whose icon cannot be
-  // read (an asset-catalog-only bundle), is simply absent from the response.
-  rpc ListAppIcons(ListAppIconsRequest) returns (ListAppIconsResponse) {}
-}
+// Git and gh operations on worktrees: fetch, pull, push, pull request create/open, and handing
+// a worktree or URL to another app (editor, Finder, browser). Git operations in one checkout run
+// one at a time in request order; different checkouts run in parallel (bounded). Opening an app
+// waits for no Git operation. The commands (git.*, pr.*, file.open-in, url.open) start them, and
+// progress arrives on EventService as GitOpsEvent. A failed operation is a GitOp with state
+// FAILED and the tool's output.
 
 enum GitOpKind {
   GIT_OP_KIND_UNSPECIFIED = 0;
@@ -75,43 +57,6 @@ message GitOp {
   string output = 13;
   // A URL the operation produced or opened (pull request).
   string url = 14;
-}
-
-message ListEditorAppsRequest {
-  // Detect again instead of answering from the cache.
-  bool refresh = 1;
-}
-
-message ListEditorAppsResponse {
-  // In the daemon's registry order (editors, then JetBrains IDEs, then Xcode).
-  repeated EditorApp apps = 1;
-}
-
-// EditorApp is an editor installed as an app bundle.
-message EditorApp {
-  // Display name: "VS Code", "Cursor", "GoLand", "Xcode".
-  string name = 1;
-  // CFBundleIdentifier: what `file open-in --app` takes.
-  string bundle_id = 2;
-  // The .app found.
-  string path = 3;
-}
-
-message ListAppIconsRequest {
-  // Bundle ids: com.apple.finder and EditorApp.bundle_id values.
-  repeated string bundle_ids = 1;
-}
-
-message ListAppIconsResponse {
-  // One per requested id that has an icon, in request order; missing icons are absent.
-  repeated AppIcon icons = 1;
-}
-
-// AppIcon is an installed app's icon.
-message AppIcon {
-  string bundle_id = 1;
-  // A 64x64 PNG.
-  bytes png = 2;
 }
 
 message GitOpsEvent {

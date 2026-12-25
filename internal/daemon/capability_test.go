@@ -98,7 +98,7 @@ func TestScopedTokenOnTheLoopbackAPI(t *testing.T) {
 	mu.Unlock()
 	// Any other RPC or path: 403.
 	for _, path := range []string{"/codefoundry.v1.FilesystemService/WriteFile", "/codefoundry.v1.SearchService/Stop", "/codefoundry.v1.ThreadService/List",
-		"/codefoundry.v1.HealthService/Version", "/codefoundry.v1.EventService/Watch", "/codefoundry.v1.CommandService/Watch", "/anything"} {
+		"/codefoundry.v1.UiService/WatchIntents", "/codefoundry.v1.EventService/Watch", "/codefoundry.v1.CommandService/Watch", "/anything"} {
 		req, _ := http.NewRequest(http.MethodPost, srv.URL+path, strings.NewReader("{}"))
 		req.Header.Set("Authorization", "Bearer "+tok)
 		req.Header.Set("Content-Type", "application/json")

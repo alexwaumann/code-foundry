@@ -43,12 +43,9 @@ func realSources(t *testing.T) skills.Sources {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = st.Close() })
-	schema, err := api.NewSettings(st).GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
+	schema := api.NewSettings(st).Schema(ctx)
 	return skills.Sources{Version: "v9.9.9", Commands: listed.Msg.GetCommands(),
-		SettingGroups: schema.Msg.GetGroups(), Settings: schema.Msg.GetFields(),
+		SettingGroups: schema.GetGroups(), Settings: schema.GetFields(),
 		Commit: "0123456789abcdef0123456789abcdef01234567", SkillsDir: "/Users/ada/.code-foundry/claude/.claude/skills",
 		PagesDir: "/Users/ada/.code-foundry/pages", Facts: plugin.HostFactNames()}
 }

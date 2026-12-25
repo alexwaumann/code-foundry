@@ -32,7 +32,12 @@
       }
     },
     "action.list": {
-      "noKeybinding": true
+      "noKeybinding": true,
+      "args": {
+        "thread": {
+          "id": "thread"
+        }
+      }
     },
     "action.output": {
       "noKeybinding": true,
@@ -210,6 +215,37 @@
       "args": {
         "artifact": {
           "id": "artifact"
+        }
+      }
+    },
+    "backdrop.import": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
+    "backdrop.list": {
+      "noKeybinding": true,
+      "internal": "window"
+    },
+    "backdrop.read": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "name": {
+          "required": true
+        }
+      }
+    },
+    "backdrop.remove": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "name": {
+          "required": true
         }
       }
     },
@@ -686,6 +722,33 @@
         }
       }
     },
+    "ember.task.version": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "id": {
+          "required": true
+        },
+        "version": {
+          "required": true
+        }
+      }
+    },
+    "ember.task.version.file": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "id": {
+          "required": true
+        },
+        "path": {
+          "required": true
+        },
+        "version": {
+          "required": true
+        }
+      }
+    },
     "ember.task.versions": {
       "noKeybinding": true,
       "internal": "ember",
@@ -698,6 +761,15 @@
     },
     "file.apps": {
       "noKeybinding": true
+    },
+    "file.directories": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "prefix": {
+          "required": true
+        }
+      }
     },
     "file.discard": {
       "noKeybinding": true,
@@ -723,6 +795,28 @@
         "when",
         "whyUnavailable"
       ]
+    },
+    "file.ignored": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "project": {
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
+    "file.infer": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "checkouts": {
+          "required": true
+        },
+        "path": {
+          "required": true
+        }
+      }
     },
     "file.match": {
       "noKeybinding": true,
@@ -1688,6 +1782,15 @@
         }
       }
     },
+    "project.inspect": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
     "project.list": {
       "noKeybinding": true,
       "args": {
@@ -1726,6 +1829,10 @@
         }
       }
     },
+    "project.publish-owners": {
+      "noKeybinding": true,
+      "internal": "window"
+    },
     "project.remove": {
       "confirm": "Remove project {project} from Code Foundry? Its actions, display name, include patterns and workspace memberships are deleted, and adding it again does not bring them back. On disk, only clean worktrees Code Foundry made that no thread uses are deleted (branches stay). Its threads lose their worktree.",
       "confirmLabel": "Remove",
@@ -1754,6 +1861,24 @@
           "context": "project",
           "required": true,
           "id": "project"
+        }
+      }
+    },
+    "repo.get": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "repo": {
+          "required": true
+        }
+      }
+    },
+    "repo.search": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "query": {
+          "required": true
         }
       }
     },
@@ -2305,6 +2430,10 @@
         }
       }
     },
+    "thread.commands.builtin": {
+      "noKeybinding": true,
+      "internal": "window"
+    },
     "thread.compact": {
       "computed": [
         "when"
@@ -2554,6 +2683,15 @@
           "context": "thread",
           "required": true,
           "id": "thread"
+        }
+      }
+    },
+    "thread.placement": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "projects": {
+          "required": true
         }
       }
     },

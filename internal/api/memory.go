@@ -3,16 +3,13 @@ package api
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/memory"
 )
 
-// MemoryStore is the app memory (*memory.Store) as MemoryService and the EventService
-// memory source read it. Writes are the memory.* commands', not this service's.
+// MemoryStore is the app memory (*memory.Store) as the EventService memory source reads it.
+// Writes are the memory.* commands', and memory.list reads the store itself.
 type MemoryStore interface {
 	// Load reads the memory now (publishing a change it finds) and returns its snapshot.
 	Load() *memory.Snapshot
@@ -23,29 +20,6 @@ type MemoryStore interface {
 }
 
 var _ MemoryStore = (*memory.Store)(nil)
-
-// Memory implements codefoundryv1connect.MemoryServiceHandler over the memory
-// store.
-type Memory struct {
-	store MemoryStore
-}
-
-var _ codefoundryv1connect.MemoryServiceHandler = (*Memory)(nil)
-
-// NewMemory returns a MemoryService handler. b must be the bus the store publishes
-// memory.Event on.
-func NewMemory(store MemoryStore) *Memory { return &Memory{store: store} }
-
-// Route mounts the service.
-func (h *Memory) Route(opts ...connect.HandlerOption) Route {
-	path, handler := codefoundryv1connect.NewMemoryServiceHandler(h, opts...)
-	return Route{Path: path, Handler: handler}
-}
-
-// Get reads the memory now.
-func (h *Memory) Get(context.Context, *connect.Request[v1.GetMemoryRequest]) (*connect.Response[v1.GetMemoryResponse], error) {
-	return connect.NewResponse(&v1.GetMemoryResponse{Memory: memorySnapshotToProto(h.store.Load(), h.store.Dir())}), nil
-}
 
 // memorySource is EventService's memory source: the whole memory, on connect and per
 // change.

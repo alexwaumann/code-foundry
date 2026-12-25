@@ -7,7 +7,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 )
@@ -16,50 +15,45 @@ import (
 // full state, so a client that drops some is resent the snapshot.
 const updateWatchBuffer = 32
 
-// Update implements codefoundryv1connect.UpdateServiceHandler over the updater.
+// Update is what app.status, app.update and app.restart do with the updater. It has no RPC:
+// the window and the CLI read the status by name, and the event stream carries its changes and
+// the relaunch and restart requests. Its errors carry the Connect code that a caller gets.
 type Update struct {
-	svc  update.Service
-	bus  *bus.Bus
-	done <-chan struct{}
+	svc update.Service
+	bus *bus.Bus
 }
 
-var _ codefoundryv1connect.UpdateServiceHandler = (*Update)(nil)
-
-// NewUpdate returns an UpdateService handler. done (may be nil) ends Watch streams.
-func NewUpdate(svc update.Service, b *bus.Bus, done <-chan struct{}) *Update {
-	return &Update{svc: svc, bus: b, done: done}
+// NewUpdate returns the updater's methods over svc.
+func NewUpdate(svc update.Service, b *bus.Bus) *Update {
+	return &Update{svc: svc, bus: b}
 }
 
-// Route mounts the service.
-func (h *Update) Route(opts ...connect.HandlerOption) Route {
-	path, handler := codefoundryv1connect.NewUpdateServiceHandler(h, opts...)
-	return Route{Path: path, Handler: handler}
-}
+// Status is the current status.
+func (h *Update) Status() *v1.UpdateStatus { return updateStatusToProto(h.svc.Snapshot()) }
 
-// Get returns the current status.
-func (h *Update) Get(context.Context, *connect.Request[v1.GetUpdateStatusRequest]) (*connect.Response[v1.GetUpdateStatusResponse], error) {
-	return connect.NewResponse(&v1.GetUpdateStatusResponse{Status: updateStatusToProto(h.svc.Snapshot())}), nil
-}
-
-// Check checks for a newer release now.
-func (h *Update) Check(ctx context.Context, _ *connect.Request[v1.CheckForUpdateRequest]) (*connect.Response[v1.CheckForUpdateResponse], error) {
+// Check asks GitHub for the latest release now and returns the resulting status. A newer
+// release starts downloading at once; a failed check keeps the previous state and sets
+// last_check_error. FailedPrecondition when updates are off.
+func (h *Update) Check(ctx context.Context) (*v1.UpdateStatus, error) {
 	st, err := h.svc.Check(ctx)
 	if err != nil {
 		return nil, updateError(err)
 	}
-	return connect.NewResponse(&v1.CheckForUpdateResponse{Status: updateStatusToProto(st)}), nil
+	return updateStatusToProto(st), nil
 }
 
-// Download starts downloading and staging the available version.
-func (h *Update) Download(ctx context.Context, _ *connect.Request[v1.DownloadUpdateRequest]) (*connect.Response[v1.DownloadUpdateResponse], error) {
+// Download checks for the latest release, then starts downloading and staging the version that
+// the check offers, and returns with state DOWNLOADING. FailedPrecondition unless the state
+// after the check is AVAILABLE or FAILED.
+func (h *Update) Download(ctx context.Context) (*v1.UpdateStatus, error) {
 	st, err := h.svc.Download(ctx)
 	if err != nil {
 		return nil, updateError(err)
 	}
-	return connect.NewResponse(&v1.DownloadUpdateResponse{Status: updateStatusToProto(st)}), nil
+	return updateStatusToProto(st), nil
 }
 
-// Install installs the downloaded version (`app.restart` calls it before restarting).
+// Install swaps a staged download into the app directory.
 func (h *Update) Install(ctx context.Context) (*v1.UpdateStatus, error) {
 	st, err := h.svc.Install(ctx)
 	if err != nil {
@@ -68,7 +62,7 @@ func (h *Update) Install(ctx context.Context) (*v1.UpdateStatus, error) {
 	return updateStatusToProto(st), nil
 }
 
-// Relaunch asks connected GUIs to relaunch.
+// Relaunch asks connected GUIs to relaunch (`app.restart --window`); the number told.
 func (h *Update) Relaunch(context.Context) (int, error) {
 	return h.svc.RequestRelaunch(), nil
 }
@@ -76,46 +70,6 @@ func (h *Update) Relaunch(context.Context) (int, error) {
 // RequestRestart tells connected GUIs the daemon is about to restart (`app.restart`).
 func (h *Update) RequestRestart(context.Context) (int, error) {
 	return h.svc.RequestRestart(), nil
-}
-
-// Watch sends the status, then every change and relaunch and restart request.
-func (h *Update) Watch(ctx context.Context, _ *connect.Request[v1.WatchUpdateRequest], stream *connect.ServerStream[v1.UpdateEvent]) error {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	src := updateSource{svc: h.svc, bus: h.bus}
-	live := subscribeTopics(ctx, src.topics())
-	send := func(evs []*v1.Event) error {
-		for _, ev := range evs {
-			if err := stream.Send(ev.GetUpdate()); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	if err := send(src.snapshot(ctx)); err != nil {
-		return err
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-h.done:
-			return nil
-		case ev, ok := <-live:
-			if !ok {
-				return nil
-			}
-			if ev == nil {
-				if err := send(src.snapshot(ctx)); err != nil {
-					return err
-				}
-				continue
-			}
-			if err := send([]*v1.Event{ev}); err != nil {
-				return err
-			}
-		}
-	}
 }
 
 func updateError(err error) error {
@@ -163,7 +117,7 @@ func updateStatusToProto(s update.Status) *v1.UpdateStatus {
 
 // ---- EventService source -------------------------------------------------------
 
-// updateSource feeds EventService (and UpdateService.Watch): the status as snapshot,
+// updateSource feeds EventService: the status as snapshot,
 // then status changes and relaunch and restart requests.
 type updateSource struct {
 	svc update.Service

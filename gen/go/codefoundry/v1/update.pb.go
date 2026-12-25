@@ -303,7 +303,7 @@ func (*RelaunchRequested) Descriptor() ([]byte, []int) {
 }
 
 // RestartRequested says the daemon is about to exit to restart into the installed
-// version (`app.restart`). A GUI relaunches once its Watch stream ends (the daemon is
+// version (`app.restart`). A GUI relaunches once its event stream ends (the daemon is
 // gone), so the new window auto-starts the new daemon instead of reconnecting to the
 // dying one.
 type RestartRequested struct {
@@ -440,282 +440,6 @@ func (*UpdateEvent_RelaunchRequested) isUpdateEvent_Event() {}
 
 func (*UpdateEvent_RestartRequested) isUpdateEvent_Event() {}
 
-type GetUpdateStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetUpdateStatusRequest) Reset() {
-	*x = GetUpdateStatusRequest{}
-	mi := &file_codefoundry_v1_update_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetUpdateStatusRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetUpdateStatusRequest) ProtoMessage() {}
-
-func (x *GetUpdateStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_update_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetUpdateStatusRequest.ProtoReflect.Descriptor instead.
-func (*GetUpdateStatusRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_update_proto_rawDescGZIP(), []int{4}
-}
-
-type GetUpdateStatusResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *UpdateStatus          `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetUpdateStatusResponse) Reset() {
-	*x = GetUpdateStatusResponse{}
-	mi := &file_codefoundry_v1_update_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetUpdateStatusResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetUpdateStatusResponse) ProtoMessage() {}
-
-func (x *GetUpdateStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_update_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetUpdateStatusResponse.ProtoReflect.Descriptor instead.
-func (*GetUpdateStatusResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_update_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *GetUpdateStatusResponse) GetStatus() *UpdateStatus {
-	if x != nil {
-		return x.Status
-	}
-	return nil
-}
-
-type CheckForUpdateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CheckForUpdateRequest) Reset() {
-	*x = CheckForUpdateRequest{}
-	mi := &file_codefoundry_v1_update_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CheckForUpdateRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CheckForUpdateRequest) ProtoMessage() {}
-
-func (x *CheckForUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_update_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CheckForUpdateRequest.ProtoReflect.Descriptor instead.
-func (*CheckForUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_update_proto_rawDescGZIP(), []int{6}
-}
-
-type CheckForUpdateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *UpdateStatus          `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CheckForUpdateResponse) Reset() {
-	*x = CheckForUpdateResponse{}
-	mi := &file_codefoundry_v1_update_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CheckForUpdateResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CheckForUpdateResponse) ProtoMessage() {}
-
-func (x *CheckForUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_update_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CheckForUpdateResponse.ProtoReflect.Descriptor instead.
-func (*CheckForUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_update_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *CheckForUpdateResponse) GetStatus() *UpdateStatus {
-	if x != nil {
-		return x.Status
-	}
-	return nil
-}
-
-type DownloadUpdateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DownloadUpdateRequest) Reset() {
-	*x = DownloadUpdateRequest{}
-	mi := &file_codefoundry_v1_update_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DownloadUpdateRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DownloadUpdateRequest) ProtoMessage() {}
-
-func (x *DownloadUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_update_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DownloadUpdateRequest.ProtoReflect.Descriptor instead.
-func (*DownloadUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_update_proto_rawDescGZIP(), []int{8}
-}
-
-type DownloadUpdateResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Status        *UpdateStatus          `protobuf:"bytes,1,opt,name=status,proto3" json:"status,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DownloadUpdateResponse) Reset() {
-	*x = DownloadUpdateResponse{}
-	mi := &file_codefoundry_v1_update_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DownloadUpdateResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DownloadUpdateResponse) ProtoMessage() {}
-
-func (x *DownloadUpdateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_update_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DownloadUpdateResponse.ProtoReflect.Descriptor instead.
-func (*DownloadUpdateResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_update_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *DownloadUpdateResponse) GetStatus() *UpdateStatus {
-	if x != nil {
-		return x.Status
-	}
-	return nil
-}
-
-type WatchUpdateRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WatchUpdateRequest) Reset() {
-	*x = WatchUpdateRequest{}
-	mi := &file_codefoundry_v1_update_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WatchUpdateRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WatchUpdateRequest) ProtoMessage() {}
-
-func (x *WatchUpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_update_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WatchUpdateRequest.ProtoReflect.Descriptor instead.
-func (*WatchUpdateRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_update_proto_rawDescGZIP(), []int{10}
-}
-
 var File_codefoundry_v1_update_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_update_proto_rawDesc = "" +
@@ -743,17 +467,7 @@ const file_codefoundry_v1_update_proto_rawDesc = "" +
 	"\x06status\x18\x01 \x01(\v2\x1c.codefoundry.v1.UpdateStatusH\x00R\x06status\x12R\n" +
 	"\x12relaunch_requested\x18\x02 \x01(\v2!.codefoundry.v1.RelaunchRequestedH\x00R\x11relaunchRequested\x12O\n" +
 	"\x11restart_requested\x18\x03 \x01(\v2 .codefoundry.v1.RestartRequestedH\x00R\x10restartRequestedB\a\n" +
-	"\x05event\"\x18\n" +
-	"\x16GetUpdateStatusRequest\"O\n" +
-	"\x17GetUpdateStatusResponse\x124\n" +
-	"\x06status\x18\x01 \x01(\v2\x1c.codefoundry.v1.UpdateStatusR\x06status\"\x17\n" +
-	"\x15CheckForUpdateRequest\"N\n" +
-	"\x16CheckForUpdateResponse\x124\n" +
-	"\x06status\x18\x01 \x01(\v2\x1c.codefoundry.v1.UpdateStatusR\x06status\"\x17\n" +
-	"\x15DownloadUpdateRequest\"N\n" +
-	"\x16DownloadUpdateResponse\x124\n" +
-	"\x06status\x18\x01 \x01(\v2\x1c.codefoundry.v1.UpdateStatusR\x06status\"\x14\n" +
-	"\x12WatchUpdateRequest*\xf1\x01\n" +
+	"\x05event*\xf1\x01\n" +
 	"\vUpdateState\x12\x1c\n" +
 	"\x18UPDATE_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11UPDATE_STATE_IDLE\x10\x01\x12\x1a\n" +
@@ -762,12 +476,7 @@ const file_codefoundry_v1_update_proto_rawDesc = "" +
 	"\x16UPDATE_STATE_INSTALLED\x10\x04\x12!\n" +
 	"\x1dUPDATE_STATE_RESTART_REQUIRED\x10\x05\x12\x17\n" +
 	"\x13UPDATE_STATE_FAILED\x10\x06\x12\x1b\n" +
-	"\x17UPDATE_STATE_DOWNLOADED\x10\a2\xee\x02\n" +
-	"\rUpdateService\x12X\n" +
-	"\x03Get\x12&.codefoundry.v1.GetUpdateStatusRequest\x1a'.codefoundry.v1.GetUpdateStatusResponse\"\x00\x12X\n" +
-	"\x05Check\x12%.codefoundry.v1.CheckForUpdateRequest\x1a&.codefoundry.v1.CheckForUpdateResponse\"\x00\x12[\n" +
-	"\bDownload\x12%.codefoundry.v1.DownloadUpdateRequest\x1a&.codefoundry.v1.DownloadUpdateResponse\"\x00\x12L\n" +
-	"\x05Watch\x12\".codefoundry.v1.WatchUpdateRequest\x1a\x1b.codefoundry.v1.UpdateEvent\"\x000\x01B\xc3\x01\n" +
+	"\x17UPDATE_STATE_DOWNLOADED\x10\aB\xc3\x01\n" +
 	"\x12com.codefoundry.v1B\vUpdateProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -783,44 +492,26 @@ func file_codefoundry_v1_update_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_update_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_codefoundry_v1_update_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_codefoundry_v1_update_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_codefoundry_v1_update_proto_goTypes = []any{
-	(UpdateState)(0),                // 0: codefoundry.v1.UpdateState
-	(*UpdateStatus)(nil),            // 1: codefoundry.v1.UpdateStatus
-	(*RelaunchRequested)(nil),       // 2: codefoundry.v1.RelaunchRequested
-	(*RestartRequested)(nil),        // 3: codefoundry.v1.RestartRequested
-	(*UpdateEvent)(nil),             // 4: codefoundry.v1.UpdateEvent
-	(*GetUpdateStatusRequest)(nil),  // 5: codefoundry.v1.GetUpdateStatusRequest
-	(*GetUpdateStatusResponse)(nil), // 6: codefoundry.v1.GetUpdateStatusResponse
-	(*CheckForUpdateRequest)(nil),   // 7: codefoundry.v1.CheckForUpdateRequest
-	(*CheckForUpdateResponse)(nil),  // 8: codefoundry.v1.CheckForUpdateResponse
-	(*DownloadUpdateRequest)(nil),   // 9: codefoundry.v1.DownloadUpdateRequest
-	(*DownloadUpdateResponse)(nil),  // 10: codefoundry.v1.DownloadUpdateResponse
-	(*WatchUpdateRequest)(nil),      // 11: codefoundry.v1.WatchUpdateRequest
-	(*timestamppb.Timestamp)(nil),   // 12: google.protobuf.Timestamp
+	(UpdateState)(0),              // 0: codefoundry.v1.UpdateState
+	(*UpdateStatus)(nil),          // 1: codefoundry.v1.UpdateStatus
+	(*RelaunchRequested)(nil),     // 2: codefoundry.v1.RelaunchRequested
+	(*RestartRequested)(nil),      // 3: codefoundry.v1.RestartRequested
+	(*UpdateEvent)(nil),           // 4: codefoundry.v1.UpdateEvent
+	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_update_proto_depIdxs = []int32{
-	0,  // 0: codefoundry.v1.UpdateStatus.state:type_name -> codefoundry.v1.UpdateState
-	12, // 1: codefoundry.v1.UpdateStatus.last_checked_at:type_name -> google.protobuf.Timestamp
-	1,  // 2: codefoundry.v1.UpdateEvent.status:type_name -> codefoundry.v1.UpdateStatus
-	2,  // 3: codefoundry.v1.UpdateEvent.relaunch_requested:type_name -> codefoundry.v1.RelaunchRequested
-	3,  // 4: codefoundry.v1.UpdateEvent.restart_requested:type_name -> codefoundry.v1.RestartRequested
-	1,  // 5: codefoundry.v1.GetUpdateStatusResponse.status:type_name -> codefoundry.v1.UpdateStatus
-	1,  // 6: codefoundry.v1.CheckForUpdateResponse.status:type_name -> codefoundry.v1.UpdateStatus
-	1,  // 7: codefoundry.v1.DownloadUpdateResponse.status:type_name -> codefoundry.v1.UpdateStatus
-	5,  // 8: codefoundry.v1.UpdateService.Get:input_type -> codefoundry.v1.GetUpdateStatusRequest
-	7,  // 9: codefoundry.v1.UpdateService.Check:input_type -> codefoundry.v1.CheckForUpdateRequest
-	9,  // 10: codefoundry.v1.UpdateService.Download:input_type -> codefoundry.v1.DownloadUpdateRequest
-	11, // 11: codefoundry.v1.UpdateService.Watch:input_type -> codefoundry.v1.WatchUpdateRequest
-	6,  // 12: codefoundry.v1.UpdateService.Get:output_type -> codefoundry.v1.GetUpdateStatusResponse
-	8,  // 13: codefoundry.v1.UpdateService.Check:output_type -> codefoundry.v1.CheckForUpdateResponse
-	10, // 14: codefoundry.v1.UpdateService.Download:output_type -> codefoundry.v1.DownloadUpdateResponse
-	4,  // 15: codefoundry.v1.UpdateService.Watch:output_type -> codefoundry.v1.UpdateEvent
-	12, // [12:16] is the sub-list for method output_type
-	8,  // [8:12] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	0, // 0: codefoundry.v1.UpdateStatus.state:type_name -> codefoundry.v1.UpdateState
+	5, // 1: codefoundry.v1.UpdateStatus.last_checked_at:type_name -> google.protobuf.Timestamp
+	1, // 2: codefoundry.v1.UpdateEvent.status:type_name -> codefoundry.v1.UpdateStatus
+	2, // 3: codefoundry.v1.UpdateEvent.relaunch_requested:type_name -> codefoundry.v1.RelaunchRequested
+	3, // 4: codefoundry.v1.UpdateEvent.restart_requested:type_name -> codefoundry.v1.RestartRequested
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_update_proto_init() }
@@ -839,9 +530,9 @@ func file_codefoundry_v1_update_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_update_proto_rawDesc), len(file_codefoundry_v1_update_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   4,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   0,
 		},
 		GoTypes:           file_codefoundry_v1_update_proto_goTypes,
 		DependencyIndexes: file_codefoundry_v1_update_proto_depIdxs,

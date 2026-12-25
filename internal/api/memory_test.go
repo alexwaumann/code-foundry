@@ -20,9 +20,9 @@ import (
 
 var memoryT0 = time.Date(2026, 10, 22, 14, 3, 11, 0, time.UTC)
 
-// newMemoryServer serves MemoryService and EventService (the memory source only) over
-// a memory store holding one entry a thread added.
-func newMemoryServer(t *testing.T) (*memory.Store, codefoundryv1connect.MemoryServiceClient, codefoundryv1connect.EventServiceClient) {
+// newMemoryServer serves EventService (the memory source only) over a memory store holding one
+// entry a thread added.
+func newMemoryServer(t *testing.T) (*memory.Store, codefoundryv1connect.EventServiceClient) {
 	t.Helper()
 	b := bus.New()
 	s := memory.New(memory.Options{Dir: filepath.Join(t.TempDir(), "memory"), Bus: b, Log: slog.New(slog.DiscardHandler),
@@ -33,23 +33,18 @@ func newMemoryServer(t *testing.T) (*memory.Store, codefoundryv1connect.MemorySe
 	done := make(chan struct{})
 	t.Cleanup(func() { close(done) })
 	mux := http.NewServeMux()
-	for _, r := range []Route{NewMemory(s).Route(), NewEvents(EventsDeps{Bus: b, Memory: s, Done: done}).Route()} {
-		mux.Handle(r.Path, r.Handler)
-	}
+	r := NewEvents(EventsDeps{Bus: b, Memory: s, Done: done}).Route()
+	mux.Handle(r.Path, r.Handler)
 	srv := httptest.NewUnstartedServer(mux)
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return s, codefoundryv1connect.NewMemoryServiceClient(srv.Client(), srv.URL), codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)
+	return s, codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)
 }
 
-func TestMemoryGet(t *testing.T) {
-	s, c, _ := newMemoryServer(t)
-	res, err := c.Get(context.Background(), connect.NewRequest(&v1.GetMemoryRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m := res.Msg.GetMemory()
+func TestMemorySnapshot(t *testing.T) {
+	s, _ := newMemoryServer(t)
+	m := memorySnapshotToProto(s.Load(), s.Dir())
 	if m.GetMaxEntries() != 40 || m.GetMaxBytes() != 4096 || m.GetMaxEntryChars() != 500 || m.GetDir() != s.Dir() ||
 		m.GetInjected() != 1 || m.GetInjectedBytes() != int32(len("- Always open PRs as drafts\n")) || m.GetError() != "" {
 		t.Errorf("snapshot = %v", m)
@@ -63,21 +58,17 @@ func TestMemoryGet(t *testing.T) {
 		e.GetId() != "always-open-prs-as-drafts" || e.GetLeftOut() != "" {
 		t.Errorf("entry = %v", e)
 	}
-	// Get reads the directory now: a file added by hand is there, with no provenance.
+	// Load reads the directory now: a file added by hand is there, with no provenance.
 	if err := os.WriteFile(filepath.Join(s.Dir(), "hand.md"), []byte("Keep it short\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	res, err = c.Get(context.Background(), connect.NewRequest(&v1.GetMemoryRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if es := res.Msg.GetMemory().GetEntries(); len(es) != 2 || es[1].GetCreated() != nil || es[1].GetThreadId() != "" {
+	if es := memorySnapshotToProto(s.Load(), s.Dir()).GetEntries(); len(es) != 2 || es[1].GetCreated() != nil || es[1].GetThreadId() != "" {
 		t.Errorf("after a hand edit: %v", es)
 	}
 }
 
 func TestMemoryEventSource(t *testing.T) {
-	s, _, ev := newMemoryServer(t)
+	s, ev := newMemoryServer(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	stream, err := ev.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_MEMORY}}))

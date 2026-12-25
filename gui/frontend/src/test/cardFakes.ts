@@ -14,7 +14,7 @@ import type { PlacementView } from "@/api/placement";
 /** What the card's reads answer, besides daemonFakes' worktree details. */
 export const card = {
   prDetails: new Map<string, PullRequestView>(),
-  /** projectId → the action LastRun picks for the thread. */
+  /** projectId → the action the card picks for the thread (getActionPick). */
   picks: new Map<string, ActionView>(),
   editors: [] as EditorAppView[],
   /** projectId (or "projectId@branch") → the daemon's refusal of a new worktree-mode thread there. */

@@ -411,7 +411,8 @@ func (x *SkillEntry) GetUpdateVersion() string {
 	return ""
 }
 
-type SearchSkillsRequest struct {
+// SkillQuery is what a search of the marketplaces asks for.
+type SkillQuery struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Words that must all match a name, description, keyword or by (case-insensitive
 	// substring); empty lists everything by name.
@@ -430,20 +431,20 @@ type SearchSkillsRequest struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SearchSkillsRequest) Reset() {
-	*x = SearchSkillsRequest{}
+func (x *SkillQuery) Reset() {
+	*x = SkillQuery{}
 	mi := &file_codefoundry_v1_skill_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SearchSkillsRequest) String() string {
+func (x *SkillQuery) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SearchSkillsRequest) ProtoMessage() {}
+func (*SkillQuery) ProtoMessage() {}
 
-func (x *SearchSkillsRequest) ProtoReflect() protoreflect.Message {
+func (x *SkillQuery) ProtoReflect() protoreflect.Message {
 	mi := &file_codefoundry_v1_skill_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -455,54 +456,55 @@ func (x *SearchSkillsRequest) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SearchSkillsRequest.ProtoReflect.Descriptor instead.
-func (*SearchSkillsRequest) Descriptor() ([]byte, []int) {
+// Deprecated: Use SkillQuery.ProtoReflect.Descriptor instead.
+func (*SkillQuery) Descriptor() ([]byte, []int) {
 	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *SearchSkillsRequest) GetQuery() string {
+func (x *SkillQuery) GetQuery() string {
 	if x != nil {
 		return x.Query
 	}
 	return ""
 }
 
-func (x *SearchSkillsRequest) GetTier() SkillTier {
+func (x *SkillQuery) GetTier() SkillTier {
 	if x != nil {
 		return x.Tier
 	}
 	return SkillTier_SKILL_TIER_UNSPECIFIED
 }
 
-func (x *SearchSkillsRequest) GetKind() SkillKind {
+func (x *SkillQuery) GetKind() SkillKind {
 	if x != nil {
 		return x.Kind
 	}
 	return SkillKind_SKILL_KIND_UNSPECIFIED
 }
 
-func (x *SearchSkillsRequest) GetLimit() int32 {
+func (x *SkillQuery) GetLimit() int32 {
 	if x != nil {
 		return x.Limit
 	}
 	return 0
 }
 
-func (x *SearchSkillsRequest) GetRefresh() bool {
+func (x *SkillQuery) GetRefresh() bool {
 	if x != nil {
 		return x.Refresh
 	}
 	return false
 }
 
-func (x *SearchSkillsRequest) GetOffset() int32 {
+func (x *SkillQuery) GetOffset() int32 {
 	if x != nil {
 		return x.Offset
 	}
 	return 0
 }
 
-type SearchSkillsResponse struct {
+// SkillSearch is a page of what a search found.
+type SkillSearch struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Entries []*SkillEntry          `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
 	// How many matched, before the offset and the limit.
@@ -515,20 +517,20 @@ type SearchSkillsResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *SearchSkillsResponse) Reset() {
-	*x = SearchSkillsResponse{}
+func (x *SkillSearch) Reset() {
+	*x = SkillSearch{}
 	mi := &file_codefoundry_v1_skill_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *SearchSkillsResponse) String() string {
+func (x *SkillSearch) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*SearchSkillsResponse) ProtoMessage() {}
+func (*SkillSearch) ProtoMessage() {}
 
-func (x *SearchSkillsResponse) ProtoReflect() protoreflect.Message {
+func (x *SkillSearch) ProtoReflect() protoreflect.Message {
 	mi := &file_codefoundry_v1_skill_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -540,33 +542,33 @@ func (x *SearchSkillsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use SearchSkillsResponse.ProtoReflect.Descriptor instead.
-func (*SearchSkillsResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use SkillSearch.ProtoReflect.Descriptor instead.
+func (*SkillSearch) Descriptor() ([]byte, []int) {
 	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *SearchSkillsResponse) GetEntries() []*SkillEntry {
+func (x *SkillSearch) GetEntries() []*SkillEntry {
 	if x != nil {
 		return x.Entries
 	}
 	return nil
 }
 
-func (x *SearchSkillsResponse) GetTotal() int32 {
+func (x *SkillSearch) GetTotal() int32 {
 	if x != nil {
 		return x.Total
 	}
 	return 0
 }
 
-func (x *SearchSkillsResponse) GetRefreshError() string {
+func (x *SkillSearch) GetRefreshError() string {
 	if x != nil {
 		return x.RefreshError
 	}
 	return ""
 }
 
-func (x *SearchSkillsResponse) GetEpoch() uint64 {
+func (x *SkillSearch) GetEpoch() uint64 {
 	if x != nil {
 		return x.Epoch
 	}
@@ -830,43 +832,8 @@ func (x *InstalledSkill) GetUpdate() *SkillOffer {
 	return nil
 }
 
-type ListInstalledSkillsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListInstalledSkillsRequest) Reset() {
-	*x = ListInstalledSkillsRequest{}
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListInstalledSkillsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListInstalledSkillsRequest) ProtoMessage() {}
-
-func (x *ListInstalledSkillsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListInstalledSkillsRequest.ProtoReflect.Descriptor instead.
-func (*ListInstalledSkillsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{5}
-}
-
-type ListInstalledSkillsResponse struct {
+// InstalledSkills is what is installed.
+type InstalledSkills struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// By name, then kind.
 	Installed []*InstalledSkill `protobuf:"bytes,1,rep,name=installed,proto3" json:"installed,omitempty"`
@@ -877,21 +844,21 @@ type ListInstalledSkillsResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListInstalledSkillsResponse) Reset() {
-	*x = ListInstalledSkillsResponse{}
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[6]
+func (x *InstalledSkills) Reset() {
+	*x = InstalledSkills{}
+	mi := &file_codefoundry_v1_skill_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListInstalledSkillsResponse) String() string {
+func (x *InstalledSkills) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListInstalledSkillsResponse) ProtoMessage() {}
+func (*InstalledSkills) ProtoMessage() {}
 
-func (x *ListInstalledSkillsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[6]
+func (x *InstalledSkills) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_skill_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -902,26 +869,26 @@ func (x *ListInstalledSkillsResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListInstalledSkillsResponse.ProtoReflect.Descriptor instead.
-func (*ListInstalledSkillsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{6}
+// Deprecated: Use InstalledSkills.ProtoReflect.Descriptor instead.
+func (*InstalledSkills) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *ListInstalledSkillsResponse) GetInstalled() []*InstalledSkill {
+func (x *InstalledSkills) GetInstalled() []*InstalledSkill {
 	if x != nil {
 		return x.Installed
 	}
 	return nil
 }
 
-func (x *ListInstalledSkillsResponse) GetPluginsError() string {
+func (x *InstalledSkills) GetPluginsError() string {
 	if x != nil {
 		return x.PluginsError
 	}
 	return ""
 }
 
-func (x *ListInstalledSkillsResponse) GetEpoch() uint64 {
+func (x *InstalledSkills) GetEpoch() uint64 {
 	if x != nil {
 		return x.Epoch
 	}
@@ -962,7 +929,7 @@ type SkillRegistry struct {
 
 func (x *SkillRegistry) Reset() {
 	*x = SkillRegistry{}
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_skill_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -974,7 +941,7 @@ func (x *SkillRegistry) String() string {
 func (*SkillRegistry) ProtoMessage() {}
 
 func (x *SkillRegistry) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_skill_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -987,7 +954,7 @@ func (x *SkillRegistry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillRegistry.ProtoReflect.Descriptor instead.
 func (*SkillRegistry) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SkillRegistry) GetName() string {
@@ -1088,43 +1055,8 @@ func (x *SkillRegistry) GetIssues() []string {
 	return nil
 }
 
-type ListSkillRegistriesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSkillRegistriesRequest) Reset() {
-	*x = ListSkillRegistriesRequest{}
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSkillRegistriesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSkillRegistriesRequest) ProtoMessage() {}
-
-func (x *ListSkillRegistriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSkillRegistriesRequest.ProtoReflect.Descriptor instead.
-func (*ListSkillRegistriesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{8}
-}
-
-type ListSkillRegistriesResponse struct {
+// SkillRegistries are the marketplaces that Claude Code has.
+type SkillRegistries struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// In `claude plugin marketplace list` order. Empty: Claude Code has no marketplace.
 	Registries []*SkillRegistry `protobuf:"bytes,1,rep,name=registries,proto3" json:"registries,omitempty"`
@@ -1141,21 +1073,21 @@ type ListSkillRegistriesResponse struct {
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *ListSkillRegistriesResponse) Reset() {
-	*x = ListSkillRegistriesResponse{}
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[9]
+func (x *SkillRegistries) Reset() {
+	*x = SkillRegistries{}
+	mi := &file_codefoundry_v1_skill_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *ListSkillRegistriesResponse) String() string {
+func (x *SkillRegistries) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*ListSkillRegistriesResponse) ProtoMessage() {}
+func (*SkillRegistries) ProtoMessage() {}
 
-func (x *ListSkillRegistriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[9]
+func (x *SkillRegistries) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_skill_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1166,40 +1098,40 @@ func (x *ListSkillRegistriesResponse) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use ListSkillRegistriesResponse.ProtoReflect.Descriptor instead.
-func (*ListSkillRegistriesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{9}
+// Deprecated: Use SkillRegistries.ProtoReflect.Descriptor instead.
+func (*SkillRegistries) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *ListSkillRegistriesResponse) GetRegistries() []*SkillRegistry {
+func (x *SkillRegistries) GetRegistries() []*SkillRegistry {
 	if x != nil {
 		return x.Registries
 	}
 	return nil
 }
 
-func (x *ListSkillRegistriesResponse) GetError() string {
+func (x *SkillRegistries) GetError() string {
 	if x != nil {
 		return x.Error
 	}
 	return ""
 }
 
-func (x *ListSkillRegistriesResponse) GetExpectedMarketplace() string {
+func (x *SkillRegistries) GetExpectedMarketplace() string {
 	if x != nil {
 		return x.ExpectedMarketplace
 	}
 	return ""
 }
 
-func (x *ListSkillRegistriesResponse) GetEpoch() uint64 {
+func (x *SkillRegistries) GetEpoch() uint64 {
 	if x != nil {
 		return x.Epoch
 	}
 	return 0
 }
 
-func (x *ListSkillRegistriesResponse) GetRefreshing() bool {
+func (x *SkillRegistries) GetRefreshing() bool {
 	if x != nil {
 		return x.Refreshing
 	}
@@ -1208,8 +1140,8 @@ func (x *ListSkillRegistriesResponse) GetRefreshing() bool {
 
 type SkillEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Grows by one per read in this daemon's lifetime: re-read Search, Installed and
-	// Registries when it moves.
+	// Grows by one per read in this daemon's lifetime: re-read the search, what is installed and the
+	// marketplaces when it moves.
 	Epoch         uint64 `protobuf:"varint,1,opt,name=epoch,proto3" json:"epoch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1217,7 +1149,7 @@ type SkillEvent struct {
 
 func (x *SkillEvent) Reset() {
 	*x = SkillEvent{}
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_skill_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1229,7 +1161,7 @@ func (x *SkillEvent) String() string {
 func (*SkillEvent) ProtoMessage() {}
 
 func (x *SkillEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_skill_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_skill_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1242,7 +1174,7 @@ func (x *SkillEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SkillEvent.ProtoReflect.Descriptor instead.
 func (*SkillEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{10}
+	return file_codefoundry_v1_skill_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SkillEvent) GetEpoch() uint64 {
@@ -1275,15 +1207,16 @@ const file_codefoundry_v1_skill_proto_rawDesc = "" +
 	"\fsetup_script\x18\r \x01(\tR\vsetupScript\x125\n" +
 	"\x05state\x18\x0e \x01(\x0e2\x1f.codefoundry.v1.SkillEntryStateR\x05state\x12+\n" +
 	"\x11installed_version\x18\x0f \x01(\tR\x10installedVersion\x12%\n" +
-	"\x0eupdate_version\x18\x10 \x01(\tR\rupdateVersion\"\xd1\x01\n" +
-	"\x13SearchSkillsRequest\x12\x14\n" +
+	"\x0eupdate_version\x18\x10 \x01(\tR\rupdateVersion\"\xc8\x01\n" +
+	"\n" +
+	"SkillQuery\x12\x14\n" +
 	"\x05query\x18\x01 \x01(\tR\x05query\x12-\n" +
 	"\x04tier\x18\x02 \x01(\x0e2\x19.codefoundry.v1.SkillTierR\x04tier\x12-\n" +
 	"\x04kind\x18\x03 \x01(\x0e2\x19.codefoundry.v1.SkillKindR\x04kind\x12\x14\n" +
 	"\x05limit\x18\x04 \x01(\x05R\x05limit\x12\x18\n" +
 	"\arefresh\x18\x05 \x01(\bR\arefresh\x12\x16\n" +
-	"\x06offset\x18\x06 \x01(\x05R\x06offset\"\x9d\x01\n" +
-	"\x14SearchSkillsResponse\x124\n" +
+	"\x06offset\x18\x06 \x01(\x05R\x06offset\"\x94\x01\n" +
+	"\vSkillSearch\x124\n" +
 	"\aentries\x18\x01 \x03(\v2\x1a.codefoundry.v1.SkillEntryR\aentries\x12\x14\n" +
 	"\x05total\x18\x02 \x01(\x05R\x05total\x12#\n" +
 	"\rrefresh_error\x18\x03 \x01(\tR\frefreshError\x12\x14\n" +
@@ -1314,9 +1247,8 @@ const file_codefoundry_v1_skill_proto_rawDesc = "" +
 	"\fsetup_script\x18\x10 \x01(\tR\vsetupScript\x12\x1f\n" +
 	"\vneeds_setup\x18\x11 \x01(\bR\n" +
 	"needsSetup\x122\n" +
-	"\x06update\x18\x12 \x01(\v2\x1a.codefoundry.v1.SkillOfferR\x06update\"\x1c\n" +
-	"\x1aListInstalledSkillsRequest\"\x96\x01\n" +
-	"\x1bListInstalledSkillsResponse\x12<\n" +
+	"\x06update\x18\x12 \x01(\v2\x1a.codefoundry.v1.SkillOfferR\x06update\"\x8a\x01\n" +
+	"\x0fInstalledSkills\x12<\n" +
 	"\tinstalled\x18\x01 \x03(\v2\x1e.codefoundry.v1.InstalledSkillR\tinstalled\x12#\n" +
 	"\rplugins_error\x18\x02 \x01(\tR\fpluginsError\x12\x14\n" +
 	"\x05epoch\x18\x03 \x01(\x04R\x05epoch\"\x89\x03\n" +
@@ -1335,9 +1267,8 @@ const file_codefoundry_v1_skill_proto_rawDesc = "" +
 	"\aread_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\x06readAt\x12=\n" +
 	"\frefreshed_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vrefreshedAt\x12\x14\n" +
 	"\x05error\x18\r \x01(\tR\x05error\x12\x16\n" +
-	"\x06issues\x18\x0e \x03(\tR\x06issues\"\x1c\n" +
-	"\x1aListSkillRegistriesRequest\"\xdb\x01\n" +
-	"\x1bListSkillRegistriesResponse\x12=\n" +
+	"\x06issues\x18\x0e \x03(\tR\x06issues\"\xcf\x01\n" +
+	"\x0fSkillRegistries\x12=\n" +
 	"\n" +
 	"registries\x18\x01 \x03(\v2\x1d.codefoundry.v1.SkillRegistryR\n" +
 	"registries\x12\x14\n" +
@@ -1367,12 +1298,7 @@ const file_codefoundry_v1_skill_proto_rawDesc = "" +
 	"!INSTALLED_SKILL_STATE_UNSPECIFIED\x10\x00\x12#\n" +
 	"\x1fINSTALLED_SKILL_STATE_INSTALLED\x10\x01\x12\x1f\n" +
 	"\x1bINSTALLED_SKILL_STATE_LOCAL\x10\x02\x12!\n" +
-	"\x1dINSTALLED_SKILL_STATE_MISSING\x10\x032\xb6\x02\n" +
-	"\fSkillService\x12U\n" +
-	"\x06Search\x12#.codefoundry.v1.SearchSkillsRequest\x1a$.codefoundry.v1.SearchSkillsResponse\"\x00\x12f\n" +
-	"\tInstalled\x12*.codefoundry.v1.ListInstalledSkillsRequest\x1a+.codefoundry.v1.ListInstalledSkillsResponse\"\x00\x12g\n" +
-	"\n" +
-	"Registries\x12*.codefoundry.v1.ListSkillRegistriesRequest\x1a+.codefoundry.v1.ListSkillRegistriesResponse\"\x00B\xc2\x01\n" +
+	"\x1dINSTALLED_SKILL_STATE_MISSING\x10\x03B\xc2\x01\n" +
 	"\x12com.codefoundry.v1B\n" +
 	"SkillProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
@@ -1389,51 +1315,43 @@ func file_codefoundry_v1_skill_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_skill_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_codefoundry_v1_skill_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_codefoundry_v1_skill_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_codefoundry_v1_skill_proto_goTypes = []any{
-	(SkillKind)(0),                      // 0: codefoundry.v1.SkillKind
-	(SkillTier)(0),                      // 1: codefoundry.v1.SkillTier
-	(SkillEntryState)(0),                // 2: codefoundry.v1.SkillEntryState
-	(InstalledSkillState)(0),            // 3: codefoundry.v1.InstalledSkillState
-	(*SkillEntry)(nil),                  // 4: codefoundry.v1.SkillEntry
-	(*SearchSkillsRequest)(nil),         // 5: codefoundry.v1.SearchSkillsRequest
-	(*SearchSkillsResponse)(nil),        // 6: codefoundry.v1.SearchSkillsResponse
-	(*SkillOffer)(nil),                  // 7: codefoundry.v1.SkillOffer
-	(*InstalledSkill)(nil),              // 8: codefoundry.v1.InstalledSkill
-	(*ListInstalledSkillsRequest)(nil),  // 9: codefoundry.v1.ListInstalledSkillsRequest
-	(*ListInstalledSkillsResponse)(nil), // 10: codefoundry.v1.ListInstalledSkillsResponse
-	(*SkillRegistry)(nil),               // 11: codefoundry.v1.SkillRegistry
-	(*ListSkillRegistriesRequest)(nil),  // 12: codefoundry.v1.ListSkillRegistriesRequest
-	(*ListSkillRegistriesResponse)(nil), // 13: codefoundry.v1.ListSkillRegistriesResponse
-	(*SkillEvent)(nil),                  // 14: codefoundry.v1.SkillEvent
-	(*timestamppb.Timestamp)(nil),       // 15: google.protobuf.Timestamp
+	(SkillKind)(0),                // 0: codefoundry.v1.SkillKind
+	(SkillTier)(0),                // 1: codefoundry.v1.SkillTier
+	(SkillEntryState)(0),          // 2: codefoundry.v1.SkillEntryState
+	(InstalledSkillState)(0),      // 3: codefoundry.v1.InstalledSkillState
+	(*SkillEntry)(nil),            // 4: codefoundry.v1.SkillEntry
+	(*SkillQuery)(nil),            // 5: codefoundry.v1.SkillQuery
+	(*SkillSearch)(nil),           // 6: codefoundry.v1.SkillSearch
+	(*SkillOffer)(nil),            // 7: codefoundry.v1.SkillOffer
+	(*InstalledSkill)(nil),        // 8: codefoundry.v1.InstalledSkill
+	(*InstalledSkills)(nil),       // 9: codefoundry.v1.InstalledSkills
+	(*SkillRegistry)(nil),         // 10: codefoundry.v1.SkillRegistry
+	(*SkillRegistries)(nil),       // 11: codefoundry.v1.SkillRegistries
+	(*SkillEvent)(nil),            // 12: codefoundry.v1.SkillEvent
+	(*timestamppb.Timestamp)(nil), // 13: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_skill_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.SkillEntry.kind:type_name -> codefoundry.v1.SkillKind
 	1,  // 1: codefoundry.v1.SkillEntry.tier:type_name -> codefoundry.v1.SkillTier
-	15, // 2: codefoundry.v1.SkillEntry.last_updated:type_name -> google.protobuf.Timestamp
+	13, // 2: codefoundry.v1.SkillEntry.last_updated:type_name -> google.protobuf.Timestamp
 	2,  // 3: codefoundry.v1.SkillEntry.state:type_name -> codefoundry.v1.SkillEntryState
-	1,  // 4: codefoundry.v1.SearchSkillsRequest.tier:type_name -> codefoundry.v1.SkillTier
-	0,  // 5: codefoundry.v1.SearchSkillsRequest.kind:type_name -> codefoundry.v1.SkillKind
-	4,  // 6: codefoundry.v1.SearchSkillsResponse.entries:type_name -> codefoundry.v1.SkillEntry
-	15, // 7: codefoundry.v1.SkillOffer.last_updated:type_name -> google.protobuf.Timestamp
+	1,  // 4: codefoundry.v1.SkillQuery.tier:type_name -> codefoundry.v1.SkillTier
+	0,  // 5: codefoundry.v1.SkillQuery.kind:type_name -> codefoundry.v1.SkillKind
+	4,  // 6: codefoundry.v1.SkillSearch.entries:type_name -> codefoundry.v1.SkillEntry
+	13, // 7: codefoundry.v1.SkillOffer.last_updated:type_name -> google.protobuf.Timestamp
 	0,  // 8: codefoundry.v1.InstalledSkill.kind:type_name -> codefoundry.v1.SkillKind
 	1,  // 9: codefoundry.v1.InstalledSkill.tier:type_name -> codefoundry.v1.SkillTier
-	15, // 10: codefoundry.v1.InstalledSkill.last_updated:type_name -> google.protobuf.Timestamp
+	13, // 10: codefoundry.v1.InstalledSkill.last_updated:type_name -> google.protobuf.Timestamp
 	3,  // 11: codefoundry.v1.InstalledSkill.state:type_name -> codefoundry.v1.InstalledSkillState
 	7,  // 12: codefoundry.v1.InstalledSkill.update:type_name -> codefoundry.v1.SkillOffer
-	8,  // 13: codefoundry.v1.ListInstalledSkillsResponse.installed:type_name -> codefoundry.v1.InstalledSkill
-	15, // 14: codefoundry.v1.SkillRegistry.read_at:type_name -> google.protobuf.Timestamp
-	15, // 15: codefoundry.v1.SkillRegistry.refreshed_at:type_name -> google.protobuf.Timestamp
-	11, // 16: codefoundry.v1.ListSkillRegistriesResponse.registries:type_name -> codefoundry.v1.SkillRegistry
-	5,  // 17: codefoundry.v1.SkillService.Search:input_type -> codefoundry.v1.SearchSkillsRequest
-	9,  // 18: codefoundry.v1.SkillService.Installed:input_type -> codefoundry.v1.ListInstalledSkillsRequest
-	12, // 19: codefoundry.v1.SkillService.Registries:input_type -> codefoundry.v1.ListSkillRegistriesRequest
-	6,  // 20: codefoundry.v1.SkillService.Search:output_type -> codefoundry.v1.SearchSkillsResponse
-	10, // 21: codefoundry.v1.SkillService.Installed:output_type -> codefoundry.v1.ListInstalledSkillsResponse
-	13, // 22: codefoundry.v1.SkillService.Registries:output_type -> codefoundry.v1.ListSkillRegistriesResponse
-	20, // [20:23] is the sub-list for method output_type
-	17, // [17:20] is the sub-list for method input_type
+	8,  // 13: codefoundry.v1.InstalledSkills.installed:type_name -> codefoundry.v1.InstalledSkill
+	13, // 14: codefoundry.v1.SkillRegistry.read_at:type_name -> google.protobuf.Timestamp
+	13, // 15: codefoundry.v1.SkillRegistry.refreshed_at:type_name -> google.protobuf.Timestamp
+	10, // 16: codefoundry.v1.SkillRegistries.registries:type_name -> codefoundry.v1.SkillRegistry
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
 	17, // [17:17] is the sub-list for extension type_name
 	17, // [17:17] is the sub-list for extension extendee
 	0,  // [0:17] is the sub-list for field type_name
@@ -1450,9 +1368,9 @@ func file_codefoundry_v1_skill_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_skill_proto_rawDesc), len(file_codefoundry_v1_skill_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   11,
+			NumMessages:   9,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   0,
 		},
 		GoTypes:           file_codefoundry_v1_skill_proto_goTypes,
 		DependencyIndexes: file_codefoundry_v1_skill_proto_depIdxs,

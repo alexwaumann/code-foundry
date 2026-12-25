@@ -3,21 +3,20 @@ package commandtest
 import (
 	"context"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// Update is a fake command.UpdateBackend. Every call returns Status (Download moves it
+// Update is a fake command.UpdateBackend. Every call returns Current (Download moves it
 // to DOWNLOADING first, Install to INSTALLED); Err, when set, is returned instead, and
 // InstallErr fails Install alone. Relaunch and RequestRestart report Delivered.
 type Update struct {
 	Calls
 	Err        error
 	InstallErr error
-	Status     *v1.UpdateStatus
+	Current    *v1.UpdateStatus
 	Delivered  int32
 }
 
@@ -28,44 +27,46 @@ func (u *Update) status(m any) (*v1.UpdateStatus, error) {
 	if u.Err != nil {
 		return nil, u.Err
 	}
-	if u.Status == nil {
+	if u.Current == nil {
 		return &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true}, nil
 	}
-	return u.Status, nil
+	return u.Current, nil
 }
 
-// Get returns Status.
-func (u *Update) Get(_ context.Context, r *connect.Request[v1.GetUpdateStatusRequest]) (*connect.Response[v1.GetUpdateStatusResponse], error) {
-	st, err := u.status(r.Msg)
+// GetStatus is a call of Update.Status.
+type GetStatus struct{}
+
+// Status returns Current; nil when Err is set.
+func (u *Update) Status() *v1.UpdateStatus {
+	st, _ := u.status(GetStatus{})
+	return st
+}
+
+// CheckUpdate is a call of Update.Check.
+type CheckUpdate struct{}
+
+// Check returns Current.
+func (u *Update) Check(context.Context) (*v1.UpdateStatus, error) {
+	return u.status(CheckUpdate{})
+}
+
+// DownloadUpdate is a call of Update.Download.
+type DownloadUpdate struct{}
+
+// Download sets Current to DOWNLOADING and returns it.
+func (u *Update) Download(context.Context) (*v1.UpdateStatus, error) {
+	st, err := u.status(DownloadUpdate{})
 	if err != nil {
 		return nil, err
 	}
-	return connect.NewResponse(&v1.GetUpdateStatusResponse{Status: st}), nil
-}
-
-// Check returns Status.
-func (u *Update) Check(_ context.Context, r *connect.Request[v1.CheckForUpdateRequest]) (*connect.Response[v1.CheckForUpdateResponse], error) {
-	st, err := u.status(r.Msg)
-	if err != nil {
-		return nil, err
-	}
-	return connect.NewResponse(&v1.CheckForUpdateResponse{Status: st}), nil
-}
-
-// Download sets Status to DOWNLOADING and returns it.
-func (u *Update) Download(_ context.Context, r *connect.Request[v1.DownloadUpdateRequest]) (*connect.Response[v1.DownloadUpdateResponse], error) {
-	st, err := u.status(r.Msg)
-	if err != nil {
-		return nil, err
-	}
-	u.Status = withState(st, v1.UpdateState_UPDATE_STATE_DOWNLOADING)
-	return connect.NewResponse(&v1.DownloadUpdateResponse{Status: u.Status}), nil
+	u.Current = withState(st, v1.UpdateState_UPDATE_STATE_DOWNLOADING)
+	return u.Current, nil
 }
 
 // InstallUpdate is a call of Update.Install.
 type InstallUpdate struct{}
 
-// Install returns InstallErr, or sets Status to INSTALLED and returns it.
+// Install returns InstallErr, or sets Current to INSTALLED and returns it.
 func (u *Update) Install(_ context.Context) (*v1.UpdateStatus, error) {
 	st, err := u.status(InstallUpdate{})
 	if err != nil {
@@ -74,8 +75,8 @@ func (u *Update) Install(_ context.Context) (*v1.UpdateStatus, error) {
 	if u.InstallErr != nil {
 		return nil, u.InstallErr
 	}
-	u.Status = withState(st, v1.UpdateState_UPDATE_STATE_INSTALLED)
-	return u.Status, nil
+	u.Current = withState(st, v1.UpdateState_UPDATE_STATE_INSTALLED)
+	return u.Current, nil
 }
 
 func withState(st *v1.UpdateStatus, s v1.UpdateState) *v1.UpdateStatus {

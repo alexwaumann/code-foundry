@@ -12,7 +12,7 @@ const key = skillItemKey(item.kind, item.name, item.registry);
 const ok: InvokeResultView = { message: "done", resultJson: "" };
 
 function seed(enabled: boolean) {
-  useSkillMarketplaceStore.setState({ installed: { installed: [{ key, enabled } as never], pluginsError: "", epoch: 1 } });
+  useSkillMarketplaceStore.setState({ installed: { installed: [{ key, enabled } as never], pluginsError: "" } });
 }
 const enabled = () => useSkillMarketplaceStore.getState().installed?.installed[0]?.enabled;
 

@@ -1,16 +1,11 @@
-import { Code, ConnectError } from "@connectrpc/connect";
-import {
-  SettingType,
-  SettingsService,
-  SettingsValidationErrorsSchema,
-  type Backdrop,
-  type SettingField,
-  type SettingGroup,
-  type SettingPage,
-  type SettingsSnapshot,
-} from "@/gen/codefoundry/v1/settings_pb";
-import { daemon, type DaemonConnection } from "./endpoint";
-import { ms } from "./timestamp";
+import { ConnectError } from "@connectrpc/connect";
+import { SettingsValidationErrorsSchema, type SettingsSnapshot } from "@/gen/codefoundry/v1/settings_pb";
+import type { Backdrop, BackdropPart, Setting, SettingData, SettingGroup, SettingOption, SettingPage, Settings } from "@/pagelib/operations";
+import { settingList } from "@/lib/settingList";
+import { invokeCommand } from "./command";
+import type { DaemonConnection } from "./endpoint";
+import { pageFailure } from "./pageFailure";
+import { read, WINDOW } from "./reads";
 
 export type SettingTypeView = "string" | "int" | "bool" | "enum" | "path" | "keybinding" | "list";
 
@@ -98,60 +93,62 @@ export interface SettingsSnapshotView {
   restartPending: string[];
 }
 
-/** An Update the daemon rejected, with one message per key. */
+/** A change the daemon rejected, with one message per key. */
 export class SettingsValidationError extends Error {
   constructor(readonly issues: SettingIssueView[]) {
     super(issues.map((i) => `${i.key}: ${i.message}`).join("; "));
   }
 }
 
-const typeMap: Record<SettingType, SettingTypeView> = {
-  [SettingType.UNSPECIFIED]: "string",
-  [SettingType.STRING]: "string",
-  [SettingType.INT]: "int",
-  [SettingType.BOOL]: "bool",
-  [SettingType.ENUM]: "enum",
-  [SettingType.PATH]: "path",
-  [SettingType.KEYBINDING]: "keybinding",
-  [SettingType.LIST]: "list",
-};
+/** A value as the window keeps it: the text it travels as inside the app (internal/settingvalue), a list as JSON. */
+export function settingText(v: SettingData | undefined): string {
+  if (v === undefined) return "";
+  if (typeof v === "string") return v;
+  return Array.isArray(v) ? JSON.stringify(v) : String(v);
+}
 
-export function toSettingFieldView(f: SettingField): SettingFieldView {
+/** The options' texts of one kind, parallel to the values, or none when no option has one. */
+function parallel(options: readonly SettingOption[], of: (o: SettingOption) => string | undefined): string[] {
+  return options.some((o) => of(o)) ? options.map((o) => of(o) ?? "") : [];
+}
+
+export function toSettingFieldView(f: Setting): SettingFieldView {
   return {
     key: f.key,
     title: f.title || f.key,
-    description: f.description,
+    description: f.description ?? "",
     group: f.group,
-    type: typeMap[f.type],
-    enumValues: [...f.enumValues],
-    enumLabels: f.enumLabels.length === f.enumValues.length ? [...f.enumLabels] : [],
-    enumDescriptions: f.enumDescriptions.length === f.enumValues.length ? [...f.enumDescriptions] : [],
-    enumExamples: f.enumExamples.length === f.enumValues.length ? [...f.enumExamples] : [],
-    enumReplaced: { ...f.enumReplaced },
-    defaultValue: f.defaultValue,
-    restartRequired: f.restartRequired,
-    min: Number(f.min),
-    max: Number(f.max),
-    placeholder: f.placeholder,
+    type: f.type,
+    enumValues: f.options.map((o) => settingText(o.value)),
+    enumLabels: parallel(f.options, (o) => o.label),
+    enumDescriptions: parallel(f.options, (o) => o.description),
+    enumExamples: parallel(f.options, (o) => o.example),
+    enumReplaced: Object.fromEntries(f.replaced.map((o) => [settingText(o.value), settingText(o.replacement)])),
+    defaultValue: settingText(f.defaultValue),
+    restartRequired: f.restartRequired ?? false,
+    min: f.min ?? 0,
+    max: f.max ?? 0,
+    placeholder: f.placeholder ?? "",
     page: f.page,
     section: f.section,
-    unit: f.unit,
-    dependsOn: f.dependsOn,
-    dependsOnValue: f.dependsOnValue,
-    row: f.row,
+    unit: f.unit ?? "",
+    dependsOn: f.dependsOn ?? "",
+    // A switch's own value is true: the view has "" for that.
+    dependsOnValue: f.dependsOnValue === true ? "" : settingText(f.dependsOnValue),
+    row: f.row ?? "",
   };
 }
 
 function toGroupView(g: SettingGroup): SettingGroupView {
-  return { id: g.id, title: g.title || g.id, description: g.description };
+  return { id: g.id, title: g.title || g.id, description: g.description ?? "" };
 }
 
 export function toSettingPageView(p: SettingPage): SettingPageView {
   return {
     id: p.id,
     title: p.title || p.id,
-    description: p.description,
-    sections: p.sections.map((s) => ({ id: s.id, title: s.title, description: s.description })),
+    description: p.description ?? "",
+    sections: p.sections.map((s) => ({ id: s.id, title: s.title ?? "", description: s.description ?? "" })),
   };
 }
 
@@ -166,21 +163,42 @@ export function toSettingsSnapshotView(s: SettingsSnapshot): SettingsSnapshotVie
   };
 }
 
-export async function getSettingsSchema(conn: DaemonConnection = daemon): Promise<SettingsSchemaView> {
-  const c = await conn.client(SettingsService);
-  const res = await c.getSchema({});
-  return { groups: res.groups.map(toGroupView), fields: res.fields.map(toSettingFieldView), pages: res.pages.map(toSettingPageView) };
+/** What each setting is, from settings.get: the settings page draws it. */
+export async function getSettingsSchema(conn?: DaemonConnection): Promise<SettingsSchemaView> {
+  const res = await read("settings.get", {}, { conn });
+  return { groups: res.groups.map(toGroupView), fields: res.items.map(toSettingFieldView), pages: res.pages.map(toSettingPageView) };
+}
+
+/** What a change made: the values of its keys as they are now, a secret's left out, and which of them wait for a restart. */
+export interface SettingsChangeView {
+  values: Record<string, string>;
+  restartPending: string[];
 }
 
 /**
- * Applies a partial change ("" resets a key). Throws SettingsValidationError when the
- * daemon rejects values, other errors as they come.
+ * Applies a partial change ("" resets a key): settings.reset for each key to reset, and
+ * settings.set for the rest, as one change where it can. lists are the keys whose value is a
+ * list, which the window keeps as JSON and settings.set takes with an item on each line.
+ * Throws SettingsValidationError when the daemon rejects values, other errors as they come.
  */
-export async function updateSettings(values: Record<string, string>, conn: DaemonConnection = daemon): Promise<SettingsSnapshotView | null> {
-  const c = await conn.client(SettingsService);
+export async function updateSettings(values: Record<string, string>, lists: ReadonlySet<string> = new Set(), conn?: DaemonConnection): Promise<SettingsChangeView> {
+  const set = Object.entries(values)
+    .filter(([, v]) => v !== "")
+    .map(([k, v]) => [k, lists.has(k) ? settingList(v).join("\n") : v] as const);
+  const calls: { name: string; args: Record<string, string> }[] = Object.entries(values)
+    .filter(([, v]) => v === "")
+    .map(([key]) => ({ name: "settings.reset", args: { key } }));
+  // Several keys and values go on lines of their own, so a value with lines goes by itself.
+  const groups = set.length > 1 && set.some(([, v]) => v.includes("\n")) ? set.map((p) => [p]) : set.length > 0 ? [set] : [];
+  for (const g of groups) calls.push({ name: "settings.set", args: { key: g.map(([k]) => k).join("\n"), value: g.map(([, v]) => v).join("\n") } });
+  const out: SettingsChangeView = { values: {}, restartPending: [] };
   try {
-    const res = await c.update({ values });
-    return res.settings ? toSettingsSnapshotView(res.settings) : null;
+    for (const { name, args } of calls) {
+      const res = await invokeCommand(name, WINDOW, args, conn);
+      const now = JSON.parse(res.resultJson) as Settings;
+      for (const s of now.items) if (!s.hidden) out.values[s.key] = settingText(s.value);
+      out.restartPending = [...new Set([...out.restartPending, ...now.restartPending])];
+    }
   } catch (err) {
     if (err instanceof ConnectError) {
       const [detail] = err.findDetails(SettingsValidationErrorsSchema);
@@ -188,9 +206,10 @@ export async function updateSettings(values: Record<string, string>, conn: Daemo
     }
     throw err;
   }
+  return out;
 }
 
-/** An image in the daemon's backdrops folder (SettingsService.ListBackdrops). */
+/** An image in the daemon's backdrops folder (backdrop.list). */
 export interface BackdropView {
   /** File name in the folder; appearance.backdrop_file's value that shows it. */
   name: string;
@@ -205,17 +224,16 @@ export interface BackdropView {
 function toBackdropView(b: Backdrop): BackdropView {
   return {
     name: b.name,
-    size: Number(b.size),
-    width: b.width,
-    height: b.height,
-    addedAt: ms(b.addedAt) ?? 0,
+    size: b.size,
+    width: b.width ?? 0,
+    height: b.height ?? 0,
+    addedAt: b.addedAt ? Date.parse(b.addedAt) : 0,
   };
 }
 
 /** The backdrop images, oldest first. */
-export async function listBackdrops(conn: DaemonConnection = daemon): Promise<BackdropView[]> {
-  const c = await conn.client(SettingsService);
-  return (await c.listBackdrops({})).backdrops.map(toBackdropView);
+export async function listBackdrops(conn?: DaemonConnection): Promise<BackdropView[]> {
+  return (await read("backdrop.list", {}, { conn })).items.map(toBackdropView);
 }
 
 /**
@@ -223,26 +241,48 @@ export async function listBackdrops(conn: DaemonConnection = daemon): Promise<Ba
  * (appearance.backdrop = custom). A refusal (not an image, over 24 MiB, gone) is a
  * ConnectError whose rawMessage is for the user.
  */
-export async function importBackdrop(path: string, conn: DaemonConnection = daemon): Promise<BackdropView | null> {
-  const c = await conn.client(SettingsService);
-  const res = await c.importBackdrop({ path });
-  return res.backdrop ? toBackdropView(res.backdrop) : null;
+export async function importBackdrop(path: string, conn?: DaemonConnection): Promise<BackdropView> {
+  const res = await invokeCommand("backdrop.import", WINDOW, { path }, conn);
+  return toBackdropView(JSON.parse(res.resultJson) as Backdrop);
 }
 
 /** Deletes a backdrop image; the daemon falls back to forest when it was the one shown. */
-export async function removeBackdrop(name: string, conn: DaemonConnection = daemon): Promise<void> {
-  const c = await conn.client(SettingsService);
-  await c.removeBackdrop({ name });
+export async function removeBackdrop(name: string, conn?: DaemonConnection): Promise<void> {
+  await invokeCommand("backdrop.remove", WINDOW, { name }, conn);
 }
 
-/** A backdrop image's bytes, or null when it is gone (or not an image). Other failures throw. */
-export async function readBackdrop(name: string, conn: DaemonConnection = daemon): Promise<{ data: Uint8Array; mimeType: string } | null> {
-  const c = await conn.client(SettingsService);
+/** A base64 text's bytes. */
+function bytesOf(base64: string): Uint8Array {
+  const raw = atob(base64);
+  const out = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+  return out;
+}
+
+/**
+ * A backdrop image's bytes, read a part at a time, or null when it is gone (or not an image).
+ * Other failures throw.
+ */
+export async function readBackdrop(name: string, conn?: DaemonConnection): Promise<{ data: Uint8Array; mimeType: string } | null> {
+  const parts: Uint8Array[] = [];
+  let mimeType = "";
   try {
-    const res = await c.readBackdrop({ name });
-    return { data: res.data, mimeType: res.mimeType };
+    for (let offset: number | undefined = 0; offset !== undefined; ) {
+      const part: BackdropPart = await read("backdrop.read", { name, offset }, { conn });
+      parts.push(part.contents !== undefined ? bytesOf(part.contents) : new TextEncoder().encode(part.text ?? ""));
+      mimeType ||= part.mime ?? "";
+      offset = part.next;
+    }
   } catch (err) {
-    if (err instanceof ConnectError && (err.code === Code.NotFound || err.code === Code.InvalidArgument)) return null;
+    const code = pageFailure(err).code;
+    if (code === "not-found" || code === "invalid") return null;
     throw err;
   }
+  const data = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) {
+    data.set(p, at);
+    at += p.length;
+  }
+  return { data, mimeType };
 }

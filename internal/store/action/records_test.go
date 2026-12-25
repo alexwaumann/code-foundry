@@ -6,51 +6,6 @@ import (
 	"time"
 )
 
-func TestPickAction(t *testing.T) {
-	build, test, lint := Action{ID: "a-build", Name: "Build"}, Action{ID: "a-test", Name: "Test"}, Action{ID: "a-lint", Name: "Lint"}
-	actions := []Action{build, test, lint}
-	at := func(min int) time.Time { return time.UnixMilli(int64(min) * 60_000) }
-	rec := func(action, thread string, trigger Trigger, min int) RunRecord {
-		return RunRecord{RunID: "r-" + action + thread, ActionID: action, ThreadID: thread, Trigger: trigger, StartedAt: at(min)}
-	}
-	tests := []struct {
-		name    string
-		actions []Action
-		records []RunRecord // newest first
-		thread  string
-		want    PickSource
-		action  string
-	}{
-		{name: "no actions", records: []RunRecord{rec("a-test", "s1", TriggerUser, 3)}, thread: "s1", want: PickNone},
-		{name: "nothing ran: the first action", actions: actions, thread: "s1", want: PickFirst, action: "a-build"},
-		{name: "the thread's last run wins over a newer one elsewhere", actions: actions, thread: "s1", want: PickThread, action: "a-lint",
-			records: []RunRecord{rec("a-test", "s2", TriggerUser, 9), rec("a-lint", "s1", TriggerUser, 5), rec("a-build", "s1", TriggerUser, 2)}},
-		{name: "nothing in the thread: the project's newest", actions: actions, thread: "s3", want: PickProject, action: "a-test",
-			records: []RunRecord{rec("a-test", "s2", TriggerUser, 9), rec("a-lint", "", TriggerUser, 5)}},
-		{name: "a worktree's run counts for the project", actions: actions, thread: "s3", want: PickProject, action: "a-lint",
-			records: []RunRecord{rec("a-lint", "", TriggerUser, 5)}},
-		{name: "no thread: the project's newest", actions: actions, want: PickProject, action: "a-test",
-			records: []RunRecord{rec("a-test", "s2", TriggerUser, 9)}},
-		{name: "on-worktree-create runs do not count", actions: actions, thread: "s1", want: PickProject, action: "a-build",
-			records: []RunRecord{rec("a-lint", "s1", TriggerWorktreeCreate, 9), rec("a-build", "s2", TriggerUser, 5)}},
-		{name: "a removed action is skipped", actions: actions, thread: "s1", want: PickThread, action: "a-test",
-			records: []RunRecord{rec("a-gone", "s1", TriggerUser, 9), rec("a-test", "s1", TriggerUser, 5)}},
-		{name: "only removed or hook runs: the first action", actions: actions, thread: "s1", want: PickFirst, action: "a-build",
-			records: []RunRecord{rec("a-gone", "s1", TriggerUser, 9), rec("a-test", "s1", TriggerWorktreeCreate, 5)}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			p := PickAction(tt.actions, tt.records, tt.thread)
-			if p.Source != tt.want || p.Action.ID != tt.action {
-				t.Fatalf("pick = %s %q, want %s %q", p.Source, p.Action.ID, tt.want, tt.action)
-			}
-			if (p.Source == PickThread || p.Source == PickProject) != (p.Last.RunID != "") || (p.Last.RunID != "" && p.Last.ActionID != tt.action) {
-				t.Errorf("last = %+v", p.Last)
-			}
-		})
-	}
-}
-
 func TestLatestByAction(t *testing.T) {
 	got := LatestByAction([]RunRecord{{RunID: "r3", ActionID: "a"}, {RunID: "r2", ActionID: "b"}, {RunID: "r1", ActionID: "a"}})
 	if len(got) != 2 || got["a"].RunID != "r3" || got["b"].RunID != "r2" {
@@ -113,9 +68,6 @@ func TestRunRecords(t *testing.T) {
 	}
 	if api, _ := m2.RunRecords(ctx, "api"); len(api) != 0 {
 		t.Errorf("a deleted action's records = %+v", api)
-	}
-	if p := PickAction(m2.Snapshot().ForProject("web"), recs, "s1"); p.Source != PickThread || p.Action.ID != bg.ID {
-		t.Errorf("pick for s1 = %s %s", p.Source, p.Action.Name)
 	}
 
 	// The cap: only the newest per project are kept.

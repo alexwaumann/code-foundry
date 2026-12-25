@@ -2,7 +2,7 @@
  * The first-run welcome on the home composer. With zero projects (the projects store
  * loaded and empty) the No project composer says "Welcome to Code Foundry" and its prompt
  * is prefilled, never sent, with the tutorial prompt naming the page the daemon places at
- * every start (HealthService.Version's welcome_page). The prefill happens once per window
+ * every start (app.status's welcomePage). The prefill happens once per window
  * and only into an empty draft, so a draft the user typed is never replaced and one they
  * cleared stays clear. When the first project arrives, a prefilled prompt the user left
  * untouched is cleared (they did not write it); an edited one stays.

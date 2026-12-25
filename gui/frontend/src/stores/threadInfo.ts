@@ -23,7 +23,7 @@ const SEP = "\u0000";
 /** Joins resource keys, which may hold SEP themselves (detailKey). */
 const KEYS = "\u0002";
 
-/** GitOpsService.ListEditorApps: the daemon caches the list, so one key for the window. */
+/** file.apps: the daemon caches the list, so one key for the window. */
 export const editorAppsResource = createResource<EditorAppView[]>((_key, signal) => listEditorApps(false, undefined, signal));
 
 /** The installed editors, for "Open in" (empty until read). */
@@ -33,7 +33,7 @@ export function useEditorApps(): readonly EditorAppView[] {
 const NO_APPS: readonly EditorAppView[] = [];
 
 /**
- * ActionService.LastRun per member project with actions, for one thread. The key names
+ * The card's action per member project with actions (getActionPick), for one thread. The key names
  * the thread, the projects and the newest run among them, so a run (from here, a palette,
  * the CLI or an agent) reads the picks again; nothing polls.
  */

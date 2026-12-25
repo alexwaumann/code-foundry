@@ -1,6 +1,6 @@
 /**
- * Actions in the mock daemon: per-project commands and their runs. ActionService
- * (mock/server.ts), the `action` event source, and the action.* commands. A terminal run
+ * Actions in the mock daemon: per-project commands and their runs. The action.* reads
+ * (mock/pageServices.ts), the `action` event source, and the action.* commands. A terminal run
  * is a mock terminal (labels kind=action, internal/termlabel) whose output plays from
  * a script on timers; a background run keeps its output. Runs finish with their script's
  * exit code, or when their terminal is killed (129), exits (terminal.remove,
@@ -31,13 +31,11 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import {
   ActionIcon,
-  ActionPickSource,
   ActionRunMode,
   type ActionRunSchema,
   ActionRunState,
   ActionRunTrigger,
   type ActionSchema,
-  type LastActionRunResponseSchema,
   type ActionEventSchema,
   type ActionRunRecordSchema,
 } from "../src/gen/codefoundry/v1/action_pb";
@@ -54,7 +52,6 @@ export type ActionEventInit = MessageInitShape<typeof ActionEventSchema>;
 type ActionInit = MessageInitShape<typeof ActionSchema>;
 type RunInit = MessageInitShape<typeof ActionRunSchema>;
 type RecordInit = MessageInitShape<typeof ActionRunRecordSchema>;
-type PickInit = MessageInitShape<typeof LastActionRunResponseSchema>;
 
 /** What the world offers MockActions. */
 export interface ActionHost {
@@ -445,9 +442,12 @@ export class MockActions {
     return [...this.actions.values()].filter((a) => !projectId || a.projectId === projectId).sort((a, b) => (a.projectId === b.projectId ? a.position - b.position : a.projectId < b.projectId ? -1 : 1));
   }
 
-  list(projectId: string): { actions: ActionInit[]; runs: RunInit[]; lastRuns: RecordInit[] } {
+  /** The actions, the runs, and each action's last start: one in that thread, of that kind, when they are given (action.list). */
+  list(projectId: string, last: { thread?: string; trigger?: ActionRunTrigger } = {}): { actions: ActionInit[]; runs: RunInit[]; lastRuns: RecordInit[] } {
     const lastRuns = new Map<string, MockRecord>();
     for (const r of this.records) {
+      if (last.thread && r.threadId !== last.thread) continue;
+      if (last.trigger !== undefined && r.trigger !== last.trigger) continue;
       if ((!projectId || r.projectId === projectId) && this.actions.has(r.actionId) && !lastRuns.has(r.actionId)) lastRuns.set(r.actionId, r);
     }
     return {
@@ -455,20 +455,6 @@ export class MockActions {
       runs: this.runs.filter((r) => !projectId || r.projectId === projectId).map((r) => this.runMsg(r, false)),
       lastRuns: [...lastRuns.values()].map(recordMsg),
     };
-  }
-
-  /** ActionService.LastRun, like action.PickAction: the thread's last user run, else the project's, else its first action. */
-  lastRun(projectId: string, threadId: string): PickInit {
-    if (!projectId) throw new ConnectError("project_id is required", Code.InvalidArgument);
-    const actions = this.sorted(projectId);
-    const first = actions[0];
-    if (!first) return {};
-    const mine = this.records.filter((r) => r.projectId === projectId && r.trigger === ActionRunTrigger.USER && this.actions.has(r.actionId));
-    const inThread = threadId ? mine.find((r) => r.threadId === threadId) : undefined;
-    const last = inThread ?? mine[0];
-    const a = last && this.actions.get(last.actionId);
-    if (!last || !a) return { source: ActionPickSource.FIRST, action: this.actionMsg(first) };
-    return { source: inThread ? ActionPickSource.THREAD : ActionPickSource.PROJECT, action: this.actionMsg(a), last: recordMsg(last) };
   }
 
   actionMsg(a: MockAction): ActionInit {

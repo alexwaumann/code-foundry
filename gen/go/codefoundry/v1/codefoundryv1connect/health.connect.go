@@ -35,16 +35,12 @@ const (
 const (
 	// HealthServicePingProcedure is the fully-qualified name of the HealthService's Ping RPC.
 	HealthServicePingProcedure = "/codefoundry.v1.HealthService/Ping"
-	// HealthServiceVersionProcedure is the fully-qualified name of the HealthService's Version RPC.
-	HealthServiceVersionProcedure = "/codefoundry.v1.HealthService/Version"
 )
 
 // HealthServiceClient is a client for the codefoundry.v1.HealthService service.
 type HealthServiceClient interface {
 	// Ping reports that the daemon is up, with its pid, version and uptime.
 	Ping(context.Context, *connect.Request[v1.PingRequest]) (*connect.Response[v1.PingResponse], error)
-	// Version reports build information for the daemon.
-	Version(context.Context, *connect.Request[v1.VersionRequest]) (*connect.Response[v1.VersionResponse], error)
 }
 
 // NewHealthServiceClient constructs a client for the codefoundry.v1.HealthService service. By
@@ -64,19 +60,12 @@ func NewHealthServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(healthServiceMethods.ByName("Ping")),
 			connect.WithClientOptions(opts...),
 		),
-		version: connect.NewClient[v1.VersionRequest, v1.VersionResponse](
-			httpClient,
-			baseURL+HealthServiceVersionProcedure,
-			connect.WithSchema(healthServiceMethods.ByName("Version")),
-			connect.WithClientOptions(opts...),
-		),
 	}
 }
 
 // healthServiceClient implements HealthServiceClient.
 type healthServiceClient struct {
-	ping    *connect.Client[v1.PingRequest, v1.PingResponse]
-	version *connect.Client[v1.VersionRequest, v1.VersionResponse]
+	ping *connect.Client[v1.PingRequest, v1.PingResponse]
 }
 
 // Ping calls codefoundry.v1.HealthService.Ping.
@@ -84,17 +73,10 @@ func (c *healthServiceClient) Ping(ctx context.Context, req *connect.Request[v1.
 	return c.ping.CallUnary(ctx, req)
 }
 
-// Version calls codefoundry.v1.HealthService.Version.
-func (c *healthServiceClient) Version(ctx context.Context, req *connect.Request[v1.VersionRequest]) (*connect.Response[v1.VersionResponse], error) {
-	return c.version.CallUnary(ctx, req)
-}
-
 // HealthServiceHandler is an implementation of the codefoundry.v1.HealthService service.
 type HealthServiceHandler interface {
 	// Ping reports that the daemon is up, with its pid, version and uptime.
 	Ping(context.Context, *connect.Request[v1.PingRequest]) (*connect.Response[v1.PingResponse], error)
-	// Version reports build information for the daemon.
-	Version(context.Context, *connect.Request[v1.VersionRequest]) (*connect.Response[v1.VersionResponse], error)
 }
 
 // NewHealthServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -110,18 +92,10 @@ func NewHealthServiceHandler(svc HealthServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(healthServiceMethods.ByName("Ping")),
 		connect.WithHandlerOptions(opts...),
 	)
-	healthServiceVersionHandler := connect.NewUnaryHandler(
-		HealthServiceVersionProcedure,
-		svc.Version,
-		connect.WithSchema(healthServiceMethods.ByName("Version")),
-		connect.WithHandlerOptions(opts...),
-	)
 	return "/codefoundry.v1.HealthService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case HealthServicePingProcedure:
 			healthServicePingHandler.ServeHTTP(w, r)
-		case HealthServiceVersionProcedure:
-			healthServiceVersionHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -133,8 +107,4 @@ type UnimplementedHealthServiceHandler struct{}
 
 func (UnimplementedHealthServiceHandler) Ping(context.Context, *connect.Request[v1.PingRequest]) (*connect.Response[v1.PingResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.HealthService.Ping is not implemented"))
-}
-
-func (UnimplementedHealthServiceHandler) Version(context.Context, *connect.Request[v1.VersionRequest]) (*connect.Response[v1.VersionResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.HealthService.Version is not implemented"))
 }

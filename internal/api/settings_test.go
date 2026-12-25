@@ -35,17 +35,14 @@ func newSettingsFake(t *testing.T, b *bus.Bus) (*settingstest.Fake, string) {
 	return f, filepath.Join(dir, settings.FileName)
 }
 
-func TestSettingsService(t *testing.T) {
+func TestSettings(t *testing.T) {
 	store, path := newSettingsFake(t, nil)
 	h := NewSettings(store)
 	ctx := context.Background()
 
-	schema, err := h.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
+	schema := h.Schema(ctx)
 	byKey := map[string]*v1.SettingField{}
-	for _, f := range schema.Msg.GetFields() {
+	for _, f := range schema.GetFields() {
 		byKey[f.GetKey()] = f
 	}
 	if fs := byKey["appearance.font_size"]; fs.GetType() != v1.SettingType_SETTING_TYPE_INT || fs.GetMin() != 9 || fs.GetMax() != 28 || fs.GetDefaultValue() != "13" {
@@ -86,7 +83,7 @@ func TestSettingsService(t *testing.T) {
 		t.Errorf("thread.list (NoKeybinding) has a keybinding field")
 	}
 	var pageIDs []string
-	for _, p := range schema.Msg.GetPages() {
+	for _, p := range schema.GetPages() {
 		pageIDs = append(pageIDs, p.GetId())
 		if p.GetId() == "keybindings" && (len(p.GetSections()) != 1 || p.GetSections()[0].GetId() != "thread" || p.GetSections()[0].GetTitle() != "Thread") {
 			t.Errorf("keybindings sections = %v", p.GetSections())
@@ -98,7 +95,7 @@ func TestSettingsService(t *testing.T) {
 	if th := byKey["appearance.theme_light"]; th.GetDefaultValue() != "github-light" || len(th.GetEnumLabels()) != len(th.GetEnumValues()) || th.GetEnumLabels()[0] != "GitHub Light" {
 		t.Errorf("theme_light field = %v", th)
 	}
-	if !byKey["appearance.scrollback_lines"].GetRestartRequired() || len(schema.Msg.GetGroups()) != len(settings.Groups) {
+	if !byKey["appearance.scrollback_lines"].GetRestartRequired() || len(schema.GetGroups()) != len(settings.Groups) {
 		t.Errorf("restart flag or groups missing")
 	}
 
@@ -107,12 +104,12 @@ func TestSettingsService(t *testing.T) {
 		t.Fatalf("Get = %v, %v", got, err)
 	}
 
-	up, err := h.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{"appearance.theme": "dark"}}))
-	if err != nil || up.Msg.GetSettings().GetValues()["appearance.theme"] != "dark" {
+	up, err := h.Update(ctx, map[string]string{"appearance.theme": "dark"})
+	if err != nil || up.GetValues()["appearance.theme"] != "dark" {
 		t.Fatalf("Update = %v, %v", up, err)
 	}
 
-	_, err = h.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{"keybindings.thread.new": "cmd+k"}}))
+	_, err = h.Update(ctx, map[string]string{"keybindings.thread.new": "cmd+k"})
 	var ce *connect.Error
 	if !errors.As(err, &ce) || ce.Code() != connect.CodeInvalidArgument {
 		t.Fatalf("err = %v, want InvalidArgument", err)

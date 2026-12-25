@@ -55,7 +55,11 @@ var readOnly = []string{
 
 	"usage.get",
 	"workspace.list", "worktree.list", "file.apps", "file.unsaved",
-	"layout.get"}
+	"layout.get",
+	// The window's own reads (windowReads).
+	"backdrop.list", "backdrop.read", "ember.task.version", "ember.task.version.file", "file.directories", "file.ignored", "file.infer",
+	"project.inspect", "project.publish-owners", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement",
+}
 
 // Every registered command is classified on purpose: the read-only ones are exactly the
 // list above, so marking a verb, or forgetting to unmark one, fails here.

@@ -6,11 +6,11 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// WithBackdrops serves the backdrop RPCs from store; without it they are Unimplemented.
+// WithBackdrops serves the backdrop images from store; without it they are Unimplemented.
 func (h *Settings) WithBackdrops(store backdrop.Service) *Settings {
 	h.backdrops = store
 	return h
@@ -18,8 +18,8 @@ func (h *Settings) WithBackdrops(store backdrop.Service) *Settings {
 
 var errNoBackdrops = connect.NewError(connect.CodeUnimplemented, errors.New("backdrop images are not available"))
 
-// ListBackdrops returns the backdrop images, oldest first.
-func (h *Settings) ListBackdrops(ctx context.Context, _ *connect.Request[v1.ListBackdropsRequest]) (*connect.Response[v1.ListBackdropsResponse], error) {
+// Backdrops are the pictures the user added as backdrops, oldest first.
+func (h *Settings) Backdrops(ctx context.Context) ([]pageapi.Backdrop, error) {
 	if h.backdrops == nil {
 		return nil, errNoBackdrops
 	}
@@ -27,52 +27,54 @@ func (h *Settings) ListBackdrops(ctx context.Context, _ *connect.Request[v1.List
 	if err != nil {
 		return nil, backdropError(err)
 	}
-	out := make([]*v1.Backdrop, len(list))
+	out := make([]pageapi.Backdrop, len(list))
 	for i, e := range list {
-		out[i] = backdropToProto(e)
+		out[i] = backdropRecord(e)
 	}
-	return connect.NewResponse(&v1.ListBackdropsResponse{Backdrops: out}), nil
+	return out, nil
 }
 
-// ImportBackdrop copies a picture in and selects it.
-func (h *Settings) ImportBackdrop(ctx context.Context, req *connect.Request[v1.ImportBackdropRequest]) (*connect.Response[v1.ImportBackdropResponse], error) {
+func backdropRecord(e backdrop.Entry) pageapi.Backdrop {
+	return pageapi.Backdrop{Name: e.Name, Size: int(e.Size), Width: int32(e.Width), Height: int32(e.Height), AddedAt: e.Added}
+}
+
+// ImportBackdrop copies the PNG, JPEG, WebP or GIF at an absolute path in (at most 24 MiB; the
+// type is sniffed) and selects it: appearance.backdrop = custom and appearance.backdrop_file =
+// its name. The name comes from the content, so the same picture again keeps one copy.
+func (h *Settings) ImportBackdrop(ctx context.Context, path string) (pageapi.Backdrop, error) {
 	if h.backdrops == nil {
-		return nil, errNoBackdrops
+		return pageapi.Backdrop{}, errNoBackdrops
 	}
-	e, err := h.backdrops.Import(ctx, req.Msg.GetPath())
+	e, err := h.backdrops.Import(ctx, path)
 	if err != nil {
-		return nil, backdropError(err)
+		return pageapi.Backdrop{}, backdropError(err)
 	}
-	return connect.NewResponse(&v1.ImportBackdropResponse{Backdrop: backdropToProto(e)}), nil
+	return backdropRecord(e), nil
 }
 
-// RemoveBackdrop deletes an image (and unselects it).
-func (h *Settings) RemoveBackdrop(ctx context.Context, req *connect.Request[v1.RemoveBackdropRequest]) (*connect.Response[v1.RemoveBackdropResponse], error) {
+// RemoveBackdrop deletes a picture. When appearance.backdrop_file names it, that is cleared,
+// and a custom backdrop falls back to forest.
+func (h *Settings) RemoveBackdrop(ctx context.Context, name string) error {
 	if h.backdrops == nil {
-		return nil, errNoBackdrops
+		return errNoBackdrops
 	}
-	if err := h.backdrops.Remove(ctx, req.Msg.GetName()); err != nil {
-		return nil, backdropError(err)
+	if err := h.backdrops.Remove(ctx, name); err != nil {
+		return backdropError(err)
 	}
-	return connect.NewResponse(&v1.RemoveBackdropResponse{}), nil
+	return nil
 }
 
-// ReadBackdrop returns an image's bytes.
-func (h *Settings) ReadBackdrop(ctx context.Context, req *connect.Request[v1.ReadBackdropRequest]) (*connect.Response[v1.ReadBackdropResponse], error) {
+// ReadBackdrop returns a picture's bytes and their sniffed type. Only names directly in the
+// folder: one with a separator, or hidden, is InvalidArgument.
+func (h *Settings) ReadBackdrop(ctx context.Context, name string) (data []byte, mimeType string, err error) {
 	if h.backdrops == nil {
-		return nil, errNoBackdrops
+		return nil, "", errNoBackdrops
 	}
-	data, mimeType, err := h.backdrops.Read(ctx, req.Msg.GetName())
+	data, mimeType, err = h.backdrops.Read(ctx, name)
 	if err != nil {
-		return nil, backdropError(err)
+		return nil, "", backdropError(err)
 	}
-	return connect.NewResponse(&v1.ReadBackdropResponse{Data: data, MimeType: mimeType}), nil
-}
-
-func backdropToProto(e backdrop.Entry) *v1.Backdrop {
-	out := &v1.Backdrop{Name: e.Name, Size: e.Size, Width: int32(e.Width), Height: int32(e.Height)}
-	out.AddedAt = timestamp(e.Added)
-	return out
+	return data, mimeType, nil
 }
 
 // backdropError maps the store's errors; a failed selection is the settings store's.

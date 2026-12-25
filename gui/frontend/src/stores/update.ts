@@ -4,7 +4,7 @@ import { notify } from "@/lib/notify";
 import { appInfo, onCheckForUpdatesMenu } from "@/api/app";
 import { invokeCommand } from "@/api/command";
 import { errorMessage } from "@/api/stream";
-import { getUpdateStatus, type UpdateEventView, type UpdateStatusView } from "@/api/update";
+import type { UpdateEventView, UpdateStatusView } from "@/api/update";
 import { daemonTooOld, type Restarting } from "@/lib/update";
 import { beforeRestart } from "./beforeRestart";
 import { invokeConfirmed, refreshCommands } from "./commands";
@@ -151,11 +151,12 @@ export async function runUpdateAction(action: UpdateAction): Promise<boolean> {
 }
 
 /**
- * Opens the dialog on a daemon that is too old for this window. It asks for the updater's status
- * itself: a daemon from before the WebSocket tunnel (v0.21.6) sends the window no events, so a
- * window updated by `install.sh` would sit on it with no chip and no dialog. The dialog's Restart
- * now is app.restart, a plain call, and the host follows it over the Unix socket. Restarting by
- * itself would cut off working threads, so it asks.
+ * Opens the dialog on a daemon that is too old for this window: a daemon from before the
+ * WebSocket tunnel (v0.21.6) sends the window no events, so a window updated by `install.sh`
+ * would sit on it with no chip and no dialog. The dialog says that the two cannot work together
+ * from the versions alone, the daemon's from its ping: such a daemon has no read of its status
+ * that this window knows. Its Restart now is app.restart, a plain call, and the host follows it
+ * over the Unix socket. Restarting by itself would cut off working threads, so it asks.
  */
 function watchForOldDaemon(): () => void {
   let seen = "";
@@ -168,14 +169,16 @@ function watchForOldDaemon(): () => void {
     if (useUpdateStore.getState().oldDaemon && !oldDaemon) closeUpdateDialog();
     useUpdateStore.setState({ oldDaemon });
     if (!oldDaemon) return;
-    getUpdateStatus()
-      .then((status) => {
-        useUpdateStore.setState({ status, dialogOpen: true });
-      })
-      .catch(() => {
-        seen = ""; // The next ping asks again.
-      });
+    useUpdateStore.setState({ status: oldDaemonStatus(version), dialogOpen: true });
   });
+}
+
+/** What the dialog knows of a daemon that is too old: its version. */
+function oldDaemonStatus(version: string): UpdateStatusView {
+  return {
+    state: "idle", currentVersion: version, enabled: true, disabledReason: "", releaseRepo: "", channel: "stable", checking: false,
+    lastCheckedAt: null, lastCheckError: "", latestVersion: "", targetVersion: "", notesUrl: "", progress: "", failureReason: "",
+  };
 }
 
 /** Loads the GUI's own version, wires the app menu's "Check for Updates…" and watches for a daemon that is too old for it. */

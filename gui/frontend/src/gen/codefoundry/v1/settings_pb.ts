@@ -2,17 +2,15 @@
 // @generated from file codefoundry/v1/settings.proto (package codefoundry.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { Timestamp } from "@bufbuild/protobuf/wkt";
-import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file codefoundry/v1/settings.proto.
  */
 export const file_codefoundry_v1_settings: GenFile = /*@__PURE__*/
-  fileDesc("Ch1jb2RlZm91bmRyeS92MS9zZXR0aW5ncy5wcm90bxIOY29kZWZvdW5kcnkudjEiygQKDFNldHRpbmdGaWVsZBILCgNrZXkYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDQoFZ3JvdXAYBCABKAkSKQoEdHlwZRgFIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdUeXBlEhMKC2VudW1fdmFsdWVzGAYgAygJEhUKDWRlZmF1bHRfdmFsdWUYByABKAkSGAoQcmVzdGFydF9yZXF1aXJlZBgIIAEoCBILCgNtaW4YCSABKAMSCwoDbWF4GAogASgDEhMKC3BsYWNlaG9sZGVyGAsgASgJEhMKC2VudW1fbGFiZWxzGAwgAygJEgwKBHBhZ2UYDSABKAkSDwoHc2VjdGlvbhgOIAEoCRIMCgR1bml0GA8gASgJEhIKCmRlcGVuZHNfb24YECABKAkSCwoDcm93GBEgASgJEhkKEWVudW1fZGVzY3JpcHRpb25zGBIgAygJEhUKDWVudW1fZXhhbXBsZXMYEyADKAkSGAoQZGVwZW5kc19vbl92YWx1ZRgUIAEoCRIRCgl1c2VyX29ubHkYFSABKAgSRQoNZW51bV9yZXBsYWNlZBgWIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdGaWVsZC5FbnVtUmVwbGFjZWRFbnRyeRIOCgZzZWNyZXQYFyABKAgSDAoEYXNrcxgYIAEoCRozChFFbnVtUmVwbGFjZWRFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIj4KDFNldHRpbmdHcm91cBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSJvCgtTZXR0aW5nUGFnZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIwCghzZWN0aW9ucxgEIAMoCzIeLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdTZWN0aW9uIkAKDlNldHRpbmdTZWN0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIiwKDFNldHRpbmdJc3N1ZRILCgNrZXkYASABKAkSDwoHbWVzc2FnZRgCIAEoCSL6AQoQU2V0dGluZ3NTbmFwc2hvdBI8CgZ2YWx1ZXMYASADKAsyLC5jb2RlZm91bmRyeS52MS5TZXR0aW5nc1NuYXBzaG90LlZhbHVlc0VudHJ5EgwKBHBhdGgYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSEgoKbG9hZF9lcnJvchgEIAEoCRIsCgZpc3N1ZXMYBSADKAsyHC5jb2RlZm91bmRyeS52MS5TZXR0aW5nSXNzdWUSFwoPcmVzdGFydF9wZW5kaW5nGAYgAygJGi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiSAoYU2V0dGluZ3NWYWxpZGF0aW9uRXJyb3JzEiwKBmVycm9ycxgBIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdJc3N1ZSJOCg1TZXR0aW5nc0V2ZW50EjQKCHNuYXBzaG90GAEgASgLMiAuY29kZWZvdW5kcnkudjEuU2V0dGluZ3NTbmFwc2hvdEgAQgcKBWV2ZW50IhoKGEdldFNldHRpbmdzU2NoZW1hUmVxdWVzdCKjAQoZR2V0U2V0dGluZ3NTY2hlbWFSZXNwb25zZRIsCgZncm91cHMYASADKAsyHC5jb2RlZm91bmRyeS52MS5TZXR0aW5nR3JvdXASLAoGZmllbGRzGAIgAygLMhwuY29kZWZvdW5kcnkudjEuU2V0dGluZ0ZpZWxkEioKBXBhZ2VzGAMgAygLMhsuY29kZWZvdW5kcnkudjEuU2V0dGluZ1BhZ2UiiQEKFVVwZGF0ZVNldHRpbmdzUmVxdWVzdBJBCgZ2YWx1ZXMYASADKAsyMS5jb2RlZm91bmRyeS52MS5VcGRhdGVTZXR0aW5nc1JlcXVlc3QuVmFsdWVzRW50cnkaLQoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASJMChZVcGRhdGVTZXR0aW5nc1Jlc3BvbnNlEjIKCHNldHRpbmdzGAEgASgLMiAuY29kZWZvdW5kcnkudjEuU2V0dGluZ3NTbmFwc2hvdCJzCghCYWNrZHJvcBIMCgRuYW1lGAEgASgJEgwKBHNpemUYAiABKAMSDQoFd2lkdGgYAyABKAUSDgoGaGVpZ2h0GAQgASgFEiwKCGFkZGVkX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIWChRMaXN0QmFja2Ryb3BzUmVxdWVzdCJEChVMaXN0QmFja2Ryb3BzUmVzcG9uc2USKwoJYmFja2Ryb3BzGAEgAygLMhguY29kZWZvdW5kcnkudjEuQmFja2Ryb3AiJQoVSW1wb3J0QmFja2Ryb3BSZXF1ZXN0EgwKBHBhdGgYASABKAkiRAoWSW1wb3J0QmFja2Ryb3BSZXNwb25zZRIqCghiYWNrZHJvcBgBIAEoCzIYLmNvZGVmb3VuZHJ5LnYxLkJhY2tkcm9wIiUKFVJlbW92ZUJhY2tkcm9wUmVxdWVzdBIMCgRuYW1lGAEgASgJIhgKFlJlbW92ZUJhY2tkcm9wUmVzcG9uc2UiIwoTUmVhZEJhY2tkcm9wUmVxdWVzdBIMCgRuYW1lGAEgASgJIjcKFFJlYWRCYWNrZHJvcFJlc3BvbnNlEgwKBGRhdGEYASABKAwSEQoJbWltZV90eXBlGAIgASgJKtMBCgtTZXR0aW5nVHlwZRIcChhTRVRUSU5HX1RZUEVfVU5TUEVDSUZJRUQQABIXChNTRVRUSU5HX1RZUEVfU1RSSU5HEAESFAoQU0VUVElOR19UWVBFX0lOVBACEhUKEVNFVFRJTkdfVFlQRV9CT09MEAMSFQoRU0VUVElOR19UWVBFX0VOVU0QBBIVChFTRVRUSU5HX1RZUEVfUEFUSBAFEhsKF1NFVFRJTkdfVFlQRV9LRVlCSU5ESU5HEAYSFQoRU0VUVElOR19UWVBFX0xJU1QQBzLTBAoPU2V0dGluZ3NTZXJ2aWNlEmIKCUdldFNjaGVtYRIoLmNvZGVmb3VuZHJ5LnYxLkdldFNldHRpbmdzU2NoZW1hUmVxdWVzdBopLmNvZGVmb3VuZHJ5LnYxLkdldFNldHRpbmdzU2NoZW1hUmVzcG9uc2UiABJZCgZVcGRhdGUSJS5jb2RlZm91bmRyeS52MS5VcGRhdGVTZXR0aW5nc1JlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5VcGRhdGVTZXR0aW5nc1Jlc3BvbnNlIgASXgoNTGlzdEJhY2tkcm9wcxIkLmNvZGVmb3VuZHJ5LnYxLkxpc3RCYWNrZHJvcHNSZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuTGlzdEJhY2tkcm9wc1Jlc3BvbnNlIgASYQoOSW1wb3J0QmFja2Ryb3ASJS5jb2RlZm91bmRyeS52MS5JbXBvcnRCYWNrZHJvcFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5JbXBvcnRCYWNrZHJvcFJlc3BvbnNlIgASYQoOUmVtb3ZlQmFja2Ryb3ASJS5jb2RlZm91bmRyeS52MS5SZW1vdmVCYWNrZHJvcFJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5SZW1vdmVCYWNrZHJvcFJlc3BvbnNlIgASWwoMUmVhZEJhY2tkcm9wEiMuY29kZWZvdW5kcnkudjEuUmVhZEJhY2tkcm9wUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLlJlYWRCYWNrZHJvcFJlc3BvbnNlIgBCxQEKEmNvbS5jb2RlZm91bmRyeS52MUINU2V0dGluZ3NQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Ch1jb2RlZm91bmRyeS92MS9zZXR0aW5ncy5wcm90bxIOY29kZWZvdW5kcnkudjEiygQKDFNldHRpbmdGaWVsZBILCgNrZXkYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSDQoFZ3JvdXAYBCABKAkSKQoEdHlwZRgFIAEoDjIbLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdUeXBlEhMKC2VudW1fdmFsdWVzGAYgAygJEhUKDWRlZmF1bHRfdmFsdWUYByABKAkSGAoQcmVzdGFydF9yZXF1aXJlZBgIIAEoCBILCgNtaW4YCSABKAMSCwoDbWF4GAogASgDEhMKC3BsYWNlaG9sZGVyGAsgASgJEhMKC2VudW1fbGFiZWxzGAwgAygJEgwKBHBhZ2UYDSABKAkSDwoHc2VjdGlvbhgOIAEoCRIMCgR1bml0GA8gASgJEhIKCmRlcGVuZHNfb24YECABKAkSCwoDcm93GBEgASgJEhkKEWVudW1fZGVzY3JpcHRpb25zGBIgAygJEhUKDWVudW1fZXhhbXBsZXMYEyADKAkSGAoQZGVwZW5kc19vbl92YWx1ZRgUIAEoCRIRCgl1c2VyX29ubHkYFSABKAgSRQoNZW51bV9yZXBsYWNlZBgWIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdGaWVsZC5FbnVtUmVwbGFjZWRFbnRyeRIOCgZzZWNyZXQYFyABKAgSDAoEYXNrcxgYIAEoCRozChFFbnVtUmVwbGFjZWRFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIj4KDFNldHRpbmdHcm91cBIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCSJvCgtTZXR0aW5nUGFnZRIKCgJpZBgBIAEoCRINCgV0aXRsZRgCIAEoCRITCgtkZXNjcmlwdGlvbhgDIAEoCRIwCghzZWN0aW9ucxgEIAMoCzIeLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdTZWN0aW9uIkAKDlNldHRpbmdTZWN0aW9uEgoKAmlkGAEgASgJEg0KBXRpdGxlGAIgASgJEhMKC2Rlc2NyaXB0aW9uGAMgASgJIiwKDFNldHRpbmdJc3N1ZRILCgNrZXkYASABKAkSDwoHbWVzc2FnZRgCIAEoCSL6AQoQU2V0dGluZ3NTbmFwc2hvdBI8CgZ2YWx1ZXMYASADKAsyLC5jb2RlZm91bmRyeS52MS5TZXR0aW5nc1NuYXBzaG90LlZhbHVlc0VudHJ5EgwKBHBhdGgYAiABKAkSEAoIcmV2aXNpb24YAyABKAQSEgoKbG9hZF9lcnJvchgEIAEoCRIsCgZpc3N1ZXMYBSADKAsyHC5jb2RlZm91bmRyeS52MS5TZXR0aW5nSXNzdWUSFwoPcmVzdGFydF9wZW5kaW5nGAYgAygJGi0KC1ZhbHVlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiSAoYU2V0dGluZ3NWYWxpZGF0aW9uRXJyb3JzEiwKBmVycm9ycxgBIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLlNldHRpbmdJc3N1ZSJOCg1TZXR0aW5nc0V2ZW50EjQKCHNuYXBzaG90GAEgASgLMiAuY29kZWZvdW5kcnkudjEuU2V0dGluZ3NTbmFwc2hvdEgAQgcKBWV2ZW50IpgBCg5TZXR0aW5nc1NjaGVtYRIsCgZncm91cHMYASADKAsyHC5jb2RlZm91bmRyeS52MS5TZXR0aW5nR3JvdXASLAoGZmllbGRzGAIgAygLMhwuY29kZWZvdW5kcnkudjEuU2V0dGluZ0ZpZWxkEioKBXBhZ2VzGAMgAygLMhsuY29kZWZvdW5kcnkudjEuU2V0dGluZ1BhZ2Uq0wEKC1NldHRpbmdUeXBlEhwKGFNFVFRJTkdfVFlQRV9VTlNQRUNJRklFRBAAEhcKE1NFVFRJTkdfVFlQRV9TVFJJTkcQARIUChBTRVRUSU5HX1RZUEVfSU5UEAISFQoRU0VUVElOR19UWVBFX0JPT0wQAxIVChFTRVRUSU5HX1RZUEVfRU5VTRAEEhUKEVNFVFRJTkdfVFlQRV9QQVRIEAUSGwoXU0VUVElOR19UWVBFX0tFWUJJTkRJTkcQBhIVChFTRVRUSU5HX1RZUEVfTElTVBAHQsUBChJjb20uY29kZWZvdW5kcnkudjFCDVNldHRpbmdzUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw");
 
 /**
  * @generated from message codefoundry.v1.SettingField
@@ -379,7 +377,8 @@ export const SettingsSnapshotSchema: GenMessage<SettingsSnapshot> = /*@__PURE__*
   messageDesc(file_codefoundry_v1_settings, 5);
 
 /**
- * SettingsValidationErrors is the error detail of a rejected Update.
+ * SettingsValidationErrors is the error detail of a change that settings.set refused: one entry
+ * for each key whose value is not allowed. Nothing was written.
  *
  * @generated from message codefoundry.v1.SettingsValidationErrors
  */
@@ -421,22 +420,12 @@ export const SettingsEventSchema: GenMessage<SettingsEvent> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_settings, 7);
 
 /**
- * @generated from message codefoundry.v1.GetSettingsSchemaRequest
+ * SettingsSchema is every field, the file groups they belong to, and the pages and sections
+ * the settings page shows them under.
+ *
+ * @generated from message codefoundry.v1.SettingsSchema
  */
-export type GetSettingsSchemaRequest = Message<"codefoundry.v1.GetSettingsSchemaRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.GetSettingsSchemaRequest.
- * Use `create(GetSettingsSchemaRequestSchema)` to create a new message.
- */
-export const GetSettingsSchemaRequestSchema: GenMessage<GetSettingsSchemaRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 8);
-
-/**
- * @generated from message codefoundry.v1.GetSettingsSchemaResponse
- */
-export type GetSettingsSchemaResponse = Message<"codefoundry.v1.GetSettingsSchemaResponse"> & {
+export type SettingsSchema = Message<"codefoundry.v1.SettingsSchema"> & {
   /**
    * The file's tables, in file order.
    *
@@ -460,226 +449,11 @@ export type GetSettingsSchemaResponse = Message<"codefoundry.v1.GetSettingsSchem
 };
 
 /**
- * Describes the message codefoundry.v1.GetSettingsSchemaResponse.
- * Use `create(GetSettingsSchemaResponseSchema)` to create a new message.
+ * Describes the message codefoundry.v1.SettingsSchema.
+ * Use `create(SettingsSchemaSchema)` to create a new message.
  */
-export const GetSettingsSchemaResponseSchema: GenMessage<GetSettingsSchemaResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 9);
-
-/**
- * @generated from message codefoundry.v1.UpdateSettingsRequest
- */
-export type UpdateSettingsRequest = Message<"codefoundry.v1.UpdateSettingsRequest"> & {
-  /**
-   * @generated from field: map<string, string> values = 1;
-   */
-  values: { [key: string]: string };
-};
-
-/**
- * Describes the message codefoundry.v1.UpdateSettingsRequest.
- * Use `create(UpdateSettingsRequestSchema)` to create a new message.
- */
-export const UpdateSettingsRequestSchema: GenMessage<UpdateSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 10);
-
-/**
- * @generated from message codefoundry.v1.UpdateSettingsResponse
- */
-export type UpdateSettingsResponse = Message<"codefoundry.v1.UpdateSettingsResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.SettingsSnapshot settings = 1;
-   */
-  settings?: SettingsSnapshot | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.UpdateSettingsResponse.
- * Use `create(UpdateSettingsResponseSchema)` to create a new message.
- */
-export const UpdateSettingsResponseSchema: GenMessage<UpdateSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 11);
-
-/**
- * Backdrop is one image in the backdrops directory.
- *
- * @generated from message codefoundry.v1.Backdrop
- */
-export type Backdrop = Message<"codefoundry.v1.Backdrop"> & {
-  /**
-   * File name in the directory, <32 hex of the content>.<ext> for an import; the value
-   * of appearance.backdrop_file that shows it.
-   *
-   * @generated from field: string name = 1;
-   */
-  name: string;
-
-  /**
-   * @generated from field: int64 size = 2;
-   */
-  size: bigint;
-
-  /**
-   * Pixel size from the image's header; 0 when it does not say.
-   *
-   * @generated from field: int32 width = 3;
-   */
-  width: number;
-
-  /**
-   * @generated from field: int32 height = 4;
-   */
-  height: number;
-
-  /**
-   * @generated from field: google.protobuf.Timestamp added_at = 5;
-   */
-  addedAt?: Timestamp | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.Backdrop.
- * Use `create(BackdropSchema)` to create a new message.
- */
-export const BackdropSchema: GenMessage<Backdrop> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 12);
-
-/**
- * @generated from message codefoundry.v1.ListBackdropsRequest
- */
-export type ListBackdropsRequest = Message<"codefoundry.v1.ListBackdropsRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.ListBackdropsRequest.
- * Use `create(ListBackdropsRequestSchema)` to create a new message.
- */
-export const ListBackdropsRequestSchema: GenMessage<ListBackdropsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 13);
-
-/**
- * @generated from message codefoundry.v1.ListBackdropsResponse
- */
-export type ListBackdropsResponse = Message<"codefoundry.v1.ListBackdropsResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.Backdrop backdrops = 1;
-   */
-  backdrops: Backdrop[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListBackdropsResponse.
- * Use `create(ListBackdropsResponseSchema)` to create a new message.
- */
-export const ListBackdropsResponseSchema: GenMessage<ListBackdropsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 14);
-
-/**
- * @generated from message codefoundry.v1.ImportBackdropRequest
- */
-export type ImportBackdropRequest = Message<"codefoundry.v1.ImportBackdropRequest"> & {
-  /**
-   * Absolute path of the picture to copy in.
-   *
-   * @generated from field: string path = 1;
-   */
-  path: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ImportBackdropRequest.
- * Use `create(ImportBackdropRequestSchema)` to create a new message.
- */
-export const ImportBackdropRequestSchema: GenMessage<ImportBackdropRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 15);
-
-/**
- * @generated from message codefoundry.v1.ImportBackdropResponse
- */
-export type ImportBackdropResponse = Message<"codefoundry.v1.ImportBackdropResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.Backdrop backdrop = 1;
-   */
-  backdrop?: Backdrop | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.ImportBackdropResponse.
- * Use `create(ImportBackdropResponseSchema)` to create a new message.
- */
-export const ImportBackdropResponseSchema: GenMessage<ImportBackdropResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 16);
-
-/**
- * @generated from message codefoundry.v1.RemoveBackdropRequest
- */
-export type RemoveBackdropRequest = Message<"codefoundry.v1.RemoveBackdropRequest"> & {
-  /**
-   * @generated from field: string name = 1;
-   */
-  name: string;
-};
-
-/**
- * Describes the message codefoundry.v1.RemoveBackdropRequest.
- * Use `create(RemoveBackdropRequestSchema)` to create a new message.
- */
-export const RemoveBackdropRequestSchema: GenMessage<RemoveBackdropRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 17);
-
-/**
- * @generated from message codefoundry.v1.RemoveBackdropResponse
- */
-export type RemoveBackdropResponse = Message<"codefoundry.v1.RemoveBackdropResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.RemoveBackdropResponse.
- * Use `create(RemoveBackdropResponseSchema)` to create a new message.
- */
-export const RemoveBackdropResponseSchema: GenMessage<RemoveBackdropResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 18);
-
-/**
- * @generated from message codefoundry.v1.ReadBackdropRequest
- */
-export type ReadBackdropRequest = Message<"codefoundry.v1.ReadBackdropRequest"> & {
-  /**
-   * @generated from field: string name = 1;
-   */
-  name: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ReadBackdropRequest.
- * Use `create(ReadBackdropRequestSchema)` to create a new message.
- */
-export const ReadBackdropRequestSchema: GenMessage<ReadBackdropRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 19);
-
-/**
- * @generated from message codefoundry.v1.ReadBackdropResponse
- */
-export type ReadBackdropResponse = Message<"codefoundry.v1.ReadBackdropResponse"> & {
-  /**
-   * @generated from field: bytes data = 1;
-   */
-  data: Uint8Array;
-
-  /**
-   * Sniffed: image/png, image/jpeg, image/webp or image/gif.
-   *
-   * @generated from field: string mime_type = 2;
-   */
-  mimeType: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ReadBackdropResponse.
- * Use `create(ReadBackdropResponseSchema)` to create a new message.
- */
-export const ReadBackdropResponseSchema: GenMessage<ReadBackdropResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_settings, 20);
+export const SettingsSchemaSchema: GenMessage<SettingsSchema> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_settings, 8);
 
 /**
  * @generated from enum codefoundry.v1.SettingType
@@ -739,93 +513,4 @@ export enum SettingType {
  */
 export const SettingTypeSchema: GenEnum<SettingType> = /*@__PURE__*/
   enumDesc(file_codefoundry_v1_settings, 0);
-
-/**
- * SettingsService reads and edits the user's settings file ($CONFIG/settings.toml).
- * The file is the source of truth: edits made by hand while the daemon runs are picked
- * up and published like edits made through Update.
- *
- * Every value travels as a string, encoded by its field's type (bool "true"/"false",
- * int in decimal, a list as a JSON array of strings, everything else verbatim). The schema describes
- * each field, so a client renders a form without hardcoding any setting.
- *
- * @generated from service codefoundry.v1.SettingsService
- */
-export const SettingsService: GenService<{
-  /**
-   * GetSchema returns every field, the file groups they belong to, and the pages and
-   * sections the settings page shows them under.
-   *
-   * @generated from rpc codefoundry.v1.SettingsService.GetSchema
-   */
-  getSchema: {
-    methodKind: "unary";
-    input: typeof GetSettingsSchemaRequestSchema;
-    output: typeof GetSettingsSchemaResponseSchema;
-  },
-  /**
-   * Update applies a partial change: only the given keys change. An empty value resets
-   * that key to its default. The whole change is validated first and applied atomically;
-   * on failure nothing is written and the error (InvalidArgument) carries a
-   * SettingsValidationErrors detail with one entry per rejected key.
-   *
-   * @generated from rpc codefoundry.v1.SettingsService.Update
-   */
-  update: {
-    methodKind: "unary";
-    input: typeof UpdateSettingsRequestSchema;
-    output: typeof UpdateSettingsResponseSchema;
-  },
-  /**
-   * Backdrop images: copies of pictures the user added, in the backdrops directory of
-   * the Code Foundry home, that appearance.backdrop = custom shows (the one named by
-   * appearance.backdrop_file).
-   *
-   * ListBackdrops returns the images, oldest first.
-   *
-   * @generated from rpc codefoundry.v1.SettingsService.ListBackdrops
-   */
-  listBackdrops: {
-    methodKind: "unary";
-    input: typeof ListBackdropsRequestSchema;
-    output: typeof ListBackdropsResponseSchema;
-  },
-  /**
-   * ImportBackdrop copies the PNG, JPEG, WebP or GIF at an absolute path in (at most
-   * 24 MiB; the type is sniffed) and selects it: appearance.backdrop = custom and
-   * appearance.backdrop_file = its name. The name comes from the content, so adding the
-   * same picture again keeps one copy. Unsupported content, a directory or a file over
-   * the cap is InvalidArgument; a missing path NotFound.
-   *
-   * @generated from rpc codefoundry.v1.SettingsService.ImportBackdrop
-   */
-  importBackdrop: {
-    methodKind: "unary";
-    input: typeof ImportBackdropRequestSchema;
-    output: typeof ImportBackdropResponseSchema;
-  },
-  /**
-   * RemoveBackdrop deletes an image. When appearance.backdrop_file names it, that is
-   * cleared, and a custom backdrop falls back to forest. NotFound when it is gone.
-   *
-   * @generated from rpc codefoundry.v1.SettingsService.RemoveBackdrop
-   */
-  removeBackdrop: {
-    methodKind: "unary";
-    input: typeof RemoveBackdropRequestSchema;
-    output: typeof RemoveBackdropResponseSchema;
-  },
-  /**
-   * ReadBackdrop returns an image's bytes. Only names directly inside the directory:
-   * anything with a separator, or hidden, is InvalidArgument; a missing file NotFound.
-   *
-   * @generated from rpc codefoundry.v1.SettingsService.ReadBackdrop
-   */
-  readBackdrop: {
-    methodKind: "unary";
-    input: typeof ReadBackdropRequestSchema;
-    output: typeof ReadBackdropResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_codefoundry_v1_settings, 0);
 

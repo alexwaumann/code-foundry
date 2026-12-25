@@ -2,8 +2,8 @@
 // @generated from file codefoundry/v1/skill.proto (package codefoundry.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/skill.proto.
  */
 export const file_codefoundry_v1_skill: GenFile = /*@__PURE__*/
-  fileDesc("Chpjb2RlZm91bmRyeS92MS9za2lsbC5wcm90bxIOY29kZWZvdW5kcnkudjEipQMKClNraWxsRW50cnkSJwoEa2luZBgBIAEoDjIZLmNvZGVmb3VuZHJ5LnYxLlNraWxsS2luZBInCgR0aWVyGAIgASgOMhkuY29kZWZvdW5kcnkudjEuU2tpbGxUaWVyEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSCgoCYnkYBSABKAkSDwoHdmVyc2lvbhgGIAEoCRIYChBkZWNsYXJlZF92ZXJzaW9uGAcgASgJEjAKDGxhc3RfdXBkYXRlZBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIcmVnaXN0cnkYCSABKAkSDAoEcGF0aBgKIAEoCRIQCghrZXl3b3JkcxgLIAMoCRIOCgZza2lsbHMYDCADKAkSFAoMc2V0dXBfc2NyaXB0GA0gASgJEi4KBXN0YXRlGA4gASgOMh8uY29kZWZvdW5kcnkudjEuU2tpbGxFbnRyeVN0YXRlEhkKEWluc3RhbGxlZF92ZXJzaW9uGA8gASgJEhYKDnVwZGF0ZV92ZXJzaW9uGBAgASgJIqYBChNTZWFyY2hTa2lsbHNSZXF1ZXN0Eg0KBXF1ZXJ5GAEgASgJEicKBHRpZXIYAiABKA4yGS5jb2RlZm91bmRyeS52MS5Ta2lsbFRpZXISJwoEa2luZBgDIAEoDjIZLmNvZGVmb3VuZHJ5LnYxLlNraWxsS2luZBINCgVsaW1pdBgEIAEoBRIPCgdyZWZyZXNoGAUgASgIEg4KBm9mZnNldBgGIAEoBSJ4ChRTZWFyY2hTa2lsbHNSZXNwb25zZRIrCgdlbnRyaWVzGAEgAygLMhouY29kZWZvdW5kcnkudjEuU2tpbGxFbnRyeRINCgV0b3RhbBgCIAEoBRIVCg1yZWZyZXNoX2Vycm9yGAMgASgJEg0KBWVwb2NoGAQgASgEImMKClNraWxsT2ZmZXISDwoHdmVyc2lvbhgBIAEoCRIwCgxsYXN0X3VwZGF0ZWQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNvbW1pdF9zaGEYAyABKAkiyAMKDkluc3RhbGxlZFNraWxsEicKBGtpbmQYASABKA4yGS5jb2RlZm91bmRyeS52MS5Ta2lsbEtpbmQSDAoEbmFtZRgCIAEoCRIKCgJpZBgDIAEoCRIQCghyZWdpc3RyeRgEIAEoCRIMCgRwYXRoGAUgASgJEicKBHRpZXIYBiABKA4yGS5jb2RlZm91bmRyeS52MS5Ta2lsbFRpZXISEwoLZGVzY3JpcHRpb24YByABKAkSCgoCYnkYCCABKAkSDwoHdmVyc2lvbhgJIAEoCRIwCgxsYXN0X3VwZGF0ZWQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2VuYWJsZWQYCyABKAgSMgoFc3RhdGUYDCABKA4yIy5jb2RlZm91bmRyeS52MS5JbnN0YWxsZWRTa2lsbFN0YXRlEgsKA2RpchgNIAEoCRINCgVzY29wZRgOIAEoCRIOCgZza2lsbHMYDyADKAkSFAoMc2V0dXBfc2NyaXB0GBAgASgJEhMKC25lZWRzX3NldHVwGBEgASgIEioKBnVwZGF0ZRgSIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlNraWxsT2ZmZXIiHAoaTGlzdEluc3RhbGxlZFNraWxsc1JlcXVlc3QidgobTGlzdEluc3RhbGxlZFNraWxsc1Jlc3BvbnNlEjEKCWluc3RhbGxlZBgBIAMoCzIeLmNvZGVmb3VuZHJ5LnYxLkluc3RhbGxlZFNraWxsEhUKDXBsdWdpbnNfZXJyb3IYAiABKAkSDQoFZXBvY2gYAyABKAQioQIKDVNraWxsUmVnaXN0cnkSDAoEbmFtZRgBIAEoCRIMCgRyZXBvGAIgASgJEg4KBnNvdXJjZRgDIAEoCRILCgN1cmwYBCABKAkSCwoDcmVmGAUgASgJEgsKA2RpchgGIAEoCRINCgVvd25lchgHIAEoCRIPCgdwbHVnaW5zGAggASgFEg4KBnNraWxscxgJIAEoBRIPCgdzaGFsbG93GAogASgIEisKB3JlYWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHJlZnJlc2hlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZXJyb3IYDSABKAkSDgoGaXNzdWVzGA4gAygJIhwKGkxpc3RTa2lsbFJlZ2lzdHJpZXNSZXF1ZXN0IqABChtMaXN0U2tpbGxSZWdpc3RyaWVzUmVzcG9uc2USMQoKcmVnaXN0cmllcxgBIAMoCzIdLmNvZGVmb3VuZHJ5LnYxLlNraWxsUmVnaXN0cnkSDQoFZXJyb3IYAiABKAkSHAoUZXhwZWN0ZWRfbWFya2V0cGxhY2UYAyABKAkSDQoFZXBvY2gYBCABKAQSEgoKcmVmcmVzaGluZxgFIAEoCCIbCgpTa2lsbEV2ZW50Eg0KBWVwb2NoGAEgASgEKlQKCVNraWxsS2luZBIaChZTS0lMTF9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRU0tJTExfS0lORF9QTFVHSU4QARIUChBTS0lMTF9LSU5EX1NLSUxMEAIqXAoJU2tpbGxUaWVyEhoKFlNLSUxMX1RJRVJfVU5TUEVDSUZJRUQQABIZChVTS0lMTF9USUVSX0VOVEVSUFJJU0UQARIYChRTS0lMTF9USUVSX0NPTU1VTklUWRACKpgBCg9Ta2lsbEVudHJ5U3RhdGUSIQodU0tJTExfRU5UUllfU1RBVEVfVU5TUEVDSUZJRUQQABIjCh9TS0lMTF9FTlRSWV9TVEFURV9OT1RfSU5TVEFMTEVEEAESHQoZU0tJTExfRU5UUllfU1RBVEVfRU5BQkxFRBACEh4KGlNLSUxMX0VOVFJZX1NUQVRFX0RJU0FCTEVEEAMqpQEKE0luc3RhbGxlZFNraWxsU3RhdGUSJQohSU5TVEFMTEVEX1NLSUxMX1NUQVRFX1VOU1BFQ0lGSUVEEAASIwofSU5TVEFMTEVEX1NLSUxMX1NUQVRFX0lOU1RBTExFRBABEh8KG0lOU1RBTExFRF9TS0lMTF9TVEFURV9MT0NBTBACEiEKHUlOU1RBTExFRF9TS0lMTF9TVEFURV9NSVNTSU5HEAMytgIKDFNraWxsU2VydmljZRJVCgZTZWFyY2gSIy5jb2RlZm91bmRyeS52MS5TZWFyY2hTa2lsbHNSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuU2VhcmNoU2tpbGxzUmVzcG9uc2UiABJmCglJbnN0YWxsZWQSKi5jb2RlZm91bmRyeS52MS5MaXN0SW5zdGFsbGVkU2tpbGxzUmVxdWVzdBorLmNvZGVmb3VuZHJ5LnYxLkxpc3RJbnN0YWxsZWRTa2lsbHNSZXNwb25zZSIAEmcKClJlZ2lzdHJpZXMSKi5jb2RlZm91bmRyeS52MS5MaXN0U2tpbGxSZWdpc3RyaWVzUmVxdWVzdBorLmNvZGVmb3VuZHJ5LnYxLkxpc3RTa2lsbFJlZ2lzdHJpZXNSZXNwb25zZSIAQsIBChJjb20uY29kZWZvdW5kcnkudjFCClNraWxsUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chpjb2RlZm91bmRyeS92MS9za2lsbC5wcm90bxIOY29kZWZvdW5kcnkudjEipQMKClNraWxsRW50cnkSJwoEa2luZBgBIAEoDjIZLmNvZGVmb3VuZHJ5LnYxLlNraWxsS2luZBInCgR0aWVyGAIgASgOMhkuY29kZWZvdW5kcnkudjEuU2tpbGxUaWVyEgwKBG5hbWUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSCgoCYnkYBSABKAkSDwoHdmVyc2lvbhgGIAEoCRIYChBkZWNsYXJlZF92ZXJzaW9uGAcgASgJEjAKDGxhc3RfdXBkYXRlZBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIcmVnaXN0cnkYCSABKAkSDAoEcGF0aBgKIAEoCRIQCghrZXl3b3JkcxgLIAMoCRIOCgZza2lsbHMYDCADKAkSFAoMc2V0dXBfc2NyaXB0GA0gASgJEi4KBXN0YXRlGA4gASgOMh8uY29kZWZvdW5kcnkudjEuU2tpbGxFbnRyeVN0YXRlEhkKEWluc3RhbGxlZF92ZXJzaW9uGA8gASgJEhYKDnVwZGF0ZV92ZXJzaW9uGBAgASgJIp0BCgpTa2lsbFF1ZXJ5Eg0KBXF1ZXJ5GAEgASgJEicKBHRpZXIYAiABKA4yGS5jb2RlZm91bmRyeS52MS5Ta2lsbFRpZXISJwoEa2luZBgDIAEoDjIZLmNvZGVmb3VuZHJ5LnYxLlNraWxsS2luZBINCgVsaW1pdBgEIAEoBRIPCgdyZWZyZXNoGAUgASgIEg4KBm9mZnNldBgGIAEoBSJvCgtTa2lsbFNlYXJjaBIrCgdlbnRyaWVzGAEgAygLMhouY29kZWZvdW5kcnkudjEuU2tpbGxFbnRyeRINCgV0b3RhbBgCIAEoBRIVCg1yZWZyZXNoX2Vycm9yGAMgASgJEg0KBWVwb2NoGAQgASgEImMKClNraWxsT2ZmZXISDwoHdmVyc2lvbhgBIAEoCRIwCgxsYXN0X3VwZGF0ZWQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNvbW1pdF9zaGEYAyABKAkiyAMKDkluc3RhbGxlZFNraWxsEicKBGtpbmQYASABKA4yGS5jb2RlZm91bmRyeS52MS5Ta2lsbEtpbmQSDAoEbmFtZRgCIAEoCRIKCgJpZBgDIAEoCRIQCghyZWdpc3RyeRgEIAEoCRIMCgRwYXRoGAUgASgJEicKBHRpZXIYBiABKA4yGS5jb2RlZm91bmRyeS52MS5Ta2lsbFRpZXISEwoLZGVzY3JpcHRpb24YByABKAkSCgoCYnkYCCABKAkSDwoHdmVyc2lvbhgJIAEoCRIwCgxsYXN0X3VwZGF0ZWQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB2VuYWJsZWQYCyABKAgSMgoFc3RhdGUYDCABKA4yIy5jb2RlZm91bmRyeS52MS5JbnN0YWxsZWRTa2lsbFN0YXRlEgsKA2RpchgNIAEoCRINCgVzY29wZRgOIAEoCRIOCgZza2lsbHMYDyADKAkSFAoMc2V0dXBfc2NyaXB0GBAgASgJEhMKC25lZWRzX3NldHVwGBEgASgIEioKBnVwZGF0ZRgSIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlNraWxsT2ZmZXIiagoPSW5zdGFsbGVkU2tpbGxzEjEKCWluc3RhbGxlZBgBIAMoCzIeLmNvZGVmb3VuZHJ5LnYxLkluc3RhbGxlZFNraWxsEhUKDXBsdWdpbnNfZXJyb3IYAiABKAkSDQoFZXBvY2gYAyABKAQioQIKDVNraWxsUmVnaXN0cnkSDAoEbmFtZRgBIAEoCRIMCgRyZXBvGAIgASgJEg4KBnNvdXJjZRgDIAEoCRILCgN1cmwYBCABKAkSCwoDcmVmGAUgASgJEgsKA2RpchgGIAEoCRINCgVvd25lchgHIAEoCRIPCgdwbHVnaW5zGAggASgFEg4KBnNraWxscxgJIAEoBRIPCgdzaGFsbG93GAogASgIEisKB3JlYWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHJlZnJlc2hlZF9hdBgMIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZXJyb3IYDSABKAkSDgoGaXNzdWVzGA4gAygJIpQBCg9Ta2lsbFJlZ2lzdHJpZXMSMQoKcmVnaXN0cmllcxgBIAMoCzIdLmNvZGVmb3VuZHJ5LnYxLlNraWxsUmVnaXN0cnkSDQoFZXJyb3IYAiABKAkSHAoUZXhwZWN0ZWRfbWFya2V0cGxhY2UYAyABKAkSDQoFZXBvY2gYBCABKAQSEgoKcmVmcmVzaGluZxgFIAEoCCIbCgpTa2lsbEV2ZW50Eg0KBWVwb2NoGAEgASgEKlQKCVNraWxsS2luZBIaChZTS0lMTF9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRU0tJTExfS0lORF9QTFVHSU4QARIUChBTS0lMTF9LSU5EX1NLSUxMEAIqXAoJU2tpbGxUaWVyEhoKFlNLSUxMX1RJRVJfVU5TUEVDSUZJRUQQABIZChVTS0lMTF9USUVSX0VOVEVSUFJJU0UQARIYChRTS0lMTF9USUVSX0NPTU1VTklUWRACKpgBCg9Ta2lsbEVudHJ5U3RhdGUSIQodU0tJTExfRU5UUllfU1RBVEVfVU5TUEVDSUZJRUQQABIjCh9TS0lMTF9FTlRSWV9TVEFURV9OT1RfSU5TVEFMTEVEEAESHQoZU0tJTExfRU5UUllfU1RBVEVfRU5BQkxFRBACEh4KGlNLSUxMX0VOVFJZX1NUQVRFX0RJU0FCTEVEEAMqpQEKE0luc3RhbGxlZFNraWxsU3RhdGUSJQohSU5TVEFMTEVEX1NLSUxMX1NUQVRFX1VOU1BFQ0lGSUVEEAASIwofSU5TVEFMTEVEX1NLSUxMX1NUQVRFX0lOU1RBTExFRBABEh8KG0lOU1RBTExFRF9TS0lMTF9TVEFURV9MT0NBTBACEiEKHUlOU1RBTExFRF9TS0lMTF9TVEFURV9NSVNTSU5HEANCwgEKEmNvbS5jb2RlZm91bmRyeS52MUIKU2tpbGxQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * SkillEntry is a plugin or skill a marketplace offers.
@@ -132,9 +132,11 @@ export const SkillEntrySchema: GenMessage<SkillEntry> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_skill, 0);
 
 /**
- * @generated from message codefoundry.v1.SearchSkillsRequest
+ * SkillQuery is what a search of the marketplaces asks for.
+ *
+ * @generated from message codefoundry.v1.SkillQuery
  */
-export type SearchSkillsRequest = Message<"codefoundry.v1.SearchSkillsRequest"> & {
+export type SkillQuery = Message<"codefoundry.v1.SkillQuery"> & {
   /**
    * Words that must all match a name, description, keyword or by (case-insensitive
    * substring); empty lists everything by name.
@@ -179,16 +181,18 @@ export type SearchSkillsRequest = Message<"codefoundry.v1.SearchSkillsRequest"> 
 };
 
 /**
- * Describes the message codefoundry.v1.SearchSkillsRequest.
- * Use `create(SearchSkillsRequestSchema)` to create a new message.
+ * Describes the message codefoundry.v1.SkillQuery.
+ * Use `create(SkillQuerySchema)` to create a new message.
  */
-export const SearchSkillsRequestSchema: GenMessage<SearchSkillsRequest> = /*@__PURE__*/
+export const SkillQuerySchema: GenMessage<SkillQuery> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_skill, 1);
 
 /**
- * @generated from message codefoundry.v1.SearchSkillsResponse
+ * SkillSearch is a page of what a search found.
+ *
+ * @generated from message codefoundry.v1.SkillSearch
  */
-export type SearchSkillsResponse = Message<"codefoundry.v1.SearchSkillsResponse"> & {
+export type SkillSearch = Message<"codefoundry.v1.SkillSearch"> & {
   /**
    * @generated from field: repeated codefoundry.v1.SkillEntry entries = 1;
    */
@@ -217,10 +221,10 @@ export type SearchSkillsResponse = Message<"codefoundry.v1.SearchSkillsResponse"
 };
 
 /**
- * Describes the message codefoundry.v1.SearchSkillsResponse.
- * Use `create(SearchSkillsResponseSchema)` to create a new message.
+ * Describes the message codefoundry.v1.SkillSearch.
+ * Use `create(SkillSearchSchema)` to create a new message.
  */
-export const SearchSkillsResponseSchema: GenMessage<SearchSkillsResponse> = /*@__PURE__*/
+export const SkillSearchSchema: GenMessage<SkillSearch> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_skill, 2);
 
 /**
@@ -385,22 +389,11 @@ export const InstalledSkillSchema: GenMessage<InstalledSkill> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_skill, 4);
 
 /**
- * @generated from message codefoundry.v1.ListInstalledSkillsRequest
+ * InstalledSkills is what is installed.
+ *
+ * @generated from message codefoundry.v1.InstalledSkills
  */
-export type ListInstalledSkillsRequest = Message<"codefoundry.v1.ListInstalledSkillsRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.ListInstalledSkillsRequest.
- * Use `create(ListInstalledSkillsRequestSchema)` to create a new message.
- */
-export const ListInstalledSkillsRequestSchema: GenMessage<ListInstalledSkillsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_skill, 5);
-
-/**
- * @generated from message codefoundry.v1.ListInstalledSkillsResponse
- */
-export type ListInstalledSkillsResponse = Message<"codefoundry.v1.ListInstalledSkillsResponse"> & {
+export type InstalledSkills = Message<"codefoundry.v1.InstalledSkills"> & {
   /**
    * By name, then kind.
    *
@@ -422,11 +415,11 @@ export type ListInstalledSkillsResponse = Message<"codefoundry.v1.ListInstalledS
 };
 
 /**
- * Describes the message codefoundry.v1.ListInstalledSkillsResponse.
- * Use `create(ListInstalledSkillsResponseSchema)` to create a new message.
+ * Describes the message codefoundry.v1.InstalledSkills.
+ * Use `create(InstalledSkillsSchema)` to create a new message.
  */
-export const ListInstalledSkillsResponseSchema: GenMessage<ListInstalledSkillsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_skill, 6);
+export const InstalledSkillsSchema: GenMessage<InstalledSkills> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_skill, 5);
 
 /**
  * SkillRegistry is one marketplace Claude Code has, as last read.
@@ -530,25 +523,14 @@ export type SkillRegistry = Message<"codefoundry.v1.SkillRegistry"> & {
  * Use `create(SkillRegistrySchema)` to create a new message.
  */
 export const SkillRegistrySchema: GenMessage<SkillRegistry> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_skill, 7);
+  messageDesc(file_codefoundry_v1_skill, 6);
 
 /**
- * @generated from message codefoundry.v1.ListSkillRegistriesRequest
+ * SkillRegistries are the marketplaces that Claude Code has.
+ *
+ * @generated from message codefoundry.v1.SkillRegistries
  */
-export type ListSkillRegistriesRequest = Message<"codefoundry.v1.ListSkillRegistriesRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.ListSkillRegistriesRequest.
- * Use `create(ListSkillRegistriesRequestSchema)` to create a new message.
- */
-export const ListSkillRegistriesRequestSchema: GenMessage<ListSkillRegistriesRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_skill, 8);
-
-/**
- * @generated from message codefoundry.v1.ListSkillRegistriesResponse
- */
-export type ListSkillRegistriesResponse = Message<"codefoundry.v1.ListSkillRegistriesResponse"> & {
+export type SkillRegistries = Message<"codefoundry.v1.SkillRegistries"> & {
   /**
    * In `claude plugin marketplace list` order. Empty: Claude Code has no marketplace.
    *
@@ -586,19 +568,19 @@ export type ListSkillRegistriesResponse = Message<"codefoundry.v1.ListSkillRegis
 };
 
 /**
- * Describes the message codefoundry.v1.ListSkillRegistriesResponse.
- * Use `create(ListSkillRegistriesResponseSchema)` to create a new message.
+ * Describes the message codefoundry.v1.SkillRegistries.
+ * Use `create(SkillRegistriesSchema)` to create a new message.
  */
-export const ListSkillRegistriesResponseSchema: GenMessage<ListSkillRegistriesResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_skill, 9);
+export const SkillRegistriesSchema: GenMessage<SkillRegistries> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_skill, 7);
 
 /**
  * @generated from message codefoundry.v1.SkillEvent
  */
 export type SkillEvent = Message<"codefoundry.v1.SkillEvent"> & {
   /**
-   * Grows by one per read in this daemon's lifetime: re-read Search, Installed and
-   * Registries when it moves.
+   * Grows by one per read in this daemon's lifetime: re-read the search, what is installed and the
+   * marketplaces when it moves.
    *
    * @generated from field: uint64 epoch = 1;
    */
@@ -610,7 +592,7 @@ export type SkillEvent = Message<"codefoundry.v1.SkillEvent"> & {
  * Use `create(SkillEventSchema)` to create a new message.
  */
 export const SkillEventSchema: GenMessage<SkillEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_skill, 10);
+  messageDesc(file_codefoundry_v1_skill, 8);
 
 /**
  * @generated from enum codefoundry.v1.SkillKind
@@ -742,52 +724,4 @@ export enum InstalledSkillState {
  */
 export const InstalledSkillStateSchema: GenEnum<InstalledSkillState> = /*@__PURE__*/
   enumDesc(file_codefoundry_v1_skill, 3);
-
-/**
- * SkillService reads the Skills marketplace: the Claude Code plugin marketplaces Claude Code has
- * (`claude plugin marketplace list`), each checkout's plugins (its
- * .claude-plugin/marketplace.json) and standalone skills (<tier>/skills/**\/SKILL.md), and what
- * is installed: Claude Code's plugins and the skill directories in ~/.claude/skills and Code
- * Foundry's disabled skills. It only reads. Install, enable, disable, update, uninstall, remove,
- * setup and refresh are the skill.* commands (CommandService.Invoke), so palette, CLI and the
- * Settings page run the same thing with the same confirms.
- *
- * @generated from service codefoundry.v1.SkillService
- */
-export const SkillService: GenService<{
-  /**
-   * Search is Browse: the entries matching a query, best first, at most limit of them
-   * (the catalogue can be thousands; it never goes over the wire whole).
-   *
-   * @generated from rpc codefoundry.v1.SkillService.Search
-   */
-  search: {
-    methodKind: "unary";
-    input: typeof SearchSkillsRequestSchema;
-    output: typeof SearchSkillsResponseSchema;
-  },
-  /**
-   * Installed lists what is installed: marketplace plugins, skills Code Foundry
-   * installed (enabled or disabled), local skills and recorded skills whose directory
-   * is gone.
-   *
-   * @generated from rpc codefoundry.v1.SkillService.Installed
-   */
-  installed: {
-    methodKind: "unary";
-    input: typeof ListInstalledSkillsRequestSchema;
-    output: typeof ListInstalledSkillsResponseSchema;
-  },
-  /**
-   * Registries lists the marketplaces as last read.
-   *
-   * @generated from rpc codefoundry.v1.SkillService.Registries
-   */
-  registries: {
-    methodKind: "unary";
-    input: typeof ListSkillRegistriesRequestSchema;
-    output: typeof ListSkillRegistriesResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_codefoundry_v1_skill, 0);
 

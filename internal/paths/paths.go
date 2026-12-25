@@ -160,7 +160,7 @@ func (p Paths) Projects() string { return filepath.Join(p.home, "projects") }
 // reaps files older than thread.AttachmentMaxAge.
 func (p Paths) Attachments() string { return filepath.Join(p.home, "attachments") }
 
-// Backdrops holds the images the user added as backdrops (SettingsService.ImportBackdrop):
+// Backdrops holds the images the user added as backdrops (backdrop.import):
 // copies named <32 hex of the content>.<ext>, never the originals. The backdrop store
 // creates it (0700) on the first import.
 func (p Paths) Backdrops() string { return filepath.Join(p.home, "backdrops") }

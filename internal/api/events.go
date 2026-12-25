@@ -508,32 +508,6 @@ func (t *busTap[T]) run(ctx context.Context, emit func(*v1.Event) bool) {
 	}
 }
 
-// subscribeTopics subscribes topics now and merges their events into one channel,
-// closed once all have stopped (when ctx ends). Order is kept within a topic, not
-// across topics (as terminal.Manager.Watch). For a single-source stream that does not
-// go through the hub (UpdateService.Watch).
-func subscribeTopics(ctx context.Context, topics []topic) <-chan *v1.Event {
-	out := make(chan *v1.Event)
-	emit := func(ev *v1.Event) bool {
-		select {
-		case out <- ev:
-			return true
-		case <-ctx.Done():
-			return false
-		}
-	}
-	var wg sync.WaitGroup
-	for _, tp := range topics {
-		t := tp.open()
-		wg.Go(func() { t.run(ctx, emit) })
-	}
-	go func() {
-		wg.Wait()
-		close(out)
-	}()
-	return out
-}
-
 // ---- project ----------------------------------------------------------------------
 
 // ProjectSnapshots reads the registered projects and their worktrees as they are now: all
@@ -809,7 +783,7 @@ func (s ghSource) snapshot(context.Context) []*v1.Event {
 
 // ---- gitops --------------------------------------------------------------------
 
-// gitopsSource reuses GitOpsService's mapping (api/gitops.go). Its snapshot is the
+// gitopsSource uses the mapping of api/gitops.go. Its snapshot is the
 // running and recent operations of every store that runs them.
 type gitopsSource struct {
 	journal *operation.Journal

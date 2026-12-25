@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { invocations, mockPost, mockUrl, openApp, openStreams, resetMock } from "./fixtures";
+import { invocations, mockPost, mockUrl, openApp, resetMock } from "./fixtures";
 
 test.beforeEach(async () => {
   await resetMock();
@@ -33,11 +33,10 @@ async function settleThreads(busy: number): Promise<void> {
 }
 
 // Up to date (Check again, Checked just now, the repo, × as the only close): src/components/update/UpdateDialog.test.tsx.
-test("up to date: no chip, and the update source rides the one events stream", async ({ page }) => {
+test("up to date: no chip", async ({ page }) => {
   await openApp(page);
   await expect(page.getByTestId("daemon-status")).toBeVisible();
   await expect(indicator(page)).toHaveCount(0);
-  expect((await openStreams())["UpdateService/Watch"]).toBeUndefined();
 });
 
 // Check for Updates finding a release (the dialog, the chip, Later): src/components/update/UpdateDialog.test.tsx;

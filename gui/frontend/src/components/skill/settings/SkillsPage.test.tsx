@@ -136,7 +136,6 @@ function seed(over: Partial<ReturnType<typeof useSkillMarketplaceStore.getState>
         inst({ name: "gone", state: "missing" }),
       ],
       pluginsError: "",
-      epoch: 1,
     },
     installedError: "",
     search: {
@@ -146,8 +145,7 @@ function seed(over: Partial<ReturnType<typeof useSkillMarketplaceStore.getState>
         entry({ name: "enterprise-data", kind: "plugin", version: "1.4.0", state: "enabled", installedVersion: "1.3.2", updateVersion: "1.4.0", skills: ["catalog", "lineage"] }),
       ],
       total: 3,
-      refreshError: "",
-      epoch: 1,
+      next: null,
     },
     searchedText: "",
     searching: false,
@@ -174,7 +172,6 @@ function seed(over: Partial<ReturnType<typeof useSkillMarketplaceStore.getState>
       ],
       error: "",
       expectedMarketplace: "ai-marketplace",
-      epoch: 1,
     },
     registriesError: "",
     refreshing: false,
@@ -187,7 +184,7 @@ function seed(over: Partial<ReturnType<typeof useSkillMarketplaceStore.getState>
 /** The store as the daemon's answer to `text` leaves it (the fake searchSkills does not answer). */
 function answered(text: string, entries: SkillEntryView[], total = entries.length) {
   act(() => {
-    useSkillMarketplaceStore.setState({ search: { entries, total, refreshError: "", epoch: 1 }, searchedText: text, query: { text, tier: "", kind: "" } });
+    useSkillMarketplaceStore.setState({ search: { entries, total, next: null }, searchedText: text, query: { text, tier: "", kind: "" } });
   });
 }
 
@@ -387,7 +384,7 @@ describe("Update all", () => {
     show();
     expect(button().textContent).toBe("Update all 2");
     cleanup();
-    seed({ installed: { installed: [inst({ name: "a", update: offer("2") }), inst({ name: "b", state: "missing", update: offer("2") })], pluginsError: "", epoch: 1 } });
+    seed({ installed: { installed: [inst({ name: "a", update: offer("2") }), inst({ name: "b", state: "missing", update: offer("2") })], pluginsError: "" } });
     show();
     expect(screen.queryByTestId("skill-update-all")).toBeNull();
   });
@@ -470,7 +467,7 @@ describe("searching", () => {
       useSkillMarketplaceStore.setState({ query: { text: "kubectl", tier: "", kind: "" } });
     });
     cleanup();
-    seed({ query: { text: "kubectl", tier: "community", kind: "" }, searchedText: "kubectl", search: { entries: [], total: 0, refreshError: "", epoch: 1 } });
+    seed({ query: { text: "kubectl", tier: "community", kind: "" }, searchedText: "kubectl", search: { entries: [], total: 0, next: null } });
     show();
     expect(within(groupOf("market")).getByTestId("skill-chip-community").dataset.on).toBe("true");
     expect(screen.getByTestId("skill-results-none").textContent).toBe("Nothing in your marketplace matches “kubectl”.");
@@ -566,7 +563,7 @@ describe("Browse all", () => {
   });
 
   it("an empty marketplace points at Registries", async () => {
-    seed({ search: { entries: [], total: 0, refreshError: "", epoch: 1 }, registries: { registries: [], error: "", expectedMarketplace: "ai-marketplace", epoch: 1 } });
+    seed({ search: { entries: [], total: 0, next: null }, registries: { registries: [], error: "", expectedMarketplace: "ai-marketplace" } });
     show();
     browse();
     fireEvent.click(screen.getByTestId("skill-registries-link"));

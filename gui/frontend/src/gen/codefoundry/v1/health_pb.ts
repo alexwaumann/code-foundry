@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/health.proto.
  */
 export const file_codefoundry_v1_health: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS9oZWFsdGgucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIg0KC1BpbmdSZXF1ZXN0IlcKDFBpbmdSZXNwb25zZRILCgNwaWQYASABKAUSDwoHdmVyc2lvbhgCIAEoCRIpCgZ1cHRpbWUYAyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24iEAoOVmVyc2lvblJlcXVlc3QiXAoPVmVyc2lvblJlc3BvbnNlEg8KB3ZlcnNpb24YASABKAkSDgoGY29tbWl0GAIgASgJEhIKCmdvX3ZlcnNpb24YAyABKAkSFAoMd2VsY29tZV9wYWdlGAQgASgJMqIBCg1IZWFsdGhTZXJ2aWNlEkMKBFBpbmcSGy5jb2RlZm91bmRyeS52MS5QaW5nUmVxdWVzdBocLmNvZGVmb3VuZHJ5LnYxLlBpbmdSZXNwb25zZSIAEkwKB1ZlcnNpb24SHi5jb2RlZm91bmRyeS52MS5WZXJzaW9uUmVxdWVzdBofLmNvZGVmb3VuZHJ5LnYxLlZlcnNpb25SZXNwb25zZSIAQsMBChJjb20uY29kZWZvdW5kcnkudjFCC0hlYWx0aFByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_google_protobuf_duration]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS9oZWFsdGgucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIg0KC1BpbmdSZXF1ZXN0IlcKDFBpbmdSZXNwb25zZRILCgNwaWQYASABKAUSDwoHdmVyc2lvbhgCIAEoCRIpCgZ1cHRpbWUYAyABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24yVAoNSGVhbHRoU2VydmljZRJDCgRQaW5nEhsuY29kZWZvdW5kcnkudjEuUGluZ1JlcXVlc3QaHC5jb2RlZm91bmRyeS52MS5QaW5nUmVzcG9uc2UiAELDAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgtIZWFsdGhQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_duration]);
 
 /**
  * @generated from message codefoundry.v1.PingRequest
@@ -39,7 +39,7 @@ export type PingResponse = Message<"codefoundry.v1.PingResponse"> & {
   pid: number;
 
   /**
-   * Daemon version (same as VersionResponse.version).
+   * Daemon version.
    *
    * @generated from field: string version = 2;
    */
@@ -61,61 +61,7 @@ export const PingResponseSchema: GenMessage<PingResponse> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_health, 1);
 
 /**
- * @generated from message codefoundry.v1.VersionRequest
- */
-export type VersionRequest = Message<"codefoundry.v1.VersionRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.VersionRequest.
- * Use `create(VersionRequestSchema)` to create a new message.
- */
-export const VersionRequestSchema: GenMessage<VersionRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_health, 2);
-
-/**
- * @generated from message codefoundry.v1.VersionResponse
- */
-export type VersionResponse = Message<"codefoundry.v1.VersionResponse"> & {
-  /**
-   * Semantic version, or "dev" for local builds.
-   *
-   * @generated from field: string version = 1;
-   */
-  version: string;
-
-  /**
-   * VCS commit the daemon was built from, if known.
-   *
-   * @generated from field: string commit = 2;
-   */
-  commit: string;
-
-  /**
-   * Go toolchain version the daemon was built with.
-   *
-   * @generated from field: string go_version = 3;
-   */
-  goVersion: string;
-
-  /**
-   * Absolute path of the first-run welcome page the daemon places at every start
-   * (<home>/artifacts/welcome.html); the GUI's zero-projects composer names it.
-   *
-   * @generated from field: string welcome_page = 4;
-   */
-  welcomePage: string;
-};
-
-/**
- * Describes the message codefoundry.v1.VersionResponse.
- * Use `create(VersionResponseSchema)` to create a new message.
- */
-export const VersionResponseSchema: GenMessage<VersionResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_health, 3);
-
-/**
- * HealthService reports daemon liveness and build information.
+ * HealthService reports that the daemon is up. Its build is app.status's.
  *
  * @generated from service codefoundry.v1.HealthService
  */
@@ -129,16 +75,6 @@ export const HealthService: GenService<{
     methodKind: "unary";
     input: typeof PingRequestSchema;
     output: typeof PingResponseSchema;
-  },
-  /**
-   * Version reports build information for the daemon.
-   *
-   * @generated from rpc codefoundry.v1.HealthService.Version
-   */
-  version: {
-    methodKind: "unary";
-    input: typeof VersionRequestSchema;
-    output: typeof VersionResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_health, 0);

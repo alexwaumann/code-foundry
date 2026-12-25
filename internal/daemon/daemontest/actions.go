@@ -1,7 +1,10 @@
 package daemontest
 
 import (
+	"bytes"
 	"errors"
+	"image"
+	"image/png"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -193,6 +196,19 @@ func read(id, resource, path string) step {
 // wait waits until the page shows it: see Action.Until.
 func wait(until string) step {
 	return func(t *testing.T, w *world) { t.Helper(); w.open(t); w.comes(t, until, nil) }
+}
+
+// picture is a PNG in the root, for a backdrop.
+func picture(id string) step {
+	return func(t *testing.T, w *world) {
+		t.Helper()
+		var b bytes.Buffer
+		if err := png.Encode(&b, image.NewGray(image.Rect(0, 0, 4, 3))); err != nil {
+			t.Fatal(err)
+		}
+		w.Write(t, id+".png", b.String(), 0o600)
+		w.ids[id] = w.Root + "/" + id + ".png"
+	}
 }
 
 func folder(id, name string) step {
@@ -586,6 +602,10 @@ var app = []Action{
 		Changes: "settings.get"},
 	{Name: "settings.reset", User: true, Args: Args{"key": "threads.default_effort"},
 		Changes: "settings.get"},
+	{Name: "backdrop.import", User: true, Args: Args{"path": "$picture"}, Before: steps{picture("picture")}, Makes: ids{"backdrop": "name"},
+		Changes: "backdrop.list settings.get"},
+	{Name: "backdrop.remove", User: true, Args: Args{"name": "$backdrop"},
+		Changes: "backdrop.list settings.get"},
 
 	{Name: "notification.post", Args: Args{"title": "Hello", "key": "hello"}, Makes: ids{"notification": "notification.id"},
 		Changes: "notification.list"},

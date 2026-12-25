@@ -9,8 +9,6 @@ import (
 	"slices"
 	"strings"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
@@ -19,9 +17,10 @@ import (
 
 // SettingsBackend is what the settings.* commands need of internal/api's Settings.
 type SettingsBackend interface {
-	GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error)
+	Schema(context.Context) *v1.SettingsSchema
 	Get(context.Context) (*v1.SettingsSnapshot, error)
-	Update(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error)
+	// Update writes values ("" resets a key) and answers the settings after it.
+	Update(context.Context, map[string]string) (*v1.SettingsSnapshot, error)
 }
 
 // RevealFunc shows a file in Finder.
@@ -132,27 +131,24 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 	// field looks a key up in the schema so typos are reported as such.
 	// field is key's field ("" for none) and the schema it is in. A keybinding's key may spell
 	// its call in another way than the field does.
-	field := func(ctx context.Context, key string) (*v1.SettingField, *v1.GetSettingsSchemaResponse, error) {
-		res, err := b.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{}))
-		if err != nil {
-			return nil, nil, err
-		}
-		fields := res.Msg.GetFields()
+	field := func(ctx context.Context, key string) (*v1.SettingField, *v1.SettingsSchema, error) {
+		schema := b.Schema(ctx)
+		fields := schema.GetFields()
 		i := slices.IndexFunc(fields, func(f *v1.SettingField) bool { return f.GetKey() == key })
 		if call, ok := strings.CutPrefix(key, keybindingSettings); ok && i < 0 {
 			if why := WhyGone(call); why != "" {
-				return nil, res.Msg, InvalidArg("key", "%s", why)
+				return nil, schema, InvalidArg("key", "%s", why)
 			}
 			same := keybindingSettings + r.sameCall(call)
 			i = slices.IndexFunc(fields, func(f *v1.SettingField) bool { return f.GetKey() == same })
 		}
 		if key != "" && i < 0 {
-			return nil, res.Msg, InvalidArg("key", "unknown setting %q (run `code-foundry settings get` to list them)", key)
+			return nil, schema, InvalidArg("key", "unknown setting %q (run `code-foundry settings get` to list them)", key)
 		}
 		if i < 0 {
-			return nil, res.Msg, nil
+			return nil, schema, nil
 		}
-		return fields[i], res.Msg, nil
+		return fields[i], schema, nil
 	}
 	restartNote := func(f *v1.SettingField) string {
 		if f.GetRestartRequired() {
@@ -280,23 +276,23 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 					values[key], fields[key] = value, f
 					keys = append(keys, key)
 				}
-				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: values}))
+				res, err := b.Update(ctx, values)
 				if err != nil {
 					return Result{}, err
 				}
 				if d.Settle != nil {
 					now := make(map[string]string, len(keys))
 					for _, key := range keys {
-						now[key] = res.Msg.GetSettings().GetValues()[key]
+						now[key] = res.GetValues()[key]
 					}
 					d.Settle(ctx, now)
 				}
 				lines := make([]string, len(keys))
 				for i, key := range keys {
 					f := fields[key]
-					lines[i] = fmt.Sprintf("%s = %s%s", key, settingvalue.Public(f.GetType(), res.Msg.GetSettings().GetValues()[key]), restartNote(f))
+					lines[i] = fmt.Sprintf("%s = %s%s", key, settingvalue.Public(f.GetType(), res.GetValues()[key]), restartNote(f))
 				}
-				return settingResult(ctx, r, strings.Join(lines, "\n"), keys, settingsWarnings(res.Msg.GetSettings(), ""))
+				return settingResult(ctx, r, strings.Join(lines, "\n"), keys, settingsWarnings(res, ""))
 			},
 		},
 		Command{
@@ -323,12 +319,12 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 				if err := settingChange(uctx, f, schema.GetPages()); err != nil {
 					return Result{}, err
 				}
-				res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{key: ""}}))
+				res, err := b.Update(ctx, map[string]string{key: ""})
 				if err != nil {
 					return Result{}, err
 				}
-				v := res.Msg.GetSettings().GetValues()[key]
-				return settingResult(ctx, r, fmt.Sprintf("%s = %s (default)%s", key, settingvalue.Public(f.GetType(), v), restartNote(f)), []string{key}, settingsWarnings(res.Msg.GetSettings(), ""))
+				v := res.GetValues()[key]
+				return settingResult(ctx, r, fmt.Sprintf("%s = %s (default)%s", key, settingvalue.Public(f.GetType(), v), restartNote(f)), []string{key}, settingsWarnings(res, ""))
 			},
 		},
 	)...)

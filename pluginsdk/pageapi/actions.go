@@ -16,6 +16,9 @@ var (
 type ActionListArgs struct {
 	Project string `json:"project,omitempty" doc:"The project's id, as project.list gives it. Every project's if left out."`
 	Action  string `json:"action,omitempty" doc:"Only this action, by its id. One that is not there is not-found."`
+	// The window's action card offers the action that the user last ran in a thread with them.
+	Thread  string           `json:"thread,omitempty" doc:"Each lastRun is then the last start that belongs to this thread, by its id."`
+	Trigger ActionRunTrigger `json:"trigger,omitempty" doc:"Each lastRun is then the last start of this kind: user for one that somebody started."`
 }
 
 // ActionRunsArgs are action.runs's. A run has to match all that is given.

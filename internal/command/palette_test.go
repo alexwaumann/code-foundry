@@ -52,7 +52,10 @@ var noPalette = []string{
 	"file.apps",
 	"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
 	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take", "composer.open",
-	// The reads that RegisterReads gives a command of their names.
+	"backdrop.import", "backdrop.remove",
+	// The reads that RegisterReads gives a command of their names, the window's own too.
+	"backdrop.list", "backdrop.read", "ember.task.version", "ember.task.version.file", "file.directories", "file.ignored", "file.infer",
+	"project.inspect", "project.publish-owners", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement",
 	"diff.file", "diff.get", "file.match", "file.read", "file.search", "file.stat", "git.branch.list", "git.log", "pr.image", "pr.reviewers", "terminal.text",
 }
 

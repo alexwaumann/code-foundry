@@ -31,7 +31,10 @@ func (p actionList) Read(ctx context.Context, a pageapi.ActionListArgs) (out pag
 		}
 		project = act.ProjectID
 	}
-	out.Items, err = p.actions(ctx, project, func(o action.Action) bool { return a.Action == "" || o.ID == a.Action })
+	counts := func(r action.RunRecord) bool {
+		return (a.Thread == "" || r.ThreadID == a.Thread) && (a.Trigger == "" || runTrigger(r.Trigger) == a.Trigger)
+	}
+	out.Items, err = p.actions(ctx, project, func(o action.Action) bool { return a.Action == "" || o.ID == a.Action }, counts)
 	return out, err
 }
 
@@ -66,13 +69,20 @@ func changesActions(e action.Event, projectID string) bool {
 	return false
 }
 
-// actions are the ones of a project, or of all, that want takes.
-func (d Deps) actions(ctx context.Context, projectID string, want func(action.Action) bool) ([]pageapi.ProjectAction, error) {
+// actions are the ones of a project, or of all, that want takes, each with the last of its
+// runs that counts.
+func (d Deps) actions(ctx context.Context, projectID string, want func(action.Action) bool, counts func(action.RunRecord) bool) ([]pageapi.ProjectAction, error) {
 	records, err := d.Actions.RunRecords(ctx, projectID)
 	if err != nil {
 		return nil, actionError(err)
 	}
-	latest := action.LatestByAction(records)
+	var kept []action.RunRecord
+	for _, r := range records {
+		if counts(r) {
+			kept = append(kept, r)
+		}
+	}
+	latest := action.LatestByAction(kept)
 	out := []pageapi.ProjectAction{}
 	for _, a := range d.Actions.Snapshot().ForProject(projectID) {
 		if want(a) {

@@ -428,7 +428,7 @@ describe("the list", () => {
     expect(within(screen.getByTestId("themes-scheme")).getAllByRole("radio").map((r) => r.textContent.trim())).toEqual(["System", "Dark", "Light"]);
     fireEvent.click(within(screen.getByTestId("themes-scheme")).getByRole("radio", { name: "Light" }));
     await waitFor(() => {
-      expect(updateSettings).toHaveBeenCalledWith({ "appearance.theme": "light" });
+      expect(updateSettings).toHaveBeenCalledWith({ "appearance.theme": "light" }, expect.any(Set));
     });
     // The saved preference arrives back as a snapshot: the slot in use follows.
     act(() => {

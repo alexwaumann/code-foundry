@@ -10,12 +10,10 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -23,14 +21,14 @@ import (
 
 // secretSettings have a setting that holds a secret, which none of the app's does so far.
 type secretSettings struct {
-	codefoundryv1connect.UnimplementedSettingsServiceHandler
+	pageop.Settings
 	value string
 }
 
-func (s secretSettings) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
-	return connect.NewResponse(&v1.GetSettingsSchemaResponse{Fields: []*v1.SettingField{
+func (s secretSettings) Schema(context.Context) *v1.SettingsSchema {
+	return &v1.SettingsSchema{Fields: []*v1.SettingField{
 		{Key: "key", Type: v1.SettingType_SETTING_TYPE_STRING, DefaultValue: "", Secret: true}, {Key: "theme", Type: v1.SettingType_SETTING_TYPE_ENUM},
-	}}), nil
+	}}
 }
 
 func (s secretSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
@@ -69,7 +67,7 @@ func TestASecretSettingStaysHidden(t *testing.T) {
 // fewSettings are settings that a test changes. (The real store watches a file, which a test
 // with a clock of its own cannot wait for.)
 type fewSettings struct {
-	codefoundryv1connect.UnimplementedSettingsServiceHandler
+	pageop.Settings
 	bus    *bus.Bus
 	mu     sync.Mutex
 	values map[string]string
@@ -82,14 +80,14 @@ func (s *fewSettings) set(key, value string) {
 	bus.Publish(s.bus, settings.Changed{})
 }
 
-func (s *fewSettings) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
+func (s *fewSettings) Schema(context.Context) *v1.SettingsSchema {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := &v1.GetSettingsSchemaResponse{}
+	out := &v1.SettingsSchema{}
 	for _, k := range slices.Sorted(maps.Keys(s.values)) {
 		out.Fields = append(out.Fields, &v1.SettingField{Key: k, Title: "The " + k, Type: v1.SettingType_SETTING_TYPE_STRING})
 	}
-	return connect.NewResponse(out), nil
+	return out
 }
 
 func (s *fewSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {

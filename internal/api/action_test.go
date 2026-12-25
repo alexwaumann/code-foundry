@@ -2,38 +2,26 @@ package api
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/action/actiontest"
 )
 
-func newActionServer(t *testing.T) (*actiontest.Fake, *Action, codefoundryv1connect.ActionServiceClient) {
+func newActionServer(t *testing.T) (*actiontest.Fake, *Action) {
 	t.Helper()
-	b := bus.New()
-	fake := actiontest.New(b)
-	h := NewAction(fake)
-	route := h.Route()
-	mux := http.NewServeMux()
-	mux.Handle(route.Path, route.Handler)
-	srv := httptest.NewUnstartedServer(mux)
-	srv.EnableHTTP2 = true
-	srv.StartTLS()
-	t.Cleanup(srv.Close)
-	return fake, h, codefoundryv1connect.NewActionServiceClient(srv.Client(), srv.URL)
+	fake := actiontest.New(bus.New())
+	return fake, NewAction(fake)
 }
 
 func TestActionUnary(t *testing.T) {
-	fake, h, c := newActionServer(t)
+	fake, h := newActionServer(t)
 	ctx := context.Background()
 	res, err := h.Create(ctx, command.CreateActionParams{
 		ProjectID: "web", Name: "Test", Command: "go test ./...", Icon: v1.ActionIcon_ACTION_ICON_TEST, InTerminal: true,
@@ -116,35 +104,8 @@ func TestActionUnary(t *testing.T) {
 		lr[0].GetMode() != v1.ActionRunMode_ACTION_RUN_MODE_TERMINAL || lr[0].GetStartedAt() == nil {
 		t.Errorf("List last runs = %v", lr)
 	}
-	// The card's pick: the thread's last run, else the project's, else the first action.
-	pick := func(project, thread string) *v1.LastActionRunResponse {
-		t.Helper()
-		res, err := c.LastRun(ctx, connect.NewRequest(&v1.LastActionRunRequest{ProjectId: project, ThreadId: thread}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return res.Msg
-	}
-	if p := pick("web", "s1"); p.GetSource() != v1.ActionPickSource_ACTION_PICK_SOURCE_THREAD || p.GetAction().GetId() != a.GetId() || p.GetLast().GetRunId() != r.GetId() {
-		t.Errorf("LastRun s1 = %v", p)
-	}
-	if p := pick("web", "s2"); p.GetSource() != v1.ActionPickSource_ACTION_PICK_SOURCE_PROJECT || p.GetAction().GetId() != a.GetId() {
-		t.Errorf("LastRun s2 = %v", p)
-	}
-	if p := pick("api", "s1"); p.GetSource() != v1.ActionPickSource_ACTION_PICK_SOURCE_UNSPECIFIED || p.GetAction() != nil {
-		t.Errorf("LastRun without actions = %v", p)
-	}
-	if _, err := c.LastRun(ctx, connect.NewRequest(&v1.LastActionRunRequest{ThreadId: "s1"})); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Errorf("LastRun without a project: %v", err)
-	}
 	if err := h.Delete(ctx, a.GetId()); err != nil {
 		t.Fatal(err)
-	}
-	if p := pick("web", "s1"); p.GetSource() != v1.ActionPickSource_ACTION_PICK_SOURCE_FIRST || p.GetAction().GetName() != "Build" || p.GetLast() != nil {
-		t.Errorf("LastRun after the delete = %v", p)
-	}
-	if _, err := c.GetRun(ctx, connect.NewRequest(&v1.GetActionRunRequest{RunId: "r-nope"})); connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("GetRun unknown: %v", err)
 	}
 }
 

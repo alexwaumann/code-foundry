@@ -12,8 +12,6 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 const guardRestart = vi.hoisted(() => vi.fn<() => true | Promise<boolean>>(() => true));
 vi.mock("./fileEditGuards", () => ({ guardRestart, confirmRestartOverHeld: () => true }));
 
-const getUpdateStatus = vi.hoisted(() => vi.fn());
-vi.mock("@/api/update", async (orig) => ({ ...(await orig<typeof import("@/api/update")>()), getUpdateStatus }));
 
 const { useCommandsStore } = await import("./commands");
 const { useHealthStore } = await import("./health");
@@ -122,7 +120,7 @@ describe("runUpdateAction with unsaved File-tab edits", () => {
 });
 
 describe("runUpdateAction('download')", () => {
-  it("invokes app.update (UpdateService.Download in the daemon)", async () => {
+  it("invokes app.update", async () => {
     await expect(runUpdateAction("download")).resolves.toBe(true);
     expect(calls().map((c) => c[0])).toEqual(["app.update"]);
     expect(useUpdateStore.getState()).toMatchObject({ pending: null, error: null, restarting: null });
@@ -168,58 +166,34 @@ describe("a daemon that is too old for the window", () => {
   const seen = (version: string) => {
     useHealthStore.setState({ status: "ok", health: { pid: 1, version, uptimeSeconds: 1 }, error: null });
   };
-  const old = { state: "available", currentVersion: "v0.28.0" } as UpdateStatusView;
   let stop: () => void;
 
   beforeEach(() => {
     useUpdateStore.setState({ status: null, dialogOpen: false, oldDaemon: false });
     useHealthStore.setState({ status: "connecting", health: null, error: null });
-    getUpdateStatus.mockResolvedValue(old);
     stop = startUpdateSync();
   });
   afterEach(() => {
     stop();
   });
 
-  it("asks for the status by a call, since no event will bring it, and opens the dialog", async () => {
+  it("opens the dialog with the daemon's version from its ping, since no event will bring the status", () => {
     seen("v0.28.0");
-    await vi.waitFor(() => {
-      expect(useUpdateStore.getState().dialogOpen).toBe(true);
-    });
-    expect(useUpdateStore.getState()).toMatchObject({ oldDaemon: true, status: old });
+    expect(useUpdateStore.getState()).toMatchObject({ oldDaemon: true, dialogOpen: true, status: { currentVersion: "v0.28.0" } });
   });
 
-  it("opens the dialog once, so Later stays closed through the next pings", async () => {
+  it("opens the dialog once, so Later stays closed through the next pings", () => {
     seen("v0.28.0");
-    await vi.waitFor(() => {
-      expect(useUpdateStore.getState().dialogOpen).toBe(true);
-    });
+    expect(useUpdateStore.getState().dialogOpen).toBe(true);
     useUpdateStore.setState({ dialogOpen: false });
     seen("v0.28.0");
-    await Promise.resolve();
     expect(useUpdateStore.getState().dialogOpen).toBe(false);
-    expect(getUpdateStatus).toHaveBeenCalledTimes(1);
-  });
-
-  it("asks again on the next ping after a failed call", async () => {
-    getUpdateStatus.mockRejectedValueOnce(new Error("no"));
-    seen("v0.28.0");
-    await vi.waitFor(() => {
-      expect(getUpdateStatus).toHaveBeenCalledTimes(1);
-    });
-    await Promise.resolve();
-    await Promise.resolve();
-    seen("v0.28.0");
-    await vi.waitFor(() => {
-      expect(useUpdateStore.getState().dialogOpen).toBe(true);
-    });
   });
 
   it.each(["v0.29.0", "v0.30.0-tip.3", "dev", "mock"])("leaves %s alone", async (version) => {
     seen(version);
     await Promise.resolve();
     expect(useUpdateStore.getState()).toMatchObject({ oldDaemon: false, dialogOpen: false });
-    expect(getUpdateStatus).not.toHaveBeenCalled();
   });
 
   it("clears, and closes its dialog, once a restart brings one that is not", async () => {

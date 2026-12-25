@@ -4,8 +4,8 @@
  *   bun run mock            # http://127.0.0.1:7788, token "dev-mock-token"
  *   MOCK_PORT=7799 MOCK_TOKEN=secret bun run mock
  *
- * Serves Health, Terminal, Project, Filesystem, Gh, Command, Settings, Ui, Thread, Action, GitOps, Update,
- * Plugin, Skill, Memory, Notification, Ember, Dictation, Search, Layout and Event over Connect (HTTP/1.1,
+ * Serves Health, Terminal, Project, Filesystem, Gh, Command, Ui, Thread,
+ * Plugin, Notification, Ember, Dictation, Search, Layout and Event over Connect (HTTP/1.1,
  * like the real daemon's loopback listener for browsers), with bearer auth and
  * permissive CORS, and the streams the GUI tunnels over a WebSocket at /stream/ (mock/tunnel.ts).
  * Non-RPC control endpoints for tests live under /__mock/:
@@ -264,7 +264,7 @@
  *        "GetPullRequestDiff", "GetPullRequestDiff refresh", "GetPullRequestFile <path>")
  *   POST /__mock/gh/pr-diff-long?number=145   (that pull request's diff ends with a 1,200-line added
  *        file, long enough to scroll; reset puts the short diff back)
- *   ActionService, the action event source and action.*: mock/actions.ts (repo-cf's six seeded
+ *   The action event source and action.*: mock/actions.ts (repo-cf's six seeded
  *        actions, a-dev000000000 … a-debug0000000; every other project has none). A terminal run
  *        is a kind=action terminal that plays its script and stays EXITED; reset restores the seeds.
  *   POST /__mock/action/setup?thread=s-1&code=1[&action=Install deps]   (a worktree-create
@@ -276,7 +276,7 @@
  *        cleared with an empty error); registries=none|default (Claude Code without the marketplace);
  *        listError=… (the marketplace list failed); pluginsError=…; epoch=1 (a read, like the hourly
  *        refresh). GET /__mock/skills: { epoch, calls, failures, installed } (mock/skills.ts)
- *   MemoryService, the memory event source and memory.* (mock/memory.ts): four seeded entries (by s-1,
+ *   The memory event source and memory.* (mock/memory.ts): four seeded entries (by s-1,
  *        by s-3, from the user's terminal, by the removed s-gone); reset restores them.
  *   POST /__mock/memory?set=empty|seed|long      (the entries, as a hand edit; published; long adds a
  *                                                 700-character entry threads do not get)
@@ -330,7 +330,7 @@ import { compressionGzip, connectNodeAdapter } from "@connectrpc/connect-node";
 import { create, fromJson, type JsonValue, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { CallOrigin, CommandFailedSchema, CommandService, ConfirmationRequiredSchema, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
-import { SettingsService, SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
+import { SettingsValidationErrorsSchema } from "../src/gen/codefoundry/v1/settings_pb";
 import { EventService, EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { FilesystemService } from "../src/gen/codefoundry/v1/filesystem_pb";
 import { PageService } from "../src/gen/codefoundry/v1/page_pb";
@@ -341,13 +341,10 @@ import { FileOp, ProjectService } from "../src/gen/codefoundry/v1/project_pb";
 import { RemovedThreadSchema, ThreadState, ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { TerminalService, TerminalState, type AttachEventSchema } from "../src/gen/codefoundry/v1/terminal_pb";
 import { ThreadService } from "../src/gen/codefoundry/v1/thread_pb";
-import { ActionRunMode, ActionRunState, ActionService } from "../src/gen/codefoundry/v1/action_pb";
-import { GitOpsService } from "../src/gen/codefoundry/v1/gitops_pb";
+import { ActionRunMode, ActionRunState } from "../src/gen/codefoundry/v1/action_pb";
 import { UiIntentSchema, UiService } from "../src/gen/codefoundry/v1/ui_pb";
 import { PluginService, SurfaceRefSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import { SkillService } from "../src/gen/codefoundry/v1/skill_pb";
-import { MemoryService } from "../src/gen/codefoundry/v1/memory_pb";
-import { UpdateService, UpdateState } from "../src/gen/codefoundry/v1/update_pb";
+import { UpdateState } from "../src/gen/codefoundry/v1/update_pb";
 import { EmberService } from "../src/gen/codefoundry/v1/ember_pb";
 import { DictationService } from "../src/gen/codefoundry/v1/dictation_pb";
 import { SearchService } from "../src/gen/codefoundry/v1/search_pb";
@@ -355,8 +352,7 @@ import { LayoutService } from "../src/gen/codefoundry/v1/layout_pb";
 import { OP_KIND_OF } from "./gitops";
 import { setThreadFacts } from "./areas/lifecycleBackend";
 import { fireScripted } from "./areas/conversation/subscriptions";
-import { groups as settingsGroups, SettingsValidation } from "./settings";
-import { type UpdateEventInit } from "./update";
+import { SettingsValidation } from "./settings";
 import { MockFiles } from "./files";
 import { PAGE_FILES, PageLinks } from "./pageLinks";
 import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
@@ -401,7 +397,7 @@ import { listPrompts } from "./prompts";
 import { listItems, searchThreads } from "./search";
 import { mockFetches, mockProxyFetch, resetFetches } from "./proxyFetch";
 import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, THREAD_STATES, type ThreadState as ScriptedThreadState } from "./thread";
-import { CommandError, ConfirmNeeded, snoozeUntil, World, type EventInit, type MockWorktree } from "./world";
+import { CommandError, ConfirmNeeded, snoozeUntil, World, type MockWorktree } from "./world";
 import { WORKER_CARD_STATES, type WorkerCardState } from "./workerCard";
 import { PEER_LINES_STATES, type PeerLinesState } from "./peerLines";
 import { builtinSlashCommandsFixture } from "./slashCommands";
@@ -681,25 +677,6 @@ function routes(base: ConnectRouter): void {
     },
   }));
 
-  router.service(SettingsService, areaService(SettingsService, world, {
-    getSchema: () => ({ groups: settingsGroups, fields: world.settings.fields(), pages: world.settings.pages() }),
-    update: (req) => {
-      try {
-        return { settings: world.settings.update(req.values) };
-      } catch (err) {
-        if (err instanceof SettingsValidation) throw rpcError(err);
-        throw new ConnectError((err as Error).message, Code.FailedPrecondition);
-      }
-    },
-    listBackdrops: () => ({ backdrops: world.backdrops.list() }),
-    importBackdrop: (req) => guard(() => ({ backdrop: world.backdrops.import(req.path) })),
-    removeBackdrop: (req) => guard(() => {
-      world.backdrops.remove(req.name);
-      return {};
-    }),
-    readBackdrop: (req) => guard(() => world.backdrops.read(req.name)),
-  }));
-
   router.service(UiService, areaService(UiService, world, {
     watchIntents: (_req, ctx) => tracked("UiService/WatchIntents", world.intents.subscribe(ctx.signal)),
     publishTheme: (req) => {
@@ -760,42 +737,10 @@ function routes(base: ConnectRouter): void {
     builtinSlashCommands: () => guard(() => ({ commands: builtinSlashCommandsFixture(), claudeCodeVersion: "2.1.339" })),
   }));
 
-  // The reads of actions (mock/actions.ts); the rest are the action.* commands.
-  router.service(ActionService, areaService(ActionService, world, {
-    getRun: (req) => guard(() => ({ run: world.actions.getRun(req.runId) })),
-    lastRun: (req) => world.actions.lastRun(req.projectId, req.threadId),
-  }));
-
-  // GitOpsService (but the app icons) is mock/areas/projects.ts.
-  router.service(GitOpsService, areaService(GitOpsService, world, {
-    // No real app artwork in the mock: every icon is absent, so views show their fallbacks.
-    listAppIcons: () => ({ icons: [] }),
-  }));
-
-  router.service(UpdateService, areaService(UpdateService, world, {
-    get: () => ({ status: world.update.msg() }),
-    check: () => guard(() => (world.update.check(), { status: world.update.msg() })),
-    download: () => guard(() => (world.update.download(), { status: world.update.msg() })),
-    watch: (_req, ctx) => tracked("UpdateService/Watch", updateEvents(world.events.subscribe(ctx.signal, [{ source: EventSource.UPDATE, event: { event: { case: "update", value: world.update.event() } } }]))),
-  }));
-
   // Plugins: PluginService is the area's (mock/areas/plugins.ts); WatchSurface stays here, where streams are counted.
   router.service(PluginService, areaService(PluginService, world, {
     watchSurface: (req, ctx) => tracked("PluginService/WatchSurface", world.plugins.watch(req.ref ?? create(SurfaceRefSchema), ctx.signal)),
   }));
-
-  // The Skills marketplace (mock/skills.ts): reads only; the actions are skill.* commands.
-  router.service(SkillService, areaService(SkillService, world, {
-    search: (req) => world.skills.search(req),
-    installed: () => world.skills.list(),
-    registries: () => world.skills.registries(),
-  }));
-
-  // The app memory (mock/memory.ts): reads only; writes are the memory.* commands.
-  router.service(MemoryService, areaService(MemoryService, world, {
-    get: () => ({ memory: world.memory.snapshot() }),
-  }));
-
 
   // Ember (mock/ember.ts): reads only; the board changes through the /__mock/ember controls.
   router.service(EmberService, areaService(EmberService, world, {
@@ -944,12 +889,6 @@ function emberControl(res: ServerResponse, q: URLSearchParams): void {
   }
   if (v === "true" && q.get("versions") === "2") world.emberVersions.seed();
   json(res, 200, world.ember.json());
-}
-
-async function* updateEvents(src: AsyncGenerator<{ source: EventSource; event: EventInit }>): AsyncGenerator<UpdateEventInit> {
-  for await (const { source, event } of src) {
-    if (source === EventSource.UPDATE && event.event?.case === "update") yield event.event.value;
-  }
 }
 
 /** Update controls: POST /__mock/update/{latest|fail|…}. */

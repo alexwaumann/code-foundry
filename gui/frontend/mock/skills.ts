@@ -2,7 +2,7 @@
  * The Skills marketplace in the mock daemon: one marketplace Claude Code "has",
  * ai-marketplace (acme/ai-marketplace), with three enterprise plugins and about forty
  * standalone skills in both tiers; what is installed of them and a local skill;
- * SkillService (Search, Installed, Registries) and the skill.* commands, each taking a few
+ * skill.search, skill.list and the skill.* commands, each taking a few
  * 250 ms steps and publishing a new epoch like the daemon's re-read.
  *
  * Installed at start: secure-coding (plugin, enabled, up to date), enterprise-data (plugin,
@@ -29,10 +29,10 @@ import {
   SkillKind,
   SkillTier,
   type InstalledSkillSchema,
-  type ListInstalledSkillsResponseSchema,
-  type ListSkillRegistriesResponseSchema,
-  type SearchSkillsRequest,
-  type SearchSkillsResponseSchema,
+  type InstalledSkillsSchema,
+  type SkillRegistriesSchema,
+  type SkillQuery,
+  type SkillSearchSchema,
   type SkillEntrySchema,
   type SkillEventSchema,
 } from "../src/gen/codefoundry/v1/skill_pb";
@@ -420,7 +420,7 @@ export class MockSkills {
     this.bump();
   }
 
-  /** A read: the next epoch, published (SkillService.Watch, the EventService skill source). */
+  /** A read: the next epoch, published (the EventService skill source). */
   bump(): void {
     this.epoch++;
     this.deps.publish({ epoch: BigInt(this.epoch) });
@@ -470,8 +470,8 @@ export class MockSkills {
     };
   }
 
-  /** SkillService.Search. */
-  search(req: SearchSkillsRequest): MessageInitShape<typeof SearchSkillsResponseSchema> {
+  /** The search of skill.search. */
+  search(req: SkillQuery): MessageInitShape<typeof SkillSearchSchema> {
     let refreshError = "";
     if (req.refresh) refreshError = this.refreshNow();
     const tier = req.tier === SkillTier.ENTERPRISE ? "enterprise" : req.tier === SkillTier.COMMUNITY ? "community" : "";
@@ -511,14 +511,14 @@ export class MockSkills {
     };
   }
 
-  /** SkillService.Installed, by name then kind. */
-  list(): MessageInitShape<typeof ListInstalledSkillsResponseSchema> {
+  /** What skill.list lists, by name then kind. */
+  list(): MessageInitShape<typeof InstalledSkillsSchema> {
     const rows = [...this.installed.values()].sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase()) || a.kind.localeCompare(b.kind));
     return { installed: rows.map((i) => this.installedMsg(i)), pluginsError: this.pluginsError, epoch: BigInt(this.epoch) };
   }
 
-  /** SkillService.Registries. */
-  registries(): MessageInitShape<typeof ListSkillRegistriesResponseSchema> {
+  /** The marketplaces skill.search has. */
+  registries(): MessageInitShape<typeof SkillRegistriesSchema> {
     const regs = this.noRegistries
       ? []
       : [

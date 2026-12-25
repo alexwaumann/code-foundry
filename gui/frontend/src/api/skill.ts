@@ -1,29 +1,16 @@
 /**
  * The Skills marketplace: Claude Code plugins and standalone skills from the marketplaces
- * Claude Code has, mapped to view models. SkillService only reads (Search, Installed,
- * Registries; the EventService skill source carries the epoch that says when to read
- * again); the actions are the skill.* commands, which stores/skill.ts runs. The only file
- * that uses the generated skill types.
+ * Claude Code has, mapped to view models. skill.search and skill.list read them (the
+ * EventService skill source carries the epoch that says when to read again); the actions
+ * are the skill.* commands, which stores/skill.ts runs.
  *
  * Not to be confused with api/filesystem.ts's ListSkills (the "/" commands a composer
  * offers): that lists what Claude Code would load, this what a marketplace offers.
  */
-import {
-  InstalledSkillState,
-  SkillEntryState,
-  SkillKind,
-  SkillService,
-  SkillTier,
-  type InstalledSkill,
-  type ListInstalledSkillsResponse,
-  type ListSkillRegistriesResponse,
-  type SearchSkillsResponse,
-  type SkillEntry,
-  type SkillEvent,
-  type SkillRegistry,
-} from "@/gen/codefoundry/v1/skill_pb";
-import { daemon, type DaemonConnection } from "./endpoint";
-import { ms } from "./timestamp";
+import type { SkillEvent } from "@/gen/codefoundry/v1/skill_pb";
+import type { InstalledSkill, Marketplace, SkillEntry, SkillSearchResult, SkillTier } from "@/pagelib/operations";
+import type { DaemonConnection } from "./endpoint";
+import { read } from "./reads";
 
 /** A Claude Code plugin the marketplace index lists, or a standalone skill directory. */
 export type SkillKindView = "plugin" | "skill";
@@ -31,29 +18,10 @@ export type SkillKindView = "plugin" | "skill";
 /** The marketplace's top-level folder; "" for neither (a public marketplace's plugin). */
 export type SkillTierView = "enterprise" | "community" | "";
 
-const kinds: Record<SkillKind, SkillKindView | ""> = {
-  [SkillKind.UNSPECIFIED]: "",
-  [SkillKind.PLUGIN]: "plugin",
-  [SkillKind.SKILL]: "skill",
-};
+const at = (iso: string | undefined): number | null => (iso ? Date.parse(iso) : null);
 
-const tiers: Record<SkillTier, SkillTierView> = {
-  [SkillTier.UNSPECIFIED]: "",
-  [SkillTier.ENTERPRISE]: "enterprise",
-  [SkillTier.COMMUNITY]: "community",
-};
-
-function toKind(k: SkillKind): SkillKindView {
-  return kinds[k] || "skill";
-}
-
-function toKindProto(k: SkillKindView | ""): SkillKind {
-  return k === "plugin" ? SkillKind.PLUGIN : k === "skill" ? SkillKind.SKILL : SkillKind.UNSPECIFIED;
-}
-
-function toTierProto(t: SkillTierView): SkillTier {
-  return t === "enterprise" ? SkillTier.ENTERPRISE : t === "community" ? SkillTier.COMMUNITY : SkillTier.UNSPECIFIED;
-}
+/** A public marketplace's plugin has no tier of the two. */
+const tierOf = (t: SkillTier): SkillTierView => (t === "public" ? "" : t);
 
 /**
  * One id for a thing a row acts on, shared by Browse and Installed: a plugin is
@@ -78,13 +46,6 @@ export function skillCommandName(kind: SkillKindView, name: string, registry: st
 
 /** How a Browse entry stands to what is installed of it. */
 export type EntryStateView = "not-installed" | "enabled" | "disabled";
-
-const entryStates: Record<SkillEntryState, EntryStateView> = {
-  [SkillEntryState.UNSPECIFIED]: "not-installed",
-  [SkillEntryState.NOT_INSTALLED]: "not-installed",
-  [SkillEntryState.ENABLED]: "enabled",
-  [SkillEntryState.DISABLED]: "disabled",
-};
 
 /** A plugin or skill a marketplace offers, with what is installed of it. */
 export interface SkillEntryView {
@@ -118,24 +79,23 @@ export interface SkillEntryView {
 }
 
 export function toSkillEntry(e: SkillEntry): SkillEntryView {
-  const kind = toKind(e.kind);
   return {
-    key: skillItemKey(kind, e.name, e.registry),
-    kind,
-    tier: tiers[e.tier],
+    key: skillItemKey(e.kind, e.name, e.registry),
+    kind: e.kind,
+    tier: tierOf(e.tier),
     name: e.name,
-    description: e.description,
-    by: e.by,
-    version: e.version,
-    lastUpdatedMs: ms(e.lastUpdated),
+    description: e.description ?? "",
+    by: e.by ?? "",
+    version: e.version ?? "",
+    lastUpdatedMs: at(e.updatedAt),
     registry: e.registry,
-    path: e.path,
-    keywords: [...e.keywords],
-    skills: [...e.skills],
-    setupScript: e.setupScript,
-    state: entryStates[e.state],
-    installedVersion: e.installedVersion,
-    updateVersion: e.updateVersion,
+    path: e.path ?? "",
+    keywords: e.keywords,
+    skills: e.skills,
+    setupScript: e.setupScript ?? "",
+    state: e.state,
+    installedVersion: e.installedVersion ?? "",
+    updateVersion: e.updateVersion ?? "",
   };
 }
 
@@ -148,25 +108,27 @@ export interface SkillQuery {
 
 export const EMPTY_SKILL_QUERY: SkillQuery = { text: "", tier: "", kind: "" };
 
-/** One page of hits, best first. */
+/** One page of hits, best first, or the pages so far. */
 export interface SkillSearchView {
   entries: SkillEntryView[];
-  /** How many matched, before the offset and the limit. */
+  /** How many matched altogether. */
   total: number;
-  /** Why the refresh asked for failed (the search ran over the last read). */
-  refreshError: string;
-  /** The daemon's read the search ran over. */
-  epoch: number;
+  /** What the page after these starts after; null on the last page. */
+  next: string | null;
 }
 
-export function toSkillSearch(r: SearchSkillsResponse): SkillSearchView {
-  return { entries: r.entries.map(toSkillEntry), total: r.total, refreshError: r.refreshError, epoch: Number(r.epoch) };
-}
-
-/** SkillService.Search: at most `limit` hits after `offset` (the daemon caps a page at 500). */
-export async function searchSkills(q: SkillQuery, limit: number, offset: number, signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<SkillSearchView> {
-  const c = await conn.client(SkillService);
-  return toSkillSearch(await c.search({ query: q.text, tier: toTierProto(q.tier), kind: toKindProto(q.kind), limit, offset }, { signal }));
+/**
+ * skill.search: at most `limit` hits (the daemon caps a page at 500) after the page whose next
+ * is `after`. A page whose last entry moved since (the marketplaces were read again) is the
+ * error changed: start again.
+ */
+export async function searchSkills(q: SkillQuery, limit: number, after: string | null, signal?: AbortSignal, conn?: DaemonConnection): Promise<SkillSearchView> {
+  const res = await read(
+    "skill.search",
+    { query: q.text || undefined, tier: q.tier || undefined, kind: q.kind || undefined, limit, after: after ?? undefined },
+    { conn, signal, select: ["items", "total", "next"] },
+  );
+  return { entries: res.items.map(toSkillEntry), total: res.total, next: res.next ?? null };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -179,13 +141,6 @@ export async function searchSkills(q: SkillQuery, limit: number, offset: number,
  * Uninstall forgets it).
  */
 export type InstalledStateView = "installed" | "local" | "missing";
-
-const installedStates: Record<InstalledSkillState, InstalledStateView> = {
-  [InstalledSkillState.UNSPECIFIED]: "installed",
-  [InstalledSkillState.INSTALLED]: "installed",
-  [InstalledSkillState.LOCAL]: "local",
-  [InstalledSkillState.MISSING]: "missing",
-};
 
 /** A newer version in the marketplace. */
 export interface SkillOfferView {
@@ -229,27 +184,26 @@ export interface InstalledSkillView {
 }
 
 export function toInstalledSkill(s: InstalledSkill): InstalledSkillView {
-  const kind = toKind(s.kind);
   return {
-    key: skillItemKey(kind, s.name, s.registry),
-    kind,
+    key: skillItemKey(s.kind, s.name, s.registry ?? ""),
+    kind: s.kind,
     name: s.name,
     id: s.id,
-    registry: s.registry,
-    path: s.path,
-    tier: tiers[s.tier],
-    description: s.description,
-    by: s.by,
-    version: s.version,
-    lastUpdatedMs: ms(s.lastUpdated),
-    enabled: s.enabled,
-    state: installedStates[s.state],
-    dir: s.dir,
-    scope: s.scope,
-    skills: [...s.skills],
-    setupScript: s.setupScript,
-    needsSetup: s.needsSetup,
-    update: s.update ? { version: s.update.version, lastUpdatedMs: ms(s.update.lastUpdated), commitSha: s.update.commitSha } : null,
+    registry: s.registry ?? "",
+    path: s.path ?? "",
+    tier: tierOf(s.tier),
+    description: s.description ?? "",
+    by: s.by ?? "",
+    version: s.version ?? "",
+    lastUpdatedMs: at(s.updatedAt),
+    enabled: s.enabled ?? false,
+    state: s.state,
+    dir: s.dir ?? "",
+    scope: s.scope ?? "",
+    skills: s.skills,
+    setupScript: s.setupScript ?? "",
+    needsSetup: s.needsSetup ?? false,
+    update: s.update ? { version: s.update.version, lastUpdatedMs: at(s.update.updatedAt), commitSha: s.update.commitSha ?? "" } : null,
   };
 }
 
@@ -258,17 +212,12 @@ export interface InstalledListView {
   installed: InstalledSkillView[];
   /** Why `claude plugin list` failed (the plugins are the last good list's). */
   pluginsError: string;
-  epoch: number;
 }
 
-export function toInstalledList(r: ListInstalledSkillsResponse): InstalledListView {
-  return { installed: r.installed.map(toInstalledSkill), pluginsError: r.pluginsError, epoch: Number(r.epoch) };
-}
-
-/** SkillService.Installed. */
-export async function listInstalledSkills(signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<InstalledListView> {
-  const c = await conn.client(SkillService);
-  return toInstalledList(await c.installed({}, { signal }));
+/** skill.list: what is installed. */
+export async function listInstalledSkills(signal?: AbortSignal, conn?: DaemonConnection): Promise<InstalledListView> {
+  const res = await read("skill.list", {}, { conn, signal });
+  return { installed: res.items.map(toInstalledSkill), pluginsError: res.pluginsError ?? "" };
 }
 
 // ---------------------------------------------------------------------------------------
@@ -301,22 +250,22 @@ export interface SkillRegistryView {
   issues: string[];
 }
 
-export function toSkillRegistry(r: SkillRegistry): SkillRegistryView {
+export function toSkillRegistry(r: Marketplace): SkillRegistryView {
   return {
     name: r.name,
-    repo: r.repo,
+    repo: r.repo ?? "",
     source: r.source,
-    url: r.url,
-    ref: r.ref,
+    url: r.url ?? "",
+    ref: r.ref ?? "",
     dir: r.dir,
-    owner: r.owner,
+    owner: r.owner ?? "",
     plugins: r.plugins,
     skills: r.skills,
-    shallow: r.shallow,
-    readAtMs: ms(r.readAt),
-    refreshedAtMs: ms(r.refreshedAt),
-    error: r.error,
-    issues: [...r.issues],
+    shallow: r.shallow ?? false,
+    readAtMs: at(r.readAt),
+    refreshedAtMs: at(r.fetchedAt),
+    error: r.error ?? "",
+    issues: r.issues,
   };
 }
 
@@ -327,17 +276,12 @@ export interface SkillRegistriesView {
   error: string;
   /** The marketplace the empty state names as an example to add: ai-marketplace. */
   expectedMarketplace: string;
-  epoch: number;
 }
 
-export function toSkillRegistries(r: ListSkillRegistriesResponse): SkillRegistriesView {
-  return { registries: r.registries.map(toSkillRegistry), error: r.error, expectedMarketplace: r.expectedMarketplace, epoch: Number(r.epoch) };
-}
-
-/** SkillService.Registries. */
-export async function listSkillRegistries(signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<SkillRegistriesView> {
-  const c = await conn.client(SkillService);
-  return toSkillRegistries(await c.registries({}, { signal }));
+/** The marketplaces, as skill.search has them beside its hits, which are left out. */
+export async function listSkillRegistries(signal?: AbortSignal, conn?: DaemonConnection): Promise<SkillRegistriesView> {
+  const res: Partial<SkillSearchResult> = await read("skill.search", { limit: 1 }, { conn, signal, select: ["marketplaces", "marketplacesError", "expectedMarketplace"] });
+  return { registries: (res.marketplaces ?? []).map(toSkillRegistry), error: res.marketplacesError ?? "", expectedMarketplace: res.expectedMarketplace ?? "" };
 }
 
 // ---------------------------------------------------------------------------------------

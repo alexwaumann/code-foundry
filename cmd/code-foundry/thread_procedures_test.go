@@ -19,9 +19,6 @@ import (
 
 // What the CLI calls and a thread never gets to, by where it is.
 var notInAThread = map[string]string{
-	// It asks the daemon over the socket and without the thread's token (runningDaemon), as an
-	// update also runs when there is no daemon.
-	"update.go": "/codefoundry.v1.UpdateService/",
 	// Client.WatchIntents, which only tests use.
 	"command.go": codefoundryv1connect.UiServiceWatchIntentsProcedure,
 }

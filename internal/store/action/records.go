@@ -10,9 +10,8 @@ import (
 // RecordHistory is how many run records are kept per project (migration 0050).
 const RecordHistory = 500
 
-// RunRecord is the persisted record of a run, written when it starts: what the thread
-// info card's action row and `action list`'s last-run column read, across daemon
-// restarts. The run itself (state, output) lives in memory only.
+// RunRecord is the persisted record of a run, written when it starts: what action.list's
+// lastRun reads, across daemon restarts. The run itself (state, output) lives in memory only.
 type RunRecord struct {
 	RunID     string
 	ActionID  string
@@ -21,74 +20,6 @@ type RunRecord struct {
 	Mode      Mode   // ModeTerminal or ModeBackground: the runner
 	Trigger   Trigger
 	StartedAt time.Time
-}
-
-// PickSource says why Pick chose its action.
-type PickSource int
-
-const (
-	// PickNone: the project has no actions.
-	PickNone PickSource = iota
-	// PickThread: the action the user ran last in the thread.
-	PickThread
-	// PickProject: nothing ran in the thread; the action the user ran last in the
-	// project, in any thread or worktree.
-	PickProject
-	// PickFirst: no action of the project was run yet; its first action.
-	PickFirst
-)
-
-func (p PickSource) String() string {
-	switch p {
-	case PickThread:
-		return "thread"
-	case PickProject:
-		return "project"
-	case PickFirst:
-		return "first"
-	default:
-		return "none"
-	}
-}
-
-// Pick is the action a thread's info card offers to run again.
-type Pick struct {
-	Source PickSource
-	Action Action
-	// Last is the run that chose the action (zero with PickFirst and PickNone).
-	Last RunRecord
-}
-
-// PickAction chooses the action for a thread's card: the action last run in threadID,
-// else the project's most recently run action, else the project's first action.
-// actions is the project's actions in order; records its run records, newest first.
-// Only runs the user started count (an on-worktree-create run is a setup step, not
-// what the user reaches for again), and only for actions that still exist.
-func PickAction(actions []Action, records []RunRecord, threadID string) Pick {
-	if len(actions) == 0 {
-		return Pick{}
-	}
-	byID := make(map[string]Action, len(actions))
-	for _, a := range actions {
-		byID[a.ID] = a
-	}
-	var project *RunRecord
-	for i, r := range records {
-		a, ok := byID[r.ActionID]
-		if !ok || r.Trigger != TriggerUser {
-			continue
-		}
-		if threadID != "" && r.ThreadID == threadID {
-			return Pick{Source: PickThread, Action: a, Last: r}
-		}
-		if project == nil {
-			project = &records[i]
-		}
-	}
-	if project != nil {
-		return Pick{Source: PickProject, Action: byID[project.ActionID], Last: *project}
-	}
-	return Pick{Source: PickFirst, Action: actions[0]}
 }
 
 // LatestByAction is each action's newest record (any trigger), from records newest

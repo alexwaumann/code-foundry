@@ -7,9 +7,6 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/version"
@@ -31,7 +28,7 @@ func runStatus(ctx context.Context, cl *cli, args []string) error {
 	if err != nil {
 		return err
 	}
-	ver, err := c.Health.Version(ctx, connect.NewRequest(&v1.VersionRequest{}))
+	app, err := cl.appStatusOf(ctx, c, false)
 	if err != nil {
 		return fmt.Errorf("daemon version: %w", err)
 	}
@@ -45,7 +42,7 @@ func runStatus(ctx context.Context, cl *cli, args []string) error {
 
 	w := tabwriter.NewWriter(cl.stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintf(w, "pid\t%d\n", ping.GetPid())
-	fmt.Fprintf(w, "version\t%s\n", formatVersion(ver.Msg.GetVersion(), ver.Msg.GetCommit()))
+	fmt.Fprintf(w, "version\t%s\n", formatVersion(app.Version, app.Commit))
 	fmt.Fprintf(w, "uptime\t%s\n", ping.GetUptime().AsDuration().Round(time.Second))
 	fmt.Fprintf(w, "socket\t%s\n", p.Socket())
 	fmt.Fprintf(w, "loopback\t%s\n", loopback)

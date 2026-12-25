@@ -1,5 +1,5 @@
 /**
- * The app memory in the mock daemon: the entries with provenance, MemoryService's snapshot,
+ * The app memory in the mock daemon: the entries with provenance, memory.list's snapshot,
  * the EventService memory source and the memory.* commands. Seeded with four entries: two
  * by threads the mock has (s-1, s-3), one from the user's terminal (no thread) and one by
  * s-gone, a thread no longer in the list (its recorded name shows, "(removed)").

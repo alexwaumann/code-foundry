@@ -1,5 +1,6 @@
 import { HealthService, type PingResponse } from "@/gen/codefoundry/v1/health_pb";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { read } from "./reads";
 
 /** View model for HealthService.Ping. Generated types stay inside src/api. */
 export interface HealthView {
@@ -30,8 +31,7 @@ export async function ping(conn: DaemonConnection = daemon): Promise<HealthView>
   }
 }
 
-/** Where the daemon places the first-run welcome page (HealthService.Version; "" from a daemon that does not say). */
-export async function welcomePage(conn: DaemonConnection = daemon): Promise<string> {
-  const client = await conn.client(HealthService);
-  return (await client.version({})).welcomePage;
+/** Where the daemon places the first-run welcome page (app.status's welcomePage). */
+export async function welcomePage(conn?: DaemonConnection): Promise<string> {
+  return (await read("app.status", {}, { conn })).welcomePage;
 }

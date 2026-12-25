@@ -7,7 +7,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
@@ -19,29 +18,21 @@ import (
 // falls this far behind gets a fresh snapshot instead.
 const gitopsWatchBuffer = 64
 
-// GitOps implements codefoundryv1connect.GitOpsServiceHandler: the Git operations over a
+// GitOps is what the git.*, pr.* and open-in commands do: the Git operations over a
 // gitops.Store, creating and opening pull requests over pr.Workflows, and the launches
-// (editor, Finder, browser) over a desktop.Store.
+// (editor, Finder, browser) over a desktop.Store. It has no RPC.
 type GitOps struct {
 	store   gitops.Store
 	prs     pr.Workflows
 	desktop desktop.Store
 }
 
-var _ codefoundryv1connect.GitOpsServiceHandler = (*GitOps)(nil)
-
-// NewGitOps returns a GitOpsService handler.
+// NewGitOps returns the Git operations' methods.
 func NewGitOps(store gitops.Store, prs pr.Workflows, desk desktop.Store) *GitOps {
 	return &GitOps{store: store, prs: prs, desktop: desk}
 }
 
-// Route mounts the service.
-func (h *GitOps) Route(opts ...connect.HandlerOption) Route {
-	path, handler := codefoundryv1connect.NewGitOpsServiceHandler(h, opts...)
-	return Route{Path: path, Handler: handler}
-}
-
-// Fetch implements GitOpsServiceHandler.
+// Fetch fetches a remote branch in a worktree.
 func (h *GitOps) Fetch(ctx context.Context, worktreePath, remote, branch string) (*v1.GitOp, error) {
 	op, err := h.store.Fetch(ctx, gitops.FetchOptions{WorktreePath: worktreePath, Remote: remote, Branch: branch})
 	if err != nil {
@@ -50,7 +41,7 @@ func (h *GitOps) Fetch(ctx context.Context, worktreePath, remote, branch string)
 	return gitOpToProto(op), nil
 }
 
-// Pull implements GitOpsServiceHandler.
+// Pull pulls the worktree's branch.
 func (h *GitOps) Pull(ctx context.Context, worktreePath string, rebase bool) (*v1.GitOp, error) {
 	op, err := h.store.Pull(ctx, gitops.PullOptions{WorktreePath: worktreePath, Rebase: rebase})
 	if err != nil {
@@ -59,7 +50,7 @@ func (h *GitOps) Pull(ctx context.Context, worktreePath string, rebase bool) (*v
 	return gitOpToProto(op), nil
 }
 
-// Push implements GitOpsServiceHandler.
+// Push pushes the worktree's branch.
 func (h *GitOps) Push(ctx context.Context, worktreePath string, forceWithLease bool) (*v1.GitOp, error) {
 	op, err := h.store.Push(ctx, gitops.PushOptions{WorktreePath: worktreePath, ForceWithLease: forceWithLease})
 	if err != nil {
@@ -68,7 +59,7 @@ func (h *GitOps) Push(ctx context.Context, worktreePath string, forceWithLease b
 	return gitOpToProto(op), nil
 }
 
-// CreatePullRequest implements GitOpsServiceHandler.
+// CreatePullRequest opens a pull request for the worktree's branch.
 func (h *GitOps) CreatePullRequest(ctx context.Context, p command.CreatePullRequestParams) (*v1.GitOp, error) {
 	op, err := h.prs.Create(ctx, pr.CreateOptions{
 		WorktreePath: p.WorktreePath, Title: p.Title, Body: p.Body, Draft: p.Draft, Base: p.Base,
@@ -79,7 +70,7 @@ func (h *GitOps) CreatePullRequest(ctx context.Context, p command.CreatePullRequ
 	return gitOpToProto(op), nil
 }
 
-// OpenPullRequest implements GitOpsServiceHandler.
+// OpenPullRequest shows the branch's pull request in the browser.
 func (h *GitOps) OpenPullRequest(ctx context.Context, worktreePath string) (*v1.GitOp, error) {
 	op, err := h.prs.Open(ctx, worktreePath)
 	if err != nil {
@@ -88,7 +79,7 @@ func (h *GitOps) OpenPullRequest(ctx context.Context, worktreePath string) (*v1.
 	return gitOpToProto(op), nil
 }
 
-// OpenEditor implements GitOpsServiceHandler.
+// OpenEditor opens the worktree in an editor.
 func (h *GitOps) OpenEditor(ctx context.Context, p command.OpenEditorParams) (*v1.GitOp, error) {
 	op, err := h.desktop.OpenEditor(ctx, desktop.OpenOptions{
 		Dir: p.WorktreePath, File: p.File, Line: int(p.Line), App: p.App,
@@ -99,33 +90,7 @@ func (h *GitOps) OpenEditor(ctx context.Context, p command.OpenEditorParams) (*v
 	return gitOpToProto(op), nil
 }
 
-// ListEditorApps implements GitOpsServiceHandler.
-func (h *GitOps) ListEditorApps(ctx context.Context, req *connect.Request[v1.ListEditorAppsRequest]) (*connect.Response[v1.ListEditorAppsResponse], error) {
-	apps := h.desktop.EditorApps(ctx, req.Msg.GetRefresh())
-	out := &v1.ListEditorAppsResponse{Apps: make([]*v1.EditorApp, len(apps))}
-	for i, a := range apps {
-		out.Apps[i] = &v1.EditorApp{Name: a.Name, BundleId: a.BundleID, Path: a.Path}
-	}
-	return connect.NewResponse(out), nil
-}
-
-// ListAppIcons implements GitOpsServiceHandler: the icons the store has, in request
-// order, each id once.
-func (h *GitOps) ListAppIcons(ctx context.Context, req *connect.Request[v1.ListAppIconsRequest]) (*connect.Response[v1.ListAppIconsResponse], error) {
-	ids := req.Msg.GetBundleIds()
-	icons := h.desktop.AppIcons(ctx, ids)
-	out := &v1.ListAppIconsResponse{}
-	seen := make(map[string]bool, len(ids))
-	for _, id := range ids {
-		if png := icons[id]; len(png) > 0 && !seen[id] {
-			seen[id] = true
-			out.Icons = append(out.Icons, &v1.AppIcon{BundleId: id, Png: png})
-		}
-	}
-	return connect.NewResponse(out), nil
-}
-
-// Reveal implements GitOpsServiceHandler.
+// Reveal shows a worktree or a file of it in Finder.
 func (h *GitOps) Reveal(ctx context.Context, worktreePath, file string) (*v1.GitOp, error) {
 	op, err := h.desktop.Reveal(ctx, desktop.OpenOptions{Dir: worktreePath, File: file})
 	if err != nil {
@@ -134,7 +99,7 @@ func (h *GitOps) Reveal(ctx context.Context, worktreePath, file string) (*v1.Git
 	return gitOpToProto(op), nil
 }
 
-// OpenUrl implements GitOpsServiceHandler.
+// OpenUrl opens a URL in the browser.
 func (h *GitOps) OpenUrl(ctx context.Context, url string) (*v1.GitOp, error) {
 	op, err := h.desktop.OpenURL(ctx, url)
 	if err != nil {
