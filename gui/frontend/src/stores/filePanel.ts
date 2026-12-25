@@ -5,8 +5,10 @@
  */
 import { DEFAULT_BASE, DEFAULT_HEAD, DIFF_TITLE, diffTab, type DiffTarget } from "@/surfaces/diffTarget";
 import { fileOfTab, fileTab, type FileTarget } from "@/surfaces/fileTarget";
+import { resolvePath } from "@/lib/filePath";
 import { isUnplaced } from "@/lib/threadSetup";
 import { findTab, openTab, tabPlace, targetOf, threadOfTarget, type Tab, type TabTarget } from "@/shell/host";
+import { showFileAgain } from "./fileShows";
 import { useProjectsStore } from "./projects";
 import { useThreadsStore } from "./threads";
 import { HOME, useUiStore } from "./ui";
@@ -20,7 +22,8 @@ import { HOME, useUiStore } from "./ui";
  * showing what it shows; `focus: false` (a thread's call) leaves the user's focus where it is.
  * Each opening at a line is numbered (FileTarget.seq), so the same line asked for again is news.
  * A project's file opened on a thread with no checkout yet is held (FileTarget.heldFor): it is
- * that project's own. False with no panel.
+ * that project's own. The user opening again the file of an open tab shows it to that tab's
+ * plugin's view, as the daemon does for a new tab (stores/fileShows.ts). False with no panel.
  */
 export function openFileInPanel(target: TabTarget, file: FileTarget, opts: { behind?: string; focus?: boolean } = {}): boolean {
   const id = fileTab(file).id;
@@ -34,7 +37,9 @@ export function openFileInPanel(target: TabTarget, file: FileTarget, opts: { beh
     ...(held ? { heldFor: held } : {}),
     ...(file.line ? { seq: Math.max(Date.now(), (was?.seq ?? 0) + 1) } : {}),
   };
-  return openTab(target, fileTab({ ...file, ...keeps }), opts);
+  const opened = openTab(target, fileTab({ ...file, ...keeps }), opts);
+  if (opened && old && opts.focus !== false && opts.behind === undefined) showFileAgain(old.id, resolvePath(file.base, file.path));
+  return opened;
 }
 
 /**

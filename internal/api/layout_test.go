@@ -212,8 +212,9 @@ func TestLayoutTellsOfOpenedFiles(t *testing.T) {
 	}
 }
 
-// A File tab that the window opens is shown to its view, from the layout that has it before
-// anybody hears of it. Not one that somebody else opens, nor a tab of another kind.
+// A File tab that the window opens for the user is shown to its view, from the layout that has
+// it before anybody hears of it. Not one that somebody else opens, one that the window opens for
+// a thread, nor a tab of another kind.
 func TestLayoutShowsWhatTheWindowOpens(t *testing.T) {
 	f := layouttest.New(bus.New())
 	var got []string
@@ -224,10 +225,11 @@ func TestLayoutShowsWhatTheWindowOpens(t *testing.T) {
 		got = append(got, fmt.Sprint(tab, " ", rev))
 	})
 	window := capability.WithCaller(t.Context(), capability.Caller{Window: true})
-	open := func(ctx context.Context, kind, path string) string {
+	open := func(ctx context.Context, kind, path string, focus ...bool) string {
 		t.Helper()
 		op := &v1.LayoutOp{Op: &v1.LayoutOp_OpenSurface{OpenSurface: &v1.OpenSurfaceOp{
-			Tab: &v1.LayoutTab{Kind: kind, Params: map[string]string{"path": path, "project": "p-1", "worktree": "/w"}},
+			Tab:   &v1.LayoutTab{Kind: kind, Params: map[string]string{"path": path, "project": "p-1", "worktree": "/w"}},
+			Focus: len(focus) == 0 || focus[0],
 		}}}
 		res, err := h.Apply(ctx, connect.NewRequest(&v1.ApplyLayoutRequest{Op: op}))
 		if err != nil {
@@ -240,6 +242,8 @@ func TestLayoutShowsWhatTheWindowOpens(t *testing.T) {
 	open(capability.WithCaller(t.Context(), capability.Caller{Agent: true, Thread: "s-1"}), "file", "/h/.netrc")
 	open(t.Context(), "file", "/h/.pypirc")
 	open(window, "diff", "/w/a.go")
+	// For a thread, the window opens a tab without the focus.
+	open(window, "file", "/h/.git-credentials", false)
 	// Opened again where it is in front, it is shown again.
 	open(window, "file", "/h/.pypirc")
 	again := open(window, "file", "/h/.pypirc")

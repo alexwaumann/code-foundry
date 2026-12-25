@@ -6,7 +6,9 @@
 import type { PluginDetails } from "@/pagelib/operations";
 import type { PageResult } from "@/pagelib/result";
 import { base64Encode } from "@bufbuild/protobuf/wire";
+import { ConnectError } from "@connectrpc/connect";
 import {
+  FileNotShownSchema,
   PluginIndexRelation,
   PluginInstallPhase,
   PluginService,
@@ -411,6 +413,9 @@ export interface FrontendCall {
   yes?: boolean;
   /** For a read that nobody needs yet: the daemon keeps the answer for the next of the same, and this one has no data. */
   prefetch?: boolean;
+  /** The layout tab that shows the page: the file that the user showed in a File tab is its view's
+   * there, and in no other tab (file.show). */
+  tabId?: string;
 }
 
 /** What an action of a page did, the same for a plugin's page and a trusted HTML file. */
@@ -512,6 +517,16 @@ export interface SurfaceRefView {
   context: UiContextView;
   /** In place of the context: the key of an instance the daemon already has (<plugin>/<surface>/<scope id>). */
   instance?: string;
+  /** The layout tab that shows it: a File tab's file that pages may not read opens only in the tab where the user showed it. */
+  tabId?: string;
+}
+
+/**
+ * The daemon refused a view of a File tab whose file pages may not read until the user shows it
+ * there (FileNotShown): the tab offers Show in its place.
+ */
+export function isFileNotShown(err: unknown): boolean {
+  return err instanceof ConnectError && err.findDetails(FileNotShownSchema).length > 0;
 }
 
 /** Holds a surface instance open, yielding its updates (HEARTBEAT for heartbeats). */
@@ -519,7 +534,7 @@ export async function* watchSurface(ref: SurfaceRefView, signal: AbortSignal, co
   const c = await conn.client(PluginService);
   // Never reuse files across subscriptions, including reconnects.
   let previous: PluginPage | undefined;
-  for await (const u of c.watchSurface({ ref: { plugin: ref.plugin, surface: ref.surface, context: toUiContext(ref.context), instance: ref.instance ?? "", target: ref.target ?? "" } }, { signal })) {
+  for await (const u of c.watchSurface({ ref: { plugin: ref.plugin, surface: ref.surface, context: toUiContext(ref.context), instance: ref.instance ?? "", target: ref.target ?? "", tabId: ref.tabId ?? "" } }, { signal })) {
     const v = toSurfaceUpdateView(u, previous);
     if (v && v !== HEARTBEAT && v.kind === "view") previous = v.page ?? undefined;
     if (v) yield v;

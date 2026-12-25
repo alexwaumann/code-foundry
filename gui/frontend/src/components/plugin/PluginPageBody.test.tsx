@@ -47,7 +47,7 @@ function view(instance: string, { pane = "p", session = "s", reusable = true, ve
   const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save", "file.edit"] }, bundle: { ...bundle, packageSession: session } };
   const watchKey = "w " + instance;
   act(() => {
-    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, away: false, opened: { version, preferencesId: page.preferencesId } } } }));
+    usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, notShown: false, away: false, opened: { version, preferencesId: page.preferencesId } } } }));
   });
   return (
     <ShellPaneContext key={tabOf(instance)} value={{ paneId: pane, tabId: tabOf(instance), focused: true }}>
@@ -315,7 +315,7 @@ it("prefetches for the target in view, and ends that with it", async () => {
   const ask = (instance: string, id: number) => { receive(instance, { type: "cf:view:prefetch", id, version: 1, command: "git.log", args: { commit: String(id) } }); };
   ask(A, 1);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req)).toEqual([{ instance: A, binding: id(A), version: 1, command: "git.log", argsJson: '{"commit":"1"}', readOnly: true, prefetch: true }]);
+  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req)).toEqual([{ instance: A, binding: id(A), version: 1, command: "git.log", argsJson: '{"commit":"1"}', readOnly: true, prefetch: true, tabId: `tab ${A}` }]);
   ask(A, 2);
   tab.rerender(view(B));
   ask(A, 3);

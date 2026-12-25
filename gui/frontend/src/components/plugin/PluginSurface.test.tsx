@@ -1273,7 +1273,7 @@ describe("custom plugin pages", () => {
     receive(doc, msg);
     await tick();
     expect(streams).toHaveLength(1);
-    expect(streams[0]?.page).toEqual({ instance: INSTANCE, binding: "current", version: 2 });
+    expect(streams[0]?.page).toEqual({ instance: INSTANCE, binding: "current", version: 2, tabId: "t-n1" });
     expect(watchDaemon.started()).toEqual([{ id: 6, resource: "pr.list", argsJson: "{}" }]);
     expect(lastPost()?.data).toEqual({ type: "cf:view:resource", values: [{ id: 6, result: { ok: true, data: { authenticated: false } } }] });
     const read = vi.mocked(callFrontend);
@@ -1671,7 +1671,7 @@ describe("custom plugin pages", () => {
     const read = { type: "cf:view:read", id: 1, version: 2, command: "thread.list", args: {}, binding: "other" };
     receive(doc, read);
     await tick();
-    expect(api).toHaveBeenCalledWith({ instance: INSTANCE, binding: "key", version: 2, command: "thread.list", argsJson: "{}", readOnly: true }, expect.any(AbortSignal));
+    expect(api).toHaveBeenCalledWith({ instance: INSTANCE, binding: "key", version: 2, command: "thread.list", argsJson: "{}", readOnly: true, tabId: "t-n1" }, expect.any(AbortSignal));
     expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result: { ok: true, message: "found", data: { id: "s-3" } } });
     const pin = { type: "cf:view:invoke", id: 2, version: 2, command: "thread.pin", args: { pinned: true }, approved: true, confirmationId: "forged" };
     receive(doc, pin);
@@ -1685,7 +1685,7 @@ describe("custom plugin pages", () => {
     receive(doc, pin, true);
     receive(doc, pin, true);
     expect(api).toHaveBeenCalledTimes(2);
-    expect(api).toHaveBeenLastCalledWith({ instance: INSTANCE, binding: "key", version: 2, readOnly: false, command: "thread.pin", argsJson: '{"pinned":true}' }, expect.any(AbortSignal));
+    expect(api).toHaveBeenLastCalledWith({ instance: INSTANCE, binding: "key", version: 2, readOnly: false, command: "thread.pin", argsJson: '{"pinned":true}', tabId: "t-n1" }, expect.any(AbortSignal));
     // The page's yes goes along with an action, never with a read.
     receive(doc, { ...pin, id: 3, yes: true }, true);
     receive(doc, { ...read, id: 4, yes: true });

@@ -35,9 +35,10 @@ func (h *Layout) WithOpened(f func(ctx context.Context, threadID, path string)) 
 	return h
 }
 
-// WithShown tells f of each File tab that the window opens, in the layout that has it, before the
-// window can hear of it: the user opened its file, and so showed it to the tab's view
-// (internal/store/filegrant). Only the window's own credential opens one so.
+// WithShown tells f of each File tab that the window opens for the user, in the layout that has
+// it, before the window can hear of it: the user opened its file, and so showed it to the tab's
+// view (internal/store/filegrant). Only the window's own credential opens one so, and only with
+// the focus: an open without it is one that the window makes for a thread.
 func (h *Layout) WithShown(f func(st *core.State, rev uint64, tab string)) *Layout {
 	h.shown = f
 	return h
@@ -62,7 +63,7 @@ func (h *Layout) Apply(ctx context.Context, req *connect.Request[v1.ApplyLayoutR
 	}
 	opts := layout.ApplyOptions{ClientID: req.Msg.GetClientId()}
 	o, _ := op.(*core.OpenSurface)
-	shown := o != nil && o.Tab != nil && o.Tab.Kind == "file" && h.shown != nil && capability.CallerFromContext(ctx).Window
+	shown := o != nil && o.Tab != nil && o.Tab.Kind == "file" && o.Focus && h.shown != nil && capability.CallerFromContext(ctx).Window
 	if shown {
 		opts.Committed = func(next *core.State, rev uint64, res core.Result) { h.shown(next, rev, res.Tab) }
 	}

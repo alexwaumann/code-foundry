@@ -266,8 +266,9 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       else handle.current?.post({ type: "cf:view:response", id: seq, result: cancelled }, "*");
     }
   }, [hidden, feeds, fetches, prefetches, background]);
-  const mounted = useRef({ instance, binding: id ?? "", version });
-  useLayoutEffect(() => { mounted.current = { instance, binding: id ?? "", version }; });
+  // The tab too: what the user showed in a File tab is read there alone (file.show).
+  const mounted = useRef({ instance, binding: id ?? "", version, tabId });
+  useLayoutEffect(() => { mounted.current = { instance, binding: id ?? "", version, tabId }; });
   const resources = useRef<PageWatches>(undefined);
   const endCalls = useCallback(() => {
     resources.current?.clear();
@@ -521,7 +522,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       return;
     }
     if (prefetches.receive(msg, port, !id || capture || hidden || (msg.version !== version && !page.packaged) ? null
-      : (command, argsJson) => callFrontend({ instance, binding: id, version, command, argsJson, readOnly: true, prefetch: true }, AbortSignal.timeout(15000)))) return;
+      : (command, argsJson) => callFrontend({ instance, binding: id, version, command, argsJson, readOnly: true, prefetch: true, tabId }, AbortSignal.timeout(15000)))) return;
     if (msg.type === "cf:view:unwatchResource" || msg.type === "cf:view:cancelRead" || msg.type === "cf:view:cancelInvoke") {
       if (typeof msg.id !== "number") return;
       if (msg.type === "cf:view:unwatchResource") {
@@ -590,7 +591,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         return;
       }
       const argsJson = JSON.stringify(args);
-      const request = { instance, binding: id, version: entry?.version ?? version, argsJson, ...fields };
+      const request = { instance, binding: id, version: entry?.version ?? version, argsJson, tabId, ...fields };
       // A page in a capture draws the first value of each and takes no other (pageClient.js).
       if (watch) {
         resources.current ??= new PageWatches(feeds, {

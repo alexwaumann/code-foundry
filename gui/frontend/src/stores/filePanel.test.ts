@@ -3,6 +3,8 @@ import type { ProjectView } from "@/api/project";
 import { COMMITTED_HEAD, DEFAULT_BASE, DEFAULT_HEAD, type DiffTarget } from "@/surfaces/diffTarget";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
+const showFileAgain = vi.hoisted(() => vi.fn());
+vi.mock("./fileShows", () => ({ showFileAgain }));
 
 const { layoutSettled, resetFakeLayout, threadSeed } = await import("@/test/fakeLayout");
 const { setTabParams, shownTab, tabPlace } = await import("@/shell/host");
@@ -106,6 +108,19 @@ describe("openFileInPanel", () => {
     openFileInPanel("current", file);
     await layoutSettled();
     expect(params()).toEqual([{ ...file, path: `${W}/README.md` }]);
+  });
+
+  it("opened again by the user, its file is shown to its tab's view, which the daemon does for a new tab", async () => {
+    showFileAgain.mockReset();
+    openFileInPanel("current", file);
+    await layoutSettled();
+    expect(showFileAgain).not.toHaveBeenCalled();
+    const [tab] = tabPlace(KEY).tabs;
+    openFileInPanel("current", { ...file, line: 3 });
+    // A thread's call, and one behind a tab that the user types in, are not the user's.
+    openFileInPanel("current", file, { focus: false });
+    openFileInPanel("current", file, { behind: "x" });
+    expect(showFileAgain.mock.calls).toEqual([[tab?.id, `${W}/README.md`]]);
   });
 });
 

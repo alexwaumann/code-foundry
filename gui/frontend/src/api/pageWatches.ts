@@ -51,7 +51,7 @@ function* toUpdates({ values, later, heartbeat, number }: { values: WireValue[];
   if (number) yield { number: Number(number) };
 }
 
-export async function* watchFrontendResources(page: { instance: string; binding: string; version: number }, session: string, signal: AbortSignal): AsyncGenerator<PageWatchUpdate> {
+export async function* watchFrontendResources(page: { instance: string; binding: string; version: number; tabId?: string }, session: string, signal: AbortSignal): AsyncGenerator<PageWatchUpdate> {
   const client = await daemon.client(PluginService);
   for await (const msg of client.watchFrontendResources({ ...page, version: BigInt(page.version), session }, { signal })) yield* toUpdates(msg);
 }
