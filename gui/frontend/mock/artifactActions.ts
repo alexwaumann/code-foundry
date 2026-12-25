@@ -100,10 +100,14 @@ function navigation(world: World, name: string, args: Args): Run {
   };
 }
 
-// The tab of a thread, a terminal, an artifact or a new thread's composer: the app's command of the
-// same name opens it, and a click in the window moves the focus to it. Its JSON is the result
-// (internal/store/plugin ToOwnTab).
-export const ownTabs = new Set(["thread.open", "terminal.open", "artifact.open", "composer.open"]);
+// A navigation that artifactNavigation does not answer itself is a tab of the app's own, such as a
+// thread's: the command of the same name opens it, and a click in the window moves the focus to it.
+// Its JSON is the result (internal/store/plugin ToOwnTab). Worked out rather than listed, so that a
+// command that becomes a page's navigation adds no line here.
+export function isOwnTab(name: string): boolean {
+  const op = pageOperations.get(name);
+  return op?.kind === "navigation" && op.needs !== "plugin" && !(name in navigations);
+}
 
 function ownTab(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>): Run {
   return async (_yes, signal) => {
@@ -168,7 +172,7 @@ function byMenu(world: World, args: Args, by: MessageInitShape<typeof UiContextS
 
 function running(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>, said: boolean): Run {
   return name === "plugin.menu.run" ? byMenu(world, args, by, said)
-    : ownTabs.has(name) ? ownTab(world, name, args, by)
+    : isOwnTab(name) ? ownTab(world, name, args, by)
     : pageOperations.get(name)?.kind === "navigation" ? navigation(world, name, args)
     : name in launches ? launch(world, name, args) : byCommand(world, name, args, by, said);
 }
