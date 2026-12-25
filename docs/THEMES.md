@@ -138,14 +138,14 @@ paints with, so an override shows in the app:
   `--cf-code-foreground`, `--cf-quote-border`
 - Diff: `--cf-diff-addition`, `--cf-diff-addition-surface`, `--cf-diff-deletion`,
   `--cf-diff-deletion-surface`, `--cf-diff-modified`
+- Charts, in a Mermaid diagram's series (pie slices, git branches): `--cf-chart-1`,
+  `--cf-chart-2`, `--cf-chart-3`, `--cf-chart-4`, `--cf-chart-5`, `--cf-chart-6`
 - Terminal and syntax: all 31
 
 Pages only (the app itself has no place for them yet):
 
 - `--cf-info-foreground`, `--cf-highlight-foreground`, `--cf-update-foreground`,
   `--cf-sidebar-border`
-- Chart series: `--cf-chart-1`, `--cf-chart-2`, `--cf-chart-3`, `--cf-chart-4`,
-  `--cf-chart-5`, `--cf-chart-6`
 
 ## Checking a theme
 

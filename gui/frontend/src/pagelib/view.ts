@@ -16,6 +16,7 @@ export { useComparison, type CheckoutComparison, type ComparisonFile, type Compa
 export { usePullRequestDiff, type PullRequestDiff, type PullRequestDiffState, type PullRequestDiffTarget } from "./pullRequestDiff";
 export { copyText } from "./copyText";
 export { Markdown, type MarkdownProps } from "./Markdown";
+export { Mermaid, type MermaidDetails, type MermaidProps } from "./Mermaid";
 export { Sortable, type SortableProps } from "./Sortable";
 export { PluginsMenu, type PluginsMenuProps } from "./PluginsMenu";
 export { usePluginActions, type PluginActionGroup, type PluginActions, type PluginActionsTarget } from "./usePluginActions";

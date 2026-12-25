@@ -331,12 +331,28 @@ each file by `name`, through a reload too, under the draft key `cf.code`. `useDr
 
 Changes between two texts, or a patch: [`Diff`](git.md#draw-a-diff).
 
+## Drawing a Mermaid diagram
+
+`Mermaid` from `@cf/view` draws the text of a `.mmd` file or a fence as the app does: in the
+theme's colours, which it follows, as wide as it is given up to its natural size. Mermaid
+loads when a page draws its first diagram, so a page that draws none does not wait for it.
+
+```jsx
+<Mermaid text={text} onSource={() => setSource(true)} onDetails={({ name }) => setDetails(name)} />
+```
+
+- Until it is drawn it says "Drawing…". One that cannot be drawn shows the parser's message,
+  and "Show source" when you pass `onSource`.
+- `onDetails` gets the type's name, such as "Flowchart", at once, and a flowchart's `nodes`
+  once it is drawn. Each is null where it says nothing.
+- A diagram's labels are SVG text: find in the page passes over them.
+
 ## Drawing Markdown
 
 Put `Markdown`, also from `@cf/view`, in an element with the class `cf-markdown` and it
 looks as a file in the app does. Code blocks have their colours, their language and a Copy button. Tables have a
-frame. Without the class you get bare elements for your own styles, and code has no colours.
-Set the class from the start, not later.
+frame. A ```` ```mermaid ```` block is its diagram. Without the class you get bare elements for your own styles,
+code has no colours and a Mermaid block stays its text. Set the class from the start, not later.
 
 For a file, say which folder it is in:
 

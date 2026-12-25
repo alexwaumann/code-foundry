@@ -1,12 +1,14 @@
 import { createContext, memo, useContext, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { isMermaidFence } from "@/components/mermaid/diagramInfo";
 import { rehypePluginsFor } from "@/lib/markdownPlugins";
 import { fitScrollbar } from "@/lib/scrollbarFit";
 import { rehypeTaskItems, remarkTaskItems, taskItemOf } from "@/lib/taskItems";
 import { rehypeHeadingIds, showAnchor } from "./headingIds";
 import type { MarkdownProps } from "./Markdown";
 import { Fence, type CopyText } from "./MarkdownFence";
+import { MermaidFence } from "./Mermaid";
 
 export interface BodyProps extends MarkdownProps {
   copy?: CopyText;
@@ -73,7 +75,10 @@ const components: Components = {
     const classes = Array.isArray(el.properties.className) ? el.properties.className.map(String) : [];
     const lang = classes.find((c) => c.startsWith("language-"))?.slice("language-".length) ?? "";
     const code = el.children.map((c) => (c.type === "text" ? c.value : "")).join("");
-    return <Fence lang={lang} code={code.replace(/\n$/, "")} copy={copy} />;
+    const text = code.replace(/\n$/, "");
+    const fence = <Fence lang={lang} code={text} copy={copy} />;
+    // A ```mermaid fence is the diagram, as GitHub and the app's File tab draw it.
+    return isMermaidFence(lang) ? <MermaidFence code={text} block={fence} /> : fence;
   },
   table: function Table({ node: _node, ...props }) {
     const { document } = useContext(Actions);

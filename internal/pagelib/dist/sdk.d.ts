@@ -1280,6 +1280,40 @@ declare module "@cf/view" {
    * Markdown, the colours only with a code block that has some.
    */
   export function Markdown(props: MarkdownProps): import("react").JSX.Element;
+  /** What is known of a diagram, for a line about it: "Flowchart · 9 nodes". */
+  export interface MermaidDetails {
+      /** Its type as the app names it ("Flowchart", "Sequence diagram"), read from its text; null for one it does not know. */
+      name: string | null;
+      /** A flowchart's nodes, once it is drawn; null before, and for the other types, where a node is nothing to count. */
+      nodes: number | null;
+  }
+  export interface MermaidProps {
+      /** The diagram's text, as in a `.mmd` file or a ```mermaid fence. */
+      text: string;
+      /** Puts a "Show source" button beside the parser's message, when the diagram cannot be drawn. */
+      onSource?: () => void;
+      /** Hears what is known of the diagram: its type at once, and a flowchart's nodes once it is drawn. */
+      onDetails?: (details: MermaidDetails) => void;
+  }
+  /** The app's outline Button at size sm (components/ui/button), in the app's colour names: its module would split ui.js. */
+  const SOURCE_BUTTON = "inline-flex shrink-0 items-center justify-center text-label text-inherit whitespace-nowrap transition-all outline-none focus-visible:border-cf-focus focus-visible:ring-[3px] focus-visible:ring-cf-focus/50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 border bg-cf-canvas shadow-xs hover:bg-cf-control-hover hover:text-cf-text active:bg-cf-control-active dark:border-cf-input dark:bg-cf-input/30 dark:hover:bg-cf-input/50 h-8 gap-1.5 rounded-md px-3 has-[>svg]:px-2.5";
+  /**
+   * A Mermaid diagram as the app's File tab draws one: in the theme's colours, as wide as it is
+   * given up to its natural size, and no less than 60% of it (past that it scrolls). Until it is
+   * drawn, "Drawing…". When it cannot be drawn, the parser's message, with "Show source" when
+   * `onSource` is given. Mermaid itself loads only when a page draws its first diagram.
+   */
+  export function Mermaid({ text, onSource, onDetails }: MermaidProps): import("react").JSX.Element;
+  /**
+   * A ```mermaid fence in a `cf-markdown` document, as the app's File tab draws one
+   * (components/mermaid/MermaidFence): the diagram in a frame, and until it is drawn the code
+   * block it is. One that cannot be drawn stays the code block, with a line that says why; the
+   * parser's whole message opens under it when the line is only its start.
+   */
+  function MermaidFence({ code, block }: {
+      code: string;
+      block: ReactNode;
+  }): string | number | bigint | boolean | Iterable<ReactNode> | Promise<string | number | bigint | boolean | import("react").ReactPortal | import("react").ReactElement<unknown, string | import("react").JSXElementConstructor<any>> | Iterable<ReactNode> | null | undefined> | import("react").JSX.Element | null | undefined;
   export interface SortableProps {
       label: string;
       items: readonly string[];

@@ -10,7 +10,8 @@ Right-click a File tab and choose **Switch to Original** for the app's own viewe
 | Kind | Files | Shown as |
 | --- | --- | --- |
 | Code and text | every text that is no other kind | Colours, line numbers, wrap, the lines it was opened at |
-| Markdown | `.md`, `.markdown`, `.mdx` | Rendered, with local images and links, or source |
+| Markdown | `.md`, `.markdown`, `.mdx` | Rendered, with local images, links and Mermaid diagrams, or source |
+| Mermaid | `.mmd`, `.mermaid` | The diagram, with its type and a flowchart's nodes, or source. One that cannot be drawn shows the parser's message |
 | Images | what the app knows as an image | Fitted to the tab. An SVG also as source |
 | PDF | `.pdf` | Its pages, drawn as you reach them |
 | Video and audio | what the app knows as such | The system's player |

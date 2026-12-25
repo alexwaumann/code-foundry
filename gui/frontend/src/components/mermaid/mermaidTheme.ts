@@ -3,9 +3,22 @@
  * highlighter. Mermaid's "base" theme derives the colours it is not given from a few it is
  * (khroma); every colour a diagram draws with most is given here from the theme's resolved
  * slots, so a node reads as the app's raised controls, an edge as its muted text, in every
- * theme (dark, light, a user's). Pure: the catalog's values, no DOM.
+ * theme (dark, light, a user's). Pure: the catalog's values, no DOM. The app gives it its
+ * active Theme, a page the slots on its root (pagelib/Mermaid.tsx).
  */
-import type { Theme } from "@/themes";
+
+/** What a diagram takes of a theme: its slots' values (`#rrggbb`, or a tint's `#rrggbbaa`) and its scheme. An app Theme is one. */
+export interface DiagramPalette {
+  readonly id: string;
+  readonly scheme: "dark" | "light";
+  readonly slots: Readonly<Record<string, string>>;
+}
+
+/** Every slot a diagram is drawn with, for a page that reads them off its root. */
+export const DIAGRAM_SLOTS = [
+  "--cf-surface", "--cf-canvas", "--cf-surface-sunken", "--cf-control", "--cf-text", "--cf-text-muted", "--cf-border-strong", "--cf-border",
+  "--cf-accent", "--cf-info", "--cf-error", "--cf-chart-1", "--cf-chart-2", "--cf-chart-3", "--cf-chart-4", "--cf-chart-5", "--cf-chart-6",
+] as const;
 
 /** The app's body font (index.css `body`); Mermaid measures labels with it, so it must be one the page has. */
 export const DIAGRAM_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif';
@@ -14,14 +27,14 @@ export const DIAGRAM_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "
 export const DIAGRAM_FONT_SIZE = "13px";
 
 /** A slot as an opaque `#rrggbb` (a tint's alpha dropped: Mermaid mixes colours itself and a translucent fill would show the edges under it). */
-function slot(theme: Theme, name: string, fallback: string): string {
+function slot(theme: DiagramPalette, name: string, fallback: string): string {
   const v = theme.slots[name] ?? theme.slots[fallback];
   if (!v || !/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(v)) throw new Error(`theme ${theme.id} has no ${name}`);
   return v.slice(0, 7);
 }
 
 /** The palette a chart's series take (pie slices, git branches, a mindmap's levels), the theme's chart slots in turn. */
-function chartColors(theme: Theme): string[] {
+function chartColors(theme: DiagramPalette): string[] {
   return [1, 2, 3, 4, 5, 6].map((n) => slot(theme, `--cf-chart-${String(n)}`, "--cf-accent"));
 }
 
@@ -31,7 +44,7 @@ function chartColors(theme: Theme): string[] {
  * colour on it, edges and their arrowheads in muted text, an edge's label on the pane's
  * surface so the line breaks around it.
  */
-export function mermaidThemeVariables(theme: Theme): Record<string, string | boolean> {
+export function mermaidThemeVariables(theme: DiagramPalette): Record<string, string | boolean> {
   const surface = slot(theme, "--cf-surface", "--cf-canvas");
   const node = slot(theme, "--cf-surface-sunken", "--cf-surface");
   const raised = slot(theme, "--cf-control", "--cf-surface-sunken");
@@ -134,7 +147,7 @@ export function mermaidThemeVariables(theme: Theme): Record<string, string | boo
  * half transparent, so the edge shows through the text). Mermaid scopes them to the
  * diagram's own id, so they reach no other diagram on the page.
  */
-export function diagramCss(theme: Theme): string {
+export function diagramCss(theme: DiagramPalette): string {
   const muted = slot(theme, "--cf-text-muted", "--cf-text");
   return [
     ".flowchart-link{stroke-width:1.25px}",
@@ -150,6 +163,6 @@ export interface DiagramTheme {
   readonly css: string;
 }
 
-export function diagramThemeOf(theme: Theme): DiagramTheme {
+export function diagramThemeOf(theme: DiagramPalette): DiagramTheme {
   return { variables: mermaidThemeVariables(theme), css: diagramCss(theme) };
 }
