@@ -13,8 +13,8 @@ vi.mock("@/api/gh", async (orig) => ({
     }),
 }));
 
-/** The daemon's reads ahead for a plugin's page (prefetchResource), while `drawn`: a plugin draws pull request tabs. */
-const ahead = vi.hoisted(() => ({ list: [] as { resource: string; argsJson: string; thread: string }[], drawn: false, fail: "" }));
+/** The daemon's reads ahead for a plugin's page (prefetchResource). */
+const ahead = vi.hoisted(() => ({ list: [] as { resource: string; argsJson: string; thread: string }[], fail: "" }));
 vi.mock("@/api/plugin", async (orig) => ({
   ...(await orig<typeof import("@/api/plugin")>()),
   prefetchResource: (resource: string, argsJson: string, thread: string) => {
@@ -22,16 +22,33 @@ vi.mock("@/api/plugin", async (orig) => ({
     return ahead.fail ? Promise.reject(new Error(ahead.fail)) : Promise.resolve();
   },
 }));
-vi.mock("./pluginViews", async (orig) => ({
-  ...(await orig<typeof import("./pluginViews")>()),
-  chosenSurface: () => (ahead.drawn ? { plugin: "reviews", id: "detail" } : null),
-}));
 
 const { pullRequestDetailResource, usePollStore } = await import("./gh");
+const { applyPluginEvent, usePluginsStore } = await import("./plugins");
+const { useSettingsStore } = await import("./settings");
+const { viewRoles } = await import("@/api/viewRoles");
 const { armPrefetch, disarmPrefetch, resetPrefetch } = await import("./prPrefetch");
 const { PREFETCH_BACKOFF_MS, PREFETCH_DWELL_MS, PREFETCH_MAX_CONCURRENT, PREFETCH_MAX_PER_WINDOW, PREFETCH_WINDOW_MS } = await import("./prefetch");
 
 const key = (n: number) => `o/r#${String(n)}`;
+
+const detail = (plugin: string, builtInFor?: string) => ({
+  id: "detail", title: "Detail", icon: "", scope: "pr", when: "", provides: "pr", builtInFor,
+  showCommand: `plugin.${plugin}.show.detail`, kind: `plugin.${plugin}.detail`,
+});
+/**
+ * What draws pull request tabs: the app's original; a plugin chosen in Settings; the view's
+ * built-in, a plugin the app's map names (the daemon marks it); or the built-in standing in for a
+ * chosen plugin that is off.
+ */
+function drawnBy(by: "original" | "chosen" | "builtIn" | "standIn"): void {
+  const plugins = [
+    ...(by === "chosen" || by === "standIn" ? [{ name: "reviews", displayName: "Reviews", enabled: by === "chosen", state: "running", needsConsent: false, surfaces: [detail("reviews")] }] : []),
+    ...(by === "builtIn" || by === "standIn" ? [{ name: "views", displayName: "Views", enabled: true, state: "running", needsConsent: false, builtIn: true, surfaces: [detail("views", "pr")] }] : []),
+  ] as never[];
+  usePluginsStore.setState(applyPluginEvent({ byName: {}, order: [], loaded: false, epoch: 0, dirs: null }, { kind: "snapshot", plugins }));
+  useSettingsStore.setState({ snapshot: { values: { [viewRoles.pr.setting]: by === "chosen" || by === "standIn" ? "plugin.reviews.detail" : "" } } as never });
+}
 const asked = () => reads.list.map((r) => r.key);
 
 /** Lets a read's end reach the resource and the prefetch's own bookkeeping. */
@@ -50,7 +67,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   reads.list = [];
   ahead.list = [];
-  ahead.drawn = false;
+  drawnBy("original");
   ahead.fail = "";
   resetPrefetch();
   pullRequestDetailResource.store.setState({ entries: {} });
@@ -212,7 +229,7 @@ describe("a plugin's page of the tab", () => {
   const forPage = (n: number, thread: string) => ({ resource: "pr.get", argsJson: `{"repo":"o/r","number":${String(n)}}`, thread });
 
   it("is read ahead in the daemon as the page asks: the pull request, in the thread of the tab the click opens", async () => {
-    ahead.drawn = true;
+    drawnBy("chosen");
     armPrefetch(key(1), null, "thread:t-1");
     await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
     expect(ahead.list).toEqual([forPage(1, "t-1")]);
@@ -220,8 +237,18 @@ describe("a plugin's page of the tab", () => {
     expect(asked()).toEqual([key(1)]);
   });
 
+  it("the built-in's page is one: alone, or standing in for a chosen plugin that is off", async () => {
+    for (const [n, by] of [[1, "builtIn"], [2, "standIn"]] as const) {
+      drawnBy(by);
+      armPrefetch(key(n), null, "thread:t-1");
+      await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
+      await finishAll();
+    }
+    expect(ahead.list).toEqual([forPage(1, "t-1"), forPage(2, "t-1")]);
+  });
+
   it("is read ahead even when this window has read the pull request: the page does not read the window's", async () => {
-    ahead.drawn = true;
+    drawnBy("chosen");
     await dwell(1);
     await finishAll();
     reads.list = [];
@@ -239,7 +266,7 @@ describe("a plugin's page of the tab", () => {
   });
 
   it("a failed read ahead stops the next ones for the backoff, as a failed read does", async () => {
-    ahead.drawn = true;
+    drawnBy("chosen");
     ahead.fail = "paused until 12:00: rate limit";
     armPrefetch(key(1), null, "thread:t-1");
     await vi.advanceTimersByTimeAsync(PREFETCH_DWELL_MS);
