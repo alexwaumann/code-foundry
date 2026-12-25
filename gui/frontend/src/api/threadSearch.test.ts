@@ -110,7 +110,7 @@ describe("reading for the preview", () => {
   it("a question hit has its questions and answers", async () => {
     const input = JSON.stringify({ questions: [{ question: "Which?", options: [] }] });
     readMock.mockResolvedValueOnce(
-      page([{ id: "q-1", kind: "question", ordinal: 3, request: { requestId: "r", kind: "question", tool: "AskUserQuestion", input, questions: [], state: "allowed", decision: "allow-session", answers: [{ question: "Which?", answer: "This one" }] } }]),
+      page([{ id: "q-1", kind: "question", ordinal: 3, request: { requestId: "r", kind: "question", tool: "AskUserQuestion", input, suggestions: [], questions: [], state: "allowed", decision: "allow-session", answers: [{ question: "Which?", answer: "This one" }] } }]),
     );
     const v = await readHitItem("s-1", "q-1", conn);
     expect(v?.kind === "question" && v.request).toMatchObject({ inputJson: input, answers: { "Which?": "This one" }, state: "allowed", decision: "allow_session" });

@@ -138,6 +138,8 @@ type ThreadReads interface {
 	Search(context.Context, *connect.Request[v1.SearchThreadsRequest]) (*connect.Response[v1.SearchThreadsResponse], error)
 	McpStatus(context.Context, *connect.Request[v1.McpStatusRequest]) (*connect.Response[v1.McpStatusResponse], error)
 	BuiltinSlashCommands(context.Context, *connect.Request[v1.BuiltinSlashCommandsRequest]) (*connect.Response[v1.BuiltinSlashCommandsResponse], error)
+	ListItems(context.Context, *connect.Request[v1.ListThreadItemsRequest]) (*connect.Response[v1.ListThreadItemsResponse], error)
+	ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error)
 	command.ThreadGetter
 	command.CheckoutsBackend
 	ListSubscriptions(ctx context.Context, subscriberThreadID string) ([]*v1.ThreadSubscription, error)

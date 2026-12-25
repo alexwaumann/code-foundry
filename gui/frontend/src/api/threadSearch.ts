@@ -4,12 +4,22 @@
  * views count UTF-16 units, as JavaScript strings do, so `text.slice(start, end)` is the
  * match.
  */
-import { ThreadItemRole, ThreadService } from "@/gen/codefoundry/v1/thread_pb";
-import type { ThreadHit, ThreadHits, ThreadNameMatch, ThreadSearchResult, TextRange as RecordRange, TranscriptItem, TranscriptItemKind } from "@/pagelib/operations";
-import { daemon, type DaemonConnection } from "./endpoint";
+import type {
+  PermissionChange,
+  RequestTerminal,
+  ThreadHit,
+  ThreadHits,
+  ThreadNameMatch,
+  ThreadSearchResult,
+  TextRange as RecordRange,
+  TranscriptItem,
+  TranscriptItemKind,
+  TranscriptRequest,
+} from "@/pagelib/operations";
+import type { DaemonConnection } from "./endpoint";
 import { pageFailure } from "./pageFailure";
 import { read } from "./reads";
-import { toThreadItemView, type ThreadItemView } from "./thread";
+import type { ThreadItemView, ThreadRequestView } from "./thread";
 
 /** A match in a text: [start, end) in UTF-16 units. */
 export interface TextRange {
@@ -144,14 +154,86 @@ export async function searchThreads(query: string, opts: { limit?: number; perTh
   return toSearchResultView(query, res);
 }
 
-/** A page of a thread's items (ListItems with a query), as views: the Needs card's, whose request has what no name gives yet. */
-async function readPage(threadId: string, query: { since?: string; last?: number; role?: ThreadItemRole }, conn: DaemonConnection): Promise<ThreadItemView[]> {
-  const c = await conn.client(ThreadService);
-  const res = await c.listItems({ threadId, query: { since: query.since ?? "", last: query.last ?? 0, role: query.role ?? ThreadItemRole.UNSPECIFIED } });
-  return (res.page?.items ?? []).flatMap((it) => {
-    const v = toThreadItemView(it);
-    return v ? [v] : [];
-  });
+// Claude Code's names (sdk.d.ts PermissionUpdate) of the contract's, for lib/threadRequest.ts,
+// which reads the suggestions as Claude sends them.
+const CHANGE_TYPES: Record<PermissionChange["kind"], string> = {
+  "add-rules": "addRules",
+  "replace-rules": "replaceRules",
+  "remove-rules": "removeRules",
+  "set-mode": "setMode",
+  "add-directories": "addDirectories",
+  "remove-directories": "removeDirectories",
+  other: "other",
+};
+const CLAUDE_MODES: Record<NonNullable<PermissionChange["mode"]>, string> = {
+  supervised: "default",
+  "accept-edits": "acceptEdits",
+  auto: "auto",
+  plan: "plan",
+  "bypass-permissions": "bypassPermissions",
+  "dont-ask": "dontAsk",
+};
+const DESTINATIONS: Record<NonNullable<PermissionChange["destination"]>, string> = {
+  session: "session",
+  "user-settings": "userSettings",
+  "project-settings": "projectSettings",
+  "local-settings": "localSettings",
+  "cli-arg": "cliArg",
+};
+
+/** A request's suggestions as Claude sends them (ThreadRequestView.suggestionsJson); "" for none. */
+export function suggestionsJsonOf(changes: readonly PermissionChange[]): string {
+  if (changes.length === 0) return "";
+  return JSON.stringify(
+    changes.map((c) => {
+      const out: Record<string, unknown> = { type: CHANGE_TYPES[c.kind] };
+      if (c.kind.endsWith("-rules")) {
+        out.rules = c.rules.map((r) => (r.content === undefined ? { toolName: r.tool } : { toolName: r.tool, ruleContent: r.content }));
+        out.behavior = c.behavior;
+      }
+      if (c.kind.endsWith("-directories")) out.directories = c.directories;
+      if (c.mode) out.mode = CLAUDE_MODES[c.mode];
+      if (c.destination) out.destination = DESTINATIONS[c.destination];
+      return out;
+    }),
+  );
+}
+
+/** A request of thread.read or thread.request as the window draws it; `terminal` is thread.request's. */
+function toRequestView(r: TranscriptRequest, terminal?: RequestTerminal): ThreadRequestView {
+  const a = r.app;
+  return {
+    requestId: r.requestId,
+    toolName: r.tool,
+    displayName: r.displayName ?? "",
+    title: r.title ?? "",
+    description: r.description ?? "",
+    toolUseId: r.toolUseId ?? "",
+    agentId: r.agentId ?? "",
+    blockedPath: r.blockedPath ?? "",
+    decisionReason: r.decisionReason ?? "",
+    inputJson: r.input ?? "",
+    suggestionsJson: suggestionsJsonOf(r.suggestions),
+    state: r.state,
+    decision: (r.decision ?? "").replace("-", "_"),
+    message: r.message ?? "",
+    answers: Object.fromEntries(r.answers.map((x) => [x.question, x.answer])),
+    ...(r.passedUp ? { passedUp: { threadId: r.passedUp.threadId, name: r.passedUp.name ?? "", threadAsk: r.passedUp.threadAsk ?? false, assuming: r.passedUp.assuming ?? "", byApp: r.passedUp.byApp ?? false } } : {}),
+    ...(a
+      ? {
+          app: {
+            action: a.action,
+            summary: a.summary,
+            note: a.note ?? "",
+            allowLabel: a.allowLabel,
+            denyLabel: a.denyLabel,
+            danger: a.danger ?? false,
+            inThread: a.inThread ?? false,
+            ...(terminal ? { terminal: { name: terminal.name, folder: terminal.folder, command: terminal.command ?? "", tail: [...terminal.tail] } } : {}),
+          },
+        }
+      : {}),
+  };
 }
 
 /**
@@ -183,31 +265,8 @@ export function toPreviewItem(it: TranscriptItem): ThreadItemView | null {
     }
     case "assistant-text":
       return { ...base, kind: "text", text: it.text ?? "", ...(it.apiError ? { apiError: true as const } : {}) };
-    case "question": {
-      const r = it.request;
-      if (!r) return null;
-      return {
-        ...base,
-        kind: "question",
-        request: {
-          requestId: r.requestId,
-          toolName: r.tool,
-          displayName: r.displayName ?? "",
-          title: r.title ?? "",
-          description: r.description ?? "",
-          toolUseId: r.toolUseId ?? "",
-          agentId: r.agentId ?? "",
-          blockedPath: r.blockedPath ?? "",
-          decisionReason: r.decisionReason ?? "",
-          inputJson: r.input ?? "",
-          suggestionsJson: "",
-          state: r.state,
-          decision: (r.decision ?? "").replace("-", "_"),
-          message: r.message ?? "",
-          answers: Object.fromEntries(r.answers.map((a) => [a.question, a.answer])),
-        },
-      };
-    }
+    case "question":
+      return it.request ? { ...base, kind: "question", request: toRequestView(it.request) } : null;
     default:
       return null;
   }
@@ -274,15 +333,36 @@ export async function readLastReply(threadId: string, conn?: DaemonConnection): 
   return items.filter((it) => it.kind === "text" && !it.apiError).at(-1) ?? null;
 }
 
-/** How many of a thread's last tool items the Needs-you card reads looking for the ask. */
-export const ASK_WINDOW = 12;
+/** A pending ask's item, whole, with the terminal it asks to read (thread.request, the window's own); null when it is gone. */
+async function readAsk(thread: string, item: string, conn?: DaemonConnection): Promise<ThreadItemView | null> {
+  let detail;
+  try {
+    detail = await read("thread.request", { thread, item }, { conn });
+  } catch (err) {
+    if (gone(err)) return null;
+    throw err;
+  }
+  const it = detail.item;
+  const r = it.request;
+  if (!r || (it.kind !== "permission" && it.kind !== "question")) return null;
+  return {
+    id: it.id,
+    ordinal: it.ordinal,
+    parentToolUseId: it.parentToolUseId ?? "",
+    createdAtMs: msOf(it.createdAt),
+    updatedAtMs: msOf(it.updatedAt),
+    streaming: it.streaming ?? false,
+    kind: it.kind,
+    request: toRequestView(r, detail.terminal),
+  };
+}
 
 /**
- * A pending ask's own item and the last text Claude wrote, read without a Watch: the thread's
- * last tool items (permissions and questions are tools) and its last two replies. The ask is
- * null when it is not among them (answered meanwhile).
+ * A pending ask's own item and the last text Claude wrote, read without a Watch: the ask whole
+ * (thread.request) and the thread's last two replies (thread.read). The ask is null when it is
+ * gone (answered and dropped meanwhile).
  */
-export async function readAskItems(threadId: string, itemId: string, conn: DaemonConnection = daemon): Promise<{ ask: ThreadItemView | null; replies: ThreadItemView[] }> {
-  const [tools, replies] = await Promise.all([readPage(threadId, { last: ASK_WINDOW, role: ThreadItemRole.TOOL }, conn), readPage(threadId, { last: 2, role: ThreadItemRole.ASSISTANT }, conn)]);
-  return { ask: tools.find((it) => it.id === itemId) ?? null, replies };
+export async function readAskItems(threadId: string, itemId: string, conn?: DaemonConnection): Promise<{ ask: ThreadItemView | null; replies: ThreadItemView[] }> {
+  const [ask, replies] = await Promise.all([readAsk(threadId, itemId, conn), readItems(threadId, { kinds: ["assistant-text"], limit: 2 }, conn)]);
+  return { ask, replies: replies.items };
 }

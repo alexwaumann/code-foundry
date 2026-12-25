@@ -391,8 +391,6 @@ import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setMockIgno
 import { listPublishOwners } from "./create";
 import { eventSnapshots } from "./eventSnapshots";
 import { ageMcp, keepMcpServers } from "./mcp";
-import { listPrompts } from "./prompts";
-import { listItems } from "./search";
 import { mockFetches, mockProxyFetch, resetFetches } from "./proxyFetch";
 import { MOCK_ATTACHMENT, MOCK_ATTACHMENT_PNG, MockThreadLogs, THREAD_STATES, type ThreadState as ScriptedThreadState } from "./thread";
 import { CommandError, ConfirmNeeded, snoozeUntil, World, type MockWorktree } from "./world";
@@ -721,10 +719,6 @@ function routes(base: ConnectRouter): void {
       throw new ConnectError(`thread not found: attachment ${JSON.stringify(req.path)}`, Code.NotFound);
     },
     // The conversation's own RPCs (Send, Respond, Wait, ...) are mock/areas/threadConversation.ts's.
-    // A page with a query (the Needs card's ask; mock/search.ts).
-    listItems: (req) => guard(() => listItems(world, req)),
-    // ThreadService.ListPrompts: the user's sent prompts (mock/prompts.ts).
-    listPrompts: (req) => guard(() => listPrompts(world, req)),
     watchThread: (req, ctx) => tracked("ThreadService/WatchThread", guard(() => world.logs.watch(req.threadId, ctx.signal))),
   }));
 

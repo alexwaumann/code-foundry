@@ -199,3 +199,11 @@ func (noFinder) Source(string, string) (fsx.Source, error) {
 }
 func (noFinder) Index() *fsx.FileIndex      { return fsx.NewFileIndex(nil) }
 func (noFinder) Text() *textsearch.Searcher { return nil }
+
+func (noThreads) ListItems(context.Context, *connect.Request[v1.ListThreadItemsRequest]) (*connect.Response[v1.ListThreadItemsResponse], error) {
+	return nil, errNone
+}
+
+func (noThreads) ListPrompts(context.Context, *connect.Request[v1.ListPromptsRequest]) (*connect.Response[v1.ListPromptsResponse], error) {
+	return nil, errNone
+}

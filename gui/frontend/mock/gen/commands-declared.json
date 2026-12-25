@@ -2841,6 +2841,18 @@
         }
       }
     },
+    "thread.request": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "item": {
+          "required": true
+        },
+        "thread": {
+          "id": "thread"
+        }
+      }
+    },
     "thread.respond": {
       "noKeybinding": true,
       "computed": [

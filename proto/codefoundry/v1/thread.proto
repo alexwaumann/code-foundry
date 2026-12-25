@@ -5,7 +5,6 @@ package codefoundry.v1;
 import "codefoundry/v1/heartbeat.proto";
 import "codefoundry/v1/theme.proto";
 import "codefoundry/v1/thread_lifecycle.proto";
-import "codefoundry/v1/thread_prompts.proto";
 import "codefoundry/v1/thread_subscriptions.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -15,9 +14,8 @@ import "google/protobuf/timestamp.proto";
 // one claude process; a disconnected thread owns none and the next message resumes it
 // (claude --resume). The lifecycle messages (Thread, ListThreadsRequest, ...) are in
 // thread_lifecycle.proto. The window reads threads by name, as everyone does: thread.list,
-// thread.placement, thread.search, thread.read, mcp.list and thread.commands.builtin. What is
-// left here streams, carries bytes, or has a read that lacks what the window shows (ListItems
-// for a pending ask's whole request, ListPrompts for whole prompts in a thread's scope).
+// thread.placement, thread.search, thread.read, thread.request, mcp.list and
+// thread.commands.builtin. What is left here streams or carries bytes.
 service ThreadService {
   // StageAttachment stores an image or PDF a message refers to and returns its path.
   // The file comes as bytes or as an absolute path the daemon reads (a file dropped on
@@ -33,16 +31,6 @@ service ThreadService {
   // NOT_FOUND once the file was reaped.
   rpc ReadAttachment(ReadAttachmentRequest) returns (ReadAttachmentResponse) {}
 
-  // ListItems returns a thread's items (the streaming one included) and its pending
-  // requests. Works while disconnected (items persist).
-  rpc ListItems(ListThreadItemsRequest) returns (ListThreadItemsResponse) {}
-  // ListPrompts lists the prompts the user sent in one thread, in the threads sharing a
-  // project with it (or with a project set), or in every thread, newest first, from
-  // their user_message items. Only the user's own: wake messages, messages another
-  // thread sent (thread.send, a created thread's first prompt)
-  // and attachment-only messages are left out, and so are threads a plugin owns and,
-  // for PROJECT and ALL, hidden child threads. Archived threads count.
-  rpc ListPrompts(ListPromptsRequest) returns (ListPromptsResponse) {}
   // WatchThread streams one thread: a snapshot first, then appended/updated items, text
   // deltas and pending-request changes. While a WatchThread is open the thread counts as
   // looked at: a finished turn is seen at once. Apply only
@@ -714,6 +702,8 @@ message ThreadAgentsChange {
   repeated ThreadAgentRun agents = 3;
 }
 
+// ListThreadItemsRequest is how the daemon's own commands read a thread's items
+// (api.Thread.ListItems), which no RPC serves.
 message ListThreadItemsRequest {
   string thread_id = 1;
   // Unset: the whole snapshot. Set: one page of items (ListThreadItemsResponse.page),

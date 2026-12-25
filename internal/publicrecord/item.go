@@ -194,7 +194,7 @@ func Request(it *v1.ThreadItem, whole bool) pageapi.ThreadRequest {
 	out := pageapi.ThreadRequest{
 		RequestID: r.GetRequestId(), Kind: pageapi.RequestPermission, Tool: r.GetToolName(), ToolUseID: r.GetToolUseId(), DisplayName: r.GetDisplayName(),
 		Title: r.GetTitle(), Description: r.GetDescription(), Input: r.GetInputJson(), BlockedPath: r.GetBlockedPath(), Reason: r.GetDecisionReason(),
-		AllowForSession: r.GetSuggestionsJson() != "", AgentID: r.GetAgentId(),
+		AllowForSession: r.GetSuggestionsJson() != "", AgentID: r.GetAgentId(), Suggestions: Suggestions(r.GetSuggestionsJson()),
 	}
 	var input struct {
 		Plan      string
@@ -214,7 +214,7 @@ func Request(it *v1.ThreadItem, whole bool) pageapi.ThreadRequest {
 		out.InputTruncated = input || plan
 	}
 	if a := r.GetApp(); a != nil {
-		out.AllowForSession = a.GetInThread()
+		out.AllowForSession, out.Suggestions = a.GetInThread(), []pageapi.PermissionChange{}
 		out.App = &pageapi.AppRequest{Action: a.GetAction(), Summary: a.GetSummary(), Note: a.GetNote(), AllowLabel: a.GetAllowLabel(), DenyLabel: a.GetDenyLabel(), Danger: a.GetDanger(), InThread: a.GetInThread()}
 	}
 	if u := r.GetPassedUp(); u != nil {

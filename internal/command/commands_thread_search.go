@@ -24,8 +24,27 @@ type SearchBackend interface {
 // promptTextWidth is how many characters of a prompt a line shows.
 const promptTextWidth = 100
 
-// maxPrompts is how many prompts thread.search --role user lists at most.
-const maxPrompts = 200
+// maxPrompts is how many prompts thread.search --role user lists at most, and MaxFullPrompts
+// how many with full, whose texts are whole.
+const (
+	maxPrompts     = 200
+	MaxFullPrompts = 50
+)
+
+// PromptsRequest is the store's question for thread.search --role user, the read's and the
+// command's: one thread, the threads in projects or without one (and with thread, it alone if
+// it is in them), or every thread. It asks for one more than limit, to know whether there are
+// more.
+func PromptsRequest(thread string, projects []string, noProject bool, query string, limit int) *v1.ListPromptsRequest {
+	req := &v1.ListPromptsRequest{Scope: v1.PromptScope_PROMPT_SCOPE_ALL, Query: query, Limit: int32(limit) + 1}
+	switch {
+	case len(projects) > 0 || noProject:
+		req.Scope, req.ProjectIds, req.ThreadId = v1.PromptScope_PROMPT_SCOPE_PROJECT, projects, thread
+	case thread != "":
+		req.Scope, req.ThreadId = v1.PromptScope_PROMPT_SCOPE_THREAD, thread
+	}
+	return req
+}
 
 // searchSpeakerWords are the speakers as thread.read names them.
 var searchSpeakerWords = map[v1.SearchSpeaker]string{
@@ -55,7 +74,10 @@ func threadSearch(r *Registry, b SearchBackend) Command {
 		Args: []ArgSpec{
 			{Name: "query", Type: String, Positional: true, Rest: true, Description: "The words to find (with --role user: the text, in any case)"},
 			{Name: "role", Type: Enum, Enum: pageapi.SearchRole("").Values(), Description: "user: the prompts you sent, instead of names and messages"},
+			{Name: "thread", Type: String, Description: "With --role user: one thread, hidden or not"},
 			{Name: "projects", Type: String, Repeatable: true, Description: "Only threads in these projects"},
+			{Name: "no-project", Type: Bool, Description: "With --role user: threads with no project"},
+			{Name: "full", Type: Bool, Description: "With --role user: whole, up to 50"},
 			inclusionArg("children", "Hidden child threads, else left out"),
 			inclusionArg("subagents", "Subagents' messages, else left out"),
 			{Name: "plugin", Type: String, Description: "Only the threads this plugin owns, or * for every plugin's (else left out)"},
@@ -66,6 +88,11 @@ func threadSearch(r *Registry, b SearchBackend) Command {
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			if a.String("role") == "user" {
 				return searchPrompts(ctx, b, a)
+			}
+			for _, name := range []string{"thread", "no-project", "full"} {
+				if a.Given(name) {
+					return Result{}, InvalidArg(name, "%s goes with --role user, which lists your prompts", name)
+				}
 			}
 			if a.Int("limit") < 1 || a.Int("limit") > 500 {
 				return Result{}, InvalidArg("limit", "limit must be 1 to 500, not %d", a.Int("limit"))
@@ -108,22 +135,24 @@ func searchPrompts(ctx context.Context, b SearchBackend, a Args) (Result, error)
 			return Result{}, InvalidArg(name, "--role user lists your own prompts: %s does not go with it", name)
 		}
 	}
-	limit := a.Int("limit")
-	if limit < 1 || limit > maxPrompts {
-		return Result{}, InvalidArg("limit", "with --role user, limit must be 1 to %d, not %d", maxPrompts, limit)
+	limit, most, with := a.Int("limit"), maxPrompts, "--role user"
+	if a.Bool("full") {
+		most, with = MaxFullPrompts, "--full"
+	}
+	if limit < 1 || limit > most {
+		return Result{}, InvalidArg("limit", "with %s, limit must be 1 to %d, not %d", with, most, limit)
 	}
 	projects := projectRefs(a.String("projects"))
-	// One more than the limit, to know whether there are more, as the read asks.
-	req := &v1.ListPromptsRequest{Scope: v1.PromptScope_PROMPT_SCOPE_ALL, ProjectIds: projects, Query: strings.TrimSpace(a.String("query")), Limit: int32(limit) + 1}
-	if len(projects) > 0 {
-		req.Scope = v1.PromptScope_PROMPT_SCOPE_PROJECT
+	if a.Bool("no-project") && len(projects) > 0 {
+		return Result{}, InvalidArg("no-project", "--no-project is the threads without one: not with --projects")
 	}
+	req := PromptsRequest(strings.TrimSpace(a.String("thread")), projects, a.Bool("no-project"), strings.TrimSpace(a.String("query")), limit)
 	res, err := b.ListPrompts(ctx, connect.NewRequest(req))
 	if err != nil {
 		return Result{}, err
 	}
 	prompts := res.Msg.GetPrompts()
-	list := publicrecord.Prompts(prompts, limit)
+	list := publicrecord.Prompts(prompts, limit, a.Bool("full"))
 	return Result{Message: FormatPrompts(prompts[:min(len(prompts), limit)], time.Now()), JSON: pageapi.ThreadSearchResult{
 		Threads: pageapi.ThreadNameMatches{Items: []pageapi.ThreadNameMatch{}}, Groups: pageapi.ThreadHitGroups{Items: []pageapi.ThreadHits{}}, Prompts: &list,
 	}}, nil

@@ -4,7 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { expect, it } from "vitest";
 import { UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { ThreadReportStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import type { ThreadListResult, TranscriptPage } from "../src/pagelib/operations";
+import type { ThreadListResult, ThreadRequestDetail, TranscriptPage } from "../src/pagelib/operations";
 import { pageReads } from "./pageReads";
 import { HELLO_THREAD } from "./plugins";
 import { pageResource, watchPageResource } from "./pageResources";
@@ -40,9 +40,23 @@ it("answers every read of threads in the form that is declared", async () => {
     "thread.search": { query: "the" }, "thread.placement": { projects: ["repo-cf"], branch: "main" },
     "thread.list": { removed: "include" }, "thread.commands.builtin": {}, "usage.get": { thread: id },
   };
-  const names = [...pageReads.keys()].filter((name) => name.startsWith("thread.") || name === "usage.get");
+  // thread.request names a request, which this world has none of: its own test has one.
+  const names = [...pageReads.keys()].filter((name) => (name.startsWith("thread.") || name === "usage.get") && name !== "thread.request");
   for (const name of names) expect(await read(name, args[name] ?? { id }), name).toBeTypeOf("object");
   expect((await read<TranscriptPage>("thread.read", { thread: id, item: items[0]?.id })).items).toEqual([expect.objectContaining({ id: items[0]?.id })]);
+});
+
+it("reads a request whole with its suggestions as records, and no other item", async () => {
+  const { id, read } = reads("permission");
+  const { items } = await read<TranscriptPage>("thread.read", { thread: id, kinds: ["permission"] });
+  const ask = items.at(-1);
+  const got = await read<ThreadRequestDetail>("thread.request", { thread: id, item: ask?.id });
+  expect(got.item.id).toBe(ask?.id);
+  expect(got.item.request?.suggestions).toEqual([{ kind: "add-rules", rules: [{ tool: "Bash", content: "git push:*" }], behavior: "allow", directories: [], destination: "session" }]);
+  expect(got.terminal).toBeUndefined();
+  const text = (await read<TranscriptPage>("thread.read", { thread: id, kinds: ["assistant-text"] })).items[0];
+  await expect(read("thread.request", { thread: id, item: text?.id })).rejects.toThrow("is no request");
+  await expect(read("thread.request", { thread: id, item: "gone" })).rejects.toThrow("no such item");
 });
 
 it("pages through thread.read back from its end and on from its start", async () => {

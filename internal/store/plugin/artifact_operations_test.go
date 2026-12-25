@@ -54,7 +54,7 @@ func TestPrefetchable(t *testing.T) {
 		"ember.archive.read", "ember.recall", "ember.task.version", "ember.task.version.file",
 		"file.apps", "file.directories", "file.ignored", "file.infer", "file.match", "file.read", "file.search", "file.unsaved",
 		"pr.image", "project.inspect", "project.publish-owners", "repo.get", "repo.search",
-		"thread.commands.builtin", "thread.placement", "thread.search",
+		"thread.commands.builtin", "thread.placement", "thread.request", "thread.search",
 	}
 	if !slices.Equal(not, want) {
 		t.Errorf("not prefetched: %v, want %v", not, want)

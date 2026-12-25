@@ -1,10 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { MessageOrigin, ThreadEventSchema, ThreadItemDelta_Field, ThreadItemSchema, ThreadRequestState, ToolCallStatus } from "@/gen/codefoundry/v1/thread_pb";
-import { ListPromptsResponseSchema, PromptScope, type ListPromptsRequest } from "@/gen/codefoundry/v1/thread_prompts_pb";
-import type { DaemonConnection } from "./endpoint";
-import { listPrompts, toThreadEventView, toThreadItemView } from "./thread";
+import type { ThreadSearchResult } from "@/pagelib/operations";
+import { listPrompts, mergePrompts, toThreadEventView, toThreadItemView, type SentPromptView } from "./thread";
+
+// thread.search's answers, by the reads' arguments.
+const searched = vi.hoisted(() => ({ calls: [] as unknown[], answer: (): unknown => ({}) }));
+vi.mock("./reads", async (orig) => ({
+  ...(await orig<typeof import("./reads")>()),
+  read: (name: string, args: Record<string, unknown>) => {
+    searched.calls.push({ name, args });
+    return Promise.resolve(searched.answer());
+  },
+}));
 import { themeById } from "@/themes";
 
 describe("toThreadItemView: theme cards", () => {
@@ -114,27 +123,60 @@ describe("toThreadEventView", () => {
 });
 
 describe("listPrompts", () => {
-  it("sends the scope and maps the prompts to view models", async () => {
-    const sent: Partial<ListPromptsRequest>[] = [];
-    const client = {
-      listPrompts: (req: Partial<ListPromptsRequest>) => {
-        sent.push(req);
-        return Promise.resolve(
-          create(ListPromptsResponseSchema, {
-            prompts: [
-              { threadId: "s-3", threadName: "Fix resize race", itemId: "u1", text: "see src/a.ts", composerText: "see [a.ts](cf-file://r/src/a.ts)", sentAt: timestampFromMs(1_800_000_000_000) },
-              { threadId: "s-4", itemId: "u2", text: "retry" },
-            ],
-          }),
-        );
+  it("reads thread.search --role user whole and maps the prompts to view models", async () => {
+    searched.calls = [];
+    searched.answer = (): ThreadSearchResult => ({
+      threads: { items: [], more: false, total: 0 },
+      groups: { items: [], more: false, total: 0, hitCount: 0 },
+      prompts: {
+        items: [
+          { threadId: "s-3", threadName: "Fix resize race", itemId: "u1", text: "see src/a.ts", composerText: "see [a.ts](cf-file://r/src/a.ts)", createdAt: new Date(1_800_000_000_000).toISOString() },
+          { threadId: "s-4", itemId: "u2", text: "retry" },
+        ],
+        more: true,
       },
-    };
-    const conn = { client: () => Promise.resolve(client) } as unknown as DaemonConnection;
-    const got = await listPrompts({ scope: "project", projectIds: ["repo-cf"], query: "a" }, conn);
-    expect(sent).toEqual([{ scope: PromptScope.PROJECT, threadId: "", projectIds: ["repo-cf"], query: "a", limit: 0 }]);
-    expect(got).toEqual([
-      { threadId: "s-3", threadName: "Fix resize race", itemId: "u1", text: "see src/a.ts", composerText: "see [a.ts](cf-file://r/src/a.ts)", sentAt: new Date(1_800_000_000_000) },
-      { threadId: "s-4", threadName: "", itemId: "u2", text: "retry", composerText: "", sentAt: new Date(0) },
+    });
+    const got = await listPrompts({ of: [{ projects: ["repo-cf"] }], query: "a", limit: 50 });
+    expect(searched.calls).toEqual([{ name: "thread.search", args: { role: "user", projects: ["repo-cf"], full: true, limit: 50, query: "a" } }]);
+    expect(got).toEqual({
+      prompts: [
+        { threadId: "s-3", threadName: "Fix resize race", itemId: "u1", text: "see src/a.ts", composerText: "see [a.ts](cf-file://r/src/a.ts)", sentAt: new Date(1_800_000_000_000) },
+        { threadId: "s-4", threadName: "", itemId: "u2", text: "retry", composerText: "", sentAt: new Date(0) },
+      ],
+      more: true,
+    });
+  });
+
+  it("names each read: a thread, no project, every thread", async () => {
+    searched.calls = [];
+    searched.answer = () => ({ prompts: { items: [], more: false } });
+    await listPrompts({ of: [{ thread: "s-1" }, { projects: [] }, "all"], limit: 5 });
+    expect(searched.calls).toEqual([
+      { name: "thread.search", args: { role: "user", thread: "s-1", full: true, limit: 5 } },
+      { name: "thread.search", args: { role: "user", noProject: true, full: true, limit: 5 } },
+      { name: "thread.search", args: { role: "user", full: true, limit: 5 } },
     ]);
+  });
+});
+
+describe("mergePrompts", () => {
+  const p = (thread: string, item: string, at: number): SentPromptView => ({ threadId: thread, threadName: "", itemId: item, text: item, composerText: "", sentAt: new Date(at) });
+  const ids = (r: { prompts: SentPromptView[] }) => r.prompts.map((x) => x.itemId);
+
+  it("puts the pages together newest first, once each, at most the limit", () => {
+    const a = { prompts: [p("s-1", "a3", 30), p("s-1", "a1", 10)], more: false };
+    const b = { prompts: [p("s-2", "b4", 40), p("s-1", "a3", 30), p("s-2", "b2", 20)], more: false };
+    expect(ids(mergePrompts([a, b], 10))).toEqual(["b4", "a3", "b2", "a1"]);
+    expect(mergePrompts([a, b], 10).more).toBe(false);
+    expect(ids(mergePrompts([a, b], 3))).toEqual(["b4", "a3", "b2"]);
+    expect(mergePrompts([a, b], 3).more).toBe(true);
+  });
+
+  it("stops at the oldest prompt of a page that has more, which may lack newer ones", () => {
+    const cut = { prompts: [p("s-1", "a5", 50), p("s-1", "a3", 30)], more: true };
+    const whole = { prompts: [p("s-2", "b4", 40), p("s-2", "b2", 20), p("s-2", "b1", 10)], more: false };
+    const got = mergePrompts([cut, whole], 10);
+    expect(ids(got)).toEqual(["a5", "b4", "a3"]);
+    expect(got.more).toBe(true);
   });
 });

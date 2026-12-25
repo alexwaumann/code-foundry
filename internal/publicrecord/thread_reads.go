@@ -14,10 +14,21 @@ import (
 
 // Prompts is thread.search --role user of an answer that was asked for one more than limit, to know
 // whether there are more.
-func Prompts(prompts []*v1.SentPrompt, limit int) pageapi.PromptList {
+func Prompts(prompts []*v1.SentPrompt, limit int, full bool) pageapi.PromptList {
 	out := pageapi.PromptList{Items: []pageapi.SentPrompt{}, More: len(prompts) > limit}
+	size := 0
 	for _, s := range prompts[:min(len(prompts), limit)] {
 		sent := pageapi.SentPrompt{ThreadID: s.GetThreadId(), ThreadName: s.GetThreadName(), ItemID: s.GetItemId(), CreatedAt: Time(s.GetSentAt())}
+		if full {
+			// Whole, as many as fit in one answer: the rest is more.
+			if size += len(s.GetText()) + len(s.GetComposerText()); size > MaxFullPrompts && len(out.Items) > 0 {
+				out.More = true
+				break
+			}
+			sent.Text, sent.ComposerText = s.GetText(), s.GetComposerText()
+			out.Items = append(out.Items, sent)
+			continue
+		}
 		// 200 of them fit in one value.
 		sent.Text, sent.Truncated = Cut(s.GetText(), MaxToolText)
 		if composer, long := Cut(s.GetComposerText(), MaxToolText); long {
@@ -29,6 +40,10 @@ func Prompts(prompts []*v1.SentPrompt, limit int) pageapi.PromptList {
 	}
 	return out
 }
+
+// MaxFullPrompts is how much text thread.search --role user --full gives in one answer, of
+// the 2 MiB that one holds: what is over it comes on asking for older ones.
+const MaxFullPrompts = 1 << 20
 
 // Placement is thread.placement: where a new thread would work.
 func Placement(res *v1.CheckPlacementResponse) pageapi.PlacementReport {

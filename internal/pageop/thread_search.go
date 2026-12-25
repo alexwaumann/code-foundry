@@ -29,8 +29,18 @@ func (threadSearch) Normalize(a *pageapi.ThreadSearchArgs) error {
 		if a.Children != "" || a.Subagents != "" || a.Plugin != "" || a.PerThread != nil {
 			return errors.New("role user is the user's own messages: children, subagents, plugin and perThread do not go with it")
 		}
+		if a.NoProject && len(a.Projects) > 0 {
+			return errors.New("noProject is the threads without one: not with projects")
+		}
+		a.Thread = strings.TrimSpace(a.Thread)
 		slices.Sort(a.Projects)
+		if a.Full {
+			return limited(&a.Limit, command.MaxFullPrompts, command.MaxFullPrompts)
+		}
 		return limited(&a.Limit, 50, 200)
+	}
+	if a.Thread != "" || a.NoProject || a.Full {
+		return errors.New("thread, noProject and full go with role user, which lists the user's own messages")
 	}
 	if a.Query == "" {
 		return errors.New("query is empty")
@@ -60,18 +70,15 @@ func (p threadSearch) Read(ctx context.Context, a pageapi.ThreadSearchArgs) (out
 	return publicrecord.ThreadSearch(res), nil
 }
 
-// prompts are what the user sent: in the projects' threads, or in all of them.
+// prompts are what the user sent: in one thread, in the projects' threads or those without one,
+// or in all of them.
 func (p threadSearch) prompts(ctx context.Context, a pageapi.ThreadSearchArgs) (out pageapi.ThreadSearchResult, err error) {
-	// One more than the limit, to know whether there are more.
-	q := &v1.ListPromptsRequest{Scope: v1.PromptScope_PROMPT_SCOPE_ALL, ProjectIds: a.Projects, Query: a.Query, Limit: *a.Limit + 1}
-	if len(a.Projects) > 0 {
-		q.Scope = v1.PromptScope_PROMPT_SCOPE_PROJECT
-	}
+	q := command.PromptsRequest(a.Thread, a.Projects, a.NoProject, a.Query, int(*a.Limit))
 	res, err := answer(p.Thread.ListPrompts(ctx, connect.NewRequest(q)))
 	if err != nil {
 		return out, err
 	}
-	list := publicrecord.Prompts(res.GetPrompts(), int(*a.Limit))
+	list := publicrecord.Prompts(res.GetPrompts(), int(*a.Limit), a.Full)
 	return pageapi.ThreadSearchResult{
 		Threads: pageapi.ThreadNameMatches{Items: []pageapi.ThreadNameMatch{}}, Groups: pageapi.ThreadHitGroups{Items: []pageapi.ThreadHits{}}, Prompts: &list,
 	}, nil

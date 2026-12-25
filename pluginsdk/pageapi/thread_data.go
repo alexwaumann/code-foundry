@@ -19,6 +19,8 @@ var (
 	ThreadBuiltinCommands = read[None, BuiltinCommands]("thread.commands.builtin", AnyPage, "The slash commands that Claude Code has by itself, for a thread that has not started yet.")
 	// ThreadPlacement is thread.placement.
 	ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage, "Where a new thread in these projects would work, without making anything.")
+	// ThreadRequestRead is thread.request.
+	ThreadRequestRead = read[ThreadRequestArgs, ThreadRequestDetail]("thread.request", AnyPage, "A request of a thread, whole, with what the window shows of it besides: the last lines of a terminal that the thread asks to read.")
 	// ThreadSearch is thread.search.
 	ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", AnyPage, "Searches the names of threads and what was said in them. With role user, lists the messages the user sent instead.")
 )
@@ -35,23 +37,24 @@ type PendingRequest struct {
 
 // ThreadRequest is a question of Claude to the user, or of Claude Code before it runs a tool.
 type ThreadRequest struct {
-	RequestID       string            `json:"requestId" doc:"What an answer names it by."`
-	Kind            ThreadRequestKind `json:"kind"`
-	Tool            string            `json:"tool" doc:"The tool that would run."`
-	ToolUseID       string            `json:"toolUseId,omitempty" doc:"Its call in thread.read."`
-	DisplayName     string            `json:"displayName,omitempty" doc:"What to call the tool."`
-	Title           string            `json:"title,omitempty"`
-	Description     string            `json:"description,omitempty"`
-	Input           string            `json:"input,omitempty" doc:"What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.read with item has all of it."`
-	InputTruncated  bool              `json:"inputTruncated,omitempty"`
-	BlockedPath     string            `json:"blockedPath,omitempty" doc:"The path it may not touch without being asked for."`
-	Reason          string            `json:"decisionReason,omitempty" doc:"Why it has to be asked for."`
-	AllowForSession bool              `json:"allowForSession,omitempty" doc:"The user can also allow it for the rest of the conversation."`
-	Questions       []ThreadQuestion  `json:"questions" doc:"What a question asks. All of them are to be answered. Empty for a permission and a plan."`
-	Plan            string            `json:"plan,omitempty" doc:"The plan to approve, in Markdown."`
-	AgentID         string            `json:"agentId,omitempty" doc:"The subagent that asks: its id in thread.agents."`
-	PassedUp        *PassedUpRequest  `json:"passedUp,omitempty" doc:"Another thread asks, and this one passed it on to the user."`
-	App             *AppRequest       `json:"app,omitempty" doc:"The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well."`
+	RequestID       string             `json:"requestId" doc:"What an answer names it by."`
+	Kind            ThreadRequestKind  `json:"kind"`
+	Tool            string             `json:"tool" doc:"The tool that would run."`
+	ToolUseID       string             `json:"toolUseId,omitempty" doc:"Its call in thread.read."`
+	DisplayName     string             `json:"displayName,omitempty" doc:"What to call the tool."`
+	Title           string             `json:"title,omitempty"`
+	Description     string             `json:"description,omitempty"`
+	Input           string             `json:"input,omitempty" doc:"What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.read with item has all of it."`
+	InputTruncated  bool               `json:"inputTruncated,omitempty"`
+	BlockedPath     string             `json:"blockedPath,omitempty" doc:"The path it may not touch without being asked for."`
+	Reason          string             `json:"decisionReason,omitempty" doc:"Why it has to be asked for."`
+	AllowForSession bool               `json:"allowForSession,omitempty" doc:"The user can also allow it for the rest of the conversation."`
+	Suggestions     []PermissionChange `json:"suggestions" doc:"What allow-session of thread.respond changes besides this call, all of it, as Claude Code suggests it. Empty for an app's request, whose allow-session is for its action in this thread."`
+	Questions       []ThreadQuestion   `json:"questions" doc:"What a question asks. All of them are to be answered. Empty for a permission and a plan."`
+	Plan            string             `json:"plan,omitempty" doc:"The plan to approve, in Markdown."`
+	AgentID         string             `json:"agentId,omitempty" doc:"The subagent that asks: its id in thread.agents."`
+	PassedUp        *PassedUpRequest   `json:"passedUp,omitempty" doc:"Another thread asks, and this one passed it on to the user."`
+	App             *AppRequest        `json:"app,omitempty" doc:"The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well."`
 }
 
 // AppRequest is what a request of the app itself has beside a tool's.
@@ -91,6 +94,73 @@ type ThreadQuestion struct {
 type QuestionOption struct {
 	Label       string `json:"label"`
 	Description string `json:"description,omitempty"`
+}
+
+// ThreadRequestArgs are thread.request's.
+type ThreadRequestArgs struct {
+	OnThread
+	Item string `json:"item" doc:"The id of the request's item, as thread.list's pending has it."`
+}
+
+// ThreadRequestDetail is thread.request's result: the window's own, since a terminal's lines
+// are the user's to see and are in no other record.
+type ThreadRequestDetail struct {
+	Item     TranscriptItem   `json:"item" doc:"The request's item, whole."`
+	Terminal *RequestTerminal `json:"terminal,omitempty" doc:"The terminal that the thread asks to read, as the user is shown it before they allow it."`
+}
+
+// RequestTerminal is what the user is shown of a terminal that a thread asks to read.
+type RequestTerminal struct {
+	Name    string   `json:"name" doc:"What runs in it, such as zsh."`
+	Folder  string   `json:"folder"`
+	Command string   `json:"command,omitempty" doc:"The command line that runs in it, or the last one that did."`
+	Tail    []string `json:"tail" doc:"Its last lines."`
+}
+
+// PermissionChange is one change to what Claude may do without asking, which allow-session
+// of thread.respond makes.
+type PermissionChange struct {
+	Kind        PermissionChangeKind `json:"kind" doc:"other: one this version of the app does not know, and so cannot say what it does."`
+	Rules       []PermissionRule     `json:"rules" doc:"Of add-rules, replace-rules and remove-rules."`
+	Behavior    RuleBehavior         `json:"behavior,omitempty" doc:"What the rules do. Of add-rules, replace-rules and remove-rules."`
+	Mode        SuggestedMode        `json:"mode,omitempty" doc:"Of set-mode."`
+	Directories []string             `json:"directories" doc:"Folders Claude may work in. Of add-directories and remove-directories."`
+	Destination ChangeDestination    `json:"destination,omitempty" doc:"Where Claude Code keeps it: session for the rest of the conversation, a settings file for longer."`
+}
+
+// PermissionChangeKind is what a PermissionChange does.
+type PermissionChangeKind string
+
+func (PermissionChangeKind) Values() []string {
+	return []string{"add-rules", "replace-rules", "remove-rules", "set-mode", "add-directories", "remove-directories", "other"}
+}
+
+// PermissionRule is a rule of Claude Code's: a tool, and what of its calls it matches.
+type PermissionRule struct {
+	Tool    string `json:"tool"`
+	Content string `json:"content,omitempty" doc:"Which calls, such as git push:* of Bash. Left out for all of them."`
+}
+
+// RuleBehavior is what a rule does to the calls it matches.
+type RuleBehavior string
+
+func (RuleBehavior) Values() []string {
+	return []string{"allow", "deny", "ask"}
+}
+
+// SuggestedMode is a permission mode of Claude Code: those a thread can have, and the others
+// that Claude Code knows.
+type SuggestedMode string
+
+func (SuggestedMode) Values() []string {
+	return []string{"supervised", "accept-edits", "auto", "plan", "bypass-permissions", "dont-ask"}
+}
+
+// ChangeDestination is where Claude Code keeps a change.
+type ChangeDestination string
+
+func (ChangeDestination) Values() []string {
+	return []string{"session", "user-settings", "project-settings", "local-settings", "cli-arg"}
 }
 
 // PassedUpRequest says whose request it is that a thread passed on to the user.
@@ -559,7 +629,10 @@ type SentPrompt struct {
 type ThreadSearchArgs struct {
 	Query     string     `json:"query,omitempty" doc:"Words that must all be there. Text in quotes is one of them. With role user: text that a message has, in any case. Required without role."`
 	Role      SearchRole `json:"role,omitempty" doc:"user: only the messages that the user sent, in prompts, instead of names and what was said. Wakes, messages of threads and those with only attachments are left out, and so are the threads that another thread made but for their own. children, subagents, plugin and perThread do not go with it, and limit is at most 200."`
+	Thread    string     `json:"thread,omitempty" doc:"With role user: only what was sent to the thread with this id, whether the sidebar shows it or not. With projects or noProject, only if it is in them as well."`
 	Projects  []string   `json:"projects,omitempty" doc:"Only threads that work in one of these projects, by id or name."`
+	NoProject bool       `json:"noProject,omitempty" doc:"With role user: only threads without a project. Not with projects."`
+	Full      bool       `json:"full,omitempty" doc:"With role user: the texts whole, and composerText with them. limit is at most 50 then, and fewer come when they are long: more says that there are others."`
 	Children  Inclusion  `json:"children,omitempty" doc:"Threads that another thread made are not searched otherwise."`
 	Subagents Inclusion  `json:"subagents,omitempty" doc:"What subagents said is not searched otherwise."`
 	Plugin    string     `json:"plugin,omitempty" doc:"Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. They are not searched otherwise."`

@@ -33,7 +33,7 @@ var windowReads = map[string]bool{
 	"file.directories": true, "file.ignored": true, "file.infer": true,
 	"project.inspect": true, "project.publish-owners": true,
 	"repo.get": true, "repo.search": true,
-	"thread.commands.builtin": true, "thread.placement": true,
+	"thread.commands.builtin": true, "thread.placement": true, "thread.request": true,
 }
 
 // readNames are the titles and categories of the commands that RegisterReads makes, which a
@@ -66,6 +66,7 @@ var readNames = map[string]struct{ title, category string }{
 	"repo.search":             {"Search Repositories", "Project"},
 	"thread.commands.builtin": {"List Built-in Slash Commands", "Thread"},
 	"thread.placement":        {"Check Thread Placement", "Thread"},
+	"thread.request":          {"Read Thread Request", "Thread"},
 }
 
 // readAsks are the questions of the reads that ask the user first (docs/PLUGIN-ACTIONS.md, What

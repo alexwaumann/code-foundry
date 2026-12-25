@@ -45,7 +45,7 @@ func TestThreadWatchSendRespond(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	if _, err := c.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: "nope"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := h.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: "nope"})); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("items of an unknown thread: %v", err)
 	}
 

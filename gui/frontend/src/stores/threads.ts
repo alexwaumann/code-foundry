@@ -232,6 +232,11 @@ export const useThreadsStore = create<ThreadsState>()(() => ({
   epoch: 0,
 }));
 
+/** Every thread the daemon lists, by id, for code outside React. */
+export function getThreadsById(): ThreadsData["byId"] {
+  return useThreadsStore.getState().byId;
+}
+
 /**
  * Takes a thread off the lists now, ahead of the daemon, which may have a worktree to
  * remove first. Returns what brings it back, should the daemon refuse.

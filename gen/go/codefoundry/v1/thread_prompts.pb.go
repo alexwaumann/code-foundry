@@ -29,9 +29,8 @@ const (
 	PromptScope_PROMPT_SCOPE_UNSPECIFIED PromptScope = 0
 	// One thread (thread_id).
 	PromptScope_PROMPT_SCOPE_THREAD PromptScope = 1
-	// Every thread whose project set intersects the anchor thread's (thread_id), or the
-	// given project_ids. An empty set (a thread without a project, or neither thread_id nor
-	// project_ids) matches the threads without a project.
+	// Every thread whose project set intersects project_ids, or with thread_id that thread
+	// alone. No project_ids matches the threads without a project.
 	PromptScope_PROMPT_SCOPE_PROJECT PromptScope = 2
 	// Every thread.
 	PromptScope_PROMPT_SCOPE_ALL PromptScope = 3
@@ -84,11 +83,11 @@ type ListPromptsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Required (INVALID_ARGUMENT when unspecified).
 	Scope PromptScope `protobuf:"varint,1,opt,name=scope,proto3,enum=codefoundry.v1.PromptScope" json:"scope,omitempty"`
-	// THREAD: the thread (required). PROJECT: the anchor thread whose project set defines
-	// the scope; exclusive with project_ids. Ignored for ALL.
+	// THREAD: the thread (required). PROJECT: only this thread, if it is in the project set,
+	// whether the sidebar shows it or not. Ignored for ALL.
 	ThreadId string `protobuf:"bytes,2,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
-	// PROJECT without a thread_id: the project set (ids, names when unique, or paths
-	// inside a project), as the New-thread composer's Work-in picker fixes it.
+	// PROJECT: the project set (ids, names when unique, or paths inside a project); none is
+	// the threads without a project.
 	ProjectIds []string `protobuf:"bytes,3,rep,name=project_ids,json=projectIds,proto3" json:"project_ids,omitempty"`
 	// Case-insensitive substring of the prompt's text; empty for every prompt.
 	Query string `protobuf:"bytes,4,opt,name=query,proto3" json:"query,omitempty"`

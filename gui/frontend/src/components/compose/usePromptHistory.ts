@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { errorMessage } from "@/api/stream";
-import { listPrompts, type ListPromptsOptions, type PromptScopeView, type SentPromptView } from "@/api/thread";
+import { listPrompts, type ListPromptsOptions, type PromptScopeView, type PromptsOf, type SentPromptView } from "@/api/thread";
+import { inSidebar } from "@/lib/inSidebar";
+import { getThreadsById } from "@/stores/threads";
 import { FILTER_PLACEHOLDER, moveSelection, nextScope, opensPicker, pickerAction, pickerHeading, PROMPT_LIMIT } from "@/lib/promptHistory";
 import { proseOf } from "@/lib/prompt";
 import { registerHistoryComposer, type PromptSource } from "@/stores/historyComposers";
@@ -31,12 +33,24 @@ export function listStatusText(list: PromptList, query: string): string | null {
 /** How long typing settles before the filter asks the daemon again. */
 const FILTER_DEBOUNCE_MS = 150;
 
-/** ListPrompts' request for a scope: the composer's thread, its Project source, or every thread. */
+/**
+ * What a scope reads: the composer's thread, its Project source, or every thread. A thread's
+ * Project is the threads in its projects, and the thread itself, which the sidebar may not show
+ * (a child another thread started): then its own prompts are a read of their own.
+ */
+export function promptReads(scope: PromptScopeView, threadId: string, source: PromptSource): PromptsOf[] {
+  if (scope === "thread") return [{ thread: threadId }];
+  if (scope === "all") return ["all"];
+  if (!source.threadId) return [{ projects: source.projectIds ?? [] }];
+  const byId = getThreadsById();
+  const t = byId[source.threadId];
+  if (!t) return [{ thread: source.threadId }];
+  const projects: PromptsOf = { projects: t.projectIds };
+  return (t.owner ?? "") === "" && !inSidebar(t, byId) ? [projects, { thread: t.id }] : [projects];
+}
+
 function promptRequest(scope: PromptScopeView, threadId: string, source: PromptSource, query: string): ListPromptsOptions {
-  const base = { query, limit: PROMPT_LIMIT + 1 };
-  if (scope === "thread") return { ...base, scope, threadId };
-  if (scope === "project") return source.threadId ? { ...base, scope, threadId: source.threadId } : { ...base, scope, projectIds: source.projectIds ?? [] };
-  return { ...base, scope };
+  return { of: promptReads(scope, threadId, source), query, limit: PROMPT_LIMIT };
 }
 
 function sourceKey(scope: PromptScopeView, threadId: string, source: PromptSource): string {
@@ -46,8 +60,8 @@ function sourceKey(scope: PromptScopeView, threadId: string, source: PromptSourc
 }
 
 /**
- * ThreadService.ListPrompts for the open picker or palette page (newest first, one more
- * than PROMPT_LIMIT to know about more). A new scope (or a new opening: `openSeq`) asks at
+ * thread.search --role user for the open picker or palette page (newest first, at most
+ * PROMPT_LIMIT). A new scope (or a new opening: `openSeq`) asks at
  * once and shows "loading"; a new filter asks after FILTER_DEBOUNCE_MS and keeps the last
  * answer until it lands. Answers for an older request are dropped.
  */
@@ -73,7 +87,7 @@ export function usePromptList(opts: { open: boolean; openSeq: number; scope: Pro
           .then((res) => {
             if (!live) return;
             answeredKey.current = key;
-            setAnswer({ key, list: { status: "ready", prompts: res.slice(0, PROMPT_LIMIT), more: res.length > PROMPT_LIMIT, error: "" } });
+            setAnswer({ key, list: { status: "ready", prompts: res.prompts, more: res.more, error: "" } });
           })
           .catch((err: unknown) => {
             if (!live) return;

@@ -112,15 +112,21 @@ func negatives(c contract, r report) {
 	for _, op := range c.operations {
 		for _, arg := range op.args {
 			check(op.decl, op.name, "", arg, func(name string) bool {
-				return slices.ContainsFunc(op.args, func(o member) bool { return strings.Join(split(o.name), "-") == name })
+				return slices.ContainsFunc(op.args, func(o member) bool { return besides(strings.Join(split(o.name), "-"), name) })
 			})
 		}
 	}
 	for _, v := range c.commands {
 		for _, a := range v.args {
 			check(v.decl, v.name, "--", a.member, func(name string) bool {
-				return slices.ContainsFunc(v.args, func(o flagged) bool { return o.name == name })
+				return slices.ContainsFunc(v.args, func(o flagged) bool { return besides(o.name, name) })
 			})
 		}
 	}
+}
+
+// besides says whether the argument other is what a no- flag is the no of: --no-project beside
+// --project, or beside --projects, where it is "none of them" next to "these".
+func besides(other, name string) bool {
+	return other == name || other == name+"s"
 }

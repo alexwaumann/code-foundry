@@ -498,6 +498,9 @@
     "thread.report": {
       "result": "ThreadSummary"
     },
+    "thread.request": {
+      "result": "ThreadRequestDetail"
+    },
     "thread.respond": {
       "result": "ThreadResponded"
     },
@@ -1347,6 +1350,15 @@
           "type": "string",
           "optional": true
         }
+      ]
+    },
+    "ChangeDestination": {
+      "values": [
+        "session",
+        "user-settings",
+        "project-settings",
+        "local-settings",
+        "cli-arg"
       ]
     },
     "Check": {
@@ -5104,6 +5116,10 @@
           "optional": true
         },
         {
+          "name": "suggestions",
+          "type": "PermissionChange[]"
+        },
+        {
           "name": "questions",
           "type": "ThreadQuestion[]"
         },
@@ -5131,11 +5147,66 @@
         }
       ]
     },
+    "PermissionChange": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "PermissionChangeKind"
+        },
+        {
+          "name": "rules",
+          "type": "PermissionRule[]"
+        },
+        {
+          "name": "behavior",
+          "type": "RuleBehavior",
+          "optional": true
+        },
+        {
+          "name": "mode",
+          "type": "SuggestedMode",
+          "optional": true
+        },
+        {
+          "name": "directories",
+          "type": "string[]"
+        },
+        {
+          "name": "destination",
+          "type": "ChangeDestination",
+          "optional": true
+        }
+      ]
+    },
+    "PermissionChangeKind": {
+      "values": [
+        "add-rules",
+        "replace-rules",
+        "remove-rules",
+        "set-mode",
+        "add-directories",
+        "remove-directories",
+        "other"
+      ]
+    },
     "PermissionMode": {
       "values": [
         "supervised",
         "accept-edits",
         "auto"
+      ]
+    },
+    "PermissionRule": {
+      "fields": [
+        {
+          "name": "tool",
+          "type": "string"
+        },
+        {
+          "name": "content",
+          "type": "string",
+          "optional": true
+        }
       ]
     },
     "Person": {
@@ -7032,6 +7103,27 @@
         "running"
       ]
     },
+    "RequestTerminal": {
+      "fields": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "folder",
+          "type": "string"
+        },
+        {
+          "name": "command",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "tail",
+          "type": "string[]"
+        }
+      ]
+    },
     "ResolvedSource": {
       "fields": [
         {
@@ -7235,6 +7327,13 @@
           "optional": true,
           "empty": true
         }
+      ]
+    },
+    "RuleBehavior": {
+      "values": [
+        "allow",
+        "deny",
+        "ask"
       ]
     },
     "SearchEntry": {
@@ -8146,6 +8245,16 @@
           "name": "error",
           "type": "string"
         }
+      ]
+    },
+    "SuggestedMode": {
+      "values": [
+        "supervised",
+        "accept-edits",
+        "auto",
+        "plan",
+        "bypass-permissions",
+        "dont-ask"
       ]
     },
     "Terminal": {
@@ -9313,6 +9422,20 @@
         "finished"
       ]
     },
+    "ThreadRequestDetail": {
+      "fields": [
+        {
+          "name": "item",
+          "type": "TranscriptItem"
+        },
+        {
+          "name": "terminal",
+          "type": "RequestTerminal",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
     "ThreadRequestKind": {
       "values": [
         "permission",
@@ -10443,6 +10566,10 @@
           "name": "allowForSession",
           "type": "boolean",
           "optional": true
+        },
+        {
+          "name": "suggestions",
+          "type": "PermissionChange[]"
         },
         {
           "name": "questions",
