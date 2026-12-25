@@ -257,6 +257,18 @@ func TestThreadLifecycleCommands(t *testing.T) {
 		{name: "created-by empty with a project", cmd: "thread.new", ctx: command.Context{ActiveThreadID: "s5"},
 			args:     map[string]string{"created-by": "", "project": "r1"},
 			wantReqs: []any{command.CreateThreadParams{ProjectID: "r1", PermissionMode: auto}}},
+		// The thread whose own call it is starts the thread, whatever created-by says: a sandboxed
+		// one's is sandboxed (internal/store/thread private.go). The user's window is no thread.
+		{name: "a thread's own call starts it", cmd: "thread.new", ctx: command.Context{Agent: true, Thread: "s5"},
+			args: map[string]string{"created-by": "", "project": "r1"},
+			// Its own permission mode first, which a looser one asks against (asks_thread.go).
+			wantReqs: []any{commandtest.GetThread{ID: "s5"}, command.CreateThreadParams{ProjectID: "r1", PermissionMode: auto, StartedBy: "s5"}}},
+		{name: "so does its page's", cmd: "thread.new", ctx: command.Context{ActiveThreadID: "s5", Origin: command.OriginPage},
+			args:     map[string]string{"created-by": "", "project": "r1"},
+			wantReqs: []any{command.CreateThreadParams{ProjectID: "r1", PermissionMode: auto, StartedBy: "s5"}}},
+		{name: "the window's is the user's", cmd: "thread.new", ctx: command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"},
+			args:     map[string]string{"created-by": "", "project": "r1"},
+			wantReqs: []any{command.CreateThreadParams{ProjectID: "r1", PermissionMode: auto}}},
 		{name: "pin explicit", cmd: "thread.pin", args: map[string]string{"thread": "s5", "pinned": "true"}, current: &v1.Thread{Pinned: true},
 			wantMsg: "pinned thread s5", wantReqs: []any{commandtest.PinThread{ID: "s5", Pinned: true}}},
 		{name: "unpin explicit", cmd: "thread.pin", args: map[string]string{"thread": "s5", "pinned": "false"},

@@ -69,7 +69,7 @@ func (r *SetupRequest) options(s Thread) CreateOptions {
 		ComposerPrompt: r.ComposerPrompt, Attachments: slices.Clone(r.Attachments), Notify: r.Notify, NotifyGroup: r.NotifyGroup, NotifyRepeat: r.NotifyRepeat, DraftJSON: r.DraftJSON,
 		Model: s.Model, Effort: s.Effort, PermissionMode: s.PermissionMode, CreatedBy: s.CreatedBy, Brief: s.Brief,
 		Labels: slices.Clone(s.Labels), BudgetUSD: s.BudgetUSD, Owner: s.Owner, Env: slices.Clone(s.SpawnEnv),
-		AddDirs: slices.Clone(s.SpawnAddDirs), SystemPromptAppend: s.SystemPromptAppend, BackgroundSetup: true}
+		AddDirs: slices.Clone(s.SpawnAddDirs), SystemPromptAppend: s.SystemPromptAppend, Sandboxed: s.Sandboxed, BackgroundSetup: true}
 }
 
 // retryRefusal says why rec's setup cannot run again; nil when it can.

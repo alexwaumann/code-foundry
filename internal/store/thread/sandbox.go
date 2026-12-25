@@ -32,7 +32,9 @@ func (m *Manager) noteSandboxed(id string, sandboxed bool) (changed bool) {
 		return false
 	}
 	rec.sandboxSaid, rec.sandboxedSaid = true, sandboxed
-	changed = m.sandbox.note(rec.s.ProjectID, sandboxed)
+	if !rec.s.Sandboxed { // its own settings decided, not its project's
+		changed = m.sandbox.note(rec.s.ProjectID, sandboxed)
+	}
 	if rec.unsandboxed == !sandboxed {
 		return changed
 	}

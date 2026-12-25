@@ -178,7 +178,7 @@ func prTaskCommand(d PullRequestThreadDeps, slug, number, worktree, model, effor
 			if id != "" {
 				return d.sendPRTask(ctx, uctx, id, prTaskSlugs(s, detail.GetPullRequest().GetRepoSlug()), n, task, detail)
 			}
-			return d.startPRTask(ctx, a, s, n, task, detail)
+			return d.startPRTask(ctx, uctx, a, s, n, task, detail)
 		},
 	}
 }
@@ -306,7 +306,7 @@ func (d PullRequestThreadDeps) sentPRTask(ctx context.Context, uctx Context, th,
 // fork's pull request needs a worktree with its head checked out (as findings); a review
 // without one runs off the head in the main worktree. An explicit
 // worktree is used as is (nothing is cloned or created).
-func (d PullRequestThreadDeps) startPRTask(ctx context.Context, a Args, s string, n int, task prTask, detail *v1.PullRequestDetail) (Result, error) {
+func (d PullRequestThreadDeps) startPRTask(ctx context.Context, uctx Context, a Args, s string, n int, task prTask, detail *v1.PullRequestDetail) (Result, error) {
 	// The worst-case checkout bounds the prompt, whatever the worktree turns out to be.
 	worst := PRCheckout{Behind: math.MaxInt32, Dirty: true}
 	for _, off := range []bool{false, true} {
@@ -338,7 +338,7 @@ func (d PullRequestThreadDeps) startPRTask(ctx context.Context, a Args, s string
 		clonedAt string
 	)
 	if explicit == "" && len(clonesOf(projects, match)) == 0 && turnedOff(a, "clone") {
-		return d.startPRTaskNoProject(ctx, a, s, n, task, detail)
+		return d.startPRTaskNoProject(ctx, uctx, a, s, n, task, detail)
 	}
 	if explicit == "" && len(clonesOf(projects, match)) == 0 {
 		canon := detail.GetPullRequest().GetRepoSlug()
@@ -392,6 +392,7 @@ func (d PullRequestThreadDeps) startPRTask(ctx context.Context, a Args, s string
 		ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
 		EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
 		InitialPrompt:   task.prompt(detail, PRTaskOptions{Checkout: prCheckoutOf(status), OffHead: pick.OffHead}),
+		StartedBy:       callersThread(uctx),
 	})
 	if err != nil {
 		return Result{}, afterClone(wrapStep("start thread", err))

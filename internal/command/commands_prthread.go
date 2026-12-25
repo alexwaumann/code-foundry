@@ -293,6 +293,7 @@ func (d PullRequestThreadDeps) startPRThread(ctx context.Context, uctx Context, 
 		ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
 		EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
 		InitialPrompt:   prompt(detail, prCheckoutOf(status)),
+		StartedBy:       callersThread(uctx),
 	})
 	if err != nil {
 		return Result{}, wrapStep("start thread", err)
