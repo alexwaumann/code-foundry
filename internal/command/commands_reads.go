@@ -30,7 +30,7 @@ import (
 var windowReads = map[string]bool{
 	"backdrop.list": true, "backdrop.read": true,
 	"ember.task.version": true, "ember.task.version.file": true,
-	"file.directories": true, "file.ignored": true, "file.infer": true,
+	"file.directories": true, "file.ignored": true, "file.infer": true, "file.viewable": true,
 	"project.inspect": true, "project.publish-owners": true,
 	"repo.get": true, "repo.search": true,
 	"thread.commands.builtin": true, "thread.placement": true, "thread.request": true,
@@ -60,6 +60,7 @@ var readNames = map[string]struct{ title, category string }{
 	"file.directories":        {"List Folders", "Worktree"},
 	"file.ignored":            {"Suggest Ignored Files", "Worktree"},
 	"file.infer":              {"Find Files Named in Text", "Worktree"},
+	"file.viewable":           {"Check Files Named in Text", "Worktree"},
 	"project.inspect":         {"Inspect Folder", "Project"},
 	"project.publish-owners":  {"List Publish Owners", "Project"},
 	"repo.get":                {"Look Up Repository", "Project"},

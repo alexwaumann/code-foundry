@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { versionStamp, type FileReadView, type FileWriteView } from "@/api/files";
+import { versionStamp, type FileReadView } from "@/api/files";
+import type { FileWriteView } from "@/test/fakeUnsaved";
 import type { ThreadView } from "@/api/threads";
 import { fileOfTab, fileTab } from "@/surfaces/fileTarget";
 import { applyLayoutOp } from "@/api/layout";

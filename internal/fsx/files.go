@@ -22,7 +22,7 @@ import (
 )
 
 // File search for the composer's "@" completion and the file finder
-// (FilesystemService.SearchFiles).
+// (file.match).
 
 // Bounds and defaults of file search.
 const (

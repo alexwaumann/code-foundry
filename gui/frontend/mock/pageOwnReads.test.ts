@@ -123,7 +123,15 @@ it("finds files but those that a page may not read", async () => {
   expect((await read("file.match", { checkouts, query: "resize", filesOnly: true })).items.map((m) => m.path).sort()).toEqual(["docs/resize.md", "src/resize.ts"]);
   const one = await read("file.search", { checkouts, query: "resize", limit: 1 });
   expect(one).toMatchObject({ more: true, caseSensitive: false, items: [{ path: "docs/resize.md", lines: { items: [{ line: 1 }], more: false, total: 1 } }] });
-  expect(await read("file.infer", { checkouts, path: "resize.ts" })).toEqual({ items: [{ projectId: "repo-cf", checkout: root, path: "src/resize.ts", ignored: false }], more: false });
+  const resize = { projectId: "repo-cf", checkout: root, path: "src/resize.ts", ignored: false };
+  expect(await read("file.infer", { checkouts, path: "resize.ts" })).toEqual({ items: [resize], more: false, rows: [] });
+  // A text's paths in one call: a row each, of two files at most.
+  expect(await read("file.infer", { checkouts, paths: ["resize.ts", "gone.ts"] })).toEqual({ items: [], more: false, rows: [{ path: "resize.ts", items: [resize] }, { path: "gone.ts", items: [] }] });
+  expect((await failure("file.infer", { checkouts, paths: ["a.ts"], path: "b.ts" }))[1]).toBe("paths is in place of path and after");
+  expect((await read("file.viewable", { paths: [`${root}/src/resize.ts`, `${root}/gone.ts`] })).items).toEqual([
+    { path: `${root}/src/resize.ts`, viewable: true, missing: false },
+    { path: `${root}/gone.ts`, viewable: false, missing: true },
+  ]);
   expect((await read("skill.list", { worktree: checkouts, user: true })).folders.map((s) => s.checkout)).toContain(root);
   expect(await read("file.ignored", { project: "repo-cf", text: "*.local" })).toHaveProperty("items");
 
@@ -136,6 +144,11 @@ it("finds files but those that a page may not read", async () => {
   expect((await read("file.match", { ...home, filesOnly: true })).items.map((m) => m.path)).toEqual(["notes/resize.md"]);
   expect((await read("file.search", home)).items.map((f) => f.path)).toEqual(["notes/resize.md"]);
   expect((await failure("file.directories", { prefix: "~/.ssh/" }))[0]).toBe("invalid");
+  // The window sees that a key is missing; a page, nothing of it.
+  const key = { paths: [`${HOME}/.ssh/id_resize`] };
+  expect((await read("file.viewable", key)).items).toEqual([{ path: `${HOME}/.ssh/id_resize`, viewable: false, missing: true }]);
+  const asPage = JSON.parse(await pageResource(world, { ...page, path: `${HOME}/notes/p.html` }, { resource: "file.viewable", argsJson: JSON.stringify(key) }, new AbortController().signal)) as ReadTypes["file.viewable"][1];
+  expect(asPage.items).toEqual([{ path: `${HOME}/.ssh/id_resize`, viewable: false, missing: false }]);
   expect((await read("file.directories", { prefix: "~/" })).items.length).toBeGreaterThan(0);
   expect(await failure("file.match", { checkouts: ["/nowhere"] })).toEqual(["not-found", "no project has a checkout at /nowhere"]);
   expect((await failure("file.infer", { checkouts, path: "../x" }))[1]).toBe("path is not the plain relative path of a file");

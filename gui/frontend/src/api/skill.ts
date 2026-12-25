@@ -4,7 +4,7 @@
  * EventService skill source carries the epoch that says when to read again); the actions
  * are the skill.* commands, which stores/skill.ts runs.
  *
- * Not to be confused with api/filesystem.ts's ListSkills (the "/" commands a composer
+ * Not to be confused with api/filesystem.ts's listSkills (the "/" commands a composer
  * offers): that lists what Claude Code would load, this what a marketplace offers.
  */
 import type { SkillEvent } from "@/gen/codefoundry/v1/skill_pb";

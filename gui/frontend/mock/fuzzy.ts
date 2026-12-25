@@ -1,6 +1,6 @@
 /**
  * internal/fuzzy, ported: the file finder's and the composer's "@" ranking
- * (FilesystemService.SearchFiles). Pure. Indices are code points (Go's runes); lengths and
+ * (file.match). Pure. Indices are code points (Go's runes); lengths and
  * comparisons are of UTF-8 bytes, as Go's are. The daemon packs a score to stay exact in
  * a float64, so the numbers here are the daemon's.
  */

@@ -20,7 +20,7 @@ const commit: SkillView = { name: "commit", description: "Commit.", scope: "user
 const R1: SkillSourceView[] = [{ projectId: "r1" }];
 const entry = (sources: readonly SkillSourceView[]) => useSkillsStore.getState().byKey[skillSourcesKey(sources)];
 
-/** A fake ListSkills whose calls resolve when told to. */
+/** A fake skill.list whose calls resolve when told to. */
 function deferred() {
   const calls: { sources: readonly SkillSourceView[]; includeUser: boolean; resolve: (s: SkillView[]) => void; reject: (e: unknown) => void }[] = [];
   const fn: ListSkillsFn = (sources, includeUser) =>

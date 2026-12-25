@@ -1,7 +1,7 @@
 /**
  * A fake of the daemon's unsaved text for tests of the File tab's edit store: `@/api/unsaved` with
  * the mock daemon's own store (mock/unsaved.ts MockUnsaved) behind file.edit, file.discard and
- * file.unsaved, and file.write without text saving through `write`, a writeFile (api/files.ts) the
+ * file.unsaved, and file.write without text saving through `write`, a write of the disk that the
  * test answers, so that a test says what the disk did as it always has. Its etags are a version's
  * size and time ("4:100"), so versions compare as they did by those.
  *
@@ -15,7 +15,7 @@
  * Call `resetFakeUnsaved()` between tests.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { FileVersion, FileWriteView } from "@/api/files";
+import type { FileVersion } from "@/api/files";
 import type { UnsavedFile } from "@/api/unsaved";
 import { CommandFailedSchema } from "@/gen/codefoundry/v1/command_pb";
 import { ASK_PARAMS } from "@/surfaces/fileTarget";
@@ -25,7 +25,15 @@ import { daemonApply, fakeLayoutState } from "./fakeLayout";
 
 type UnsavedApi = typeof import("@/api/unsaved");
 
-/** writeFile's shape: base, path, text, the version it replaces, and force or create. */
+/** What the disk did with a write: a conflict wrote nothing, and size and time are of what is there. */
+export interface FileWriteView extends FileVersion {
+  path: string;
+  conflict: boolean;
+  /** With conflict: nothing is at the path. */
+  notFound: boolean;
+}
+
+/** A write of the disk: base, path, text, the version it replaces, and force or create. */
 export type FakeWrite = (base: string, path: string, text: string, version: FileVersion, how: { force?: boolean; create?: boolean }) => Promise<FileWriteView>;
 
 /** The daemon telling `thread` that the file of request `ask` was saved: it resolves once told, and rejects with why not. */

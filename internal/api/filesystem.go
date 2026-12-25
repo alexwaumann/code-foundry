@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -19,7 +18,6 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
-	"github.com/alexwaumann/code-foundry/internal/fuzzy"
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/ripgrep"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -47,20 +45,16 @@ type Filesystem struct {
 	// includeAll reads the files.include_ignored setting's patterns (WithIncludeIgnored);
 	// nil: none.
 	includeAll func() []string
-	// appSkills is the directory every thread's claude loads besides its checkout
-	// (WithAppSkills); "" for none.
-	appSkills string
-	log       *slog.Logger
+	log        *slog.Logger
 }
 
 var _ codefoundryv1connect.FilesystemServiceHandler = (*Filesystem)(nil)
 
-// NewFilesystem returns a FilesystemService handler that completes paths under root
-// (the user's home directory, symlinks resolved; see fsx.HomeRoot), marks the
-// registered projects, and lists skills (root/.claude for the user's) and
-// files of their checkouts. PreviewFile mints its grants in grants, the table the
-// preview route (preview.Handler) serves from, WriteFile keeps out of the config homes they
-// know, and WriteAnywhere out of what of them is Code Foundry's own and no thread's.
+// NewFilesystem returns a FilesystemService handler that reads under root (the user's home
+// directory, symlinks resolved; see fsx.HomeRoot) and searches the files of the registered
+// projects' checkouts. PreviewFile mints its grants in grants, the table the preview route
+// (preview.Handler) serves from, and file.write keeps out of what of the config homes they
+// know is Code Foundry's own and no thread's.
 func NewFilesystem(root string, projects ProjectSnapshots, grants *preview.Grants) *Filesystem {
 	log := slog.Default().With("api", "filesystem")
 	files := fsx.NewFileIndex(log)
@@ -72,14 +66,7 @@ func NewFilesystem(root string, projects ProjectSnapshots, grants *preview.Grant
 	}
 }
 
-// WithAppSkills lists the skills under dir/.claude, which every thread's claude loads (the
-// app's and the enabled plugins': paths.Paths.Claude), for ListSkills's include_app.
-func (h *Filesystem) WithAppSkills(dir string) *Filesystem {
-	h.appSkills = dir
-	return h
-}
-
-// WithFileIndex uses files for SearchFiles and SearchText so the daemon can connect
+// WithFileIndex uses files for the app's searches so the daemon can connect
 // the index to the project store's FSEvents stream for cache invalidation.
 func (h *Filesystem) WithFileIndex(files *fsx.FileIndex) *Filesystem {
 	if files != nil {
@@ -107,7 +94,7 @@ func (h *Filesystem) write(req fsx.WriteRequest) (res fsx.WriteResult, shown <-c
 }
 
 // WithRipgrep makes SearchText run engine's ripgrep (the daemon's one Engine, which its
-// startup check warms) over the same file lists as SearchFiles.
+// startup check warms) over the same file lists as file.match.
 func (h *Filesystem) WithRipgrep(engine *ripgrep.Engine) *Filesystem {
 	h.engine = engine
 	h.text = textsearch.New(h.files, engine, h.log)
@@ -194,120 +181,11 @@ func (h *Filesystem) Route(opts ...connect.HandlerOption) Route {
 	return Route{Path: path, Handler: handler}
 }
 
-// ListDirectories completes a path prefix to directories under home.
-func (h *Filesystem) ListDirectories(_ context.Context, req *connect.Request[v1.ListDirectoriesRequest]) (*connect.Response[v1.ListDirectoriesResponse], error) {
-	// A worktree path registers its project, so it counts as added too.
-	registered := map[string]bool{}
-	for _, r := range h.projects.Snapshot().Projects {
-		registered[r.Path] = true
-		for _, w := range r.Worktrees {
-			registered[w.Path] = true
-		}
-	}
-	l := fsx.Lister{Root: h.root, Registered: func(p string) bool { return registered[p] }}
-	res, err := l.List(req.Msg.GetPrefix())
-	if err != nil {
-		if errors.Is(err, fsx.ErrInvalidArgument) {
-			return nil, connect.NewError(connect.CodeInvalidArgument, err)
-		}
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	out := &v1.ListDirectoriesResponse{Completion: res.Completion, Truncated: res.Truncated}
-	out.Entries = make([]*v1.DirectoryEntry, len(res.Entries))
-	for i, e := range res.Entries {
-		out.Entries[i] = &v1.DirectoryEntry{Path: e.Path, Name: e.Name, IsGit: e.IsGit, Registered: e.Registered}
-	}
-	return connect.NewResponse(out), nil
-}
-
-// ListSkills lists project skills of each source checkout, then the user's, then the app's
-// and the plugins' that "/name" runs. A source
-// whose project or checkout is gone is skipped (the composer may hold a stale one); a
-// malformed one fails the request.
-func (h *Filesystem) ListSkills(_ context.Context, req *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error) {
-	out := &v1.ListSkillsResponse{}
-	add := func(skills []fsx.Skill, scope v1.SkillScope, projectID string) {
-		for _, s := range skills {
-			out.Skills = append(out.Skills, &v1.Skill{
-				Name: s.Name, Description: s.Description, Scope: scope, ProjectId: projectID, Path: s.Path,
-			})
-		}
-	}
-	for _, src := range req.Msg.GetSources() {
-		c, err := h.resolve(src.GetProjectId(), src.GetPath())
-		switch code := connect.CodeOf(err); {
-		case err == nil:
-		case code == connect.CodeInvalidArgument: // a malformed request, not a missing checkout
-			return nil, err
-		default: // a removed project or worktree, or one that cannot be resolved: skip it
-			h.log.Warn("skill source skipped", "project", src.GetProjectId(), "path", src.GetPath(), "err", err)
-			continue
-		}
-		add(fsx.ReadSkills(filepath.Join(c.dir, ".claude"), true, h.log), v1.SkillScope_SKILL_SCOPE_PROJECT, src.GetProjectId())
-	}
-	if req.Msg.GetIncludeUser() {
-		add(fsx.ReadSkills(filepath.Join(h.root, ".claude"), false, h.log), v1.SkillScope_SKILL_SCOPE_USER, "")
-	}
-	if req.Msg.GetIncludeApp() && h.appSkills != "" {
-		skills := fsx.ReadSkills(filepath.Join(h.appSkills, ".claude"), false, h.log)
-		add(slices.DeleteFunc(skills, func(s fsx.Skill) bool {
-			// "/name" is the project's or the user's skill when they share it.
-			return s.Hidden || slices.ContainsFunc(out.Skills, func(o *v1.Skill) bool { return o.Name == s.Name })
-		}), v1.SkillScope_SKILL_SCOPE_APP, "")
-	}
-	return connect.NewResponse(out), nil
-}
-
-// SearchFiles fuzzy-matches a query against the files and directories of one or more
-// checkouts, ranked in one list. Every source must resolve: an unknown project or a bad
-// path fails the request (unlike ListSkills, which skips a gone one).
-func (h *Filesystem) SearchFiles(ctx context.Context, req *connect.Request[v1.SearchFilesRequest]) (*connect.Response[v1.SearchFilesResponse], error) {
-	msg := req.Msg
-	if msg.GetLimit() < 0 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("limit %d is negative", msg.GetLimit()))
-	}
-	named := msg.GetSources()
-	switch {
-	case len(named) == 0:
-		named = []*v1.FileSource{{ProjectId: msg.GetProjectId(), Path: msg.GetPath()}}
-	case msg.GetProjectId() != "" || msg.GetPath() != "":
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("set sources or project_id and path, not both"))
-	case len(named) > fsx.MaxSearchSources:
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%d sources, at most %d", len(named), fsx.MaxSearchSources))
-	}
-	if n := len(fuzzy.Words(msg.GetQuery())); n > fuzzy.MaxWords {
-		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("query has %d words, at most %d", n, fuzzy.MaxWords))
-	}
-	srcs, meta, err := h.searchSources(named)
-	if err != nil {
-		return nil, err
-	}
-	matches, truncated, includeCapped, err := h.files.SearchSources(ctx, srcs, msg.GetQuery(), int(msg.GetLimit()), msg.GetFilesOnly())
-	switch {
-	case err == nil:
-	case errors.Is(err, context.Canceled): // the client gave up; the listing goes on
-		return nil, connect.NewError(connect.CodeCanceled, err)
-	case errors.Is(err, context.DeadlineExceeded):
-		return nil, connect.NewError(connect.CodeDeadlineExceeded, err)
-	default:
-		return nil, connect.NewError(connect.CodeInternal, err)
-	}
-	out := &v1.SearchFilesResponse{Truncated: truncated, IncludedCapped: includeCapped, Matches: make([]*v1.FileMatch, len(matches))}
-	for i, m := range matches {
-		src := meta[m.Source]
-		out.Matches[i] = &v1.FileMatch{
-			Path: m.Path, IsDir: m.IsDir, ProjectId: src.projectID, Checkout: src.checkout,
-			PathPositions: int32s(m.PathPositions), ProjectPositions: int32s(m.NamePositions), Ignored: m.Ignored,
-		}
-	}
-	return connect.NewResponse(out), nil
-}
-
 // checkoutSource is a search's source as the request named it.
 type checkoutSource struct{ projectID, checkout string }
 
-// searchSources resolves a search's sources (SearchFiles, SearchText): each must resolve,
-// and a checkout named twice (say, by a symlink) is searched once, under its first name.
+// searchSources resolves SearchText's sources: each must resolve, and a checkout named twice
+// (say, by a symlink) is searched once, under its first name.
 func (h *Filesystem) searchSources(named []*v1.FileSource) ([]fsx.Source, []checkoutSource, error) {
 	var srcs []fsx.Source
 	var meta []checkoutSource
@@ -347,17 +225,6 @@ func (h *Filesystem) Index() *fsx.FileIndex { return h.files }
 
 // Text is the app's own text search.
 func (h *Filesystem) Text() *textsearch.Searcher { return h.text }
-
-func int32s(xs []int) []int32 {
-	if len(xs) == 0 {
-		return nil
-	}
-	out := make([]int32, len(xs))
-	for i, x := range xs {
-		out[i] = int32(x)
-	}
-	return out
-}
 
 // resolvedCheckout is a request's checkout: its project, the path as named (cleaned;
 // the main worktree when the request named none), the directory it resolves to, and
@@ -430,22 +297,6 @@ func (h *Filesystem) ReadFile(_ context.Context, req *connect.Request[v1.ReadFil
 		out.ModifiedAt = f.ModifiedAt.UnixMilli()
 	}
 	return connect.NewResponse(out), nil
-}
-
-// WriteFile writes one file under home for the file viewer. A file that changed since
-// the read is a plain field of the response, for the viewer to offer Reload or Overwrite.
-func (h *Filesystem) WriteFile(_ context.Context, req *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
-	m := req.Msg
-	f, _, err := h.write(fsx.WriteRequest{
-		BaseDir: m.GetBaseDir(), Path: m.GetPath(), Contents: m.GetContents(),
-		ModifiedAt: m.GetModifiedAt(), Size: m.GetSize(), Force: m.GetForce(), Create: m.GetCreate(),
-	})
-	if err != nil {
-		return nil, fileError(err)
-	}
-	return connect.NewResponse(&v1.WriteFileResponse{
-		ModifiedAt: f.ModifiedAt, Size: f.Size, ResolvedPath: f.Path, Conflict: f.Conflict, NotFound: f.NotFound,
-	}), nil
 }
 
 // CheckEdit says whether the File tab could edit and save a file, for file.open
@@ -567,71 +418,4 @@ func (h *Filesystem) previewScope(file string) (scope string, single bool) {
 		return dir, false
 	}
 	return file, true
-}
-
-// ViewableFiles uses the same guarded open and bounded type sniff as ReadFile.
-// A one-byte limit skips the payload read after classification, even for large files.
-func (h *Filesystem) ViewableFiles(ctx context.Context, req *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error) {
-	if len(req.Msg.Paths) > 64 {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("at most 64 paths per request"))
-	}
-	out := &v1.ViewableFilesResponse{}
-	for _, p := range req.Msg.Paths {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		ok, missing := h.readRoots().Probe("", p)
-		if missing {
-			out.Missing = append(out.Missing, p)
-		}
-		if ok {
-			out.Paths = append(out.Paths, p)
-		}
-	}
-	return connect.NewResponse(out), nil
-}
-
-// InferFiles is the slow path for relative markdown references only. Bound
-// automatic probes to two hits. An open chooser pages through verified results.
-func (h *Filesystem) InferFiles(ctx context.Context, req *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error) {
-	m := req.Msg
-	if len(m.Sources) == 0 || len(m.Sources) > fsx.MaxSearchSources || len(m.Paths) == 0 || len(m.Paths) > 64 || (m.Choices && len(m.Paths) != 1) || (!m.Choices && m.Offset != 0) {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid file inference batch"))
-	}
-	for _, p := range m.Paths {
-		if !filepath.IsLocal(p) || filepath.Clean(p) != p || p == "." || strings.HasPrefix(p, "~/") || len(p) > 4096 {
-			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("expected a checkout-relative file path"))
-		}
-	}
-	sources, meta, err := h.searchSources(m.Sources)
-	if err != nil && len(m.Sources) > 1 {
-		// A removed workspace member cannot establish uniqueness among
-		// siblings. A confirmed match in the primary still takes priority.
-		sources, meta, err = h.searchSources(m.Sources[:1])
-	}
-	if err != nil {
-		return nil, err
-	}
-	limit := 2
-	if m.Choices {
-		limit = 51
-	}
-	rows, err := h.files.InferFiles(ctx, h.readRoots(), sources, m.Paths, int(m.Offset), limit)
-	if err != nil {
-		return nil, err
-	}
-	out := &v1.InferFilesResponse{}
-	for i, row := range rows {
-		result := &v1.InferredFile{Path: m.Paths[i]}
-		if m.Choices && len(row) == limit {
-			result.More = true
-			row = row[:limit-1]
-		}
-		for _, hit := range row {
-			src := meta[hit.Source]
-			result.Matches = append(result.Matches, &v1.FileMatch{Path: hit.Path, ProjectId: src.projectID, Checkout: src.checkout, Ignored: hit.Ignored})
-		}
-		out.Results = append(out.Results, result)
-	}
-	return connect.NewResponse(out), nil
 }

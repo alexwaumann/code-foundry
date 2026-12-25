@@ -28,21 +28,22 @@ func skillListCommand(r *Registry) Command {
 		ReadOnly:  true,
 		Title:     "List Skills",
 		Description: "List the skills and Claude Code plugins on this Mac, with the update each has; one with its name. " +
-			"With --worktree (again for more) or --user: the skills and commands in the .claude folders of those checkouts " +
-			"and of the user, which a slash offers beside Claude Code's own and those of plugins.",
+			"With --worktree (again for more), --user or --app: the skills and commands in the .claude folders of those checkouts, " +
+			"of the user and of the app, which a slash offers beside Claude Code's own and those of plugins.",
 		Category:     "Skill",
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			{Name: "skill", Type: String, Positional: true, Description: "Only this one, by its id or name"},
 			{Name: "worktree", Type: Path, Repeatable: true, Description: "A checkout whose .claude folder to list, in place of what is installed"},
 			{Name: "user", Type: Bool, Description: "The user's own .claude folder, in place of what is installed"},
+			inclusionArg("app", "The app's and the enabled plugins' skills, which every thread has, else left out"),
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			list, err := readOnce[pageapi.SkillListResult](ctx, r, uctx, "skill.list", a, nil)
 			if err != nil {
 				return Result{}, err
 			}
-			if a.Has("worktree") || a.Bool("user") {
+			if a.Has("worktree") || a.Bool("user") || a.String("app") != "" {
 				return Result{Message: formatFolderSkills(list.Folders), JSON: list}, nil
 			}
 			return Result{Message: formatInstalledSkills(list), JSON: list}, nil
@@ -87,7 +88,11 @@ func formatFolderSkills(found []pageapi.CheckoutSkill) string {
 	tw := tabwriter.NewWriter(&sb, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "NAME\tCHECKOUT\tDESCRIPTION")
 	for _, s := range found {
-		_, _ = fmt.Fprintf(tw, "/%s\t%s\t%s\n", s.Name, cmp.Or(tildePath(s.Checkout), "~"), truncateRunes(s.Description, 60))
+		where := cmp.Or(tildePath(s.Checkout), "~")
+		if s.App {
+			where = "(app)"
+		}
+		_, _ = fmt.Fprintf(tw, "/%s\t%s\t%s\n", s.Name, where, truncateRunes(s.Description, 60))
 	}
 	_ = tw.Flush()
 	lines := strings.Split(strings.TrimRight(sb.String(), "\n"), "\n")

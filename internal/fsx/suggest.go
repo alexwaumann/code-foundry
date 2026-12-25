@@ -9,7 +9,7 @@ import (
 )
 
 // Suggestions for the field that adds an include pattern
-// (FilesystemService.SuggestIncludeIgnored).
+// (file.ignored).
 
 // Bounds of SuggestIgnored.
 const (

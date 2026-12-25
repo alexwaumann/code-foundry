@@ -1,9 +1,8 @@
 import { create } from "@bufbuild/protobuf";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
-import { ReadFileResponseSchema, WriteFileResponseSchema } from "@/gen/codefoundry/v1/filesystem_pb";
+import { ReadFileResponseSchema } from "@/gen/codefoundry/v1/filesystem_pb";
 import type { DaemonConnection } from "./endpoint";
-import { blankFile, canEdit, isImageMime, readFile, READ_MAX_BYTES, toFileReadView, writeFile, type FileReadView } from "./files";
+import { canEdit, isImageMime, readFile, READ_MAX_BYTES, toFileReadView, type FileReadView } from "./files";
 
 const enc = new TextEncoder();
 
@@ -134,42 +133,3 @@ describe("canEdit", () => {
   });
 });
 
-describe("writeFile", () => {
-  function connected(answer: () => unknown) {
-    const asked: unknown[] = [];
-    const client = {
-      writeFile: (req: unknown) => {
-        asked.push(req);
-        return answer();
-      },
-    };
-    return { asked, conn: { client: () => Promise.resolve(client) } as unknown as DaemonConnection };
-  }
-  const version = { size: 5, modifiedAtMs: 1_700_000_000_000 };
-
-  it("sends the text as UTF-8 with the version it replaces, and takes the new one", async () => {
-    const { asked, conn } = connected(() => Promise.resolve(create(WriteFileResponseSchema, { resolvedPath: "/x/.env", size: 9n, modifiedAt: 1_700_000_000_500n })));
-    const r = await writeFile("/x", ".env", "é=1\r\n", version, {}, conn);
-    expect(asked).toEqual([{ baseDir: "/x", path: ".env", contents: enc.encode("é=1\r\n"), modifiedAt: 1_700_000_000_000n, size: 5n, force: false, create: false }]);
-    expect(r).toEqual({ path: "/x/.env", size: 9, modifiedAtMs: 1_700_000_000_500, conflict: false, notFound: false });
-  });
-
-  it("force goes through; a conflict is an answer", async () => {
-    const { asked, conn } = connected(() => Promise.resolve(create(WriteFileResponseSchema, { resolvedPath: "/x/a", conflict: true, notFound: true })));
-    const r = await writeFile("/x", "a", "b", { size: 0, modifiedAtMs: null }, { force: true }, conn);
-    expect(asked).toEqual([{ baseDir: "/x", path: "a", contents: enc.encode("b"), modifiedAt: 0n, size: 0n, force: true, create: false }]);
-    expect([r.conflict, r.notFound, r.modifiedAtMs]).toEqual([true, true, null]);
-  });
-
-  it("create goes through, and a blank file is a document the tab can edit", async () => {
-    const { asked, conn } = connected(() => Promise.resolve(create(WriteFileResponseSchema, { resolvedPath: "/x/a" })));
-    await writeFile("/x", "a", "b", blankFile("/x/a"), { create: true }, conn);
-    expect(asked).toEqual([{ baseDir: "/x", path: "a", contents: enc.encode("b"), modifiedAt: 0n, size: 0n, force: false, create: true }]);
-    expect(canEdit(blankFile("/x/a"))).toBe(true);
-  });
-
-  it("a refusal stays an error with its message", async () => {
-    const { conn } = connected(() => Promise.reject(new ConnectError("the file is read-only", Code.FailedPrecondition)));
-    await expect(writeFile("/x", "a", "b", version, {}, conn)).rejects.toThrow("the file is read-only");
-  });
-});

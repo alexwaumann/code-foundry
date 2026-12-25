@@ -239,10 +239,10 @@ function pluginSearch(world: World, args: Args) {
 
 /** skill.list: what is installed, one of it, or the skills in checkouts' and the user's .claude folders. */
 function skillList(world: World, args: Args) {
-  const name = word(args.skill), worktree = (args.worktree as string[] | undefined) ?? [], user = args.user === true;
-  if (worktree.length > 0 || user) {
-    const folders = checkoutSkills(world, worktree, user).filter((s) => !name || s.name === name);
-    return { items: [], folders };
+  const name = word(args.skill), worktree = (args.worktree as string[] | undefined) ?? [], user = args.user === true, app = word(args.app);
+  if (app === "only" && (worktree.length > 0 || user)) throw pageReadRefused("app only lists the app's skills alone: not with worktree or user");
+  if (worktree.length > 0 || user || app) {
+    return checkoutSkills(world, worktree, user, app !== "").then((all) => ({ items: [], folders: all.filter((s) => !name || s.name === name) }));
   }
   const { installed, ...rest } = message(InstalledSkillsSchema, world.skills.list());
   const updated = (s: Json) => renamed(s, "lastUpdated", "updatedAt");

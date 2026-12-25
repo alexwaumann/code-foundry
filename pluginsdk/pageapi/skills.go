@@ -6,32 +6,34 @@ import "time"
 // what the app read last, which it does about once an hour.
 var (
 	// SkillList is skill.list.
-	SkillList = watch[SkillListArgs, SkillListResult]("skill.list", AnyPage, "The skills and Claude Code plugins on this Mac, with the update each has; or, with worktree or user, the skills and commands in the .claude folders of those checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.")
+	SkillList = watch[SkillListArgs, SkillListResult]("skill.list", AnyPage, "The skills and Claude Code plugins on this Mac, with the update each has; or, with worktree, user or app, the skills and commands in the .claude folders of those checkouts, of the user and of the app: what they offer after a slash beside Claude Code's own and those of its plugins.")
 	// SkillSearch is skill.search.
 	SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage, "A search of what the marketplaces offer, best match first, with the marketplaces themselves. It searches what the app read last, which it fetches about once an hour; readAt and fetchedAt move then.")
 )
 
 // SkillListArgs are skill.list's.
 type SkillListArgs struct {
-	Skill    string   `json:"skill,omitempty" doc:"Only the one with this id or name. One that is not there is an error."`
-	Worktree []string `json:"worktree,omitempty" doc:"The skills and commands in the .claude folders of these checkouts, as worktree.list gives them, up to 16, in place of what is installed. One that is gone is passed over."`
-	User     bool     `json:"user,omitempty" doc:"The skills and commands in the user's own .claude folder, by themselves or beside the checkouts', in place of what is installed."`
+	Skill    string    `json:"skill,omitempty" doc:"Only the one with this id or name. One that is not there is an error."`
+	Worktree []string  `json:"worktree,omitempty" doc:"The skills and commands in the .claude folders of these checkouts, as worktree.list gives them, up to 16, in place of what is installed. One that is gone is passed over."`
+	User     bool      `json:"user,omitempty" doc:"The skills and commands in the user's own .claude folder, by themselves or beside the checkouts', in place of what is installed."`
+	App      Inclusion `json:"app,omitempty" doc:"The skills that the app and the enabled Code Foundry plugins give every thread, in place of what is installed. include: after those of worktree and user. only: these alone, without worktree and user. One by the name of one of theirs is left out, as a slash runs theirs."`
 }
 
 // SkillListResult is skill.list's result.
 type SkillListResult struct {
-	Items        []InstalledSkill `json:"items" doc:"What is installed, by name. Empty with worktree or user."`
+	Items        []InstalledSkill `json:"items" doc:"What is installed, by name. Empty with worktree, user or app."`
 	PluginsError string           `json:"pluginsError,omitempty" doc:"Why Claude Code's plugins could not be listed. Those here are from the last time they could."`
-	Folders      []CheckoutSkill  `json:"folders" doc:"With worktree or user: their skills and commands, by checkout, then the user's, each by name. Empty without."`
+	Folders      []CheckoutSkill  `json:"folders" doc:"With worktree, user or app: their skills and commands, by checkout, then the user's, then the app's, each by name. Empty without."`
 }
 
 // CheckoutSkill is a skill or a command in a .claude folder.
 type CheckoutSkill struct {
 	Name        string `json:"name" doc:"What follows the slash."`
 	Description string `json:"description,omitempty"`
-	Path        string `json:"path" doc:"Its file, absolute."`
-	ProjectID   string `json:"projectId,omitempty" doc:"Left out, as checkout, for the user's own."`
+	Path        string `json:"path,omitempty" doc:"Its file, absolute. Left out of the app's, which are in Code Foundry's own data."`
+	ProjectID   string `json:"projectId,omitempty" doc:"Left out, as checkout, for the user's own and the app's."`
 	Checkout    string `json:"checkout,omitempty"`
+	App         bool   `json:"app,omitempty" doc:"The app or an enabled Code Foundry plugin gives it to every thread."`
 }
 
 // SkillKind is what sort of thing it is.

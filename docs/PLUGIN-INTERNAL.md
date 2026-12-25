@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 29 | about 13 |
-| RPCs | 97 | about 33 |
+| RPCs | 90 | about 33 |
 
 ## The rule: one way in
 
@@ -24,7 +24,7 @@ one window or mounted page. An internal name is a normal name that others are re
 | Connection and window | `Health.Ping`, `Event.Watch`, `Event.SetClientState` (with the viewport), `Layout.Apply` |
 | Threads | `Thread.WatchThread`, `Thread.StageAttachment`, `Ember.WatchBoard`; raw bytes: `Thread.ReadAttachment`, `Ember.GetVersionFile` (a saved screenshot can be larger than a read's answer holds) |
 | Terminals | `Terminal.Attach`, `Terminal.Write`, `Terminal.Resize` |
-| Files and projects | `Filesystem.SearchText`, `Project.Clone` |
+| Files and projects | `Filesystem.SearchText`, `Project.Clone`; raw bytes and a page's grant: `Filesystem.ReadFile`, `Filesystem.PreviewFile`, `Filesystem.StreamFile` |
 | Pages and views | `Page.Open`, `Page.Backend`, `Page.Store`, `Page.Fetch`, `Page.Credential`, `Page.Report` |
 | Dictation | `Watch`, `Session`, `Audio`, `Start`, `Stop`, `Report` |
 | Mac host | `Ui.PublishTheme`, `Ui.GetTheme`; `Ui.WatchShots` and `Ui.PublishShot` until pages are drawn without a window |
@@ -67,7 +67,9 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    skills, memory, the actions' card and run dialog, the editor apps and their icons, and the version (130 to 111); searches,
    Ember's saved results, and the thread list, search, placement, MCP status, built-in slash commands and the Find dialog's
    previews (111 to 99); prompt history, on `thread.search --role user` with `thread`, `noProject` and `full`, and the Needs
-   card's ask, on `thread.request`, the window's own read for the lines of a terminal that a thread asks to read (99 to 97).
+   card's ask, on `thread.request`, the window's own read for the lines of a terminal that a thread asks to read (99 to 97); the composer's skills and files, folder completion, the include suggestions and the paths a text
+   names, whose chips ask once for a batch (`file.infer` with `paths`, and the internal `file.viewable`), and the write that
+   `file.write` had replaced (97 to 90).
 4. **With the requests to the user:** the three ways in which a page acts become one.
 5. **With each built-in view:** its own RPCs go when the original does.
 

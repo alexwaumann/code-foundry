@@ -33,33 +33,12 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// FilesystemServiceViewableFilesProcedure is the fully-qualified name of the FilesystemService's
-	// ViewableFiles RPC.
-	FilesystemServiceViewableFilesProcedure = "/codefoundry.v1.FilesystemService/ViewableFiles"
-	// FilesystemServiceInferFilesProcedure is the fully-qualified name of the FilesystemService's
-	// InferFiles RPC.
-	FilesystemServiceInferFilesProcedure = "/codefoundry.v1.FilesystemService/InferFiles"
-	// FilesystemServiceListDirectoriesProcedure is the fully-qualified name of the FilesystemService's
-	// ListDirectories RPC.
-	FilesystemServiceListDirectoriesProcedure = "/codefoundry.v1.FilesystemService/ListDirectories"
-	// FilesystemServiceListSkillsProcedure is the fully-qualified name of the FilesystemService's
-	// ListSkills RPC.
-	FilesystemServiceListSkillsProcedure = "/codefoundry.v1.FilesystemService/ListSkills"
-	// FilesystemServiceSearchFilesProcedure is the fully-qualified name of the FilesystemService's
-	// SearchFiles RPC.
-	FilesystemServiceSearchFilesProcedure = "/codefoundry.v1.FilesystemService/SearchFiles"
 	// FilesystemServiceSearchTextProcedure is the fully-qualified name of the FilesystemService's
 	// SearchText RPC.
 	FilesystemServiceSearchTextProcedure = "/codefoundry.v1.FilesystemService/SearchText"
-	// FilesystemServiceSuggestIncludeIgnoredProcedure is the fully-qualified name of the
-	// FilesystemService's SuggestIncludeIgnored RPC.
-	FilesystemServiceSuggestIncludeIgnoredProcedure = "/codefoundry.v1.FilesystemService/SuggestIncludeIgnored"
 	// FilesystemServiceReadFileProcedure is the fully-qualified name of the FilesystemService's
 	// ReadFile RPC.
 	FilesystemServiceReadFileProcedure = "/codefoundry.v1.FilesystemService/ReadFile"
-	// FilesystemServiceWriteFileProcedure is the fully-qualified name of the FilesystemService's
-	// WriteFile RPC.
-	FilesystemServiceWriteFileProcedure = "/codefoundry.v1.FilesystemService/WriteFile"
 	// FilesystemServicePreviewFileProcedure is the fully-qualified name of the FilesystemService's
 	// PreviewFile RPC.
 	FilesystemServicePreviewFileProcedure = "/codefoundry.v1.FilesystemService/PreviewFile"
@@ -70,62 +49,7 @@ const (
 
 // FilesystemServiceClient is a client for the codefoundry.v1.FilesystemService service.
 type FilesystemServiceClient interface {
-	// ViewableFiles checks up to 64 paths using the viewer's read permissions and
-	// file type detection. Only confirmed misses are eligible for inference.
-	ViewableFiles(context.Context, *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error)
-	// InferFiles searches missing relative paths in the primary checkout first,
-	// then across the remaining workspace members. Uses the file finder index.
-	InferFiles(context.Context, *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error)
-	// ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
-	// directories it could name. The prefix's last segment is matched case-insensitively
-	// against the entries of its parent directory; a prefix ending in "/" lists that
-	// directory. Dot-directories are listed only when the last segment starts with ".".
-	// A prefix that resolves outside the home directory is InvalidArgument.
-	ListDirectories(context.Context, *connect.Request[v1.ListDirectoriesRequest]) (*connect.Response[v1.ListDirectoriesResponse], error)
-	// ListSkills lists the skills and slash commands Claude Code would offer in the given
-	// checkouts (the composer's "/" completion): .claude/skills/<name>/SKILL.md and
-	// .claude/commands/**/*.md in each source, then ~/.claude/skills and
-	// ~/.claude/commands/*.md when include_user. Project skills come in request order,
-	// sorted by name within a source; then the user's, then with include_app the app's and the
-	// enabled plugins', which every thread has. Unreadable entries are skipped,
-	// and so is a source whose project or checkout is gone (logged). A source without a
-	// project id, or with a path that is relative or outside the home directory, is
-	// InvalidArgument.
-	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error)
-	// SearchFiles fuzzy-matches query against the files and directories of one or more
-	// checkouts (the composer's "@" completion with one, the file finder with a thread's
-	// checkouts) and ranks them in one list. A git checkout lists tracked plus untracked,
-	// not ignored files (and their parent directories); a project without git is walked,
-	// skipping .git, node_modules and dot-directories, at most 50,000 entries. The
-	// candidate list is cached for a few seconds per checkout. An empty query returns
-	// the shallowest entries.
-	//
-	// Words: the query is split at whitespace into words, and every word must match the
-	// path on its own, as a case-insensitive subsequence, in any order ("comp tsx" finds
-	// src/components/Composer.tsx). Each word gets a tier: exact base name > base-name
-	// prefix > base-name subsequence > whole-path subsequence; within a tier, characters
-	// at segment starts and in runs add a bonus.
-	//
-	// Ranking: the weakest word's tier first (so a file where every word lands in the
-	// base name beats any file where a word matches only across directories), then the
-	// sum of the words' tiers, then the sum of their bonuses, then the shorter path, then
-	// the path, then the earlier source. A one-word query ranks as before.
-	//
-	// Project words, only with more than one source: a run of words at the start or at
-	// the end of the query, leaving at least one word for the path, may match the
-	// source's project name instead of the path, each word on its own a case-insensitive
-	// subsequence of the name. A file ranks by its best split (all words on the path, or
-	// such a run on the name and the rest on the path), scored over its path words alone;
-	// on equal scores, the split with more words on the path. So a single word never
-	// touches the name, a word stays on the path unless moving it lifts the weakest path
-	// word, and "ghostty tree" ranks the tree files of a project named ghostty-playground
-	// as if "tree" had been typed there.
-	//
-	// An unknown project is NotFound; a path outside the home directory, a source without
-	// a project, both sources and project_id/path, more than 16 sources, or a query of
-	// more than 8 words is InvalidArgument.
-	SearchFiles(context.Context, *connect.Request[v1.SearchFilesRequest]) (*connect.Response[v1.SearchFilesResponse], error)
-	// SearchText searches the contents of the files SearchFiles lists for the same sources
+	// SearchText searches the contents of the files file.match lists for the same sources
 	// (git's view plus the included ignored files, or the walk of a project without git):
 	// a file is findable by name and by contents, or by neither. It runs the shipped
 	// ripgrep over those files' paths.
@@ -153,18 +77,6 @@ type FilesystemServiceClient interface {
 	// "invalid argument: "); NotFound for an unknown project or checkout; FailedPrecondition
 	// when ripgrep is missing or broken (the message says to update or reinstall).
 	SearchText(context.Context, *connect.Request[v1.SearchTextRequest]) (*connect.ServerStreamForClient[v1.SearchTextResponse], error)
-	// SuggestIncludeIgnored helps add an include pattern (SearchFiles' ignored files) to a
-	// project or to the files.include_ignored setting. It lists the git-ignored entries of
-	// the project's main worktree as git reports them (git ls-files -oi --exclude-standard
-	// --directory): files git looked at one by one, and wholly ignored folders collapsed,
-	// each with its file count. The typed text filters and ranks them like a file search
-	// (glob characters dropped; an empty text lists the shallowest first), and is counted as
-	// a pattern on its own: how many files it would include. Folders are counted up to
-	// 1,000 files each, within 50,000 entries read for the whole answer, never following
-	// links. Bounded at 10 seconds; cancelling the request stops it. NotFound for an unknown
-	// project; FailedPrecondition for a project without git (it has no ignored files);
-	// InvalidArgument for a negative limit.
-	SuggestIncludeIgnored(context.Context, *connect.Request[v1.SuggestIncludeIgnoredRequest]) (*connect.Response[v1.SuggestIncludeIgnoredResponse], error)
 	// ReadFile reads one file for the file viewer. path is absolute, or relative to
 	// base_dir (a thread's worktree, or the home directory); "~/" is the home
 	// directory. Symlinks are followed, and the file they lead to must be under the
@@ -177,34 +89,6 @@ type FilesystemServiceClient interface {
 	// (truncated_start, offset). A video or audio file is never read: it is media, for
 	// StreamFile.
 	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
-	// WriteFile replaces one file for the file viewer, or creates it. path is as for
-	// ReadFile, and symlinks are written through: the file they lead to is replaced, never
-	// the link, and it must be under the home directory too.
-	//
-	// Editing: modified_at and size say what the read saw. A file that differs from them,
-	// or that is gone, is conflict, not an error, and nothing is written; force skips the
-	// check, and writes a file that is gone anew (mode 0600). Creating: create makes a file
-	// that does not exist, mode 0600, in a directory that does; anything already at path is
-	// conflict. Neither flag on a missing file is conflict with not_found.
-	//
-	// The write is atomic (a temp file beside the target, then a rename) and keeps the
-	// existing file's mode, setuid, setgid and sticky included, and its group. A group the
-	// user cannot give the new file loses its access instead of passing to another. It
-	// replaces the file: another hard link keeps the old contents, and extended attributes
-	// and ACLs are not carried over, so a deny ACL no longer applies and access can widen.
-	//
-	// A symlink that leads nowhere, a loop included, is a file that is gone, except that it
-	// is never replaced. InvalidArgument: a path outside the home directory, or relative
-	// without an absolute base_dir; a name too long, or a path holding a NUL; a directory or
-	// anything else that is not a regular file; contents over 1 MiB; create with force;
-	// create or force in a directory that does not exist; force on a symlink that leads
-	// nowhere; a path in the config home outside its checkouts (what lies below its
-	// worktrees and projects folders, not those names themselves). Only the file written
-	// counts: a symlink in the config home leading out of it may be written through.
-	// FailedPrecondition: the file has no owner write bit (even with force), the file or
-	// its folder is locked, or the folder or volume takes no writes. ResourceExhausted: the
-	// disk is full. PermissionDenied: macOS's privacy protection refused the write.
-	WriteFile(context.Context, *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error)
 	// PreviewFile grants the File tab's HTML preview a URL on the daemon's pages
 	// listener that serves the file, and everything else under its scope, without the
 	// bearer token: the scope is the registered checkout holding the file, else its
@@ -245,58 +129,16 @@ func NewFilesystemServiceClient(httpClient connect.HTTPClient, baseURL string, o
 	baseURL = strings.TrimRight(baseURL, "/")
 	filesystemServiceMethods := v1.File_codefoundry_v1_filesystem_proto.Services().ByName("FilesystemService").Methods()
 	return &filesystemServiceClient{
-		viewableFiles: connect.NewClient[v1.ViewableFilesRequest, v1.ViewableFilesResponse](
-			httpClient,
-			baseURL+FilesystemServiceViewableFilesProcedure,
-			connect.WithSchema(filesystemServiceMethods.ByName("ViewableFiles")),
-			connect.WithClientOptions(opts...),
-		),
-		inferFiles: connect.NewClient[v1.InferFilesRequest, v1.InferFilesResponse](
-			httpClient,
-			baseURL+FilesystemServiceInferFilesProcedure,
-			connect.WithSchema(filesystemServiceMethods.ByName("InferFiles")),
-			connect.WithClientOptions(opts...),
-		),
-		listDirectories: connect.NewClient[v1.ListDirectoriesRequest, v1.ListDirectoriesResponse](
-			httpClient,
-			baseURL+FilesystemServiceListDirectoriesProcedure,
-			connect.WithSchema(filesystemServiceMethods.ByName("ListDirectories")),
-			connect.WithClientOptions(opts...),
-		),
-		listSkills: connect.NewClient[v1.ListSkillsRequest, v1.ListSkillsResponse](
-			httpClient,
-			baseURL+FilesystemServiceListSkillsProcedure,
-			connect.WithSchema(filesystemServiceMethods.ByName("ListSkills")),
-			connect.WithClientOptions(opts...),
-		),
-		searchFiles: connect.NewClient[v1.SearchFilesRequest, v1.SearchFilesResponse](
-			httpClient,
-			baseURL+FilesystemServiceSearchFilesProcedure,
-			connect.WithSchema(filesystemServiceMethods.ByName("SearchFiles")),
-			connect.WithClientOptions(opts...),
-		),
 		searchText: connect.NewClient[v1.SearchTextRequest, v1.SearchTextResponse](
 			httpClient,
 			baseURL+FilesystemServiceSearchTextProcedure,
 			connect.WithSchema(filesystemServiceMethods.ByName("SearchText")),
 			connect.WithClientOptions(opts...),
 		),
-		suggestIncludeIgnored: connect.NewClient[v1.SuggestIncludeIgnoredRequest, v1.SuggestIncludeIgnoredResponse](
-			httpClient,
-			baseURL+FilesystemServiceSuggestIncludeIgnoredProcedure,
-			connect.WithSchema(filesystemServiceMethods.ByName("SuggestIncludeIgnored")),
-			connect.WithClientOptions(opts...),
-		),
 		readFile: connect.NewClient[v1.ReadFileRequest, v1.ReadFileResponse](
 			httpClient,
 			baseURL+FilesystemServiceReadFileProcedure,
 			connect.WithSchema(filesystemServiceMethods.ByName("ReadFile")),
-			connect.WithClientOptions(opts...),
-		),
-		writeFile: connect.NewClient[v1.WriteFileRequest, v1.WriteFileResponse](
-			httpClient,
-			baseURL+FilesystemServiceWriteFileProcedure,
-			connect.WithSchema(filesystemServiceMethods.ByName("WriteFile")),
 			connect.WithClientOptions(opts...),
 		),
 		previewFile: connect.NewClient[v1.PreviewFileRequest, v1.PreviewFileResponse](
@@ -316,42 +158,10 @@ func NewFilesystemServiceClient(httpClient connect.HTTPClient, baseURL string, o
 
 // filesystemServiceClient implements FilesystemServiceClient.
 type filesystemServiceClient struct {
-	viewableFiles         *connect.Client[v1.ViewableFilesRequest, v1.ViewableFilesResponse]
-	inferFiles            *connect.Client[v1.InferFilesRequest, v1.InferFilesResponse]
-	listDirectories       *connect.Client[v1.ListDirectoriesRequest, v1.ListDirectoriesResponse]
-	listSkills            *connect.Client[v1.ListSkillsRequest, v1.ListSkillsResponse]
-	searchFiles           *connect.Client[v1.SearchFilesRequest, v1.SearchFilesResponse]
-	searchText            *connect.Client[v1.SearchTextRequest, v1.SearchTextResponse]
-	suggestIncludeIgnored *connect.Client[v1.SuggestIncludeIgnoredRequest, v1.SuggestIncludeIgnoredResponse]
-	readFile              *connect.Client[v1.ReadFileRequest, v1.ReadFileResponse]
-	writeFile             *connect.Client[v1.WriteFileRequest, v1.WriteFileResponse]
-	previewFile           *connect.Client[v1.PreviewFileRequest, v1.PreviewFileResponse]
-	streamFile            *connect.Client[v1.StreamFileRequest, v1.StreamFileResponse]
-}
-
-// ViewableFiles calls codefoundry.v1.FilesystemService.ViewableFiles.
-func (c *filesystemServiceClient) ViewableFiles(ctx context.Context, req *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error) {
-	return c.viewableFiles.CallUnary(ctx, req)
-}
-
-// InferFiles calls codefoundry.v1.FilesystemService.InferFiles.
-func (c *filesystemServiceClient) InferFiles(ctx context.Context, req *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error) {
-	return c.inferFiles.CallUnary(ctx, req)
-}
-
-// ListDirectories calls codefoundry.v1.FilesystemService.ListDirectories.
-func (c *filesystemServiceClient) ListDirectories(ctx context.Context, req *connect.Request[v1.ListDirectoriesRequest]) (*connect.Response[v1.ListDirectoriesResponse], error) {
-	return c.listDirectories.CallUnary(ctx, req)
-}
-
-// ListSkills calls codefoundry.v1.FilesystemService.ListSkills.
-func (c *filesystemServiceClient) ListSkills(ctx context.Context, req *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error) {
-	return c.listSkills.CallUnary(ctx, req)
-}
-
-// SearchFiles calls codefoundry.v1.FilesystemService.SearchFiles.
-func (c *filesystemServiceClient) SearchFiles(ctx context.Context, req *connect.Request[v1.SearchFilesRequest]) (*connect.Response[v1.SearchFilesResponse], error) {
-	return c.searchFiles.CallUnary(ctx, req)
+	searchText  *connect.Client[v1.SearchTextRequest, v1.SearchTextResponse]
+	readFile    *connect.Client[v1.ReadFileRequest, v1.ReadFileResponse]
+	previewFile *connect.Client[v1.PreviewFileRequest, v1.PreviewFileResponse]
+	streamFile  *connect.Client[v1.StreamFileRequest, v1.StreamFileResponse]
 }
 
 // SearchText calls codefoundry.v1.FilesystemService.SearchText.
@@ -359,19 +169,9 @@ func (c *filesystemServiceClient) SearchText(ctx context.Context, req *connect.R
 	return c.searchText.CallServerStream(ctx, req)
 }
 
-// SuggestIncludeIgnored calls codefoundry.v1.FilesystemService.SuggestIncludeIgnored.
-func (c *filesystemServiceClient) SuggestIncludeIgnored(ctx context.Context, req *connect.Request[v1.SuggestIncludeIgnoredRequest]) (*connect.Response[v1.SuggestIncludeIgnoredResponse], error) {
-	return c.suggestIncludeIgnored.CallUnary(ctx, req)
-}
-
 // ReadFile calls codefoundry.v1.FilesystemService.ReadFile.
 func (c *filesystemServiceClient) ReadFile(ctx context.Context, req *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error) {
 	return c.readFile.CallUnary(ctx, req)
-}
-
-// WriteFile calls codefoundry.v1.FilesystemService.WriteFile.
-func (c *filesystemServiceClient) WriteFile(ctx context.Context, req *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
-	return c.writeFile.CallUnary(ctx, req)
 }
 
 // PreviewFile calls codefoundry.v1.FilesystemService.PreviewFile.
@@ -386,62 +186,7 @@ func (c *filesystemServiceClient) StreamFile(ctx context.Context, req *connect.R
 
 // FilesystemServiceHandler is an implementation of the codefoundry.v1.FilesystemService service.
 type FilesystemServiceHandler interface {
-	// ViewableFiles checks up to 64 paths using the viewer's read permissions and
-	// file type detection. Only confirmed misses are eligible for inference.
-	ViewableFiles(context.Context, *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error)
-	// InferFiles searches missing relative paths in the primary checkout first,
-	// then across the remaining workspace members. Uses the file finder index.
-	InferFiles(context.Context, *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error)
-	// ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
-	// directories it could name. The prefix's last segment is matched case-insensitively
-	// against the entries of its parent directory; a prefix ending in "/" lists that
-	// directory. Dot-directories are listed only when the last segment starts with ".".
-	// A prefix that resolves outside the home directory is InvalidArgument.
-	ListDirectories(context.Context, *connect.Request[v1.ListDirectoriesRequest]) (*connect.Response[v1.ListDirectoriesResponse], error)
-	// ListSkills lists the skills and slash commands Claude Code would offer in the given
-	// checkouts (the composer's "/" completion): .claude/skills/<name>/SKILL.md and
-	// .claude/commands/**/*.md in each source, then ~/.claude/skills and
-	// ~/.claude/commands/*.md when include_user. Project skills come in request order,
-	// sorted by name within a source; then the user's, then with include_app the app's and the
-	// enabled plugins', which every thread has. Unreadable entries are skipped,
-	// and so is a source whose project or checkout is gone (logged). A source without a
-	// project id, or with a path that is relative or outside the home directory, is
-	// InvalidArgument.
-	ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error)
-	// SearchFiles fuzzy-matches query against the files and directories of one or more
-	// checkouts (the composer's "@" completion with one, the file finder with a thread's
-	// checkouts) and ranks them in one list. A git checkout lists tracked plus untracked,
-	// not ignored files (and their parent directories); a project without git is walked,
-	// skipping .git, node_modules and dot-directories, at most 50,000 entries. The
-	// candidate list is cached for a few seconds per checkout. An empty query returns
-	// the shallowest entries.
-	//
-	// Words: the query is split at whitespace into words, and every word must match the
-	// path on its own, as a case-insensitive subsequence, in any order ("comp tsx" finds
-	// src/components/Composer.tsx). Each word gets a tier: exact base name > base-name
-	// prefix > base-name subsequence > whole-path subsequence; within a tier, characters
-	// at segment starts and in runs add a bonus.
-	//
-	// Ranking: the weakest word's tier first (so a file where every word lands in the
-	// base name beats any file where a word matches only across directories), then the
-	// sum of the words' tiers, then the sum of their bonuses, then the shorter path, then
-	// the path, then the earlier source. A one-word query ranks as before.
-	//
-	// Project words, only with more than one source: a run of words at the start or at
-	// the end of the query, leaving at least one word for the path, may match the
-	// source's project name instead of the path, each word on its own a case-insensitive
-	// subsequence of the name. A file ranks by its best split (all words on the path, or
-	// such a run on the name and the rest on the path), scored over its path words alone;
-	// on equal scores, the split with more words on the path. So a single word never
-	// touches the name, a word stays on the path unless moving it lifts the weakest path
-	// word, and "ghostty tree" ranks the tree files of a project named ghostty-playground
-	// as if "tree" had been typed there.
-	//
-	// An unknown project is NotFound; a path outside the home directory, a source without
-	// a project, both sources and project_id/path, more than 16 sources, or a query of
-	// more than 8 words is InvalidArgument.
-	SearchFiles(context.Context, *connect.Request[v1.SearchFilesRequest]) (*connect.Response[v1.SearchFilesResponse], error)
-	// SearchText searches the contents of the files SearchFiles lists for the same sources
+	// SearchText searches the contents of the files file.match lists for the same sources
 	// (git's view plus the included ignored files, or the walk of a project without git):
 	// a file is findable by name and by contents, or by neither. It runs the shipped
 	// ripgrep over those files' paths.
@@ -469,18 +214,6 @@ type FilesystemServiceHandler interface {
 	// "invalid argument: "); NotFound for an unknown project or checkout; FailedPrecondition
 	// when ripgrep is missing or broken (the message says to update or reinstall).
 	SearchText(context.Context, *connect.Request[v1.SearchTextRequest], *connect.ServerStream[v1.SearchTextResponse]) error
-	// SuggestIncludeIgnored helps add an include pattern (SearchFiles' ignored files) to a
-	// project or to the files.include_ignored setting. It lists the git-ignored entries of
-	// the project's main worktree as git reports them (git ls-files -oi --exclude-standard
-	// --directory): files git looked at one by one, and wholly ignored folders collapsed,
-	// each with its file count. The typed text filters and ranks them like a file search
-	// (glob characters dropped; an empty text lists the shallowest first), and is counted as
-	// a pattern on its own: how many files it would include. Folders are counted up to
-	// 1,000 files each, within 50,000 entries read for the whole answer, never following
-	// links. Bounded at 10 seconds; cancelling the request stops it. NotFound for an unknown
-	// project; FailedPrecondition for a project without git (it has no ignored files);
-	// InvalidArgument for a negative limit.
-	SuggestIncludeIgnored(context.Context, *connect.Request[v1.SuggestIncludeIgnoredRequest]) (*connect.Response[v1.SuggestIncludeIgnoredResponse], error)
 	// ReadFile reads one file for the file viewer. path is absolute, or relative to
 	// base_dir (a thread's worktree, or the home directory); "~/" is the home
 	// directory. Symlinks are followed, and the file they lead to must be under the
@@ -493,34 +226,6 @@ type FilesystemServiceHandler interface {
 	// (truncated_start, offset). A video or audio file is never read: it is media, for
 	// StreamFile.
 	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
-	// WriteFile replaces one file for the file viewer, or creates it. path is as for
-	// ReadFile, and symlinks are written through: the file they lead to is replaced, never
-	// the link, and it must be under the home directory too.
-	//
-	// Editing: modified_at and size say what the read saw. A file that differs from them,
-	// or that is gone, is conflict, not an error, and nothing is written; force skips the
-	// check, and writes a file that is gone anew (mode 0600). Creating: create makes a file
-	// that does not exist, mode 0600, in a directory that does; anything already at path is
-	// conflict. Neither flag on a missing file is conflict with not_found.
-	//
-	// The write is atomic (a temp file beside the target, then a rename) and keeps the
-	// existing file's mode, setuid, setgid and sticky included, and its group. A group the
-	// user cannot give the new file loses its access instead of passing to another. It
-	// replaces the file: another hard link keeps the old contents, and extended attributes
-	// and ACLs are not carried over, so a deny ACL no longer applies and access can widen.
-	//
-	// A symlink that leads nowhere, a loop included, is a file that is gone, except that it
-	// is never replaced. InvalidArgument: a path outside the home directory, or relative
-	// without an absolute base_dir; a name too long, or a path holding a NUL; a directory or
-	// anything else that is not a regular file; contents over 1 MiB; create with force;
-	// create or force in a directory that does not exist; force on a symlink that leads
-	// nowhere; a path in the config home outside its checkouts (what lies below its
-	// worktrees and projects folders, not those names themselves). Only the file written
-	// counts: a symlink in the config home leading out of it may be written through.
-	// FailedPrecondition: the file has no owner write bit (even with force), the file or
-	// its folder is locked, or the folder or volume takes no writes. ResourceExhausted: the
-	// disk is full. PermissionDenied: macOS's privacy protection refused the write.
-	WriteFile(context.Context, *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error)
 	// PreviewFile grants the File tab's HTML preview a URL on the daemon's pages
 	// listener that serves the file, and everything else under its scope, without the
 	// bearer token: the scope is the registered checkout holding the file, else its
@@ -557,58 +262,16 @@ type FilesystemServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewFilesystemServiceHandler(svc FilesystemServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	filesystemServiceMethods := v1.File_codefoundry_v1_filesystem_proto.Services().ByName("FilesystemService").Methods()
-	filesystemServiceViewableFilesHandler := connect.NewUnaryHandler(
-		FilesystemServiceViewableFilesProcedure,
-		svc.ViewableFiles,
-		connect.WithSchema(filesystemServiceMethods.ByName("ViewableFiles")),
-		connect.WithHandlerOptions(opts...),
-	)
-	filesystemServiceInferFilesHandler := connect.NewUnaryHandler(
-		FilesystemServiceInferFilesProcedure,
-		svc.InferFiles,
-		connect.WithSchema(filesystemServiceMethods.ByName("InferFiles")),
-		connect.WithHandlerOptions(opts...),
-	)
-	filesystemServiceListDirectoriesHandler := connect.NewUnaryHandler(
-		FilesystemServiceListDirectoriesProcedure,
-		svc.ListDirectories,
-		connect.WithSchema(filesystemServiceMethods.ByName("ListDirectories")),
-		connect.WithHandlerOptions(opts...),
-	)
-	filesystemServiceListSkillsHandler := connect.NewUnaryHandler(
-		FilesystemServiceListSkillsProcedure,
-		svc.ListSkills,
-		connect.WithSchema(filesystemServiceMethods.ByName("ListSkills")),
-		connect.WithHandlerOptions(opts...),
-	)
-	filesystemServiceSearchFilesHandler := connect.NewUnaryHandler(
-		FilesystemServiceSearchFilesProcedure,
-		svc.SearchFiles,
-		connect.WithSchema(filesystemServiceMethods.ByName("SearchFiles")),
-		connect.WithHandlerOptions(opts...),
-	)
 	filesystemServiceSearchTextHandler := connect.NewServerStreamHandler(
 		FilesystemServiceSearchTextProcedure,
 		svc.SearchText,
 		connect.WithSchema(filesystemServiceMethods.ByName("SearchText")),
 		connect.WithHandlerOptions(opts...),
 	)
-	filesystemServiceSuggestIncludeIgnoredHandler := connect.NewUnaryHandler(
-		FilesystemServiceSuggestIncludeIgnoredProcedure,
-		svc.SuggestIncludeIgnored,
-		connect.WithSchema(filesystemServiceMethods.ByName("SuggestIncludeIgnored")),
-		connect.WithHandlerOptions(opts...),
-	)
 	filesystemServiceReadFileHandler := connect.NewUnaryHandler(
 		FilesystemServiceReadFileProcedure,
 		svc.ReadFile,
 		connect.WithSchema(filesystemServiceMethods.ByName("ReadFile")),
-		connect.WithHandlerOptions(opts...),
-	)
-	filesystemServiceWriteFileHandler := connect.NewUnaryHandler(
-		FilesystemServiceWriteFileProcedure,
-		svc.WriteFile,
-		connect.WithSchema(filesystemServiceMethods.ByName("WriteFile")),
 		connect.WithHandlerOptions(opts...),
 	)
 	filesystemServicePreviewFileHandler := connect.NewUnaryHandler(
@@ -625,24 +288,10 @@ func NewFilesystemServiceHandler(svc FilesystemServiceHandler, opts ...connect.H
 	)
 	return "/codefoundry.v1.FilesystemService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case FilesystemServiceViewableFilesProcedure:
-			filesystemServiceViewableFilesHandler.ServeHTTP(w, r)
-		case FilesystemServiceInferFilesProcedure:
-			filesystemServiceInferFilesHandler.ServeHTTP(w, r)
-		case FilesystemServiceListDirectoriesProcedure:
-			filesystemServiceListDirectoriesHandler.ServeHTTP(w, r)
-		case FilesystemServiceListSkillsProcedure:
-			filesystemServiceListSkillsHandler.ServeHTTP(w, r)
-		case FilesystemServiceSearchFilesProcedure:
-			filesystemServiceSearchFilesHandler.ServeHTTP(w, r)
 		case FilesystemServiceSearchTextProcedure:
 			filesystemServiceSearchTextHandler.ServeHTTP(w, r)
-		case FilesystemServiceSuggestIncludeIgnoredProcedure:
-			filesystemServiceSuggestIncludeIgnoredHandler.ServeHTTP(w, r)
 		case FilesystemServiceReadFileProcedure:
 			filesystemServiceReadFileHandler.ServeHTTP(w, r)
-		case FilesystemServiceWriteFileProcedure:
-			filesystemServiceWriteFileHandler.ServeHTTP(w, r)
 		case FilesystemServicePreviewFileProcedure:
 			filesystemServicePreviewFileHandler.ServeHTTP(w, r)
 		case FilesystemServiceStreamFileProcedure:
@@ -656,40 +305,12 @@ func NewFilesystemServiceHandler(svc FilesystemServiceHandler, opts ...connect.H
 // UnimplementedFilesystemServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedFilesystemServiceHandler struct{}
 
-func (UnimplementedFilesystemServiceHandler) ViewableFiles(context.Context, *connect.Request[v1.ViewableFilesRequest]) (*connect.Response[v1.ViewableFilesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.ViewableFiles is not implemented"))
-}
-
-func (UnimplementedFilesystemServiceHandler) InferFiles(context.Context, *connect.Request[v1.InferFilesRequest]) (*connect.Response[v1.InferFilesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.InferFiles is not implemented"))
-}
-
-func (UnimplementedFilesystemServiceHandler) ListDirectories(context.Context, *connect.Request[v1.ListDirectoriesRequest]) (*connect.Response[v1.ListDirectoriesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.ListDirectories is not implemented"))
-}
-
-func (UnimplementedFilesystemServiceHandler) ListSkills(context.Context, *connect.Request[v1.ListSkillsRequest]) (*connect.Response[v1.ListSkillsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.ListSkills is not implemented"))
-}
-
-func (UnimplementedFilesystemServiceHandler) SearchFiles(context.Context, *connect.Request[v1.SearchFilesRequest]) (*connect.Response[v1.SearchFilesResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.SearchFiles is not implemented"))
-}
-
 func (UnimplementedFilesystemServiceHandler) SearchText(context.Context, *connect.Request[v1.SearchTextRequest], *connect.ServerStream[v1.SearchTextResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.SearchText is not implemented"))
 }
 
-func (UnimplementedFilesystemServiceHandler) SuggestIncludeIgnored(context.Context, *connect.Request[v1.SuggestIncludeIgnoredRequest]) (*connect.Response[v1.SuggestIncludeIgnoredResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.SuggestIncludeIgnored is not implemented"))
-}
-
 func (UnimplementedFilesystemServiceHandler) ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.ReadFile is not implemented"))
-}
-
-func (UnimplementedFilesystemServiceHandler) WriteFile(context.Context, *connect.Request[v1.WriteFileRequest]) (*connect.Response[v1.WriteFileResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.FilesystemService.WriteFile is not implemented"))
 }
 
 func (UnimplementedFilesystemServiceHandler) PreviewFile(context.Context, *connect.Request[v1.PreviewFileRequest]) (*connect.Response[v1.PreviewFileResponse], error) {

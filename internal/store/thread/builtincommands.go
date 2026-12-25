@@ -15,7 +15,7 @@ import (
 // a thread Claude never ran in, and the new-thread composer. A thread's list
 // (slashcommands.go) is what its Claude reported, so there is none before its first
 // handshake; these fill the gap for the built-ins, which are the same in every folder.
-// The disk scan (FilesystemService.ListSkills) goes on offering the skills.
+// The disk scan (skill.list) goes on offering the skills.
 //
 // They are read from Claude itself, never kept by hand: a short-lived process answers
 // the initialize handshake and is closed. Nothing is persisted: the probe runs the

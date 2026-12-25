@@ -6793,7 +6793,7 @@
     {
       "name": "skill.list",
       "title": "List Skills",
-      "description": "List the skills and Claude Code plugins on this Mac, with the update each has; one with its name. With --worktree (again for more) or --user: the skills and commands in the .claude folders of those checkouts and of the user, which a slash offers beside Claude Code's own and those of plugins.",
+      "description": "List the skills and Claude Code plugins on this Mac, with the update each has; one with its name. With --worktree (again for more), --user or --app: the skills and commands in the .claude folders of those checkouts, of the user and of the app, which a slash offers beside Claude Code's own and those of plugins.",
       "category": "Skill",
       "args": [
         {
@@ -6812,6 +6812,15 @@
           "name": "user",
           "type": "ARG_TYPE_BOOL",
           "description": "The user's own .claude folder, in place of what is installed"
+        },
+        {
+          "name": "app",
+          "type": "ARG_TYPE_ENUM",
+          "description": "The app's and the enabled plugins' skills, which every thread has, else left out",
+          "enumValues": [
+            "include",
+            "only"
+          ]
         },
         {
           "name": "select",
@@ -10589,6 +10598,31 @@
       ]
     },
     {
+      "name": "file.viewable",
+      "title": "Check Files Named in Text",
+      "description": "Whether the app's viewer shows what is at each of some paths, as file.stat's viewable, and whether nothing is there: many at once, for the paths that a text names.",
+      "category": "Worktree",
+      "args": [
+        {
+          "name": "paths",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "1 to 64 paths, absolute or in the home folder with ~.",
+          "repeatable": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "file.infer",
       "title": "Find Files Named in Text",
       "description": "The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.",
@@ -10604,9 +10638,13 @@
         {
           "name": "path",
           "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Relative and plain: main.go or src/main.go, with no ./ and no .. in it.",
-          "positional": true
+          "description": "Relative and plain: main.go or src/main.go, with no ./ and no .. in it."
+        },
+        {
+          "name": "paths",
+          "type": "ARG_TYPE_STRING",
+          "description": "Up to 64 such paths at once, in place of path and after: a row for each, with no more files than tell one from several.",
+          "repeatable": true
         },
         {
           "name": "after",

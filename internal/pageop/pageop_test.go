@@ -46,7 +46,7 @@ func TestDepsAreRequired(t *testing.T) {
 		d := deps()
 		reflect.ValueOf(&d).Elem().Field(i).SetZero()
 		name := reflect.TypeFor[pageop.Deps]().Field(i).Name
-		if _, err := pageop.Providers(d); err == nil || !strings.Contains(err.Error(), "Deps."+name+" is nil") {
+		if _, err := pageop.Providers(d); err == nil || !strings.Contains(err.Error(), "Deps."+name+" is ") {
 			t.Errorf("without %s: %v", name, err)
 		}
 	}

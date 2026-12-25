@@ -2,10 +2,15 @@ package pageop
 
 import (
 	"context"
+	"errors"
+	"log/slog"
+	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
@@ -33,15 +38,24 @@ const foldersRead = 10 * time.Second
 
 func (skillList) Normalize(a *pageapi.SkillListArgs) error {
 	a.Skill = strings.TrimSpace(a.Skill)
+	if a.App == "only" && (len(a.Worktree) > 0 || a.User) {
+		return errors.New("app only lists the app's skills alone: not with worktree or user")
+	}
 	return checkCheckouts(a.Worktree, 0)
 }
 
+// folders is a list of the skills in .claude folders, not of what is installed.
+func folders(a pageapi.SkillListArgs) bool { return len(a.Worktree) > 0 || a.User || a.App != "" }
+
 func (s skillList) Read(ctx context.Context, a pageapi.SkillListArgs) (out pageapi.SkillListResult, err error) {
 	out.Items, out.Folders = []pageapi.InstalledSkill{}, []pageapi.CheckoutSkill{}
-	if len(a.Worktree) > 0 || a.User {
+	if folders(a) {
 		found, err := checkoutSkills(s).Read(ctx, a.Worktree, a.User)
 		if err != nil {
 			return out, err
+		}
+		if a.App != "" {
+			found = append(found, s.appSkills(found)...)
 		}
 		for _, f := range found {
 			if a.Skill == "" || f.Name == a.Skill {
@@ -74,8 +88,20 @@ func (s skillList) Read(ctx context.Context, a pageapi.SkillListArgs) (out pagea
 	return out, nil
 }
 
+// appSkills are the skills every thread has from the app and the enabled plugins, but for those
+// whose name one of theirs has: a slash runs theirs.
+func (s skillList) appSkills(theirs []pageapi.CheckoutSkill) []pageapi.CheckoutSkill {
+	out := []pageapi.CheckoutSkill{}
+	for _, k := range fsx.ReadSkills(filepath.Join(s.AppSkills, ".claude"), false, slog.Default()) {
+		if !k.Hidden && !slices.ContainsFunc(theirs, func(t pageapi.CheckoutSkill) bool { return t.Name == k.Name }) {
+			out = append(out, pageapi.CheckoutSkill{Name: k.Name, Description: k.Description, App: true})
+		}
+	}
+	return out
+}
+
 func (s skillList) Changes(a pageapi.SkillListArgs) []plugin.Change {
-	if len(a.Worktree) > 0 || a.User {
+	if folders(a) {
 		return []plugin.Change{plugin.Every(foldersRead)}
 	}
 	return s.skillsRead()

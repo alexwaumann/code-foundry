@@ -3950,18 +3950,23 @@
       "description": "The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.",
       "args": [
         {
-          "name": "path",
-          "type": "string",
-          "description": "Relative and plain: main.go or src/main.go, with no ./ and no .. in it.",
-          "required": true,
-          "positional": true,
-          "values": []
-        },
-        {
           "name": "checkouts",
           "type": "path",
           "description": "As for file.match, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one.",
           "required": true,
+          "repeatable": true,
+          "values": []
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Relative and plain: main.go or src/main.go, with no ./ and no .. in it.",
+          "values": []
+        },
+        {
+          "name": "paths",
+          "type": "string",
+          "description": "Up to 64 such paths at once, in place of path and after: a row for each, with no more files than tell one from several.",
           "repeatable": true,
           "values": []
         },
@@ -3987,7 +3992,14 @@
         "items.path",
         "items.ignored",
         "more",
-        "next"
+        "next",
+        "rows",
+        "rows.path",
+        "rows.items",
+        "rows.items.projectId",
+        "rows.items.checkout",
+        "rows.items.path",
+        "rows.items.ignored"
       ]
     },
     {
@@ -4456,6 +4468,38 @@
         "text",
         "etag",
         "base"
+      ]
+    },
+    {
+      "name": "file.viewable",
+      "title": "Check Files Named in Text",
+      "kind": "read",
+      "category": "Worktree",
+      "internal": "window",
+      "description": "Whether the app's viewer shows what is at each of some paths, as file.stat's viewable, and whether nothing is there: many at once, for the paths that a text names.",
+      "args": [
+        {
+          "name": "paths",
+          "type": "string",
+          "description": "1 to 64 paths, absolute or in the home folder with ~.",
+          "required": true,
+          "repeatable": true,
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "items",
+        "items.path",
+        "items.viewable",
+        "items.missing"
       ]
     },
     {
@@ -10063,7 +10107,7 @@
       "kind": "read",
       "category": "Skill",
       "watch": true,
-      "description": "List the skills and Claude Code plugins on this Mac, with the update each has; one with its name. With --worktree (again for more) or --user: the skills and commands in the .claude folders of those checkouts and of the user, which a slash offers beside Claude Code's own and those of plugins.",
+      "description": "List the skills and Claude Code plugins on this Mac, with the update each has; one with its name. With --worktree (again for more), --user or --app: the skills and commands in the .claude folders of those checkouts, of the user and of the app, which a slash offers beside Claude Code's own and those of plugins.",
       "args": [
         {
           "name": "skill",
@@ -10084,6 +10128,15 @@
           "type": "bool",
           "description": "The user's own .claude folder, in place of what is installed",
           "values": []
+        },
+        {
+          "name": "app",
+          "type": "enum",
+          "description": "The app's and the enabled plugins' skills, which every thread has, else left out",
+          "values": [
+            "include",
+            "only"
+          ]
         },
         {
           "name": "select",
@@ -10130,7 +10183,8 @@
         "folders.description",
         "folders.path",
         "folders.projectId",
-        "folders.checkout"
+        "folders.checkout",
+        "folders.app"
       ]
     },
     {

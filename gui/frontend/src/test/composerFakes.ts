@@ -1,7 +1,7 @@
 /**
  * The daemon reads the new-thread composer makes, faked the way the mock answers them:
- * ListRefs (mock/world.ts listRefs over projectsWorld's projects), ListSkills (every
- * project has deploy and review, the user has commit), SearchFiles (nothing), and
+ * ListRefs (mock/world.ts listRefs over projectsWorld's projects), skill.list (every
+ * checkout has deploy and review, the user has commit), file.match (nothing), and
  * StageAttachment (a path per staged file, recorded). Wire them in with vi.mock, spreading
  * over the real modules:
  *
@@ -12,8 +12,9 @@
  * Nothing here imports a store or a mocked module, so the factories may import it.
  */
 import type { RefsView } from "@/api/project";
-import type { SkillSourceView, SkillView } from "@/api/filesystem";
+import type { SkillView } from "@/api/filesystem";
 import type { ListPromptsOptions, PromptPage } from "@/api/thread";
+import { useProjectsStore } from "@/stores/projects";
 
 /** One StageAttachment the composer made (a picked or pasted file: its name, type, size and pages). */
 interface StagedFile {
@@ -62,8 +63,13 @@ const PROJECT_SKILLS = [
 ];
 
 export const filesystemFakes = {
-  listSkills: (sources: readonly SkillSourceView[], includeUser: boolean): Promise<SkillView[]> => {
-    const project = sources.flatMap((s) => PROJECT_SKILLS.map<SkillView>((k) => ({ ...k, scope: "project", projectId: s.projectId, path: `/p/${s.projectId}/.claude/skills/${k.name}/SKILL.md` })));
+  listSkills: (checkouts: readonly string[], includeUser: boolean): Promise<SkillView[]> => {
+    const projects = Object.values(useProjectsStore.getState().byId);
+    const projectOf = (path: string) => projects.find((p) => p.path === path || p.worktrees.some((w) => w.path === path))?.id;
+    const project = checkouts.flatMap((c) => {
+      const projectId = projectOf(c);
+      return projectId ? PROJECT_SKILLS.map<SkillView>((k) => ({ ...k, scope: "project", projectId, path: `${c}/.claude/skills/${k.name}/SKILL.md` })) : [];
+    });
     const user: SkillView[] = includeUser ? [{ name: "commit", description: "Write a commit message and commit.", scope: "user", projectId: "", path: "/Users/dev/.claude/skills/commit/SKILL.md" }] : [];
     return Promise.resolve([...project, ...user]);
   },

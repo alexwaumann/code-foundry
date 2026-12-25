@@ -4,71 +4,12 @@ package codefoundry.v1;
 
 import "codefoundry/v1/page.proto";
 
-// FilesystemService answers questions about the local filesystem that the GUI cannot
-// (the frontend has no filesystem access). Every path it accepts or returns is under
-// the user's home directory.
+// FilesystemService is what the window has of the files beside the reads it asks by name
+// (file.match, file.infer, file.viewable, file.directories, file.ignored, skill.list) and
+// file.write: the bytes of a file for its viewer, addresses that serve them, and a text
+// search that streams. Every path it accepts or returns is under the user's home directory.
 service FilesystemService {
-  // ViewableFiles checks up to 64 paths using the viewer's read permissions and
-  // file type detection. Only confirmed misses are eligible for inference.
-  rpc ViewableFiles(ViewableFilesRequest) returns (ViewableFilesResponse) {}
-
-  // InferFiles searches missing relative paths in the primary checkout first,
-  // then across the remaining workspace members. Uses the file finder index.
-  rpc InferFiles(InferFilesRequest) returns (InferFilesResponse) {}
-
-  // ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
-  // directories it could name. The prefix's last segment is matched case-insensitively
-  // against the entries of its parent directory; a prefix ending in "/" lists that
-  // directory. Dot-directories are listed only when the last segment starts with ".".
-  // A prefix that resolves outside the home directory is InvalidArgument.
-  rpc ListDirectories(ListDirectoriesRequest) returns (ListDirectoriesResponse) {}
-
-  // ListSkills lists the skills and slash commands Claude Code would offer in the given
-  // checkouts (the composer's "/" completion): .claude/skills/<name>/SKILL.md and
-  // .claude/commands/**/*.md in each source, then ~/.claude/skills and
-  // ~/.claude/commands/*.md when include_user. Project skills come in request order,
-  // sorted by name within a source; then the user's, then with include_app the app's and the
-  // enabled plugins', which every thread has. Unreadable entries are skipped,
-  // and so is a source whose project or checkout is gone (logged). A source without a
-  // project id, or with a path that is relative or outside the home directory, is
-  // InvalidArgument.
-  rpc ListSkills(ListSkillsRequest) returns (ListSkillsResponse) {}
-
-  // SearchFiles fuzzy-matches query against the files and directories of one or more
-  // checkouts (the composer's "@" completion with one, the file finder with a thread's
-  // checkouts) and ranks them in one list. A git checkout lists tracked plus untracked,
-  // not ignored files (and their parent directories); a project without git is walked,
-  // skipping .git, node_modules and dot-directories, at most 50,000 entries. The
-  // candidate list is cached for a few seconds per checkout. An empty query returns
-  // the shallowest entries.
-  //
-  // Words: the query is split at whitespace into words, and every word must match the
-  // path on its own, as a case-insensitive subsequence, in any order ("comp tsx" finds
-  // src/components/Composer.tsx). Each word gets a tier: exact base name > base-name
-  // prefix > base-name subsequence > whole-path subsequence; within a tier, characters
-  // at segment starts and in runs add a bonus.
-  //
-  // Ranking: the weakest word's tier first (so a file where every word lands in the
-  // base name beats any file where a word matches only across directories), then the
-  // sum of the words' tiers, then the sum of their bonuses, then the shorter path, then
-  // the path, then the earlier source. A one-word query ranks as before.
-  //
-  // Project words, only with more than one source: a run of words at the start or at
-  // the end of the query, leaving at least one word for the path, may match the
-  // source's project name instead of the path, each word on its own a case-insensitive
-  // subsequence of the name. A file ranks by its best split (all words on the path, or
-  // such a run on the name and the rest on the path), scored over its path words alone;
-  // on equal scores, the split with more words on the path. So a single word never
-  // touches the name, a word stays on the path unless moving it lifts the weakest path
-  // word, and "ghostty tree" ranks the tree files of a project named ghostty-playground
-  // as if "tree" had been typed there.
-  //
-  // An unknown project is NotFound; a path outside the home directory, a source without
-  // a project, both sources and project_id/path, more than 16 sources, or a query of
-  // more than 8 words is InvalidArgument.
-  rpc SearchFiles(SearchFilesRequest) returns (SearchFilesResponse) {}
-
-  // SearchText searches the contents of the files SearchFiles lists for the same sources
+  // SearchText searches the contents of the files file.match lists for the same sources
   // (git's view plus the included ignored files, or the walk of a project without git):
   // a file is findable by name and by contents, or by neither. It runs the shipped
   // ripgrep over those files' paths.
@@ -97,19 +38,6 @@ service FilesystemService {
   // when ripgrep is missing or broken (the message says to update or reinstall).
   rpc SearchText(SearchTextRequest) returns (stream SearchTextResponse) {}
 
-  // SuggestIncludeIgnored helps add an include pattern (SearchFiles' ignored files) to a
-  // project or to the files.include_ignored setting. It lists the git-ignored entries of
-  // the project's main worktree as git reports them (git ls-files -oi --exclude-standard
-  // --directory): files git looked at one by one, and wholly ignored folders collapsed,
-  // each with its file count. The typed text filters and ranks them like a file search
-  // (glob characters dropped; an empty text lists the shallowest first), and is counted as
-  // a pattern on its own: how many files it would include. Folders are counted up to
-  // 1,000 files each, within 50,000 entries read for the whole answer, never following
-  // links. Bounded at 10 seconds; cancelling the request stops it. NotFound for an unknown
-  // project; FailedPrecondition for a project without git (it has no ignored files);
-  // InvalidArgument for a negative limit.
-  rpc SuggestIncludeIgnored(SuggestIncludeIgnoredRequest) returns (SuggestIncludeIgnoredResponse) {}
-
   // ReadFile reads one file for the file viewer. path is absolute, or relative to
   // base_dir (a thread's worktree, or the home directory); "~/" is the home
   // directory. Symlinks are followed, and the file they lead to must be under the
@@ -122,35 +50,6 @@ service FilesystemService {
   // (truncated_start, offset). A video or audio file is never read: it is media, for
   // StreamFile.
   rpc ReadFile(ReadFileRequest) returns (ReadFileResponse) {}
-
-  // WriteFile replaces one file for the file viewer, or creates it. path is as for
-  // ReadFile, and symlinks are written through: the file they lead to is replaced, never
-  // the link, and it must be under the home directory too.
-  //
-  // Editing: modified_at and size say what the read saw. A file that differs from them,
-  // or that is gone, is conflict, not an error, and nothing is written; force skips the
-  // check, and writes a file that is gone anew (mode 0600). Creating: create makes a file
-  // that does not exist, mode 0600, in a directory that does; anything already at path is
-  // conflict. Neither flag on a missing file is conflict with not_found.
-  //
-  // The write is atomic (a temp file beside the target, then a rename) and keeps the
-  // existing file's mode, setuid, setgid and sticky included, and its group. A group the
-  // user cannot give the new file loses its access instead of passing to another. It
-  // replaces the file: another hard link keeps the old contents, and extended attributes
-  // and ACLs are not carried over, so a deny ACL no longer applies and access can widen.
-  //
-  // A symlink that leads nowhere, a loop included, is a file that is gone, except that it
-  // is never replaced. InvalidArgument: a path outside the home directory, or relative
-  // without an absolute base_dir; a name too long, or a path holding a NUL; a directory or
-  // anything else that is not a regular file; contents over 1 MiB; create with force;
-  // create or force in a directory that does not exist; force on a symlink that leads
-  // nowhere; a path in the config home outside its checkouts (what lies below its
-  // worktrees and projects folders, not those names themselves). Only the file written
-  // counts: a symlink in the config home leading out of it may be written through.
-  // FailedPrecondition: the file has no owner write bit (even with force), the file or
-  // its folder is locked, or the folder or volume takes no writes. ResourceExhausted: the
-  // disk is full. PermissionDenied: macOS's privacy protection refused the write.
-  rpc WriteFile(WriteFileRequest) returns (WriteFileResponse) {}
 
   // PreviewFile grants the File tab's HTML preview a URL on the daemon's pages
   // listener that serves the file, and everything else under its scope, without the
@@ -182,79 +81,6 @@ service FilesystemService {
   rpc StreamFile(StreamFileRequest) returns (StreamFileResponse) {}
 }
 
-message ListDirectoriesRequest {
-  // A path prefix as typed: "~", "~/", "~/co", or an absolute path.
-  string prefix = 1;
-}
-
-message DirectoryEntry {
-  // Absolute path of the directory, with no trailing slash.
-  string path = 1;
-  // Base name.
-  string name = 2;
-  // The directory contains a ".git" entry (a repository or a worktree).
-  bool is_git = 3;
-  // The directory is already a registered project.
-  bool registered = 4;
-}
-
-message ListDirectoriesResponse {
-  // Matching directories, sorted by name (case-insensitively), at most 200.
-  repeated DirectoryEntry entries = 1;
-  // The longest completion of the prefix every entry shares, in the prefix's own
-  // spelling ("~/co" -> "~/code-"; the entry plus "/" when exactly one matches).
-  // Equal to the prefix when nothing extends it.
-  string completion = 2;
-  // More directories matched than were returned.
-  bool truncated = 3;
-}
-
-// SkillSource is one checkout to read skills from.
-message SkillSource {
-  // The registered project.
-  string project_id = 1;
-  // Absolute path of the checkout to read (a worktree of the project). Empty: the
-  // project's main worktree.
-  string path = 2;
-}
-
-message ListSkillsRequest {
-  repeated SkillSource sources = 1;
-  // Also list the user's skills and commands under ~/.claude.
-  bool include_user = 2;
-  // Also list the skills the app gives every thread, its own and the enabled plugins', but
-  // those only Claude loads ("user-invocable: false") and those that share their name with a
-  // listed project's or user's, which "/name" then runs.
-  bool include_app = 3;
-}
-
-enum SkillScope {
-  SKILL_SCOPE_UNSPECIFIED = 0;
-  // ~/.claude/skills or ~/.claude/commands.
-  SKILL_SCOPE_USER = 1;
-  // <checkout>/.claude/skills or <checkout>/.claude/commands.
-  SKILL_SCOPE_PROJECT = 2;
-  // The app's own or an enabled plugin's, in every thread.
-  SKILL_SCOPE_APP = 3;
-}
-
-message Skill {
-  // What follows "/": the skill's directory name, or a command file's stem.
-  string name = 1;
-  // The SKILL.md frontmatter's description, or a command file's first non-empty line
-  // that is not a heading (frontmatter skipped). May be empty.
-  string description = 2;
-  SkillScope scope = 3;
-  // The project, for SKILL_SCOPE_PROJECT.
-  string project_id = 4;
-  // Absolute path of the SKILL.md or command .md file.
-  string path = 5;
-}
-
-message ListSkillsResponse {
-  repeated Skill skills = 1;
-}
-
 // FileSource is one checkout to search.
 message FileSource {
   // The registered project.
@@ -262,58 +88,6 @@ message FileSource {
   // Absolute path of the checkout to search (a worktree of the project). Empty: the
   // project's main worktree.
   string path = 2;
-}
-
-message SearchFilesRequest {
-  // The registered project, for a one-checkout search. Unset when sources is set.
-  string project_id = 1;
-  // Absolute path of the checkout to search (a worktree of the project). Empty: the
-  // project's main worktree. Unset when sources is set.
-  string path = 2;
-  // Typed text after "@", or the file finder's query. Its whitespace-separated words
-  // each match as a case-insensitive subsequence (see SearchFiles).
-  string query = 3;
-  // Maximum matches across all sources. Zero means 50; at most 200.
-  int32 limit = 4;
-  // The checkouts to search, in order (ties go to the earlier one; a thread sends its
-  // primary project first). At most 16; a checkout named twice is searched once.
-  // Empty: the one checkout of project_id and path.
-  repeated FileSource sources = 5;
-  // Drop directories from the candidates.
-  bool files_only = 6;
-}
-
-message FileMatch {
-  // Relative to the checkout, forward slashes, no leading "./", no trailing "/".
-  string path = 1;
-  bool is_dir = 2;
-  // The project of the source this match is from.
-  string project_id = 3;
-  // Absolute path of the checkout path is relative to: the source's path as given
-  // (cleaned), or the project's main worktree.
-  string checkout = 4;
-  // Indices of the characters of path the query's path words matched, every word's,
-  // ascending and without repeats. Characters are Unicode code points (Go runes; in
-  // JavaScript the indices of Array.from(path)), not bytes. Empty for an empty query.
-  repeated int32 path_positions = 5;
-  // Indices (code points, as path_positions) of the characters of the project's name
-  // that project words matched, ascending and without repeats; empty when every word
-  // matched the path.
-  repeated int32 project_positions = 6;
-  // Git ignores this file, and an include pattern lists it anyway: the files.include_ignored
-  // setting's or the project's (Project.include_ignored). A directory: only included
-  // ignored files are under it.
-  bool ignored = 7;
-}
-
-message SearchFilesResponse {
-  // Best match first, across all sources.
-  repeated FileMatch matches = 1;
-  // More entries matched than were returned.
-  bool truncated = 2;
-  // Some checkout's included ignored files (files.include_ignored, the project's patterns)
-  // were cut at 20,000: the ones past them were not searched.
-  bool included_capped = 3;
 }
 
 message SearchTextRequest {
@@ -400,48 +174,8 @@ message SearchTextSummary {
   // From the request to the summary.
   int64 elapsed_ms = 8;
   // Some checkout's included ignored files were cut at 20,000: the ones past them were not
-  // searched (SearchFilesResponse.included_capped).
+  // searched (file.match's includedCapped).
   bool included_capped = 9;
-}
-
-message SuggestIncludeIgnoredRequest {
-  string project_id = 1;
-  // What the user typed in the add field.
-  string text = 2;
-  // Maximum suggestions. Zero means 20; at most 100.
-  int32 limit = 3;
-}
-
-message IgnoredSuggestion {
-  // Relative to the project's main worktree, forward slashes, no trailing "/".
-  string path = 1;
-  // A folder git ignores as a whole (git did not look inside it).
-  bool is_dir = 2;
-  // The folder's files, links counted as files, .git skipped; 0 for a file. With
-  // file_count_capped, at least this many (0 and capped: not counted, the budget ran out).
-  int32 file_count = 3;
-  bool file_count_capped = 4;
-  // The project's effective patterns (the setting's and its own) already include it as a
-  // whole: the file, or every file in the folder.
-  bool included = 5;
-  // The typed text, as a pattern, includes it as a whole.
-  bool matches_text = 6;
-  // Indices (code points) of the characters of path the text matched, for highlighting.
-  repeated int32 path_positions = 7;
-}
-
-message SuggestIncludeIgnoredResponse {
-  // Best match first.
-  repeated IgnoredSuggestion suggestions = 1;
-  // More entries matched than were returned.
-  bool truncated = 2;
-  // How many files the typed text includes as a pattern on its own, in the main worktree;
-  // 0 for an empty or invalid text. With text_files_capped, at least this many.
-  int32 text_files = 3;
-  bool text_files_capped = 4;
-  // Why the typed text is not a valid pattern (SetIncludeIgnored's rules), for showing
-  // under the field; empty when it is valid or empty.
-  string text_error = 5;
 }
 
 message ReadFileRequest {
@@ -490,8 +224,7 @@ message ReadFileResponse {
   uint32 mode = 11;
   // The file is outside the home directory, or was reached through a temp folder, so what
   // the path leads to can change. The File tab offers no editing and no page gets the
-  // bridge. WriteFile goes by the real file alone: it refuses one outside home, and takes a
-  // link in a temp folder that leads into home.
+  // bridge.
   bool outside_home = 12;
   // A tail read left out the file's start: contents begin at offset, a line's start (or a
   // character's, when no line break was in reach), and run to the end. truncated is then
@@ -505,40 +238,6 @@ message ReadFileResponse {
   // The real file's etag, as file.stat gives it: another one after every change. What the
   // editor's unsaved text was typed over (file.edit), and a save replaces. Empty with not_found.
   string etag = 16;
-}
-
-message WriteFileRequest {
-  // Absolute directory a relative path is resolved against. Ignored for an absolute
-  // path.
-  string base_dir = 1;
-  // Absolute, "~/"-prefixed, or relative to base_dir.
-  string path = 2;
-  // The file's new contents, at most 1 MiB. Never logged.
-  bytes contents = 3;
-  // What the read saw: ReadFileResponse.modified_at, unix milliseconds. Ignored with
-  // force or create.
-  int64 modified_at = 4;
-  // What the read saw: ReadFileResponse.size. Ignored with force or create.
-  int64 size = 5;
-  // Write whatever is there now (the viewer's Overwrite), even if the file is gone.
-  bool force = 6;
-  // Create a file that does not exist. Not with force.
-  bool create = 7;
-}
-
-message WriteFileResponse {
-  // Modification time, unix milliseconds: of the file as written, so a later edit's
-  // baseline matches, or of the file found there on a conflict. Zero with not_found.
-  int64 modified_at = 1;
-  // Size in bytes: as modified_at. Zero with not_found.
-  int64 size = 2;
-  // Absolute, cleaned path as asked for (before following symlinks).
-  string resolved_path = 3;
-  // Nothing was written: the file is not what the request expected.
-  bool conflict = 4;
-  // With conflict: no file is at resolved_path (a symlink that leads nowhere, or a loop,
-  // counts).
-  bool not_found = 5;
 }
 
 message PreviewFileRequest {
@@ -597,31 +296,3 @@ message PreviewFileResponse {
   PageAccess page = 5;
 }
 
-message ViewableFilesRequest {
-  repeated string paths = 1;
-}
-
-message ViewableFilesResponse {
-  // As supplied, without file contents or resolved symlink targets.
-  repeated string paths = 1;
-  repeated string missing = 2;
-}
-
-message InferFilesRequest {
-  repeated FileSource sources = 1;
-  // Up to 64 distinct relative paths, or one when requesting choices.
-  repeated string paths = 2;
-  // Normally stop at two verified matches. Fetch choices on demand.
-  bool choices = 3;
-  uint32 offset = 4;
-}
-
-message InferredFile {
-  string path = 1;
-  repeated FileMatch matches = 2;
-  bool more = 3;
-}
-
-message InferFilesResponse {
-  repeated InferredFile results = 1;
-}

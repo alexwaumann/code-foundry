@@ -76,8 +76,10 @@ test("invoking a command sends the current context: a thread's", async ({ page }
   await page.keyboard.press("Meta+k");
   await page.keyboard.type("open settings file");
   await page.keyboard.press("Enter");
-  await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("file.open-in");
-  expect((await invocations()).at(-1)?.context).toEqual({
+  // The window's own reads (the chips' file.infer) are invocations too, and may come after it.
+  const opened = async () => (await invocations()).findLast((i) => i.name === "file.open-in");
+  await expect.poll(opened).toBeTruthy();
+  expect((await opened())?.context).toEqual({
     activeTerminalId: "",
     activeThreadId: "s-1",
     activeProjectId: "repo-cf",
@@ -96,8 +98,8 @@ test("invoking a command sends the current context", async ({ page }) => {
   await page.keyboard.press("Enter");
   // terminal.remove closes a shell without asking: its tab goes.
   await expect(terminalTabs(page)).toHaveCount(0);
-  const last = (await invocations()).at(-1);
-  expect(last?.name).toBe("terminal.remove");
+  // The window's own reads (action.list) are invocations too, and may come after it.
+  const last = (await invocations()).findLast((i) => i.name === "terminal.remove");
   expect(last?.context).toMatchObject({ activeTerminalId: "t-s1-shell", activeThreadId: "s-1", activeProjectId: "repo-cf", activeWorktreePath: CF });
 });
 

@@ -1,6 +1,6 @@
 /**
  * FilesystemService.SearchText for the mock daemon, as internal/textsearch: the same file
- * set as SearchFiles (a project's mock files plus the ignored files its patterns include,
+ * set as file.match (a project's mock files plus the ignored files its patterns include,
  * marked), the same query rules (literal text with smart case; match case, whole word,
  * regex), caps, cut lines, code-point ranges, order (sources as sent, a source's files by
  * path in UTF-8 byte order) and summary. Files with a NUL are binary and skipped.

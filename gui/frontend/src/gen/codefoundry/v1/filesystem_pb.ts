@@ -2,8 +2,8 @@
 // @generated from file codefoundry/v1/filesystem.proto (package codefoundry.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { PageAccess } from "./page_pb";
 import { file_codefoundry_v1_page } from "./page_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,226 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/filesystem.proto.
  */
 export const file_codefoundry_v1_filesystem: GenFile = /*@__PURE__*/
-  fileDesc("Ch9jb2RlZm91bmRyeS92MS9maWxlc3lzdGVtLnByb3RvEg5jb2RlZm91bmRyeS52MSIoChZMaXN0RGlyZWN0b3JpZXNSZXF1ZXN0Eg4KBnByZWZpeBgBIAEoCSJQCg5EaXJlY3RvcnlFbnRyeRIMCgRwYXRoGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGaXNfZ2l0GAMgASgIEhIKCnJlZ2lzdGVyZWQYBCABKAgicQoXTGlzdERpcmVjdG9yaWVzUmVzcG9uc2USLwoHZW50cmllcxgBIAMoCzIeLmNvZGVmb3VuZHJ5LnYxLkRpcmVjdG9yeUVudHJ5EhIKCmNvbXBsZXRpb24YAiABKAkSEQoJdHJ1bmNhdGVkGAMgASgIIi8KC1NraWxsU291cmNlEhIKCnByb2plY3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCSJsChFMaXN0U2tpbGxzUmVxdWVzdBIsCgdzb3VyY2VzGAEgAygLMhsuY29kZWZvdW5kcnkudjEuU2tpbGxTb3VyY2USFAoMaW5jbHVkZV91c2VyGAIgASgIEhMKC2luY2x1ZGVfYXBwGAMgASgIIncKBVNraWxsEgwKBG5hbWUYASABKAkSEwoLZGVzY3JpcHRpb24YAiABKAkSKQoFc2NvcGUYAyABKA4yGi5jb2RlZm91bmRyeS52MS5Ta2lsbFNjb3BlEhIKCnByb2plY3RfaWQYBCABKAkSDAoEcGF0aBgFIAEoCSI7ChJMaXN0U2tpbGxzUmVzcG9uc2USJQoGc2tpbGxzGAEgAygLMhUuY29kZWZvdW5kcnkudjEuU2tpbGwiLgoKRmlsZVNvdXJjZRISCgpwcm9qZWN0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkilQEKElNlYXJjaEZpbGVzUmVxdWVzdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkSDQoFcXVlcnkYAyABKAkSDQoFbGltaXQYBCABKAUSKwoHc291cmNlcxgFIAMoCzIaLmNvZGVmb3VuZHJ5LnYxLkZpbGVTb3VyY2USEgoKZmlsZXNfb25seRgGIAEoCCKTAQoJRmlsZU1hdGNoEgwKBHBhdGgYASABKAkSDgoGaXNfZGlyGAIgASgIEhIKCnByb2plY3RfaWQYAyABKAkSEAoIY2hlY2tvdXQYBCABKAkSFgoOcGF0aF9wb3NpdGlvbnMYBSADKAUSGQoRcHJvamVjdF9wb3NpdGlvbnMYBiADKAUSDwoHaWdub3JlZBgHIAEoCCJtChNTZWFyY2hGaWxlc1Jlc3BvbnNlEioKB21hdGNoZXMYASADKAsyGS5jb2RlZm91bmRyeS52MS5GaWxlTWF0Y2gSEQoJdHJ1bmNhdGVkGAIgASgIEhcKD2luY2x1ZGVkX2NhcHBlZBgDIAEoCCKGAQoRU2VhcmNoVGV4dFJlcXVlc3QSKwoHc291cmNlcxgBIAMoCzIaLmNvZGVmb3VuZHJ5LnYxLkZpbGVTb3VyY2USDQoFcXVlcnkYAiABKAkSEgoKbWF0Y2hfY2FzZRgDIAEoCBISCgp3aG9sZV93b3JkGAQgASgIEg0KBXJlZ2V4GAUgASgIInYKElNlYXJjaFRleHRSZXNwb25zZRIsCgVmaWxlcxgBIAMoCzIdLmNvZGVmb3VuZHJ5LnYxLlRleHRGaWxlTWF0Y2gSMgoHc3VtbWFyeRgCIAEoCzIhLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFRleHRTdW1tYXJ5IrEBCg1UZXh0RmlsZU1hdGNoEhIKCnByb2plY3RfaWQYASABKAkSEAoIY2hlY2tvdXQYAiABKAkSDAoEcGF0aBgDIAEoCRIPCgdpZ25vcmVkGAQgASgIEiwKBWxpbmVzGAUgAygLMh0uY29kZWZvdW5kcnkudjEuVGV4dExpbmVNYXRjaBISCgpsaW5lX2NvdW50GAYgASgFEhkKEWxpbmVfY291bnRfY2FwcGVkGAcgASgIInoKDVRleHRMaW5lTWF0Y2gSDAoEbGluZRgBIAEoBRIMCgR0ZXh0GAIgASgJEikKBnJhbmdlcxgDIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLlRleHRSYW5nZRIRCgljdXRfc3RhcnQYBCABKAgSDwoHY3V0X2VuZBgFIAEoCCInCglUZXh0UmFuZ2USDQoFc3RhcnQYASABKAUSCwoDZW5kGAIgASgFIscBChFTZWFyY2hUZXh0U3VtbWFyeRINCgVsaW5lcxgBIAEoBRINCgVmaWxlcxgCIAEoBRIRCgl0cnVuY2F0ZWQYAyABKAgSEwoLZmlsZV9jYXBwZWQYBCABKAgSFAoMdG90YWxfY2FwcGVkGAUgASgIEhEKCXRpbWVkX291dBgGIAEoCBIWCg5jYXNlX3NlbnNpdGl2ZRgHIAEoCBISCgplbGFwc2VkX21zGAggASgDEhcKD2luY2x1ZGVkX2NhcHBlZBgJIAEoCCJPChxTdWdnZXN0SW5jbHVkZUlnbm9yZWRSZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSDAoEdGV4dBgCIAEoCRINCgVsaW1pdBgDIAEoBSKgAQoRSWdub3JlZFN1Z2dlc3Rpb24SDAoEcGF0aBgBIAEoCRIOCgZpc19kaXIYAiABKAgSEgoKZmlsZV9jb3VudBgDIAEoBRIZChFmaWxlX2NvdW50X2NhcHBlZBgEIAEoCBIQCghpbmNsdWRlZBgFIAEoCBIUCgxtYXRjaGVzX3RleHQYBiABKAgSFgoOcGF0aF9wb3NpdGlvbnMYByADKAUirQEKHVN1Z2dlc3RJbmNsdWRlSWdub3JlZFJlc3BvbnNlEjYKC3N1Z2dlc3Rpb25zGAEgAygLMiEuY29kZWZvdW5kcnkudjEuSWdub3JlZFN1Z2dlc3Rpb24SEQoJdHJ1bmNhdGVkGAIgASgIEhIKCnRleHRfZmlsZXMYAyABKAUSGQoRdGV4dF9maWxlc19jYXBwZWQYBCABKAgSEgoKdGV4dF9lcnJvchgFIAEoCSJSCg9SZWFkRmlsZVJlcXVlc3QSEAoIYmFzZV9kaXIYASABKAkSDAoEcGF0aBgCIAEoCRIRCgltYXhfYnl0ZXMYAyABKAMSDAoEdGFpbBgEIAEoCCK0AgoQUmVhZEZpbGVSZXNwb25zZRIQCghjb250ZW50cxgBIAEoDBIMCgRzaXplGAIgASgDEhEKCXRydW5jYXRlZBgDIAEoCBIOCgZiaW5hcnkYBCABKAgSEQoJbWltZV90eXBlGAUgASgJEhMKC21vZGlmaWVkX2F0GAYgASgDEhUKDXJlc29sdmVkX3BhdGgYByABKAkSEQoJbm90X2ZvdW5kGAggASgIEg4KBmlzX2RpchgJIAEoCBIRCglyZWFsX3BhdGgYCiABKAkSDAoEbW9kZRgLIAEoDRIUCgxvdXRzaWRlX2hvbWUYDCABKAgSFwoPdHJ1bmNhdGVkX3N0YXJ0GA0gASgIEg4KBm9mZnNldBgOIAEoAxINCgVtZWRpYRgPIAEoCBIMCgRldGFnGBAgASgJIoYBChBXcml0ZUZpbGVSZXF1ZXN0EhAKCGJhc2VfZGlyGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIY29udGVudHMYAyABKAwSEwoLbW9kaWZpZWRfYXQYBCABKAMSDAoEc2l6ZRgFIAEoAxINCgVmb3JjZRgGIAEoCBIOCgZjcmVhdGUYByABKAgicgoRV3JpdGVGaWxlUmVzcG9uc2USEwoLbW9kaWZpZWRfYXQYASABKAMSDAoEc2l6ZRgCIAEoAxIVCg1yZXNvbHZlZF9wYXRoGAMgASgJEhAKCGNvbmZsaWN0GAQgASgIEhEKCW5vdF9mb3VuZBgFIAEoCCJIChJQcmV2aWV3RmlsZVJlcXVlc3QSEAoIYmFzZV9kaXIYASABKAkSDAoEcGF0aBgCIAEoCRISCgpncmFudF9ob3N0GAMgASgIIjMKEVN0cmVhbUZpbGVSZXF1ZXN0EhAKCGJhc2VfZGlyGAEgASgJEgwKBHBhdGgYAiABKAkiVwoSU3RyZWFtRmlsZVJlc3BvbnNlEgsKA3VybBgBIAEoCRIRCgltaW1lX3R5cGUYAiABKAkSDAoEc2l6ZRgDIAEoAxITCgttb2RpZmllZF9hdBgEIAEoAyKDAQoTUHJldmlld0ZpbGVSZXNwb25zZRILCgN1cmwYASABKAkSDQoFc2NvcGUYAiABKAkSEwoLc2luZ2xlX2ZpbGUYAyABKAgSKAoEcGFnZRgFIAEoCzIaLmNvZGVmb3VuZHJ5LnYxLlBhZ2VBY2Nlc3NKBAgEEAVSC3BhZ2VfdGhyZWFkIiUKFFZpZXdhYmxlRmlsZXNSZXF1ZXN0Eg0KBXBhdGhzGAEgAygJIjcKFVZpZXdhYmxlRmlsZXNSZXNwb25zZRINCgVwYXRocxgBIAMoCRIPCgdtaXNzaW5nGAIgAygJInAKEUluZmVyRmlsZXNSZXF1ZXN0EisKB3NvdXJjZXMYASADKAsyGi5jb2RlZm91bmRyeS52MS5GaWxlU291cmNlEg0KBXBhdGhzGAIgAygJEg8KB2Nob2ljZXMYAyABKAgSDgoGb2Zmc2V0GAQgASgNIlYKDEluZmVycmVkRmlsZRIMCgRwYXRoGAEgASgJEioKB21hdGNoZXMYAiADKAsyGS5jb2RlZm91bmRyeS52MS5GaWxlTWF0Y2gSDAoEbW9yZRgDIAEoCCJDChJJbmZlckZpbGVzUmVzcG9uc2USLQoHcmVzdWx0cxgBIAMoCzIcLmNvZGVmb3VuZHJ5LnYxLkluZmVycmVkRmlsZSptCgpTa2lsbFNjb3BlEhsKF1NLSUxMX1NDT1BFX1VOU1BFQ0lGSUVEEAASFAoQU0tJTExfU0NPUEVfVVNFUhABEhcKE1NLSUxMX1NDT1BFX1BST0pFQ1QQAhITCg9TS0lMTF9TQ09QRV9BUFAQAzKICAoRRmlsZXN5c3RlbVNlcnZpY2USXgoNVmlld2FibGVGaWxlcxIkLmNvZGVmb3VuZHJ5LnYxLlZpZXdhYmxlRmlsZXNSZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuVmlld2FibGVGaWxlc1Jlc3BvbnNlIgASVQoKSW5mZXJGaWxlcxIhLmNvZGVmb3VuZHJ5LnYxLkluZmVyRmlsZXNSZXF1ZXN0GiIuY29kZWZvdW5kcnkudjEuSW5mZXJGaWxlc1Jlc3BvbnNlIgASZAoPTGlzdERpcmVjdG9yaWVzEiYuY29kZWZvdW5kcnkudjEuTGlzdERpcmVjdG9yaWVzUmVxdWVzdBonLmNvZGVmb3VuZHJ5LnYxLkxpc3REaXJlY3Rvcmllc1Jlc3BvbnNlIgASVQoKTGlzdFNraWxscxIhLmNvZGVmb3VuZHJ5LnYxLkxpc3RTa2lsbHNSZXF1ZXN0GiIuY29kZWZvdW5kcnkudjEuTGlzdFNraWxsc1Jlc3BvbnNlIgASWAoLU2VhcmNoRmlsZXMSIi5jb2RlZm91bmRyeS52MS5TZWFyY2hGaWxlc1JlcXVlc3QaIy5jb2RlZm91bmRyeS52MS5TZWFyY2hGaWxlc1Jlc3BvbnNlIgASVwoKU2VhcmNoVGV4dBIhLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFRleHRSZXF1ZXN0GiIuY29kZWZvdW5kcnkudjEuU2VhcmNoVGV4dFJlc3BvbnNlIgAwARJ2ChVTdWdnZXN0SW5jbHVkZUlnbm9yZWQSLC5jb2RlZm91bmRyeS52MS5TdWdnZXN0SW5jbHVkZUlnbm9yZWRSZXF1ZXN0Gi0uY29kZWZvdW5kcnkudjEuU3VnZ2VzdEluY2x1ZGVJZ25vcmVkUmVzcG9uc2UiABJPCghSZWFkRmlsZRIfLmNvZGVmb3VuZHJ5LnYxLlJlYWRGaWxlUmVxdWVzdBogLmNvZGVmb3VuZHJ5LnYxLlJlYWRGaWxlUmVzcG9uc2UiABJSCglXcml0ZUZpbGUSIC5jb2RlZm91bmRyeS52MS5Xcml0ZUZpbGVSZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuV3JpdGVGaWxlUmVzcG9uc2UiABJYCgtQcmV2aWV3RmlsZRIiLmNvZGVmb3VuZHJ5LnYxLlByZXZpZXdGaWxlUmVxdWVzdBojLmNvZGVmb3VuZHJ5LnYxLlByZXZpZXdGaWxlUmVzcG9uc2UiABJVCgpTdHJlYW1GaWxlEiEuY29kZWZvdW5kcnkudjEuU3RyZWFtRmlsZVJlcXVlc3QaIi5jb2RlZm91bmRyeS52MS5TdHJlYW1GaWxlUmVzcG9uc2UiAELHAQoSY29tLmNvZGVmb3VuZHJ5LnYxQg9GaWxlc3lzdGVtUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_codefoundry_v1_page]);
-
-/**
- * @generated from message codefoundry.v1.ListDirectoriesRequest
- */
-export type ListDirectoriesRequest = Message<"codefoundry.v1.ListDirectoriesRequest"> & {
-  /**
-   * A path prefix as typed: "~", "~/", "~/co", or an absolute path.
-   *
-   * @generated from field: string prefix = 1;
-   */
-  prefix: string;
-};
-
-/**
- * Describes the message codefoundry.v1.ListDirectoriesRequest.
- * Use `create(ListDirectoriesRequestSchema)` to create a new message.
- */
-export const ListDirectoriesRequestSchema: GenMessage<ListDirectoriesRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 0);
-
-/**
- * @generated from message codefoundry.v1.DirectoryEntry
- */
-export type DirectoryEntry = Message<"codefoundry.v1.DirectoryEntry"> & {
-  /**
-   * Absolute path of the directory, with no trailing slash.
-   *
-   * @generated from field: string path = 1;
-   */
-  path: string;
-
-  /**
-   * Base name.
-   *
-   * @generated from field: string name = 2;
-   */
-  name: string;
-
-  /**
-   * The directory contains a ".git" entry (a repository or a worktree).
-   *
-   * @generated from field: bool is_git = 3;
-   */
-  isGit: boolean;
-
-  /**
-   * The directory is already a registered project.
-   *
-   * @generated from field: bool registered = 4;
-   */
-  registered: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.DirectoryEntry.
- * Use `create(DirectoryEntrySchema)` to create a new message.
- */
-export const DirectoryEntrySchema: GenMessage<DirectoryEntry> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 1);
-
-/**
- * @generated from message codefoundry.v1.ListDirectoriesResponse
- */
-export type ListDirectoriesResponse = Message<"codefoundry.v1.ListDirectoriesResponse"> & {
-  /**
-   * Matching directories, sorted by name (case-insensitively), at most 200.
-   *
-   * @generated from field: repeated codefoundry.v1.DirectoryEntry entries = 1;
-   */
-  entries: DirectoryEntry[];
-
-  /**
-   * The longest completion of the prefix every entry shares, in the prefix's own
-   * spelling ("~/co" -> "~/code-"; the entry plus "/" when exactly one matches).
-   * Equal to the prefix when nothing extends it.
-   *
-   * @generated from field: string completion = 2;
-   */
-  completion: string;
-
-  /**
-   * More directories matched than were returned.
-   *
-   * @generated from field: bool truncated = 3;
-   */
-  truncated: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.ListDirectoriesResponse.
- * Use `create(ListDirectoriesResponseSchema)` to create a new message.
- */
-export const ListDirectoriesResponseSchema: GenMessage<ListDirectoriesResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 2);
-
-/**
- * SkillSource is one checkout to read skills from.
- *
- * @generated from message codefoundry.v1.SkillSource
- */
-export type SkillSource = Message<"codefoundry.v1.SkillSource"> & {
-  /**
-   * The registered project.
-   *
-   * @generated from field: string project_id = 1;
-   */
-  projectId: string;
-
-  /**
-   * Absolute path of the checkout to read (a worktree of the project). Empty: the
-   * project's main worktree.
-   *
-   * @generated from field: string path = 2;
-   */
-  path: string;
-};
-
-/**
- * Describes the message codefoundry.v1.SkillSource.
- * Use `create(SkillSourceSchema)` to create a new message.
- */
-export const SkillSourceSchema: GenMessage<SkillSource> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 3);
-
-/**
- * @generated from message codefoundry.v1.ListSkillsRequest
- */
-export type ListSkillsRequest = Message<"codefoundry.v1.ListSkillsRequest"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.SkillSource sources = 1;
-   */
-  sources: SkillSource[];
-
-  /**
-   * Also list the user's skills and commands under ~/.claude.
-   *
-   * @generated from field: bool include_user = 2;
-   */
-  includeUser: boolean;
-
-  /**
-   * Also list the skills the app gives every thread, its own and the enabled plugins', but
-   * those only Claude loads ("user-invocable: false") and those that share their name with a
-   * listed project's or user's, which "/name" then runs.
-   *
-   * @generated from field: bool include_app = 3;
-   */
-  includeApp: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.ListSkillsRequest.
- * Use `create(ListSkillsRequestSchema)` to create a new message.
- */
-export const ListSkillsRequestSchema: GenMessage<ListSkillsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 4);
-
-/**
- * @generated from message codefoundry.v1.Skill
- */
-export type Skill = Message<"codefoundry.v1.Skill"> & {
-  /**
-   * What follows "/": the skill's directory name, or a command file's stem.
-   *
-   * @generated from field: string name = 1;
-   */
-  name: string;
-
-  /**
-   * The SKILL.md frontmatter's description, or a command file's first non-empty line
-   * that is not a heading (frontmatter skipped). May be empty.
-   *
-   * @generated from field: string description = 2;
-   */
-  description: string;
-
-  /**
-   * @generated from field: codefoundry.v1.SkillScope scope = 3;
-   */
-  scope: SkillScope;
-
-  /**
-   * The project, for SKILL_SCOPE_PROJECT.
-   *
-   * @generated from field: string project_id = 4;
-   */
-  projectId: string;
-
-  /**
-   * Absolute path of the SKILL.md or command .md file.
-   *
-   * @generated from field: string path = 5;
-   */
-  path: string;
-};
-
-/**
- * Describes the message codefoundry.v1.Skill.
- * Use `create(SkillSchema)` to create a new message.
- */
-export const SkillSchema: GenMessage<Skill> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 5);
-
-/**
- * @generated from message codefoundry.v1.ListSkillsResponse
- */
-export type ListSkillsResponse = Message<"codefoundry.v1.ListSkillsResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.Skill skills = 1;
-   */
-  skills: Skill[];
-};
-
-/**
- * Describes the message codefoundry.v1.ListSkillsResponse.
- * Use `create(ListSkillsResponseSchema)` to create a new message.
- */
-export const ListSkillsResponseSchema: GenMessage<ListSkillsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 6);
+  fileDesc("Ch9jb2RlZm91bmRyeS92MS9maWxlc3lzdGVtLnByb3RvEg5jb2RlZm91bmRyeS52MSIuCgpGaWxlU291cmNlEhIKCnByb2plY3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCSKGAQoRU2VhcmNoVGV4dFJlcXVlc3QSKwoHc291cmNlcxgBIAMoCzIaLmNvZGVmb3VuZHJ5LnYxLkZpbGVTb3VyY2USDQoFcXVlcnkYAiABKAkSEgoKbWF0Y2hfY2FzZRgDIAEoCBISCgp3aG9sZV93b3JkGAQgASgIEg0KBXJlZ2V4GAUgASgIInYKElNlYXJjaFRleHRSZXNwb25zZRIsCgVmaWxlcxgBIAMoCzIdLmNvZGVmb3VuZHJ5LnYxLlRleHRGaWxlTWF0Y2gSMgoHc3VtbWFyeRgCIAEoCzIhLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFRleHRTdW1tYXJ5IrEBCg1UZXh0RmlsZU1hdGNoEhIKCnByb2plY3RfaWQYASABKAkSEAoIY2hlY2tvdXQYAiABKAkSDAoEcGF0aBgDIAEoCRIPCgdpZ25vcmVkGAQgASgIEiwKBWxpbmVzGAUgAygLMh0uY29kZWZvdW5kcnkudjEuVGV4dExpbmVNYXRjaBISCgpsaW5lX2NvdW50GAYgASgFEhkKEWxpbmVfY291bnRfY2FwcGVkGAcgASgIInoKDVRleHRMaW5lTWF0Y2gSDAoEbGluZRgBIAEoBRIMCgR0ZXh0GAIgASgJEikKBnJhbmdlcxgDIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLlRleHRSYW5nZRIRCgljdXRfc3RhcnQYBCABKAgSDwoHY3V0X2VuZBgFIAEoCCInCglUZXh0UmFuZ2USDQoFc3RhcnQYASABKAUSCwoDZW5kGAIgASgFIscBChFTZWFyY2hUZXh0U3VtbWFyeRINCgVsaW5lcxgBIAEoBRINCgVmaWxlcxgCIAEoBRIRCgl0cnVuY2F0ZWQYAyABKAgSEwoLZmlsZV9jYXBwZWQYBCABKAgSFAoMdG90YWxfY2FwcGVkGAUgASgIEhEKCXRpbWVkX291dBgGIAEoCBIWCg5jYXNlX3NlbnNpdGl2ZRgHIAEoCBISCgplbGFwc2VkX21zGAggASgDEhcKD2luY2x1ZGVkX2NhcHBlZBgJIAEoCCJSCg9SZWFkRmlsZVJlcXVlc3QSEAoIYmFzZV9kaXIYASABKAkSDAoEcGF0aBgCIAEoCRIRCgltYXhfYnl0ZXMYAyABKAMSDAoEdGFpbBgEIAEoCCK0AgoQUmVhZEZpbGVSZXNwb25zZRIQCghjb250ZW50cxgBIAEoDBIMCgRzaXplGAIgASgDEhEKCXRydW5jYXRlZBgDIAEoCBIOCgZiaW5hcnkYBCABKAgSEQoJbWltZV90eXBlGAUgASgJEhMKC21vZGlmaWVkX2F0GAYgASgDEhUKDXJlc29sdmVkX3BhdGgYByABKAkSEQoJbm90X2ZvdW5kGAggASgIEg4KBmlzX2RpchgJIAEoCBIRCglyZWFsX3BhdGgYCiABKAkSDAoEbW9kZRgLIAEoDRIUCgxvdXRzaWRlX2hvbWUYDCABKAgSFwoPdHJ1bmNhdGVkX3N0YXJ0GA0gASgIEg4KBm9mZnNldBgOIAEoAxINCgVtZWRpYRgPIAEoCBIMCgRldGFnGBAgASgJIkgKElByZXZpZXdGaWxlUmVxdWVzdBIQCghiYXNlX2RpchgBIAEoCRIMCgRwYXRoGAIgASgJEhIKCmdyYW50X2hvc3QYAyABKAgiMwoRU3RyZWFtRmlsZVJlcXVlc3QSEAoIYmFzZV9kaXIYASABKAkSDAoEcGF0aBgCIAEoCSJXChJTdHJlYW1GaWxlUmVzcG9uc2USCwoDdXJsGAEgASgJEhEKCW1pbWVfdHlwZRgCIAEoCRIMCgRzaXplGAMgASgDEhMKC21vZGlmaWVkX2F0GAQgASgDIoMBChNQcmV2aWV3RmlsZVJlc3BvbnNlEgsKA3VybBgBIAEoCRINCgVzY29wZRgCIAEoCRITCgtzaW5nbGVfZmlsZRgDIAEoCBIoCgRwYWdlGAUgASgLMhouY29kZWZvdW5kcnkudjEuUGFnZUFjY2Vzc0oECAQQBVILcGFnZV90aHJlYWQy7gIKEUZpbGVzeXN0ZW1TZXJ2aWNlElcKClNlYXJjaFRleHQSIS5jb2RlZm91bmRyeS52MS5TZWFyY2hUZXh0UmVxdWVzdBoiLmNvZGVmb3VuZHJ5LnYxLlNlYXJjaFRleHRSZXNwb25zZSIAMAESTwoIUmVhZEZpbGUSHy5jb2RlZm91bmRyeS52MS5SZWFkRmlsZVJlcXVlc3QaIC5jb2RlZm91bmRyeS52MS5SZWFkRmlsZVJlc3BvbnNlIgASWAoLUHJldmlld0ZpbGUSIi5jb2RlZm91bmRyeS52MS5QcmV2aWV3RmlsZVJlcXVlc3QaIy5jb2RlZm91bmRyeS52MS5QcmV2aWV3RmlsZVJlc3BvbnNlIgASVQoKU3RyZWFtRmlsZRIhLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUZpbGVSZXF1ZXN0GiIuY29kZWZvdW5kcnkudjEuU3RyZWFtRmlsZVJlc3BvbnNlIgBCxwEKEmNvbS5jb2RlZm91bmRyeS52MUIPRmlsZXN5c3RlbVByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_page]);
 
 /**
  * FileSource is one checkout to search.
@@ -260,165 +41,7 @@ export type FileSource = Message<"codefoundry.v1.FileSource"> & {
  * Use `create(FileSourceSchema)` to create a new message.
  */
 export const FileSourceSchema: GenMessage<FileSource> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 7);
-
-/**
- * @generated from message codefoundry.v1.SearchFilesRequest
- */
-export type SearchFilesRequest = Message<"codefoundry.v1.SearchFilesRequest"> & {
-  /**
-   * The registered project, for a one-checkout search. Unset when sources is set.
-   *
-   * @generated from field: string project_id = 1;
-   */
-  projectId: string;
-
-  /**
-   * Absolute path of the checkout to search (a worktree of the project). Empty: the
-   * project's main worktree. Unset when sources is set.
-   *
-   * @generated from field: string path = 2;
-   */
-  path: string;
-
-  /**
-   * Typed text after "@", or the file finder's query. Its whitespace-separated words
-   * each match as a case-insensitive subsequence (see SearchFiles).
-   *
-   * @generated from field: string query = 3;
-   */
-  query: string;
-
-  /**
-   * Maximum matches across all sources. Zero means 50; at most 200.
-   *
-   * @generated from field: int32 limit = 4;
-   */
-  limit: number;
-
-  /**
-   * The checkouts to search, in order (ties go to the earlier one; a thread sends its
-   * primary project first). At most 16; a checkout named twice is searched once.
-   * Empty: the one checkout of project_id and path.
-   *
-   * @generated from field: repeated codefoundry.v1.FileSource sources = 5;
-   */
-  sources: FileSource[];
-
-  /**
-   * Drop directories from the candidates.
-   *
-   * @generated from field: bool files_only = 6;
-   */
-  filesOnly: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.SearchFilesRequest.
- * Use `create(SearchFilesRequestSchema)` to create a new message.
- */
-export const SearchFilesRequestSchema: GenMessage<SearchFilesRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 8);
-
-/**
- * @generated from message codefoundry.v1.FileMatch
- */
-export type FileMatch = Message<"codefoundry.v1.FileMatch"> & {
-  /**
-   * Relative to the checkout, forward slashes, no leading "./", no trailing "/".
-   *
-   * @generated from field: string path = 1;
-   */
-  path: string;
-
-  /**
-   * @generated from field: bool is_dir = 2;
-   */
-  isDir: boolean;
-
-  /**
-   * The project of the source this match is from.
-   *
-   * @generated from field: string project_id = 3;
-   */
-  projectId: string;
-
-  /**
-   * Absolute path of the checkout path is relative to: the source's path as given
-   * (cleaned), or the project's main worktree.
-   *
-   * @generated from field: string checkout = 4;
-   */
-  checkout: string;
-
-  /**
-   * Indices of the characters of path the query's path words matched, every word's,
-   * ascending and without repeats. Characters are Unicode code points (Go runes; in
-   * JavaScript the indices of Array.from(path)), not bytes. Empty for an empty query.
-   *
-   * @generated from field: repeated int32 path_positions = 5;
-   */
-  pathPositions: number[];
-
-  /**
-   * Indices (code points, as path_positions) of the characters of the project's name
-   * that project words matched, ascending and without repeats; empty when every word
-   * matched the path.
-   *
-   * @generated from field: repeated int32 project_positions = 6;
-   */
-  projectPositions: number[];
-
-  /**
-   * Git ignores this file, and an include pattern lists it anyway: the files.include_ignored
-   * setting's or the project's (Project.include_ignored). A directory: only included
-   * ignored files are under it.
-   *
-   * @generated from field: bool ignored = 7;
-   */
-  ignored: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.FileMatch.
- * Use `create(FileMatchSchema)` to create a new message.
- */
-export const FileMatchSchema: GenMessage<FileMatch> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 9);
-
-/**
- * @generated from message codefoundry.v1.SearchFilesResponse
- */
-export type SearchFilesResponse = Message<"codefoundry.v1.SearchFilesResponse"> & {
-  /**
-   * Best match first, across all sources.
-   *
-   * @generated from field: repeated codefoundry.v1.FileMatch matches = 1;
-   */
-  matches: FileMatch[];
-
-  /**
-   * More entries matched than were returned.
-   *
-   * @generated from field: bool truncated = 2;
-   */
-  truncated: boolean;
-
-  /**
-   * Some checkout's included ignored files (files.include_ignored, the project's patterns)
-   * were cut at 20,000: the ones past them were not searched.
-   *
-   * @generated from field: bool included_capped = 3;
-   */
-  includedCapped: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.SearchFilesResponse.
- * Use `create(SearchFilesResponseSchema)` to create a new message.
- */
-export const SearchFilesResponseSchema: GenMessage<SearchFilesResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 10);
+  messageDesc(file_codefoundry_v1_filesystem, 0);
 
 /**
  * @generated from message codefoundry.v1.SearchTextRequest
@@ -466,7 +89,7 @@ export type SearchTextRequest = Message<"codefoundry.v1.SearchTextRequest"> & {
  * Use `create(SearchTextRequestSchema)` to create a new message.
  */
 export const SearchTextRequestSchema: GenMessage<SearchTextRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 11);
+  messageDesc(file_codefoundry_v1_filesystem, 1);
 
 /**
  * @generated from message codefoundry.v1.SearchTextResponse
@@ -492,7 +115,7 @@ export type SearchTextResponse = Message<"codefoundry.v1.SearchTextResponse"> & 
  * Use `create(SearchTextResponseSchema)` to create a new message.
  */
 export const SearchTextResponseSchema: GenMessage<SearchTextResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 12);
+  messageDesc(file_codefoundry_v1_filesystem, 2);
 
 /**
  * TextFileMatch is one file with matching lines.
@@ -556,7 +179,7 @@ export type TextFileMatch = Message<"codefoundry.v1.TextFileMatch"> & {
  * Use `create(TextFileMatchSchema)` to create a new message.
  */
 export const TextFileMatchSchema: GenMessage<TextFileMatch> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 13);
+  messageDesc(file_codefoundry_v1_filesystem, 3);
 
 /**
  * TextLineMatch is one line with a match.
@@ -604,7 +227,7 @@ export type TextLineMatch = Message<"codefoundry.v1.TextLineMatch"> & {
  * Use `create(TextLineMatchSchema)` to create a new message.
  */
 export const TextLineMatchSchema: GenMessage<TextLineMatch> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 14);
+  messageDesc(file_codefoundry_v1_filesystem, 4);
 
 /**
  * TextRange is a span of TextLineMatch.text in code points (Go runes; in JavaScript the
@@ -630,7 +253,7 @@ export type TextRange = Message<"codefoundry.v1.TextRange"> & {
  * Use `create(TextRangeSchema)` to create a new message.
  */
 export const TextRangeSchema: GenMessage<TextRange> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 15);
+  messageDesc(file_codefoundry_v1_filesystem, 5);
 
 /**
  * SearchTextSummary ends a search.
@@ -696,7 +319,7 @@ export type SearchTextSummary = Message<"codefoundry.v1.SearchTextSummary"> & {
 
   /**
    * Some checkout's included ignored files were cut at 20,000: the ones past them were not
-   * searched (SearchFilesResponse.included_capped).
+   * searched (file.match's includedCapped).
    *
    * @generated from field: bool included_capped = 9;
    */
@@ -708,146 +331,7 @@ export type SearchTextSummary = Message<"codefoundry.v1.SearchTextSummary"> & {
  * Use `create(SearchTextSummarySchema)` to create a new message.
  */
 export const SearchTextSummarySchema: GenMessage<SearchTextSummary> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 16);
-
-/**
- * @generated from message codefoundry.v1.SuggestIncludeIgnoredRequest
- */
-export type SuggestIncludeIgnoredRequest = Message<"codefoundry.v1.SuggestIncludeIgnoredRequest"> & {
-  /**
-   * @generated from field: string project_id = 1;
-   */
-  projectId: string;
-
-  /**
-   * What the user typed in the add field.
-   *
-   * @generated from field: string text = 2;
-   */
-  text: string;
-
-  /**
-   * Maximum suggestions. Zero means 20; at most 100.
-   *
-   * @generated from field: int32 limit = 3;
-   */
-  limit: number;
-};
-
-/**
- * Describes the message codefoundry.v1.SuggestIncludeIgnoredRequest.
- * Use `create(SuggestIncludeIgnoredRequestSchema)` to create a new message.
- */
-export const SuggestIncludeIgnoredRequestSchema: GenMessage<SuggestIncludeIgnoredRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 17);
-
-/**
- * @generated from message codefoundry.v1.IgnoredSuggestion
- */
-export type IgnoredSuggestion = Message<"codefoundry.v1.IgnoredSuggestion"> & {
-  /**
-   * Relative to the project's main worktree, forward slashes, no trailing "/".
-   *
-   * @generated from field: string path = 1;
-   */
-  path: string;
-
-  /**
-   * A folder git ignores as a whole (git did not look inside it).
-   *
-   * @generated from field: bool is_dir = 2;
-   */
-  isDir: boolean;
-
-  /**
-   * The folder's files, links counted as files, .git skipped; 0 for a file. With
-   * file_count_capped, at least this many (0 and capped: not counted, the budget ran out).
-   *
-   * @generated from field: int32 file_count = 3;
-   */
-  fileCount: number;
-
-  /**
-   * @generated from field: bool file_count_capped = 4;
-   */
-  fileCountCapped: boolean;
-
-  /**
-   * The project's effective patterns (the setting's and its own) already include it as a
-   * whole: the file, or every file in the folder.
-   *
-   * @generated from field: bool included = 5;
-   */
-  included: boolean;
-
-  /**
-   * The typed text, as a pattern, includes it as a whole.
-   *
-   * @generated from field: bool matches_text = 6;
-   */
-  matchesText: boolean;
-
-  /**
-   * Indices (code points) of the characters of path the text matched, for highlighting.
-   *
-   * @generated from field: repeated int32 path_positions = 7;
-   */
-  pathPositions: number[];
-};
-
-/**
- * Describes the message codefoundry.v1.IgnoredSuggestion.
- * Use `create(IgnoredSuggestionSchema)` to create a new message.
- */
-export const IgnoredSuggestionSchema: GenMessage<IgnoredSuggestion> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 18);
-
-/**
- * @generated from message codefoundry.v1.SuggestIncludeIgnoredResponse
- */
-export type SuggestIncludeIgnoredResponse = Message<"codefoundry.v1.SuggestIncludeIgnoredResponse"> & {
-  /**
-   * Best match first.
-   *
-   * @generated from field: repeated codefoundry.v1.IgnoredSuggestion suggestions = 1;
-   */
-  suggestions: IgnoredSuggestion[];
-
-  /**
-   * More entries matched than were returned.
-   *
-   * @generated from field: bool truncated = 2;
-   */
-  truncated: boolean;
-
-  /**
-   * How many files the typed text includes as a pattern on its own, in the main worktree;
-   * 0 for an empty or invalid text. With text_files_capped, at least this many.
-   *
-   * @generated from field: int32 text_files = 3;
-   */
-  textFiles: number;
-
-  /**
-   * @generated from field: bool text_files_capped = 4;
-   */
-  textFilesCapped: boolean;
-
-  /**
-   * Why the typed text is not a valid pattern (SetIncludeIgnored's rules), for showing
-   * under the field; empty when it is valid or empty.
-   *
-   * @generated from field: string text_error = 5;
-   */
-  textError: string;
-};
-
-/**
- * Describes the message codefoundry.v1.SuggestIncludeIgnoredResponse.
- * Use `create(SuggestIncludeIgnoredResponseSchema)` to create a new message.
- */
-export const SuggestIncludeIgnoredResponseSchema: GenMessage<SuggestIncludeIgnoredResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 19);
+  messageDesc(file_codefoundry_v1_filesystem, 6);
 
 /**
  * @generated from message codefoundry.v1.ReadFileRequest
@@ -893,7 +377,7 @@ export type ReadFileRequest = Message<"codefoundry.v1.ReadFileRequest"> & {
  * Use `create(ReadFileRequestSchema)` to create a new message.
  */
 export const ReadFileRequestSchema: GenMessage<ReadFileRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 20);
+  messageDesc(file_codefoundry_v1_filesystem, 7);
 
 /**
  * @generated from message codefoundry.v1.ReadFileResponse
@@ -983,8 +467,7 @@ export type ReadFileResponse = Message<"codefoundry.v1.ReadFileResponse"> & {
   /**
    * The file is outside the home directory, or was reached through a temp folder, so what
    * the path leads to can change. The File tab offers no editing and no page gets the
-   * bridge. WriteFile goes by the real file alone: it refuses one outside home, and takes a
-   * link in a temp folder that leads into home.
+   * bridge.
    *
    * @generated from field: bool outside_home = 12;
    */
@@ -1028,119 +511,7 @@ export type ReadFileResponse = Message<"codefoundry.v1.ReadFileResponse"> & {
  * Use `create(ReadFileResponseSchema)` to create a new message.
  */
 export const ReadFileResponseSchema: GenMessage<ReadFileResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 21);
-
-/**
- * @generated from message codefoundry.v1.WriteFileRequest
- */
-export type WriteFileRequest = Message<"codefoundry.v1.WriteFileRequest"> & {
-  /**
-   * Absolute directory a relative path is resolved against. Ignored for an absolute
-   * path.
-   *
-   * @generated from field: string base_dir = 1;
-   */
-  baseDir: string;
-
-  /**
-   * Absolute, "~/"-prefixed, or relative to base_dir.
-   *
-   * @generated from field: string path = 2;
-   */
-  path: string;
-
-  /**
-   * The file's new contents, at most 1 MiB. Never logged.
-   *
-   * @generated from field: bytes contents = 3;
-   */
-  contents: Uint8Array;
-
-  /**
-   * What the read saw: ReadFileResponse.modified_at, unix milliseconds. Ignored with
-   * force or create.
-   *
-   * @generated from field: int64 modified_at = 4;
-   */
-  modifiedAt: bigint;
-
-  /**
-   * What the read saw: ReadFileResponse.size. Ignored with force or create.
-   *
-   * @generated from field: int64 size = 5;
-   */
-  size: bigint;
-
-  /**
-   * Write whatever is there now (the viewer's Overwrite), even if the file is gone.
-   *
-   * @generated from field: bool force = 6;
-   */
-  force: boolean;
-
-  /**
-   * Create a file that does not exist. Not with force.
-   *
-   * @generated from field: bool create = 7;
-   */
-  create: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.WriteFileRequest.
- * Use `create(WriteFileRequestSchema)` to create a new message.
- */
-export const WriteFileRequestSchema: GenMessage<WriteFileRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 22);
-
-/**
- * @generated from message codefoundry.v1.WriteFileResponse
- */
-export type WriteFileResponse = Message<"codefoundry.v1.WriteFileResponse"> & {
-  /**
-   * Modification time, unix milliseconds: of the file as written, so a later edit's
-   * baseline matches, or of the file found there on a conflict. Zero with not_found.
-   *
-   * @generated from field: int64 modified_at = 1;
-   */
-  modifiedAt: bigint;
-
-  /**
-   * Size in bytes: as modified_at. Zero with not_found.
-   *
-   * @generated from field: int64 size = 2;
-   */
-  size: bigint;
-
-  /**
-   * Absolute, cleaned path as asked for (before following symlinks).
-   *
-   * @generated from field: string resolved_path = 3;
-   */
-  resolvedPath: string;
-
-  /**
-   * Nothing was written: the file is not what the request expected.
-   *
-   * @generated from field: bool conflict = 4;
-   */
-  conflict: boolean;
-
-  /**
-   * With conflict: no file is at resolved_path (a symlink that leads nowhere, or a loop,
-   * counts).
-   *
-   * @generated from field: bool not_found = 5;
-   */
-  notFound: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.WriteFileResponse.
- * Use `create(WriteFileResponseSchema)` to create a new message.
- */
-export const WriteFileResponseSchema: GenMessage<WriteFileResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 23);
+  messageDesc(file_codefoundry_v1_filesystem, 8);
 
 /**
  * @generated from message codefoundry.v1.PreviewFileRequest
@@ -1178,7 +549,7 @@ export type PreviewFileRequest = Message<"codefoundry.v1.PreviewFileRequest"> & 
  * Use `create(PreviewFileRequestSchema)` to create a new message.
  */
 export const PreviewFileRequestSchema: GenMessage<PreviewFileRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 24);
+  messageDesc(file_codefoundry_v1_filesystem, 9);
 
 /**
  * @generated from message codefoundry.v1.StreamFileRequest
@@ -1205,7 +576,7 @@ export type StreamFileRequest = Message<"codefoundry.v1.StreamFileRequest"> & {
  * Use `create(StreamFileRequestSchema)` to create a new message.
  */
 export const StreamFileRequestSchema: GenMessage<StreamFileRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 25);
+  messageDesc(file_codefoundry_v1_filesystem, 10);
 
 /**
  * @generated from message codefoundry.v1.StreamFileResponse
@@ -1246,7 +617,7 @@ export type StreamFileResponse = Message<"codefoundry.v1.StreamFileResponse"> & 
  * Use `create(StreamFileResponseSchema)` to create a new message.
  */
 export const StreamFileResponseSchema: GenMessage<StreamFileResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 26);
+  messageDesc(file_codefoundry_v1_filesystem, 11);
 
 /**
  * @generated from message codefoundry.v1.PreviewFileResponse
@@ -1295,271 +666,19 @@ export type PreviewFileResponse = Message<"codefoundry.v1.PreviewFileResponse"> 
  * Use `create(PreviewFileResponseSchema)` to create a new message.
  */
 export const PreviewFileResponseSchema: GenMessage<PreviewFileResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 27);
+  messageDesc(file_codefoundry_v1_filesystem, 12);
 
 /**
- * @generated from message codefoundry.v1.ViewableFilesRequest
- */
-export type ViewableFilesRequest = Message<"codefoundry.v1.ViewableFilesRequest"> & {
-  /**
-   * @generated from field: repeated string paths = 1;
-   */
-  paths: string[];
-};
-
-/**
- * Describes the message codefoundry.v1.ViewableFilesRequest.
- * Use `create(ViewableFilesRequestSchema)` to create a new message.
- */
-export const ViewableFilesRequestSchema: GenMessage<ViewableFilesRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 28);
-
-/**
- * @generated from message codefoundry.v1.ViewableFilesResponse
- */
-export type ViewableFilesResponse = Message<"codefoundry.v1.ViewableFilesResponse"> & {
-  /**
-   * As supplied, without file contents or resolved symlink targets.
-   *
-   * @generated from field: repeated string paths = 1;
-   */
-  paths: string[];
-
-  /**
-   * @generated from field: repeated string missing = 2;
-   */
-  missing: string[];
-};
-
-/**
- * Describes the message codefoundry.v1.ViewableFilesResponse.
- * Use `create(ViewableFilesResponseSchema)` to create a new message.
- */
-export const ViewableFilesResponseSchema: GenMessage<ViewableFilesResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 29);
-
-/**
- * @generated from message codefoundry.v1.InferFilesRequest
- */
-export type InferFilesRequest = Message<"codefoundry.v1.InferFilesRequest"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.FileSource sources = 1;
-   */
-  sources: FileSource[];
-
-  /**
-   * Up to 64 distinct relative paths, or one when requesting choices.
-   *
-   * @generated from field: repeated string paths = 2;
-   */
-  paths: string[];
-
-  /**
-   * Normally stop at two verified matches. Fetch choices on demand.
-   *
-   * @generated from field: bool choices = 3;
-   */
-  choices: boolean;
-
-  /**
-   * @generated from field: uint32 offset = 4;
-   */
-  offset: number;
-};
-
-/**
- * Describes the message codefoundry.v1.InferFilesRequest.
- * Use `create(InferFilesRequestSchema)` to create a new message.
- */
-export const InferFilesRequestSchema: GenMessage<InferFilesRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 30);
-
-/**
- * @generated from message codefoundry.v1.InferredFile
- */
-export type InferredFile = Message<"codefoundry.v1.InferredFile"> & {
-  /**
-   * @generated from field: string path = 1;
-   */
-  path: string;
-
-  /**
-   * @generated from field: repeated codefoundry.v1.FileMatch matches = 2;
-   */
-  matches: FileMatch[];
-
-  /**
-   * @generated from field: bool more = 3;
-   */
-  more: boolean;
-};
-
-/**
- * Describes the message codefoundry.v1.InferredFile.
- * Use `create(InferredFileSchema)` to create a new message.
- */
-export const InferredFileSchema: GenMessage<InferredFile> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 31);
-
-/**
- * @generated from message codefoundry.v1.InferFilesResponse
- */
-export type InferFilesResponse = Message<"codefoundry.v1.InferFilesResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.InferredFile results = 1;
-   */
-  results: InferredFile[];
-};
-
-/**
- * Describes the message codefoundry.v1.InferFilesResponse.
- * Use `create(InferFilesResponseSchema)` to create a new message.
- */
-export const InferFilesResponseSchema: GenMessage<InferFilesResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_filesystem, 32);
-
-/**
- * @generated from enum codefoundry.v1.SkillScope
- */
-export enum SkillScope {
-  /**
-   * @generated from enum value: SKILL_SCOPE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * ~/.claude/skills or ~/.claude/commands.
-   *
-   * @generated from enum value: SKILL_SCOPE_USER = 1;
-   */
-  USER = 1,
-
-  /**
-   * <checkout>/.claude/skills or <checkout>/.claude/commands.
-   *
-   * @generated from enum value: SKILL_SCOPE_PROJECT = 2;
-   */
-  PROJECT = 2,
-
-  /**
-   * The app's own or an enabled plugin's, in every thread.
-   *
-   * @generated from enum value: SKILL_SCOPE_APP = 3;
-   */
-  APP = 3,
-}
-
-/**
- * Describes the enum codefoundry.v1.SkillScope.
- */
-export const SkillScopeSchema: GenEnum<SkillScope> = /*@__PURE__*/
-  enumDesc(file_codefoundry_v1_filesystem, 0);
-
-/**
- * FilesystemService answers questions about the local filesystem that the GUI cannot
- * (the frontend has no filesystem access). Every path it accepts or returns is under
- * the user's home directory.
+ * FilesystemService is what the window has of the files beside the reads it asks by name
+ * (file.match, file.infer, file.viewable, file.directories, file.ignored, skill.list) and
+ * file.write: the bytes of a file for its viewer, addresses that serve them, and a text
+ * search that streams. Every path it accepts or returns is under the user's home directory.
  *
  * @generated from service codefoundry.v1.FilesystemService
  */
 export const FilesystemService: GenService<{
   /**
-   * ViewableFiles checks up to 64 paths using the viewer's read permissions and
-   * file type detection. Only confirmed misses are eligible for inference.
-   *
-   * @generated from rpc codefoundry.v1.FilesystemService.ViewableFiles
-   */
-  viewableFiles: {
-    methodKind: "unary";
-    input: typeof ViewableFilesRequestSchema;
-    output: typeof ViewableFilesResponseSchema;
-  },
-  /**
-   * InferFiles searches missing relative paths in the primary checkout first,
-   * then across the remaining workspace members. Uses the file finder index.
-   *
-   * @generated from rpc codefoundry.v1.FilesystemService.InferFiles
-   */
-  inferFiles: {
-    methodKind: "unary";
-    input: typeof InferFilesRequestSchema;
-    output: typeof InferFilesResponseSchema;
-  },
-  /**
-   * ListDirectories completes a typed path prefix ("~", "~/co", "/Users/me/co") to the
-   * directories it could name. The prefix's last segment is matched case-insensitively
-   * against the entries of its parent directory; a prefix ending in "/" lists that
-   * directory. Dot-directories are listed only when the last segment starts with ".".
-   * A prefix that resolves outside the home directory is InvalidArgument.
-   *
-   * @generated from rpc codefoundry.v1.FilesystemService.ListDirectories
-   */
-  listDirectories: {
-    methodKind: "unary";
-    input: typeof ListDirectoriesRequestSchema;
-    output: typeof ListDirectoriesResponseSchema;
-  },
-  /**
-   * ListSkills lists the skills and slash commands Claude Code would offer in the given
-   * checkouts (the composer's "/" completion): .claude/skills/<name>/SKILL.md and
-   * .claude/commands/**\/*.md in each source, then ~/.claude/skills and
-   * ~/.claude/commands/*.md when include_user. Project skills come in request order,
-   * sorted by name within a source; then the user's, then with include_app the app's and the
-   * enabled plugins', which every thread has. Unreadable entries are skipped,
-   * and so is a source whose project or checkout is gone (logged). A source without a
-   * project id, or with a path that is relative or outside the home directory, is
-   * InvalidArgument.
-   *
-   * @generated from rpc codefoundry.v1.FilesystemService.ListSkills
-   */
-  listSkills: {
-    methodKind: "unary";
-    input: typeof ListSkillsRequestSchema;
-    output: typeof ListSkillsResponseSchema;
-  },
-  /**
-   * SearchFiles fuzzy-matches query against the files and directories of one or more
-   * checkouts (the composer's "@" completion with one, the file finder with a thread's
-   * checkouts) and ranks them in one list. A git checkout lists tracked plus untracked,
-   * not ignored files (and their parent directories); a project without git is walked,
-   * skipping .git, node_modules and dot-directories, at most 50,000 entries. The
-   * candidate list is cached for a few seconds per checkout. An empty query returns
-   * the shallowest entries.
-   *
-   * Words: the query is split at whitespace into words, and every word must match the
-   * path on its own, as a case-insensitive subsequence, in any order ("comp tsx" finds
-   * src/components/Composer.tsx). Each word gets a tier: exact base name > base-name
-   * prefix > base-name subsequence > whole-path subsequence; within a tier, characters
-   * at segment starts and in runs add a bonus.
-   *
-   * Ranking: the weakest word's tier first (so a file where every word lands in the
-   * base name beats any file where a word matches only across directories), then the
-   * sum of the words' tiers, then the sum of their bonuses, then the shorter path, then
-   * the path, then the earlier source. A one-word query ranks as before.
-   *
-   * Project words, only with more than one source: a run of words at the start or at
-   * the end of the query, leaving at least one word for the path, may match the
-   * source's project name instead of the path, each word on its own a case-insensitive
-   * subsequence of the name. A file ranks by its best split (all words on the path, or
-   * such a run on the name and the rest on the path), scored over its path words alone;
-   * on equal scores, the split with more words on the path. So a single word never
-   * touches the name, a word stays on the path unless moving it lifts the weakest path
-   * word, and "ghostty tree" ranks the tree files of a project named ghostty-playground
-   * as if "tree" had been typed there.
-   *
-   * An unknown project is NotFound; a path outside the home directory, a source without
-   * a project, both sources and project_id/path, more than 16 sources, or a query of
-   * more than 8 words is InvalidArgument.
-   *
-   * @generated from rpc codefoundry.v1.FilesystemService.SearchFiles
-   */
-  searchFiles: {
-    methodKind: "unary";
-    input: typeof SearchFilesRequestSchema;
-    output: typeof SearchFilesResponseSchema;
-  },
-  /**
-   * SearchText searches the contents of the files SearchFiles lists for the same sources
+   * SearchText searches the contents of the files file.match lists for the same sources
    * (git's view plus the included ignored files, or the walk of a project without git):
    * a file is findable by name and by contents, or by neither. It runs the shipped
    * ripgrep over those files' paths.
@@ -1595,26 +714,6 @@ export const FilesystemService: GenService<{
     output: typeof SearchTextResponseSchema;
   },
   /**
-   * SuggestIncludeIgnored helps add an include pattern (SearchFiles' ignored files) to a
-   * project or to the files.include_ignored setting. It lists the git-ignored entries of
-   * the project's main worktree as git reports them (git ls-files -oi --exclude-standard
-   * --directory): files git looked at one by one, and wholly ignored folders collapsed,
-   * each with its file count. The typed text filters and ranks them like a file search
-   * (glob characters dropped; an empty text lists the shallowest first), and is counted as
-   * a pattern on its own: how many files it would include. Folders are counted up to
-   * 1,000 files each, within 50,000 entries read for the whole answer, never following
-   * links. Bounded at 10 seconds; cancelling the request stops it. NotFound for an unknown
-   * project; FailedPrecondition for a project without git (it has no ignored files);
-   * InvalidArgument for a negative limit.
-   *
-   * @generated from rpc codefoundry.v1.FilesystemService.SuggestIncludeIgnored
-   */
-  suggestIncludeIgnored: {
-    methodKind: "unary";
-    input: typeof SuggestIncludeIgnoredRequestSchema;
-    output: typeof SuggestIncludeIgnoredResponseSchema;
-  },
-  /**
    * ReadFile reads one file for the file viewer. path is absolute, or relative to
    * base_dir (a thread's worktree, or the home directory); "~/" is the home
    * directory. Symlinks are followed, and the file they lead to must be under the
@@ -1633,42 +732,6 @@ export const FilesystemService: GenService<{
     methodKind: "unary";
     input: typeof ReadFileRequestSchema;
     output: typeof ReadFileResponseSchema;
-  },
-  /**
-   * WriteFile replaces one file for the file viewer, or creates it. path is as for
-   * ReadFile, and symlinks are written through: the file they lead to is replaced, never
-   * the link, and it must be under the home directory too.
-   *
-   * Editing: modified_at and size say what the read saw. A file that differs from them,
-   * or that is gone, is conflict, not an error, and nothing is written; force skips the
-   * check, and writes a file that is gone anew (mode 0600). Creating: create makes a file
-   * that does not exist, mode 0600, in a directory that does; anything already at path is
-   * conflict. Neither flag on a missing file is conflict with not_found.
-   *
-   * The write is atomic (a temp file beside the target, then a rename) and keeps the
-   * existing file's mode, setuid, setgid and sticky included, and its group. A group the
-   * user cannot give the new file loses its access instead of passing to another. It
-   * replaces the file: another hard link keeps the old contents, and extended attributes
-   * and ACLs are not carried over, so a deny ACL no longer applies and access can widen.
-   *
-   * A symlink that leads nowhere, a loop included, is a file that is gone, except that it
-   * is never replaced. InvalidArgument: a path outside the home directory, or relative
-   * without an absolute base_dir; a name too long, or a path holding a NUL; a directory or
-   * anything else that is not a regular file; contents over 1 MiB; create with force;
-   * create or force in a directory that does not exist; force on a symlink that leads
-   * nowhere; a path in the config home outside its checkouts (what lies below its
-   * worktrees and projects folders, not those names themselves). Only the file written
-   * counts: a symlink in the config home leading out of it may be written through.
-   * FailedPrecondition: the file has no owner write bit (even with force), the file or
-   * its folder is locked, or the folder or volume takes no writes. ResourceExhausted: the
-   * disk is full. PermissionDenied: macOS's privacy protection refused the write.
-   *
-   * @generated from rpc codefoundry.v1.FilesystemService.WriteFile
-   */
-  writeFile: {
-    methodKind: "unary";
-    input: typeof WriteFileRequestSchema;
-    output: typeof WriteFileResponseSchema;
   },
   /**
    * PreviewFile grants the File tab's HTML preview a URL on the daemon's pages

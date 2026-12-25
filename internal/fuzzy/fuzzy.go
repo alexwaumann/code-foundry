@@ -1,6 +1,6 @@
 // Package fuzzy ranks relative paths against a typed query: a small case-insensitive
 // subsequence matcher for the composer's "@" file completion and the file finder
-// (FilesystemService.SearchFiles), over one checkout or several. It is pure: no
+// (file.match), over one checkout or several. It is pure: no
 // filesystem access.
 package fuzzy
 

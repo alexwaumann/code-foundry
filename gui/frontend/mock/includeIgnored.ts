@@ -2,8 +2,8 @@
  * Include patterns for file search, as internal/fsx/include.go, internal/fsx/suggest.go and
  * internal/store/project/include.go: the files.include_ignored setting, each project's own
  * list (the project.edit --include-ignored command), the
- * ignored files they add to SearchFiles (marked `ignored`), and
- * FilesystemService.SuggestIncludeIgnored. The rules are the daemon's in small (tested in
+ * ignored files they add to file.match (marked `ignored`), and
+ * file.ignored. The rules are the daemon's in small (tested in
  * Go); the mock has no disk, so every git project has the same ignored entries (IGNORED)
  * unless a test sets its own with setMockIgnored.
  */
@@ -330,7 +330,7 @@ function subsequence(path: string, query: string): number[] | null {
   return pos.length === q.length ? pos : null;
 }
 
-/** FilesystemService.SuggestIncludeIgnored over the mock's entries. */
+/** file.ignored over the mock's entries. */
 export function suggestIncludeIgnored(
   projectId: string,
   git: boolean,

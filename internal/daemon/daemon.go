@@ -310,8 +310,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return html, nil
 	})
 	filesystemAPI := api.NewFilesystem(st.home, st.project, grants).WithFileIndex(st.files).WithTemp(tempRoots).WithPagesPort(pagesPort).
-		WithIncludeIgnored(includeIgnored(st.settings)).WithRipgrep(st.ripgrep).WithPages(pages).WithWritten(st.project.FileWritten).
-		WithAppSkills(p.Claude())
+		WithIncludeIgnored(includeIgnored(st.settings)).WithRipgrep(st.ripgrep).WithPages(pages).WithWritten(st.project.FileWritten)
 	commands := command.NewRegistry()
 	commands.SetLogger(log)
 	requests, err := openRequests(ctx, log, st, commands, caps.ThreadToken, p.Output())
@@ -337,6 +336,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	var pluginReads pageop.Plugins // set below: the plugin store takes the providers that read it
 	pageReads, err := pageProviders(events, ghAPI, st.project, pageFiles, pageLinks, filesystemAPI, st.thread, threadAPI, projectAPI, workspaceAPI, st.desktop, facts, appServices{
 		settings: settingsAPI, update: updateAPI, notification: notificationAPI, skill: skillAPI, health: healthAPI, themes: st.themes, reports: themeReports,
+		appSkills: p.Claude(),
 		process: &pageop.AppProcess{
 			PID: os.Getpid(), Started: started, Home: p.Home(), Socket: p.Socket(),
 			Presence: pres.Current, Windows: clients.Windows, WindowsChanged: clients.OnChange,

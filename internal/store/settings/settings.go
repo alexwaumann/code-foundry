@@ -48,7 +48,7 @@ type Settings struct {
 	Advanced    Advanced
 }
 
-// Files configures file search (FilesystemService.SearchFiles).
+// Files configures file search (file.match).
 type Files struct {
 	// IncludeIgnored is the patterns of git-ignored files every project's search lists too.
 	IncludeIgnored []string

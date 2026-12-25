@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/ripgrep"
 	"github.com/alexwaumann/code-foundry/internal/ripgrep/ripgreptest"
@@ -200,6 +201,121 @@ func TestSearchesHideWhatFileReadRefuses(t *testing.T) {
 	}
 }
 
+// The app's skills come after a checkout's and the user's, but for one by a name of theirs, and
+// without their path, which is in Code Foundry's own data.
+func TestSkillListApp(t *testing.T) {
+	p := findPages(t, "/no/ripgrep")
+	app := p.at(".code-foundry/claude")
+	p.write(".code-foundry/claude/.claude/skills/plain/SKILL.md", "---\ndescription: The app's plain.\n---\n")
+	p.write(".code-foundry/claude/.claude/skills/orchestrate/SKILL.md", "---\ndescription: Runs threads.\n---\n")
+	p.d.AppSkills = app
+	p.m = manager(t, p.d)
+	names := func(args pageapi.SkillListArgs) string {
+		t.Helper()
+		got, err := call[pageapi.SkillListResult](p, "skill.list", args)
+		if err != nil {
+			return err.Error()
+		}
+		var out []string
+		for _, f := range got.Folders {
+			name := f.Name
+			if f.App {
+				name += "(app)"
+			}
+			if f.App && f.Path != "" {
+				name += " with " + f.Path
+			}
+			out = append(out, name)
+		}
+		return strings.Join(out, " ") + fmt.Sprintf(" items:%d", len(got.Items))
+	}
+	for _, tc := range []struct {
+		args pageapi.SkillListArgs
+		want string
+	}{
+		{pageapi.SkillListArgs{User: true, App: "include"}, "plain orchestrate(app) items:0"},
+		{pageapi.SkillListArgs{Worktree: p.in("app"), App: "include"}, "ours orchestrate(app) plain(app) items:0"},
+		{pageapi.SkillListArgs{App: "only"}, "orchestrate(app) plain(app) items:0"},
+		{pageapi.SkillListArgs{App: "include"}, "orchestrate(app) plain(app) items:0"},
+		{pageapi.SkillListArgs{User: true, App: "only"}, "invalid argument: app only lists the app's skills alone: not with worktree or user"},
+	} {
+		if got := names(tc.args); !strings.Contains(got, tc.want) {
+			t.Errorf("%+v: %s, want %s", tc.args, got, tc.want)
+		}
+	}
+}
+
+// file.infer with paths answers a row for each, with no more than tell one from several.
+func TestFileInferRows(t *testing.T) {
+	p := findPages(t, "/no/ripgrep")
+	p.write("app/b/notes.txt", "x")
+	p.d.Finder.Index().Invalidate(p.at("app"))
+	got, err := call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: p.in("app", ""), Paths: []string{"main.go", "notes.txt", "config.go", "none.go", ".netrc"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []string
+	for _, r := range got.Rows {
+		row := r.Path + ":"
+		for _, f := range r.Items {
+			row += " " + f.ProjectID + "/" + f.Path
+		}
+		rows = append(rows, row)
+	}
+	want := []string{"main.go: app/main.go", "notes.txt: app/b/notes.txt app/lib/notes.txt", "config.go: home/src/config.go", "none.go:", ".netrc:"}
+	if !slices.Equal(rows, want) || len(got.Items) != 0 || got.More {
+		t.Errorf("rows %q (%+v), want %q", rows, got, want)
+	}
+	for args, want := range map[string]string{
+		`{"checkouts":["` + p.home + `"],"paths":["a"],"path":"b"}`:      "paths is in place of path and after",
+		`{"checkouts":["` + p.home + `"],"paths":["../a"]}`:              "is not the plain relative path of a file",
+		`{"checkouts":["` + p.home + `"],"paths":` + manyPaths(65) + `}`: "65 paths, at most 64",
+	} {
+		if got := told(p.m.ReadArtifactResource(t.Context(), "file.infer", args)); !strings.Contains(got, want) {
+			t.Errorf("%s: %q, want %q", args, got, want)
+		}
+	}
+}
+
+func manyPaths(n int) string {
+	return `["` + strings.Join(slices.Repeat([]string{"a"}, n), `","`) + `"]`
+}
+
+// file.viewable looks as the app's viewer does for the user, and tells everybody else nothing of
+// what file.stat refuses them.
+func TestFileViewable(t *testing.T) {
+	p := findPages(t, "/no/ripgrep")
+	p.write("pic.bin", "\x00\x01")
+	args := `{"paths":["` + strings.Join([]string{p.at("notes.txt"), "~/.ssh/config", p.at("none.txt"), p.at(".ssh/none"), p.at("pic.bin"), p.at("src")}, `","`) + `"]}`
+	for _, tc := range []struct {
+		by   command.Asker
+		want string
+	}{
+		{command.Asker{}, "viewable viewable missing missing - -"},
+		{command.Asker{Outside: true}, "viewable - missing - - -"},
+		{command.Asker{Agent: true, Thread: "s-1"}, "viewable - missing - - -"},
+	} {
+		got := value[pageapi.ViewableFiles](t, p.m.ReadData(t.Context(), plugin.DataCall{Resource: "file.viewable", Args: args, By: tc.by}))
+		var out []string
+		for _, it := range got.Items {
+			switch {
+			case it.Viewable:
+				out = append(out, "viewable")
+			case it.Missing:
+				out = append(out, "missing")
+			default:
+				out = append(out, "-")
+			}
+		}
+		if s := strings.Join(out, " "); s != tc.want {
+			t.Errorf("by %+v: %s, want %s", tc.by, s, tc.want)
+		}
+	}
+	if got := told(p.m.ReadArtifactResource(t.Context(), "file.viewable", `{"paths":[]}`)); !strings.Contains(got, "expected 1 to 64 paths") {
+		t.Errorf("no paths: %s", got)
+	}
+}
+
 // What a page needs to show a match and to go on from one.
 func TestSearchResults(t *testing.T) {
 	p := findPages(t, ripgreptest.Real(t))
@@ -235,11 +351,11 @@ func TestSearchResults(t *testing.T) {
 	}
 
 	inferred, err := call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "notes.txt"})
-	same("file.infer in the first", inferred, pageapi.InferredFiles{Items: []pageapi.InferredFile{{ProjectID: "app", Checkout: p.at("app"), Path: "lib/notes.txt"}}}, err)
+	same("file.infer in the first", inferred, pageapi.InferredFiles{Items: []pageapi.InferredFile{{ProjectID: "app", Checkout: p.at("app"), Path: "lib/notes.txt"}}, Rows: []pageapi.InferredRow{}}, err)
 	inferred, err = call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: both, Path: "config.go"})
-	same("file.infer in another", inferred, pageapi.InferredFiles{Items: []pageapi.InferredFile{{ProjectID: "home", Checkout: p.home, Path: "src/config.go"}}}, err)
+	same("file.infer in another", inferred, pageapi.InferredFiles{Items: []pageapi.InferredFile{{ProjectID: "home", Checkout: p.home, Path: "src/config.go"}}, Rows: []pageapi.InferredRow{}}, err)
 	inferred, err = call[pageapi.InferredFiles](p, "file.infer", pageapi.FileInferArgs{Checkouts: append(p.in("app"), "/gone"), Path: "config.go"})
-	same("file.infer with one that is gone", inferred, pageapi.InferredFiles{Items: []pageapi.InferredFile{}}, err)
+	same("file.infer with one that is gone", inferred, pageapi.InferredFiles{Items: []pageapi.InferredFile{}, Rows: []pageapi.InferredRow{}}, err)
 
 	for i := range 60 {
 		p.write(fmt.Sprintf("app/many/%d/same.txt", i), "x")

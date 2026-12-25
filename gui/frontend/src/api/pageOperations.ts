@@ -490,7 +490,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["file.infer", {
     kind: "read", watch: false, needs: "", args: {
       checkouts: { type: "strings", required: true },
-      path: { type: "string", required: true },
+      path: { type: "string", required: false },
+      paths: { type: "strings", required: false },
       after: { type: "string", required: false },
     },
     argsLimit: 8192,
@@ -559,6 +560,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: false, pluginPagesOnly: true, needs: "file", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.viewable", {
+    kind: "read", watch: false, needs: "", args: {
+      paths: { type: "strings", required: true },
     },
     argsLimit: 8192,
   }],
@@ -1256,6 +1263,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       skill: { type: "string", required: false },
       worktree: { type: "strings", required: false },
       user: { type: "boolean", required: false },
+      app: { type: "string", required: false, values: ["include", "only"] },
     },
     argsLimit: 8192,
   }],
