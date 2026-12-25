@@ -369,6 +369,11 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	// What was typed, before the defaults below fill anything in.
+	given := make(map[string]bool, len(flags))
+	for _, f := range flags {
+		given[f.spec.GetName()] = f.set
+	}
 	vals := make(map[string]string, len(flags))
 	for _, f := range flags {
 		// A worktree arg defaulting to the cwd gives way to an explicit --context-worktree,
@@ -380,8 +385,9 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 			}
 			f.value, f.set = wd, true
 		}
-		if !f.set && f.spec.GetDefaultToThreadEnv() {
-			// --flag= (set, empty) opts out.
+		// The thread's own id, unless --flag= (set, empty) opts out or an arg that narrows the
+		// call by itself was typed (ThreadEnvUnless: worktree list --project X lists X's).
+		if !f.set && f.spec.GetDefaultToThreadEnv() && !slices.ContainsFunc(f.spec.GetThreadEnvUnless(), func(n string) bool { return given[n] }) {
 			if id := cl.threadEnv(); id != "" {
 				f.value, f.set = id, true
 			}

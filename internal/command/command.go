@@ -416,6 +416,11 @@ func (c *Command) validate() error {
 		if seen[a.Name] {
 			return invalid("arg %q declared twice", a.Name)
 		}
+		for _, n := range a.ThreadEnvUnless {
+			if n == a.Name || !slices.ContainsFunc(c.Args, func(b ArgSpec) bool { return b.Name == n }) {
+				return invalid("arg %q gives way to %q, which is no other arg of the command", a.Name, n)
+			}
+		}
 		seen[a.Name] = true
 	}
 	if slices.Contains(c.Keybindings, "") {

@@ -256,7 +256,8 @@ const FOCUS_ARG = "focus";
 /**
  * The args the CLI inside the thread would send, for every arg the page did not pass:
  * - one that defaults to `$CODE_FOUNDRY_THREAD` (ArgSpec.default_to_thread_env) gets the
- *   thread's id;
+ *   thread's id, unless the page passed an arg that narrows the call by itself (thread_env_unless:
+ *   worktree.list with a project lists that project's checkouts);
  * - one that defaults to the CLI's working directory (default_to_cwd) gets the thread's
  *   checkout, where its CLI runs;
  * - and one deviation: a verb whose `focus` defaults to true (one that starts a thread and
@@ -270,7 +271,7 @@ export function fillPageArgs(args: Readonly<Record<string, string>>, specs: read
     if (a.name in out) continue;
     if (a.defaultToThreadEnv) {
       // A page no thread owns sends none, as the CLI outside a thread does.
-      if (place.threadId) out[a.name] = place.threadId;
+      if (place.threadId && !a.threadEnvUnless?.some((n) => n in args)) out[a.name] = place.threadId;
     } else if (a.defaultToCwd && place.cwd) out[a.name] = place.cwd;
     else if (a.name === FOCUS_ARG && a.type === "bool" && a.defaultValue === "true") out[a.name] = "false";
   }

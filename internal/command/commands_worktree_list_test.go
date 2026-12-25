@@ -63,6 +63,20 @@ func TestWorktreeListOfThread(t *testing.T) {
 	}
 }
 
+// A thread's own CLI sends its id only when nothing else narrows the list: who names a project or a
+// checkout asks about that one (cmd/code-foundry TestCLIThreadEnvDefaultAndArgSources).
+func TestWorktreeListThreadGivesWay(t *testing.T) {
+	reg, _, _ := newLifecycleRegistry(t)
+	c, ok := reg.Get("worktree.list")
+	if !ok {
+		t.Fatal("no worktree.list")
+	}
+	i := slices.IndexFunc(c.Args, func(a command.ArgSpec) bool { return a.Name == "thread" })
+	if i < 0 || !c.Args[i].DefaultToThreadEnv || !slices.Equal(c.Args[i].ThreadEnvUnless, []string{"project", "worktree"}) {
+		t.Fatalf("thread arg = %+v, want the thread env giving way to project and worktree", c.Args)
+	}
+}
+
 // worktree.list without a thread is one line per checkout with what Git says of it.
 func TestWorktreeList(t *testing.T) {
 	reg, _, _ := newLifecycleRegistry(t)

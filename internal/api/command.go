@@ -310,6 +310,7 @@ func commandToProto(c command.Listed) *v1.Command {
 			Positional:         a.Positional,
 			DefaultToCwd:       a.DefaultToCwd,
 			DefaultToThreadEnv: a.DefaultToThreadEnv,
+			ThreadEnvUnless:    a.ThreadEnvUnless,
 			FileOrStdin:        a.FileOrStdin,
 			Repeatable:         a.Repeatable,
 			Rest:               a.Rest,

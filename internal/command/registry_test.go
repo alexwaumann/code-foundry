@@ -42,6 +42,15 @@ func TestRegisterValidation(t *testing.T) {
 		}), ""},
 		{"default to the thread env on a string", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "by", Type: String, DefaultToThreadEnv: true}} }), ""},
 		{"default to the thread env on a path", valid(func(c *Command) { c.Args = []ArgSpec{{Name: "by", Type: Path, DefaultToThreadEnv: true}} }), "only a string arg"},
+		{"a thread env that gives way to another arg", valid(func(c *Command) {
+			c.Args = []ArgSpec{{Name: "project", Type: String}, {Name: "by", Type: String, DefaultToThreadEnv: true, ThreadEnvUnless: []string{"project"}}}
+		}), ""},
+		{"giving way with no thread env", valid(func(c *Command) {
+			c.Args = []ArgSpec{{Name: "project", Type: String}, {Name: "by", Type: String, ThreadEnvUnless: []string{"project"}}}
+		}), "ThreadEnvUnless is for an arg that defaults"},
+		{"giving way to an arg the command lacks", valid(func(c *Command) {
+			c.Args = []ArgSpec{{Name: "by", Type: String, DefaultToThreadEnv: true, ThreadEnvUnless: []string{"project"}}}
+		}), `gives way to "project", which is no other arg`},
 		{"default to the thread env with a context", valid(func(c *Command) {
 			c.Args = []ArgSpec{{Name: "by", Type: String, Context: ContextThread, DefaultToThreadEnv: true}}
 		}), "only a string arg"},

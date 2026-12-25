@@ -23,6 +23,8 @@ export interface ArgSpecView {
   defaultValue: string;
   /** The CLI sends $CODE_FOUNDRY_THREAD when the flag is not given (a page's bridge sends its thread). */
   defaultToThreadEnv?: boolean;
+  /** The args that, given, keep defaultToThreadEnv from sending the thread (ArgSpec.thread_env_unless). */
+  threadEnvUnless?: string[];
   /** The CLI sends its working directory when the flag is not given (a page's bridge sends its thread's checkout). */
   defaultToCwd?: boolean;
 }
@@ -137,6 +139,7 @@ export function toArgSpecView(a: ArgSpec): ArgSpecView {
     enumValues: [...a.enumValues],
     defaultValue: a.defaultValue,
     ...(a.defaultToThreadEnv ? { defaultToThreadEnv: true } : {}),
+    ...(a.threadEnvUnless.length > 0 ? { threadEnvUnless: [...a.threadEnvUnless] } : {}),
     ...(a.defaultToCwd ? { defaultToCwd: true } : {}),
   };
 }

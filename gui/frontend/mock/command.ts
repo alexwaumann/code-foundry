@@ -19,6 +19,8 @@ export interface ArgDef {
   positional?: boolean;
   /** Like the daemon's ArgSpec.default_to_thread_env: the CLI (and a page's bridge) sends the caller's thread. */
   defaultToThreadEnv?: boolean;
+  /** ArgSpec.thread_env_unless: the args that, given, keep defaultToThreadEnv from sending the thread. */
+  threadEnvUnless?: string[];
   /**
    * ArgSpec.EnumMiss: the refusal of a value that is not one of an enum's, in place of the
    * list of them ("" falls back to the list). Only for an arg whose declaration says the
@@ -146,6 +148,7 @@ export function asDaemonDeclares(cmd: CmdDef): CmdDef {
       defaultValue: a.defaultValue,
       positional: a.positional,
       defaultToThreadEnv: a.defaultToThreadEnv,
+      threadEnvUnless: a.threadEnvUnless.length > 0 ? [...a.threadEnvUnless] : undefined,
       defaultToCwd: a.defaultToCwd,
       fileOrStdin: a.fileOrStdin,
       repeatable: a.repeatable,
