@@ -39,16 +39,19 @@ it("reads a resource with the fields selected", async () => {
 
 it("takes the caller's thread where the arguments name none", async () => {
   const world = new World();
-  const [mine, other] = [...world.threads.keys()];
-  const id = async (args: object) => (await run(world, "data.read", { resource: "thread.get", args: JSON.stringify(args), select: "id" }, mine)).data;
-  expect(await id({})).toEqual({ id: mine });
-  expect(await id({ id: other })).toEqual({ id: other });
-  expect(await failure(run(world, "data.read", { resource: "thread.get" }))).toEqual({ text: "thread.get needs a thread", code: "invalid" });
+  const [mine = "", other = ""] = [...world.threads.keys()];
+  world.logs.load(mine, "long");
+  const items = async (args: object) => ((await run(world, "data.read", { resource: "thread.read", args: JSON.stringify(args), select: "items.id" }, mine)).data as { items: unknown[] }).items;
+  expect(await items({})).toEqual(await items({ thread: mine }));
+  expect(await items({})).not.toEqual(await items({ thread: other }));
+  expect(await failure(run(world, "data.read", { resource: "thread.read" }))).toEqual({ text: "thread.read needs a thread", code: "invalid" });
 });
 
 it("says the code of a refusal", async () => {
   const world = new World();
   expect(await failure(run(world, "data.read", { resource: "pr.nothing" }))).toEqual({ text: 'there is no resource "pr.nothing"', code: "invalid" });
+  // A read from before 1.0.0 says which one took its place.
+  expect(await failure(run(world, "data.read", { resource: "thread.get" }))).toEqual({ text: 'there is no resource "thread.get"; `thread.get` is now `thread.list <thread>`', code: "invalid" });
   expect(await failure(run(world, "data.read", { resource: "worktree.list", args: '{"project":"gone"}' }))).toMatchObject({ code: "not-found" });
 });
 

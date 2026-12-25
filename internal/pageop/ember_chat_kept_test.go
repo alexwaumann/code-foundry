@@ -47,16 +47,16 @@ func TestEmberChatKept(t *testing.T) {
 		by       command.Asker
 		read     bool
 	}{
-		{"thread.transcript", `{"id":"` + emberThread + `"}`, user, true},
-		{"thread.transcript", `{"id":"` + emberThread + `"}`, ember, true},
-		{"thread.transcript", `{"id":"` + emberThread + `"}`, other, false},
-		{"thread.transcript", `{"id":"` + emberThread + `"}`, outside, false},
-		{"thread.transcript", `{"id":"s-1"}`, other, true},
-		{"thread.transcript", `{"id":"s-1"}`, outside, true},
-		{"thread.item", `{"id":"` + emberThread + `","item":"e-1"}`, ember, true},
-		{"thread.item", `{"id":"` + emberThread + `","item":"e-1"}`, other, false},
-		{"thread.item", `{"id":"` + emberThread + `","item":"e-1"}`, outside, false},
-		{"thread.prompts", `{"id":"` + emberThread + `"}`, other, false},
+		{"thread.read", `{"thread":"` + emberThread + `"}`, user, true},
+		{"thread.read", `{"thread":"` + emberThread + `"}`, ember, true},
+		{"thread.read", `{"thread":"` + emberThread + `"}`, other, false},
+		{"thread.read", `{"thread":"` + emberThread + `"}`, outside, false},
+		{"thread.read", `{"thread":"s-1"}`, other, true},
+		{"thread.read", `{"thread":"s-1"}`, outside, true},
+		{"thread.read", `{"thread":"` + emberThread + `","item":"e-1"}`, ember, true},
+		{"thread.read", `{"thread":"` + emberThread + `","item":"e-1"}`, other, false},
+		{"thread.read", `{"thread":"` + emberThread + `","item":"e-1"}`, outside, false},
+		{"thread.read", `{"thread":"` + emberThread + `","kinds":["user-message"]}`, other, false},
 	} {
 		got := told(m.ReadData(t.Context(), plugin.DataCall{Resource: tc.op, Args: tc.args, By: tc.by}))
 		if (got[0] == '{') != tc.read {
@@ -99,17 +99,17 @@ func (emberBell) List(bool) (*v1.NotificationSnapshot, []*v1.Notification) {
 	}}, nil
 }
 
-// Ember's name and status are everyone's, its words its and the user's: thread.get and
-// thread.list leave out what it asks, what its tool works on and its report for another
-// thread, a page and a plugin, which get neither its pending requests, its subagents nor an
-// attachment of its chat.
+// Ember's name and status are everyone's, its words its and the user's: thread.list leaves out
+// what it asks, what its tool works on, its report and its pending requests for another thread,
+// a page and a plugin, which get neither its subagents nor an attachment of its chat.
 func TestEmberWordsKept(t *testing.T) {
 	d := threadDeps()
 	d.store.Put(thread.Thread{ID: emberThread, Name: "Ember", Kind: thread.KindResident, ResidentName: "ember",
 		State: thread.StateConnected, Status: thread.StatusNeedsAttention, StatusReason: "question: secret question?", BusyTool: "Bash secret push",
 		Report: thread.Report{Status: thread.ReportProgress, Summary: "secret progress"}})
 	d.store.Put(thread.Thread{ID: "s-1", Name: "Work", Status: thread.StatusNeedsAttention, StatusReason: "question: open question?"})
-	d.store.PutItems(emberThread, thread.Item{ID: "e-1", Kind: thread.KindUserMessage, Text: "look", Attachments: []string{"/attachments/0123abcd.png"}})
+	d.store.PutItems(emberThread, thread.Item{ID: "e-1", Kind: thread.KindUserMessage, Text: "look", Attachments: []string{"/attachments/0123abcd.png"}},
+		thread.Item{ID: "e-2", Kind: thread.KindPermission, Request: &thread.Request{RequestID: "r-1", ToolName: "Bash", Title: "secret push", State: thread.RequestPending}})
 	d.Notification = emberBell{}
 	m := manager(t, d.Deps)
 
@@ -121,7 +121,7 @@ func TestEmberWordsKept(t *testing.T) {
 		read := func(op, args string) string {
 			return told(m.ReadData(t.Context(), plugin.DataCall{Resource: op, Args: args, By: tc.by}))
 		}
-		for _, got := range []string{read("thread.get", `{"id":"`+emberThread+`"}`), read("thread.list", `{"resident":"include"}`)} {
+		for _, got := range []string{read("thread.list", `{"thread":["`+emberThread+`"]}`), read("thread.list", `{"resident":"include"}`)} {
 			if !strings.Contains(got, `"name":"Ember"`) || !strings.Contains(got, `"statusReason":"question`) || strings.Contains(got, "secret") == !tc.reads {
 				t.Errorf("by %+v: %s", tc.by, got)
 			}
@@ -138,8 +138,7 @@ func TestEmberWordsKept(t *testing.T) {
 			t.Errorf("by %+v: the other thread's %s", tc.by, got)
 		}
 		for _, op := range []struct{ name, args string }{
-			{"thread.pending", `{"id":"` + emberThread + `"}`},
-			{"thread.agents", `{"id":"` + emberThread + `"}`},
+			{"thread.agents", `{"thread":"` + emberThread + `"}`},
 			{"file.read", `{"path":"/attachments/0123abcd.png"}`},
 		} {
 			if got := read(op.name, op.args); strings.Contains(got, "Ember's chat") == tc.reads {

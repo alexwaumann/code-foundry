@@ -39,7 +39,7 @@ func TestFind(t *testing.T) {
 		{"a beginning that other names have", "a.ts", `name.startsWith("view.")`, ""},
 		{"the end of a sentence", "a.md", "It is a pane.focus.", ""},
 		{"an old argument", "a.md", "`code-foundry thread send --id t-1 hi`", "`thread.send --id` is now"},
-		{"the argument of another command", "a.md", "`thread.send` and `thread.get --id`", ""},
+		{"the argument of another command", "a.md", "`thread.send` and `terminal.kill --id`", ""},
 		{"a template literal of prose", "a.ts", "throw new Error(`view help is gone: ${x}`)", ""},
 		{"a raw string of prose", "a.go", "x := `view help is gone`", ""},
 		{"a command line in a template literal", "a.ts", "say(`run \\`view help\\` again`)", "`view.help` is now"},

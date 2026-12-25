@@ -25,7 +25,7 @@ it("says which message has what an action did, as the daemon does", async () => 
   expect(await settle()).toBe(0n);
   const watch = (id: bigint, resource: string, args: object, select: string[]) => ({ id, resource, argsJson: JSON.stringify(args), select });
   changePageWatches(world, create(ChangePageWatchesRequestSchema, { session: "s", start: [
-    watch(1n, "thread.list", { ids: [thread.id], archived: "only" }, ["items.id"]), watch(2n, "thread.get", { id: thread.id }, ["archivedAt"])] }));
+    watch(1n, "thread.list", { thread: [thread.id], archived: "only" }, ["items.id"]), watch(2n, "thread.list", { thread: [thread.id] }, ["items.archivedAt"])] }));
   let last = 0n;
   for (const shown = new Set<string>(); shown.size < 2;) {
     const { number, values } = await next();
@@ -38,7 +38,7 @@ it("says which message has what an action did, as the daemon does", async () => 
     expect(await settle()).toBe(++last);
     const { number, values } = await next();
     expect([number, values["1"]]).toEqual([last, { items: archived ? [{ id: thread.id }] : [] }]);
-    expect(Boolean((values["2"] as { archivedAt?: string }).archivedAt)).toBe(archived);
+    expect(Boolean((values["2"] as { items: { archivedAt?: string }[] }).items[0]?.archivedAt)).toBe(archived);
   }
 
   // The message is sent though the page has ended what it was about.

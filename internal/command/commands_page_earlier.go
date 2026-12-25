@@ -24,7 +24,7 @@ var removedCalls = []removedCall{
 	{regexp.MustCompile(`\bcfView\.open\s*\(`), "cfView.open", `cfView.invoke("thread.open", { thread }) opens a thread, and cfView.invoke("terminal.new", { thread }) a terminal`},
 	{regexp.MustCompile(`\bcredentials\??\.connect\s*\(`), "credentials.connect", `credentials.configure(key, { origin }) sets up both`},
 	{regexp.MustCompile(`\bdialogs\??\.register\s*\(`), "dialogs.register", `dialogs.open(spec, initial) takes the dialog itself, with an id for its draft`},
-	{regexp.MustCompile(`\buseThreads?\b`), "useThreads", `useResource("thread.list", {}, { select }) and useResource("thread.get", { id }, { select })`},
+	{regexp.MustCompile(`\buseThreads?\b`), "useThreads", `useResource("thread.list", {}, { select }), and of one thread useResource("thread.list", { thread: [id] }, { select })`},
 	{regexp.MustCompile(`\bparsePatch\b`), "parsePatch", `Diff draws a patch, and usePullRequestDiff gives a pull request's files`},
 	{regexp.MustCompile(`\breadPullRequest(?:Diff|File)\b`), "readPullRequestDiff", `usePullRequestDiff in React; cfView.read("diff.get", …) and cfView.read("diff.file", …) elsewhere`},
 }

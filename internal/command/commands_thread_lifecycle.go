@@ -33,7 +33,7 @@ var ThreadPermissions = []string{"supervised", "accept-edits", "auto"}
 // supervisedHelp says what supervised does: Claude's manual mode, which asks before
 // edits and commands but runs reads, searches and read-only commands unasked, and the
 // protocol verbs every thread has pre-allowed (thread.ProtocolAllowedTools).
-const supervisedHelp = "supervised (asks before edits and commands, not read-only ones or thread report(s)/ask/get/list/read, project list)"
+const supervisedHelp = "supervised (asks before edits and commands, not read-only ones or thread report/ask/list/read, project list)"
 
 var threadPermissionModes = map[string]v1.PermissionMode{
 	"supervised":   v1.PermissionMode_PERMISSION_MODE_SUPERVISED,
@@ -146,7 +146,6 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 	for _, opt := range opts {
 		opt(&o)
 	}
-	idArg := ArgSpec{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}
 	return r.RegisterAll(needs(b,
 		Command{
 			Name:  "thread.new",
@@ -414,14 +413,12 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		},
 		threadMove(r, b, e),
 		worktreeList(r),
-		threadPrompts(r, b),
 		threadSearch(r, b),
 		threadPin(b),
 		threadArchive(b, o.layout),
 		threadSnooze(b, o.layout),
-		threadSnoozeEvents(r, b, idArg),
+		threadSnoozeOptions(b),
 		threadUnread(b),
-		threadGet(r, b, idArg),
 		threadReportCmd(b),
 		threadAskCmd(b),
 		threadPassUpCmd(b),

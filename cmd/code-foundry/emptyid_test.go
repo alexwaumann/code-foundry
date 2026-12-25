@@ -25,7 +25,7 @@ func testCLIRefusesEmptyIDs(t *testing.T, c *client.Client) {
 			"code-foundry thread.archive: --thread is empty; leave it out to mean the active one; in a thread, your own"},
 		{"blank --thread", []string{"thread", "interrupt", "--thread", "  "}, exits(2), "--thread is empty"},
 		{"an empty list", []string{"thread", "remove", "--thread=", "--yes"}, exits(2), "--thread is empty"},
-		{"an empty positional id", []string{"thread", "get", ""}, exits(2), "--id is empty"},
+		{"an empty positional id", []string{"thread", "read", ""}, exits(2), "--thread is empty"},
 		{"a list of only commas", []string{"thread", "archive", "--thread", ",", "--yes"}, exits(2), "thread holds no thread ids"},
 		{"--created-by= still opts out", []string{"thread", "new", "--created-by=", "--context-thread="}, exits(2), "a worktree, project, or workspace is required"},
 		{"no --thread at all is not the caller's own thread", []string{"thread", "archive", "--yes"}, exits(2),

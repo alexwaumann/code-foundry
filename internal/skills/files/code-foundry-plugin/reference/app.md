@@ -4,7 +4,7 @@
 
 How to call a read and a watch, select fields and tell failures apart: `reads.md`. Every field
 with its meaning: `code-foundry data list <read> --paths`. What threads used and cost is
-`thread.usage`, in `threads.md`.
+`usage.get`, in `threads.md`.
 
 | Read | Arguments | Gives |
 | --- | --- | --- |

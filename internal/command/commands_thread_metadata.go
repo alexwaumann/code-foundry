@@ -12,7 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 )
 
-// Thread metadata for agents that create and supervise other threads: thread.get
+// Thread metadata for agents that create and supervise other threads: thread.list
 // prints one thread, thread.report records how its task went, and
 // thread.edit's labels and budget (commands_thread_edit.go) use the same backend. thread.new's created-by, brief,
 // labels and budget args set them at creation (commands_thread_lifecycle.go). Every id
@@ -115,11 +115,11 @@ func labelList(s *v1.Thread) string {
 }
 
 // staleNote follows a report made before its thread's last message (Thread.report_stale,
-// the wake's rule), whose status thread.get and thread.reports mark with "*": a
+// the wake's rule), whose status thread.list marks with "*": a
 // superseded done looked current.
 const staleNote = "(report predates its last message)"
 
-// threadDetail is thread.get's text: one "key: value" line per fact the thread has.
+// threadDetail is thread.list's text for one thread: one "key: value" line per fact the thread has.
 // names resolves the creator (threadNames): its current name, or the recorded one and
 // "removed".
 func threadDetail(s *v1.Thread, names map[string]string) string {
@@ -202,8 +202,8 @@ func threadDetail(s *v1.Thread, names map[string]string) string {
 	return strings.Join(append(lines, cost), "\n")
 }
 
-// pendingLine is thread.get's line for the pending request: `permission Bash (request
-// r1)`, `question "Which color?" [Red | Blue] (request r2)`; thread.pending has the input.
+// pendingLine is thread.list's line for the pending request of one thread: `permission Bash
+// (request r1)`, `question "Which color?" [Red | Blue] (request r2)`; --json has the input.
 func pendingLine(p *v1.ThreadPendingDetail) string {
 	line := p.GetKind()
 	switch {
@@ -218,39 +218,6 @@ func pendingLine(p *v1.ThreadPendingDetail) string {
 		line += " " + p.GetTool()
 	}
 	return line + " (request " + p.GetRequestId() + ")"
-}
-
-func threadGet(r *Registry, b ThreadBackend, idArg ArgSpec) Command {
-	idArg.Positional = true
-	return Command{
-		Name:      "thread.get",
-		JSON:      threadRecord,
-		NoPalette: true,
-		ReadOnly:  true,
-		Title:     "Show Thread",
-		Description: "Print one thread: its status and pending request, worktree, who created it and why, labels, report " +
-			"(`*`: from before its last message) and cost.",
-		Category:     "Thread",
-		NoKeybinding: true,
-		Args:         []ArgSpec{idArg},
-		When:         hasThread,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			s, err := b.Get(ctx, a.String("id"), true)
-			if gone, ok := removedFrom(err); ok {
-				return Result{}, removedError(gone, "")
-			}
-			if err != nil {
-				return Result{}, err
-			}
-			names, err := creatorNames(ctx, b, s)
-			if err != nil {
-				return Result{}, err
-			}
-			// The text and --json (as thread.get reads it) of one answer. The pending request is
-			// thread.pending's record, not the thread's: the text names it from the same answer.
-			return Result{Message: threadDetail(s, names), JSON: publicrecord.Thread(s)}, nil
-		},
-	}
 }
 
 // AskAnswerRule is how a thread ask's answer reaches the thread that asked, in the help and
@@ -268,7 +235,7 @@ func threadReportCmd(b ThreadBackend) Command {
 		NoPalette: true,
 		Title:     "Report on Thread",
 		Description: "Record how a thread's task went: done, blocked, failed or progress, " +
-			"a summary and optional JSON data. A new report replaces the previous one; the thread's creator reads it with thread reports.",
+			"a summary and optional JSON data. A new report replaces the previous one; the thread's creator reads it with thread list --report.",
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{

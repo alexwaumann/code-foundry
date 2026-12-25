@@ -365,23 +365,17 @@ func TestPageCallFailures(t *testing.T) {
 		{"diff.file", side(readHead, `,"path":"a"`), fails(gh.ErrNetwork), "unavailable", nil},
 		{"diff.file", side(readBase, `,"path":"a"`), detail, "changed", nil},
 		{"pr.image", `{"repo":"o/r","number":7,"url":"` + readPhoto + `2"}`, detail, "not-found", nil},
-		{"thread.get", `{"id":"` + tabThread + `"}`, nil, "not-found", nil},
+		{"thread.read", `{"thread":"` + tabThread + `"}`, nil, "not-found", nil},
+		{"thread.list", `{"thread":["` + tabThread + `"]}`, nil, "not-found", nil},
 	} {
 		t.Run(strings.Join(append([]string{tc.op, tc.code}, tc.fields...), " "), func(t *testing.T) {
 			p := operationPagesOf(t, func(h *Gh) pageop.GitHub { return diffRefusing{h} })
 			if tc.set != nil {
 				tc.set(p)
 			}
-			if tc.op == "thread.get" {
-				p.mounted = p.mount(t.Context(), "thread", command.Context{ActiveThreadID: tabThread})
-			}
 			p.mounted.Command, p.file.Resource = tc.op, tc.op
 			p.mounted.Select, p.file.Select = tc.fields, tc.fields
-			args := [2]string{tc.args, tc.args}
-			if tc.op == "thread.get" {
-				args[0] = "{}"
-			}
-			got, errs := p.readEach(args)
+			got, errs := p.readEach([2]string{tc.args, tc.args})
 			for i, err := range errs {
 				if err == nil || failureCode(t, err) != tc.code {
 					t.Errorf("page %d: %s %v, want %s", i, got[i], err, tc.code)

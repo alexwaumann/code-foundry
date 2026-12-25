@@ -237,7 +237,7 @@ func (m *Manager) SnoozeUntilEvent(ctx context.Context, id string, ev EventSnooz
 		sub.TargetKind, sub.TargetID, sub.Condition = TargetPullRequest, target, c
 	default:
 		if p, src, ok := strings.Cut(plugin, "/"); !ok || p == "" || src == "" || strings.Contains(src, "/") {
-			return Thread{}, fmt.Errorf("%w: %q is not <plugin>/<source> (code-foundry thread snooze events lists them)", ErrInvalidArgument, plugin)
+			return Thread{}, fmt.Errorf("%w: %q is not <plugin>/<source> (plugin wakes lists them)", ErrInvalidArgument, plugin)
 		}
 		args, err := m.resolvePluginTarget(ctx, id, plugin, ev.Args)
 		if err != nil {

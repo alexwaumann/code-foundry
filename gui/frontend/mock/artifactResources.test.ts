@@ -9,7 +9,7 @@ import { pageOperations } from "../src/api/pageOperations";
 import { ArtifactResourceQuerySchema, type ArtifactResourceQuery } from "../src/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type {
-  Differences, GitFileVersion, GitHistory, ProjectRefs, PublishOwners, PullRequestDetail, PullRequestImage, PullRequestList, ThreadListResult, ThreadSummary, Worktree, WorktreeListResult,
+  Differences, GitFileVersion, GitHistory, ProjectRefs, PublishOwners, PullRequestDetail, PullRequestImage, PullRequestList, ThreadListResult, Worktree, WorktreeListResult,
 } from "../src/pagelib/operations";
 import { artifactCaller, artifactResource } from "./artifactResources";
 import { MockFiles } from "./files";
@@ -78,17 +78,17 @@ it.each(readdirSync(results).flatMap(op => readdirSync(new URL(op + "/", results
   });
 
 it("gives what is declared and nothing else, with the zero values the daemon writes", () => {
-  expect(declaredResult("thread.get", { id: "s", flags: [{ reason: "private" }], seedPending: true, pinned: false, labels: [], createdAt: "2026-01-01T00:00:00.12Z" }))
-    .toEqual({ id: "s", projectIds: [], checkouts: [], linkedPullRequests: [], labels: [], createdAt: "2026-01-01T00:00:00.120Z" });
+  expect((declaredResult("thread.list", { items: [{ id: "s", flags: [{ reason: "private" }], seedPending: true, pinned: false, labels: [], createdAt: "2026-01-01T00:00:00.12Z" }] }) as ThreadListResult).items)
+    .toEqual([{ id: "s", projectIds: [], checkouts: [], linkedPullRequests: [], labels: [], createdAt: "2026-01-01T00:00:00.120Z" }]);
   const detail = declaredResult("pr.get", { commit: { sha: "a", current: true, checks: { items: [{ name: "ci", status: "queued" }] } } }) as PullRequestDetail;
   expect(detail.commit.checks).toEqual({ total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, items: [{ id: "", name: "ci", status: "queued", provider: "" }], more: false });
   expect(detail.pullRequest).toMatchObject({ repo: "", number: 0, head: { sha: "" }, review: { requested: { items: [], more: false } } });
-  expect(declaredResult("thread.list", {})).toEqual({ items: [], more: false, total: 0, depths: [] });
+  expect(declaredResult("thread.list", {})).toEqual({ items: [], more: false, total: 0, depths: [], pending: [] });
   // An empty file is not a file that is not there.
   const file = { exists: true, etag: "r", size: 0, binary: false, submodule: false, truncated: false };
   expect(declaredResult("diff.file", { ...file, text: "" })).toEqual({ ...file, text: "" });
   expect(declaredResult("diff.file", file)).toEqual(file);
-  expect(() => declaredResult("thread.get", { id: "s", status: "ASLEEP" })).toThrow('thread.get.status: "ASLEEP" is not a ThreadStatus');
+  expect(() => declaredResult("thread.list", { items: [{ id: "s", status: "ASLEEP" }] })).toThrow('"ASLEEP" is not a ThreadStatus');
 });
 
 it("checks the page's trust before and after a read", async () => {
@@ -126,7 +126,7 @@ it("refuses arguments as the daemon does", async () => {
     ["thread.list", { limit: 1.5 }, 'invalid thread.list argument "limit"'],
     ["thread.list", { limit: 0 }, "limit must be a positive integer"],
     ["thread.list", { status: "asleep" }, 'invalid thread.list argument "status": expected one of ["busy" "idle" "attention" "error"]'],
-    ["thread.get", {}, 'thread.get needs a thread'],
+    ["thread.read", {}, 'thread.read needs a thread'],
     ["pr.get", { repo: "nowhere", number }, "repo must be owner/name"],
     ["pr.get", { repo, number: 0 }, 'invalid pr.get argument "number": expected at least 1'],
     ["diff.get", { repo, number, head: "HEAD" }, "a pull request's head is the full SHA of its commit"],
@@ -203,7 +203,7 @@ it("tells a page why a read failed", async () => {
   expect(await failure("diff.get", { repo, number, head: stale })).toMatchObject({ code: "changed", refused: false });
   expect(await failure("diff.get", { repo, number, head: headSha, base: stale })).toEqual({ text: "pull request base changed, refresh before reading changes", code: "changed", refused: false });
   expect(await failure("diff.file", { repo, number, side: stale, path: "a" })).toMatchObject({ code: "changed", refused: false });
-  expect(await failure("thread.get", { id: "s-000000009999" })).toEqual({ text: "thread not found: s-000000009999", code: "not-found", refused: false });
+  expect(await failure("thread.list", { thread: ["s-000000009999"] })).toEqual({ text: "thread s-000000009999 not found", code: "not-found", refused: false });
 });
 
 it("reads threads, checks and patches of the mock's world", async () => {
@@ -211,13 +211,14 @@ it("reads threads, checks and patches of the mock's world", async () => {
   const { items: threads } = await read<ThreadListResult>("thread.list", { limit: 3 });
   expect(threads).toHaveLength(3);
   const [first] = threads;
-  expect(await read<ThreadSummary>("thread.get", { id: first?.id.slice(-6) })).toEqual(first);
+  const one = async (id = "") => (await read<ThreadListResult>("thread.list", { thread: [id] })).items[0];
+  expect(await one(first?.id.slice(-6))).toEqual(first);
   // What a thread has used is there once it has used something.
   const row = Object.assign(world.threads.get(first?.id ?? "") ?? {}, { usage: [] as MockUsage[], contextTokens: 0 });
-  const unused = await read<ThreadSummary>("thread.get", { id: first?.id });
+  const unused = await one(first?.id);
   for (const name of ["costUsd", "contextTokens"]) expect(unused).not.toHaveProperty(name);
   Object.assign(row, { contextTokens: 410_000, lastResultAt: new Date(), usage: sampleUsage() });
-  const used = await read<ThreadSummary>("thread.get", { id: first?.id });
+  const used = await one(first?.id);
   expect(used).toMatchObject({ contextTokens: 410_000, contextWindow: 1_000_000, costUsd: expect.any(Number) as number });
   expect((await read<ThreadListResult>("thread.list", { limit: 3 })).items).toContainEqual(used);
 
@@ -237,9 +238,9 @@ it("gives a thread its pull requests and its checkout", async () => {
   const { world, read } = trustedPage();
   const linked = [...world.threads.values()].find(t => t.linkedPullRequests.length > 0 && !t.archivedAt);
   if (!linked) throw new Error("no thread with a pull request");
-  const thread = await read<ThreadSummary>("thread.get", { id: linked.id });
-  expect(thread.linkedPullRequests[0]).toMatchObject({ repo: expect.stringContaining("/") as string, number: expect.any(Number) as number, url: expect.any(String) as string });
-  expect(thread.checkouts).toContainEqual({ projectId: linked.projectId, path: linked.worktreePath });
+  const [thread] = (await read<ThreadListResult>("thread.list", { thread: [linked.id] })).items;
+  expect(thread?.linkedPullRequests[0]).toMatchObject({ repo: expect.stringContaining("/") as string, number: expect.any(Number) as number, url: expect.any(String) as string });
+  expect(thread?.checkouts).toContainEqual({ projectId: linked.projectId, path: linked.worktreePath });
 });
 
 it("gives only images that the pull request shows", async () => {

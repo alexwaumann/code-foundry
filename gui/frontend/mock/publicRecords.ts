@@ -59,7 +59,7 @@ export function threadSummary(thread: unknown): Json {
   };
 }
 
-/** A thread as a command's --json gives it: as thread.get reads it (publicrecord.Thread). */
+/** A thread as a command's --json gives it: as thread.list reads it (publicrecord.Thread). */
 export function threadRecord(t: MessageInitShape<typeof ThreadSchema>): Json {
   return threadSummary(message(ThreadSchema, t));
 }
@@ -80,7 +80,7 @@ export function waitTarget(kind: string, stored: unknown): Json {
   return kind === "action-run" ? { kind, runId: id } : { kind, threadId: id };
 }
 
-/** thread.snooze.events (publicrecord.SnoozeChoices). */
+/** thread.snooze-options (publicrecord.SnoozeChoices). */
 export function snoozeChoices(res: MessageInitShape<typeof SnoozeEventsResponseSchema>): Json {
   const m = message(SnoozeEventsResponseSchema, res);
   return {
@@ -96,13 +96,17 @@ export function subscriptionRecord(sub: MessageInitShape<typeof ThreadSubscripti
   return { ...m, target: waitTarget(text(m.target), m.targetId), args: nameValues(m.args), firedCount: number(m.firedCount) };
 }
 
-/** A removed thread as thread.removed reads it (publicrecord.Removed). */
+/** A removed thread as thread.list has it among the others: what is kept of it (publicrecord.Removed). */
 export function removedRecord(r: MessageInitShape<typeof RemovedThreadSchema>): Json {
   const m = message(RemovedThreadSchema, r);
-  return { ...m, createdByThreadId: m.createdBy, labels: strings(m.labels), report: report(m) };
+  return {
+    id: m.id, name: m.name, removedAt: m.removedAt, createdByThreadId: m.createdBy, labels: strings(m.labels), projectId: m.projectId,
+    costUsd: m.costUsd, unpriced: m.unpriced, budgetUsd: m.budgetUsd,
+    projectIds: m.projectId ? [m.projectId] : [], checkouts: [], linkedPullRequests: [], report: report(m),
+  };
 }
 
-// The sizes of a page of a conversation (thread_transcript.go).
+// The sizes of a page of a conversation (thread_read.go).
 export const MAX_TEXT = 32 << 10, MAX_TOOL_TEXT = 4 << 10, MAX_PAGE = 1 << 20;
 
 const KINDS: Readonly<Record<string, string>> = {
@@ -137,7 +141,7 @@ export function threadRequest(kind: string, r: Json, whole: boolean) {
   };
 }
 
-/** A request that waits for its answer, as thread.pending gives it (publicrecord.Pending); undefined for any other item. */
+/** A request that waits for its answer, as pending of thread.list gives it (publicrecord.Pending); undefined for any other item. */
 export function pendingRequest(thread: { id: string; name: string }, init: MessageInitShape<typeof ThreadItemSchema>, summary: string) {
   const kind = init.payload?.case;
   if (kind !== "permission" && kind !== "question") return undefined;

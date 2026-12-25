@@ -59,7 +59,7 @@ ones you create stay out of it: they are yours to answer.
    `code-foundry thread report blocked "<why>"` (or `failed`). No closing report: the last message of each of its
    turns reaches you whole, and the app tells it so. Work built on a sibling's branch: `--base origin/<its branch>`
    once pushed, else `--base <its branch> --base-from-origin no` (§2b).
-2. **Wait; do not poll** (no loops of `thread get` or `sleep`). One of:
+2. **Wait; do not poll** (no loops of `thread list` or `sleep`). One of:
    - `code-foundry thread wait <id> --for 30m` returns when the child finishes, fails, or
      asks you something: answer with the `thread respond` line it prints, then wait again.
    - `code-foundry thread send --thread <id> @/abs/msg.md --wait --for 30m` sends a follow-up
@@ -83,7 +83,7 @@ ones you create stay out of it: they are yours to answer.
    a new line or `[nothing new]` alone. No analysis, no promised check. Before
    you act on a wake, read `reference/wakes.md`: pending prompts, stale reports, batches,
    restarts, interrupts, following up from a wake turn (never `send --wait` there).
-3. **Collect.** `code-foundry thread reports --created-by $CODE_FOUNDRY_THREAD` prints one
+3. **Collect.** `thread list --report any --created-by $CODE_FOUNDRY_THREAD` prints one
    line per child (`finished`: its turn ended, with the head of its last message; `-`: not
    yet). `thread read <id>` prints its last 20 items (`--before` and `--after` read on); answer with the line
    `thread wait` prints.
@@ -103,8 +103,8 @@ Tell the child in its prompt "You are a lead: use the code-foundry-orchestrate s
 read its reference/leads.md first; end with a last message listing each worker"; give it
 no new worktree. If you are a lead, read `reference/leads.md` now:
 before you end a turn while your workers run, post `thread report progress` naming
-them, so your parent's `thread reports` shows where you stand. Before you present a
-lead's result, run `thread reports --descendants-of <lead>` (every worker, with costs).
+them, so your parent's reports show where you stand. Before you present a
+lead's result, run `thread list --report any --descendants-of <lead>` (every worker, with costs).
 
 ## Cleanup
 

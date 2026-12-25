@@ -521,7 +521,7 @@ message ThreadItemsSnapshot {
   // The thread's MCP servers as last checked, kept while it is not running; unset when
   // Claude never reported them.
   ThreadMcpStatus mcp = 5;
-  // The slash commands the thread offers (thread.commands), kept while it
+  // The slash commands the thread offers (the composer's, as / is typed), kept while it
   // is not running; empty when Claude never answered a handshake.
   repeated SlashCommand commands = 6;
   // The thread's subagent runs, in spawn order (never reordered by status); also while
@@ -771,10 +771,10 @@ enum ThreadItemRole {
   THREAD_ITEM_ROLE_WAKE = 5;
 }
 
-// ThreadItemsQuery selects a page of a thread's items: those of role (every item when
-// UNSPECIFIED); with since, the first last of them after it (oldest first, so paging
-// with next_since leaves no gap); with before, the last last of them before it; else the
-// last last of them all. last 0: no limit.
+// ThreadItemsQuery selects a page of a thread's items: those of role and kinds (every item
+// when UNSPECIFIED and empty); with since, the first last of them after it (oldest first, so
+// paging with next_since leaves no gap); with before, the last last of them before it; else
+// the last last of them all. last 0: no limit.
 message ThreadItemsQuery {
   int32 last = 1;
   // An item id, or an ordinal in decimal: only items after it. NOT_FOUND for an id
@@ -783,6 +783,14 @@ message ThreadItemsQuery {
   ThreadItemRole role = 3;
   // Like since: only items before it. Not with since (INVALID_ARGUMENT).
   string before = 4;
+  // Only items of these kinds, as thread.read names them (user-message, tool-call, ...).
+  repeated string kinds = 5;
+  // Only this item: its id, or its ordinal. NOT_FOUND when the thread has none such. Not with
+  // since or before.
+  string item = 6;
+  // Only the items of this subagent: its id in thread.agents. NOT_FOUND for one the thread
+  // did not start.
+  string agent = 7;
 }
 
 message ThreadItemsPage {

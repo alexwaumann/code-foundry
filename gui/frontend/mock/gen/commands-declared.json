@@ -2106,7 +2106,7 @@
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2165,19 +2165,6 @@
           "required": true
         },
         "thread": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
-    "thread.commands": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2247,19 +2234,6 @@
         }
       }
     },
-    "thread.get": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "required": true,
-          "id": "thread"
-        }
-      }
-    },
     "thread.goto": {},
     "thread.info": {
       "internal": "window",
@@ -2288,7 +2262,7 @@
         "descendants-of": {
           "id": "thread"
         },
-        "ids": {
+        "thread": {
           "id": "thread",
           "idList": true
         }
@@ -2490,21 +2464,13 @@
         }
       }
     },
-    "thread.prompts": {
-      "noKeybinding": true,
-      "args": {
-        "id": {
-          "id": "thread"
-        }
-      }
-    },
     "thread.read": {
       "noKeybinding": true,
       "computed": [
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2560,14 +2526,6 @@
         }
       }
     },
-    "thread.reports": {
-      "noKeybinding": true,
-      "args": {
-        "descendants-of": {
-          "id": "thread"
-        }
-      }
-    },
     "thread.respond": {
       "noKeybinding": true,
       "computed": [
@@ -2599,12 +2557,7 @@
       }
     },
     "thread.search": {
-      "noKeybinding": true,
-      "args": {
-        "query": {
-          "required": true
-        }
-      }
+      "noKeybinding": true
     },
     "thread.send": {
       "computed": [
@@ -2682,10 +2635,11 @@
         }
       }
     },
-    "thread.snooze.events": {
+    "thread.snooze-options": {
       "noKeybinding": true,
+      "internal": "window",
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2729,7 +2683,7 @@
     "thread.subscriptions": {
       "noKeybinding": true,
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "id": "thread"
         }
@@ -2786,18 +2740,6 @@
         }
       }
     },
-    "thread.usage": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "id": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
     "thread.visual.add": {
       "noKeybinding": true,
       "computed": [
@@ -2819,7 +2761,7 @@
         "when"
       ],
       "args": {
-        "id": {
+        "thread": {
           "context": "thread",
           "required": true,
           "id": "thread"
@@ -2831,6 +2773,18 @@
       "args": {
         "url": {
           "required": true
+        }
+      }
+    },
+    "usage.get": {
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "thread": {
+          "context": "thread",
+          "id": "thread"
         }
       }
     },

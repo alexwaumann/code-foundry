@@ -53,7 +53,7 @@ type Action struct {
 	Changes string
 	// Later are those that work after the reply changes, the first time or once more.
 	Later string
-	// Until is when that work is over: "thread.get {…} has text", each, or "has another text" if
+	// Until is when that work is over: "thread.list {…} has text", each, or "has another text" if
 	// it may have that text already. One that is there before the action, of a resource that the
 	// action has not changed by its reply, waits for nothing and is refused.
 	Until []string
@@ -117,29 +117,25 @@ var watched = []string{
 	`terminal.text {"terminal":"$terminal"}`,
 	`theme.list`,
 	`theme.list {"theme":"$theme"}`,
-	`thread.agents {"id":"$thread"}`,
-	`thread.commands {"id":"$thread"}`,
-	`thread.get {"id":"$thread"}`,
+	`thread.agents {"thread":"$thread"}`,
 	`thread.list`,
-	`thread.pending {"id":"$thread"}`,
-	`thread.removed`,
-	`thread.subscriptions {"id":"$thread"}`,
-	`thread.transcript {"id":"$thread"}`,
-	`thread.usage {"id":"$thread"}`,
+	`thread.list {"thread":["$thread"]}`,
+	`thread.list {"removed":"only"}`,
+	`thread.read {"thread":"$thread"}`,
+	`thread.subscriptions {"thread":"$thread"}`,
 	// The thread that another one works for.
-	`thread.get {"id":"$lead"}`,
-	`thread.pending {"id":"$lead"}`,
-	`thread.subscriptions {"id":"$lead"}`,
-	`thread.transcript {"id":"$lead"}`,
-	`thread.transcript {"id":"$ember"}`,
+	`thread.list {"thread":["$lead"]}`,
+	`thread.read {"thread":"$lead"}`,
+	`thread.read {"thread":"$ember"}`,
+	`thread.subscriptions {"thread":"$lead"}`,
 	// A thread that is being set up. Its mcp.list is not here: a read of it waits until
 	// Claude has started.
 	`worktree.list {"thread":"$setup"}`,
-	`thread.get {"id":"$setup"}`,
-	`thread.pending {"id":"$setup"}`,
-	`thread.subscriptions {"id":"$setup"}`,
-	`thread.transcript {"id":"$setup"}`,
-	`thread.usage {"id":"$setup"}`,
+	`thread.list {"thread":["$setup"]}`,
+	`thread.read {"thread":"$setup"}`,
+	`thread.subscriptions {"thread":"$setup"}`,
+	`usage.get {"thread":"$setup"}`,
+	`usage.get {"thread":"$thread"}`,
 	`workspace.list`,
 	`workspace.list {"workspace":"$workspace"}`,
 	`worktree.list`,
@@ -219,29 +215,29 @@ func claude(captures ...string) step {
 var keeps = file("fake/keeps", "")
 
 const (
-	finished  = `thread.get {"id":"$thread"} has "statusReason":"finished"`
-	idle      = `thread.get {"id":"$thread"} has "status":"idle"`
-	saved     = `thread.usage {"id":"$thread"} has 777`
-	regrouped = `thread.transcript {"id":"$thread"} has another Restarted Claude with the new project list`
-	rethinks  = `thread.transcript {"id":"$thread"} has another Set reasoning to`
-	restarted = `thread.transcript {"id":"$thread"} has another "Restarted Claude"`
+	finished  = `thread.list {"thread":["$thread"]} has "statusReason":"finished"`
+	idle      = `thread.list {"thread":["$thread"]} has "status":"idle"`
+	saved     = `usage.get {"thread":"$thread"} has 777`
+	regrouped = `thread.read {"thread":"$thread"} has another Restarted Claude with the new project list`
+	rethinks  = `thread.read {"thread":"$thread"} has another Set reasoning to`
+	restarted = `thread.read {"thread":"$thread"} has another "Restarted Claude"`
 	resumed   = `thread.list has another "status":"idle"`
-	attention = `thread.get {"id":"$thread"} has "status":"attention"`
-	asks      = `thread.pending {"id":"$thread"} has "requestId"`
+	attention = `thread.list {"thread":["$thread"]} has "status":"attention"`
+	asks      = `thread.list {"thread":["$thread"]} has "requestId"`
 	// What the thread says to the two wakes of a request, each from its own capture: the items
 	// of one that is played twice have the same ids.
-	heardNo  = `thread.transcript {"id":"$thread"} has Order from Sun`
-	heardYes = `thread.transcript {"id":"$thread"} has Invalid API key`
-	asked    = `thread.transcript {"id":"$lead"} has asks you something`
-	heard    = `thread.transcript {"id":"$ember"} has another "kind":"turn-end"`
-	linked   = `thread.get {"id":"$thread"} has "linkedPullRequests":[{`
+	heardNo  = `thread.read {"thread":"$thread"} has Order from Sun`
+	heardYes = `thread.read {"thread":"$thread"} has Invalid API key`
+	asked    = `thread.read {"thread":"$lead"} has asks you something`
+	heard    = `thread.read {"thread":"$ember"} has another "kind":"turn-end"`
+	linked   = `thread.list {"thread":["$thread"]} has "linkedPullRequests":[{`
 	ready    = `plugin.logs {"plugin":"$plugin"} has another ready: `
 	running  = `plugin.list {"plugin":"$plugin"} has "state":"running"`
-	fetching = `thread.get {"id":"$setup"} has "state":"running"`
+	fetching = `thread.list {"thread":["$setup"]} has "state":"running"`
 	// noCards: none is shown. The closed ones are in an items of their own, so what follows the list
 	// is part of it.
 	noCards  = `notification.list {"closed":50} has "items":[],"unseen":`
-	canceled = `thread.get {"id":"$setup"} has "phase":"cancelled"`
+	canceled = `thread.list {"thread":["$setup"]} has "phase":"cancelled"`
 	// The daemon notes that a setup script has run only after its terminal says that it exited.
 	setUp = `skill.list has "setupScript":"install.sh"}`
 )
@@ -273,33 +269,33 @@ var threads = []Action{
 	{Name: "thread.fork", Args: Args{"thread": "$thread", "name": "Fork"}, Makes: ids{"fork": "id"}, Until: []string{resumed},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.send", Args: Args{"thread": "$thread", "text": "Once more"}, Until: []string{finished},
-		Changes: "thread.get thread.list thread.transcript", Later: "mcp.list thread.get thread.list thread.transcript"},
+		Changes: "thread.list thread.read", Later: "mcp.list thread.list thread.read"},
 	{Name: "thread.send", Args: Args{"thread": "$thread", "text": "Write"}, Until: []string{asks, attention},
-		Changes: "thread.get thread.list thread.transcript", Later: "mcp.list thread.get thread.list thread.pending thread.transcript"},
+		Changes: "thread.list thread.read", Later: "mcp.list thread.list thread.read"},
 	{Name: "thread.interrupt", Args: Args{"thread": "$thread"}, Until: []string{idle},
-		Later: "thread.get thread.list thread.pending thread.transcript"},
+		Later: "thread.list thread.read"},
 	{Name: "thread.unread", Args: Args{"thread": "$thread"},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.send", Args: Args{"thread": "$thread", "text": "Ask"}, Until: []string{asks, attention},
-		Changes: "thread.get thread.list thread.transcript", Later: "mcp.list thread.get thread.list thread.pending thread.transcript"},
+		Changes: "thread.list thread.read", Later: "mcp.list thread.list thread.read"},
 	{Name: "thread.respond", Args: Args{"thread": "$thread", "answer": "Red"}, Until: []string{finished},
-		Changes: "thread.get thread.list thread.pending thread.transcript", Later: "thread.get thread.list thread.transcript"},
+		Changes: "thread.list thread.read", Later: "thread.list thread.read"},
 	{Name: "thread.rename", Args: Args{"thread": "$thread", "name": "Second"},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.edit", Args: Args{"thread": "$thread", "add-label": "red"},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.pin", Args: Args{"thread": "$thread", "pinned": true},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.edit", Args: Args{"thread": "$thread", "budget": 5},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.edit", Args: Args{"thread": "$thread", "model": "claude-haiku-5-5[1m]"},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.edit", Args: Args{"thread": "$thread", "permission": "supervised"},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.edit", Args: Args{"thread": "$thread", "effort": "high"}, Until: []string{rethinks},
-		Changes: "thread.get thread.list", Later: "thread.get thread.list thread.transcript"},
+		Changes: "thread.list", Later: "thread.list thread.read"},
 	{Name: "thread.report", Args: Args{"thread": "$thread", "status": "progress", "summary": "Half"},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "notification.post", Args: Args{"thread": "$thread", "title": "Look"},
 		Changes: "notification.list"},
 	{Name: "thread.subscribe", Args: Args{"thread": "$thread", "at": "2099-01-01T00:00:00Z"}, Makes: ids{"subscription": "subscription.id"},
@@ -311,33 +307,33 @@ var threads = []Action{
 	{Name: "thread.unsubscribe", Args: Args{"thread": "$thread", "all": true},
 		Changes: "thread.subscriptions"},
 	{Name: "thread.snooze", Args: Args{"thread": "$thread", "at": "2099-01-01T00:00:00Z"},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.snooze", Args: Args{"thread": "$thread", "snoozed": false},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.snooze", Args: Args{"thread": "$thread"},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.edit", Args: Args{"thread": "$thread", "workspace": "$workspace"},
-		Changes: "thread.get thread.list worktree.list"},
+		Changes: "thread.list worktree.list"},
 	{Name: "thread.project.add", Args: Args{"thread": "$thread", "project": "$second"}, Until: []string{regrouped},
-		Changes: "thread.get thread.list thread.transcript worktree.list", Later: "thread.transcript"},
-	{Name: "thread.move", Args: Args{"thread": "$thread", "project": "$second"}, Until: []string{`thread.get {"id":"$thread"} has "worktreePath":"$lib"`},
-		Changes: "thread.get thread.list", Later: "thread.get thread.list worktree.list"},
+		Changes: "thread.list thread.read worktree.list", Later: "thread.read"},
+	{Name: "thread.move", Args: Args{"thread": "$thread", "project": "$second"}, Until: []string{`thread.list {"thread":["$thread"]} has "worktreePath":"$lib"`},
+		Changes: "thread.list", Later: "thread.list worktree.list"},
 	{Name: "thread.project.remove", Args: Args{"thread": "$thread", "project": "$project"}, Until: []string{regrouped},
-		Changes: "thread.get thread.list thread.transcript worktree.list", Later: "thread.transcript"},
+		Changes: "thread.list thread.read worktree.list", Later: "thread.read"},
 	{Name: "mcp.list", Args: Args{"thread": "$thread", "fresh": true},
 		Changes: "mcp.list"},
 	{Name: "thread.compact", Args: Args{"thread": "$thread"}, Until: []string{noCards},
-		Changes: "thread.get thread.list thread.transcript", Later: "mcp.list notification.list thread.get thread.list thread.transcript"},
+		Changes: "thread.list thread.read", Later: "mcp.list notification.list thread.list thread.read"},
 	{Name: "thread.restart", Args: Args{"thread": "$thread"}, Until: []string{restarted},
-		Later: "thread.transcript"},
+		Later: "thread.read"},
 	{Name: "thread.rename", Args: Args{"thread": "$thread", "auto": true},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "terminal.new", Args: Args{"cwd": "$app"}, Makes: ids{"terminal": "id"}, Until: []string{`terminal.text {"terminal":"$terminal"} has $`},
 		Changes: "terminal.list"},
 	{Name: "terminal.quick", Args: Args{"thread": "$thread", "open": true},
 		Changes: "terminal.list"},
 	{Name: "artifact.attach", Args: Args{"path": "$page", "thread": "$thread"}, Before: steps{folder("page", "page.html")}, Makes: ids{"artifact": "artifact.id"},
-		Changes: "artifact.list thread.transcript"},
+		Changes: "artifact.list thread.read"},
 	{Name: "artifact.edit", Args: Args{"artifact": "$artifact", "title": "Usage"},
 		Changes: "artifact.list"},
 	{Name: "artifact.save", Args: Args{"artifact": "$artifact"},
@@ -359,41 +355,41 @@ var threads = []Action{
 	{Name: "page.export", Args: Args{"path": "$opened", "to": "$file"}, Before: steps{folder("file", "exported.html")},
 		Changes: "file.stat"},
 	{Name: "thread.visual.add", Args: Args{"html": "<b>hi</b>", "thread": "$thread"},
-		Changes: "thread.transcript"},
+		Changes: "thread.read"},
 	{Name: "file.export", Args: Args{"path": "out.csv", "text": "a", "thread": "$thread"}, Before: steps{folder("file", "lib/out.csv")},
 		Changes: "file.stat worktree.list"},
 	{Name: "tab.rename", Args: Args{"tab": "$tab", "name": "Third"}, Before: steps{with("thread.open", Args{"thread": "$thread"}, nil), with("layout.get", Args{"thread": "$thread"}, ids{"tab": "spaces.root.children.tabs.id"})},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "tab.rename", Args: Args{"tab": "$tab", "auto": true},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	// Claude still works on the /compact that thread.compact sent: archiving ends that turn.
 	{Name: "thread.archive", Args: Args{"thread": "$thread"},
-		Changes: "terminal.list thread.get thread.list thread.transcript"},
+		Changes: "terminal.list thread.list thread.read"},
 	{Name: "thread.archive", Args: Args{"thread": "$thread", "archived": false},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.new", Args: Args{"no-project": true, "prompt": "Hello", "name": "Loose"}, Before: steps{claude("text-table.jsonl")}, Makes: ids{"thread": "thread.id"}, Until: []string{finished},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.move", Args: Args{"thread": "$thread", "project": "$project"},
-		Changes: "thread.get thread.list thread.transcript worktree.list"},
+		Changes: "thread.list thread.read worktree.list"},
 	{Name: "space.remove", Args: Args{"space": "$space", "archive": true}, Before: steps{with("space.new", Args{"name": "Work"}, ids{"space": "spaceId"}), with("thread.space.move", Args{"thread": "$thread", "space": "$space"}, nil)},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.new", Args: Args{"like": "$thread"}, Makes: ids{"like": "thread.id"}, Until: []string{resumed},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.remove", Args: Args{"thread": "$thread"},
-		Changes: "mcp.list plugin.menu thread.agents thread.commands thread.get thread.pending thread.removed thread.subscriptions thread.transcript thread.usage worktree.list"},
+		Changes: "mcp.list plugin.menu thread.agents thread.list thread.read thread.subscriptions usage.get worktree.list"},
 	// A thread that works on, with a child.
 	{Name: "thread.new", Args: Args{"project": "$project", "prompt": "Hello", "name": "Lead"}, Before: steps{claude("interrupt-pending.jsonl")}, Makes: ids{"thread": "thread.id", "lead": "thread.id"}, Until: []string{asks, attention},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "mcp.reconnect", Args: Args{"thread": "$thread", "server": "broken"},
 		Changes: "mcp.list"},
 	{Name: "thread.send", Args: Args{"thread": "$thread", "text": "Wait"}, Makes: ids{"message": "item.id"},
-		Changes: "thread.transcript"},
+		Changes: "thread.read"},
 	{Name: "thread.message.cancel", Args: Args{"thread": "$thread", "message": "$message"},
-		Changes: "thread.transcript"},
+		Changes: "thread.read"},
 	{Name: "thread.new", Args: Args{"project": "$project", "prompt": "Hello", "name": "Worker", "created-by": "$lead"}, Before: steps{claude("ask.jsonl")}, Makes: ids{"thread": "thread.id"}, Until: []string{asks, attention},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.pass-up", As: "$lead", Args: Args{"thread": "$thread"},
-		Changes: "thread.pending thread.transcript"},
+		Changes: "thread.list thread.read"},
 	// It opens what another thread made, and links it.
 	{Name: "artifact.open", As: "$lead", Args: Args{"artifact": "$artifact"},
 		Changes: "artifact.list"},
@@ -404,39 +400,39 @@ var threads = []Action{
 	{Name: "artifact.delete", Args: Args{"artifact": "$notes"},
 		Changes: "artifact.list"},
 	{Name: "thread.respond", Args: Args{"thread": "$thread", "answer": "Red"}, Until: []string{finished},
-		Changes: "thread.get thread.list thread.pending thread.transcript", Later: "thread.get thread.list thread.transcript"},
+		Changes: "thread.list thread.read", Later: "thread.list thread.read"},
 	// The lead gets the question with its other wakes, once it can take one.
 	{Name: "thread.ask", Args: Args{"thread": "$thread", "question": "Which?", "assuming": "Red"}, Until: []string{asked},
-		Later: "thread.transcript"},
+		Later: "thread.read"},
 	{Name: "thread.send", Args: Args{"thread": "$lead", "text": "Wait more"}, Makes: ids{"message": "item.id"}, Before: steps{func(_ *testing.T, w *world) { w.ids["thread"] = w.ids["lead"] }},
-		Changes: "thread.transcript"},
+		Changes: "thread.read"},
 	{Name: "thread.restart", Args: Args{"thread": "$thread"}, Before: steps{claude("text-table.jsonl")}, Until: []string{restarted},
-		Later: "thread.get thread.list thread.pending thread.transcript"},
+		Later: "thread.list thread.read"},
 	{Name: "thread.message.resend", User: true, Args: Args{"thread": "$thread", "message": "$message"}, Until: []string{finished},
-		Changes: "thread.get thread.list thread.transcript", Later: "mcp.list thread.get thread.list thread.transcript"},
+		Changes: "thread.list thread.read", Later: "mcp.list thread.list thread.read"},
 	// A setup whose fetch waits for a remote that says nothing.
 	{Name: "thread.new", User: true, Args: Args{"project": "$second", "prompt": "Hello", "name": "Slow", "new-worktree": true, "background-setup": true}, Before: steps{git("lib", "config", "remote.origin.uploadpack", "cat -")},
 		Makes: ids{"setup": "thread.id"}, Until: []string{fetching},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.interrupt", Args: Args{"thread": "$setup"}, Until: []string{canceled},
-		Changes: "thread.get thread.list thread.transcript"},
+		Changes: "thread.list thread.read"},
 	{Name: "thread.restart", Args: Args{"thread": "$setup"}, Until: []string{fetching},
-		Changes: "thread.get thread.list thread.transcript", Later: "thread.get thread.list"},
+		Changes: "thread.list thread.read", Later: "thread.list"},
 	{Name: "thread.interrupt", Args: Args{"thread": "$setup"}, Until: []string{canceled},
-		Changes: "thread.get thread.list thread.transcript"},
+		Changes: "thread.list thread.read"},
 	{Name: "thread.setup.discard", User: true, Args: Args{"thread": "$setup"},
-		Changes: "thread.get thread.list thread.pending thread.subscriptions thread.transcript thread.usage worktree.list"},
+		Changes: "thread.list thread.read thread.subscriptions usage.get worktree.list"},
 	// A thread's command that waits for the user: denied, and allowed.
 	{Name: "thread.new", Args: Args{"project": "$project", "prompt": "Hello", "name": "Asker"}, Before: steps{claude("image.jsonl", "text-table.jsonl", "api-error.jsonl")}, Makes: ids{"thread": "thread.id"}, Until: []string{finished},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "terminal.new", As: "$thread", Asks: true, Args: Args{"run": "echo made", "reason": "to try"}, Makes: ids{"request": "requestId"},
-		Changes: "request.list thread.get thread.list thread.pending thread.transcript"},
+		Changes: "request.list thread.list thread.read"},
 	{Name: "request.answer", User: true, Args: Args{"id": "$request", "decision": "deny", "message": "not now"}, Until: []string{heardNo, finished},
-		Changes: "request.list thread.get thread.list thread.pending thread.transcript", Later: "mcp.list thread.get thread.list thread.transcript"},
+		Changes: "request.list thread.list thread.read", Later: "mcp.list thread.list thread.read"},
 	{Name: "terminal.new", As: "$thread", Asks: true, Args: Args{"run": "echo made", "reason": "to try"}, Makes: ids{"request": "requestId"},
-		Changes: "request.list thread.get thread.list thread.pending thread.transcript"},
+		Changes: "request.list thread.list thread.read"},
 	{Name: "request.answer", User: true, Args: Args{"id": "$request", "decision": "allow"}, Until: []string{heardYes, attention},
-		Changes: "request.list thread.get thread.list thread.pending thread.transcript", Later: "request.list terminal.list thread.get thread.list thread.transcript"},
+		Changes: "request.list thread.list thread.read", Later: "request.list terminal.list thread.list thread.read"},
 }
 
 var projects = []Action{
@@ -703,7 +699,7 @@ var emberStory = []Action{
 	{Name: "settings.set", User: true, Args: Args{"key": "ember.enabled", "value": true}, Before: steps{claude("text-table.jsonl", "text-table.jsonl", "image.jsonl")},
 		Changes: "ember.status settings.get"},
 	{Name: "thread.send", User: true, Args: Args{"thread": "$thread", "text": "Remind me of tables"}, Before: steps{read("thread", "ember.status", "threadId")}, Until: []string{finished},
-		Changes: "ember.request.messages thread.get thread.transcript", Later: "ember.status mcp.list thread.get thread.transcript"},
+		Changes: "ember.request.messages thread.list thread.read", Later: "ember.status mcp.list thread.list thread.read"},
 	{Name: "ember.request.add", User: true, Args: Args{"id": "$item", "title": "Tables"}, Before: steps{read("item", "ember.request.messages", "items.itemId")}, Makes: ids{"request": "id"},
 		Changes: "ember.request.list ember.request.messages"},
 	{Name: "ember.task.add", User: true, Args: Args{"title": "Try", "request": "$request"}, Makes: ids{"task": "id"},
@@ -711,7 +707,7 @@ var emberStory = []Action{
 	{Name: "ember.task.edit", User: true, Args: Args{"id": "$task", "detail": "Again"},
 		Changes: "ember.request.list ember.task.list"},
 	{Name: "thread.send", User: true, Args: Args{"thread": "$thread", "text": "Go on"}, Until: []string{finished},
-		Changes: "ember.request.messages thread.get thread.transcript", Later: "mcp.list thread.get thread.transcript"},
+		Changes: "ember.request.messages thread.list thread.read", Later: "mcp.list thread.list thread.read"},
 	{Name: "ember.request.link", User: true, Args: Args{"id": "$request", "item": "$item", "decision": true}, Before: steps{read("item", "ember.request.messages", "items.itemId")},
 		Changes: "ember.request.list ember.request.messages"},
 	{Name: "ember.task.done", User: true, Args: Args{"id": "$task", "outcome": "Done"},
@@ -723,7 +719,7 @@ var emberStory = []Action{
 	// Ember is told of it a second after the task's thread ends, and has a turn of its own then.
 	{Name: "ember.task.start", User: true, Args: Args{"title": "Work", "project": "$project", "prompt": "Hello", "new-worktree": false}, Before: steps{read("ember", "ember.status", "threadId")},
 		Makes: ids{"task": "task.id", "thread": "threadId"}, Until: []string{finished, heard},
-		Changes: "ember.status ember.task.list thread.get thread.list thread.subscriptions", Later: "ember.status ember.task.list thread.list thread.transcript"},
+		Changes: "ember.status ember.task.list thread.list thread.subscriptions", Later: "ember.status ember.task.list thread.list thread.read"},
 	{Name: "ember.task.done", User: true, Args: Args{"id": "$task", "outcome": "Done"},
 		Changes: "ember.status ember.task.list ember.task.versions"},
 	{Name: "ember.task.edit", User: true, Args: Args{"receipt": "$receipt"}, Before: steps{receipt},
@@ -743,7 +739,7 @@ var emberStory = []Action{
 	{Name: "ember.memory.add", User: true, Args: Args{"text": "Likes lists", "kind": "personal"},
 		Changes: "ember.memory.list"},
 	{Name: "ember.reset.apply", User: true, Args: Args{"token": "$token", "confirmation": "RESET"}, Before: steps{with("ember.reset.prepare", nil, ids{"token": "token"})},
-		Changes: "ember.archive.list ember.followup.list ember.memory.list ember.request.list ember.request.messages ember.status ember.task.list ember.task.versions thread.transcript"},
+		Changes: "ember.archive.list ember.followup.list ember.memory.list ember.request.list ember.request.messages ember.status ember.task.list ember.task.versions thread.read"},
 	{Name: "settings.set", User: true, Args: Args{"key": "ember.enabled", "value": false},
 		Changes: "ember.status settings.get"},
 }
@@ -805,13 +801,13 @@ var PullRequests = []Action{
 	{Name: "thread.new", Args: Args{"project": "$project", "prompt": "Hello", "name": "Reviews"}, Before: steps{claude("text-table.jsonl", "text-table.jsonl")}, Makes: ids{"thread": "thread.id"}, Until: []string{finished, linked},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.pr.link", Args: Args{"thread": "$thread", "repo": "o/web", "number": 2},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.pr.link", Args: Args{"thread": "$thread", "repo": "o/web", "number": 2, "linked": false},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "thread.pr.link", Args: Args{"thread": "$thread", "repo": "o/web", "number": 2},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 	{Name: "pr.task", Args: Args{"repo": "o/web", "number": 2, "kind": "changes", "thread": "$thread"}, Until: []string{finished},
-		Changes: "thread.get thread.list thread.transcript", Later: "mcp.list thread.get thread.list thread.transcript"},
+		Changes: "thread.list thread.read", Later: "mcp.list thread.list thread.read"},
 	{Name: "pr.task", Args: Args{"repo": "o/web", "number": 2, "kind": "ask", "text": "Why?"}, Makes: ids{"thread": "threadId"}, Until: []string{finished, linked},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "pr.task", Args: Args{"repo": "o/web", "number": 2, "kind": "explain"}, Makes: ids{"thread": "threadId"}, Until: []string{finished, linked},
@@ -819,7 +815,7 @@ var PullRequests = []Action{
 	{Name: "pr.task", Args: Args{"repo": "o/web", "number": 90, "kind": "findings"}, Makes: ids{"thread": "threadId"}, Until: []string{finished, linked},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.snooze", Args: Args{"thread": "$thread", "snoozed": false}, Before: steps{
-		with("thread.snooze", Args{"thread": "$thread", "repo": "o/web", "number": 90, "until": "closed"}, nil), with("pr.close", Args{"repo": "o/web", "number": 90}, nil), wait(`thread.get {"id":"$thread"} has snooze ended`),
+		with("thread.snooze", Args{"thread": "$thread", "repo": "o/web", "number": 90, "until": "closed"}, nil), with("pr.close", Args{"repo": "o/web", "number": 90}, nil), wait(`thread.list {"thread":["$thread"]} has snooze ended`),
 	},
-		Changes: "thread.get thread.list"},
+		Changes: "thread.list"},
 }

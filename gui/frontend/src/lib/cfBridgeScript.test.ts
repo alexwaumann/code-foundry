@@ -122,7 +122,7 @@ function load(opts: { userActivation?: { isActive: boolean } | null; embedded?: 
       cf: 1, nonce: N,
       thread: { id: "t-1", name: "Thread one" },
       theme: { id: "github-dark", scheme: "dark", vars: { "--cf-text": "#fff" } },
-      readOnly: ["thread.get"], verbs: ["thread.get", "thread.send", "thread.archive", "thread.pin", "pr.merge"], actions: ["pr.close"], storage: {}, refusal: "",
+      readOnly: ["thread.list"], verbs: ["thread.list", "thread.send", "thread.archive", "thread.pin", "pr.merge"], actions: ["pr.close"], storage: {}, refusal: "",
       ...extra,
     });
   };
@@ -154,10 +154,10 @@ describe("bridge.js", () => {
   it("runs a read-only verb without a gesture and gives its result", async () => {
     const h = load();
     h.ready();
-    const p = h.cf.run("thread.get", { id: "t-2", json: true, last: 3, skip: undefined, keys: ["a", 1, true], none: [] });
+    const p = h.cf.run("thread.list", { id: "t-2", json: true, last: 3, skip: undefined, keys: ["a", 1, true], none: [] });
     await flush();
     const [run] = h.sent("cf:run");
-    expect(run).toEqual({ type: "cf:run", cf: 1, nonce: N, id: run?.id, verb: "thread.get", args: { id: "t-2", json: "true", last: "3", keys: "a\n1\ntrue", none: "" } });
+    expect(run).toEqual({ type: "cf:run", cf: 1, nonce: N, id: run?.id, verb: "thread.list", args: { id: "t-2", json: "true", last: "3", keys: "a\n1\ntrue", none: "" } });
     h.send({ type: "cf:result", id: run?.id, result: { ok: true, message: "ok", data: {"a":1} } });
     await expect(p).resolves.toEqual({ ok: true, message: "ok", data: { a: 1 } });
   });
@@ -210,18 +210,18 @@ describe("bridge.js", () => {
     const h = load();
     h.ready();
     await expect(h.cf.run("thread.send", { error: "hi" })).resolves.toMatchObject({ ok: false, code: "gesture" });
-    await expect(h.cf.run("thread.get", [])).resolves.toMatchObject({ ok: false, code: "invalid" });
+    await expect(h.cf.run("thread.list", [])).resolves.toMatchObject({ ok: false, code: "invalid" });
     await expect(h.cf.fetch("/relative")).resolves.toMatchObject({ ok: false, code: "invalid" });
     expect(h.sent("cf:refused")).toEqual([
       expect.objectContaining({ cf: 1, nonce: N, call: "thread.send", code: "gesture", message: expect.stringContaining("within 5 s of a click") as unknown }),
-      expect.objectContaining({ call: "thread.get", code: "invalid", message: "the arguments of thread.get are an object" }),
+      expect.objectContaining({ call: "thread.list", code: "invalid", message: "the arguments of thread.list are an object" }),
       expect.objectContaining({ call: "cf.fetch", code: "invalid" }),
     ]);
   });
 
   it("says how long a gesture lasts, and what to do, when a call comes too late", async () => {
     const h = load();
-    h.ready({ verbs: ["thread.get", "thread.send"] });
+    h.ready({ verbs: ["thread.list", "thread.send"] });
     await expect(h.cf.run("thread.send")).resolves.toMatchObject({ ok: false,
       code: "gesture",
       error: "thread.send changes something, so it runs only within 5 s of a click or key press in the page: start it in the handler, before slow awaits",
@@ -230,7 +230,7 @@ describe("bridge.js", () => {
 
   it("sends a name that is no command on to the app, which says so, instead of asking for a click", async () => {
     const h = load();
-    h.ready({ verbs: ["thread.get", "thread.send"] });
+    h.ready({ verbs: ["thread.list", "thread.send"] });
     const p = h.cf.run("thread.lst");
     await flush();
     const [run] = h.sent("cf:run");
@@ -292,16 +292,16 @@ describe("bridge.js", () => {
     const h = load();
     h.ready();
     await expect(h.cf.run("")).resolves.toMatchObject({ ok: false, code: "invalid" });
-    for (const x of [{ y: 1 }, [["a"]], [null], ["a\nb"]]) await expect(h.cf.run("thread.get", { x })).resolves.toMatchObject({ ok: false, code: "invalid" });
-    await expect(h.cf.run("thread.get", ["a"])).resolves.toMatchObject({ ok: false, code: "invalid" });
+    for (const x of [{ y: 1 }, [["a"]], [null], ["a\nb"]]) await expect(h.cf.run("thread.list", { x })).resolves.toMatchObject({ ok: false, code: "invalid" });
+    await expect(h.cf.run("thread.list", ["a"])).resolves.toMatchObject({ ok: false, code: "invalid" });
   });
 
   it("times out a run nobody answers", async () => {
     vi.useFakeTimers();
     const h = load();
     h.ready();
-    const p = h.cf.run("thread.get", {}, { timeout: 1000 });
-    const check = expect(p).resolves.toMatchObject({ ok: false, code: "timeout", error: "thread.get did not answer in 1 s" });
+    const p = h.cf.run("thread.list", {}, { timeout: 1000 });
+    const check = expect(p).resolves.toMatchObject({ ok: false, code: "timeout", error: "thread.list did not answer in 1 s" });
     await vi.advanceTimersByTimeAsync(1001);
     await check;
   });
@@ -314,7 +314,7 @@ describe("bridge.js", () => {
     vi.useFakeTimers();
     const h = load();
     h.ready();
-    const check = expect(h.cf.run("thread.get", {}, { timeout: ms })).resolves.toMatchObject({ ok: false, error: `thread.get did not answer in ${said}` });
+    const check = expect(h.cf.run("thread.list", {}, { timeout: ms })).resolves.toMatchObject({ ok: false, error: `thread.list did not answer in ${said}` });
     await vi.advanceTimersByTimeAsync(ms + 1);
     await check;
   });
@@ -323,7 +323,7 @@ describe("bridge.js", () => {
     const h = load({ embedded: false });
     expect(h.posted).toHaveLength(0);
     await expect(h.cf.ready).rejects.toMatchObject({ code: "unavailable" });
-    await expect(h.cf.run("thread.get")).resolves.toMatchObject({ ok: false, code: "unavailable" });
+    await expect(h.cf.run("thread.list")).resolves.toMatchObject({ ok: false, code: "unavailable" });
   });
 
   it("ignores messages from anything but its parent", async () => {
@@ -383,7 +383,7 @@ describe("bridge.js", () => {
   ])("has no bridge in a frame whose URL carries no nonce (%s): only its height and theme ack go out", async (_name, search, hash) => {
     const h = load({ search, hash });
     await expect(h.cf.ready).rejects.toMatchObject({ code: "unavailable", message: /not opened by Code Foundry in this frame/ });
-    await expect(h.cf.run("thread.get")).resolves.toMatchObject({ ok: false, code: "unavailable" });
+    await expect(h.cf.run("thread.list")).resolves.toMatchObject({ ok: false, code: "unavailable" });
     h.cf.resize(200);
     h.send({ type: "cf:theme", id: "github-light", scheme: "light", vars: {} });
     expect(h.posted.map((p) => p.m)).toEqual([
@@ -401,7 +401,7 @@ describe("bridge.js", () => {
     vi.useFakeTimers();
     const h = load();
     h.ready();
-    const runs = Array.from({ length: 34 }, (_, i) => h.cf.run("thread.get", { n: String(i) }, { timeout: i === 33 ? 500 : 0 }));
+    const runs = Array.from({ length: 34 }, (_, i) => h.cf.run("thread.list", { n: String(i) }, { timeout: i === 33 ? 500 : 0 }));
     const late = expect(runs[33]).resolves.toMatchObject({ ok: false, code: "timeout" });
     await vi.advanceTimersByTimeAsync(0);
     expect(h.sent("cf:run")).toHaveLength(32);
@@ -438,7 +438,7 @@ describe("bridge.js", () => {
     vi.useFakeTimers();
     const h = load();
     h.ready();
-    for (let i = 0; i < 32; i++) void h.cf.run("thread.get", { n: String(i) }, { timeout: 0 });
+    for (let i = 0; i < 32; i++) void h.cf.run("thread.list", { n: String(i) }, { timeout: 0 });
     const f = h.cf.fetch("https://a.example/");
     await vi.advanceTimersByTimeAsync(0);
     expect(h.sent("cf:fetch")).toHaveLength(0);
@@ -454,7 +454,7 @@ describe("bridge.js", () => {
     h.ready();
     await h.cf.ready;
     const big = "x".repeat(256 * 1024);
-    await expect(h.cf.run("thread.get", { body: big })).resolves.toMatchObject({ ok: false, code: "invalid", error: expect.stringMatching(/too large: 256 KiB of text at most, all together \(base64/) as unknown });
+    await expect(h.cf.run("thread.list", { body: big })).resolves.toMatchObject({ ok: false, code: "invalid", error: expect.stringMatching(/too large: 256 KiB of text at most, all together \(base64/) as unknown });
     await expect(h.cf.storage().set("k", big)).resolves.toMatchObject({ ok: false, code: "too-large", error: expect.stringMatching(/too large/) as unknown });
     expect(h.cf.storage().get("k")).toBeNull();
     expect(h.sent("cf:run")).toEqual([]);
@@ -466,11 +466,11 @@ describe("bridge.js", () => {
     h.ready();
     await h.cf.ready;
     const max = BRIDGE_LIMITS.messageChars;
-    await expect(h.cf.run("thread.get", { body: "x".repeat(max - "thread.getbody".length) })).resolves.toMatchObject({ ok: false, code: "invalid", error: expect.stringMatching(/too large/) as unknown });
+    await expect(h.cf.run("thread.list", { body: "x".repeat(max - "thread.listbody".length) })).resolves.toMatchObject({ ok: false, code: "invalid", error: expect.stringMatching(/too large/) as unknown });
     await expect(h.cf.storage().set("k", "x".repeat(max - 10))).resolves.toMatchObject({ ok: false, code: "too-large" });
     expect(h.sent("cf:run")).toEqual([]);
     expect(h.sent("cf:store")).toEqual([]);
-    void h.cf.run("thread.get", { body: "x".repeat(max - 64) });
+    void h.cf.run("thread.list", { body: "x".repeat(max - 64) });
     void h.cf.storage().set("k", "x".repeat(max - 64));
     await flush();
     expect(h.sent("cf:run").map(parsePageMessage)).toEqual([expect.objectContaining({ kind: "run" })]);

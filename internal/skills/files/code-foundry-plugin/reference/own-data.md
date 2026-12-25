@@ -34,8 +34,8 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
   ("report"), or all its pieces are closed ("pieces").
 - After a reset `resetId` of "ember.status" is another one: drop what you kept from before.
 - A page, a plugin and another thread's agent get the status and the tasks alone: the rest is
-  what the user and Ember say to each other, and so is Ember's chat in "thread.transcript",
-  "thread.item", "thread.prompts" and "thread.search". The archives are for the user.
+  what the user and Ember say to each other, and so is Ember's chat in "thread.read" and
+  "thread.search", its prompts too. The archives are for the user.
 
 ## The user's searches of their threads
 

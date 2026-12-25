@@ -16,14 +16,14 @@ it("gives the page of a plugin with a backend the app's operations", async () =>
   const names = (list: unknown) => (list as { name: string }[]).map(o => o.name);
   const { kind, reads, commands, requests } = shown.model as Record<string, unknown>;
   expect({ kind, requests }).toEqual({ kind: "packaged", requests: [{ name: "ask-assistant" }] });
-  expect(names(reads)).toContain("thread.get");
+  expect(names(reads)).toContain("thread.list");
   expect(names(commands)).toContain("thread.pin");
-  expect(await run("plugin.check", { read: "thread.get", select: "id" })).toMatchObject({ read: "thread.get", data: { id: thread } });
+  expect(await run("plugin.check", { read: "thread.list", args: JSON.stringify({ thread: [thread] }), select: "items.id" })).toMatchObject({ read: "thread.list", data: { items: [{ id: thread }] } });
 
   // Another model is the same page.
   const { instance = "", version = 0 } = shown as { instance?: string; version?: number };
   const page = { instance, binding: "page:" + instance, version: BigInt(version) };
   await world.plugins.act({ instance, action: "click", version: page.version } as Parameters<typeof world.plugins.act>[0]);
-  expect(world.plugins.pageCaller(page, "thread.get")).toMatchObject({ thread });
-  expect(() => world.plugins.pageCaller({ ...page, version: page.version + 5n }, "thread.get")).toThrow("the page changed");
+  expect(world.plugins.pageCaller(page, "thread.read")).toMatchObject({ thread });
+  expect(() => world.plugins.pageCaller({ ...page, version: page.version + 5n }, "thread.read")).toThrow("the page changed");
 });

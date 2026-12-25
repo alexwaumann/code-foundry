@@ -35,14 +35,14 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `cfView.permissions.request(["background.active"])` | `cfView.workInBackground()`; nothing else is asked for |
 | `cfView.prefetchPullRequest(pr)` | `cfView.prefetch("pr.get", pr)`, and call what it returns to end it |
 | `pr.detail`'s `detail.pullRequest`, `detail.checks`, `detail.commits` | `pr.get`, with no `detail` around it: `pullRequest`, and the commit's parts in `commit` (`sha`, `checks` with its `items`, `commits.items`) |
-| `thread.list`'s `threads`, `thread.prompts`'s `prompts`, `ember.request.messages`'s `messages`, `ember.recall`'s `entries` | `items`, with `more`; Ember's two also `next`, to give back as `after` for the older ones |
+| `thread.list`'s `threads`, `thread.prompts`'s `prompts`, `ember.request.messages`'s `messages`, `ember.recall`'s `entries` | `items`, with `more` (the prompts: `prompts` of `thread.search` with `role: "user"`); Ember's two also `next`, to give back as `after` for the older ones |
 | The reads `pr.viewer`, `pr.dashboard` (its lists `authored`, `reviewRequested`, `reviewed`, `recentlyMerged`, `projectOpen`, `projectMerged`) and `pr.branch`; `pr.detail` and `pr.checks` | `pr.list`, one list a read: `relation` `authored`, `review-requested`, `reviewed`, `merged` or `project` (with a `state`), or `repo` and `branch`; the account is its `account`. `pr.get`: the checks are `commit.checks` |
 | The actions `pr.show`, `pr.refresh`, `pr.ready`, `pr.reopen`, `pr.review.request`, `pr.thread.ask`, `.explain`, `.fix`, `.task`, `.link`; `headSha` of a merge, auto-merge or review | `pr.open`; a read of `pr.get` with `fresh: true`; `pr.draft` with `draft: false`; `pr.close` with `closed: false`; `pr.request-review`; `pr.task` with `kind` `ask`, `explain`, `findings` or a task's kind (`review-request` is now `review`, and `review` `changes`); `thread.pr.link`; `head` |
-| A list named for what is in it: `project.list`'s `projects`, `thread.pending`'s `requests`, `pr.branch`'s `pullRequests`, `repo.search`'s `repositories`, … | `items`, in every read that gives one list |
+| A list named for what is in it: `project.list`'s `projects`, `thread.pending`'s `requests`, `pr.branch`'s `pullRequests`, `repo.search`'s `repositories`, … | `items`, in every read that gives one list. The requests are `pending` of `thread.list` |
 | `notification.list`'s `closed`, an array of at most 500 | `{items, more, total, next?}`, there only with `closed`: give `next` back as `after` for the page that follows |
-| `thread.transcript`'s `earlier`, `later` and `revision`, and `before: items[0].id` | `before` and `after`, there when there are more that way: give either back under the same name. `etag` |
-| `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `thread.usage` takes it |
-| `thread.item`'s `itemId`, `projectIds` of `thread.search` and `thread.prompts`, `thread.attachment`'s `mimeType`, `part` and `more` | `item`, `projects`, `mime`, `offset` and `next` (a byte offset, as `backdrop.read` has) |
+| `thread.transcript`'s `earlier`, `later` and `revision`, and `before: items[0].id` | `thread.read`'s `before` and `after`, there when there are more that way: give either back under the same name. `etag` |
+| `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `usage.get` takes it |
+| `thread.item`'s `itemId`, `projectIds` of `thread.search` and `thread.prompts`, `thread.attachment`'s `mimeType`, `part` and `more` | `item` of `thread.read`, `projects`, `mime`, `offset` and `next` (a byte offset, as `backdrop.read` has) |
 | `pr.diff`'s `part` and `more` | `offset` and `next`, with the `etag` of the first part |
 | The reads `git.changes`, `git.compare`, `git.file`, `pr.diff`, `pr.file` | `diff.get` (watch it with `select: ["etag"]` to hear of a change), `diff.file`. A side is a word, `working`, `staged`, `merge-base` or `empty`, or a ref, in place of `{kind, ref}`; `git.file`'s `source` is `side`. A pull request's are the same reads with `repo`, `number` and `head`; its patch is `diff.get`'s `patch` |
 | The reads `thread.attachment`, `terminal.get`, `action.run.get`, `action.run.output`, `action.last`, `companion.status`, `editor.list`, `file.match.text` | `file.read` with the attachment's `path`, `terminal.list` with `terminal`, `action.runs` with `run`, `action.output`, `action.runs`, `terminal.list` with `key`, `file.apps`, `file.search` |
@@ -71,8 +71,8 @@ What a `cf.on` source gave has other names too:
 
 | Source | Now | Other names |
 | --- | --- | --- |
-| `thread-list` | `thread.list`: `items` | The last active first, 50 unless you give a `limit`. The archived ones too with `archived: "include"`. `slug` of a linked PR is `repo`, `backgroundShellsRunning` is `background.shellCount`. Usage by model and day is `thread.usage`. |
-| `thread` | `thread.get` with the thread's `id`, and `thread.pending` with it: `items` | `toolName` is `tool`. `question` is `kind`: permission, question or plan. |
+| `thread-list` | `thread.list`: `items` | The last active first, 50 unless you give a `limit`. The archived ones too with `archived: "include"`. `slug` of a linked PR is `repo`, `backgroundShellsRunning` is `background.shellCount`. Usage by model and day is `usage.get`. |
+| `thread` | `thread.list` with the thread's id in `thread`: its row in `items`, what it waits for in `pending` | `toolName` is `tool`. `question` is `kind`: permission, question or plan. |
 | `gh` | `pr.list`, one list a read (`relation`). One PR: `pr.get` | Each list's rows are in its `items`. `slug` is `repo`, `review` is `review.decision`, `reviewRequests` is `review.requested.items` and `latestReviews` is `review.latest.items`, `mergeState` is `mergeStatus`, `comments` is `commentCount`, `headSha` is `head.sha`. `pr.get` has the PR in `pullRequest`, and its checks and commits in `commit`. |
 | `action` | `action.list`: `items`, and `action.runs`: `items` | `running` is `state`: running, done or failed. |
 | `plugin` | `plugin.list`: `items` | |
@@ -108,13 +108,15 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `cfView.dialogs.register(name, spec)`, then `open(name, initial)` | `cfView.dialogs.open({id: name, ...spec}, initial)` |
 | `cfView.open("thread")`, `cfView.open("terminal")`, and `open-thread`, `open-terminal` in `actions` | `cfView.invoke("thread.open", {thread})`, `cfView.invoke("terminal.new", {thread})` |
 | `useResource(name, args, [paths])` | `useResource(name, args, {select: [paths]})` |
-| `useThreads()`, `useThread(id)` | `useResource("thread.list", args, {select})`, `useResource("thread.get", {id}, {select})` |
+| `useThreads()`, `useThread(id)` | `useResource("thread.list", args, {select})`, `useResource("thread.list", {thread: [id]}, {select})` |
 | `readPullRequestDiff`, `readPullRequestFile`, `parsePatch` | `usePullRequestDiff` and `Diff`; `cfView.read("diff.get", …)`, `cfView.read("diff.file", …)` |
 | `phraseAtCaret(text, before, after)` | A line of your own: a space where the text around the caret has none |
-| `ember.task`, `thread.snooze-events` | `ember.task.list` with its `task`, `thread.snooze.events` |
+| `ember.task`, `thread.snooze-events` | `ember.task.list` with its `task`; what a thread can be snoozed until is the app's own |
+| The reads `thread.get`, `thread.pending`, `thread.removed` and `thread.reports`; `thread.transcript` and `thread.item`; `thread.usage`; `thread.prompts`, and their `id` | `thread.list`: `thread` for the threads you name, `pending`, `removed` and `report`. `thread.read`, with `item` for one whole. `usage.get`. `thread.search` with `role: "user"`. The thread is `thread` |
+| The reads `thread.commands` and `thread.snooze.events` | Nothing: only the app has a use for them |
 | `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.list` (its `theme`), `memory.list` and `ember.task.list` (its `task`); `cf.run` of `layout.get`. Ember's requests are for the user and Ember alone |
-| `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.list`, `file.apps`, `skill.search`, `settings.get` |
-| `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.transcript`, of `thread.list` and `terminal.list` with a `plugin` |
+| `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `usage.get`, `thread.placement`, `plugin.list`, `file.apps`, `skill.search`, `settings.get` |
+| `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.read`, of `thread.list` and `terminal.list` with a `plugin` |
 | `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of a project list of `pr.list` |
 | `pr.link.copy`, `pr.branch.copy` | `cf.copyText(text)`: the pull request's `url`, its `head.branch` |
 | `search.activity` | `search.list`: the `state` and `unseen` of its `items` |
@@ -122,7 +124,7 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `bundle` of `editor.icon` | `icon` of each app in `file.apps` |
 | `status` of a search, a subagent (`thread.agents`), a tool call, an MCP server, a step of a thread's `setup` and a notification; `unseenStatus` | `state`, `unseenState`. A thread, its report, a changed file and a check keep `status` |
 | `at` of a report, of Ember's messages and records and of a plugin's log line; `sentAt` of a prompt, `itemCreatedAt` of a search's hit | `createdAt`. An archive of Ember's has `archivedAt`, its use `lastUsedAt` |
-| `reportStatus`, `reportSummary`, `reportAt` of a thread on Ember's board | `report`, as `thread.get` has it |
+| `reportStatus`, `reportSummary`, `reportAt` of a thread on Ember's board | `report`, as `thread.list` has it |
 | `members` of a workspace, `worktreeMode` of a checkout, `refAt` of a setup's step, `sizeBytes` of the dictation model, the level `warn` of a plugin's log line | `projectIds`, `createdWorktree`, `refCommittedAt`, `size`, `warning` |
 | `cut` of a conversation's item or a prompt, `inputCut` of a request, `cutStart` and `cutEnd` of a line of `file.match.text` | `truncated`, `inputTruncated`, `truncatedStart`, `truncatedEnd` |
 | `ArchiveIcon`, `LucideArchive`, `LucideIcon` of `@cf/icons` | `Archive`, and the type `IconComponent` |

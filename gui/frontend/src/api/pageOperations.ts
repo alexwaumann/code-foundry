@@ -603,7 +603,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       pick: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["thread.get", "thread.list", "mcp.list", "thread.transcript"],
+    changes: ["thread.list", "mcp.list", "thread.read"],
   }],
   ["project.inspect", {
     kind: "read", watch: false, needs: "", args: {
@@ -720,7 +720,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["thread.agents", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
+      thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
   }],
@@ -730,7 +730,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["terminal.list", "thread.get", "thread.list", "thread.transcript"],
+    changes: ["terminal.list", "thread.list", "thread.read"],
   }],
   ["thread.artifact.link", {
     kind: "action", watch: false, needs: "", args: {
@@ -741,34 +741,17 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["artifact.list"],
   }],
-  ["thread.commands", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
   ["thread.commands.builtin", {
     kind: "read", watch: false, needs: "", args: {},
     argsLimit: 8192,
   }],
-  ["thread.get", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: false, thread: true },
-    },
-    argsLimit: 8192,
-  }],
-  ["thread.item", {
-    kind: "read", watch: false, needs: "", args: {
-      id: { type: "string", required: true },
-      item: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
   ["thread.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      ids: { type: "strings", required: false },
+      thread: { type: "strings", required: false },
       all: { type: "boolean", required: false },
       archived: { type: "string", required: false, values: ["include", "only"] },
+      removed: { type: "string", required: false, values: ["include", "only"] },
+      report: { type: "string", required: false, values: ["done", "blocked", "failed", "progress", "finished", "none", "any"] },
       snoozed: { type: "boolean", required: false },
       pinned: { type: "boolean", required: false },
       status: { type: "string", required: false, values: ["busy", "idle", "attention", "error"] },
@@ -793,19 +776,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: [],
   }],
-  ["thread.pending", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
   ["thread.pin", {
     kind: "action", watch: false, needs: "thread", args: {
       pinned: { type: "boolean", required: false },
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["thread.get", "thread.list"],
+    changes: ["thread.list"],
   }],
   ["thread.placement", {
     kind: "read", watch: false, needs: "", args: {
@@ -822,19 +799,19 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       pick: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["thread.get", "thread.list"],
+    changes: ["thread.list"],
   }],
-  ["thread.prompts", {
-    kind: "read", watch: false, needs: "", args: {
-      id: { type: "string", required: false },
-      projects: { type: "strings", required: false },
-      query: { type: "string", required: false },
+  ["thread.read", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      item: { type: "string", required: false },
       limit: { type: "number", required: false, min: 1 },
+      before: { type: "string", required: false },
+      after: { type: "string", required: false },
+      agent: { type: "string", required: false },
+      kinds: { type: "strings", required: false },
+      full: { type: "boolean", required: false },
     },
-    argsLimit: 8192,
-  }],
-  ["thread.removed", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
   ["thread.rename", {
@@ -844,11 +821,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["thread.get", "thread.list"],
+    changes: ["thread.list"],
   }],
   ["thread.search", {
     kind: "read", watch: false, needs: "", args: {
-      query: { type: "string", required: true },
+      query: { type: "string", required: false },
+      role: { type: "string", required: false, values: ["user"] },
       projects: { type: "strings", required: false },
       children: { type: "string", required: false, values: ["include", "only"] },
       subagents: { type: "string", required: false, values: ["include", "only"] },
@@ -858,34 +836,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
-  ["thread.snooze.events", {
-    kind: "read", watch: false, needs: "", args: {
-      id: { type: "string", required: true },
-    },
-    argsLimit: 8192,
-  }],
   ["thread.subscriptions", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["thread.transcript", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: true },
-      limit: { type: "number", required: false, min: 1 },
-      before: { type: "string", required: false },
-      after: { type: "string", required: false },
-      agent: { type: "string", required: false },
-      kinds: { type: "strings", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["thread.usage", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      id: { type: "string", required: false },
-      agent: { type: "string", required: false },
-      since: { type: "string", required: false },
+      thread: { type: "string", required: false },
     },
     argsLimit: 8192,
   }],
@@ -895,6 +848,16 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
     changes: [],
+  }],
+  ["usage.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      thread: { type: "string", required: false },
+      agent: { type: "string", required: false },
+      all: { type: "boolean", required: false },
+      from: { type: "string", required: false },
+      to: { type: "string", required: false },
+    },
+    argsLimit: 8192,
   }],
   ["workspace.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {

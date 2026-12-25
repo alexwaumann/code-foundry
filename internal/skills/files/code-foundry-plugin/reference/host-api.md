@@ -73,7 +73,7 @@ take it for one without checks; `more: true` when that commit has more checks th
 are listed, so read "all passed" from the counts, never from `items`. `id` is the same check in
 every read and watch (a check run's GitHub node id, a commit status's
 name): key rows by it, and a job run again comes as a new `id`. `checkRunId` is the number
-GitHub's REST API takes for the check run (of GitHub Actions, the job: its log), that of the Actions run (its re-runs); both are left out for a commit status), `thread.get`, `thread.list`, `project.list`. A plugin that only needs
+GitHub's REST API takes for the check run (of GitHub Actions, the job: its log), that of the Actions run (its re-runs); both are left out for a commit status), `thread.list`, `project.list`. A plugin that only needs
 GitHub can also run `gh` itself (with the user's login).
 
 **`pr.get` and how fresh GitHub data is.** The daemon polls GitHub every
@@ -88,7 +88,7 @@ request detail and fetches it again when it is older than about 30 s or the poll
 pull request move, so it is fresh when called, and with `--fresh` asks GitHub now (`when` clauses read `pr.checks.*` from a
 cache of their own: `manifest.md`). A thread's pull request:
 `pr.get` with the thread's context answers "the thread has no pull request" when there is
-none (a new thread's branch is linked by the next poll). A thread's `branch` ("thread.get")
+none (a new thread's branch is linked by the next poll). A thread's `branch` ("thread.list")
 is the one Code Foundry made the thread's worktree on, empty in an existing checkout; the
 branch checked out now is in "worktree.list".
 

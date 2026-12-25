@@ -448,8 +448,8 @@ func TestResolveChecker(t *testing.T) {
 		{"bad guide topic", "`code-foundry guide nope`", []string{`no guide topic "nope"`}},
 		{"bad flag", "Run `code-foundry thread new --new-worktre`.", []string{"thread.new has no flag --new-worktre"}},
 		{"bad flag past a placeholder", "`thread new --name <n> --nofity`", []string{"thread.new has no flag --nofity"}},
-		{"another verb's flag", "`code-foundry thread get --notify`", []string{"thread.get has no flag --notify"}},
-		{"--yes without a confirmation", "`code-foundry thread get --yes`", []string{"thread.get has no flag --yes"}},
+		{"another verb's flag", "`code-foundry thread read --notify`", []string{"thread.read has no flag --notify"}},
+		{"--yes without a confirmation", "`code-foundry thread read --yes`", []string{"thread.read has no flag --yes"}},
 		{"bad local flag", "`code-foundry events --sorce x`", []string{"events has no flag --sorce"}},
 		{"bad loose flag in a span", "Pass `--new-worktre` to it.", []string{"no command has --new-worktre"}},
 		{"bad loose flag in prose", "Pass --new-worktre to it.", []string{"no command has --new-worktre"}},
@@ -476,7 +476,7 @@ func TestResolveChecker(t *testing.T) {
 		{"camelCase is a field", "`thread.statusReason`, `gh.pullRequestChanged`", nil},
 		{"CSS variables", "`--cf-surface`, `--color-brand: #fff`, `--cf-*`", nil},
 		{"git's flag", "never `--no-verify`", nil},
-		{"a stray backtick stays in its paragraph", "A ` stray.\n\n`code-foundry thread get`\n", nil},
+		{"a stray backtick stays in its paragraph", "A ` stray.\n\n`code-foundry thread read`\n", nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			got, _ := s.checkFile("x.md", tt.text)

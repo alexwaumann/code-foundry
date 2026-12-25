@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
@@ -19,7 +20,7 @@ import (
 
 func init() {
 	provide(func(d Deps) plugin.Provider {
-		return plugin.WatchedJSON(pageapi.ThreadTranscript, threadTranscript{d})
+		return plugin.WatchedJSON(pageapi.ThreadRead, threadRead{d})
 	})
 }
 
@@ -31,32 +32,16 @@ const (
 	maxTranscriptPage = 1 << 20 // of JSON
 )
 
-// itemKind is the kind of a stored item as a page has it, "" for one that a later version of the
-// app stored.
-func itemKind(it thread.Item) pageapi.TranscriptItemKind {
-	if it.Kind == thread.KindHTML {
-		if it.HTML != nil && it.HTML.Markup != "" {
-			return pageapi.ItemVisual
-		}
-		return pageapi.ItemArtifact
-	}
-	return itemKinds[it.Kind]
-}
+// threadRead is a page of a thread's log, or one item of it. Unlike a window of the app that
+// shows the thread it is no viewer, so nothing counts as seen because a page reads it.
+type threadRead struct{ Deps }
 
-var itemKinds = map[thread.ItemKind]pageapi.TranscriptItemKind{
-	thread.KindUserMessage: pageapi.ItemUserMessage, thread.KindAssistantText: pageapi.ItemAssistantText, thread.KindThinking: pageapi.ItemThinking,
-	thread.KindToolCall: pageapi.ItemToolCall, thread.KindPermission: pageapi.ItemPermission, thread.KindQuestion: pageapi.ItemQuestion,
-	thread.KindTurnEnd: pageapi.ItemTurnEnd, thread.KindError: pageapi.ItemError, thread.KindCompaction: pageapi.ItemCompaction,
-	thread.KindCommandOutput: pageapi.ItemCommandOutput, thread.KindNote: pageapi.ItemNote, thread.KindTheme: pageapi.ItemTheme,
-}
-
-// threadTranscript is a page of a thread's log. Unlike a window of the app that shows the
-// thread it is no viewer, so nothing counts as seen because a page reads it.
-type threadTranscript struct{ Deps }
-
-func (threadTranscript) Normalize(a *pageapi.TranscriptArgs) error {
-	if err := needID(&a.ID); err != nil {
+func (threadRead) Normalize(a *pageapi.ThreadReadArgs) error {
+	if err := needThread(&a.Thread); err != nil {
 		return err
+	}
+	if a.Item = strings.TrimSpace(a.Item); a.Item != "" && (a.Before != "" || a.After != "" || a.Limit != nil || len(a.Kinds) > 0) {
+		return errors.New("item is one item: give it without before, after, limit or kinds")
 	}
 	if a.Before != "" && a.After != "" {
 		return errors.New("give before or after, not both")
@@ -68,15 +53,18 @@ func (threadTranscript) Normalize(a *pageapi.TranscriptArgs) error {
 			return fmt.Errorf("kinds has %q, not one of %s", k, strings.Join(all, ", "))
 		}
 	}
-	return limited(&a.Limit, 50, 200)
+	return limited(&a.Limit, 20, 200)
 }
 
 // Read writes the page from its items' JSON, whose size decides how many there are.
-func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (json.RawMessage, error) {
+func (p threadRead) Read(ctx context.Context, a pageapi.ThreadReadArgs) (json.RawMessage, error) {
+	if a.Item != "" {
+		return p.item(ctx, a)
+	}
 	q := thread.TranscriptQuery{Limit: int(*a.Limit), Before: a.Before, After: a.After}
 	if a.Agent != "" {
 		// The store knows a subagent's items by the call that started it.
-		t, err := p.Threads.thread(a.ID)
+		t, err := p.Threads.thread(string(a.Thread))
 		if err != nil {
 			return nil, err
 		}
@@ -89,10 +77,10 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 		}
 	}
 	q.Want = func(it thread.Item) bool {
-		k := itemKind(it)
+		k := publicrecord.ItemKind(it)
 		return k != "" && (len(a.Kinds) == 0 || slices.Contains(a.Kinds, k))
 	}
-	page, err := p.Threads.Transcript(ctx, a.ID, q)
+	page, err := p.Threads.Transcript(ctx, string(a.Thread), q)
 	if errors.Is(err, thread.ErrItemGone) {
 		return nil, pageapi.Errorf(pageapi.Changed, "the item is no longer in the conversation: read its last page again")
 	}
@@ -103,13 +91,14 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 	// item the first ones.
 	fromStart := a.After != ""
 	items := make([]json.RawMessage, 0, len(page.Items))
-	first, last := "", "" // the ids of the items that the page has
+	in := make([]thread.Item, 0, len(page.Items)) // what the page has of them
+	first, last := "", ""                         // the ids of the items that the page has
 	size := 0
 	for i := range page.Items {
 		if !fromStart {
 			i = len(page.Items) - 1 - i
 		}
-		raw, err := plugin.EncodeResult(transcriptItem(p.Threads.messages.Item(page.Items[i]), false), "item")
+		raw, err := plugin.EncodeResult(transcriptItem(p.Threads.messages.Item(page.Items[i]), a.Full), "item")
 		if err != nil {
 			return nil, err
 		}
@@ -121,7 +110,7 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 			}
 			break
 		}
-		items = append(items, raw)
+		items, in = append(items, raw), append(in, page.Items[i])
 		if fromStart || last == "" {
 			last = page.Items[i].ID
 		}
@@ -150,7 +139,41 @@ func (p threadTranscript) Read(ctx context.Context, a pageapi.TranscriptArgs) (j
 			fmt.Fprintf(out, `,"%s":%s`, c.name, id)
 		}
 	}
+	writeMark(out, thread.NextSince(in, a.After))
 	return withETag(out), nil
+}
+
+// writeMark adds the mark of a page, where a later read goes on (thread read's too), if any.
+func writeMark(out *bytes.Buffer, mark string) {
+	if mark != "" {
+		id, _ := json.Marshal(mark) // a string
+		fmt.Fprintf(out, `,"mark":%s`, id)
+	}
+}
+
+// item is the page of one item, whole.
+func (p threadRead) item(ctx context.Context, a pageapi.ThreadReadArgs) (json.RawMessage, error) {
+	it, err := p.Threads.Item(ctx, string(a.Thread), a.Item)
+	if errors.Is(err, thread.ErrItemGone) {
+		return nil, &pageapi.Error{Code: pageapi.NotFound, Err: err}
+	}
+	if err != nil {
+		return nil, storeError(err)
+	}
+	raw, err := plugin.EncodeResult(transcriptItem(p.Threads.messages.Item(it), true), "item")
+	if err != nil {
+		return nil, err
+	}
+	out := bytes.NewBufferString(`{"items":[`)
+	out.Write(raw)
+	out.WriteByte(']')
+	writeMark(out, it.ID) // after the item, as thread read of one item
+	return withETag(out), nil
+}
+
+// transcriptItem is m as a page gets it, whole or at the sizes of a page of the conversation.
+func transcriptItem(m *v1.ThreadItem, whole bool) pageapi.TranscriptItem {
+	return publicrecord.Item(m, whole)
 }
 
 // withETag ends a page whose fields are written into out with its etag: what changes whenever
@@ -166,8 +189,9 @@ func emptyTranscript() json.RawMessage {
 	return withETag(bytes.NewBufferString(`{"items":[]`))
 }
 
-func (p threadTranscript) Changes(a pageapi.TranscriptArgs) []plugin.Change {
-	return []plugin.Change{calm(p.onThreadLog(a.ID, thread.ItemAppended{}, thread.ItemUpdated{}, thread.ItemDelta{}, thread.ItemsReset{}),
-		plugin.On(p.Bus, func(e thread.Event) bool { return e == thread.Event(thread.Removed{ID: a.ID}) }),
+func (p threadRead) Changes(a pageapi.ThreadReadArgs) []plugin.Change {
+	id := string(a.Thread)
+	return []plugin.Change{calm(p.onThreadLog(id, thread.ItemAppended{}, thread.ItemUpdated{}, thread.ItemDelta{}, thread.ItemsReset{}),
+		plugin.On(p.Bus, func(e thread.Event) bool { return e == thread.Event(thread.Removed{ID: id}) }),
 	)}
 }

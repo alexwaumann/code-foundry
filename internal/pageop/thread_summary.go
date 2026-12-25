@@ -10,7 +10,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// ThreadSummary is a thread as thread.get, thread.list and the app's thread events give it.
+// ThreadSummary is a thread as thread.list and the app's thread events give it.
 func ThreadSummary(t *v1.Thread) pageapi.ThreadSummary { return publicrecord.Thread(t) }
 
 // threadTokens is the sum of the buckets, none without any.

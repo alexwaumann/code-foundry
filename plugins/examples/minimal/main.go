@@ -68,8 +68,9 @@ func newStatus(ctx context.Context, h *pluginsdk.Host, open pluginsdk.SurfaceOpe
 }
 
 // The page owns its markup, and reads what Code Foundry knows by itself (the thread's name in
-// ui/app.js). The backend publishes only what it adds.
+// ui/app.js). The backend publishes only what it adds, and which thread the tab is of.
 type statusModel struct {
+	Thread string    `json:"thread,omitempty"`
 	Opened time.Time `json:"opened"`
 	Count  int       `json:"count"`
 }
@@ -85,7 +86,7 @@ func (s *status) render(ctx context.Context) error {
 	return s.h.UpdatePage(ctx, s.open.Instance, pluginsdk.Page{
 		Key: "status", Title: "Minimal",
 		Summary: fmt.Sprintf("Count is %d", s.count),
-		Model:   statusModel{Opened: s.opened, Count: s.count},
+		Model:   statusModel{Thread: s.open.Context.ThreadID, Opened: s.opened, Count: s.count},
 		Actions: actions, Requests: requests,
 	})
 }

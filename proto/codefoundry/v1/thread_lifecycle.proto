@@ -390,7 +390,7 @@ message Thread {
   // another's. Never set by ThreadService.
   bool is_caller = 58;
   // The request a "permission: …" or "question: …" status describes; set for
-  // thread.get only, not in a list.
+  // one thread asked for alone (thread.list of one thread prints it), not in a list.
   ThreadPendingDetail pending = 59;
   // The report was made before turn_started_at (a follow-up or a wake), so it describes
   // an older turn: the wake's report_stale rule, at millisecond precision. Set on every
@@ -786,7 +786,7 @@ message ThreadFilter {
   // Also answer with the threads removed within the last 24 hours that match
   // (ListThreadsResponse.removed): created_by, labels, project, workspace and owner
   // apply; a status or state leaves every removed thread out; limit applies to them
-  // separately. thread.reports --all and thread.list --all set it.
+  // separately. The resolution of a thread's id sets it.
   bool include_removed = 11;
   // Only this thread (by id) and the threads below it: those it created, those they
   // created, and so on, at most 8 levels down; the other fields still apply. The answer

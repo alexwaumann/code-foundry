@@ -324,7 +324,7 @@ export function askedFor(s: ThreadInit): boolean {
   return s.state === ThreadState.CONNECTED && s.status === ThreadStatus.NEEDS_ATTENTION && (r.startsWith("permission:") || r.startsWith("question:"));
 }
 
-/** pendingRecords: the requests thread s waits to have answered, as thread.pending gives them, without the one with the id answered. */
+/** pendingRecords: the requests thread s waits to have answered, as pending of thread.list gives them, without the one with the id answered. */
 export function pendingRecords(s: { id: string; name: string }, items: readonly ItemInit[], pending: readonly PendingInit[], answered: string) {
   return pending.flatMap((p) => {
     const it = p.requestId === answered ? undefined : items.find((x) => x.id === p.itemId);

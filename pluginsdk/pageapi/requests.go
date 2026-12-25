@@ -5,7 +5,7 @@ import "time"
 // What threads asked the app to do that only the user can allow.
 var (
 	// RequestList is request.list.
-	RequestList = watch[RequestListArgs, RequestListResult]("request.list", AnyPage, "What threads asked the app to do and the user has to allow first, the oldest first: what waits for their answer, and what they allowed that is being done now. Only the user answers one. A question of Claude itself is in thread.pending, and so is one of these while it waits.")
+	RequestList = watch[RequestListArgs, RequestListResult]("request.list", AnyPage, "What threads asked the app to do and the user has to allow first, the oldest first: what waits for their answer, and what they allowed that is being done now. Only the user answers one. A question of Claude itself is in pending of thread.list, and so is one of these while it waits.")
 )
 
 // RequestListArgs narrow request.list.

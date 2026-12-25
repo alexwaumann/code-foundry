@@ -13,7 +13,7 @@ const ViewComposerHistory = "composer.history"
 
 // composerHistoryCommand is composer.history: the prompts the user sent, to pick one
 // again. The GUI presents it in the window (keys/bindings.ts); the CLI's reaches every
-// window through ShowView. thread.prompts is the CLI's listing.
+// window through ShowView. thread.search --role user is the CLI's listing.
 func (d ViewDeps) composerHistoryCommand() Command {
 	return Command{
 		Name:        "composer.history",

@@ -7,7 +7,7 @@ import (
 
 // noPalette is every command the GUI palette does not list (Command.NoPalette). Adding
 // a verb here is a decision, by one of three tests:
-//   - a query whose only output is a text toast (listings, thread.get, settings.get):
+//   - a query whose only output is a text toast (listings, thread.list, settings.get):
 //     the GUI shows the same thing in a panel or page;
 //   - a verb for the model or the CLI to drive the app (notification.post --toast, thread.respond,
 //     thread.subscribe, file.open) or Ember's task board (ember.*);
@@ -41,12 +41,12 @@ var noPalette = []string{
 	"search.seen", "search.stop", "settings.reset", "settings.set", "skill.list", "skill.search", "skill.enable", "skill.enable --enabled=false",
 	"skill.install", "skill.setup", "skill.uninstall", "terminal.detach-companion", "terminal.list", "terminal.open",
 	"theme.list", "theme.restore", "theme.save", "thread.artifact.link",
-	"thread.agents", "thread.ask", "thread.pass-up", "thread.commands",
-	"thread.get", "thread.list",
-	"thread.message.cancel", "thread.message.resend", "thread.move", "thread.pr.link", "thread.project.add", "thread.project.remove", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports",
-	"thread.respond", "thread.send", "thread.setup.discard", "thread.shell.stop", "thread.snooze.events", "thread.subscribe", "thread.subscriptions",
+	"thread.agents", "thread.ask", "thread.pass-up",
+	"thread.list",
+	"thread.message.cancel", "thread.message.resend", "thread.move", "thread.pr.link", "thread.project.add", "thread.project.remove", "thread.search", "thread.read", "thread.report",
+	"thread.respond", "thread.send", "thread.setup.discard", "thread.shell.stop", "thread.snooze-options", "thread.subscribe", "thread.subscriptions",
 	"thread.unsubscribe", "thread.wait", "thread.edit", "thread.visual.add",
-	"thread.usage",
+	"usage.get",
 	"diff.open", "file.open", "url.open", "view.find",
 	"workspace.edit", "workspace.list", "workspace.remove", "worktree.list",
 	"file.apps",

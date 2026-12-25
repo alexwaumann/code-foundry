@@ -186,7 +186,7 @@ func describe(ev *v1.Event) string {
 		case *v1.ThreadListEvent_Updated:
 			return "thread.updated " + x.Updated.GetId() + " " + x.Updated.GetStatus().String()
 		case *v1.ThreadListEvent_RemovedId:
-			return "thread.removed " + x.RemovedId
+			return "thread.removed_id " + x.RemovedId
 		default:
 			return "thread.other"
 		}
@@ -236,7 +236,7 @@ func describe(ev *v1.Event) string {
 		case *v1.ThreadEvent_Updated:
 			return "thread.updated " + th.Updated.GetThreadId() + " " + th.Updated.GetItem().GetId()
 		case *v1.ThreadEvent_Pending:
-			return fmt.Sprintf("thread.pending %s %d", th.Pending.GetThreadId(), len(th.Pending.GetPending()))
+			return fmt.Sprintf("thread.pending_list %s %d", th.Pending.GetThreadId(), len(th.Pending.GetPending()))
 		default:
 			return "thread.other"
 		}
@@ -318,8 +318,8 @@ func TestEventsSnapshotOrderThenLive(t *testing.T) {
 	}
 	// Only the pending list travels on the event stream; the item update stays on
 	// the thread's Watch.
-	if got := describe(s.next()); got != "thread.pending s2 0" {
-		t.Fatalf("got %q, want thread.pending s2 0", got)
+	if got := describe(s.next()); got != "thread.pending_list s2 0" {
+		t.Fatalf("got %q, want thread.pending_list s2 0", got)
 	}
 	f.gh.SetViewer(gh.ViewerState{Authenticated: true})
 	if got := describe(s.next()); got != "gh.viewer" {

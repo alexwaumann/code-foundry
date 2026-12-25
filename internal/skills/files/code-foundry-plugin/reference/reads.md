@@ -215,7 +215,7 @@ A prefetch takes none: it serves any selection.
 
 Everything that one change means for the watches of a page reaches it in one message, and React
 draws it in one commit. An archived thread leaves the one "thread.list" as it enters the other, a
-new name is in "thread.list" and "thread.get" at once, and "pr.get" and "pr.list" show one
+new name is in every "thread.list" at once, and "pr.get" and "pr.list" show one
 state of a pull request. So let each component watch what it draws. Do not
 merge two watches, compare their revisions, or wait for a second one.
 
@@ -235,13 +235,13 @@ got with `read` stays as it was.
 save.onclick = async () => {
   const result = await cfView.invoke("thread.rename", { name: field.value })
   if (!result.ok) return showError(result.error)
-  field.hidden = true // the heading, drawn from a watch of "thread.get", has the new name
+  field.hidden = true // the heading, drawn from a watch of "thread.list", has the new name
 }
 ```
 
 - The result waits for this, for one second at most, and only for the watches that the action changed.
   An action waits only for the reads it can change, which its type's doc names ("The result waits for
-  the page's watches of thread.get, thread.list"); one that changes no watch replies at once. A
+  the page's watches of thread.list"); one that changes no watch replies at once. A
   `request` to the backend and an `act` wait for any watch of the page that changed since they began.
   Most actions take a few milliseconds longer. What takes longer than that, and what GitHub has to be
   asked for again, comes to its watch later.

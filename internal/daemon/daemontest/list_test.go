@@ -62,7 +62,7 @@ var elsewhere = []covered{
 	{"plugin.search plugin.update", "a plugin registry",
 		"plugin.list plugin.search", "internal/store/plugin.TestRegistryInstallUpdateUninstall"},
 	{"thread.shell.stop", "a process that Claude has left running",
-		"thread.get thread.list thread.transcript", "internal/store/thread.TestServerPortsAndStopThroughTheStream"},
+		"thread.list thread.read", "internal/store/thread.TestServerPortsAndStopThroughTheStream"},
 }
 
 // covered are actions that another test covers.

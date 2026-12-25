@@ -24,7 +24,6 @@ import (
 //     threads with thread.new.
 //   - The bell (notification.*): the user's. Posting is a verb any caller has (`commands`,
 //     `help notification post`), with no text steering agents to it.
-//   - The user's own: thread.prompts (their prompt history).
 //   - notification.post --thread: a waiting thread is told of it by the line thread.subscribe prints when it
 //     adds a subscription, the moment it matters; listing it put the guide over its budget.
 //   - The trust in a page (page.trust) and page.get, which shows it: the user's
@@ -43,8 +42,8 @@ var noIndex = []string{
 	"notification.dismiss", "notification.list", "notification.post",
 	"notification.snooze", "notification.withdraw", "page.find", "page.find.next", "page.find.previous", "page.get", "page.trust",
 	"pane.focus", "pane.fullscreen", "plugin.secrets.delete", "plugin.secrets.list", "pr.goto", "request.answer", "request.list", "space.move", "tab.rename", "tab.reopen",
-	"terminal.cycle", "terminal.quick", "thread.message.cancel", "thread.prompts",
-	"thread.shell.stop", "thread.snooze.events", "thread.unread"}
+	"terminal.cycle", "terminal.quick", "thread.message.cancel",
+	"thread.shell.stop", "thread.unread"}
 
 func TestNoIndexCommandsAreTheList(t *testing.T) {
 	f := newFixture(t)

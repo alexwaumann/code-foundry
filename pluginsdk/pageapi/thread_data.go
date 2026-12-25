@@ -5,56 +5,29 @@ import "time"
 // What a thread waits for, what was said in it, and the rest that the app knows about threads
 // beside the thread itself. An id here is a thread's as thread.list gives it, and any thread's.
 var (
-	// ThreadPending is thread.pending.
-	ThreadPending = watch[ThreadPendingArgs, PendingRequests]("thread.pending", AnyPage, "What threads wait for the user to answer: permissions, questions and plans, of one thread or of all of them, the oldest first. The command thread.respond answers one.")
-	// ThreadTranscript is thread.transcript.
-	ThreadTranscript = watch[TranscriptArgs, TranscriptPage]("thread.transcript", AnyPage, "The conversation of a thread as the items the app shows, oldest first: its last ones, or those before or after another. Long texts and what tools were given and returned are cut, and thread.item has them whole. While Claude writes, a watch gives the page again at most 10 times a second.")
-	// ThreadItem is thread.item.
-	ThreadItem = read[ThreadItemArgs, TranscriptItem]("thread.item", AnyPage, "One item of a conversation, with nothing cut. Select the field you need of one that is large.")
+	// ThreadRead is thread.read.
+	ThreadRead = watch[ThreadReadArgs, TranscriptPage]("thread.read", AnyPage, "The conversation of a thread as the items the app shows, oldest first: its last ones, or those before or after another, or one item. Long texts and what tools were given and returned are cut, unless full or item asks for them whole. While Claude writes, a watch gives the page again at most 10 times a second.")
 	// ThreadAgents is thread.agents.
-	ThreadAgents = watch[ThreadIDArgs, ThreadAgentList]("thread.agents", AnyPage, "The subagents a thread has started, those of its subagents among them, the oldest first. While one runs, its activity, contextTokens, toolUses and durationMs change up to once a second.")
-	// ThreadUsage is thread.usage.
-	ThreadUsage = watch[ThreadUsageArgs, UsageReport]("thread.usage", AnyPage, "The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second.")
+	ThreadAgents = watch[OnThread, ThreadAgentList]("thread.agents", AnyPage, "The subagents a thread has started, those of its subagents among them, the oldest first. While one runs, its activity, contextTokens, toolUses and durationMs change up to once a second.")
+	// UsageGet is usage.get.
+	UsageGet = watch[UsageGetArgs, UsageReport]("usage.get", AnyPage, "The tokens used and what they cost, by model and day: those of one thread, of one of its subagents, or of all the threads there ever were. A watch has at most one value a second.")
 	// ThreadSubscriptions is thread.subscriptions.
 	ThreadSubscriptions = watch[ThreadSubscriptionsArgs, ThreadSubscriptionList]("thread.subscriptions", AnyPage, "What wakes a thread, or all of them: other threads, action runs, pull requests, events of plugins and timers.")
-	// ThreadSnoozeEvents is thread.snooze.events.
-	ThreadSnoozeEvents = read[ThreadIDArgs, SnoozeChoices]("thread.snooze.events", AnyPage, "What a thread can be snoozed until, as the app's menu lists it. It may ask GitHub about the thread's pull requests.")
-	// ThreadCommands is thread.commands.
-	ThreadCommands = watch[ThreadIDArgs, SlashCommandList]("thread.commands", AnyPage, "The slash commands of a thread, as its Claude last gave them. There are none before its first start.")
-	// ThreadBuiltinCommands is thread.commands.builtin.
-	ThreadBuiltinCommands = read[None, BuiltinCommands]("thread.commands.builtin", AnyPage, "The slash commands that Claude Code has by itself, for a thread that has not started yet.")
 	// MCPList is mcp.list.
 	MCPList = watch[MCPListArgs, ThreadMCPStatus]("mcp.list", AnyPage, "The MCP servers of a thread and their tools, as they were last checked. How a server is set up is not in it.")
-	// ThreadPrompts is thread.prompts.
-	ThreadPrompts = read[ThreadPromptsArgs, PromptList]("thread.prompts", AnyPage, "The messages the user sent, the newest first: in one thread, in the threads of projects, or in all of them.")
-	// ThreadSearch is thread.search.
-	ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", AnyPage, "Searches the names of threads and what was said in them.")
+	// ThreadBuiltinCommands is thread.commands.builtin.
+	ThreadBuiltinCommands = read[None, BuiltinCommands]("thread.commands.builtin", AnyPage, "The slash commands that Claude Code has by itself, for a thread that has not started yet.")
 	// ThreadPlacement is thread.placement.
 	ThreadPlacement = read[ThreadPlacementArgs, PlacementReport]("thread.placement", AnyPage, "Where a new thread in these projects would work, without making anything.")
-	// ThreadRemoved is thread.removed.
-	ThreadRemoved = watch[None, RemovedThreads]("thread.removed", AnyPage, "The threads that were removed in the last 24 hours, the latest first, with what they reported and cost. Those from before the app last started are forgotten.")
+	// ThreadSearch is thread.search.
+	ThreadSearch = read[ThreadSearchArgs, ThreadSearchResult]("thread.search", AnyPage, "Searches the names of threads and what was said in them. With role user, lists the messages the user sent instead.")
 )
 
-// ThreadIDArgs names one thread.
-type ThreadIDArgs struct {
-	ID string `json:"id" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
-}
-
-// ThreadPendingArgs are thread.pending's.
-type ThreadPendingArgs struct {
-	ID string `json:"id,omitempty" doc:"Only what this thread waits for."`
-}
-
-// PendingRequests is thread.pending's result.
-type PendingRequests struct {
-	Items []PendingRequest `json:"items"`
-}
-
-// PendingRequest is something a thread waits for the user to answer.
+// PendingRequest is something a thread waits for the user to answer, as thread.list has it.
 type PendingRequest struct {
 	ThreadID   string    `json:"threadId"`
 	ThreadName string    `json:"threadName,omitempty"`
-	ItemID     string    `json:"itemId" doc:"Where it is in thread.transcript."`
+	ItemID     string    `json:"itemId" doc:"Where it is in thread.read."`
 	CreatedAt  time.Time `json:"createdAt,omitzero"`
 	Summary    string    `json:"summary" doc:"It in one line, such as Write hello.txt or the question."`
 	ThreadRequest
@@ -65,11 +38,11 @@ type ThreadRequest struct {
 	RequestID       string            `json:"requestId" doc:"What an answer names it by."`
 	Kind            ThreadRequestKind `json:"kind"`
 	Tool            string            `json:"tool" doc:"The tool that would run."`
-	ToolUseID       string            `json:"toolUseId,omitempty" doc:"Its call in thread.transcript."`
+	ToolUseID       string            `json:"toolUseId,omitempty" doc:"Its call in thread.read."`
 	DisplayName     string            `json:"displayName,omitempty" doc:"What to call the tool."`
 	Title           string            `json:"title,omitempty"`
 	Description     string            `json:"description,omitempty"`
-	Input           string            `json:"input,omitempty" doc:"What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.item has all of it."`
+	Input           string            `json:"input,omitempty" doc:"What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.read with item has all of it."`
 	InputTruncated  bool              `json:"inputTruncated,omitempty"`
 	BlockedPath     string            `json:"blockedPath,omitempty" doc:"The path it may not touch without being asked for."`
 	Reason          string            `json:"decisionReason,omitempty" doc:"Why it has to be asked for."`
@@ -129,22 +102,25 @@ type PassedUpRequest struct {
 	ByApp     bool   `json:"byApp,omitempty" doc:"The app passed it on, since the thread that made it did not answer."`
 }
 
-// TranscriptArgs are thread.transcript's.
-type TranscriptArgs struct {
-	ID     string               `json:"id" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
-	Limit  *int32               `json:"limit,omitempty" min:"1" doc:"At most this many items, up to 200. 50 if left out. Fewer come when they are long, and before or after then says that there are more."`
+// ThreadReadArgs are thread.read's.
+type ThreadReadArgs struct {
+	OnThread
+	Item   string               `json:"item,omitempty" doc:"The id of one item: the page has it alone, with nothing cut. Select the field you need of one that is large. Not with before, after, limit or kinds."`
+	Limit  *int32               `json:"limit,omitempty" min:"1" doc:"At most this many items, up to 200. 20 if left out. Fewer come when they are long, and before or after then says that there are more."`
 	Before string               `json:"before,omitempty" doc:"before of a page: the items before that page, the last of them."`
 	After  string               `json:"after,omitempty" doc:"after of a page: the items after that page, the first of them. Not with before."`
 	Agent  string               `json:"agent,omitempty" doc:"The id of a subagent in thread.agents: its own conversation. Without it those of subagents are left out."`
 	Kinds  []TranscriptItemKind `json:"kinds,omitempty" doc:"Only items of these kinds."`
+	Full   bool                 `json:"full,omitempty" doc:"Long texts and what tools were given and returned whole, so fewer items fit in a page."`
 }
 
-// TranscriptPage is thread.transcript's result. It is read both ways, so it has before and
+// TranscriptPage is thread.read's result. It is read both ways, so it has before and
 // after where a list read one way has more and next.
 type TranscriptPage struct {
 	Items  []TranscriptItem `json:"items"`
 	Before string           `json:"before,omitempty" doc:"There are items before these: give it as before to read them. Left out when there are none, and on a page without items."`
 	After  string           `json:"after,omitempty" doc:"There are items after these: give it as after to read them. Left out when there are none, and on a page without items."`
+	Mark   string           `json:"mark,omitempty" doc:"Where these end: give it as after later, for what the thread said since. A text that was still being written comes again then, whole. Left out when there is nothing to read after."`
 	ETag   string           `json:"etag" doc:"Another one whenever the page is. Only compare it with an earlier one."`
 }
 
@@ -185,7 +161,7 @@ type TranscriptItem struct {
 	UpdatedAt       time.Time           `json:"updatedAt,omitzero"`
 	Streaming       bool                `json:"streaming,omitempty" doc:"It is still being written."`
 	Text            string              `json:"text,omitempty" doc:"The message, Claude's text or thinking, the error, a command's output, a note, or what a compaction kept."`
-	Truncated       bool                `json:"truncated,omitempty" doc:"Something in it is cut, which thread.item has whole."`
+	Truncated       bool                `json:"truncated,omitempty" doc:"Something in it is cut, which thread.read with item has whole."`
 	APIError        bool                `json:"apiError,omitempty" doc:"The text is about a request that failed, and not Claude's."`
 	Message         *TranscriptMessage  `json:"message,omitempty"`
 	Tool            *TranscriptTool     `json:"tool,omitempty"`
@@ -221,8 +197,8 @@ type TranscriptTool struct {
 	State     ToolCallState `json:"state" doc:"failed: it returned an error, or it was cut off, which output then says."`
 	Input     string        `json:"input,omitempty" doc:"What it was given, as the text of a JSON object. A cut one, and one still being written, is no whole object."`
 	Output    string        `json:"output,omitempty" doc:"What it returned, as Claude reads it."`
-	HasResult bool          `json:"hasResult,omitempty" doc:"The tool also returned data, such as the patch of an edit. thread.item has it as result."`
-	Result    string        `json:"result,omitempty" doc:"That data, as JSON text. Only in thread.item."`
+	HasResult bool          `json:"hasResult,omitempty" doc:"The tool also returned data, such as the patch of an edit. thread.read with item has it as result."`
+	Result    string        `json:"result,omitempty" doc:"That data, as JSON text. Only in thread.read with item."`
 }
 
 // TranscriptRequest is a permission or a question with its answer.
@@ -307,7 +283,7 @@ type TranscriptArtifact struct {
 // TranscriptVisual is a drawing in a reply.
 type TranscriptVisual struct {
 	Title  string `json:"title,omitempty"`
-	Markup string `json:"markup,omitempty" doc:"Its HTML. Only in thread.item."`
+	Markup string `json:"markup,omitempty" doc:"Its HTML. Only in thread.read with item."`
 }
 
 // TranscriptTheme is a color theme that a thread made.
@@ -358,12 +334,6 @@ func (ThreadRequestState) Values() []string {
 	return []string{"pending", "allowed", "denied", "cancelled"}
 }
 
-// ThreadItemArgs are thread.item's.
-type ThreadItemArgs struct {
-	ID   string `json:"id" doc:"The thread's id."`
-	Item string `json:"item" doc:"The item's id, as thread.transcript gives it."`
-}
-
 // ThreadAgentList is thread.agents's result.
 type ThreadAgentList struct {
 	Items []ThreadAgent `json:"items"`
@@ -371,7 +341,7 @@ type ThreadAgentList struct {
 
 // ThreadAgent is a subagent of a thread.
 type ThreadAgent struct {
-	ID            string           `json:"id" doc:"Claude Code's id of the subagent: what thread.transcript, thread.usage and a request of the thread call it agent."`
+	ID            string           `json:"id" doc:"Claude Code's id of the subagent: what thread.read, usage.get and a request of the thread call it agent."`
 	ToolUseID     string           `json:"toolUseId,omitempty" doc:"The call that started it, as parentToolUseId of its items has it. Left out when that call is not known."`
 	ParentID      string           `json:"parentId,omitempty" doc:"The subagent that started it. Left out for the thread's own."`
 	SpawnDepth    int32            `json:"spawnDepth" doc:"1 for the thread's own, 2 for one that such a one started, and so on."`
@@ -392,7 +362,7 @@ type ThreadAgent struct {
 	ResumedAt     time.Time        `json:"resumedAt,omitzero" doc:"When it was last sent another message."`
 	EndedAt       time.Time        `json:"endedAt,omitzero"`
 	NoteItemID    string           `json:"noteItemId,omitempty" doc:"The note in the transcript that says it ended."`
-	CostUSD       float64          `json:"costUsd,omitempty" doc:"As costUsd of thread.get, which it is part of."`
+	CostUSD       float64          `json:"costUsd,omitempty" doc:"As costUsd of thread.list, which it is part of."`
 	Unpriced      bool             `json:"unpriced,omitempty"`
 	Usage         *ThreadTokens    `json:"usage,omitempty"`
 }
@@ -404,14 +374,16 @@ func (ThreadAgentState) Values() []string {
 	return []string{"running", "done", "failed"}
 }
 
-// ThreadUsageArgs are thread.usage's.
-type ThreadUsageArgs struct {
-	ID    string `json:"id,omitempty" doc:"A thread's id: what it and its subagents used. Without it, what all threads used, with those that were removed, a plugin's own and the app's agents."`
-	Agent string `json:"agent,omitempty" doc:"The id of one of its subagents in thread.agents: what that one used. Only with id."`
-	Since string `json:"since,omitempty" doc:"YYYY-MM-DD in UTC: only what was used on that day and later."`
+// UsageGetArgs are usage.get's.
+type UsageGetArgs struct {
+	Thread string `json:"thread,omitempty" doc:"A thread's id: what it and its subagents used. Without it, what all threads used, with those that were removed, a plugin's own and the app's agents."`
+	Agent  string `json:"agent,omitempty" doc:"The id of one of its subagents in thread.agents: what that one used. Only with thread."`
+	All    bool   `json:"all,omitempty" doc:"What all threads used, as without thread. Not with thread."`
+	From   string `json:"from,omitempty" doc:"YYYY-MM-DD in UTC: only what was used on that day and later."`
+	To     string `json:"to,omitempty" doc:"YYYY-MM-DD in UTC: only what was used on that day and earlier."`
 }
 
-// UsageReport is thread.usage's result.
+// UsageReport is usage.get's result.
 type UsageReport struct {
 	Buckets  []UsageBucket `json:"buckets" doc:"By day, then by model."`
 	CostUSD  float64       `json:"costUsd" doc:"The sum of them, in US dollars at the prices of the Claude API."`
@@ -442,7 +414,7 @@ type UsageBucket struct {
 
 // ThreadSubscriptionsArgs are thread.subscriptions's.
 type ThreadSubscriptionsArgs struct {
-	ID string `json:"id,omitempty" doc:"Only what wakes this thread."`
+	Thread string `json:"thread,omitempty" doc:"Only what wakes this thread. Left out: what wakes every thread."`
 }
 
 // ThreadSubscriptionList is thread.subscriptions's result.
@@ -495,7 +467,7 @@ func (ThreadSubscriptionCondition) Values() []string {
 	return []string{"settled", "idle", "attention", "error", "disconnected", "finished", "checks-done", "checks-failed", "checks-passed", "review", "comment", "review-requested", "head-pushed", "merged", "closed", "changed", "fired"}
 }
 
-// SnoozeChoices is thread.snooze.events's result.
+// SnoozeChoices is what the app's own thread.snooze-options gives: what a thread can be snoozed until.
 type SnoozeChoices struct {
 	PullRequests  []SnoozePullRequest `json:"pullRequests" doc:"The thread's open pull requests that something can still happen to, the newest first."`
 	Plugins       []SnoozePluginEvent `json:"plugins" doc:"The events of plugins."`
@@ -515,26 +487,6 @@ type SnoozePluginEvent struct {
 	Title      string      `json:"title"`
 	PluginName string      `json:"pluginName"`
 	Args       []NameValue `json:"args" doc:"What it would be asked for with."`
-}
-
-// SlashCommandList is thread.commands's result.
-type SlashCommandList struct {
-	Items []SlashCommand `json:"items"`
-}
-
-// BuiltinCommands is thread.commands.builtin's result.
-type BuiltinCommands struct {
-	Items   []SlashCommand `json:"items"`
-	Version string         `json:"claudeCodeVersion,omitempty" doc:"The Claude Code they are of."`
-}
-
-// SlashCommand is a command that Claude Code takes as a message.
-type SlashCommand struct {
-	Name         string   `json:"name" doc:"Without the slash."`
-	Description  string   `json:"description,omitempty"`
-	ArgumentHint string   `json:"argumentHint,omitempty"`
-	Aliases      []string `json:"aliases"`
-	Builtin      bool     `json:"builtin,omitempty" doc:"Claude Code's own, not a skill or command of the user, a project or a plugin."`
 }
 
 // MCPListArgs are mcp.list's.
@@ -585,15 +537,7 @@ type MCPTool struct {
 	OpenWorld   bool   `json:"openWorld,omitempty"`
 }
 
-// ThreadPromptsArgs are thread.prompts's.
-type ThreadPromptsArgs struct {
-	ID       string   `json:"id,omitempty" doc:"Only what was sent to this thread."`
-	Projects []string `json:"projects,omitempty" doc:"Ids of projects: only what was sent to threads that work in one of them. Not with id."`
-	Query    string   `json:"query,omitempty" doc:"Only messages that have this text, in any case."`
-	Limit    *int32   `json:"limit,omitempty" min:"1" doc:"At most this many, up to 200. 50 if left out."`
-}
-
-// PromptList is thread.prompts's result.
+// PromptList is what the user sent, the newest first.
 type PromptList struct {
 	Items []SentPrompt `json:"items"`
 	More  bool         `json:"more" doc:"There are older ones: ask for more of them."`
@@ -606,20 +550,21 @@ type SentPrompt struct {
 	ThreadName   string    `json:"threadName,omitempty"`
 	ItemID       string    `json:"itemId"`
 	Text         string    `json:"text"`
-	Truncated    bool      `json:"truncated,omitempty" doc:"The text is cut, and thread.item has all of it."`
+	Truncated    bool      `json:"truncated,omitempty" doc:"The text is cut, and thread.read with item has all of it."`
 	ComposerText string    `json:"composerText,omitempty" doc:"The text as the composer had it, with its tags. Left out of one that is cut."`
 	CreatedAt    time.Time `json:"createdAt,omitzero"`
 }
 
 // ThreadSearchArgs are thread.search's.
 type ThreadSearchArgs struct {
-	Query     string    `json:"query" doc:"Words that must all be there. Text in quotes is one of them."`
-	Projects  []string  `json:"projects,omitempty" doc:"Only threads that work in one of these projects, by id or name."`
-	Children  Inclusion `json:"children,omitempty" doc:"Threads that another thread made are not searched otherwise."`
-	Subagents Inclusion `json:"subagents,omitempty" doc:"What subagents said is not searched otherwise."`
-	Plugin    string    `json:"plugin,omitempty" doc:"Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. They are not searched otherwise."`
-	Limit     *int32    `json:"limit,omitempty" min:"1" doc:"At most this many hits in all, and this many names, up to 500. 50 if left out."`
-	PerThread *int32    `json:"perThread,omitempty" min:"1" doc:"At most this many hits of one thread. 5 if left out."`
+	Query     string     `json:"query,omitempty" doc:"Words that must all be there. Text in quotes is one of them. With role user: text that a message has, in any case. Required without role."`
+	Role      SearchRole `json:"role,omitempty" doc:"user: only the messages that the user sent, in prompts, instead of names and what was said. Wakes, messages of threads and those with only attachments are left out, and so are the threads that another thread made but for their own. children, subagents, plugin and perThread do not go with it, and limit is at most 200."`
+	Projects  []string   `json:"projects,omitempty" doc:"Only threads that work in one of these projects, by id or name."`
+	Children  Inclusion  `json:"children,omitempty" doc:"Threads that another thread made are not searched otherwise."`
+	Subagents Inclusion  `json:"subagents,omitempty" doc:"What subagents said is not searched otherwise."`
+	Plugin    string     `json:"plugin,omitempty" doc:"Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. They are not searched otherwise."`
+	Limit     *int32     `json:"limit,omitempty" min:"1" doc:"At most this many hits in all, and this many names, up to 500. 50 if left out."`
+	PerThread *int32     `json:"perThread,omitempty" min:"1" doc:"At most this many hits of one thread. 5 if left out."`
 }
 
 // ThreadSearchResult is thread.search's result.
@@ -629,7 +574,13 @@ type ThreadSearchResult struct {
 	Partial       bool              `json:"partial,omitempty" doc:"It matches so much that only the newest of what was said was looked at, and the totals count only that. A narrower query finds the rest."`
 	CaseSensitive bool              `json:"caseSensitive,omitempty" doc:"The query has a capital letter, so case counts."`
 	NamesOnly     bool              `json:"namesOnly,omitempty" doc:"The query is too short to look for in what was said."`
+	Prompts       *PromptList       `json:"prompts,omitempty" doc:"With role user: the messages the user sent. threads and groups are empty then."`
 }
+
+// SearchRole is whose messages thread.search lists.
+type SearchRole string
+
+func (SearchRole) Values() []string { return []string{"user"} }
 
 // ThreadNameMatches are the threads whose name matches a search, up to its limit.
 type ThreadNameMatches struct {
@@ -678,6 +629,21 @@ type ThreadHit struct {
 	ParentToolUseID string        `json:"parentToolUseId,omitempty" doc:"Of what a subagent said: the toolUseId of the call that started the subagent."`
 }
 
+// BuiltinCommands is thread.commands.builtin's result.
+type BuiltinCommands struct {
+	Items   []SlashCommand `json:"items"`
+	Version string         `json:"claudeCodeVersion,omitempty" doc:"The Claude Code they are of."`
+}
+
+// SlashCommand is a command that Claude Code takes as a message.
+type SlashCommand struct {
+	Name         string   `json:"name" doc:"Without the slash."`
+	Description  string   `json:"description,omitempty"`
+	ArgumentHint string   `json:"argumentHint,omitempty"`
+	Aliases      []string `json:"aliases"`
+	Builtin      bool     `json:"builtin,omitempty" doc:"Claude Code's own, not a skill or command of the user, a project or a plugin."`
+}
+
 // ThreadPlacementArgs are thread.placement's.
 type ThreadPlacementArgs struct {
 	Projects []string `json:"projects" doc:"Ids or names. A colon and a branch after one is what its worktree would start from."`
@@ -707,23 +673,4 @@ type PlacementOutcome string
 
 func (PlacementOutcome) Values() []string {
 	return []string{"new", "share", "folder", "refused"}
-}
-
-// RemovedThreads is thread.removed's result.
-type RemovedThreads struct {
-	Items []RemovedThread `json:"items"`
-}
-
-// RemovedThread is what is kept of a thread that was removed.
-type RemovedThread struct {
-	ID        string        `json:"id"`
-	Name      string        `json:"name,omitempty"`
-	RemovedAt time.Time     `json:"removedAt,omitzero"`
-	CreatedBy string        `json:"createdByThreadId,omitempty"`
-	Labels    []string      `json:"labels"`
-	ProjectID string        `json:"projectId,omitempty"`
-	Report    *ThreadReport `json:"report,omitempty"`
-	CostUSD   float64       `json:"costUsd,omitempty"`
-	Unpriced  bool          `json:"unpriced,omitempty"`
-	BudgetUSD float64       `json:"budgetUsd,omitempty"`
 }

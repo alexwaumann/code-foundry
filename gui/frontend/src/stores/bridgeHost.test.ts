@@ -303,7 +303,7 @@ describe("bridge host", () => {
       ["thread.archive", 'cf.invoke("thread.archive", …)'],
       ["thread.open", 'cf.invoke("thread.open", …)'],
       ["thread.list", 'cf.read("thread.list", …) or cf.watch("thread.list", …)'],
-      ["thread.snooze.events", 'cf.read("thread.snooze.events", …)'],
+      ["thread.placement", 'cf.read("thread.placement", …)'],
     ] as const) {
       h.receive(run(verb, verb));
       await vi.waitFor(() => { expect(posts.at(-1)).toMatchObject({ id: verb, result: { ok: false, code: "invalid", error: `${verb} is an operation of the app and no verb for cf.run: call ${call}, with its arguments in camelCase` } }); });

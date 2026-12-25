@@ -19,7 +19,7 @@ import (
 // entry resolves like any thread id (an IDList arg, resolve.go) before anything runs, so a typo
 // acts on none; then the backend call runs per thread, past one that fails, and the result
 // names the failures and exits 1. There are no label or creator selectors on these destructive
-// commands: a caller lists the ids first (thread.reports, thread.list --json) and passes them.
+// commands: a caller lists the ids first (thread.list --report, thread.list --json) and passes them.
 
 // hasThreadOrCLI is the availability of a command that a thread's id makes available only
 // once Run has it: the GUI needs a thread in view; a CLI caller may name it later, which When

@@ -388,8 +388,8 @@ type PluginThread struct {
 	Archived bool `json:"archived,omitempty"`
 	// CreatedAt is when the plugin made it.
 	CreatedAt time.Time `json:"createdAt"`
-	// CostUSD is what the thread has cost so far, as costUsd of the thread.get page
-	// operation: US dollars at the prices of the Claude API. Left out when there is nothing
+	// CostUSD is what the thread has cost so far, as costUsd of a row of the thread.list
+	// read: US dollars at the prices of the Claude API. Left out when there is nothing
 	// it could price.
 	CostUSD float64 `json:"costUsd,omitempty"`
 }

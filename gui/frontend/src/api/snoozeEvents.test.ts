@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseSnoozeEvents } from "./snoozeEvents";
 
 describe("parseSnoozeEvents", () => {
-  it("reads thread.snooze.events' JSON, its targets as thread.snooze's flags take them and a plugin's args by name", () => {
+  it("reads thread.snooze-options' JSON, its targets as thread.snooze's flags take them and a plugin's args by name", () => {
     const json = JSON.stringify({
       pullRequests: [{ target: { kind: "pr", repo: "acme/web", number: 812 }, title: "Fix login", conditions: ["checks-done", "merged"] }],
       plugins: [{ target: { kind: "plugin", plugin: "hello", event: "tick" }, title: "Tick", pluginName: "Hello", args: [{ name: "every", value: "10s" }, { name: "a", value: "b" }] }],

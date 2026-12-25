@@ -169,8 +169,9 @@ def score_run(task, root_items, other_items, files):
                 **score_wakes(root_items))
 
 
-# What a parent does in a wake turn to get what the wake did not tell it.
-WAKE_READ = re.compile(r"^thread\.(read|items|get|reports)\b")
+# What a parent does in a wake turn to get what the wake did not tell it. The names before 1.0.0
+# stay, so that an earlier run scores as it did.
+WAKE_READ = re.compile(r"^thread\.(read|list|items|get|reports)\b")
 WAKE_GIT = re.compile(r"\bgit\b[^\n|;&]*\b(log|diff|show|fetch|merge-tree|rev-parse|ls-remote|branch)\b")
 WAKE_ACT = re.compile(r"^(thread\.(new|send|respond|interrupt)|ember\.task\.(start|add))\b")
 

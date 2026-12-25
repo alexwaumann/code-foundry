@@ -43,11 +43,12 @@ var gitHubs = []string{
 
 // kept are the sets that keep a word which the others do not use. A report says how the work
 // ended, and is told apart from the thread that gives it: that one is idle, its work is
-// finished. Who waits for a report waits for the same word.
+// finished. Who waits for a report, or lists threads by theirs, says the same word.
 var kept = map[string]string{
+	"ReportFilter":                "finished",
 	"ThreadReportStatus":          "finished",
 	"ThreadSubscriptionCondition": "finished",
-	"thread.reports --status":     "finished",
+	"thread.list --report":        "finished",
 	"thread.subscribe --until":    "finished",
 }
 

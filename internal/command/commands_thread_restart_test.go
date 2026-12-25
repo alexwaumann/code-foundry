@@ -89,21 +89,22 @@ func TestThreadRestart(t *testing.T) {
 	}
 }
 
-// thread.get says when the running process has an old plugin environment, and how to
+// thread.list with one thread says when the running process has an old plugin environment, and how to
 // apply the new one.
-func TestThreadGetPluginEnv(t *testing.T) {
+func TestThreadListOnePluginEnv(t *testing.T) {
 	reg, b, _ := newLifecycleRegistry(t)
+	withListOne(t, reg, b)
 	b.Current = &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_CONNECTED, PluginEnvStale: true, PluginEnvChange: "Hello removed CF_HELLO"}
-	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.get", map[string]string{"id": "s5"})
+	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.list", map[string]string{"thread": "s5"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	const want = "plugin environment: changed since Claude started (Hello removed CF_HELLO); thread restart s5 applies it"
 	if !strings.Contains(res.Message, want) {
-		t.Errorf("thread get:\n%s\nwant a line %q", res.Message, want)
+		t.Errorf("thread list s5:\n%s\nwant a line %q", res.Message, want)
 	}
 	b.Current.PluginEnvStale, b.Current.PluginEnvChange = false, ""
-	if res, _ = reg.Invoke(context.Background(), command.Context{}, "thread.get", map[string]string{"id": "s5"}); strings.Contains(res.Message, "plugin environment") {
-		t.Errorf("thread get of a current thread:\n%s", res.Message)
+	if res, _ = reg.Invoke(context.Background(), command.Context{}, "thread.list", map[string]string{"thread": "s5"}); strings.Contains(res.Message, "plugin environment") {
+		t.Errorf("thread list of a current thread:\n%s", res.Message)
 	}
 }

@@ -3,7 +3,7 @@ import { artifactActions } from "./artifactActions";
 import { artifactReads, isArtifactRead } from "./artifactReads";
 
 it("offers a trusted page what does not need a plugin, reads apart from the rest", () => {
-  expect(artifactReads).toContain("thread.get");
+  expect(artifactReads).toContain("thread.list");
   expect(artifactActions).toEqual(expect.arrayContaining(["pr.merge", "pr.open", "thread.pin"]));
   const all = [...artifactReads, ...artifactActions];
   expect(new Set(all).size).toBe(all.length);

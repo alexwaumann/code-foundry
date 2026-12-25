@@ -13,7 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Token usage. thread.usage's read has every bucket with its price, so the text here only
+// Token usage. usage.get's read has every bucket with its price, so the text here only
 // adds up.
 
 // usageRow is one model's row of the table, or the total's.
@@ -146,7 +146,7 @@ func groupInt(n int64) string {
 	return b.String()
 }
 
-// renderUsage is thread.usage's text: a heading, the per-model table with totals, and
+// renderUsage is usage.get's text: a heading, the per-model table with totals, and
 // the kinds of token in full.
 func renderUsage(heading string, rep pageapi.UsageReport) string {
 	var sb strings.Builder
@@ -185,11 +185,11 @@ func renderUsage(heading string, rep pageapi.UsageReport) string {
 	return sb.String()
 }
 
-// RegisterUsage registers thread.usage, the CLI's token usage report. The GUI's entry point
+// RegisterUsage registers usage.get, the CLI's token usage report. The GUI's entry point
 // is usage.open.
 func RegisterUsage(r *Registry) error {
 	return r.Register(Command{
-		Name:      "thread.usage",
+		Name:      "usage.get",
 		JSON:      reflect.TypeFor[pageapi.UsageReport](),
 		NoPalette: true,
 		ReadOnly:  true,
@@ -199,48 +199,54 @@ func RegisterUsage(r *Registry) error {
 		Category:     "View",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "id", Type: String, Positional: true, Context: ContextThread, ID: ThreadID,
-				Description: "Thread id (default: the thread this runs in, $CODE_FOUNDRY_THREAD; outside a thread: every thread, removed ones too)" + IDHelp},
+			{Name: "thread", Type: String, Positional: true, Context: ContextThread, ID: ThreadID,
+				Description: "The thread (default: the thread this runs in, $CODE_FOUNDRY_THREAD; outside a thread: every thread, removed ones too)" + IDHelp},
 			{Name: "agent", Type: String, Description: "Only this subagent of the thread: its id in thread agents"},
-			{Name: "since", Type: String, Description: "Only what was used on this day and later (YYYY-MM-DD, UTC)"},
-			{Name: "all", Type: Bool, CLIOnly: true, Description: "Every thread, removed ones too, also inside a thread"},
+			{Name: "all", Type: Bool, Description: "Every thread, removed ones too, also inside a thread"},
+			{Name: "from", Type: String, Description: "Only what was used on this day and later (YYYY-MM-DD, UTC)"},
+			{Name: "to", Type: String, Description: "Only what was used on this day and earlier (YYYY-MM-DD, UTC)"},
 		},
 		// CLI only: the palette has usage.open, which opens the Usage page.
 		When: func(c Context) bool { return c.ActiveView == "" },
 		Run: func(ctx context.Context, uctx Context, args Args) (Result, error) {
-			id, more := args.String("id"), map[string]any{}
+			id, more := args.String("thread"), map[string]any{}
 			if args.Bool("all") {
-				if args.Given("id") {
+				if args.Given("thread") {
 					return Result{}, InvalidArg("all", "with a thread: pass one or the other")
 				}
-				id, more["id"] = "", nil
+				id, more["thread"] = "", nil // the default, of a command run in a thread
 			}
-			rep, err := readOnce[pageapi.UsageReport](ctx, r, uctx, "thread.usage", args, more)
+			rep, err := readOnce[pageapi.UsageReport](ctx, r, uctx, "usage.get", args, more)
 			if err != nil {
 				return Result{}, err
 			}
-			since := ""
-			if s := args.String("since"); s != "" {
-				since = " since " + s
+			var days string
+			switch from, to := args.String("from"), args.String("to"); {
+			case from != "" && to != "":
+				days = " from " + from + " to " + to
+			case from != "":
+				days = " since " + from
+			case to != "":
+				days = " until " + to
 			}
 			if id == "" {
-				return Result{Message: strings.TrimRight(renderUsage("All threads, removed ones too"+since, rep), "\n"), JSON: rep}, nil
+				return Result{Message: strings.TrimRight(renderUsage("All threads, removed ones too"+days, rep), "\n"), JSON: rep}, nil
 			}
-			th, err := readOperation[pageapi.ThreadSummary](ctx, r, "thread.get", pageapi.ThreadGetArgs{ID: pageapi.Thread(id)})
+			threads, err := readOperation[pageapi.ThreadListResult](ctx, r, "thread.list", pageapi.ThreadFilter{Thread: []string{id}})
 			if err != nil {
 				return Result{}, err
 			}
 			heading := "Thread " + id
-			if th.Name != "" {
-				heading += " (" + th.Name + ")"
+			if len(threads.Items) == 1 && threads.Items[0].Name != "" {
+				heading += " (" + threads.Items[0].Name + ")"
 			}
 			if agent := args.String("agent"); agent != "" {
 				heading = "Subagent " + agent + " of thread " + strings.TrimPrefix(heading, "Thread ")
 			}
-			text := renderUsage(heading+since, rep)
+			text := renderUsage(heading+days, rep)
 			// What a subagent used has no days here, so only the whole thread's report lists them.
-			if since == "" && args.String("agent") == "" {
-				agents, err := readOperation[pageapi.ThreadAgentList](ctx, r, "thread.agents", pageapi.ThreadIDArgs{ID: id})
+			if days == "" && args.String("agent") == "" {
+				agents, err := readOperation[pageapi.ThreadAgentList](ctx, r, "thread.agents", pageapi.OnThread{Thread: pageapi.Thread(id)})
 				if err != nil {
 					return Result{}, err
 				}

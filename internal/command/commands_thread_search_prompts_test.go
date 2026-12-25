@@ -14,10 +14,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// thread.prompts lists one thread's prompts, the projects' or every thread's, one line
-// per prompt. It asks for one more than the limit, as the read does, to know whether there are more.
-func TestThreadPrompts(t *testing.T) {
-	thread := v1.PromptScope_PROMPT_SCOPE_THREAD
+// thread.search --role user lists the prompts the user sent, the projects' or every thread's,
+// one line per prompt. It asks for one more than the limit, as the read does, to know whether
+// there are more. One thread's prompts are thread.read --kinds user-message.
+func TestThreadSearchPrompts(t *testing.T) {
 	projectScope := v1.PromptScope_PROMPT_SCOPE_PROJECT
 	all := v1.PromptScope_PROMPT_SCOPE_ALL
 	tests := []struct {
@@ -28,20 +28,20 @@ func TestThreadPrompts(t *testing.T) {
 		wantErr string
 	}{
 		{name: "inside a thread: every thread, as the read", ctx: command.Context{ActiveThreadID: "s1"},
-			wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 51}},
-		{name: "outside a thread: every thread", wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 51}},
-		{name: "a thread by flag", args: map[string]string{"id": "s1", "query": "fix", "limit": "5"},
-			wantReq: &v1.ListPromptsRequest{Scope: thread, ThreadId: "s1", Query: "fix", Limit: 6}},
+			args: map[string]string{"role": "user"}, wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 51}},
+		{name: "outside a thread: every thread", args: map[string]string{"role": "user"}, wantReq: &v1.ListPromptsRequest{Scope: all, Limit: 51}},
+		{name: "a query and a limit", args: map[string]string{"role": "user", "query": " fix ", "limit": "5"},
+			wantReq: &v1.ListPromptsRequest{Scope: all, Query: "fix", Limit: 6}},
 		{name: "projects", ctx: command.Context{ActiveThreadID: "s1"},
-			args: map[string]string{"projects": "web, api"}, wantReq: &v1.ListPromptsRequest{Scope: projectScope, ProjectIds: []string{"web", "api"}, Limit: 51}},
-		{name: "a thread and projects", args: map[string]string{"id": "s1", "projects": "web"}, wantErr: "give id or projects, not both"},
-		{name: "a limit over the cap", args: map[string]string{"limit": "201"}, wantErr: "limit must be 1 to 200"},
+			args: map[string]string{"role": "user", "projects": "web, api"}, wantReq: &v1.ListPromptsRequest{Scope: projectScope, ProjectIds: []string{"web", "api"}, Limit: 51}},
+		{name: "what a search of messages takes", args: map[string]string{"role": "user", "per-thread": "2"}, wantErr: "per-thread does not go with it"},
+		{name: "a limit over the cap", args: map[string]string{"role": "user", "limit": "201"}, wantErr: "limit must be 1 to 200"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, _ := newLifecycleRegistry(t)
 			b.Current = &v1.Thread{Id: "s1"}
-			res, err := reg.Invoke(context.Background(), tt.ctx, "thread.prompts", tt.args)
+			res, err := reg.Invoke(context.Background(), tt.ctx, "thread.search", tt.args)
 			if tt.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 					t.Fatalf("err = %v, want %q", err, tt.wantErr)

@@ -202,14 +202,14 @@ contains whatever the plugin published, so treat it as application data.
   pending in the app. Do not report success or retry the command automatically.
   `--yes` answers the command's question, so nothing is pending.
 
-For example, a test plugin that declares "thread.get" and "thread.pin" can
+For example, a test plugin that declares "thread.list" and "thread.pin" can
 pin a scratch thread and verify the result. Inspect the current version
 before acting.
 
 ```sh
 version=$(code-foundry plugin check board detail --thread "$thread" --model --json | jq -r .version)
 code-foundry plugin act board detail --thread "$thread" --version "$version" --invoke thread.pin --args '{"pinned":true}' --json
-code-foundry plugin check board detail --thread "$thread" --read thread.get --json
+code-foundry plugin check board detail --thread "$thread" --read thread.list --args "{\"thread\":[\"$thread\"]}" --json
 ```
 
 The optional `--version` guards against changes to the inspected view in the
@@ -341,7 +341,7 @@ home directory; so must an unpacked release tarball you try):
 - **Wake sources**: `code-foundry plugin list <name>` lists them with the line that
   subscribes. Subscribe a test thread (`thread new --no-project --created-by=` as above):
   `code-foundry thread subscribe --thread <thread> --plugin <name>/<source> --arg k=v`;
-  `thread subscriptions --id <thread>` shows it; make the event happen (or a command that
+  `thread subscriptions <thread>` shows it; make the event happen (or a command that
   fires it), then `code-foundry thread read <thread>` shows `wake: <title>`. The
   wake starts the stopped thread's Claude (one cheap turn): unsubscribe when done.
 - **Ask again.** The user's yes, secrets and the data dir outlive `plugin uninstall <name>`

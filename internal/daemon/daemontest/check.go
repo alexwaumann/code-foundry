@@ -107,7 +107,7 @@ func (w *world) open(t *testing.T) {
 var keptFromPages = []string{"ember.archive.list", "ember.followup.list", "ember.memory.list", "ember.request.list", "ember.request.messages", "ember.task.versions"}
 
 // emberChat are the reads of a thread that keep Ember's chat from a page (internal/pageop).
-var emberChat = []string{"thread.transcript", "thread.item", "thread.prompts", "thread.pending", "thread.agents"}
+var emberChat = []string{"thread.read", "thread.agents"}
 
 // kept reports that a page may not watch the call.
 func (w *world) kept(t *testing.T, call string) bool {
@@ -120,7 +120,7 @@ func (w *world) kept(t *testing.T, call string) bool {
 		return false
 	}
 	var of struct {
-		ID string `json:"id"`
+		Thread string `json:"thread"`
 	}
 	if err := json.Unmarshal([]byte(args), &of); err != nil {
 		t.Fatal(err)
@@ -134,7 +134,7 @@ func (w *world) kept(t *testing.T, call string) bool {
 		}
 		w.ember = status.ThreadID // a reset keeps it
 	}
-	return of.ID != "" && of.ID == w.ember
+	return of.Thread != "" && of.Thread == w.ember
 }
 
 // shows is what the page shows, with what the user reads now of what the page may not watch.

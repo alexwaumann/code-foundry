@@ -126,7 +126,7 @@ While siblings still work, a wake turn checks and closes what landed, then ends 
 or with one line: no analysis of a partial batch, no promised check. A wake quotes the worker's whole last message: it may ask you something in prose; answer
 with `thread send --thread <worker> --reply wanted`.
 
-1. Read what happened: the wake has it; `code-foundry thread reports --created-by
+1. Read what happened: the wake has it; `thread list --report any --created-by
    $CODE_FOUNDRY_THREAD` (one line per worker), `ember task list` (the board).
 2. **Check before you believe.** A worker's last message is a claim: hold it against
    what git says in the wake, and for what that does not say, look at the branch in the

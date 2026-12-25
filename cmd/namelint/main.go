@@ -45,6 +45,7 @@ var kept = map[string]string{
 	"gui/frontend/mock/areas/earlierNames.test.ts":                        "what a page of an earlier version reads",
 	"internal/skills/files/code-foundry-pages/reference/earlier-pages.md": "what an earlier page called, beside the call of now",
 	"cmd/namelint/":                                                       "the lint's own examples",
+	"gui/frontend/mock/areas/data.test.ts":                                "the mock's answer to a read by its name from before 1.0.0",
 }
 
 // otherThings are old names of commands that are also the name of something else, which keeps

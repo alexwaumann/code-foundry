@@ -1,6 +1,6 @@
 /**
  * Snoozing a thread until an event: reading what the thread can wait on
- * (thread.snooze.events), snoozing until one (thread.snooze --repo --number / --plugin),
+ * (thread.snooze-options), snoozing until one (thread.snooze --repo --number / --plugin),
  * and which thread's More events picker is open. No user action of its own: every pick is
  * thread.snooze.
  */
@@ -12,11 +12,11 @@ import { runCommand, runCommandForResult, type CommandSource } from "./commands"
 import { THREAD_COMMANDS, threadContext } from "./threadActions";
 
 /** The read the menus and the picker make. */
-export const SNOOZE_EVENTS_COMMAND = "thread.snooze.events";
+export const SNOOZE_EVENTS_COMMAND = "thread.snooze-options";
 
 /** What thread id can be snoozed until now; null when the read failed (the menus then offer nothing). Quiet: a menu says nothing about it. */
 export async function fetchSnoozeEvents(id: string): Promise<SnoozeEventsView | null> {
-  const res = await runCommandForResult(SNOOZE_EVENTS_COMMAND, { id }, { ctx: threadContext(id), quiet: true, expected: () => true });
+  const res = await runCommandForResult(SNOOZE_EVENTS_COMMAND, { thread: id }, { ctx: threadContext(id), quiet: true, expected: () => true });
   return res ? parseSnoozeEvents(res.resultJson) : null;
 }
 

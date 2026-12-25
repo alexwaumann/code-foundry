@@ -549,7 +549,7 @@ type PluginThread struct
 PluginThread.Archived bool `json:"archived,omitempty"`
 	Archived: it is archived, and its Claude is stopped (Host.ArchiveThread).
 PluginThread.CostUSD float64 `json:"costUsd,omitempty"`
-	CostUSD is what the thread has cost so far, as costUsd of the thread.get page operation: US dollars at the prices of the Claude API.
+	CostUSD is what the thread has cost so far, as costUsd of a row of the thread.list read: US dollars at the prices of the Claude API.
 PluginThread.CreatedAt time.Time `json:"createdAt"`
 	CreatedAt is when the plugin made it.
 PluginThread.Cwd string `json:"cwd"`

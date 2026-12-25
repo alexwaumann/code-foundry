@@ -128,9 +128,7 @@ type ThreadReads interface {
 	codefoundryv1connect.ThreadServiceHandler
 	command.ThreadGetter
 	command.CheckoutsBackend
-	command.SlashBackend
 	ListSubscriptions(ctx context.Context, subscriberThreadID string) ([]*v1.ThreadSubscription, error)
-	SnoozeEvents(ctx context.Context, id string) (*v1.SnoozeEventsResponse, error)
 }
 
 // Workspaces lists the workspaces (api.Workspace).

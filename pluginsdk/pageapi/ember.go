@@ -149,7 +149,7 @@ type EmberWorker struct {
 	State              ThreadState       `json:"state,omitempty"`
 	Status             ThreadStatus      `json:"status,omitempty"`
 	StatusReason       string            `json:"statusReason,omitempty"`
-	Report             *ThreadReport     `json:"report,omitempty" doc:"Its last report, as thread.get has it. Left out if there is none since the task was last changed."`
+	Report             *ThreadReport     `json:"report,omitempty" doc:"Its last report, as thread.list has it. Left out if there is none since the task was last changed."`
 	CreatedAt          time.Time         `json:"createdAt,omitzero"`
 	LastActivityAt     time.Time         `json:"lastActivityAt,omitzero"`
 	Archived           bool              `json:"archived"`

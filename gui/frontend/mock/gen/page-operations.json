@@ -228,17 +228,8 @@
     "thread.artifact.link": {
       "result": "ThreadArtifactLinked"
     },
-    "thread.commands": {
-      "result": "SlashCommandList"
-    },
     "thread.commands.builtin": {
       "result": "BuiltinCommands"
-    },
-    "thread.get": {
-      "result": "ThreadSummary"
-    },
-    "thread.item": {
-      "result": "TranscriptItem"
     },
     "thread.list": {
       "result": "ThreadListResult"
@@ -246,17 +237,11 @@
     "thread.open": {
       "result": "NavigationResult"
     },
-    "thread.pending": {
-      "result": "PendingRequests"
-    },
     "thread.placement": {
       "result": "PlacementReport"
     },
-    "thread.prompts": {
-      "result": "PromptList"
-    },
-    "thread.removed": {
-      "result": "RemovedThreads"
+    "thread.read": {
+      "result": "TranscriptPage"
     },
     "thread.rename": {
       "result": "ThreadSummary"
@@ -264,16 +249,10 @@
     "thread.search": {
       "result": "ThreadSearchResult"
     },
-    "thread.snooze.events": {
-      "result": "SnoozeChoices"
-    },
     "thread.subscriptions": {
       "result": "ThreadSubscriptionList"
     },
-    "thread.transcript": {
-      "result": "TranscriptPage"
-    },
-    "thread.usage": {
+    "usage.get": {
       "result": "UsageReport"
     },
     "workspace.list": {
@@ -4165,14 +4144,6 @@
         }
       ]
     },
-    "PendingRequests": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "PendingRequest[]"
-        }
-      ]
-    },
     "PermissionMode": {
       "values": [
         "supervised",
@@ -5843,67 +5814,6 @@
         }
       ]
     },
-    "RemovedThread": {
-      "fields": [
-        {
-          "name": "id",
-          "type": "string"
-        },
-        {
-          "name": "name",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "removedAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "createdByThreadId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "labels",
-          "type": "string[]"
-        },
-        {
-          "name": "projectId",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "report",
-          "type": "ThreadReport",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "costUsd",
-          "type": "number",
-          "optional": true
-        },
-        {
-          "name": "unpriced",
-          "type": "boolean",
-          "optional": true
-        },
-        {
-          "name": "budgetUsd",
-          "type": "number",
-          "optional": true
-        }
-      ]
-    },
-    "RemovedThreads": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "RemovedThread[]"
-        }
-      ]
-    },
     "ReplyMark": {
       "values": [
         "wanted",
@@ -6910,66 +6820,6 @@
         }
       ]
     },
-    "SlashCommandList": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "SlashCommand[]"
-        }
-      ]
-    },
-    "SnoozeChoices": {
-      "fields": [
-        {
-          "name": "pullRequests",
-          "type": "SnoozePullRequest[]"
-        },
-        {
-          "name": "plugins",
-          "type": "SnoozePluginEvent[]"
-        },
-        {
-          "name": "recentPlugins",
-          "type": "WaitTarget[]"
-        }
-      ]
-    },
-    "SnoozePluginEvent": {
-      "fields": [
-        {
-          "name": "target",
-          "type": "WaitTarget"
-        },
-        {
-          "name": "title",
-          "type": "string"
-        },
-        {
-          "name": "pluginName",
-          "type": "string"
-        },
-        {
-          "name": "args",
-          "type": "NameValue[]"
-        }
-      ]
-    },
-    "SnoozePullRequest": {
-      "fields": [
-        {
-          "name": "target",
-          "type": "WaitTarget"
-        },
-        {
-          "name": "title",
-          "type": "string"
-        },
-        {
-          "name": "conditions",
-          "type": "ThreadSubscriptionCondition[]"
-        }
-      ]
-    },
     "Terminal": {
       "fields": [
         {
@@ -7841,6 +7691,10 @@
         {
           "name": "depths",
           "type": "number[]"
+        },
+        {
+          "name": "pending",
+          "type": "PendingRequest[]"
         }
       ]
     },
@@ -8107,6 +7961,12 @@
           "name": "namesOnly",
           "type": "boolean",
           "optional": true
+        },
+        {
+          "name": "prompts",
+          "type": "PromptList",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -8707,6 +8567,11 @@
           "name": "residentName",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "removedAt",
+          "type": "time",
+          "optional": true
         }
       ]
     },
@@ -9014,6 +8879,11 @@
         },
         {
           "name": "after",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "mark",
           "type": "string",
           "optional": true
         },

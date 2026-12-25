@@ -41,7 +41,7 @@ func RegisterAgents(r *Registry, b AgentsBackend, e Emitter) error {
 				"The header counts the thread's own running background shells (Bash run_in_background, Monitor).",
 			Category:     "Thread",
 			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "id", Type: String, Required: true, Positional: true, Context: ContextThread, ID: ThreadID, Description: "Thread id" + IDHelp}},
+			Args:         []ArgSpec{positional(threadArg())},
 			When:         hasThread,
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// One read, which the text shows and --json is.

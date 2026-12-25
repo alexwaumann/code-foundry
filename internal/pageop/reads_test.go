@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
@@ -55,7 +56,7 @@ func TestWrongArguments(t *testing.T) {
 			`{"repo":"o/r","number":7,"url":"https://raw.githubusercontent.com/` + strings.Repeat("a", 4096) + `"}`,
 		},
 		"thread.list":     {`{"every":true}`, `{"all":"yes"}`, `{"archived":"false"}`, `{"limit":1.2}`, `{"limit":0}`, `{"limit":-1}`, `{"status":"asleep"}`, `{"state":"busy"}`},
-		"thread.get":      {`{}`, `{"id":""}`, `{"id":"  "}`, `{"id":123}`},
+		"thread.read":     {`{}`, `{"thread":""}`, `{"thread":"  "}`, `{"thread":123}`},
 		"project.list":    {`{"group":"all"}`},
 		"workspace.list":  {`{"id":"w-1"}`},
 		"worktree.list":   {`{"projectId":"p"}`},
@@ -251,6 +252,9 @@ func TestDiffOfAMovedBase(t *testing.T) {
 // thread.list asks for what the command of its name asks for, with the same default.
 func TestThreadListFilter(t *testing.T) {
 	d, asked := threadDeps(), &selections{}
+	// Two that a list names, which no other list here has.
+	d.store.Put(thread.Thread{ID: "s-000000000001", ArchivedAt: time.Now()})
+	d.store.Put(thread.Thread{ID: "s-000000000002", ArchivedAt: time.Now()})
 	asked.ThreadStore = d.store
 	d.Threads = pageop.NewThreads(asked, api.ThreadMessages())
 	m := manager(t, d.Deps)
@@ -258,19 +262,19 @@ func TestThreadListFilter(t *testing.T) {
 	for raw, want := range map[string]thread.ListOptions{
 		`{}`: {Limit: 50},
 		// A page's "All".
-		`{"status":"","state":"","project":"","workspace":"","archived":"","resident":"","labels":[],"ids":[],"createdBy":""}`: {Limit: 50, IDs: []string{}, Labels: []string{}},
+		`{"status":"","state":"","project":"","workspace":"","archived":"","resident":"","labels":[],"thread":[],"createdBy":""}`: {Limit: 50, Labels: []string{}},
 		`{"archived":"include","status":"attention","state":"closing","project":" p-1 ","workspace":" w-1 ","labels":["a","b"],"sidebar":false,"limit":3}`: {
 			IncludeArchived: true, Status: thread.StatusNeedsAttention, State: thread.StateClosing,
 			Project: "p-1", Workspace: "w-1", Labels: []string{"a", "b"}, Sidebar: &no, Limit: 3,
 		},
-		`{"ids":["s-1","s-2"],"archived":"only","snoozed":false,"pinned":true,"sidebar":true,"createdBy":" user ","descendantsOf":" s-3 ","plugin":"*","resident":"include"}`: {
-			IDs: []string{"s-1", "s-2"}, OnlyArchived: true, Snoozed: &no, Pinned: &yes, Sidebar: &yes, CreatedBy: thread.CreatedByUser, DescendantsOf: "s-3",
+		`{"thread":["s-000000000001","s-000000000002"],"archived":"only","snoozed":false,"pinned":true,"sidebar":true,"createdBy":" user ","descendantsOf":" s-3 ","plugin":"*","resident":"include"}`: {
+			IDs: []string{"s-000000000001", "s-000000000002"}, OnlyArchived: true, Snoozed: &no, Pinned: &yes, Sidebar: &yes, CreatedBy: thread.CreatedByUser, DescendantsOf: "s-3",
 			Owner: "plugin:", IncludeResident: true, Limit: 50,
 		},
 		`{"plugin":"ci"}`:     {Owner: "plugin:ci", Limit: 50},
 		`{"resident":"only"}`: {OnlyResident: true, Limit: 50},
 	} {
-		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"items":[],"more":false,"total":0,"depths":[]}` {
+		if got := m.ReadArtifactResource(t.Context(), "thread.list", raw); got.Err != nil || string(got.Data) != `{"items":[],"more":false,"total":0,"depths":[],"pending":[]}` {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
 		}
 		if !reflect.DeepEqual(asked.last, want) {
@@ -304,8 +308,8 @@ func TestThreadStates(t *testing.T) {
 	}
 }
 
-// thread.get also takes the end of an id, if it is that of one thread.
-func TestThreadGetID(t *testing.T) {
+// thread.list also takes the end of an id, if it is that of one thread.
+func TestThreadListID(t *testing.T) {
 	d := threadDeps()
 	for _, id := range []string{"s-00000001abcd", "s-00000002abcd", "s-000000003def"} {
 		d.store.Put(thread.Thread{ID: id})
@@ -321,11 +325,15 @@ func TestThreadGetID(t *testing.T) {
 		"abcd":             {"", pageapi.Invalid},
 		"s-000000009999":   {"", pageapi.NotFound},
 	} {
-		raw, _ := json.Marshal(map[string]string{"id": id})
-		got := m.ReadArtifactResource(t.Context(), "thread.get", string(raw))
-		var given struct{ ID string }
+		raw, _ := json.Marshal(map[string][]string{"thread": {id}})
+		got := m.ReadArtifactResource(t.Context(), "thread.list", string(raw))
+		var given struct{ Items []struct{ ID string } }
 		_ = json.Unmarshal(got.Data, &given)
-		if given.ID != want.id || got.Err != nil && plugin.ReadErrorCode(got.Err) != want.code || (got.Err == nil) != (want.code == "") {
+		gotID := ""
+		if len(given.Items) == 1 {
+			gotID = given.Items[0].ID
+		}
+		if gotID != want.id || got.Err != nil && plugin.ReadErrorCode(got.Err) != want.code || (got.Err == nil) != (want.code == "") {
 			t.Errorf("%q: %s %v, want %+v", id, got.Data, got.Err, want)
 		}
 	}
@@ -354,7 +362,8 @@ func TestThreadSummaryHasAllThatIsDeclared(t *testing.T) {
 		t.Fatal(err)
 	}
 	for f := range reflect.TypeFor[pageapi.ThreadSummary]().Fields() {
-		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); given[name] == nil {
+		// removedAt is a removed thread's, which has a message of its own (publicrecord.Removed).
+		if name, _, _ := strings.Cut(f.Tag.Get("json"), ","); given[name] == nil && name != "removedAt" {
 			t.Errorf("%s is declared and never given", name)
 		}
 	}
@@ -404,7 +413,7 @@ func TestThreadCheckouts(t *testing.T) {
 		`{"id":"workspace","projectIds":["p","q"],"worktreePath":"/ws","checkouts":[{"projectId":"p","path":"/p"},{"projectId":"q","path":"/q"}],` + none + `,` +
 		`{"id":"unknown","projectId":"q","projectIds":["p","q"],"worktreePath":"/q","checkouts":[{"projectId":"q","path":"/q"}],` + none + `,` +
 		`{"id":"new","projectId":"p","projectIds":["p"],"checkouts":[],` + none + `,` +
-		`{"id":"home","projectIds":[],"worktreePath":"/home","checkouts":[],` + none + `],"more":false,"total":5,"depths":[]}`
+		`{"id":"home","projectIds":[],"worktreePath":"/home","checkouts":[],` + none + `],"more":false,"total":5,"depths":[],"pending":[]}`
 	if string(got) != want || err != nil {
 		t.Errorf("got  %s %v\nwant %s", got, err, want)
 	}

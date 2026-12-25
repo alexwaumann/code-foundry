@@ -22,6 +22,6 @@ it("answers a request only when told which and what", async () => {
   await expect(run(world, "thread.respond", { thread: id, answer: "Red" })).rejects.toThrow(`request ${request} is a permission and takes no --answer`);
   expect(world.logs.pendingOf(id)).toHaveLength(1);
 
-  expect(await run(world, "thread.wait", { id, until: "attention", after: "0", for: "1s" })).toMatchObject({ thread: { id }, ended: "reached", pending: [{ requestId: request, threadId: id }] });
+  expect(await run(world, "thread.wait", { thread: id, until: "attention", after: "0", for: "1s" })).toMatchObject({ thread: { id }, ended: "reached", pending: [{ requestId: request, threadId: id }] });
   expect(await run(world, "thread.respond", { thread: id, decision: "deny", message: "not now" })).toMatchObject({ item: { request: { requestId: request, state: "denied" } }, pending: [] });
 });

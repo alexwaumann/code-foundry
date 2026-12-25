@@ -20,16 +20,16 @@ func init() {
 }
 
 // threadSubscriptions is what wakes threads. What a thread is snoozed until is not among them
-// (snoozeEvent of thread.get).
+// (snoozeEvent of thread.list).
 type threadSubscriptions struct{ Deps }
 
 func (threadSubscriptions) Normalize(a *pageapi.ThreadSubscriptionsArgs) error {
-	a.ID = strings.TrimSpace(a.ID)
+	a.Thread = strings.TrimSpace(a.Thread)
 	return nil
 }
 
 func (p threadSubscriptions) Read(ctx context.Context, a pageapi.ThreadSubscriptionsArgs) (out pageapi.ThreadSubscriptionList, err error) {
-	res, err := plain(p.Thread.ListSubscriptions(ctx, a.ID))
+	res, err := plain(p.Thread.ListSubscriptions(ctx, a.Thread))
 	out.Items = publicrecord.Subscriptions(res)
 	return out, err
 }
@@ -41,7 +41,7 @@ func (p threadSubscriptions) Read(ctx context.Context, a pageapi.ThreadSubscript
 func (p threadSubscriptions) Changes(a pageapi.ThreadSubscriptionsArgs) []plugin.Change {
 	// listed reports whether one of the subscriptions listed is a match.
 	listed := func(match func(thread.Subscription) bool) bool {
-		return p.Threads.Subscribed(func(s thread.Subscription) bool { return (a.ID == "" || s.SubscriberID == a.ID) && match(s) })
+		return p.Threads.Subscribed(func(s thread.Subscription) bool { return (a.Thread == "" || s.SubscriberID == a.Thread) && match(s) })
 	}
 	to := func(kind thread.TargetKind, of func(id string) bool) bool {
 		return listed(func(s thread.Subscription) bool { return s.TargetKind == kind && of(s.TargetID) })
@@ -53,11 +53,11 @@ func (p threadSubscriptions) Changes(a pageapi.ThreadSubscriptionsArgs) []plugin
 	}
 	return []plugin.Change{
 		calm(
-			plugin.On(p.Bus, func(e thread.SubscriptionsChanged) bool { return a.ID == "" || e.SubscriberID == a.ID }),
+			plugin.On(p.Bus, func(e thread.SubscriptionsChanged) bool { return a.Thread == "" || e.SubscriberID == a.Thread }),
 			onThreadFact(p.Deps, "", func(t thread.Thread) shown {
 				return shown{t.Name, t.StatusReason, t.Status, t.State == thread.StateDisconnected}
 			}, func(id string) bool {
-				return id == a.ID || listed(func(s thread.Subscription) bool {
+				return id == a.Thread || listed(func(s thread.Subscription) bool {
 					return s.SubscriberID == id || s.TargetKind == thread.TargetThread && s.TargetID == id
 				})
 			}),

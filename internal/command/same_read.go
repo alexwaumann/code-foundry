@@ -55,7 +55,7 @@ func readOnce[R any](ctx context.Context, r *Registry, uctx Context, name string
 }
 
 // readAs is what the read called name gives with args, as R: a command that prints a record
-// that a read has (the message that thread.send sent, as thread.item gives it). ok is false
+// that a read has (the message that thread.send sent, as thread.read --item gives it). ok is false
 // without data to read.
 func readAs[R any](ctx context.Context, r *Registry, uctx Context, name string, args map[string]any) (out R, ok bool, err error) {
 	r.mu.RLock()

@@ -659,7 +659,7 @@ function snoozeUntilEvent(w: World, s: MockThread, ev: NonNullable<SnoozeAsk["ev
     next = { kind: "pr", target, condition: c, args: {}, title: p.title, pluginName: "", label: `${n} ${COND_LABEL[c] ?? c}`, waitingFor: waitingFor(c, n), since: new Date() };
   } else {
     const [p = "", src = "", ...more] = plugin.split("/");
-    if (!p || !src || more.length > 0) throw invalidArgument(`"${plugin}" is not <plugin>/<source> (code-foundry thread snooze events lists them)`);
+    if (!p || !src || more.length > 0) throw invalidArgument(`"${plugin}" is not <plugin>/<source> (plugin wakes lists them)`);
     const known = w.plugins.list().find((x) => x.name === p);
     if (!known) throw notFound(`not found: no plugin "${p}" (code-foundry plugin list)`);
     if (!known.enabled) throw precondition(`plugin ${p} is disabled; enable it to subscribe to its wake sources`);

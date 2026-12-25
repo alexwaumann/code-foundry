@@ -18,8 +18,8 @@ func TestResource(t *testing.T) {
 		want  string // in the error, or none
 	}{
 		{"pr.get", true, ""},
-		{"thread.get", false, ""},
-		{"thread.item", true, "cannot be watched"},
+		{"thread.list", false, ""},
+		{"thread.search", true, "cannot be watched"},
 		{"pr.merge", false, "is not a resource"},
 		{"pr.open", false, "is not a resource"},
 		{"file.url", false, "only for an open page"},
@@ -46,9 +46,9 @@ func TestResource(t *testing.T) {
 
 func TestCallerArgs(t *testing.T) {
 	for name, want := range map[string][]string{
-		"thread.get": {"id"},
-		"pr.get":     {"repo", "number", "thread", "fresh"},
-		"pr.list":    {"repo", "branch", "relation", "state", "query", "fresh", "limit"},
+		"thread.agents": {"thread"},
+		"pr.get":        {"repo", "number", "thread", "fresh"},
+		"pr.list":       {"repo", "branch", "relation", "state", "query", "fresh", "limit"},
 	} {
 		op, _ := Lookup(name)
 		args := op.CallerArgs()

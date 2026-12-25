@@ -23,22 +23,19 @@ import (
 
 // Ember's chat is what the user and Ember say to each other, as its memory and requests are
 // (emberPrivate): for Ember, the window and the user's own terminal. Another thread, a page or
-// a plugin does not read it in thread.transcript, thread.item, thread.agents or thread.pending,
-// nor an attachment of it with file.read, and does not find it with thread.search or thread.prompts
-// (plugin.CallerGuard). Ember's name, status and numbers stay in thread.get and thread.list,
-// without the words: what it asks, what its tool works on, its report and its shells' commands
-// (ThreadMessages.Withheld). What Ember sends a worker is in the worker's own conversation, which
-// this leaves alone.
+// a plugin does not read it in thread.read or thread.agents, nor an attachment of it with
+// file.read, and does not find it with thread.search, its sent prompts (role user) too
+// (plugin.CallerGuard).
+// Ember's name, status and numbers stay in thread.list, without the words: what it asks (its
+// requests are not in the list's pending), what its tool works on, its report and its shells'
+// commands (ThreadMessages.Withheld). What Ember sends a worker is in the worker's own
+// conversation, which this leaves alone.
 
 var (
-	_ plugin.CallerGuard[pageapi.TranscriptArgs, json.RawMessage]                         = threadTranscript{}
-	_ plugin.CallerGuard[pageapi.ThreadItemArgs, pageapi.TranscriptItem]                  = threadItem{}
+	_ plugin.CallerGuard[pageapi.ThreadReadArgs, json.RawMessage]                         = threadRead{}
 	_ plugin.CallerGuard[pageapi.ThreadSearchArgs, pageapi.ThreadSearchResult]            = threadSearch{}
-	_ plugin.CallerGuard[pageapi.ThreadPromptsArgs, pageapi.PromptList]                   = threadPrompts{}
-	_ plugin.CallerGuard[pageapi.ThreadGetArgs, json.RawMessage]                          = threadGet{}
 	_ plugin.CallerGuard[pageapi.ThreadFilter, json.RawMessage]                           = threadList{}
-	_ plugin.CallerGuard[pageapi.ThreadPendingArgs, pageapi.PendingRequests]              = threadPending{}
-	_ plugin.CallerGuard[pageapi.ThreadIDArgs, pageapi.ThreadAgentList]                   = threadAgents{}
+	_ plugin.CallerGuard[pageapi.OnThread, pageapi.ThreadAgentList]                       = threadAgents{}
 	_ plugin.CallerGuard[pageapi.ThreadSubscriptionsArgs, pageapi.ThreadSubscriptionList] = threadSubscriptions{}
 	_ plugin.CallerGuard[pageapi.FileReadArgs, pageapi.FilePart]                          = fileRead{}
 	_ plugin.CallerGuard[pageapi.RequestListArgs, pageapi.RequestListResult]              = requestList{}
@@ -74,21 +71,7 @@ func withheldNotes(l []pageapi.Notification, chat string) []pageapi.Notification
 	return l
 }
 
-func (p threadGet) Keep(by command.Asker, _ pageapi.ThreadGetArgs) (func(json.RawMessage) json.RawMessage, error) {
-	if !p.keptFromChat(by) {
-		return nil, nil
-	}
-	return func(row json.RawMessage) json.RawMessage {
-		var t struct {
-			ID string `json:"id"`
-		}
-		if chat := p.emberThread(); chat != "" && json.Unmarshal(row, &t) == nil && t.ID == chat {
-			return p.withheldRow(chat)
-		}
-		return row
-	}, nil
-}
-
+// Keep gives Ember's row without its words (withheldRow), and leaves its requests out of pending.
 func (p threadList) Keep(by command.Asker, _ pageapi.ThreadFilter) (func(json.RawMessage) json.RawMessage, error) {
 	if !p.keptFromChat(by) {
 		return nil, nil
@@ -99,10 +82,11 @@ func (p threadList) Keep(by command.Asker, _ pageapi.ThreadFilter) (func(json.Ra
 			return list
 		}
 		var l struct {
-			Items  []json.RawMessage `json:"items"`
-			More   bool              `json:"more"`
-			Total  int               `json:"total"`
-			Depths []int32           `json:"depths"`
+			Items   []json.RawMessage        `json:"items"`
+			More    bool                     `json:"more"`
+			Total   int                      `json:"total"`
+			Depths  []int32                  `json:"depths"`
+			Pending []pageapi.PendingRequest `json:"pending"`
 		}
 		if json.Unmarshal(list, &l) != nil {
 			return list
@@ -115,6 +99,7 @@ func (p threadList) Keep(by command.Asker, _ pageapi.ThreadFilter) (func(json.Ra
 				l.Items[i] = p.withheldRow(chat)
 			}
 		}
+		l.Pending = slices.DeleteFunc(l.Pending, func(r pageapi.PendingRequest) bool { return r.ThreadID == chat })
 		out, err := json.Marshal(l)
 		if err != nil {
 			return list
@@ -137,19 +122,8 @@ func (d Deps) withheldRow(chat string) json.RawMessage {
 	return raw
 }
 
-func (p threadPending) Keep(by command.Asker, a pageapi.ThreadPendingArgs) (func(pageapi.PendingRequests) pageapi.PendingRequests, error) {
-	if err := p.keepChat(by, a.ID); err != nil || !p.keptFromChat(by) {
-		return nil, err
-	}
-	return func(l pageapi.PendingRequests) pageapi.PendingRequests {
-		chat := p.emberThread()
-		l.Items = slices.DeleteFunc(slices.Clone(l.Items), func(r pageapi.PendingRequest) bool { return r.ThreadID == chat })
-		return l
-	}, nil
-}
-
-func (p threadAgents) Keep(by command.Asker, a pageapi.ThreadIDArgs) (func(pageapi.ThreadAgentList) pageapi.ThreadAgentList, error) {
-	return nil, p.keepChat(by, a.ID)
+func (p threadAgents) Keep(by command.Asker, a pageapi.OnThread) (func(pageapi.ThreadAgentList) pageapi.ThreadAgentList, error) {
+	return nil, p.keepChat(by, string(a.Thread))
 }
 
 // Keep leaves out the notes of Ember's subscriptions, which are its words, and what a
@@ -207,25 +181,12 @@ func (r requestList) Keep(by command.Asker, a pageapi.RequestListArgs) (func(pag
 	}, nil
 }
 
-func (p threadTranscript) Keep(by command.Asker, a pageapi.TranscriptArgs) (func(json.RawMessage) json.RawMessage, error) {
-	return nil, p.keepChat(by, a.ID)
+// Keep refuses Ember's chat in each form of the read: a page of it and one item whole.
+func (p threadRead) Keep(by command.Asker, a pageapi.ThreadReadArgs) (func(json.RawMessage) json.RawMessage, error) {
+	return nil, p.keepChat(by, string(a.Thread))
 }
 
-func (p threadItem) Keep(by command.Asker, a pageapi.ThreadItemArgs) (func(pageapi.TranscriptItem) pageapi.TranscriptItem, error) {
-	return nil, p.keepChat(by, a.ID)
-}
-
-func (p threadPrompts) Keep(by command.Asker, a pageapi.ThreadPromptsArgs) (func(pageapi.PromptList) pageapi.PromptList, error) {
-	if err := p.keepChat(by, a.ID); err != nil || !p.keptFromChat(by) {
-		return nil, err
-	}
-	return func(l pageapi.PromptList) pageapi.PromptList {
-		chat := p.emberThread()
-		l.Items = slices.DeleteFunc(slices.Clone(l.Items), func(s pageapi.SentPrompt) bool { return s.ThreadID == chat })
-		return l
-	}, nil
-}
-
+// Keep leaves Ember's chat out: its name, its hits and what the user sent it (role user).
 func (p threadSearch) Keep(by command.Asker, _ pageapi.ThreadSearchArgs) (func(pageapi.ThreadSearchResult) pageapi.ThreadSearchResult, error) {
 	if !p.keptFromChat(by) {
 		return nil, nil
@@ -234,6 +195,11 @@ func (p threadSearch) Keep(by command.Asker, _ pageapi.ThreadSearchArgs) (func(p
 		chat := p.emberThread()
 		if chat == "" {
 			return r
+		}
+		if r.Prompts != nil {
+			sent := *r.Prompts
+			sent.Items = slices.DeleteFunc(slices.Clone(sent.Items), func(s pageapi.SentPrompt) bool { return s.ThreadID == chat })
+			r.Prompts = &sent
 		}
 		names := slices.Clone(r.Threads.Items)
 		r.Threads.Items = slices.DeleteFunc(names, func(m pageapi.ThreadNameMatch) bool { return m.ThreadID == chat })

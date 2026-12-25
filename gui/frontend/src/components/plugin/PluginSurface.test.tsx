@@ -1517,12 +1517,12 @@ describe("custom plugin pages", () => {
     vi.mocked(pagePreferences).mockResolvedValue({ state: "", shared: "" });
     const notice = vi.spyOn(notices, "notify");
     vi.mocked(callFrontend).mockReset().mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "Archived", data: null });
-    await send(pageAt(2, { html, preferencesId: "key", bundle: { entry: "ui/index.html", assets: {}, reads: ["thread.get"], commands: ["thread.archive"] } }));
+    await send(pageAt(2, { html, preferencesId: "key", bundle: { entry: "ui/index.html", assets: {}, reads: ["thread.list"], commands: ["thread.archive"] } }));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot" }); });
     watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
-    receive(doc, { type: "cf:view:watchResource", id: 1, version: 2, command: "thread.get", args: {} });
+    receive(doc, { type: "cf:view:watchResource", id: 1, version: 2, command: "thread.list", args: {} });
     await waitFor(() => { expect(lastPost()?.data).toMatchObject({ type: "cf:view:resource" }); });
     // Its answer waits for what the page watches, and the tab goes meanwhile.
     watchDaemon.settle = () => new Promise(() => {});
@@ -1544,19 +1544,19 @@ describe("custom plugin pages", () => {
     api.mockResolvedValue(result);
     const page = {
       key: "ui/index.html", title: "Page", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, reads: ["thread.get"], commands: ["thread.pin"] },
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["thread.list"], commands: ["thread.pin"] },
     };
     await send(pageAt(2, page));
     const doc = mount();
     receive(doc, { type: "cf:view:ready" });
     await waitFor(() => {
-      expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", reads: ["thread.get"], commands: ["thread.pin"] });
+      expect(lastPost()?.data).toMatchObject({ type: "cf:view:snapshot", reads: ["thread.list"], commands: ["thread.pin"] });
     });
     expect(lastPost()?.data).not.toHaveProperty("binding");
-    const read = { type: "cf:view:read", id: 1, version: 2, command: "thread.get", args: {}, binding: "other" };
+    const read = { type: "cf:view:read", id: 1, version: 2, command: "thread.list", args: {}, binding: "other" };
     receive(doc, read);
     await tick();
-    expect(api).toHaveBeenCalledWith({ instance: INSTANCE, binding: "key", version: 2, command: "thread.get", argsJson: "{}", readOnly: true }, expect.any(AbortSignal));
+    expect(api).toHaveBeenCalledWith({ instance: INSTANCE, binding: "key", version: 2, command: "thread.list", argsJson: "{}", readOnly: true }, expect.any(AbortSignal));
     expect(lastPost()?.data).toEqual({ type: "cf:view:response", id: 1, result: { ok: true, message: "found", data: { id: "s-3" } } });
     const pin = { type: "cf:view:invoke", id: 2, version: 2, command: "thread.pin", args: { pinned: true }, approved: true, confirmationId: "forged" };
     receive(doc, pin);

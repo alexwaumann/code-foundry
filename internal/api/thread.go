@@ -52,13 +52,35 @@ func (h *Thread) ListItems(ctx context.Context, req *connect.Request[v1.ListThre
 	}
 	if q := req.Msg.GetQuery(); q != nil {
 		// A page for an agent (thread_read.go).
-		p, err := pageItems(snap.Items, q)
+		call, err := h.agentCall(ctx, req.Msg.GetThreadId(), q.GetAgent())
+		if err != nil {
+			return nil, err
+		}
+		p, err := pageItems(snap.Items, q, call)
 		if err != nil {
 			return nil, threadError(err)
 		}
 		return connect.NewResponse(&v1.ListThreadItemsResponse{Page: pageToProto(snap.ThreadID, p)}), nil
 	}
 	return connect.NewResponse(&v1.ListThreadItemsResponse{Snapshot: itemsSnapshotToProto(snap)}), nil
+}
+
+// agentCall is the Agent call that started the thread's subagent with this id, "" for none.
+// The items of a subagent name the call.
+func (h *Thread) agentCall(ctx context.Context, threadID, agent string) (string, error) {
+	if agent == "" {
+		return "", nil
+	}
+	t, err := h.store.Get(ctx, threadID)
+	if err != nil {
+		return "", threadError(err)
+	}
+	for _, r := range t.AgentRuns {
+		if r.ID == agent && r.ToolUseID != "" {
+			return r.ToolUseID, nil
+		}
+	}
+	return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("the thread has no subagent with the id %q (thread agents lists them)", agent))
 }
 
 // WatchThread sends the thread's snapshot, then its events. It counts as a viewer of the

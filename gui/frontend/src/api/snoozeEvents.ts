@@ -1,6 +1,6 @@
 /**
  * Snoozing a thread until an event: what a thread waits on (Thread.snooze_event) and what it
- * can wait on now (thread.snooze.events' JSON), as view models. Generated types stay here.
+ * can wait on now (thread.snooze-options' JSON), as view models. Generated types stay here.
  */
 import type { ThreadSnoozeEvent } from "@/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ms } from "./timestamp";
@@ -67,7 +67,7 @@ export interface SnoozeEventsView {
 
 export const NO_SNOOZE_EVENTS: SnoozeEventsView = { pullRequests: [], plugins: [], recentPlugins: [] };
 
-/** thread.snooze.events' JSON (the read thread.snooze.events); null when it is not one. */
+/** thread.snooze-options' JSON; null when it is not one. */
 export function parseSnoozeEvents(json: string): SnoozeEventsView | null {
   let v: unknown;
   try {

@@ -12,7 +12,7 @@ import (
 // and its command prints it with --json: the read and the command make theirs of one answer
 // here, so that the command's text and its --json are of the same answer.
 
-// Prompts is thread.prompts of an answer that was asked for one more than limit, to know
+// Prompts is thread.search --role user of an answer that was asked for one more than limit, to know
 // whether there are more.
 func Prompts(prompts []*v1.SentPrompt, limit int) pageapi.PromptList {
 	out := pageapi.PromptList{Items: []pageapi.SentPrompt{}, More: len(prompts) > limit}
@@ -42,7 +42,7 @@ func Placement(res *v1.CheckPlacementResponse) pageapi.PlacementReport {
 	return out
 }
 
-// SnoozeChoices is thread.snooze.events: what a thread can be snoozed until.
+// SnoozeChoices is thread.snooze-options: what a thread can be snoozed until.
 func SnoozeChoices(res *v1.SnoozeEventsResponse) pageapi.SnoozeChoices {
 	out := pageapi.SnoozeChoices{PullRequests: []pageapi.SnoozePullRequest{}, Plugins: []pageapi.SnoozePluginEvent{}, RecentPlugins: []pageapi.WaitTarget{}}
 	for _, e := range res.GetPullRequests() {

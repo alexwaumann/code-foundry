@@ -114,31 +114,35 @@ func threadReads() []pageReadCase {
 		return func(p *operationPages) { threads(p); more(p) }
 	}
 	items := with(func(p *operationPages) { p.threads.PutItems(tabThread, readItems()...) })
-	const id = `"id":"` + tabThread + `"`
-	commands := []thread.SlashCommand{{Name: "compact", Description: "Make <it> short", ArgumentHint: "[what]", Aliases: []string{"c"}, Builtin: true}, {Name: "deploy"}}
+	const id = `"thread":"` + tabThread + `"`
 	mcp := func(servers ...thread.McpServer) func(*operationPages) {
 		return with(func(p *operationPages) {
 			p.threads.PutMcp(tabThread, &thread.McpStatus{CheckedAt: readAt, Servers: servers})
 		})
 	}
 	return []pageReadCase{
-		{op: "thread.list", name: "full", args: `{"ids":["` + lead.ID + `","` + tabThread + `"]}`, watch: true, set: threads},
+		{op: "thread.list", name: "full", args: `{"thread":["` + lead.ID + `","` + tabThread + `"]}`, watch: true, set: threads},
 		{op: "thread.list", name: "none", args: `{"status":"busy"}`, watch: true, set: threads},
 		{op: "thread.list", name: "tree", args: `{"descendantsOf":"` + lead.ID + `","archived":"include","plugin":"*","resident":"include"}`, watch: true, set: threads},
-		{op: "thread.get", name: "full", args: `{` + id + `}`, plugin: `{}`, inThread: true, set: threads},
-		{op: "thread.pending", name: "all", args: `{}`, watch: true, set: items},
-		{op: "thread.pending", name: "none", args: `{"id":"` + lead.ID + `"}`, watch: true, set: items},
-		{op: "thread.transcript", name: "full", args: `{` + id + `}`, watch: true, set: items},
-		{op: "thread.transcript", name: "before", args: `{` + id + `,"before":"thought","limit":2,"kinds":["user-message","note"]}`, watch: true, set: items},
-		{op: "thread.transcript", name: "agent", args: `{` + id + `,"agent":"a1"}`, watch: true, set: items},
-		{op: "thread.item", name: "tool", args: `{` + id + `,"item":"toolu_1"}`, set: items},
-		{op: "thread.item", name: "artifact", args: `{` + id + `,"item":"html-1"}`, set: items},
-		{op: "thread.item", name: "visual", args: `{` + id + `,"item":"visual-1"}`, set: items},
+		{op: "thread.list", name: "pending", args: `{"thread":["` + tabThread + `"]}`, watch: true, set: items},
+		{op: "thread.list", name: "report", args: `{"report":"blocked","archived":"include","plugin":"*","resident":"include"}`, watch: true, set: threads},
+		{op: "thread.list", name: "removed", args: `{"removed":"only"}`, watch: true, set: with(func(p *operationPages) {
+			p.threads.Now = func() time.Time { return readAt }
+			if err := p.threads.Remove(p.t.Context(), lead.ID); err != nil {
+				p.t.Fatal(err)
+			}
+		})},
+		{op: "thread.read", name: "full", args: `{` + id + `}`, watch: true, set: items},
+		{op: "thread.read", name: "before", args: `{` + id + `,"before":"thought","limit":2,"kinds":["user-message","note"]}`, watch: true, set: items},
+		{op: "thread.read", name: "agent", args: `{` + id + `,"agent":"a1"}`, watch: true, set: items},
+		{op: "thread.read", name: "item-tool", args: `{` + id + `,"item":"toolu_1"}`, set: items},
+		{op: "thread.read", name: "item-artifact", args: `{` + id + `,"item":"html-1"}`, set: items},
+		{op: "thread.read", name: "item-visual", args: `{` + id + `,"item":"visual-1"}`, set: items},
 		{op: "file.read", name: "attachment", args: `{"path":"/attachments/1-a.png"}`},
 		{op: "thread.agents", name: "full", args: `{` + id + `}`, watch: true, set: threads},
-		{op: "thread.usage", name: "thread", args: `{` + id + `}`, watch: true, set: threads},
-		{op: "thread.usage", name: "agent", args: `{` + id + `,"agent":"a1"}`, watch: true, set: threads},
-		{op: "thread.usage", name: "all", args: `{"since":"2026-12-13"}`, watch: true, set: with(func(p *operationPages) {
+		{op: "usage.get", name: "thread", args: `{` + id + `}`, watch: true, set: threads},
+		{op: "usage.get", name: "agent", args: `{` + id + `,"agent":"a1"}`, watch: true, set: threads},
+		{op: "usage.get", name: "all", args: `{"from":"2026-12-13"}`, watch: true, set: with(func(p *operationPages) {
 			p.threads.SetRetiredUsage([]thread.UsageBucket{{Model: "claude-opus-5-5", Day: "2026-12-12", Output: 1}, {Model: "claude-opus-5-5", Day: "2026-12-13", Output: 7}, {Model: "claude-opus-5-5", Day: thread.UnknownDay, Output: 9}})
 		})},
 		{op: "thread.subscriptions", name: "full", args: `{` + id + `}`, watch: true, set: with(func(p *operationPages) {
@@ -146,22 +150,13 @@ func threadReads() []pageReadCase {
 				Repeat: true, Note: "then <ship>", CreatedAt: readAt, FiredCount: 2, LastFiredAt: readAt})
 			p.threads.PutSubscription(thread.Subscription{ID: "sub-2", SubscriberID: lead.ID, TargetKind: thread.TargetThread, TargetID: tabThread, Condition: thread.CondSettled})
 		})},
-		{op: "thread.snooze.events", name: "full", args: `{` + id + `}`, set: with(func(p *operationPages) {
-			p.threads.Events = thread.SnoozeEvents{RecentPlugins: []string{"ci/deploy"},
-				PullRequests: []thread.SnoozePullRequest{{Target: "o/r#7", Number: 7, Title: "Fix <it>", Conditions: []thread.Condition{thread.CondMerged}}},
-				Plugins:      []thread.PluginSource{{Target: "ci/deploy", Title: "Deploy", PluginName: "CI", Args: map[string]string{"env": "prod"}}}}
-		})},
-		{op: "thread.commands", name: "full", args: `{` + id + `}`, watch: true, set: with(func(p *operationPages) { p.threads.PutSlashCommands(tabThread, commands) })},
-		{op: "thread.commands.builtin", name: "full", args: `{}`, set: func(p *operationPages) {
-			p.threads.PutBuiltinSlashCommands(thread.BuiltinCommands{Commands: commands[:1], Version: "2.1.0"})
-		}},
 		{op: "mcp.list", name: "full", args: `{"thread":"` + tabThread + `"}`, watch: true, set: mcp(
 			thread.McpServer{Name: "docs", Status: thread.McpConnected, ServerName: "Docs", Version: "1", Scope: "user", Source: "plugin", Transport: "http",
 				Tools: []thread.McpTool{{Name: "find", Description: "Finds <it>", ReadOnly: true, Destructive: true, OpenWorld: true}}},
 			thread.McpServer{Name: "broken", Status: thread.McpFailed, Error: "GET https://me:pw@mcp.example.com/sse?key=abc: 401"},
 		)},
 		{op: "mcp.list", name: "unchecked", args: `{"thread":"` + lead.ID + `"}`, watch: true, set: threads},
-		{op: "thread.prompts", name: "full", args: `{` + id + `}`, set: with(func(p *operationPages) {
+		{op: "thread.search", name: "prompts", args: `{"role":"user"}`, set: with(func(p *operationPages) {
 			p.threads.SetPrompts(
 				thread.SentPrompt{ThreadID: tabThread, ThreadName: "Fix", ItemID: "prompt", Text: "Fix <it>", ComposerText: "Fix @it", SentAt: readAt},
 				thread.SentPrompt{ThreadID: tabThread, ItemID: "long", Text: strings.Repeat("a", 4097), ComposerText: "a", SentAt: readAt})
@@ -177,6 +172,10 @@ func threadReads() []pageReadCase {
 		{op: "worktree.list", name: "thread", args: `{"thread":"` + tabThread + `"}`, watch: true, set: with(func(p *operationPages) {
 			p.git.Set("p-1", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{{Path: "/w/one", State: project.GitCurrent, Branch: "Feature/One", Head: readHead, Modified: 2}}})
 		})},
+		{op: "thread.commands.builtin", name: "full", args: `{}`, set: func(p *operationPages) {
+			p.threads.PutBuiltinSlashCommands(thread.BuiltinCommands{Commands: []thread.SlashCommand{
+				{Name: "compact", Description: "Make <it> short", ArgumentHint: "[what]", Aliases: []string{"c"}, Builtin: true}}, Version: "2.1.0"})
+		}},
 		{op: "thread.placement", name: "full", args: `{"projects":["p-1"],"branch":"topic"}`, set: func(p *operationPages) {
 			p.threads.SetPlacement(thread.PlacementReport{Branch: "topic", BranchNamedAtCreate: true, Members: []thread.MemberPlacement{
 				{ProjectID: "p-1", ProjectName: "One", Outcome: thread.PlacementRefused, Path: "/w/one", Branch: "topic", Message: "it is <in use>"},
@@ -191,9 +190,5 @@ func threadReads() []pageReadCase {
 			}
 		})},
 		{op: "request.list", name: "none", args: `{}`},
-		{op: "thread.removed", name: "full", args: `{}`, watch: true, set: with(func(p *operationPages) {
-			p.threads.Now = func() time.Time { return readAt }
-			_ = p.threads.Remove(p.t.Context(), tabThread)
-		})},
 	}
 }

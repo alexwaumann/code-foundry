@@ -7,7 +7,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 )
 
-// autoSavedWords is what thread.get adds after "saved for later" for a thread auto-tidy saved
+// autoSavedWords is what thread.list of one thread adds after "saved for later" for a thread auto-tidy saved
 // (Thread.auto_saved_after): " automatically, after 3 days without activity"; "" for one the
 // user saved.
 func autoSavedWords(after *durationpb.Duration) string {

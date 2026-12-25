@@ -55,7 +55,7 @@ var rules = []rule{
 	{file: entryFile, description: true,
 		says: []string{"version", "model", "effort", "usage", "cost", "worktree", "file", "diff", "html", "chart", "theme", "preference", "remember", `\bprs?\b`}},
 	{file: entryFile, says: []string{
-		`never .{0,30}skill or command names`, "memory add", `thread usage`, `file\.open`, `diff\.open`, `pr\.open`,
+		`never .{0,30}skill or command names`, "memory add", `usage get`, `file\.open`, `diff\.open`, `pr\.open`,
 		`pr\.create`, `project\.publish`, "--focus", `\.html`, `threads\.default_worktree`, "/model"}},
 	{file: helpFile, says: []string{
 		// A "show me" is a tab beside the thread (it was "your own side panel"),

@@ -72,7 +72,7 @@ function everyTask(world: World) {
 
 interface Reporter { id: string; reportStatus?: string; reportSummary?: string; reportAt?: string }
 
-/** publicrecord.emberReport: what thread.get has of the report, of a thread of Ember's own data what the board has. */
+/** publicrecord.emberReport: what thread.list has of the report, of a thread of Ember's own data what the board has. */
 function emberReport(world: World, t: Reporter) {
   if (!t.reportStatus) return undefined;
   const live = world.threads.get(t.id);

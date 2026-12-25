@@ -52,16 +52,17 @@ func TestThreadShellStop(t *testing.T) {
 	}
 }
 
-// thread.get lists the running background shells with the ports they listen on.
-func TestThreadGetShells(t *testing.T) {
+// thread.list with one thread lists the running background shells with the ports they listen on.
+func TestThreadListOneShells(t *testing.T) {
 	reg, b, _ := newLifecycleRegistry(t)
+	withListOne(t, reg, b)
 	b.Current = &v1.Thread{Name: "drv", BackgroundShells: []*v1.BackgroundShell{
 		{TaskId: "b1", Command: "python3 -m http.server 9399", Ports: []uint32{9399}},
 		{TaskId: "b2", Command: "pnpm dev", Ports: []uint32{5173, 24678}},
 		{TaskId: "b3", Description: "Watch the build"},
 		{TaskId: "b4", Command: "for f in *; do\n  echo $f\ndone"},
 	}}
-	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.get", map[string]string{"id": "s5"})
+	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.list", map[string]string{"thread": "s5"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestThreadGetShells(t *testing.T) {
 		"background shell b4: for f in *; do …\n",
 	} {
 		if !strings.Contains(res.Message, want) {
-			t.Errorf("thread get:\n%s\nwant %q", res.Message, want)
+			t.Errorf("thread list s5:\n%s\nwant %q", res.Message, want)
 		}
 	}
 }

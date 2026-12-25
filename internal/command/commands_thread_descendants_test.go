@@ -3,7 +3,6 @@ package command_test
 import (
 	"context"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -41,12 +40,11 @@ func subtree() []*v1.Thread {
 
 func TestThreadListDescendants(t *testing.T) {
 	tests := []struct {
-		name        string
-		args        map[string]string
-		caller      string
-		wantArgs    string // the read's
-		wantRemoved *v1.ThreadFilter
-		want        string
+		name     string
+		args     map[string]string
+		caller   string
+		wantArgs string // the read's
+		want     string
 	}{
 		{name: "the tree, each row's cost, the total",
 			args:     map[string]string{"descendants-of": "s-0rch00000000"},
@@ -59,9 +57,8 @@ func TestThreadListDescendants(t *testing.T) {
 				"total: 5 threads, $1.57"},
 		// It composes: the other filters go to the daemon with it; the caller's row says so.
 		{name: "with other filters and the caller", caller: "s-0rch00000000",
-			args:        map[string]string{"descendants-of": "s-0rch00000000", "all": "true", "labels": "x", "limit": "500"},
-			wantArgs:    `{"all":true,"descendantsOf":"s-0rch00000000","labels":["x"],"limit":500}`,
-			wantRemoved: &v1.ThreadFilter{DescendantsOf: "s-0rch00000000", All: true, IncludeRemoved: true},
+			args:     map[string]string{"descendants-of": "s-0rch00000000", "all": "true", "labels": "x", "limit": "500"},
+			wantArgs: `{"all":true,"descendantsOf":"s-0rch00000000","labels":["x"],"limit":500}`,
 			want: "s-0rch00000000  idle  Orchestrator (you)  no project  2m  $0.05\n" +
 				"s-1eada0000000  idle  ↳ Lead A            no project  2m  $0.01\n" +
 				"s-a10000000000  busy    ↳ Worker 1        no project  2m  $0.0040\n" +
@@ -72,8 +69,7 @@ func TestThreadListDescendants(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg := command.NewRegistry()
-			// The read gives the tree with each row's depth; the daemon's list only the
-			// removed threads, which here are none.
+			// The read gives the tree with each row's depth.
 			var read pageapi.ThreadListResult
 			for _, th := range subtree() {
 				read.Items = append(read.Items, publicrecord.Thread(th))
@@ -92,8 +88,8 @@ func TestThreadListDescendants(t *testing.T) {
 			if asked := data.Asked(); len(asked) != 1 || asked[0].ArgsJSON != tt.wantArgs {
 				t.Errorf("read %v, want one with %s", asked, tt.wantArgs)
 			}
-			if got := firstList(b); !proto.Equal(got, tt.wantRemoved) {
-				t.Errorf("listed the removed with %v, want %v", got, tt.wantRemoved)
+			if got := firstList(b); got != nil {
+				t.Errorf("listed with %v besides the read", got)
 			}
 			if res.Message != tt.want {
 				t.Errorf("output =\n%s\nwant\n%s", res.Message, tt.want)
@@ -110,48 +106,6 @@ func firstList(b *commandtest.Thread) *v1.ThreadFilter {
 		}
 	}
 	return nil
-}
-
-func TestThreadReportsDescendants(t *testing.T) {
-	reg := command.NewRegistry()
-	b := &commandtest.Thread{Others: subtree()}
-	if err := command.RegisterThreadReports(reg, b); err != nil {
-		t.Fatal(err)
-	}
-	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.reports", map[string]string{"descendants-of": "s-0rch00000000"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got, want := firstList(b), (&v1.ThreadFilter{DescendantsOf: "s-0rch00000000"}); !proto.Equal(got, want) {
-		t.Errorf("filter = %v, want %v", got, want)
-	}
-	want := "s-0rch00000000  -         Orchestrator  $0.05\n" +
-		"s-1eada0000000  progress  ↳ Lead A      $0.01    2 workers started\n" +
-		"s-a10000000000  -           ↳ Worker 1  $0.0040\n" +
-		"s-a20000000000  done        ↳ Worker 2  $0.0035  Added --json\n" +
-		"s-1eadb0000000  -         ↳ Lead B      $1.50\n" +
-		"total: 5 threads, $1.57"
-	if res.Message != want {
-		t.Errorf("output =\n%s\nwant\n%s", res.Message, want)
-	}
-	reports := res.JSON.(command.ReportedThreadList).Items
-	var depths []int32
-	for _, r := range reports {
-		if r.Depth == nil {
-			t.Fatalf("%s has no depth", r.ID)
-		}
-		depths = append(depths, *r.Depth)
-	}
-	if got := depths; len(got) != 5 || got[0] != 0 || got[1] != 1 || got[2] != 2 || got[3] != 2 || got[4] != 1 {
-		t.Errorf("depths = %v", got)
-	}
-	js, err := res.EncodeJSON()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(js, `"id":"s-0rch00000000","name":"Orchestrator","status":"idle","labels":[],"costUsd":0.05,"depth":0}`) {
-		t.Errorf("the root's JSON lacks depth 0:\n%s", js)
-	}
 }
 
 func TestThreadArchiveDescendants(t *testing.T) {

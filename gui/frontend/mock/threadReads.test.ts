@@ -4,7 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { expect, it } from "vitest";
 import { UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { ThreadReportStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
-import type { PendingRequests, ThreadListResult, TranscriptPage } from "../src/pagelib/operations";
+import type { ThreadListResult, TranscriptPage } from "../src/pagelib/operations";
 import { pageReads } from "./pageReads";
 import { HELLO_THREAD } from "./plugins";
 import { pageResource, watchPageResource } from "./pageResources";
@@ -33,21 +33,23 @@ function reads(state: "permission" | "question" | "streaming" | "long" | "agents
 
 it("answers every read of threads in the form that is declared", async () => {
   const { id, read } = reads("agents");
-  const { items } = await read<TranscriptPage>("thread.transcript", { id });
-  // What a read needs beside the thread; the rest need nothing else.
+  const { items } = await read<TranscriptPage>("thread.read", { thread: id });
+  // What a read needs beside the thread; those of 1.0.0 name it with thread, the older ones with id.
   const args: Record<string, object> = {
-    "thread.item": { id, item: items[0]?.id }, "thread.search": { query: "the" }, "thread.placement": { projects: ["repo-cf"], branch: "main" },
-    "thread.list": {}, "thread.commands.builtin": {}, "thread.removed": {},
+    "thread.read": { thread: id, item: items[0]?.id }, "thread.agents": { thread: id }, "thread.subscriptions": { thread: id },
+    "thread.search": { query: "the" }, "thread.placement": { projects: ["repo-cf"], branch: "main" },
+    "thread.list": { removed: "include" }, "thread.commands.builtin": {}, "usage.get": { thread: id },
   };
-  const names = [...pageReads.keys()].filter((name) => name.startsWith("thread.") );
+  const names = [...pageReads.keys()].filter((name) => name.startsWith("thread.") || name === "usage.get");
   for (const name of names) expect(await read(name, args[name] ?? { id }), name).toBeTypeOf("object");
+  expect((await read<TranscriptPage>("thread.read", { thread: id, item: items[0]?.id })).items).toEqual([expect.objectContaining({ id: items[0]?.id })]);
 });
 
 it("pages through thread.read back from its end and on from its start", async () => {
   const { id, world } = reads();
   type Page = Pick<TranscriptPage, "items" | "before" | "after"> & { mark?: string };
   const page = async (args: Record<string, string>) => {
-    const out = await world.invoke("thread.read", create(UiContextSchema), { id, ...args });
+    const out = await world.invoke("thread.read", create(UiContextSchema), { thread: id, ...args });
     return JSON.parse(typeof out === "string" ? "" : out.resultJson) as Page;
   };
   const all = await page({ limit: "0" });
@@ -62,32 +64,32 @@ it("pages through thread.read back from its end and on from its start", async ()
 
 it("pages through a conversation in both directions", async () => {
   const { id, read } = reads();
-  const all = await read<TranscriptPage>("thread.transcript", { id, limit: 200 });
-  const last = await read<TranscriptPage>("thread.transcript", { id, limit: 3 });
+  const all = await read<TranscriptPage>("thread.read", { thread: id, limit: 200 });
+  const last = await read<TranscriptPage>("thread.read", { thread: id, limit: 3 });
   expect(last).toMatchObject({ items: all.items.slice(-3), before: last.items[0]?.id });
   expect(last).not.toHaveProperty("after");
-  const before = await read<TranscriptPage>("thread.transcript", { id, limit: 2, before: last.before });
+  const before = await read<TranscriptPage>("thread.read", { thread: id, limit: 2, before: last.before });
   expect(before).toMatchObject({ items: all.items.slice(-5, -3), before: before.items[0]?.id, after: before.items[1]?.id });
-  const after = await read<TranscriptPage>("thread.transcript", { id, after: before.after });
+  const after = await read<TranscriptPage>("thread.read", { thread: id, after: before.after });
   expect(after).toMatchObject({ items: last.items, before: last.before, etag: last.etag });
   expect(after).not.toHaveProperty("after");
-  const said = await read<TranscriptPage>("thread.transcript", { id, kinds: ["user-message"] });
+  const said = await read<TranscriptPage>("thread.read", { thread: id, kinds: ["user-message"] });
   expect(new Set(said.items.map((i) => i.kind))).toEqual(new Set(["user-message"]));
-  await expect(read("thread.transcript", { id, before: "gone" })).rejects.toThrow("no longer in the conversation");
-  await expect(read("thread.transcript", { id, kinds: ["prose"] })).rejects.toThrow('kinds has "prose"');
+  await expect(read("thread.read", { thread: id, before: "gone" })).rejects.toThrow("no longer in the conversation");
+  await expect(read("thread.read", { thread: id, kinds: ["prose"] })).rejects.toThrow('kinds has "prose"');
 });
 
 it("says what a thread waits for, of one and of all", async () => {
   const { id, read } = reads("permission");
-  const { items: requests } = await read<PendingRequests>("thread.pending", { id });
+  const { pending: requests } = await read<ThreadListResult>("thread.list", { thread: [id] });
   expect(requests).toMatchObject([{ threadId: id, kind: "permission", summary: expect.stringMatching(/./) as string }]);
-  expect((await read<PendingRequests>("thread.pending")).items).toContainEqual(requests[0]);
+  expect((await read<ThreadListResult>("thread.list", { limit: 500 })).pending).toContainEqual(requests[0]);
 });
 
 it("gives a watch what concerns it", async () => {
   const { world, id, stop, watch } = reads();
   const other = [...world.threads.values()].find((t) => t.id !== id && !t.archivedAt && t.projectId)?.id ?? "";
-  const one = watch("thread.list", { ids: [id] }, ["items.name"]), said = watch("thread.transcript", { id, limit: 1 }, ["items.text"]);
+  const one = watch("thread.list", { thread: [id] }, ["items.name"]), said = watch("thread.read", { thread: id, limit: 1 }, ["items.text"]);
   expect(await one()).toEqual({ items: [{ name: world.threads.get(id)?.name }] });
   await said();
   const [named, spoken] = [one(), said()];
@@ -132,9 +134,15 @@ it("names who made a thread and what it reported, and opens it as a navigation d
   if (!child) throw new Error("only one thread");
   child.createdBy = id;
   child.report = { status: ThreadReportStatus.DONE, summary: "Opened it", data: '{"pr":412}', at: new Date() };
-  expect(await read("thread.get", { id: child.id })).toMatchObject({ createdByThreadId: id, report: { data: { pr: 412 } } });
-  expect(await read("thread.get", { id: HELLO_THREAD })).toMatchObject({ plugin: "hello" });
-  expect(await read("thread.get", { id })).not.toHaveProperty("createdByThreadId");
+  const one = async (thread: string) => (await read<ThreadListResult>("thread.list", { thread: [thread] })).items;
+  expect(await one(child.id)).toMatchObject([{ createdByThreadId: id, report: { data: { pr: 412 } } }]);
+  expect(await one(HELLO_THREAD)).toMatchObject([{ plugin: "hello" }]);
+  expect((await one(id))[0]).not.toHaveProperty("createdByThreadId");
+  // Of the reports: those of a status, and none for the threads without one.
+  const reported = async (report: string) => (await read<ThreadListResult>("thread.list", { report, limit: 500 })).items.map((t) => t.id);
+  expect(await reported("done")).toContain(child.id);
+  expect(await reported("none")).not.toContain(child.id);
+  expect((await reported("any")).toSorted()).toEqual((await read<ThreadListResult>("thread.list", { limit: 500 })).items.map((t) => t.id).toSorted());
 
   const open = await world.invoke("thread.open", create(UiContextSchema, { activeView: "thread" }), { thread: id, focus: "true" }, false, true);
   if (typeof open === "string") throw new Error(open);

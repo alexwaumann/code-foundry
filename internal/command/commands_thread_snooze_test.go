@@ -164,11 +164,11 @@ func TestThreadSnoozeNeverConfirms(t *testing.T) {
 	}
 }
 
-// thread.snooze.events: each event with the thread.snooze flags that pick it, and the
-// daemon's answer as its JSON.
-func TestThreadSnoozeEvents(t *testing.T) {
+// thread.snooze-options: each event with the thread.snooze flags that pick it, and the
+// daemon's answer as its JSON. It is the window's, for its Until menu.
+func TestThreadSnoozeOptions(t *testing.T) {
 	reg, b, _ := newLifecycleRegistry(t)
-	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.snooze.events", map[string]string{"id": "s5"})
+	res, err := reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "thread"}, "thread.snooze-options", map[string]string{"thread": "s5"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestThreadSnoozeEvents(t *testing.T) {
 		PullRequests: []*v1.SnoozePullRequestEvents{{Target: "acme/web#812", Number: 812, Title: "Fix login", Conditions: []string{"checks-done", "merged"}}},
 		Plugins:      []*v1.SnoozePluginEvent{{Target: "hello/tick", Title: "Tick", PluginName: "Hello", Args: map[string]string{"every": "10s", "a": "b"}}},
 	}
-	res, err = reg.Invoke(context.Background(), command.Context{}, "thread.snooze.events", map[string]string{"id": "s5"})
+	res, err = reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "thread"}, "thread.snooze-options", map[string]string{"thread": "s5"})
 	if err != nil {
 		t.Fatal(err)
 	}

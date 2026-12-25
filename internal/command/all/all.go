@@ -201,11 +201,9 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterNewProjects(r, d.NewProjects),
 		command.RegisterThreadLifecycle(r, d.Thread, d.Emitter, command.WithLayout(d.Layout), command.WithDeletedFiles(d.deletedWith)),
 		command.RegisterThreadList(r, command.ThreadListDeps{Thread: d.Thread, Project: d.Project, Workspace: d.Workspace}),
-		command.RegisterThreadReports(r, d.Thread),
 		command.RegisterThread(r, d.Thread),
 		command.RegisterMcp(r, d.Thread, d.Emitter, command.WithMcpLayout(d.Layout)),
 		command.RegisterAgents(r, d.Thread, d.Emitter),
-		command.RegisterSlash(r, d.Thread),
 		command.RegisterGitOps(r, d.GitOps),
 		command.RegisterPullRequest(r, d.Gh, d.Thread),
 		command.RegisterPullRequestThreads(r, command.PullRequestThreadDeps{

@@ -82,7 +82,7 @@ func TestThreadMetadataCommands(t *testing.T) {
 			wantReqs: []any{commandtest.GetThread{ID: "s-me"}, commandtest.SetThreadBudget{ID: "s-me"}}},
 		{name: "budget refuses words", cmd: "thread.edit", ctx: inThread, args: map[string]string{"budget": "lots"}, wantErr: command.ErrInvalidArgs},
 
-		{name: "get prints the metadata", cmd: "thread.get", args: map[string]string{"id": "s-2"},
+		{name: "one thread prints the metadata", cmd: "thread.list", args: map[string]string{"thread": "s-2"},
 			current: &v1.Thread{Name: "child", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION,
 				StatusReason: "budget reached", WorktreePath: "/wt", CreatedBy: "s-1", CreatedByName: "Parent", Brief: "say hi",
 				Labels: []string{"a", "b"}, ReportStatus: done, ReportSummary: "all good", ReportData: `{"n":1}`,
@@ -93,32 +93,33 @@ func TestThreadMetadataCommands(t *testing.T) {
 			wantReqs: []any{commandtest.GetThread{ID: "s-2", WithDetail: true}, commandtest.GetThread{ID: "s-1"}}},
 		// The creator is resolved by its id: its current name, the recorded one only
 		// once it is removed.
-		{name: "get shows a renamed creator's current name", cmd: "thread.get", args: map[string]string{"id": "s-2"},
+		{name: "one thread shows a renamed creator's current name", cmd: "thread.list", args: map[string]string{"thread": "s-2"},
 			current: &v1.Thread{Name: "child", Status: v1.ThreadStatus_THREAD_STATUS_IDLE, WorktreePath: "/wt", CreatedBy: "s-1", CreatedByName: "Parent"},
 			others:  []*v1.Thread{{Id: "s-1", Name: "Parent, renamed"}},
 			wantMsg: "thread child (s-2)\nstatus: idle\nworktree: /wt\ncreated by: Parent, renamed (s-1)\ncost: $0.00"},
-		{name: "get names an unnamed creator by its id", cmd: "thread.get", args: map[string]string{"id": "s-2"},
+		{name: "one thread names an unnamed creator by its id", cmd: "thread.list", args: map[string]string{"thread": "s-2"},
 			current: &v1.Thread{Name: "child", Status: v1.ThreadStatus_THREAD_STATUS_IDLE, WorktreePath: "/wt", CreatedBy: "s-1", CreatedByName: "Parent"},
 			others:  []*v1.Thread{{Id: "s-1"}},
 			wantMsg: "thread child (s-2)\nstatus: idle\nworktree: /wt\ncreated by: s-1 (s-1)\ncost: $0.00"},
-		{name: "get keeps a removed creator's recorded name", cmd: "thread.get", args: map[string]string{"id": "s-2"},
+		{name: "one thread keeps a removed creator's recorded name", cmd: "thread.list", args: map[string]string{"thread": "s-2"},
 			current: &v1.Thread{Name: "child", Status: v1.ThreadStatus_THREAD_STATUS_IDLE, WorktreePath: "/wt", CreatedBy: "s-1", CreatedByName: "Parent"},
 			getErrs: map[string]error{"s-1": connect.NewError(connect.CodeNotFound, errors.New("thread s-1 not found"))},
 			wantMsg: "thread child (s-2)\nstatus: idle\nworktree: /wt\ncreated by: Parent (s-1, removed)\ncost: $0.00"},
-		{name: "get fails when the creator cannot be read", cmd: "thread.get", args: map[string]string{"id": "s-2"},
+		{name: "one thread fails when the creator cannot be read", cmd: "thread.list", args: map[string]string{"thread": "s-2"},
 			current:  &v1.Thread{Name: "child", CreatedBy: "s-1"},
 			getErrs:  map[string]error{"s-1": connect.NewError(connect.CodeUnavailable, errors.New("down"))},
 			wantCode: connect.CodeUnavailable},
-		{name: "get shows the branch a new worktree was created for", cmd: "thread.get", ctx: inThread,
+		{name: "one thread shows the branch a new worktree was created for", cmd: "thread.list", ctx: inThread, args: map[string]string{"thread": "s-me"},
 			current: &v1.Thread{Status: v1.ThreadStatus_THREAD_STATUS_IDLE, WorktreePath: "/wt/cf-x", CreatedWorktree: true, Branch: "cf/x"},
 			wantMsg: "thread s-me\nstatus: idle\nworktree: /wt/cf-x\ncreated for branch: cf/x\ncost: $0.00"},
-		{name: "get of a plain thread", cmd: "thread.get", ctx: inThread,
+		{name: "one plain thread", cmd: "thread.list", ctx: inThread, args: map[string]string{"thread": "s-me"},
 			current: &v1.Thread{State: v1.ThreadState_THREAD_STATE_DISCONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_IDLE, StatusReason: "at prompt", WorktreePath: "/wt"},
 			wantMsg: "thread s-me\nstatus: idle (at prompt), disconnected\nworktree: /wt\ncost: $0.00"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, _ := newLifecycleRegistry(t)
+			withListOne(t, reg, b)
 			b.Current, b.Others, b.GetErrs = tt.current, tt.others, tt.getErrs
 			res, err := reg.Invoke(context.Background(), tt.ctx, tt.cmd, tt.args, command.Confirmed(true))
 			switch {
@@ -147,11 +148,12 @@ func TestThreadMetadataCommands(t *testing.T) {
 	}
 }
 
-func TestThreadGetShowsReportTime(t *testing.T) {
+func TestThreadListOneShowsReportTime(t *testing.T) {
 	reg, b, _ := newLifecycleRegistry(t)
+	withListOne(t, reg, b)
 	at := time.Date(2026, 10, 17, 9, 30, 0, 0, time.Local)
 	b.Current = &v1.Thread{ReportStatus: v1.ThreadReportStatus_THREAD_REPORT_STATUS_PROGRESS, ReportAt: timestamppb.New(at)}
-	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.get", map[string]string{"id": "s-1"})
+	res, err := reg.Invoke(context.Background(), command.Context{}, "thread.list", map[string]string{"thread": "s-1"})
 	if err != nil {
 		t.Fatal(err)
 	}

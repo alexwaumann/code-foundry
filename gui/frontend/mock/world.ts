@@ -4649,7 +4649,7 @@ export class World {
   recentSnoozePlugins: string[] = [];
 
   /**
-   * thread.snooze.events: the thread's linked pull requests that are open and not drafts,
+   * thread.snooze-options: the thread's linked pull requests that are open and not drafts,
    * newest first, each with the events still pending (no checks finish once its checks are
    * done, no reviewed once approved); the running plugins' wake sources; the recent plugin
    * sources. A linked pull request the GitHub mock does not hold is taken as open with checks

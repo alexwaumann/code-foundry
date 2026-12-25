@@ -179,7 +179,7 @@ func RegisterThemeAsk(r *Registry, d ThemeAskDeps) error {
 			}
 			th := created.Thread
 			focusCreated(d.Emitter, a, th)
-			// The thread as its creation answered it, the record thread.get gives.
+			// The thread as its creation answered it, the record thread.list gives.
 			return Result{Message: fmt.Sprintf("started thread %s to make the theme (no project)", threadLabel(th)), JSON: publicrecord.Thread(th)}, nil
 		},
 	})...)...)

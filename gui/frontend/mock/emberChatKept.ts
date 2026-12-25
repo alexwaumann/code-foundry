@@ -36,8 +36,8 @@ export function keptFromChat(world: World, by: ChatAsker): string {
 
 const chatRefusal = (id: string) => `thread ${id} is Ember's chat, which is for the user and Ember alone: send Ember a message instead`;
 
-/** The reads of a thread that name it by id, and refuse Ember's chat. */
-const BY_ID = new Set(["thread.transcript", "thread.item", "thread.prompts", "thread.pending", "thread.agents"]);
+/** The reads of a thread that name it with thread, and refuse Ember's chat: thread.read in each of its forms. */
+const BY_THREAD = new Set(["thread.read", "thread.agents"]);
 
 /** The reads that a page or a plugin may not have at all: what threads are kept from too (pageop emberPrivate, emberForUser). */
 export function keptFromPages(resource: string): string | undefined {
@@ -50,8 +50,7 @@ export function keepRead(world: World, by: ChatAsker, resource: string, args: Re
   const page = by.outside ? keptFromPages(resource) : undefined;
   if (page) throw pageReadRefused(page);
   const chat = keptFromChat(world, by);
-  if (chat && BY_ID.has(resource) && args.id === chat) throw pageReadRefused(chatRefusal(chat));
-  if (chat && resource === "request.list" && args.thread === chat) throw pageReadRefused(chatRefusal(chat));
+  if (chat && (BY_THREAD.has(resource) || resource === "request.list") && args.thread === chat) throw pageReadRefused(chatRefusal(chat));
   if (chat && resource === "file.read" && typeof args.path === "string" && attachedIn(world, chat, args.path)) {
     throw pageReadRefused(`attachment ${baseName(args.path)} is in Ember's chat, which is for the user and Ember alone`);
   }
@@ -101,17 +100,17 @@ export function replyFrom(world: World, to: string, by: string): string {
 interface Named { threadId?: string }
 interface Grouped extends Named { total?: number; totalHits?: number }
 
-/** What a read gives of several threads, without Ember's chat (thread.search, thread.prompts). */
+/** What a read gives of several threads, without Ember's chat (thread.list, thread.search). */
 export function dropChat(world: World, by: ChatAsker, resource: string, value: unknown): unknown {
   const chat = keptFromChat(world, by);
   if (!chat || !value || typeof value !== "object") return value;
   const withheld = () => (world.threads.has(chat) ? threadRecord(withheldThread(world.threadMsg(world.thread(chat)))) : { id: chat });
-  if (resource === "thread.get") return (value as Named & { id?: string }).id === chat ? withheld() : value;
   if (resource === "thread.list") {
-    const v = value as { items: { id?: string }[] };
-    return { ...v, items: v.items.map((t) => (t.id === chat ? withheld() : t)) };
+    // Ember's row without its words, and its requests out of pending.
+    const v = value as { items: { id?: string }[]; pending?: Named[] };
+    return { ...v, items: v.items.map((t) => (t.id === chat ? withheld() : t)), ...(v.pending && { pending: v.pending.filter((p) => p.threadId !== chat) }) };
   }
-  if (resource === "thread.pending" || resource === "request.list") {
+  if (resource === "request.list") {
     const v = value as { items: Named[] | null };
     return { ...v, items: v.items?.filter((p) => p.threadId !== chat) ?? v.items };
   }
@@ -133,16 +132,14 @@ export function dropChat(world: World, by: ChatAsker, resource: string, value: u
       })),
     };
   }
-  if (resource === "thread.prompts") {
-    const v = value as { items: Named[] };
-    return { ...v, items: v.items.filter((p) => p.threadId !== chat) };
-  }
   if (resource !== "thread.search") return value;
-  const v = value as { threads: { items: Named[]; total: number }; groups: { items: Grouped[]; total: number; hitCount: number } };
+  const v = value as { threads: { items: Named[]; total: number }; groups: { items: Grouped[]; total: number; hitCount: number }; prompts?: { items: Named[] } };
   const names = v.threads.items.filter((n) => n.threadId !== chat);
   const gone = v.groups.items.filter((g) => g.threadId === chat);
   return {
     ...v,
+    // What the user sent Ember (role user).
+    ...(v.prompts && { prompts: { ...v.prompts, items: v.prompts.items.filter((p) => p.threadId !== chat) } }),
     threads: { ...v.threads, items: names, total: v.threads.total - (v.threads.items.length - names.length) },
     groups: { ...v.groups, items: v.groups.items.filter((g) => g.threadId !== chat), total: v.groups.total - gone.length, hitCount: v.groups.hitCount - gone.reduce((n, g) => n + (g.total ?? 0), 0) },
   };

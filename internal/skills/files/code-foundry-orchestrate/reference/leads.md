@@ -23,7 +23,7 @@ the lead follows.
   never in the skills directory or the project checkout.
 - Before a lead ends a turn while its workers still run, it posts `code-foundry thread
   report progress "<n> workers started: <ids>"` (with the ids its `thread new` calls
-  printed), so its parent's `thread reports` shows where it stands. No settle of a lead
+  printed), so its parent's `thread list --report any` shows where it stands. No settle of a lead
   wakes its parent while a worker runs: the daemon wakes the parent once
   the team settled, or at once for the lead's own question, error, budget stop or
   failed/blocked report. A worker's prompt or question wakes the lead, which
@@ -31,8 +31,8 @@ the lead follows.
   parent's wake about a lead counts its `children` ("2 of its 3 child threads still
   working": not done). Once the team settled, the lead's last message lists each worker's
   id, branch, status and every concern a worker raised, earlier rounds included: it reaches
-  the parent whole, and only the last turn's does; a parent runs `thread reports
-  --descendants-of <lead>` (with costs) before presenting it, and quotes cost from
+  the parent whole, and only the last turn's does; a parent runs `thread list
+  --report any --descendants-of <lead>` (with costs) before presenting it, and quotes cost from
   `thread list --descendants-of $CODE_FOUNDRY_THREAD` (the whole tree, itself included).
   A follow-up on a piece a lead ran goes to that piece's worker (`thread send`; the
   lead's report or `thread list --descendants-of <lead>` names it), not to a new thread.

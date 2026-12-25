@@ -367,7 +367,7 @@ func TestPullRequestThreadsMarkDefaultedModel(t *testing.T) {
 // creation answered it, so that a caller does not start it again.
 func TestPRAskThreadStandsWhenAReadFails(t *testing.T) {
 	f := newPRThreadFixture(t)
-	f.data.AnswerFunc("thread.get", func(json.RawMessage) (any, error) { return nil, errors.New("the daemon is shutting down") })
+	f.data.AnswerFunc("thread.list", func(json.RawMessage) (any, error) { return nil, errors.New("the daemon is shutting down") })
 	res, err := f.reg.Invoke(t.Context(), command.Context{ActiveWorktreePath: "/wt/topic"}, "pr.task", map[string]string{"repo": "O/R", "number": "7", "kind": "ask", "text": "Why?"})
 	if err != nil {
 		t.Fatalf("err = %v, want the thread", err)
