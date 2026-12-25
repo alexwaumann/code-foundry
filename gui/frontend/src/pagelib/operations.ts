@@ -980,6 +980,21 @@ export interface CommandTypes {
     /** Markdown. At most 65536 characters. */
     body: string;
   }, null];
+  /** Push the branch under its own name and open a GitHub pull request for it (gh pr create); refused, with nothing pushed, on the default or the base branch. The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link. The result waits for the page's watches of diff.file, diff.get, git.branch.list, pr.get, pr.list, thread.list, worktree.list. */
+  "pr.create": [{
+    /** Worktree path (CLI default: the working directory) */
+    worktree: string;
+    /** Title (default: the last commit's subject) */
+    title?: string;
+    /** Description (Markdown) */
+    body?: string;
+    /** Open as a draft */
+    draft?: boolean;
+    /** Base branch (default: the repository's default branch) */
+    base?: string;
+  }, PullRequestCreated | null];
+  /** Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository. Changes no watch: the result does not wait. */
+  "pr.dashboard.open": [Record<string, never>, NavigationResult];
   /** Turns the pull request into a draft, or with draft: false marks it ready for review. The result waits for the page's watches of pr.get, pr.list. */
   "pr.draft": [{
     /** owner/name */
@@ -3187,6 +3202,51 @@ export interface PluginRegistry {
 
 /** MergeMethod is how to merge. */
 export type MergeMethod = "merge" | "squash" | "rebase";
+
+/**
+ * PullRequestCreated is pr.create's result: the push and the pull request as a git operation, whose
+ * url is the pull request's.
+ */
+export interface PullRequestCreated {
+  id: string;
+  /** pr-open shows a branch's pull request in the browser. */
+  kind: GitOpKind;
+  /** queued: it waits for another one in the same checkout. */
+  state: GitOpState;
+  /** Such as Push my-branch. */
+  title: string;
+  /** Left out for a folder of no project. */
+  projectId?: string;
+  worktreePath: string;
+  branch?: string;
+  queuedAt?: string;
+  startedAt?: string;
+  endedAt?: string;
+  /** How it ended, in a line: what was done, or with state failed why it was not. */
+  summary?: string;
+  /** The pull request it made or opened. */
+  url?: string;
+  /** The commands that it ran and what they printed, while it runs too. What a command prints comes when it ends. Only who selects it is woken as it prints. */
+  output?: GitOperationLog;
+  /** What linking the pull request to the thread it is for did. Left out when no thread asked. */
+  threadLink?: PullRequestThreadLink;
+}
+
+/**
+ * PullRequestThreadLink is what linking a pull request that an action opened to the thread it is
+ * for did, as thread.pr.link links one.
+ */
+export interface PullRequestThreadLink {
+  threadId: string;
+  /** False when the thread had the pull request already, or the link failed. */
+  linked: boolean;
+  /** owner/name */
+  repo?: string;
+  number?: number;
+  url: string;
+  /** Why the link failed. The pull request is open all the same. */
+  error?: string;
+}
 
 /**
  * PullRequestDetail is pr.get's result: the pull request as it is now, what was read of one

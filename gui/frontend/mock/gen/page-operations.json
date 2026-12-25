@@ -177,6 +177,12 @@
     "plugin.search": {
       "result": "PluginCatalog"
     },
+    "pr.create": {
+      "result": "PullRequestCreated"
+    },
+    "pr.dashboard.open": {
+      "result": "NavigationResult"
+    },
     "pr.get": {
       "result": "PullRequestDetail"
     },
@@ -5815,6 +5821,77 @@
         }
       ]
     },
+    "PullRequestCreated": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "kind",
+          "type": "GitOpKind"
+        },
+        {
+          "name": "state",
+          "type": "GitOpState"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "projectId",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "worktreePath",
+          "type": "string"
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "queuedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "startedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "endedAt",
+          "type": "time",
+          "optional": true
+        },
+        {
+          "name": "summary",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "output",
+          "type": "GitOperationLog",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "threadLink",
+          "type": "PullRequestThreadLink",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
     "PullRequestDetail": {
       "fields": [
         {
@@ -6175,6 +6252,37 @@
         "checks-running",
         "ready",
         "open"
+      ]
+    },
+    "PullRequestThreadLink": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "linked",
+          "type": "boolean"
+        },
+        {
+          "name": "repo",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "number",
+          "type": "number",
+          "optional": true
+        },
+        {
+          "name": "url",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
       ]
     },
     "QuestionAnswer": {

@@ -304,7 +304,8 @@ func (g *gen) field(c command.Command, v string, a command.ArgSpec) string {
 	if line := unquoted(a.Description); line != "" {
 		g.fail("%s --%s: its description has a command line out of backquotes (%q): quote it, so that its flags are not read as the command's", c.Name, a.Name, line)
 	}
-	doc := prose(a.Description)
+	// The CLI reads a file or stdin for @<path> and -; a page gives the text itself.
+	doc := prose(strings.TrimSuffix(a.Description, command.FileInput))
 	if a.Type == command.Int && a.Default != "" {
 		doc += "; " + a.Default + " if left out"
 	}

@@ -11,13 +11,14 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // prLinkJSON is the part of pr.create's and pr.revert's --json these tests read.
 type prLinkJSON struct {
-	URL        string              `json:"url"`
-	Summary    string              `json:"summary"`
-	ThreadLink *command.ThreadLink `json:"threadLink"`
+	URL        string                         `json:"url"`
+	Summary    string                         `json:"summary"`
+	ThreadLink *pageapi.PullRequestThreadLink `json:"threadLink"`
 }
 
 func decodePRLinkJSON(t *testing.T, res command.Result) prLinkJSON {
@@ -50,26 +51,26 @@ func TestPRCreateLinksCallingThread(t *testing.T) {
 		current  *v1.Thread
 		linkErr  error
 		wantMsg  string
-		wantLink *command.ThreadLink
+		wantLink *pageapi.PullRequestThreadLink
 		wantCode connect.Code
 	}{
 		{name: "no thread: nothing linked", ctx: command.Context{ActiveWorktreePath: "/gh"}, op: created,
 			wantMsg: "created pull request #4: " + url},
 		{name: "a thread's CLI", ctx: cli, op: created, current: &v1.Thread{Name: "fix"},
 			wantMsg:  "created pull request #4: " + url + "\nlinked me/repo#4 to thread fix (s-c)",
-			wantLink: &command.ThreadLink{ThreadID: "s-c", Linked: true, Repo: "me/repo", Number: 4, URL: url}},
+			wantLink: &pageapi.PullRequestThreadLink{ThreadID: "s-c", Linked: true, Repo: "me/repo", Number: 4, URL: url}},
 		{name: "the app's selected thread", ctx: app, op: created,
 			wantMsg:  "created pull request #4: " + url + "\nlinked me/repo#4 to thread s-c",
-			wantLink: &command.ThreadLink{ThreadID: "s-c", Linked: true, Repo: "me/repo", Number: 4, URL: url}},
+			wantLink: &pageapi.PullRequestThreadLink{ThreadID: "s-c", Linked: true, Repo: "me/repo", Number: 4, URL: url}},
 		{name: "already exists, already linked", ctx: cli, op: exists, current: has,
 			wantMsg:  "pull request #4 already exists: " + url + "\nthread fix (s-c) already has me/repo#4 linked",
-			wantLink: &command.ThreadLink{ThreadID: "s-c", Repo: "me/repo", Number: 4, URL: url}},
+			wantLink: &pageapi.PullRequestThreadLink{ThreadID: "s-c", Repo: "me/repo", Number: 4, URL: url}},
 		{name: "already exists, not yet linked", ctx: cli, op: exists, current: &v1.Thread{Name: "fix"},
 			wantMsg:  "pull request #4 already exists: " + url + "\nlinked me/repo#4 to thread fix (s-c)",
-			wantLink: &command.ThreadLink{ThreadID: "s-c", Linked: true, Repo: "me/repo", Number: 4, URL: url}},
+			wantLink: &pageapi.PullRequestThreadLink{ThreadID: "s-c", Linked: true, Repo: "me/repo", Number: 4, URL: url}},
 		{name: "link fails: the create still succeeds", ctx: cli, op: created, linkErr: connect.NewError(connect.CodeNotFound, errors.New("thread s-c not found")),
 			wantMsg:  "created pull request #4: " + url + "\ncould not link " + url + " to thread s-c: thread s-c not found",
-			wantLink: &command.ThreadLink{ThreadID: "s-c", URL: url, Error: "thread s-c not found"}},
+			wantLink: &pageapi.PullRequestThreadLink{ThreadID: "s-c", URL: url, Error: "thread s-c not found"}},
 		{name: "no URL in gh's answer: nothing linked", ctx: cli, op: &v1.GitOp{Kind: v1.GitOpKind_GIT_OP_KIND_PR_CREATE, State: v1.GitOpState_GIT_OP_STATE_SUCCEEDED, Summary: "created pull request"},
 			wantMsg: "created pull request"},
 		{name: "failed create: nothing linked", ctx: cli, op: &v1.GitOp{Title: "Create PR", State: v1.GitOpState_GIT_OP_STATE_FAILED, Summary: "no commits"},
@@ -131,12 +132,12 @@ func TestPRRevertLinksCallingThread(t *testing.T) {
 		name     string
 		ctx      command.Context
 		wantMsg  string
-		wantLink *command.ThreadLink
+		wantLink *pageapi.PullRequestThreadLink
 	}{
 		{name: "no thread: nothing linked", wantMsg: "Opened #99 to revert #7: " + url},
 		{name: "a thread's CLI", ctx: command.Context{ActiveThreadID: "s-c"},
 			wantMsg:  "Opened #99 to revert #7: " + url + "\nlinked o/r#99 to thread s-c",
-			wantLink: &command.ThreadLink{ThreadID: "s-c", Linked: true, Repo: "o/r", Number: 99, URL: url}},
+			wantLink: &pageapi.PullRequestThreadLink{ThreadID: "s-c", Linked: true, Repo: "o/r", Number: 99, URL: url}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -164,7 +165,7 @@ func TestPRRevertLinksCallingThread(t *testing.T) {
 	}
 }
 
-func jsonEqual(a, b *command.ThreadLink) bool {
+func jsonEqual(a, b *pageapi.PullRequestThreadLink) bool {
 	if a == nil || b == nil {
 		return a == b
 	}

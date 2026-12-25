@@ -6456,7 +6456,30 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "kind",
+        "state",
+        "title",
+        "projectId",
+        "worktreePath",
+        "branch",
+        "queuedAt",
+        "startedAt",
+        "endedAt",
+        "summary",
+        "url",
+        "output",
+        "output.text",
+        "output.truncated",
+        "threadLink",
+        "threadLink.threadId",
+        "threadLink.linked",
+        "threadLink.repo",
+        "threadLink.number",
+        "threadLink.url",
+        "threadLink.error"
+      ]
     },
     {
       "name": "pr.dashboard.open",
@@ -6469,16 +6492,21 @@
           "name": "focus",
           "type": "bool",
           "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "pane",
           "type": "string",
           "description": "Open the tab in this pane (the pane's + menu); a linked tab that is already open is focused where it is (or a unique suffix of 4+ characters)",
-          "values": []
+          "values": [],
+          "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "existing",
+        "focused"
+      ]
     },
     {
       "name": "pr.draft",

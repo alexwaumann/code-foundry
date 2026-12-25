@@ -70,7 +70,8 @@ user has chosen.
 When the user selects you as a default view, `snapshot.inHostTab` is true.
 Use `cfView.invoke("pr.open", pr)` for a row in a host dashboard to respect
 the user's detail preference. In a standalone tab, use the first call
-above to open your own detail.
+above to open your own detail. `cfView.invoke("pr.dashboard.open")` takes
+the user to the pull requests dashboard, in the view they chose for it.
 
 A pull request's page on GitHub is an address like any other: the `url` of each read of one.
 "url.open" opens it, and `cf.copyText` copies it ([copying](files.md#copying)).

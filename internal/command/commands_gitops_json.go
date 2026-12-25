@@ -34,11 +34,3 @@ func gitOperation(res Result, err error) (Result, error) {
 	}
 	return res, nil
 }
-
-// PullRequestCreated is pr.create's --json: the push and pull request as a git operation
-// (its url is the pull request's), and what linking it to the calling thread did; left out
-// when nothing was linked (no thread ran it).
-type PullRequestCreated struct {
-	pageapi.GitOp
-	ThreadLink *ThreadLink `json:"threadLink,omitempty"`
-}

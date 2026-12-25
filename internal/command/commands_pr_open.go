@@ -128,16 +128,18 @@ func (d ViewDeps) prParams(ctx context.Context, a Args) (map[string]string, erro
 // prDashboardCommand is pr.dashboard.open, the Pull Requests page's tab in the current space.
 func (d ViewDeps) prDashboardCommand() Command {
 	return Command{
-		Name:        "pr.dashboard.open",
-		JSON:        reflect.TypeFor[PageTabResult](),
+		Name: "pr.dashboard.open",
+		Page: &PageAction{Navigation: true},
+		// What a page's pr.dashboard.open gives; the message says where the tab is.
+		JSON:        reflect.TypeFor[pageapi.NavigationResult](),
 		Title:       "Show Pull Requests",
 		Description: "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.",
 		Category:    "View",
 		// No default chord (the sidebar's row, the palette and a pane's "+" open it); bindable in
 		// settings.
-		Args: []ArgSpec{pageFocusArg, openPaneArg},
+		Args: []ArgSpec{notForPages(pageFocusArg), notForPages(openPaneArg)},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			return d.showPageTab(ctx, uctx, a, tabPRs, nil)
+			return asNavigation(uctx, a)(d.showPageTab(ctx, uctx, a, tabPRs, nil))
 		},
 	}
 }

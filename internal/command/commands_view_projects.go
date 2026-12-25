@@ -45,12 +45,7 @@ func (d ViewDeps) projectsCommand() Command {
 			notForPages(openPaneArg),
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			res, err := d.runProjectOpen(ctx, uctx, a)
-			if r, ok := res.JSON.(PageTabResult); ok {
-				res.JSON = pageapi.NavigationResult{Existing: r.Existing, Focused: wantsFocus(uctx, a)}
-				res.panel = &PanelResult{Windows: r.Windows, Tab: r.Tab, Pane: r.Pane, Space: r.Space, Existing: r.Existing}
-			}
-			return res, err
+			return asNavigation(uctx, a)(d.runProjectOpen(ctx, uctx, a))
 		},
 	}
 }

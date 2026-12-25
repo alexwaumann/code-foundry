@@ -105,6 +105,7 @@ The app's own actions do it, by the names and arguments of its command line, in 
 | `worktree.delete` | Deletes a worktree's folder, and its branch with `deleteBranch`. | Nothing. |
 | `worktree.cleanup` | Removes the worktrees whose work is merged and that nobody uses. | What it removed, and why. |
 | `git.fetch`, `git.pull`, `git.push` | As in the app. | The operation, as "worktree.list" has it, with its `output`. |
+| `pr.create` | Pushes the checkout's branch and opens a pull request for it, linked to the thread of your tab if it has one. | The operation, with the pull request's `url`, and `threadLink`. |
 | `git.branch.delete`, `git.init` | Deletes a branch with no worktree; makes a folder a repository. | The branch; the project. |
 | `project.add`, `project.new`, `project.edit`, `project.rename`, `project.publish` | Adds a folder or clones a repository; starts an empty project; changes, renames, or puts it on GitHub. | The project. |
 | `project.remove`, `project.delete` | Stops tracking a project; deletes one that New Project made. | Nothing. |

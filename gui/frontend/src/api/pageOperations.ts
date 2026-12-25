@@ -620,6 +620,22 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 401408,
     changes: ["pr.get", "pr.list"],
   }],
+  ["pr.create", {
+    kind: "action", watch: false, needs: "", args: {
+      worktree: { type: "string", required: true },
+      title: { type: "string", required: false },
+      body: { type: "string", required: false },
+      draft: { type: "boolean", required: false },
+      base: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["diff.file", "diff.get", "git.branch.list", "pr.get", "pr.list", "thread.list", "worktree.list"],
+  }],
+  ["pr.dashboard.open", {
+    kind: "navigation", watch: false, needs: "", args: {},
+    argsLimit: 8192,
+    changes: [],
+  }],
   ["pr.draft", {
     kind: "action", watch: false, needs: "", args: {
       repo: { type: "string", required: true },

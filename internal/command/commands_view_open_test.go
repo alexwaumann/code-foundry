@@ -532,13 +532,14 @@ func TestPageVerbsOpenTheirTab(t *testing.T) {
 	if len(prs) != 2 || !strings.HasSuffix(f.focus(), "/"+prs[0].ID) {
 		t.Fatalf("prs tabs %+v, focus %s: want one in Main, focused", prs, f.focus())
 	}
-	if out, ok := res.JSON.(command.PageTabResult); !ok || out.Space != "sp-main" || out.Existing {
-		t.Errorf("JSON = %+v, want a new tab in sp-main", res.JSON)
+	// A page's navigation has it so (pageapi.NavigationResult); the message says where.
+	if out, ok := res.JSON.(pageapi.NavigationResult); !ok || out.Existing || !out.Focused {
+		t.Errorf("JSON = %+v, want a new tab, focused", res.JSON)
 	}
 	if res.Message != "opened prs tab "+prs[0].ID+" in pane p-main of space sp-main; windows=1" {
 		t.Errorf("message = %q", res.Message)
 	}
-	if res := f.run(t, fromCLI, "pr.dashboard.open", nil); !res.JSON.(command.PageTabResult).Existing || !strings.Contains(res.Message, "is already open") {
+	if res := f.run(t, fromCLI, "pr.dashboard.open", nil); !res.JSON.(pageapi.NavigationResult).Existing || !strings.Contains(res.Message, "is already open") {
 		t.Errorf("again: %+v, want the open tab", res)
 	}
 	f.run(t, fromCLI, "tab.focus", map[string]string{"tab": "t-a"})

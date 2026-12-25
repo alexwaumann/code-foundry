@@ -1826,7 +1826,7 @@ function viewCommands(world: World): CommandEntry[] {
         return showPage(ctx, a, `settings.${page}`);
       },
     }),
-    verb("pr.dashboard.open", { run: (ctx, a) => showPageTab(ctx, a, "prs", {}) }),
+    verb("pr.dashboard.open", { run: (ctx, a) => showPageTab(ctx, a, "prs", {}, true) }),
     verb("project.open", {
       run: async (ctx, a) => {
         const project = a.project ?? "";
