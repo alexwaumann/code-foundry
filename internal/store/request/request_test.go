@@ -33,6 +33,9 @@ type threads struct {
 	hold bool
 	// gone: the thread was archived meanwhile.
 	gone bool
+	// sending are the wakes on their way to Claude. Each deletes its row, so a test's database
+	// closes only after them.
+	sending sync.WaitGroup
 }
 
 func (f *threads) OpenAppAsk(_ context.Context, a thread.AppAsk) error {
@@ -69,7 +72,7 @@ func (f *threads) TellAppAsk(_ string, w thread.AppWake, sent func(context.Conte
 	hold := f.hold
 	f.mu.Unlock()
 	if !hold {
-		go sent(context.Background())
+		f.sending.Go(func() { sent(context.Background()) })
 	}
 	return nil
 }
@@ -129,7 +132,8 @@ func (e *env) start() {
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	e.t.Cleanup(e.Close)
+	store, sending := e.Store, &e.threads.sending
+	e.t.Cleanup(func() { store.Close(); sending.Wait() })
 }
 
 func (e *env) run(line string) Ask {
