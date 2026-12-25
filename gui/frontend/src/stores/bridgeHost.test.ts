@@ -1,5 +1,5 @@
 import { Code, ConnectError } from "@connectrpc/connect";
-import { framedResources } from "@/components/files/framedResources";
+import { framedResources } from "@/components/page/framedResources";
 import { PageAccessSchema } from "@/gen/codefoundry/v1/page_pb";
 import { PageCallFailureSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

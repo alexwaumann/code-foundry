@@ -1,6 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { beforeEach, expect, it, vi } from "vitest";
-import { framedResources } from "@/components/files/framedResources";
+import { framedResources } from "@/components/page/framedResources";
 import { NOT_TRUSTED } from "@/lib/bridge";
 import { watchDaemon } from "@/test/pageWatchFakes";
 

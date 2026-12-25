@@ -2,14 +2,14 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
-import type { PageHandle } from "@/components/files/NativePage";
+import type { PageHandle } from "@/components/page/NativePage";
 import { useCommandsStore } from "@/stores/commands";
 import { canSearchPage, openPageFind, presentPageFind, usePageFindStore } from "@/stores/pageFind";
 import { useUiStore } from "@/stores/ui";
 import { usePageFind } from "./usePageFind";
 
 vi.mock("@/api/layout", async (orig) => (await import("@/test/fakeLayout")).fakeLayoutApi(await orig()));
-vi.mock("@/components/files/frameInput", async (orig) => ({ ...(await orig<typeof import("@/components/files/frameInput")>()), focusOwnPane: vi.fn() }));
+vi.mock("@/components/page/frameInput", async (orig) => ({ ...(await orig<typeof import("@/components/page/frameInput")>()), focusOwnPane: vi.fn() }));
 
 /** The bar over a page and what the two say to each other, with the page in the test's hands. */
 const command = (name: string, ...keybindings: string[]): CommandView => ({ name, title: name, description: "", category: "View", args: [], keybindings, available: true });

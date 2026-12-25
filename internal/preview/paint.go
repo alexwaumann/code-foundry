@@ -27,7 +27,7 @@ import (
 // and looks like a browser).
 
 // ThemedParam is the query parameter (value "1") the GUI adds to the URL of a page shown
-// with a thread (gui/frontend/src/components/files/HtmlFrame.tsx): its HTML is painted.
+// with a thread (gui/frontend/src/components/page/HtmlFrame.tsx): its HTML is painted.
 const ThemedParam = "cf-page"
 
 // Paint returns the live theme's scheme ("dark" or "light"); empty while nothing is published.

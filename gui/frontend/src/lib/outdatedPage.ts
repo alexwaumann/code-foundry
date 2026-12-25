@@ -5,7 +5,7 @@
  * calls cannot show it: a value or a result that changed looks like any other.
  *
  * Such a page is shown as it is. Once it asks the app for anything, the app says beside it that
- * the page needs an update (components/files/PageUpdate.tsx). What it reads goes through. An
+ * the page needs an update (components/page/PageUpdate.tsx). What it reads goes through. An
  * action or a command that changes something may mean something else by now, so it is refused
  * until the user says that the page works (page.update.dismiss). Pure.
  */

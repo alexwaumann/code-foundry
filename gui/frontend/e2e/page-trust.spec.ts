@@ -7,7 +7,7 @@ import { openThread } from "./shell";
  * in the sandbox and every call is refused; trusted once, it has the whole bridge without a
  * thread (storage kept by the daemon per file, a live source) and nothing else is asked; Stop
  * trusting takes it away. Which command each runs and the footer's states are
- * src/components/files/PageTrust.test.tsx's and HtmlPreview.trust.test.tsx's.
+ * src/components/page/PageTrust.test.tsx's and HtmlPreview.trust.test.tsx's.
  */
 
 /** mock/files.ts BOARD_PAGE: under home, in no project and no thread's pages directory. */

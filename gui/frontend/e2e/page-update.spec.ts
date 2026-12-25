@@ -7,7 +7,7 @@ import { openShellApp, paneNode, seedLayout, threadTab } from "./shell";
  * A page written for an earlier bridge, in a real frame: the notice above it once it asks for
  * something, its action refused until the user dismisses that, and the notice gone for good. What
  * the host refuses and when is src/stores/bridgeHost.test.ts's, what Ask Claude writes
- * src/components/files/PageUpdate.test.tsx's. SHOTS=<dir> saves the notice in each place, in
+ * src/components/page/PageUpdate.test.tsx's. SHOTS=<dir> saves the notice in each place, in
  * both schemes.
  */
 

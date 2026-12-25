@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { documentFetch } from "@/api/documentFetch";
 import { failed } from "@/api/pageFailure";
 import type { PageFailure } from "@/pagelib/result";
-import type { PageHandle } from "@/components/files/NativePage";
+import type { PageHandle } from "@/components/page/NativePage";
 import { fetchCallOf, PageFetches } from "./pageFetch";
 
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));

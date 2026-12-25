@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { framedResources } from "@/components/files/framedResources";
+import { framedResources } from "@/components/page/framedResources";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConfirmationView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";

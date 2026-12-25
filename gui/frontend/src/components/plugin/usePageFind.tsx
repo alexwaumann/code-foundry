@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
-import type { PageHandle } from "@/components/files/NativePage";
-import { focusOwnPane } from "@/components/files/frameInput";
+import type { PageHandle } from "@/components/page/NativePage";
+import { focusOwnPane } from "@/components/page/frameInput";
 import { PageFindBar } from "./PageFindBar";
 import { pageCommand } from "@/keys/bindings";
 import { chordFromEvent, normalizeChord, pressesOf } from "@/keys/chord";

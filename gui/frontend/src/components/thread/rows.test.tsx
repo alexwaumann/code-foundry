@@ -12,8 +12,8 @@ import { createTurnActivity, TurnActivityContext, type TurnActivity } from "./tu
 const { openFileInPanel } = vi.hoisted(() => ({ openFileInPanel: vi.fn<(target: string, file: object) => boolean>(() => true) }));
 vi.mock("@/stores/filePanel", () => ({ openFileInPanel }));
 // An inline page's card asks the daemon for a grant; here it stays loading (no frame).
-vi.mock("@/components/files/previewGrant", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/components/files/previewGrant")>()),
+vi.mock("@/components/page/previewGrant", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/page/previewGrant")>()),
   usePreviewGrant: () => ({ preview: null, error: null, loading: true, retry: () => undefined }),
 }));
 

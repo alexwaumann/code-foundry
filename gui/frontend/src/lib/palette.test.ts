@@ -54,7 +54,7 @@ const ALLOW: { file: string; match: string; why: string }[] = [
   { file: "/src/components/compose/ProjectRows.tsx", match: "tracking-wide text-white", why: "the initials on a project's identity tile (the hashed hue above), not a theme colour" },
   { file: "/src/components/compose/AttachmentLightbox.tsx", match: 'overlayClassName="bg-black/80"', why: "the attachment lightbox scrim (composers and thread)" },
   { file: "/src/components/compose/Composer.tsx", match: "rounded-full bg-black/70 text-white", why: "the remove button sits on an image thumbnail, not on a theme surface" },
-  { file: "/src/components/files/HtmlFrame.tsx", match: `visible && opaque && "bg-white"`, why: "an arbitrary HTML file (an opaque frame), once loaded, renders on a browser's white canvas, not the theme's pane" },
+  { file: "/src/components/page/HtmlFrame.tsx", match: `visible && opaque && "bg-white"`, why: "an arbitrary HTML file (an opaque frame), once loaded, renders on a browser's white canvas, not the theme's pane" },
   { file: "/src/components/thread/InlineHtml.tsx", match: "z-40 bg-black/55", why: "the inline page modal's scrim dims the pane body under it, black in every theme" },
   { file: "/src/overlay/scope.ts", match: "const css = (c: Rgb) =>", why: "a canvas takes a colour string: this formats a theme slot's colour, resolved in overlay/colours.ts" },
   { file: "/src/overlay/scope.ts", match: "ctx.fillStyle = `rgba(", why: "a dot's theme colour, mixed per frame, at its brightness" },

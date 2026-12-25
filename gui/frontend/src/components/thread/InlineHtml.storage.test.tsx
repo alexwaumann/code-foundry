@@ -18,7 +18,7 @@ vi.mock("@/api/files", async (orig) => {
       Promise.resolve({ url: "http://127.0.0.1:1/preview/g/docs/hello.html", scope: CF, singleFile: false, page: toPageAccessView(grantPage.page as Parameters<typeof toPageAccessView>[0]) }),
   };
 });
-vi.mock("@/components/files/HtmlFrame", () => ({
+vi.mock("@/components/page/HtmlFrame", () => ({
   HtmlFrame: ({ bridge, testId }: { bridge?: PageBridge; testId: string }) => <div data-testid={testId} data-bridge={bridge?.kind === "trusted" ? `${bridge.path} ${bridge.thread}` : "refused"} />,
 }));
 

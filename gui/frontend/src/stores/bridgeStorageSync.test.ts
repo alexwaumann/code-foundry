@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { framedResources } from "@/components/files/framedResources";
+import { framedResources } from "@/components/page/framedResources";
 import CALLS from "../../../../internal/bridge/calls.js?raw";
 import BRIDGE from "../../../../internal/bridge/bridge.js?raw";
 import { useThreadsStore } from "./threads";

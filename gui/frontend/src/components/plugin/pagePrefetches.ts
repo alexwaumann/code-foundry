@@ -1,6 +1,6 @@
 import { pageFailure } from "@/api/pageFailure";
 import { pageOperations } from "@/api/pageOperations";
-import type { PageHandle } from "@/components/files/NativePage";
+import type { PageHandle } from "@/components/page/NativePage";
 import { afterDwell, startPrefetch } from "@/stores/prefetch";
 
 /** How many of a page's prefetches may wait out their dwell together. More are dropped. */

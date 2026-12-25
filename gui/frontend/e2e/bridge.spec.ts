@@ -139,7 +139,7 @@ test("storage is the daemon's: a fresh browser profile reads what the page store
 });
 
 // Only a browser fires pagehide as a frame is taken out. What the app does with such a write:
-// src/stores/bridgeHost.test.ts and src/components/files/HtmlFrame.test.tsx.
+// src/stores/bridgeHost.test.ts and src/components/page/HtmlFrame.test.tsx.
 test("what a page stores only as it goes is there when it is closed and opened again", async ({ page }) => {
   await openBridgeThread(page);
   await doc(page).locator("body").evaluate(() => {
@@ -170,14 +170,14 @@ test("storage survives a reload; a theme switch reaches the page without one", a
   await expect(doc(page).locator("#visits")).toHaveText("2");
 });
 
-// A File tab on a page its thread did not show gets a bridge that refuses calls: src/components/files/usePageThread.test.tsx ("a file the thread never showed"), src/stores/bridgeHost.test.ts ("refuses every call without a thread"), src/lib/bridge.test.ts ("ready without a thread offers nothing"); the opaque frame in a browser is "a File tab page with no thread is opaque" below.
+// A File tab on a page its thread did not show gets a bridge that refuses calls: src/components/page/usePageThread.test.tsx ("a file the thread never showed"), src/stores/bridgeHost.test.ts ("refuses every call without a thread"), src/lib/bridge.test.ts ("ready without a thread offers nothing"); the opaque frame in a browser is "a File tab page with no thread is opaque" below.
 
-// The File tab of a page its thread showed having that thread's bridge: "the panel copy names the page…" below drives a call through it; src/components/files/usePageThread.test.tsx ("a thread's own page").
+// The File tab of a page its thread showed having that thread's bridge: "the panel copy names the page…" below drives a call through it; src/components/page/usePageThread.test.tsx ("a thread's own page").
 
 // A page starting a thread without moving the view, as its thread's child: src/stores/bridgeHost.test.ts (thread.new with created-by and focus=false), src/lib/inSidebar.test.ts (a child of a present creator is out of the sidebar).
 
 // The badge's count, the popover's rows (latest first, "2×"), Ask Claude's text and nothing sent:
-// src/components/files/PageErrors.test.tsx; which answers count: src/stores/bridgeHost.test.ts.
+// src/components/page/PageErrors.test.tsx; which answers count: src/stores/bridgeHost.test.ts.
 test("a page's errors show on its strip; Ask Claude's text lands in the thread's prompt; a reload of the page clears them", async ({ page }) => {
   await openBridgeThread(page);
   const badge = card(page).getByTestId("page-errors");

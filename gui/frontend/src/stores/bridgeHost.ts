@@ -38,7 +38,7 @@
  * before, and whatever the daemon asks all the same is asked here.
  *
  * A `cf:invoke` is an action or a navigation that pluginsdk/pageapi declares. It takes the way of
- * a self-contained page's (components/files/artifactResources.ts), with the gesture and the limits
+ * a self-contained page's (components/page/artifactResources.ts), with the gesture and the limits
  * on questions that a run has here.
  *
  * A page that was written for an earlier version (lib/outdatedPage.ts) says so in its hello, and
@@ -50,7 +50,7 @@
  *
  * A `cf:read` or `cf:watch` is a resource a page may ask for (pluginsdk/pageapi): the frame's
  * `resources` answer it, the same reads and watches a self-contained page has as cfView
- * (components/files/framedResources.ts). They are the document's: they end with it, so one
+ * (components/page/framedResources.ts). They are the document's: they end with it, so one
  * that is not on screen, whose frame is gone, holds no stream. A failed one is an answer, with
  * the codes of cfView. The strip reports those that are the page's mistakes (READ_REPORTED),
  * not what is only away for now.
@@ -89,7 +89,7 @@ import type { ProxyFetchCall } from "@/api/proxyFetch";
 import { failed, pageFailure } from "@/api/pageFailure";
 import type { PageErrorCode } from "@/pagelib/operations";
 import type { PageFailure, PageResult } from "@/pagelib/result";
-import type { FramedResources, ResourceCall } from "@/components/files/framedResources";
+import type { FramedResources, ResourceCall } from "@/components/page/framedResources";
 import type { QuestionGate } from "@/components/plugin/pageAction";
 import {
   BRIDGE_LIMITS,
@@ -251,7 +251,7 @@ export interface BridgeHost {
   loaded: () => void;
   /** A message from the frame's own window (the caller checked `event.source`, origin and nonce). */
   receive: (data: unknown) => void;
-  /** The frame unmounts: stop everything. What the page stores as it goes is still kept (components/files/lastWrites.ts). */
+  /** The frame unmounts: stop everything. What the page stores as it goes is still kept (components/page/lastWrites.ts). */
   dispose: () => void;
 }
 
@@ -264,7 +264,7 @@ export interface BridgeFrame {
   userPresent: () => boolean;
   /** Posts to the frame's window. */
   post: (msg: HostMessage) => void;
-  /** The reads, watches and actions of one document of the trusted page at path, whose actions run in thread (components/files/framedResources.ts). */
+  /** The reads, watches and actions of one document of the trusted page at path, whose actions run in thread (components/page/framedResources.ts). */
   resources: (path: string, thread: string, answer: (values: ResourceValue[]) => void, lost: () => void, gate: QuestionGate) => FramedResources;
   /**
    * Hears each error the page is answered with whose code the strip reports

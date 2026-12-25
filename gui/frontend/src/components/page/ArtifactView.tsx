@@ -21,7 +21,7 @@ import { ArtifactResources } from "./artifactResources";
 import { focusOwnPane, forwardFrameChord, replayKey } from "./frameInput";
 import type { HtmlFrame } from "./HtmlFrame";
 import { NativePage, type PageHandle, type PageMessage } from "./NativePage";
-import { FileEmptyState, FileLoading } from "./states";
+import { FileEmptyState, FileLoading } from "@/components/files/states";
 
 const ThreadDialog = lazy(() => import("@/components/plugin/ThreadDialog"));
 
