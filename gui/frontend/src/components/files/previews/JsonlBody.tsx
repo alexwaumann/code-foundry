@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { FileJson, TriangleAlert } from "lucide-react";
-import { FileEmptyState } from "../states";
+import { FileEmptyState } from "@/components/viewer/states";
 import { EmptyCell } from "./CsvBody";
 import { DataGrid } from "./data/DataGrid";
 import { gridSortOf, setGridSort, useGridSort } from "./data/gridSort";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { blankFile } from "@/api/files";
-import { lineCount } from "../fileKind";
+import { lineCount } from "@/components/code/fileKind";
 import { DEBUG, ERROR, FATAL, INFO, WARN } from "./logLine";
 import { docOf, filterCount, filterRows, lineEnd, parseLog, plainText, rowOf, sameLine, utf8Length } from "./logDoc";
 

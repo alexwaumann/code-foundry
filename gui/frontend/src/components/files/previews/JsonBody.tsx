@@ -1,6 +1,6 @@
 import { FileWarning } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { FileEmptyState } from "../states";
+import { FileEmptyState } from "@/components/viewer/states";
 import { errorExcerpt, jsonOf, type JsonError } from "./data/json";
 import { JsonTree } from "./data/JsonTree";
 import { SOURCE, type PreviewBodyProps } from "./types";

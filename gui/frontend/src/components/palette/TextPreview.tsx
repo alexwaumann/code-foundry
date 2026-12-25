@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { DIFFS_TAG_NAME } from "@pierre/diffs";
-import { CodeBody } from "@/components/files/CodeBody";
+import { CodeBody } from "@/components/code/CodeBody";
 import { previewKindOf } from "@/components/files/previews/registry";
-import { observeShadow } from "@/components/files/useFileFind";
+import { observeShadow } from "@/components/code/useFileFind";
 import { matchPosition, type MatchRow } from "@/lib/textSearch";
 import { textRuns } from "@/lib/threadSearch";
 import { clearTextPreviewPaint, paintTextPreview, previewView, revealMatch } from "./previewPaint";

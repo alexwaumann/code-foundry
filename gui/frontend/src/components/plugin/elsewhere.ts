@@ -1,5 +1,5 @@
 import { FINDER_BUNDLE_ID } from "@/api/gitops";
-import { openInEditor } from "@/components/files/fileActions";
+import { openInEditor } from "@/components/viewer/fileActions";
 import { runCommand } from "@/stores/commands";
 import { openUrl } from "@/stores/gh";
 import type { ProvidedView } from "@/stores/pluginViews";

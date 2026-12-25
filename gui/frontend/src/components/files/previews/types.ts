@@ -3,7 +3,7 @@ import type { SupportedLanguages } from "@pierre/diffs";
 import type { LucideIcon } from "lucide-react";
 import type { FileReadView } from "@/api/files";
 import type { FileTarget } from "@/surfaces/fileTarget";
-import type { FilePlace } from "../fileActions";
+import type { FilePlace } from "@/components/viewer/fileActions";
 
 /**
  * A preview kind: one way the File tab shows a file besides its text as code (markdown

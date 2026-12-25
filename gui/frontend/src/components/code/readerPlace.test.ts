@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import type { LineRow } from "./topLine";
+import type { LineRow } from "@/pagelib/code/topLine";
 import { readerPlace } from "./readerPlace";
 
 /** 19px rows from line `first`, the first starting at `top` (viewport px); the box is 100..500. */

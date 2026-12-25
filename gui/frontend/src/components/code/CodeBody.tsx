@@ -1,8 +1,8 @@
 import { useMemo, useRef } from "react";
 import type { SupportedLanguages } from "@pierre/diffs";
-import { CodeFile, type CodeFileEdit } from "@/components/code/CodeFile";
-import { CodeScroll } from "@/components/code/CodeDiff";
-import { isLargeFile } from "@/components/code/largeFiles";
+import { CodeFile, type CodeFileEdit } from "./CodeFile";
+import { CodeScroll } from "./CodeDiff";
+import { isLargeFile } from "./largeFiles";
 import { useCodeFind } from "./useFileFind";
 import { useKeepTopLine } from "./useKeepTopLine";
 import { LINE_AT, useScrollToLine } from "./useScrollToLine";

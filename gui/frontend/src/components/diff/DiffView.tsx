@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { GitCompare, TriangleAlert } from "lucide-react";
 import { compareWorktree, listCompareCommits, type CompareCommitView, type CompareLogView, type CompareSource, type CompareTarget, type CompareView } from "@/api/compare";
-import { FileEmptyState, FileLoading, NoticeBar } from "@/components/files/states";
-import { useOnWindowVisible, useTabRead, useThrottled, useWorktreeChanges } from "@/components/files/useTabRead";
+import { FileEmptyState, FileLoading, NoticeBar } from "@/components/viewer/states";
+import { useOnWindowVisible, useTabRead, useThrottled, useWorktreeChanges } from "@/components/viewer/useTabRead";
 import { Button } from "@/components/ui/button";
 import { DefaultView } from "@/components/plugin/DefaultView";
 import { listPace, REFRESH_DEBOUNCE_MS } from "@/lib/pace";

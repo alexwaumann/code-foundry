@@ -5,7 +5,7 @@
  * shows anything.
  */
 import { notify } from "@/lib/notify";
-import { revealInFinder } from "@/components/files/fileActions";
+import { revealInFinder } from "@/components/viewer/fileActions";
 import { fileName } from "@/lib/filePath";
 import { tildify } from "@/lib/path";
 import { openFileInPanel } from "./filePanel";

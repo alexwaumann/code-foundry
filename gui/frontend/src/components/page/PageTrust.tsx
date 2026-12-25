@@ -10,7 +10,7 @@ import { basename, tildify } from "@/lib/path";
 import { useShellPane } from "@/shell/paneContext";
 import { getUiContext } from "@/stores/context";
 import { changePageTrust, pageAnswered, pageChanges, usePageAnswers } from "@/stores/pageAnswers";
-import { useFileChanges } from "@/components/files/useTabRead";
+import { useFileChanges } from "@/components/viewer/useTabRead";
 
 function useTrustDecision(access: PageAccessView, close: () => void) {
   const pending = useRef(false);

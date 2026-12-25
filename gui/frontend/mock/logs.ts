@@ -34,7 +34,7 @@ ${E}1m${E}46m RUN ${E}0m ${E}36mv5.0.3${E}0m ${E}90m/Users/dev/src/code-foundry/
 
  ${E}32m✓${E}0m src/api/files.test.ts ${E}90m(14 tests)${E}0m ${E}90m23ms${E}0m
  ${E}32m✓${E}0m src/lib/filePath.test.ts ${E}90m(31 tests)${E}0m ${E}90m9ms${E}0m
- ${E}32m✓${E}0m src/components/files/fileKind.test.ts ${E}90m(22 tests)${E}0m ${E}90m12ms${E}0m
+ ${E}32m✓${E}0m src/components/code/fileKind.test.ts ${E}90m(22 tests)${E}0m ${E}90m12ms${E}0m
  ${E}33m❯${E}0m src/components/files/FileTab.test.tsx ${E}90m(9 tests | ${E}31m1 failed${E}90m)${E}0m ${E}33m412ms${E}0m
    ${E}32m✓${E}0m shows a markdown file rendered ${E}90m41ms${E}0m
    ${E}32m✓${E}0m switches to source ${E}90m18ms${E}0m

@@ -7,7 +7,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { sameSource, sourceParam } from "@/surfaces/diffTarget";
-import { useTabRead } from "@/components/files/useTabRead";
+import { useTabRead } from "@/components/viewer/useTabRead";
 import { refsReadCache } from "./diffCaches";
 import { refChoices } from "./sources";
 

@@ -1,5 +1,5 @@
 import { diagramMeta, diagramTypeOf } from "@/components/mermaid/diagramInfo";
-import { formatSize } from "../../fileKind";
+import { formatSize } from "@/components/code/fileKind";
 import { MermaidBody } from "../MermaidBody";
 import type { PreviewKind } from "../types";
 

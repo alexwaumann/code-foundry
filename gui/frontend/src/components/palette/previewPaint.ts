@@ -8,8 +8,8 @@
 import { DIFFS_TAG_NAME } from "@pierre/diffs";
 import type { TextLineView } from "@/api/textSearch";
 import type { TextRange } from "@/api/threadSearch";
-import { lineCount, formatSize } from "@/components/files/fileKind";
-import { revealSideways } from "@/components/files/useFileFind";
+import { lineCount, formatSize } from "@/components/code/fileKind";
+import { revealSideways } from "@/components/code/useFileFind";
 import { paintAll, plainText, rangeOf } from "@/components/thread/cite/citeDom";
 import { paintedMatches } from "@/lib/fileFind";
 import { matchRanges } from "@/lib/textSearch";

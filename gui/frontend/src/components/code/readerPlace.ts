@@ -4,7 +4,7 @@
  * first line whose top is on screen. Pure: rows and rects in, a zero-based place out.
  */
 import type { EditorPlace } from "@/lib/codeEditor";
-import type { LineRow } from "./topLine";
+import type { LineRow } from "@/pagelib/code/topLine";
 
 /** The find's current match: its zero-based line and start, and its rect (viewport px) when it is rendered. */
 export interface ShownMatch {

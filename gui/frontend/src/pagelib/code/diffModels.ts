@@ -5,7 +5,7 @@
  */
 import { areLanguagesAttached, getFiletypeFromFileName, preloadHighlighter, type FileDiffMetadata } from "@pierre/diffs";
 import { hasLongLine } from "@/components/code/longLines";
-import { fileOf } from "@/components/files/previews/patch";
+import { fileOf } from "./patch";
 import type { DiffFile } from "../Diff";
 import { compareSides, diffKey } from "./compareSides";
 import { isLarge } from "./diffPool";

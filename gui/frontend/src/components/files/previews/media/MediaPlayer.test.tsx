@@ -12,7 +12,7 @@ vi.mock("@/api/files", async (orig) => ({
   streamFile: (base: string, path: string) => streamFile(base, path),
 }));
 const revealed = vi.hoisted(() => vi.fn());
-vi.mock("../../fileActions", () => ({ revealInFinder: revealed, openInEditor: vi.fn() }));
+vi.mock("@/components/viewer/fileActions", () => ({ revealInFinder: revealed, openInEditor: vi.fn() }));
 
 /**
  * jsdom has no media playback: each element gets a fake of what the player reads and sets

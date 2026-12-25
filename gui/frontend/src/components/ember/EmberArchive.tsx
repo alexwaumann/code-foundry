@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Archive, ArrowLeft, ArrowUpRight, ChevronLeft, ChevronRight, CircleCheck, UserRound, X } from "lucide-react";
 import { listEmberArchives, readEmberArchive, type EmberArchive } from "@/api/emberReset";
-import { useTabRead } from "@/components/files/useTabRead";
+import { useTabRead } from "@/components/viewer/useTabRead";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

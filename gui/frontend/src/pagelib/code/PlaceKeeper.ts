@@ -1,5 +1,5 @@
 import { DIFFS_TAG_NAME, type File as LibraryFile, type VirtualizedFile } from "@pierre/diffs";
-import { topLineOf, type LineRow } from "@/components/files/topLine";
+import { topLineOf, type LineRow } from "./topLine";
 import { movedLine, type Place, type SavedPlace } from "./place";
 
 /** Where a revealed line lands: a third down, as in the app. */

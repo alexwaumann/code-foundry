@@ -1,5 +1,5 @@
 import { extOf } from "@/lib/filePath";
-import { formatSize } from "../../fileKind";
+import { formatSize } from "@/components/code/fileKind";
 import { CsvBody } from "../CsvBody";
 import { csvOf, csvTsv } from "../data/csvTable";
 import { gridSortOf } from "../data/gridSort";

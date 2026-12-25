@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImageOff } from "lucide-react";
-import { FileEmptyState } from "@/components/files/states";
+import { FileEmptyState } from "@/components/viewer/states";
 import { parseGalleryImages } from "@/surfaces/galleryTarget";
 import { GalleryGrid } from "./GalleryGrid";
 import { GallerySingle } from "./GallerySingle";

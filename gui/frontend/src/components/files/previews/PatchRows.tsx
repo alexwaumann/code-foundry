@@ -6,8 +6,8 @@ import { notify } from "@/lib/notify";
 import { splitPath } from "@/lib/path";
 import { cn } from "@/lib/utils";
 import { openFileInPanel } from "@/stores/filePanel";
-import type { FilePlace } from "../fileActions";
-import { commitDate, shortSha, type PatchCommitHeader, type PatchFile } from "./patch";
+import type { FilePlace } from "@/components/viewer/fileActions";
+import { commitDate, shortSha, type PatchCommitHeader, type PatchFile } from "@/pagelib/code/patch";
 
 /** "dev · Nov 13, 2026 · a4a92c6", the parts the patch has. */
 function byline(h: PatchCommitHeader): string {

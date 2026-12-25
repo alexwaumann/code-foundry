@@ -100,7 +100,7 @@ export interface FileFindHost {
   finish: () => void;
   /** The editor's own find panel is opening (cmd+alt+F, replace): it takes the query. */
   handOff: (query: string) => void;
-  /** Where the reader is in the body (components/files/readerPlace.ts); null when it cannot tell. */
+  /** Where the reader is in the body (components/code/readerPlace.ts); null when it cannot tell. */
   place: () => EditorPlace | null;
 }
 
