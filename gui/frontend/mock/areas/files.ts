@@ -308,7 +308,7 @@ function unsavedCommands(world: World): CommandEntry[] {
         const t = files.unsaved.edit(files.realOf(path), path, text, (a.etag ?? "").trim());
         if (t === "behind") throw new CommandError("unavailable", `newer unsaved text of ${path} is held, from another tab or window: this text was not taken`, true, { why: "changed" });
         if (t === "large") throw new CommandError("invalid", `is ${byteSize(Buffer.byteLength(text))}, more than the ${byteSize(MAX_TEXT)} the editor takes`);
-        if (t === "full") throw new ConnectError(`Code Foundry holds ${byteSize(MAX_TOTAL)} of unsaved text, the most it keeps: save or discard another file's to make room`, Code.ResourceExhausted);
+        if (t === "full") throw new ConnectError(`unsaved text already takes ${byteSize(MAX_TOTAL)}, the most Code Foundry keeps: save or discard another file's to make room`, Code.ResourceExhausted);
         return Promise.resolve({ message: `holding the unsaved text of ${path}`, resultJson: JSON.stringify({ path: t.path, etag: t.etag }) });
       },
     }),

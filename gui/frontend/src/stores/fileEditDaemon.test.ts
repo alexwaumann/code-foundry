@@ -161,7 +161,7 @@ describe("handing the text in", () => {
     for (let i = 0; i < 63; i++) fakeUnsaved.edit(`/w/big${String(i)}`, "", mib, "1:1");
     fakeUnsaved.edit("/w/last", "", mib.slice(2), "1:1");
     await flushUnsaved();
-    expect(edit()?.failure).toContain("Only this tab has these edits: Code Foundry holds 64 MiB of unsaved text");
+    expect(edit()?.failure).toContain("Only this tab has these edits: unsaved text already takes 64 MiB");
     expect(edit()?.dirty).toBe(true);
     // Typing does not clear it; a hand-in that goes does.
     type("a=3\n");

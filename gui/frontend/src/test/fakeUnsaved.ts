@@ -62,7 +62,7 @@ export function fakeUnsavedApi(real: UnsavedApi, write: FakeWrite): UnsavedApi {
       const t = fakeUnsaved.edit(path, path, text, etag);
       if (t === "behind") return Promise.reject(changedError(`newer unsaved text of ${path} is held, from another tab or window: this text was not taken`));
       if (t === "large") return Promise.reject(new ConnectError("text is too large", Code.InvalidArgument));
-      if (t === "full") return Promise.reject(new ConnectError("Code Foundry holds 64 MiB of unsaved text, the most it keeps: save or discard another file's to make room", Code.ResourceExhausted));
+      if (t === "full") return Promise.reject(new ConnectError("unsaved text already takes 64 MiB, the most Code Foundry keeps: save or discard another file's to make room", Code.ResourceExhausted));
       handedIn.push({ path, text, etag });
       return Promise.resolve(t.etag);
     },
