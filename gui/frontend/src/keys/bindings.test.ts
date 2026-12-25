@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CommandView } from "@/api/command";
 import type { ThreadView } from "@/api/threads";
 import { useCommandsStore } from "@/stores/commands";
+import { useSettingsStore } from "@/stores/settings";
+import type { SettingsSchemaView, SettingsSnapshotView } from "@/api/settings";
 import { contextKey, getUiContext } from "@/stores/context";
 import { registerFileFindHost, useFileFindStore, type FileFindHost } from "@/stores/fileFind";
 import { registerPageFindHost, usePageFindStore } from "@/stores/pageFind";
@@ -119,6 +121,96 @@ function codeEditor(): { host: HTMLElement; content: HTMLElement; find: HTMLInpu
   document.body.append(wrap);
   return { host, content, find };
 }
+
+describe("chords without cmd in a thread's prompt", () => {
+  let installed: () => void;
+  let prompt: HTMLElement;
+  const at = (init: KeyboardEventInit & { key: string }) => press(prompt, init);
+
+  /** Each command's chord: the user's (keybindings.<name> set) or else its default, as the list and the settings have them. */
+  function bind(user: Record<string, string>, defaults: Record<string, string> = {}): void {
+    const names = [...new Set([...Object.keys(user), ...Object.keys(defaults)])];
+    const chordOf = (n: string) => user[n] ?? defaults[n] ?? "";
+    useCommandsStore.setState({ commands: names.map((n) => cmd({ name: n, keybindings: [chordOf(n)] })), contextKey: contextKey(getUiContext()) });
+    const fields = names.map((n) => ({ key: `keybindings.${n}`, defaultValue: defaults[n] ?? "" }));
+    const values = Object.fromEntries(names.map((n) => [`keybindings.${n}`, chordOf(n)]));
+    useSettingsStore.setState({ schema: { fields } as unknown as SettingsSchemaView, snapshot: { values } as unknown as SettingsSnapshotView });
+  }
+
+  beforeEach(() => {
+    installed = installKeybindings();
+    document.body.insertAdjacentHTML("beforeend", '<div data-chord-yield><div id="pr" contenteditable="true"></div></div>');
+    prompt = document.getElementById("pr") as HTMLElement;
+    runCommandForResult.mockClear();
+  });
+
+  afterEach(() => {
+    installed();
+    document.body.replaceChildren();
+    useCommandsStore.setState({ commands: [] });
+    useSettingsStore.setState({ schema: null, snapshot: null });
+  });
+
+  it.each<[string, KeyboardEventInit & { key: string }]>([
+    ["ctrl+alt+j", { key: "j", code: "KeyJ", ctrlKey: true, altKey: true }],
+    ["ctrl+j", { key: "j", code: "KeyJ", ctrlKey: true }],
+    ["ctrl+shift+g", { key: "G", code: "KeyG", ctrlKey: true, shiftKey: true }],
+  ])("the user's %s runs its command", (chord, init) => {
+    bind({ "thread.next": chord });
+    expect(at(init).defaultPrevented).toBe(true);
+    expect(runCommandForResult).toHaveBeenCalledWith("thread.next", {}, expect.anything());
+  });
+
+  it.each<[string, string, KeyboardEventInit & { key: string }]>([
+    ["ctrl+e, the caret to the line's end", "ctrl+e", { key: "e", code: "KeyE", ctrlKey: true }],
+    ["ctrl+k, kill to the line's end", "ctrl+k", { key: "k", code: "KeyK", ctrlKey: true }],
+    ["ctrl+shift+a, select to the line's start", "ctrl+shift+a", { key: "A", code: "KeyA", ctrlKey: true, shiftKey: true }],
+    ["ctrl+backspace", "ctrl+backspace", { key: "Backspace", code: "Backspace", ctrlKey: true }],
+    ["alt+e, a dead key", "alt+e", { key: "Dead", code: "KeyE", altKey: true }],
+    ["alt+shift+j, a character", "alt+shift+j", { key: "Ô", code: "KeyJ", altKey: true, shiftKey: true }],
+  ])("%s stays the prompt's when only a command's default binds it", (_name, chord, init) => {
+    bind({}, { "x.default": chord });
+    expect(at(init).defaultPrevented).toBe(false);
+    expect(runCommandForResult).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, KeyboardEventInit & { key: string }]>([
+    ["ctrl+e", { key: "e", code: "KeyE", ctrlKey: true }],
+    ["alt+e", { key: "Dead", code: "KeyE", altKey: true }],
+    ["alt+shift+j", { key: "Ô", code: "KeyJ", altKey: true, shiftKey: true }],
+  ])("%s runs its command once the user bound that very chord", (chord, init) => {
+    bind({ "thread.next": chord });
+    expect(at(init).defaultPrevented).toBe(true);
+    expect(runCommandForResult).toHaveBeenCalledWith("thread.next", {}, expect.anything());
+  });
+
+  it("an unbound ctrl chord stays the prompt's", () => {
+    bind({}, { "thread.next": "cmd+shift+n" });
+    expect(at({ key: "j", code: "KeyJ", ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(runCommandForResult).not.toHaveBeenCalled();
+  });
+
+  it("the user's ctrl chord on a list for an older context waits for the re-list", async () => {
+    bind({ "thread.next": "ctrl+alt+j" });
+    const commands = useCommandsStore.getState().commands;
+    useCommandsStore.setState({ commands: commands.map((c) => ({ ...c, available: false })), contextKey: "older" });
+    relist.run = () => {
+      useCommandsStore.setState({ commands, contextKey: contextKey(getUiContext()) });
+    };
+    expect(at({ key: "j", code: "KeyJ", ctrlKey: true, altKey: true }).defaultPrevented).toBe(true);
+    await vi.waitFor(() => {
+      expect(runCommandForResult).toHaveBeenCalledWith("thread.next", {}, expect.anything());
+    });
+    relist.run = () => undefined;
+  });
+
+  it("a terminal still gives its program every ctrl chord a command binds", () => {
+    bind({ "thread.next": "ctrl+alt+j" });
+    document.body.insertAdjacentHTML("beforeend", '<div data-terminal-host><textarea id="tt"></textarea></div>');
+    expect(press(document.getElementById("tt") as HTMLElement, { key: "j", code: "KeyJ", ctrlKey: true, altKey: true }).defaultPrevented).toBe(false);
+    expect(runCommandForResult).not.toHaveBeenCalled();
+  });
+});
 
 describe("keys in the File tab's code editor", () => {
   const presses = (el: Element, key: string, code: string, mods: KeyboardEventInit = {}) => press(el, { key, code, composed: true, ...mods });

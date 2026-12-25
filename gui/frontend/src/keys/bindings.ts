@@ -33,7 +33,7 @@ import { presentSnoozeDefault } from "@/stores/snoozeDefault";
 import { getViewing, leaveSubagent } from "@/stores/subagentView";
 import { toggleThreadInfo, useCardRoom } from "@/stores/threadInfoOverlay";
 import { useThreadsStore } from "@/stores/threads";
-import { zoomUi } from "@/stores/settings";
+import { useSettingsStore, zoomUi } from "@/stores/settings";
 import { renameInSidebar, useUiStore } from "@/stores/ui";
 import { openUpdateDialog } from "@/stores/update";
 import { historyCommand, openThemes, showView, toggleHelp, toggleView } from "@/stores/views";
@@ -338,14 +338,45 @@ const editorOnly: ReadonlySet<string> = new Set(["file.write"]);
 
 /**
  * The command a focused terminal (a terminal tab or the quick terminal) or thread prompt
- * ([data-chord-yield]) yields this chord to (see terminalYieldable), so
- * thread.rename, cmd+j and cmd+t still fire while typing to Claude or a shell. The code
- * editor (`code`) yields the same, and its own commands.
+ * ([data-chord-yield]) yields this chord to (see terminalYieldable; a prompt also
+ * promptYieldable), so thread.rename, cmd+j and cmd+t still fire while typing to Claude or a
+ * shell. The code editor (`code`) yields the same, and its own commands.
  */
-function terminalYields(chord: string, code = false): CommandView | undefined {
-  if (!terminalYieldable(chord)) return undefined;
+function terminalYields(chord: string, code = false, prompt = false): CommandView | undefined {
+  if (!(prompt ? promptYieldable(chord) : terminalYieldable(chord))) return undefined;
   const c = commandBindings(useCommandsStore.getState().commands).get(chord);
   return c && (code || !has(editorOnly, callOf(c))) ? c : undefined;
+}
+
+/**
+ * macOS's own keys in a text field, the Emacs ones (caret, kill and yank, transpose, open
+ * line), with or without shift: a prompt keeps them unless the user bound that very chord.
+ */
+const macTextCtrl: ReadonlySet<string> = new Set("abdefhklnoptvy".split("").flatMap((k) => [`ctrl+${k}`, `ctrl+shift+${k}`]));
+
+/** The user bound this chord to a command in their settings, not a command's default. */
+function userBound(chord: string): boolean {
+  const { snapshot, schema } = useSettingsStore.getState();
+  if (!snapshot || !schema) return false;
+  return schema.fields.some((f) => {
+    const v = f.key.startsWith("keybindings.") ? snapshot.values[f.key] : undefined;
+    return v !== undefined && v !== f.defaultValue && normalizeChord(v) === chord;
+  });
+}
+
+/**
+ * A chord a thread prompt yields to the command bound to it: a cmd chord as a terminal does
+ * (terminalYieldable), and unlike a terminal, whose program reads ctrl and alt, one without
+ * cmd that types nothing. With ctrl, then, but not macOS's own keys in a text field
+ * (macTextCtrl) or one that moves or deletes text (editingChord); alt without ctrl types a
+ * character on many layouts (alt+e is a dead key), so not that. Either goes to the command
+ * still when the user bound that very chord. A key an input method is composing never
+ * comes here (handleKeyDown).
+ */
+export function promptYieldable(chord: string): boolean {
+  if (terminalYieldable(chord)) return true;
+  if (!/^(ctrl|alt)\+/.test(chord)) return false;
+  return (chord.startsWith("ctrl+") && !macTextCtrl.has(chord) && !editingChord(chord)) || userBound(chord);
 }
 
 /**
@@ -744,8 +775,9 @@ function undoTakes(chord: string, target: Element | null): boolean {
  *     open, only cmd+k and zoom.
  *  3. A focused terminal, a thread prompt's text ([data-chord-yield]) or the File tab's code
  *     editor consumes everything else, except cmd chords bound to commands (see
- *     terminalYields); the editor keeps its own (see codeEditorChords). In a terminal its
- *     own commands come first (see terminalCommand).
+ *     terminalYields), and in a prompt the ctrl chords that type nothing and the user's own
+ *     (see promptYieldable); the editor keeps its own (see codeEditorChords). In a terminal
+ *     its own commands come first (see terminalCommand).
  *  4. A focused text field (palette input, rename field) consumes everything else, except
  *     the cmd chords of the commands it yields to (back, forward, settings, dictation and
  *     search; see fieldYielded) outside the palette.
@@ -809,14 +841,15 @@ export function handleKeyDown(e: KeyboardEvent): void {
   if (code && (codeEditorChords.has(chord) || editingChord(chord))) return;
   // Only the prompt's text yields: a composer button or picker keeps the usual keys
   // (F2 renames).
-  if (shell || code || (isEditable(target) && target?.closest("[data-chord-yield]"))) {
+  const prompt = !shell && !code && isEditable(target) && Boolean(target?.closest("[data-chord-yield]"));
+  if (shell || code || prompt) {
     if (useUiStore.getState().palette.open) return;
-    const yielded = (shell ? terminalCommand(chord) : undefined) ?? terminalYields(chord, code);
+    const yielded = (shell ? terminalCommand(chord) : undefined) ?? terminalYields(chord, code, prompt);
     if (yielded) {
       e.preventDefault();
       e.stopPropagation();
       startCommand(yielded);
-    } else if (terminalYieldable(chord) && !chordOf(chord, editorOnly) && (shell || declaredChord(chord) || (useCommandsStore.getState().contextKey === null && !editingChord(chord)))) {
+    } else if ((prompt ? promptYieldable(chord) : terminalYieldable(chord)) && !chordOf(chord, editorOnly) && (shell || declaredChord(chord) || (useCommandsStore.getState().contextKey === null && !editingChord(chord)))) {
       // Focusing a shell or selecting a thread changes the context (a Projects-page shell
       // brings its worktree): cmd+t or cmd+r right after it must not be lost to the
       // debounced re-list. In a prompt only for a chord some command declares: the
