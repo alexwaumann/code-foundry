@@ -32,7 +32,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -224,20 +223,18 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			st.thread.AttendedChanged(to.Attended)
 		}
 	})
-	// Whether the Mac is online, as macOS says (app.status). GitHub's polling, which backs off
-	// while it cannot reach GitHub, starts over at once when the Mac is online again.
+	// Whether the Mac is online, as macOS says (app.status). What goes on by itself and needs
+	// the network waits while it is offline, and goes on when it is back: GitHub's polling, the
+	// projects' fetches, the update check and the registries that ride it. What the user asks
+	// for is always tried. A state macOS has not given yet counts as online.
 	network := netpath.Start()
 	defer network.Close()
-	var wasOffline atomic.Bool
+	online := func() bool { return network.State() != netpath.Offline }
 	defer network.Changed(func() {
-		switch network.State() {
-		case netpath.Offline:
-			wasOffline.Store(true)
-		case netpath.Online:
-			if wasOffline.Swap(false) {
-				st.gh.NetworkUp()
-			}
-		}
+		on := online()
+		st.gh.SetOnline(on)
+		st.project.SetOnline(on)
+		st.update.SetOnline(on)
 	})()
 
 	started = time.Now()
@@ -524,8 +521,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// What is put in the plugins folder, or taken out, is seen without a rescan being asked for.
 	plugins.WatchFolder(ctx)
 	applyPluginRegistries(st.settings, plugins)
-	defer startPluginUpdateChecks(ctx, log.With("component", "plugins"), events, st.update, plugins)()
-	defer startSkills(ctx, log.With("store", "skill"), events, st.update, st.skills)()
+	defer startPluginUpdateChecks(ctx, log.With("component", "plugins"), events, st.update, online, plugins)()
+	defer startSkills(ctx, log.With("store", "skill"), events, st.update, online, st.skills)()
 	defer startSkillSetupExits(ctx, log.With("store", "skill"), st.terminal, st.skills)()
 	defer startPluginContexts(ctx, events, plugins)()
 	defer startPluginEnvWatch(ctx, events, st.thread)()

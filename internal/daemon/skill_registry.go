@@ -45,7 +45,7 @@ type skillLoader interface {
 // (no network), then refreshes them on the plugin registry's tick (onUpdateChecks:
 // `claude plugin marketplace update` per marketplace, then a re-read). stop waits for
 // a read or refresh in flight.
-func startSkills(ctx context.Context, log *slog.Logger, b *bus.Bus, u update.Service, skills skillLoader) (stop func()) {
+func startSkills(ctx context.Context, log *slog.Logger, b *bus.Bus, u update.Service, online func() bool, skills skillLoader) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -53,7 +53,7 @@ func startSkills(ctx context.Context, log *slog.Logger, b *bus.Bus, u update.Ser
 			log.Warn("skill marketplaces read with errors", "err", err)
 		}
 	})
-	stopTicks := onUpdateChecks(ctx, b, u, func(ctx context.Context) {
+	stopTicks := onUpdateChecks(ctx, b, u, online, func(ctx context.Context) {
 		err := skills.Refresh(ctx)
 		switch {
 		case ctx.Err() != nil:

@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
@@ -51,7 +52,7 @@ func TestPluginUpdateChecksRideTheUpdater(t *testing.T) {
 			t.Setenv(update.EnvInitialDelay, "0s")
 			b := bus.New()
 			c := &countChecks{}
-			stop := startPluginUpdateChecks(context.Background(), slog.New(slog.DiscardHandler), b, fakeUpdater{enabled: tt.enabled}, c)
+			stop := startPluginUpdateChecks(context.Background(), slog.New(slog.DiscardHandler), b, fakeUpdater{enabled: tt.enabled}, nil, c)
 			defer stop()
 			if !tt.enabled {
 				waitCount(t, c, 1)
@@ -66,4 +67,27 @@ func TestPluginUpdateChecksRideTheUpdater(t *testing.T) {
 			waitCount(t, c, 2)
 		})
 	}
+}
+
+// A build that cannot update checks the registries by itself: while the Mac is offline a check
+// that is due waits, and runs at the first tick once the network is back.
+func TestPluginUpdateChecksWaitForTheNetwork(t *testing.T) {
+	t.Setenv(update.EnvInitialDelay, "0s")
+	synctest.Test(t, func(t *testing.T) {
+		var online atomic.Bool
+		c := &countChecks{}
+		stop := startPluginUpdateChecks(context.Background(), slog.New(slog.DiscardHandler), bus.New(), fakeUpdater{}, online.Load, c)
+		defer stop()
+		time.Sleep(3 * time.Hour)
+		synctest.Wait()
+		if n := c.n.Load(); n != 0 {
+			t.Fatalf("checked %d times offline", n)
+		}
+		online.Store(true)
+		time.Sleep(updateTick)
+		synctest.Wait()
+		if n := c.n.Load(); n != 1 {
+			t.Fatalf("checked %d times a tick after the network came back, want 1", n)
+		}
+	})
 }

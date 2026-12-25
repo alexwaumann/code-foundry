@@ -18,9 +18,11 @@ const updateTick = time.Minute
 // update.Event with a new LastCheckedAt: hourly). A build whose updater is disabled (a
 // dev build) runs check on the same cadence by itself: after
 // update.DefaultInitialDelay (or $CODE_FOUNDRY_UPDATE_DELAY), then every
-// update.DefaultInterval. The plugin and skill registries ride it. stop waits for a
-// check in flight.
-func onUpdateChecks(ctx context.Context, b *bus.Bus, u update.Service, check func(ctx context.Context)) (stop func()) {
+// update.DefaultInterval. The plugin and skill registries ride it. While the Mac is
+// offline (online says no; nil is always online) a check that is due waits, and runs at the
+// next tick once it is back; the updater's own check waits as well (update.SetOnline). stop
+// waits for a check in flight.
+func onUpdateChecks(ctx context.Context, b *bus.Bus, u update.Service, online func() bool, check func(ctx context.Context)) (stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	if u.Snapshot().Enabled {
@@ -63,6 +65,14 @@ func onUpdateChecks(ctx context.Context, b *bus.Bus, u update.Service, check fun
 					if last.IsZero() || time.Now().Round(0).Sub(last) < update.DefaultInterval {
 						continue
 					}
+				}
+				if online != nil && !online() {
+					// Due at the first tick once it is back. A first check that waits has
+					// no last check to count from: it counts from one interval ago.
+					if last.IsZero() {
+						last = time.Now().Round(0).Add(-update.DefaultInterval)
+					}
+					continue
 				}
 				check(ctx)
 				last = time.Now().Round(0)

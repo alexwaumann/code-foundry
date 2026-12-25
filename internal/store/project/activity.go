@@ -159,8 +159,9 @@ func (s *tierSched) wait(ids []string, every func(string) time.Duration, now tim
 // (a project turned live). wake (optional, active immediately) forces a round for live
 // projects after system sleep/wake. extra (optional) runs after every round from the
 // first on and returns how long until it next has work; the loop sleeps until the
-// sooner of that and the next project. name labels the debug log.
-func (g *Git) tierLoop(ctx context.Context, name string, s *tierSched, first time.Duration, nudge, wake <-chan struct{}, run func(context.Context, string), extra func(now time.Time) time.Duration) {
+// sooner of that and the next project. waits (optional) holds a round back: the loop
+// then sleeps until wake, and what was due is due then. name labels the debug log.
+func (g *Git) tierLoop(ctx context.Context, name string, s *tierSched, first time.Duration, nudge, wake <-chan struct{}, waits func() bool, run func(context.Context, string), extra func(now time.Time) time.Duration) {
 	t := g.newLoopTimer(name, first)
 	defer t.Stop()
 	var nudged <-chan struct{}
@@ -177,6 +178,10 @@ func (g *Git) tierLoop(ctx context.Context, name string, s *tierSched, first tim
 		case <-wake:
 			forceLive = true
 			t.Stop()
+		}
+		if waits != nil && waits() {
+			t.Stop()
+			continue
 		}
 		ids := g.projectIDs()
 		s.forget(ids)
