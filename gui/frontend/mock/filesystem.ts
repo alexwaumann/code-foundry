@@ -235,9 +235,22 @@ export function setMockFiles(projectId: string, files: string[]): void {
   setMockIgnored(projectId, []);
 }
 
+/** How long ListSkills waits before it answers (POST /__mock/skills/delay; reset: 0). */
+let skillsDelayMs = 0;
+
+export function setSkillsDelay(ms: number): void {
+  skillsDelayMs = ms;
+}
+
+/** ListSkills' wait: a slow disk scan, so the "/" card's waiting shows. */
+export function skillsDelay(): Promise<void> {
+  return skillsDelayMs > 0 ? new Promise((resolve) => setTimeout(resolve, skillsDelayMs)) : Promise.resolve();
+}
+
 export function resetCompletion(): void {
   filesByProject.clear();
   completionCalls.length = 0;
+  skillsDelayMs = 0;
 }
 
 type SkillInit = MessageInitShape<typeof SkillSchema>;

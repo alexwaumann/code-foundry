@@ -117,13 +117,27 @@ describe("useCompletion with an asynchronous source: keys before and after the a
     expect(t.c().show).toBe(show);
   });
 
-  it("once a trigger is answered, typing on keeps the last answer's rows until the next lands", () => {
+  it("once a trigger is answered, typing on keeps the last answer's rows until the next lands; Enter and Tab wait for it", () => {
     const t = setup({ ...AT, query: "REA" }, files({ query: "REA", groups: rows(2) }));
     expect(t.c().show).toBe("list");
     t.update(files({ query: "REA", groups: rows(2) }), AT); // READ typed, its answer not in yet
     expect(t.c().show).toBe("list");
+    // READ's answer may rank another file first: neither key picks from REA's, nor sends.
+    expect(t.key("enter")).toBe(true);
+    expect(t.key("tab")).toBe(true);
+    expect(t.insertTag).not.toHaveBeenCalled();
+    t.update(files({ query: "READ", groups: rows(1) }), AT);
     expect(t.key("enter")).toBe(true);
     expect(t.insertTag).toHaveBeenCalledTimes(1);
+  });
+
+  it("a click picks the row it is on, also from the last answer's rows", () => {
+    const t = setup({ ...AT, query: "REA" }, files({ query: "REA", groups: rows(2) }));
+    t.update(files({ query: "REA", groups: rows(2) }), AT);
+    act(() => {
+      t.c().insert(1);
+    });
+    expect(t.insertTag).toHaveBeenCalledWith({ from: 8, to: 13 }, { tagKind: "file", projectId: "r1", path: "f1" });
   });
 
   it("a new trigger is not answered by another trigger's answer for the same position's old query", () => {
@@ -262,5 +276,61 @@ describe("useCompletion with a quiet source (the # pull requests)", () => {
     const t = setup(HASH, { ...prs([], "18"), available: false });
     expect(t.c().show).toBe("none");
     expect(t.key("enter")).toBe(false);
+  });
+});
+
+describe("useCompletion: rows that change under the same query keep the highlighted row", () => {
+  const SL: EditorTrigger = { char: "/", query: "re", from: 0, to: 3 };
+  const item = (name: string) => ({ key: name, label: `/${name}`, detail: "", tag: { tagKind: "skill" as const, projectId: "r1", name } });
+  const listed = (names: readonly string[]): CompletionSource => ({ ...skills(0, "re"), groups: [{ key: "r1", heading: null, items: names.map(item) }] });
+
+  it.each<[string, string[], string[], number, string]>([
+    ["more rows arrive above it", ["a", "b"], ["new", "a", "b"], 2, "b"],
+    ["the same rows in another order", ["a", "b", "c"], ["c", "b", "a"], 1, "b"],
+    ["its row is gone: the first", ["a", "b"], ["c", "a"], 0, "c"],
+  ])("%s", (_name, before, after, selected, inserted) => {
+    const t = setup(SL, listed(before));
+    t.key("down"); // b
+    t.update(listed(after));
+    expect(t.c().selected).toBe(selected);
+    expect(t.key("enter")).toBe(true);
+    expect(t.insertTag).toHaveBeenCalledWith({ from: 0, to: 3 }, { tagKind: "skill", projectId: "r1", name: inserted });
+  });
+
+  it("a new query starts at the first row", () => {
+    const t = setup(SL, listed(["a", "b"]));
+    t.key("down");
+    t.update({ ...listed(["a", "b"]), query: "rev" }, { ...SL, query: "rev", to: 4 });
+    expect(t.c().selected).toBe(0);
+  });
+
+  it("a click's row is kept too", () => {
+    const t = setup(SL, listed(["a", "b"]));
+    act(() => {
+      t.c().select(1);
+    });
+    t.update(listed(["new", "a", "b"]));
+    expect(t.c().selected).toBe(2);
+  });
+
+  it("the # card keeps the arrow keys' intent with the row", () => {
+    const pr = (number: number) => ({ key: String(number), label: `#${String(number)}`, detail: "", tag: { tagKind: "pr" as const, slug: "o/r", number } });
+    const prs = (numbers: readonly number[]): CompletionSource => ({
+      char: "#",
+      label: "Pull requests",
+      available: true,
+      groups: [{ key: "prs", heading: null, items: numbers.map(pr) }],
+      query: "18",
+      searching: false,
+      emptyText: "",
+      quietEmpty: true,
+      enterPicks: prEnterPicks,
+    });
+    const t = setup({ char: "#", query: "18", from: 4, to: 7 }, prs([187, 188]));
+    t.key("down");
+    t.update(prs([180, 187, 188]));
+    expect(t.c().enterRow).toBe(2);
+    expect(t.key("enter")).toBe(true);
+    expect(t.insertTag).toHaveBeenLastCalledWith({ from: 4, to: 7 }, { tagKind: "pr", slug: "o/r", number: 188 });
   });
 });

@@ -8,7 +8,7 @@ import { resetBuiltinCommands, useBuiltinCommandsStore } from "@/stores/builtinC
 import { useSkillsStore } from "@/stores/skills";
 import { CompletionCard } from "./CompletionCard";
 import type { EditorTrigger, PromptEditorHandle } from "./PromptEditor";
-import { useCompletion, useSlashSource } from "./useCompletion";
+import { useCompletion, useSlashSource, type Completion } from "./useCompletion";
 
 /**
  * A thread composer's "/" card (useSlashSource over CompletionCard) with the mock's running
@@ -52,12 +52,25 @@ const SLASH: EditorTrigger = { char: "/", query: "", from: 0, to: 1 };
 
 const insertTag = vi.fn();
 const insertText = vi.fn();
+/** The card's model at the last render, for its keys. */
+const shown: { current: Completion | null } = { current: null };
 
-function Card({ commands }: { commands: readonly SlashCommandView[] }) {
+function Card({ commands, trigger = SLASH }: { commands: readonly SlashCommandView[]; trigger?: EditorTrigger }) {
   const editorRef = useRef({ insertTag, insertText } as unknown as PromptEditorHandle) as RefObject<PromptEditorHandle | null>;
-  const source = useSlashSource(SLASH, commands, KEY, ["repo-cf"]);
-  const completion = useCompletion(SLASH, () => undefined, source, editorRef);
+  const source = useSlashSource(trigger, commands, KEY, ["repo-cf"]);
+  const completion = useCompletion(trigger, () => undefined, source, editorRef);
+  // oxlint-disable-next-line react/immutability -- the harness hands the hook result out to the test
+  shown.current = completion;
   return <CompletionCard completion={completion} above />;
+}
+
+/** Presses a key on the card: whether it took it. */
+function press(k: "enter" | "tab"): boolean {
+  let handled = false;
+  act(() => {
+    handled = shown.current?.onKey(k) ?? false;
+  });
+  return handled;
 }
 
 const headings = () => screen.queryAllByTestId("completion-group").map((h) => h.textContent);
@@ -123,7 +136,7 @@ describe("the / card before Claude reported a list", () => {
   });
 
   it("offers the commands alone where the scan found nothing, and the thread's own list once Claude reported one", () => {
-    useSkillsStore.setState({ byKey: {} });
+    useSkillsStore.setState({ byKey: { [KEY]: { status: "ready", skills: [] } } });
     useBuiltinCommandsStore.setState({ commands: BUILTINS });
     const view = render(<Card commands={[]} />);
     expect(headings()).toEqual(["Claude Code"]);
@@ -154,5 +167,59 @@ describe("the / card before Claude reported a list", () => {
     render(<Card commands={[]} />);
     expect(labels().filter((l) => l === "/compact")).toHaveLength(1);
     expect(item("/compact").textContent).toContain("Free up context");
+  });
+});
+
+describe("the / card while the project's skills load", () => {
+  const BUILTINS = running().filter((c) => c.builtin);
+  const REVIEW: EditorTrigger = { char: "/", query: "review", from: 0, to: 7 };
+  const loading = () => {
+    useSkillsStore.setState({ byKey: { [KEY]: { status: "loading", skills: [] } } });
+  };
+  const loaded = () => {
+    act(() => {
+      useSkillsStore.setState({ byKey: { [KEY]: { status: "ready", skills: SCANNED } } });
+    });
+  };
+
+  it("waits: no rows to pick, Enter neither picks nor sends; the list opens with the project's /review first", () => {
+    loading();
+    useBuiltinCommandsStore.setState({ commands: BUILTINS });
+    render(<Card commands={[]} trigger={REVIEW} />);
+    // /code-review answers to "review" too: a pick now would not be the project's skill.
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(press("enter")).toBe(true);
+    expect(insertTag).not.toHaveBeenCalled();
+    expect(insertText).not.toHaveBeenCalled();
+    loaded();
+    expect(labels()[0]).toBe("/review");
+    expect(press("enter")).toBe(true);
+    expect(insertTag).toHaveBeenCalledWith({ from: 0, to: 7 }, { tagKind: "skill", projectId: "repo-cf", name: "review" });
+  });
+
+  it("says Searching… once the scan takes long, as a file search does (stores/skills sets slow)", () => {
+    useSkillsStore.setState({ byKey: { [KEY]: { status: "loading", skills: [], slow: true } } });
+    useBuiltinCommandsStore.setState({ commands: BUILTINS });
+    render(<Card commands={[]} trigger={REVIEW} />);
+    expect(screen.getByTestId("completion-searching").textContent).toBe("Searching…");
+    expect(press("enter")).toBe(true);
+    expect(insertTag).not.toHaveBeenCalled();
+    expect(insertText).not.toHaveBeenCalled();
+  });
+
+  it("a scan that failed: the card goes on with Claude Code's own commands", () => {
+    useSkillsStore.setState({ byKey: { [KEY]: { status: "error", skills: [] } } });
+    useBuiltinCommandsStore.setState({ commands: BUILTINS });
+    render(<Card commands={[]} trigger={REVIEW} />);
+    expect(labels()).toEqual(["/code-review"]);
+  });
+
+  it("a running thread's list waits for the scan too: it moves the project's skills into their group, as tags", () => {
+    loading();
+    render(<Card commands={running()} trigger={REVIEW} />);
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(press("tab")).toBe(false);
+    loaded();
+    expect(labels()[0]).toBe("/review");
   });
 });

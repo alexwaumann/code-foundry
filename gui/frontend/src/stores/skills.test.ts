@@ -4,7 +4,8 @@ import { listSkills, type SkillSourceView, type SkillView } from "@/api/filesyst
 import type { PluginView } from "@/api/plugin";
 import { skillSourcesKey } from "@/lib/completion";
 import { usePluginsStore } from "./plugins";
-import { loadSkills, resetSkills, useSkillsLoaded, useSkillsStore, type ListSkillsFn } from "./skills";
+import { SEARCHING_AFTER_MS } from "./files";
+import { loadSkills, resetSkills, useSkillsLoaded, useSkillsLoading, useSkillsStore, type ListSkillsFn } from "./skills";
 
 vi.mock("@/api/filesystem", () => ({ listSkills: vi.fn(() => Promise.resolve([])) }));
 
@@ -38,6 +39,38 @@ describe("skills store", () => {
     expect(list).toHaveBeenCalledWith(R1, true);
     expect(entry(R1)).toEqual({ status: "ready", skills: [deploy, commit] });
     expect(entry([{ projectId: "r1", path: "/h/r1-wt" }])).toBeUndefined();
+  });
+
+  it("a first load says slow past SEARCHING_AFTER_MS; a reload of a loaded list is not loading", async () => {
+    vi.useFakeTimers();
+    try {
+      const { fn, calls } = deferred();
+      const loading = () => renderHook(() => useSkillsLoading(skillSourcesKey(R1))).result.current;
+      expect(loading()).toBe("loading"); // nothing asked yet: the composer asks after its render
+      const first = loadSkills(R1, fn);
+      expect(loading()).toBe("loading");
+      vi.advanceTimersByTime(SEARCHING_AFTER_MS);
+      expect(loading()).toBe("slow");
+      calls[0]?.resolve([deploy]);
+      await first;
+      expect(loading()).toBeNull();
+      expect(entry(R1)).toEqual({ status: "ready", skills: [deploy] });
+      const again = loadSkills(R1, fn);
+      vi.advanceTimersByTime(SEARCHING_AFTER_MS);
+      expect(loading()).toBeNull();
+      calls[1]?.reject(new Error("gone"));
+      await again;
+      expect(loading()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a failed first load is not loading: the card goes on without it", async () => {
+    const p = loadSkills(R1, () => Promise.reject(new Error("no")));
+    await p;
+    expect(renderHook(() => useSkillsLoading(skillSourcesKey(R1))).result.current).toBeNull();
+    expect(entry(R1)).toEqual({ status: "error", skills: [] });
   });
 
   it("concurrent loads of one list share a request", async () => {

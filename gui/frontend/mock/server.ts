@@ -190,6 +190,7 @@
  *   POST /__mock/text?project=repo-cf&path=src/a.ts&text=…   (files' contents for text search: path=
  *                                                 then its text=, repeated; reset forgets them)
  *   POST /__mock/text/delay?ms=300               (each SearchText message waits this long; reset: 0)
+ *   POST /__mock/skills/delay?ms=2000            (each ListSkills waits this long: the "/" card waits; reset: 0)
  *   Include patterns (files.include_ignored, project.edit --include-ignored, SuggestIncludeIgnored,
  *        FileMatch.ignored): mock/includeIgnored.ts (every git project has its IGNORED entries; one
  *        whose files POST /__mock/files set has none until this sets them)
@@ -369,7 +370,21 @@ import { watchEvents } from "./eventStream";
 import type { SourcedEvent } from "./eventHub";
 import { watchArtifactResources } from "./artifactResources";
 import { areaService } from "./areas";
-import { completionCalls, folderExists, listDirectories, listSkills, resetCompletion, searchFiles, setFileAt, setGone, setMockFiles, setWrittenUnder, treeChildren } from "./filesystem";
+import {
+  completionCalls,
+  folderExists,
+  listDirectories,
+  listSkills,
+  resetCompletion,
+  searchFiles,
+  setFileAt,
+  setGone,
+  setMockFiles,
+  setSkillsDelay,
+  setWrittenUnder,
+  skillsDelay,
+  treeChildren,
+} from "./filesystem";
 import { TreeWindows, type TreeWindow } from "./treeWindow";
 import { listedAt, listedChildren, resetText, searchText, setMockText, setTextDelay } from "./textSearch";
 import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
@@ -616,7 +631,10 @@ function routes(base: ConnectRouter): void {
       const registered = new Set([...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]));
       return listDirectories(req.prefix, registered);
     },
-    listSkills: (req) => ({ skills: listSkills(world.projects, req.sources, req.includeUser, req.includeApp ? world.plugins.appSkills() : []) }),
+    listSkills: async (req) => {
+      await skillsDelay();
+      return { skills: listSkills(world.projects, req.sources, req.includeUser, req.includeApp ? world.plugins.appSkills() : []) };
+    },
     searchFiles: (req) => searchFiles(world.projects, req, world.settings.list("files.include_ignored")),
     searchText: (req, ctx) =>
       tracked(
@@ -1845,6 +1863,10 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       break;
     case "POST /__mock/text/delay":
       setTextDelay(Number(q.get("ms") ?? "0"));
+      json(res, 200, { ok: true });
+      break;
+    case "POST /__mock/skills/delay":
+      setSkillsDelay(Number(q.get("ms") ?? "0"));
       json(res, 200, { ok: true });
       break;
     case "GET /__mock/files/calls":
