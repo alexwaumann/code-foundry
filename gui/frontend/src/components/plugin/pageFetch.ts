@@ -26,8 +26,9 @@ export function fetchCallOf(args: unknown): ProxyFetchCall | null {
 export class PageFetches {
   private readonly running = new Map<number, AbortController>();
 
-  /** Answers true for a message it takes. `refused` says why the document may not fetch now. */
-  receive(msg: Record<string, unknown>, port: Pick<PageHandle, "post">, caller: DocumentCaller, refused: PageFailure | false): boolean {
+  /** Answers true for a message it takes. `refused` says why the document may not fetch now. `hold`
+   * keeps the page's press while a request that came within it runs (PageGesture.hold). */
+  receive(msg: Record<string, unknown>, port: Pick<PageHandle, "post">, caller: DocumentCaller, refused: PageFailure | false, hold?: () => { end: () => void } | undefined): boolean {
     const { type, id } = msg;
     if (type !== "cf:view:fetch" && type !== "cf:view:cancelFetch") return false;
     if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return true;
@@ -46,7 +47,9 @@ export class PageFetches {
     }
     const controller = new AbortController();
     this.running.set(id, controller);
+    const held = hold?.();
     void documentFetch(caller, call, controller.signal).then(result => {
+      held?.end();
       if (this.running.get(id) !== controller) return;
       this.running.delete(id);
       respond(result);

@@ -88,3 +88,38 @@ it("takes a pick in the tab's menu as a click, and forgets all when the page goe
   gesture.reset();
   expect(gesture.allows(0)).toBe(false);
 });
+
+it("lets a page act after a read of 3 s that it started with the click, for 2 s after the read", () => {
+  const read = gesture.hold(7);
+  expect(read).toBeDefined();
+  wait(3000);
+  expect(gesture.allows(0)).toBe(true);
+  read?.end();
+  wait(1999);
+  expect(gesture.allows(0)).toBe(true);
+  wait(1);
+  expect(gesture.allows(0)).toBe(false);
+});
+
+it("holds nothing for a read that came without the press", () => {
+  expect(gesture.hold(0)).toBeUndefined();
+  wait(3000);
+  expect(gesture.allows(0)).toBe(false);
+});
+
+it("lets reads hold the press no longer than a minute after the click, and a no still ends it", () => {
+  for (let press = 7, n = 0; n < 59; press = 0, n++) {
+    const read = gesture.hold(press);
+    expect(read).toBeDefined();
+    wait(1000);
+    read?.end();
+  }
+  const last = gesture.hold(0);
+  wait(1000);
+  expect(gesture.allows(0)).toBe(false);
+  last?.end();
+  expect(gesture.hold(0)).toBeUndefined();
+  expect(gesture.hold(8)).toBeDefined();
+  gesture.start().end(true);
+  expect(gesture.hold(0)).toBeUndefined();
+});

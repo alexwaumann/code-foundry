@@ -51,7 +51,7 @@ export const cancelled = failed("cancelled", "this call was cancelled");
 export const declined = failed("declined", "the user declined");
 /** To a plugin's page and a self-contained one (pageGesture.ts). A page in a frame has other rules
  * (lib/bridge.ts). */
-export const noGesture = failed("gesture", "this runs only within 2 s of a click or key press in the page, or of the end of another action that it started, up to a minute after it, while the page is on screen: start it in the handler, before slow awaits");
+export const noGesture = failed("gesture", "this runs only within 2 s of a click or key press in the page, or of the end of an action, read or fetch that it started, up to a minute after it, while the page is on screen: start it in the handler, or after reads that the handler started");
 export const tooManyCalls = failed("too-many", "this page already has 8 reads and actions running, the most it may have");
 
 /** A failure that a watch's stream delivered. */

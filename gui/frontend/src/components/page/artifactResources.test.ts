@@ -1,5 +1,6 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, expect, it, vi } from "vitest";
+import { runArtifactAction } from "@/api/artifactActions";
 import { holdArtifact, prefetchArtifactResource, readArtifactResource } from "@/api/artifactResources";
 import { documentFetch } from "@/api/documentFetch";
 import { artifactCredential, credentialFetch } from "@/api/pageCredential";
@@ -12,6 +13,7 @@ import type { PageHandle } from "./NativePage";
 
 vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes")).watchFakes);
 vi.mock("@/api/documentFetch", () => ({ documentFetch: vi.fn() }));
+vi.mock("@/api/artifactActions", async original => ({ ...await original<typeof import("@/api/artifactActions")>(), runArtifactAction: vi.fn() }));
 vi.mock("@/api/pageCredential", () => ({ artifactCredential: vi.fn(), credentialFetch: vi.fn() }));
 vi.mock("@/api/artifactResources", async original => ({
   ...await original<typeof import("@/api/artifactResources")>(),
@@ -34,7 +36,7 @@ function pendingRead() {
 function open() {
   const post = vi.fn();
   const lost = vi.fn();
-  const client = new ArtifactResources(doc, { id: "view", post } as unknown as PageHandle, lost);
+  const client = new ArtifactResources(doc, { id: "view", post, press: () => 0 }, lost);
   return { post, client, lost };
 }
 
@@ -119,6 +121,33 @@ it("checks the credential gesture and cancels the editor even on an active hidde
   session.receive({ ...msg, id: 5 });
   expect(api).toHaveBeenCalledTimes(2);
   session.close();
+});
+
+// A page that reads what it acts on, for longer than the 2 s the window gives a message after the
+// click, acts all the same: the read held the press (PageGesture.hold).
+it.each([
+  ["a read", read, () => vi.mocked(readArtifactResource)],
+  ["a fetch", { type: "cf:view:fetch", id: 1, args: { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 9000 } }, () => vi.mocked(documentFetch)],
+] as const)("lets the click act after %s of 3 s that it started, and not without the click", async (_, first, api) => {
+  vi.useFakeTimers({ toFake: ["performance"] });
+  vi.mocked(runArtifactAction).mockReturnValue(new Promise(() => {}));
+  const act = { type: "cf:view:invoke", id: 2, version: 1, command: "thread.pin", args: { id: "t-1", pinned: true } };
+  for (const click of [7, 0]) {
+    const post = vi.fn(), press = vi.fn(() => click);
+    const client = new ArtifactResources(doc, { id: "view", post, press }, vi.fn());
+    const slow = pendingRead();
+    api().mockReturnValueOnce(slow.promise as never);
+    client.receive(first);
+    press.mockReturnValue(0);
+    vi.advanceTimersByTime(3000);
+    slow.resolve(result);
+    await vi.waitFor(() => { expect(post).toHaveBeenCalledWith({ type: "cf:view:response", id: 1, result }, "*"); });
+    client.receive(act);
+    // The first round acted, and the second was refused.
+    expect(runArtifactAction).toHaveBeenCalledOnce();
+    if (!click) expect(post.mock.lastCall?.[0]).toMatchObject({ type: "cf:view:response", id: 2, result: { ok: false, code: "gesture" } });
+    client.close();
+  }
 });
 
 it("uses the mounted identity and discards a late read after cancellation, even with id reuse", async () => {
@@ -282,7 +311,7 @@ it("needs a slot to read in the background and never runs actions even with a st
 it("holds the page open from the first read whose value lasts as long as it, also in a hidden tab, until the document goes", async () => {
   const post = vi.fn();
   const lost = vi.fn();
-  const client = new ArtifactResources(doc, { id: "view", post } as unknown as PageHandle, lost);
+  const client = new ArtifactResources(doc, { id: "view", post, press: () => 0 }, lost);
   const signals: AbortSignal[] = [];
   let held = () => {};
   vi.mocked(holdArtifact).mockImplementation(async function* (_doc, _view, signal) {
@@ -316,7 +345,7 @@ it.each([
 ])("answers the read with %s when the page cannot be held, and tries again for the next", async (_, err, told, reloads) => {
   const post = vi.fn();
   const lost = vi.fn();
-  const client = new ArtifactResources(doc, { id: "view", post } as unknown as PageHandle, lost);
+  const client = new ArtifactResources(doc, { id: "view", post, press: () => 0 }, lost);
   vi.mocked(holdArtifact).mockImplementation(async function* () { yield await Promise.reject<"held">(err); });
   const address = { ...read, command: "file.stat", args: { path: "~/shot.png" } };
   for (const id of [1, 2]) {

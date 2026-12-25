@@ -116,7 +116,7 @@ export class ArtifactResources {
   }
 
   receive(msg: Record<string, unknown>) {
-    if (this.fetches.receive(msg, this.port, this.identity, this.feeds.hidden && !this.active && failed("unavailable", "requests are paused while this tab is hidden"))) return;
+    if (this.fetches.receive(msg, this.port, this.identity, this.feeds.hidden && !this.active && failed("unavailable", "requests are paused while this tab is hidden"), () => this.gesture.hold(this.port.press()))) return;
     if (this.prefetches.receive(msg, this.port, this.feeds.hidden || msg.version !== 1 ? null
       : (resource, argsJson) => prefetchArtifactResource({ ...this.identity, resource, argsJson }, AbortSignal.timeout(15000)))) return;
     const { id, command, args, type } = msg;
@@ -225,6 +225,8 @@ export class ArtifactResources {
     };
     this.pending.set(id, call);
     const acts = kind === "invoke" || kind === "credential" ? this.gesture.start() : undefined;
+    // While the message's press is still known: this runs as the message arrives.
+    const held = kind === "read" || kind === "service" ? this.gesture.hold(this.port.press()) : undefined;
     let declined = false;
     try {
       const began = Date.now();
@@ -240,6 +242,7 @@ export class ArtifactResources {
       respond(artifactAccessLost(err) ? revoked : pageFailure(err));
     } finally {
       acts?.end(declined);
+      held?.end();
       if (this.pending.get(id)?.controller === controller) this.pending.delete(id);
     }
   }

@@ -15,9 +15,9 @@ import type { Port } from "./pagePort";
  * - Its relay (browserPageRelay.js) shares the page's world, so the shell takes from it only what
  *   carries the document's secret, and the relay counts as input only events that the browser made.
  * - It is acted for as by the window: after a press in it, while it has the keyboard and nothing
- *   blocks it, and an action within two seconds of input in it. Its slot gives it the keyboard
- *   only right after Tab in the shell; the shell gives it too (`return`: the user went to its tab,
- *   or a find bar over it closed).
+ *   blocks it, and an action, a read or a fetch within two seconds of input in it. Its slot gives
+ *   it the keyboard only right after Tab in the shell; the shell gives it too (`return`: the user
+ *   went to its tab, or a find bar over it closed).
  * Only documents: a page at an address (an HTML file, a verified preview) stays in HtmlFrame's
  * frame, as in any browser, since its relay would be in another origin's document.
  */
@@ -25,8 +25,9 @@ import type { Port } from "./pagePort";
 const PREFIX = "/__cf-pages/";
 /** The input that a page's action may come within (pageview_darwin.m). */
 const GESTURE_MS = 2000;
-/** The message types that need input, and how long a message may be (pageHost.js). */
-const INPUT = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dictate", "cf:view:dialog", "cf:chord"]);
+/** The message types that come with the input they followed, and how long a message may be (pageHost.js). */
+const INPUT = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dictate", "cf:view:dialog", "cf:chord",
+  "cf:view:read", "cf:view:fetch", "cf:view:credentialStatus", "cf:view:credentialFetch"]);
 function messageLimit(type: string): number {
   if (type === "cf:view:dialog" || type === "cf:view:invoke") return 400 * 1024;
   if (type === "cf:view:draft") return 808 * 1024;

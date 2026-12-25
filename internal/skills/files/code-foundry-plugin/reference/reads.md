@@ -273,7 +273,7 @@ app may have more: treat one you do not know as `failed`.
 | `running` | The action takes longer than the call, and goes on to its end by itself: a push, a merge, a clone being published, a run that was waited for. `error` names the read that shows how it ends. | Show it as under way, and watch that read. Do not call it again. |
 | `cancelled` | The page ended the call (its `signal`). | Nothing. |
 | `declined` | The user was asked and said no. | Not an error: put the button back. Do not ask again by yourself. |
-| `gesture` | An action without a click or key press in the page just before: 2 seconds in a plugin's page, or 2 after the last action it started ([the rule](pages.md#reading-and-changing-application-data)), and 5 in a page with `/cf/v1/bridge.js`. | Start it from the click, before slow awaits. |
+| `gesture` | An action without a click or key press in the page just before: 2 seconds in a plugin's page, or 2 after the last action, read or fetch it started ([the rule](pages.md#reading-and-changing-application-data)), and 5 in a page with `/cf/v1/bridge.js`. | Start it from the click, or after reads that the click started. |
 | `untrusted` | The user does not trust the page, or not any more. | Nothing to do: the app shows how to trust it. |
 | `failed` | Anything else. | Show `error`, and a watch's `data` with it. |
 
