@@ -119,18 +119,10 @@ func (s *Store) Edit(real, asked, text, etag string) (Text, error) {
 	}
 	s.mu.Lock()
 	held := s.texts[real]
-	var base string
-	switch {
-	case held != nil && etag == held.Etag:
-		base = held.Base
-	case held != nil:
+	base, err := over(held, etag)
+	if err != nil {
 		s.mu.Unlock()
-		return Text{}, ErrBehind
-	default:
-		base = etag
-		if b, ok := baseOf(etag); ok {
-			base = b
-		}
+		return Text{}, err
 	}
 	was := 0
 	if held != nil {
@@ -151,6 +143,50 @@ func (s *Store) Edit(real, asked, text, etag string) (Text, error) {
 		s.publish(real, true)
 	}
 	return out, nil
+}
+
+// over is the base of a hand-in over etag while held is held: the etag of the file on disk that
+// its text is typed over. ErrBehind when held is another text.
+func over(held *Text, etag string) (string, error) {
+	switch {
+	case held != nil && etag == held.Etag:
+		return held.Base, nil
+	case held != nil:
+		return "", ErrBehind
+	}
+	if b, ok := baseOf(etag); ok {
+		return b, nil
+	}
+	return etag, nil
+}
+
+// Over is the base that a hand-in over etag would have, as Edit takes it: the etag of the file
+// on disk that its text is typed over, "" for a file that was not there. ErrBehind when another
+// text is held.
+func (s *Store) Over(real, etag string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return over(s.texts[real], etag)
+}
+
+// Unchanged is a hand-in over etag of text that is the file's own, as it was in the version that
+// the text is typed over (Over): there is nothing unsaved to hold. A text that etag names goes,
+// as the user typed it back to the file's. ErrBehind when another text is held, which stays.
+func (s *Store) Unchanged(real, etag string) error {
+	s.mu.Lock()
+	held := s.texts[real]
+	switch {
+	case held == nil:
+		s.mu.Unlock()
+		return nil
+	case etag != held.Etag:
+		s.mu.Unlock()
+		return ErrBehind
+	}
+	s.drop(real, held)
+	s.mu.Unlock()
+	s.publish(real, false)
+	return nil
 }
 
 // Discard drops path's text: only while it is etag's, when etag is given, so that a tab drops

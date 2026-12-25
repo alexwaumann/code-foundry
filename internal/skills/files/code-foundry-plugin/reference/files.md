@@ -247,39 +247,58 @@ was typed over.
 // What the user typed before, if anything, else the file ("file.read" gives its etag).
 const before = await cfView.read("file.unsaved", { path })
 let etag = before.ok ? before.data.etag : fileEtag
+// The file's version that the text is typed over, and whether the app holds text of this view.
+let base = before.ok ? before.data.base : fileEtag, mine = before.ok
 if (before.ok) editor.setText(before.data.text)
 
 // False when another tab or window of the file handed in newer text, which it shows.
 async function handIn(text) {
   const r = await cfView.invoke("file.edit", { path, text, etag })
-  if (r.ok) etag = r.data.etag
+  if (r.ok) [etag, mine] = [r.data.etag, r.data.etag !== base]
   else if (r.code === "changed") showNewer(await cfView.read("file.unsaved", { path }))
   return r.ok
 }
 const handInSoon = debounce(handIn, 300)
 editor.onChange = handInSoon
+
+// The app let go of the view's text, and the file is still the version it is typed over: a
+// restart of the app did that, and not a save. Hand the text in again at once.
+cfView.watch("file.stat", { path }, r => {
+  if (r.ok && mine && !r.data.unsaved && r.data.etag === base) handIn(editor.text)
+}, { select: ["unsaved", "etag"] })
+
 saveKey.onclick = async () => {
-  // First what is on screen: a Code Foundry that restarted since holds none of it.
+  // First what is on screen: a Code Foundry that restarted since may hold none of it yet.
   handInSoon.cancel()
   if (!(await handIn(editor.text))) return
   const r = await cfView.invoke("file.write", { path })
-  if (r.ok) etag = r.data.etag
+  if (r.ok) [etag, base, mine] = [r.data.etag, r.data.etag, false]
   else if (r.code === "changed") showChanged(r.error)
 }
-discardButton.onclick = () => cfView.invoke("file.discard", { path, etag })
+discardButton.onclick = () => {
+  mine = false
+  handInSoon.cancel()
+  return cfView.invoke("file.discard", { path, etag })
+}
 ```
 
-- Hand the text in a moment after typing stops: an action must follow the user's input
-  within 2 seconds. Each hand-in replaces the last. A call takes at most 392 KiB of JSON.
+- Hand the text in a moment after typing stops. Unlike every other action, "file.edit" needs no
+  click or key press just before; without one, it lets no other action follow it. Each hand-in
+  replaces the last. A call takes at most 392 KiB of JSON.
+- A text that is the file's, as it was where the user began, holds nothing, and lets go of what
+  the view held: the tab has no dot. Only that version counts. Over a file that changed on disk
+  since, the text is held, even when it is what the file is now.
 - `etag` is that of the last hand-in, or of the file the text is typed over for the first.
   `changed` means another tab or window of the file handed in newer text, which is kept:
   show it, as the app's editor does.
 - A save that answers `changed` wrote nothing: the file changed on disk since. `error` has
   its etag now, to pass to "file.write" with the save to write over it.
 - When Code Foundry restarts, the view keeps its text and the new one holds nothing: no dot on
-  the tab, and no question before a close, until the next hand-in. That one names an etag the
-  new one never gave, and is taken over the file the text was typed over. A view cannot hand in
-  without the user's input, so the save hands in first.
+  the tab, and no question before a close, until the view hands in again. That hand-in names an
+  etag the new one never gave, and is taken over the file the text was typed over. `unsaved` in
+  "file.stat" turns false then over the same version of the file: the watch above hands in at
+  once. After a save, here or in another tab, the file has another etag, and the watch holds
+  back: a view that nobody typed in hands nothing in. The save hands in first all the same.
 
 ## Drawing code
 

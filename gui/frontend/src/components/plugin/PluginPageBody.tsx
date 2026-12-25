@@ -67,6 +67,14 @@ const answers: Readonly<Record<string, "response" | "resource">> = {
 
 /** What changes the user's unsaved text that the daemon holds, which only a view of a File tab may do of its own file. */
 const HOLDS_TEXT: ReadonlySet<string> = new Set(["file.edit", "file.discard", "file.write"]);
+/**
+ * The hand-in of a view's text needs no click or key press just before: it writes nothing, and the
+ * daemon takes it only for the file of the view's own File tab, as the window names it, and holds
+ * nothing for the file's own text. So a view hands its text in again by itself after the daemon
+ * restarted, and the tab keeps its dot and its question before a close. Without input it lets no
+ * other action follow it.
+ */
+const HANDS_IN = "file.edit";
 
 const noCalls = failed("unavailable", "this page has no access to Code Foundry");
 const kept: PageResult<null> = { ok: true, data: null };
@@ -550,6 +558,9 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         return;
       }
       const allowed = backend ? page.details.requests : readOnly ? page.bundle?.reads : page.bundle?.commands;
+      // Whether the user's input lets this start, asked once: the answer also says whether it starts more.
+      let pressed: boolean | undefined;
+      const allows = () => (pressed ??= gesture.allows(port.press()));
       const entry = usePluginSurfacesStore.getState().watches[watchKey];
       const known = typeof command === "string" && (windowPrompt || dictate
         || (credential ? !!input && /^[A-Za-z0-9._-]{1,128}$/.test(command) : !!allowed?.includes(command)));
@@ -562,7 +573,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
         : hidden && !readOnly ? offScreen
         : windowPrompt && (dictation.request || dialog) || dictate && (dialog || windowDialog.request) ? failed("unavailable", "another dialog is open")
         : dictate && !canDictate ? failed("unavailable", "dictation is not available")
-        : !readOnly && !gesture.allows(port.press()) ? noGesture
+        : !readOnly && !allows() && !(msg.type === "cf:view:invoke" && command === HANDS_IN) ? noGesture
         : !watch && calls.current.size >= 8 ? tooManyCalls
         : entry?.error ? failed("unavailable", entry.error)
         : entry?.phase !== "live" || entry.instance !== instance || entry.page?.preferencesId !== id ||
@@ -592,7 +603,7 @@ function DocumentBody({ page, version, opened = version, identity, tabId, provid
       const asks = msg.type === "cf:view:invoke" ? new AbortController() : undefined;
       const call: PageCall = { controller, readOnly, acts: backend || !!asks, asks, navigates: !!asks && opensTab(command) };
       calls.current.set(seq, call);
-      const acts = readOnly ? undefined : gesture.start();
+      const acts = readOnly || !allows() ? undefined : gesture.start();
       let declined = false;
       // oxlint-disable-next-line react/purity -- this runs on a page's message, never while rendering.
       const began = Date.now();

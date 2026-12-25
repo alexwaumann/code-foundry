@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"reflect"
 	"strings"
+	"syscall"
 
 	"connectrpc.com/connect"
 
@@ -26,6 +29,8 @@ import (
 // UnsavedTexts is the daemon's unsaved text (unsaved.Store).
 type UnsavedTexts interface {
 	Edit(real, asked, text, etag string) (unsaved.Text, error)
+	Over(real, etag string) (string, error)
+	Unchanged(real, etag string) error
 	Discard(real, etag string) (bool, error)
 	Saved(real, etag, written string) bool
 	Get(real string) (unsaved.Text, bool)
@@ -75,7 +80,8 @@ func (d FileWriteDeps) unsavedCommands() []Command {
 			Title: "Hand In Unsaved Text",
 			Description: fmt.Sprintf("The app's window, or a plugin's view of a File tab for that tab's file, hands Code Foundry what the user typed in its editor and has not saved, at most %s of a file and %s in all. "+
 				"It is held in memory only, until it is saved or dropped, or Code Foundry stops, and only they read it back: "+
-				"anybody else is refused, and file.stat tells only that a file has unsaved text.", byteSize(unsaved.MaxText), byteSize(unsaved.MaxTotal)),
+				"anybody else is refused, and file.stat tells only that a file has unsaved text. "+
+				"A text that is the file's, as it was in the version it was typed over, holds nothing, and drops what was held.", byteSize(unsaved.MaxText), byteSize(unsaved.MaxTotal)),
 			Category:     "View",
 			NoPalette:    true,
 			NoKeybinding: true,
@@ -129,10 +135,25 @@ func (d FileWriteDeps) edit(_ context.Context, uctx Context, a Args) (Result, er
 	if d.Unsaved == nil {
 		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("no unsaved text here"))
 	}
-	t, err := d.Unsaved.Edit(real, p, a.String("text"), strings.TrimSpace(a.String("etag")))
+	text, etag := a.String("text"), strings.TrimSpace(a.String("etag"))
+	// A text that is the file's, as it was where the user began, is nothing to hold: a view
+	// that hands its text in by itself marks no file as unsaved that the user did not change.
+	// Not the file as it is now: one that changed meanwhile keeps the text, and the tab shows
+	// the change.
+	if base, err := d.Unsaved.Over(real, etag); err == nil && base != "" && sameText(real, base, text) {
+		err = d.Unsaved.Unchanged(real, etag)
+		if errors.Is(err, unsaved.ErrBehind) {
+			return Result{}, behind(p)
+		}
+		if err != nil {
+			return Result{}, err
+		}
+		return Result{Message: p + " has no unsaved text: this text is the file's", JSON: pageapi.FileEdited{Path: real, Etag: base}}, nil
+	}
+	t, err := d.Unsaved.Edit(real, p, text, etag)
 	switch {
 	case errors.Is(err, unsaved.ErrBehind):
-		return Result{}, Failed(&pageapi.Error{Code: pageapi.Changed, Err: fmt.Errorf("newer unsaved text of %s is held, from another tab or window: this text was not taken", p)})
+		return Result{}, behind(p)
 	case errors.Is(err, unsaved.ErrTooLarge):
 		return Result{}, InvalidArg("text", "is %s, more than the %s the editor takes", byteSize(len(a.String("text"))), byteSize(unsaved.MaxText))
 	case errors.Is(err, unsaved.ErrFull):
@@ -141,6 +162,32 @@ func (d FileWriteDeps) edit(_ context.Context, uctx Context, a Args) (Result, er
 		return Result{}, err
 	}
 	return Result{Message: "holding the unsaved text of " + p, JSON: pageapi.FileEdited{Path: t.Path, Etag: t.Etag}}, nil
+}
+
+// behind is the refusal of a hand-in of p over a text that is no longer the one held.
+func behind(p string) error {
+	return Failed(&pageapi.Error{Code: pageapi.Changed, Err: fmt.Errorf("newer unsaved text of %s is held, from another tab or window: this text was not taken", p)})
+}
+
+// sameText reports whether the file at real (its links followed) is the version base, and holds
+// text. It reads at most text's length, and a FIFO or a folder there is not the file.
+func sameText(real, base, text string) bool {
+	f, err := os.OpenFile(real, os.O_RDONLY|syscall.O_NONBLOCK|fsx.NoFollowAny, 0)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	fi, err := f.Stat()
+	if err != nil || !fi.Mode().IsRegular() || fi.Size() != int64(len(text)) || fsx.RevisionOf(fi) != base {
+		return false
+	}
+	got, err := io.ReadAll(io.LimitReader(f, int64(len(text))+1))
+	if err != nil || string(got) != text {
+		return false
+	}
+	// Written to meanwhile: what was read may be half of each.
+	after, err := f.Stat()
+	return err == nil && fsx.RevisionOf(after) == base
 }
 
 func (d FileWriteDeps) discard(_ context.Context, uctx Context, a Args) (Result, error) {

@@ -27,7 +27,7 @@ vi.mock("@/shell/host", async (orig) => ({ ...(await orig<typeof import("@/shell
 
 const A = "reader/file/file:1:/w/a.ts";
 const B = "reader/file/file:1:/w/b.ts";
-const bundle = { entry: "ui/index.html", packageSession: "s", assets: {}, reads: ["diff.file"], commands: ["thread.pin"] };
+const bundle = { entry: "ui/index.html", packageSession: "s", assets: {}, reads: ["diff.file"], commands: ["thread.pin", "file.edit", "file.write"] };
 const messages: Record<string, unknown>[] = [];
 const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);
 const posts = (type?: string) => messages.filter((m) => m.type === "post").map((m) => m.data as Record<string, unknown>).filter((m) => !type || m.type === "cf:view:" + type);
@@ -44,7 +44,7 @@ const id = (instance: string) => "session-" + instance;
 const tabOf = (instance: string) => "tab " + instance;
 /** The body of the tab that shows a target, in place of the one before. */
 function view(instance: string, { pane = "p", session = "s", reusable = true, version = 1 } = {}) {
-  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save"] }, bundle: { ...bundle, packageSession: session } };
+  const page = { key: "ui/index.html", title: "File", html: "<p>file</p>", preferencesId: id(instance), actions: ["click"], details: { labels: {}, requests: ["save", "file.edit"] }, bundle: { ...bundle, packageSession: session } };
   const watchKey = "w " + instance;
   act(() => {
     usePluginSurfacesStore.setState((s) => ({ watches: { ...s.watches, [watchKey]: { plugin: "reader", surface: "file", context: emptyContext, instance, phase: "live", message: "", pluginState: "running", version, page, error: null, away: false, opened: { version, preferencesId: page.preferencesId } } } }));
@@ -242,6 +242,33 @@ it("runs no late call for the new target, whose version is the same, and answers
   receive(B, { ...call, type: "cf:view:read", id: 6, command: "diff.file" });
   await tick();
   expect(callFrontend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: B, binding: id(B) }), expect.any(AbortSignal));
+});
+
+// After a restart of the daemon a view hands its text in again by itself, with nobody at the keys.
+// That one action needs no input, and lets no other follow it; the daemon takes it only for the
+// view's own file (internal/command TestTextOfTheFileHoldsNothing).
+it("lets a view hand in its text without a click, and nothing after it", async () => {
+  await opened();
+  const answer = (call: number) => posts("response").find((m) => m.id === call)?.result;
+  vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: { path: "/w/a.ts", etag: "e2" } });
+  const call = { version: 1, type: "cf:view:invoke" };
+  receive(A, { ...call, id: 1, command: "file.edit", args: { path: "/w/a.ts", text: "typed", etag: "e1" } }, { present: false });
+  await tick();
+  receive(A, { ...call, id: 2, command: "file.write", args: { path: "/w/a.ts" } }, { present: false });
+  receive(A, { ...call, id: 3, command: "thread.pin", args: { pinned: true } }, { present: false });
+  // A backend's request of that name is no hand-in.
+  receive(A, { version: 1, type: "cf:view:request", id: 4, command: "file.edit", args: {} }, { present: false });
+  await tick();
+  expect(answer(1)).toMatchObject({ ok: true, data: { etag: "e2" } });
+  for (const n of [2, 3, 4]) expect(answer(n)).toMatchObject({ ok: false, code: "gesture" });
+  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req.command)).toEqual(["file.edit"]);
+  expect(requestPageBackend).not.toHaveBeenCalled();
+  // After a click, the hand-in lets the save follow it, as the save of the skill's example does.
+  receive(A, { ...call, id: 5, command: "file.edit", args: { path: "/w/a.ts", text: "more", etag: "e2" } });
+  await tick();
+  receive(A, { ...call, id: 6, command: "file.write", args: { path: "/w/a.ts" } }, { present: false });
+  await tick();
+  expect(vi.mocked(callFrontend).mock.calls.map(([req]) => req.command)).toEqual(["file.edit", "file.edit", "file.write"]);
 });
 
 it("hands a page the result of an action, a request or an element after what they changed", async () => {
