@@ -400,7 +400,7 @@ func (t *tx) restore(sp *Space, thread string, w, h float64, res *Result) error 
 		if asp, _, _ := t.st.FindTab(threadTabID(t.st, anchor)); asp != sp {
 			anchor = thread
 		}
-		r, err := t.placeBy(sp, nil, it.tab, false, w, h, anchor, "")
+		r, err := t.placeBy(sp, nil, it.tab, false, w, h, anchor, "", 0)
 		if err != nil {
 			return err
 		}
@@ -729,7 +729,7 @@ func (o *MoveThreadToSpace) apply(t *tx) (Result, error) {
 			// Panes and Single: it opens there as a thread opens (modes.go seat), replacing
 			// the thread of the space's thread pane.
 			var r Result
-			if pane, err = t.seat(to, tb, nil, nil, "", w, h, &r); err != nil {
+			if pane, err = t.seat(to, tb, nil, nil, "", 0, w, h, &r); err != nil {
 				return Result{}, err
 			}
 			res.Closed, res.Kept, res.Collapsed = append(res.Closed, r.Closed...), append(res.Kept, r.Kept...), r.Collapsed

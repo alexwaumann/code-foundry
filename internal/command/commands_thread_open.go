@@ -126,7 +126,7 @@ func (l layout) threadCommands() []Command {
 				"replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new " +
 				"pane on the left), which closes as tab.close closes it, its linked tabs switching with it; it opens in a pane of its " +
 				"own only with --beside, --outer, or --pane naming a pane without a thread (a new pane on that pane's left). " +
-				"Under single every open replaces the space's one thread pane, and --beside is refused. Under tabs (the default) it opens as a tab as above. " +
+				"Under single every open replaces the space's one thread pane, and --beside and --size are refused. Under tabs (the default) it opens as a tab as above. " +
 				"--item then scrolls its conversation to that message, its row at the top, in each window that shows the thread, or when the thread next shows there.",
 			Args: []ArgSpec{
 				layoutThreadArg(true),

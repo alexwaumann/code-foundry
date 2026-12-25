@@ -41,7 +41,7 @@ func (l layout) composerCommands() []Command {
 				"empty composer open elsewhere in the space moves to, at --index from 0; --beside: a new pane on the right of that pane, " +
 				"or of that thread's pane, which keeps its thread, as thread.open --beside, refused when layout.threads_open_as is " +
 				"single; with --edge or --size, a new pane on that side of that pane, tab's pane or thread's pane; --outer: a new pane on that edge " +
-				"of the whole pane area). --project, --workspace, --like or --no-project say what the thread will start from; " +
+				"of the whole pane area; --size is refused under single too). --project, --workspace, --like or --no-project say what the thread will start from; " +
 				"without them the composer starts from what it did. --text and --attachments fill it in, as a draft the user " +
 				"reads, edits and sends. Files are read as the caller may read them: keys and Code Foundry's own data are refused, as by file.read.",
 			// A page names no space or pane: its composer opens where a thread's tab opens.

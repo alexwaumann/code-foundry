@@ -54,6 +54,12 @@ var errSingleBeside = fmt.Errorf("threads open as single (setting layout.threads
 	"so a thread cannot open beside another; open it without beside to replace the thread shown, or set layout.threads_open_as "+
 	"to panes: %w", ErrFailedPrecondition)
 
+// errSingleSize refuses a size for a thread's or a composer's new pane under Single, where an
+// edge replaces the thread shown and no new pane opens to take it.
+var errSingleSize = fmt.Errorf("threads open as single (setting layout.threads_open_as): a space shows one thread at a time, "+
+	"so a thread or a composer replaces the one shown, in no new pane of a size; open it without a size, or set "+
+	"layout.threads_open_as to panes: %w", ErrFailedPrecondition)
+
 func init() {
 	register("conform", func() Op { return &Conform{} })
 }
@@ -202,11 +208,11 @@ func (t *tx) replaceIn(sp *Space, p *Node, tb *Tab, w, h float64, res *Result) {
 }
 
 // newPane puts tb in a new pane of sp: on edge of pane anchor, or of the whole pane area when
-// anchor is nil (at the kind's size), or as the first pane of an empty space (with the id
-// first when free: a thread's remembered pane). The pane opens folded when the tree no longer
-// fits the w x h pane area with it open (fold: the caller collapses it again after showing it,
-// refold).
-func (t *tx) newPane(sp *Space, anchor *Node, edge Edge, tb *Tab, first string, w, h float64) (*Node, bool, error) {
+// anchor is nil, taking frac of the room (0: the kind's size), or as the first pane of an empty
+// space (with the id first when free: a thread's remembered pane). The pane opens folded when the
+// tree no longer fits the w x h pane area with it open (fold: the caller collapses it again after
+// showing it, refold).
+func (t *tx) newPane(sp *Space, anchor *Node, edge Edge, frac float64, tb *Tab, first string, w, h float64) (*Node, bool, error) {
 	if sp.Root == nil {
 		id := first
 		if _, taken := t.st.FindPane(id); id == "" || taken != nil {
@@ -219,9 +225,9 @@ func (t *tx) newPane(sp *Space, anchor *Node, edge Edge, tb *Tab, first string, 
 	np := &Node{T: NodePane, ID: t.newID("p-"), Tabs: []*Tab{tb}, Active: tb.ID}
 	var err error
 	if anchor != nil {
-		err = insertBeside(sp, anchor.ID, edge, np, 0, t.newID("s-"))
+		err = insertBeside(sp, anchor.ID, edge, np, frac, t.newID("s-"))
 	} else {
-		err = toOuter(t, sp, np, edge, 0, w, h)
+		err = toOuter(t, sp, np, edge, frac, w, h)
 	}
 	if err != nil {
 		return nil, false, err
@@ -241,11 +247,12 @@ func (t *tx) refold(id string) {
 
 // seat puts thread-like tab tb (prepared) into space sp under Panes and Single, and returns
 // its pane: in place of the occupant of into when given; else in a new pane on edge of anchor
-// (or of the whole area when anchor is nil and edge is given); else in place of the occupant
+// (or of the whole area when anchor is nil and edge is given), taking frac of the room (0: the
+// kind's size); else in place of the occupant
 // of the space's thread pane (threadPane); else in a new pane on the left edge of the whole
 // pane area, or as the first pane of an empty space. Result.Rule says which ("replace",
 // "edge", "new"); Result.Collapsed that a new pane opened folded (fold.go: no room).
-func (t *tx) seat(sp *Space, tb *Tab, into, anchor *Node, edge Edge, w, h float64, res *Result) (*Node, error) {
+func (t *tx) seat(sp *Space, tb *Tab, into, anchor *Node, edge Edge, frac, w, h float64, res *Result) (*Node, error) {
 	if into == nil && anchor == nil && edge == "" {
 		into = threadPane(sp)
 	}
@@ -262,7 +269,7 @@ func (t *tx) seat(sp *Space, tb *Tab, into, anchor *Node, edge Edge, w, h float6
 	if ts := t.st.Threads[tb.Thread]; tb.Kind == "thread" && ts != nil && ts.Remembered != nil {
 		first = ts.Remembered.Pane
 	}
-	np, fold, err := t.newPane(sp, anchor, edge, tb, first, w, h)
+	np, fold, err := t.newPane(sp, anchor, edge, frac, tb, first, w, h)
 	if err != nil {
 		return nil, err
 	}
@@ -316,6 +323,8 @@ func (o *OpenThread) openPanes(t *tx, preview, snoozed bool) (Result, error) {
 	var into, anchor *Node
 	var edge Edge
 	switch {
+	case single && o.Size > 0:
+		return Result{}, errSingleSize
 	case o.Beside != "":
 		if single {
 			return Result{}, errSingleBeside
@@ -370,7 +379,7 @@ func (o *OpenThread) openPanes(t *tx, preview, snoozed bool) (Result, error) {
 	}
 	tb.Preview = preview
 	res.Tab = tb.ID
-	if _, err := t.seat(sp, tb, into, anchor, edge, w, h, &res); err != nil {
+	if _, err := t.seat(sp, tb, into, anchor, edge, o.Size, w, h, &res); err != nil {
 		return Result{}, err
 	}
 	if !snoozed && !(preview && o.Child) {
@@ -390,13 +399,15 @@ func (o *OpenThread) openPanes(t *tx, preview, snoozed bool) (Result, error) {
 
 // placeComposer opens composer tab tb (prepared, not open yet) under Panes and Single: it is
 // the content of a thread pane while it is written, so it goes where a thread opens (seat): with
-// an edge, in a new pane on that side of chosen or of the whole area (Panes; Single replaces the
-// thread shown, as a thread's open does: openPanes); in place of the thread of chosen when chosen
-// holds one, beside chosen on its left when it is a pane of other tabs (Panes), else in place of
-// the space's thread pane's thread.
-func (t *tx) placeComposer(sp *Space, chosen *Node, tb *Tab, focus bool, edge Edge, w, h float64) (Result, error) {
+// an edge, in a new pane on that side of chosen or of the whole area that takes frac of the room
+// (Panes; Single replaces the thread shown, as a thread's open does, and refuses a frac:
+// openPanes); in place of the thread of chosen when chosen holds one, beside chosen on its left
+// when it is a pane of other tabs (Panes), else in place of the space's thread pane's thread.
+func (t *tx) placeComposer(sp *Space, chosen *Node, tb *Tab, focus bool, edge Edge, frac, w, h float64) (Result, error) {
 	var into, anchor *Node
 	switch {
+	case frac > 0 && t.opts.Mode == ModeSingle:
+		return Result{}, errSingleSize
 	case edge != "" && t.opts.Mode == ModeSingle:
 		edge = ""
 	case edge != "":
@@ -407,7 +418,7 @@ func (t *tx) placeComposer(sp *Space, chosen *Node, tb *Tab, focus bool, edge Ed
 		anchor, edge = chosen, Left
 	}
 	res := Result{Space: sp.ID, Tab: tb.ID}
-	pane, err := t.seat(sp, tb, into, anchor, edge, w, h, &res)
+	pane, err := t.seat(sp, tb, into, anchor, edge, frac, w, h, &res)
 	if err != nil {
 		return Result{}, err
 	}
@@ -431,7 +442,7 @@ func (t *tx) surfacePane(sp *Space, from *Node, tb *Tab, w, h float64) (*Node, b
 			return p, false, nil
 		}
 	}
-	return t.newPane(sp, from, Right, tb, "", w, h)
+	return t.newPane(sp, from, Right, 0, tb, "", w, h)
 }
 
 // conform puts every space into the mode's form (Options.Mode Panes or Single), adding what it

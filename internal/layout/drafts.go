@@ -279,7 +279,7 @@ func (o *NewThread) beside(t *tx) (Result, error) {
 		tb = same
 	}
 	w, h := viewport(o.W, o.H)
-	np, fold, err := t.newPane(sp, anchor, Right, tb, "", w, h)
+	np, fold, err := t.newPane(sp, anchor, Right, 0, tb, "", w, h)
 	if err != nil {
 		return Result{}, err
 	}

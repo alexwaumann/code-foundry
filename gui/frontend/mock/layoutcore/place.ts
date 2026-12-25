@@ -73,7 +73,7 @@ export function openSurface(t: Tx, o: Op): Result {
   if (behind && !focus && bp && bp.active === behind) keep = bp;
   delete tb.stays;
   if (o.user === true && isLinked(tb) && !ownerOpen(t, sp, tb.thread ?? "")) tb.stays = true;
-  let res = placeBy(t, sp, pane, tb, focus, w, h, tb.thread ?? "", str(o, "edge") as Edge | "");
+  let res = placeBy(t, sp, pane, tb, focus, w, h, tb.thread ?? "", str(o, "edge") as Edge | "", num(o, "frac"));
   // Under Panes and Single a new composer was seated where its place says (placeComposer).
   const seated = panesMode(t.opts.mode) && tb.kind === "compose" && res.existing !== true;
   if (placed && !seated) res = moveOpened(t, res, o);
@@ -108,11 +108,11 @@ function moveOpened(t: Tx, res: Result, o: Op): Result {
 }
 
 export function place(t: Tx, sp: Space, chosen: Node | null, tb: Tab, focus: boolean, w: number, h: number): Result {
-  return placeBy(t, sp, chosen, tb, focus, w, h, tb.thread ?? "", "");
+  return placeBy(t, sp, chosen, tb, focus, w, h, tb.thread ?? "", "", 0);
 }
 
 /** placeBy: place, the rules measured from the pane of thread anchor's tab. */
-export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus: boolean, w: number, h: number, anchor: string, edge: Edge | ""): Result {
+export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus: boolean, w: number, h: number, anchor: string, edge: Edge | "", share: number): Result {
   const inPanes = panesMode(t.opts.mode);
   let chosen = chosenIn;
   if (inPanes && chosen && tb.kind !== "compose" && holdsThread(chosen)) chosen = null;
@@ -126,7 +126,7 @@ export function placeBy(t: Tx, sp: Space, chosenIn: Node | null, tb: Tab, focus:
     carryOver(same, tb);
     return placeExisting(t, sp, chosen, same, tb, focus);
   }
-  if (inPanes && tb.kind === "compose") return placeComposer(t, sp, chosen, tb, focus, edge, w, h);
+  if (inPanes && tb.kind === "compose") return placeComposer(t, sp, chosen, tb, focus, edge, share, w, h);
   const put = (p: Node, at: number, rule: string): Result => {
     if (inPanes && holdsThread(p)) {
       const { pane: np, fold } = surfacePane(t, sp, p, tb, w, h);
