@@ -120,7 +120,7 @@
   "pr.ask": "`pr.ask` is now `pr.task \u003crepo\u003e \u003cnumber\u003e ask --text \u003cquestion\u003e`",
   "pr.auto-merge --head-sha": "`pr.auto-merge --head-sha` is now `pr.auto-merge --head`",
   "pr.checks": "`pr.checks` is now `pr.get`",
-  "pr.diff": "`pr.diff` is gone: the read diff.get with repo, number and head has a pull request's patch",
+  "pr.diff": "`pr.diff` is gone: the read diff.get with repo and number has a pull request's files and patch",
   "pr.diff.show": "`pr.diff.show` is now `diff.open --repo \u003crepo\u003e --number \u003cnumber\u003e`",
   "pr.explain": "`pr.explain` is now `pr.task \u003crepo\u003e \u003cnumber\u003e explain`",
   "pr.file": "`pr.file` is gone: the read diff.file with repo, number and side (its head commit) has a file of a pull request",

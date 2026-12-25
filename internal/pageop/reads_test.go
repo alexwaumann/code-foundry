@@ -18,9 +18,11 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/api"
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
+	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -41,8 +43,9 @@ func TestWrongArguments(t *testing.T) {
 		},
 		"pr.reviewers": {`{"repo":"o/r"}`, `{"repo":"o/r","number":7,"query":"` + strings.Repeat("a", 257) + `"}`},
 		"diff.get": {
-			`{"repo":"o/r","number":7}`, `{"repo":"o/r","number":7,"head":"HEAD"}`, at(`,"path":"x"`), at(`,"base":"main"`), at(`,"base":"abc1234"`),
-			at(`,"after":"-1.x"`), at(`,"after":"1"`), at(`,"after":"0.` + revision + `"`), at(`,"after":".` + revision + `"`), at(`,"paths":["a"]`),
+			`{"repo":"o/r","number":7,"head":"HEAD"}`, at(`,"path":"x"`), at(`,"base":"main"`), at(`,"base":"abc1234"`),
+			at(`,"after":"-1.0.x"`), at(`,"after":"1"`), at(`,"after":"1.` + revision + `"`), at(`,"after":"0.0.` + revision + `"`),
+			at(`,"after":".0.` + revision + `"`), at(`,"after":"1.-1.` + revision + `"`), at(`,"after":"1.0."`), at(`,"paths":["a"]`),
 		},
 		"diff.file": {
 			side(``), side(`,"path":""`), side(`,"path":"/absolute"`), side(`,"path":"../escape"`), side(`,"path":"a/../b"`), side(`,"path":"."`),
@@ -127,7 +130,7 @@ func TestDiffParts(t *testing.T) {
 	read := func(offset int, revision string) (out diffPart, err error) {
 		args := map[string]any{"repo": "O/R", "number": 7, "head": strings.ToUpper(head)}
 		if offset > 0 || revision != "" {
-			args["after"] = fmt.Sprintf("%d.%s", offset, revision)
+			args["after"] = fmt.Sprintf("%d.0.%s", offset, revision)
 		}
 		raw, _ := json.Marshal(args)
 		got := m.ReadArtifactResource(t.Context(), "diff.get", string(raw))
@@ -242,10 +245,94 @@ func TestDiffOfAMovedBase(t *testing.T) {
 	d := deps()
 	d.Gh = github
 	m := manager(t, d)
-	for _, raw := range []string{onC, onD, at(`,"after":"1.` + strings.Repeat("f", 64) + `","base":"` + baseC + `"`)} {
+	for _, raw := range []string{onC, onD, at(`,"after":"1.0.` + strings.Repeat("f", 64) + `","base":"` + baseC + `"`)} {
 		if got := m.ReadArtifactResource(t.Context(), "diff.get", raw); plugin.ReadErrorCode(got.Err) != pageapi.Changed || !strings.Contains(got.Err.Error(), "base changed") {
 			t.Errorf("%s: %s %v", raw, got.Data, got.Err)
 		}
+	}
+}
+
+// A pull request's diff lists its files as a checkout's does, with their totals on every page.
+// The pages go on through both the patch and the list, and a page of long names holds fewer.
+func TestPullRequestFiles(t *testing.T) {
+	var patch strings.Builder
+	long := strings.Repeat("n", 4000)
+	for i := range 300 {
+		fmt.Fprintf(&patch, "diff --git a/%[1]s%03[2]d b/%[1]s%03[2]d\n--- a/%[1]s%03[2]d\n+++ b/%[1]s%03[2]d\n@@ -1 +1,2 @@\n-a\n+b\n+c\n", long, i)
+	}
+	for _, tc := range []struct{ name, patch string }{{"long names", patch.String()}, {"many files", strings.Repeat("diff --git a/f b/f\nnew file mode 100644\n", 2500)}} {
+		t.Run(tc.name, func(t *testing.T) {
+			github := &diffGitHub{head: head, patch: &v1.GetPullRequestDiffResponse{HeadSha: head, BaseSha: strings.Repeat("c", 40), Diff: tc.patch}}
+			d := deps()
+			d.Gh = github
+			m := manager(t, d)
+			var whole strings.Builder
+			var items []pageapi.ComparedFile
+			after, pages := "", 0
+			for {
+				args := `{"repo":"o/r","number":7` + map[bool]string{true: `,"after":"` + after + `"`}[after != ""] + `}`
+				got := m.ReadArtifactResource(t.Context(), "diff.get", args)
+				var v pageapi.Differences
+				if got.Err != nil || json.Unmarshal(got.Data, &v) != nil {
+					t.Fatalf("page %d: %.300s %v", pages, got.Data, got.Err)
+				}
+				pages++
+				whole.WriteString(patchText(diffPart{FileContents: v.Patch.FileContents}))
+				items = append(items, v.Items...)
+				if len(got.Data) > plugin.MaxReadBytes || v.Head.Commit != head || v.Head.Ref != "" || len(v.Items) > 2000 {
+					t.Fatalf("page %d: %d bytes, head %+v, %d files", pages, len(got.Data), v.Head, len(v.Items))
+				}
+				if want := strings.Count(tc.patch, "diff --git"); v.Totals.Files != want {
+					t.Fatalf("page %d: totals %+v, want %d files", pages, v.Totals, want)
+				}
+				if !v.More {
+					break
+				}
+				after = v.Next
+			}
+			if whole.String() != tc.patch || len(items) != strings.Count(tc.patch, "diff --git") || pages < 2 {
+				t.Fatalf("%d pages, %d files, the patch whole: %t", pages, len(items), whole.String() == tc.patch)
+			}
+			f := items[len(items)-1]
+			if f.HeadEtag != head || f.BaseEtag != "" || tc.name == "long names" && (f.Path != long+"299" || f.Added != 2 || f.Deleted != 1) {
+				t.Errorf("the last file: %+v", f)
+			}
+		})
+	}
+}
+
+// Without a head, a pull request's diff is of the head it has now, and a watch follows it.
+func TestDiffGetFollowsAPullRequest(t *testing.T) {
+	github := &diffGitHub{head: head, patch: &v1.GetPullRequestDiffResponse{HeadSha: head, Diff: "diff --git a/a b/a\n"}}
+	d := deps()
+	d.Gh = github
+	m := manager(t, d)
+	ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "diff.get", Args: `{"repo":"o/r","number":7}`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	next := func() pageapi.Differences {
+		t.Helper()
+		select {
+		case res := <-ch:
+			var v pageapi.Differences
+			if res.Err != nil || json.Unmarshal(res.Data, &v) != nil {
+				t.Fatalf("%s %v", res.Data, res.Err)
+			}
+			return v
+		case <-time.After(10 * time.Second):
+			t.Fatal("no new value")
+		}
+		return pageapi.Differences{}
+	}
+	if v := next(); v.Head.Commit != head || len(v.Items) != 1 || v.Items[0].Path != "a" {
+		t.Fatalf("at first: %+v", v)
+	}
+	moved := strings.Repeat("e", 40)
+	github.head, github.patch = moved, &v1.GetPullRequestDiffResponse{HeadSha: moved, Diff: "diff --git a/b b/b\n"}
+	bus.Publish(d.Bus, gh.PullRequestUpdated{Slug: "o/r", Number: 7})
+	if v := next(); v.Head.Commit != moved || len(v.Items) != 1 || v.Items[0].Path != "b" {
+		t.Fatalf("after a push: %+v", v)
 	}
 }
 

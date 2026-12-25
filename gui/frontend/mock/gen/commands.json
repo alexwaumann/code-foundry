@@ -2127,7 +2127,7 @@
     {
       "name": "diff.get",
       "title": "List Changed Files",
-      "description": "The files that differ between two sides of a checkout, with their counts, or the patch of a pull request at one head commit. Of a checkout, a watch is woken whenever the result could be another one: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved; while nothing changes it starts no Git command, and one that selects etag alone compares nothing: follow that to read the list again at your own pace. A pull request's commits never change. The contents come from diff.file.",
+      "description": "The files that differ between two sides of a checkout or in a pull request, with their counts. Of a pull request also its patch, in parts. Of a checkout, a watch is woken whenever the result could be another one: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved; while nothing changes it starts no Git command, and one that selects etag alone compares nothing: follow that to read the list again at your own pace. Of a pull request, a watch is woken when its head or its base moves, unless both commits are given, which never change. The contents come from diff.file.",
       "category": "Git",
       "args": [
         {
@@ -2158,7 +2158,7 @@
         {
           "name": "head",
           "type": "ARG_TYPE_STRING",
-          "description": "The new side, as base takes it. working if left out: without both the comparison is everything the branch changed, committed or not. Of a pull request: the full SHA of its head commit, which it needs."
+          "description": "The new side, as base takes it. working if left out: without both the comparison is everything the branch changed, committed or not. Of a pull request: the full SHA of its head commit. Left out, the head that it has now, and a watch follows it as it moves."
         },
         {
           "name": "paths",
@@ -2244,7 +2244,7 @@
     {
       "name": "diff.file",
       "title": "Read a Side of a Changed File",
-      "description": "One side of one file of a checkout, or of a pull request at its head commit: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error.",
+      "description": "One side of one file of a checkout, or of a pull request at its head commit: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error. Of a checkout, a watch is woken whenever the side could have changed; give no etag then. A pull request's file is at a commit, which never changes.",
       "category": "Git",
       "args": [
         {
@@ -2291,10 +2291,16 @@
           "type": "ARG_TYPE_STRING",
           "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
           "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "composer.draft.clear",

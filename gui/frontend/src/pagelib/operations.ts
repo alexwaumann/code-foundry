@@ -27,6 +27,7 @@ export type WatchName =
   | "command.list"
   | "dictation.status"
   | "dictation.vocabulary.list"
+  | "diff.file"
   | "diff.get"
   | "ember.archive.list"
   | "ember.followup.list"
@@ -189,7 +190,7 @@ export interface ReadTypes {
   "dictation.status": [Record<string, never>, DictationSummary];
   /** The words dictation knows, and what each is misheard as: the names and terms the user, or a correction, taught it. */
   "dictation.vocabulary.list": [Record<string, never>, DictationVocabulary];
-  /** One side of one file of a checkout, or of a pull request at its head commit: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error. */
+  /** One side of one file of a checkout, or of a pull request at its head commit: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error. Of a checkout, a watch is woken whenever the side could have changed; give no etag then. A pull request's file is at a commit, which never changes. */
   "diff.file": [{
     /** The project's id of the checkout, as project.list gives it. */
     project?: string;
@@ -205,7 +206,7 @@ export interface ReadTypes {
     /** Of a checkout: only read the side as it was at this etag, baseEtag or headEtag of diff.get. If the side has another one by now, the error is changed: compare again. */
     etag?: string;
   }, GitFileVersion];
-  /** The files that differ between two sides of a checkout, with their counts, or the patch of a pull request at one head commit. Of a checkout, a watch is woken whenever the result could be another one: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved; while nothing changes it starts no Git command, and one that selects etag alone compares nothing: follow that to read the list again at your own pace. A pull request's commits never change. The contents come from diff.file. */
+  /** The files that differ between two sides of a checkout or in a pull request, with their counts. Of a pull request also its patch, in parts. Of a checkout, a watch is woken whenever the result could be another one: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved; while nothing changes it starts no Git command, and one that selects etag alone compares nothing: follow that to read the list again at your own pace. Of a pull request, a watch is woken when its head or its base moves, unless both commits are given, which never change. The contents come from diff.file. */
   "diff.get": [{
     /** The project's id of the checkout, as project.list gives it. */
     project?: string;
@@ -216,7 +217,7 @@ export interface ReadTypes {
     number?: number;
     /** The old side: working (the files on disk, with the untracked ones), staged (the index), merge-base (where the checkout's branch left the base branch, worktree.list's status.base; HEAD if no base branch is known), empty (no files at all, for the first commit of a repository), or anything else Git names a commit by: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. merge-base if left out. Of a pull request: the full SHA of its base commit, commit.baseSha of pr.get, for the patch of exactly those two commits. */
     base?: string;
-    /** The new side, as base takes it. working if left out: without both the comparison is everything the branch changed, committed or not. Of a pull request: the full SHA of its head commit, which it needs. */
+    /** The new side, as base takes it. working if left out: without both the comparison is everything the branch changed, committed or not. Of a pull request: the full SHA of its head commit. Left out, the head that it has now, and a watch follows it as it moves. */
     head?: string;
     /** Of a checkout: only these files and folders, relative to it. They are names, not patterns. One that file.read refuses is invalid. */
     paths?: string[];
@@ -1464,13 +1465,13 @@ export interface GitFileVersion {
 export interface Differences {
   base: ResolvedSource;
   head: ResolvedSource;
-  /** The files of a checkout, those with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page. None of a pull request, whose files are in patch. */
+  /** The files of a checkout, those with conflicts first, then all the others, each by path, as the app lists them; of a pull request, in the order of its patch. Up to 2000 on a page, and of a pull request fewer when their names are long. */
   items: ComparedFile[];
   /** More follows on another page. */
   more: boolean;
   /** Give it to diff.get as after for what follows. Left out on the last page. */
   next?: string;
-  /** Of all pages of a checkout. Zero for a pull request. */
+  /** Of all pages. */
   totals: CompareTotals;
   /** Files that differ and are in neither items nor totals, since their names are not valid UTF-8. */
   skippedNames: number;
@@ -1480,7 +1481,7 @@ export interface Differences {
   unmatchedPaths: string[];
   /** Of a checkout, another one whenever a comparison in it could have another result; of a pull request, the one patch that patch is a part of. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was. */
   etag: string;
-  /** Of a pull request: a part of its patch, as GitHub writes it, from the byte that after names. Left out for a checkout. */
+  /** Of a pull request: a part of its patch, as GitHub writes it, from the byte that after names. Once the patch is done and its files are not, the pages after have an empty part. Left out for a checkout. */
   patch?: Patch;
 }
 
@@ -1498,7 +1499,7 @@ export type DiffSourceKind = "merge-base" | "working-tree" | "index" | "ref" | "
 
 /** ComparedFile is a file that differs. */
 export interface ComparedFile {
-  /** Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /. */
+  /** Relative to the checkout or the repository, on the head side. A repository inside the checkout that is not added ends in /. */
   path: string;
   /** Its path on the base side, if it was renamed or copied. */
   oldPath?: string;
@@ -1513,9 +1514,9 @@ export interface ComparedFile {
   baseMode?: string;
   /** The same of the head side. */
   headMode?: string;
-  /** Give it to diff.file as etag, with the base as side and oldPath, or path without one. It stays the same until that side of this file changes. */
-  baseEtag: string;
-  /** The same for the head side and path. */
+  /** Give it to diff.file as etag, with the base as side and oldPath, or path without one. It stays the same until that side of this file changes. Left out in a pull request's list: its base side is where its branch left the base branch, which only the patch has. */
+  baseEtag?: string;
+  /** The same for the head side and path. In a pull request's list, its head commit: give it to diff.file as side. */
   headEtag: string;
 }
 

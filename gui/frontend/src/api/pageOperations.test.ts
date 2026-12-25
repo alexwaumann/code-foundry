@@ -12,8 +12,8 @@ it("offers a trusted page what does not need a plugin, reads apart from the rest
 
 it("lets a page watch only what is declared as a watch", () => {
   expect(isArtifactRead("pr.list", true)).toBe(true);
-  expect(isArtifactRead("diff.file")).toBe(true);
-  expect(isArtifactRead("diff.file", true)).toBe(false);
+  expect(isArtifactRead("git.log")).toBe(true);
+  expect(isArtifactRead("git.log", true)).toBe(false);
   expect(isArtifactRead("pr.merge")).toBe(false);
   expect(isArtifactRead("constructor", true)).toBe(false);
 });

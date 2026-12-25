@@ -1,7 +1,9 @@
 package pageop
 
 import (
+	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -77,8 +79,10 @@ func (p diffGet) Normalize(a *pageapi.DiffGetArgs) error {
 		if a.Paths != nil {
 			return errors.New("paths is of a checkout: a pull request's patch is all of it")
 		}
-		if a.Head, err = commitSHA(a.Head, "head"); err != nil {
-			return err
+		if a.Head != "" {
+			if a.Head, err = commitSHA(a.Head, "head"); err != nil {
+				return err
+			}
 		}
 		if a.Base != "" {
 			if a.Base, err = commitSHA(a.Base, "base"); err != nil {
@@ -88,7 +92,7 @@ func (p diffGet) Normalize(a *pageapi.DiffGetArgs) error {
 		pr := pageapi.PullRequestTarget{Repo: a.Repo, Number: a.Number}
 		_ = normalizeTarget(&pr)
 		a.Repo = pr.Repo
-		if _, _, err := patchAfter(a.After); err != nil {
+		if _, _, _, err := patchAfter(a.After); err != nil {
 			return err
 		}
 		return nil
@@ -107,17 +111,24 @@ func (p diffGet) Normalize(a *pageapi.DiffGetArgs) error {
 	return nil
 }
 
-// patchAfter is a pull request's after: the byte of the patch to go on at, and its etag.
-func patchAfter(after string) (offset int, etag string, err error) {
+// patchAfter is a pull request's after: the byte of the patch and the file of its list to go
+// on at, and the patch's etag.
+func patchAfter(after string) (offset, item int, etag string, err error) {
 	if after == "" {
-		return 0, "", nil
+		return 0, 0, "", nil
 	}
-	at, etag, ok := strings.Cut(after, ".")
-	offset, atoi := strconv.Atoi(at)
-	if !ok || atoi != nil || offset <= 0 || etag == "" {
-		return 0, "", errors.New("after is not the next of an earlier page")
+	parts := strings.SplitN(after, ".", 3)
+	if len(parts) == 3 {
+		offset, err = strconv.Atoi(parts[0])
+		if err == nil {
+			item, err = strconv.Atoi(parts[1])
+		}
+		etag = parts[2]
 	}
-	return offset, etag, nil
+	if len(parts) != 3 || err != nil || offset <= 0 || item < 0 || etag == "" {
+		return 0, 0, "", errors.New("after is not the next of an earlier page")
+	}
+	return offset, item, etag, nil
 }
 
 func (p diffGet) Read(ctx context.Context, a pageapi.DiffGetArgs) (pageapi.Differences, error) {
@@ -140,24 +151,61 @@ func (p diffGet) Read(ctx context.Context, a pageapi.DiffGetArgs) (pageapi.Diffe
 	return out, nil
 }
 
-// patch is a part of a pull request's patch.
+// prPageBytes bounds a page's files of a pull request, written as JSON, so that they and the
+// part of the patch beside them stay under the host's limit for a result.
+const prPageBytes = 512 << 10
+
+// patch is a page of a pull request's diff: its files, as a checkout's are listed, and a part of
+// its patch, each going on where the page before ended. Without a head it is the pull request's
+// head now.
 func (p diffGet) patch(ctx context.Context, a pageapi.DiffGetArgs) (pageapi.Differences, error) {
-	offset, etag, _ := patchAfter(a.After)
+	offset, item, etag, _ := patchAfter(a.After)
+	t := pageapi.PullRequestTarget{Repo: a.Repo, Number: a.Number}
+	head := a.Head
+	if head == "" {
+		res, err := p.pullRequest(ctx, t)
+		if err != nil {
+			return pageapi.Differences{}, err
+		}
+		if head = strings.ToLower(res.GetDetail().GetPullRequest().GetHeadSha()); !gh.IsCommitSHA(head) {
+			return pageapi.Differences{}, pageapi.Errorf(pageapi.Unavailable, "the pull request's head commit is not known yet")
+		}
+	}
 	part, err := prDiff{p.Deps}.Read(ctx, prDiffArgs{
-		prRevision: prRevision{PullRequestTarget: pageapi.PullRequestTarget{Repo: a.Repo, Number: a.Number}, HeadSHA: a.Head},
+		prRevision: prRevision{PullRequestTarget: t, HeadSHA: head},
 		BaseSHA:    a.Base, Offset: offset, Etag: etag,
 	})
 	if err != nil {
 		return pageapi.Differences{}, err
 	}
+	files, skipped := patchFiles(part.whole)
 	out := pageapi.Differences{
 		Base:  pageapi.ResolvedSource{Kind: pageapi.DiffRef, Ref: a.Base, Commit: part.BaseSHA},
 		Head:  pageapi.ResolvedSource{Kind: pageapi.DiffRef, Ref: a.Head, Commit: part.HeadSHA},
-		Items: []pageapi.ComparedFile{}, UnmatchedPaths: []string{}, Etag: part.Etag,
-		Patch: &pageapi.Patch{Size: part.Size, Offset: offset, Truncated: part.Truncated, FileContents: part.FileContents},
+		Items: []pageapi.ComparedFile{}, SkippedNames: skipped, UnmatchedPaths: []string{}, Etag: part.Etag,
+		Totals: pageapi.CompareTotals{Files: len(files)},
+		Patch:  &pageapi.Patch{Size: part.Size, Offset: offset, Truncated: part.Truncated, FileContents: part.FileContents},
 	}
-	if part.Next > 0 {
-		out.More, out.Next = true, strconv.Itoa(part.Next)+"."+part.Etag
+	if item > len(files) {
+		return pageapi.Differences{}, pageapi.Errorf(pageapi.Invalid, "the patch has only %d files", len(files))
+	}
+	for _, f := range files {
+		out.Totals.Added += f.Added
+		out.Totals.Deleted += f.Deleted
+	}
+	used := 0
+	for _, f := range files[item:] {
+		f.HeadEtag = part.HeadSHA
+		raw, _ := json.Marshal(f) // a struct of strings, numbers and booleans always encodes
+		if len(out.Items) == comparePageFiles || len(out.Items) > 0 && used+len(raw) > prPageBytes {
+			break
+		}
+		used += len(raw)
+		out.Items = append(out.Items, f)
+	}
+	if at, next := cmp.Or(part.Next, part.Size), item+len(out.Items); part.Next > 0 || next < len(files) {
+		// Once the patch is done and its files are not, the pages after have its end, and no part.
+		out.More, out.Next = true, fmt.Sprintf("%d.%d.%s", at, next, part.Etag)
 	}
 	return out, nil
 }
@@ -193,15 +241,16 @@ func (p diffGet) ReadPart(ctx context.Context, a pageapi.DiffGetArgs, part strin
 
 func (p diffGet) ChangesPart(a pageapi.DiffGetArgs, _ string) []plugin.Change { return p.Changes(a) }
 
-// Names: a pull request's head commit alone has another patch each time its base moves.
-func (diffGet) Names(a pageapi.DiffGetArgs) bool { return a.Repo == "" || a.Base != "" }
+// Names: a pull request's head commit alone has another patch each time its base moves, and
+// without a head it is of the head that the pull request has now.
+func (diffGet) Names(a pageapi.DiffGetArgs) bool { return a.Repo == "" || a.Base != "" && a.Head != "" }
 
 func (p diffGet) Changes(a pageapi.DiffGetArgs) []plugin.Change {
 	switch {
 	case a.Repo == "":
 		return p.checkoutChanges(checkoutTarget(a.DiffTarget))
-	case a.Base == "":
-		// The patch is of the base that the pull request has now.
+	case a.Base == "" || a.Head == "":
+		// The patch is of the base, or the head, that the pull request has now.
 		return []plugin.Change{p.pullRequestMoved(pageapi.PullRequestTarget{Repo: a.Repo, Number: a.Number})}
 	}
 	return nil // the commits it names never change
@@ -212,7 +261,16 @@ func (p diffGet) Changes(a pageapi.DiffGetArgs) []plugin.Change {
 type diffFile struct{ Deps }
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.DiffFile, diffFile{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.DiffFile, diffFile{d}) })
+}
+
+// Changes: a side of a checkout can be another one whenever the checkout changes. A pull
+// request's file is at a commit.
+func (p diffFile) Changes(a pageapi.DiffFileArgs) []plugin.Change {
+	if a.Repo != "" {
+		return nil
+	}
+	return p.checkoutChanges(checkoutTarget(a.DiffTarget))
 }
 
 // Names: a pull request's file is at a commit, which never changes. A side of a checkout can.

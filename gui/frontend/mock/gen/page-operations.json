@@ -1495,7 +1495,8 @@
         },
         {
           "name": "baseEtag",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "headEtag",

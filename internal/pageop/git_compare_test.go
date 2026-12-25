@@ -632,6 +632,52 @@ func TestDiffGetFollowsACheckout(t *testing.T) {
 	until("after staging", func(f map[string]pageapi.ComparedFile) bool { return f["a.txt"].Path == "" && settled(f["new.txt"]) })
 }
 
+// A side of a checkout's file can be followed: an edit, then staging it, each give the side
+// as it is now.
+func TestDiffFileFollowsACheckout(t *testing.T) {
+	r := newRepository(t)
+	args := func(side string) string {
+		return `{"project":"` + r.id + `","worktree":"` + r.repo + `","side":"` + side + `","path":"a.txt"}`
+	}
+	working, err := r.m.WatchData(t.Context(), plugin.DataCall{Resource: "diff.file", Args: args("working")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	staged, err := r.m.WatchData(t.Context(), plugin.DataCall{Resource: "diff.file", Args: args("staged")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// until takes the values of ch until one has text, and fails if they stop before.
+	until := func(what string, ch <-chan plugin.ResourceSnapshot, text string) {
+		t.Helper()
+		for {
+			select {
+			case res := <-ch:
+				if res.Err != nil {
+					t.Fatal(res.Err)
+				}
+				if strings.Contains(string(res.Data), `"text":"`+text+`\n"`) {
+					return
+				}
+			case <-time.After(10 * time.Second):
+				t.Fatalf("%s: no value with %q", what, text)
+			}
+		}
+	}
+	until("on disk", working, "four")
+	until("staged", staged, "three")
+	r.write(t, "a.txt", "five\n")
+	if err := r.store.Refresh(t.Context(), r.id); err != nil {
+		t.Fatal(err)
+	}
+	until("after an edit", working, "five")
+	r.git(t, "add", "a.txt")
+	if err := r.store.Refresh(t.Context(), r.id); err != nil {
+		t.Fatal(err)
+	}
+	until("after staging", staged, "five")
+}
+
 // A page that follows only the etag of a checkout's diff gets it, whatever sides it names.
 func TestDiffGetEtagAlone(t *testing.T) {
 	r := newRepository(t)

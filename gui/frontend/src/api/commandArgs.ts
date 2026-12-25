@@ -42,7 +42,7 @@ export interface CommandArgNames {
   "dictation.vocabulary.add": "misheard" | "replaces" | "term";
   "dictation.vocabulary.list": "select" | "watch";
   "dictation.vocabulary.remove": "term";
-  "diff.file": "etag" | "number" | "path" | "project" | "repo" | "select" | "side" | "worktree";
+  "diff.file": "etag" | "number" | "path" | "project" | "repo" | "select" | "side" | "watch" | "worktree";
   "diff.get": "after" | "base" | "head" | "number" | "paths" | "project" | "repo" | "select" | "watch" | "worktree";
   "diff.open": "base" | "commit" | "end-line" | "focus" | "head" | "hide" | "line" | "note" | "number" | "pane" | "path" | "project" | "repo" | "scope" | "side" | "thread" | "title" | "worktree";
   "ember.archive.list": "select" | "watch";

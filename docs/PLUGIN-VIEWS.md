@@ -343,7 +343,7 @@ Each gap is closed before the view that needs it, or its rules are copied into e
 | What a pull request needs from the user | Worked out in the window, in the preview plugin and for the bell, and they differ | `pr.list` and `pr.get` say it | the pull request views |
 | Whether it can merge, and why not | The window. The daemon checks open, draft and method | `pr.get` says it, and `pr.merge` holds to the same rule | the pull request views |
 | Which thread gets a task | The window. Without a thread, the CLI always starts a new one | The daemon chooses, for every caller | the pull request views |
-| A diff is read in two ways | `git.compare` for a checkout, `pr.diff` for a pull request | `diff.get` and `diff.file` for both | the diff view |
+| A diff is read in two ways | Closed: `diff.get` lists the files of both, with their totals, and both it and `diff.file` can be followed | `diff.get` and `diff.file` for both | the diff view |
 | Unsaved text | Closed: the daemon holds it in memory, and asks before it is lost | The daemon holds it in memory, and asks before it is lost | the file view |
 | A thread's request to edit a file | Closed: the daemon tells the thread that it was saved | The daemon does | the file view |
 | Projects, worktrees and Git from a plugin's view | Not possible | Every public action is | the projects view |

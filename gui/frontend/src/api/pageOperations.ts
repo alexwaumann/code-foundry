@@ -150,7 +150,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["diff.file", {
-    kind: "read", watch: false, prefetch: true, needs: "", args: {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
       project: { type: "string", required: false },
       worktree: { type: "string", required: false },
       repo: { type: "string", required: false },

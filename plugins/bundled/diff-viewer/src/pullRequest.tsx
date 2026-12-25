@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, Copy, ExternalLink, GitCompare, RefreshCw, TriangleAlert } from "@cf/icons";
 import { Button, Popover, PopoverContent, PopoverTrigger, Tip } from "@cf/ui";
 import { useDraft, usePullRequestDiff, useResource, useView, view, type DiffFile, type PullRequestDiffLocation, type PullRequestTarget } from "@cf/view";
@@ -39,7 +39,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   const error = failed ?? (commit ? undefined : unread ?? detail?.error);
 
   const files = data?.files;
-  const totals = useMemo(() => ({ files: files?.length ?? 0, added: files?.reduce((n, { added = 0 }) => n + added, 0) ?? 0, deleted: files?.reduce((n, { deleted = 0 }) => n + deleted, 0) ?? 0 }), [files]);
+  const totals = data?.totals ?? { files: 0, added: 0, deleted: 0 };
   const path = location.path ?? files?.[0]?.path;
   const file = files?.find((one) => one.path === path);
   const pick = useCallback((to: DiffFile) => { setMenu(false); go({ path: to.path }); }, [go]);

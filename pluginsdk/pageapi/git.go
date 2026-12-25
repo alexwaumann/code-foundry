@@ -180,7 +180,7 @@ type ResolvedSource struct {
 
 // ComparedFile is a file that differs.
 type ComparedFile struct {
-	Path      string     `json:"path" doc:"Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /."`
+	Path      string     `json:"path" doc:"Relative to the checkout or the repository, on the head side. A repository inside the checkout that is not added ends in /."`
 	OldPath   string     `json:"oldPath,omitempty" doc:"Its path on the base side, if it was renamed or copied."`
 	Status    FileChange `json:"status"`
 	Added     int        `json:"added" doc:"Lines. 0 for a binary file."`
@@ -189,8 +189,8 @@ type ComparedFile struct {
 	Submodule bool       `json:"submodule" doc:"A repository inside the checkout. Its text is the commit it is at."`
 	BaseMode  string     `json:"baseMode,omitempty" doc:"Git's mode of the base side, if the head side has another one: 100644 is a file, 100755 an executable one, 120000 a symlink, 160000 a repository. Left out with headMode if the mode did not change, or if one side does not have the file."`
 	HeadMode  string     `json:"headMode,omitempty" doc:"The same of the head side."`
-	BaseEtag  string     `json:"baseEtag" doc:"Give it to diff.file as etag, with the base as side and oldPath, or path without one. It stays the same until that side of this file changes."`
-	HeadEtag  string     `json:"headEtag" doc:"The same for the head side and path."`
+	BaseEtag  string     `json:"baseEtag,omitempty" doc:"Give it to diff.file as etag, with the base as side and oldPath, or path without one. It stays the same until that side of this file changes. Left out in a pull request's list: its base side is where its branch left the base branch, which only the patch has."`
+	HeadEtag  string     `json:"headEtag" doc:"The same for the head side and path. In a pull request's list, its head commit: give it to diff.file as side."`
 }
 
 // FileChange is how a file differs.

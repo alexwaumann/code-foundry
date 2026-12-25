@@ -26,7 +26,7 @@ type prDiff struct{ Deps }
 const diffPartBytes = 1 << 20
 
 func (prDiff) Normalize(a *prDiffArgs) error {
-	if a.Offset < 0 || a.Offset >= gh.PullRequestDiffMax || (a.Offset == 0) != (a.Etag == "") {
+	if a.Offset < 0 || a.Offset > gh.PullRequestDiffMax || (a.Offset == 0) != (a.Etag == "") {
 		return errors.New("expected no offset and no etag, or the next and the etag of an earlier diff part")
 	}
 	if raw, err := hex.DecodeString(a.Etag); a.Offset > 0 && (err != nil || len(raw) != sha256.Size) {
@@ -83,7 +83,7 @@ func (p prDiff) Read(ctx context.Context, a prDiffArgs) (diffPart, error) {
 	}
 	out := diffPart{
 		Etag: etag, HeadSHA: d.GetHeadSha(), BaseSHA: d.GetBaseSha(), Truncated: d.GetTruncated(),
-		Size: len(patch), FileContents: part,
+		Size: len(patch), FileContents: part, whole: d.GetDiff(),
 	}
 	if end < len(patch) {
 		out.Next = end

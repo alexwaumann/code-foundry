@@ -82,6 +82,7 @@ var watched = []string{
 	`ember.task.list {"task":["$task"]}`,
 	`ember.task.versions {"id":"$task"}`,
 	`diff.get {"project":"$project","worktree":"$worktree"}`,
+	`diff.file {"project":"$project","worktree":"$worktree","side":"working","path":"b.txt"}`,
 	`file.stat {"path":"$file"}`,
 	`git.branch.list {"project":"$project"}`,
 	`mcp.list {"thread":"$thread"}`,
@@ -468,7 +469,7 @@ var projects = []Action{
 	}, Makes: ids{"operation": "id"},
 		Changes: "diff.get git.branch.list worktree.list"},
 	{Name: "git.pull", Args: Args{"worktree": "$worktree"},
-		Changes: "diff.get git.branch.list worktree.list"},
+		Changes: "diff.file diff.get git.branch.list worktree.list"},
 	{Name: "git.push", Args: Args{"worktree": "$worktree"}, Before: steps{git("app", "commit", "-q", "--allow-empty", "-m", "three"), look},
 		Changes: "diff.get git.branch.list worktree.list"},
 	{Name: "action.add", User: true, Args: Args{"project": "$project", "name": "Say", "command": "echo hello"}, Makes: ids{"action": "id"},
@@ -512,7 +513,7 @@ var projects = []Action{
 	{Name: "project.add", Args: Args{"repo": "o/app"},
 		Changes: "project.list worktree.list"},
 	{Name: "project.remove", Args: Args{"project": "$project"},
-		Changes: "action.list action.output action.runs diff.get git.branch.list project.list worktree.list"},
+		Changes: "action.list action.output action.runs diff.file diff.get git.branch.list project.list worktree.list"},
 }
 
 // market is a marketplace of skills that Claude Code has.

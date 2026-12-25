@@ -449,7 +449,7 @@ CompareTotals.Deleted int `json:"deleted"`
 CompareTotals.Files int `json:"files"`
 type ComparedFile struct
 ComparedFile.Added int `json:"added"`
-ComparedFile.BaseEtag string `json:"baseEtag"`
+ComparedFile.BaseEtag string `json:"baseEtag,omitempty"`
 ComparedFile.BaseMode string `json:"baseMode,omitempty"`
 ComparedFile.Binary bool `json:"binary"`
 ComparedFile.Deleted int `json:"deleted"`
@@ -3136,7 +3136,7 @@ var CommandList = watch[CommandListArgs, Commands]("command.list", AnyPage)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
 var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)
 var DictationVocabularyList = watch[None, DictationVocabulary]("dictation.vocabulary.list", AnyPage)
-var DiffFile = readFixed[DiffFileArgs, GitFileVersion]("diff.file", AnyPage)
+var DiffFile = watch[DiffFileArgs, GitFileVersion]("diff.file", AnyPage)
 var DiffGet = watch[DiffGetArgs, Differences]("diff.get", AnyPage)
 var DiffOpen = navigation[DiffOpenArgs, NavigationResult]("diff.open", AnyPage)
 var EmberArchiveList = watch[None, EmberArchiveListResult]("ember.archive.list", AnyPage)

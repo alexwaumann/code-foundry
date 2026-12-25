@@ -65,6 +65,8 @@ type diffPart struct {
 	Truncated bool
 	Size      int
 	Next      int
+	// whole is all of the patch, which the files of the pull request's list are read from.
+	whole string
 	pageapi.FileContents
 }
 

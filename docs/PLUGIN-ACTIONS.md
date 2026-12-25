@@ -224,8 +224,8 @@ saved, and on the user's Save and tell the daemon tells the thread that asked; t
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `diff.get` ᴿ | worktree or *pr*, base, head, paths, after | The files that differ between two sides, with an etag to watch. A side is `working`, `staged`, `merge-base`, `empty` or a ref (a ref with one of those names takes `~0`). A pull request's is its patch, in parts that `after` goes on with. | `git.compare`, `git.changes`, `pr.diff` |
-| `diff.file` ᴿ | worktree or *pr*, **side**, **path**, etag | One side of one file. | `git.file`, `pr.file` |
+| `diff.get` ᴿ | worktree or *pr*, base, head, paths, after | The files that differ between two sides, with their counts, totals and an etag. A side is `working`, `staged`, `merge-base`, `empty` or a ref (a ref with one of those names takes `~0`). A pull request's files are listed in the same way, beside its patch in parts; without `head` it is the head the pull request has now. Followed, it reads again when the checkout changes or the pull request moves. | `git.compare`, `git.changes`, `pr.diff` |
+| `diff.file` ᴿ | worktree or *pr*, **side**, **path**, etag | One side of one file. Followed, a side of a checkout reads again when it changes. | `git.file`, `pr.file` |
 | `diff.open` | worktree or *pr*, base, head, commit, path, line, end-line, side, scope, hide, title, note, thread, *place* | Open the changes of a checkout or a pull request in a tab: of two sides, or of one commit against its parent, at a file, and at a line of either side of it, marked. A line that the diff does not show, in an unchanged part that it folds away or outside a pull request's patch, is not marked, and the file opens at its start. | `view.open.diff`, `diff.show`, `pr.diff.show` |
 
 ### action
@@ -544,7 +544,6 @@ refused, a yes carries out only what the card named, and the card names all that
 
 | Change | Size | Needed for |
 | --- | --- | --- |
-| `diff.get` and `diff.file` read a checkout and a pull request alike, and can be followed | large | the diff view |
 | `pr.get` and `pr.list` say what a pull request needs, whether it can merge, and where its work would go | medium | the pull request views |
 | `composer.stage` takes quotes and images, and works for a thread that is not on screen. `composer.open` takes attachments | large | pointing at things |
 | A composer opens at a place in a pane's strip, beside a pane on any edge, or on an outer edge, as `thread.open` does: `composer.open` takes the whole *place* | small | |
