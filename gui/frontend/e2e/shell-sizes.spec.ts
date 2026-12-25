@@ -46,7 +46,15 @@ async function storedPanes(): Promise<string[][]> {
 async function openShell(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
   await page.goto(`${appPath}&shell=1`);
-  await expect(page.getByTestId("shell-grid")).toBeVisible();
+  const grid = page.getByTestId("shell-grid");
+  await expect(grid).toBeVisible();
+  // The window tells the daemon its size once it holds still, and the daemon judges by it whether a
+  // drop fits: until then it would refuse one that the window offers.
+  await expect.poll(async () => {
+    const box = await grid.boundingBox();
+    const { viewport } = (await (await fetch(`${mockUrl}/__mock/layout`)).json()) as { viewport: { width: number; height: number } };
+    return !!box && Math.abs(box.width - viewport.width) < 1 && Math.abs(box.height - viewport.height) < 1;
+  }).toBe(true);
 }
 
 /** Finite animations done (a spinner runs for ever). */
