@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -92,7 +91,7 @@ func (s *Store) MergePullRequest(ctx context.Context, slug string, number int, r
 		}
 	}
 	if why := mergeRefusal(&d, r.Method); why != "" {
-		return MergeResult{}, fmt.Errorf("%w: pull request #%d %s", ErrFailedPrecondition, k.number, why)
+		return MergeResult{}, fmt.Errorf("%w: pull request #%d: %s", ErrFailedPrecondition, k.number, why)
 	}
 	pr := d.PullRequest
 	if pr.ID == "" || pr.HeadSHA == "" {
@@ -382,20 +381,6 @@ func (s *Store) deleteBranch(ctx context.Context, k fullKey, branch string) erro
 		return nil
 	}
 	return err
-}
-
-// mergeRefusal says why d cannot be merged with method ("is a draft"), or "".
-func mergeRefusal(d *FullPullRequest, method MergeMethod) string {
-	pr := d.PullRequest
-	switch {
-	case pr.State != PullRequestOpen:
-		return fmt.Sprintf("is %s, not open", strings.ToLower(string(pr.State)))
-	case pr.Draft:
-		return "is a draft"
-	case len(d.MergeMethods) > 0 && !slices.Contains(d.MergeMethods, method):
-		return fmt.Sprintf("cannot be merged with %s: the repository does not allow it", mergeMethodName(method))
-	}
-	return ""
 }
 
 // mergeMethodName is a method as GitHub's merge button names it.

@@ -85,6 +85,7 @@ import {
   type GhEventSchema,
   type PullRequestDetailSchema,
   PullRequestMergeMethod,
+  MergeBlocker,
   MergeStateStatus,
   Mergeable,
   type ReviewerCandidateSchema,
@@ -96,6 +97,7 @@ import { behind, ofCommit, prNodeId, type OfCommit } from "./ghRecords";
 import type { PrInit } from "./github";
 import { goQuote } from "./invoke";
 import { withCheckIds } from "./checkIds";
+import { mergeabilityOf, mergeRefusalOf, type BlockerWord } from "./prMergeability";
 
 type DetailInit = MessageInitShape<typeof PullRequestDetailSchema>;
 type CandidateInit = MessageInitShape<typeof ReviewerCandidateSchema>;
@@ -193,6 +195,35 @@ function closeFields<T extends DetailInit>(d: T, viewer: string, missing: string
   d.viewerCanClose = may;
   d.viewerCanReopen = may && d.pullRequest?.state === PullRequestState.CLOSED && missing === "";
   return d;
+}
+
+const blockers: Record<BlockerWord, MergeBlocker> = {
+  "": MergeBlocker.UNSPECIFIED,
+  merged: MergeBlocker.MERGED,
+  closed: MergeBlocker.CLOSED,
+  draft: MergeBlocker.DRAFT,
+  access: MergeBlocker.ACCESS,
+  conflicts: MergeBlocker.CONFLICTS,
+  behind: MergeBlocker.BEHIND,
+  blocked: MergeBlocker.BLOCKED,
+};
+
+/** A detail's mergeability as the daemon sends it (mock/prMergeability.ts). */
+function mergeabilityInit(d: DetailInit) {
+  const m = mergeabilityWord(d);
+  return { blocker: blockers[m.blocker], unknown: m.unknown, reason: m.reason };
+}
+
+function mergeabilityWord(d: DetailInit) {
+  const p = d.pullRequest;
+  return mergeabilityOf({
+    state: p?.state === PullRequestState.OPEN ? "open" : p?.state === PullRequestState.MERGED ? "merged" : "closed",
+    draft: !!p?.draft,
+    permission: d.viewerPermission ?? "",
+    mergeable: p?.mergeable ? Mergeable[p.mergeable].toLowerCase() : "",
+    mergeState: p?.mergeStateStatus ? MergeStateStatus[p.mergeStateStatus].toLowerCase() : "",
+    baseRef: p?.baseRef ?? "",
+  });
 }
 
 const stateWord = (s: PullRequestState | undefined) => (s === PullRequestState.MERGED ? "merged" : s === PullRequestState.CLOSED ? "closed" : "open");
@@ -796,7 +827,8 @@ export class PrDetailWorld {
     const now = closeFields(this.staleFirst(slug, number, d), this.h.viewer, this.missingBranch(d));
     // A copy: the fixture's own pull request stays the one its lists hold.
     const out = { ...now, checks: withCheckIds(now.checks) } as DetailInit;
-    return now.pullRequest ? ({ ...out, pullRequest: this.told(slug, now.pullRequest as PrInit) } as DetailInit) : out;
+    const told = now.pullRequest ? ({ ...out, pullRequest: this.told(slug, now.pullRequest as PrInit) } as DetailInit) : out;
+    return { ...told, mergeability: mergeabilityInit(told) } as DetailInit;
   }
 
   /** The pull request of a detail: told as everything tells it, but with the commit that the detail is of (records.show). */
@@ -1028,11 +1060,11 @@ export class PrDetailWorld {
       return done.res;
     }
     const refuse = (why: string) => new PrDetailError("failed_precondition", `failed precondition: ${why}`);
+    // The detail's mergeability (mergeRefusal), then the method.
     const refusal = (x: DetailInit): string => {
-      const p = x.pullRequest;
-      if (p?.state !== PullRequestState.OPEN) return `is ${stateWord(p?.state)}, not open`;
-      if (p.draft) return "is a draft";
-      if ((x.mergeMethodsAllowed ?? []).length > 0 && !(x.mergeMethodsAllowed ?? []).includes(method)) return `cannot be merged with ${methodWords[PullRequestMergeMethod[method].toLowerCase()] ?? "it"}: the repository does not allow it`;
+      const why = mergeRefusalOf(mergeabilityWord(x));
+      if (why) return why;
+      if ((x.mergeMethodsAllowed ?? []).length > 0 && !(x.mergeMethodsAllowed ?? []).includes(method)) return `The repository does not allow merging with ${methodWords[PullRequestMergeMethod[method].toLowerCase()] ?? "it"}`;
       return "";
     };
     const headDiffers = (x: DetailInit) => expectedHeadSha !== "" && expectedHeadSha.toLowerCase() !== (x.pullRequest?.headSha ?? "").toLowerCase();
@@ -1043,7 +1075,7 @@ export class PrDetailWorld {
     const pr = d.pullRequest;
     if (!pr) throw prNotFound(number);
     const why = refusal(d);
-    if (why) throw refuse(`pull request #${String(number)} ${why}`);
+    if (why) throw refuse(`pull request #${String(number)}: ${why}`);
     const head = pr.headSha ?? "";
     if (headDiffers(d)) {
       // The client shows other commits than GitHub has: it must re-read first (invalidateFull).
@@ -1054,9 +1086,6 @@ export class PrDetailWorld {
     if (!d.viewerCanUpdate) throw new PrDetailError("permission_denied", "permission denied on github: Resource not accessible by integration");
     const githubRefusal = (): string => {
       if (this.failNext.delete("pr.merge")) return `pull request #${String(number)} changed on GitHub since it was loaded (${pr.headRef ?? ""} has new commits); refresh and review it before merging`;
-      if (pr.mergeable === Mergeable.CONFLICTING) return "Pull Request is not mergeable";
-      if (pr.mergeStateStatus === MergeStateStatus.BLOCKED) return "At least 1 approving review is required by reviewers with write access.";
-      if (pr.mergeStateStatus === MergeStateStatus.BEHIND) return "Head branch is out of date. Review and try the merge again.";
       return "";
     };
     const refused = githubRefusal();

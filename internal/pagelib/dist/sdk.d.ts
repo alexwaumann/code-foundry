@@ -4561,11 +4561,20 @@ declare module "@cf/view" {
   }
   /** RepoPermission is what the user may do in a repository. */
   export type RepoPermission = "admin" | "maintain" | "write" | "triage" | "read";
-  /** Merging is how a pull request can be merged. */
+  /**
+   * Merging is how a pull request can be merged, and whether the user can merge it now. pr.merge
+   * holds every caller to the same rule, and GitHub has the last word.
+   */
   export interface Merging {
       /** Those the repository allows. Empty when they are not known. */
       methods: MergeMethod[];
       autoMerge: AutoMerge;
+      /** What keeps the user from merging it now: pr.merge refuses it. Left out when nothing does, as far as GitHub has said. */
+      blocker?: MergeBlocker;
+      /** With no blocker: GitHub has not said yet whether it conflicts or what its rules ask, or the user's access is not known yet. pr.merge tries, and GitHub decides. */
+      unknown?: boolean;
+      /** The blocker, or what is not known, for people to read. */
+      reason?: string;
   }
   /** AutoMerge is whether GitHub merges a pull request by itself. */
   export interface AutoMerge {
@@ -4576,6 +4585,12 @@ declare module "@cf/view" {
       /** While enabled. */
       method?: MergeMethod;
   }
+  /**
+   * MergeBlocker is what keeps the user from merging a pull request now: it is closed or merged, a
+   * draft, they have no write access, it conflicts, it is behind a base that the repository wants it
+   * up to date with, or required checks or reviews are missing.
+   */
+  export type MergeBlocker = "closed" | "merged" | "draft" | "access" | "conflicts" | "behind" | "blocked";
   /** PullRequestImage is pr.image's result. */
   export interface PullRequestImage {
       mime: string;

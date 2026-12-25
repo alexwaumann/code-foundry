@@ -3808,6 +3808,17 @@
         "bytes"
       ]
     },
+    "MergeBlocker": {
+      "values": [
+        "closed",
+        "merged",
+        "draft",
+        "access",
+        "conflicts",
+        "behind",
+        "blocked"
+      ]
+    },
     "MergeMethod": {
       "values": [
         "merge",
@@ -3855,6 +3866,21 @@
         {
           "name": "autoMerge",
           "type": "AutoMerge"
+        },
+        {
+          "name": "blocker",
+          "type": "MergeBlocker",
+          "optional": true
+        },
+        {
+          "name": "unknown",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "optional": true
         }
       ]
     },

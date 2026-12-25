@@ -429,10 +429,23 @@ func (RepoPermission) Values() []string {
 	return []string{"admin", "maintain", "write", "triage", "read"}
 }
 
-// Merging is how a pull request can be merged.
+// Merging is how a pull request can be merged, and whether the user can merge it now. pr.merge
+// holds every caller to the same rule, and GitHub has the last word.
 type Merging struct {
 	Methods   []MergeMethod `json:"methods" doc:"Those the repository allows. Empty when they are not known."`
 	AutoMerge AutoMerge     `json:"autoMerge"`
+	Blocker   MergeBlocker  `json:"blocker,omitempty" doc:"What keeps the user from merging it now: pr.merge refuses it. Left out when nothing does, as far as GitHub has said."`
+	Unknown   bool          `json:"unknown,omitempty" doc:"With no blocker: GitHub has not said yet whether it conflicts or what its rules ask, or the user's access is not known yet. pr.merge tries, and GitHub decides."`
+	Reason    string        `json:"reason,omitempty" doc:"The blocker, or what is not known, for people to read."`
+}
+
+// MergeBlocker is what keeps the user from merging a pull request now: it is closed or merged, a
+// draft, they have no write access, it conflicts, it is behind a base that the repository wants it
+// up to date with, or required checks or reviews are missing.
+type MergeBlocker string
+
+func (MergeBlocker) Values() []string {
+	return []string{"closed", "merged", "draft", "access", "conflicts", "behind", "blocked"}
 }
 
 // AutoMerge is whether GitHub merges a pull request by itself.

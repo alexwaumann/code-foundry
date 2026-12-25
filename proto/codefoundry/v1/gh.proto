@@ -742,6 +742,33 @@ message PullRequestDetail {
   // GitHub's viewerCanReopen: the pull request is closed, not merged, and the viewer
   // may reopen it; false when unknown.
   bool viewer_can_reopen = 31;
+  // Whether the viewer can merge it now, by the rule that MergePullRequest holds to.
+  PullRequestMergeability mergeability = 32;
+}
+
+// Whether the viewer can merge a pull request now, and if not why (internal/store/gh/pr_mergeability.go).
+message PullRequestMergeability {
+  // What keeps the viewer from merging it; UNSPECIFIED when nothing does, as far as GitHub has said.
+  MergeBlocker blocker = 1;
+  // With no blocker: GitHub has not said yet whether it conflicts or what its rules ask, or the
+  // viewer's access is not read yet. A merge is tried, and GitHub decides.
+  bool unknown = 2;
+  // The blocker, or what is not known, for people to read; empty when it can merge.
+  string reason = 3;
+}
+
+enum MergeBlocker {
+  MERGE_BLOCKER_UNSPECIFIED = 0;
+  MERGE_BLOCKER_CLOSED = 1;
+  MERGE_BLOCKER_MERGED = 2;
+  MERGE_BLOCKER_DRAFT = 3;
+  // The viewer has no write access.
+  MERGE_BLOCKER_ACCESS = 4;
+  MERGE_BLOCKER_CONFLICTS = 5;
+  // The repository merges only up-to-date branches, and it is behind its base.
+  MERGE_BLOCKER_BEHIND = 6;
+  // Required checks or reviews are missing.
+  MERGE_BLOCKER_BLOCKED = 7;
 }
 
 message PullRequestLabel {

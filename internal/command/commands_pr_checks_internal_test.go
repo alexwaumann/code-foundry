@@ -68,3 +68,22 @@ func TestPullRequestNeedsText(t *testing.T) {
 		t.Errorf("pr.get\n%q\nwant\n%q", got, want)
 	}
 }
+
+// Whether it can merge is the daemon's: the text says its reason.
+func TestPullRequestMergeText(t *testing.T) {
+	open := pageapi.PullRequest{State: "open"}
+	for _, tt := range []struct {
+		p    pageapi.PullRequest
+		m    pageapi.Merging
+		want string
+	}{
+		{open, pageapi.Merging{}, ""},
+		{open, pageapi.Merging{Blocker: "conflicts", Reason: "Resolve conflicts first"}, "Cannot merge: Resolve conflicts first"},
+		{open, pageapi.Merging{Unknown: true, Reason: "GitHub has not worked out yet"}, "Merge: GitHub has not worked out yet"},
+		{pageapi.PullRequest{State: "merged"}, pageapi.Merging{Blocker: "merged", Reason: "It is merged already"}, ""},
+	} {
+		if got := mergeText(tt.p, tt.m); got != tt.want {
+			t.Errorf("mergeText(%v, %+v) = %q, want %q", tt.p.State, tt.m, got, tt.want)
+		}
+	}
+}

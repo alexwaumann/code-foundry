@@ -191,11 +191,15 @@ export function detailOf(d: Json, now: Json) {
     merging: {
       methods: (Array.isArray(d.mergeMethodsAllowed) ? (d.mergeMethodsAllowed as unknown[]) : []).filter((m) => m),
       autoMerge: { allowed: !!d.autoMergeAllowed, enabled: !!d.autoMergeEnabled, method: d.autoMergeMethod ?? "" },
+      ...mergingOf((d.mergeability ?? {}) as Json),
     },
     mergedBy: someone(d.mergedBy), mergeCommitSha: d.mergeCommitSha, closedAt: d.closedAt,
     fetchedAt: d.fetchedAt, refreshing: !!d.refreshing, ...(d.fetchFailed ? { error: d.lastError } : {}),
   };
 }
+
+/** Whether the viewer can merge it now, as the daemon decides it (mock/prMergeability.ts). */
+const mergingOf = (m: Json) => ({ blocker: m.blocker ?? "", unknown: !!m.unknown, reason: m.reason ?? "" });
 
 export const repositoryOf = (r: Json) => ({
   owner: r.owner, name: r.name, description: r.description, visibility: r.visibility ?? "", archived: !!r.isArchived, url: r.url,

@@ -47,11 +47,14 @@ func newWriteWorld(t *testing.T) *writeWorld {
 		g.addPR(p, sections...)
 	}
 	mine := func(p *PullRequest) { p.Author = "octocat" }
-	add(1, mine, sectionAuthored)
+	// What the tests merge: approved and clean, so that GitHub would.
+	ready := func(p *PullRequest) { p.ReviewDecision, p.MergeStateStatus = ReviewApproved, "CLEAN" }
+	add(1, func(p *PullRequest) { mine(p); ready(p) }, sectionAuthored)
 	add(2, func(p *PullRequest) { p.ReviewRequests = []string{"octocat"} }, sectionReview)
 	add(3, func(p *PullRequest) { p.ReviewRequests = []string{"octocat", "o/team"} }, sectionReview)
-	add(4, nil, sectionProjectOpen)
+	add(4, ready, sectionProjectOpen)
 	add(5, func(p *PullRequest) {
+		ready(p)
 		p.LatestReviews = []Review{{Author: "octocat", State: "COMMENTED", SubmittedAt: w.t0, CommitSHA: p.HeadSHA}}
 		p.ReviewRequests = []string{"o/team"}
 	}, sectionReviewed)

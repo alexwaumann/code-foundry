@@ -30,6 +30,7 @@ import type {
   StatsView,
 } from "@/api/gh";
 import { matchesReviewerSearch, reviewerSearchTokens } from "@/components/pr/reviewerSearch";
+import { mergeabilityOf, mergeRefusalOf } from "../../mock/prMergeability";
 import { needsOf, statusOf, type NeedFacts } from "../../mock/prNeeds";
 import { setTaskLine, taskMessage } from "../../mock/taskBody";
 import { daemon, needsConfirm, type Invocation } from "./daemonFakes";
@@ -63,6 +64,20 @@ export function withNeeds(pr: PullRequestView, requested = false, viewer = VIEWE
     reviewCommits: true,
   };
   return { ...pr, status: statusOf(f), needs: needsOf(f, viewer, requested) };
+}
+
+/** d with whether the viewer can merge it, as the daemon's detail says it (the mock's port, mock/prMergeability.ts). */
+export function withMergeability(d: PullRequestDetailView): PullRequestDetailView {
+  const pr = d.pullRequest;
+  const m = mergeabilityOf({ state: pr.state, draft: pr.draft, permission: d.viewerPermission, mergeable: pr.mergeable ?? "", mergeState: pr.mergeState, baseRef: pr.baseRef });
+  return { ...d, mergeability: { blocker: m.blocker === "" ? null : m.blocker, unknown: m.unknown, reason: m.reason } };
+}
+
+/** The details the world holds, each with its mergeability as the daemon would say it of what it holds. */
+class Details extends Map<string, PullRequestDetailView> {
+  override set(k: string, d: PullRequestDetailView): this {
+    return super.set(k, withMergeability(d));
+  }
 }
 
 /** A pull request summary built like the mock's GhWorld.pr, with its status and needs unless the case gives them. */
@@ -137,6 +152,8 @@ function detailBase(pr: PullRequestView, t0: number): PullRequestDetailView {
     viewerPermission: "admin",
     viewerCanClose: true,
     viewerCanReopen: pr.state === "closed",
+    // Details.set says it of the facts.
+    mergeability: { blocker: null, unknown: false, reason: "" },
     fetchedAtMs: t0 - 20_000,
     lastError: "",
     fetchFailed: false,
@@ -485,7 +502,7 @@ const reviewVerdicts: Record<string, { state: ReviewStateView; done: string; own
  */
 class PrWorld {
   readonly t0 = Date.now();
-  readonly details = new Map<string, PullRequestDetailView>();
+  readonly details = new Details();
   readonly candidates = new Map<string, Candidate[]>();
   dashboard: DashboardView;
   /** Reads of the dashboard (GetDashboard) and of a detail (GetPullRequestDetail), by key. */
@@ -700,7 +717,9 @@ class PrWorld {
         throw needsConfirm({ command: "pr.merge", title: titles["pr.merge"], message: msg, tone: "success" });
       }
       await this.gate("pr.merge");
-      if (pr.state !== "open") throw this.refuse(`pull request #${String(n)} is ${pr.state}, not open`);
+      // The daemon holds every caller to the detail's mergeability (mergeRefusal).
+      const why = mergeRefusalOf({ ...d.mergeability, blocker: d.mergeability.blocker ?? "" });
+      if (why) throw this.refuse(`pull request #${String(n)}: ${why}`);
       if (this.failNext.delete("pr.merge")) throw this.refuse(`pull request #${String(n)} changed on GitHub since it was loaded (${pr.headRef} has new commits); refresh and review it before merging`);
       const shown = inv.args.head ?? "";
       if (shown !== "" && shown !== pr.headSha) throw this.refuse(`pull request #${String(n)} changed on GitHub since it was loaded (${pr.headRef} has new commits); refresh and review it before merging`);

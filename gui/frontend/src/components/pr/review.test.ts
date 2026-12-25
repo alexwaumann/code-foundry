@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import type { PrNeedView } from "@/api/gh";
 import { composerKeyAction } from "./keys";
 import { canSubmit, disabledVerdicts, initialVerdict, REVIEW_KEYS_HINT, reviewHint, reviewVisible, VERDICT_SPECS, VERDICTS, yourReview, type Verdict, type YourReview } from "./review";
 
@@ -61,18 +62,19 @@ describe("initialVerdict", () => {
 });
 
 describe("reviewVisible", () => {
-  const asked = (login: string, isTeam = false) => ({ login, isTeam, requested: true });
+  /** What the daemon says the pull request needs of the viewer: a review, for this reason. */
+  const asked = (reason: PrNeedView["reason"]): PrNeedView[] => [{ kind: "review", reason, pushedSince: false }];
   it.each([
-    { name: "write, open", write: true, state: "open", reviewers: [], want: true },
-    { name: "read, open", write: false, state: "open", reviewers: [], want: false },
-    { name: "write, merged", write: true, state: "merged", reviewers: [], want: false },
-    { name: "write, closed", write: true, state: "closed", reviewers: [], want: false },
-    { name: "read, the viewer's review requested", write: false, state: "open", reviewers: [asked("Me")], want: true },
-    { name: "read, someone else's requested", write: false, state: "open", reviewers: [asked("kim")], want: false },
-    { name: "read, a team's requested (membership unknown)", write: false, state: "open", reviewers: [asked("me", true)], want: false },
-    { name: "read, requested, but merged", write: false, state: "merged", reviewers: [asked("me")], want: false },
-  ] as const)("$name → $want", ({ write, state, reviewers, want }) => {
-    expect(reviewVisible({ viewerCanUpdate: write, pullRequest: { state }, reviewers }, "me")).toBe(want);
+    { name: "write, open", write: true, state: "open", needs: [], want: true },
+    { name: "read, open", write: false, state: "open", needs: [], want: false },
+    { name: "write, merged", write: true, state: "merged", needs: [], want: false },
+    { name: "write, closed", write: true, state: "closed", needs: [], want: false },
+    { name: "read, the viewer's review requested", write: false, state: "open", needs: asked("requested"), want: true },
+    { name: "read, asked through a team", write: false, state: "open", needs: asked("team"), want: true },
+    { name: "read, reviewed before and changed since: not asked", write: false, state: "open", needs: asked("new-commits"), want: false },
+    { name: "read, requested, but merged", write: false, state: "merged", needs: asked("requested"), want: false },
+  ] as const)("$name → $want", ({ write, state, needs, want }) => {
+    expect(reviewVisible({ viewerCanUpdate: write, pullRequest: { state, needs: [...needs] } })).toBe(want);
   });
 });
 

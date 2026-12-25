@@ -1,15 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import type { MergeableView, MergeMethodView, PrStateView, PullRequestDetailView } from "@/api/gh";
+import type { MergeabilityView, MergeMethodView, PrStateView, PullRequestDetailView } from "@/api/gh";
 import { branchDelete, defaultMergeMethod, MERGE_BUSY_LABELS, mergeArgs, mergeAvailability, mergeMethodHint, mergeOutcome } from "./merge";
 
 interface Shape {
   state?: PrStateView;
-  draft?: boolean;
-  mergeable?: MergeableView;
   mergeState?: string;
   checks?: Partial<PullRequestDetailView["pullRequest"]["checks"]>;
-  viewerCanUpdate?: boolean;
+  /** The daemon's; nothing blocks unless the case says. */
+  mergeability?: MergeabilityView;
   methods?: MergeMethodView[];
   fork?: boolean;
   headRef?: string;
@@ -22,15 +21,13 @@ function detail(s: Shape = {}): PullRequestDetailView {
   return {
     pullRequest: {
       state: s.state ?? "open",
-      draft: s.draft ?? false,
-      mergeable: s.mergeable ?? "mergeable",
       mergeState: s.mergeState ?? "clean",
       checks: { state: "", total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, ...s.checks },
       baseRef: s.baseRef ?? "main",
       headRef: s.headRef ?? "feat/x",
       isCrossRepository: s.fork ?? false,
     },
-    viewerCanUpdate: s.viewerCanUpdate ?? true,
+    mergeability: s.mergeability ?? { blocker: null, unknown: false, reason: "" },
     mergeMethods: s.methods ?? ["merge", "squash", "rebase"],
     defaultBranch: s.defaultBranch ?? "main",
   } as PullRequestDetailView;
@@ -42,17 +39,13 @@ describe("mergeAvailability", () => {
     { name: "merged: hidden", d: { state: "merged" }, visible: false, reason: null },
     { name: "closed: hidden", d: { state: "closed" }, visible: false, reason: null },
     { name: "unknown state: hidden", d: { state: "unknown" }, visible: false, reason: null },
-    { name: "draft", d: { draft: true, mergeState: "blocked" }, visible: true, reason: "Draft pull requests cannot be merged" },
-    { name: "draft by merge state", d: { mergeState: "draft" }, visible: true, reason: "Draft pull requests cannot be merged" },
-    { name: "read access", d: { viewerCanUpdate: false, mergeState: "blocked" }, visible: true, reason: "Merging needs write access" },
-    { name: "conflicting", d: { mergeable: "conflicting" }, visible: true, reason: "Resolve conflicts first" },
-    { name: "dirty", d: { mergeState: "dirty" }, visible: true, reason: "Resolve conflicts first" },
-    { name: "blocked", d: { mergeState: "blocked" }, visible: true, reason: "Blocked: required checks or reviews are missing" },
-    { name: "behind blocks (GitHub reports it only when up to date is required)", d: { mergeState: "behind" }, visible: true, reason: "Behind main: this repository merges only up-to-date branches" },
+    // Whether it can merge is the daemon's (internal/store/gh/pr_mergeability.go); the button says its reason.
+    { name: "a blocker: its reason", d: { mergeState: "blocked", mergeability: { blocker: "blocked", unknown: false, reason: "Blocked: required checks or reviews are missing" } }, visible: true, reason: "Blocked: required checks or reviews are missing" },
+    { name: "closed: hidden, no reason", d: { state: "closed", mergeability: { blocker: "closed", unknown: false, reason: "Closed pull requests cannot be merged" } }, visible: false, reason: null },
     { name: "unstable is allowed, with a note", d: { mergeState: "unstable" }, visible: true, reason: null, notes: ["Some checks that are not required are failing."] },
     { name: "unstable while checks only run", d: { mergeState: "unstable", checks: { state: "pending", pending: 1 } }, visible: true, reason: null, notes: ["Some checks that are not required are still running."] },
     { name: "unstable with one failed while others run", d: { mergeState: "unstable", checks: { state: "failure", failed: 1, pending: 1 } }, visible: true, reason: null, notes: ["Some checks that are not required are failing."] },
-    { name: "mergeability not computed yet is allowed", d: { mergeable: "unknown", mergeState: "unknown" }, visible: true, reason: null },
+    { name: "not known yet is allowed: GitHub decides", d: { mergeState: "unknown", mergeability: { blocker: null, unknown: true, reason: "GitHub has not worked out yet whether it can be merged: it decides when asked" } }, visible: true, reason: null },
     { name: "methods unknown: all three", d: { methods: [] }, visible: true, reason: null, methods: ["merge", "squash", "rebase"] },
     { name: "has hooks is allowed, no note", d: { mergeState: "has_hooks" }, visible: true, reason: null, methods: ["merge", "squash", "rebase"] },
     { name: "methods in GitHub's order", d: { methods: ["rebase", "squash"] }, visible: true, reason: null, methods: ["squash", "rebase"] },

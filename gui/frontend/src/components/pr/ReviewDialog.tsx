@@ -62,7 +62,7 @@ export function ReviewDialog() {
   const viewer = useViewerLogin();
   const busy = usePrPanelStore((s) => (key ? s.reviewing[key] !== undefined : false));
   // The store shuts `open` when this turns false (stores/reviewDialog.ts); the same rule here.
-  const shown = open !== null && reviewDialogShows(detail, viewer, busy);
+  const shown = open !== null && reviewDialogShows(detail, busy);
   return (
     <Dialog
       open={shown}

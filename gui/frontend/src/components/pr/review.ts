@@ -1,4 +1,4 @@
-import type { PullRequestDetailView, PullRequestReviewerView } from "@/api/gh";
+import type { PullRequestDetailView, PullRequestReviewerView, PullRequestView } from "@/api/gh";
 import type { Tone } from "./model";
 
 /**
@@ -92,18 +92,20 @@ export function initialVerdict(draft: Verdict | null, mine: YourReview | null, d
   return disabled.includes("approve") ? "comment" : "approve";
 }
 
+/** Whether the daemon says that pr asks for the viewer's review: by name or through a team. */
+export function asksForReview(pr: Pick<PullRequestView, "needs">): boolean {
+  return pr.needs.some((n) => n.kind === "review" && (n.reason === "" || n.reason === "requested" || n.reason === "team"));
+}
+
 /**
  * Whether the readiness box offers Review: an open pull request (drafts too) whose
- * repository the viewer can write to, or whose review is requested from the viewer
- * (GitHub takes reviews from read access too; Approve and Request changes still follow
- * disabledVerdicts). Merged and closed ones get nothing.
+ * repository the viewer can write to, or that asks for the viewer's review, by name or
+ * through a team, as its row and the plugin say (GitHub takes reviews from read access too;
+ * Approve and Request changes still follow disabledVerdicts). Merged and closed ones get nothing.
  */
-export function reviewVisible(
-  d: Pick<PullRequestDetailView, "viewerCanUpdate"> & { pullRequest: Pick<PullRequestDetailView["pullRequest"], "state">; reviewers: readonly Pick<PullRequestReviewerView, "login" | "isTeam" | "requested">[] },
-  viewer: string,
-): boolean {
+export function reviewVisible(d: Pick<PullRequestDetailView, "viewerCanUpdate"> & { pullRequest: Pick<PullRequestDetailView["pullRequest"], "state" | "needs"> }): boolean {
   if (d.pullRequest.state !== "open") return false;
-  return d.viewerCanUpdate || d.reviewers.some((r) => r.requested && !r.isTeam && sameLogin(r.login, viewer));
+  return d.viewerCanUpdate || asksForReview(d.pullRequest);
 }
 
 export type YourReview = "approved" | "changes_requested" | "commented";
