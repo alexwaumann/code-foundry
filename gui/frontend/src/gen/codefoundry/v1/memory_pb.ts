@@ -2,8 +2,8 @@
 // @generated from file codefoundry/v1/memory.proto (package codefoundry.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/memory.proto.
  */
 export const file_codefoundry_v1_memory: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS9tZW1vcnkucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIr0BCgtNZW1vcnlFbnRyeRINCgVpbmRleBgBIAEoBRIMCgR0ZXh0GAIgASgJEgwKBGZpbGUYAyABKAkSKwoHY3JlYXRlZBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGhyZWFkX2lkGAUgASgJEhMKC3RocmVhZF9uYW1lGAYgASgJEhAKCGluamVjdGVkGAcgASgIEgoKAmlkGAggASgJEhAKCGxlZnRfb3V0GAkgASgJItYBCg5NZW1vcnlTbmFwc2hvdBIsCgdlbnRyaWVzGAEgAygLMhsuY29kZWZvdW5kcnkudjEuTWVtb3J5RW50cnkSEAoIaW5qZWN0ZWQYAiABKAUSFgoOaW5qZWN0ZWRfYnl0ZXMYAyABKAUSEwoLbWF4X2VudHJpZXMYBCABKAUSEQoJbWF4X2J5dGVzGAUgASgFEhcKD21heF9lbnRyeV9jaGFycxgGIAEoBRILCgNkaXIYByABKAkSDQoFZXJyb3IYCCABKAkSDwoHdmVyc2lvbhgJIAEoBCISChBHZXRNZW1vcnlSZXF1ZXN0IkMKEUdldE1lbW9yeVJlc3BvbnNlEi4KBm1lbW9yeRgBIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLk1lbW9yeVNuYXBzaG90Ij8KC01lbW9yeUV2ZW50EjAKCHNuYXBzaG90GAEgASgLMh4uY29kZWZvdW5kcnkudjEuTWVtb3J5U25hcHNob3QyXQoNTWVtb3J5U2VydmljZRJMCgNHZXQSIC5jb2RlZm91bmRyeS52MS5HZXRNZW1vcnlSZXF1ZXN0GiEuY29kZWZvdW5kcnkudjEuR2V0TWVtb3J5UmVzcG9uc2UiAELDAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgtNZW1vcnlQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS9tZW1vcnkucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIr0BCgtNZW1vcnlFbnRyeRINCgVpbmRleBgBIAEoBRIMCgR0ZXh0GAIgASgJEgwKBGZpbGUYAyABKAkSKwoHY3JlYXRlZBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGhyZWFkX2lkGAUgASgJEhMKC3RocmVhZF9uYW1lGAYgASgJEhAKCGluamVjdGVkGAcgASgIEgoKAmlkGAggASgJEhAKCGxlZnRfb3V0GAkgASgJItYBCg5NZW1vcnlTbmFwc2hvdBIsCgdlbnRyaWVzGAEgAygLMhsuY29kZWZvdW5kcnkudjEuTWVtb3J5RW50cnkSEAoIaW5qZWN0ZWQYAiABKAUSFgoOaW5qZWN0ZWRfYnl0ZXMYAyABKAUSEwoLbWF4X2VudHJpZXMYBCABKAUSEQoJbWF4X2J5dGVzGAUgASgFEhcKD21heF9lbnRyeV9jaGFycxgGIAEoBRILCgNkaXIYByABKAkSDQoFZXJyb3IYCCABKAkSDwoHdmVyc2lvbhgJIAEoBCI/CgtNZW1vcnlFdmVudBIwCghzbmFwc2hvdBgBIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLk1lbW9yeVNuYXBzaG90QsMBChJjb20uY29kZWZvdW5kcnkudjFCC01lbW9yeVByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * MemoryEntry is one remembered preference.
@@ -168,36 +168,6 @@ export const MemorySnapshotSchema: GenMessage<MemorySnapshot> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_memory, 1);
 
 /**
- * @generated from message codefoundry.v1.GetMemoryRequest
- */
-export type GetMemoryRequest = Message<"codefoundry.v1.GetMemoryRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.GetMemoryRequest.
- * Use `create(GetMemoryRequestSchema)` to create a new message.
- */
-export const GetMemoryRequestSchema: GenMessage<GetMemoryRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_memory, 2);
-
-/**
- * @generated from message codefoundry.v1.GetMemoryResponse
- */
-export type GetMemoryResponse = Message<"codefoundry.v1.GetMemoryResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.MemorySnapshot memory = 1;
-   */
-  memory?: MemorySnapshot | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GetMemoryResponse.
- * Use `create(GetMemoryResponseSchema)` to create a new message.
- */
-export const GetMemoryResponseSchema: GenMessage<GetMemoryResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_memory, 3);
-
-/**
  * MemoryEvent carries the whole memory, on connect and per change.
  *
  * @generated from message codefoundry.v1.MemoryEvent
@@ -214,28 +184,5 @@ export type MemoryEvent = Message<"codefoundry.v1.MemoryEvent"> & {
  * Use `create(MemoryEventSchema)` to create a new message.
  */
 export const MemoryEventSchema: GenMessage<MemoryEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_memory, 4);
-
-/**
- * MemoryService reads the app memory: the user's standing preferences about Code
- * Foundry and how the model behaves in it, which every thread's system prompt carries.
- * It only reads; adding, removing and clearing are the memory.* commands
- * (CommandService.Invoke), so palette, CLI and the Settings page run the same thing
- * with the same confirms.
- *
- * @generated from service codefoundry.v1.MemoryService
- */
-export const MemoryService: GenService<{
-  /**
-   * Get reads the memory now (a hand edit since the last read shows up here).
-   *
-   * @generated from rpc codefoundry.v1.MemoryService.Get
-   */
-  get: {
-    methodKind: "unary";
-    input: typeof GetMemoryRequestSchema;
-    output: typeof GetMemoryResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_codefoundry_v1_memory, 0);
+  messageDesc(file_codefoundry_v1_memory, 2);
 

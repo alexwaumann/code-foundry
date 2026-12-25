@@ -1,6 +1,7 @@
 /**
  * settings.get, settings.set and settings.reset, as
- * internal/command/commands_settings.go runs them over the mock's settings store.
+ * internal/command/commands_settings.go runs them over the mock's settings store, and the
+ * window's backdrop.import and backdrop.remove (commands_backdrop.go).
  */
 import { SettingType, type SettingField } from "../../src/gen/codefoundry/v1/settings_pb";
 import { verb, type CommandEntry } from "../command";
@@ -228,6 +229,18 @@ export function settingsCommands(world: World): CommandEntry[] {
         settingChange(world, ctx, f);
         const snap = world.settings.update({ [key]: "" });
         return out(`${key} = ${shown(f, snap)} (default)${restartNote(f)}`, settingJson(world, [key]), settingsWarnings(snap, ""));
+      },
+    }),
+    verb("backdrop.import", {
+      run: (_ctx, a) => {
+        const b = world.backdrops.import(a.path ?? "");
+        return Promise.resolve({ message: `added backdrop ${b.name}`, resultJson: JSON.stringify(b) });
+      },
+    }),
+    verb("backdrop.remove", {
+      run: (_ctx, a) => {
+        world.backdrops.remove(a.name ?? "");
+        return Promise.resolve({ message: `removed backdrop ${a.name ?? ""}`, resultJson: "" });
       },
     }),
   ];

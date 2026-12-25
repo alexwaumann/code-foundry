@@ -1372,7 +1372,7 @@ export class World {
       this.emit(intent);
     },
   });
-  /** UpdateService (Phase 3d): publishes into the events hub as the update source. */
+  /** The updater: publishes into the events hub as the update source. */
   readonly update = new MockUpdater(
     (v) => this.events.publish({ source: EventSource.UPDATE, event: { event: { case: "update", value: v } } }),
     () => this.restartCost(),
@@ -6740,8 +6740,10 @@ export class World {
     if (values.select !== undefined && DATA.resources.some((r) => r.name === name)) {
       // read_flags.go: --select prints only those fields of what --json is.
       const pick = declaredSelection(name, values.select.split(/[,\n]/).map((p) => p.trim()).filter(Boolean));
+      // The verb runs as --json does, without --select: the daemon's Run never sees it (readOf).
+      const { select: _select, ...rest } = values;
       return (async () => {
-        const out = await entry.run(call, values);
+        const out = await entry.run(call, rest);
         const resultJson = JSON.stringify(pick(JSON.parse(typeof out === "string" ? "null" : out.resultJson || "null")));
         return { message: JSON.stringify(JSON.parse(resultJson), null, 2), resultJson };
       })().catch((err: unknown) => {

@@ -221,6 +221,21 @@
           "values": []
         },
         {
+          "name": "thread",
+          "type": "string",
+          "description": "Each last run is then the last start in this thread",
+          "values": []
+        },
+        {
+          "name": "trigger",
+          "type": "enum",
+          "description": "Each last run is then the last start of this kind: user for one that somebody started",
+          "values": [
+            "user",
+            "worktree-create"
+          ]
+        },
+        {
           "name": "select",
           "type": "string",
           "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
@@ -569,6 +584,12 @@
       "watch": true,
       "description": "Show which version runs and whether there is a newer one, the daemon's process, and whether the user has the window in front.",
       "args": [
+        {
+          "name": "fresh",
+          "type": "bool",
+          "description": "Ask GitHub for the newest version now, as the hourly check does: a newer one may then start to download",
+          "values": []
+        },
         {
           "name": "select",
           "type": "string",
@@ -1002,6 +1023,116 @@
         "versions.assets",
         "versions.assetsMissing"
       ]
+    },
+    {
+      "name": "backdrop.import",
+      "title": "Add Backdrop",
+      "kind": "action",
+      "category": "Settings",
+      "internal": "window",
+      "description": "Copy a PNG, JPEG, WebP or GIF picture (at most 24 MiB) in as a backdrop and use it: appearance.backdrop is then custom and appearance.backdrop_file its name. The same picture again keeps one copy.",
+      "args": [
+        {
+          "name": "path",
+          "type": "path",
+          "description": "The picture",
+          "required": true,
+          "positional": true,
+          "values": []
+        }
+      ],
+      "result": []
+    },
+    {
+      "name": "backdrop.list",
+      "title": "List Backdrops",
+      "kind": "read",
+      "category": "Settings",
+      "watch": true,
+      "internal": "window",
+      "description": "The pictures the user added as backdrops. The setting appearance.backdrop_file names the one in use.",
+      "args": [
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        },
+        {
+          "name": "watch",
+          "type": "bool",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}",
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "items",
+        "items.name",
+        "items.size",
+        "items.width",
+        "items.height",
+        "items.addedAt"
+      ]
+    },
+    {
+      "name": "backdrop.read",
+      "title": "Read Backdrop",
+      "kind": "read",
+      "category": "Settings",
+      "internal": "window",
+      "description": "One of those pictures, up to 1 MiB at a time.",
+      "args": [
+        {
+          "name": "name",
+          "type": "string",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "offset",
+          "type": "int",
+          "description": "The byte to begin at: the next of the part before.",
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "size",
+        "next",
+        "mime",
+        "text",
+        "contents"
+      ]
+    },
+    {
+      "name": "backdrop.remove",
+      "title": "Remove Backdrop",
+      "kind": "action",
+      "category": "Settings",
+      "internal": "window",
+      "description": "Delete a backdrop picture. When appearance.backdrop_file names it, that is cleared, and a custom backdrop falls back to forest.",
+      "args": [
+        {
+          "name": "name",
+          "type": "string",
+          "description": "Its name, as backdrop.list gives it",
+          "required": true,
+          "positional": true,
+          "values": []
+        }
+      ],
+      "result": []
     },
     {
       "name": "command.list",
@@ -3294,6 +3425,133 @@
       "result": []
     },
     {
+      "name": "ember.task.version",
+      "title": "Show Task Version",
+      "kind": "read",
+      "category": "Ember",
+      "internal": "window",
+      "description": "The files that differ in a saved result, as they were then, also when the checkout is gone.",
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "The task's id.",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "description": "As ember.task.versions gives it.",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "base",
+        "base.kind",
+        "base.ref",
+        "base.commit",
+        "head",
+        "head.kind",
+        "head.ref",
+        "head.commit",
+        "items",
+        "items.path",
+        "items.oldPath",
+        "items.status",
+        "items.added",
+        "items.deleted",
+        "items.binary",
+        "items.submodule",
+        "items.baseMode",
+        "items.headMode",
+        "items.baseEtag",
+        "items.headEtag",
+        "more",
+        "totals",
+        "totals.files",
+        "totals.added",
+        "totals.deleted",
+        "skippedNames",
+        "refusedFiles",
+        "error"
+      ]
+    },
+    {
+      "name": "ember.task.version.file",
+      "title": "Read Task Version File",
+      "kind": "read",
+      "category": "Ember",
+      "internal": "window",
+      "description": "Both sides of one file of a saved result. A file of the list whose contents were not saved is not-found.",
+      "args": [
+        {
+          "name": "id",
+          "type": "string",
+          "description": "The task's id.",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "description": "As items of ember.task.version has it.",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "version",
+          "type": "int",
+          "description": "As ember.task.versions gives it.",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "base",
+        "base.exists",
+        "base.etag",
+        "base.size",
+        "base.binary",
+        "base.submodule",
+        "base.truncated",
+        "base.mime",
+        "base.text",
+        "base.contents",
+        "head",
+        "head.exists",
+        "head.etag",
+        "head.size",
+        "head.binary",
+        "head.submodule",
+        "head.truncated",
+        "head.mime",
+        "head.text",
+        "head.contents",
+        "error"
+      ]
+    },
+    {
       "name": "ember.task.versions",
       "title": "Ember: List Task Versions",
       "kind": "read",
@@ -3367,6 +3625,41 @@
         "items.icon",
         "items.icon.mime",
         "items.icon.contents"
+      ]
+    },
+    {
+      "name": "file.directories",
+      "title": "List Folders",
+      "kind": "read",
+      "category": "Worktree",
+      "internal": "window",
+      "description": "The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none.",
+      "args": [
+        {
+          "name": "prefix",
+          "type": "string",
+          "description": "The path as typed, absolute or with ~. After its last slash is the start of a name, in any case. Names that begin with a dot are only there if it does.",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "items",
+        "items.path",
+        "items.name",
+        "items.git",
+        "items.registered",
+        "more",
+        "completion"
       ]
     },
     {
@@ -3457,6 +3750,108 @@
         }
       ],
       "result": []
+    },
+    {
+      "name": "file.ignored",
+      "title": "Suggest Ignored Files",
+      "kind": "read",
+      "category": "Worktree",
+      "internal": "window",
+      "description": "What Git ignores in a project's main checkout, as the app suggests it for the files that searches include, and what a pattern would include.",
+      "args": [
+        {
+          "name": "project",
+          "type": "string",
+          "description": "A Git project's id, as project.list gives it.",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "description": "What to look for, and the pattern to try.",
+          "values": []
+        },
+        {
+          "name": "limit",
+          "type": "int",
+          "description": "At most this many, up to 100. 20 if left out.",
+          "values": [],
+          "default": "20"
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "items",
+        "items.path",
+        "items.dir",
+        "items.fileCount",
+        "items.fileCountCapped",
+        "items.included",
+        "items.matchesText",
+        "items.pathPositions",
+        "more",
+        "textFiles",
+        "textFilesCapped",
+        "textError"
+      ]
+    },
+    {
+      "name": "file.infer",
+      "title": "Find Files Named in Text",
+      "kind": "read",
+      "category": "Worktree",
+      "internal": "window",
+      "description": "The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.",
+      "args": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "Relative and plain: main.go or src/main.go, with no ./ and no .. in it.",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "checkouts",
+          "type": "path",
+          "description": "As for file.match, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one.",
+          "required": true,
+          "repeatable": true,
+          "values": []
+        },
+        {
+          "name": "after",
+          "type": "string",
+          "description": "next of the page before, with the same other arguments. If that page's last file is at another place by now, the error is changed: start again without it.",
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "items",
+        "items.projectId",
+        "items.checkout",
+        "items.path",
+        "items.ignored",
+        "more",
+        "next"
+      ]
     },
     {
       "name": "file.match",
@@ -7558,6 +7953,39 @@
       ]
     },
     {
+      "name": "project.inspect",
+      "title": "Inspect Folder",
+      "kind": "read",
+      "category": "Project",
+      "internal": "window",
+      "description": "What adding a folder as a project would add: its Git repository, or the folder as it is. For the latter also the repositories directly in it, which the app offers to add as a workspace.",
+      "args": [
+        {
+          "name": "path",
+          "type": "string",
+          "description": "A folder inside the user's home, absolute or beginning with ~/.",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "path",
+        "git",
+        "childRepos",
+        "childRepos.path",
+        "childRepos.name"
+      ]
+    },
+    {
       "name": "project.list",
       "title": "List Projects",
       "kind": "read",
@@ -7846,6 +8274,38 @@
       ]
     },
     {
+      "name": "project.publish-owners",
+      "title": "List Publish Owners",
+      "kind": "read",
+      "category": "Project",
+      "internal": "window",
+      "description": "The GitHub accounts in which the user can create a repository to publish a project to. It asks GitHub if the app's list is older than 10 minutes.",
+      "args": [
+        {
+          "name": "allow-stale",
+          "type": "bool",
+          "description": "Take the app's list however old it is, if there is one, and do not wait for GitHub.",
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "items",
+        "items.login",
+        "items.kind",
+        "items.allowed",
+        "items.known",
+        "fetchedAt"
+      ]
+    },
+    {
       "name": "project.remove",
       "title": "Remove Project",
       "kind": "action",
@@ -7908,6 +8368,83 @@
         "error",
         "originPath",
         "includeIgnored"
+      ]
+    },
+    {
+      "name": "repo.get",
+      "title": "Look Up Repository",
+      "kind": "read",
+      "category": "Project",
+      "internal": "window",
+      "description": "One repository of GitHub, asked for now.",
+      "args": [
+        {
+          "name": "repo",
+          "type": "string",
+          "description": "owner/name",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "owner",
+        "name",
+        "description",
+        "visibility",
+        "archived",
+        "url",
+        "fork",
+        "clonePath",
+        "clonePathExists"
+      ]
+    },
+    {
+      "name": "repo.search",
+      "title": "Search Repositories",
+      "kind": "read",
+      "category": "Project",
+      "internal": "window",
+      "description": "The repositories of GitHub that match best, the first 20. Each call is a search on GitHub.",
+      "args": [
+        {
+          "name": "query",
+          "type": "string",
+          "description": "What GitHub's search takes: words, or a qualifier such as org:name.",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "items",
+        "items.owner",
+        "items.name",
+        "items.description",
+        "items.visibility",
+        "items.archived",
+        "items.url",
+        "items.fork",
+        "items.clonePath",
+        "items.clonePathExists",
+        "more",
+        "total"
       ]
     },
     {
@@ -10221,6 +10758,33 @@
       ]
     },
     {
+      "name": "thread.commands.builtin",
+      "title": "List Built-in Slash Commands",
+      "kind": "read",
+      "category": "Thread",
+      "internal": "window",
+      "description": "The slash commands that Claude Code has by itself, for a thread that has not started yet.",
+      "args": [
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "items",
+        "items.name",
+        "items.description",
+        "items.argumentHint",
+        "items.aliases",
+        "items.builtin",
+        "claudeCodeVersion"
+      ]
+    },
+    {
       "name": "thread.compact",
       "title": "Compact Thread",
       "kind": "action",
@@ -12422,6 +12986,55 @@
         }
       ],
       "result": []
+    },
+    {
+      "name": "thread.placement",
+      "title": "Check Thread Placement",
+      "kind": "read",
+      "category": "Thread",
+      "internal": "window",
+      "description": "Where a new thread in these projects would work, without making anything.",
+      "args": [
+        {
+          "name": "projects",
+          "type": "string",
+          "description": "Ids or names. A colon and a branch after one is what its worktree would start from.",
+          "required": true,
+          "repeatable": true,
+          "values": []
+        },
+        {
+          "name": "branch",
+          "type": "string",
+          "description": "The branch to work on, or a few words to name it by. Without it the app would name it.",
+          "values": []
+        },
+        {
+          "name": "checkout",
+          "type": "bool",
+          "description": "In the projects' own checkouts, not in new worktrees.",
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "branch",
+        "branchNamedAtCreate",
+        "projects",
+        "projects.projectId",
+        "projects.projectName",
+        "projects.outcome",
+        "projects.path",
+        "projects.branch",
+        "projects.message"
+      ]
     },
     {
       "name": "thread.pr.link",

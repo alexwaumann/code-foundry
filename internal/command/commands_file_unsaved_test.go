@@ -299,7 +299,7 @@ func TestEndingTheDaemonNamesUnsavedText(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	u := &commandtest.Update{Status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE}}
+	u := &commandtest.Update{Current: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE}}
 	reg := newAppRegistry(t, u, &commandtest.Thread{}, command.AppDeps{Unsaved: held, Stop: func() error { return nil }, Restart: func() {}})
 	for name, want := range map[string]string{
 		"app.restart": "The unsaved text of 4 files (~/src/a.go, ~/src/b.go, ~/src/c.go and 1 more) is lost. Restart Code Foundry?",

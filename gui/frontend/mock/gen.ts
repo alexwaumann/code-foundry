@@ -1,7 +1,7 @@
 /**
  * What the mock reads from the real daemon instead of copying by hand: the command registry
  * and the settings schema, exactly as a fresh daemon answers CommandService.List and
- * SettingsService.GetSchema. cmd/mockgen writes mock/gen/*.json (`make mockgen`, part of
+ * gives settings.get its schema. cmd/mockgen writes mock/gen/*.json (`make mockgen`, part of
  * `make gen`); nothing here is edited by hand, so a command's title, description, args,
  * default chords and flags, and a setting's every attribute, cannot drift from the daemon's.
  *
@@ -13,7 +13,7 @@ import { readFileSync } from "node:fs";
 import { fromJson, type JsonValue } from "@bufbuild/protobuf";
 import { ListCommandsResponseSchema, type Command } from "../src/gen/codefoundry/v1/command_pb";
 import type { Commands } from "../src/pagelib/operations";
-import { GetSettingsSchemaResponseSchema, type SettingField, type SettingGroup, type SettingPage } from "../src/gen/codefoundry/v1/settings_pb";
+import { SettingsSchemaSchema, type SettingField, type SettingGroup, type SettingPage } from "../src/gen/codefoundry/v1/settings_pb";
 
 function read(name: string): JsonValue {
   return JSON.parse(readFileSync(new URL(`./gen/${name}`, import.meta.url), "utf8")) as JsonValue;
@@ -102,7 +102,7 @@ export function enumFollowsState(command: string, arg: string): boolean {
   return declared.commands[command]?.args?.[arg]?.enumFunc ?? false;
 }
 
-const schema = fromJson(GetSettingsSchemaResponseSchema, read("settings-schema.json"));
+const schema = fromJson(SettingsSchemaSchema, read("settings-schema.json"));
 
 const KEYBINDING_PREFIX = "keybindings.";
 

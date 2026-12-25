@@ -6,9 +6,9 @@
 import { create, type DescMessage, type MessageInitShape } from "@bufbuild/protobuf";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { BrowsePluginsResponseSchema, ListPluginsResponseSchema, PluginEnvironmentResponseSchema, PluginLogsResponseSchema } from "../src/gen/codefoundry/v1/plugin_pb";
-import { GetSettingsSchemaResponseSchema, ListBackdropsResponseSchema, SettingsSnapshotSchema, SettingType } from "../src/gen/codefoundry/v1/settings_pb";
-import { ListInstalledSkillsResponseSchema, ListSkillRegistriesResponseSchema, SearchSkillsRequestSchema, SearchSkillsResponseSchema, SkillKindSchema, SkillTierSchema } from "../src/gen/codefoundry/v1/skill_pb";
-import { GetUpdateStatusResponseSchema } from "../src/gen/codefoundry/v1/update_pb";
+import { SettingsSchemaSchema, SettingsSnapshotSchema, SettingType } from "../src/gen/codefoundry/v1/settings_pb";
+import { InstalledSkillsSchema, SkillRegistriesSchema, SkillQuerySchema, SkillSearchSchema, SkillKindSchema, SkillTierSchema } from "../src/gen/codefoundry/v1/skill_pb";
+import { UpdateStatusSchema } from "../src/gen/codefoundry/v1/update_pb";
 import { CONFIG_HOME, daemonVersionJson, SOCKET } from "./daemonCommands";
 import { CommandError } from "./errors";
 import { afterItem, cursor, moved } from "./gitCompare";
@@ -57,7 +57,7 @@ function keysOf({ keys }: Args): string[] {
   return [...new Set((keys as string[] | undefined ?? []).map((k) => named(k, "the key of a setting")))].sort();
 }
 
-const schemaOf = (world: World) => message(GetSettingsSchemaResponseSchema, { groups: settingGroups, fields: world.settings.fields(), pages: world.settings.pages() });
+const schemaOf = (world: World) => message(SettingsSchemaSchema, { groups: settingGroups, fields: world.settings.fields(), pages: world.settings.pages() });
 
 function settings(world: World) {
   const snapshot = message(SettingsSnapshotSchema, world.settings.snapshot());
@@ -244,7 +244,7 @@ function skillList(world: World, args: Args) {
     const folders = checkoutSkills(world, worktree, user).filter((s) => !name || s.name === name);
     return { items: [], folders };
   }
-  const { installed, ...rest } = message(ListInstalledSkillsResponseSchema, world.skills.list());
+  const { installed, ...rest } = message(InstalledSkillsSchema, world.skills.list());
   const updated = (s: Json) => renamed(s, "lastUpdated", "updatedAt");
   const items = list(installed).filter((s) => !name || s.id === name || s.name === name).map((s) => ({ ...updated(s), ...(s.update ? { update: updated(s.update as Json) } : {}) }));
   if (name && items.length === 0) throw missing("skill", name);
@@ -253,36 +253,49 @@ function skillList(world: World, args: Args) {
 
 /** The marketplaces that skill.search searches, with what went wrong listing them. */
 function marketplaces(world: World) {
-  const { registries, error, expectedMarketplace, refreshing } = message(ListSkillRegistriesResponseSchema, world.skills.registries());
+  const { registries, error, expectedMarketplace, refreshing } = message(SkillRegistriesSchema, world.skills.registries());
   return {
     marketplaces: list(registries).map((r) => ({ ...renamed(r, "refreshedAt", "fetchedAt"), url: withoutLogin(r.url), error: withoutLogin(r.error) })),
     refreshing, ...(error ? { marketplacesError: withoutLogin(error) } : {}), expectedMarketplace,
   };
 }
 
+/** app.status's record (pageop appStatus). */
+function appStatus(world: World) {
+  const { checking, lastCheckedAt, lastCheckError, ...status } = message(UpdateStatusSchema, world.update.msg());
+  // presence.Tracker.Current: what the GUI clients' SetClientState reports make (mock/clients.ts).
+  const st = world.clients.presence();
+  return {
+    ...daemonVersionJson(), welcomePage: WELCOME_PAGE,
+    daemon: { pid: world.pid, startedAt: new Date(world.startedAt).toISOString(), home: CONFIG_HOME, socket: SOCKET },
+    window: { state: st.kind, attended: st.attended, windows: world.clients.windows() },
+    // netpath.Monitor: the mock's Mac is online.
+    network: "online",
+    update: { ...status, refreshing: checking, ...(lastCheckedAt ? { fetchedAt: lastCheckedAt } : {}), ...(lastCheckError ? { error: lastCheckError } : {}) },
+  };
+}
+
 // ---- All of them --------------------------------------------------------------------
 
-export const appReads: Record<string, (read: { world: World; args: Args; by?: ChatAsker }) => unknown> = {
+export const appReads: Record<string, (read: { world: World; args: Args; by?: ChatAsker; followed?: boolean }) => unknown> = {
   "settings.get": ({ world, args }) => settingsGet(world, args),
-  "backdrop.list": ({ world }) => ({
-    items: list(message(ListBackdropsResponseSchema, { backdrops: world.backdrops.list() }).backdrops).map((b) => ({ ...b, size: Number(b.size) })),
-  }),
+  "backdrop.list": ({ world }) => ({ items: world.backdrops.list() }),
   "backdrop.read": ({ world, args }) => backdropRead(world, args),
 
   "theme.list": ({ world, args }) => themeList(world, args),
 
-  "app.status": ({ world }) => {
-    const { checking, lastCheckedAt, lastCheckError, ...status } = message(GetUpdateStatusResponseSchema, { status: world.update.msg() }).status as Json;
-    // presence.Tracker.Current: what the GUI clients' SetClientState reports make (mock/clients.ts).
-    const st = world.clients.presence();
-    return {
-      ...daemonVersionJson(), welcomePage: WELCOME_PAGE,
-      daemon: { pid: world.pid, startedAt: new Date(world.startedAt).toISOString(), home: CONFIG_HOME, socket: SOCKET },
-      window: { state: st.kind, attended: st.attended, windows: world.clients.windows() },
-      // netpath.Monitor: the mock's Mac is online.
-      network: "online",
-      update: { ...status, refreshing: checking, ...(lastCheckedAt ? { fetchedAt: lastCheckedAt } : {}), ...(lastCheckError ? { error: lastCheckError } : {}) },
-    };
+  "app.status": ({ world, args, followed }) => {
+    // A read that asks for it checks GitHub first; a watch has what the hourly checks bring.
+    // Updates that are off are no failure: the status says why.
+    if (args.fresh === true && !followed) {
+      try {
+        world.update.check();
+      } catch (err) {
+        if (err instanceof CommandError && err.kind === "unavailable") return appStatus(world);
+        throw pageReadFailed(err instanceof Error ? err.message : String(err), "unavailable");
+      }
+    }
+    return appStatus(world);
   },
 
   "notification.list": ({ world, args }) => notifications(world, args),
@@ -291,7 +304,7 @@ export const appReads: Record<string, (read: { world: World; args: Args; by?: Ch
   "skill.search": ({ world, args }) => {
     if (args.tier === "public") throw pageReadRefused("a search is for the tier enterprise or community, or for all of them without one");
     const after = word(args.after), { start } = cursor(after), limit = limited(args.limit, 50, 500);
-    const search = (offset: number, limit: number) => message(SearchSkillsResponseSchema, world.skills.search(create(SearchSkillsRequestSchema, {
+    const search = (offset: number, limit: number) => message(SkillSearchSchema, world.skills.search(create(SkillQuerySchema, {
       query: word(args.query), kind: parsePublic(SkillKindSchema, word(args.kind)) ?? 0, tier: parsePublic(SkillTierSchema, word(args.tier)) ?? 0, limit, offset,
     })));
     const next = (at: number, e: Json | undefined) => afterItem(at, ...[e?.registry, e?.kind, e?.path, e?.name].map(word));

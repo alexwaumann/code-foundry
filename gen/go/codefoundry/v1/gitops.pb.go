@@ -303,304 +303,6 @@ func (x *GitOp) GetUrl() string {
 	return ""
 }
 
-type ListEditorAppsRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Detect again instead of answering from the cache.
-	Refresh       bool `protobuf:"varint,1,opt,name=refresh,proto3" json:"refresh,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListEditorAppsRequest) Reset() {
-	*x = ListEditorAppsRequest{}
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListEditorAppsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListEditorAppsRequest) ProtoMessage() {}
-
-func (x *ListEditorAppsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListEditorAppsRequest.ProtoReflect.Descriptor instead.
-func (*ListEditorAppsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *ListEditorAppsRequest) GetRefresh() bool {
-	if x != nil {
-		return x.Refresh
-	}
-	return false
-}
-
-type ListEditorAppsResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// In the daemon's registry order (editors, then JetBrains IDEs, then Xcode).
-	Apps          []*EditorApp `protobuf:"bytes,1,rep,name=apps,proto3" json:"apps,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListEditorAppsResponse) Reset() {
-	*x = ListEditorAppsResponse{}
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListEditorAppsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListEditorAppsResponse) ProtoMessage() {}
-
-func (x *ListEditorAppsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListEditorAppsResponse.ProtoReflect.Descriptor instead.
-func (*ListEditorAppsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *ListEditorAppsResponse) GetApps() []*EditorApp {
-	if x != nil {
-		return x.Apps
-	}
-	return nil
-}
-
-// EditorApp is an editor installed as an app bundle.
-type EditorApp struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Display name: "VS Code", "Cursor", "GoLand", "Xcode".
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// CFBundleIdentifier: what `file open-in --app` takes.
-	BundleId string `protobuf:"bytes,2,opt,name=bundle_id,json=bundleId,proto3" json:"bundle_id,omitempty"`
-	// The .app found.
-	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EditorApp) Reset() {
-	*x = EditorApp{}
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EditorApp) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EditorApp) ProtoMessage() {}
-
-func (x *EditorApp) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EditorApp.ProtoReflect.Descriptor instead.
-func (*EditorApp) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *EditorApp) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *EditorApp) GetBundleId() string {
-	if x != nil {
-		return x.BundleId
-	}
-	return ""
-}
-
-func (x *EditorApp) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-type ListAppIconsRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Bundle ids: com.apple.finder and EditorApp.bundle_id values.
-	BundleIds     []string `protobuf:"bytes,1,rep,name=bundle_ids,json=bundleIds,proto3" json:"bundle_ids,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAppIconsRequest) Reset() {
-	*x = ListAppIconsRequest{}
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAppIconsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAppIconsRequest) ProtoMessage() {}
-
-func (x *ListAppIconsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAppIconsRequest.ProtoReflect.Descriptor instead.
-func (*ListAppIconsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *ListAppIconsRequest) GetBundleIds() []string {
-	if x != nil {
-		return x.BundleIds
-	}
-	return nil
-}
-
-type ListAppIconsResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// One per requested id that has an icon, in request order; missing icons are absent.
-	Icons         []*AppIcon `protobuf:"bytes,1,rep,name=icons,proto3" json:"icons,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListAppIconsResponse) Reset() {
-	*x = ListAppIconsResponse{}
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListAppIconsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListAppIconsResponse) ProtoMessage() {}
-
-func (x *ListAppIconsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListAppIconsResponse.ProtoReflect.Descriptor instead.
-func (*ListAppIconsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *ListAppIconsResponse) GetIcons() []*AppIcon {
-	if x != nil {
-		return x.Icons
-	}
-	return nil
-}
-
-// AppIcon is an installed app's icon.
-type AppIcon struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	BundleId string                 `protobuf:"bytes,1,opt,name=bundle_id,json=bundleId,proto3" json:"bundle_id,omitempty"`
-	// A 64x64 PNG.
-	Png           []byte `protobuf:"bytes,2,opt,name=png,proto3" json:"png,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *AppIcon) Reset() {
-	*x = AppIcon{}
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *AppIcon) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*AppIcon) ProtoMessage() {}
-
-func (x *AppIcon) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use AppIcon.ProtoReflect.Descriptor instead.
-func (*AppIcon) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *AppIcon) GetBundleId() string {
-	if x != nil {
-		return x.BundleId
-	}
-	return ""
-}
-
-func (x *AppIcon) GetPng() []byte {
-	if x != nil {
-		return x.Png
-	}
-	return nil
-}
-
 type GitOpsEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Event:
@@ -616,7 +318,7 @@ type GitOpsEvent struct {
 
 func (x *GitOpsEvent) Reset() {
 	*x = GitOpsEvent{}
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_gitops_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -628,7 +330,7 @@ func (x *GitOpsEvent) String() string {
 func (*GitOpsEvent) ProtoMessage() {}
 
 func (x *GitOpsEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_gitops_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -641,7 +343,7 @@ func (x *GitOpsEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitOpsEvent.ProtoReflect.Descriptor instead.
 func (*GitOpsEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *GitOpsEvent) GetEvent() isGitOpsEvent_Event {
@@ -729,7 +431,7 @@ type GitOpsSnapshot struct {
 
 func (x *GitOpsSnapshot) Reset() {
 	*x = GitOpsSnapshot{}
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_gitops_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +443,7 @@ func (x *GitOpsSnapshot) String() string {
 func (*GitOpsSnapshot) ProtoMessage() {}
 
 func (x *GitOpsSnapshot) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_gitops_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_gitops_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +456,7 @@ func (x *GitOpsSnapshot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GitOpsSnapshot.ProtoReflect.Descriptor instead.
 func (*GitOpsSnapshot) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{8}
+	return file_codefoundry_v1_gitops_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *GitOpsSnapshot) GetOps() []*GitOp {
@@ -788,23 +490,7 @@ const file_codefoundry_v1_gitops_proto_rawDesc = "" +
 	"durationMs\x12\x18\n" +
 	"\asummary\x18\f \x01(\tR\asummary\x12\x16\n" +
 	"\x06output\x18\r \x01(\tR\x06output\x12\x10\n" +
-	"\x03url\x18\x0e \x01(\tR\x03url\"1\n" +
-	"\x15ListEditorAppsRequest\x12\x18\n" +
-	"\arefresh\x18\x01 \x01(\bR\arefresh\"G\n" +
-	"\x16ListEditorAppsResponse\x12-\n" +
-	"\x04apps\x18\x01 \x03(\v2\x19.codefoundry.v1.EditorAppR\x04apps\"P\n" +
-	"\tEditorApp\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
-	"\tbundle_id\x18\x02 \x01(\tR\bbundleId\x12\x12\n" +
-	"\x04path\x18\x03 \x01(\tR\x04path\"4\n" +
-	"\x13ListAppIconsRequest\x12\x1d\n" +
-	"\n" +
-	"bundle_ids\x18\x01 \x03(\tR\tbundleIds\"E\n" +
-	"\x14ListAppIconsResponse\x12-\n" +
-	"\x05icons\x18\x01 \x03(\v2\x17.codefoundry.v1.AppIconR\x05icons\"8\n" +
-	"\aAppIcon\x12\x1b\n" +
-	"\tbundle_id\x18\x01 \x01(\tR\bbundleId\x12\x10\n" +
-	"\x03png\x18\x02 \x01(\fR\x03png\"\xed\x01\n" +
+	"\x03url\x18\x0e \x01(\tR\x03url\"\xed\x01\n" +
 	"\vGitOpsEvent\x12<\n" +
 	"\bsnapshot\x18\x01 \x01(\v2\x1e.codefoundry.v1.GitOpsSnapshotH\x00R\bsnapshot\x12/\n" +
 	"\x06queued\x18\x02 \x01(\v2\x15.codefoundry.v1.GitOpH\x00R\x06queued\x121\n" +
@@ -829,10 +515,7 @@ const file_codefoundry_v1_gitops_proto_rawDesc = "" +
 	"\x13GIT_OP_STATE_QUEUED\x10\x01\x12\x18\n" +
 	"\x14GIT_OP_STATE_RUNNING\x10\x02\x12\x1a\n" +
 	"\x16GIT_OP_STATE_SUCCEEDED\x10\x03\x12\x17\n" +
-	"\x13GIT_OP_STATE_FAILED\x10\x042\xcf\x01\n" +
-	"\rGitOpsService\x12a\n" +
-	"\x0eListEditorApps\x12%.codefoundry.v1.ListEditorAppsRequest\x1a&.codefoundry.v1.ListEditorAppsResponse\"\x00\x12[\n" +
-	"\fListAppIcons\x12#.codefoundry.v1.ListAppIconsRequest\x1a$.codefoundry.v1.ListAppIconsResponse\"\x00B\xc3\x01\n" +
+	"\x13GIT_OP_STATE_FAILED\x10\x04B\xc3\x01\n" +
 	"\x12com.codefoundry.v1B\vGitopsProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -848,43 +531,31 @@ func file_codefoundry_v1_gitops_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_gitops_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_codefoundry_v1_gitops_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_codefoundry_v1_gitops_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_codefoundry_v1_gitops_proto_goTypes = []any{
-	(GitOpKind)(0),                 // 0: codefoundry.v1.GitOpKind
-	(GitOpState)(0),                // 1: codefoundry.v1.GitOpState
-	(*GitOp)(nil),                  // 2: codefoundry.v1.GitOp
-	(*ListEditorAppsRequest)(nil),  // 3: codefoundry.v1.ListEditorAppsRequest
-	(*ListEditorAppsResponse)(nil), // 4: codefoundry.v1.ListEditorAppsResponse
-	(*EditorApp)(nil),              // 5: codefoundry.v1.EditorApp
-	(*ListAppIconsRequest)(nil),    // 6: codefoundry.v1.ListAppIconsRequest
-	(*ListAppIconsResponse)(nil),   // 7: codefoundry.v1.ListAppIconsResponse
-	(*AppIcon)(nil),                // 8: codefoundry.v1.AppIcon
-	(*GitOpsEvent)(nil),            // 9: codefoundry.v1.GitOpsEvent
-	(*GitOpsSnapshot)(nil),         // 10: codefoundry.v1.GitOpsSnapshot
-	(*timestamppb.Timestamp)(nil),  // 11: google.protobuf.Timestamp
+	(GitOpKind)(0),                // 0: codefoundry.v1.GitOpKind
+	(GitOpState)(0),               // 1: codefoundry.v1.GitOpState
+	(*GitOp)(nil),                 // 2: codefoundry.v1.GitOp
+	(*GitOpsEvent)(nil),           // 3: codefoundry.v1.GitOpsEvent
+	(*GitOpsSnapshot)(nil),        // 4: codefoundry.v1.GitOpsSnapshot
+	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_gitops_proto_depIdxs = []int32{
 	0,  // 0: codefoundry.v1.GitOp.kind:type_name -> codefoundry.v1.GitOpKind
 	1,  // 1: codefoundry.v1.GitOp.state:type_name -> codefoundry.v1.GitOpState
-	11, // 2: codefoundry.v1.GitOp.queued_at:type_name -> google.protobuf.Timestamp
-	11, // 3: codefoundry.v1.GitOp.started_at:type_name -> google.protobuf.Timestamp
-	11, // 4: codefoundry.v1.GitOp.finished_at:type_name -> google.protobuf.Timestamp
-	5,  // 5: codefoundry.v1.ListEditorAppsResponse.apps:type_name -> codefoundry.v1.EditorApp
-	8,  // 6: codefoundry.v1.ListAppIconsResponse.icons:type_name -> codefoundry.v1.AppIcon
-	10, // 7: codefoundry.v1.GitOpsEvent.snapshot:type_name -> codefoundry.v1.GitOpsSnapshot
-	2,  // 8: codefoundry.v1.GitOpsEvent.queued:type_name -> codefoundry.v1.GitOp
-	2,  // 9: codefoundry.v1.GitOpsEvent.started:type_name -> codefoundry.v1.GitOp
-	2,  // 10: codefoundry.v1.GitOpsEvent.finished:type_name -> codefoundry.v1.GitOp
-	2,  // 11: codefoundry.v1.GitOpsSnapshot.ops:type_name -> codefoundry.v1.GitOp
-	3,  // 12: codefoundry.v1.GitOpsService.ListEditorApps:input_type -> codefoundry.v1.ListEditorAppsRequest
-	6,  // 13: codefoundry.v1.GitOpsService.ListAppIcons:input_type -> codefoundry.v1.ListAppIconsRequest
-	4,  // 14: codefoundry.v1.GitOpsService.ListEditorApps:output_type -> codefoundry.v1.ListEditorAppsResponse
-	7,  // 15: codefoundry.v1.GitOpsService.ListAppIcons:output_type -> codefoundry.v1.ListAppIconsResponse
-	14, // [14:16] is the sub-list for method output_type
-	12, // [12:14] is the sub-list for method input_type
-	12, // [12:12] is the sub-list for extension type_name
-	12, // [12:12] is the sub-list for extension extendee
-	0,  // [0:12] is the sub-list for field type_name
+	5,  // 2: codefoundry.v1.GitOp.queued_at:type_name -> google.protobuf.Timestamp
+	5,  // 3: codefoundry.v1.GitOp.started_at:type_name -> google.protobuf.Timestamp
+	5,  // 4: codefoundry.v1.GitOp.finished_at:type_name -> google.protobuf.Timestamp
+	4,  // 5: codefoundry.v1.GitOpsEvent.snapshot:type_name -> codefoundry.v1.GitOpsSnapshot
+	2,  // 6: codefoundry.v1.GitOpsEvent.queued:type_name -> codefoundry.v1.GitOp
+	2,  // 7: codefoundry.v1.GitOpsEvent.started:type_name -> codefoundry.v1.GitOp
+	2,  // 8: codefoundry.v1.GitOpsEvent.finished:type_name -> codefoundry.v1.GitOp
+	2,  // 9: codefoundry.v1.GitOpsSnapshot.ops:type_name -> codefoundry.v1.GitOp
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_gitops_proto_init() }
@@ -892,7 +563,7 @@ func file_codefoundry_v1_gitops_proto_init() {
 	if File_codefoundry_v1_gitops_proto != nil {
 		return
 	}
-	file_codefoundry_v1_gitops_proto_msgTypes[7].OneofWrappers = []any{
+	file_codefoundry_v1_gitops_proto_msgTypes[1].OneofWrappers = []any{
 		(*GitOpsEvent_Snapshot)(nil),
 		(*GitOpsEvent_Queued)(nil),
 		(*GitOpsEvent_Started)(nil),
@@ -904,9 +575,9 @@ func file_codefoundry_v1_gitops_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_gitops_proto_rawDesc), len(file_codefoundry_v1_gitops_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   9,
+			NumMessages:   3,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   0,
 		},
 		GoTypes:           file_codefoundry_v1_gitops_proto_goTypes,
 		DependencyIndexes: file_codefoundry_v1_gitops_proto_depIdxs,

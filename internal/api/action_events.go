@@ -8,8 +8,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 )
 
-// actionSource is EventService's action source. It reuses ActionService's mapping
-// (api/action.go): one bus type, action.Event; its snapshot is an ActionEvent.snapshot.
+// actionSource is EventService's action source. It uses the mapping of api/action.go: one bus type, action.Event; its snapshot is an ActionEvent.snapshot.
 type actionSource struct {
 	store action.Store
 	bus   *bus.Bus

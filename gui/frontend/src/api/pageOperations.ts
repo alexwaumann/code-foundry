@@ -65,6 +65,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       project: { type: "string", required: false },
       action: { type: "string", required: false },
+      thread: { type: "string", required: false },
+      trigger: { type: "string", required: false, values: ["user", "worktree-create"] },
     },
     argsLimit: 8192,
   }],
@@ -113,7 +115,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["action.list", "action.output", "action.runs"],
   }],
   ["app.status", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      fresh: { type: "boolean", required: false },
+    },
     argsLimit: 8192,
   }],
   ["artifact.delete", {

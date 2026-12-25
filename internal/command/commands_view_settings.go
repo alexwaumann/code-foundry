@@ -4,10 +4,6 @@ import (
 	"context"
 	"slices"
 	"strings"
-
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
 
 // ViewSettingsPagePrefix starts the ShowView name of the settings page open on one of its
@@ -27,11 +23,7 @@ var SettingsGUIPages = []string{"plugins", "skills", "memory"}
 func (d ViewDeps) settingsPageIDs(ctx context.Context) ([]string, error) {
 	var ids []string
 	if d.Settings != nil {
-		res, err := d.Settings.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{}))
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range res.Msg.GetPages() {
+		for _, p := range d.Settings.Schema(ctx).GetPages() {
 			ids = append(ids, p.GetId())
 		}
 	}
@@ -60,11 +52,7 @@ func (d ViewDeps) settingPage(ctx context.Context, key string) (string, error) {
 	if d.Settings == nil {
 		return "", nil
 	}
-	res, err := d.Settings.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{}))
-	if err != nil {
-		return "", err
-	}
-	for _, f := range res.Msg.GetFields() {
+	for _, f := range d.Settings.Schema(ctx).GetFields() {
 		if f.GetKey() == key {
 			return f.GetPage(), nil
 		}

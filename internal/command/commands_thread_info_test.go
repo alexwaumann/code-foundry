@@ -9,7 +9,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
@@ -110,9 +109,7 @@ func TestThreadInfo(t *testing.T) {
 }
 
 // noSettings is a settings store that is not there.
-type noSettings struct {
-	codefoundryv1connect.UnimplementedSettingsServiceHandler
-}
+type noSettings struct{ command.SettingsBackend }
 
 func (noSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, nil)

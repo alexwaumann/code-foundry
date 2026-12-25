@@ -3,9 +3,6 @@ package pageop
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -22,15 +19,11 @@ type backdropList struct{ Deps }
 func (backdropList) Normalize(*pageapi.None) error { return nil }
 
 func (b backdropList) Read(ctx context.Context, _ pageapi.None) (pageapi.Backdrops, error) {
-	res, err := answer(b.Settings.ListBackdrops(ctx, connect.NewRequest(&v1.ListBackdropsRequest{})))
+	list, err := b.Settings.Backdrops(ctx)
 	if err != nil {
-		return pageapi.Backdrops{}, err
+		return pageapi.Backdrops{}, &pageapi.Error{Code: failure(err), Err: err}
 	}
-	out := pageapi.Backdrops{Items: make([]pageapi.Backdrop, len(res.GetBackdrops()))}
-	for i, m := range res.GetBackdrops() {
-		out.Items[i] = pageapi.Backdrop{Name: m.GetName(), Size: int(m.GetSize()), Width: m.GetWidth(), Height: m.GetHeight(), AddedAt: timeOf(m.GetAddedAt())}
-	}
-	return out, nil
+	return pageapi.Backdrops{Items: list}, nil
 }
 
 func (b backdropList) Changes(pageapi.None) []plugin.Change {
@@ -47,17 +40,16 @@ type backdropRead struct{ Deps }
 func (backdropRead) Normalize(*pageapi.BackdropReadArgs) error { return nil }
 
 func (b backdropRead) Read(ctx context.Context, a pageapi.BackdropReadArgs) (out pageapi.BackdropPart, err error) {
-	res, err := answer(b.Settings.ReadBackdrop(ctx, connect.NewRequest(&v1.ReadBackdropRequest{Name: a.Name})))
+	data, mimeType, err := b.Settings.ReadBackdrop(ctx, a.Name)
 	if err != nil {
-		return out, err
+		return out, &pageapi.Error{Code: failure(err), Err: err}
 	}
-	data := res.GetData()
 	from := int(a.Offset)
 	if from > len(data) {
 		return out, pageapi.Errorf(pageapi.Invalid, "the picture has only %d bytes", len(data))
 	}
 	to := min(from+backdropPart, len(data))
-	out = pageapi.BackdropPart{FileContents: pageapi.FileContents{MIME: res.GetMimeType(), Contents: data[from:to]}, Size: int32(len(data))}
+	out = pageapi.BackdropPart{FileContents: pageapi.FileContents{MIME: mimeType, Contents: data[from:to]}, Size: int32(len(data))}
 	if to < len(data) {
 		out.Next = int32(to)
 	}

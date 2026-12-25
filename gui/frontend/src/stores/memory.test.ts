@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { MemorySnapshotView } from "@/api/memory";
 import { applyMemoryEvent, loadMemory, resetMemory, useMemoryStore } from "./memory";
 
-function snap(texts: string[], version = 1): MemorySnapshotView {
+function snap(texts: string[]): MemorySnapshotView {
   return {
     entries: texts.map((text, i) => ({ file: `${text}.md`, id: text, index: i + 1, text, createdMs: 1, origin: { kind: "user" }, injected: true, leftOut: "" })),
     injected: texts.length,
@@ -12,7 +12,6 @@ function snap(texts: string[], version = 1): MemorySnapshotView {
     maxEntryChars: 500,
     dir: "/m",
     error: "",
-    version,
   };
 }
 
@@ -23,7 +22,7 @@ beforeEach(resetMemory);
 describe("memory store", () => {
   it("an event replaces the snapshot", () => {
     applyMemoryEvent({ snapshot: snap(["a", "b"]) });
-    applyMemoryEvent({ snapshot: snap(["b"], 2) });
+    applyMemoryEvent({ snapshot: snap(["b"]) });
     expect(texts()).toEqual(["b"]);
   });
 
@@ -35,8 +34,8 @@ describe("memory store", () => {
   it("an event that arrives while a Get runs wins", async () => {
     let resolve: (s: MemorySnapshotView) => void = () => undefined;
     const pending = loadMemory(() => new Promise((r) => (resolve = r)));
-    applyMemoryEvent({ snapshot: snap(["new"], 3) });
-    resolve(snap(["old"], 2));
+    applyMemoryEvent({ snapshot: snap(["new"]) });
+    resolve(snap(["old"]));
     await pending;
     expect(texts()).toEqual(["new"]);
   });

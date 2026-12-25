@@ -62,6 +62,8 @@ type Deps struct {
 	// Settings backs settings.* and theme.*. Nil works like
 	// Terminal.
 	Settings command.SettingsBackend
+	// Backdrops backs backdrop.import and backdrop.remove. Nil works like Terminal.
+	Backdrops command.BackdropBackend
 	// Reveal shows a file in Finder (file.open-in of a workspace or the settings file). Nil: command.RevealInFinder.
 	Reveal command.RevealFunc
 	// Update backs app.*. Nil works like Terminal.
@@ -219,6 +221,7 @@ func Register(r *command.Registry, d Deps) error {
 			Gh: d.Gh, Project: d.Project, Thread: d.Thread, GitOps: d.GitOps.Backend, Emitter: d.Emitter, Clone: d.Clone,
 		}),
 		command.RegisterSettings(r, command.SettingsDeps{Settings: d.Settings, Layout: d.Layout, Settle: command.EmberSettle(d.Ember)}),
+		command.RegisterBackdrops(r, d.Backdrops),
 		command.RegisterTheme(r, command.ThemeDeps{Settings: d.Settings, Themes: d.Themes, Cards: d.Thread, Emitter: d.Emitter, Reports: d.ThemeReports, Showing: d.ThemeShowing}),
 		command.RegisterThemeOpen(r, d.Emitter, d.Themes),
 		command.RegisterApp(r, command.AppDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Stop: d.Stop, Daemon: d.Daemon, OpenWindow: d.OpenWindow, Unsaved: d.Unsaved}),

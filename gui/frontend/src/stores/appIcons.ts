@@ -5,22 +5,28 @@ import { listAppIcons } from "@/api/gitops";
 
 /**
  * Installed apps' icons (Finder's, the editors'), read once per session from the daemon
- * (GitOpsService.ListAppIcons): bundle id → PNG data URL, or null when the app has none.
- * Ids asked for in one tick go out as one request.
+ * (file.apps, which has them all): bundle id → PNG data URL, or null when the app has none.
+ * Ids asked for in one tick are answered together.
  */
 export const useAppIconsStore = create<{ urls: Readonly<Record<string, string | null>> }>()(() => ({ urls: {} }));
 
-/** Ids asked for (in flight or answered); a failed request forgets its ids so a later ask retries. */
+/** Ids asked for (in flight or answered); a failed read forgets its ids so a later ask retries. */
 const requested = new Set<string>();
 const pending = new Set<string>();
 let scheduled = false;
+/** The one read of every icon; null before it and after it failed. */
+let icons: Promise<Map<string, string>> | null = null;
 
 async function flush(): Promise<void> {
   scheduled = false;
   const ids = [...pending];
   pending.clear();
   try {
-    const got = await listAppIcons(ids);
+    icons ??= listAppIcons();
+    const got = await icons.catch((err: unknown) => {
+      icons = null;
+      throw err;
+    });
     useAppIconsStore.setState((s) => {
       const urls = { ...s.urls };
       for (const id of ids) urls[id] = got.get(id) ?? null;
@@ -56,5 +62,6 @@ export function resetAppIconsForTests(): void {
   requested.clear();
   pending.clear();
   scheduled = false;
+  icons = null;
   useAppIconsStore.setState({ urls: {} });
 }

@@ -22,7 +22,6 @@ type updateFixture struct {
 	source    *updatetest.Source
 	installer *updatetest.Installer
 	h         *Update
-	update    codefoundryv1connect.UpdateServiceClient
 	events    codefoundryv1connect.EventServiceClient
 }
 
@@ -34,7 +33,7 @@ func newUpdateFixture(t *testing.T, current string) *updateFixture {
 	opts := update.Options{
 		Current: current, Repo: "o/n", Source: f.source, Installer: f.installer,
 		InstalledVersion: disk.Version, StagedVersion: f.installer.Staged().Version, Bus: b, InitialDelay: time.Hour,
-		// The flow drives Download over the RPC; automatic downloads are the store's tests.
+		// The flow drives Download itself; automatic downloads are the store's tests.
 		ManualDownload: true,
 	}
 	if !update.IsSemver(current) {
@@ -42,38 +41,42 @@ func newUpdateFixture(t *testing.T, current string) *updateFixture {
 	}
 	f.store = update.Start(context.Background(), opts)
 	t.Cleanup(f.store.Close)
-	f.h = NewUpdate(f.store, b, nil)
+	f.h = NewUpdate(f.store, b)
 	mux := http.NewServeMux()
-	for _, r := range []Route{
-		f.h.Route(),
-		NewEvents(EventsDeps{Bus: b, Update: f.store}).Route(),
-	} {
-		mux.Handle(r.Path, r.Handler)
-	}
+	r := NewEvents(EventsDeps{Bus: b, Update: f.store}).Route()
+	mux.Handle(r.Path, r.Handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	f.update = codefoundryv1connect.NewUpdateServiceClient(srv.Client(), srv.URL)
 	f.events = codefoundryv1connect.NewEventServiceClient(srv.Client(), srv.URL)
 	return f
 }
 
-func TestUpdateServiceFlow(t *testing.T) {
+// watchUpdates follows the updater's events, as the window's host does.
+func (f *updateFixture) watchUpdates(ctx context.Context, t *testing.T) func() *v1.UpdateEvent {
+	t.Helper()
+	w, err := f.events.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_UPDATE}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	return func() *v1.UpdateEvent {
+		t.Helper()
+		for w.Receive() {
+			if ev := w.Msg().GetUpdate(); ev != nil {
+				return ev
+			}
+		}
+		t.Fatalf("watch ended: %v", w.Err())
+		return nil
+	}
+}
+
+func TestUpdateFlow(t *testing.T) {
 	f := newUpdateFixture(t, "v0.1.0")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	w, err := f.update.Watch(ctx, connect.NewRequest(&v1.WatchUpdateRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = w.Close() }()
-	next := func() *v1.UpdateEvent {
-		t.Helper()
-		if !w.Receive() {
-			t.Fatalf("watch ended: %v", w.Err())
-		}
-		return w.Msg()
-	}
+	next := f.watchUpdates(ctx, t)
 	if st := next().GetStatus(); st.GetState() != v1.UpdateState_UPDATE_STATE_IDLE || !st.GetEnabled() || st.GetCurrentVersion() != "v0.1.0" || st.GetReleaseRepo() != "o/n" || st.GetChannel() != "stable" {
 		t.Fatalf("snapshot %v", st)
 	}
@@ -84,11 +87,10 @@ func TestUpdateServiceFlow(t *testing.T) {
 		t.Fatalf("Install err = %v", err)
 	}
 
-	res, err := f.update.Check(ctx, connect.NewRequest(&v1.CheckForUpdateRequest{}))
+	st, err := f.h.Check(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	st := res.Msg.GetStatus()
 	if st.GetState() != v1.UpdateState_UPDATE_STATE_AVAILABLE || st.GetTargetVersion() != "v0.2.0" || st.GetNotesUrl() == "" || st.GetLastCheckedAt() == nil {
 		t.Fatalf("check %v", st)
 	}
@@ -104,12 +106,12 @@ func TestUpdateServiceFlow(t *testing.T) {
 	if _, err := f.h.Install(ctx); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("Install before Download err = %v", err)
 	}
-	dr, err := f.update.Download(ctx, connect.NewRequest(&v1.DownloadUpdateRequest{}))
+	dr, err := f.h.Download(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dr.Msg.GetStatus().GetState() != v1.UpdateState_UPDATE_STATE_DOWNLOADING {
-		t.Fatalf("download %v", dr.Msg.GetStatus())
+	if dr.GetState() != v1.UpdateState_UPDATE_STATE_DOWNLOADING {
+		t.Fatalf("download %v", dr)
 	}
 	for {
 		if s := next().GetStatus(); s.GetState() == v1.UpdateState_UPDATE_STATE_DOWNLOADED {
@@ -135,7 +137,7 @@ func TestUpdateServiceFlow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rr != 1 { // this Watch stream
+	if rr != 1 { // the events stream
 		t.Fatalf("delivered %d", rr)
 	}
 	sawRestart, sawRelaunch := false, false
@@ -146,26 +148,18 @@ func TestUpdateServiceFlow(t *testing.T) {
 	}
 }
 
-// TestUpdateRequestRestart: RequestRestart reaches Watch and EventService streams as
+// TestUpdateRequestRestart: RequestRestart reaches the EventService streams as
 // restart_requested and leaves the status alone.
 func TestUpdateRequestRestart(t *testing.T) {
 	f := newUpdateFixture(t, "v0.1.0")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	w, err := f.update.Watch(ctx, connect.NewRequest(&v1.WatchUpdateRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = w.Close() }()
 	e, err := f.events.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_UPDATE}}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = e.Close() }()
 	// The snapshot arrives after the stream subscribed.
-	if !w.Receive() || w.Msg().GetStatus() == nil {
-		t.Fatalf("watch snapshot %v (%v)", w.Msg(), w.Err())
-	}
 	if !e.Receive() || e.Msg().GetUpdate().GetStatus() == nil {
 		t.Fatalf("events snapshot %v (%v)", e.Msg(), e.Err())
 	}
@@ -174,11 +168,8 @@ func TestUpdateRequestRestart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if rr != 2 { // the Watch and the events stream
-		t.Fatalf("delivered %d, want 2", rr)
-	}
-	if !w.Receive() || w.Msg().GetRestartRequested() == nil {
-		t.Fatalf("watch: want restart_requested, got %v (%v)", w.Msg(), w.Err())
+	if rr != 1 { // the events stream
+		t.Fatalf("delivered %d, want 1", rr)
 	}
 	if !e.Receive() || e.Msg().GetUpdate().GetRestartRequested() == nil {
 		t.Fatalf("events: want restart_requested, got %v (%v)", e.Msg(), e.Err())
@@ -191,12 +182,11 @@ func TestUpdateRequestRestart(t *testing.T) {
 func TestUpdateCheckErrorIsUnavailable(t *testing.T) {
 	f := newUpdateFixture(t, "v0.1.0")
 	f.source.Set("", errors.New("gh: error connecting to api.github.com"))
-	_, err := f.update.Check(context.Background(), connect.NewRequest(&v1.CheckForUpdateRequest{}))
+	_, err := f.h.Check(context.Background())
 	if connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("err = %v", err)
 	}
-	g, _ := f.update.Get(context.Background(), connect.NewRequest(&v1.GetUpdateStatusRequest{}))
-	if g.Msg.GetStatus().GetLastCheckError() == "" {
+	if f.h.Status().GetLastCheckError() == "" {
 		t.Fatal("last_check_error not set")
 	}
 }

@@ -4,40 +4,19 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// UpdateService is the in-app updater. The daemon checks the latest GitHub release of
-// the build's release repository through the user's authenticated `gh` (30s after start,
-// then every 24h) and runs the installer embedded in the binary in two steps. Download
-// (`app.update`) fetches, verifies and stages the release beside the app directory
-// without changing the install, so a window reopened meanwhile still matches its daemon
-// (GUI and daemon have no cross-version compatibility). Nothing restarts by itself,
-// because restarting the daemon stops every thread's Claude. `app.restart` (the GUI's "Restart
-// Now") applies a download in one step: Install swaps it into the app directory, then
-// RequestRestart announces RestartRequested on Watch and the daemon exits; GUI hosts
-// relaunch once their Watch stream ends, and the relaunched window auto-starts the
-// installed daemon. `app.restart --window` (Relaunch) and `app.restart` restart the two
-// halves separately.
+// The in-app updater. The daemon checks the latest GitHub release of the build's release
+// repository through the user's authenticated `gh` (30s after start, then every hour) and runs
+// the installer embedded in the binary in two steps. `app.update` fetches, verifies and stages
+// the release beside the app directory without changing the install, so a window reopened
+// meanwhile still matches its daemon (GUI and daemon have no cross-version compatibility).
+// Nothing restarts by itself, because restarting the daemon stops every thread's Claude.
+// `app.restart` (the GUI's "Restart Now") swaps a download into the app directory, then
+// announces RestartRequested on the event stream and the daemon exits; GUI hosts relaunch once
+// their stream ends, and the relaunched window starts the installed daemon. `app.status` reads
+// the status, with `fresh` after a check now.
 //
-// Dev builds (version not strict semver) and builds without a release repository do
-// not check: Get reports enabled=false with the reason.
-service UpdateService {
-  // Get returns the current update status.
-  rpc Get(GetUpdateStatusRequest) returns (GetUpdateStatusResponse) {}
-  // Check asks GitHub for the latest release now and returns the resulting status. A
-  // newer release starts downloading at once (DOWNLOADING); one newer than a download
-  // already staged downloads in the background while the state stays DOWNLOADED, and
-  // replaces it when done. A failed check keeps the previous state and sets
-  // last_check_error. FailedPrecondition when updates are disabled.
-  rpc Check(CheckForUpdateRequest) returns (CheckForUpdateResponse) {}
-  // Download checks for the latest release, then starts downloading and staging the
-  // version that check offers and returns with state DOWNLOADING; progress and the
-  // outcome (DOWNLOADED or FAILED) arrive on Watch. Nothing on disk changes outside the
-  // staging directory. FailedPrecondition unless the state after the check is AVAILABLE
-  // or FAILED. (Checks download by themselves; this is the retry after a failure.)
-  rpc Download(DownloadUpdateRequest) returns (DownloadUpdateResponse) {}
-  // Watch streams the status on connect and on every change, plus relaunch and restart
-  // requests.
-  rpc Watch(WatchUpdateRequest) returns (stream UpdateEvent) {}
-}
+// Dev builds (version not strict semver) and builds without a release repository do not
+// check: the status says enabled=false with the reason.
 
 enum UpdateState {
   UPDATE_STATE_UNSPECIFIED = 0;
@@ -102,7 +81,7 @@ message UpdateStatus {
 message RelaunchRequested {}
 
 // RestartRequested says the daemon is about to exit to restart into the installed
-// version (`app.restart`). A GUI relaunches once its Watch stream ends (the daemon is
+// version (`app.restart`). A GUI relaunches once its event stream ends (the daemon is
 // gone), so the new window auto-starts the new daemon instead of reconnecting to the
 // dying one.
 message RestartRequested {}
@@ -115,22 +94,3 @@ message UpdateEvent {
   }
 }
 
-message GetUpdateStatusRequest {}
-
-message GetUpdateStatusResponse {
-  UpdateStatus status = 1;
-}
-
-message CheckForUpdateRequest {}
-
-message CheckForUpdateResponse {
-  UpdateStatus status = 1;
-}
-
-message DownloadUpdateRequest {}
-
-message DownloadUpdateResponse {
-  UpdateStatus status = 1;
-}
-
-message WatchUpdateRequest {}

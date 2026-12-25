@@ -261,7 +261,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	gitopsAPI := api.NewGitOps(st.gitops, st.prs, st.desktop)
 	ghAPI := api.NewGh(st.gh)
 	settingsAPI := api.NewSettings(st.settings).WithBackdrops(st.backdrops)
-	updateAPI := api.NewUpdate(st.update, events, ctx.Done())
+	updateAPI := api.NewUpdate(st.update, events)
 	workspaceAPI := api.NewWorkspace(st.workspace)
 	actionAPI := api.NewAction(st.action)
 	dictationAPI := api.NewDictation(st.dictation, events)
@@ -449,6 +449,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		FileExports:     filesystemAPI,
 		FileDiffs:       projectAPI,
 		Settings:        settingsAPI,
+		Backdrops:       settingsAPI,
 		Update:          updateAPI,
 		Requests:        requests,
 		Workspace:       workspaceAPI,
@@ -558,13 +559,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		threadAPI.Route(),
 		projectAPI.Route(),
 		ghAPI.Route(),
-		gitopsAPI.Route(),
-		settingsAPI.Route(),
-		updateAPI.Route(),
-		actionAPI.Route(),
 		pluginAPI.Route(),
-		skillAPI.Route(),
-		api.NewMemory(st.memory).Route(),
 		api.NewEmber(st.ember, events).Route(),
 		dictationAPI.Route(),
 		searchAPI.Route(),

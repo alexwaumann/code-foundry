@@ -1,7 +1,7 @@
 /**
  * The app memory for Settings › Memory: the EventService memory source keeps it (a
  * snapshot on connect and on every change), and the page reads it once more when it
- * opens (MemoryService.Get), which also catches a hand edit since the last read. Writes
+ * opens (memory.list), which also catches a hand edit since the last read. Writes
  * are the memory.* commands; their snapshot arrives as an event.
  */
 import { create } from "zustand";

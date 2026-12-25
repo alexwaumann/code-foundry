@@ -47,8 +47,9 @@ function record(init: MessageInitShape<typeof ActionRunRecordSchema>): ActionRun
   };
 }
 
-function actions(world: World, projectId: string): ProjectAction[] {
-  const { actions, lastRuns } = world.actions.list(projectId);
+function actions(world: World, projectId: string, last: Pick<Args<"action.list">, "thread" | "trigger"> = {}): ProjectAction[] {
+  const trigger = last.trigger === "user" ? ActionRunTrigger.USER : last.trigger === "worktree-create" ? ActionRunTrigger.WORKTREE_CREATE : undefined;
+  const { actions, lastRuns } = world.actions.list(projectId, { thread: last.thread, trigger });
   return actions.map((init) => {
     const a = create(ActionSchema, init);
     const last = lastRuns.find((r) => r.actionId === a.id);
@@ -67,7 +68,7 @@ export function actionList(world: World, a: Args<"action.list">) {
     if (!found || (a.project && found.projectId !== a.project)) throw pageReadFailed(`no action with the id ${goQuote(a.action)}`, "not-found");
     project = found.projectId;
   }
-  return { items: actions(world, project).filter((x) => !a.action || x.id === a.action) };
+  return { items: actions(world, project, a).filter((x) => !a.action || x.id === a.action) };
 }
 
 /** How a run goes or went (pageop.runState). */
@@ -209,6 +210,6 @@ export function gitOp(o: GitOpMessage): GitOp {
 
 // ---- Apps that open files ----------------------------------------------------------
 
-/** The mock has no app's artwork (GitOpsService.ListAppIcons), so no item has an icon. */
+/** The mock has no app's artwork (file.apps), so no item has an icon. */
 export const fileApps = (): FileAppsResult =>
   ({ items: [...EDITOR_APPS, { name: "Finder", bundleId: "com.apple.finder", path: "/System/Library/CoreServices/Finder.app" }] });

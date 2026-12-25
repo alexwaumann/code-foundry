@@ -29,11 +29,11 @@ type failingUpdates struct {
 	fail error
 }
 
-func (f *failingUpdates) Update(ctx context.Context, req *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
+func (f *failingUpdates) Update(ctx context.Context, values map[string]string) (*v1.SettingsSnapshot, error) {
 	if f.fail != nil {
 		return nil, f.fail
 	}
-	return f.SettingsBackend.Update(ctx, req)
+	return f.SettingsBackend.Update(ctx, values)
 }
 
 type fuzzEnv struct {

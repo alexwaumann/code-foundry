@@ -9,7 +9,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 )
 
-// WriteSettings lists every field of the settings schema (SettingsService.GetSchema),
+// WriteSettings lists every field of the settings schema (api.Settings.Schema),
 // one entry each, under its group in groups' order: key, title, description, type and
 // default. Keybinding fields get one short line each (the command they bind is
 // described with the commands). A field of a group not in groups follows under its

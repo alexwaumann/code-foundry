@@ -33,7 +33,6 @@ type Client struct {
 	Health  codefoundryv1connect.HealthServiceClient
 	Command codefoundryv1connect.CommandServiceClient
 	UI      codefoundryv1connect.UiServiceClient
-	Update  codefoundryv1connect.UpdateServiceClient
 	// Project is for project.add --repo in the CLI, which streams ProjectService.Clone itself.
 	Project codefoundryv1connect.ProjectServiceClient
 	// Events is for the events CLI verb, which streams EventService.Watch.
@@ -82,7 +81,6 @@ func newClient(hc *http.Client, baseURL string) *Client {
 		Health:    codefoundryv1connect.NewHealthServiceClient(hc, baseURL),
 		Command:   codefoundryv1connect.NewCommandServiceClient(hc, baseURL),
 		UI:        codefoundryv1connect.NewUiServiceClient(hc, baseURL),
-		Update:    codefoundryv1connect.NewUpdateServiceClient(hc, baseURL),
 		Project:   codefoundryv1connect.NewProjectServiceClient(hc, baseURL),
 		Events:    codefoundryv1connect.NewEventServiceClient(hc, baseURL),
 		Plugin:    codefoundryv1connect.NewPluginServiceClient(hc, baseURL),

@@ -9,9 +9,6 @@ import (
 	"testing"
 	"testing/synctest"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
@@ -121,8 +118,8 @@ type picture struct {
 	data []byte
 }
 
-func (p picture) ReadBackdrop(_ context.Context, r *connect.Request[v1.ReadBackdropRequest]) (*connect.Response[v1.ReadBackdropResponse], error) {
-	return connect.NewResponse(&v1.ReadBackdropResponse{Data: p.data, MimeType: "image/png"}), nil
+func (p picture) ReadBackdrop(context.Context, string) ([]byte, string, error) {
+	return p.data, "image/png", nil
 }
 
 // A picture that is more than a page may get at once comes in parts, which make it whole.

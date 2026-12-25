@@ -1,12 +1,12 @@
 /**
- * The backdrops folder (SettingsService.ListBackdrops / ImportBackdrop / RemoveBackdrop /
- * ReadBackdrop) without files: an import takes its type from the path's extension (the
+ * The backdrops folder (backdrop.list, backdrop.import, backdrop.remove, backdrop.read)
+ * without files: an import takes its type from the path's extension (the
  * daemon sniffs the content), names the copy from the path instead of the content, and
  * every image reads as the same small PNG. Selection goes through MockSettings like the
  * daemon's store goes through the settings store.
  */
 import { createHash } from "node:crypto";
-import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import type { Backdrop } from "../src/pagelib/operations";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
@@ -22,7 +22,7 @@ const TYPES: Record<string, string> = { ".png": ".png", ".jpg": ".jpg", ".jpeg":
 
 interface MockBackdrop {
   name: string;
-  size: bigint;
+  size: number;
   width: number;
   height: number;
   added: Date;
@@ -46,8 +46,9 @@ export class MockBackdrops {
     this.images = [];
   }
 
-  list() {
-    return this.images.map((b) => ({ name: b.name, size: b.size, width: b.width, height: b.height, addedAt: timestampFromDate(b.added) }));
+  /** As backdrop.list has them (backdropRecord). */
+  list(): Backdrop[] {
+    return this.images.map((b) => ({ name: b.name, size: b.size, ...(b.width && { width: b.width }), ...(b.height && { height: b.height }), addedAt: b.added.toISOString() }));
   }
 
   import(path: string) {
@@ -59,12 +60,14 @@ export class MockBackdrops {
     const name = createHash("sha256").update(path).digest("hex").slice(0, 32) + ext;
     let image = this.images.find((b) => b.name === name);
     if (!image) {
-      image = { name, size: BigInt(MOCK_ATTACHMENT_PNG.length), width: 48, height: 32, added: new Date() };
+      image = { name, size: MOCK_ATTACHMENT_PNG.length, width: 48, height: 32, added: new Date() };
       this.images.push(image);
     }
     this.changes.publish(null);
     this.settings.update({ "appearance.backdrop": "custom", "appearance.backdrop_file": name });
-    return this.list().find((b) => b.name === name);
+    const out = this.list().find((b) => b.name === name);
+    if (!out) throw new Error(`backdrop ${name} was not kept`);
+    return out;
   }
 
   remove(name: string): void {

@@ -4,16 +4,6 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// MemoryService reads the app memory: the user's standing preferences about Code
-// Foundry and how the model behaves in it, which every thread's system prompt carries.
-// It only reads; adding, removing and clearing are the memory.* commands
-// (CommandService.Invoke), so palette, CLI and the Settings page run the same thing
-// with the same confirms.
-service MemoryService {
-  // Get reads the memory now (a hand edit since the last read shows up here).
-  rpc Get(GetMemoryRequest) returns (GetMemoryResponse) {}
-}
-
 // MemoryEntry is one remembered preference.
 message MemoryEntry {
   // Its 1-based position, the number `memory list` prints and `memory remove` takes.
@@ -59,12 +49,6 @@ message MemorySnapshot {
   string error = 8;
   // Grows by one per change in this daemon's lifetime.
   uint64 version = 9;
-}
-
-message GetMemoryRequest {}
-
-message GetMemoryResponse {
-  MemorySnapshot memory = 1;
 }
 
 // MemoryEvent carries the whole memory, on connect and per change.

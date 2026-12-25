@@ -6,7 +6,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/netpath"
 	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -39,21 +38,25 @@ type AppProcess struct {
 // appStatus is what runs, whether there is a newer version, and whether the user looks.
 type appStatus struct{ Deps }
 
-func (appStatus) Normalize(*pageapi.None) error { return nil }
+func (appStatus) Normalize(*pageapi.AppStatusArgs) error { return nil }
 
-func (a appStatus) Read(ctx context.Context, _ pageapi.None) (pageapi.AppStatus, error) {
-	res, err := answer(a.Health.Version(ctx, connect.NewRequest(&v1.VersionRequest{})))
+func (a appStatus) Read(ctx context.Context, args pageapi.AppStatusArgs) (pageapi.AppStatus, error) {
+	// A watch gets what the hourly checks bring; who reads once asked for a check now. Updates
+	// that are off are no failure: the status says why.
+	if args.Fresh && !plugin.Followed(ctx) {
+		if _, err := a.Update.Check(ctx); err != nil && connect.CodeOf(err) != connect.CodeFailedPrecondition {
+			return pageapi.AppStatus{}, &pageapi.Error{Code: failure(err), Err: err}
+		}
+	}
+	build := a.Health.Build()
+	up, err := a.updateStatus()
 	if err != nil {
 		return pageapi.AppStatus{}, err
 	}
-	up, err := a.updateStatus(ctx)
-	if err != nil {
-		return pageapi.AppStatus{}, err
-	}
-	src := version.Info{Version: res.GetVersion(), Commit: res.GetCommit()}.Source()
+	src := version.Info{Version: build.Version, Commit: build.Commit}.Source()
 	p := a.App
 	out := pageapi.AppStatus{
-		Version: res.GetVersion(), Commit: res.GetCommit(), GoVersion: res.GetGoVersion(), WelcomePage: res.GetWelcomePage(),
+		Version: build.Version, Commit: build.Commit, GoVersion: build.GoVersion, WelcomePage: a.Health.WelcomePage(),
 		SourceURL: src.URL, SourceRef: src.Ref,
 		Daemon: pageapi.AppDaemon{PID: p.PID, StartedAt: p.Started, Home: p.Home, Socket: p.Socket},
 		Window: pageapi.AppWindow{State: "none"},
@@ -72,9 +75,12 @@ func (a appStatus) Read(ctx context.Context, _ pageapi.None) (pageapi.AppStatus,
 	return out, nil
 }
 
+// Names: a fresh read is no answer for one that is not.
+func (appStatus) Names(a pageapi.AppStatusArgs) bool { return !a.Fresh }
+
 // The update moves often during a download, the windows whenever the user switches apps, and
 // the network when the Mac goes online or offline.
-func (a appStatus) Changes(pageapi.None) []plugin.Change {
+func (a appStatus) Changes(pageapi.AppStatusArgs) []plugin.Change {
 	return []plugin.Change{calm(plugin.On[update.Event](a.Bus, nil)), plugin.From(a.windowsChanged), plugin.From(a.networkChanged)}
 }
 
@@ -106,12 +112,8 @@ func (d Deps) windowsChanged(ctx context.Context, changed func()) error {
 
 // updateStatus is whether there is a newer version, and how far it is. The check is fetched
 // data, so it says how fresh it is as every such read does.
-func (d Deps) updateStatus(ctx context.Context) (pageapi.UpdateStatus, error) {
-	res, err := answer(d.Update.Get(ctx, connect.NewRequest(&v1.GetUpdateStatusRequest{})))
-	if err != nil {
-		return pageapi.UpdateStatus{}, err
-	}
-	m := res.GetStatus()
+func (d Deps) updateStatus() (pageapi.UpdateStatus, error) {
+	m := d.Update.Status()
 	out, err := sameFields[pageapi.UpdateStatus](m)
 	out.Refreshing, out.FetchedAt, out.Error = m.GetChecking(), timeOf(m.GetLastCheckedAt()), m.GetLastCheckError()
 	return out, err

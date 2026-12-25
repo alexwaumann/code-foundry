@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 29 | about 13 |
-| RPCs | 264 | about 33 |
+| RPCs | 111 | about 33 |
 
 ## The rule: one way in
 
@@ -61,11 +61,15 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
 1. **Done (#1429):** who may call what is decided by the credential. A thread's opens 15 RPCs, the ones its CLI needs.
 2. **Being built, by itself:** remove the RPCs that only the daemon calls, and the dead ones. It is mechanical, depends on no open
    decision, and after it a new action needs no RPC.
-3. **With the list of names:** the window's reads move to names, one area at a time.
+3. **With the list of names:** the window's reads move to names, one area at a time. It reads and follows them through one
+   helper, `src/api/reads.ts`, typed from the records of `pagelib/operations.ts`. Moved: settings, backdrops, the updater,
+   skills, memory, the actions' card and run dialog, the editor apps and their icons, and the version (130 to 111).
 4. **With the requests to the user:** the three ways in which a page acts become one.
 5. **With each built-in view:** its own RPCs go when the original does.
 
-To measure on the way: large pull requests and diffs as JSON through `Command.Invoke`.
+Measured (2026-12-25): a list of records is cheaper as JSON than as protobuf, mostly because the window decodes JSON
+several times faster (300 threads: 2 ms against 45 ms). Large text is the other way round: a 5 MiB file takes about 49 ms to
+decode as JSON and 4 ms as protobuf, so a file's contents and a pull request's patch keep their RPCs.
 
 Settled: agents may read and edit the dictation vocabulary, so that one can go through the user's messages and correct it.
 Today's code keeps the list from them, but every name in it is in the threads that they can read.

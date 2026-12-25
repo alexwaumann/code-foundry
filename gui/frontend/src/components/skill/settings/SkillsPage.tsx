@@ -163,7 +163,6 @@ function Notices({ searching }: { searching: boolean }) {
   const installedError = useInstalledSkillsError();
   const pluginsError = useSkillMarketplaceStore((s) => s.installed?.pluginsError ?? "");
   const searchError = useSkillSearchError();
-  const refreshError = useSkillMarketplaceStore((s) => s.search?.refreshError ?? "");
   return (
     <>
       {installedError && (
@@ -179,11 +178,6 @@ function Notices({ searching }: { searching: boolean }) {
       {searching && searchError && (
         <CatalogNotice tone="error" testId="skill-search-error">
           The search failed: {searchError}
-        </CatalogNotice>
-      )}
-      {refreshError && (
-        <CatalogNotice tone="warning" testId="skill-refresh-error">
-          The refresh failed, so this is the last read: {refreshError}
         </CatalogNotice>
       )}
     </>

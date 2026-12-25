@@ -1,6 +1,6 @@
 /**
  * The Skills marketplace for Settings → Skills: Browse's search, what is installed, the
- * marketplaces, and the actions on a row. Reads are SkillService's; the daemon publishes
+ * marketplaces, and the actions on a row. Reads are skill.search and skill.list; the daemon publishes
  * a new epoch whenever it reads again (start-up, the hourly refresh, each skill.*
  * operation), and while a page has the marketplace open (openSkillMarketplace) the store
  * re-reads what it shows. Actions run the skill.* commands (runCommandForResult), so
@@ -12,6 +12,7 @@
  */
 import { create } from "zustand";
 import type { UiContextView, InvokeResultView } from "@/api/command";
+import { pageFailure } from "@/api/pageFailure";
 import { errorMessage, isAbort } from "@/api/stream";
 import { terminalIdFromResult } from "@/api/terminal";
 import {
@@ -111,7 +112,7 @@ export const useSkillMarketplaceStore = create<SkillMarketplaceState>()(() => in
 
 /** What the store calls out to; tests replace it (setSkillMarketplaceDeps). */
 export interface SkillMarketplaceDeps {
-  search: (q: SkillQuery, limit: number, offset: number, signal?: AbortSignal) => Promise<SkillSearchView>;
+  search: (q: SkillQuery, limit: number, after: string | null, signal?: AbortSignal) => Promise<SkillSearchView>;
   installed: (signal?: AbortSignal) => Promise<InstalledListView>;
   registries: (signal?: AbortSignal) => Promise<SkillRegistriesView>;
   run: (name: string, args: Record<string, string>, opts: { ctx?: UiContextView; inView?: boolean; onError?: (message: string) => void }) => Promise<InvokeResultView | null>;
@@ -123,7 +124,7 @@ export interface SkillMarketplaceDeps {
 }
 
 const defaultDeps: SkillMarketplaceDeps = {
-  search: (q, limit, offset, signal) => apiSearchSkills(q, limit, offset, signal),
+  search: (q, limit, after, signal) => apiSearchSkills(q, limit, after, signal),
   installed: (signal) => listInstalledSkills(signal),
   registries: (signal) => listSkillRegistries(signal),
   run: (name, args, opts) => runCommandForResult(name, args, opts),
@@ -175,10 +176,15 @@ export async function searchSkills(text: string, tier: SkillTierView = "", kind:
 
 /** The first `want` hits, a page at a time; short of that if the marketplace was read again meanwhile. */
 async function readHits(q: SkillQuery, want: number, signal: AbortSignal): Promise<SkillSearchView> {
-  let read = await deps.search(q, Math.min(want, SKILL_PAGE_MAX), 0, signal);
-  while (read.entries.length < Math.min(want, read.total)) {
-    const page = await deps.search(q, Math.min(want - read.entries.length, SKILL_PAGE_MAX), read.entries.length, signal);
-    if (page.entries.length === 0 || page.epoch !== read.epoch) break;
+  let read = await deps.search(q, Math.min(want, SKILL_PAGE_MAX), null, signal);
+  while (read.next !== null && read.entries.length < want) {
+    let page: SkillSearchView;
+    try {
+      page = await deps.search(q, Math.min(want - read.entries.length, SKILL_PAGE_MAX), read.next, signal);
+    } catch (err) {
+      if (pageFailure(err).code === "changed") break;
+      throw err;
+    }
     read = { ...page, entries: [...read.entries, ...page.entries] };
   }
   return read;
@@ -213,18 +219,19 @@ async function runSearch(want = SKILL_SEARCH_LIMIT): Promise<void> {
  */
 export async function loadMoreSkills(): Promise<void> {
   const { search: held, query: q, searching, loadingMore } = useSkillMarketplaceStore.getState();
-  if (!held || searching || loadingMore || held.entries.length >= held.total) return;
+  if (!held?.next || searching || loadingMore) return;
   const seq = searchSeq;
   const abort = new AbortController();
   searchAbort = abort;
   useSkillMarketplaceStore.setState({ loadingMore: true, loadMoreError: "" });
   try {
-    const page = await deps.search(q, SKILL_SEARCH_LIMIT, held.entries.length, abort.signal);
+    const page = await deps.search(q, SKILL_SEARCH_LIMIT, held.next, abort.signal);
     if (seq !== searchSeq) return;
-    if (page.epoch !== held.epoch) void runSearch(held.entries.length + SKILL_SEARCH_LIMIT);
-    else useSkillMarketplaceStore.setState({ search: { ...page, entries: [...held.entries, ...page.entries] } });
+    useSkillMarketplaceStore.setState({ search: { ...page, entries: [...held.entries, ...page.entries] } });
   } catch (err) {
-    if (seq === searchSeq && !isAbort(err)) useSkillMarketplaceStore.setState({ loadMoreError: errorMessage(err) });
+    if (seq !== searchSeq || isAbort(err)) return;
+    if (pageFailure(err).code === "changed") void runSearch(held.entries.length + SKILL_SEARCH_LIMIT);
+    else useSkillMarketplaceStore.setState({ loadMoreError: errorMessage(err) });
   } finally {
     if (searchAbort === abort) searchAbort = null;
     useSkillMarketplaceStore.setState({ loadingMore: false });

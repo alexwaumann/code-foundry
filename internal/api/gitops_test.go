@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +11,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
@@ -25,24 +22,18 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/workflow/pr/prtest"
 )
 
-// newGitOpsFixture serves the stores and workflows behind GitOpsService. They share the part of the
-// fakes that runs operations, so a test sets and reads either one's.
-func newGitOpsFixture(t *testing.T) (*gitopstest.Fake, *desktoptest.Fake, *GitOps, codefoundryv1connect.GitOpsServiceClient) {
+// newGitOpsFixture is GitOps over fake stores and workflows. They share the part of the fakes
+// that runs operations, so a test sets and reads either one's.
+func newGitOpsFixture(t *testing.T) (*gitopstest.Fake, *GitOps) {
 	t.Helper()
 	j := operationtest.NewJournal(bus.New())
 	fake, desk := gitopstest.New(j), desktoptest.New(j)
 	desk.Fake = fake.Fake
-	h := NewGitOps(fake, prtest.Fake{Fake: fake.Fake}, desk)
-	route := h.Route()
-	mux := http.NewServeMux()
-	mux.Handle(route.Path, route.Handler)
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	return fake, desk, h, codefoundryv1connect.NewGitOpsServiceClient(srv.Client(), srv.URL)
+	return fake, NewGitOps(fake, prtest.Fake{Fake: fake.Fake}, desk)
 }
 
 func TestGitOps(t *testing.T) {
-	fake, _, h, _ := newGitOpsFixture(t)
+	fake, h := newGitOpsFixture(t)
 	fake.URL = "https://github.com/o/r/pull/1"
 	ctx := context.Background()
 	call := func(op *v1.GitOp, err error) *v1.GitOp {
@@ -124,7 +115,7 @@ func TestGitOpsErrors(t *testing.T) {
 		{errors.New("boom"), connect.CodeInternal},
 	}
 	for _, tt := range tests {
-		fake, _, h, _ := newGitOpsFixture(t)
+		fake, h := newGitOpsFixture(t)
 		fake.Err = tt.err
 		_, err := h.Fetch(context.Background(), "/w", "", "")
 		if connect.CodeOf(err) != tt.code {
@@ -245,42 +236,5 @@ func TestGitOpEnumsMatchProto(t *testing.T) {
 		if got := v1.GitOpState(st).String(); !strings.HasSuffix(got, "_"+name) {
 			t.Errorf("state %d = %s, want *_%s", st, got, name)
 		}
-	}
-}
-
-func TestGitOpsListAppIcons(t *testing.T) {
-	finder, code := []byte("\x89PNG finder"), []byte("\x89PNG code")
-	tests := []struct {
-		name string
-		ids  []string
-		want []string // bundle ids returned, in order
-	}{
-		{name: "nothing asked"},
-		{name: "request order, missing icons absent", ids: []string{"com.microsoft.VSCode", "dev.zed.Zed", "com.apple.finder"}, want: []string{"com.microsoft.VSCode", "com.apple.finder"}},
-		{name: "an id asked twice comes back once", ids: []string{"com.apple.finder", "com.apple.finder"}, want: []string{"com.apple.finder"}},
-		{name: "an empty icon is no icon", ids: []string{"com.example.empty"}},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			_, fake, _, c := newGitOpsFixture(t)
-			fake.Icons = map[string][]byte{"com.apple.finder": finder, "com.microsoft.VSCode": code, "com.example.empty": {}}
-			res, err := c.ListAppIcons(context.Background(), connect.NewRequest(&v1.ListAppIconsRequest{BundleIds: tt.ids}))
-			if err != nil {
-				t.Fatal(err)
-			}
-			var got []string
-			for _, ic := range res.Msg.GetIcons() {
-				got = append(got, ic.GetBundleId())
-				if want := fake.Icons[ic.GetBundleId()]; string(ic.GetPng()) != string(want) {
-					t.Errorf("%s png = %q, want %q", ic.GetBundleId(), ic.GetPng(), want)
-				}
-			}
-			if strings.Join(got, ",") != strings.Join(tt.want, ",") {
-				t.Errorf("icons = %v, want %v", got, tt.want)
-			}
-			if want := "AppIcons " + strings.Join(tt.ids, ","); len(fake.Calls) != 1 || fake.Calls[0] != want {
-				t.Errorf("calls = %q, want %q", fake.Calls, want)
-			}
-		})
 	}
 }

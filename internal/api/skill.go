@@ -3,17 +3,14 @@ package api
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
 	"github.com/alexwaumann/code-foundry/internal/store/skill/marketplace"
 )
 
-// SkillStore is the skill store (*skill.Store) as SkillService and the EventService
-// skill source read it. The lifecycle is the skill.* commands', not this service's.
+// SkillStore is the skill store (*skill.Store) as the skill reads and the EventService skill
+// source read it. The lifecycle is the skill.* commands'.
 type SkillStore interface {
 	Snapshot() *skill.Snapshot
 	Search(q marketplace.Query) marketplace.Result
@@ -22,28 +19,18 @@ type SkillStore interface {
 
 var _ SkillStore = (*skill.Store)(nil)
 
-// Skill implements codefoundryv1connect.SkillServiceHandler over the skill
-// store.
+// Skill is what skill.search and skill.list read of the skill store. It has no RPC: every
+// client reads them by name.
 type Skill struct {
 	store SkillStore
 }
 
-var _ codefoundryv1connect.SkillServiceHandler = (*Skill)(nil)
-
-// NewSkill returns a SkillService handler. b must be the bus the store publishes
-// skill.Event on.
+// NewSkill returns the skill reads over store.
 func NewSkill(store SkillStore) *Skill { return &Skill{store: store} }
 
-// Route mounts the service.
-func (h *Skill) Route(opts ...connect.HandlerOption) Route {
-	path, handler := codefoundryv1connect.NewSkillServiceHandler(h, opts...)
-	return Route{Path: path, Handler: handler}
-}
-
 // Search searches the marketplaces' entries, each with what is installed of it.
-func (h *Skill) Search(ctx context.Context, req *connect.Request[v1.SearchSkillsRequest]) (*connect.Response[v1.SearchSkillsResponse], error) {
-	m := req.Msg
-	out := &v1.SearchSkillsResponse{}
+func (h *Skill) Search(ctx context.Context, m *v1.SkillQuery) (*v1.SkillSearch, error) {
+	out := &v1.SkillSearch{}
 	if m.GetRefresh() {
 		if err := h.store.Refresh(ctx); err != nil {
 			if ctx.Err() != nil {
@@ -60,23 +47,23 @@ func (h *Skill) Search(ctx context.Context, req *connect.Request[v1.SearchSkills
 	for _, e := range res.Entries {
 		out.Entries = append(out.Entries, skillEntryToProto(snap, e))
 	}
-	return connect.NewResponse(out), nil
+	return out, nil
 }
 
 // Installed lists what is installed.
-func (h *Skill) Installed(context.Context, *connect.Request[v1.ListInstalledSkillsRequest]) (*connect.Response[v1.ListInstalledSkillsResponse], error) {
+func (h *Skill) Installed() *v1.InstalledSkills {
 	snap := h.store.Snapshot()
-	out := &v1.ListInstalledSkillsResponse{PluginsError: snap.PluginsErr, Epoch: snap.Epoch}
+	out := &v1.InstalledSkills{PluginsError: snap.PluginsErr, Epoch: snap.Epoch}
 	for _, in := range snap.Installed {
 		out.Installed = append(out.Installed, installedSkillToProto(in))
 	}
-	return connect.NewResponse(out), nil
+	return out
 }
 
 // Registries lists the marketplaces.
-func (h *Skill) Registries(context.Context, *connect.Request[v1.ListSkillRegistriesRequest]) (*connect.Response[v1.ListSkillRegistriesResponse], error) {
+func (h *Skill) Registries() *v1.SkillRegistries {
 	snap := h.store.Snapshot()
-	out := &v1.ListSkillRegistriesResponse{Error: snap.Err, ExpectedMarketplace: skill.ExpectedMarketplace, Epoch: snap.Epoch, Refreshing: snap.Refreshing}
+	out := &v1.SkillRegistries{Error: snap.Err, ExpectedMarketplace: skill.ExpectedMarketplace, Epoch: snap.Epoch, Refreshing: snap.Refreshing}
 	for _, r := range snap.Registries {
 		out.Registries = append(out.Registries, &v1.SkillRegistry{
 			Name: r.Name, Repo: r.Repo, Source: r.Source, Url: r.URL, Ref: r.Ref, Dir: r.Dir, Owner: r.Owner,
@@ -84,7 +71,7 @@ func (h *Skill) Registries(context.Context, *connect.Request[v1.ListSkillRegistr
 			ReadAt: timestamp(r.ReadAt), RefreshedAt: timestamp(r.RefreshedAt), Error: r.Err, Issues: r.Issues,
 		})
 	}
-	return connect.NewResponse(out), nil
+	return out
 }
 
 // skillEventToProto converts a bus event (or a *skill.Snapshot) to the wire event.

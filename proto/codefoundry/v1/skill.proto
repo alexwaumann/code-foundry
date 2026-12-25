@@ -4,25 +4,6 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// SkillService reads the Skills marketplace: the Claude Code plugin marketplaces Claude Code has
-// (`claude plugin marketplace list`), each checkout's plugins (its
-// .claude-plugin/marketplace.json) and standalone skills (<tier>/skills/**/SKILL.md), and what
-// is installed: Claude Code's plugins and the skill directories in ~/.claude/skills and Code
-// Foundry's disabled skills. It only reads. Install, enable, disable, update, uninstall, remove,
-// setup and refresh are the skill.* commands (CommandService.Invoke), so palette, CLI and the
-// Settings page run the same thing with the same confirms.
-service SkillService {
-  // Search is Browse: the entries matching a query, best first, at most limit of them
-  // (the catalogue can be thousands; it never goes over the wire whole).
-  rpc Search(SearchSkillsRequest) returns (SearchSkillsResponse) {}
-  // Installed lists what is installed: marketplace plugins, skills Code Foundry
-  // installed (enabled or disabled), local skills and recorded skills whose directory
-  // is gone.
-  rpc Installed(ListInstalledSkillsRequest) returns (ListInstalledSkillsResponse) {}
-  // Registries lists the marketplaces as last read.
-  rpc Registries(ListSkillRegistriesRequest) returns (ListSkillRegistriesResponse) {}
-}
-
 enum SkillKind {
   SKILL_KIND_UNSPECIFIED = 0;
   // A Claude Code plugin the marketplace index lists (Claude Code installs it).
@@ -79,7 +60,8 @@ message SkillEntry {
   string update_version = 16;
 }
 
-message SearchSkillsRequest {
+// SkillQuery is what a search of the marketplaces asks for.
+message SkillQuery {
   // Words that must all match a name, description, keyword or by (case-insensitive
   // substring); empty lists everything by name.
   string query = 1;
@@ -95,7 +77,8 @@ message SearchSkillsRequest {
   int32 offset = 6;
 }
 
-message SearchSkillsResponse {
+// SkillSearch is a page of what a search found.
+message SkillSearch {
   repeated SkillEntry entries = 1;
   // How many matched, before the offset and the limit.
   int32 total = 2;
@@ -161,9 +144,8 @@ message InstalledSkill {
   SkillOffer update = 18;
 }
 
-message ListInstalledSkillsRequest {}
-
-message ListInstalledSkillsResponse {
+// InstalledSkills is what is installed.
+message InstalledSkills {
   // By name, then kind.
   repeated InstalledSkill installed = 1;
   // Why `claude plugin list` failed; the plugins are the last good list's.
@@ -200,9 +182,8 @@ message SkillRegistry {
   repeated string issues = 14;
 }
 
-message ListSkillRegistriesRequest {}
-
-message ListSkillRegistriesResponse {
+// SkillRegistries are the marketplaces that Claude Code has.
+message SkillRegistries {
   // In `claude plugin marketplace list` order. Empty: Claude Code has no marketplace.
   repeated SkillRegistry registries = 1;
   // Why the marketplaces could not be listed (claude missing, say); the registries are
@@ -217,7 +198,7 @@ message ListSkillRegistriesResponse {
 }
 
 message SkillEvent {
-  // Grows by one per read in this daemon's lifetime: re-read Search, Installed and
-  // Registries when it moves.
+  // Grows by one per read in this daemon's lifetime: re-read the search, what is installed and the
+  // marketplaces when it moves.
   uint64 epoch = 1;
 }

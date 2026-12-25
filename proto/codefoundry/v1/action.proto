@@ -4,25 +4,6 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// ActionService manages actions: per-project commands the user defines (modelled on T3
-// Code's Actions) and runs them. A run either opens as a terminal in its owner's bottom
-// panel (labels kind=action, see Terminal.labels) or runs in the background with its
-// combined output captured. Every run gets CODE_FOUNDRY_PROJECT_ROOT (the project's main
-// checkout) and CODE_FOUNDRY_WORKTREE (where it runs) in its environment, and runs
-// `$SHELL -lc <command>` in the worktree. Runs live in memory only (the newest 50 per
-// project); each is also recorded when it starts (ActionRunRecord: action, thread,
-// runner, start), which outlives a restart.
-service ActionService {
-  // GetRun returns one run with its output so far.
-  rpc GetRun(GetActionRunRequest) returns (GetActionRunResponse) {}
-  // LastRun picks the action a thread's info card offers to run: the action the user
-  // last ran in the thread (thread_id), else the project's most recently run action (in
-  // any thread or worktree), else the project's first action. Only runs the user started
-  // count (not on_worktree_create runs), and only actions that still exist. Read from
-  // the run records, which outlive a daemon restart.
-  rpc LastRun(LastActionRunRequest) returns (LastActionRunResponse) {}
-}
-
 // ActionIcon is the icon an action shows with.
 enum ActionIcon {
   ACTION_ICON_UNSPECIFIED = 0;
@@ -101,7 +82,7 @@ message ActionRun {
   google.protobuf.Timestamp finished_at = 13;
   ActionRunTrigger trigger = 14;
   // A BACKGROUND run's combined output (the last 64 KiB, invalid UTF-8 replaced), only
-  // in GetRun, WaitRun, and Run's response; never in List, snapshots or events.
+  // in action.output, WaitRun and Run's result; never in lists, snapshots or events.
   string output = 15;
   // The output began earlier than what `output` holds.
   bool output_truncated = 16;
@@ -123,40 +104,6 @@ message ActionRunRecord {
   ActionRunMode mode = 5;
   ActionRunTrigger trigger = 6;
   google.protobuf.Timestamp started_at = 7;
-}
-
-// ActionPickSource says why LastRun chose its action.
-enum ActionPickSource {
-  // The project has no actions; nothing was picked.
-  ACTION_PICK_SOURCE_UNSPECIFIED = 0;
-  // The action the user ran last in the thread.
-  ACTION_PICK_SOURCE_THREAD = 1;
-  // Nothing ran in the thread: the action the user ran last in the project.
-  ACTION_PICK_SOURCE_PROJECT = 2;
-  // No action of the project ran yet: its first action.
-  ACTION_PICK_SOURCE_FIRST = 3;
-}
-
-message LastActionRunRequest {
-  string project_id = 1;
-  // Empty: the project's most recent run, else its first action.
-  string thread_id = 2;
-}
-
-message LastActionRunResponse {
-  ActionPickSource source = 1;
-  // Unset with UNSPECIFIED.
-  Action action = 2;
-  // The run that chose the action; unset with FIRST and UNSPECIFIED.
-  ActionRunRecord last = 3;
-}
-
-message GetActionRunRequest {
-  string run_id = 1;
-}
-
-message GetActionRunResponse {
-  ActionRun run = 1;
 }
 
 message ActionEvent {

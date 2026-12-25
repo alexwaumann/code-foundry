@@ -1,18 +1,14 @@
 /**
  * The app memory: the user's standing preferences about Code Foundry and how the model
- * behaves in it, which every thread's system prompt carries. MemoryService only reads
- * (Get, Watch; the EventService memory source carries the same snapshots); remembering
- * and forgetting are the memory.* commands. The only file that uses the generated
- * memory types.
+ * behaves in it, which every thread's system prompt carries. memory.list reads it, the
+ * EventService memory source carries each change; remembering and forgetting are the
+ * memory.* commands. The only file that uses the generated memory types.
  */
-import {
-  MemoryService,
-  type MemoryEntry,
-  type MemoryEvent,
-  type MemorySnapshot,
-} from "@/gen/codefoundry/v1/memory_pb";
-import { daemon, type DaemonConnection } from "./endpoint";
+import type { MemoryEntry, MemoryEvent, MemorySnapshot } from "@/gen/codefoundry/v1/memory_pb";
+import type { AppMemory } from "@/pagelib/operations";
+import type { DaemonConnection } from "./endpoint";
 import { isNotFound } from "./errors";
+import { read } from "./reads";
 import { ms } from "./timestamp";
 
 /** Who added an entry: a thread (and its name then), or the user. */
@@ -57,7 +53,6 @@ export interface MemorySnapshotView {
   dir: string;
   /** Why the last read failed ("" when it did not); entries are the last good read's. */
   error: string;
-  version: number;
 }
 
 /** The EventService memory source's event: the whole memory, on connect and per change. */
@@ -88,7 +83,6 @@ export function toMemorySnapshotView(m: MemorySnapshot | undefined): MemorySnaps
     maxEntryChars: m?.maxEntryChars ?? 0,
     dir: m?.dir ?? "",
     error: m?.error ?? "",
-    version: Number(m?.version ?? 0n),
   };
 }
 
@@ -104,9 +98,30 @@ export function isMemoryEntryGone(err: unknown): boolean {
   return isNotFound(err);
 }
 
+/** memory.list as the view has it, the same as the events' snapshot. */
+function fromRead(m: AppMemory): MemorySnapshotView {
+  return {
+    entries: m.items.map((e) => ({
+      file: e.file,
+      id: e.id,
+      index: e.index,
+      text: e.text,
+      createdMs: e.createdAt ? Date.parse(e.createdAt) : null,
+      origin: e.threadId ? { kind: "thread", threadId: e.threadId, threadName: e.threadName ?? "" } : { kind: "user" },
+      injected: e.injected,
+      leftOut: toLeftOut(e.leftOut === "too-long" ? "too_long" : (e.leftOut ?? "")),
+    })),
+    injected: m.injected,
+    injectedBytes: m.injectedBytes,
+    maxEntries: m.maxEntries,
+    maxBytes: m.maxBytes,
+    maxEntryChars: m.maxEntryChars,
+    dir: m.dir,
+    error: m.error ?? "",
+  };
+}
+
 /** Reads the memory now (a hand edit since the last read included). */
-export async function getMemory(conn: DaemonConnection = daemon): Promise<MemorySnapshotView> {
-  const c = await conn.client(MemoryService);
-  const res = await c.get({});
-  return toMemorySnapshotView(res.memory);
+export async function getMemory(conn?: DaemonConnection): Promise<MemorySnapshotView> {
+  return fromRead(await read("memory.list", {}, { conn }));
 }

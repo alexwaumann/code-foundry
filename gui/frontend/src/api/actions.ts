@@ -1,23 +1,22 @@
 /**
  * Actions: per-project command lines run in a thread's (or a worktree's) terminal
- * tab. View models for ActionService's messages and the EventService action source;
- * generated types stay inside src/api.
+ * tab. View models for the EventService action source and the action.* reads; generated
+ * types stay inside src/api.
  */
 import {
   ActionIcon,
-  ActionPickSource,
   ActionRunMode,
   ActionRunState,
   ActionRunTrigger,
-  ActionService,
   type Action,
   type ActionEvent,
   type ActionRun,
   type ActionRunFinished,
-  type ActionRunRecord,
-  type LastActionRunResponse,
 } from "@/gen/codefoundry/v1/action_pb";
-import { daemon, type DaemonConnection } from "./endpoint";
+import type { ActionRun as ActionRunRecordJSON, ActionRunRecord, ProjectAction } from "@/pagelib/operations";
+import type { DaemonConnection } from "./endpoint";
+import { pageFailure } from "./pageFailure";
+import { read } from "./reads";
 import { ms } from "./timestamp";
 
 /** The six icons, in the editor's order; the names action.add/edit's --icon takes. */
@@ -188,7 +187,7 @@ export interface ActionRunRecordView {
   startedAtMs: number | null;
 }
 
-/** Why ActionService.LastRun chose its action: the thread's last run, the project's, or the project's first action. */
+/** Why the card chose its action: the thread's last run, the project's, or the project's first action. */
 export type ActionPickSourceView = "thread" | "project" | "first";
 
 /** The action a thread's info card offers to run; null when the project has no actions. */
@@ -199,35 +198,49 @@ export interface ActionPickView {
   last: ActionRunRecordView | null;
 }
 
-const pickSources: Record<ActionPickSource, ActionPickSourceView | null> = {
-  [ActionPickSource.UNSPECIFIED]: null,
-  [ActionPickSource.THREAD]: "thread",
-  [ActionPickSource.PROJECT]: "project",
-  [ActionPickSource.FIRST]: "first",
-};
+const at = (iso: string | undefined): number | null => (iso ? Date.parse(iso) : null);
 
-export function toActionRunRecordView(r: ActionRunRecord): ActionRunRecordView {
+function fromRecord(r: ActionRunRecord): ActionRunRecordView {
   return {
-    runId: r.runId,
-    actionId: r.actionId,
-    projectId: r.projectId,
-    threadId: r.threadId,
-    mode: modeNames[r.mode],
-    trigger: triggerNames[r.trigger],
-    startedAtMs: ms(r.startedAt),
+    runId: r.runId, actionId: r.actionId, projectId: r.projectId, threadId: r.threadId ?? "", mode: r.mode, trigger: r.trigger,
+    startedAtMs: at(r.startedAt),
   };
 }
 
-export function toActionPickView(p: LastActionRunResponse): ActionPickView | null {
-  const source = pickSources[p.source];
-  if (!source || !p.action) return null;
-  return { source, action: toActionView(p.action), last: p.last ? toActionRunRecordView(p.last) : null };
+function fromAction(a: ProjectAction): ActionView {
+  return {
+    id: a.id, projectId: a.projectId, name: a.name, command: a.command, icon: a.icon, inTerminal: a.mode === "terminal",
+    onWorktreeCreate: a.onWorktreeCreate, position: a.position,
+  };
 }
 
-/** ActionService.LastRun: the action a thread's card offers (a read). */
-export async function getActionPick(projectId: string, threadId: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<ActionPickView | null> {
-  const c = await conn.client(ActionService);
-  return toActionPickView(await c.lastRun({ projectId, threadId }, { signal }));
+/** The action whose lastRun is the newest, with it; null when none ran. */
+function newest(items: readonly ProjectAction[]): { action: ProjectAction; last: ActionRunRecord } | null {
+  let best: { action: ProjectAction; last: ActionRunRecord } | null = null;
+  for (const action of items) {
+    const last = action.lastRun;
+    if (last && (!best || (at(last.startedAt) ?? 0) > (at(best.last.startedAt) ?? 0))) best = { action, last };
+  }
+  return best;
+}
+
+/**
+ * The action a thread's card offers: the one the user last started in the thread, else the one
+ * they last started in the project (a worktree's run counts), else the project's first. A run
+ * that a new worktree started is a setup step, which nobody reaches for again: it does not count.
+ */
+export async function getActionPick(projectId: string, threadId: string, conn?: DaemonConnection, signal?: AbortSignal): Promise<ActionPickView | null> {
+  const [project, thread] = await Promise.all([
+    read("action.list", { project: projectId, trigger: "user" }, { conn, signal }),
+    threadId ? read("action.list", { project: projectId, thread: threadId, trigger: "user" }, { conn, signal }) : null,
+  ]);
+  const first = project.items[0];
+  if (!first) return null;
+  const inThread = thread && newest(thread.items);
+  if (inThread) return { source: "thread", action: fromAction(inThread.action), last: fromRecord(inThread.last) };
+  const inProject = newest(project.items);
+  if (inProject) return { source: "project", action: fromAction(inProject.action), last: fromRecord(inProject.last) };
+  return { source: "first", action: fromAction(first), last: null };
 }
 
 /** A run with its captured output (a background run's last 64 KiB). */
@@ -238,12 +251,34 @@ export interface ActionRunOutputView {
   truncated: boolean;
 }
 
-/** ActionService.GetRun: one run with its output so far (a read; runs start through action.run). */
-export async function getActionRun(runId: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<ActionRunOutputView | null> {
-  const c = await conn.client(ActionService);
-  const res = await c.getRun({ runId }, { signal });
-  if (!res.run) return null;
-  return { run: toActionRunView(res.run), output: res.run.output, truncated: res.run.outputTruncated };
+function fromRun(r: ActionRunRecordJSON): ActionRunView {
+  return {
+    id: r.id, actionId: r.actionId, actionName: r.actionName, command: r.command, projectId: r.projectId, threadId: r.threadId ?? "",
+    worktreePath: r.worktreePath, mode: r.mode, terminalId: r.terminalId ?? "", running: r.state === "running", exitCode: r.exitCode ?? 0,
+    startedAtMs: at(r.startedAt), finishedAtMs: at(r.endedAt), trigger: r.trigger, ports: r.ports,
+  };
+}
+
+/** The most of a run's output that one read gives, all that the daemon keeps. */
+const OUTPUT = 65_536;
+
+/** One run (action.runs) with its output so far (action.output); null when the daemon no longer has it. */
+export async function getActionRun(runId: string, conn?: DaemonConnection, signal?: AbortSignal): Promise<ActionRunOutputView | null> {
+  try {
+    const [runs, out] = await Promise.all([
+      read("action.runs", { run: runId }, { conn, signal }),
+      // A run in a terminal has its output there, and none here.
+      read("action.output", { run: runId, limit: OUTPUT }, { conn, signal }).catch((err: unknown) => {
+        if (pageFailure(err).code === "invalid") return null;
+        throw err;
+      }),
+    ]);
+    const run = runs.items[0];
+    return run ? { run: fromRun(run), output: out?.text ?? "", truncated: (out?.start ?? 0) > 0 } : null;
+  } catch (err) {
+    if (pageFailure(err).code === "not-found") return null;
+    throw err;
+  }
 }
 
 /**

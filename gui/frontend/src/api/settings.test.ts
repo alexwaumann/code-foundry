@@ -1,19 +1,61 @@
-import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ConfirmationRequiredSchema } from "@/gen/codefoundry/v1/command_pb";
-import { SettingFieldSchema, SettingType } from "@/gen/codefoundry/v1/settings_pb";
+import type { Setting } from "@/pagelib/operations";
 import { confirmationOf, confirmButtonLabel } from "./command";
-import { toSettingFieldView } from "./settings";
+import { settingText, toSettingFieldView, updateSettings } from "./settings";
+
+const invoke = vi.hoisted(() => vi.fn());
+vi.mock("./command", async (orig) => ({ ...(await orig<typeof import("./command")>()), invokeCommand: invoke }));
 
 describe("settings mapping", () => {
+  const setting = (s: Partial<Setting>): Setting => ({ key: "k", title: "", group: "g", type: "enum", defaultValue: "", options: [], page: "p", section: "s", replaced: [], ...s });
+
   it.each([
-    ["labels parallel to the values", ["opus", "claude-opus-4-8"], ["Opus", "Opus 4.8"], ["Opus", "Opus 4.8"]],
-    ["no labels", ["dark", "light"], [], []],
-    ["labels that do not line up are dropped", ["a", "b"], ["A"], []],
-  ])("maps enum labels: %s", (_, enumValues, enumLabels, want) => {
-    const f = create(SettingFieldSchema, { key: "k", type: SettingType.ENUM, enumValues, enumLabels });
-    expect(toSettingFieldView(f).enumLabels).toEqual(want);
+    ["labels parallel to the values", [{ value: "opus", label: "Opus" }, { value: "claude-opus-4-8", label: "Opus 4.8" }], ["Opus", "Opus 4.8"]],
+    ["no labels", [{ value: "dark" }, { value: "light" }], []],
+  ])("maps enum labels: %s", (_, options, want) => {
+    expect(toSettingFieldView(setting({ options })).enumLabels).toEqual(want);
+  });
+
+  it("keeps a value as the text it travels as", () => {
+    expect([settingText(3), settingText(true), settingText(["a", "b,c"]), settingText(""), settingText(undefined)]).toEqual(["3", "true", '["a","b,c"]', "", ""]);
+  });
+
+  it("gives a switch's own value as none, and another's as its text", () => {
+    expect(toSettingFieldView(setting({ dependsOn: "x", dependsOnValue: true })).dependsOnValue).toBe("");
+    expect(toSettingFieldView(setting({ dependsOn: "x", dependsOnValue: "tip" })).dependsOnValue).toBe("tip");
+  });
+
+  it("maps retired values to their replacements, and the title to the key without one", () => {
+    const v = toSettingFieldView(setting({ replaced: [{ value: "old", replacement: "new" }] }));
+    expect(v.enumReplaced).toEqual({ old: "new" });
+    expect(v.title).toBe("k");
+  });
+});
+
+describe("updateSettings", () => {
+  const calls = () => invoke.mock.calls.map((c: unknown[]) => [c[0], c[2]]);
+
+  it("resets the keys without a value, and sets a list with an item on each line by itself", async () => {
+    invoke.mockReset();
+    invoke.mockResolvedValue({ message: "", resultJson: JSON.stringify({ items: [{ key: "a", value: ["x", "y"] }, { key: "b", value: 2 }, { key: "s", hidden: true, set: true }], restartPending: ["b"] }) });
+    const out = await updateSettings({ r: "", a: '["x","y"]', b: "2", s: "token" }, new Set(["a"]));
+    expect(calls()).toEqual([
+      ["settings.reset", { key: "r" }],
+      ["settings.set", { key: "a", value: "x\ny" }],
+      ["settings.set", { key: "b", value: "2" }],
+      ["settings.set", { key: "s", value: "token" }],
+    ]);
+    expect(out.values).toEqual({ a: '["x","y"]', b: "2" });
+    expect(out.restartPending).toEqual(["b"]);
+  });
+
+  it("sets several keys as one change", async () => {
+    invoke.mockReset();
+    invoke.mockResolvedValue({ message: "", resultJson: JSON.stringify({ items: [], restartPending: [] }) });
+    await updateSettings({ "appearance.backdrop": "custom", "appearance.backdrop_file": "b.png" });
+    expect(calls()).toEqual([["settings.set", { key: "appearance.backdrop\nappearance.backdrop_file", value: "custom\nb.png" }]]);
   });
 });
 

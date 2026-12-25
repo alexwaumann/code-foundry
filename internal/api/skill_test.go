@@ -4,18 +4,13 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
 	"github.com/alexwaumann/code-foundry/internal/store/skill"
@@ -24,11 +19,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/skill/skilltest"
 )
 
-// newSkillServer serves SkillService over a real skill store reading the fixture
+// newSkillServer is Skill over a real skill store reading the fixture
 // marketplace through the fake claude, with enterprise-data 1.3.0 installed (its
 // checkout's plugin.json says 1.3.9: an update), pr-review installed (it has a setup
 // script), sql-helper installed and disabled, and a local skill "mine".
-func newSkillServer(t *testing.T) (*skill.Store, *skilltest.Claude, codefoundryv1connect.SkillServiceClient, *bus.Bus) {
+func newSkillServer(t *testing.T) (*skill.Store, *skilltest.Claude, *Skill, *bus.Bus) {
 	t.Helper()
 	ctx := context.Background()
 	b := bus.New()
@@ -55,14 +50,7 @@ func newSkillServer(t *testing.T) (*skill.Store, *skilltest.Claude, codefoundryv
 	if _, err := s.Disable(ctx, "sql-helper", marketplace.KindSkill); err != nil {
 		t.Fatal(err)
 	}
-	route := NewSkill(s).Route()
-	mux := http.NewServeMux()
-	mux.Handle(route.Path, route.Handler)
-	srv := httptest.NewUnstartedServer(mux)
-	srv.EnableHTTP2 = true
-	srv.StartTLS()
-	t.Cleanup(srv.Close)
-	return s, claude, codefoundryv1connect.NewSkillServiceClient(srv.Client(), srv.URL), b
+	return s, claude, NewSkill(s), b
 }
 
 func writeFile(t *testing.T, p, content string) {
@@ -88,44 +76,44 @@ func TestSkillSearch(t *testing.T) {
 	ctx := context.Background()
 	tests := []struct {
 		name      string
-		req       *v1.SearchSkillsRequest
+		req       *v1.SkillQuery
 		wantNames []string
 		wantTotal int32
 	}{
-		{name: "everything by name", req: &v1.SearchSkillsRequest{}, wantTotal: 7,
+		{name: "everything by name", req: &v1.SkillQuery{}, wantTotal: 7,
 			wantNames: []string{"enterprise-data", "escaper", "haiku-writer", "lint-kit", "pr-review", "remote-tool", "sql-helper"}},
-		{name: "name matches first", req: &v1.SearchSkillsRequest{Query: "sql"}, wantTotal: 2, wantNames: []string{"sql-helper", "enterprise-data"}},
-		{name: "every word must match", req: &v1.SearchSkillsRequest{Query: "SQL warehouse"}, wantTotal: 2, wantNames: []string{"enterprise-data", "sql-helper"}},
-		{name: "by matches", req: &v1.SearchSkillsRequest{Query: "guild"}, wantTotal: 1, wantNames: []string{"pr-review"}},
-		{name: "community tier", req: &v1.SearchSkillsRequest{Tier: v1.SkillTier_SKILL_TIER_COMMUNITY}, wantTotal: 2, wantNames: []string{"haiku-writer", "lint-kit"}},
-		{name: "skills, limited", req: &v1.SearchSkillsRequest{Kind: v1.SkillKind_SKILL_KIND_SKILL, Limit: 1}, wantTotal: 3, wantNames: []string{"haiku-writer"}},
-		{name: "skills, past the end", req: &v1.SearchSkillsRequest{Kind: v1.SkillKind_SKILL_KIND_SKILL, Offset: 3}, wantTotal: 3},
-		{name: "enterprise plugins", req: &v1.SearchSkillsRequest{Tier: v1.SkillTier_SKILL_TIER_ENTERPRISE, Kind: v1.SkillKind_SKILL_KIND_PLUGIN}, wantTotal: 1,
+		{name: "name matches first", req: &v1.SkillQuery{Query: "sql"}, wantTotal: 2, wantNames: []string{"sql-helper", "enterprise-data"}},
+		{name: "every word must match", req: &v1.SkillQuery{Query: "SQL warehouse"}, wantTotal: 2, wantNames: []string{"enterprise-data", "sql-helper"}},
+		{name: "by matches", req: &v1.SkillQuery{Query: "guild"}, wantTotal: 1, wantNames: []string{"pr-review"}},
+		{name: "community tier", req: &v1.SkillQuery{Tier: v1.SkillTier_SKILL_TIER_COMMUNITY}, wantTotal: 2, wantNames: []string{"haiku-writer", "lint-kit"}},
+		{name: "skills, limited", req: &v1.SkillQuery{Kind: v1.SkillKind_SKILL_KIND_SKILL, Limit: 1}, wantTotal: 3, wantNames: []string{"haiku-writer"}},
+		{name: "skills, past the end", req: &v1.SkillQuery{Kind: v1.SkillKind_SKILL_KIND_SKILL, Offset: 3}, wantTotal: 3},
+		{name: "enterprise plugins", req: &v1.SkillQuery{Tier: v1.SkillTier_SKILL_TIER_ENTERPRISE, Kind: v1.SkillKind_SKILL_KIND_PLUGIN}, wantTotal: 1,
 			wantNames: []string{"enterprise-data"}},
-		{name: "nothing", req: &v1.SearchSkillsRequest{Query: "zzz"}},
+		{name: "nothing", req: &v1.SkillQuery{Query: "zzz"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res, err := c.Search(ctx, connect.NewRequest(tt.req))
+			res, err := c.Search(ctx, tt.req)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := entryNames(res.Msg.GetEntries()); !slices.Equal(got, tt.wantNames) || res.Msg.GetTotal() != tt.wantTotal {
-				t.Errorf("entries = %v (%d), want %v (%d)", got, res.Msg.GetTotal(), tt.wantNames, tt.wantTotal)
+			if got := entryNames(res.GetEntries()); !slices.Equal(got, tt.wantNames) || res.GetTotal() != tt.wantTotal {
+				t.Errorf("entries = %v (%d), want %v (%d)", got, res.GetTotal(), tt.wantNames, tt.wantTotal)
 			}
-			if res.Msg.GetEpoch() != s.Snapshot().Epoch || res.Msg.GetRefreshError() != "" {
-				t.Errorf("epoch %d, refresh error %q", res.Msg.GetEpoch(), res.Msg.GetRefreshError())
+			if res.GetEpoch() != s.Snapshot().Epoch || res.GetRefreshError() != "" {
+				t.Errorf("epoch %d, refresh error %q", res.GetEpoch(), res.GetRefreshError())
 			}
 		})
 	}
 
 	// Each entry carries what is installed of it.
-	res, err := c.Search(ctx, connect.NewRequest(&v1.SearchSkillsRequest{}))
+	res, err := c.Search(ctx, &v1.SkillQuery{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	byName := map[string]*v1.SkillEntry{}
-	for _, e := range res.Msg.GetEntries() {
+	for _, e := range res.GetEntries() {
 		byName[e.GetName()] = e
 	}
 	states := []struct {
@@ -162,13 +150,13 @@ func TestSkillSearch(t *testing.T) {
 
 	// refresh updates the marketplaces first; a failure is reported, the search still runs.
 	before := claude.CallCount("plugin marketplace update")
-	if res, err := c.Search(ctx, connect.NewRequest(&v1.SearchSkillsRequest{Query: "sql", Refresh: true})); err != nil || res.Msg.GetRefreshError() != "" ||
+	if res, err := c.Search(ctx, &v1.SkillQuery{Query: "sql", Refresh: true}); err != nil || res.GetRefreshError() != "" ||
 		claude.CallCount("plugin marketplace update") != before+1 {
 		t.Errorf("refresh = %v, %v", res, err)
 	}
 	claude.Fail("plugin marketplace update", errors.New("offline"))
-	if res, err := c.Search(ctx, connect.NewRequest(&v1.SearchSkillsRequest{Query: "sql", Refresh: true})); err != nil ||
-		res.Msg.GetRefreshError() != "offline" || res.Msg.GetTotal() != 2 {
+	if res, err := c.Search(ctx, &v1.SkillQuery{Query: "sql", Refresh: true}); err != nil ||
+		res.GetRefreshError() != "offline" || res.GetTotal() != 2 {
 		t.Errorf("failed refresh = %v, %v", res, err)
 	}
 }
@@ -176,12 +164,9 @@ func TestSkillSearch(t *testing.T) {
 func TestSkillInstalledAndRegistries(t *testing.T) {
 	s, claude, c, _ := newSkillServer(t)
 	ctx := context.Background()
-	res, err := c.Installed(ctx, connect.NewRequest(&v1.ListInstalledSkillsRequest{}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res.Msg.GetEpoch() != s.Snapshot().Epoch || res.Msg.GetPluginsError() != "" {
-		t.Errorf("epoch %d, plugins error %q", res.Msg.GetEpoch(), res.Msg.GetPluginsError())
+	res := c.Installed()
+	if res.GetEpoch() != s.Snapshot().Epoch || res.GetPluginsError() != "" {
+		t.Errorf("epoch %d, plugins error %q", res.GetEpoch(), res.GetPluginsError())
 	}
 	type row struct {
 		kind                             v1.SkillKind
@@ -191,7 +176,7 @@ func TestSkillInstalledAndRegistries(t *testing.T) {
 	}
 	got := map[string]row{}
 	var ids []string
-	for _, in := range res.Msg.GetInstalled() {
+	for _, in := range res.GetInstalled() {
 		ids = append(ids, in.GetId())
 		got[in.GetId()] = row{kind: in.GetKind(), state: in.GetState(), registry: in.GetRegistry(), version: in.GetVersion(), by: in.GetBy(),
 			update: in.GetUpdate().GetVersion(), enabled: in.GetEnabled(), needsSetup: in.GetNeedsSetup(), lastUpdated: in.GetLastUpdated() != nil}
@@ -213,23 +198,20 @@ func TestSkillInstalledAndRegistries(t *testing.T) {
 	if !slices.Equal(ids, []string{"enterprise-data@ai-marketplace", "mine", "pr-review", "sql-helper"}) {
 		t.Errorf("ids = %v", ids)
 	}
-	ed := res.Msg.GetInstalled()[0]
+	ed := res.GetInstalled()[0]
 	if ed.GetScope() != "user" || ed.GetName() != "enterprise-data" || !slices.Equal(ed.GetSkills(), []string{"catalog", "query-warehouse"}) ||
 		ed.GetTier() != v1.SkillTier_SKILL_TIER_ENTERPRISE || ed.GetUpdate().GetLastUpdated() == nil {
 		t.Errorf("enterprise-data = %v", ed)
 	}
-	if pr := res.Msg.GetInstalled()[2]; pr.GetSetupScript() != "install.sh" || pr.GetPath() != "enterprise/skills/pr-review" || pr.GetDir() == "" {
+	if pr := res.GetInstalled()[2]; pr.GetSetupScript() != "install.sh" || pr.GetPath() != "enterprise/skills/pr-review" || pr.GetDir() == "" {
 		t.Errorf("pr-review = %v", pr)
 	}
 
-	regs, err := c.Registries(ctx, connect.NewRequest(&v1.ListSkillRegistriesRequest{}))
-	if err != nil {
-		t.Fatal(err)
+	regs := c.Registries()
+	if regs.GetExpectedMarketplace() != "ai-marketplace" || regs.GetError() != "" || regs.GetEpoch() != s.Snapshot().Epoch || len(regs.GetRegistries()) != 1 {
+		t.Fatalf("registries = %v", regs)
 	}
-	if regs.Msg.GetExpectedMarketplace() != "ai-marketplace" || regs.Msg.GetError() != "" || regs.Msg.GetEpoch() != s.Snapshot().Epoch || len(regs.Msg.GetRegistries()) != 1 {
-		t.Fatalf("registries = %v", regs.Msg)
-	}
-	r := regs.Msg.GetRegistries()[0]
+	r := regs.GetRegistries()[0]
 	if r.GetName() != "ai-marketplace" || r.GetRepo() != "acme/ai-marketplace" || r.GetSource() != "github" || r.GetOwner() != "AI Platform" ||
 		r.GetPlugins() != 4 || r.GetSkills() != 3 || r.GetShallow() || r.GetReadAt() == nil || r.GetRefreshedAt() != nil || r.GetDir() == "" ||
 		len(r.GetIssues()) == 0 {
@@ -240,17 +222,17 @@ func TestSkillInstalledAndRegistries(t *testing.T) {
 	// failed list keeps the last good registries with the error.
 	claude.Fail("plugin marketplace list", errors.New("claude: not found"))
 	_ = s.Load(ctx)
-	regs, _ = c.Registries(ctx, connect.NewRequest(&v1.ListSkillRegistriesRequest{}))
-	if regs.Msg.GetError() != "claude: not found" || len(regs.Msg.GetRegistries()) != 1 {
-		t.Errorf("failed list = %v", regs.Msg)
+	regs = c.Registries()
+	if regs.GetError() != "claude: not found" || len(regs.GetRegistries()) != 1 {
+		t.Errorf("failed list = %v", regs)
 	}
 	claude.Fail("plugin marketplace list", nil)
 	claude.Set(nil, nil)
 	if err := s.Load(ctx); err != nil {
 		t.Fatal(err)
 	}
-	regs, _ = c.Registries(ctx, connect.NewRequest(&v1.ListSkillRegistriesRequest{}))
-	if len(regs.Msg.GetRegistries()) != 0 || regs.Msg.GetExpectedMarketplace() != "ai-marketplace" || regs.Msg.GetError() != "" {
-		t.Errorf("no marketplaces = %v", regs.Msg)
+	regs = c.Registries()
+	if len(regs.GetRegistries()) != 0 || regs.GetExpectedMarketplace() != "ai-marketplace" || regs.GetError() != "" {
+		t.Errorf("no marketplaces = %v", regs)
 	}
 }

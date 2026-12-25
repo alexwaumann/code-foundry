@@ -38,11 +38,9 @@ func (s failingSkills) Setup(context.Context, string) (skill.SetupPlan, error) {
 // failingSettings is a settings store that does not answer.
 type failingSettings struct{ err error }
 
-func (s failingSettings) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
-	return nil, s.err
-}
+func (s failingSettings) Schema(context.Context) *v1.SettingsSchema         { return &v1.SettingsSchema{} }
 func (s failingSettings) Get(context.Context) (*v1.SettingsSnapshot, error) { return nil, s.err }
-func (s failingSettings) Update(context.Context, *connect.Request[v1.UpdateSettingsRequest]) (*connect.Response[v1.UpdateSettingsResponse], error) {
+func (s failingSettings) Update(context.Context, map[string]string) (*v1.SettingsSnapshot, error) {
 	return nil, s.err
 }
 

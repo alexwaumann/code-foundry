@@ -81,7 +81,7 @@ func TestThreadTokenOpensWhatTheCLINeeds(t *testing.T) {
 	for _, path := range all {
 		service, method, _ := strings.Cut(strings.TrimPrefix(path, "/codefoundry.v1."), "/")
 		switch {
-		case slices.Contains([]string{"PageService", "DictationService", "UiService", "TerminalService", "FilesystemService", "EmberService", "ThreadService", "SettingsService"}, service),
+		case slices.Contains([]string{"PageService", "DictationService", "UiService", "TerminalService", "FilesystemService", "EmberService", "ThreadService"}, service),
 			service == "PluginService" && strings.HasSuffix(strings.TrimSuffix(method, "s"), "Secret"):
 			if err := capability.AllowThread(path); err == nil {
 				t.Errorf("a thread's token opens %s", path)

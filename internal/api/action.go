@@ -8,27 +8,18 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 )
 
-// Action implements codefoundryv1connect.ActionServiceHandler over an action.Store.
+// Action is what the action.* commands do with an action.Store. It has no RPC: every client
+// reads and runs actions by name.
 type Action struct {
 	store action.Store
 }
 
-var _ codefoundryv1connect.ActionServiceHandler = (*Action)(nil)
-
-// NewAction returns an ActionService handler. b must be the bus the store publishes
-// action.Event on.
+// NewAction returns the actions' methods over store.
 func NewAction(store action.Store) *Action { return &Action{store: store} }
-
-// Route mounts the service.
-func (h *Action) Route(opts ...connect.HandlerOption) Route {
-	path, handler := codefoundryv1connect.NewActionServiceHandler(h, opts...)
-	return Route{Path: path, Handler: handler}
-}
 
 // List returns a project's actions (every project's without project_id), the runs and
 // each action's newest run record.
@@ -56,19 +47,6 @@ func (h *Action) List(ctx context.Context, projectID string) (*command.ListActio
 		}
 	}
 	return out, nil
-}
-
-// LastRun picks the action a thread's card offers (action.PickAction).
-func (h *Action) LastRun(ctx context.Context, req *connect.Request[v1.LastActionRunRequest]) (*connect.Response[v1.LastActionRunResponse], error) {
-	projectID := req.Msg.GetProjectId()
-	if projectID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("project_id is required"))
-	}
-	recs, err := h.store.RunRecords(ctx, projectID)
-	if err != nil {
-		return nil, actionError(err)
-	}
-	return connect.NewResponse(actionPickToProto(action.PickAction(h.store.Snapshot().ForProject(projectID), recs, req.Msg.GetThreadId()))), nil
 }
 
 // Create adds an action.
@@ -127,15 +105,6 @@ func (h *Action) Run(ctx context.Context, p command.RunActionParams) (*v1.Action
 		return nil, actionError(err)
 	}
 	return actionRunToProto(r), nil
-}
-
-// GetRun returns a run with its output so far.
-func (h *Action) GetRun(ctx context.Context, req *connect.Request[v1.GetActionRunRequest]) (*connect.Response[v1.GetActionRunResponse], error) {
-	r, err := h.store.GetRun(ctx, req.Msg.GetRunId())
-	if err != nil {
-		return nil, actionError(err)
-	}
-	return connect.NewResponse(&v1.GetActionRunResponse{Run: actionRunToProto(r)}), nil
 }
 
 // WaitRun returns a run once it has finished.
@@ -268,25 +237,6 @@ func actionRunRecordToProto(r action.RunRecord) *v1.ActionRunRecord {
 	}
 	p.StartedAt = timestamp(r.StartedAt)
 	return p
-}
-
-// actionPickSources maps action.PickSource to the proto enum.
-var actionPickSources = map[action.PickSource]v1.ActionPickSource{
-	action.PickThread:  v1.ActionPickSource_ACTION_PICK_SOURCE_THREAD,
-	action.PickProject: v1.ActionPickSource_ACTION_PICK_SOURCE_PROJECT,
-	action.PickFirst:   v1.ActionPickSource_ACTION_PICK_SOURCE_FIRST,
-}
-
-func actionPickToProto(p action.Pick) *v1.LastActionRunResponse {
-	out := &v1.LastActionRunResponse{Source: actionPickSources[p.Source]}
-	if p.Source == action.PickNone {
-		return out
-	}
-	out.Action = actionToProto(p.Action)
-	if p.Last.RunID != "" {
-		out.Last = actionRunRecordToProto(p.Last)
-	}
-	return out
 }
 
 // actionError maps store errors to Connect codes.

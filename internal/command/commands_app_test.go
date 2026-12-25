@@ -8,11 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
@@ -38,27 +36,21 @@ func newAppRegistry(t *testing.T, u *commandtest.Update, s *commandtest.Thread, 
 		t.Fatal(err)
 	}
 	pd := pageoptest.Deps()
-	pd.Update, pd.Health = updateService{u}, healthService{}
+	pd.Update, pd.Health = u, build{}
 	pd.App = &pageop.AppProcess{PID: 42, Started: start, Home: "/h", Socket: "/h/daemon.sock",
 		Presence: func() presence.State { return presence.State{Kind: presence.Foreground, Attended: true} }, Windows: func() int { return 1 }}
 	reg.SetData(pageData(t, pd))
 	return reg
 }
 
-// updateService and healthService are what app.status reads of the update and of the build.
-type updateService struct{ *commandtest.Update }
+// build is what app.status reads of the daemon's build.
+type build struct{}
 
-func (u updateService) Watch(context.Context, *connect.Request[v1.WatchUpdateRequest], *connect.ServerStream[v1.UpdateEvent]) error {
-	return connect.NewError(connect.CodeUnimplemented, nil)
+func (build) Build() version.Info {
+	return version.Info{Version: "v0.1.0", Commit: "abcdef0123456789", GoVersion: "go1.26"}
 }
 
-type healthService struct {
-	codefoundryv1connect.UnimplementedHealthServiceHandler
-}
-
-func (healthService) Version(context.Context, *connect.Request[v1.VersionRequest]) (*connect.Response[v1.VersionResponse], error) {
-	return connect.NewResponse(&v1.VersionResponse{Version: "v0.1.0", Commit: "abcdef0123456789", GoVersion: "go1.26"}), nil
-}
+func (build) WelcomePage() string { return "" }
 
 func TestAppUpdateTitle(t *testing.T) {
 	st := func(s v1.UpdateState, target string) *v1.UpdateStatus {
@@ -79,7 +71,7 @@ func TestAppUpdateTitle(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			reg := newUpdateRegistry(t, &commandtest.Update{Status: tt.status, Err: tt.err}, &commandtest.Thread{}, nil)
+			reg := newUpdateRegistry(t, &commandtest.Update{Current: tt.status, Err: tt.err}, &commandtest.Thread{}, nil)
 			for _, l := range reg.List(command.Context{}, true) {
 				if l.Name == "app.update" {
 					if !l.Available || l.Title != tt.title {
@@ -106,13 +98,13 @@ func TestAppUpdateCommands(t *testing.T) {
 		asked []any
 	}{
 		{name: "up to date", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.1.0"},
-			want: "Code Foundry v0.1.0 is up to date", asked: []any{&v1.GetUpdateStatusRequest{}, &v1.CheckForUpdateRequest{}}},
+			want: "Code Foundry v0.1.0 is up to date", asked: []any{commandtest.GetStatus{}, commandtest.CheckUpdate{}}},
 		{name: "a check that downloads by itself", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_DOWNLOADING, Enabled: true, TargetVersion: "v0.2.0"},
-			want: "downloading v0.2.0", asked: []any{&v1.GetUpdateStatusRequest{}, &v1.CheckForUpdateRequest{}}},
+			want: "downloading v0.2.0", asked: []any{commandtest.GetStatus{}, commandtest.CheckUpdate{}}},
 		{name: "one found downloads without a check", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_AVAILABLE, Enabled: true, TargetVersion: "v0.2.0"},
-			want: "downloading v0.2.0", asked: []any{&v1.GetUpdateStatusRequest{}, &v1.DownloadUpdateRequest{}}},
+			want: "downloading v0.2.0", asked: []any{commandtest.GetStatus{}, commandtest.DownloadUpdate{}}},
 		{name: "a failed download again", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_FAILED, Enabled: true, TargetVersion: "v0.2.0"},
-			want: "downloading v0.2.0", asked: []any{&v1.GetUpdateStatusRequest{}, &v1.DownloadUpdateRequest{}}},
+			want: "downloading v0.2.0", asked: []any{commandtest.GetStatus{}, commandtest.DownloadUpdate{}}},
 		{name: "up to date on tip", command: "app.update", status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_IDLE, Enabled: true, CurrentVersion: "v0.2.0-tip.1", LatestVersion: "v0.2.0-tip.1", Channel: "tip"},
 			want: "Code Foundry v0.2.0-tip.1 is up to date (tip channel)"},
 		{
@@ -144,7 +136,7 @@ func TestAppUpdateCommands(t *testing.T) {
 			if tt.status != nil && tt.status.Channel == "" {
 				tt.status.Channel = "stable"
 			}
-			u := &commandtest.Update{Status: tt.status, Delivered: tt.deliver}
+			u := &commandtest.Update{Current: tt.status, Delivered: tt.deliver}
 			reg := newUpdateRegistry(t, u, &commandtest.Thread{}, nil)
 			res, err := reg.Invoke(ctx, command.Context{}, tt.command, tt.args)
 			if err != nil {
@@ -159,7 +151,7 @@ func TestAppUpdateCommands(t *testing.T) {
 			var calls []any
 			for _, r := range u.Requests() {
 				switch r.(type) {
-				case *v1.GetUpdateStatusRequest, *v1.CheckForUpdateRequest, *v1.DownloadUpdateRequest:
+				case commandtest.GetStatus, commandtest.CheckUpdate, commandtest.DownloadUpdate:
 					calls = append(calls, r)
 				}
 			}
@@ -178,7 +170,7 @@ func TestAppUpdateCommands(t *testing.T) {
 
 // app.status is the version, the update, the daemon and the window in one.
 func TestAppStatusJSON(t *testing.T) {
-	reg := newUpdateRegistry(t, &commandtest.Update{Status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_AVAILABLE, Enabled: true, CurrentVersion: "v0.1.0", TargetVersion: "v0.2.0", Channel: "stable"}}, &commandtest.Thread{}, nil)
+	reg := newUpdateRegistry(t, &commandtest.Update{Current: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_AVAILABLE, Enabled: true, CurrentVersion: "v0.1.0", TargetVersion: "v0.2.0", Channel: "stable"}}, &commandtest.Thread{}, nil)
 	res, err := reg.Invoke(context.Background(), command.Context{}, "app.status", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -335,7 +327,7 @@ func TestAppRestart(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			u := &commandtest.Update{Status: &v1.UpdateStatus{State: tt.status, TargetVersion: "v0.2.0"}, Delivered: tt.windows, InstallErr: tt.installErr}
+			u := &commandtest.Update{Current: &v1.UpdateStatus{State: tt.status, TargetVersion: "v0.2.0"}, Delivered: tt.windows, InstallErr: tt.installErr}
 			restarts := 0
 			var restart func()
 			if tt.restart {
@@ -411,7 +403,7 @@ func TestAppRestartTitle(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.state.String(), func(t *testing.T) {
-			reg := newUpdateRegistry(t, &commandtest.Update{Status: &v1.UpdateStatus{State: tt.state, TargetVersion: "v0.2.0"}}, &commandtest.Thread{}, func() {})
+			reg := newUpdateRegistry(t, &commandtest.Update{Current: &v1.UpdateStatus{State: tt.state, TargetVersion: "v0.2.0"}}, &commandtest.Thread{}, func() {})
 			for _, l := range reg.List(command.Context{}, true) {
 				if l.Name == "app.restart" {
 					if l.Title != tt.want {

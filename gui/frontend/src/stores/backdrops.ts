@@ -1,5 +1,5 @@
 /**
- * The user's backdrop images (SettingsService.ReadBackdrop), for the Custom backdrop and
+ * The user's backdrop images (backdrop.read), for the Custom backdrop and
  * the settings gallery's thumbnails. One fetch per name for the window's life, kept as an
  * object URL (the pattern of stores/attachments.ts). A name the daemon no longer has
  * resolves to null, and that is remembered until forgetBackdrop (the gallery's remove)

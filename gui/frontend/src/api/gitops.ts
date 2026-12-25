@@ -1,11 +1,12 @@
 import { ConnectError } from "@connectrpc/connect";
-import { GitOpKind, GitOpSchema, GitOpState, GitOpsService, type EditorApp, type GitOp, type GitOpsEvent } from "@/gen/codefoundry/v1/gitops_pb";
-import { daemon, type DaemonConnection } from "./endpoint";
+import { GitOpKind, GitOpSchema, GitOpState, type GitOp, type GitOpsEvent } from "@/gen/codefoundry/v1/gitops_pb";
+import type { DaemonConnection } from "./endpoint";
+import { read } from "./reads";
 
 export type GitOpKindView = "fetch" | "pull" | "push" | "pr-create" | "pr-open" | "open-editor" | "reveal" | "open-url" | "unknown";
 export type GitOpStateView = "queued" | "running" | "succeeded" | "failed" | "unknown";
 
-/** View model for one git/gh operation (GitOpsService). Generated types stay in src/api. */
+/** View model for one git/gh operation (the EventService gitops source). Generated types stay in src/api. */
 export interface GitOpView {
   id: string;
   kind: GitOpKindView;
@@ -104,33 +105,20 @@ export interface EditorAppView {
   path: string;
 }
 
-export function toEditorAppView(a: EditorApp): EditorAppView {
-  return { name: a.name, bundleId: a.bundleId, path: a.path };
-}
-
-/** Finder's bundle id: ListAppIcons always knows it. */
+/** Finder's bundle id: file.apps always has it. */
 export const FINDER_BUNDLE_ID = "com.apple.finder";
 
-/** A PNG's bytes as a data URL. */
-export function pngDataUrl(png: Uint8Array): string {
-  let bin = "";
-  // Chunked: String.fromCharCode takes its bytes as arguments.
-  for (let i = 0; i < png.length; i += 0x8000) bin += String.fromCharCode(...png.subarray(i, i + 0x8000));
-  return `data:image/png;base64,${btoa(bin)}`;
-}
-
 /**
- * GitOpsService.ListAppIcons: Finder's and the installed editors' icons, read by the daemon
- * from the app bundles, as bundle id → PNG data URL. An id without an icon is absent.
+ * file.apps: Finder's and the installed editors' icons, read by the daemon from the app
+ * bundles, as bundle id → PNG data URL. An id without an icon is absent.
  */
-export async function listAppIcons(bundleIds: readonly string[], conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<Map<string, string>> {
-  const c = await conn.client(GitOpsService);
-  const res = await c.listAppIcons({ bundleIds: [...bundleIds] }, { signal });
-  return new Map(res.icons.filter((i) => i.png.length > 0).map((i) => [i.bundleId, pngDataUrl(i.png)]));
+export async function listAppIcons(conn?: DaemonConnection, signal?: AbortSignal): Promise<Map<string, string>> {
+  const { items } = await read("file.apps", {}, { conn, signal });
+  return new Map(items.flatMap((a) => (a.icon ? [[a.bundleId, `data:${a.icon.mime};base64,${a.icon.contents}`] as const] : [])));
 }
 
-/** GitOpsService.ListEditorApps: the installed editor apps, in the daemon's order (cached there; refresh detects again). */
-export async function listEditorApps(refresh = false, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<EditorAppView[]> {
-  const c = await conn.client(GitOpsService);
-  return (await c.listEditorApps({ refresh }, { signal })).apps.map(toEditorAppView);
+/** file.apps without their icons: the installed editors, in the daemon's order (cached there; refresh looks again). */
+export async function listEditorApps(refresh = false, conn?: DaemonConnection, signal?: AbortSignal): Promise<EditorAppView[]> {
+  const { items } = await read("file.apps", { refresh }, { conn, signal, select: ["items.name", "items.bundleId", "items.path"] });
+  return items.filter((a) => a.bundleId !== FINDER_BUNDLE_ID).map((a) => ({ name: a.name, bundleId: a.bundleId, path: a.path }));
 }

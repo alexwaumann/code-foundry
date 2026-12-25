@@ -30,6 +30,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/textsearch"
 	"github.com/alexwaumann/code-foundry/internal/theme"
+	"github.com/alexwaumann/code-foundry/internal/version"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Deps are enough to make the providers. A test replaces what its operations use: no service
@@ -53,9 +55,9 @@ func Deps() pageop.Deps {
 		Finder:               noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
 		Desktop: desktoptest.New(journal), Operations: journal,
 		Actions: actiontest.New(b), Terminals: terminaltest.New(b), Requests: &request.Store{},
-		Settings: noSettings{}, Update: codefoundryv1connect.UnimplementedUpdateServiceHandler{},
-		Notification: noNotifications{}, Skill: codefoundryv1connect.UnimplementedSkillServiceHandler{},
-		Health: codefoundryv1connect.UnimplementedHealthServiceHandler{}, Themes: usertheme.New(usertheme.Options{Dir: "themes", Bus: b}), ThemeReports: theme.NewReports(), App: &pageop.AppProcess{},
+		Settings: noSettings{}, Update: noUpdate{},
+		Notification: noNotifications{}, Skill: noSkills{},
+		Health: noBuild{}, Themes: usertheme.New(usertheme.Options{Dir: "themes", Bus: b}), ThemeReports: theme.NewReports(), App: &pageop.AppProcess{},
 		Plugins:  func() pageop.Plugins { return pageop.Plugins{} },
 		Commands: command.NewRegistry(),
 	}
@@ -108,13 +110,44 @@ func (noWorkspaces) List(context.Context) ([]*v1.Workspace, error) {
 	return nil, errors.New("no workspaces")
 }
 
-type noSettings struct {
-	codefoundryv1connect.UnimplementedSettingsServiceHandler
-}
+// errNone is what a dependency that is not there says, as a service that is not served would.
+var errNone = connect.NewError(connect.CodeUnimplemented, errors.New("not served here"))
+
+type noSettings struct{}
+
+func (noSettings) Schema(context.Context) *v1.SettingsSchema { return &v1.SettingsSchema{} }
 
 func (noSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
 	return nil, errors.New("no settings")
 }
+
+func (noSettings) Backdrops(context.Context) ([]pageapi.Backdrop, error) { return nil, errNone }
+
+func (noSettings) ReadBackdrop(context.Context, string) ([]byte, string, error) {
+	return nil, "", errNone
+}
+
+type noUpdate struct{}
+
+func (noUpdate) Status() *v1.UpdateStatus { return &v1.UpdateStatus{} }
+
+func (noUpdate) Check(context.Context) (*v1.UpdateStatus, error) { return nil, errNone }
+
+type noSkills struct{}
+
+func (noSkills) Search(context.Context, *v1.SkillQuery) (*v1.SkillSearch, error) {
+	return nil, errNone
+}
+
+func (noSkills) Installed() *v1.InstalledSkills { return &v1.InstalledSkills{} }
+
+func (noSkills) Registries() *v1.SkillRegistries { return &v1.SkillRegistries{} }
+
+type noBuild struct{}
+
+func (noBuild) Build() version.Info { return version.Info{} }
+
+func (noBuild) WelcomePage() string { return "" }
 
 type noNotifications struct{}
 

@@ -62,7 +62,7 @@ type PingResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Process id of the daemon.
 	Pid int32 `protobuf:"varint,1,opt,name=pid,proto3" json:"pid,omitempty"`
-	// Daemon version (same as VersionResponse.version).
+	// Daemon version.
 	Version string `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
 	// Time since the daemon started.
 	Uptime        *durationpb.Duration `protobuf:"bytes,3,opt,name=uptime,proto3" json:"uptime,omitempty"`
@@ -121,115 +121,6 @@ func (x *PingResponse) GetUptime() *durationpb.Duration {
 	return nil
 }
 
-type VersionRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *VersionRequest) Reset() {
-	*x = VersionRequest{}
-	mi := &file_codefoundry_v1_health_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *VersionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*VersionRequest) ProtoMessage() {}
-
-func (x *VersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_health_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use VersionRequest.ProtoReflect.Descriptor instead.
-func (*VersionRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_health_proto_rawDescGZIP(), []int{2}
-}
-
-type VersionResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Semantic version, or "dev" for local builds.
-	Version string `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
-	// VCS commit the daemon was built from, if known.
-	Commit string `protobuf:"bytes,2,opt,name=commit,proto3" json:"commit,omitempty"`
-	// Go toolchain version the daemon was built with.
-	GoVersion string `protobuf:"bytes,3,opt,name=go_version,json=goVersion,proto3" json:"go_version,omitempty"`
-	// Absolute path of the first-run welcome page the daemon places at every start
-	// (<home>/artifacts/welcome.html); the GUI's zero-projects composer names it.
-	WelcomePage   string `protobuf:"bytes,4,opt,name=welcome_page,json=welcomePage,proto3" json:"welcome_page,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *VersionResponse) Reset() {
-	*x = VersionResponse{}
-	mi := &file_codefoundry_v1_health_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *VersionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*VersionResponse) ProtoMessage() {}
-
-func (x *VersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_health_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use VersionResponse.ProtoReflect.Descriptor instead.
-func (*VersionResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_health_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *VersionResponse) GetVersion() string {
-	if x != nil {
-		return x.Version
-	}
-	return ""
-}
-
-func (x *VersionResponse) GetCommit() string {
-	if x != nil {
-		return x.Commit
-	}
-	return ""
-}
-
-func (x *VersionResponse) GetGoVersion() string {
-	if x != nil {
-		return x.GoVersion
-	}
-	return ""
-}
-
-func (x *VersionResponse) GetWelcomePage() string {
-	if x != nil {
-		return x.WelcomePage
-	}
-	return ""
-}
-
 var File_codefoundry_v1_health_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_health_proto_rawDesc = "" +
@@ -239,17 +130,9 @@ const file_codefoundry_v1_health_proto_rawDesc = "" +
 	"\fPingResponse\x12\x10\n" +
 	"\x03pid\x18\x01 \x01(\x05R\x03pid\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\tR\aversion\x121\n" +
-	"\x06uptime\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x06uptime\"\x10\n" +
-	"\x0eVersionRequest\"\x85\x01\n" +
-	"\x0fVersionResponse\x12\x18\n" +
-	"\aversion\x18\x01 \x01(\tR\aversion\x12\x16\n" +
-	"\x06commit\x18\x02 \x01(\tR\x06commit\x12\x1d\n" +
-	"\n" +
-	"go_version\x18\x03 \x01(\tR\tgoVersion\x12!\n" +
-	"\fwelcome_page\x18\x04 \x01(\tR\vwelcomePage2\xa2\x01\n" +
+	"\x06uptime\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x06uptime2T\n" +
 	"\rHealthService\x12C\n" +
-	"\x04Ping\x12\x1b.codefoundry.v1.PingRequest\x1a\x1c.codefoundry.v1.PingResponse\"\x00\x12L\n" +
-	"\aVersion\x12\x1e.codefoundry.v1.VersionRequest\x1a\x1f.codefoundry.v1.VersionResponse\"\x00B\xc3\x01\n" +
+	"\x04Ping\x12\x1b.codefoundry.v1.PingRequest\x1a\x1c.codefoundry.v1.PingResponse\"\x00B\xc3\x01\n" +
 	"\x12com.codefoundry.v1B\vHealthProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -264,22 +147,18 @@ func file_codefoundry_v1_health_proto_rawDescGZIP() []byte {
 	return file_codefoundry_v1_health_proto_rawDescData
 }
 
-var file_codefoundry_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_codefoundry_v1_health_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_codefoundry_v1_health_proto_goTypes = []any{
 	(*PingRequest)(nil),         // 0: codefoundry.v1.PingRequest
 	(*PingResponse)(nil),        // 1: codefoundry.v1.PingResponse
-	(*VersionRequest)(nil),      // 2: codefoundry.v1.VersionRequest
-	(*VersionResponse)(nil),     // 3: codefoundry.v1.VersionResponse
-	(*durationpb.Duration)(nil), // 4: google.protobuf.Duration
+	(*durationpb.Duration)(nil), // 2: google.protobuf.Duration
 }
 var file_codefoundry_v1_health_proto_depIdxs = []int32{
-	4, // 0: codefoundry.v1.PingResponse.uptime:type_name -> google.protobuf.Duration
+	2, // 0: codefoundry.v1.PingResponse.uptime:type_name -> google.protobuf.Duration
 	0, // 1: codefoundry.v1.HealthService.Ping:input_type -> codefoundry.v1.PingRequest
-	2, // 2: codefoundry.v1.HealthService.Version:input_type -> codefoundry.v1.VersionRequest
-	1, // 3: codefoundry.v1.HealthService.Ping:output_type -> codefoundry.v1.PingResponse
-	3, // 4: codefoundry.v1.HealthService.Version:output_type -> codefoundry.v1.VersionResponse
-	3, // [3:5] is the sub-list for method output_type
-	1, // [1:3] is the sub-list for method input_type
+	1, // 2: codefoundry.v1.HealthService.Ping:output_type -> codefoundry.v1.PingResponse
+	2, // [2:3] is the sub-list for method output_type
+	1, // [1:2] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -296,7 +175,7 @@ func file_codefoundry_v1_health_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_health_proto_rawDesc), len(file_codefoundry_v1_health_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

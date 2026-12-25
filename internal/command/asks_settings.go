@@ -24,7 +24,7 @@ const asksSettingsHelp = "A change of advanced.claude_path, advanced.gh_path, gi
 	"waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole)."
 
 // settingLookup is key's field and the schema it is in (RegisterSettings).
-type settingLookup func(ctx context.Context, key string) (*v1.SettingField, *v1.GetSettingsSchemaResponse, error)
+type settingLookup func(ctx context.Context, key string) (*v1.SettingField, *v1.SettingsSchema, error)
 
 // settingChanged is one setting of a call, with its value as the file holds it.
 type settingChanged struct {

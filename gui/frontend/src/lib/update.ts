@@ -55,7 +55,9 @@ export function displayVersion(v: string): string {
  * code written for a daemon that lacks something is about one from this version on, and goes when
  * this moves past the release that brought it.
  */
-export const OLDEST_DAEMON = "v0.29.0";
+// The first tip whose window reads settings, updates, skills and actions by name (app.status,
+// action.list --thread): an older daemon has neither those names nor the services they replaced.
+export const OLDEST_DAEMON = "v0.30.0-tip.434";
 
 /** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
 export function daemonTooOld(version: string): boolean {

@@ -261,86 +261,6 @@ func (x *MemorySnapshot) GetVersion() uint64 {
 	return 0
 }
 
-type GetMemoryRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetMemoryRequest) Reset() {
-	*x = GetMemoryRequest{}
-	mi := &file_codefoundry_v1_memory_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetMemoryRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetMemoryRequest) ProtoMessage() {}
-
-func (x *GetMemoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_memory_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetMemoryRequest.ProtoReflect.Descriptor instead.
-func (*GetMemoryRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_memory_proto_rawDescGZIP(), []int{2}
-}
-
-type GetMemoryResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Memory        *MemorySnapshot        `protobuf:"bytes,1,opt,name=memory,proto3" json:"memory,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetMemoryResponse) Reset() {
-	*x = GetMemoryResponse{}
-	mi := &file_codefoundry_v1_memory_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetMemoryResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetMemoryResponse) ProtoMessage() {}
-
-func (x *GetMemoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_memory_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use GetMemoryResponse.ProtoReflect.Descriptor instead.
-func (*GetMemoryResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_memory_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *GetMemoryResponse) GetMemory() *MemorySnapshot {
-	if x != nil {
-		return x.Memory
-	}
-	return nil
-}
-
 // MemoryEvent carries the whole memory, on connect and per change.
 type MemoryEvent struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -351,7 +271,7 @@ type MemoryEvent struct {
 
 func (x *MemoryEvent) Reset() {
 	*x = MemoryEvent{}
-	mi := &file_codefoundry_v1_memory_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_memory_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -363,7 +283,7 @@ func (x *MemoryEvent) String() string {
 func (*MemoryEvent) ProtoMessage() {}
 
 func (x *MemoryEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_memory_proto_msgTypes[4]
+	mi := &file_codefoundry_v1_memory_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -376,7 +296,7 @@ func (x *MemoryEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemoryEvent.ProtoReflect.Descriptor instead.
 func (*MemoryEvent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_memory_proto_rawDescGZIP(), []int{4}
+	return file_codefoundry_v1_memory_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *MemoryEvent) GetSnapshot() *MemorySnapshot {
@@ -412,14 +332,9 @@ const file_codefoundry_v1_memory_proto_rawDesc = "" +
 	"\x0fmax_entry_chars\x18\x06 \x01(\x05R\rmaxEntryChars\x12\x10\n" +
 	"\x03dir\x18\a \x01(\tR\x03dir\x12\x14\n" +
 	"\x05error\x18\b \x01(\tR\x05error\x12\x18\n" +
-	"\aversion\x18\t \x01(\x04R\aversion\"\x12\n" +
-	"\x10GetMemoryRequest\"K\n" +
-	"\x11GetMemoryResponse\x126\n" +
-	"\x06memory\x18\x01 \x01(\v2\x1e.codefoundry.v1.MemorySnapshotR\x06memory\"I\n" +
+	"\aversion\x18\t \x01(\x04R\aversion\"I\n" +
 	"\vMemoryEvent\x12:\n" +
-	"\bsnapshot\x18\x01 \x01(\v2\x1e.codefoundry.v1.MemorySnapshotR\bsnapshot2]\n" +
-	"\rMemoryService\x12L\n" +
-	"\x03Get\x12 .codefoundry.v1.GetMemoryRequest\x1a!.codefoundry.v1.GetMemoryResponse\"\x00B\xc3\x01\n" +
+	"\bsnapshot\x18\x01 \x01(\v2\x1e.codefoundry.v1.MemorySnapshotR\bsnapshotB\xc3\x01\n" +
 	"\x12com.codefoundry.v1B\vMemoryProtoP\x01ZGgithub.com/alexwaumann/code-foundry/gen/go/codefoundry/v1;codefoundryv1\xa2\x02\x03CXX\xaa\x02\x0eCodefoundry.V1\xca\x02\x0eCodefoundry\\V1\xe2\x02\x1aCodefoundry\\V1\\GPBMetadata\xea\x02\x0fCodefoundry::V1b\x06proto3"
 
 var (
@@ -434,27 +349,22 @@ func file_codefoundry_v1_memory_proto_rawDescGZIP() []byte {
 	return file_codefoundry_v1_memory_proto_rawDescData
 }
 
-var file_codefoundry_v1_memory_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_codefoundry_v1_memory_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_codefoundry_v1_memory_proto_goTypes = []any{
 	(*MemoryEntry)(nil),           // 0: codefoundry.v1.MemoryEntry
 	(*MemorySnapshot)(nil),        // 1: codefoundry.v1.MemorySnapshot
-	(*GetMemoryRequest)(nil),      // 2: codefoundry.v1.GetMemoryRequest
-	(*GetMemoryResponse)(nil),     // 3: codefoundry.v1.GetMemoryResponse
-	(*MemoryEvent)(nil),           // 4: codefoundry.v1.MemoryEvent
-	(*timestamppb.Timestamp)(nil), // 5: google.protobuf.Timestamp
+	(*MemoryEvent)(nil),           // 2: codefoundry.v1.MemoryEvent
+	(*timestamppb.Timestamp)(nil), // 3: google.protobuf.Timestamp
 }
 var file_codefoundry_v1_memory_proto_depIdxs = []int32{
-	5, // 0: codefoundry.v1.MemoryEntry.created:type_name -> google.protobuf.Timestamp
+	3, // 0: codefoundry.v1.MemoryEntry.created:type_name -> google.protobuf.Timestamp
 	0, // 1: codefoundry.v1.MemorySnapshot.entries:type_name -> codefoundry.v1.MemoryEntry
-	1, // 2: codefoundry.v1.GetMemoryResponse.memory:type_name -> codefoundry.v1.MemorySnapshot
-	1, // 3: codefoundry.v1.MemoryEvent.snapshot:type_name -> codefoundry.v1.MemorySnapshot
-	2, // 4: codefoundry.v1.MemoryService.Get:input_type -> codefoundry.v1.GetMemoryRequest
-	3, // 5: codefoundry.v1.MemoryService.Get:output_type -> codefoundry.v1.GetMemoryResponse
-	5, // [5:6] is the sub-list for method output_type
-	4, // [4:5] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	1, // 2: codefoundry.v1.MemoryEvent.snapshot:type_name -> codefoundry.v1.MemorySnapshot
+	3, // [3:3] is the sub-list for method output_type
+	3, // [3:3] is the sub-list for method input_type
+	3, // [3:3] is the sub-list for extension type_name
+	3, // [3:3] is the sub-list for extension extendee
+	0, // [0:3] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_memory_proto_init() }
@@ -468,9 +378,9 @@ func file_codefoundry_v1_memory_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_memory_proto_rawDesc), len(file_codefoundry_v1_memory_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   3,
 			NumExtensions: 0,
-			NumServices:   1,
+			NumServices:   0,
 		},
 		GoTypes:           file_codefoundry_v1_memory_proto_goTypes,
 		DependencyIndexes: file_codefoundry_v1_memory_proto_depIdxs,

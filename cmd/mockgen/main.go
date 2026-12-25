@@ -1,6 +1,6 @@
 // Command mockgen writes what the mock daemon (gui/frontend/mock) copies from the real one
 // and must never drift from: the command registry as CommandService.List answers it, and
-// the settings schema as SettingsService.GetSchema answers it, plus what the registry declares
+// the settings schema as settings.get and the settings page read it, plus what the registry declares
 // that List does not send (commands-declared.json). `make gen` runs it; the
 // output is committed like the other generated code. It ships nowhere.
 //
@@ -25,7 +25,6 @@ import (
 	"slices"
 	"strings"
 
-	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
@@ -80,10 +79,7 @@ func run(ctx context.Context, out, argsFile string) error {
 	defer st.Close()
 	listed := reg.Declared()
 	st.SetCommands(settings.CommandInfos(listed))
-	schema, err := api.NewSettings(st).GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{}))
-	if err != nil {
-		return err
-	}
+	schema := api.NewSettings(st).Schema(ctx)
 
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
@@ -105,7 +101,7 @@ func run(ctx context.Context, out, argsFile string) error {
 	return errors.Join(
 		os.WriteFile(argsFile, []byte(commandArgs(listed)), 0o644),
 		write(filepath.Join(out, "commands.json"), cmds),
-		write(filepath.Join(out, "settings-schema.json"), schema.Msg),
+		write(filepath.Join(out, "settings-schema.json"), schema),
 		writeJSON(filepath.Join(out, "commands-declared.json"), decl),
 		writeJSON(filepath.Join(out, "settings-rules.json"), rules),
 		writeJSON(filepath.Join(out, "models.json"), models()),

@@ -53,12 +53,13 @@ func newSettingsRegistry(t *testing.T) (*command.Registry, *commandtest.Emitter,
 		t.Fatal(err)
 	}
 	d := pageoptest.Deps()
-	d.Settings = api.NewSettings(store)
+	set := api.NewSettings(store)
+	d.Settings = set
 	reg.SetData(pageData(t, d))
-	if err := command.RegisterSettings(reg, command.SettingsDeps{Settings: d.Settings}); err != nil {
+	if err := command.RegisterSettings(reg, command.SettingsDeps{Settings: set}); err != nil {
 		t.Fatal(err)
 	}
-	if err := command.RegisterFileOpenIn(reg, command.FileOpenInDeps{Settings: d.Settings, Reveal: func(_ context.Context, p string) error {
+	if err := command.RegisterFileOpenIn(reg, command.FileOpenInDeps{Settings: set, Reveal: func(_ context.Context, p string) error {
 		revealed = append(revealed, p)
 		return nil
 	}}); err != nil {
@@ -229,9 +230,10 @@ func TestSettingsWarnings(t *testing.T) {
 			t.Cleanup(func() { _ = store.Close() })
 			reg := newRegistry()
 			d := pageoptest.Deps()
-			d.Settings = api.NewSettings(store)
+			set := api.NewSettings(store)
+			d.Settings = set
 			reg.SetData(pageData(t, d))
-			if err := command.RegisterSettings(reg, command.SettingsDeps{Settings: d.Settings}); err != nil {
+			if err := command.RegisterSettings(reg, command.SettingsDeps{Settings: set}); err != nil {
 				t.Fatal(err)
 			}
 			res, err := reg.Invoke(context.Background(), command.Context{}, tt.cmd, tt.args)

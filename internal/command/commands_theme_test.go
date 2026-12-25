@@ -44,9 +44,10 @@ func newThemeEnv(t *testing.T) themeEnv {
 	themes.OnChange(func(s *usertheme.Snapshot) { store.SetThemes(s.Set()) })
 	reg := newRegistry()
 	d := pageoptest.Deps()
-	d.Settings, d.Themes = api.NewSettings(store), themes
+	set := api.NewSettings(store)
+	d.Settings, d.Themes = set, themes
 	reg.SetData(pageData(t, d))
-	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: d.Settings, Themes: themes}); err != nil {
+	if err := command.RegisterTheme(reg, command.ThemeDeps{Settings: set, Themes: themes}); err != nil {
 		t.Fatal(err)
 	}
 	if err := command.RegisterThemeOpen(reg, &commandtest.Emitter{Delivered: 1, OpenWindows: 1}, themes); err != nil {

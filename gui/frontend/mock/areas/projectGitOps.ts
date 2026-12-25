@@ -1,5 +1,5 @@
 /**
- * Git operations (part of the projects area, mock/areas/projects.ts): GitOpsService and
+ * Git operations (part of the projects area, mock/areas/projects.ts):
  * git.fetch, git.pull, git.push, pr.create, pr.open and url.open, and the ops of file.open-in, as internal/api/gitops.go, internal/store/gitops and
  * internal/command/commands_gitops.go. Ops run on the mock's op engine (mock/gitops.ts).
  */
@@ -7,7 +7,7 @@ import { statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
-import { GitOpKind, GitOpSchema, GitOpState, type GitOp, type GitOpsService } from "../../src/gen/codefoundry/v1/gitops_pb";
+import { GitOpKind, GitOpSchema, GitOpState, type GitOp } from "../../src/gen/codefoundry/v1/gitops_pb";
 import { verb, type CommandEntry } from "../command";
 import { wireTime } from "../pageResults";
 import { gitOp } from "../pageServices";
@@ -17,7 +17,6 @@ import { daemonGetenv } from "../daemonEnv";
 import { EDITOR_APPS, type InvokeOut, type OpTarget, type Outcome } from "../gitops";
 import { callerThread, givenArg, goQuote } from "../invoke";
 import type { MockProject, MockWorktree, World } from "../world";
-import type { AreaService } from "./area";
 import { cleanPath, systemFolder, within } from "./projectRules";
 
 const PR = "https://github.com/alexwaumann/code-foundry/pull/128";
@@ -558,7 +557,3 @@ export function gitOpsCommands(world: World, fetchProject: (id: string) => Promi
     verb("url.open", { run: async (_ctx, a) => ({ message: gitOpResult(await openUrlOp(world, a.url ?? "")).message, resultJson: "" }) }),
   ];
 }
-
-export const gitOpsService: AreaService<typeof GitOpsService> = () => ({
-  listEditorApps: () => ({ apps: EDITOR_APPS }),
-});

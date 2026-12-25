@@ -8,8 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/settingvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -42,10 +40,7 @@ func (settingsGet) Normalize(a *pageapi.SettingsArgs) error {
 }
 
 func (s settingsGet) Read(ctx context.Context, a pageapi.SettingsArgs) (out pageapi.Settings, err error) {
-	schema, err := answer(s.Settings.GetSchema(ctx, connect.NewRequest(&v1.GetSettingsSchemaRequest{})))
-	if err != nil {
-		return out, err
-	}
+	schema := s.Settings.Schema(ctx)
 	snap, err := plain(s.Settings.Get(ctx))
 	if err != nil {
 		return out, err

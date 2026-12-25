@@ -82,7 +82,6 @@ type ActionBackend interface {
 	Run(context.Context, RunActionParams) (*v1.ActionRun, error)
 	WaitRun(ctx context.Context, runID string) (*v1.ActionRun, error)
 	StopRun(ctx context.Context, runID string) (*v1.ActionRun, error)
-	LastRun(context.Context, *connect.Request[v1.LastActionRunRequest]) (*connect.Response[v1.LastActionRunResponse], error)
 }
 
 // ActionDeps are the action.* commands' dependencies. Project and Thread find the
@@ -190,7 +189,10 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			Category:     "Action",
 			NoKeybinding: true,
 			Args: []ArgSpec{listProjectArg,
-				{Name: "action", Type: String, Description: "Only this action, by its id; one that is not there is an error"}},
+				{Name: "action", Type: String, Description: "Only this action, by its id; one that is not there is an error"},
+				{Name: "thread", Type: String, ID: ThreadID, Description: "Each last run is then the last start in this thread"},
+				{Name: "trigger", Type: Enum, Enum: pageapi.ActionRunTrigger("").Values(),
+					Description: "Each last run is then the last start of this kind: user for one that somebody started"}},
 			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 				projectID, names, err := actionListProject(ctx, d, a)
 				if err != nil {

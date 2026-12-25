@@ -49,7 +49,7 @@ type Sources struct {
 	// Commands are the registry's commands as CommandService.List answers them with
 	// unavailable ones included.
 	Commands []*v1.Command
-	// SettingGroups and Settings are SettingsService.GetSchema's groups and fields.
+	// SettingGroups and Settings are the settings schema's groups and fields.
 	SettingGroups []*v1.SettingGroup
 	Settings      []*v1.SettingField
 	// Commit is the commit the daemon was built from (version.Info.Commit, maybe with

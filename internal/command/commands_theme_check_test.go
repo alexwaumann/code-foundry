@@ -69,10 +69,11 @@ func newCheckEnv(t *testing.T, windows int) (themeEnv, *theme.Reports) {
 	reports := theme.NewReports()
 	reg := newRegistry()
 	d := pageoptest.Deps()
-	d.Settings, d.Themes, d.ThemeReports = api.NewSettings(store), themes, reports
+	set := api.NewSettings(store)
+	d.Settings, d.Themes, d.ThemeReports = set, themes, reports
 	reg.SetData(pageData(t, d))
 	if err := command.RegisterTheme(reg, command.ThemeDeps{
-		Settings: d.Settings, Themes: themes, Emitter: &commandtest.Emitter{OpenWindows: windows},
+		Settings: set, Themes: themes, Emitter: &commandtest.Emitter{OpenWindows: windows},
 		Reports: reports, ReportWait: 300 * time.Millisecond,
 	}); err != nil {
 		t.Fatal(err)

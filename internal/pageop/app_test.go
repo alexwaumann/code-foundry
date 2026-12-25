@@ -29,6 +29,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
+	"github.com/alexwaumann/code-foundry/internal/version"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -73,30 +74,34 @@ func (f *filled) take(name string) int {
 	return n
 }
 
-type filledSettings struct {
-	codefoundryv1connect.UnimplementedSettingsServiceHandler
-	*filled
-}
+type filledSettings struct{ *filled }
 
 func (s filledSettings) Get(context.Context) (*v1.SettingsSnapshot, error) {
 	return filledOne[v1.SettingsSnapshot](s.filled, "settings"), nil
 }
 
-func (s filledSettings) GetSchema(context.Context, *connect.Request[v1.GetSettingsSchemaRequest]) (*connect.Response[v1.GetSettingsSchemaResponse], error) {
-	return fill[v1.GetSettingsSchemaResponse](s.filled, "schema")
+func (s filledSettings) Schema(context.Context) *v1.SettingsSchema {
+	return filledOne[v1.SettingsSchema](s.filled, "schema")
 }
 
-func (s filledSettings) ListBackdrops(context.Context, *connect.Request[v1.ListBackdropsRequest]) (*connect.Response[v1.ListBackdropsResponse], error) {
-	return fill[v1.ListBackdropsResponse](s.filled, "backdrops")
+func (s filledSettings) Backdrops(context.Context) ([]pageapi.Backdrop, error) {
+	s.count("backdrops")
+	return []pageapi.Backdrop{{Name: "b.png", Size: s.n + 1, Width: 1, Height: 1, AddedAt: time.Unix(1, 0).UTC()}}, nil
 }
 
-type filledUpdate struct {
-	codefoundryv1connect.UnimplementedUpdateServiceHandler
-	*filled
+func (s filledSettings) ReadBackdrop(context.Context, string) ([]byte, string, error) {
+	s.count("backdrop")
+	return []byte("png"), "image/png", nil
 }
 
-func (u filledUpdate) Get(context.Context, *connect.Request[v1.GetUpdateStatusRequest]) (*connect.Response[v1.GetUpdateStatusResponse], error) {
-	return fill[v1.GetUpdateStatusResponse](u.filled, "update")
+type filledUpdate struct{ *filled }
+
+func (u filledUpdate) Status() *v1.UpdateStatus {
+	return filledOne[v1.UpdateStatus](u.filled, "update")
+}
+
+func (u filledUpdate) Check(context.Context) (*v1.UpdateStatus, error) {
+	return filledOne[v1.UpdateStatus](u.filled, "update check"), nil
 }
 
 type filledNotification struct{ *filled }
@@ -105,36 +110,30 @@ func (n filledNotification) List(bool) (*v1.NotificationSnapshot, []*v1.Notifica
 	return filledOne[v1.NotificationSnapshot](n.filled, "notifications"), []*v1.Notification{plugintest.Fill(&v1.Notification{}, n.n)}
 }
 
-type filledSkill struct {
-	codefoundryv1connect.UnimplementedSkillServiceHandler
-	*filled
+type filledSkill struct{ *filled }
+
+func (s filledSkill) Installed() *v1.InstalledSkills {
+	return filledOne[v1.InstalledSkills](s.filled, "installed skills")
 }
 
-func (s filledSkill) Installed(context.Context, *connect.Request[v1.ListInstalledSkillsRequest]) (*connect.Response[v1.ListInstalledSkillsResponse], error) {
-	return fill[v1.ListInstalledSkillsResponse](s.filled, "installed skills")
+func (s filledSkill) Registries() *v1.SkillRegistries {
+	return filledOne[v1.SkillRegistries](s.filled, "marketplaces")
 }
 
-func (s filledSkill) Registries(context.Context, *connect.Request[v1.ListSkillRegistriesRequest]) (*connect.Response[v1.ListSkillRegistriesResponse], error) {
-	return fill[v1.ListSkillRegistriesResponse](s.filled, "marketplaces")
-}
-
-func (s filledSkill) Search(context.Context, *connect.Request[v1.SearchSkillsRequest]) (*connect.Response[v1.SearchSkillsResponse], error) {
-	return fill[v1.SearchSkillsResponse](s.filled, "skill search")
+func (s filledSkill) Search(context.Context, *v1.SkillQuery) (*v1.SkillSearch, error) {
+	return filledOne[v1.SkillSearch](s.filled, "skill search"), nil
 }
 
 // askedSkill keeps the search it was asked for.
-type askedSkill struct {
-	codefoundryv1connect.UnimplementedSkillServiceHandler
-	asked *v1.SearchSkillsRequest
-}
+type askedSkill struct{ asked *v1.SkillQuery }
 
-func (s *askedSkill) Registries(context.Context, *connect.Request[v1.ListSkillRegistriesRequest]) (*connect.Response[v1.ListSkillRegistriesResponse], error) {
-	return connect.NewResponse(&v1.ListSkillRegistriesResponse{}), nil
-}
+func (s *askedSkill) Installed() *v1.InstalledSkills { return &v1.InstalledSkills{} }
 
-func (s *askedSkill) Search(_ context.Context, req *connect.Request[v1.SearchSkillsRequest]) (*connect.Response[v1.SearchSkillsResponse], error) {
-	s.asked = req.Msg
-	return connect.NewResponse(&v1.SearchSkillsResponse{}), nil
+func (s *askedSkill) Registries() *v1.SkillRegistries { return &v1.SkillRegistries{} }
+
+func (s *askedSkill) Search(_ context.Context, q *v1.SkillQuery) (*v1.SkillSearch, error) {
+	s.asked = q
+	return &v1.SkillSearch{}, nil
 }
 
 // The kind and the tier of a search reach the store, which does not know the page's words.
@@ -166,14 +165,14 @@ func (p filledPlugin) Environment(context.Context, *connect.Request[v1.PluginEnv
 	return fill[v1.PluginEnvironmentResponse](p.filled, "environments")
 }
 
-type filledHealth struct {
-	codefoundryv1connect.UnimplementedHealthServiceHandler
-	*filled
+type filledHealth struct{ *filled }
+
+func (h filledHealth) Build() version.Info {
+	h.count("version")
+	return version.Info{Version: "v1.2.3", Commit: "0123456789abcdef", GoVersion: "go1.99"}
 }
 
-func (h filledHealth) Version(context.Context, *connect.Request[v1.VersionRequest]) (*connect.Response[v1.VersionResponse], error) {
-	return fill[v1.VersionResponse](h.filled, "version")
-}
+func (h filledHealth) WelcomePage() string { return "/pages/welcome/index.html" }
 
 // countedThread is a thread service with one thread. A filled one has no end: a thread's items
 // have items.

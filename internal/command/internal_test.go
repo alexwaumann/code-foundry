@@ -15,6 +15,7 @@ import (
 // agents that use it, so it is a decision: a name goes in here with it.
 var (
 	internalCommands = []string{
+		"backdrop.import", "backdrop.list", "backdrop.read", "backdrop.remove",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.take",
 		"dictation.allow", "dictation.hold-key", "dictation.paste-last", "dictation.recent.open", "dictation.toggle",
 		"ember.archive.list", "ember.archive.read",
@@ -22,10 +23,11 @@ var (
 		"ember.memory.add", "ember.memory.edit", "ember.memory.list", "ember.memory.remove", "ember.recall",
 		"ember.request.add", "ember.request.get", "ember.request.link", "ember.request.list", "ember.request.messages",
 		"ember.reset.apply", "ember.reset.prepare",
-		"ember.task.add", "ember.task.done", "ember.task.edit", "ember.task.start", "ember.task.versions",
-		"file.unsaved", "notification.act", "notification.seen", "page.update.dismiss", "palette.open",
+		"ember.task.add", "ember.task.done", "ember.task.edit", "ember.task.start", "ember.task.version", "ember.task.version.file", "ember.task.versions",
+		"file.directories", "file.ignored", "file.infer", "file.unsaved", "notification.act", "notification.seen", "page.update.dismiss", "palette.open",
+		"project.inspect", "project.publish-owners", "repo.get", "repo.search",
 		"search.record", "search.report", "search.seen", "terminal.detach-companion",
-		"thread.agent.up", "thread.diff", "thread.info", "thread.message.resend", "thread.setup.discard", "thread.snooze-options", "view.find",
+		"thread.agent.up", "thread.commands.builtin", "thread.diff", "thread.info", "thread.message.resend", "thread.placement", "thread.setup.discard", "thread.snooze-options", "view.find",
 	}
 	internalArgs = []string{
 		"app.restart --asked-unsaved", "daemon.stop --asked-unsaved",

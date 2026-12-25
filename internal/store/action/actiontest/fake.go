@@ -167,6 +167,18 @@ func (f *Fake) Run(_ context.Context, o action.RunOptions) (action.Run, error) {
 	return r, nil
 }
 
+// SetTrigger makes a run one that started for another reason than the user, as a new worktree's
+// run does.
+func (f *Fake) SetTrigger(runID string, t action.Trigger) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.runs {
+		if f.runs[i].ID == runID {
+			f.runs[i].Trigger = t
+		}
+	}
+}
+
 // Ran returns the options Run was called with.
 func (f *Fake) Ran() []action.RunOptions {
 	f.mu.Lock()

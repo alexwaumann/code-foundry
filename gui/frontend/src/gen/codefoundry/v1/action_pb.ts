@@ -2,8 +2,8 @@
 // @generated from file codefoundry/v1/action.proto (package codefoundry.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/action.proto.
  */
 export const file_codefoundry_v1_action: GenFile = /*@__PURE__*/
-  fileDesc("Chtjb2RlZm91bmRyeS92MS9hY3Rpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIpQCCgZBY3Rpb24SCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB2NvbW1hbmQYBCABKAkSKAoEaWNvbhgFIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkFjdGlvbkljb24SEwoLaW5fdGVybWluYWwYBiABKAgSGgoSb25fd29ya3RyZWVfY3JlYXRlGAcgASgIEhAKCHBvc2l0aW9uGAggASgFEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIt8DCglBY3Rpb25SdW4SCgoCaWQYASABKAkSEQoJYWN0aW9uX2lkGAIgASgJEhMKC2FjdGlvbl9uYW1lGAMgASgJEg8KB2NvbW1hbmQYBCABKAkSEgoKcHJvamVjdF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSFQoNd29ya3RyZWVfcGF0aBgHIAEoCRIrCgRtb2RlGAggASgOMh0uY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuTW9kZRITCgt0ZXJtaW5hbF9pZBgJIAEoCRItCgVzdGF0ZRgKIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blN0YXRlEhEKCWV4aXRfY29kZRgLIAEoBRIuCgpzdGFydGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoHdHJpZ2dlchgOIAEoDjIgLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blRyaWdnZXISDgoGb3V0cHV0GA8gASgJEhgKEG91dHB1dF90cnVuY2F0ZWQYECABKAgSDQoFcG9ydHMYESADKA0i6wEKD0FjdGlvblJ1blJlY29yZBIOCgZydW5faWQYASABKAkSEQoJYWN0aW9uX2lkGAIgASgJEhIKCnByb2plY3RfaWQYAyABKAkSEQoJdGhyZWFkX2lkGAQgASgJEisKBG1vZGUYBSABKA4yHS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5Nb2RlEjEKB3RyaWdnZXIYBiABKA4yIC5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5UcmlnZ2VyEi4KCnN0YXJ0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIj0KFExhc3RBY3Rpb25SdW5SZXF1ZXN0EhIKCnByb2plY3RfaWQYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJIqABChVMYXN0QWN0aW9uUnVuUmVzcG9uc2USMAoGc291cmNlGAEgASgOMiAuY29kZWZvdW5kcnkudjEuQWN0aW9uUGlja1NvdXJjZRImCgZhY3Rpb24YAiABKAsyFi5jb2RlZm91bmRyeS52MS5BY3Rpb24SLQoEbGFzdBgDIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blJlY29yZCIlChNHZXRBY3Rpb25SdW5SZXF1ZXN0Eg4KBnJ1bl9pZBgBIAEoCSI+ChRHZXRBY3Rpb25SdW5SZXNwb25zZRImCgNydW4YASABKAsyGS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW4ikgIKC0FjdGlvbkV2ZW50EjIKCHNuYXBzaG90GAEgASgLMh4uY29kZWZvdW5kcnkudjEuQWN0aW9uU25hcHNob3RIABIpCgd1cGRhdGVkGAIgASgLMhYuY29kZWZvdW5kcnkudjEuQWN0aW9uSAASFAoKcmVtb3ZlZF9pZBgDIAEoCUgAEjAKC3J1bl91cGRhdGVkGAQgASgLMhkuY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuSAASGAoOcnVuX3JlbW92ZWRfaWQYBSABKAlIABI5CgxydW5fZmluaXNoZWQYBiABKAsyIS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5GaW5pc2hlZEgAQgcKBWV2ZW50ImIKDkFjdGlvblNuYXBzaG90EicKB2FjdGlvbnMYASADKAsyFi5jb2RlZm91bmRyeS52MS5BY3Rpb24SJwoEcnVucxgCIAMoCzIZLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1biL6AQoRQWN0aW9uUnVuRmluaXNoZWQSDgoGcnVuX2lkGAEgASgJEhEKCWFjdGlvbl9pZBgCIAEoCRITCgthY3Rpb25fbmFtZRgDIAEoCRISCgpwcm9qZWN0X2lkGAQgASgJEhEKCXRocmVhZF9pZBgFIAEoCRIRCglleGl0X2NvZGUYBiABKAUSKwoEbW9kZRgHIAEoDjIdLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1bk1vZGUSMQoHdHJpZ2dlchgIIAEoDjIgLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blRyaWdnZXISEwoLdGVybWluYWxfaWQYCSABKAkqtAEKCkFjdGlvbkljb24SGwoXQUNUSU9OX0lDT05fVU5TUEVDSUZJRUQQABIUChBBQ1RJT05fSUNPTl9QTEFZEAESFAoQQUNUSU9OX0lDT05fVEVTVBACEhQKEEFDVElPTl9JQ09OX0xJTlQQAxIZChVBQ1RJT05fSUNPTl9DT05GSUdVUkUQBBIVChFBQ1RJT05fSUNPTl9CVUlMRBAFEhUKEUFDVElPTl9JQ09OX0RFQlVHEAYqbgoNQWN0aW9uUnVuTW9kZRIfChtBQ1RJT05fUlVOX01PREVfVU5TUEVDSUZJRUQQABIcChhBQ1RJT05fUlVOX01PREVfVEVSTUlOQUwQARIeChpBQ1RJT05fUlVOX01PREVfQkFDS0dST1VORBACKm0KDkFjdGlvblJ1blN0YXRlEiAKHEFDVElPTl9SVU5fU1RBVEVfVU5TUEVDSUZJRUQQABIcChhBQ1RJT05fUlVOX1NUQVRFX1JVTk5JTkcQARIbChdBQ1RJT05fUlVOX1NUQVRFX0VYSVRFRBACKnsKEEFjdGlvblJ1blRyaWdnZXISIgoeQUNUSU9OX1JVTl9UUklHR0VSX1VOU1BFQ0lGSUVEEAASGwoXQUNUSU9OX1JVTl9UUklHR0VSX1VTRVIQARImCiJBQ1RJT05fUlVOX1RSSUdHRVJfV09SS1RSRUVfQ1JFQVRFEAIqkwEKEEFjdGlvblBpY2tTb3VyY2USIgoeQUNUSU9OX1BJQ0tfU09VUkNFX1VOU1BFQ0lGSUVEEAASHQoZQUNUSU9OX1BJQ0tfU09VUkNFX1RIUkVBRBABEh4KGkFDVElPTl9QSUNLX1NPVVJDRV9QUk9KRUNUEAISHAoYQUNUSU9OX1BJQ0tfU09VUkNFX0ZJUlNUEAMywAEKDUFjdGlvblNlcnZpY2USVQoGR2V0UnVuEiMuY29kZWZvdW5kcnkudjEuR2V0QWN0aW9uUnVuUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkdldEFjdGlvblJ1blJlc3BvbnNlIgASWAoHTGFzdFJ1bhIkLmNvZGVmb3VuZHJ5LnYxLkxhc3RBY3Rpb25SdW5SZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuTGFzdEFjdGlvblJ1blJlc3BvbnNlIgBCwwEKEmNvbS5jb2RlZm91bmRyeS52MUILQWN0aW9uUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Chtjb2RlZm91bmRyeS92MS9hY3Rpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIpQCCgZBY3Rpb24SCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB2NvbW1hbmQYBCABKAkSKAoEaWNvbhgFIAEoDjIaLmNvZGVmb3VuZHJ5LnYxLkFjdGlvbkljb24SEwoLaW5fdGVybWluYWwYBiABKAgSGgoSb25fd29ya3RyZWVfY3JlYXRlGAcgASgIEhAKCHBvc2l0aW9uGAggASgFEi4KCmNyZWF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIt8DCglBY3Rpb25SdW4SCgoCaWQYASABKAkSEQoJYWN0aW9uX2lkGAIgASgJEhMKC2FjdGlvbl9uYW1lGAMgASgJEg8KB2NvbW1hbmQYBCABKAkSEgoKcHJvamVjdF9pZBgFIAEoCRIRCgl0aHJlYWRfaWQYBiABKAkSFQoNd29ya3RyZWVfcGF0aBgHIAEoCRIrCgRtb2RlGAggASgOMh0uY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuTW9kZRITCgt0ZXJtaW5hbF9pZBgJIAEoCRItCgVzdGF0ZRgKIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blN0YXRlEhEKCWV4aXRfY29kZRgLIAEoBRIuCgpzdGFydGVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtmaW5pc2hlZF9hdBgNIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoHdHJpZ2dlchgOIAEoDjIgLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1blRyaWdnZXISDgoGb3V0cHV0GA8gASgJEhgKEG91dHB1dF90cnVuY2F0ZWQYECABKAgSDQoFcG9ydHMYESADKA0i6wEKD0FjdGlvblJ1blJlY29yZBIOCgZydW5faWQYASABKAkSEQoJYWN0aW9uX2lkGAIgASgJEhIKCnByb2plY3RfaWQYAyABKAkSEQoJdGhyZWFkX2lkGAQgASgJEisKBG1vZGUYBSABKA4yHS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5Nb2RlEjEKB3RyaWdnZXIYBiABKA4yIC5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5UcmlnZ2VyEi4KCnN0YXJ0ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIpICCgtBY3Rpb25FdmVudBIyCghzbmFwc2hvdBgBIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblNuYXBzaG90SAASKQoHdXBkYXRlZBgCIAEoCzIWLmNvZGVmb3VuZHJ5LnYxLkFjdGlvbkgAEhQKCnJlbW92ZWRfaWQYAyABKAlIABIwCgtydW5fdXBkYXRlZBgEIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLkFjdGlvblJ1bkgAEhgKDnJ1bl9yZW1vdmVkX2lkGAUgASgJSAASOQoMcnVuX2ZpbmlzaGVkGAYgASgLMiEuY29kZWZvdW5kcnkudjEuQWN0aW9uUnVuRmluaXNoZWRIAEIHCgVldmVudCJiCg5BY3Rpb25TbmFwc2hvdBInCgdhY3Rpb25zGAEgAygLMhYuY29kZWZvdW5kcnkudjEuQWN0aW9uEicKBHJ1bnMYAiADKAsyGS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW4i+gEKEUFjdGlvblJ1bkZpbmlzaGVkEg4KBnJ1bl9pZBgBIAEoCRIRCglhY3Rpb25faWQYAiABKAkSEwoLYWN0aW9uX25hbWUYAyABKAkSEgoKcHJvamVjdF9pZBgEIAEoCRIRCgl0aHJlYWRfaWQYBSABKAkSEQoJZXhpdF9jb2RlGAYgASgFEisKBG1vZGUYByABKA4yHS5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5Nb2RlEjEKB3RyaWdnZXIYCCABKA4yIC5jb2RlZm91bmRyeS52MS5BY3Rpb25SdW5UcmlnZ2VyEhMKC3Rlcm1pbmFsX2lkGAkgASgJKrQBCgpBY3Rpb25JY29uEhsKF0FDVElPTl9JQ09OX1VOU1BFQ0lGSUVEEAASFAoQQUNUSU9OX0lDT05fUExBWRABEhQKEEFDVElPTl9JQ09OX1RFU1QQAhIUChBBQ1RJT05fSUNPTl9MSU5UEAMSGQoVQUNUSU9OX0lDT05fQ09ORklHVVJFEAQSFQoRQUNUSU9OX0lDT05fQlVJTEQQBRIVChFBQ1RJT05fSUNPTl9ERUJVRxAGKm4KDUFjdGlvblJ1bk1vZGUSHwobQUNUSU9OX1JVTl9NT0RFX1VOU1BFQ0lGSUVEEAASHAoYQUNUSU9OX1JVTl9NT0RFX1RFUk1JTkFMEAESHgoaQUNUSU9OX1JVTl9NT0RFX0JBQ0tHUk9VTkQQAiptCg5BY3Rpb25SdW5TdGF0ZRIgChxBQ1RJT05fUlVOX1NUQVRFX1VOU1BFQ0lGSUVEEAASHAoYQUNUSU9OX1JVTl9TVEFURV9SVU5OSU5HEAESGwoXQUNUSU9OX1JVTl9TVEFURV9FWElURUQQAip7ChBBY3Rpb25SdW5UcmlnZ2VyEiIKHkFDVElPTl9SVU5fVFJJR0dFUl9VTlNQRUNJRklFRBAAEhsKF0FDVElPTl9SVU5fVFJJR0dFUl9VU0VSEAESJgoiQUNUSU9OX1JVTl9UUklHR0VSX1dPUktUUkVFX0NSRUFURRACQsMBChJjb20uY29kZWZvdW5kcnkudjFCC0FjdGlvblByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.Action
@@ -179,7 +179,7 @@ export type ActionRun = Message<"codefoundry.v1.ActionRun"> & {
 
   /**
    * A BACKGROUND run's combined output (the last 64 KiB, invalid UTF-8 replaced), only
-   * in GetRun, WaitRun, and Run's response; never in List, snapshots or events.
+   * in action.output, WaitRun and Run's result; never in lists, snapshots or events.
    *
    * @generated from field: string output = 15;
    */
@@ -263,95 +263,6 @@ export const ActionRunRecordSchema: GenMessage<ActionRunRecord> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_action, 2);
 
 /**
- * @generated from message codefoundry.v1.LastActionRunRequest
- */
-export type LastActionRunRequest = Message<"codefoundry.v1.LastActionRunRequest"> & {
-  /**
-   * @generated from field: string project_id = 1;
-   */
-  projectId: string;
-
-  /**
-   * Empty: the project's most recent run, else its first action.
-   *
-   * @generated from field: string thread_id = 2;
-   */
-  threadId: string;
-};
-
-/**
- * Describes the message codefoundry.v1.LastActionRunRequest.
- * Use `create(LastActionRunRequestSchema)` to create a new message.
- */
-export const LastActionRunRequestSchema: GenMessage<LastActionRunRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 3);
-
-/**
- * @generated from message codefoundry.v1.LastActionRunResponse
- */
-export type LastActionRunResponse = Message<"codefoundry.v1.LastActionRunResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.ActionPickSource source = 1;
-   */
-  source: ActionPickSource;
-
-  /**
-   * Unset with UNSPECIFIED.
-   *
-   * @generated from field: codefoundry.v1.Action action = 2;
-   */
-  action?: Action | undefined;
-
-  /**
-   * The run that chose the action; unset with FIRST and UNSPECIFIED.
-   *
-   * @generated from field: codefoundry.v1.ActionRunRecord last = 3;
-   */
-  last?: ActionRunRecord | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.LastActionRunResponse.
- * Use `create(LastActionRunResponseSchema)` to create a new message.
- */
-export const LastActionRunResponseSchema: GenMessage<LastActionRunResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 4);
-
-/**
- * @generated from message codefoundry.v1.GetActionRunRequest
- */
-export type GetActionRunRequest = Message<"codefoundry.v1.GetActionRunRequest"> & {
-  /**
-   * @generated from field: string run_id = 1;
-   */
-  runId: string;
-};
-
-/**
- * Describes the message codefoundry.v1.GetActionRunRequest.
- * Use `create(GetActionRunRequestSchema)` to create a new message.
- */
-export const GetActionRunRequestSchema: GenMessage<GetActionRunRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 5);
-
-/**
- * @generated from message codefoundry.v1.GetActionRunResponse
- */
-export type GetActionRunResponse = Message<"codefoundry.v1.GetActionRunResponse"> & {
-  /**
-   * @generated from field: codefoundry.v1.ActionRun run = 1;
-   */
-  run?: ActionRun | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.GetActionRunResponse.
- * Use `create(GetActionRunResponseSchema)` to create a new message.
- */
-export const GetActionRunResponseSchema: GenMessage<GetActionRunResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 6);
-
-/**
  * @generated from message codefoundry.v1.ActionEvent
  */
 export type ActionEvent = Message<"codefoundry.v1.ActionEvent"> & {
@@ -414,7 +325,7 @@ export type ActionEvent = Message<"codefoundry.v1.ActionEvent"> & {
  * Use `create(ActionEventSchema)` to create a new message.
  */
 export const ActionEventSchema: GenMessage<ActionEvent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 7);
+  messageDesc(file_codefoundry_v1_action, 3);
 
 /**
  * @generated from message codefoundry.v1.ActionSnapshot
@@ -438,7 +349,7 @@ export type ActionSnapshot = Message<"codefoundry.v1.ActionSnapshot"> & {
  * Use `create(ActionSnapshotSchema)` to create a new message.
  */
 export const ActionSnapshotSchema: GenMessage<ActionSnapshot> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 8);
+  messageDesc(file_codefoundry_v1_action, 4);
 
 /**
  * ActionRunFinished is sent once per run when it ends.
@@ -497,7 +408,7 @@ export type ActionRunFinished = Message<"codefoundry.v1.ActionRunFinished"> & {
  * Use `create(ActionRunFinishedSchema)` to create a new message.
  */
 export const ActionRunFinishedSchema: GenMessage<ActionRunFinished> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_action, 9);
+  messageDesc(file_codefoundry_v1_action, 5);
 
 /**
  * ActionIcon is the icon an action shows with.
@@ -636,85 +547,4 @@ export enum ActionRunTrigger {
  */
 export const ActionRunTriggerSchema: GenEnum<ActionRunTrigger> = /*@__PURE__*/
   enumDesc(file_codefoundry_v1_action, 3);
-
-/**
- * ActionPickSource says why LastRun chose its action.
- *
- * @generated from enum codefoundry.v1.ActionPickSource
- */
-export enum ActionPickSource {
-  /**
-   * The project has no actions; nothing was picked.
-   *
-   * @generated from enum value: ACTION_PICK_SOURCE_UNSPECIFIED = 0;
-   */
-  UNSPECIFIED = 0,
-
-  /**
-   * The action the user ran last in the thread.
-   *
-   * @generated from enum value: ACTION_PICK_SOURCE_THREAD = 1;
-   */
-  THREAD = 1,
-
-  /**
-   * Nothing ran in the thread: the action the user ran last in the project.
-   *
-   * @generated from enum value: ACTION_PICK_SOURCE_PROJECT = 2;
-   */
-  PROJECT = 2,
-
-  /**
-   * No action of the project ran yet: its first action.
-   *
-   * @generated from enum value: ACTION_PICK_SOURCE_FIRST = 3;
-   */
-  FIRST = 3,
-}
-
-/**
- * Describes the enum codefoundry.v1.ActionPickSource.
- */
-export const ActionPickSourceSchema: GenEnum<ActionPickSource> = /*@__PURE__*/
-  enumDesc(file_codefoundry_v1_action, 4);
-
-/**
- * ActionService manages actions: per-project commands the user defines (modelled on T3
- * Code's Actions) and runs them. A run either opens as a terminal in its owner's bottom
- * panel (labels kind=action, see Terminal.labels) or runs in the background with its
- * combined output captured. Every run gets CODE_FOUNDRY_PROJECT_ROOT (the project's main
- * checkout) and CODE_FOUNDRY_WORKTREE (where it runs) in its environment, and runs
- * `$SHELL -lc <command>` in the worktree. Runs live in memory only (the newest 50 per
- * project); each is also recorded when it starts (ActionRunRecord: action, thread,
- * runner, start), which outlives a restart.
- *
- * @generated from service codefoundry.v1.ActionService
- */
-export const ActionService: GenService<{
-  /**
-   * GetRun returns one run with its output so far.
-   *
-   * @generated from rpc codefoundry.v1.ActionService.GetRun
-   */
-  getRun: {
-    methodKind: "unary";
-    input: typeof GetActionRunRequestSchema;
-    output: typeof GetActionRunResponseSchema;
-  },
-  /**
-   * LastRun picks the action a thread's info card offers to run: the action the user
-   * last ran in the thread (thread_id), else the project's most recently run action (in
-   * any thread or worktree), else the project's first action. Only runs the user started
-   * count (not on_worktree_create runs), and only actions that still exist. Read from
-   * the run records, which outlive a daemon restart.
-   *
-   * @generated from rpc codefoundry.v1.ActionService.LastRun
-   */
-  lastRun: {
-    methodKind: "unary";
-    input: typeof LastActionRunRequestSchema;
-    output: typeof LastActionRunResponseSchema;
-  },
-}> = /*@__PURE__*/
-  serviceDesc(file_codefoundry_v1_action, 0);
 

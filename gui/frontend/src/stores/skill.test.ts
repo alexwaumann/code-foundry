@@ -1,4 +1,6 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { CommandFailedSchema } from "@/gen/codefoundry/v1/command_pb";
 import type { UiContextView } from "@/api/command";
 import type { InstalledListView, SkillQuery, SkillRegistriesView, SkillSearchView } from "@/api/skill";
 import {
@@ -22,7 +24,7 @@ import {
 
 const ctx = (over: Partial<UiContextView> = {}): UiContextView => ({ activeThreadId: "", activeTerminalId: "", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", ...over });
 
-const searchView = (names: string[], epoch = 1): SkillSearchView => ({
+const searchView = (names: string[], next: string | null = null): SkillSearchView => ({
   entries: names.map((name) => ({
     key: `skill:${name}`,
     kind: "skill",
@@ -42,12 +44,14 @@ const searchView = (names: string[], epoch = 1): SkillSearchView => ({
     updateVersion: "",
   })),
   total: names.length,
-  refreshError: "",
-  epoch,
+  next,
 });
 
-const installedView = (epoch = 1): InstalledListView => ({ installed: [], pluginsError: "", epoch });
-const registriesView = (epoch = 1): SkillRegistriesView => ({ registries: [], error: "", expectedMarketplace: "ai-marketplace", epoch });
+const installedView = (): InstalledListView => ({ installed: [], pluginsError: "" });
+const registriesView = (): SkillRegistriesView => ({ registries: [], error: "", expectedMarketplace: "ai-marketplace" });
+
+/** skill.search's refusal of a page whose last entry moved since. */
+const changed = () => new ConnectError("the list changed: start again", Code.FailedPrecondition, undefined, [{ desc: CommandFailedSchema, value: { command: "skill.search", code: "changed" } }]);
 
 /** A deferred answer per call, so a test decides the order answers arrive in. */
 function deferred<T>() {
@@ -143,14 +147,18 @@ describe("paging", () => {
   const shown = () => useSkillMarketplaceStore.getState().search?.entries.map((e) => e.name) ?? [];
   let epoch: number;
   let asked: [number, number][];
-  /** A marketplace of `n` hits, a page at a time as the daemon gives them. */
+  /** A marketplace of `n` hits, a page at a time as the daemon gives them: next is the read and the offset. */
   const catalogue = (n: number) => {
     epoch = 1;
     asked = [];
     install({
-      search: (_q, limit, offset) => {
+      search: (_q, limit, after) => {
+        const [read, at] = after ? after.split(":").map(Number) : [epoch, 0];
+        const offset = at ?? 0;
         asked.push([limit, offset]);
-        return Promise.resolve({ ...searchView(names(n).slice(offset, offset + limit), epoch), total: n });
+        if (read !== epoch) return Promise.reject(changed());
+        const end = Math.min(offset + limit, n);
+        return Promise.resolve({ ...searchView(names(n).slice(offset, end), end < n ? `${String(epoch)}:${String(end)}` : null), total: n });
       },
     });
   };
@@ -174,7 +182,7 @@ describe("paging", () => {
 
   it("a new search drops a page that arrives late", async () => {
     const page = deferred<SkillSearchView>();
-    install({ search: (q, _l, offset) => (offset > 0 ? page.promise : Promise.resolve({ ...searchView(q.text ? ["new"] : names(200)), total: q.text ? 1 : 450 })) });
+    install({ search: (q, _l, after) => (after ? page.promise : Promise.resolve({ ...searchView(q.text ? ["new"] : names(200), q.text ? null : "200"), total: q.text ? 1 : 450 })) });
     await searchSkills("");
     const more = loadMoreSkills();
     await searchSkills("new");
@@ -216,7 +224,13 @@ describe("paging", () => {
 
   it("a failed page keeps what is loaded and says why, until the next try", async () => {
     let down = true;
-    install({ search: (_q, limit, offset) => (offset > 0 && down ? Promise.reject(new Error("daemon down")) : Promise.resolve({ ...searchView(names(450).slice(offset, offset + limit)), total: 450 })) });
+    install({
+      search: (_q, limit, after) => {
+        const offset = Number(after ?? 0);
+        if (offset > 0 && down) return Promise.reject(new Error("daemon down"));
+        return Promise.resolve({ ...searchView(names(450).slice(offset, offset + limit), offset + limit < 450 ? String(offset + limit) : null), total: 450 });
+      },
+    });
     await searchSkills("");
     await loadMoreSkills();
     expect(shown()).toHaveLength(200);
@@ -231,7 +245,7 @@ describe("paging", () => {
 describe("open and epochs", () => {
   it("reads everything on open, re-reads on a new epoch while open, not after close", async () => {
     let reads = 0;
-    install({ installed: () => (reads++, Promise.resolve(installedView(reads))) });
+    install({ installed: () => (reads++, Promise.resolve(installedView())) });
     const close = openSkillMarketplace();
     await vi.waitFor(() => { expect(useSkillMarketplaceStore.getState().installed).not.toBeNull(); });
     expect(useSkillMarketplaceStore.getState().registries?.expectedMarketplace).toBe("ai-marketplace");

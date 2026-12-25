@@ -22,8 +22,8 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/update/updatetest"
 )
 
-// serveUpdate serves UpdateService on a Unix socket in a fresh home, as the daemon
-// does, and returns the paths, the store and the server.
+// serveUpdate serves the updater's events (EventService) on a Unix socket in a fresh home, as
+// the daemon does, and returns the paths, the store and the server.
 func serveUpdate(t *testing.T) (paths.Paths, *update.Store, *http.Server) {
 	t.Helper()
 	home, err := os.MkdirTemp("/tmp", "cf-relaunch-") // short: sun_path is 104 bytes
@@ -39,7 +39,7 @@ func serveUpdate(t *testing.T) (paths.Paths, *update.Store, *http.Server) {
 		InstalledVersion: updatetest.NewOnDisk("v0.1.0").Version, Bus: b, InitialDelay: time.Hour,
 	})
 	t.Cleanup(store.Close)
-	route := api.NewUpdate(store, b, nil).Route()
+	route := api.NewEvents(api.EventsDeps{Bus: b, Update: store}).Route()
 	mux := http.NewServeMux()
 	mux.Handle(route.Path, route.Handler)
 	ln, err := net.Listen("unix", p.Socket())
@@ -55,7 +55,7 @@ func serveUpdate(t *testing.T) (paths.Paths, *update.Store, *http.Server) {
 	return p, store, srv
 }
 
-// TestWatchRelaunch checks against a served UpdateService that the host's watcher
+// TestWatchRelaunch checks against the served events that the host's watcher
 // relaunches exactly once per request.
 func TestWatchRelaunch(t *testing.T) {
 	p, store, _ := serveUpdate(t)
@@ -131,8 +131,8 @@ func TestWatchRelaunchAfterRestart(t *testing.T) {
 // daemon exiting. Ending the context it was opened with ends it too.
 type fakeStream struct {
 	ctx    context.Context
-	events <-chan *v1.UpdateEvent
-	msg    *v1.UpdateEvent
+	events <-chan *v1.Event
+	msg    *v1.Event
 }
 
 func (s *fakeStream) Receive() bool {
@@ -148,20 +148,20 @@ func (s *fakeStream) Receive() bool {
 	}
 }
 
-func (s *fakeStream) Msg() *v1.UpdateEvent { return s.msg }
-func (s *fakeStream) Err() error           { return nil }
-func (s *fakeStream) Close() error         { return nil }
+func (s *fakeStream) Msg() *v1.Event { return s.msg }
+func (s *fakeStream) Err() error     { return nil }
+func (s *fakeStream) Close() error   { return nil }
 
-func relaunchEvent() *v1.UpdateEvent {
-	return &v1.UpdateEvent{Event: &v1.UpdateEvent_RelaunchRequested{RelaunchRequested: &v1.RelaunchRequested{}}}
+func relaunchEvent() *v1.Event {
+	return &v1.Event{Event: &v1.Event_Update{Update: &v1.UpdateEvent{Event: &v1.UpdateEvent_RelaunchRequested{RelaunchRequested: &v1.RelaunchRequested{}}}}}
 }
 
-func restartEvent() *v1.UpdateEvent {
-	return &v1.UpdateEvent{Event: &v1.UpdateEvent_RestartRequested{RestartRequested: &v1.RestartRequested{}}}
+func restartEvent() *v1.Event {
+	return &v1.Event{Event: &v1.Event_Update{Update: &v1.UpdateEvent{Event: &v1.UpdateEvent_RestartRequested{RestartRequested: &v1.RestartRequested{}}}}}
 }
 
-func statusEvent() *v1.UpdateEvent {
-	return &v1.UpdateEvent{Event: &v1.UpdateEvent_Status{Status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_INSTALLED}}}
+func statusEvent() *v1.Event {
+	return &v1.Event{Event: &v1.Event_Update{Update: &v1.UpdateEvent{Event: &v1.UpdateEvent_Status{Status: &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_INSTALLED}}}}}
 }
 
 // syncBuffer is a goroutine-safe log sink.
@@ -185,7 +185,7 @@ func (b *syncBuffer) String() string {
 func TestRelaunchWatcherOnce(t *testing.T) {
 	tests := []struct {
 		name   string
-		events []*v1.UpdateEvent
+		events []*v1.Event
 		// end closes the stream after the events (the daemon exits).
 		end bool
 		// quit cancels the watcher's context after the events (the app quits).
@@ -196,16 +196,16 @@ func TestRelaunchWatcherOnce(t *testing.T) {
 		wantRestarted bool
 		wantWarn      bool
 	}{
-		{"status only", []*v1.UpdateEvent{statusEvent()}, true, false, 0, 0, false, false},
-		{"relaunch request relaunches at once", []*v1.UpdateEvent{relaunchEvent()}, true, false, 1, 1, false, false},
-		{"restart waits for the stream to end", []*v1.UpdateEvent{statusEvent(), restartEvent()}, true, false, 0, 1, true, false},
-		{"repeated restart relaunches once", []*v1.UpdateEvent{restartEvent(), restartEvent()}, true, false, 0, 1, true, false},
-		{"restart relaunches anyway after the bound", []*v1.UpdateEvent{restartEvent()}, false, false, 0, 1, true, true},
-		{"app quitting while waiting does not relaunch", []*v1.UpdateEvent{restartEvent()}, false, true, 0, 0, false, false},
+		{"status only", []*v1.Event{statusEvent()}, true, false, 0, 0, false, false},
+		{"relaunch request relaunches at once", []*v1.Event{relaunchEvent()}, true, false, 1, 1, false, false},
+		{"restart waits for the stream to end", []*v1.Event{statusEvent(), restartEvent()}, true, false, 0, 1, true, false},
+		{"repeated restart relaunches once", []*v1.Event{restartEvent(), restartEvent()}, true, false, 0, 1, true, false},
+		{"restart relaunches anyway after the bound", []*v1.Event{restartEvent()}, false, false, 0, 1, true, true},
+		{"app quitting while waiting does not relaunch", []*v1.Event{restartEvent()}, false, true, 0, 0, false, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			events := make(chan *v1.UpdateEvent)
+			events := make(chan *v1.Event)
 			var relaunches atomic.Int32
 			logs := &syncBuffer{}
 			w := relaunchWatcher{
@@ -266,7 +266,7 @@ func TestRelaunchWatcherRun(t *testing.T) {
 	var relaunches atomic.Int32
 	w := relaunchWatcher{
 		open: func(ctx context.Context) (updateStream, error) {
-			events := make(chan *v1.UpdateEvent, 1)
+			events := make(chan *v1.Event, 1)
 			if opens.Add(1) == 2 {
 				events <- restartEvent()
 			}

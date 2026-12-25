@@ -20,16 +20,16 @@ const relaunchRetry = 2 * time.Second
 // daemon to end the stream (it exits shortly after asking) before relaunching anyway.
 const restartWait = 15 * time.Second
 
-// updateStream is the client side of UpdateService.Watch
-// (*connect.ServerStreamForClient[v1.UpdateEvent]).
+// updateStream is the client side of EventService.Watch for the updater's events
+// (*connect.ServerStreamForClient[v1.Event]).
 type updateStream interface {
 	Receive() bool
-	Msg() *v1.UpdateEvent
+	Msg() *v1.Event
 	Err() error
 	Close() error
 }
 
-// relaunchWatcher follows UpdateService.Watch and relaunches the GUI when the daemon
+// relaunchWatcher follows the updater's events and relaunches the GUI when the daemon
 // asks. Fields are injectable for tests; watchRelaunch fills them for the app.
 type relaunchWatcher struct {
 	// open starts a Watch stream; ending ctx must end the stream.
@@ -40,7 +40,7 @@ type relaunchWatcher struct {
 	restartWait time.Duration
 }
 
-// watchRelaunch follows UpdateService.Watch over the daemon's Unix socket and relaunches
+// watchRelaunch follows the updater's events (EventService.Watch) over the daemon's Unix socket and relaunches
 // the GUI when the daemon asks. The host does this itself rather than the frontend, so
 // it does not depend on the webview.
 //
@@ -58,7 +58,7 @@ func watchRelaunch(ctx context.Context, connectDaemon func(context.Context) (*cl
 			if err != nil {
 				return nil, err
 			}
-			return c.Update.Watch(ctx, connect.NewRequest(&v1.WatchUpdateRequest{}))
+			return c.Events.Watch(ctx, connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_UPDATE}}))
 		},
 		log:         log,
 		relaunch:    relaunch,
@@ -99,7 +99,7 @@ func (w *relaunchWatcher) once(parent context.Context) (restarted bool, err erro
 		timedOut atomic.Bool
 	)
 	for stream.Receive() {
-		ev := stream.Msg()
+		ev := stream.Msg().GetUpdate()
 		switch {
 		case ev.GetRelaunchRequested() != nil:
 			w.relaunch()

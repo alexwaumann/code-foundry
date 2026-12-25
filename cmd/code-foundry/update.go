@@ -3,10 +3,12 @@ package main
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -19,6 +21,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
 	"github.com/alexwaumann/code-foundry/internal/version"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // updateChannel is the release channel `code-foundry update` follows: the --channel
@@ -185,94 +188,127 @@ func runningDaemon(ctx context.Context) *client.Client {
 // anything, when the daemon cannot do what was asked (a version or channel it does not
 // offer, --force, updates off in the daemon): the caller then installs directly.
 func (cl *cli) updateViaDaemon(ctx context.Context, c *client.Client, tag, channelFlag string, force bool) (why string, err error) {
-	var st *v1.UpdateStatus
-	res, err := c.Update.Check(ctx, connect.NewRequest(&v1.CheckForUpdateRequest{}))
-	switch {
-	case err == nil:
-		st = res.Msg.GetStatus()
-	case connect.CodeOf(err) != connect.CodeFailedPrecondition:
+	app, err := cl.appStatusOf(ctx, c, true)
+	if unknownName(err, "app.status") {
+		// A daemon from before app.status (it still runs after an install of a newer CLI).
+		return "the running daemon is an older one", nil
+	}
+	if err != nil {
 		return "", fmt.Errorf("check latest release: %w", err)
-	} // FailedPrecondition: updates are off in the daemon; st stays nil
+	}
+	st := app.Update
 	switch {
-	case st == nil || !st.GetEnabled():
+	case !st.Enabled:
 		why = "the running daemon does not update itself"
 	case force:
 		why = "--force reinstalls"
-	case channelFlag != "" && channelFlag != st.GetChannel():
-		why = "the running daemon follows the " + st.GetChannel() + " channel"
-	case tag != "" && tag != st.GetTargetVersion():
-		why = "the running daemon offers " + cmp.Or(st.GetTargetVersion(), "nothing newer")
+	case channelFlag != "" && channelFlag != string(st.Channel):
+		why = "the running daemon follows the " + string(st.Channel) + " channel"
+	case tag != "" && tag != st.TargetVersion:
+		why = "the running daemon offers " + cmp.Or(st.TargetVersion, "nothing newer")
 	}
 	if why != "" {
 		return why, nil
 	}
 
-	target := st.GetTargetVersion()
-	switch st.GetState() {
-	case v1.UpdateState_UPDATE_STATE_AVAILABLE, v1.UpdateState_UPDATE_STATE_FAILED:
-		fmt.Fprintf(cl.stdout, "Downloading Code Foundry %s (running %s)\n", target, st.GetCurrentVersion())
-		dl, err := c.Update.Download(ctx, connect.NewRequest(&v1.DownloadUpdateRequest{}))
-		if err != nil {
+	target := st.TargetVersion
+	switch st.State {
+	case "available", "failed":
+		fmt.Fprintf(cl.stdout, "Downloading Code Foundry %s (running %s)\n", target, st.CurrentVersion)
+		// app.update downloads at once what is known to be there.
+		if _, err := c.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: "app.update", Context: cl.listContext()})); err != nil {
 			return "", fmt.Errorf("download %s: %w", target, err)
 		}
-		st = dl.Msg.GetStatus()
-	case v1.UpdateState_UPDATE_STATE_DOWNLOADING:
+		st.State = "downloading"
+	case "downloading":
 		fmt.Fprintf(cl.stdout, "The daemon is already downloading Code Foundry %s\n", target)
-	case v1.UpdateState_UPDATE_STATE_INSTALLED, v1.UpdateState_UPDATE_STATE_RESTART_REQUIRED:
-		fmt.Fprintf(cl.stdout, "Code Foundry %s is installed; the app and the daemon (%s) run the old version until you restart Code Foundry:\n  code-foundry app restart\n", target, st.GetCurrentVersion())
+	case "installed", "restart-required":
+		fmt.Fprintf(cl.stdout, "Code Foundry %s is installed; the app and the daemon (%s) run the old version until you restart Code Foundry:\n  code-foundry app restart\n", target, st.CurrentVersion)
 		return "", nil
-	case v1.UpdateState_UPDATE_STATE_DOWNLOADED:
+	case "downloaded":
 		// Below.
 	default:
-		msg := "Code Foundry " + st.GetCurrentVersion() + " is up to date"
-		if l := st.GetLatestVersion(); l != "" {
-			msg += " (latest " + st.GetChannel() + " release " + l + ")"
+		msg := "Code Foundry " + st.CurrentVersion + " is up to date"
+		if l := st.LatestVersion; l != "" {
+			msg += " (latest " + string(st.Channel) + " release " + l + ")"
 		}
 		fmt.Fprintln(cl.stdout, msg+".")
 		return "", nil
 	}
-	if st.GetState() == v1.UpdateState_UPDATE_STATE_DOWNLOADING {
+	if st.State == "downloading" {
 		if st, err = cl.followDownload(ctx, c); err != nil {
 			return "", err
 		}
 	}
-	if st.GetState() != v1.UpdateState_UPDATE_STATE_DOWNLOADED {
-		return "", fmt.Errorf("downloading %s failed: %s", target, cmp.Or(st.GetFailureReason(), "the updater is "+st.GetState().String()))
+	if st.State != "downloaded" {
+		return "", fmt.Errorf("downloading %s failed: %s", target, cmp.Or(st.FailureReason, "the updater is "+string(st.State)))
 	}
-	fmt.Fprintf(cl.stdout, "Downloaded %s. Nothing has changed on disk yet. Install it and restart Code Foundry\n", st.GetTargetVersion())
+	fmt.Fprintf(cl.stdout, "Downloaded %s. Nothing has changed on disk yet. Install it and restart Code Foundry\n", st.TargetVersion)
 	fmt.Fprintf(cl.stdout, "(the app and the daemon update together; %s) with:\n", activeThreads(restartCostOf(ctx, c)))
 	fmt.Fprintf(cl.stdout, "  code-foundry app restart\n")
 	return "", nil
 }
 
+// appStatusOf is the app.status of the daemon behind c; fresh asks GitHub for the newest
+// version first.
+func (cl *cli) appStatusOf(ctx context.Context, c *client.Client, fresh bool) (pageapi.AppStatus, error) {
+	var out pageapi.AppStatus
+	req := &v1.InvokeCommandRequest{Name: "app.status", Context: cl.listContext()}
+	if fresh {
+		req.Args = map[string]string{"fresh": "true"}
+	}
+	res, err := c.Command.Invoke(ctx, connect.NewRequest(req))
+	if err != nil {
+		return out, err
+	}
+	if err := json.Unmarshal([]byte(res.Msg.GetResultJson()), &out); err != nil {
+		return out, fmt.Errorf("app.status: %w", err)
+	}
+	return out, nil
+}
+
+// unknownName: err is a daemon's answer that it has no command name, as a daemon older than
+// this CLI answers for a name that came after it.
+func unknownName(err error, name string) bool {
+	return connect.CodeOf(err) == connect.CodeNotFound && strings.Contains(err.Error(), fmt.Sprintf("%s %q", command.ErrUnknownCommand, name))
+}
+
 // followDownload prints the daemon's download progress until the state leaves
-// DOWNLOADING and returns the status it ended in.
-func (cl *cli) followDownload(ctx context.Context, c *client.Client) (*v1.UpdateStatus, error) {
+// downloading and returns the status it ended in.
+func (cl *cli) followDownload(ctx context.Context, c *client.Client) (pageapi.UpdateStatus, error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	w, err := c.Update.Watch(ctx, connect.NewRequest(&v1.WatchUpdateRequest{}))
+	w, err := c.Command.Watch(ctx, connect.NewRequest(&v1.WatchCommandRequest{Name: "app.status", Context: cl.listContext()}))
 	if err != nil {
-		return nil, fmt.Errorf("watch the download: %w", err)
+		return pageapi.UpdateStatus{}, fmt.Errorf("watch the download: %w", err)
 	}
 	defer func() { _ = w.Close() }()
 	var last string
 	for w.Receive() {
-		st := w.Msg().GetStatus()
-		if st == nil {
-			continue
+		m := w.Msg()
+		if m.GetError() != "" {
+			return pageapi.UpdateStatus{}, fmt.Errorf("watch the download: %s", m.GetError())
 		}
-		if st.GetState() != v1.UpdateState_UPDATE_STATE_DOWNLOADING {
+		if m.GetDataJson() == "" {
+			continue // a heartbeat
+		}
+		var app pageapi.AppStatus
+		if err := json.Unmarshal([]byte(m.GetDataJson()), &app); err != nil {
+			return pageapi.UpdateStatus{}, fmt.Errorf("watch the download: %w", err)
+		}
+		st := app.Update
+		if st.State != "downloading" {
 			return st, nil
 		}
-		if p := st.GetProgress(); p != "" && p != last {
+		if p := st.Progress; p != "" && p != last {
 			fmt.Fprintln(cl.stdout, p)
 			last = p
 		}
 	}
 	if err := w.Err(); err != nil {
-		return nil, fmt.Errorf("watch the download: %w", err)
+		return pageapi.UpdateStatus{}, fmt.Errorf("watch the download: %w", err)
 	}
-	return nil, errors.New("watch the download: the daemon closed the stream")
+	return pageapi.UpdateStatus{}, errors.New("watch the download: the daemon closed the stream")
 }
 
 // restartCostOf is what restarting the daemon behind c would cut off (nothing when the
@@ -303,7 +339,7 @@ func (cl *cli) afterUpdate(ctx context.Context, c *client.Client) {
 	if err != nil {
 		return
 	}
-	_, _ = c.Update.Check(ctx, connect.NewRequest(&v1.CheckForUpdateRequest{}))
+	_, _ = cl.appStatusOf(ctx, c, true)
 	fmt.Fprintf(cl.stdout, "\nThe app and the daemon (pid %d, %s, %s) keep running the old version\n", ping.GetPid(), ping.GetVersion(), activeThreads(restartCostOf(ctx, c)))
 	fmt.Fprintf(cl.stdout, "until you restart Code Foundry (Restart Now in the app, or palette: Restart Code Foundry):\n")
 	fmt.Fprintf(cl.stdout, "  code-foundry app restart\n")

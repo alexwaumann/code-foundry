@@ -15,7 +15,7 @@ type editorAppsRefresher interface{ RefreshEditorApps() }
 // startEditorAppsRefresh makes the desktop store detect the installed editor apps again
 // after any settings change (the "Open in" list is cached from its first use): a user who
 // installed an editor and changed a setting, the editor command included, sees it
-// without a restart. ListEditorApps' refresh does the same on demand. The returned func
+// without a restart. file.apps' refresh does the same on demand. The returned func
 // stops it.
 func startEditorAppsRefresh(ctx context.Context, apps editorAppsRefresher, b *bus.Bus) func() {
 	ctx, cancel := context.WithCancel(ctx)

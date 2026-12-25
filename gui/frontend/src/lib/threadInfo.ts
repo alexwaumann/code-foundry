@@ -146,7 +146,7 @@ export function otherModelWorksIn(
   });
 }
 
-/** One member project's pick (ActionService.LastRun for the thread), in the set's order. */
+/** One member project's pick (getActionPick for the thread), in the set's order. */
 export interface MemberPick {
   projectId: string;
   pick: ActionPickView | null;

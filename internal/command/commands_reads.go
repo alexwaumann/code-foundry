@@ -25,8 +25,8 @@ import (
 // command reads it as its caller, a thread as that thread (readAs).
 
 // windowReads are the reads that only the app's window has a use for (docs/PLUGIN-ACTIONS.md,
-// Internal: the window's reads): a page reads them, and the command line has no command of
-// their names.
+// Internal: the window's reads): a page reads them, and their commands are the window's alone
+// (ForWindow), so that the window reads them by name as it reads every other.
 var windowReads = map[string]bool{
 	"backdrop.list": true, "backdrop.read": true,
 	"ember.task.version": true, "ember.task.version.file": true,
@@ -51,6 +51,21 @@ var readNames = map[string]struct{ title, category string }{
 	"pr.image":        {"Read Pull Request Image", "Pull Request"},
 	"pr.reviewers":    {"List Possible Reviewers", "Pull Request"},
 	"terminal.text":   {"Read Terminal", "Terminal"},
+
+	// The window's own (windowReads).
+	"backdrop.list":           {"List Backdrops", "Settings"},
+	"backdrop.read":           {"Read Backdrop", "Settings"},
+	"ember.task.version":      {"Show Task Version", "Ember"},
+	"ember.task.version.file": {"Read Task Version File", "Ember"},
+	"file.directories":        {"List Folders", "Worktree"},
+	"file.ignored":            {"Suggest Ignored Files", "Worktree"},
+	"file.infer":              {"Find Files Named in Text", "Worktree"},
+	"project.inspect":         {"Inspect Folder", "Project"},
+	"project.publish-owners":  {"List Publish Owners", "Project"},
+	"repo.get":                {"Look Up Repository", "Project"},
+	"repo.search":             {"Search Repositories", "Project"},
+	"thread.commands.builtin": {"List Built-in Slash Commands", "Thread"},
+	"thread.placement":        {"Check Thread Placement", "Thread"},
 }
 
 // readAsks are the questions of the reads that ask the user first (docs/PLUGIN-ACTIONS.md, What
@@ -66,9 +81,6 @@ var readAsks = map[string]func(r *Registry) func(context.Context, Context, Args)
 func RegisterReads(r *Registry) error {
 	var errs []error
 	for _, op := range pageapi.Resources() {
-		if windowReads[op.Name] {
-			continue
-		}
 		r.mu.RLock()
 		_, has := r.cmds[op.Name]
 		r.mu.RUnlock()
@@ -88,7 +100,7 @@ func RegisterReads(r *Registry) error {
 func (r *Registry) readCommand(op pageapi.Operation) (Command, error) {
 	names, ok := readNames[op.Name]
 	if !ok {
-		return Command{}, fmt.Errorf("the read %s has no command: give it a title and a category in readNames, or put it in windowReads if only the window reads it", op.Name)
+		return Command{}, fmt.Errorf("the read %s has no command: give it a title and a category in readNames, and put it in windowReads too if only the window reads it", op.Name)
 	}
 	var args []ArgSpec
 	for _, f := range op.CallerArgs() {
@@ -102,6 +114,7 @@ func (r *Registry) readCommand(op pageapi.Operation) (Command, error) {
 	c := Command{
 		Name: op.Name, Title: names.title, Category: names.category, Description: op.Doc,
 		ReadOnly: true, NoPalette: true, NoKeybinding: true, JSON: result, Args: args,
+		NoIndex: windowReads[op.Name],
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			raw, err := readOnce[json.RawMessage](ctx, r, uctx, op.Name, a, nil)
 			if err != nil {
@@ -122,6 +135,9 @@ func (r *Registry) readCommand(op pageapi.Operation) (Command, error) {
 			}
 			return Result{Message: msg, JSON: v.Elem().Interface()}, nil
 		},
+	}
+	if windowReads[op.Name] {
+		c.Internal = ForWindow
 	}
 	if ask, ok := readAsks[op.Name]; ok {
 		c.Asks = ask(r)

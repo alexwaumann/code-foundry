@@ -12,7 +12,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -170,11 +169,11 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 	// setSlot writes a scheme's slot and says what it shows now.
 	setSlot := func(ctx context.Context, scheme, id string) (string, string, error) {
 		key := themeSlotKey[scheme]
-		res, err := b.Update(ctx, connect.NewRequest(&v1.UpdateSettingsRequest{Values: map[string]string{key: id}}))
+		res, err := b.Update(ctx, map[string]string{key: id})
 		if err != nil {
 			return "", "", err
 		}
-		vals := res.Msg.GetSettings().GetValues()
+		vals := res.GetValues()
 		t, _ := set().ByID(vals[key])
 		msg := fmt.Sprintf("%s theme = %s (%s)", scheme, t.Name, t.ID) + themeSchemeNote(vals[keyThemeScheme], showing(vals), scheme)
 		return msg, t.ID, nil

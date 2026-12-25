@@ -17,7 +17,7 @@ vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/
 // No daemon: refs and skills never load (the composer shows them loading).
 vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/project")>()), listRefs: () => new Promise(() => undefined) }));
 vi.mock("@/api/filesystem", async (orig) => ({ ...(await orig<typeof import("@/api/filesystem")>()), listSkills: () => new Promise(() => undefined) }));
-// The daemon's placed welcome page (HealthService.Version).
+// The daemon's placed welcome page (app.status).
 const PAGE = "/Users/me/.code-foundry/artifacts/welcome.html";
 vi.mock("@/api/health", async (orig) => ({ ...(await orig<typeof import("@/api/health")>()), welcomePage: () => Promise.resolve(PAGE) }));
 

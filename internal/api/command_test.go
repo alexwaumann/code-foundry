@@ -370,7 +370,7 @@ func TestCommandErrorKeepsWords(t *testing.T) {
 // "install vX: " and the update store's reason, with the code Install answered.
 func TestAppRestartInstallFailure(t *testing.T) {
 	u := &commandtest.Update{
-		Status:     &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_DOWNLOADED, TargetVersion: "v0.2.0"},
+		Current:    &v1.UpdateStatus{State: v1.UpdateState_UPDATE_STATE_DOWNLOADED, TargetVersion: "v0.2.0"},
 		InstallErr: updateError(errors.New("installer: exit status 1")),
 	}
 	r := command.NewRegistry()

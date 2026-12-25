@@ -5,8 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicvalue"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
@@ -52,10 +50,7 @@ func (s skillList) Read(ctx context.Context, a pageapi.SkillListArgs) (out pagea
 		}
 		return out, nil
 	}
-	res, err := answer(s.Skill.Installed(ctx, connect.NewRequest(&v1.ListInstalledSkillsRequest{})))
-	if err != nil {
-		return out, err
-	}
+	res := s.Skill.Installed()
 	out.PluginsError = withoutLogin(res.GetPluginsError())
 	items, err := allSameFields[pageapi.InstalledSkill](res.GetInstalled())
 	if err != nil {
@@ -88,10 +83,8 @@ func (s skillList) Changes(a pageapi.SkillListArgs) []plugin.Change {
 
 // marketplaces are the marketplaces that Claude Code has, into out.
 func (d Deps) marketplaces(ctx context.Context, out *pageapi.SkillSearchResult) error {
-	res, err := answer(d.Skill.Registries(ctx, connect.NewRequest(&v1.ListSkillRegistriesRequest{})))
-	if err != nil {
-		return err
-	}
+	res := d.Skill.Registries()
+	var err error
 	out.MarketplacesError, out.ExpectedMarketplace, out.Refreshing = withoutLogin(res.GetError()), res.GetExpectedMarketplace(), res.GetRefreshing()
 	if out.Marketplaces, err = allSameFields[pageapi.Marketplace](res.GetRegistries()); err != nil {
 		return err
@@ -110,7 +103,7 @@ func (d Deps) marketplaces(ctx context.Context, out *pageapi.SkillSearchResult) 
 // skillSearch is what they offer.
 type skillSearch struct{ Deps }
 
-// The limits of SkillService.Search, so that a page that leaves the limit out and one that
+// The limits of the skill search, so that a page that leaves the limit out and one that
 // gives the same number share a read.
 const (
 	defaultSkills = 50
@@ -129,11 +122,11 @@ func (s skillSearch) Read(ctx context.Context, a pageapi.SkillSearchArgs) (out p
 	// A watch gets what the hourly fetches bring; who reads once asked for a fetch now. What
 	// went wrong is the marketplaces' error then, and the search is of what there is.
 	refresh := a.Fresh && !plugin.Followed(ctx)
-	search := func(offset, limit int) (*v1.SearchSkillsResponse, error) {
-		res, err := answer(s.Skill.Search(ctx, connect.NewRequest(&v1.SearchSkillsRequest{
+	search := func(offset, limit int) (*v1.SkillSearch, error) {
+		res, err := plain(s.Skill.Search(ctx, &v1.SkillQuery{
 			Query: a.Query, Kind: publicvalue.Parse[v1.SkillKind](string(a.Kind)), Tier: publicvalue.Parse[v1.SkillTier](string(a.Tier)),
 			Limit: int32(limit), Offset: int32(offset), Refresh: refresh,
-		})))
+		}))
 		refresh = false
 		return res, err
 	}

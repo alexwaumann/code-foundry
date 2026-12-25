@@ -124,6 +124,10 @@ export interface ReadTypes {
     project?: string;
     /** Only this action, by its id. One that is not there is not-found. */
     action?: string;
+    /** Each lastRun is then the last start that belongs to this thread, by its id. */
+    thread?: string;
+    /** Each lastRun is then the last start of this kind: user for one that somebody started. */
+    trigger?: ActionRunTrigger;
   }, ActionListResult];
   /** What a run in the background printed: whole lines from the end, or further back with before. A watch has them as it prints, at most about ten times a second, and ends with the run's exit code. A run in a terminal is invalid here: read terminal.text with its terminalId. */
   "action.output": [{
@@ -146,7 +150,10 @@ export interface ReadTypes {
     run?: string;
   }, ActionRunsResult];
   /** Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, whether the user has the window in front, and whether the Mac is online. update.progress moves several times a second during a download, so leave it out of select if you do not show it. */
-  "app.status": [Record<string, never>, AppStatus];
+  "app.status": [{
+    /** Ask GitHub for the newest version now, which takes the network, as the hourly check does: a newer one may then start to download. A watch gets what the hourly checks bring. */
+    fresh?: boolean;
+  }, AppStatus];
   /** The artifacts that threads link: the pages, documents and images that agents made for the user, the latest change first. */
   "artifact.list": [{
     /** Only the one with this id. One that is not there is an error. */

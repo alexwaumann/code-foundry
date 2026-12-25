@@ -46,7 +46,7 @@ type OpenEditorParams struct {
 	Line uint32
 	// The bundle id of an installed editor app (EditorApp.BundleID) to open with
 	// (`open -b`) instead of the configured editor; line is then ignored. An id
-	// ListEditorApps does not list is INVALID_ARGUMENT.
+	// file.apps does not list is INVALID_ARGUMENT.
 	App string
 }
 
@@ -56,7 +56,6 @@ type DesktopBackend interface {
 	OpenEditor(context.Context, OpenEditorParams) (*v1.GitOp, error)
 	Reveal(ctx context.Context, worktreePath, file string) (*v1.GitOp, error)
 	OpenUrl(ctx context.Context, url string) (*v1.GitOp, error)
-	ListEditorApps(context.Context, *connect.Request[v1.ListEditorAppsRequest]) (*connect.Response[v1.ListEditorAppsResponse], error)
 }
 
 // GitOpsDeps are the git operation commands' dependencies.
