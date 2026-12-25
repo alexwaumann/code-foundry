@@ -24,12 +24,12 @@ it("lists the commands by name, a line each, and one in full", async () => {
   const world = new World();
   const all = await run(world, "command.list", {});
   expect(all.message).toMatch(/^\d+ actions and \d+ reads \(R: a read, W: --watch follows it\)\. One in full: code-foundry command list <name>\.\n/);
-  expect(all.message).toMatch(/\nworktree\.list +RW List Worktrees\n/);
+  expect(all.message).toContain("\nworktree.list (RW): List Worktrees\n");
   expect(all.message).not.toContain("internal:");
   const items = (all.data as { items: { name: string; args: unknown[] }[] }).items;
   expect(items.map((c) => c.name)).toContain("plugin.hello.greet");
   expect(items.every((c) => c.args.length === 0)).toBe(true);
-  expect((await run(world, "command.list", { all: "true" })).message).toMatch(/\nember\.archive\.list +RW? .* \(internal: user\)\n/);
+  expect((await run(world, "command.list", { all: "true" })).message).toMatch(/\nember\.archive\.list \(RW?\): .* \(internal: user\)\n/);
   expect((await run(world, "command.list", { kind: "read" })).message).toMatch(/^\d+ reads \(W: --watch follows it\)\./);
   const one = await run(world, "command.list", { command: "worktree.list" });
   expect(one.message).toMatch(/^worktree\.list: List Worktrees \(a read that --watch follows, in Worktree\)\n[^]*\nWho may call it: anybody[^]*\nArguments:\n {2}--project <string>[^]*\nFields of --json \(--select\): [^]*items\.branch/);

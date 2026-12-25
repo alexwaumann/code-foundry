@@ -81,15 +81,15 @@ func TestCommandList(t *testing.T) {
 		want string
 	}{
 		{nil, "1 action and 2 reads (R: a read, W: --watch follows it). One in full: code-foundry command list <name>.\n" +
-			"a.do               Do A\n" +
-			"command.list    RW List Commands\n" +
-			"git.branch.list RW List Branches"},
+			"a.do: Do A\n" +
+			"command.list (RW): List Commands\n" +
+			"git.branch.list (RW): List Branches"},
 		{map[string]string{"kind": "read"}, "2 reads (W: --watch follows it). One in full: code-foundry command list <name>.\n" +
-			"command.list    RW List Commands\n" +
-			"git.branch.list RW List Branches"},
+			"command.list (RW): List Commands\n" +
+			"git.branch.list (RW): List Branches"},
 		{map[string]string{"kind": "action", "all": "true"}, "2 actions. One in full: code-foundry command list <name>.\n" +
-			"a.do        Do A\n" +
-			"a.window    Window A (internal: window)"},
+			"a.do: Do A\n" +
+			"a.window: Window A (internal: window)"},
 		{map[string]string{"command": "a.do"}, "a.do: Do A (an action, in A)\nDoes A.\n" +
 			"Who may call it: anybody: the window, the user's terminal, threads, pages and plugins. It asks first, as before something is deleted: --yes answers.\n" +
 			"Arguments:\n" +

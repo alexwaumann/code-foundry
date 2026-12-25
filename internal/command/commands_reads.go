@@ -22,7 +22,7 @@ import (
 // of its own. RegisterReads makes one from the read itself for each of the others: its
 // arguments are the flags, its doc is the description, its result is --json, and the text is
 // readTexts' or the JSON. What the read keeps from a caller it keeps from the command too: the
-// command reads it as data.read does (readAs).
+// command reads it as its caller, a thread as that thread (readAs).
 
 // windowReads are the reads that only the app's window has a use for (docs/PLUGIN-ACTIONS.md,
 // Internal: the window's reads): a page reads them, and the command line has no command of

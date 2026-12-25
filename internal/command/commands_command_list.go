@@ -142,15 +142,13 @@ func RegisterCommandList(r *Registry) error {
 }
 
 // formatCatalog is command.list's text: a line for each command, its name, whether it is a read
-// and its title.
+// and its title. The columns are not lined up, since an agent pays for every space.
 func formatCatalog(items []pageapi.Command, kind string) string {
 	reads := 0
-	width := 0
 	for _, c := range items {
 		if c.Kind == "read" {
 			reads++
 		}
-		width = max(width, len(c.Name))
 	}
 	var b strings.Builder
 	switch kind {
@@ -163,14 +161,13 @@ func formatCatalog(items []pageapi.Command, kind string) string {
 	}
 	b.WriteString(" One in full: code-foundry command list <name>.\n")
 	for _, c := range items {
-		mark := ""
-		if c.Kind == "read" {
-			mark = "R"
-			if c.Watch {
-				mark = "RW"
-			}
+		line := c.Name
+		if c.Kind == "read" && c.Watch {
+			line += " (RW)"
+		} else if c.Kind == "read" {
+			line += " (R)"
 		}
-		line := fmt.Sprintf("%-*s %-2s %s", width, c.Name, mark, c.Title)
+		line += ": " + c.Title
 		if c.Internal != "" {
 			line += " (internal: " + string(c.Internal) + ")"
 		}

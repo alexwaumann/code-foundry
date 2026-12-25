@@ -221,7 +221,8 @@ merge two watches, compare their revisions, or wait for a second one.
 
 The limit is a quarter of a second: a watch that needs longer, as one that has to ask GitHub,
 comes after the others. So where you join two lists, keep one row for each `id`: for that moment an
-item can be in both, or in neither. A backend and `--watch` have a stream for each watch, and no such promise.
+item can be in both, or in neither. A backend and `--watch` have a stream for each watch, and no
+such promise.
 
 ## After an action
 

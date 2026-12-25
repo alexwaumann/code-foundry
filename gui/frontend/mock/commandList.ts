@@ -112,14 +112,13 @@ const plural = (n: number, noun: string) => `${String(n)} ${noun}${n === 1 ? "" 
 /** formatCatalog: a line for each command, its name, whether it is a read and its title. */
 export function formatCatalog(items: readonly Command[], kind: CommandKind | ""): string {
   const reads = items.filter((c) => c.kind === "read").length;
-  const width = Math.max(0, ...items.map((c) => c.name.length));
   let head: string;
   if (kind === "") head = `${plural(items.length - reads, "action")} and ${plural(reads, "read")} (R: a read, W: --watch follows it).`;
   else if (kind === "read") head = `${plural(reads, "read")} (W: --watch follows it).`;
   else head = `${plural(items.length, "action")}.`;
   const lines = items.map((c) => {
-    const mark = c.kind === "read" ? (c.watch ? "RW" : "R") : "";
-    return `${c.name.padEnd(width)} ${mark.padEnd(2)} ${c.title}${c.internal ? ` (internal: ${c.internal})` : ""}`;
+    const mark = c.kind === "read" ? (c.watch ? " (RW)" : " (R)") : "";
+    return `${c.name}${mark}: ${c.title}${c.internal ? ` (internal: ${c.internal})` : ""}`;
   });
   return [`${head} One in full: code-foundry command list <name>.`, ...lines].join("\n");
 }
