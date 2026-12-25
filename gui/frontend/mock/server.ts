@@ -360,6 +360,7 @@ import { MockFiles } from "./files";
 import { PAGE_FILES, PageLinks } from "./pageLinks";
 import { httpError, notFound, onlyGet, serveContent, startPagesListener } from "./pagesListener";
 import { layoutRpcError, opFromProto, SEEDS, tabMsg, type State as LayoutState } from "./layout";
+import { watchCommand } from "./commandWatch";
 import { mockThemeJson, publishMockTheme, resetMockTheme } from "./theme";
 import { resetDaemonEnv, setDaemonEnv } from "./daemonEnv";
 import { holdWait, holdWaits, mockWaits, resetWaits, waitsHeld } from "./bridge";
@@ -663,6 +664,7 @@ function routes(base: ConnectRouter): void {
       const renamed = reason ? "" : (RENAMED[req.name] ?? "");
       return { reason: reason || renamed, renamed: renamed !== "" };
     },
+    watch: (req, ctx) => tracked("CommandService/Watch", watchCommand(world, req, ctx.signal, rpcError)),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {
       // An untrusted page runs nothing, as the daemon's Invoke: before any command.

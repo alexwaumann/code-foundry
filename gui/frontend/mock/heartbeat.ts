@@ -23,6 +23,7 @@ function beats(event: () => unknown): Record<string, () => unknown> {
   const field = () => ({ heartbeat: {} });
   return {
     "codefoundry.v1.EventService/watch": event,
+    "codefoundry.v1.CommandService/watch": field,
     "codefoundry.v1.PageService/watchArtifactResources": field,
     "codefoundry.v1.ThreadService/watchThread": oneof("event"),
     "codefoundry.v1.TerminalService/attach": oneof("event"),
