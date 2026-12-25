@@ -1179,8 +1179,12 @@ type InvokeCommandResponse struct {
 	// The layout's revision with the change of a command that made one, 0 for any other. The
 	// app's window waits for it before it moves the keyboard; it is in no public answer.
 	LayoutRevision int64 `protobuf:"varint,5,opt,name=layout_revision,json=layoutRevision,proto3" json:"layout_revision,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The tab of that change: the one it opened, moved or focused, "" for none. The window takes
+	// it from here when result_json is not the layout's own (composer.open gives a page's
+	// navigation result); it is in no public answer either.
+	LayoutTab     string `protobuf:"bytes,6,opt,name=layout_tab,json=layoutTab,proto3" json:"layout_tab,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *InvokeCommandResponse) Reset() {
@@ -1246,6 +1250,13 @@ func (x *InvokeCommandResponse) GetLayoutRevision() int64 {
 		return x.LayoutRevision
 	}
 	return 0
+}
+
+func (x *InvokeCommandResponse) GetLayoutTab() string {
+	if x != nil {
+		return x.LayoutTab
+	}
+	return ""
 }
 
 // ConfirmationRequired is the error detail of an Invoke that needs confirmation.
@@ -1537,14 +1548,16 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x12\n" +
 	"\x04code\x18\x03 \x01(\tR\x04code\x12=\n" +
 	"\theartbeat\x18\x04 \x01(\v2\x1f.codefoundry.v1.StreamHeartbeatR\theartbeat\x12\x18\n" +
-	"\acleared\x18\x05 \x01(\bR\acleared\"\xb4\x01\n" +
+	"\acleared\x18\x05 \x01(\bR\acleared\"\xd3\x01\n" +
 	"\x15InvokeCommandResponse\x12\x18\n" +
 	"\amessage\x18\x01 \x01(\tR\amessage\x12\x1f\n" +
 	"\vresult_json\x18\x02 \x01(\tR\n" +
 	"resultJson\x12\x1b\n" +
 	"\texit_code\x18\x03 \x01(\x05R\bexitCode\x12\x1a\n" +
 	"\bwarnings\x18\x04 \x03(\tR\bwarnings\x12'\n" +
-	"\x0flayout_revision\x18\x05 \x01(\x03R\x0elayoutRevision\"\xd6\x03\n" +
+	"\x0flayout_revision\x18\x05 \x01(\x03R\x0elayoutRevision\x12\x1d\n" +
+	"\n" +
+	"layout_tab\x18\x06 \x01(\tR\tlayoutTab\"\xd6\x03\n" +
 	"\x14ConfirmationRequired\x12\x18\n" +
 	"\acommand\x18\x01 \x01(\tR\acommand\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x14\n" +

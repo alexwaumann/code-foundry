@@ -19,6 +19,7 @@ interface Out {
   message: string;
   resultJson: string;
   layoutRevision?: bigint;
+  layoutTab?: string;
 }
 
 interface Entry {
@@ -132,7 +133,7 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       throw layoutRpcError(err) as Error;
     }
     // LayoutResult: rev and changed, then layout.Result's fields embedded, in the struct's order.
-    return { message: msg(out), resultJson: goJson(layoutChange(out)), layoutRevision: BigInt(out.rev) };
+    return { message: msg(out), resultJson: goJson(layoutChange(out)), layoutRevision: BigInt(out.rev), ...(out.result.tab ? { layoutTab: out.result.tab } : {}) };
   };
   // The thread verbs' own words (internal/command commands_thread_open.go, commands_thread_info.go,
   // commands_composer_drafts.go): Context.FromUser, wantsFocus, implicit, and layoutResult's
@@ -322,7 +323,9 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         if (text) op.text = text;
         const filled = text !== "" || files.length > 0;
         const out = run(op, !op.focus, (r) => `composer ${placed(r)}${filled ? ", filled in" : ""}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`);
-        return said(c, out);
+        // A page's navigation result (pageapi.NavigationResult); the window has the tab from layoutTab.
+        const { existing = false } = JSON.parse(out.resultJson) as { existing?: boolean };
+        return { ...said(c, out), resultJson: JSON.stringify({ existing, focused: op.focus === true }) };
       },
     },
     {

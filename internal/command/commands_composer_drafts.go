@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"unicode/utf8"
 
@@ -14,6 +15,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	composerstore "github.com/alexwaumann/code-foundry/internal/store/composer"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The composer as a tab and its drafts. composer.open is the shell's New thread: it focuses the
@@ -34,7 +36,7 @@ const AskThemeText = "Make a color theme for Code Foundry and apply it: "
 func (l layout) composerCommands() []Command {
 	return []Command{
 		{
-			Name: "composer.open", JSON: layoutJSON, Title: "New Thread in a Tab", Category: layoutCategory,
+			Name: "composer.open", JSON: reflect.TypeFor[pageapi.NavigationResult](), Title: "New Thread in a Tab", Category: layoutCategory,
 			Description: "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an " +
 				"empty composer open elsewhere in the space moves to, at --index from 0; --beside: a new pane on the right of that pane, " +
 				"or of that thread's pane, which keeps its thread, as thread.open --beside, refused when layout.threads_open_as is " +
@@ -42,15 +44,16 @@ func (l layout) composerCommands() []Command {
 				"of the whole pane area). --project, --workspace, --like or --no-project say what the thread will start from; " +
 				"without them the composer starts from what it did. --text and --attachments fill it in, as a draft the user " +
 				"reads, edits and sends. Files are read as the caller may read them: keys and Code Foundry's own data are refused, as by file.read.",
+			// A page names no space or pane: its composer opens where a thread's tab opens.
 			Args: []ArgSpec{
-				spaceArg("The space (default: the pane's, else the current one)"),
-				paneIDArg("pane", "The pane it opens in"),
-				{Name: "index", Type: Int, Description: "With --pane: its place in the strip, from 0"},
-				{Name: "beside", Type: String, Description: "In a new pane beside this pane, or beside this tab's or thread's pane (an id, " +
-					"in the space): on its right, and with --edge on that side (refused when layout.threads_open_as is single)"},
-				edgeArg("edge", "With --beside: the side it goes on (default: right)"),
-				edgeArg("outer", "In a new pane on this edge of the whole pane area"),
-				sizeArg,
+				notForPages(spaceArg("The space (default: the pane's, else the current one)")),
+				notForPages(paneIDArg("pane", "The pane it opens in")),
+				notForPages(ArgSpec{Name: "index", Type: Int, Description: "With --pane: its place in the strip, from 0"}),
+				notForPages(ArgSpec{Name: "beside", Type: String, Description: "In a new pane beside this pane, or beside this tab's or thread's pane (an id, " +
+					"in the space): on its right, and with --edge on that side (refused when layout.threads_open_as is single)"}),
+				notForPages(edgeArg("edge", "With --beside: the side it goes on (default: right)")),
+				notForPages(edgeArg("outer", "In a new pane on this edge of the whole pane area")),
+				notForPages(sizeArg),
 				{Name: "project", Type: String, Description: "The project the thread starts in"},
 				{Name: "workspace", Type: String, Description: "The workspace the thread starts in"},
 				{Name: "like", Type: String, ID: ThreadID, Description: "A thread the new one starts like" + IDHelp},
@@ -104,7 +107,9 @@ func (l layout) composerCommands() []Command {
 				if c.Result.Collapsed {
 					msg += " (folded: no room for another open pane)"
 				}
-				return layoutResult(uctx, c, msg), nil
+				res := layoutResult(uctx, c, msg)
+				res.JSON = pageapi.NavigationResult{Existing: c.Result.Existing, Focused: op.Focus}
+				return res, nil
 			},
 		},
 		{

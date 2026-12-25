@@ -459,6 +459,14 @@ ComparedFile.OldPath string `json:"oldPath,omitempty"`
 ComparedFile.Path string `json:"path"`
 ComparedFile.Status FileChange `json:"status"`
 ComparedFile.Submodule bool `json:"submodule"`
+type ComposerOpenArgs struct
+ComposerOpenArgs.Attachments []string `json:"attachments,omitempty"`
+ComposerOpenArgs.Focus *bool `json:"focus,omitempty"`
+ComposerOpenArgs.Like string `json:"like,omitempty"`
+ComposerOpenArgs.NoProject bool `json:"noProject,omitempty"`
+ComposerOpenArgs.Project string `json:"project,omitempty"`
+ComposerOpenArgs.Text string `json:"text,omitempty" max:"16384"`
+ComposerOpenArgs.Workspace string `json:"workspace,omitempty"`
 type ComposerQuote struct
 ComposerQuote.File string `json:"file"`
 ComposerQuote.Lines string `json:"lines,omitempty"`
@@ -3189,6 +3197,7 @@ var ArtifactSave = action[ArtifactSaveArgs, *Artifact]("artifact.save", AnyPage)
 var BackdropList = watch[None, Backdrops]("backdrop.list", AnyPage)
 var BackdropRead = readFixed[BackdropReadArgs, BackdropPart]("backdrop.read", AnyPage)
 var CommandList = watch[CommandListArgs, Commands]("command.list", AnyPage)
+var ComposerOpen = navigation[ComposerOpenArgs, NavigationResult]("composer.open", AnyPage)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
 var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)
 var DictationVocabularyList = watch[None, DictationVocabulary]("dictation.vocabulary.list", AnyPage)

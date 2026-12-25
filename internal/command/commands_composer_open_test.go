@@ -7,6 +7,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // composer.open takes the whole place that thread.open takes, and files: staged as their caller
@@ -54,11 +55,13 @@ func TestComposerOpenPlace(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r := res.JSON.(command.LayoutResult)
+			if r := res.JSON.(pageapi.NavigationResult); r.Existing || !r.Focused {
+				t.Errorf("result %+v, want a new tab that has the focus", r)
+			}
 			sp := f.state().Space("sp-main")
-			_, p, tb := f.state().FindTab(r.TabID)
+			_, p, tb := f.state().FindTab(res.LayoutTab)
 			if tb == nil || tb.Kind != "compose" {
-				t.Fatalf("tab %s is %+v, want a composer", r.TabID, tb)
+				t.Fatalf("tab %s is %+v, want a composer", res.LayoutTab, tb)
 			}
 			switch {
 			case tt.pane == "new" && slices.Contains(before, p.ID):

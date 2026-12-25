@@ -3936,6 +3936,7 @@
     "artifact.edit": "artifact.edit is not a resource: it does something and returns no data",
     "artifact.open": "artifact.open is not a resource: it does something and returns no data",
     "artifact.save": "artifact.save is not a resource: it does something and returns no data",
+    "composer.open": "composer.open is not a resource: it does something and returns no data",
     "composer.stage": "composer.stage is not a resource: it does something and returns no data",
     "diff.open": "diff.open is not a resource: it does something and returns no data",
     "file.open": "file.open is not a resource: it does something and returns no data",

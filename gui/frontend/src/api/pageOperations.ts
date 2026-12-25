@@ -133,6 +133,19 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["composer.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      project: { type: "string", required: false },
+      workspace: { type: "string", required: false },
+      like: { type: "string", required: false },
+      noProject: { type: "boolean", required: false },
+      text: { type: "string", required: false, max: 16384 },
+      attachments: { type: "strings", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 106496,
+    changes: [],
+  }],
   ["composer.stage", {
     kind: "action", watch: false, needs: "", args: {
       text: { type: "string", required: false, max: 16384 },

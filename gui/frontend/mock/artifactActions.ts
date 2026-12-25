@@ -100,9 +100,10 @@ function navigation(world: World, name: string, args: Args): Run {
   };
 }
 
-// The tab of a thread, a terminal or an artifact: the app's command of the same name opens it, and
-// a click in the window moves the focus to it. Its JSON is the result (internal/store/plugin ToOwnTab).
-export const ownTabs = new Set(["thread.open", "terminal.open", "artifact.open"]);
+// The tab of a thread, a terminal, an artifact or a new thread's composer: the app's command of the
+// same name opens it, and a click in the window moves the focus to it. Its JSON is the result
+// (internal/store/plugin ToOwnTab).
+export const ownTabs = new Set(["thread.open", "terminal.open", "artifact.open", "composer.open"]);
 
 function ownTab(world: World, name: string, args: Args, by: MessageInitShape<typeof UiContextSchema>): Run {
   return async (_yes, signal) => {

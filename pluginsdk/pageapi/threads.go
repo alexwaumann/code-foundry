@@ -24,6 +24,9 @@ var (
 	// ThreadOpen is thread.open.
 	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
 
+	// ComposerOpen is composer.open.
+	ComposerOpen = navigation[ComposerOpenArgs, NavigationResult]("composer.open", AnyPage, changes(), "Opens a new thread's composer in a tab, or shows the space's empty one, with text and files in it for the user to read, change and send. Nothing is sent. Without project, workspace, like or noProject the composer starts from what it did.")
+
 	// ComposerStage is composer.stage.
 	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, changes(), "Puts text, a quote of a file's lines or files in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. A thread that is not on screen gets it when it is next shown, an archived one too. A thread that is gone is an error, and so is Ember's chat.")
 )
@@ -129,6 +132,17 @@ type ThreadBatch struct {
 type ThreadFailure struct {
 	ID    string `json:"id"`
 	Error string `json:"error"`
+}
+
+// ComposerOpenArgs are composer.open's.
+type ComposerOpenArgs struct {
+	Project     string   `json:"project,omitempty" doc:"The project the thread starts in: its id, as project.list gives it."`
+	Workspace   string   `json:"workspace,omitempty" doc:"The workspace the thread starts in: its id, as workspace.list gives it."`
+	Like        string   `json:"like,omitempty" doc:"The id of a thread that the new one starts like."`
+	NoProject   bool     `json:"noProject,omitempty" doc:"The thread starts in no project, in the user's home folder. Not with project, workspace or like."`
+	Text        string   `json:"text,omitempty" max:"16384" doc:"Words as the user would type them."`
+	Attachments []string `json:"attachments,omitempty" doc:"Images and PDFs by their absolute paths, at most 10. Each is read as file.read reads it for the page: keys and Code Foundry's own data are refused."`
+	Focus       *bool    `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
 }
 
 // ComposerStageArgs are composer.stage's. It needs text, a quote or attachments.

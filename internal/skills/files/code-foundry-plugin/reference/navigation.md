@@ -172,6 +172,16 @@ quote.onclick = async () => {
   another, `shown` is false and the app keeps it until a window shows the thread; a restart of
   the app drops it. A thread that is gone is an error.
 
+"composer.open" does the same for a new thread: it opens a composer in a tab, or shows the
+space's empty one, with `text` and `attachments` in it, and the user sends it or not. `project`
+or `workspace` (an id), `like` (a thread's id) or `noProject: true` says what the thread starts
+from; with none of them it starts from what it did. With `focus: false` the user stays where
+they are. `result.data` is `{ existing, focused }`.
+
+```js
+ask.onclick = () => cfView.invoke("composer.open", { project: projectId, text: "Look into the failing check" })
+```
+
 ### Dictating text
 
 In an installed page, show a voice control when

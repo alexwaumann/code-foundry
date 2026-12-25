@@ -119,6 +119,8 @@ export interface InvokeResultView {
   warnings?: string[];
   /** The layout's revision with the change that the command made in it; absent for a command that changes none. */
   layoutRevision?: number;
+  /** The tab of that change (the one it opened, moved or focused), for a command whose JSON is not the layout's; absent for none. */
+  layoutTab?: string;
 }
 
 const argTypeMap: Record<ArgType, ArgTypeView> = {
@@ -261,5 +263,5 @@ export async function invokeCommand(
 ): Promise<InvokeResultView> {
   const c = await conn.client(CommandService);
   const res = await c.invoke({ name, context: toUiContext(ctx), args, confirmed: opts.confirmed ?? false, yes: opts.yes ?? false }, { signal: opts.signal });
-  return { message: res.message, resultJson: res.resultJson, ...(res.exitCode !== 0 ? { exitCode: res.exitCode } : {}), ...(res.warnings.length > 0 ? { warnings: [...res.warnings] } : {}), ...(res.layoutRevision > 0n ? { layoutRevision: Number(res.layoutRevision) } : {}) };
+  return { message: res.message, resultJson: res.resultJson, ...(res.exitCode !== 0 ? { exitCode: res.exitCode } : {}), ...(res.warnings.length > 0 ? { warnings: [...res.warnings] } : {}), ...(res.layoutRevision > 0n ? { layoutRevision: Number(res.layoutRevision) } : {}), ...(res.layoutTab ? { layoutTab: res.layoutTab } : {}) };
 }

@@ -44,7 +44,7 @@ export function layoutResultOf(json: string): LayoutCommandResult | null {
 export async function runLayoutCommand<N extends string, A extends Record<string, string>>(name: N, args?: A & KnownArgs<N, A>): Promise<LayoutCommandResult | null>;
 export async function runLayoutCommand(name: string, args: Record<string, string> = {}): Promise<LayoutCommandResult | null> {
   const res = await runCommandForResult(name, args, { quiet: true });
-  return res ? (layoutResultOf(res.resultJson) ?? { revision: res.layoutRevision ?? 0, changed: res.layoutRevision !== undefined }) : null;
+  return res ? (layoutResultOf(res.resultJson) ?? { revision: res.layoutRevision ?? 0, changed: res.layoutRevision !== undefined, ...(res.layoutTab ? { tabId: res.layoutTab } : {}) }) : null;
 }
 
 /** Runs an op that is no command, for what only this window's user does. A failure is toasted under title. */

@@ -36,6 +36,9 @@
     "command.list": {
       "result": "Commands"
     },
+    "composer.open": {
+      "result": "NavigationResult"
+    },
     "composer.stage": {
       "result": "ComposerStaged"
     },

@@ -176,13 +176,16 @@ func TestComposerOpenBeside(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			r := res.JSON.(command.LayoutResult)
 			sp := f.state().Space("sp-main")
-			if slices.Contains(before, r.PaneID) {
-				t.Errorf("the composer opened in pane %s, which was there before; want a new pane", r.PaneID)
+			_, pane, _ := f.state().FindTab(res.LayoutTab)
+			if pane == nil {
+				t.Fatalf("no tab %q", res.LayoutTab)
 			}
-			if sp.Focus != r.PaneID {
-				t.Errorf("focus %s, want the composer's pane %s", sp.Focus, r.PaneID)
+			if slices.Contains(before, pane.ID) {
+				t.Errorf("the composer opened in pane %s, which was there before; want a new pane", pane.ID)
+			}
+			if sp.Focus != pane.ID {
+				t.Errorf("focus %s, want the composer's pane %s", sp.Focus, pane.ID)
 			}
 			threadOpen := false
 			for _, p := range core.Panes(sp.Root) {

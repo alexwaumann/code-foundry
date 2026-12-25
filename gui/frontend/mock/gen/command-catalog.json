@@ -1167,25 +1167,29 @@
           "name": "space",
           "type": "string",
           "description": "The space (default: the pane's, else the current one) (an id, a unique id suffix, or its name)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "pane",
           "type": "string",
           "description": "The pane it opens in (or a unique suffix of 4+ characters)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "index",
           "type": "int",
           "description": "With --pane: its place in the strip, from 0",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "beside",
           "type": "string",
           "description": "In a new pane beside this pane, or beside this tab's or thread's pane (an id, in the space): on its right, and with --edge on that side (refused when layout.threads_open_as is single)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "edge",
@@ -1196,7 +1200,8 @@
             "right",
             "top",
             "bottom"
-          ]
+          ],
+          "commandLine": true
         },
         {
           "name": "outer",
@@ -1207,13 +1212,15 @@
             "right",
             "top",
             "bottom"
-          ]
+          ],
+          "commandLine": true
         },
         {
           "name": "size",
           "type": "string",
           "description": "The share of the room the new pane takes, between 0 and 1 (default: half)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "project",
@@ -1259,7 +1266,10 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "existing",
+        "focused"
+      ]
     },
     {
       "name": "composer.stage",
