@@ -23,6 +23,9 @@ header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: 
 .picture { --check: color-mix(in oklab, var(--cf-text) 7%, transparent); display: flex; flex: 1; align-items: center; justify-content: center; min-height: 0; padding: 16px;
   background: conic-gradient(var(--check) 25%, transparent 0 50%, var(--check) 0 75%, transparent 0) 0 0 / 16px 16px }
 .picture img { max-width: 100%; max-height: 100%; object-fit: contain }
+/* As the app's Mermaid tab: centred, scrolling when the diagram is taller or wider than the tab. */
+.diagram { flex: 1; min-height: 0; overflow: auto }
+.diagram > div { display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; min-height: 100%; padding: 24px 16px }
 .player { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 0; padding: 16px }
 .player video { max-width: 100%; max-height: 100% }
 .player audio { width: min(100%, 480px) }

@@ -293,7 +293,7 @@ components and type roles, Lucide's icons and the following `@cf/view` exports. 
 | `useView<Model>()` | React snapshot or null. The default model is the scope context. Pass the model type for an executable-backed document. |
 | `useResource(name, args, { select })` | A value of the app that stays current: threads, PRs, files, Git. `args` null waits. Select the fields you draw, in the component that draws them (`reads.md`). |
 | `VirtualList` | Pass `label`, `items` (unique string IDs), `renderItem(id, index)` and an optional `estimateSize` in CSS pixels. Rows scroll with the document and measure their own height. Set `activeItem` to keep a keyboard target mounted outside the visible range. |
-| `useFile`, `useFileUrl`, `Code` | Read and draw a [file](files.md#a-file-in-react). |
+| `useFile`, `useFileUrl`, `Code`, `Mermaid` | Read and draw a [file](files.md#a-file-in-react). |
 | `Diff`, `useComparison`, `usePullRequestDiff` | Read and draw a [diff](git.md#draw-a-diff). |
 | `Markdown` | Pass `text`. See [files](files.md) and [images and links](navigation.md#pr-detail-links). `onTask(item, checked)` receives the zero-based index and original text in `item`. While saving, `taskOverrides` is a `Map<number, boolean>` from index to checked, never a plain object. Clear it on source change. |
 | `useFind(ref, items)` | [Find](views.md#find-in-a-page) in items that are not drawn. |
@@ -305,7 +305,7 @@ components and type roles, Lucide's icons and the following `@cf/view` exports. 
 
 For a large collection, filter and sort before passing the IDs to `VirtualList`.
 Keep drafts keyed by ID outside the row. Rows outside the viewport can unmount.
-Use normal document scrolling and put padding inside the rows. Keep a separate
+Scroll the document and put padding inside the rows. Keep a separate
 short `Sortable` list for pins, as Pulse does.
 
 ⌘F, ⌘G and ⇧⌘G are the app's, also in a page: its find bar searches the text you

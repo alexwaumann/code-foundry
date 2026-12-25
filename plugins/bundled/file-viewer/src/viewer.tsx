@@ -58,6 +58,8 @@ function Shown({ model, path, location, file, error }: { model: ViewContext; pat
   const whole = !!read?.whole;
   const lines = useMemo(() => read?.whole ? countLines(read.text) : "", [read]);
   const onSource = useCallback(() => showSource(true), [showSource]);
+  // What the kind's own look says of the file ("3 pages", "Flowchart · 9 nodes"), in place of its lines.
+  const told = !source && details.of === shown ? details.text : "";
 
   function body() {
     if (!file.exists) return <State icon={FileQuestion} title="File not found" detail={path} />;
@@ -80,7 +82,7 @@ function Shown({ model, path, location, file, error }: { model: ViewContext; pat
       wrap={there && !read?.binary && (source || kind.wraps) ? wrap : null} onWrap={setWrap} onRefresh={needs === "address" ? () => setRefreshes((n) => n + 1) : text.reload}
       onEdit={file.editable ? () => void act(open.edit(path, line())) : null}
       onEditor={() => void act(open.editor(path, line()))} onFinder={() => void act(open.finder(path))}>
-      {there && [needs === "address" ? details.of === shown && details.text : lines, formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean).join(" · ")}
+      {there && [told || (needs === "address" ? "" : lines), formatSize(file.size), ago(file.modifiedAt, now)].filter(Boolean).join(" · ")}
     </Header>
     {problem && <Notice onDismiss={() => setProblem("")}>{problem}</Notice>}
     {there && (error || read && text.error) && <Notice>{error || text.error}</Notice>}

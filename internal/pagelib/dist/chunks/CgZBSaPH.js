@@ -1,0 +1,1 @@
+import{i as e}from"./DBVvNlSN.js";import{t}from"./CX70TDGR.js";var n=/* @__PURE__ */ e(t(),1);function r(){let{cfView:e}=window;if(!e)throw Error(`@cf/view requires a Code Foundry plugin page`);return{view:e,sdk:e[Symbol.for(`cf.sdk`)]}}var{view:i}=r();function a(e,t){(0,n.useLayoutEffect)(()=>e.current&&t?i.onFind(e.current,t):void 0)}export{r as n,a as t};
