@@ -32,7 +32,7 @@ vi.mock("@/shell/commands", () => ({
 vi.mock("@/shell/surfaces/registry", () => ({ shellSurfaceOf: () => ({}) }));
 
 const { MOVE_HOLD_MS, presentShellCommand, resetKeyPresenters } = await import("./keyPresenters");
-const { geoTree, resetLayout, useLayoutStore } = await import("@/stores/layout");
+const { geoTree, inOrder, resetLayout, useLayoutStore } = await import("@/stores/layout");
 const { resetShellView, setShellFrame } = await import("@/stores/shellView");
 const { shellFrame } = await import("./geometry/rails");
 const { neighbour } = await import("./geometry/neighbours");
@@ -194,6 +194,30 @@ describe("tab.close --others", () => {
     presentShellCommand("tab.close --others");
     await vi.waitFor(() => {
       expect(ran).toEqual([["tab.close", { tab: "t-b", others: "true" }]]);
+    });
+  });
+});
+
+describe("keys that bring a tab with the focus", () => {
+  it.each(["tab.reopen", "thread.diff"])("%s waits for a focus on its way, so the focus it brings is the last", async (name) => {
+    await seed(pane("p-a", [tab("t-a", "thread")], "t-a"), "p-a", ["t-a"]);
+    // A click in another pane just before the key: its pane.focus is not answered yet.
+    let answer = (): void => undefined;
+    const clicked = inOrder(
+      () =>
+        new Promise<number>((resolve) => {
+          answer = () => {
+            resolve(2);
+          };
+        }),
+    );
+    presentShellCommand(name);
+    await flush();
+    expect(ran).toEqual([]);
+    answer();
+    await clicked;
+    await vi.waitFor(() => {
+      expect(ran.map(([n]) => n)).toEqual([name]);
     });
   });
 });

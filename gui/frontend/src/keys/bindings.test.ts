@@ -1045,6 +1045,22 @@ describe("a bare-key command chord", () => {
     expect(runCommandForResult).toHaveBeenCalledWith("demo.bare", {}, expect.anything());
   });
 
+  it("on a list for an older context, a bare key a command declares waits for the re-list (Escape as a subagent's view opens)", async () => {
+    const commands = useCommandsStore.getState().commands;
+    useCommandsStore.setState({ commands: commands.map((c) => ({ ...c, available: false })), contextKey: "older" });
+    relist.run = () => {
+      useCommandsStore.setState({ commands, contextKey: contextKey(getUiContext()) });
+    };
+    expect(press(sidebar, escape).defaultPrevented).toBe(false);
+    expect(press(pane, { key: "q", code: "KeyQ" }).defaultPrevented).toBe(false);
+    expect(press(pane, escape).defaultPrevented).toBe(true);
+    await vi.waitFor(() => {
+      expect(runCommandForResult).toHaveBeenCalledWith("demo.bare", {}, expect.anything());
+    });
+    expect(runCommandForResult).toHaveBeenCalledTimes(1);
+    relist.run = () => undefined;
+  });
+
   it("modified chords keep firing anywhere", () => {
     expect(chordFires("cmd+t", sidebar)).toBe(true);
     expect(chordFires("escape", sidebar)).toBe(false);

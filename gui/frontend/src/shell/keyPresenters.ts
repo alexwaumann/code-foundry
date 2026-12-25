@@ -13,7 +13,7 @@ import { afterRev, focusTabNow, runLayoutCommand } from "./commands";
 import { closeOtherTabsAsked, closePaneAsked, closeTabAsked } from "./closeTab";
 import { neighbour, type Direction } from "./geometry/neighbours";
 import { shellFrame } from "./geometry/rails";
-import { focusPane, geoTree, useLayoutStore } from "@/stores/layout";
+import { focusPane, geoTree, inOrder, useLayoutStore } from "@/stores/layout";
 import { focusedTab } from "@/stores/selectionBridge";
 import { requestPaneFocus, useShellViewStore } from "@/stores/shellView";
 import { autoNameFocusedTab, cycleTerminals, newFreeTerminalTab, newTerminalTab, quickKey, renameFocusedTab } from "./terminalActions";
@@ -154,8 +154,10 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
     if (pane) void closePaneAsked(pane).then((r) => thenFocus(r?.revision));
   },
   // cmd+shift+t: the space's most recently closed tab or pane comes back with the focus, and the keyboard follows.
+  // In the window's order (inOrder): a click just before, in another pane, focuses that pane first,
+  // rather than after the reopen and taking the focus back from it.
   "tab.reopen": () => {
-    void runLayoutCommand("tab.reopen").then((r) => thenFocus(r?.changed ? r.revision : undefined));
+    void inOrder(() => runLayoutCommand("tab.reopen")).then((r) => thenFocus(r?.changed ? r.revision : undefined));
   },
   // cmd+shift+m: the focused pane collapses to a rail, or opens again; the keyboard follows the focus.
   "pane.collapse": () => {
@@ -177,7 +179,7 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
   // From a thread or a surface linked to it: the thread's diff; from that diff, back. The keyboard follows.
   "thread.diff": () => {
     const tab = focusedTab(useLayoutStore.getState());
-    if (tab) void runLayoutCommand("thread.diff", { tab: tab.id, focus: "true" }).then((r) => thenFocus(r?.revision));
+    if (tab) void inOrder(() => runLayoutCommand("thread.diff", { tab: tab.id, focus: "true" })).then((r) => thenFocus(r?.revision));
   },
   ...Object.fromEntries(
     DIRECTIONS.flatMap((dir) => [
