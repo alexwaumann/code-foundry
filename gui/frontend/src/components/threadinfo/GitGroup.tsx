@@ -422,7 +422,9 @@ interface MemberChanges {
  * Changes: added and deleted lines and files against the base, as the Diff tab counts
  * them (a click opens the cwd's Diff tab). With several projects:
  * the lines over all, the dirty projects counted, and a fold with a row per dirty project.
- * "No changes" when clean; nothing until every checkout's detail has been read. A list the
+ * "No changes" when clean; an empty row in its place until every checkout's detail has been
+ * read, so that the rows under it do not move as it arrives (a click aimed at one would land
+ * on the row above). A list the
  * daemon cut reads "2000+ files" with no line counts (they would be the cut list's), and the
  * top row of several drops its line counts when any is cut.
  */
@@ -445,8 +447,9 @@ function ChangesRow({ threadId }: { threadId: string }) {
   );
   const [open, setOpen] = useState(false);
   const cwd = paths[cwdProjectId] ?? "";
-  // Nothing until every checkout's detail is read: not "No changes" first, then counts.
-  if (keys.length === 0 || totals.some((t) => t === "")) return null;
+  if (keys.length === 0) return null;
+  // Not "No changes" first, then counts: the row's place, empty, until every detail is read.
+  if (totals.some((t) => t === "")) return <div aria-hidden className="h-7 shrink-0" data-testid="ti-changes-pending" />;
   const dirty: MemberChanges[] = gitMembers.flatMap((id, i) => {
     const [added = 0, deleted = 0, count = 0, cut = 0] = (totals[i] ?? "").split(",").map(Number);
     return count > 0 ? [{ projectId: id, path: paths[id] ?? "", added, deleted, count, truncated: cut === 1 }] : [];

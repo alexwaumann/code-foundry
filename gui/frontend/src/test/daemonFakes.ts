@@ -34,6 +34,8 @@ export const daemon = {
   repoActivity: new Map<string, RepoActivityView>(),
   branchPullRequests: new Map<string, BranchPullRequestsView>(),
   worktreeDetail: new Map<string, WorktreeDetailView>(),
+  /** While set, every worktree detail read waits for it (a read still on its way). */
+  detailGate: null as Promise<void> | null,
 };
 
 /** Forgets every invocation and handler (call in beforeEach). */
@@ -44,6 +46,7 @@ export function resetDaemon(): void {
   daemon.repoActivity.clear();
   daemon.branchPullRequests.clear();
   daemon.worktreeDetail.clear();
+  daemon.detailGate = null;
 }
 
 /** The invocations of one command, in order. */
@@ -105,8 +108,9 @@ export const ghFakes = {
 };
 
 export const detailFakes = {
-  getWorktreeDetail: (projectId: string, path: string): Promise<WorktreeDetailView> => {
+  getWorktreeDetail: async (projectId: string, path: string): Promise<WorktreeDetailView> => {
+    await daemon.detailGate;
     const d = daemon.worktreeDetail.get(`${projectId}\u0000${path}`);
-    return d ? Promise.resolve(d) : notFound("worktree detail");
+    return d ?? notFound("worktree detail");
   },
 };
