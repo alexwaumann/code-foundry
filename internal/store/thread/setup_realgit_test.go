@@ -135,7 +135,7 @@ func newRealGit(t *testing.T, mutate ...func(*Options)) (*env, *realRepo) {
 	r.id = p.ID
 	e := newEnv(t, append([]func(*Options){func(o *Options) {
 		o.Projects = r.store
-		o.SlugTimeout = 300 * time.Millisecond
+		o.SlugTimeout = 10 * time.Minute // as newWorktreeEnv's
 	}}, mutate...)...)
 	return e, r
 }

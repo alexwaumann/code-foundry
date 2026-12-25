@@ -43,7 +43,9 @@ func (r *recordingProjects) created() []project.CreateWorktreeOptions {
 }
 
 // newWorktreeEnv is an env whose project source records worktree creation and whose
-// RefExists reports the refs in taken.
+// RefExists reports the refs in taken. It gives the namer all the time it needs: a namer
+// that misses SlugTimeout costs the branch its name, and on a busy machine even a fake one
+// takes a while to run. A test about the limit sets its own.
 func newWorktreeEnv(t *testing.T, taken []string, mutate ...func(*Options)) (*env, *recordingProjects) {
 	t.Helper()
 	var rr *recordingProjects
@@ -51,7 +53,7 @@ func newWorktreeEnv(t *testing.T, taken []string, mutate ...func(*Options)) (*en
 		rr = &recordingProjects{Fake: o.Projects.(*projecttest.Fake)}
 		rr.WorktreeRoot = t.TempDir()
 		o.Projects = rr
-		o.SlugTimeout = 300 * time.Millisecond
+		o.SlugTimeout = 10 * time.Minute
 		o.NamingRetryDelay = 10 * time.Millisecond
 		o.RefExists = func(_ context.Context, dir, ref string) bool { return slices.Contains(taken, ref) }
 	}}, mutate...)...)
@@ -260,7 +262,10 @@ func TestCreateNewWorktree(t *testing.T) {
 func TestCreateNewWorktreeSlugTimeoutNamesLater(t *testing.T) {
 	t.Parallel()
 	gate := initGate(t) // Claude does not answer before the test has seen the thread start
-	e, rr := newWorktreeEnv(t, nil, func(o *Options) { o.Env = append(o.Env, "CF_FAKE_CLAUDE_INIT_GATE="+gate.path) })
+	e, rr := newWorktreeEnv(t, nil, func(o *Options) {
+		o.SlugTimeout = 300 * time.Millisecond
+		o.Env = append(o.Env, "CF_FAKE_CLAUDE_INIT_GATE="+gate.path)
+	})
 	t.Cleanup(gate.open) // before the env's shutdown (cleanups run last first)
 	release := make(chan struct{})
 	e.namer = func(string) (string, error) {
@@ -293,7 +298,7 @@ func TestCreateNewWorktreeSlugTimeoutNamesLater(t *testing.T) {
 
 func TestCreateNewWorktreeSlugTimeoutKeepsRename(t *testing.T) {
 	t.Parallel()
-	e, _ := newWorktreeEnv(t, nil)
+	e, _ := newWorktreeEnv(t, nil, func(o *Options) { o.SlugTimeout = 300 * time.Millisecond })
 	release := make(chan struct{})
 	e.namer = func(string) (string, error) {
 		<-release

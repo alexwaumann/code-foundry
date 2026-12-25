@@ -211,7 +211,7 @@ func TestSetupNamerAndFetchRunInParallel(t *testing.T) {
 	for _, background := range []bool{false, true} {
 		t.Run(map[bool]string{false: "waited for", true: "background"}[background], func(t *testing.T) {
 			t.Parallel()
-			e, rr := newWorktreeEnv(t, nil, func(o *Options) { o.SlugTimeout = 5 * time.Second })
+			e, rr := newWorktreeEnv(t, nil)
 			naming, fetching := make(chan struct{}), make(chan struct{})
 			rr.OnFetch = func(ctx context.Context, _ project.CreateWorktreeOptions) error {
 				close(fetching)
@@ -610,7 +610,7 @@ func (e *env) addGitProject(t *testing.T, id, name string) {
 
 func TestSetupMultiProject(t *testing.T) {
 	t.Parallel()
-	e, rr := newWorktreeEnv(t, nil, func(o *Options) { o.SlugTimeout = 5 * time.Second })
+	e, rr := newWorktreeEnv(t, nil)
 	e.addGitProject(t, "r2", "other")
 	var mu sync.Mutex
 	var fetched []string
