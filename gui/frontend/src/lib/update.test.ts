@@ -129,7 +129,7 @@ describe("daemonTooOld", () => {
     ["v0.21.5", true],
     ["v0.28.4", true],
     ["v0.29.0", true],
-    ["v0.30.0-tip.450", true],
+    [OLDEST_DAEMON.replace(/\d+$/, (n) => String(Number(n) - 1)), true],
     [OLDEST_DAEMON, false],
     ["v0.30.0-tip.1000", false],
     ["v0.30.0", false],
