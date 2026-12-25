@@ -4,8 +4,8 @@
  * are the same code. Pure.
  */
 import type { PrDiffFile, PrDiffModel } from "@/components/diff/diffModel";
-import type { ListedView } from "./FileList";
-import type { FileRow } from "./files";
+import type { ListedView } from "@/components/changes/FileList";
+import type { FileRow } from "@/lib/changes";
 
 /** The list's rows, in the diff's order (a pull request has no conflicts to put first). */
 export function prFileRows(model: PrDiffModel): FileRow[] {

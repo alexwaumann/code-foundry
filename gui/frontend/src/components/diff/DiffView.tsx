@@ -21,8 +21,9 @@ import { compareLogCache, compareWorktreeCache, invalidateWorktreeDiffCaches } f
 import { DiffFile } from "./DiffFile";
 import { DiffBand, PageFrame } from "./DiffFrame";
 import { useDiffName } from "./diffName";
-import { FileList } from "./FileList";
-import { buildFileRows, diffTitle, pickRow, shortRef, sourceLabel, type FileRow } from "./files";
+import { FileList } from "@/components/changes/FileList";
+import { buildFileRows, type FileRow } from "@/lib/changes";
+import { diffTitle, pickRow, shortRef, sourceLabel } from "./files";
 import { useIndexChanges, useStatusChanges } from "./useStatusChanges";
 
 /** Below this the panel cannot hold a rail beside a readable diff: the list goes on top. Its real width, not the window's. */

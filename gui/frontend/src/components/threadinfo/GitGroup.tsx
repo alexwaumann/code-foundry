@@ -21,7 +21,7 @@ import {
 import { CopyIcon } from "@/components/copy/CopyButton";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Tip } from "@/components/ui/tooltip";
-import { fileTotals } from "@/components/diff/files";
+import { fileTotals } from "@/lib/changes";
 import { useLinkedPrViews, usePolledPullRequests } from "@/components/sidebar/useLinkedPrs";
 import {
   commits,

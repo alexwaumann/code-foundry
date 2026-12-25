@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Kbd } from "@/components/ui/kbd";
-import { statusColor } from "@/components/diff/files";
+import { statusColor } from "@/lib/changes";
 import { changeStatuses, emptyGroups, MAX_WORDS, parseFinderQuery, searchRows, type FinderCheckout, type FinderGroup, type FinderRow, type Run } from "@/lib/fileFinder";
 import { INCLUDED_CAPPED_NOTE } from "@/lib/textSearch";
 import { useFirstRowSelection } from "@/lib/useFirstRowSelection";

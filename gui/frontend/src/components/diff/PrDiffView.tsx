@@ -18,9 +18,10 @@ import type { DiffMark } from "@/surfaces/diffTarget";
 import { prDiffOfTab, prDiffTab, type PrDiffTarget } from "@/surfaces/prDiffTarget";
 import type { FileDiffContentsLoader } from "@pierre/diffs";
 import { StyleSwitch } from "./CompareBar";
-import { DiffCode } from "./DiffFile";
-import { FileList, type ListedView } from "./FileList";
-import { modeChange, pickRow, type FileRow } from "./files";
+import { DiffCode } from "@/components/changes/DiffCode";
+import { FileList, type ListedView } from "@/components/changes/FileList";
+import { modeChange, type FileRow } from "@/lib/changes";
+import { pickRow } from "./files";
 import { prFileOf, prFileRows, prListedView } from "./prDiff";
 
 /** From this width the tab has a file list column beside the diff; narrower, only the files control. Its real width, not the window's. */

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { getEmberVersion, getEmberVersionFile, type EmberVersionView } from "@/api/emberVersions";
-import { buildFileRows, type FileRow } from "@/components/diff/files";
+import { buildFileRows, type FileRow } from "@/lib/changes";
 import { useTabRead } from "@/components/files/useTabRead";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
