@@ -402,15 +402,15 @@ Ember is then on for everybody.
 
 | Step | Done | Left |
 | --- | --- | --- |
-| One-time code | #1430, #1432, #1434. Steps have their place: `internal/upgrade` (#1436) | `olderTrust`, with the move of the pages |
-| Unused RPCs | 264 to 129 (#1433, #1439, #1442) | The rest of [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md), to about 33 |
+| One-time code | #1430, #1432, #1434. Steps have their place: `internal/upgrade` (#1436). `olderTrust` is read a last time by the move of the pages (#1453) | – |
+| Unused RPCs | 264 to 129 (#1433, #1439, #1442) | The rest of [PLUGIN-INTERNAL.md](PLUGIN-INTERNAL.md), to about 33, as the window's calls move to the names |
 | Names | Keys and rows with arguments, the table of old names, and the guide for each area (#1437). Every area on its 1.0.0 names: window (#1443), pull requests (#1448), Ember, search and memory (#1450), app (#1456, #1457), artifacts and plugins (#1461), projects (#1463), files (#1465, #1469), threads (#1455, #1470, #1471). Each read a command of its own (#1475), and `command.list` in place of `plugin.menu`, `data.*` and `daemon.capabilities` (#1481) | – |
-| Requests | Command lines and actions (#1444). Terminal reads and output files (#1447) | Plugin and skill installs, and Code Foundry's own folder: #1451. Then the settings that name a program, the permission modes, and what speaks for the user. The daemon's socket takes a caller without a token for the user, also from inside a thread |
-| Artifacts | Record, links and actions (#1438). Versions, saving, deleting, export and the browser: branch `feat/artifact-versions` | The move of the pages, the tag in the composer: designed in a comment on #1438. Then the UI |
+| Requests | Command lines and actions (#1444). Terminal reads and output files (#1447). Plugin and skill installs, and Code Foundry's own folder (#1451). Private files, and a socket call taken for the process that makes it (#1460). What speaks for the user, the settings that name a program, and permission modes (#1476). Updates, setup scripts, and whose yes counts (#1478). The threads that a sandboxed thread starts (#1479) | Cards that show all that a yes carries out, and a question put again when its answer would lose newer unsaved text |
+| Artifacts | Record, links and actions (#1438). Versions, saving, deleting, export and the browser (#1446). The move of the pages (#1453) | The tag in the composer: designed in a comment on #1438. Files beside a page in an earlier version. Then the UI |
 | Dialogs | | On hold |
 
 **The keys that a user has changed are translated by one upgrade step for each area.** A step runs once on a home, so a single step
 would miss the areas that land after it on a tip build.
 
-**One UI test fails now and then**: `snooze-event.spec.ts:35`, about one run in eight, also before this stage. The thread's
-menu is open, but its Snooze submenu does not open on hover; why is not known yet. Everything else in `make gui-e2e` passes on `9a90e64889`.
+**UI tests that fail now and then** in a full `make gui-e2e`, and pass alone: `snooze-event.spec.ts:35` (the Snooze submenu does not open
+on hover), `app-menu.spec.ts:12` and `lineage.spec.ts:156`.
