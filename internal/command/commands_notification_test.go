@@ -90,7 +90,7 @@ func TestNotificationCommands(t *testing.T) {
 		{name: "list empty", cmd: "notification.list", wantMsg: "no notifications"},
 		{name: "post", cmd: "notification.post", args: map[string]string{"title": "Build failed", "key": "ci", "level": "error", "time-sensitive": "true"},
 			wantMsg: "posted notification n-", check: func(t *testing.T, res command.Result) {
-				v := res.JSON.(command.NotificationPosted)
+				v := res.JSON.(pageapi.NotificationPosted)
 				id = v.Notification.ID
 				if v.Outcome != "posted" || v.Notification.Source != "command" || v.Notification.Level != "error" || !v.Notification.TimeSensitive ||
 					v.Notification.State != "shown" || !v.Notification.ArrivedAt.Equal(time.Date(2026, 11, 16, 9, 0, 0, 0, time.UTC)) {
@@ -117,7 +117,7 @@ func TestNotificationCommands(t *testing.T) {
 		{name: "dismiss again", cmd: "notification.dismiss", args: map[string]string{"notification": "<id>"}, wantMsg: "was dismissed already"},
 		{name: "post the dismissed content", cmd: "notification.post", args: map[string]string{"title": "Build failed", "key": "ci", "level": "error", "body": "3 tests"},
 			wantMsg: "unchanged: notification n-", check: func(t *testing.T, res command.Result) {
-				if v := res.JSON.(command.NotificationPosted); v.Notification.State != "dismissed" {
+				if v := res.JSON.(pageapi.NotificationPosted); v.Notification.State != "dismissed" {
 					t.Errorf("status %s, want dismissed", v.Notification.State)
 				}
 			}},
@@ -139,7 +139,7 @@ func TestNotificationCommands(t *testing.T) {
 			wantErr: func(err error) bool { return connect.CodeOf(err) == connect.CodeNotFound }},
 		{name: "a thread by suffix", cmd: "notification.post", args: map[string]string{"title": "Thread note", "thread": "s-7754a478e649"},
 			wantMsg: "asked the user to look", check: func(t *testing.T, res command.Result) {
-				if v := res.JSON.(command.NotificationPosted); v.Notification.ThreadID != "s-7754a478e649" {
+				if v := res.JSON.(pageapi.NotificationPosted); v.Notification.ThreadID != "s-7754a478e649" {
 					t.Errorf("thread %q", v.Notification.ThreadID)
 				}
 			}},
@@ -341,7 +341,7 @@ func TestNotificationSeen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		ids = append(ids, res.JSON.(command.NotificationPosted).Notification.ID)
+		ids = append(ids, res.JSON.(pageapi.NotificationPosted).Notification.ID)
 	}
 	unseen := func() int {
 		k := 0

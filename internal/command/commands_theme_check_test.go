@@ -16,6 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/settings/settingstest"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/theme"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // warningOnTint is a failing pair as the GUI reports it.
@@ -130,7 +131,7 @@ func TestThemeSaveContrast(t *testing.T) {
 			if took := time.Since(start); !tt.gui && tt.windows == 0 && took > 200*time.Millisecond {
 				t.Errorf("waited %v with no app open", took)
 			}
-			out := res.JSON.(command.ThemeSaved)
+			out := res.JSON.(pageapi.ThemeSaved)
 			if c := out.Theme.Contrast; c == nil || c.Checked != tt.checked || out.Theme.ID != "ocean-dusk" || out.Theme.Version == "" || len(c.Issues) != len(tt.issues) {
 				t.Errorf("contrast = %+v", c)
 			}

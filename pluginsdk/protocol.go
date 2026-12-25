@@ -205,12 +205,8 @@ type EnvironmentResult struct {
 	Issues []string `json:"issues"`
 }
 
-// ToastLevel is how a toast looks.
-type ToastLevel string
-
-func (ToastLevel) Values() []string {
-	return []string{string(ToastSuccess), string(ToastInfo), string(ToastWarning), string(ToastError)}
-}
+// ToastLevel is how a toast looks: the level of notification.post, which a toast is.
+type ToastLevel = pageapi.NotificationPostLevel
 
 // The values of ToastLevel.
 const (

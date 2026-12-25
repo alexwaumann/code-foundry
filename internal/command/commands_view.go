@@ -115,15 +115,20 @@ var pageFocusArg = ArgSpec{Name: "focus", Type: Bool,
 // app's own palette and keys, and the CLI outside a thread, are unchanged. With no window
 // open there is nothing to take over: it says so.
 func (d ViewDeps) showPage(uctx Context, a Args, name string, params map[string]string) (Result, error) {
-	if (uctx.Origin == OriginPage || uctx.Origin == OriginPlugin) && !a.Bool("focus") {
-		// It takes over every window, so a page gives it only just after a click in it
-		// (plugin.MovesFocus).
-		return Result{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("it takes over every window: a page shows it only just after a click in it"))
-	}
-	if err := d.refusePage(uctx, a); err != nil {
+	if err := d.refuseSheet(uctx, a); err != nil {
 		return Result{}, err
 	}
 	return EmitTo(d.Emitter, showViewIntent(name, params)).CLIResult(uctx), nil
+}
+
+// refuseSheet is refusePage for a page that every window moves to (settings.open, help.open),
+// and from a page or a plugin without --focus too: it takes over every window, so a page gives
+// it only just after a click in it (plugin.MovesFocus).
+func (d ViewDeps) refuseSheet(uctx Context, a Args) error {
+	if (uctx.Origin == OriginPage || uctx.Origin == OriginPlugin) && !a.Bool("focus") {
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("it takes over every window: a page shows it only just after a click in it"))
+	}
+	return d.refusePage(uctx, a)
 }
 
 // refusePage is a page verb's refusal from a thread's CLI while no window shows that thread.

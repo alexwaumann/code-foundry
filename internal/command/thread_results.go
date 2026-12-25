@@ -29,9 +29,3 @@ type SetupMessage struct {
 	ComposerText string   `json:"composerText,omitempty" doc:"The text as the composer had it, with its tags. Left out when it is text."`
 	Attachments  []string `json:"attachments" doc:"The paths of its attachments."`
 }
-
-// McpReconnected is mcp.reconnect's --json.
-type McpReconnected struct {
-	Status pageapi.ThreadMCPStatus `json:"status" doc:"The servers as checked after the attempt."`
-	Error  string                  `json:"error,omitempty" doc:"Claude's answer when the attempt failed, and the server still fails."`
-}

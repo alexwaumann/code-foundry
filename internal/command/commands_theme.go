@@ -48,20 +48,6 @@ type ThemeBackend interface {
 
 var _ ThemeBackend = (*usertheme.Store)(nil)
 
-// ThemeSaved is the --json of theme.save and theme.restore.
-type ThemeSaved struct {
-	Theme    pageapi.Theme `json:"theme" doc:"As theme.list has it now, with the app's check of it."`
-	Replaced bool          `json:"replaced" doc:"The id was one of the user's themes already. theme restore puts back the version it replaced."`
-	Applied  bool          `json:"applied,omitempty" doc:"With --apply: its scheme uses it now."`
-}
-
-// ThemeDeleted is theme.delete's --json.
-type ThemeDeleted struct {
-	ID         string `json:"id,omitempty" doc:"The theme it deleted. Left out with --file."`
-	File       string `json:"file,omitempty" doc:"With --file: the file it deleted, which was no theme."`
-	ReplacedBy string `json:"replacedBy,omitempty" doc:"When its scheme used it: the theme that the scheme uses now."`
-}
-
 // themeJSON is the --json of a verb that puts a theme in use: the theme as theme.list has it.
 var themeJSON = reflect.TypeFor[pageapi.Theme]()
 
@@ -88,14 +74,14 @@ func themeResult(ctx context.Context, r *Registry, msg, id string) (Result, erro
 	return res, nil
 }
 
-// themeSavedResult is res of a saved theme with ThemeSaved: the theme with the app's check of
+// themeSavedResult is res of a saved theme with pageapi.ThemeSaved: the theme with the app's check of
 // it, as theme.list has it now. The theme is saved whatever it gives (changed).
 func themeSavedResult(ctx context.Context, r *Registry, res Result, s usertheme.Saved, applied bool) Result {
 	t, err := readTheme(ctx, r, s.File.ID)
 	if err != nil {
 		return readFailed(res, "theme.list", err)
 	}
-	res.JSON = ThemeSaved{Theme: t, Replaced: s.Replaced, Applied: applied}
+	res.JSON = pageapi.ThemeSaved{Theme: t, Replaced: s.Replaced, Applied: applied}
 	return res
 }
 
@@ -235,6 +221,7 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 		},
 		Command{
 			Name:        "theme.set",
+			Page:        &PageAction{Changes: []string{"settings.get", "theme.list"}},
 			JSON:        themeJSON,
 			Title:       "Set Theme",
 			Description: "Use a theme, a curated one or one of yours, for its scheme: the dark slot for a dark theme, the light slot for a light one. Run theme list for the ids.",
@@ -254,7 +241,8 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 		},
 		Command{
 			Name:      "theme.save",
-			JSON:      reflect.TypeFor[ThemeSaved](),
+			Page:      &PageAction{Changes: []string{"settings.get", "theme.list"}},
+			JSON:      reflect.TypeFor[pageapi.ThemeSaved](),
 			NoPalette: true,
 			Title:     "Save Theme File",
 			Description: "Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. " +
@@ -263,8 +251,9 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 			Category:     "Settings",
 			NoKeybinding: true,
 			Args: []ArgSpec{
-				{Name: "file", Type: Path, Description: "The theme file (JSON) to read"},
-				{Name: "data", Type: String, FileOrStdin: true, Description: "The theme file itself, its JSON" + FileInput + "; instead of --file"},
+				// A page gives the file's contents, as data: what it may read is file.read's to say.
+				notForPages(ArgSpec{Name: "file", Type: Path, Description: "The theme file (JSON) to read"}),
+				{Name: "data", Type: String, FileOrStdin: true, Description: "The theme file itself, its JSON, instead of --file" + FileInput},
 				{Name: "apply", Type: Bool, Description: "Also set it as the dark or light theme, per its scheme"},
 				{Name: "replace", Type: Bool, Description: "From a thread: replace a theme with this id that the thread did not make (once the user asked to change it)"},
 			},
@@ -340,7 +329,8 @@ func RegisterTheme(r *Registry, d ThemeDeps) error {
 		},
 		Command{
 			Name:      "theme.restore",
-			JSON:      reflect.TypeFor[ThemeSaved](),
+			Page:      &PageAction{Changes: []string{"settings.get", "theme.list"}},
+			JSON:      reflect.TypeFor[pageapi.ThemeSaved](),
 			NoPalette: true,
 			Title:     "Restore Theme Colors",
 			Description: "Put back an earlier version of one of your themes: each save keeps the version it replaces (the last 10). " +

@@ -93,7 +93,7 @@ func TestPageWarnings(t *testing.T) {
 			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>function tick() { setTimeout(async () => { draw(await cf.run("thread.wait", {thread: "s-1"})); tick() }, 3000) }</script>`,
 			wantWarn: []string{command.WarnPolling}},
 		{name: "a setTimeout for a flash message is fine",
-			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("memory.add", {text}).then(() => { msg.hidden = false; setTimeout(() => { msg.hidden = true }, 2000) })</script>`},
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.invoke("memory.add", {text}).then(() => { msg.hidden = false; setTimeout(() => { msg.hidden = true }, 2000) })</script>`},
 		{name: "setInterval without cf.run (a clock) is fine",
 			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>cf.watch("thread.list", {}, draw); setInterval(() => { clock.textContent = new Date() }, 1000)</script>`},
 		{name: "confirm() before a merge",
@@ -131,7 +131,7 @@ func TestPageWarnings(t *testing.T) {
 			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("project.cleanup", {"force": true})</script>`,
 			wantWarn: []string{command.WarnReservedArg}},
 		{name: "an arg named like yes is fine",
-			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.run("memory.add", { text: "yes: do it" })</script>`},
+			contents: `<link rel="stylesheet" href="/cf/v1/theme.css"><script src="/cf/v1/bridge.js"></script>` + `<script>btn.onclick = () => cf.invoke("memory.add", { text: "yes: do it" })</script>`},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			files := &commandtest.Files{Files: []string{"/wt/docs/page.html"}, Contents: map[string]string{"/wt/docs/page.html": tt.contents}}

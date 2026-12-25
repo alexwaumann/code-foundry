@@ -23,13 +23,6 @@ const ViewThemes = "themes"
 // beside the gallery.
 const ViewThemeEditPrefix = ViewThemes + ".edit."
 
-// ThemeOpened is theme.open's JSON result.
-type ThemeOpened struct {
-	Windows    int    `json:"windows" doc:"The app windows that opened the page. 0: nobody saw anything."`
-	Theme      string `json:"theme,omitempty" doc:"The theme the editor opened: one of yours, or the copy of a curated one."`
-	CopiedFrom string `json:"copiedFrom,omitempty" doc:"The curated theme it is a copy of, when it was copied now."`
-}
-
 // RegisterThemeOpen registers theme.open, which opens the GUI's Themes page (emitted as
 // UiIntent.ShowView): to pick a theme for a slot, or in the editor on one theme. The page
 // previews a theme before it writes appearance.theme_dark or appearance.theme_light through
@@ -40,7 +33,8 @@ func RegisterThemeOpen(r *Registry, e Emitter, themes ThemeBackend) error {
 	set := themeSet(themes)
 	return r.Register(Command{
 		Name:  "theme.open",
-		JSON:  reflect.TypeFor[ThemeOpened](),
+		Page:  &PageAction{Changes: []string{"settings.get", "theme.list"}, AfterClick: true},
+		JSON:  reflect.TypeFor[pageapi.ThemeOpened](),
 		Title: "Choose Theme…",
 		Description: "Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot. " +
 			"With a theme, open it in the page's editor: change its base colors or pin single slots, with the gallery previewing every change " +
@@ -79,7 +73,7 @@ func RegisterThemeOpen(r *Registry, e Emitter, themes ThemeBackend) error {
 				// Like the view commands: in the app the page opening is the feedback; the
 				// CLI says how many windows it went to.
 				out := EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_ShowView_{ShowView: &v1.UiIntent_ShowView{Name: name}}}).CLIResult(uctx)
-				out.JSON = ThemeOpened{Windows: out.JSON.(pageapi.ShownInWindows).Windows}
+				out.JSON = pageapi.ThemeOpened{Windows: out.JSON.(pageapi.ShownInWindows).Windows}
 				return out, nil
 			}
 			if a.Has("slot") {
@@ -105,7 +99,7 @@ func RegisterThemeOpen(r *Registry, e Emitter, themes ThemeBackend) error {
 			if copied != "" {
 				msg = fmt.Sprintf("copied %s to %s (%s); ", copied, f.Name, f.ID)
 			}
-			js := ThemeOpened{Windows: res.Windows, Theme: f.ID, CopiedFrom: copied}
+			js := pageapi.ThemeOpened{Windows: res.Windows, Theme: f.ID, CopiedFrom: copied}
 			if uctx.ActiveView == "" && res.Windows > 0 {
 				return Result{Message: fmt.Sprintf("%sediting %s in the Themes page (windows=%d)", msg, f.ID, res.Windows), JSON: js}, nil
 			}

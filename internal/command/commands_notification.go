@@ -33,21 +33,6 @@ type NotificationDeps struct {
 	Emitter Emitter
 }
 
-// PostOutcome is what a post did: posted, scheduled (it waits for its show-at), updated (its
-// key was posted before) or unchanged.
-type PostOutcome string
-
-// Values are notification.Outcome's.
-func (PostOutcome) Values() []string { return []string{"posted", "scheduled", "updated", "unchanged"} }
-
-// NotificationPosted is notification.post's --json: the notification and what the post did.
-type NotificationPosted struct {
-	Outcome      PostOutcome           `json:"outcome,omitempty" doc:"What the post did. Left out when nothing was posted."`
-	Notification *pageapi.Notification `json:"notification,omitempty" doc:"Left out when nothing was posted."`
-	Reason       string                `json:"reason,omitempty" doc:"Why nothing was posted: on-screen, a post about a thread that is on screen where the user looks."`
-	Windows      *int                  `json:"windows,omitempty" doc:"With toast: the app windows that showed it. 0: nobody saw it."`
-}
-
 // NotificationActed is notification.act's --json: the notification after the action, the
 // action, and what the command it ran gave.
 type NotificationActed struct {
@@ -59,12 +44,6 @@ type NotificationActed struct {
 // NotificationsSeen is notification.seen's --json.
 type NotificationsSeen struct {
 	Seen int `json:"seen" doc:"How many were unseen before."`
-}
-
-// NotificationsDismissed is notification.dismiss's --json.
-type NotificationsDismissed struct {
-	Dismissed     int                    `json:"dismissed" doc:"How many were shown before."`
-	Notifications []pageapi.Notification `json:"notifications" doc:"Those named, as they are now. Empty with all."`
 }
 
 // notificationAction is a button as the notification reads give it.
@@ -131,7 +110,8 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 	return r.RegisterAll(
 		Command{
 			Name:      "notification.post",
-			JSON:      reflect.TypeFor[NotificationPosted](),
+			Page:      &PageAction{Changes: []string{"notification.list"}},
+			JSON:      reflect.TypeFor[pageapi.NotificationPosted](),
 			NoIndex:   true,
 			NoPalette: true,
 			Title:     "Notifications: Post",
@@ -186,7 +166,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 					}
 					if ThreadOnScreen(snap, p.ThreadID) {
 						return Result{Message: "not needed: thread " + p.ThreadID + " is on screen in the space the user's window shows; nothing was posted",
-							JSON: NotificationPosted{Reason: "on-screen"}}, nil
+							JSON: pageapi.NotificationPosted{Reason: "on-screen"}}, nil
 					}
 				}
 				res, err := s.Post(ctx, p)
@@ -198,7 +178,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 					msg = lookMessage(res)
 				}
 				v := notificationRecord(res.Notification)
-				return Result{Message: msg, JSON: NotificationPosted{Outcome: PostOutcome(res.Outcome), Notification: &v}}, nil
+				return Result{Message: msg, JSON: pageapi.NotificationPosted{Outcome: pageapi.NotificationPostOutcome(res.Outcome), Notification: &v}}, nil
 			},
 		},
 		Command{
@@ -266,7 +246,8 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 		},
 		Command{
 			Name:      "notification.dismiss",
-			JSON:      reflect.TypeFor[NotificationsDismissed](),
+			Page:      &PageAction{Changes: []string{"notification.list"}},
+			JSON:      reflect.TypeFor[pageapi.NotificationsDismissed](),
 			NoPalette: true,
 			NoIndex:   true,
 			Title:     "Notifications: Dismiss",
@@ -290,7 +271,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 					if err != nil {
 						return Result{}, notificationErr(err, "")
 					}
-					out := NotificationsDismissed{Dismissed: n, Notifications: []pageapi.Notification{}}
+					out := pageapi.NotificationsDismissed{Dismissed: n, Notifications: []pageapi.Notification{}}
 					if n == 0 {
 						return Result{Message: "no notifications to clear", JSON: out}, nil
 					}
@@ -307,7 +288,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 					}
 					befores[i] = n
 				}
-				out := NotificationsDismissed{Notifications: []pageapi.Notification{}}
+				out := pageapi.NotificationsDismissed{Notifications: []pageapi.Notification{}}
 				var lines []string
 				for _, before := range befores {
 					n, err := s.Dismiss(ctx, before.ID)
@@ -328,6 +309,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 		},
 		Command{
 			Name:         "notification.snooze",
+			Page:         &PageAction{Changes: []string{"notification.list"}},
 			JSON:         reflect.TypeFor[pageapi.Notification](),
 			NoPalette:    true,
 			NoIndex:      true,
@@ -393,6 +375,7 @@ func RegisterNotification(r *Registry, d NotificationDeps) error {
 		},
 		Command{
 			Name:         "notification.withdraw",
+			Page:         &PageAction{Changes: []string{"notification.list"}},
 			JSON:         reflect.TypeFor[pageapi.Notification](),
 			NoIndex:      true,
 			NoPalette:    true,
@@ -426,7 +409,7 @@ func postToast(e Emitter, a Args) (Result, error) {
 	res := EmitTo(e, &v1.UiIntent{Intent: &v1.UiIntent_Notify_{Notify: &v1.UiIntent_Notify{
 		Level: toastLevels[a.String("level")], Title: a.String("title"), Body: a.String("body"),
 	}}})
-	return Result{Message: res.Message(), JSON: NotificationPosted{Windows: &res.Windows}}, nil
+	return Result{Message: res.Message(), JSON: pageapi.NotificationPosted{Windows: &res.Windows}}, nil
 }
 
 var toastLevels = map[string]v1.UiIntent_Notify_Level{

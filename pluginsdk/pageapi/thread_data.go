@@ -674,3 +674,9 @@ type PlacementOutcome string
 func (PlacementOutcome) Values() []string {
 	return []string{"new", "share", "folder", "refused"}
 }
+
+// MCPReconnected is mcp.reconnect's result.
+type MCPReconnected struct {
+	Status ThreadMCPStatus `json:"status" doc:"The servers as checked after the attempt."`
+	Error  string          `json:"error,omitempty" doc:"Claude's answer when the attempt failed, and the server still fails."`
+}

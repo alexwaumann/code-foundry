@@ -144,7 +144,7 @@ func TestViewPanelMcpOpensATab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out, ok := res.JSON.(command.PanelResult); res.Message != "" || !ok || out.Thread != "s1" || out.Tab == "" {
+	if out, ok := command.PanelOf(res); res.Message != "" || !ok || out.Thread != "s1" || out.Tab == "" {
 		t.Errorf("result = %+v, want the thread's tab and no message in the app", res)
 	}
 	if got := emit.Intents(); len(got) != 0 {

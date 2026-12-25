@@ -736,14 +736,8 @@ ThreadSendParams.ID string `json:"id"`
 	ID is the thread's.
 ThreadSendParams.Text string `json:"text"`
 	Text is the message.
-type ToastLevel string
-	ToastLevel is how a toast looks.
-ToastLevel has "success"
-ToastLevel has "info"
-ToastLevel has "warning"
-ToastLevel has "error"
-func (ToastLevel) Values() []string
-	Values are the values that the type has.
+type ToastLevel = pageapi.NotificationPostLevel
+	ToastLevel is how a toast looks: the level of notification.post, which a toast is.
 type ToastParams struct
 	ToastParams is view/toast's params.
 ToastParams.Description string `json:"description,omitempty"`

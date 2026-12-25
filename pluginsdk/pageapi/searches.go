@@ -103,3 +103,13 @@ type SearchStep struct {
 	FromOrdinal int            `json:"fromOrdinal,omitempty" doc:"The first message that it read."`
 	ToOrdinal   int            `json:"toOrdinal,omitempty"`
 }
+
+// SearchPromoted is search.promote's result.
+type SearchPromoted struct {
+	ThreadID string `json:"threadId" doc:"The thread that continues the search."`
+}
+
+// SearchesRemoved is search.remove's result.
+type SearchesRemoved struct {
+	Removed int `json:"removed" doc:"How many searches were forgotten."`
+}

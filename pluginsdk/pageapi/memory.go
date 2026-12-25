@@ -34,3 +34,14 @@ type MemoryEntry struct {
 	Injected   bool          `json:"injected" doc:"Threads are given it."`
 	LeftOut    MemoryLeftOut `json:"leftOut,omitempty" doc:"Why not: it is too long itself, or there are too many entries or too many bytes before it."`
 }
+
+// MemoryAdded is memory.add's result.
+type MemoryAdded struct {
+	Entry MemoryEntry `json:"entry" doc:"As memory.list has it."`
+	Added bool        `json:"added" doc:"false: the memory had it already, and nothing changed."`
+}
+
+// MemoryRemoved is memory.remove's result.
+type MemoryRemoved struct {
+	Items []MemoryEntry `json:"items" doc:"The entries as they were: one, or with all every one."`
+}

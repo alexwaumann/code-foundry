@@ -54,11 +54,23 @@
     "composer.stage": {
       "result": "ComposerStaged"
     },
+    "dictation.model.download": {
+      "result": "DictationSummary"
+    },
+    "dictation.model.remove": {
+      "result": "DictationSummary"
+    },
     "dictation.status": {
+      "result": "DictationSummary"
+    },
+    "dictation.vocabulary.add": {
       "result": "DictationSummary"
     },
     "dictation.vocabulary.list": {
       "result": "DictationVocabulary"
+    },
+    "dictation.vocabulary.remove": {
+      "result": "DictationSummary"
     },
     "diff.file": {
       "result": "GitFileVersion"
@@ -177,11 +189,35 @@
     "mcp.list": {
       "result": "ThreadMCPStatus"
     },
+    "mcp.open": {
+      "result": "NavigationResult"
+    },
+    "mcp.reconnect": {
+      "result": "MCPReconnected"
+    },
+    "memory.add": {
+      "result": "MemoryAdded"
+    },
     "memory.list": {
       "result": "AppMemory"
     },
+    "memory.remove": {
+      "result": "MemoryRemoved"
+    },
+    "notification.dismiss": {
+      "result": "NotificationsDismissed"
+    },
     "notification.list": {
       "result": "Notifications"
+    },
+    "notification.post": {
+      "result": "NotificationPosted"
+    },
+    "notification.snooze": {
+      "result": "Notification"
+    },
+    "notification.withdraw": {
+      "result": "Notification"
     },
     "pane.close": {
       "result": "LayoutChange"
@@ -285,14 +321,50 @@
     "search.list": {
       "result": "SearchHistory"
     },
+    "search.promote": {
+      "result": "SearchPromoted"
+    },
+    "search.remove": {
+      "result": "SearchesRemoved"
+    },
+    "search.start": {
+      "result": "SearchEntry"
+    },
+    "search.stop": {
+      "result": "SearchEntry"
+    },
     "settings.get": {
       "result": "Settings"
+    },
+    "settings.open": {
+      "result": "ShownInWindows"
+    },
+    "settings.reset": {
+      "result": "Settings"
+    },
+    "settings.set": {
+      "result": "Settings"
+    },
+    "skill.enable": {
+      "result": "SkillChange"
+    },
+    "skill.install": {
+      "result": "SkillChange"
     },
     "skill.list": {
       "result": "SkillListResult"
     },
     "skill.search": {
       "result": "SkillSearchResult"
+    },
+    "skill.setup": {
+      "result": "Terminal"
+    },
+    "skill.uninstall": {
+      "result": "SkillChange"
+    },
+    "skill.update": {
+      "result": "SkillChangeList"
     },
     "space.focus": {
       "result": "LayoutChange"
@@ -336,8 +408,23 @@
     "terminal.text": {
       "result": "TerminalRows"
     },
+    "theme.delete": {
+      "result": "ThemeDeleted"
+    },
     "theme.list": {
       "result": "Themes"
+    },
+    "theme.open": {
+      "result": "ThemeOpened"
+    },
+    "theme.restore": {
+      "result": "ThemeSaved"
+    },
+    "theme.save": {
+      "result": "ThemeSaved"
+    },
+    "theme.set": {
+      "result": "Theme"
     },
     "thread.agents": {
       "result": "ThreadAgentList"
@@ -4221,6 +4308,19 @@
         "review"
       ]
     },
+    "MCPReconnected": {
+      "fields": [
+        {
+          "name": "status",
+          "type": "ThreadMCPStatus"
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "MCPServer": {
       "fields": [
         {
@@ -4389,6 +4489,18 @@
         "video"
       ]
     },
+    "MemoryAdded": {
+      "fields": [
+        {
+          "name": "entry",
+          "type": "MemoryEntry"
+        },
+        {
+          "name": "added",
+          "type": "boolean"
+        }
+      ]
+    },
     "MemoryEntry": {
       "fields": [
         {
@@ -4438,6 +4550,14 @@
         "too-long",
         "entries",
         "bytes"
+      ]
+    },
+    "MemoryRemoved": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "MemoryEntry[]"
+        }
       ]
     },
     "MergeBlocker": {
@@ -4739,6 +4859,40 @@
         "error"
       ]
     },
+    "NotificationPostOutcome": {
+      "values": [
+        "posted",
+        "scheduled",
+        "updated",
+        "unchanged"
+      ]
+    },
+    "NotificationPosted": {
+      "fields": [
+        {
+          "name": "outcome",
+          "type": "NotificationPostOutcome",
+          "optional": true
+        },
+        {
+          "name": "notification",
+          "type": "Notification",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "reason",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "windows",
+          "type": "number",
+          "optional": true,
+          "empty": true
+        }
+      ]
+    },
     "NotificationState": {
       "values": [
         "shown",
@@ -4768,6 +4922,18 @@
           "type": "ClosedNotifications",
           "optional": true,
           "empty": true
+        }
+      ]
+    },
+    "NotificationsDismissed": {
+      "fields": [
+        {
+          "name": "dismissed",
+          "type": "number"
+        },
+        {
+          "name": "notifications",
+          "type": "Notification[]"
         }
       ]
     },
@@ -7241,6 +7407,14 @@
         "find"
       ]
     },
+    "SearchPromoted": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        }
+      ]
+    },
     "SearchSpeaker": {
       "values": [
         "user",
@@ -7315,6 +7489,14 @@
         "search",
         "read",
         "other"
+      ]
+    },
+    "SearchesRemoved": {
+      "fields": [
+        {
+          "name": "removed",
+          "type": "number"
+        }
       ]
     },
     "SentPrompt": {
@@ -7616,6 +7798,80 @@
         }
       ]
     },
+    "SkillChange": {
+      "fields": [
+        {
+          "name": "op",
+          "type": "SkillOp"
+        },
+        {
+          "name": "kind",
+          "type": "SkillKind"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "plugin",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "registry",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "previousVersion",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "unchanged",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "dir",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "needsSetup",
+          "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "setupScript",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "SkillChangeList": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "SkillChange[]"
+        }
+      ]
+    },
     "SkillEntry": {
       "fields": [
         {
@@ -7739,6 +7995,15 @@
           "type": "string",
           "optional": true
         }
+      ]
+    },
+    "SkillOp": {
+      "values": [
+        "install",
+        "enable",
+        "disable",
+        "update",
+        "uninstall"
       ]
     },
     "SkillScope": {
@@ -8326,6 +8591,25 @@
         }
       ]
     },
+    "ThemeDeleted": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "file",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "replacedBy",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "ThemeFileIssue": {
       "fields": [
         {
@@ -8338,11 +8622,46 @@
         }
       ]
     },
+    "ThemeOpened": {
+      "fields": [
+        {
+          "name": "windows",
+          "type": "number"
+        },
+        {
+          "name": "theme",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "copiedFrom",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
     "ThemePreference": {
       "values": [
         "system",
         "dark",
         "light"
+      ]
+    },
+    "ThemeSaved": {
+      "fields": [
+        {
+          "name": "theme",
+          "type": "Theme"
+        },
+        {
+          "name": "replaced",
+          "type": "boolean"
+        },
+        {
+          "name": "applied",
+          "type": "boolean",
+          "optional": true
+        }
       ]
     },
     "ThemeScheme": {

@@ -76,7 +76,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 		d.Skills = noSkills{}
 	}
 	nameArg := ArgSpec{Name: "skill", Type: String, Required: true, Positional: true,
-		Description: "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin"}
+		Description: "The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin"}
 	kindArg := ArgSpec{Name: "kind", Type: Enum, Enum: []string{string(marketplace.KindPlugin), string(marketplace.KindSkill)},
 		Description: "plugin or skill, when a plugin and a skill share the name"}
 	kindOf := marketplaceKind
@@ -125,6 +125,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 		},
 		Command{
 			Name:      "skill.install",
+			Page:      &PageAction{Changes: []string{"skill.list", "skill.search"}},
 			JSON:      skillChangeJSON,
 			NoPalette: true,
 			Title:     "Install Skill",
@@ -155,7 +156,8 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 		skillEnableCommand(d, nameArg, kindArg),
 		Command{
 			Name:  "skill.update",
-			JSON:  reflect.TypeFor[SkillChangeList](),
+			Page:  &PageAction{Changes: []string{"skill.list", "skill.search"}},
+			JSON:  reflect.TypeFor[pageapi.SkillChangeList](),
 			Title: "Update Skills",
 			Description: "Update a plugin (claude plugin update) or a skill (copied again from its marketplace when that has a newer " +
 				"commit; a disabled skill updates where it is), or every plugin and skill with an update; --check only lists them. " +
@@ -174,15 +176,15 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 					if name := a.String("skill"); name != "" {
 						ups = filterInstalled(ups, name)
 					}
-					offers := make([]SkillChange, 0, len(ups))
+					offers := make([]pageapi.SkillChange, 0, len(ups))
 					for _, u := range ups {
-						c := SkillChange{Op: "update", Kind: pageapi.SkillKind(u.Kind), Name: u.Name, Registry: u.Registry, PreviousVersion: u.Version}
+						c := pageapi.SkillChange{Op: "update", Kind: pageapi.SkillKind(u.Kind), Name: u.Name, Registry: u.Registry, PreviousVersion: u.Version}
 						if u.Update != nil {
 							c.Version = u.Update.Version
 						}
 						offers = append(offers, c)
 					}
-					return Result{Message: formatSkillUpdates(installedViews(ups)), JSON: SkillChangeList{Items: offers}}, nil
+					return Result{Message: formatSkillUpdates(installedViews(ups)), JSON: pageapi.SkillChangeList{Items: offers}}, nil
 				}
 				held, err := heldOffers(ctx, a)
 				if err != nil {
@@ -198,21 +200,22 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 					return Result{}, skillErr(err)
 				}
 				if len(chs) == 0 {
-					return Result{Message: "every plugin and skill is up to date", JSON: SkillChangeList{Items: []SkillChange{}}}, nil
+					return Result{Message: "every plugin and skill is up to date", JSON: pageapi.SkillChangeList{Items: []pageapi.SkillChange{}}}, nil
 				}
 				lines := make([]string, len(chs))
 				for i, ch := range chs {
 					lines[i] = changeLine(ch)
 				}
-				out := make([]SkillChange, len(chs))
+				out := make([]pageapi.SkillChange, len(chs))
 				for i, ch := range chs {
 					out[i] = skillChange(ch)
 				}
-				return Result{Message: strings.Join(lines, "\n"), JSON: SkillChangeList{Items: out}}, nil
+				return Result{Message: strings.Join(lines, "\n"), JSON: pageapi.SkillChangeList{Items: out}}, nil
 			},
 		},
 		Command{
 			Name:      "skill.uninstall",
+			Page:      &PageAction{Changes: []string{"skill.list", "skill.search"}},
 			JSON:      skillChangeJSON,
 			NoPalette: true,
 			Title:     "Uninstall Skill",
@@ -233,6 +236,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 		},
 		Command{
 			Name:      "skill.setup",
+			Page:      &PageAction{Changes: []string{"layout.get", "skill.list", "skill.search", "terminal.list"}, NewTab: true},
 			JSON:      terminalJSON,
 			NoPalette: true,
 			Title:     "Run Skill Setup",
@@ -358,43 +362,13 @@ func pastOp(op skill.Op) string {
 	return string(op) + "ed"
 }
 
-// SkillChangeList is skill.update's --json.
-type SkillChangeList struct {
-	Items []SkillChange `json:"items" doc:"Each that was updated, or with check that has an update."`
-}
-
-// SkillChange is the --json of skill.install, skill.enable and skill.uninstall, and one of
-// skill.update's.
-type SkillChange struct {
-	Op              SkillOp           `json:"op"`
-	Kind            pageapi.SkillKind `json:"kind"`
-	Name            string            `json:"name"`
-	Plugin          string            `json:"plugin,omitempty" doc:"The Code Foundry plugin whose skill it is, with skill.enable --plugin."`
-	Registry        string            `json:"registry,omitempty" doc:"The marketplace."`
-	Message         string            `json:"message,omitempty" doc:"What Claude Code said, for a plugin."`
-	Version         string            `json:"version,omitempty" doc:"The version afterwards. A skill's is the day of its last commit, as YYYYMMDD. With skill.update --check, the one on offer."`
-	PreviousVersion string            `json:"previousVersion,omitempty" doc:"The version that an update replaced, or with --check the one installed."`
-	Unchanged       bool              `json:"unchanged,omitempty" doc:"It was so already: installed, enabled, disabled or up to date."`
-	Dir             string            `json:"dir,omitempty" doc:"Where it is afterwards. Left out once it is uninstalled or removed."`
-	NeedsSetup      bool              `json:"needsSetup,omitempty" doc:"Its setup script has not run as it is now: skill setup runs it."`
-	SetupScript     string            `json:"setupScript,omitempty" doc:"Relative to dir."`
-	Error           string            `json:"error,omitempty" doc:"Why this one did not update, when skill.update updated them all."`
-}
-
-// SkillOp is what a skill command did.
-type SkillOp string
-
-func (SkillOp) Values() []string {
-	return []string{"install", "enable", "disable", "update", "uninstall"}
-}
-
 // skillChangeJSON is the --json of the skill verbs that change one.
-var skillChangeJSON = reflect.TypeFor[SkillChange]()
+var skillChangeJSON = reflect.TypeFor[pageapi.SkillChange]()
 
 // skillChange is ch as the contract has it.
-func skillChange(ch skill.Change) SkillChange {
-	return SkillChange{
-		Op: SkillOp(ch.Op), Kind: pageapi.SkillKind(ch.Kind), Name: ch.Name, Registry: ch.Registry, Message: ch.Message,
+func skillChange(ch skill.Change) pageapi.SkillChange {
+	return pageapi.SkillChange{
+		Op: pageapi.SkillOp(ch.Op), Kind: pageapi.SkillKind(ch.Kind), Name: ch.Name, Registry: ch.Registry, Message: ch.Message,
 		Version: ch.Version, PreviousVersion: ch.PreviousVersion, Unchanged: ch.Unchanged, Dir: ch.Dir,
 		NeedsSetup: ch.NeedsSetup, SetupScript: ch.SetupScript, Error: ch.Error,
 	}

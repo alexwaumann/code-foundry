@@ -38,12 +38,21 @@ result's `data` is the action's own, often null.
 | `cf.invoke("project.add")` | no args opens the Add Project dialog; `path` adds a folder without it, `repo` owner/name clones it |
 | `cf.invoke("worktree.new")`, `cf.invoke("git.pull")` | `project` an id and `branch` for a new worktree, whose path is in the data; `worktree` the path for a pull. The other actions of projects, workspaces, worktrees and Git are in git.md of the code-foundry-plugin skill |
 | `cf.invoke("file.write")` | `path`, absolute or with `base` a folder, in a folder that exists; `text`, or `contents` in base64 for bytes; a file that is there is replaced only with `etag` from "file.stat", and otherwise the code is "changed" and the error has the etag it has now; asks nothing; the call's arguments at most 392 KiB as JSON: about that much plain text, or 290 KiB of bytes |
+| `cf.invoke("settings.set")` (asks for a few: the description says which; user-only settings refused) | `key` and `value` lists, one value per key, as one change: a value as the settings file reads it: a number, true or false, a list with commas between its items ("" empties it); one refused key changes nothing |
+| `cf.invoke("settings.reset")` | `key`; appearance.theme_dark or appearance.theme_light goes back to the default theme, the user's themes stay |
+| `cf.invoke("settings.open")`, `cf.invoke("theme.open")`, `cf.invoke("mcp.open")` | Settings on `page` (general, appearance, memory, plugins, skills…) or at a `setting`; the theme editor on `theme` (a curated one is copied first); a thread's MCP servers in a tab, `thread` an id; only just after a click in the page, `focus` false as above for mcp.open |
+| `cf.invoke("theme.set")`, `cf.invoke("theme.save")`, `cf.invoke("theme.restore")`, `cf.invoke("theme.delete")` (asks first) | `theme` an id from "theme.list"; `data` the theme file's JSON to save, `apply` true to wear it; `version` from the theme's history to restore |
+| `cf.invoke("memory.add")`, `cf.invoke("memory.remove")` (asks first) | `text`; `entry` as "memory.list" numbers them, or `all` true |
+| `cf.invoke("notification.post")`, `cf.invoke("notification.withdraw")`, `cf.invoke("notification.dismiss")`, `cf.invoke("notification.snooze")` | the bell: `title`, `body`, `key` to update or withdraw it later; `notification` a list of ids from "notification.list", or `all` true; `until` 1h, tomorrow or a date |
+| `cf.invoke("search.start")`, `cf.invoke("search.stop")`, `cf.invoke("search.promote")`, `cf.invoke("search.remove")` | `question` for an agent search; `search` an id from "search.list"; promote makes the search a thread, its id in the data |
+| `cf.invoke("skill.install")`, `cf.invoke("skill.enable")`, `cf.invoke("skill.update")`, `cf.invoke("skill.uninstall")` (asks first) | `skill` a name from "skill.search" or "skill.list"; `enabled` false disables it |
+| `cf.invoke("dictation.model.download")`, `cf.invoke("dictation.model.remove")` (asks first), `cf.invoke("dictation.vocabulary.add")`, `cf.invoke("dictation.vocabulary.remove")` | the model in the background, its progress in "dictation.status"; `term`, with `misheard` the forms it is heard as |
 
 To copy text call `cf.copyText(text)` in the click handler: it resolves to whether it did.
 
 ## Commands: cf.run
 
-Every verb of the CLI that is no operation works the same way (`memory.add`, `thread.read`…), as
+Every verb of the CLI that is no operation works the same way (`thread.wait`, `page.open`…), as
 `cf.run(verb, {flag: value})`: flags by name without the dashes; a value is a text, a number,
 a boolean, or a list of these for a flag that takes several;
 `code-foundry help <verb>` has the rest. A result's `data` is what the verb prints with `--json`,
@@ -51,10 +60,7 @@ and `message` what it prints without.
 
 | Verb | Args |
 |---|---|
-| `cf.run("settings.set")` (shows the user a dialog; user-only settings refused) | `key`; `value` as it reads in the settings: a number, a boolean, a text, or a list of texts (`[]` empties it); several: one per line in `key` and in `value`, as one change, and one refused key changes nothing |
 | `cf.run("page.open")` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab |
-| `cf.run("settings.open")` | `page` general, appearance, memory, plugins, skills…; an unknown one lists them |
-| `cf.run("settings.reset")` | `key` `appearance.theme_dark` or `appearance.theme_light` back to the default theme; the user's themes stay |
 
 **Skipping the question.** Where a table says "asks", the app's dialog asks on the click.
 `cf.invoke("pr.merge", {…}, {yes: true})` says yes to it up front and merges at once. Only when the

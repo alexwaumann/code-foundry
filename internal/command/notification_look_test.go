@@ -13,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 	"github.com/alexwaumann/code-foundry/internal/store/notification/notificationtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // looks returns the notifications under thread id's look key, every state.
@@ -62,8 +63,8 @@ func TestThreadLookOnePerThread(t *testing.T) {
 	}
 
 	res := look("s-1", map[string]string{"title": "Review the plan", "body": "Before the workers start"})
-	v := res.JSON.(command.NotificationPosted)
-	if v.Notification == nil || v.Outcome != command.PostOutcome(notification.OutcomePosted) || !strings.HasPrefix(res.Message, "asked the user to look") {
+	v := res.JSON.(pageapi.NotificationPosted)
+	if v.Notification == nil || v.Outcome != pageapi.NotificationPostOutcome(notification.OutcomePosted) || !strings.HasPrefix(res.Message, "asked the user to look") {
 		t.Fatalf("first post = %+v, %q", v, res.Message)
 	}
 	got := looks(s, "s-1")
@@ -78,7 +79,7 @@ func TestThreadLookOnePerThread(t *testing.T) {
 
 	s.Clock.Advance(time.Minute)
 	res = look("s-1", map[string]string{"title": "Pick a name"})
-	if v := res.JSON.(command.NotificationPosted); v.Outcome != command.PostOutcome(notification.OutcomeUpdated) {
+	if v := res.JSON.(pageapi.NotificationPosted); v.Outcome != pageapi.NotificationPostOutcome(notification.OutcomeUpdated) {
 		t.Fatalf("second post outcome = %q (%s)", v.Outcome, res.Message)
 	}
 	got = looks(s, "s-1")
@@ -90,7 +91,7 @@ func TestThreadLookOnePerThread(t *testing.T) {
 		t.Fatalf("bell holds %d, want 1", n)
 	}
 	// The same words again change nothing.
-	if res := look("s-1", map[string]string{"title": "Pick a name"}); res.JSON.(command.NotificationPosted).Outcome != command.PostOutcome(notification.OutcomeUnchanged) {
+	if res := look("s-1", map[string]string{"title": "Pick a name"}); res.JSON.(pageapi.NotificationPosted).Outcome != pageapi.NotificationPostOutcome(notification.OutcomeUnchanged) {
 		t.Fatalf("same words: %s", res.Message)
 	}
 
@@ -135,7 +136,7 @@ func TestThreadLookOnScreen(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	look := func() command.NotificationPosted {
+	look := func() pageapi.NotificationPosted {
 		t.Helper()
 		if n, ok := s.Active(notification.SourceCommand, notification.LookKey("s-1")); ok {
 			if _, err := s.Withdraw(ctx, n.Source, n.Key); err != nil {
@@ -146,7 +147,7 @@ func TestThreadLookOnScreen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return res.JSON.(command.NotificationPosted)
+		return res.JSON.(pageapi.NotificationPosted)
 	}
 
 	apply(&core.OpenThread{Thread: "s-1"})

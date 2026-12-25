@@ -10,6 +10,7 @@ import (
 	"connectrpc.com/connect"
 
 	"github.com/alexwaumann/code-foundry/internal/theme"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // themeDeleteCommand is theme.delete: one of the user's themes (a slot on it moves first
@@ -44,7 +45,8 @@ func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]st
 	}
 	return Command{
 		Name:  "theme.delete",
-		JSON:  reflect.TypeFor[ThemeDeleted](),
+		Page:  &PageAction{Changes: []string{"settings.get", "theme.list"}},
+		JSON:  reflect.TypeFor[pageapi.ThemeDeleted](),
 		Title: "Delete Theme",
 		Description: "Delete one of your themes. A slot that used it shows the theme it was copied from, else the default. " +
 			"--file removes a file of the themes directory that did not load (theme list names them).",
@@ -101,14 +103,14 @@ func themeDeleteCommand(d ThemeDeps, values func(context.Context) (map[string]st
 					return Result{}, themeErr("file", err)
 				}
 				return Result{Message: fmt.Sprintf("deleted the file %s (it did not load: %s)", is.File, is.Message),
-					JSON: ThemeDeleted{File: is.File}}, nil
+					JSON: pageapi.ThemeDeleted{File: is.File}}, nil
 			}
 			f := t.theme
 			vals, err := values(ctx)
 			if err != nil {
 				return Result{}, err
 			}
-			out := ThemeDeleted{ID: f.ID}
+			out := pageapi.ThemeDeleted{ID: f.ID}
 			lines := []string{fmt.Sprintf("deleted %s (%s)", f.Name, f.ID)}
 			// The slot moves first, so the settings never name a theme that is gone.
 			key := themeSlotKey[f.Scheme]

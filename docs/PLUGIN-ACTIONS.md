@@ -567,7 +567,7 @@ A page that belongs to a thread is held to that thread: what it calls runs as th
 
 | Change | Size | Needed for |
 | --- | --- | --- |
-| Every public action can be called from a plugin's view. Projects, workspaces, worktrees, Git, actions, pull requests, threads and the window can; the rest follow | medium | the projects view |
+| Every public action can be called from a plugin's view. Projects, workspaces, worktrees, Git, actions, pull requests, threads, the window, settings, themes, memory, the bell, searches, skills, dictation and MCP servers can; plugins, terminals, pages, the app and the daemon follow | medium | the projects view |
 | A fetch, pull or push can be cancelled (`git.cancel`), and a clone is an operation that `worktree.list` follows. The app cannot cancel one either | small | can come after 1.0.0 |
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is on hold | large | plugins |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |

@@ -65,6 +65,7 @@ func (d ViewDeps) settingPage(ctx context.Context, key string) (string, error) {
 func (d ViewDeps) settingsCommand() Command {
 	return Command{
 		Name:  "settings.open",
+		Page:  &PageAction{},
 		JSON:  emitJSON,
 		Title: "Settings",
 		Description: "Show the settings page in every app window; --page opens it on one page (memory, plugins, skills, appearance, …), " +
@@ -74,7 +75,7 @@ func (d ViewDeps) settingsCommand() Command {
 		// window only.
 		Keybindings: []string{"cmd+,"},
 		Args: []ArgSpec{
-			pageFocusArg,
+			navFocus(pageFocusArg),
 			{Name: "page", Type: String, Description: "The page to open it on: general, appearance, memory, plugins, skills, … (default: the page it shows)"},
 			{Name: "setting", Type: String, Description: "A setting's key (settings get lists them): open its page with its row in view and focused; leave out --page"},
 		},
@@ -91,7 +92,7 @@ func (d ViewDeps) settingsCommand() Command {
 				if on == "" {
 					return Result{}, InvalidArg("setting", "no setting %q (run `code-foundry settings get` to list them)", key)
 				}
-				if err := d.refusePage(uctx, a); err != nil {
+				if err := d.refuseSheet(uctx, a); err != nil {
 					return Result{}, err
 				}
 				return EmitTo(d.Emitter, showViewIntent(ViewSettingsPagePrefix+on, map[string]string{ViewSettingParam: key})).CLIResult(uctx), nil
