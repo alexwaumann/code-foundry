@@ -25,7 +25,7 @@
 import { create } from "zustand";
 import { runLayoutCommand, focusTabNow } from "@/shell/commands";
 import { focusedTab } from "@/stores/selectionBridge";
-import { useLayoutStore, type LayoutState } from "@/stores/layout";
+import { inOrder, useLayoutStore, type LayoutState } from "@/stores/layout";
 import { previewOnOpen } from "@/stores/openThread";
 import { useSettingsStore } from "@/stores/settings";
 import { requestPaneFocus } from "@/stores/shellView";
@@ -199,13 +199,15 @@ export async function stepFocus(by: 1 | -1): Promise<boolean> {
     if (ok) requestPaneFocus(live.pane);
     return ok;
   }
-  if (live.thread) {
+  // This and thread.open after the window's focus writes before them (inOrder), as switchSpace.
+  const { thread, space } = live;
+  if (thread) {
     // Panes and single: the thread opens again, replacing the one its pane shows now; as the
     // preview tab when a click would open it as one (archived, snoozed, a child).
-    const preview: Record<string, string> = previewOnOpen(useThreadsStore.getState().byId, live.thread) ? { preview: "true" } : {};
-    return (await runLayoutCommand("thread.open", { thread: live.thread, focus: "true", ...preview })) !== null;
+    const preview: Record<string, string> = previewOnOpen(useThreadsStore.getState().byId, thread) ? { preview: "true" } : {};
+    return (await inOrder(() => runLayoutCommand("thread.open", { thread, focus: "true", ...preview }))) !== null;
   }
-  return (await runLayoutCommand("space.focus", { space: live.space, focus: "true" })) !== null;
+  return (await inOrder(() => runLayoutCommand("space.focus", { space, focus: "true" }))) !== null;
 }
 
 /**

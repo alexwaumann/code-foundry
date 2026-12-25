@@ -9,7 +9,7 @@ import { notify } from "@/lib/notify";
 import { errorMessage } from "@/api/stream";
 import { invokeConfirmed, runCommandForResult, type CommandSource } from "@/stores/commands";
 import { getUiContext } from "@/stores/context";
-import { useLayoutStore } from "@/stores/layout";
+import { inOrder, useLayoutStore } from "@/stores/layout";
 import { keyboardIntoFocusedPane } from "./keyboardReturn";
 import { afterRev, runLayoutCommand, type LayoutCommandResult } from "./commands";
 import type { DropPlan } from "./drag/dropPlan";
@@ -24,10 +24,14 @@ async function keyboardInto(res: LayoutCommandResult | null): Promise<void> {
   keyboardIntoFocusedPane();
 }
 
-/** Shows a space (space.focus), the keyboard following into its focused pane. */
+/**
+ * Shows a space (space.focus), the keyboard following into its focused pane. After the window's
+ * focus writes before it (inOrder): a pane or tab focused a moment ago that reached the daemon
+ * after it would show that pane's space again.
+ */
 export async function switchSpace(id: string): Promise<void> {
   if (useLayoutStore.getState().currentSpaceId === id) return;
-  await keyboardInto(await runLayoutCommand("space.focus", { space: id, focus: "true" }));
+  await keyboardInto(await inOrder(() => runLayoutCommand("space.focus", { space: id, focus: "true" })));
 }
 
 /** ctrl+cmd+n: the nth space in the top bar, when there is one. */

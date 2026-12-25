@@ -26,8 +26,8 @@ vi.mock("@/stores/fileEditGuards", () => ({ guardRemoveSpace }));
 const invokeConfirmed = vi.hoisted(() => vi.fn(() => Promise.resolve({ message: "ok", resultJson: "" })));
 vi.mock("@/stores/commands", async (orig) => ({ ...(await orig<typeof import("@/stores/commands")>()), invokeConfirmed }));
 
-const { removeSpace, runGridDrop } = await import("./spaceActions");
-const { resetLayout } = await import("@/stores/layout");
+const { removeSpace, runGridDrop, switchSpace } = await import("./spaceActions");
+const { focusPane, resetLayout } = await import("@/stores/layout");
 const { resetShellView, useShellViewStore } = await import("@/stores/shellView");
 
 const request = () => useShellViewStore.getState().focusRequest;
@@ -57,6 +57,20 @@ describe("runGridDrop", () => {
     refused = new Set(["tab.move"]);
     await runGridDrop([{ name: "tab.move", args: { tab: "t-b", outer: "right" } }]);
     expect(request().seq).toBe(0);
+  });
+});
+
+describe("switchSpace", () => {
+  it("waits for the focus written before it, which would show its own space again if it came last", async () => {
+    let sent: (rev: number | null) => void = () => {};
+    const focused = focusPane("p-a", () => new Promise((resolve) => (sent = resolve)));
+    const switched = switchSpace("sp-b");
+    await Promise.resolve();
+    expect(ran).toEqual([]);
+    sent(1);
+    await focused;
+    await switched;
+    expect(ran).toEqual(["space.focus"]);
   });
 });
 
