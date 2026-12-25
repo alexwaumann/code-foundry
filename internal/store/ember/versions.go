@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -38,22 +39,31 @@ const (
 // This optional sidecar has its own failure boundary. No database migration,
 // and opening the board or reading a legacy task creates nothing. The parent
 // is Ember's private directory. Neither task ids nor file names are OS paths.
+//
+// It opens no descriptor of an archive that is there: another of its pools can
+// have it open in SQLite, as a saved version is read while a task's version is
+// written, and closing any descriptor of a file drops every lock that the
+// process holds on it, SQLite's too (internal/db private).
 func (s *Store) archive(ctx context.Context, create bool) (*sql.DB, error) {
 	path := filepath.Join(s.opts.Dir, versionsFile)
-	flags := os.O_RDONLY
 	if create {
 		if err := os.MkdirAll(s.opts.Dir, 0o700); err != nil {
 			return nil, err
 		}
-		flags = os.O_CREATE | os.O_RDWR
+		// An empty file is a new database to SQLite, made private from the start.
+		f, err := os.OpenFile(path, os.O_RDONLY|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, 0o600)
+		switch {
+		case err == nil:
+			_ = f.Close() // a file that nothing had open, SQLite included
+		case !errors.Is(err, fs.ErrExist):
+			return nil, err
+		}
 	}
-	f, err := os.OpenFile(path, flags|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0o600)
+	info, err := os.Lstat(path)
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
 		return nil, errors.New("invalid private review archive")
 	}
 	u := url.URL{Scheme: "file", Path: path, RawQuery: "mode=rw&_pragma=foreign_keys(1)&_pragma=busy_timeout(1000)"}
