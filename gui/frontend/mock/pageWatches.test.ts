@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { create } from "@bufbuild/protobuf";
 import { Code } from "@connectrpc/connect";
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ChangePageWatchesRequestSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { HOME } from "./filesystem";
 import { pageReadRefused } from "./pageReadFailed";
@@ -10,7 +10,7 @@ import { World } from "./world";
 
 const stop = { at: new AbortController() };
 beforeEach(() => { stop.at = new AbortController(); });
-afterEach(() => { stop.at.abort(); });
+afterEach(() => { stop.at.abort(); vi.useRealTimers(); });
 
 async function open() {
   const world = new World();
@@ -50,6 +50,11 @@ it("tells a page in one message what one value changes for all of its watches", 
 });
 
 it("tells a page in one message what one change is to all of its resources", async () => {
+  // A thread is read again when the next tenth of a second begins, and a change is over after pageWait at
+  // the latest. The test moves that clock, so a change is under way until the test lets it end.
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  const heard = () => new Promise(resolve => { setImmediate(resolve); });
+  const nextTenth = () => { vi.advanceTimersByTime(100); };
   const { world, next, change } = await open();
   const thread = [...world.threads.values()].find(t => !t.archivedAt && t.projectId && !t.createdBy);
   if (!thread) throw new Error("no thread");
@@ -60,11 +65,14 @@ it("tells a page in one message what one change is to all of its resources", asy
   while (first.size < 3) for (const { id } of await next()) first.add(id);
   for (let i = 0; i < 3; i++) {
     world.archiveThread(thread.id, true);
+    await heard();
+    nextTenth();
     expect(await next()).toMatchObject([{ id: 1, data: ids }, { id: 2, data: { items: [{ archivedAt: expect.any(String) as string }] } }]);
     // One that starts now may already have what the next change leaves.
     world.archiveThread(thread.id, false);
-    await new Promise(resolve => { setImmediate(resolve); });
+    await heard();
     change([[10 + i, "thread.list", ["items.id"], list({ limit: 9 - i })]]);
+    nextTenth();
     const restored = await next();
     expect(restored).toMatchObject([{ id: 1, data: { items: [] } }, { id: 2 }, { id: 10 + i, data: ids }]);
     expect((restored[1]?.data as { items?: { archivedAt?: string }[] } | undefined)?.items?.[0]?.archivedAt ?? "").toBe("");
