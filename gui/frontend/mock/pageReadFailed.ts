@@ -25,7 +25,8 @@ const codes = new Map<Code, PageErrorCode>([
 /** What went wrong in the app's own services, as a page hears it. */
 export function pageReadError(err: unknown): unknown {
   if (err instanceof CommandError) {
-    return pageReadFailed(err.message, ({ notfound: "not-found", invalid: "invalid", unavailable: "failed" } as const)[err.kind]);
+    // The code the command gave its failure, else its kind (plugin.CommandErrorCode).
+    return pageReadFailed(err.message, err.detail?.why ?? ({ notfound: "not-found", invalid: "invalid", unavailable: "failed" } as const)[err.kind]);
   }
   if (!(err instanceof ConnectError) || err.findDetails(PageCallFailureSchema).length) return err;
   // plugin.PageErrorText: without the kind of error in front.

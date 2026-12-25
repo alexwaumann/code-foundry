@@ -290,3 +290,58 @@ func TestActionPanics(t *testing.T) {
 		}
 	}
 }
+
+// An action that carries a file's contents is held to what the call carries as it is sent, and
+// not to the worst that JSON's escapes could make of its text: a page's Export of a CSV of some
+// hundred KiB reaches the command whole.
+func TestCarryingActionLimit(t *testing.T) {
+	var got []string
+	e := newEnv(t, func(o *plugin.Options) {
+		o.Providers = []plugin.Provider{plugin.ByCommand(pageapi.FileWrite, nil, nil)}
+		o.Operations = []pageapi.Operation{pageapi.FileWrite.Operation}
+	})
+	err := e.reg.Register(command.Command{
+		Name: "file.write", Title: "Write File", Category: "View",
+		Args: []command.ArgSpec{{Name: "path", Type: command.Path, Required: true}, {Name: "base", Type: command.Path}, {Name: "text", Type: command.String}, {Name: "contents", Type: command.String}, {Name: "etag", Type: command.String}, {Name: "create", Type: command.Bool}},
+		Run: func(_ context.Context, _ command.Context, a command.Args) (command.Result, error) {
+			got = append(got, a.String("text")+a.String("contents"))
+			return command.Result{JSON: pageapi.FileWritten{Path: a.Path("path"), Etag: "e", Size: 1, Created: true}}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := e.start()
+	var csv strings.Builder
+	for i := 0; csv.Len() < 200<<10; i++ {
+		fmt.Fprintf(&csv, "%d,\"Café, Zürich\",\"say \"\"hi\"\"\",\t%d\n", i, i*7)
+	}
+	contents := strings.Repeat("QUJD", (pageapi.SentArgs-1024)/4) // about 290 KiB of bytes
+	for _, tc := range []struct {
+		name string
+		args map[string]string
+		want string
+	}{
+		{"a CSV of 200 KiB", map[string]string{"path": "/wt/rows.csv", "text": csv.String()}, ""},
+		{"bytes in base64", map[string]string{"path": "/wt/rows.bin", "contents": contents}, ""},
+		{"past what a call carries", map[string]string{"path": "/wt/rows.csv", "text": strings.Repeat("x", pageapi.SentArgs)}, "at most 392 KiB"},
+	} {
+		raw, err := json.Marshal(tc.args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = nil
+		a, err := m.ArtifactAction("file.write", string(raw), "a file", false)
+		if err == nil {
+			_, err = a.Run(t.Context())
+		}
+		switch {
+		case tc.want == "" && err != nil:
+			t.Errorf("%s (%d bytes as sent): %v", tc.name, len(raw), err)
+		case tc.want == "" && (len(got) != 1 || got[0] != tc.args["text"]+tc.args["contents"]):
+			t.Errorf("%s: the command had %d texts", tc.name, len(got))
+		case tc.want != "" && (err == nil || !errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), tc.want)):
+			t.Errorf("%s: %v, want %q", tc.name, err, tc.want)
+		}
+	}
+}

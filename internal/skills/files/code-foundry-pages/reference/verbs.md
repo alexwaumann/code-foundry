@@ -28,6 +28,7 @@ result's `data` is the action's own, often null.
 | `cf.invoke("thread.pin")`, `cf.invoke("thread.rename")` | `thread`; `pinned` true or false; `name` |
 | `cf.invoke("composer.stage")` | `text` goes in the composer for the user to send (never sent); `thread` an id, needed, also for this one (cf.thread.id); its data says staged false when the thread is not on screen |
 | `cf.invoke("url.open")`, `cf.invoke("file.open")`, `cf.invoke("file.open-in")` | `url`; `path` (`line`); `path` with `line` or `app`, an editor's bundle id from file.apps, or com.apple.finder for Finder |
+| `cf.invoke("file.write")` | `path`, absolute or with `base` a folder, in a folder that exists; `text`, or `contents` in base64 for bytes; a file that is there is replaced only with `etag` from "file.stat", and otherwise the code is "changed" and the error has the etag it has now; asks nothing; the call's arguments at most 392 KiB as JSON: about that much plain text, or 290 KiB of bytes |
 
 To copy text call `cf.copyText(text)` in the click handler: it resolves to whether it did.
 
@@ -49,7 +50,6 @@ and `message` what it prints without.
 | `cf.run("page.open")` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab |
 | `cf.run("settings.open")` | `page` general, appearance, memory, plugins, skills…; an unknown one lists them |
 | `cf.run("settings.reset")` | `key` `appearance.theme_dark` or `appearance.theme_light` back to the default theme; the user's themes stay |
-| `cf.run("file.export")` (asks to replace a file) | `path` a file name, or a path in this thread's checkout to a folder that exists (no name starting with a dot); `text`, or `base64` for bytes; at most 256 KiB of call (about 190 KiB as `base64`) |
 
 **Skipping the question.** Where a table says "asks", the app's dialog asks on the click.
 `cf.invoke("pr.merge", {…}, {yes: true})` says yes to it up front and merges at once. Only when the
@@ -58,13 +58,17 @@ the user asked for no question; otherwise leave it out. It goes beside the args,
 them, and still needs the click. It answers what the CLI's `--yes` does: deleting uncommitted
 work is asked all the same, and so is installing or enabling a plugin.
 
-A page cannot download: an Export button saves into this thread's checkout, and the result's
-`path` in its data says where. Build the contents in the handler and show the path:
+A page cannot download: an Export button writes into this thread's checkout, which "thread.list"
+names, and the result's `path` in its data says where. Build the contents in the handler and show
+the path. A second export to the same name is `changed`: its error has the etag to pass to replace
+it.
 
 ```js
 exportButton.addEventListener("click", async () => {
   const csv = rows.map((r) => [r.id, r.name].join(",")).join("\n");
-  const r = await cf.run("file.export", { path: "rows.csv", text: csv });
-  status.textContent = r.ok ? "Saved to " + r.data.path : r.code === "declined" ? "Not saved" : r.error;
+  const t = await cf.read("thread.list", { thread: [cf.thread.id] });
+  if (!t.ok) return (status.textContent = t.error);
+  const r = await cf.invoke("file.write", { path: "rows.csv", base: t.data.items[0].worktreePath, text: csv });
+  status.textContent = r.ok ? "Saved to " + r.data.path : r.error;
 });
 ```

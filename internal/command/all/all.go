@@ -132,8 +132,11 @@ type Deps struct {
 	// FileEdits checks a file the File tab is to edit (Filesystem.CheckEdit), for
 	// file.open --edit. Nil makes it fail with Unimplemented.
 	FileEdits command.FileEditChecker
-	// FileExports writes a page's file into its thread's checkout (Filesystem.ExportFile),
-	// for file.export. Nil makes it fail with Unimplemented.
+	// FileWrites writes file.write's files (Filesystem.WriteAnywhere). Nil makes it fail with
+	// Unimplemented.
+	FileWrites command.FileWriter
+	// FileExports writes page.export's file (Filesystem.ExportFile). Nil makes it fail with
+	// Unimplemented.
 	FileExports command.FileExporter
 	// FileDiffs reads what differs in a checkout as the Diff tab does
 	// (ProjectService.CompareWorktree), for diff.open. Nil makes it fail with
@@ -222,7 +225,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPage(r, d.Pages),
 		command.RegisterArtifact(r, command.ArtifactDeps{Artifacts: d.Artifacts, Thread: d.Thread}),
 		command.RegisterPageCheck(r, d.PageCheck),
-		command.RegisterFileExport(r, command.FileExportDeps{Thread: d.Thread, Files: d.FileExports}),
+		command.RegisterFileWrite(r, command.FileWriteDeps{Files: d.FileWrites}),
 		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
 		command.RegisterWorkspace(r, d.Workspace, folders(d.Project)),

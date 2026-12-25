@@ -345,7 +345,7 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 		declared = op.CallerArgs()
 	}
 	raw := call.args
-	fields, err := argFields(op.Name, raw, declared)
+	fields, err := argFields(op.Name, raw, declared, op.SentLimit())
 	if err != nil {
 		return args, err
 	}
@@ -376,13 +376,17 @@ func decodeArgs[A any](op pageapi.Operation, call pageCall) (A, error) {
 }
 
 // argFields are the members of a page's argument object, all of them declared. Together they
-// are at most pageapi.SharedArgs, beside which each text with a Max has room of its own.
-func argFields(op, raw string, declared []pageapi.Field) (map[string]json.RawMessage, error) {
+// are at most pageapi.SharedArgs, beside which each text with a Max has room of its own; with
+// sent (pageapi.Operation.SentLimit), they are at most that, as they came.
+func argFields(op, raw string, declared []pageapi.Field, sent int) (map[string]json.RawMessage, error) {
 	limit, own := pageapi.SharedArgs, []string{}
 	for _, f := range declared {
 		if f.Max > 0 {
 			limit, own = limit+6*f.Max, append(own, f.Name)
 		}
+	}
+	if sent > 0 {
+		limit = sent
 	}
 	var fields map[string]json.RawMessage
 	switch {
@@ -397,7 +401,7 @@ func argFields(op, raw string, declared []pageapi.Field) (map[string]json.RawMes
 	for _, name := range own {
 		shared -= len(fields[name])
 	}
-	if shared > pageapi.SharedArgs {
+	if sent == 0 && shared > pageapi.SharedArgs {
 		return nil, fmt.Errorf("%w: the arguments other than %s exceed %d KiB", ErrInvalidArgument, strings.Join(own, " and "), pageapi.SharedArgs>>10)
 	}
 	names := pageapi.Names(declared)
@@ -462,7 +466,7 @@ func checkArg(op, name string, raw json.RawMessage, t reflect.Type) error {
 		}
 	case reflect.Struct:
 		declared := pageapi.Fields(t)
-		fields, err := argFields(op+" "+name, string(raw), declared)
+		fields, err := argFields(op+" "+name, string(raw), declared, 0)
 		if err != nil {
 			return err
 		}

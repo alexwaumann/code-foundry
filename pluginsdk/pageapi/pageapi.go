@@ -115,6 +115,8 @@ type Operation struct {
 	args, result reflect.Type
 	// changes are the reads that an action or a navigation can change, by name (Changes).
 	changes string
+	// sent is SentLimit.
+	sent int
 }
 
 // Changes are the watchable reads whose values an action or a navigation can change, by name.
@@ -204,6 +206,12 @@ func action[A, R any](name string, needs Needs, c changed, doc string) ActionOp[
 	return ActionOp[A, R]{declare[A, R](Operation{Name: name, Kind: Action, Needs: needs, Doc: doc, changes: c.names})}
 }
 
+// carryingAction is action for one that carries a file's contents: its call takes what one call
+// carries (SentLimit).
+func carryingAction[A, R any](name string, needs Needs, c changed, doc string) ActionOp[A, R] {
+	return ActionOp[A, R]{declare[A, R](Operation{Name: name, Kind: Action, Needs: needs, Doc: doc, changes: c.names, sent: SentArgs})}
+}
+
 func navigation[A, R any](name string, needs Needs, c changed, doc string) NavigationOp[A, R] {
 	return NavigationOp[A, R]{declare[A, R](Operation{Name: name, Kind: Navigation, Needs: needs, Doc: doc, changes: c.names})}
 }
@@ -263,15 +271,31 @@ func (o Operation) arguments(thread bool) []Field {
 // a Max is not among them. Outside the promise: only the app uses it.
 const SharedArgs = 8 << 10
 
+// SentArgs is the most bytes of JSON that one call's arguments take as they are sent: what the
+// app's relay carries of a request (internal/wstunnel) and a page's bridge passes on. Outside the
+// promise: only the app uses it.
+const SentArgs = 392 << 10
+
 // ArgsLimit is how many bytes of JSON the operation's arguments may have at most: SharedArgs,
-// and the longest of each text that has a Max. A character takes up to six (\u0007).
+// and the longest of each text that has a Max. A character takes up to six (\u0007). An action
+// that carries a file's contents has SentLimit instead.
 func (o Operation) ArgsLimit() int {
+	if o.sent > 0 {
+		return o.sent
+	}
 	limit := SharedArgs
 	for _, f := range o.OutsideArgs() {
 		limit += 6 * f.Max
 	}
 	return limit
 }
+
+// SentLimit is, for an action that carries a file's contents, how many bytes of JSON its
+// arguments may have together as they are sent, and 0 for any other. Its texts have no Max: what
+// counts is the call, and not the worst that JSON's escapes could make of each text, so that a
+// page writes as much plain text at once as the call carries. Outside the promise: only the app
+// uses it.
+func (o Operation) SentLimit() int { return o.sent }
 
 // Names are the fields' names. Outside the promise: only the app uses it.
 func Names(fields []Field) []string {

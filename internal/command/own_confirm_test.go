@@ -19,7 +19,7 @@ var asksAlways = []string{
 // runs, a draft with text), or that it would be carried out (a merge of a commit it names, a
 // call by the user of what everybody else is refused).
 var asksWhen = []string{
-	"app.restart", "artifact.save", "dictation.model.remove", "file.export", "memory.remove", "page.export", "plugin.act",
+	"app.restart", "artifact.save", "dictation.model.remove", "memory.remove", "page.export", "plugin.act",
 	"plugin.enable", "plugin.install", "plugin.secrets.delete",
 	"pr.auto-merge", "pr.close", "pr.merge", "search.remove", "settings.set", "skill.enable", "space.remove", "tab.close", "terminal.remove", "theme.delete", "thread.archive",
 	"thread.project.remove", "thread.remove", "thread.restart", "thread.unsubscribe",

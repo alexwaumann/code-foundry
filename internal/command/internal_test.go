@@ -28,7 +28,7 @@ var (
 		"thread.agent.up", "thread.diff", "thread.info", "thread.message.resend", "thread.setup.discard", "thread.snooze-options", "view.find",
 	}
 	internalArgs = []string{
-		"file.export --replaces", "page.export --replaces", "pane.close --next",
+		"page.export --replaces", "pane.close --next",
 		"pane.focus --to", "pane.move --to",
 		"plugin.act --asked", "plugin.enable --consent-digest", "plugin.install --consent-digest",
 		"tab.close --next", "terminal.quick --height", "thread.archive --next",

@@ -778,6 +778,21 @@ export interface CommandTypes {
     /** The bundle id of the editor to open it with, as file.apps gives it, or com.apple.finder to show it in Finder. No other app is opened. Without one it is the editor that the user has set. */
     app?: string;
   }, null];
+  /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64. The result waits for the page's watches of file.stat, worktree.list. */
+  "file.write": [{
+    /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+    path: string;
+    /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+    base?: string;
+    /** What the file is to hold, as text, written as UTF-8. Empty makes an empty file. */
+    text?: string;
+    /** What the file is to hold, as bytes in base64, in place of text. */
+    contents?: string;
+    /** The etag of the file that is there, from file.stat or file.read: it is replaced only while it has this one. Left out, a file that is there is not replaced. */
+    etag?: string;
+    /** Make a new file: anything at the path is an error, also a file that appears during the write. */
+    create?: boolean;
+  }, FileWritten | null];
   /** Run one of the commands that plugin.menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when plugin.menu does not offer it there now, and asks the user what the command asks. The message is the command's. Changes no watch: the result does not wait. */
   "plugin.menu.run": [{
     /** Its whole name, as plugin.menu gives it: plugin.<plugin>.<command>. */
@@ -2183,6 +2198,18 @@ export interface FileAddress {
   size: number;
   /** The file's now, as in file.stat. An answer has the one it served as its ETag. */
   etag: string;
+}
+
+/** FileWritten is file.write's result. */
+export interface FileWritten {
+  /** Absolute, as asked. Symlinks are not followed. */
+  path: string;
+  /** The file's now. Give it to the next file.write of this file. */
+  etag: string;
+  /** In bytes. */
+  size: number;
+  /** Nothing was there before. */
+  created: boolean;
 }
 
 /**

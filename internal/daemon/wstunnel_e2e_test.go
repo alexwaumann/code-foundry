@@ -3,17 +3,22 @@ package daemon_test
 import (
 	"cmp"
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect"
 	"github.com/coder/websocket"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/daemon"
 	"github.com/alexwaumann/code-foundry/internal/paths"
 	"github.com/alexwaumann/code-foundry/internal/version"
@@ -78,6 +83,7 @@ func TestTunnelOnTheRunningDaemon(t *testing.T) {
 	}
 
 	longestAction(ctx, t, root, ep.Token)
+	exportThroughTheRelay(ctx, t, root, ep)
 
 	stop()
 	for {
@@ -137,5 +143,66 @@ func longestAction(ctx context.Context, t *testing.T, root, token string) {
 	}
 	if f, err := c.ReadFrame(ctx); err != nil || !f.Contains(`"error"`) {
 		t.Errorf("%s with %d bytes of arguments: frame %+v, err %v", longest.Name, longest.ArgsLimit(), f, err)
+	}
+}
+
+// exportThroughTheRelay has a trusted page's Export write a CSV of 200 KiB with file.write, its
+// call sent as the window sends it, through the tunnel.
+func exportThroughTheRelay(ctx context.Context, t *testing.T, root string, ep client.Endpoint) {
+	t.Helper()
+	home := os.Getenv("HOME")
+	page := filepath.Join(home, "page.html")
+	if err := os.WriteFile(page, []byte("<!-- cf:artifact v1 --><!doctype html><p>A page"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := client.NewLoopback(ep.BaseURL, ep.Token)
+	user := &v1.UiContext{ActiveView: "settings"}
+	got, err := c.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: "page.get", Args: map[string]string{"path": page}, Context: user}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var seen struct {
+		ETag string `json:"etag"`
+	}
+	if err := json.Unmarshal([]byte(got.Msg.ResultJson), &seen); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Command.Invoke(ctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: "page.trust", Args: map[string]string{"path": page, "etag": seen.ETag, "action": "trust"}, Context: user, Yes: true, Confirmed: true})); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := c.Page.GetPage(ctx, connect.NewRequest(&v1.GetPageRequest{Path: page}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var csv strings.Builder
+	for i := 0; csv.Len() < 200<<10; i++ {
+		fmt.Fprintf(&csv, "%d,\"Café, Zürich\",\"say \"\"hi\"\"\"\n", i)
+	}
+	args, err := json.Marshal(map[string]string{"path": "rows.csv", "base": home, "text": csv.String()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tunnel, _, err := wstunneltest.Dial{URL: root + codefoundryv1connect.PageServiceInvokeArtifactActionProcedure, Origins: []string{"wails://localhost"}}.Open(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tunnel.Conn.CloseNow() }()
+	p := doc.Msg.Page
+	body, err := wstunneltest.Body(&v1.InvokeArtifactActionRequest{Path: p.Path, ArtifactId: p.ArtifactId, DocumentId: p.DocumentId, Command: "file.write", ArgsJson: string(args)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tunnel.Send(ctx, wstunneltest.Headers(ep.Token), body); err != nil {
+		t.Fatal(err)
+	}
+	if head, err := tunnel.ReadHead(ctx); err != nil || head.Status != http.StatusOK {
+		t.Fatalf("file.write of %d bytes as sent: head %+v, err %v", len(args), head, err)
+	}
+	if f, err := tunnel.ReadFrame(ctx); err != nil || f.End() {
+		t.Fatalf("file.write of %d bytes as sent: frame %q, err %v", len(args), f.Payload, err)
+	}
+	written, err := os.ReadFile(filepath.Join(home, "rows.csv"))
+	if err != nil || string(written) != csv.String() {
+		t.Errorf("rows.csv has %d bytes of %d: %v", len(written), csv.Len(), err)
 	}
 }

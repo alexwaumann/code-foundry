@@ -44,6 +44,8 @@
   "ember.task.get": "`ember.task.get` is now `ember.task.list \u003ctask\u003e`",
   "ember.task.revise": "`ember.task.revise` is now `ember.task.edit --receipt \u003creceipt\u003e`",
   "ember.task.update": "`ember.task.update` is now `ember.task.edit`",
+  "file.export": "`file.export` is now `file.write \u003cpath\u003e --text \u003ctext\u003e`",
+  "file.export --base64": "`file.export --base64` is now `file.write --contents`",
   "file.find": "`file.find` is now `file.goto`",
   "file.find.text": "`file.find.text` is now `file.goto --text`",
   "file.match.text": "`file.match.text` is gone: the read file.search has the lines of some checkouts' files that contain a text",

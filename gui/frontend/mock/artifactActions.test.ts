@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { create } from "@bufbuild/protobuf";
-import { Code, type HandlerContext } from "@connectrpc/connect";
+import { Code, type ConnectError, type HandlerContext } from "@connectrpc/connect";
 import { expect, it, vi } from "vitest";
 import { CallOrigin } from "../src/gen/codefoundry/v1/command_pb";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import { ApproveArtifactActionRequestSchema, InvokeArtifactActionRequestSchema } from "../src/gen/codefoundry/v1/page_pb";
 import { GitOpState } from "../src/gen/codefoundry/v1/gitops_pb";
+import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageOperations } from "../src/api/pageOperations";
 import { artifactActionHandlers, ownRuns, ownTabs, pluginPageActions } from "./artifactActions";
 import { launches } from "./artifactApps";
@@ -253,6 +254,16 @@ it("opens a file for the user, and tells the page nothing of one that it may not
     [{ path: "~/notes/a.go", endLine: 4 }, "endLine is the last line of a range, and line is its first", Code.InvalidArgument],
   ] as const) await expect(run("file.open", args).next()).rejects.toMatchObject({ rawMessage, code });
   expect(apply).not.toHaveBeenCalled();
+});
+
+it("writes a file at its path made absolute, and passes on the code the command gave its failure", async () => {
+  const { run, invoke } = fixture();
+  const at = HOME + "/notes/rows.csv";
+  invoke.mockImplementationOnce(() => { throw new CommandError("unavailable", `${at} is there already`, true, { why: "changed" }); });
+  const err = (await run("file.write", { path: "rows.csv", base: "~/notes", text: "a,b" }).next().catch((e: unknown) => e)) as ConnectError;
+  expect(invoke).toHaveBeenCalledWith("file.write", expect.anything(), { path: at, text: "a,b" }, false, true, expect.anything());
+  expect(err).toMatchObject({ rawMessage: `${at} is there already`, code: Code.FailedPrecondition });
+  expect(err.findDetails(PageCallFailureSchema)[0]?.code).toBe("changed");
 });
 
 it("opens a checkout's diff, with nothing said of what the page left out", async () => {

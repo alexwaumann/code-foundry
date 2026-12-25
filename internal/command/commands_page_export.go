@@ -15,7 +15,7 @@ import (
 
 // page.export writes a page as one file that shows the same outside the app: the daemon reads it
 // as the page reads itself in a tab, and puts its styles, scripts and images in it
-// (internal/pageexport). The file is written as file.export writes, with the File tab's writer.
+// (internal/pageexport). The file is written with the File tab's writer, which file.write shares.
 
 // PageExporter makes the page at path (absolute) into one file: its contents, and what it has
 // not got. A path that is no page it may show is an InvalidArgument.
@@ -127,7 +127,7 @@ func (d PageExportDeps) run(ctx context.Context, uctx Context, a Args) (Result, 
 		}
 		w.Replace = &ExportTarget{Path: t.Path, Exists: true, Size: size, ModifiedAt: modified}
 	case ConfirmedIn(ctx) && !uctx.Unnamed():
-		w.Force = true // the CLI's --yes, as file.export takes it
+		w.Force = true // the CLI's --yes: replace what is there
 	}
 	written, conflict, err := d.Files.ExportFile(ctx, w)
 	switch {

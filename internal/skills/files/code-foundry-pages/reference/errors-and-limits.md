@@ -54,7 +54,8 @@ get the same object as `data`: do not change it in place. So let each row of a l
   site goes nowhere: send it with `cf.fetch`. Another file of the page, by a link, loads in the frame, bridge and all.
 - **No dialogs, no downloads.** `alert()` shows nothing, `confirm()` answers false and `prompt()`
   null: ask in the page (`Dialog` from `@cf/ui`). A `download` link or a file made in script saves
-  nothing: save it with `file.export` from the click (`verbs.md`) and show the path it answers.
+  nothing: write it with `cf.invoke("file.write")` from the click (`verbs.md`) and show the path it
+  answers.
   Each one shows in the page's error badge.
 - **Storage is per page file.** Every thread that showed or wrote the file sees the same
   `cf.storage`, in a viewer or a tab, and hears another copy's writes in `onChange` (`storage-and-apis.md`).

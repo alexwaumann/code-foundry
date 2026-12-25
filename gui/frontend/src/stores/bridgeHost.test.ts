@@ -56,7 +56,8 @@ const cmd = (name: string, over: Partial<CommandView> = {}): CommandView => ({ n
 const commands = [
   cmd("layout.get", { readOnly: true }),
   cmd("thread.wait", { readOnly: true }),
-  cmd("file.export"),
+  // An operation's command, which a page calls with cf.invoke.
+  cmd("file.write"),
   cmd("notification.post"),
   cmd("thread.new", {
     args: [
@@ -153,8 +154,9 @@ describe("bridge host", () => {
       expect(posts).toHaveLength(1);
     });
     expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["layout.get", "thread.wait"] });
-    // Every command's name, so the page knows a misspelt one from one that needs a click.
-    expect(posts[0]?.verbs).toEqual(["file.export", "layout.get", "memory.remove", "notification.post", "thread.new", "thread.wait", "workspace.members"]);
+    // Every command's name, so the page knows a misspelt one from one that needs a click: an
+    // operation's is cf.invoke's.
+    expect(posts[0]?.verbs).toEqual(["layout.get", "memory.remove", "notification.post", "thread.new", "thread.wait", "workspace.members"]);
     expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page", pagePath: PAGE }, { includeUnavailable: true });
   });
 
@@ -168,19 +170,6 @@ describe("bridge host", () => {
     });
     // focus=false: a page's thread.new does not move the view (unless the page passes focus).
     expect(invokeCommand).toHaveBeenCalledWith("thread.new", expect.objectContaining({ activeThreadId: "t-1" }), { prompt: "hi", "created-by": "t-1", focus: "false" }, ...signalled);
-  });
-
-  it("hands a run that succeeded, and only that, to the app's notice for saved files", async () => {
-    const saved = { message: "saved /wt/rows.csv (3 bytes)", resultJson: '{"path":"/wt/rows.csv","size":3}' };
-    invokeCommand.mockResolvedValueOnce(saved).mockRejectedValueOnce(new ConnectError("rows.csv exists now", Code.FailedPrecondition));
-    const { h, posts } = host();
-    h.receive(run("r1", "file.export", { path: "rows.csv", text: "a,b" }));
-    h.receive(run("r2", "file.export", { path: "rows.csv", text: "a,b" }));
-    await vi.waitFor(() => {
-      expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(2);
-    });
-    expect(noticePageResult).toHaveBeenCalledTimes(1);
-    expect(noticePageResult).toHaveBeenCalledWith("t-1", "file.export", saved);
   });
 
   it("sends the thread's checkout for an arg that defaults to the CLI's cwd", async () => {
@@ -796,11 +785,8 @@ describe("bridge host", () => {
       expect(await left("notification.post", {}, () => ({ message: "", resultJson: "" }))).toEqual([]);
     });
 
-    it("is told once: a git operation and a saved file have a toast of their own", async () => {
+    it("is told once: a git operation has a toast of its own", async () => {
       expect(await left("notification.post", {}, () => ({ message: "Pushed", resultJson: '{"id":"op-1","kind":"push"}' }))).toEqual([]);
-      noticePageResult.mockReturnValueOnce(true);
-      expect(await left("file.export", {}, () => ({ message: "Saved /a.csv", resultJson: "" }))).toEqual([]);
-      expect(noticePageResult).toHaveBeenCalledOnce();
     });
 
     it("is asked nothing about, and says only what was done before the question", async () => {
@@ -978,6 +964,41 @@ describe("bridge host: cf.invoke", () => {
       expect(posts).toEqual([{ type: "cf:result", id: "a", result: { ok: true, data: { number: 7 }, message: "Closed" } }]);
     });
     expect(actions.run.mock.calls[0]?.slice(0, 2)).toEqual([{ path: PAGE, artifactId: "", documentId: "" }, { command: "pr.close", argsJson: '{"repo":"o/r","number":7}', yes: true }]);
+  });
+
+  it("hands an action that succeeded, and only that, to the app's notice for saved files, when the page has a thread", async () => {
+    const written = { path: "/wt/rows.csv", etag: "3.1.a", size: 3, created: true };
+    actions.run
+      .mockImplementationOnce(async (_doc: unknown, _action: unknown, signal: AbortSignal, end: (reply: object, signal: AbortSignal) => Promise<unknown>) => end({ asked: false, message: "made /wt/rows.csv (3 bytes)", data: written }, signal))
+      .mockRejectedValueOnce(new ConnectError("/wt/rows.csv is there already", Code.FailedPrecondition));
+    const { h, posts } = host();
+    h.receive(invoke("a", "file.write", { path: "/wt/rows.csv", text: "a,b" }));
+    h.receive(invoke("b", "file.write", { path: "/wt/rows.csv", text: "a,b" }));
+    await vi.waitFor(() => {
+      expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(2);
+    });
+    expect(noticePageResult).toHaveBeenCalledTimes(1);
+    expect(noticePageResult).toHaveBeenCalledWith("t-1", "file.write", written);
+    // No thread's panel to open a written file in.
+    actions.run.mockImplementationOnce(async (_doc: unknown, _action: unknown, signal: AbortSignal, end: (reply: object, signal: AbortSignal) => Promise<unknown>) => end({ asked: false, message: "", data: written }, signal));
+    const none = host("");
+    none.h.receive(invoke("c", "file.write", { path: "/wt/rows.csv", text: "a,b" }));
+    await vi.waitFor(() => {
+      expect(none.posts.filter((p) => p.type === "cf:result")).toHaveLength(1);
+    });
+    expect(noticePageResult).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands the daemon a page's Export of a CSV of 200 KiB whole", async () => {
+    actions.run.mockImplementation(async (_doc: unknown, _action: unknown, signal: AbortSignal, end: (reply: object, signal: AbortSignal) => Promise<unknown>) => end({ asked: false, message: "", data: null }, signal));
+    let csv = "";
+    for (let i = 0; csv.length < 200 * 1024; i++) csv += `${String(i)},"Café, Zürich","say ""hi"""\n`;
+    const { h, posts } = host();
+    h.receive(invoke("a", "file.write", { path: "rows.csv", base: "/wt", text: csv }));
+    await vi.waitFor(() => {
+      expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(1);
+    });
+    expect(actions.run.mock.calls[0]?.[1]).toEqual({ command: "file.write", argsJson: JSON.stringify({ path: "rows.csv", base: "/wt", text: csv }), yes: false });
   });
 
   it("needs the user in the frame, and says so of a name that is no action whether they are or not", () => {
@@ -1158,8 +1179,6 @@ describe("bridge host: a page no thread owns", () => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", result: expect.objectContaining({ ok: true }) as unknown }));
     });
     expect(invokeCommand).toHaveBeenCalledWith("thread.new", expect.objectContaining({ activeThreadId: "", origin: "page" }), { prompt: "go", focus: "false" }, ...signalled);
-    // No thread's panel to open a saved file in.
-    expect(noticePageResult).not.toHaveBeenCalled();
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
     h.receive(run("a", "memory.remove", { id: "t-1" }));
     await vi.waitFor(() => {

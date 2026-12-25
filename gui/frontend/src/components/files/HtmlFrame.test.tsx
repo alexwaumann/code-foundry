@@ -196,9 +196,9 @@ describe("HtmlFrame", () => {
       cleanup();
     }
     expect(seen.null).toContain("open the file in a browser");
-    expect(seen.null).not.toContain("file.export");
+    expect(seen.null).not.toContain("file.write");
     expect(seen[""]).toBe(seen.null);
-    expect(seen["t-1"]).toContain('cf.run("file.export"');
+    expect(seen["t-1"]).toContain('cf.invoke("file.write"');
   });
 
   it("names each storage API an opaque page used, and says its data is not kept", () => {

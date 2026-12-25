@@ -86,7 +86,9 @@ func checkArg(f Field, top bool) error {
 	if f.Name == "" {
 		return fmt.Errorf("an argument of the type %s has no name", f.Type)
 	}
-	if f.Max < 0 || f.Max > 0 && (!top || f.Type != reflect.TypeFor[string]()) {
+	// A text may be one that can be left out, whose "" is a value (file.write's).
+	text := f.Type == reflect.TypeFor[string]() || f.Type == reflect.TypeFor[*string]()
+	if f.Max < 0 || f.Max > 0 && (!top || !text) {
 		return fmt.Errorf("%s: only a text that is an argument itself has a max", f.Name)
 	}
 	t := f.Type
@@ -287,6 +289,16 @@ func TestLimits(t *testing.T) {
 	}
 	if close, _ := Lookup("pr.close"); close.ArgsLimit() != SharedArgs {
 		t.Errorf("pr.close takes %d bytes", close.ArgsLimit())
+	}
+	// A file's contents take what the call carries, whatever JSON makes of them.
+	if FileWrite.ArgsLimit() != SentArgs || FileWrite.SentLimit() != SentArgs || slices.ContainsFunc(FileWrite.Args(), func(f Field) bool { return f.Max > 0 }) {
+		t.Errorf("file.write takes %d bytes, sent %d", FileWrite.ArgsLimit(), FileWrite.SentLimit())
+	}
+	// The relay and a page's bridge carry no more than that of any call.
+	for _, op := range Operations() {
+		if op.ArgsLimit() > SentArgs {
+			t.Errorf("%s takes %d bytes, more than a call carries", op.Name, op.ArgsLimit())
+		}
 	}
 	type inner struct {
 		Text string `json:"text" max:"5"`

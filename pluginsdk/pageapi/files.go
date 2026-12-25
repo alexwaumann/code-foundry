@@ -9,7 +9,8 @@ import "time"
 // that is refused, or outside those folders, is Invalid: the same call fails again, and
 // NotFound would tell a page that the file is not there.
 //
-// file.open shows a file to the user, and tells the page nothing of it.
+// file.open shows a file to the user, and tells the page nothing of it. file.write writes
+// anywhere the user can, a key or a token too, but in Code Foundry's own data, and asks nobody.
 var (
 	// FileStat is file.stat.
 	FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.")
@@ -17,6 +18,9 @@ var (
 	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses, except an image or a PDF that was sent to a thread: by the path that a message of thread.read has, it is read by offset, 1 MiB at most at once, and never changes.")
 	// FileURL is file.url.
 	FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage, "An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the etag is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
+
+	// FileWrite is file.write.
+	FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage, changes("file.stat", "worktree.list"), "Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64.")
 
 	// FileOpen is file.open.
 	FileOpen = navigation[FileOpenArgs, NavigationResult]("file.open", AnyPage, changes("artifact.list"), "Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path.")
@@ -79,6 +83,23 @@ type FilePart struct {
 	Mark   string `json:"mark" doc:"Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it."`
 	Binary bool   `json:"binary" doc:"The file is not text, by its type or a zero byte near its start. Its parts have contents."`
 	FileContents
+}
+
+// FileWriteArgs are file.write's. They have text or contents, one of the two.
+type FileWriteArgs struct {
+	FileTarget
+	Text     *string `json:"text,omitempty" doc:"What the file is to hold, as text, written as UTF-8. Empty makes an empty file."`
+	Contents string  `json:"contents,omitempty" doc:"What the file is to hold, as bytes in base64, in place of text."`
+	Etag     string  `json:"etag,omitempty" doc:"The etag of the file that is there, from file.stat or file.read: it is replaced only while it has this one. Left out, a file that is there is not replaced."`
+	Create   bool    `json:"create,omitempty" doc:"Make a new file: anything at the path is an error, also a file that appears during the write."`
+}
+
+// FileWritten is file.write's result.
+type FileWritten struct {
+	Path    string `json:"path" doc:"Absolute, as asked. Symlinks are not followed."`
+	Etag    string `json:"etag" doc:"The file's now. Give it to the next file.write of this file."`
+	Size    int    `json:"size" doc:"In bytes."`
+	Created bool   `json:"created" doc:"Nothing was there before."`
 }
 
 // FileOpenArgs are file.open's.

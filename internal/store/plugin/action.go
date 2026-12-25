@@ -225,9 +225,13 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 	}
 }
 
-// CommandErrorCode is why a command failed, for a page and for --json.
+// CommandErrorCode is why a command failed, for a page and for --json: the code the command
+// gave its failure, if it gave one (pageapi.Error), else what kind of failure it is.
 func CommandErrorCode(err error) pageapi.ErrorCode {
+	var coded *pageapi.Error
 	switch {
+	case errors.As(err, &coded):
+		return coded.Code
 	case errors.Is(err, command.ErrInvalidArgs):
 		return pageapi.Invalid
 	case errors.Is(err, command.ErrUnavailable):

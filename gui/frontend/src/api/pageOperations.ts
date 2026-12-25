@@ -371,6 +371,18 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["file.write", {
+    kind: "action", watch: false, needs: "", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+      text: { type: "string", required: false },
+      contents: { type: "string", required: false },
+      etag: { type: "string", required: false },
+      create: { type: "boolean", required: false },
+    },
+    argsLimit: 401408,
+    changes: ["file.stat", "worktree.list"],
+  }],
   ["git.branch.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       project: { type: "string", required: true },

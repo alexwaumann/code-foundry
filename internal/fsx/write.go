@@ -12,8 +12,9 @@ import (
 	"syscall"
 )
 
-// File writes for the file viewer (FilesystemService.WriteFile). Contents are often
-// secrets: they are never logged and never go into an error.
+// File writes for the file viewer (FilesystemService.WriteFile) and for file.write, which may
+// write anywhere the user can (WriteRequest.Anywhere). Contents are often secrets: they are
+// never logged and never go into an error.
 
 const (
 	// MaxWriteBytes is the largest write, the most the viewer can have read of a text file.
@@ -36,15 +37,22 @@ var ErrDiskFull = errors.New("disk full")
 type WriteRequest struct {
 	BaseDir, Path string
 	Contents      []byte
-	// ModifiedAt (unix milliseconds) and Size are what the read saw. Ignored with Force
-	// or Create.
+	// ModifiedAt (unix milliseconds) and Size are what the read saw. Ignored with Force,
+	// Create or Etag.
 	ModifiedAt, Size int64
+	// Etag, when set, is the file's revision (RevisionOf) that the write replaces, in place of
+	// ModifiedAt and Size: the etag file.stat and file.read give. Not with Force or Create.
+	Etag string
+	// Anywhere: the file may be anywhere the user can write (file.write), not only under the
+	// Writer's Root: only Own is refused, neither Protected nor Git's own data (.git). A path
+	// with ~ still starts at Root.
+	Anywhere bool
 	// Force writes whatever is there now, and writes a file that is gone anew.
 	Force bool
 	// Create makes a file that does not exist. Not with Force.
 	Create bool
 	// Within, when set, is a directory the file a write lands on must be under, symlinks
-	// resolved on both: a page's file stays in its thread's checkout (file.export).
+	// resolved on both: page.export's file stays in the folder it was given.
 	Within string
 	// Max, when set, is the most Contents may be in place of MaxWriteBytes, which is what the
 	// viewer reads: page.export writes a page with its styles and images in it.
@@ -62,6 +70,9 @@ type WriteResult struct {
 	// Size and ModifiedAt (unix milliseconds) are the file as written, or as found on a
 	// Conflict: the next write's baseline.
 	Size, ModifiedAt int64
+	// Etag is the same file's revision (RevisionOf), the baseline of a write by Etag. Empty
+	// for nothing there.
+	Etag string
 }
 
 // Writer replaces files under Root (a resolved root, see ResolveRoot).
@@ -71,6 +82,9 @@ type Writer struct {
 	// written: what counts is the file a write lands on, so a link in a protected folder
 	// to a file outside it may be. Nil: nothing is protected.
 	Protected func(path string) bool
+	// Own reports, as Protected does, whether a write Anywhere may not land on a path: Code
+	// Foundry's own data. Nil: nothing is refused.
+	Own func(path string) bool
 
 	// mu makes a check and its write one step, so of two writes from the same baseline
 	// the second finds the first's file.
@@ -96,20 +110,23 @@ type Writer struct {
 //
 // Symlinks are written through. The file they lead to, or a new file's directory, must be
 // under Root and clear of Protected, and neither it nor the path asked may be in a
-// repository's .git (inGitDir). That, a directory or anything else that is not a
-// regular file, contents over MaxWriteBytes, Create with Force, Create or Force without
-// the file's directory, and Force on a symlink leading nowhere (replacing it would drop
-// the link), a name too long or holding a NUL wrap ErrInvalidArgument. A symlink loop is a
-// symlink leading nowhere. A file with no owner write bit, even with Force, a locked file
-// or folder, and a folder or volume that takes no writes are ErrNotWritable errors; a full
-// disk is ErrDiskFull. A write macOS's privacy protection refused is an ErrNotPermitted
-// error that says where to allow it. No error names the temp file.
+// repository's .git (inGitDir); with Anywhere, it must be clear of Own alone. That, a
+// directory or anything else that is not a regular file, contents over MaxWriteBytes,
+// Create with Force, Etag with either, Create or Force without the file's directory, and
+// Force on a symlink leading nowhere (replacing it would drop the link), a name too long or
+// holding a NUL wrap ErrInvalidArgument. A symlink loop is a symlink leading nowhere. A
+// file with no owner write bit, even with Force, a locked file or folder, and a folder or
+// volume that takes no writes are ErrNotWritable errors; a full disk is ErrDiskFull. A
+// write macOS's privacy protection refused is an ErrNotPermitted error that says where to
+// allow it. No error names the temp file.
 func (w *Writer) Write(req WriteRequest) (WriteResult, error) {
 	switch {
 	case len(req.Contents) > cmp.Or(req.Max, MaxWriteBytes):
 		return WriteResult{}, fmt.Errorf("%w: contents are %d bytes, at most %d", ErrInvalidArgument, len(req.Contents), cmp.Or(req.Max, MaxWriteBytes))
 	case req.Force && req.Create:
 		return WriteResult{}, fmt.Errorf("%w: set force or create, not both", ErrInvalidArgument)
+	case req.Etag != "" && (req.Force || req.Create):
+		return WriteResult{}, fmt.Errorf("%w: an etag is the file a write replaces, so not with force or create", ErrInvalidArgument)
 	case strings.IndexByte(req.Path, 0) >= 0 || strings.IndexByte(req.BaseDir, 0) >= 0:
 		return WriteResult{}, fmt.Errorf("%w: the path holds a NUL", ErrInvalidArgument)
 	}
@@ -119,7 +136,7 @@ func (w *Writer) Write(req WriteRequest) (WriteResult, error) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	t, err := w.locate(p, req.Path)
+	t, err := w.locate(p, req.Path, req.Anywhere)
 	if err == nil {
 		err = req.within(t, req.Path)
 	}
@@ -165,7 +182,7 @@ func (w *Writer) Write(req WriteRequest) (WriteResult, error) {
 		case err != nil:
 			return WriteResult{}, w.failed(p, t.real, err)
 		}
-		return WriteResult{Path: p, Size: written.Size(), ModifiedAt: written.ModTime().UnixMilli()}, nil
+		return writeResult(p, written), nil
 	}
 	if !req.Force { // again, with the writing done: the file may have changed meanwhile
 		cur, err := lstat(t.real)
@@ -179,7 +196,13 @@ func (w *Writer) Write(req WriteRequest) (WriteResult, error) {
 	if err := os.Rename(tmp, t.real); err != nil {
 		return WriteResult{}, w.failed(p, t.real, err)
 	}
-	return WriteResult{Path: p, Size: written.Size(), ModifiedAt: written.ModTime().UnixMilli()}, nil
+	return writeResult(p, written), nil
+}
+
+// writeResult is the result of a write of p: the file is the temp file that took its name, so
+// what that was once written is the file's, its inode too.
+func writeResult(p string, written fs.FileInfo) WriteResult {
+	return WriteResult{Path: p, Size: written.Size(), ModifiedAt: written.ModTime().UnixMilli(), Etag: RevisionOf(written)}
 }
 
 // Lookup is what Write would find for req, writing nothing: the path, NotFound for
@@ -195,7 +218,7 @@ func (w *Writer) Lookup(req WriteRequest) (WriteResult, error) {
 	if err != nil {
 		return WriteResult{}, err
 	}
-	t, err := w.locate(p, req.Path)
+	t, err := w.locate(p, req.Path, req.Anywhere)
 	if err == nil {
 		err = req.within(t, req.Path)
 	}
@@ -213,7 +236,7 @@ func (w *Writer) Lookup(req WriteRequest) (WriteResult, error) {
 	case !t.info.Mode().IsRegular():
 		return WriteResult{}, fmt.Errorf("%w: %s is not a regular file", ErrInvalidArgument, req.Path)
 	}
-	return WriteResult{Path: p, Size: t.info.Size(), ModifiedAt: t.info.ModTime().UnixMilli()}, nil
+	return WriteResult{Path: p, Size: t.info.Size(), ModifiedAt: t.info.ModTime().UnixMilli(), Etag: RevisionOf(t.info)}, nil
 }
 
 // within refuses a target outside req.Within. A target whose directory is missing is
@@ -233,8 +256,11 @@ func (r WriteRequest) within(t writeTarget, path string) error {
 }
 
 // matches reports whether fi is the file the request's read saw, compared as ReadFile
-// reports it.
+// reports it, or by its etag.
 func (r WriteRequest) matches(fi fs.FileInfo) bool {
+	if r.Etag != "" {
+		return RevisionOf(fi) == r.Etag
+	}
 	return fi.ModTime().UnixMilli() == r.ModifiedAt && fi.Size() == r.Size
 }
 
@@ -249,8 +275,9 @@ type writeTarget struct {
 	noDir bool
 }
 
-// locate resolves p (asked as path) and checks it may be written.
-func (w *Writer) locate(p, path string) (writeTarget, error) {
+// locate resolves p (asked as path) and checks it may be written: under Root, clear of
+// Protected and of .git, or anywhere clear of Own.
+func (w *Writer) locate(p, path string, anywhere bool) (writeTarget, error) {
 	var t writeTarget
 	var err error
 	t.real, err = evalSymlinks(p)
@@ -267,13 +294,17 @@ func (w *Writer) locate(p, path string) (writeTarget, error) {
 		return t, fmt.Errorf("%w: a parent of %s is not a directory", ErrInvalidArgument, path)
 	case err != nil:
 		return t, w.failed(p, p, err)
+	case anywhere && w.Own != nil && w.Own(t.real):
+		return t, fmt.Errorf("%w: %s is Code Foundry's own data, which nothing writes but the app", ErrInvalidArgument, path)
+	case anywhere:
 	case !Within(w.Root, t.real):
 		return t, fmt.Errorf("%w: %s is outside your home directory", ErrInvalidArgument, path)
 	case w.Protected != nil && w.Protected(t.real):
 		return t, fmt.Errorf("%w: %s is Code Foundry's own data, which cannot be edited", ErrInvalidArgument, path)
 	case inGitDir(p) || inGitDir(t.real):
 		return t, fmt.Errorf("%w: %s is Git's own data (.git), which cannot be edited", ErrInvalidArgument, path)
-	case t.noDir:
+	}
+	if t.noDir {
 		return t, nil
 	}
 	t.info, err = lstat(t.real)
@@ -383,7 +414,7 @@ func conflict(p string, fi fs.FileInfo) WriteResult {
 	if fi == nil || fi.Mode()&fs.ModeSymlink != 0 {
 		return WriteResult{Path: p, Conflict: true, NotFound: true}
 	}
-	return WriteResult{Path: p, Conflict: true, Size: fi.Size(), ModifiedAt: fi.ModTime().UnixMilli()}
+	return WriteResult{Path: p, Conflict: true, Size: fi.Size(), ModifiedAt: fi.ModTime().UnixMilli(), Etag: RevisionOf(fi)}
 }
 
 // conflictNow is the Conflict result for whatever real holds now.

@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { ConnectError } from "@connectrpc/connect";
 import type { FileInfo, FilePart } from "../src/pagelib/operations";
-import type { MockFiles, PageFile } from "./files";
+import { etagOf, type MockFiles, type PageFile } from "./files";
 import { resolveReadPath } from "./fsRules";
 import { tailOf } from "./media";
 import { pageReadFailed, pageReadRefused } from "./pageReadFailed";
@@ -27,10 +27,8 @@ export function resolve(args: Record<string, unknown>): string {
   }
 }
 
-/** fsx.RevisionOf: size, time and, for the inode of a file that was replaced, what is in it. */
-function revisionOf(f: PageFile): string {
-  return `${String(f.data?.length ?? 0)}.${String(f.modifiedAt)}.${createHash("sha256").update(f.data ?? "").digest("hex").slice(0, 12)}`;
-}
+/** fsx.RevisionOf of what a page's file operation found. */
+const revisionOf = (f: PageFile): string => etagOf(f.data, f.modifiedAt);
 
 /** fsx.ReadRoots.Probe: whether the file viewer can show the file at an absolute path. */
 export function probe(files: MockFiles, path: string): "missing" | "viewable" | "blocked" {

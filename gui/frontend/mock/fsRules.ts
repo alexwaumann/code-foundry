@@ -99,6 +99,15 @@ export function inConfigHome(p: string): boolean {
   return inConfigHomeOutside(p, CHECKOUTS) || inConfigHomeOutside(dir, CHECKOUTS);
 }
 
+/** paths.ThreadWrites: the trees in the config home that threads write in themselves. */
+const THREAD_WRITES = [...CHECKOUTS, `${CONFIG_HOME}/artifacts`, `${CONFIG_HOME}/pages`];
+
+/** Floor.KeptFromThreads: file.write may not reach p (the config home outside what threads write in, p's own directory asked too). */
+export function keptFromThreads(p: string): boolean {
+  const dir = p.slice(0, p.lastIndexOf("/")) || "/";
+  return inConfigHomeOutside(p, THREAD_WRITES) || inConfigHomeOutside(dir, THREAD_WRITES);
+}
+
 /** fsx.inGitDir: p is a repository's .git or under one, its name in any case. */
 export function inGitDir(p: string): boolean {
   return p.split("/").some((name) => name.toLowerCase() === ".git");

@@ -508,7 +508,7 @@ export function confirmDigest(message: string): string {
   return createHash("sha256").update(message, "utf8").digest("hex").slice(0, 32);
 }
 
-/** The daemon's byteSize (commands_file_export.go), as unnamed_ask.go words a value's size. */
+/** The daemon's byteSize (export_writes.go), as unnamed_ask.go words a value's size. */
 export function byteSize(n: number): string {
   if (n < 1024) return n === 1 ? "1 byte" : `${String(n)} bytes`;
   let f = n / 1024, unit = "KiB";

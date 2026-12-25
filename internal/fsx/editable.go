@@ -30,7 +30,7 @@ func (w *Writer) Editable(baseDir, path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	t, err := w.locate(p, path)
+	t, err := w.locate(p, path, false)
 	if err != nil {
 		return "", err
 	}
