@@ -135,8 +135,9 @@ after it needs the next major version.
   `pane focus left`, `tab close --others`, `tab rename --auto`. A key and a palette row are a call with
   its arguments (`Command.Rows`), so they need no verb of their own.
 * **Where a tab or a pane goes is said one way** (`placeArgs`): `pane` with `index`, a place in its
-  strip; or `beside` a tab or a pane with `edge`, a new pane there; or `outer`, a new pane on an edge of
-  the whole pane area; with `size` for a new pane, and `focus`.
+  strip; or `beside` a tab, a pane or a thread with `edge`, a new pane there; or `outer`, a new pane on an
+  edge of the whole pane area; with `size` for a new pane, and `focus`. A page names no pane: of these it gives
+  `focus` at most, as to `thread.open` and `artifact.open`.
 * **What a verb starts, another verb ends** (`thread.subscribe`, `thread.unsubscribe`), and one alone: no
   flag of the first does it too.
 * **A thing has one shape, wherever it comes from.** A commit is a `Commit` from git and from GitHub

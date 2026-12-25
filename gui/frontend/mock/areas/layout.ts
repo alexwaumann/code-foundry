@@ -31,7 +31,7 @@ import { cleanAbs } from "../fsRules";
 import { PAGES_ROOT } from "../pages";
 import { nextCheckLine, pageWarnings, WARN_NO_RESIZE } from "../pageChecks";
 import { goG, identify, layoutChange, layoutRpcError, panes, type Node, type Op, type Result, type Space, type State, type Tab, type ThreadState } from "../layout";
-import { Layout, lastOpen, spaceOf, type Edge } from "../layoutcore/model";
+import { Layout, lastOpen, spaceOf, threadTabId, type Edge } from "../layoutcore/model";
 import { openedTab } from "../layoutcore/opened";
 import type { World } from "../world";
 import type { AreaCommands } from "./area";
@@ -80,8 +80,8 @@ function nodesOf(st: State): Node[] {
   return st.spaces.flatMap((sp) => under(sp.root));
 }
 
-/** The tab, pane and draft ids in the layout now, and those of a pane or split and of a tab or pane (World.ids listers). */
-export function layoutIdListers(state: () => State): Record<"tab" | "pane" | "paneOrSplit" | "tabOrPane" | "draft", () => string[]> {
+/** The tab, pane and draft ids in the layout now, those of a pane or split, and what --beside names: a tab, a pane, or a thread whose tab is open (World.ids listers). */
+export function layoutIdListers(state: () => State): Record<"tab" | "pane" | "paneOrSplit" | "beside" | "draft", () => string[]> {
   const nodes = () => nodesOf(state());
   const panesNow = () => nodes().filter((n) => n.t === "pane");
   const tabs = () => nodes().flatMap((n) => (n.tabs ?? []).map((tb) => tb.id));
@@ -90,7 +90,11 @@ export function layoutIdListers(state: () => State): Record<"tab" | "pane" | "pa
     tab: tabs,
     pane: () => ids(panesNow()),
     paneOrSplit: () => ids(nodes()),
-    tabOrPane: () => [...ids(panesNow()), ...tabs()],
+    beside: () => [
+      ...ids(panesNow()),
+      ...tabs(),
+      ...nodes().flatMap((n) => (n.tabs ?? []).flatMap((tb) => (tb.kind === "thread" && tb.thread ? [tb.thread] : []))),
+    ],
     draft: () => state().spaces.flatMap((sp) => (sp.drafts ?? []).map((d) => d.id)),
   };
 }
@@ -230,9 +234,11 @@ function sizeOf(a: Args): number {
   return f;
 }
 
-/** layout.paneOf: the pane that a tab's or a pane's id names. */
-function paneOf(st: State, id: string): string {
-  return (findPane(st, id) ?? findTab(st, id))?.pane.id ?? notFound(`no tab or pane ${id}`);
+/** layout.paneOf: the pane that a tab's, a pane's or a thread's id names: a thread's is that of its own tab, which must be open. */
+export function paneOf(st: State, id: string): string {
+  const tab = threadTabId(st, id);
+  return (findPane(st, id) ?? findTab(st, id) ?? (tab ? findTab(st, tab) : undefined))?.pane.id ??
+    notFound(`no tab or pane ${id}, nor a thread whose tab is open`);
 }
 
 /** layout.place: the place that --pane, --beside and --outer say, as an op takes it; own is the pane that --edge alone is of. */
@@ -951,10 +957,11 @@ function itemTab(kind: string, thread: string, params: Record<string, string>): 
   return { id: "", kind, ...(thread ? { thread } : {}), params: { ...params }, ...(title ? { title } : {}) };
 }
 
-/** tabs.open: an open_surface op, the user's when FromUser. */
-function openTab(world: World, ctx: Ctx, tab: Tab, pane: string, focus: boolean): Commit {
+/** tabs.open: an open_surface op where the place args say, the user's when FromUser. */
+function openTab(world: World, ctx: Ctx, tab: Tab, a: Args, focus: boolean): Commit {
+  const at = place(world.layout.state(), a, "");
   try {
-    return world.layout.apply({ op: "open_surface", tab, ...(pane ? { pane } : {}), focus, user: callerIsUser(ctx), by: askingThread(ctx) }, "", focus ? {} : { keep_focus: true });
+    return world.layout.apply({ op: "open_surface", tab, ...at, focus, user: callerIsUser(ctx), by: askingThread(ctx) }, "", focus ? {} : { keep_focus: true });
   } catch (err) {
     const e = layoutRpcError(err);
     if (e instanceof ConnectError) throw new ConnectError(`could not open its tab: ${e.rawMessage}`, e.code);
@@ -1016,7 +1023,7 @@ export function showTab(world: World, ctx: Ctx, a: Args, id: string, kind: strin
 /** openItem: the item's tab, beside the thread id or of no thread. */
 function openItem(world: World, ctx: Ctx, a: Args, id: string, kind: string, params: Record<string, string>): { message: string; result: PanelResult } {
   const focus = wantsFocus(ctx, a);
-  const c = openTab(world, ctx, itemTab(kind, id, params), a.pane ?? "", focus);
+  const c = openTab(world, ctx, itemTab(kind, id, params), a, focus);
   const r: PanelResult = { windows: windowsOf(world), thread: id };
   placed(c, focus, r);
   if (id) where(world, r, id);
@@ -1705,7 +1712,7 @@ function viewCommands(world: World): CommandEntry[] {
   // showPageTab: the page's tab in the current space.
   const showPageTab = (ctx: Ctx, a: Args, kind: string, params: Record<string, string>) => {
     refusePage(world, ctx, a);
-    const c = openTab(world, ctx, { id: "", kind, params: { ...params } }, a.pane ?? "", wantsFocus(ctx, a));
+    const c = openTab(world, ctx, { id: "", kind, params: { ...params } }, a, wantsFocus(ctx, a));
     const n = windowsOf(world);
     const json = pageTabJson(n, c);
     if (ctx?.activeView) return out("", json);

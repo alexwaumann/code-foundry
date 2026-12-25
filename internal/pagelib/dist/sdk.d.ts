@@ -2115,6 +2115,8 @@ declare module "@cf/view" {
               artifact: string;
               /** An earlier version, read-only. Left out: the files as they are. */
               version?: number;
+              /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+              focus?: boolean;
           },
           NavigationResult
       ];

@@ -31,7 +31,7 @@ when they differ, or **new** when nothing does it today.
 
 | Written | Means |
 | --- | --- |
-| *place* | `pane` with `index`; or `beside` a tab or pane with `edge`; or `outer`, an edge of the window; `size` for a new pane; and `focus` |
+| *place* | `pane` with `index`; or `beside` a tab, a pane or a thread with `edge`; or `outer`, an edge of the window; `size` for a new pane; and `focus` |
 | *worker* | `model`, `effort`, `permission`, `name`, `labels`, `budget`, `brief`, `notify`, `focus` |
 | *checkout* | `worktree`, or `new-worktree` with `branch`, `base`, `base-from-origin` |
 | *pr* | `repo` (`owner/name`) and `number` |

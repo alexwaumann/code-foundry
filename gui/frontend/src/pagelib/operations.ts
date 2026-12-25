@@ -725,6 +725,8 @@ export interface CommandTypes {
     artifact: string;
     /** An earlier version, read-only. Left out: the files as they are. */
     version?: number;
+    /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
+    focus?: boolean;
   }, NavigationResult];
   /** Puts an artifact in the library, or takes it out. In the library it stays when no thread links it, and its versions are kept. The result waits for the page's watches of artifact.list. */
   "artifact.save": [{

@@ -248,6 +248,7 @@ ArtifactListResult.More bool `json:"more"`
 ArtifactListResult.Next string `json:"next,omitempty"`
 type ArtifactOpenArgs struct
 ArtifactOpenArgs.Artifact string `json:"artifact"`
+ArtifactOpenArgs.Focus *bool `json:"focus,omitempty"`
 ArtifactOpenArgs.Version *int32 `json:"version,omitempty"`
 type ArtifactSaveArgs struct
 ArtifactSaveArgs.Artifact string `json:"artifact,omitempty"`

@@ -45,8 +45,8 @@ const (
 	PaneID
 	// PaneOrSplitID: a layout pane, or a split, "s-" + 8 base32 characters.
 	PaneOrSplitID
-	// TabOrPaneID: a layout tab or pane.
-	TabOrPaneID
+	// BesideID: what --beside names, a layout tab or pane, or a thread whose own tab is open.
+	BesideID
 	// SpaceID: a layout space, given by its id, a unique suffix of it, or its name
 	// (RegisterLayout's RefResolver).
 	SpaceID
@@ -77,7 +77,7 @@ var idKinds = map[IDKind]struct {
 	TabID:          {[]string{"t-"}, "tab"},
 	PaneID:         {[]string{"p-"}, "pane"},
 	PaneOrSplitID:  {[]string{"p-", "s-"}, "pane or split"},
-	TabOrPaneID:    {[]string{"t-", "p-"}, "tab or pane"},
+	BesideID:       {[]string{"t-", "p-", "s-"}, "tab, pane or thread"},
 	SpaceID:        {nil, "space"},
 	DraftID:        {[]string{"d-"}, "draft"},
 	NotificationID: {[]string{"n-"}, "notification"},

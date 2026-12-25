@@ -35,7 +35,7 @@ func (d ViewDeps) artifactOpenCommand() Command {
 		Args: append([]ArgSpec{
 			artifactArg,
 			versionArg("An earlier version, by its number (artifact list --artifact): it opens as it was kept, to read, in a tab of its own"),
-		}, placeArgsNotForPages()...),
+		}, placeArgsFocusForPages()...),
 		Run: d.runArtifactOpen,
 	}
 }

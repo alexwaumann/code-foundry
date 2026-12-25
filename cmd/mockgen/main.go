@@ -377,7 +377,7 @@ var contextNames = map[command.ContextField]string{
 var idNames = map[command.IDKind]string{
 	command.ThreadID: "thread", command.RunID: "run", command.SubscriptionID: "subscription",
 	command.TerminalID: "terminal", command.EmberTaskID: "emberTask", command.ProjectID: "project",
-	command.TabID: "tab", command.PaneID: "pane", command.PaneOrSplitID: "paneOrSplit", command.TabOrPaneID: "tabOrPane", command.SpaceID: "space",
+	command.TabID: "tab", command.PaneID: "pane", command.PaneOrSplitID: "paneOrSplit", command.BesideID: "beside", command.SpaceID: "space",
 	command.DraftID: "draft", command.NotificationID: "notification", command.ArtifactID: "artifact",
 	command.RequestID: "request",
 }

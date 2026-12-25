@@ -138,4 +138,5 @@ type ThreadArtifactLinked struct {
 type ArtifactOpenArgs struct {
 	Artifact string `json:"artifact" doc:"The artifact's id."`
 	Version  *int32 `json:"version,omitempty" doc:"An earlier version, read-only. Left out: the files as they are."`
+	Focus    *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
 }

@@ -83,7 +83,7 @@ func (l layout) paneCommands() []Command {
 				positional(paneIDArg("pane", "The pane to move (default: the focused one; from inside a thread, required)")),
 				directionArg("Trade places with its neighbour on this side: each takes the other's place and size"),
 				neighbourArg,
-				besideArg("Put it beside this pane, or beside the pane of this tab"),
+				besideArg("Put it beside this pane, or beside the pane of this tab or thread"),
 				edgeArg("edge", "With --beside: the side it goes on (default: right)"),
 				paneIDArg("into", "Merge its tabs into this pane's strip"),
 				{Name: "index", Type: Int, Description: "With --into: where its tabs join the strip, from 0 (default: the end)"},
