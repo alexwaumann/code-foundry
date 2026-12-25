@@ -48,7 +48,7 @@ import type { InvokeOut } from "./gitops";
 import { goJSON } from "./goJson";
 import { Hub } from "./hub";
 import { askingThread, confirmDigest as confirmDigestOf, goQuote, normalizePullRequestRef, type CallContext } from "./invoke";
-import { pageReadFailed } from "./pageReadFailed";
+import { nowCalled, pageReadFailed } from "./pageReadFailed";
 import type { PageCaller } from "./pageResources";
 import { predicateIssues } from "./pluginPredicate";
 import { loadManifest, readManifest, type PluginSource, type UpdateNeed } from "./pluginSource";
@@ -1830,7 +1830,7 @@ export class MockPlugins {
       if (!extras || !page || view?.extras !== extras || (extras.frontend ? q.version !== BigInt(view.version) : q.version > BigInt(view.version)) || q.binding !== extras.preferencesId) throw pageReadFailed("the page changed before this action reached it; try again");
     };
     check();
-    if (name !== undefined && !(readOnly ? page?.reads : page?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}`);
+    if (name !== undefined && !(readOnly ? page?.reads : page?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}${nowCalled(name)}`);
     return { path: "", view: q.instance, check, ...(threadId && { thread: threadId }) };
   }
 

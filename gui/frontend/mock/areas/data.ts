@@ -11,14 +11,14 @@ import { CommandError } from "../errors";
 import { DATA, type DataResource } from "../gen";
 import { goQuote } from "../invoke";
 import { threadRefusal } from "../pageOwnReads";
-import { pageReadFailed, pageReadRefused } from "../pageReadFailed";
+import { nowCalled, pageReadFailed, pageReadRefused } from "../pageReadFailed";
 import { pageResource, watchPageResource, type PageCaller } from "../pageResources";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
 
 /** Operation.CheckCaller: why this is no resource to read, or to watch, if it is none. */
 function refusal(resource: string, watch: boolean): string | undefined {
-  if (!pageOperations.has(resource)) return `there is no resource ${goQuote(resource)}`;
+  if (!pageOperations.has(resource)) return `there is no resource ${goQuote(resource)}${nowCalled(resource)}`;
   return DATA.refused[resource] ?? (watch ? DATA.unwatched[resource] : undefined);
 }
 

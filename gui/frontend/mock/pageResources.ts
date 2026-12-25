@@ -10,7 +10,7 @@ import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { appChanges, appSources } from "./appReads";
 import { type ChatAsker, dropChat, keepRead } from "./emberChatKept";
 import { Hub } from "./hub";
-import { pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
+import { nowCalled, pageReadError, pageReadFailed, pageReadRefused } from "./pageReadFailed";
 import { ownSources } from "./pageOwnReads";
 import { pageReads } from "./pageReads";
 import { declaredArgs, declaredResult, declaredSelection, keepsValue } from "./pageResults";
@@ -32,7 +32,7 @@ interface Query { resource: string; argsJson: string; prefetch?: boolean; select
 
 export async function pageResource(world: World, caller: PageCaller, { resource, argsJson, prefetch, select }: Query, signal: AbortSignal): Promise<string> {
   caller.check();
-  if (prefetch && !pageOperations.get(resource)?.prefetch) throw pageReadRefused(`${resource} cannot be prefetched`);
+  if (prefetch && !pageOperations.get(resource)?.prefetch) throw pageReadRefused(`${resource} cannot be prefetched${nowCalled(resource)}`);
   const selected = declaredSelection(resource, select);
   const value = await wholeValue(world, caller, { resource, argsJson, select }, signal);
   // A prefetch has no data, and the mock keeps none: its reads take no time.
@@ -51,7 +51,7 @@ export function operationResult(world: World, resource: string, args: Record<str
 async function wholeValue(world: World, { path, view, check, thread, by = { outside: path !== "" || view !== "" } }: PageCaller, { resource, argsJson, select }: Query, signal: AbortSignal, followed = false): Promise<unknown> {
   const args = declaredArgs(resource, argsJson, thread);
   const answer = pageReads.get(resource);
-  if (!answer) throw pageReadFailed(`${resource} is unavailable`);
+  if (!answer) throw pageReadFailed(`${resource} is unavailable${nowCalled(resource)}`);
   let value: unknown;
   let failure: unknown;
   try {

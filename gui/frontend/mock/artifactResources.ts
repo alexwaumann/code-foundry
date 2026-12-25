@@ -3,7 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { isArtifactRead } from "../src/api/artifactReads";
 import { EventSource } from "../src/gen/codefoundry/v1/events_pb";
 import type { ArtifactResourceQuery, HoldArtifactRequest, WatchArtifactResourcesRequest } from "../src/gen/codefoundry/v1/page_pb";
-import { pageReadRefused } from "./pageReadFailed";
+import { nowCalled, pageReadRefused } from "./pageReadFailed";
 import { pageResource, type PageCaller } from "./pageResources";
 import { watchPage } from "./pageWatches";
 import type { World } from "./world";
@@ -29,7 +29,7 @@ const refused = () => new ConnectError("refused", Code.PermissionDenied);
 
 /** The page that asks for q, if it may. */
 export function artifactCaller(world: World, q: ArtifactDocument & { resource: string; viewId?: string } | undefined, watch: boolean): PageCaller {
-  if (!isArtifactRead(q?.resource ?? "", watch)) throw pageReadRefused("unavailable artifact resource");
+  if (!isArtifactRead(q?.resource ?? "", watch)) throw pageReadRefused(`unavailable artifact resource${nowCalled(q?.resource ?? "")}`);
   if (!authorized(world, q)) throw refused();
   // A page can lose its trust while it reads.
   return { path: q.path, view: viewKey(q, q.viewId ?? ""), check: () => { if (!authorized(world, q)) throw refused(); } };
