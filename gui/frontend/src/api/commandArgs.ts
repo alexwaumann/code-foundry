@@ -73,10 +73,12 @@ export interface CommandArgNames {
   "ember.task.start": "base" | "brief" | "budget" | "created-by" | "detail" | "labels" | "new-worktree" | "parent" | "project" | "prompt" | "request" | "task" | "title";
   "ember.task.versions": "id";
   "file.apps": "refresh";
+  "file.discard": "base" | "etag" | "path";
+  "file.edit": "base" | "etag" | "path" | "text";
   "file.goto": "query" | "text";
   "file.open": "base" | "edit" | "end-line" | "focus" | "images" | "line" | "note" | "pane" | "path" | "thread" | "title";
   "file.open-in": "app" | "base" | "line" | "path" | "settings" | "workspace";
-  "file.save": never;
+  "file.unsaved": "base" | "path";
   "file.write": "base" | "contents" | "create" | "etag" | "path" | "text";
   "git.branch.delete": "branch" | "force" | "project" | "remote";
   "git.fetch": "project" | "worktree";

@@ -317,7 +317,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		},
 		plugins:      func() pageop.Plugins { return pluginReads },
 		capabilities: func() command.Capabilities { return command.CapabilitiesOf(commands, shipped) },
-	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations, requests: requests})
+	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations, requests: requests, unsaved: st.unsaved})
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
 	}
@@ -417,6 +417,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		Files:           filesystemAPI,
 		FileEdits:       filesystemAPI,
 		FileWrites:      filesystemAPI,
+		Unsaved:         st.unsaved,
 		FileExports:     filesystemAPI,
 		FileDiffs:       projectAPI,
 		Settings:        settingsAPI,

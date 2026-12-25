@@ -109,6 +109,24 @@ func TestKeysGitHub(t *testing.T) {
 	}
 }
 
+// A key the user gave Save File keeps working: file.save is file.write now, and the window's cmd+S
+// with it.
+func TestKeysFileSave(t *testing.T) {
+	h := oldHome(t)
+	const file = "[keybindings]\n\"file.save\" = \"cmd+alt+s\" # mine\n\"file.find\" = \"cmd+p\"\n"
+	h.write("settings.toml", file)
+	if err := h.start(step100(t, "keys-file-save")); err != nil {
+		t.Fatal(err)
+	}
+	const want = "[keybindings]\n\"file.write\" = \"cmd+alt+s\" # mine\n\"file.find\" = \"cmd+p\"\n"
+	if got := h.read("settings.toml"); got != want {
+		t.Errorf("settings.toml is %q, want %q", got, want)
+	}
+	if h.read("upgrades/done") != "1.0.0/keys-file-save\n" {
+		t.Errorf("record %q, log:\n%s", h.read("upgrades/done"), h.log.String())
+	}
+}
+
 // The app's commands' keys: renamed ones, two old names of one call, and theme.reset, which stays.
 func TestKeysApp(t *testing.T) {
 	step := step100(t, "keys-app")
@@ -163,7 +181,7 @@ func TestKeyTablesAreCommandsNames(t *testing.T) {
 	}
 	// pr.open kept its name, and a key gives it a flag that it did not need before (keysGitHub).
 	kept := map[string]bool{"pr.open": true}
-	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub, "keys-app": keysApp, "keys-plugins": keysPlugins, "keys-projects": keysProjects, "keys-files": keysFiles, "keys-work": keysWork} {
+	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub, "keys-app": keysApp, "keys-plugins": keysPlugins, "keys-projects": keysProjects, "keys-files": keysFiles, "keys-work": keysWork, "keys-file-save": keysFileSave} {
 		for from, to := range table {
 			// A command that became the window's own (view.thread-info -> thread.info) is gone for
 			// a thread or the CLI, and is still renamed for a key.

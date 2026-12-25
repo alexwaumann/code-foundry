@@ -314,6 +314,19 @@ func (w *Writer) locate(p, path string, anywhere bool) (writeTarget, error) {
 	return t, nil
 }
 
+// RealPath is where p leads: its symlinks resolved, also for a file that is not there yet, which
+// is its last name in its folder resolved, where a write makes it (as Writer does). A folder that
+// is not there leaves p as it is.
+func RealPath(p string) string {
+	if real, err := evalSymlinks(p); err == nil {
+		return real
+	}
+	if dir, err := evalSymlinks(filepath.Dir(p)); err == nil {
+		return filepath.Join(dir, filepath.Base(p))
+	}
+	return p
+}
+
 // evalSymlinks is filepath.EvalSymlinks with a symlink loop as fs.ErrNotExist: a loop
 // leads nowhere, as a link to nothing does. EvalSymlinks has no error to tell one by, so
 // the kernel is asked.

@@ -502,6 +502,9 @@ message ReadFileResponse {
   // A video or audio file (by its name): contents are empty and truncated false; binary,
   // mime_type, size and modified_at are set. Stream it with StreamFile.
   bool media = 15;
+  // The real file's etag, as file.stat gives it: another one after every change. What the
+  // editor's unsaved text was typed over (file.edit), and a save replaces. Empty with not_found.
+  string etag = 16;
 }
 
 message WriteFileRequest {

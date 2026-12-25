@@ -42,6 +42,18 @@ type AppDeps struct {
 	// OpenWindow starts the app's window, which shows the one that runs when there is one: the
 	// GUI next to this binary. It returns the program it started. Nil makes app.open fail.
 	OpenWindow func() (string, error)
+	// Unsaved is the user's unsaved text, which app.restart and daemon.stop end, and so ask
+	// about, also with no window open. Nil holds none.
+	Unsaved UnsavedTexts
+}
+
+// unsavedNote is what ending the daemon does to the user's unsaved text (UnsavedNote), "" with
+// none.
+func (d AppDeps) unsavedNote(unless string) string {
+	if d.Unsaved == nil {
+		return ""
+	}
+	return UnsavedNote(d.Unsaved.List(), unless)
 }
 
 // AppRestart is app.restart's JSON result.
@@ -336,7 +348,8 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			JSON:         reflect.TypeFor[AppRestart](),
 			Confirm:      restartConfirm("Restart Code Foundry", RestartCost{}),
 			ConfirmLabel: "Restart",
-			// The window alone cuts nothing off, so it asks nothing.
+			// The window alone cuts nothing off, so it asks nothing: the unsaved text it shows is the
+			// daemon's, and stays.
 			ConfirmIf: func(_ context.Context, _ Context, a Args) bool { return !a.Bool("window") },
 			DynamicConfirmLabel: func(ctx context.Context, _ Context, _ Args) string {
 				if downloadedTarget(updateStatus(ctx, d.Update)) != "" {
@@ -345,7 +358,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 				return ""
 			},
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
-				return restartConfirm(restartWhat(updateStatus(ctx, d.Update)), restartCost(ctx, d.Thread))
+				return d.unsavedNote("") + restartConfirm(restartWhat(updateStatus(ctx, d.Update)), restartCost(ctx, d.Thread))
 			},
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 				if a.Bool("window") {
@@ -457,7 +470,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			Confirm:      stopConfirm(RestartCost{}),
 			ConfirmLabel: "Stop",
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
-				return stopConfirm(restartCost(ctx, d.Thread))
+				return d.unsavedNote("unless a window that shows it stays open until the daemon starts again") + stopConfirm(restartCost(ctx, d.Thread))
 			},
 			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
 				if d.Stop == nil {

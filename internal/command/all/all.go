@@ -135,6 +135,9 @@ type Deps struct {
 	// FileWrites writes file.write's files (Filesystem.WriteAnywhere). Nil makes it fail with
 	// Unimplemented.
 	FileWrites command.FileWriter
+	// Unsaved holds the user's unsaved text (file.edit, file.discard, file.unsaved, and file.write
+	// without text), which app.restart and daemon.stop ask about. Nil holds none.
+	Unsaved command.UnsavedTexts
 	// FileExports writes page.export's file (Filesystem.ExportFile). Nil makes it fail with
 	// Unimplemented.
 	FileExports command.FileExporter
@@ -215,7 +218,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterSettings(r, command.SettingsDeps{Settings: d.Settings, Layout: d.Layout, Settle: command.EmberSettle(d.Ember)}),
 		command.RegisterTheme(r, command.ThemeDeps{Settings: d.Settings, Themes: d.Themes, Cards: d.Thread, Emitter: d.Emitter, Reports: d.ThemeReports, Showing: d.ThemeShowing}),
 		command.RegisterThemeOpen(r, d.Emitter, d.Themes),
-		command.RegisterApp(r, command.AppDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Stop: d.Stop, Daemon: d.Daemon, OpenWindow: d.OpenWindow}),
+		command.RegisterApp(r, command.AppDeps{Update: d.Update, Thread: d.Thread, Restart: d.Restart, Stop: d.Stop, Daemon: d.Daemon, OpenWindow: d.OpenWindow, Unsaved: d.Unsaved}),
 		command.RegisterView(r, command.ViewDeps{
 			Emitter: d.Emitter, Thread: d.Thread, Viewed: d.Presence.Viewed, Files: d.Files, FileEdits: d.FileEdits, Diffs: d.FileDiffs,
 			Projects: d.Project, PullRequests: d.PullRequests, Browser: browser(d.GitOps.Backend), GitHub: d.GitOps.GitHubCheck, Attach: d.Attach, Artifacts: d.Artifacts, Settings: d.Settings,
@@ -225,7 +228,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterPage(r, d.Pages),
 		command.RegisterArtifact(r, command.ArtifactDeps{Artifacts: d.Artifacts, Thread: d.Thread}),
 		command.RegisterPageCheck(r, d.PageCheck),
-		command.RegisterFileWrite(r, command.FileWriteDeps{Files: d.FileWrites}),
+		command.RegisterFileWrite(r, command.FileWriteDeps{Files: d.FileWrites, Unsaved: d.Unsaved}),
 		command.RegisterPageExport(r, command.PageExportDeps{Export: d.PageExport, Files: d.FileExports}),
 		command.RegisterUsage(r),
 		command.RegisterWorkspace(r, d.Workspace, folders(d.Project)),

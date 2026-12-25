@@ -26,6 +26,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/search"
 	"github.com/alexwaumann/code-foundry/internal/store/terminal/terminaltest"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
+	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/internal/store/usertheme"
 	"github.com/alexwaumann/code-foundry/internal/textsearch"
 	"github.com/alexwaumann/code-foundry/internal/theme"
@@ -47,6 +48,7 @@ func Deps() pageop.Deps {
 		ThreadPullRequest:    func(context.Context, string) (string, int, bool) { return "", 0, false },
 		Checkout:             func(string) (string, string, string) { return "", "", "" },
 		CheckEdit:            func(_ context.Context, _, path string) (string, error) { return path, nil },
+		Unsaved:              unsaved.New(b),
 		Artifacts:            noArtifacts{},
 		Finder:               noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
 		Desktop: desktoptest.New(journal), Operations: journal,

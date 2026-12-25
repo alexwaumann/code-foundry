@@ -1681,7 +1681,10 @@ type ReadFileResponse struct {
 	Offset int64 `protobuf:"varint,14,opt,name=offset,proto3" json:"offset,omitempty"`
 	// A video or audio file (by its name): contents are empty and truncated false; binary,
 	// mime_type, size and modified_at are set. Stream it with StreamFile.
-	Media         bool `protobuf:"varint,15,opt,name=media,proto3" json:"media,omitempty"`
+	Media bool `protobuf:"varint,15,opt,name=media,proto3" json:"media,omitempty"`
+	// The real file's etag, as file.stat gives it: another one after every change. What the
+	// editor's unsaved text was typed over (file.edit), and a save replaces. Empty with not_found.
+	Etag          string `protobuf:"bytes,16,opt,name=etag,proto3" json:"etag,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1819,6 +1822,13 @@ func (x *ReadFileResponse) GetMedia() bool {
 		return x.Media
 	}
 	return false
+}
+
+func (x *ReadFileResponse) GetEtag() string {
+	if x != nil {
+		return x.Etag
+	}
+	return ""
 }
 
 type WriteFileRequest struct {
@@ -2686,7 +2696,7 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\bbase_dir\x18\x01 \x01(\tR\abaseDir\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1b\n" +
 	"\tmax_bytes\x18\x03 \x01(\x03R\bmaxBytes\x12\x12\n" +
-	"\x04tail\x18\x04 \x01(\bR\x04tail\"\xba\x03\n" +
+	"\x04tail\x18\x04 \x01(\bR\x04tail\"\xce\x03\n" +
 	"\x10ReadFileResponse\x12\x1a\n" +
 	"\bcontents\x18\x01 \x01(\fR\bcontents\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x03R\x04size\x12\x1c\n" +
@@ -2704,7 +2714,8 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\foutside_home\x18\f \x01(\bR\voutsideHome\x12'\n" +
 	"\x0ftruncated_start\x18\r \x01(\bR\x0etruncatedStart\x12\x16\n" +
 	"\x06offset\x18\x0e \x01(\x03R\x06offset\x12\x14\n" +
-	"\x05media\x18\x0f \x01(\bR\x05media\"\xc0\x01\n" +
+	"\x05media\x18\x0f \x01(\bR\x05media\x12\x12\n" +
+	"\x04etag\x18\x10 \x01(\tR\x04etag\"\xc0\x01\n" +
 	"\x10WriteFileRequest\x12\x19\n" +
 	"\bbase_dir\x18\x01 \x01(\tR\abaseDir\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1a\n" +

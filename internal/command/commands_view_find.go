@@ -34,7 +34,7 @@ func canFindInTerminal(c Context) bool { return hasTerminal(c) }
 
 // canSearchFile is whether a thread view is on screen, whose File tabs are linked to it. The
 // GUI's palette further lists the file's rows only while a File tab it can search is on screen
-// (keys/bindings.ts inPalette), as it does for file.save.
+// (keys/bindings.ts inPalette), as it does for file.write.
 func canSearchFile(c Context) bool { return c.ActiveView == "thread" && hasThread(c) }
 
 // findCommand is view.find, the window's own: the find bar of a terminal, which searches its

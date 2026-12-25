@@ -913,6 +913,7 @@ FileInfo.OutsideHome bool `json:"outsideHome"`
 FileInfo.Path string `json:"path"`
 FileInfo.RealPath string `json:"realPath,omitempty"`
 FileInfo.Size int `json:"size"`
+FileInfo.Unsaved bool `json:"unsaved"`
 FileInfo.Viewable bool `json:"viewable"`
 type FileMatch struct
 FileMatch.Checkout string `json:"checkout"`
@@ -977,6 +978,7 @@ FileWritten.Created bool `json:"created"`
 FileWritten.Etag string `json:"etag"`
 FileWritten.Path string `json:"path"`
 FileWritten.Size int `json:"size"`
+FileWritten.Unsaved bool `json:"unsaved"`
 type FolderRepository struct
 FolderRepository.Name string `json:"name"`
 FolderRepository.Path string `json:"path"`

@@ -666,6 +666,25 @@
     "file.apps": {
       "noKeybinding": true
     },
+    "file.discard": {
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        }
+      }
+    },
+    "file.edit": {
+      "noKeybinding": true,
+      "args": {
+        "path": {
+          "required": true
+        },
+        "text": {
+          "showSize": true
+        }
+      }
+    },
     "file.goto": {
       "computed": [
         "when",
@@ -706,11 +725,11 @@
         }
       }
     },
-    "file.save": {
+    "file.unsaved": {
+      "noKeybinding": true,
       "internal": "window"
     },
     "file.write": {
-      "noKeybinding": true,
       "args": {
         "contents": {
           "showSize": true

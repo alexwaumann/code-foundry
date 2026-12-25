@@ -424,7 +424,7 @@ func (h *Filesystem) ReadFile(_ context.Context, req *connect.Request[v1.ReadFil
 	out := &v1.ReadFileResponse{
 		Contents: f.Contents, Size: f.Size, Truncated: f.Truncated, Binary: f.Binary, MimeType: f.MIMEType,
 		ResolvedPath: f.Path, NotFound: f.NotFound, IsDir: f.IsDir, RealPath: f.RealPath, Mode: uint32(f.Mode),
-		OutsideHome: f.OutsideHome, TruncatedStart: f.TruncatedStart, Offset: f.Offset, Media: f.Media,
+		OutsideHome: f.OutsideHome, TruncatedStart: f.TruncatedStart, Offset: f.Offset, Media: f.Media, Etag: f.Revision,
 	}
 	if !f.ModifiedAt.IsZero() {
 		out.ModifiedAt = f.ModifiedAt.UnixMilli()

@@ -168,6 +168,7 @@ var renamed = map[string]string{
 	"file.find":                 "file.goto",
 	"file.find.text":            "file.goto --text",
 	"file.reveal":               "file.open-in --app com.apple.finder",
+	"file.save":                 "file.write",
 	"file.search":               "view.find file",
 	"file.search.next":          "view.find file next",
 	"file.search.previous":      "view.find file previous",
