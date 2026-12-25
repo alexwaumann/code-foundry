@@ -15,7 +15,8 @@ import { pagelibRoute } from "../mock/pagelib";
  */
 const repo = (rel: string) => fileURLToPath(new URL(`../../../${rel}`, import.meta.url));
 const themes = JSON.parse(readFileSync(repo("gui/frontend/src/themes/catalog.json"), "utf8")) as ThemeFile[];
-const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".html": "text/html" };
+// As the daemon types a package's files (pack.assetTypes): WebKit runs a module only of a JavaScript type.
+const TYPES: Record<string, string> = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".html": "text/html" };
 const MODULES: Record<string, string> = { react: "react", "react-dom": "react-dom", "react-dom/client": "react-dom-client", "react/jsx-runtime": "jsx-runtime", "@cf/ui": "ui", "@cf/icons": "icons", "@cf/view": "view" };
 
 /** What a page of the role "file" is given: the file, and the lines it is opened at. */

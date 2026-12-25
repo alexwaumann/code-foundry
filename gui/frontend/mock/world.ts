@@ -60,7 +60,7 @@ import { unsavedNote } from "./unsaved";
 import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
 import { provisionalName } from "./areas/provisionalName";
 import { trimSpace } from "./goStrings";
-import { pageRefused, readable } from "./fsRules";
+import { pageRefused, readable, systemReal } from "./fsRules";
 import { askerOf, type ChatAsker } from "./emberChatKept";
 import { newBranchName, validRef } from "./areas/lifecycleBackend";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
@@ -1259,7 +1259,12 @@ export class World {
       return f.removed(`${dir}/plugin.json`) ? "nomanifest" : "seed";
     },
     fileOnDisk: (path) => (this.files?.textOf(path) ?? null) !== null,
-    diskText: (path) => this.files?.textOf(path) ?? null,
+    diskFiles: (dir) => {
+      const f = this.files;
+      if (!f) return {};
+      const real = systemReal(f.realOf(dir));
+      return Object.fromEntries(f.filesUnder(real).map((path) => [path.slice(real.length + 1), f.bytesAt(path) ?? new Uint8Array()]));
+    },
     realOf: (path) => this.files?.realOf(path) ?? path,
     checkout: (path) => {
       const all = [...this.projects.values()].flatMap((p) => p.worktrees.map((w) => ({ projectId: p.id, worktreePath: w.path })));

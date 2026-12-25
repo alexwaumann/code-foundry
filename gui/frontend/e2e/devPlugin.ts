@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 import { invokeAs, mockPost } from "./fixtures";
 
@@ -9,4 +11,11 @@ export async function devPlugin(dir: string, files: Record<string, string>) {
   const res = await invokeAs("", "plugin.install", { ref: dir, enable: "true" }, true);
   expect(res.ok, res.message).toBe(true);
   return write;
+}
+
+/** A bundled plugin's folder (plugins/bundled/<name>): its manifest and the text files of its ui/, the libraries it ships among them. */
+export function bundledPlugin(name: string): Record<string, string> {
+  const root = fileURLToPath(new URL(`../../../plugins/bundled/${name}/`, import.meta.url));
+  const files = ["plugin.json", ...readdirSync(`${root}ui`, { recursive: true }).map((file) => `ui/${String(file)}`)].filter((file) => /\.(?:json|m?js|html|css|svg)$/.test(file));
+  return Object.fromEntries(files.map((file) => [file, readFileSync(root + file, "utf8")]));
 }

@@ -161,5 +161,22 @@ describe("a page's document in a browser", () => {
     views().postMessage({ type: "mount", id: "a1", src: "http://127.0.0.1:1/x.html", sandbox: "allow-scripts" });
     await vi.waitFor(() => { expect(heard.map((d) => d.packet.type)).toEqual(["failed"]); });
     expect(puts).toEqual([]);
+    expect(vi.mocked(fetch)).not.toHaveBeenCalled();
+  });
+
+  it("is forgotten by the dev server once it was stored, though closed before", async () => {
+    let stored: (res: Response) => void = () => {};
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+      calls.push(`${String(init?.method)} ${url}`);
+      return init?.method === "PUT" ? new Promise<Response>((resolve) => { stored = resolve; }) : Promise.resolve(new Response(null, { status: 204 }));
+    }));
+    views().postMessage({ type: "mount", id: "d1", srcDoc: "<p>hi</p>", name: "Page" });
+    views().postMessage({ type: "close", id: "d1" });
+    await Promise.resolve();
+    expect(calls).toEqual([expect.stringMatching(/^PUT /)]);
+    stored(new Response(null, { status: 201 }));
+    await vi.waitFor(() => { expect(calls).toEqual([expect.stringMatching(/^PUT /), calls[0]?.replace("PUT", "DELETE")]); });
+    expect(document.querySelector("iframe")).toBeNull();
   });
 });

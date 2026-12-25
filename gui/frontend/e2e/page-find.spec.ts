@@ -1,7 +1,6 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
-import { devPlugin } from "./devPlugin";
+import { bundledPlugin, devPlugin } from "./devPlugin";
 import { CF, invokeAs, mockPost, mockUrl, openApp, resetMock, row } from "./fixtures";
 import { nativePages } from "./page-port";
 
@@ -42,7 +41,7 @@ async function openFile(page: Page, dir: string, files: Record<string, string>, 
   await mockPost("thread?state=idle"); // s-r1, in the project
   await devPlugin(dir, files);
   await mockPost(`settings/external?plugins.file_view=plugin.${name}.${(JSON.parse(files["plugin.json"] ?? "{}") as { surfaces: { id: string }[] }).surfaces[0]?.id ?? ""}`);
-  await nativePages(page, files);
+  await nativePages(page);
   await openApp(page);
   await row(page, "s:s-r1").click();
   expect(await invokeAs("s-r1", "file.open", { path })).toMatchObject({ ok: true });
@@ -56,12 +55,6 @@ async function writeFile(path: string, text: string) {
   expect(res.ok).toBe(true);
 }
 
-/** A bundled plugin's folder, without what it ships of others. */
-function bundled(name: string): Record<string, string> {
-  const root = fileURLToPath(new URL(`../../../plugins/bundled/${name}/`, import.meta.url));
-  const files = ["plugin.json", ...readdirSync(`${root}ui`, { recursive: true }).map((file) => `ui/${String(file)}`)].filter((file) => /\.(?:json|js|html|css)$/.test(file) && !file.includes("vendor"));
-  return Object.fromEntries(files.map((file) => [file, readFileSync(root + file, "utf8")]));
-}
 
 const PLAIN = `<style>body { margin: 12px } header { position: sticky; top: 0; height: 60px; background: var(--cf-surface-raised) } .box { height: 200px; overflow: auto } .wide { width: 300px; overflow: auto; white-space: nowrap }</style>
 <header>Orders</header><button id="start" tabindex="0">Start</button><p>A lynx at the top</p>
@@ -199,7 +192,7 @@ const CODE = Array.from({ length: 1200 }, (_, i) => i === 1099 ? "  const heron 
 test("the bundled file viewer finds in all of a file", async ({ page }) => {
   const path = `${CF}/src/long.ts`;
   await writeFile(path, CODE);
-  await openFile(page, "/Users/dev/src/file-viewer", bundled("file-viewer"), path);
+  await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
   await viewer(page).locator("[data-line='3']").click();
   await page.keyboard.press("Meta+f");
   await page.keyboard.type("heron");
@@ -218,7 +211,7 @@ test.describe("each kind that draws some of a file", () => {
     test(file, async ({ page }) => {
       const path = `${CF}/${file}`;
       await writeFile(path, text);
-      await openFile(page, "/Users/dev/src/file-viewer", bundled("file-viewer"), path);
+      await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
       await viewer(page).getByText(/tick 5\d\d|bird 1$|birds:/).first().click();
       await page.keyboard.press("Meta+f");
       await page.keyboard.type("heron");
@@ -232,7 +225,7 @@ test("a match under a table's row numbers is brought out", async ({ page }) => {
   const path = `${CF}/wide.csv`;
   const cells = (row: number) => Array.from({ length: 40 }, (_, c) => row === 1 && c === 20 ? "heron" : `value ${String(row)} ${String(c)}`).join(",");
   await writeFile(path, [0, 1, 2].map(cells).join("\n"));
-  await openFile(page, "/Users/dev/src/file-viewer", bundled("file-viewer"), path);
+  await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
   const heron = viewer(page).getByText("heron", { exact: true });
   await viewer(page).getByText("value 2 0", { exact: true }).click();
   await heron.evaluate((el) => { scrollTo(el.getBoundingClientRect().left, 0); });
@@ -244,9 +237,9 @@ test("a match under a table's row numbers is brought out", async ({ page }) => {
 });
 
 test("the bundled diff viewer finds in the lines that a diff leaves out", async ({ page }) => {
-  await devPlugin("/Users/dev/src/diff-viewer", bundled("diff-viewer"));
+  await devPlugin("/Users/dev/src/diff-viewer", bundledPlugin("diff-viewer"));
   await mockPost("settings/external?plugins.diff_view=plugin.diff-viewer.diff");
-  await nativePages(page, bundled("diff-viewer"));
+  await nativePages(page);
   await openApp(page);
   await row(page, "s:s-1").click();
   expect(await invokeAs("s-1", "diff.open", { path: `${CF}/README.md` })).toMatchObject({ ok: true });
@@ -287,15 +280,15 @@ for (const scheme of ["dark", "light"] as const) {
       const body = readFileSync(new URL("../src/lib/threadFind.ts", import.meta.url), "utf8").slice(0, 9000);
       const path = `${CF}/src/find.ts`;
       await writeFile(path, body);
-      await openFile(page, "/Users/dev/src/file-viewer", bundled("file-viewer"), path);
+      await openFile(page, "/Users/dev/src/file-viewer", bundledPlugin("file-viewer"), path);
       await viewer(page).locator("[data-line='3']").click();
       await expect(viewer(page).locator("[data-cf-loading]")).toHaveCount(0);
       await shot(page, "file-viewer", "matchIndex");
     });
     test("the diff viewer", async ({ page }) => {
-      await devPlugin("/Users/dev/src/diff-viewer", bundled("diff-viewer"));
+      await devPlugin("/Users/dev/src/diff-viewer", bundledPlugin("diff-viewer"));
       await mockPost("settings/external?plugins.diff_view=plugin.diff-viewer.diff");
-      await nativePages(page, bundled("diff-viewer"));
+      await nativePages(page);
       await openApp(page);
       await row(page, "s:s-1").click();
       await invokeAs("s-1", "diff.open", { path: `${CF}/README.md` });

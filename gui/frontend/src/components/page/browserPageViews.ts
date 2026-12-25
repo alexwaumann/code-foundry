@@ -48,6 +48,8 @@ type Doc = {
   shown: boolean;
   loads: number;
   closed: boolean;
+  /** The dev server's answer to storing the document: it is forgotten only after that. */
+  stored?: Promise<unknown>;
 };
 
 const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -77,7 +79,7 @@ export function installBrowserPageViews(): void {
     doc.closed = true;
     doc.frame.remove();
     docs.delete(doc.id);
-    void fetch(`${PREFIX}${doc.key}`, { method: "DELETE", referrerPolicy: "no-referrer" }).catch(() => undefined);
+    void doc.stored?.then(() => fetch(`${PREFIX}${doc.key}`, { method: "DELETE", referrerPolicy: "no-referrer" })).catch(() => undefined);
   };
 
   const mount = (p: Packet) => {
@@ -109,7 +111,9 @@ export function installBrowserPageViews(): void {
     // The relay runs first, after the doctype: before it, the document would be drawn in quirks mode.
     const [doctype = ""] = /^\s*<!doctype[^>]*>/i.exec(source) ?? [];
     const document_ = `${doctype}<script data-secret="${doc.secret}" data-shell="${origin}">${relay}</script>${source.slice(doctype.length)}`;
-    void fetch(`${PREFIX}${doc.key}`, { method: "PUT", referrerPolicy: "no-referrer", body: JSON.stringify({ document: document_, files: p.assets ?? {} }) }).then((res) => {
+    const stored = fetch(`${PREFIX}${doc.key}`, { method: "PUT", referrerPolicy: "no-referrer", body: JSON.stringify({ document: document_, files: p.assets ?? {} }) });
+    doc.stored = stored.catch(() => undefined);
+    void stored.then((res) => {
       if (doc.closed) return;
       if (!res.ok) throw new Error(`the dev server answered ${String(res.status)}`);
       frame.src = `${PREFIX}${doc.key}/document`;
