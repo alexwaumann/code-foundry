@@ -1,5 +1,5 @@
 /** A patch cut into its files. Each keeps its own part of the text, which `Diff` draws. */
-import { fileOf, fileStarts, linesOf, sectionText } from "@/components/files/previews/patch";
+import { fileOf, fileStarts, linesOf, sectionText } from "./patch";
 import type { DiffFile } from "../Diff";
 import { atOnce, inTurns } from "./turns";
 

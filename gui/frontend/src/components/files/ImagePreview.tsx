@@ -1,4 +1,4 @@
-import { useBlobSrc } from "./useBlobSrc";
+import { useBlobSrc } from "@/components/viewer/useBlobSrc";
 import "./files.css";
 
 /**

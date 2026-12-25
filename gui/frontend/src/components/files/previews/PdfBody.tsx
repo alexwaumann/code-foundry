@@ -1,4 +1,4 @@
-import { pdfMeta } from "../fileKind";
+import { pdfMeta } from "@/components/code/fileKind";
 import { PdfPreview } from "../PdfPreview";
 import type { PreviewBodyProps } from "./types";
 

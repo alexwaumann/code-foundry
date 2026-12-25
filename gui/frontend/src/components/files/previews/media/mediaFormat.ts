@@ -3,7 +3,7 @@
  * two's meta, and which buffered range the scrubber shows. Pure.
  */
 import { extOf } from "@/lib/filePath";
-import { formatSize } from "../../fileKind";
+import { formatSize } from "@/components/code/fileKind";
 
 /** "0:07", "4:32", "1:02:03"; "--:--" for a time not known (a stream of no set length, NaN before metadata). */
 export function formatTime(seconds: number): string {

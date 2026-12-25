@@ -1,4 +1,4 @@
-import { formatSize } from "../../fileKind";
+import { formatSize } from "@/components/code/fileKind";
 import { gridSortOf } from "../data/gridSort";
 import { jsonlOf, jsonlTsv } from "../data/jsonlTable";
 import { plural } from "../data/table";

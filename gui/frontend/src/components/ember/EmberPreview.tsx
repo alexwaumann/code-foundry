@@ -3,7 +3,7 @@ import { useShallow } from "zustand/react/shallow";
 import { ArrowRight, CheckCircle2, Columns2, GitBranch, PanelRight, X } from "lucide-react";
 import type { EmberTaskView } from "@/api/ember";
 import { listEmberVersions, type EmberVersionView } from "@/api/emberVersions";
-import { useTabRead } from "@/components/files/useTabRead";
+import { useTabRead } from "@/components/viewer/useTabRead";
 import { useThreadCtx } from "@/components/thread/context";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";

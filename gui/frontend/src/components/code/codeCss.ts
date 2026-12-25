@@ -12,7 +12,7 @@
  * wins over this layered one.
  *
  * The File tab's find paints its matches in here with the Custom Highlight API
- * (components/files/fileFindPaint.ts); a `::highlight` rule applies only in its own tree,
+ * (components/code/fileFindPaint.ts); a `::highlight` rule applies only in its own tree,
  * so the thread find's tints (thread/find/find.css) are repeated for the shadow root. The
  * finder's text search preview paints there too, under its own names
  * (components/palette/textPreview.ts), with the thread search dialog's tints.

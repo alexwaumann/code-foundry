@@ -1,6 +1,6 @@
 import { ArrowLeft, Ellipsis } from "lucide-react";
 import type { CompareSource } from "@/api/compare";
-import { HeaderAction, ModeSwitch } from "@/components/files/FileHeader";
+import { HeaderAction, ModeSwitch } from "@/components/viewer/FileHeader";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";

@@ -6,7 +6,7 @@
  * use it. Pure.
  */
 import { processFile, type FileDiffMetadata } from "@pierre/diffs";
-import { diffKey } from "@/pagelib/code/compareSides";
+import { diffKey } from "./compareSides";
 
 /** A commit's header: format-patch's mail headers, or `git show`'s. Missing parts are "". */
 export interface PatchCommitHeader {

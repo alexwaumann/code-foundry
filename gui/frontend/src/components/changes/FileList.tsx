@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
 import type { CompareView } from "@/api/compare";
-import { HeaderAction } from "@/components/files/FileHeader";
+import { HeaderAction } from "@/components/viewer/FileHeader";
 import { RowList, VIRTUALIZE_OVER } from "@/lib/RowList";
 import { Input } from "@/components/ui/input";
 import { useNav, type NavItem } from "@/lib/nav";

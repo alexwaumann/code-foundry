@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { DIFFS_TAG_NAME } from "@pierre/diffs";
-import { topLineCorrection, topLineOf, type LineRow, type TopLine } from "./topLine";
+import { topLineCorrection, topLineOf, type LineRow, type TopLine } from "@/pagelib/code/topLine";
 
 /** How long after a width change the top line is put back while the library lays the rows out again. */
 const RESTORE_MS = 600;

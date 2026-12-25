@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, ExternalLink, FileDiff, FileX, GitCompare, RefreshCw, TriangleAlert } from "lucide-react";
 import { isTooLargeMessage, tooLargeText } from "@/api/prDiff";
-import { FileEmptyState, FileLoading, NoticeBar } from "@/components/files/states";
-import { CopyPathAction, FileHeader, HeaderAction, WrapToggle } from "@/components/files/FileHeader";
+import { FileEmptyState, FileLoading, NoticeBar } from "@/components/viewer/states";
+import { CopyPathAction, FileHeader, HeaderAction, WrapToggle } from "@/components/viewer/FileHeader";
 import { cachedParsePrDiff, type PrDiffFile, type PrDiffModel } from "@/components/diff/diffModel";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Table } from "lucide-react";
-import { FileEmptyState } from "../states";
+import { FileEmptyState } from "@/components/viewer/states";
 import { csvOf, csvOrder } from "./data/csvTable";
 import { DataGrid } from "./data/DataGrid";
 import { gridSortOf, setGridSort, useGridSort } from "./data/gridSort";

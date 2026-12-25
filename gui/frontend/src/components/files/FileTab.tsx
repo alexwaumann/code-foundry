@@ -17,19 +17,19 @@ import { discardDraft, editClock, editorDetached, editorOpening, editPath, fileE
 import { noteFileKeyboard, readerPlaceOf, useFileFindOpen } from "@/stores/fileFind";
 import { canTell, dismissAsk, fileFacts, saveAndTell } from "@/stores/fileRequest";
 import { fileTab, withoutParams, type FileTarget } from "@/surfaces/fileTarget";
-import { CodeBody } from "./CodeBody";
-import { openInEditor, revealInFinder, type FilePlace } from "./fileActions";
+import { CodeBody } from "@/components/code/CodeBody";
+import { openInEditor, revealInFinder, type FilePlace } from "@/components/viewer/fileActions";
 import { BehindBand, ConflictBand, EditButtons, EditFailedBand, EditStatus } from "./FileEditBar";
 import { FileRequestBand } from "./FileRequestBand";
-import { FileActions, FileHeader, HeaderAction, HeaderMeta, ModeSwitch, WrapToggle } from "./FileHeader";
+import { FileActions, FileHeader, HeaderAction, HeaderMeta, ModeSwitch, WrapToggle } from "@/components/viewer/FileHeader";
 import { findMissing } from "./findMissing";
-import { fileIconOf, formatSize, languageOf, lineCount, linesLabel, tailNotice, tooLargeHeading, truncatedNotice } from "./fileKind";
+import { fileIconOf, formatSize, languageOf, lineCount, linesLabel, tailNotice, tooLargeHeading, truncatedNotice } from "@/components/code/fileKind";
 import { pickMode, previewKindOf, previewModes } from "./previews/registry";
 import { SOURCE, type PreviewBodyProps, type PreviewKind, type PreviewRead } from "./previews/types";
 import { FileFindBar } from "./FileFind";
-import { FileEmptyState, FileLoading, NoticeBar } from "./states";
+import { FileEmptyState, FileLoading, NoticeBar } from "@/components/viewer/states";
 import { useFileHold } from "./useFileHold";
-import { useDebounced, useFileChanges, useOnWindowVisible, useTabRead, useWorktreeChanges } from "./useTabRead";
+import { useDebounced, useFileChanges, useOnWindowVisible, useTabRead, useWorktreeChanges } from "@/components/viewer/useTabRead";
 
 /**
  * The File tab (surfaces/files.ts): one file read with FilesystemService.ReadFile, under

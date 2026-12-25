@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { extOf } from "@/lib/filePath";
-import { formatSize } from "../fileKind";
+import { formatSize } from "@/components/code/fileKind";
 import { SavedAgo } from "./SavedAgo";
 import type { PreviewFile } from "./types";
 

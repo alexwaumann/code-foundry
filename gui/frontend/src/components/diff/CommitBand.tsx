@@ -1,7 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { getCompareCommit, type CompareCommitView } from "@/api/compare";
-import { HeaderAction } from "@/components/files/FileHeader";
-import { useTabRead } from "@/components/files/useTabRead";
+import { HeaderAction } from "@/components/viewer/FileHeader";
+import { useTabRead } from "@/components/viewer/useTabRead";
 import { Age } from "@/lib/pr/PrBits";
 import { Tip } from "@/components/ui/tooltip";
 import { openUrl } from "@/stores/gh";

@@ -1,5 +1,5 @@
 import { extOf } from "@/lib/filePath";
-import { formatSize } from "../../fileKind";
+import { formatSize } from "@/components/code/fileKind";
 import { jsonOf, jsonSummary } from "../data/json";
 import { JsonBody } from "../JsonBody";
 import type { PreviewKind } from "../types";

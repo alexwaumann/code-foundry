@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { diagramMeta, diagramTypeOf } from "@/components/mermaid/diagramInfo";
 import { DiagramSvg } from "@/components/mermaid/DiagramSvg";
 import { useMermaid } from "@/components/mermaid/useMermaid";
-import { formatSize } from "../fileKind";
+import { formatSize } from "@/components/code/fileKind";
 import { SOURCE, type PreviewBodyProps } from "./types";
 
 /**

@@ -1,7 +1,7 @@
 import { lazy } from "react";
 import { FileDiff } from "lucide-react";
-import { formatSize } from "../../fileKind";
-import { patchModelOf } from "../patch";
+import { formatSize } from "@/components/code/fileKind";
+import { patchModelOf } from "@/pagelib/code/patch";
 import { PatchControls } from "../PatchControls";
 import type { PreviewKind } from "../types";
 

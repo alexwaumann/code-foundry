@@ -1,4 +1,4 @@
-import { formatSize, linesLabel } from "../../fileKind";
+import { formatSize, linesLabel } from "@/components/code/fileKind";
 import { docOf, plainText } from "../logDoc";
 import { LogBody } from "../LogBody";
 import type { PreviewKind } from "../types";

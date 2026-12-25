@@ -2,7 +2,7 @@ import { memo, useContext, useEffect, useMemo, useRef, useState, type ReactNode 
 import { Code, FileCode, LoaderCircle, PanelRight, RotateCw, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import type { ThreadItemView } from "@/api/thread";
 import { readFile } from "@/api/files";
-import { CodeBody } from "@/components/files/CodeBody";
+import { CodeBody } from "@/components/code/CodeBody";
 import { DedicatedHtml } from "@/components/page/DedicatedHtml";
 import { usePreviewNavigation } from "@/components/page/usePreviewNavigation";
 import { PageErrors } from "@/components/page/PageErrors";
@@ -10,7 +10,7 @@ import { PageTrust } from "@/components/page/PageTrust";
 import { PageUpdate } from "@/components/page/PageUpdate";
 import { usePreviewGrant, type PreviewGrant } from "@/components/page/previewGrant";
 import { pageBridge } from "@/components/page/usePageThread";
-import { useFileChanges, useTabRead } from "@/components/files/useTabRead";
+import { useFileChanges, useTabRead } from "@/components/viewer/useTabRead";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/ui/tooltip";
 import { SHELL_GAP } from "@/design/tokens";

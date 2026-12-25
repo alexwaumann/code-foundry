@@ -1,5 +1,5 @@
 import { getFiletypeFromFileName } from "@pierre/diffs";
-import { formatSize, linesLabel } from "../../fileKind";
+import { formatSize, linesLabel } from "@/components/code/fileKind";
 import { hasAnsi } from "../ansi";
 import { docOf, plainText } from "../logDoc";
 import { AnsiBody } from "../LogBody";

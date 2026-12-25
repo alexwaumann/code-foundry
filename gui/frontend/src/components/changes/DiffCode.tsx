@@ -1,9 +1,9 @@
 import { useMemo, useRef } from "react";
 import type { SelectedLineRange } from "@pierre/diffs";
 import { CodeDiff, CodeScroll, type CodeDiffInput } from "@/components/code/CodeDiff";
-import { VIRTUALIZE_LINES } from "@/components/files/CodeBody";
-import { useKeepTopLine } from "@/components/files/useKeepTopLine";
-import { LINE_AT, useScrollToLine } from "@/components/files/useScrollToLine";
+import { VIRTUALIZE_LINES } from "@/components/code/CodeBody";
+import { useKeepTopLine } from "@/components/code/useKeepTopLine";
+import { LINE_AT, useScrollToLine } from "@/components/code/useScrollToLine";
 import { lineShown } from "@/lib/changes";
 import type { DiffMark } from "@/surfaces/diffTarget";
 
@@ -17,7 +17,7 @@ function markRange(m: DiffMark): SelectedLineRange {
  * One file's diff, in its scroller.
  * Past VIRTUALIZE_LINES rows (`lines`) only what shows is laid out. Its top row stays across a
  * change of its width (a zoom, a resize of the pane), as the File tab's top line does
- * (components/files/useKeepTopLine.ts).
+ * (components/code/useKeepTopLine.ts).
  */
 export function DiffCode({ input, lines, mark, seq }: { input: CodeDiffInput; lines: number; mark?: DiffMark | undefined; seq?: number | undefined }) {
   const box = useRef<HTMLDivElement>(null);

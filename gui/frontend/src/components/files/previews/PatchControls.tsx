@@ -1,5 +1,5 @@
 import { setDiffStyle, useCodeViewStore, type DiffStyle } from "@/stores/codeView";
-import { ModeSwitch } from "../FileHeader";
+import { ModeSwitch } from "@/components/viewer/FileHeader";
 
 const STYLES: readonly { value: DiffStyle; label: string }[] = [
   { value: "unified", label: "Unified" },
