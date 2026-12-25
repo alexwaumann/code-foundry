@@ -54,6 +54,9 @@ export interface LayoutVerbsWorld {
   emit?(intent: UiIntentInit): void;
 }
 
+/** How long composer.open's text may be, in characters (the daemon's composerStageMost). */
+const COMPOSER_TEXT_MOST = 16384;
+
 function refuse(message: string, kind: "invalid" | "unavailable" | "notfound" = "invalid"): never {
   throw new CommandError(kind, message);
 }
@@ -272,16 +275,23 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
       },
     },
     {
-      name: "composer.new",
+      name: "composer.open",
       run: (c, a) => {
         const params: Record<string, string> = {};
         for (const k of ["project", "workspace", "like"]) if (a[k]) params[k] = a[k];
+        const noProject = a["no-project"] === "true";
+        if (noProject && Object.keys(params).length > 0) refuse("a thread in no project has no --project, --workspace or --like");
+        const text = a.text ?? "";
+        const chars = Array.from(text).length; // runes, as the daemon counts them
+        if (chars > COMPOSER_TEXT_MOST) refuse(`is ${String(chars)} characters, more than ${String(COMPOSER_TEXT_MOST)}`);
         if (a.beside && a.pane) refuse("--beside is a place of its own: no --pane");
         const focus = wantsFocus(c, a);
+        // --no-project: no params, which replace the composer's; no target at all: the composer keeps its own.
+        const given = noProject ? { params: {} } : Object.keys(params).length > 0 ? { params } : {};
         const out = run(
-          { op: "new_thread", ...(a.space ? { space: a.space } : {}), ...(a.pane ? { pane: resolvePane(L.state(), a.pane).pane.id } : {}), ...(a.beside ? { beside: a.beside } : {}), ...(Object.keys(params).length > 0 ? { params } : {}), focus },
+          { op: "new_thread", ...(a.space ? { space: a.space } : {}), ...(a.pane ? { pane: resolvePane(L.state(), a.pane).pane.id } : {}), ...(a.beside ? { beside: a.beside } : {}), ...given, ...(text ? { text } : {}), focus },
           !focus,
-          (r) => `composer ${placed(r)}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`,
+          (r) => `composer ${placed(r)}${text ? ", filled in" : ""}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`,
         );
         return said(c, out);
       },

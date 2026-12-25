@@ -14,7 +14,7 @@ vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/
 const stages = vi.hoisted(() => [] as ((path: string) => void)[]);
 vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), stageAttachment: () => new Promise<string>((r) => stages.push(r)) }));
 
-const { CLEAR_MS, LABEL_MS, PARK_MAX, STORAGE_KEY, composerTextChanged, readStored, readStoredTexts, resetComposerDrafts, restoreArchivedDraft, startComposerDrafts } = await import("./composerDrafts");
+const { CLEAR_MS, LABEL_MS, PARK_MAX, STORAGE_KEY, composerTextChanged, fillComposer, readStored, readStoredTexts, resetComposerDrafts, restoreArchivedDraft, startComposerDrafts } = await import("./composerDrafts");
 const { addAttachments, clearDraft, getDraft, updateDraft, useComposeStore } = await import("@/stores/compose");
 const { beforeRestart } = await import("@/stores/beforeRestart");
 const { chipToken } = await import("@/lib/prompt");
@@ -86,6 +86,23 @@ describe("a compose tab's draft", () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(getDraft("web").text).toBe("hello");
     expect(Object.keys(useComposeStore.getState().drafts)).toEqual(["web"]);
+  });
+
+  it("composer.open's text makes the tab a draft of it, once; refused, nothing is kept", async () => {
+    stop = startComposerDrafts();
+    const first = fillComposer("t-c", "Make a color theme for Code Foundry and apply it: ");
+    void fillComposer("t-c", "Make a color theme for Code Foundry and apply it: ");
+    await act(() => first);
+    const id = started();
+    expect(runs).toEqual([{ name: "composer.draft.start", args: { tab: "t-c", id, label: "Make a color theme for Code Foundry and apply it:" } }]);
+    expect(getDraft(`draft:${id}`).text).toBe("Make a color theme for Code Foundry and apply it: ");
+
+    // Another tab, whose start is refused (another window made it a draft first).
+    useComposeStore.setState({ drafts: {} });
+    runLayoutCommand.mockResolvedValueOnce(null);
+    await act(() => fillComposer("t-other", "hello"));
+    expect(runLayoutCommand).toHaveBeenLastCalledWith("composer.draft.start", expect.objectContaining({ tab: "t-other", label: "hello" }));
+    expect(useComposeStore.getState().drafts).toEqual({});
   });
 
   it("relabels once the typing pauses, and only when the label changed", async () => {

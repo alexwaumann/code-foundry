@@ -104,7 +104,7 @@ function sameParams(a: Readonly<Record<string, string>>, b: Readonly<Record<stri
 export type RouteAction =
   /** Nothing to change: the focused tab already shows it. */
   | { kind: "stay" }
-  /** A layout verb: thread.open, composer.new. */
+  /** A layout verb: thread.open, composer.open. */
   | { kind: "command"; name: string; args: Record<string, string>; params?: Record<string, string> }
   /** Focus an open tab (and set its params when they differ). */
   | { kind: "focus"; tab: string; params?: Record<string, string> }
@@ -148,7 +148,7 @@ export function planRoute(sel: Selection, s: LayoutState, opts: SelectOptions = 
       // The empty space shows the home composer without a tab.
       if (!focused && Object.keys(params).length === 0) return { kind: "stay" };
       if (focused?.kind === "compose" && sameParams(focused.params, params)) return { kind: "stay" };
-      return { kind: "command", name: "composer.new", args: { ...params, focus: "true" }, params };
+      return { kind: "command", name: "composer.open", args: { ...params, focus: "true" }, params };
     }
   }
 }

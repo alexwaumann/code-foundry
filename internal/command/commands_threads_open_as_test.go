@@ -142,10 +142,10 @@ func TestThreadOpenThreadsOpenAs(t *testing.T) {
 	}
 }
 
-// composer.new --beside (a thread pane's "+", New thread beside): a composer in a new pane on
+// composer.open --beside (a thread pane's "+", New thread beside): a composer in a new pane on
 // the right of the thread's pane, which keeps its thread; refused under single as
 // thread.open --beside is, and with --pane.
-func TestComposerNewBeside(t *testing.T) {
+func TestComposerOpenBeside(t *testing.T) {
 	const lead = "s-aaaa00000001"
 	tests := []struct {
 		name   string
@@ -163,7 +163,7 @@ func TestComposerNewBeside(t *testing.T) {
 			f := newLayoutFixture(t).wide(t)
 			f.store.Mode = tt.mode
 			before := core.PaneIDs(f.state().Space("sp-main").Root)
-			res, err := f.run(t, fromApp, "composer.new", tt.args)
+			res, err := f.run(t, fromApp, "composer.open", tt.args)
 			if tt.refuse != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.refuse) {
 					t.Fatalf("err %v, want %q in it", err, tt.refuse)

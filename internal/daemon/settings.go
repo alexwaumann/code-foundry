@@ -58,7 +58,7 @@ func applySettings(st *settings.Store, reg *command.Registry, level *slog.LevelV
 // threadStarters are the commands that start a thread with a model and effort arg:
 // threads.default_model and threads.default_effort are their defaults (each marks a
 // value it did not get as defaulted, ModelDefaulted / EffortDefaulted).
-var threadStarters = []string{"thread.new", "pr.task", "theme.ask"}
+var threadStarters = []string{"thread.new", "pr.task"}
 
 // registryOverrides maps settings onto command.Overrides.
 func registryOverrides(s settings.Settings) command.Overrides {

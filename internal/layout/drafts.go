@@ -18,6 +18,10 @@ import (
 // DraftParam is the compose tab param that holds its draft's id.
 const DraftParam = "draft"
 
+// TextParam is the empty composer's param that holds text to fill it in with (NewThread.Text):
+// the window that shows the tab first makes it a draft of that text, and StartDraft drops it.
+const TextParam = "text"
+
 // MaxDraftLabel is the most runes a draft's label keeps.
 const MaxDraftLabel = 80
 
@@ -52,6 +56,7 @@ func draftOf(tb *Tab) string {
 func draftParams(p map[string]string) map[string]string {
 	out := maps.Clone(p)
 	delete(out, DraftParam)
+	delete(out, TextParam)
 	if len(out) == 0 {
 		return nil
 	}
@@ -164,11 +169,14 @@ func followDrafts(st *State) {
 // closes when it held only that), and one already in that pane is focused where it is. A new
 // pane that does not fit opens folded (Result.Collapsed). Under Single, Beside is refused, as
 // open_thread's is.
+//
+// Text fills the composer in (TextParam): the text the user reads, edits and sends.
 type NewThread struct {
 	Space  string            `json:"space,omitempty"`
 	Pane   string            `json:"pane,omitempty"`
 	Beside string            `json:"beside,omitempty"`
 	Params map[string]string `json:"params,omitempty"`
+	Text   string            `json:"text,omitempty"`
 	Focus  bool              `json:"focus,omitempty"`
 	W      float64           `json:"w,omitempty"`
 	H      float64           `json:"h,omitempty"`
@@ -178,14 +186,33 @@ type NewThread struct {
 func (*NewThread) OpName() string { return "new_thread" }
 
 func (o *NewThread) apply(t *tx) (Result, error) {
-	if o.Params[DraftParam] != "" {
+	switch {
+	case o.Params[DraftParam] != "":
 		return Result{}, fmt.Errorf("new_thread opens the empty composer; a draft opens with open_draft: %w", ErrInvalidArgument)
+	case o.Params[TextParam] != "":
+		return Result{}, fmt.Errorf("new_thread's text is its own field, not a param: %w", ErrInvalidArgument)
 	}
+	var res Result
+	var err error
 	if o.Beside != "" {
-		return o.beside(t)
+		res, err = o.beside(t)
+	} else {
+		op := &OpenSurface{Space: o.Space, Pane: o.Pane, Tab: &Tab{Kind: "compose", Params: maps.Clone(o.Params)}, Focus: o.Focus, W: o.W, H: o.H}
+		res, err = op.apply(t)
 	}
-	op := &OpenSurface{Space: o.Space, Pane: o.Pane, Tab: &Tab{Kind: "compose", Params: maps.Clone(o.Params)}, Focus: o.Focus, W: o.W, H: o.H}
-	return op.apply(t)
+	if err != nil || o.Text == "" {
+		return res, err
+	}
+	_, _, tb := t.st.FindTab(res.Tab)
+	if tb == nil {
+		return Result{}, fmt.Errorf("the composer %s it opened is gone: %w", res.Tab, ErrNotFound)
+	}
+	tb.Params = maps.Clone(tb.Params)
+	if tb.Params == nil {
+		tb.Params = map[string]string{}
+	}
+	tb.Params[TextParam] = o.Text
+	return res, nil
 }
 
 // beside is new_thread with Beside (NewThread's doc).
@@ -279,6 +306,7 @@ func (o *StartDraft) apply(t *tx) (Result, error) {
 		params = map[string]string{}
 	}
 	params[DraftParam] = id
+	delete(params, TextParam) // the draft has it now
 	tb.Params = params
 	_, key, err := Identify(tb)
 	if err != nil {

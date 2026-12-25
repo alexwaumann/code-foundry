@@ -20,7 +20,7 @@ func TestRegistryOverridesThreadStarters(t *testing.T) {
 	var s settings.Settings
 	s.Threads.DefaultModel, s.Threads.DefaultEffort = "claude-haiku-5-5[1m]", "low"
 	defs := registryOverrides(s).ArgDefaults
-	for _, name := range []string{"thread.new", "pr.task", "theme.ask"} {
+	for _, name := range []string{"thread.new", "pr.task"} {
 		if got := defs[name]; got["model"] != "claude-haiku-5-5[1m]" || got["effort"] != "low" {
 			t.Errorf("%s defaults = %v", name, got)
 		}

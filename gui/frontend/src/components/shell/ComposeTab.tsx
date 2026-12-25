@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Composer } from "@/components/compose/Composer";
 import { DRAFT_KEY, draftKey, type ComposeTarget } from "@/lib/compose";
-import { composerTextChanged, usePendingDraft } from "@/shell/composerDrafts";
+import { composerTextChanged, fillComposer, usePendingDraft } from "@/shell/composerDrafts";
 import { useComposeStore } from "@/stores/compose";
 import { useLayoutStore, type TabEntry } from "@/stores/layout";
 import { onPromptInserted } from "@/stores/promptHistory";
@@ -11,7 +11,7 @@ import { useWorkspacesStore } from "@/stores/workspaces";
 
 /**
  * The new-thread composer of a compose tab, for what its params say it starts from (project,
- * workspace, like; none: home). A draft tab's text is its own (its `draft` param, or the one being
+ * workspace, like; none: home), filled in with its `text` param when composer.open gave one. A draft tab's text is its own (its `draft` param, or the one being
  * started for it); what the user types or attaches starts, relabels and clears the draft
  * (shell/composerDrafts.ts).
  */
@@ -32,6 +32,12 @@ export function ComposeTab({ tab }: { tab: TabEntry }) {
   const onTextChange = useCallback(() => {
     composerTextChanged(tab.id, draft, targetKey);
   }, [tab.id, draft, targetKey]);
+  // Text that composer.open gave the empty composer (its `text` param) makes it a draft of that
+  // text, as if typed here. Before the target's own text, which then stays the target's.
+  const fill = draft ? "" : (tab.params.text ?? "");
+  useEffect(() => {
+    if (fill) void fillComposer(tab.id, fill);
+  }, [tab.id, fill]);
   // Text already there when the tab shows its empty composer (a heading pick in a space with no
   // pane moved it here) is a draft, as if typed here. Not No project's: its welcome prefill is not
   // the user's text.

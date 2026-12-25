@@ -116,7 +116,7 @@ func TestDraftsAreTheUsers(t *testing.T) {
 		t.Run(verb, func(t *testing.T) {
 			f := newLayoutFixture(t)
 			draft := func() string {
-				tab := f.must(t, fromApp, "composer.new", nil).JSON.(command.LayoutResult).TabID
+				tab := f.must(t, fromApp, "composer.open", nil).JSON.(command.LayoutResult).TabID
 				return f.must(t, fromApp, "composer.draft.start", map[string]string{"tab": tab, "label": "Fix the login"}).JSON.(command.LayoutResult).DraftID
 			}
 			drafts := func() int { return len(f.state().Space("sp-main").Drafts) }

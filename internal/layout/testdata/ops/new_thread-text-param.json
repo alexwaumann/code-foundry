@@ -1,0 +1,33 @@
+{
+  "doc": "The text is a field of its own, not a param.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {
+              "id": "t-c",
+              "kind": "compose"
+            }
+          ],
+          "active": "t-c"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "new_thread",
+    "params": {
+      "text": "Hi"
+    }
+  },
+  "error": "invalid_argument"
+}

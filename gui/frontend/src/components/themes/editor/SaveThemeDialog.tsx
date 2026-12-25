@@ -39,7 +39,7 @@ function SaveBody() {
   // What each failing slot's Fix would do, once per draft: a slot no value mends says so instead.
   const fixes = useMemo(() => (draft && analysis && analysis.refusal?.kind !== "scheme" ? new Map([...analysis.failing.keys()].map((slot) => [slot, fixContrast(draft, slot)])) : new Map<string, ContrastFix | null>()), [draft, analysis]);
   if (!draft || !analysis) return null;
-  // A theme with no pair yet can ask the model for one (theme.ask --pair) once it is saved.
+  // A theme with no pair yet can ask the model for one once it is saved: a composer filled in to ask (composer.open).
   const other = draft.scheme === "dark" ? "light" : "dark";
   const canPair = !draft.pair;
   const isSlot = slots[draft.scheme] === draft.id;
@@ -54,9 +54,9 @@ function SaveBody() {
   const problems = failing.length + stale.length + (refusal ? 1 : 0);
   const save = () => {
     if (refusal) return;
-    const id = draft.id;
+    const asked = { id: draft.id, name: name.trim() || draft.name, scheme: draft.scheme };
     void saveEdits({ name, apply: apply && !isSlot }).then((ok) => {
-      if (ok && pair && canPair) void askForTheme("", id);
+      if (ok && pair && canPair) void askForTheme(asked);
     });
   };
   return (

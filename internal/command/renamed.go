@@ -21,6 +21,7 @@ import (
 // says which has none.
 var renamed = map[string]string{
 	// Work: thread, composer, ember, search, memory, usage.
+	"composer.new":                 "composer.open",
 	"ember.board":                  "ember.task.list",
 	"ember.followup.decide":        "ember.followup.answer <id> <allow or deny>",
 	"ember.memory.forget":          "ember.memory.remove",
@@ -324,7 +325,9 @@ var renamed = map[string]string{
 // <why>".
 var gone = map[string]string{
 	// Work: thread, composer, ember, search, memory, usage.
-	"ember.reseed":         "nothing calls it: Ember starts a new epoch by itself once its context is long or old",
+	"ember.reseed": "nothing calls it: Ember starts a new epoch by itself once its context is long or old",
+	"theme.ask": "a thread makes a theme itself (the code-foundry skill's reference/making-a-theme.md); the Themes page's " +
+		"Ask the model opens a new thread's composer for the user to send (composer.open --no-project --text <what to ask>)",
 	"thread.commands":      "the composer lists a thread's slash commands as / is typed, and a thread knows its own",
 	"thread.pending":       "thread.list gives what each thread waits for from the user, in its pending",
 	"thread.reseed":        "nobody called it: the resident agents' fresh sessions are the daemon's own",

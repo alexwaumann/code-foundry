@@ -51,7 +51,7 @@ var noPalette = []string{
 	"workspace.edit", "workspace.list", "workspace.remove", "worktree.list",
 	"file.apps",
 	"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "tab.focus", "tab.move", "help.open shortcuts", "thread.open",
-	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.new",
+	"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.open",
 }
 
 // Every registered command is classified on purpose: the unlisted ones are exactly the

@@ -2,9 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ThemeFileIssueView } from "@/api/theme";
 import type { ThemeBase, UserThemeFile } from "@/themes";
+import { ASK_THEME } from "@/api/rowCalls";
 
 // The Themes page and its editor in the settings sheet, against a fake daemon for the
-// theme commands (set a slot, duplicate, delete, save, edit, ask): the page's rows, list,
+// theme commands (set a slot, duplicate, delete, save, edit) and composer.open: the page's rows, list,
 // keyboard, editor filters, save modal and confirms are the GUI's. What the real daemon
 // refuses or says is tested in Go (internal/theme, internal/command).
 type Call = [string, Record<string, string>, { ctx?: { activeView?: string } } | undefined];
@@ -36,6 +37,7 @@ const { useThemePickerStore } = await import("@/stores/themePicker");
 const { stopEditing } = await import("@/stores/themeEditor");
 const { closeSheet, openThemes, showView, startViewSync, useViewsStore } = await import("@/stores/views");
 const { useConfirmStore } = await import("@/stores/confirm");
+const { ASK_THEME_TEXT } = await import("@/stores/themeCards");
 const { HOME, useUiStore } = await import("@/stores/ui");
 const { useSettingsStore } = await import("@/stores/settings");
 const { getSettingsSchema, updateSettings } = await import("@/api/settings");
@@ -582,7 +584,7 @@ describe("the editor", () => {
     fireEvent.click(within(dialog).getByTestId("theme-save-pair"));
     fireEvent.click(within(dialog).getByTestId("theme-save-submit"));
     await waitFor(() => {
-      expect(calls("theme.ask").map((c) => c[1])).toEqual([{ pair: "ocean-dusk" }]);
+      expect(calls("composer.open").map((c) => c[1])).toEqual([{ "no-project": "true", text: "Make a light pair for my theme Ocean Dusk (ocean-dusk) and apply it.", focus: "true" }]);
     });
     expect(calls("theme.save")).toHaveLength(1);
   });
@@ -620,57 +622,48 @@ describe("the editor", () => {
 });
 
 describe("Ask the model", () => {
-  it("starts a thread with the description from the Themes page and closes the page", async () => {
+  it("opens a No project composer filled in to ask for a theme, and closes the page", async () => {
     open();
+    expect(screen.queryByTestId("themes-ask-popover")).toBeNull();
     fireEvent.click(screen.getByTestId("themes-ask"));
-    const pop = await screen.findByTestId("themes-ask-popover");
-    const input = within(pop).getByTestId<HTMLInputElement>("themes-ask-input");
-    // The field's focus on open is e2e (theme-model-flow.spec.ts): jsdom's popover does not move it.
-    expect(input.placeholder).toBe("Describe a theme… warm dark, teal accent, quieter sidebar");
-    expect(within(pop).getByTestId<HTMLButtonElement>("themes-ask-send").disabled).toBe(true);
-    // The daemon opens the thread it starts: a selection, which closes the page.
-    const stop = startViewSync();
-    runCommandForResult.mockImplementation((name, args) => {
-      if (name === "theme.ask") act(() => { useUiStore.getState().select({ kind: "thread", id: "s-new" }); });
-      return fakeDaemon(name, args);
-    });
-    try {
-      const text = "a dark theme that feels like a tide pool at night, teal accent, quieter sidebar than Mocha";
-      fireEvent.change(input, { target: { value: text } });
-      fireEvent.submit(input.closest("form") as HTMLFormElement);
-      await waitFor(() => {
-        expect(screen.queryByTestId("themes-ask-popover")).toBeNull();
-      });
+    await waitFor(() => {
       expect(useViewsStore.getState().themesOpen).toBe(false);
-      const [ask] = calls("theme.ask");
-      expect(ask?.[1]).toEqual({ description: text });
-      expect(ask?.[2]?.ctx?.activeView).toBe("themes");
-    } finally {
-      stop();
-    }
+    });
+    expect(useViewsStore.getState().settingsOpen).toBe(false);
+    expect(calls("composer.open").map((c) => c[1])).toEqual([{ "no-project": "true", text: ASK_THEME_TEXT, focus: "true" }]);
   });
 
-  it("with unsaved edits it asks first; Cancel starts nothing and keeps the text", async () => {
+  it("the window's text is the palette row's (the daemon's command.AskThemeText; rowCalls.test.ts holds ASK_THEME to it)", () => {
+    expect(ASK_THEME).toBe(`composer.open --no-project --text '${ASK_THEME_TEXT}'`);
+  });
+
+  it("a failure leaves the page open", async () => {
+    open();
+    runCommandForResult.mockImplementation((name, args) => (name === "composer.open" ? Promise.resolve(null) : fakeDaemon(name, args)));
+    fireEvent.click(screen.getByTestId("themes-ask"));
+    await waitFor(() => {
+      expect(calls("composer.open")).toHaveLength(1);
+    });
+    expect(useViewsStore.getState().themesOpen).toBe(true);
+  });
+
+  it("with unsaved edits it asks first; Cancel opens nothing", async () => {
     await editOceanDusk();
     setBase("accent", "#ff00ff");
     fireEvent.click(screen.getByTestId("themes-ask"));
-    const input = await screen.findByTestId("themes-ask-input");
-    fireEvent.change(input, { target: { value: "warmer" } });
-    fireEvent.click(screen.getByTestId("themes-ask-send"));
-    await confirmShows("The model does not see them: asking starts a thread and leaves the editor.");
+    await confirmShows("The model does not see them: asking opens a new thread and leaves the editor.");
     fireEvent.click(screen.getByTestId("confirm-cancel"));
     await waitFor(() => {
       expect(screen.queryByTestId("confirm-dialog")).toBeNull();
     });
     expect(inspector()).toBeTruthy();
-    expect(calls("theme.ask")).toHaveLength(0);
-    if (!screen.queryByTestId("themes-ask-input")) fireEvent.click(screen.getByTestId("themes-ask"));
-    expect((await screen.findByTestId<HTMLInputElement>("themes-ask-input")).value).toBe("warmer");
-    fireEvent.click(screen.getByTestId("themes-ask-send"));
+    expect(calls("composer.open")).toHaveLength(0);
+    fireEvent.click(screen.getByTestId("themes-ask"));
     await screen.findByTestId("confirm-dialog");
     fireEvent.click(screen.getByTestId("confirm-ok"));
     await waitFor(() => {
-      expect(calls("theme.ask")).toHaveLength(1);
+      expect(calls("composer.open")).toHaveLength(1);
     });
   });
 });
+

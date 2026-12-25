@@ -2,7 +2,7 @@
  * The actions of a theme a thread saved: the thread's theme card and the "<name> applied
  * to dark" toast both offer Undo and Edit (theme.open, the Themes page's editor on it); a
  * card saved without applying offers Apply (theme.set-<scheme>); and the Themes page's Ask
- * the model starts the thread (theme.ask).
+ * the model opens the composer of the thread (composer.open).
  *
  * Undo has one rule, the daemon's too: it puts back what the slot showed immediately
  * before that save, either another theme (theme.set-<scheme>) or, when the save replaced
@@ -14,10 +14,10 @@
 import { notify } from "@/lib/notify";
 import { themeById, type ThemeFile, type ThemeScheme } from "@/themes";
 import { runCommandForResult } from "./commands";
-import { getUiContext } from "./context";
 import { useSettingsStore } from "./settings";
 import { setThemeSlot } from "./themePicker";
 import { useThemesStore } from "./themes";
+import { closeSheet } from "./views";
 
 /** What a card's (or its toast's) Undo puts back: another theme, or a version of its own. */
 export interface ThemeUndoTarget {
@@ -110,18 +110,18 @@ export function undoFromLink(target: string): void {
   }
 }
 
-/**
- * Starts a thread that makes the theme described (theme.ask); the daemon focuses it. With
- * `pair`, the thread makes the other scheme's pair of that theme. Asked from the Themes page
- * (its active view is "themes"), so the model's first message says where the user is. False
- * when it failed.
- */
-export async function askForTheme(description: string, pair?: string): Promise<boolean> {
-  const args: Record<string, string> = {};
-  if (description.trim()) args.description = description.trim();
-  if (pair) args.pair = pair;
-  return (await runCommandForResult("theme.ask", args, { quiet: true, ctx: { ...getUiContext(), activeView: THEMES_VIEW } })) !== null;
-}
+/** What Ask the model fills the composer in with (the daemon's command.AskThemeText, the palette's Ask the Model for a Theme). */
+export const ASK_THEME_TEXT = "Make a color theme for Code Foundry and apply it: ";
 
-/** The Themes page as a command's active view (the daemon's command.ViewThemes). */
-export const THEMES_VIEW = "themes";
+/**
+ * Opens a new thread's composer in no project, filled in to ask the model for a theme
+ * (composer.open, which focuses it), and closes the sheet over it: the user goes on in their
+ * words and sends, and the code-foundry skill tells the model how. With `pair`, one of the
+ * user's themes, it asks for that theme's pair of the other scheme. False when it failed.
+ */
+export async function askForTheme(pair?: { id: string; name: string; scheme: "dark" | "light" }): Promise<boolean> {
+  const text = pair ? `Make a ${pair.scheme === "dark" ? "light" : "dark"} pair for my theme ${pair.name} (${pair.id}) and apply it.` : ASK_THEME_TEXT;
+  if ((await runCommandForResult("composer.open", { "no-project": "true", text, focus: "true" }, { quiet: true })) === null) return false;
+  closeSheet();
+  return true;
+}

@@ -143,7 +143,7 @@ type ThemeDeps struct {
 	Showing func() (scheme string, ok bool)
 }
 
-// RegisterTheme registers the theme.* commands but theme.open and theme.ask: list, set (the
+// RegisterTheme registers the theme.* commands but theme.open: list, set (the
 // appearance.theme_dark / theme_light settings), and save, restore and delete (the user's own
 // themes). The settings store validates a slot against the themes and the scheme; the theme args
 // list the ids (the user's included, again at every call), so the palette offers a pick list,

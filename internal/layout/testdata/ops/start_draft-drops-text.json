@@ -1,0 +1,78 @@
+{
+  "doc": "A composer filled in becomes a draft of its text: the draft keeps its other params, and the text param goes, so the text is not put in again.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {
+              "id": "t-c",
+              "kind": "compose",
+              "params": {
+                "project": "pj",
+                "text": "Fix the login"
+              }
+            }
+          ],
+          "active": "t-c"
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "start_draft",
+    "tab": "t-c",
+    "draft": "d-text",
+    "label": "Fix the login"
+  },
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "pane",
+          "id": "p-a",
+          "tabs": [
+            {
+              "id": "t-c",
+              "kind": "compose",
+              "params": {
+                "project": "pj",
+                "draft": "d-text"
+              }
+            }
+          ],
+          "active": "t-c"
+        },
+        "focus": "p-a",
+        "drafts": [
+          {
+            "id": "d-text",
+            "label": "Fix the login",
+            "params": {
+              "project": "pj"
+            }
+          }
+        ]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {
+    "space": "sp-a",
+    "pane": "p-a",
+    "tab": "t-c",
+    "draft": "d-text"
+  }
+}

@@ -25,7 +25,7 @@ var nothing = map[reason]string{
 	windows: `
 		diff.open ember.open help.open
 		composer.draft.clear composer.draft.discard composer.draft.label composer.draft.open composer.draft.start
-		composer.history composer.new composer.stage
+		composer.history composer.open composer.stage
 		file.goto
 		mcp.open page.find page.find.next page.find.previous
 		pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize

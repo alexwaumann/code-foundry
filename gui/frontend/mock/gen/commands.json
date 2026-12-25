@@ -2504,9 +2504,9 @@
       ]
     },
     {
-      "name": "composer.new",
+      "name": "composer.open",
       "title": "New Thread in a Tab",
-      "description": "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as is single). --project, --workspace or --like say what the thread will start from.",
+      "description": "Focus the space's empty composer, or open one where a thread's tab opens (thread.open) (--pane: that pane, which an empty composer open elsewhere in the space moves to; --beside: a new pane on the right of that pane, or of that thread's pane, which keeps its thread, as thread.open --beside; refused when layout.threads_open_as is single). --project, --workspace, --like or --no-project say what the thread will start from; without them the composer starts from what it did. --text fills it in, as a draft the user reads, edits and sends.",
       "category": "Layout",
       "args": [
         {
@@ -2543,13 +2543,37 @@
           "id": true
         },
         {
+          "name": "no-project",
+          "type": "ARG_TYPE_BOOL",
+          "description": "The thread starts in no project, in your home folder"
+        },
+        {
+          "name": "text",
+          "type": "ARG_TYPE_STRING",
+          "description": "Text in the composer, not sent: a draft the user reads, edits and sends (@<path>: read from that file, -: stdin)",
+          "fileOrStdin": true
+        },
+        {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
           "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
         }
       ],
       "noPalette": true,
-      "noIndex": true
+      "noIndex": true,
+      "rows": [
+        {
+          "call": "composer.open --no-project --text 'Make a color theme for Code Foundry and apply it: '",
+          "args": {
+            "no-project": "true",
+            "text": "Make a color theme for Code Foundry and apply it: "
+          },
+          "title": "Ask the Model for a Theme…",
+          "description": "Open a new thread's composer to describe the color theme you want: the model makes it, saves it and applies it, and the thread shows it as a card with Undo and Edit.",
+          "category": "Settings",
+          "available": true
+        }
+      ]
     },
     {
       "name": "composer.draft.open",
@@ -5310,63 +5334,6 @@
         }
       ],
       "noPalette": true
-    },
-    {
-      "name": "theme.ask",
-      "title": "Ask the Model for a Theme…",
-      "description": "Start a thread that makes the color theme you describe: the model saves and applies it, and the thread shows it as a card with Undo and Edit. Keep refining it there. --pair asks for the other scheme's pair of one of your themes.",
-      "category": "Settings",
-      "args": [
-        {
-          "name": "description",
-          "type": "ARG_TYPE_STRING",
-          "description": "The theme, in your words (\"warm dark, teal accent, quieter sidebar\")",
-          "positional": true
-        },
-        {
-          "name": "pair",
-          "type": "ARG_TYPE_ENUM",
-          "description": "One of your themes: ask for its pair of the other scheme (the description is optional then)"
-        },
-        {
-          "name": "model",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Model: a claude-* id with the 1M context suffix; quote it in the shell ('claude-opus-5-5[1m]') (default: settings threads.default_model, else Claude's default)",
-          "enumValues": [
-            "claude-opus-5-5[1m]",
-            "claude-sonnet-5-5[1m]",
-            "claude-haiku-5-5[1m]"
-          ]
-        },
-        {
-          "name": "effort",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Reasoning level (default: settings threads.default_effort, else Claude's default)",
-          "enumValues": [
-            "low",
-            "medium",
-            "high",
-            "xhigh"
-          ]
-        },
-        {
-          "name": "permission",
-          "type": "ARG_TYPE_ENUM",
-          "description": "Permission mode, as thread new's",
-          "enumValues": [
-            "supervised",
-            "accept-edits",
-            "auto"
-          ],
-          "defaultValue": "auto"
-        },
-        {
-          "name": "focus",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Select the new thread in every window (--focus=false: no window moves). Never for a thread another thread created (created-by): thread open --focus shows one on request",
-          "defaultValue": "true"
-        }
-      ]
     },
     {
       "name": "settings.set",

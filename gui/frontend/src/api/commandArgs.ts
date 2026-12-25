@@ -26,7 +26,7 @@ export interface CommandArgNames {
   "composer.draft.open": "draft" | "focus";
   "composer.draft.start": "id" | "label" | "tab";
   "composer.history": never;
-  "composer.new": "beside" | "focus" | "like" | "pane" | "project" | "space" | "workspace";
+  "composer.open": "beside" | "focus" | "like" | "no-project" | "pane" | "project" | "space" | "text" | "workspace";
   "composer.stage": "text" | "thread";
   "daemon.capabilities": "group";
   "daemon.start": never;
@@ -193,7 +193,6 @@ export interface CommandArgNames {
   "terminal.quick": "focus" | "height" | "open" | "reason" | "run" | "thread";
   "terminal.remove": "terminal";
   "terminal.send": "reason" | "run" | "terminal";
-  "theme.ask": "description" | "effort" | "focus" | "model" | "pair" | "permission";
   "theme.delete": "file" | "theme";
   "theme.list": "theme";
   "theme.open": "copy" | "slot" | "theme";
