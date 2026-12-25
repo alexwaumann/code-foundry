@@ -106,3 +106,12 @@ export function unsavedNote(files: readonly Pick<UnsavedText, "path">[], unless:
   if (files.length === 1) return `The unsaved text of ${list} is lost${tail}. `;
   return `The unsaved text of ${String(files.length)} files (${list}) is lost${tail}. `;
 }
+
+/** AppDeps.unsavedCard: what a card says of the unsaved text that ending the daemon loses, each file by its name; "" for none. */
+export function unsavedCard(files: readonly Pick<UnsavedText, "path">[], unless: string, tildePath: (p: string) => string): string {
+  const names = files.map((f) => tildePath(f.path));
+  const tail = unless ? `, ${unless}` : "";
+  if (names.length === 0) return "";
+  if (names.length === 1) return `The unsaved text of ${names[0] ?? ""} is lost${tail}.`;
+  return `The unsaved text of ${String(names.length)} files is lost${tail}: ${names.join(", ")}.`;
+}

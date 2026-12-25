@@ -1,7 +1,9 @@
 package command_test
 
 import (
+	"fmt"
 	"maps"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -134,7 +136,7 @@ func TestWhatIsAskedForTheUser(t *testing.T) {
 			"Remove thread s-user?", "the thread is deleted with its conversation", "Remove", map[string]string{"thread": "s-user"}},
 		{"removing threads of which one is not its own", "thread.remove", map[string]string{"thread": "s-worker,s-user"},
 			"Remove 2 threads?", "", "Remove", map[string]string{"thread": "s-worker,s-user"}},
-		{"stopping the daemon", "daemon.stop", nil, "Stop the daemon?", "", "Stop", map[string]string{}},
+		{"stopping the daemon", "daemon.stop", nil, "Stop the daemon?", "It stays off until", "Stop", map[string]string{"asked-unsaved": "[]"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -198,4 +200,52 @@ func TestWhatAsksNothingOfTheUser(t *testing.T) {
 			t.Errorf("nothing asked: %v", err)
 		}
 	})
+}
+
+// A card names all that its yes carries out: every thread that thread.remove deletes, where the
+// user's own question names ten and counts the rest, and the other changes that wait with
+// workspace.edit's removal of a project.
+func TestUserCardNamesAll(t *testing.T) {
+	f := newUserFixture(t)
+	var ids []string
+	for i := range 12 {
+		id := fmt.Sprintf("s-x%02d", i)
+		ids = append(ids, id)
+		f.threads.Others = append(f.threads.Others, &v1.Thread{Id: id, Name: "job " + strconv.Itoa(i)})
+	}
+	if _, err := f.reg.Invoke(t.Context(), byThread("s-lead"), "thread.remove", map[string]string{"thread": strings.Join(ids, ","), "reason": "done"}); err != nil {
+		t.Fatal(err)
+	}
+	a := f.queue.take()
+	if a == nil || a.Title != "Remove 12 threads?" || !strings.Contains(a.Note, "job 0, job 1") || !strings.Contains(a.Note, "job 10, job 11.") || strings.Contains(a.Note, "more") {
+		t.Errorf("the card: %+v", a)
+	}
+	_, err := f.reg.Invoke(t.Context(), command.Context{}, "thread.remove", map[string]string{"thread": strings.Join(ids, ",")})
+	if ce := asked(err); ce == nil || !strings.Contains(ce.Message, "and 2 more") {
+		t.Errorf("the user's own question: %v", err)
+	}
+
+	reg, q := newRegistry(), &userQueue{}
+	ws := listWorkspaces{ws: []*v1.Workspace{{Id: "w-000000000001", Name: "shop"}}}
+	if err := command.RegisterWorkspace(reg, ws, nil); err != nil {
+		t.Fatal(err)
+	}
+	reg.SetUserQueue(q)
+	args := map[string]string{"workspace": "shop", "remove-project": "r1", "add-project": "r3", "primary": "r2", "root": "/Users/me/shop", "reason": "tidy"}
+	if _, err := reg.Invoke(t.Context(), byThread("s-lead"), "workspace.edit", args); err != nil {
+		t.Fatal(err)
+	}
+	want := "The same call also adds the project r3, sets where new threads start to r2 and points its root at "
+	if a := q.take(); a == nil || !strings.Contains(a.Note, want) {
+		t.Errorf("the card of workspace.edit: %+v, want %q", a, want)
+	}
+	// A name that the card looks up has each character that the user would not see written out.
+	ws.ws[0].Name = "sh\u202eop"
+	args["workspace"] = "w-000000000001"
+	if _, err := reg.Invoke(t.Context(), byThread("s-lead"), "workspace.edit", args); err != nil {
+		t.Fatal(err)
+	}
+	if a := q.take(); a == nil || !strings.Contains(a.Title+" "+a.Note, "from workspace sh<U+202E>op?") {
+		t.Errorf("the card of workspace.edit with a hidden character in its name: %+v", a)
+	}
 }

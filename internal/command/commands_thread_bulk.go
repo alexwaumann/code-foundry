@@ -162,7 +162,9 @@ const (
 // Foundry made (madeWorktree), it says the daemon removes the clean ones. It names the hidden
 // child threads below the removed ones, which go too (removedAlong), and how many of them are
 // still working, and the pages, documents and images that are deleted (deletedWith, nil for none).
-func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]string) []string, a Args) string {
+//
+// whole names every thread and file, for a card, which lists only some of them otherwise.
+func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]string) []string, a Args, whole bool) string {
 	ids := threadsOf(a)
 	if len(ids) == 0 {
 		return ""
@@ -173,12 +175,21 @@ func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]stri
 			byID[s.GetId()] = s
 		}
 	}
+	nameOf := func(id string) string {
+		if s, ok := byID[id]; ok {
+			return threadNameOrID(s)
+		}
+		return id
+	}
+	list := listSome
+	if whole {
+		list = func(items []string) string { return strings.Join(items, ", ") }
+	}
 	names := make([]string, len(ids))
 	made := false
 	for i, id := range ids {
-		names[i] = id
+		names[i] = nameOf(id)
 		if s, ok := byID[id]; ok {
-			names[i] = threadNameOrID(s)
 			made = made || madeWorktree(s)
 		}
 	}
@@ -189,25 +200,32 @@ func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]stri
 			ask += " Its clean worktrees are removed; branches stay."
 		}
 	} else {
-		ask = fmt.Sprintf("Remove %d threads? %s: %s.", len(ids), removeManyWhat, listSome(names))
+		ask = fmt.Sprintf("Remove %d threads? %s: %s.", len(ids), removeManyWhat, list(names))
 		if made {
 			ask += " Their clean worktrees are removed; branches stay."
 		}
 	}
 	along, working := removedAlong(ctx, b, ids)
 	if deletedWith != nil {
-		if clause := deletedFilesText(deletedWith(slices.Concat(ids, along))); clause != "" {
+		if clause := deletedFilesText(deletedWith(slices.Concat(ids, along)), list); clause != "" {
 			ask += " " + clause
 		}
 	}
 	if clause := removedAlongText(len(along), working); clause != "" {
+		if whole {
+			alongNames := make([]string, len(along))
+			for i, id := range along {
+				alongNames[i] = nameOf(id)
+			}
+			clause = strings.Replace(clause, " removed too.", " removed too: "+list(alongNames)+".", 1)
+		}
 		ask += " " + clause
 	}
 	return ask
 }
 
 // deletedFilesText names files that go with removed threads, and that what a page saved goes too.
-func deletedFilesText(files []string) string {
+func deletedFilesText(files []string, list func([]string) string) string {
 	if len(files) == 0 {
 		return ""
 	}
@@ -237,7 +255,7 @@ func deletedFilesText(files []string) string {
 	if pages {
 		text += ", with anything saved in them"
 	}
-	return text + ": " + listSome(names) + "."
+	return text + ": " + list(names) + "."
 }
 
 // madeWorktree reports whether s is a worktree-mode thread (created_worktree on a

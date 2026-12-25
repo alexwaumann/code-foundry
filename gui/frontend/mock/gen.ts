@@ -69,7 +69,7 @@ export interface DeclaredCommand {
   noKeybinding?: boolean;
   keybindingsYield?: boolean;
   /** The funcs the Go Command sets, which follow state and so are the mock entry's to supply. */
-  computed?: ("when" | "whyUnavailable" | "title" | "confirm" | "confirmLabel" | "confirmIf" | "confirmBind" | "callDetail" | "callersOwn")[];
+  computed?: ("when" | "whyUnavailable" | "title" | "confirm" | "confirmLabel" | "confirmIf" | "confirmBind" | "callDetail" | "callersOwn" | "cardQuestion")[];
   args?: Record<string, DeclaredArg>;
   /** The Go Rows with something beyond the listing, by their call (cmd/mockgen DeclaredRow). */
   rows?: Record<string, { noKeybinding?: boolean; keybindingsYield?: boolean; computed?: ("when" | "title")[] }>;

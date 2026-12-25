@@ -9411,6 +9411,11 @@
           "optional": true
         },
         {
+          "name": "text",
+          "type": "string",
+          "optional": true
+        },
+        {
           "name": "reason",
           "type": "string",
           "optional": true

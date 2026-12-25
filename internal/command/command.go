@@ -118,6 +118,12 @@ type Command struct {
 	// Their own clicks and terminal get that question as they always did, and one yes answers it.
 	// ConfirmIf says which calls ask, for everybody. Register makes Asks of it.
 	SpeaksForUser bool
+	// CardQuestion, with SpeaksForUser, is the title and the note of a thread's card when they are
+	// not the user's question cut at its first "?": the title says the deed and the note what it
+	// costs, where the user's own question leads with the cost (app.restart: "3 threads … will be
+	// cut off. Restart Code Foundry anyway?"), or the card names in full what the question names
+	// some of. A title of "" leaves the card to the user's question.
+	CardQuestion func(ctx context.Context, uctx Context, args Args) (title, note string)
 	// CallersOwn, with SpeaksForUser, reports a thread's or a page's call that is its own business,
 	// which asks no more than the user's own call does: thread.remove of a thread it started.
 	CallersOwn func(ctx context.Context, uctx Context, args Args) bool
@@ -487,6 +493,9 @@ func (c *Command) validate() error {
 	}
 	if c.CallersOwn != nil && !c.SpeaksForUser {
 		return invalid("CallersOwn without SpeaksForUser")
+	}
+	if c.CardQuestion != nil && !c.SpeaksForUser {
+		return invalid("CardQuestion without SpeaksForUser")
 	}
 	if c.Consent && c.Confirm == "" {
 		return invalid("Consent without Confirm")

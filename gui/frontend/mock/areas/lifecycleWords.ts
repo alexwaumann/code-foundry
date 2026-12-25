@@ -145,14 +145,14 @@ export function hiddenWorkingText(n: number): string {
 export const REMOVE_ONE_WHAT = "Claude stops if it runs; the thread is deleted with its conversation and terminals.";
 export const REMOVE_MANY_WHAT = "Claude stops in each that runs; they are deleted with their conversations and terminals";
 
-/** deletedFilesText: the files of artifacts that go with the threads removed, by name. */
-export function deletedFilesText(files: readonly string[]): string {
+/** deletedFilesText: the files of artifacts that go with the threads removed, by name; `list` lists them (some, or all for a card). */
+export function deletedFilesText(files: readonly string[], list: (items: readonly string[]) => string = listSome): string {
   const kinds = files.map((f) => ({ page: "page", document: "document", images: "image" })[kindOf([f])]);
   const names = files.map((f) => f.slice(f.lastIndexOf("/") + 1)), pages = kinds.includes("page");
   if (names.length === 0) return "";
   if (names.length === 1) return `The ${kinds[0] ?? ""} ${names[0] ?? ""} is deleted too${pages ? ", with anything saved in it" : ""}.`;
   const what = new Set(kinds).size === 1 ? kinds[0] ?? "" : "file";
-  return `${String(names.length)} ${what}s are deleted too${pages ? ", with anything saved in them" : ""}: ${listSome(names)}.`;
+  return `${String(names.length)} ${what}s are deleted too${pages ? ", with anything saved in them" : ""}: ${list(names)}.`;
 }
 
 /** removedAlongText. */

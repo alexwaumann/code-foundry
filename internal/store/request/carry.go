@@ -53,6 +53,10 @@ func (s *Store) carryOut(x *rec) {
 		if s.ctx.Err() != nil {
 			return
 		}
+		if again, ok := errors.AsType[*AskAgain](err); ok {
+			s.reask(x, again.Ask)
+			return
+		}
 		s.end(x, called(r, msg, err))
 	}()
 }
@@ -149,6 +153,36 @@ func (s *Store) ended(x *rec, code int) {
 		p.file, p.lines, p.chars = file.path, lines, chars
 	}
 	s.end(x, ran(r, code, s.opts.Now().Sub(at), p))
+}
+
+// reask puts x before the user again with a's words, its question as the call found it when the
+// yes came. Its thread waits on, and is not told: nothing was done.
+func (s *Store) reask(x *rec, a Ask) {
+	s.mu.Lock()
+	if s.closed || s.recs[x.r.ID] != x {
+		s.mu.Unlock()
+		return
+	}
+	was := x.r
+	x.r.Title, x.r.Summary, x.r.Command, x.r.Text, x.r.Note = a.Title, a.Summary, a.Command, a.Text, a.Note
+	x.r.Allow, x.r.Deny, x.r.Danger, x.r.Call = a.Allow, a.Deny, a.Danger, a.Call
+	x.r.State = Pending
+	if err := updateRequestAsk(context.WithoutCancel(s.ctx), s.opts.DB, x.r); err != nil {
+		s.opts.Log.Error("ask again", "request", x.r.ID, "err", err)
+		x.r = was
+		s.mu.Unlock()
+		s.end(x, called(was, "", fmt.Errorf("it was not asked again: %w", err)))
+		return
+	}
+	r := x.r
+	s.mu.Unlock()
+	if err := s.opts.Threads.ReaskAppAsk(s.ctx, r.appAsk()); err != nil {
+		s.opts.Log.Info("request withdrawn as it was asked again", "request", r.ID, "thread", r.Thread, "err", err)
+		s.forget(r.ID)
+		return
+	}
+	s.opts.Log.Info("request asked again", "request", r.ID, "thread", r.Thread, "action", r.Action)
+	s.changed(r.Thread)
 }
 
 // end records how x ended and tells its thread.

@@ -17,9 +17,11 @@ import { UpdateState, UpdateStatusSchema, type UpdateEventSchema } from "../src/
 import { asDaemonDeclares, verb, type CommandEntry } from "./command";
 import { daemonCommand } from "./gen";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { CommandError, wrapError } from "./errors";
+import { AskedAgain, CommandError, wrapError } from "./errors";
 import { goSeconds, MOCK_BUILD } from "./daemonCommands";
 import { goJSON } from "./goJson";
+import { tildePath } from "./requests";
+import { unsavedCard, type UnsavedText } from "./unsaved";
 import type { World } from "./world";
 
 export type UpdateEventInit = MessageInitShape<typeof UpdateEventSchema>;
@@ -90,18 +92,32 @@ function costText(c: RestartCost): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1] ?? ""}`;
 }
 
+/** The daemon's keepHistory: what a restart or a stop leaves of the threads. */
+const KEEP_HISTORY = "Threads keep their history; a message starts each again.";
+/** The daemon's staysOff: how a stopped daemon starts again. */
+const STAYS_OFF = "It stays off until `code-foundry daemon start`, or Start in the app, starts it.";
+/** The daemon's stopUnless: when the unsaved text that a stop ends is not lost. */
+const STOP_UNLESS = "unless a window that shows it stays open until the daemon starts again";
+
 /** The daemon's restartConfirm: "Restart the daemon? Threads keep their history; …". */
 function restartConfirm(what: string, c: RestartCost): string {
-  if (c.threads === 0) return `${what}? Threads keep their history; a message starts each again.`;
+  if (c.threads === 0) return `${what}? ${KEEP_HISTORY}`;
   return `${costText(c)} will be cut off. ${what} anyway?`;
 }
 
 /** The daemon's stopConfirm: daemon.stop's question, naming what the stop cuts off. */
 function stopConfirm(c: RestartCost): string {
-  const after = " It stays off until `code-foundry daemon start`, or Start in the app, starts it.";
-  if (c.threads === 0) return `Stop the daemon? Threads keep their history.${after}`;
-  return `${costText(c)} will be cut off. Stop the daemon anyway?${after}`;
+  if (c.threads === 0) return `Stop the daemon? Threads keep their history. ${STAYS_OFF}`;
+  return `${costText(c)} will be cut off. Stop the daemon anyway? ${STAYS_OFF}`;
 }
+
+/** The daemon's cutOffNote: what a card says a restart or a stop cuts off. */
+function cutOffNote(c: RestartCost): string {
+  return c.threads === 0 ? KEEP_HISTORY : `${costText(c)} will be cut off. ${KEEP_HISTORY}`;
+}
+
+/** The daemon's sentences: those that are not empty, joined. */
+const sentences = (...s: string[]) => s.filter(Boolean).join(" ");
 
 /** The daemon's cutOff: " (cuts off 1 thread working or waiting on you)" for a restart's result, "" for none. */
 function cutOff(c: RestartCost): string {
@@ -157,6 +173,8 @@ export class MockUpdater {
     },
     /** command.UnsavedNote over the unsaved text the daemon holds, which ending it loses. */
     private readonly unsavedNote: (unless: string) => string = () => "",
+    /** The files whose unsaved text the daemon holds, by path (unsaved.Store.List). */
+    private readonly unsaved: () => readonly Pick<UnsavedText, "path">[] = () => [],
   ) {
     this.reset();
   }
@@ -474,6 +492,31 @@ export class MockUpdater {
     this.emit();
   }
 
+  /** The daemon's restartWhat: what a restart does now. */
+  private restartWhat(): string {
+    const target = this.downloadedTarget();
+    return target ? `Install ${target} and restart Code Foundry` : "Restart Code Foundry";
+  }
+
+  /** bindUnsaved: the files whose unsaved text the question names, as JSON (asked-unsaved). */
+  private bindUnsaved(): string {
+    return JSON.stringify(this.unsaved().map((f) => f.path));
+  }
+
+  /** unsavedSinceAsked: a file has unsaved text that the question the yes answered did not name. */
+  private unsavedSinceAsked(a: Record<string, string>): boolean {
+    const v = a["asked-unsaved"] ?? "";
+    if (v === "") return false;
+    let named: unknown;
+    try {
+      named = JSON.parse(v);
+    } catch {
+      return true;
+    }
+    if (!Array.isArray(named)) return true;
+    return this.unsaved().some((f) => !named.includes(f.path));
+  }
+
   /** app.restart: installs a download first (a failed install restarts nothing), announces the restart, then restarts. */
   restartApp(): { message: string; json: string } {
     const target = this.downloadedTarget();
@@ -587,6 +630,7 @@ export class MockUpdater {
       {
         ...verb("app.restart", {
           run: (_ctx, a) => {
+            if (this.unsavedSinceAsked(a)) return Promise.reject(new AskedAgain());
             if (a.window === "true") {
               const n = this.relaunch();
               if (n === 0) return Promise.resolve({ message: "no app window is connected; open it with `code-foundry app open`", resultJson: goJSON({ threadsInterrupted: 0, windows: 0 }) });
@@ -605,13 +649,19 @@ export class MockUpdater {
           args: [],
           // The window alone cuts nothing off.
           confirmIf: (_ctx, a) => a.window !== "true",
-          confirm: () => this.unsavedNote("") + restartConfirm(this.downloadedTarget() ? `Install ${this.downloadedTarget()} and restart Code Foundry` : "Restart Code Foundry", this.restartCost()),
+          confirm: () => this.unsavedNote("") + restartConfirm(this.restartWhat(), this.restartCost()),
           confirmLabel: restartLabel,
+          confirmBind: () => this.bindUnsaved(),
+          // The card says the deed, and what it costs under it.
+          cardQuestion: () => [`${this.restartWhat()}?`, sentences(unsavedCard(this.unsaved(), "", tildePath), cutOffNote(this.restartCost()))],
         }),
       },
       verb("daemon.stop", {
-        confirm: () => this.unsavedNote("unless a window that shows it stays open until the daemon starts again") + stopConfirm(this.restartCost()),
-        run: () => {
+        confirm: () => this.unsavedNote(STOP_UNLESS) + stopConfirm(this.restartCost()),
+        confirmBind: () => this.bindUnsaved(),
+        cardQuestion: () => ["Stop the daemon?", sentences(unsavedCard(this.unsaved(), STOP_UNLESS, tildePath), cutOffNote(this.restartCost()), STAYS_OFF)],
+        run: (_ctx, a) => {
+          if (this.unsavedSinceAsked(a)) return Promise.reject(new AskedAgain());
           const n = this.restartCost();
           // The mock stays up: it has no process to stop, and no window could start it again.
           return Promise.resolve({ message: `stopping the daemon${cutOff(n)}; it stays off until \`code-foundry daemon start\` starts it`, resultJson: goJSON({ threadsInterrupted: n.threads }) });

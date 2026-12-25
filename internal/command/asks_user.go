@@ -3,6 +3,7 @@ package command
 import (
 	"cmp"
 	"context"
+	"errors"
 	"strconv"
 	"strings"
 
@@ -53,6 +54,11 @@ func userAsk(c Command) func(context.Context, Context, Args) (*request.Ask, erro
 		}
 		ce := c.question(ctx, uctx, a)
 		title, note := splitQuestion(ce.Message)
+		if c.CardQuestion != nil {
+			if t, n := c.CardQuestion(ctx, uctx, a); t != "" {
+				title, note = t, n
+			}
+		}
 		call := heldCall(a)
 		for k, v := range ce.Bind {
 			call[k] = v // sealed when it is carried out (sealCall)
@@ -63,6 +69,27 @@ func userAsk(c Command) func(context.Context, Context, Args) (*request.Ask, erro
 			Call: &request.Call{Command: c.Name, Args: call},
 		}, nil
 	}
+}
+
+// errAskedAgain is what a Run answers when what the yes was given for has changed since the
+// question, so that the yes does not cover it (app.restart: unsaved text of a file that the
+// question did not name). Nothing was done, and the user is asked again (Registry.askAgain).
+var errAskedAgain = errors.New("what you were asked about has changed since; asked again")
+
+// askAgain is the question of a call whose yes came too late (errAskedAgain), with the words
+// of now: a thread's request is put again on its card (request.AskAgain), and its thread is not
+// told; the user's own dialog, or a page's, asks again.
+func (r *Registry) askAgain(ctx context.Context, c Command, eff Context, args Args, o invokeOptions) error {
+	if o.allowed && c.Asks != nil {
+		a, err := c.Asks(ctx, eff, args)
+		if err != nil {
+			return err
+		}
+		if a != nil {
+			return &request.AskAgain{Ask: *a}
+		}
+	}
+	return c.question(ctx, eff, args)
 }
 
 // splitQuestion is a question's first sentence, which the card has for its title, and the rest.

@@ -3,9 +3,11 @@ package command
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -55,6 +57,75 @@ func (d AppDeps) unsavedNote(unless string) string {
 		return ""
 	}
 	return UnsavedNote(d.Unsaved.List(), unless)
+}
+
+// unsaved are the files whose unsaved text ending the daemon loses, sorted.
+func (d AppDeps) unsaved() []string {
+	if d.Unsaved == nil {
+		return nil
+	}
+	var out []string
+	for _, f := range d.Unsaved.List() {
+		out = append(out, f.Path)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// askedUnsavedArg binds a yes to app.restart or daemon.stop to the unsaved text that its
+// question named (Command.BindConfirm): the files, as JSON. When a file has unsaved text by the
+// yes that the question did not name, nothing is done and the user is asked again, with its
+// name (errAskedAgain). The CLI's --yes leaves it empty, and asked about nothing.
+var askedUnsavedArg = ArgSpec{Name: "asked-unsaved", Type: String, Internal: ForQuestion,
+	Description: "The files whose unsaved text the user was told is lost: another one by the yes asks again"}
+
+// bindUnsaved is askedUnsavedArg's value for the question asked now.
+func (d AppDeps) bindUnsaved(context.Context, Context, Args, string) string {
+	files := d.unsaved()
+	if files == nil {
+		files = []string{}
+	}
+	b, _ := json.Marshal(files) // strings always encode
+	return string(b)
+}
+
+// unsavedSinceAsked reports unsaved text of a file that the question a's yes answered did not
+// name: that text would be lost by a yes that never mentioned it.
+func (d AppDeps) unsavedSinceAsked(a Args) bool {
+	v := a.String(askedUnsavedArg.Name)
+	if v == "" {
+		return false
+	}
+	var named []string
+	if err := json.Unmarshal([]byte(v), &named); err != nil {
+		return true
+	}
+	for _, p := range d.unsaved() {
+		if !slices.Contains(named, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// unsavedCard is what a card says of the unsaved text that ending the daemon loses: each file
+// by its name, unless before the list. "" for none.
+func (d AppDeps) unsavedCard(unless string) string {
+	files := d.unsaved()
+	if unless != "" {
+		unless = ", " + unless
+	}
+	names := make([]string, len(files))
+	for i, p := range files {
+		names[i] = tildePath(p)
+	}
+	switch len(files) {
+	case 0:
+		return ""
+	case 1:
+		return "The unsaved text of " + names[0] + " is lost" + unless + "."
+	}
+	return fmt.Sprintf("The unsaved text of %d files is lost%s: %s.", len(files), unless, strings.Join(names, ", "))
 }
 
 // AppRestart is app.restart's JSON result.
@@ -239,9 +310,25 @@ func restartCost(ctx context.Context, s ThreadBackend) RestartCost {
 // and restart Code Foundry"), naming what the restart cuts off.
 func restartConfirm(what string, c RestartCost) string {
 	if c.Threads == 0 {
-		return what + "? Threads keep their history; a message starts each again."
+		return what + "? " + keepHistory
 	}
 	return c.String() + " will be cut off. " + what + " anyway?"
+}
+
+// keepHistory is what a restart or a stop leaves of the threads.
+const keepHistory = "Threads keep their history; a message starts each again."
+
+// cutOffNote is what a card says a restart or a stop cuts off.
+func cutOffNote(c RestartCost) string {
+	if c.Threads == 0 {
+		return keepHistory
+	}
+	return c.String() + " will be cut off. " + keepHistory
+}
+
+// sentences joins the sentences that are not empty.
+func sentences(s ...string) string {
+	return strings.Join(slices.DeleteFunc(s, func(x string) bool { return x == "" }), " ")
 }
 
 // cutOff is " (cuts off 1 thread working or waiting on you)" for a restart's result, ""
@@ -280,12 +367,17 @@ func plural(n int, word string) string {
 
 // stopConfirm is daemon.stop's confirmation, naming what the stop cuts off.
 func stopConfirm(c RestartCost) string {
-	const after = " It stays off until `code-foundry daemon start`, or Start in the app, starts it."
 	if c.Threads == 0 {
-		return "Stop the daemon? Threads keep their history." + after
+		return "Stop the daemon? Threads keep their history. " + staysOff
 	}
-	return c.String() + " will be cut off. Stop the daemon anyway?" + after
+	return c.String() + " will be cut off. Stop the daemon anyway? " + staysOff
 }
+
+// staysOff is how a stopped daemon starts again.
+const staysOff = "It stays off until `code-foundry daemon start`, or Start in the app, starts it."
+
+// stopUnless is when the unsaved text that a stop ends is not lost.
+const stopUnless = "unless a window that shows it stays open until the daemon starts again"
 
 // RegisterApp registers app.status, app.open, app.restart, app.update, daemon.start and
 // daemon.stop.
@@ -337,7 +429,7 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			Description: "Restart the daemon and relaunch the app so both run the installed version, installing a downloaded update first. " +
 				"Threads keep their history and a message starts each again; a turn or background work running is cut off. " +
 				"With --window, only the window closes and opens again, and the threads go on.",
-			Args: []ArgSpec{{Name: "window", Type: Bool, Description: "Only the window: it closes and opens again, and threads go on. A downloaded update waits"}},
+			Args: []ArgSpec{{Name: "window", Type: Bool, Description: "Only the window: it closes and opens again, and threads go on. A downloaded update waits"}, askedUnsavedArg},
 			Rows: []Row{{Args: map[string]string{"window": "true"}, Title: "Relaunch App",
 				Description: "Quit and reopen the app window, picking up an installed update. Threads keep running in the daemon."}},
 			DynamicTitle: func(Context) string {
@@ -361,8 +453,17 @@ func RegisterApp(r *Registry, d AppDeps) error {
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
 				return d.unsavedNote("") + restartConfirm(restartWhat(updateStatus(ctx, d.Update)), restartCost(ctx, d.Thread))
 			},
+			BindConfirm: askedUnsavedArg.Name,
+			ConfirmBind: d.bindUnsaved,
+			// The card says the deed, and what it costs under it.
+			CardQuestion: func(ctx context.Context, _ Context, _ Args) (string, string) {
+				return restartWhat(updateStatus(ctx, d.Update)) + "?", sentences(d.unsavedCard(""), cutOffNote(restartCost(ctx, d.Thread)))
+			},
 			SpeaksForUser: true,
 			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				if d.unsavedSinceAsked(a) {
+					return Result{}, errAskedAgain
+				}
 				if a.Bool("window") {
 					n, err := d.Update.Relaunch(ctx)
 					if err != nil {
@@ -469,13 +570,23 @@ func RegisterApp(r *Registry, d AppDeps) error {
 				"Threads keep their history; a turn or background work running is cut off.",
 			Category:     "Daemon",
 			JSON:         reflect.TypeFor[DaemonStopped](),
+			Args:         []ArgSpec{askedUnsavedArg},
 			Confirm:      stopConfirm(RestartCost{}),
 			ConfirmLabel: "Stop",
 			DynamicConfirm: func(ctx context.Context, _ Context, _ Args) string {
-				return d.unsavedNote("unless a window that shows it stays open until the daemon starts again") + stopConfirm(restartCost(ctx, d.Thread))
+				return d.unsavedNote(stopUnless) + stopConfirm(restartCost(ctx, d.Thread))
+			},
+			BindConfirm: askedUnsavedArg.Name,
+			ConfirmBind: d.bindUnsaved,
+			// The card says the deed, and what it costs under it.
+			CardQuestion: func(ctx context.Context, _ Context, _ Args) (string, string) {
+				return "Stop the daemon?", sentences(d.unsavedCard(stopUnless), cutOffNote(restartCost(ctx, d.Thread)), staysOff)
 			},
 			SpeaksForUser: true,
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
+			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+				if d.unsavedSinceAsked(a) {
+					return Result{}, errAskedAgain
+				}
 				if d.Stop == nil {
 					return Result{}, errors.New("this daemon cannot stop itself")
 				}

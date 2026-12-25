@@ -28,6 +28,7 @@ var (
 		"thread.agent.up", "thread.diff", "thread.info", "thread.message.resend", "thread.setup.discard", "thread.snooze-options", "view.find",
 	}
 	internalArgs = []string{
+		"app.restart --asked-unsaved", "daemon.stop --asked-unsaved",
 		"file.write --saved", "file.write --tell", "page.export --replaces", "pane.close --next",
 		"pane.focus --to", "pane.move --to",
 		"plugin.act --asked", "plugin.enable --consent-digest", "plugin.install --consent-digest", "plugin.update --asked-offers",

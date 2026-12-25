@@ -20,20 +20,39 @@ export function AskingAgent({ threadId, toolUseId }: { threadId: string; toolUse
   );
 }
 
-/** Truncate only in the hover card. Always tokenize the exact text being displayed. */
-function Command({ text, preview }: { text: string; preview: boolean }) {
+/** The hover card's start of a long box: its first three lines, at most 240 characters. */
+function clip(text: string, preview: boolean): { shown: string; more: string } {
   const lines = text.split("\n");
   const first = lines.slice(0, 3).join("\n");
-  const clipped = first.length > 240;
   const rest = lines.length - 3;
-  const shown = preview ? first.slice(0, 240) : text;
+  if (!preview) return { shown: text, more: "" };
+  if (first.length > 240) return { shown: first.slice(0, 240), more: "continues" };
+  return { shown: first, more: rest > 0 ? `${String(rest)} more ${rest === 1 ? "line" : "lines"}` : "" };
+}
+
+function More({ text }: { text: string }) {
+  return text ? <span className="mt-1 block text-caption text-cf-text-muted">… {text}</span> : null;
+}
+
+/** Truncate only in the hover card. Always tokenize the exact text being displayed. */
+function Command({ text, preview }: { text: string; preview: boolean }) {
+  const { shown, more } = clip(text, preview);
   return (
     <>
       <span className="text-cf-text-muted select-none">$ </span>
       <TokenSpans tokens={shellTokens(shown)} />
-      {preview && (clipped || rest > 0) && (
-        <span className="mt-1 block text-caption text-cf-text-muted">{clipped ? "… Command continues" : `… ${String(rest)} more ${rest === 1 ? "line" : "lines"}`}</span>
-      )}
+      <More text={more === "continues" ? "Command continues" : more} />
+    </>
+  );
+}
+
+/** Text that is not a command, as it is: no prompt sign, no shell colours. Bounded as a command is. */
+function Text({ text, preview }: { text: string; preview: boolean }) {
+  const { shown, more } = clip(text, preview);
+  return (
+    <>
+      {shown}
+      <More text={more === "continues" ? "Text continues" : more} />
     </>
   );
 }
@@ -69,7 +88,7 @@ export function RequestDetails({ r, threadId, cwd, preview = false, more }: {
   const mode = useThreadsStore((s) => s.byId[source]?.permissionMode ?? "");
   const input = parseObject(r.inputJson);
   const target = askTarget(r, base);
-  const lines = target?.kind === "command" ? target.text.split("\n").length : 0;
+  const lines = target?.kind === "command" || target?.kind === "text" ? target.text.split("\n").length : 0;
   const raw = str(input, "description") || r.description;
   const description = target?.kind === "path" && (target.text === raw || target.text.endsWith(`/${raw}`)) ? "" : raw;
   // A request of the app's own: no permission mode asked, the sandbox did; the card says what the thread says it is for and what a yes does.
@@ -95,7 +114,7 @@ export function RequestDetails({ r, threadId, cwd, preview = false, more }: {
       )}
       {target && (
         <div className="cmdbox selectable" data-testid={preview ? "needs-card-target" : undefined} data-kind={target.kind}>
-          {target.kind === "command" ? <Command text={target.text} preview={preview} /> : target.text}
+          {target.kind === "command" ? <Command text={target.text} preview={preview} /> : target.kind === "text" ? <Text text={target.text} preview={preview} /> : target.text}
         </div>
       )}
       {app?.terminal && <Terminal t={app.terminal} preview={preview} />}

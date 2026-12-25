@@ -11,7 +11,7 @@ export interface CommandArgNames {
   "action.runs": "project" | "run" | "select" | "thread" | "watch" | "worktree";
   "action.stop": "run";
   "app.open": never;
-  "app.restart": "reason" | "window";
+  "app.restart": "asked-unsaved" | "reason" | "window";
   "app.status": "select" | "watch";
   "app.update": never;
   "artifact.attach": "again" | "artifact" | "description" | "icon" | "path" | "thread" | "title";
@@ -30,7 +30,7 @@ export interface CommandArgNames {
   "composer.open": "beside" | "focus" | "like" | "no-project" | "pane" | "project" | "space" | "text" | "workspace";
   "composer.stage": "text" | "thread";
   "daemon.start": never;
-  "daemon.stop": "reason";
+  "daemon.stop": "asked-unsaved" | "reason";
   "dictation.allow": never;
   "dictation.hold-key": "paused" | "phase";
   "dictation.model.download": never;

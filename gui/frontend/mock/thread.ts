@@ -952,6 +952,22 @@ export class MockThreadLogs {
     this.setPending(id, [...this.log(id).pending, { ...pending, question: false, itemId: it.id ?? "" }]);
   }
 
+  /**
+   * ReaskAppAsk (appask.go): request `requestId`'s item on thread `id` waits again, with `value`
+   * in place of what it asked (its passed-up line kept), and is pending again. false when the
+   * thread has no such item.
+   */
+  reopenAppAsk(id: string, requestId: string, value: Extract<ItemInit["payload"], { case: "permission" }>["value"], pending: { requestId: string; toolName: string; summary: string; fromThreadId?: string }): boolean {
+    if (!this.logs.has(id)) return false;
+    const l = this.log(id);
+    const it = l.items.find((x) => x.payload?.case === "permission" && x.payload.value.requestId === requestId);
+    if (it?.payload?.case !== "permission") return false;
+    const passedUp = it.payload.value.passedUp;
+    this.update(id, { ...it, updatedAt: timestampFromDate(new Date()), payload: { case: "permission", value: { ...value, ...(passedUp && { passedUp }) } } } as ItemInit);
+    this.setPending(id, [...l.pending.filter((x) => x.requestId !== requestId), { ...pending, question: false, itemId: it.id ?? "" }]);
+    return true;
+  }
+
   /** closeAppItems (appask.go): request `requestId`'s item on thread `id` changes with `change`, and leaves pending; undefined when it has none. */
   closeAppAsk(id: string, requestId: string, change: (v: Extract<ItemInit["payload"], { case: "permission" }>["value"]) => Extract<ItemInit["payload"], { case: "permission" }>["value"]): ItemInit | undefined {
     if (!this.logs.has(id)) return undefined;

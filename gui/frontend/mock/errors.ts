@@ -26,6 +26,20 @@ export class CommandError extends Error {
 }
 
 /**
+ * errAskedAgain (asks_user.go): what the user's yes answered has changed since they were asked,
+ * so nothing ran. The window's call gets the question again with its fresh words, and a thread's
+ * request stands again on its card with them (mock/requests.ts reask).
+ */
+export class AskedAgain extends Error {
+  constructor() {
+    super("what you were asked about has changed since; asked again");
+  }
+}
+
+/** The questions put again for an AskedAgain: a request's yes that meets one waits again, where any other question fails it. */
+export const askedAgain = new WeakSet<Error>();
+
+/**
  * fmt.Errorf("<prefix>: %w", err) as a client gets it (internal/api commandError's
  * withWords): the prefix and err's own words, with err's code and details. Anything else
  * (a confirmation, a settings refusal) is err as it is.

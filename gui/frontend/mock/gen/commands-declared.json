@@ -105,13 +105,21 @@
     "app.restart": {
       "confirm": "Restart Code Foundry? Threads keep their history; a message starts each again.",
       "confirmLabel": "Restart",
+      "bindConfirm": "asked-unsaved",
       "speaksForUser": true,
       "computed": [
+        "cardQuestion",
         "confirm",
+        "confirmBind",
         "confirmIf",
         "confirmLabel",
         "title"
-      ]
+      ],
+      "args": {
+        "asked-unsaved": {
+          "internal": "question"
+        }
+      }
     },
     "app.status": {
       "noKeybinding": true
@@ -295,10 +303,18 @@
     "daemon.stop": {
       "confirm": "Stop the daemon? Threads keep their history. It stays off until `code-foundry daemon start`, or Start in the app, starts it.",
       "confirmLabel": "Stop",
+      "bindConfirm": "asked-unsaved",
       "speaksForUser": true,
       "computed": [
-        "confirm"
-      ]
+        "cardQuestion",
+        "confirm",
+        "confirmBind"
+      ],
+      "args": {
+        "asked-unsaved": {
+          "internal": "question"
+        }
+      }
     },
     "dictation.allow": {
       "internal": "window",
@@ -2598,6 +2614,7 @@
       "speaksForUser": true,
       "computed": [
         "callersOwn",
+        "cardQuestion",
         "confirm",
         "confirmIf",
         "when"

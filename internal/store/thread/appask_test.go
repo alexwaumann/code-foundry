@@ -166,6 +166,47 @@ func TestAppAskOfAWorker(t *testing.T) {
 	}
 }
 
+// A request that the user allowed too late is asked again in place, with its new words, on the
+// worker and on the thread above it that shows it, and is answered again.
+func TestAppAskAskedAgain(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t)
+	e.queue()
+	lead := e.stopped("lead")
+	w := e.worker("Builder", lead.ID)
+	a := AppAsk{ID: "rq-1", ThreadID: w.ID, At: time.Now(), Title: "Start a thread in Auto?", Text: "Fix the build.",
+		App: AppRequest{Action: "thread.new", Summary: "Start a thread in Auto", Note: "It runs in ~/repo.", Allow: "Start thread", Deny: "Deny"}}
+	e.openAsk(a)
+	if r := e.appItem(w.ID, "rq-1").Request; r.InputJSON != `{"text":"Fix the build."}` {
+		t.Errorf("the box: %s", r.InputJSON)
+	}
+	if _, err := e.m.Respond(e.ctx(), lead.ID, "rq-1-w", Decision{Allow: true}); err != nil {
+		t.Fatal(err)
+	}
+	a.App.Note = "It runs in a new worktree of repo."
+	if err := e.m.ReaskAppAsk(e.ctx(), a); err != nil {
+		t.Fatal(err)
+	}
+	for thread, id := range map[string]string{lead.ID: "rq-1-w", w.ID: "rq-1"} {
+		r := e.appItem(thread, id).Request
+		if r.State != RequestPending || r.Decision != "" || r.App.Note != a.App.Note {
+			t.Errorf("on %s: %v %q, note %q", thread, r.State, r.Decision, r.App.Note)
+		}
+		if thread == lead.ID && (r.PassedUp == nil || r.PassedUp.From != w.ID) {
+			t.Errorf("on the lead it is no longer the worker's: %+v", r.PassedUp)
+		}
+	}
+	if got := e.snapshot(lead.ID); got.Status != StatusNeedsAttention || !strings.HasPrefix(got.StatusReason, "permission: Builder asks: Start a thread") {
+		t.Errorf("lead shows %v %q", got.Status, got.StatusReason)
+	}
+	if _, err := e.m.Respond(e.ctx(), w.ID, "rq-1", Decision{Message: "no"}); err != nil {
+		t.Fatalf("answered again: %v", err)
+	}
+	if r := e.appItem(lead.ID, "rq-1-w").Request; r.State != RequestDenied {
+		t.Errorf("on the lead after the second answer: %v", r.State)
+	}
+}
+
 // A worker stays when its archive fails with that of the thread above it. What that one showed
 // for it moves to the worker then, or nobody could answer it.
 func TestAppAskMovesWhenItsHostIsArchived(t *testing.T) {

@@ -75,13 +75,13 @@ func setSettingsAsk(b SettingsBackend, field settingLookup) func(context.Context
 			lines[i] = c.f.GetKey() + " = " + settingvalue.Typed(c.f.GetType(), c.value)
 		}
 		ask := &request.Ask{
-			Title: "Change these settings?", Summary: "Set " + keys[0], Command: strings.Join(lines, "\n"),
+			Title: "Change these settings?", Summary: "Set " + keys[0], Text: strings.Join(lines, "\n"),
 			Allow: "Change settings", Deny: denyLabel,
 			Call: &request.Call{Command: "settings.set", Args: map[string]string{"key": strings.Join(keys, "\n"), "value": a.String("value")}},
 		}
 		if len(all) == 1 {
 			c := all[0]
-			ask.Title, ask.Command, ask.Allow = "Change the "+lowerFirst(c.f.GetTitle())+"?", settingvalue.Typed(c.f.GetType(), c.value), "Change setting"
+			ask.Title, ask.Text, ask.Allow = "Change the "+lowerFirst(c.f.GetTitle())+"?", settingvalue.Typed(c.f.GetType(), c.value), "Change setting"
 		} else {
 			ask.Summary += " and " + strconv.Itoa(len(all)-1) + " more"
 		}

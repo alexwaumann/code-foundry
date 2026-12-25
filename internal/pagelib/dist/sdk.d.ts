@@ -4705,6 +4705,8 @@ declare module "@cf/view" {
       summary: string;
       /** The command line that would run. It can hold a secret that the thread wrote there. */
       command?: string;
+      /** What the user reads that is not a command line, such as the prompt of a thread that it would start. It can hold a secret that the thread wrote there. */
+      text?: string;
       /** What the thread says it is for. */
       reason?: string;
       /** What comes of a yes. */
