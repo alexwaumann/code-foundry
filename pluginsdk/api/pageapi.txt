@@ -181,6 +181,7 @@ type AppStatus struct
 AppStatus.Commit string `json:"commit,omitempty"`
 AppStatus.Daemon AppDaemon `json:"daemon"`
 AppStatus.GoVersion string `json:"goVersion,omitempty"`
+AppStatus.Network NetworkState `json:"network,omitempty"`
 AppStatus.SourceRef string `json:"sourceRef,omitempty"`
 AppStatus.SourceURL string `json:"sourceUrl"`
 AppStatus.Update UpdateStatus `json:"update"`
@@ -1280,6 +1281,10 @@ NavigationOp embeds Operation
 type NavigationResult struct
 NavigationResult.Existing bool `json:"existing"`
 NavigationResult.Focused bool `json:"focused"`
+type NetworkState string
+NetworkState has "online"
+NetworkState has "offline"
+func (NetworkState) Values() []string
 type None struct
 type Notification struct
 Notification.Actions []NotificationAction `json:"actions"`

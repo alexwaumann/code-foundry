@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/netpath"
 	"github.com/alexwaumann/code-foundry/internal/presence"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
@@ -31,6 +32,8 @@ type AppProcess struct {
 	// WindowsChanged calls fn after the windows changed in either, until stop is called. Nil:
 	// they never change.
 	WindowsChanged func(fn func()) (stop func())
+	// Network is whether the Mac is online. Nil: unknown.
+	Network netpath.Source
 }
 
 // appStatus is what runs, whether there is a newer version, and whether the user looks.
@@ -63,12 +66,29 @@ func (a appStatus) Read(ctx context.Context, _ pageapi.None) (pageapi.AppStatus,
 	if p.Windows != nil {
 		out.Window.Windows = p.Windows()
 	}
+	if p.Network != nil && p.Network.State() != netpath.Unknown {
+		out.Network = pageapi.NetworkState(p.Network.State())
+	}
 	return out, nil
 }
 
-// The update moves often during a download, and the windows whenever the user switches apps.
+// The update moves often during a download, the windows whenever the user switches apps, and
+// the network when the Mac goes online or offline.
 func (a appStatus) Changes(pageapi.None) []plugin.Change {
-	return []plugin.Change{calm(plugin.On[update.Event](a.Bus, nil)), plugin.From(a.windowsChanged)}
+	return []plugin.Change{calm(plugin.On[update.Event](a.Bus, nil)), plugin.From(a.windowsChanged), plugin.From(a.networkChanged)}
+}
+
+// networkChanged is a change whenever the Mac goes online or offline.
+func (d Deps) networkChanged(ctx context.Context, changed func()) error {
+	if d.App.Network == nil {
+		return nil
+	}
+	stop := d.App.Network.Changed(changed)
+	go func() {
+		<-ctx.Done()
+		stop()
+	}()
+	return nil
 }
 
 // windowsChanged is a change whenever a window opens, closes, or is brought to the front.

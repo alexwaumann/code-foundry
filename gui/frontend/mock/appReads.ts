@@ -279,6 +279,8 @@ export const appReads: Record<string, (read: { world: World; args: Args; by?: Ch
       ...daemonVersionJson(), welcomePage: WELCOME_PAGE,
       daemon: { pid: world.pid, startedAt: new Date(world.startedAt).toISOString(), home: CONFIG_HOME, socket: SOCKET },
       window: { state: st.kind, attended: st.attended, windows: world.clients.windows() },
+      // netpath.Monitor: the mock's Mac is online.
+      network: "online",
       update: { ...status, refreshing: checking, ...(lastCheckedAt ? { fetchedAt: lastCheckedAt } : {}), ...(lastCheckError ? { error: lastCheckError } : {}) },
     };
   },

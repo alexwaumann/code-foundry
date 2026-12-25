@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -498,11 +499,13 @@ func RegisterApp(r *Registry, d AppDeps) error {
 	return r.RegisterAll(cmds...)
 }
 
-// formatAppStatus is app.status's text: the version and the update, the daemon, the window.
+// formatAppStatus is app.status's text: the version and the update, the daemon, the window,
+// the network.
 //
 //	Code Foundry v0.31.0 (1a2b3c4d5e6f) go1.26.0; up to date (stable channel)
 //	daemon: pid 123, up 2h3m0s, home /Users/me/.code-foundry
 //	window: foreground+attended (the user is looking at the app), 1 open
+//	network: online
 func formatAppStatus(s pageapi.AppStatus, st *v1.UpdateStatus, up time.Duration) string {
 	v := "Code Foundry " + s.Version
 	if s.Commit != "" {
@@ -514,6 +517,7 @@ func formatAppStatus(s pageapi.AppStatus, st *v1.UpdateStatus, up time.Duration)
 	if pres.Attended {
 		what = "the user is looking at the app"
 	}
-	return fmt.Sprintf("%s %s; %s%s\ndaemon: pid %d, up %s, home %s\nwindow: %s (%s), %d open",
-		v, s.GoVersion, UpdateSummary(st), channelSuffix(st), s.Daemon.PID, up.Round(time.Second), s.Daemon.Home, pres, what, s.Window.Windows)
+	return fmt.Sprintf("%s %s; %s%s\ndaemon: pid %d, up %s, home %s\nwindow: %s (%s), %d open\nnetwork: %s",
+		v, s.GoVersion, UpdateSummary(st), channelSuffix(st), s.Daemon.PID, up.Round(time.Second), s.Daemon.Home, pres, what, s.Window.Windows,
+		cmp.Or(string(s.Network), "unknown"))
 }

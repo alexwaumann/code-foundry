@@ -94,6 +94,7 @@ var cgoPackages = map[string]string{
 	"gui":                             "AppKit, WebKit and CoreAudio, on the main thread or the queue that the call asks for",
 	"internal/dictate/cleanup/coreml": "Core ML, in the clean-up model's actor",
 	"internal/dictate/whisper":        "whisper.cpp in the model's actor, and the kernel's memory pressure",
+	"internal/netpath":                "Network.framework's path monitor, on a dispatch queue of its own",
 	"internal/store/project":          "FSEvents, through fsevents, in the stream's goroutine",
 	"internal/store/terminal":         "libghostty-vt, in the terminal's actor",
 	"internal/tcc":                    "which process macOS's privacy checks hold responsible, a call without state",

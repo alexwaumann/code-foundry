@@ -630,6 +630,11 @@
         {
           "name": "update",
           "type": "UpdateStatus"
+        },
+        {
+          "name": "network",
+          "type": "NetworkState",
+          "optional": true
         }
       ]
     },
@@ -3886,6 +3891,12 @@
           "name": "focused",
           "type": "boolean"
         }
+      ]
+    },
+    "NetworkState": {
+      "values": [
+        "online",
+        "offline"
       ]
     },
     "Notification": {

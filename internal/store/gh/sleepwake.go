@@ -155,6 +155,17 @@ func (s *Store) checkWakeSkew() {
 //  3. Forgets the poll's failure count, so its backoff starts over.
 //  4. Schedules an immediate poll when foreground and not auth/rate-limit paused.
 func (s *Store) onWake(jump time.Duration) {
+	s.recoverNetwork("gh wake detected", "jump", jump.Round(time.Second).String())
+}
+
+// NetworkUp is the Mac online again after it was offline (macOS's network path, netpath).
+// What failed while it was offline says nothing of GitHub, so the store recovers as after a
+// wake (onWake): the idle connections, which belonged to the network that went, are dropped,
+// a network pause is cleared, and it polls now.
+func (s *Store) NetworkUp() { s.recoverNetwork("gh network back") }
+
+// recoverNetwork is onWake and NetworkUp: msg and attrs say which in the log.
+func (s *Store) recoverNetwork(msg string, attrs ...any) {
 	if cd, ok := s.opts.Runner.(ConnectionDropper); ok {
 		cd.CloseIdleConnections()
 	}
@@ -187,8 +198,7 @@ func (s *Store) onWake(jump time.Duration) {
 		pollNow = true
 	}
 	s.mu.Unlock()
-	s.log.Info("gh wake detected", "jump", jump.Round(time.Second).String(),
-		"cleared_net_pause", clearedNetPause, "poll_now", pollNow, "tier", pres.String())
+	s.log.Info(msg, append(attrs, "cleared_net_pause", clearedNetPause, "poll_now", pollNow, "tier", pres.String())...)
 	if pollNow || clearedNetPause {
 		s.nudge()
 	}

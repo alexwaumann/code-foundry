@@ -1372,7 +1372,7 @@ declare module "@cf/view" {
           },
           ActionRunsResult
       ];
-      /** Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, and whether the user has the window in front. update.progress moves several times a second during a download, so leave it out of select if you do not show it. */
+      /** Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, whether the user has the window in front, and whether the Mac is online. update.progress moves several times a second during a download, so leave it out of select if you do not show it. */
       "app.status": [Record<string, never>, AppStatus];
       /** The artifacts that threads link: the pages, documents and images that agents made for the user, the latest change first. */
       "artifact.list": [
@@ -2552,6 +2552,8 @@ declare module "@cf/view" {
       daemon: AppDaemon;
       window: AppWindow;
       update: UpdateStatus;
+      /** Whether the Mac is online, as macOS says: online when it has a usable network path, offline when it has none or needs a connection made first. Left out before macOS answered. The app sends nothing out to find it. */
+      network?: NetworkState;
   }
   /** AppDaemon is the daemon's process. */
   export interface AppDaemon {
@@ -2607,6 +2609,8 @@ declare module "@cf/view" {
   export type UpdateState = "idle" | "available" | "downloading" | "downloaded" | "installed" | "restart-required" | "failed";
   /** UpdateChannel is which releases the app follows. */
   export type UpdateChannel = "stable" | "tip";
+  /** NetworkState is whether the Mac is online. */
+  export type NetworkState = "online" | "offline";
   /** ArtifactDeleted is artifact.delete's result. */
   export interface ArtifactDeleted {
       /** Its files that were deleted: those in the artifacts folder. */
