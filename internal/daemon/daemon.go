@@ -51,6 +51,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/preview"
 	"github.com/alexwaumann/code-foundry/internal/proxyfetch"
 	"github.com/alexwaumann/code-foundry/internal/shot"
+	"github.com/alexwaumann/code-foundry/internal/sidebar"
 	"github.com/alexwaumann/code-foundry/internal/skills"
 	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
@@ -200,6 +201,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// any server starts, so before any stream can join.
 	pres := presence.New()
 	clients := api.NewClients(pres)
+	// What each window's sidebar draws, for thread.next; a window that goes takes its own.
+	orders := sidebar.New(clients)
+	defer clients.OnChange(orders.Prune)()
 	// The threads' tokens, and the scoped ones (agent search's runs), which the loopback
 	// listener accepts beside token.
 	caps := capability.NewRegistry(nil)
@@ -385,6 +389,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// page.check renders a page in the app's hidden shot window.
 	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins)
 	if err := all.Register(commands, all.Deps{
+		Sidebar: orders,
 		Daemon: command.DaemonInfo{
 			PID: os.Getpid(), Version: opts.Version, Started: started, Home: p.Home(), Socket: p.Socket(),
 		},
@@ -548,7 +553,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	routes := []api.Route{
 		healthAPI.Route(),
 		commandAPI.Route(),
-		api.NewUI(events, liveTheme, themeReports).WithShots(shots).WithThemePublished(publishTerminalColors(st.terminal)).Route(),
+		api.NewUI(events, liveTheme, themeReports).WithShots(shots).WithSidebar(orders).WithThemePublished(publishTerminalColors(st.terminal)).Route(),
 		terminalAPI.Route(),
 		threadAPI.Route(),
 		projectAPI.Route(),

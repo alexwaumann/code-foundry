@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ThreadItemView } from "@/api/thread";
 import type { ThreadPendingView } from "@/api/thread";
-import { ASK_HYSTERESIS, ASK_MIN_ROOM, askAsStrip, askTarget, contextLine, lastLine, MAX_REQUEST_LINES, nextNeedsThread, quickCommand, reconcileStep, requestLine, requestLines, stepBy, stepKey } from "./needsAsk";
+import { ASK_HYSTERESIS, ASK_MIN_ROOM, askAsStrip, askTarget, contextLine, lastLine, MAX_REQUEST_LINES, quickCommand, reconcileStep, requestLine, requestLines, stepBy, stepKey } from "./needsAsk";
 
 /** The Needs-you inbox's pure parts. */
 
@@ -57,36 +57,6 @@ describe("the line of context", () => {
     expect(contextLine([], 8)).toBe("");
     // A turn between threads that had nothing for the user (a lead passing a question up) is no context.
     expect(contextLine([...items, text(7, "[nothing new]")], 8)).toBe("the one");
-  });
-});
-
-describe("cmd+shift+a's next thread", () => {
-  it.each([
-    ["the first with nothing to start from", null, "a"],
-    ["the one after the popup's or the focused thread", "a", "b"],
-    ["wrapping", "c", "a"],
-    ["the first when the start is not in the list", "z", "a"],
-  ])("%s", (_, from, want) => {
-    expect(nextNeedsThread(["a", "b", "c"], from)).toBe(want);
-  });
-
-  it("none when nothing waits", () => {
-    expect(nextNeedsThread([], "a")).toBeNull();
-  });
-
-  it.each([
-    ["Ember first, as its row is above the list", null, "e"],
-    ["from Ember, the list's first", "e", "a"],
-    ["from the list's last, back to Ember", "b", "e"],
-    ["from a thread not in the round, Ember", "z", "e"],
-  ])("Ember waiting: %s", (_, from, want) => {
-    expect(nextNeedsThread(["a", "b"], from, "e")).toBe(want);
-  });
-
-  it("Ember alone, and never twice in the round", () => {
-    expect(nextNeedsThread([], null, "e")).toBe("e");
-    expect(nextNeedsThread(["a", "e"], "a", "e")).toBe("e");
-    expect(nextNeedsThread(["a", "e"], "e", "e")).toBe("a");
   });
 });
 

@@ -68,6 +68,35 @@ export async function publishThemeReports(reports: readonly ThemeReportView[], c
   }
 }
 
+/** A window's sidebar in thread ids (UiService.PublishSidebarOrder), which thread.next goes by. */
+export interface SidebarOrderView {
+  /** The thread rows as if Snoozed and Archived were open; on the rail only Needs you's and Active's. */
+  list: readonly string[];
+  /** The ones of list that a collapsed Snoozed or Archived shows only while the thread is open. */
+  folded: readonly string[];
+  /** The waiting round: Ember's thread first while it waits, then Needs you. */
+  waiting: readonly string[];
+  /** Ember's thread when it heads waiting, else "". */
+  ember: string;
+  /** The unread threads, the most recent status change first. */
+  done: readonly string[];
+  /** The thread whose Needs you popup is open, "" for none. */
+  popup: string;
+  /** The last needs.popup this window carried out (its seq), 0 for none. */
+  popupSeq: number;
+}
+
+/** Hands the daemon this window's sidebar order; clientId is its events stream's. */
+export async function publishSidebarOrder(clientId: string, order: SidebarOrderView, conn: DaemonConnection = daemon): Promise<void> {
+  try {
+    const c = await conn.client(UiService);
+    await c.publishSidebarOrder({ clientId, ...order, list: [...order.list], folded: [...order.folded], waiting: [...order.waiting], done: [...order.done], popupSeq: BigInt(order.popupSeq) }, { timeoutMs: 5_000 });
+  } catch (err) {
+    invalidateOnTransportError(err, conn);
+    throw err;
+  }
+}
+
 export type NotifyLevel = "success" | "info" | "warning" | "error";
 
 export type UiIntentView =

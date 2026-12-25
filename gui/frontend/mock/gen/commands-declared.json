@@ -2491,6 +2491,11 @@
       }
     },
     "thread.next": {
+      "args": {
+        "window": {
+          "internal": "window"
+        }
+      },
       "rows": {
         "thread.next done": {
           "keybindingsYield": true

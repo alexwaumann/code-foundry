@@ -101,12 +101,14 @@ test.describe("child threads", () => {
     // The open popup's thread, or null (read at once: no wait for a popup).
     const popupId = () => page.evaluate(() => document.querySelector('[data-testid="needs-popup"]')?.getAttribute("data-thread-id") ?? null);
     const shownId = () => page.getByTestId("thread-pane").getAttribute("data-thread-id");
+    // The popup is shut before each press, so the one that opens is that press's own: the daemon
+    // chooses, and its answer arrives a round trip after the key.
     for (let i = 0; i < 3; i++) {
       await page.keyboard.press("Meta+Shift+n");
       await expect(popup).toHaveAttribute("data-thread-id", "s-2");
+      await page.keyboard.press("Escape");
+      await expect(popup).toHaveCount(0);
     }
-    await page.keyboard.press("Escape");
-    await expect(popup).toHaveCount(0);
     const keys = await sidebarKeys(page);
     // Needs you, Active, then Working (P among them); Snoozed and Archived collapsed. No child.
     expect(keys.filter((k) => ALL.includes(String(k).slice(2)))).toEqual([]);

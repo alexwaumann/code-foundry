@@ -178,18 +178,6 @@ export function unreadBySpace(threads: readonly ShellListThread[]): Record<strin
 }
 
 /**
- * The thread thread.next done goes to: the first of `unread` (unread thread ids, most recent
- * status change first), in any space; the next one when that is the `focused` thread (still unread
- * while the window is not attended, say), so the chord never seems dead. The focused one when it is
- * the only one; null when there is none.
- */
-export function nextFinishedThread(unread: readonly string[], focused: string | null): string | null {
-  const first = unread[0];
-  if (first === undefined) return null;
-  return first === focused ? (unread[1] ?? first) : first;
-}
-
-/**
  * The shell sidebar's rows by panel (`threads` in creation order, the threads store's order).
  * Needs you has a header only while some thread in any space waits on the user, so its scope
  * button stays reachable when this space has none; Active has one while it has a row.
@@ -262,4 +250,25 @@ export function jumpDigits(order: readonly string[]): ReadonlyMap<string, number
 export function shellThreadOrder(threads: readonly ShellListThread[], opts: ShellListOptions, rail = false): string[] {
   const shown = rail ? { ...opts, needsCollapsed: false, activeCollapsed: false } : opts;
   return jumpOrder(shellRows(buildShellSections(threads, shown)), rail);
+}
+
+/**
+ * The sidebar's order as the window reports it to the daemon, which chooses thread.next by it
+ * (UiService.PublishSidebarOrder, internal/sidebar): `list` is shellThreadOrder with no thread
+ * open and Snoozed and Archived open, `folded` the ones of it that a collapsed Snoozed or Archived
+ * hides unless the thread is the one open (buildSections' openThreadId). The daemon draws the
+ * open thread in from its own layout, so the report does not change as the focus moves, and
+ * `list` without the folded ones but the open thread is shellThreadOrder with that one open.
+ */
+export function sidebarOrderOf(threads: readonly ShellListThread[], opts: ShellListOptions, rail = false): { list: string[]; folded: string[] } {
+  const closed = { ...opts, openThreadId: null };
+  const list = shellThreadOrder(threads, { ...closed, snoozedCollapsed: false, archivedCollapsed: false }, rail);
+  const shown = new Set(shellThreadOrder(threads, closed, rail));
+  return { list, folded: list.filter((id) => !shown.has(id)) };
+}
+
+/** What a report's `list` and `folded` draw with `open` the thread open (internal/sidebar Shown). */
+export function shownOrder(order: { list: readonly string[]; folded: readonly string[] }, open: string | null): string[] {
+  const folded = new Set(order.folded);
+  return order.list.filter((id) => id === open || !folded.has(id));
 }

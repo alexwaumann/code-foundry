@@ -1,5 +1,5 @@
 import { callName, callOf, type CommandView, type UiContextView } from "@/api/command";
-import { MOVE_PICK, NEW_LIKE, NEXT_BACK, NEXT_DONE, NEXT_WAITING, SEARCH_TEXT, SNOOZE_DEFAULT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
+import { MOVE_PICK, NEW_LIKE, NEXT_WAITING, SEARCH_TEXT, SNOOZE_DEFAULT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
 import { promptedArgs } from "@/palette/args";
 import { lastInputWasKeyboard } from "@/lib/inputModality";
 import { keyTarget } from "@/lib/keyTarget";
@@ -31,7 +31,6 @@ import { cancelSetup } from "@/stores/setupActions";
 import { presentSnooze } from "@/stores/snoozeDialog";
 import { presentSnoozeDefault } from "@/stores/snoozeDefault";
 import { getViewing, leaveSubagent } from "@/stores/subagentView";
-import { jumpToNeighbour } from "@/stores/threadNeighbours";
 import { toggleThreadInfo, useCardRoom } from "@/stores/threadInfoOverlay";
 import { useThreadsStore } from "@/stores/threads";
 import { zoomUi } from "@/stores/settings";
@@ -45,10 +44,7 @@ import { hasLiveChoices } from "@/palette/liveArgs";
 import { useLayoutStore } from "@/stores/layout";
 import { switchSpaceAt } from "@/shell/spaceActions";
 import { shellDrawn } from "@/stores/shellView";
-import { openNextNeedsPopup } from "@/stores/needs";
-import { openNextFinished } from "@/stores/finishedNext";
 import { dismissUndo, noteFieldEdit, runUndo, UNDO_CHORD, undoFieldEdited, undoShowing } from "@/stores/putAwayUndo";
-import { notify } from "@/lib/notify";
 import { isSnoozed } from "@/lib/snooze";
 import { topModal } from "@/lib/modalFocus";
 import { chordFromEvent, isTakenChord, normalizeChord, terminalYieldable } from "./chord";
@@ -75,15 +71,6 @@ export interface ViewAction {
 function jumpTo(n: number): void {
   const id = sidebarThreadOrder()[n - 1];
   if (id !== undefined) useUiStore.getState().select({ kind: "thread", id }, { focusPrompt: true });
-}
-
-/**
- * thread.next waiting (cmd+shift+n): the popup of the next thread in the Needs you list
- * (stores/needs.ts; nothing visible when none waits). Before the window's first draw (the
- * layout has not arrived) the popup shows once it draws. True when it went somewhere.
- */
-export function nextAttention(): boolean {
-  return openNextNeedsPopup();
 }
 
 export function togglePalette(): void {
@@ -552,27 +539,6 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   },
   "view.forward": () => {
     historyCommand(1);
-    return true;
-  },
-  // Window-local too: this window's sidebar order (the CLI's reach every window).
-  [NEXT_BACK]: () => {
-    jumpToNeighbour(-1);
-    return true;
-  },
-  "thread.next": () => {
-    jumpToNeighbour(1);
-    return true;
-  },
-  // Window-local: this window's Needs you popups (the CLI's reaches every window through
-  // ShowView). Nothing visible when none waits, but before the first draw, where it says so.
-  [NEXT_WAITING]: () => {
-    if (!nextAttention() && !shellDrawn()) notify({ level: "info", title: "No threads need attention" });
-    return true;
-  },
-  // Window-local: this window opens the unread thread that changed last, in any space
-  // (stores/finishedNext.ts; the CLI's reaches every window through ShowView). Nothing when none is.
-  [NEXT_DONE]: () => {
-    openNextFinished();
     return true;
   },
   // Window-local: this window leaves its subagent view (Escape, the

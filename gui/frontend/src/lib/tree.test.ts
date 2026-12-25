@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { threadGroup } from "./thread";
-import { bandSortTimes, buildRows, buildSections, rowCache, neighbourIn, nextAfter, placeThread, threadKey, threadOrder, type ListThread, type Row } from "./tree";
+import { bandSortTimes, buildRows, buildSections, rowCache, placeThread, threadKey, threadOrder, type ListThread, type Row } from "./tree";
 
 const W = [
   { projectId: "r1", path: "/src/app" },
@@ -309,7 +309,6 @@ describe("buildSections: the open thread under a collapsed footer", () => {
   it("the row is in the keyboard order, where it shows", () => {
     expect(threadOrder(threads, { ...collapsed, openThreadId: "zz1" })).toEqual(["live", "zz1"]);
     expect(threadOrder(threads, { ...collapsed, openThreadId: "older" })).toEqual(["live", "older"]);
-    expect(neighbourIn(threadOrder(threads, { ...collapsed, openThreadId: "zz1" }), "zz1", 1)).toBe("live");
   });
 
   it.each([
@@ -440,22 +439,5 @@ describe("rowCache", () => {
     expect(byKey(second, threadKey("s3"))).toBe(byKey(first, threadKey("s3")));
     expect(byKey(second, "h:archived")).toBe(byKey(first, "h:archived"));
     expect(byKey(second, threadKey("s2"))).toMatchObject({ section: "snoozed" });
-  });
-});
-
-describe("nextAfter", () => {
-  const order = ["a", "b", "c", "d"];
-  const pick = (id: string) => id === "b" || id === "d";
-  it.each([
-    ["from nothing: first match", null, "b"],
-    ["from a match: the next one", "b", "d"],
-    ["wraps", "d", "b"],
-    ["from a non-match", "c", "d"],
-    ["unknown current", "zz", "b"],
-  ])("%s", (_name, current, want) => {
-    expect(nextAfter(order, current, pick)).toBe(want);
-  });
-  it("null when nothing matches", () => {
-    expect(nextAfter(order, "a", () => false)).toBeNull();
   });
 });

@@ -1,8 +1,12 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"maps"
+	"slices"
+	"strings"
 	"sync"
 
 	"connectrpc.com/connect"
@@ -24,9 +28,15 @@ type Clients struct {
 	tracker *presence.Tracker
 	// watchers are told after every change (OnChange).
 	watchers []*func()
+	// focused counts the times a window was focused, for Front.
+	focused uint64
 }
 
-type guiClient struct{ state presence.Client }
+type guiClient struct {
+	state presence.Client
+	// focusedAt is Clients.focused when its window last became focused.
+	focusedAt uint64
+}
 
 // NewClients returns an empty registry that writes tracker (a fresh one when nil).
 // The tracker's subscribers are called after each change with the registry locked, so
@@ -62,6 +72,35 @@ func (c *Clients) Visible(id string) bool {
 	defer c.mu.Unlock()
 	g := c.byID[id]
 	return id != "" && g != nil && g.state.Visible
+}
+
+// Front is the ids of the windows with a stream, the one the user is at first: the focused
+// visible one, then the visible ones, then the rest, each by when it was last focused
+// (sidebar.Orders: thread.next goes in the window in front).
+func (c *Clients) Front() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ids := slices.Collect(maps.Keys(c.byID))
+	rank := func(g *guiClient) int {
+		switch {
+		case g.state.Visible && g.state.Focused:
+			return 2
+		case g.state.Visible:
+			return 1
+		}
+		return 0
+	}
+	slices.SortFunc(ids, func(a, b string) int {
+		ga, gb := c.byID[a], c.byID[b]
+		if d := cmp.Compare(rank(gb), rank(ga)); d != 0 {
+			return d
+		}
+		if d := cmp.Compare(gb.focusedAt, ga.focusedAt); d != 0 {
+			return d
+		}
+		return strings.Compare(a, b)
+	})
+	return ids
 }
 
 func (c *Clients) presenceLocked() presence.State {
@@ -114,6 +153,10 @@ func (c *Clients) OnChange(fn func()) (stop func()) {
 func (c *Clients) Join(id string, state presence.Client) (leave func()) {
 	g := &guiClient{state: state}
 	c.change(func() {
+		if state.Focused {
+			c.focused++
+			g.focusedAt = c.focused
+		}
 		if id == "" {
 			c.anon[g] = true
 		} else {
@@ -137,6 +180,10 @@ func (c *Clients) SetState(id string, state presence.Client) bool {
 	ok := false
 	c.change(func() {
 		if g := c.byID[id]; g != nil && id != "" {
+			if state.Focused && !g.state.Focused {
+				c.focused++
+				g.focusedAt = c.focused
+			}
 			g.state, ok = state, true
 		}
 	})

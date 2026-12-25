@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/ui.proto.
  */
 export const file_codefoundry_v1_ui: GenFile = /*@__PURE__*/
-  fileDesc("Chdjb2RlZm91bmRyeS92MS91aS5wcm90bxIOY29kZWZvdW5kcnkudjEiYwoSVGhlbWVDb250cmFzdElzc3VlEgwKBHNsb3QYASABKAkSDwoHYWdhaW5zdBgCIAEoCRINCgVsYWJlbBgDIAEoCRINCgVyYXRpbxgEIAEoARIQCghyZXF1aXJlZBgFIAEoASJNCg1UaGVtZVN0YWxlUGluEgwKBHNsb3QYASABKAkSDgoGcGlubmVkGAIgASgJEg0KBWJhc2lzGAMgASgJEg8KB2Rlcml2ZWQYBCABKAkijAEKC1RoZW1lUmVwb3J0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAkSMgoGaXNzdWVzGAMgAygLMiIuY29kZWZvdW5kcnkudjEuVGhlbWVDb250cmFzdElzc3VlEiwKBXN0YWxlGAQgAygLMh0uY29kZWZvdW5kcnkudjEuVGhlbWVTdGFsZVBpbiJJChlQdWJsaXNoVGhlbWVSZXBvcnRSZXF1ZXN0EiwKB3JlcG9ydHMYASADKAsyGy5jb2RlZm91bmRyeS52MS5UaGVtZVJlcG9ydCIcChpQdWJsaXNoVGhlbWVSZXBvcnRSZXNwb25zZSITChFXYXRjaFNob3RzUmVxdWVzdCLAAQoLU2hvdFJlcXVlc3QSCgoCaWQYASABKAkSJwoDcmVmGAIgASgLMhouY29kZWZvdW5kcnkudjEuU3VyZmFjZVJlZhIQCghpbnN0YW5jZRgDIAEoCRITCgttaW5fdmVyc2lvbhgEIAEoBBINCgV3aWR0aBgFIAEoBRIOCgZoZWlnaHQYBiABKAUSJgoEcGFnZRgHIAEoCzIYLmNvZGVmb3VuZHJ5LnYxLlBhZ2VTaG90Eg4KBnNjaGVtZRgIIAEoCSJLCghQYWdlU2hvdBIMCgRwYXRoGAEgASgJEhEKCXRocmVhZF9pZBgCIAEoCRIRCglzZXR0bGVfbXMYAyABKAUSCwoDcG5nGAQgASgIIrsBChJQdWJsaXNoU2hvdFJlcXVlc3QSCgoCaWQYASABKAkSCwoDcG5nGAIgASgMEg0KBWVycm9yGAMgASgJEhYKDmNvbnRlbnRfaGVpZ2h0GAQgASgFEjQKC3BhZ2VfcmVwb3J0GAUgASgLMh8uY29kZWZvdW5kcnkudjEuUGFnZUNoZWNrUmVwb3J0Ei8KB21ldHJpY3MYBiABKAsyHi5jb2RlZm91bmRyeS52MS5TdXJmYWNlTWV0cmljcyIVChNQdWJsaXNoU2hvdFJlc3BvbnNlIpsBChNQdWJsaXNoVGhlbWVSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBnNjaGVtZRgCIAEoCRI7CgR2YXJzGAMgAygLMi0uY29kZWZvdW5kcnkudjEuUHVibGlzaFRoZW1lUmVxdWVzdC5WYXJzRW50cnkaKwoJVmFyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiFgoUUHVibGlzaFRoZW1lUmVzcG9uc2UiEQoPR2V0VGhlbWVSZXF1ZXN0IqgBChBHZXRUaGVtZVJlc3BvbnNlEgoKAmlkGAEgASgJEg4KBnNjaGVtZRgCIAEoCRI4CgR2YXJzGAMgAygLMiouY29kZWZvdW5kcnkudjEuR2V0VGhlbWVSZXNwb25zZS5WYXJzRW50cnkSEQoJcHVibGlzaGVkGAQgASgIGisKCVZhcnNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIhUKE1dhdGNoSW50ZW50c1JlcXVlc3QiigwKCFVpSW50ZW50EkAKDmZvY3VzX3Rlcm1pbmFsGAEgASgLMiYuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuRm9jdXNUZXJtaW5hbEgAEj4KDWZvY3VzX3Byb2plY3QYAiABKAsyJS5jb2RlZm91bmRyeS52MS5VaUludGVudC5Gb2N1c1Byb2plY3RIABI8CgxvcGVuX3BhbGV0dGUYAyABKAsyJC5jb2RlZm91bmRyeS52MS5VaUludGVudC5PcGVuUGFsZXR0ZUgAEjEKBm5vdGlmeRgEIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50Lk5vdGlmeUgAEjwKDGZvY3VzX3RocmVhZBgFIAEoCzIkLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50LkZvY3VzVGhyZWFkSAASNgoJc2hvd192aWV3GAYgASgLMiEuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuU2hvd1ZpZXdIABI/Cg5zaG93X2FnZW50X3J1bhgIIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50LlNob3dBZ2VudFJ1bkgAEkAKDmludm9rZV9jb21tYW5kGAkgASgLMiYuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuSW52b2tlQ29tbWFuZEgAEkAKDnN0YWdlX2NvbXBvc2VyGAogASgLMiYuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuU3RhZ2VDb21wb3NlckgAGjAKDVN0YWdlQ29tcG9zZXISEQoJdGhyZWFkX2lkGAEgASgJEgwKBHRleHQYAiABKAkaxgEKDUludm9rZUNvbW1hbmQSDAoEbmFtZRgBIAEoCRI+CgRhcmdzGAIgAygLMjAuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuSW52b2tlQ29tbWFuZC5BcmdzRW50cnkSKgoHY29udGV4dBgDIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLlVpQ29udGV4dBIOCgZjYWxsZXIYBCABKAkaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaMQoMU2hvd0FnZW50UnVuEhEKCXRocmVhZF9pZBgBIAEoCRIOCgZydW5faWQYAiABKAkalwEKCFNob3dWaWV3EgwKBG5hbWUYASABKAkSPQoGcGFyYW1zGAMgAygLMi0uY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuU2hvd1ZpZXcuUGFyYW1zRW50cnkaLQoLUGFyYW1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4AUoECAIQA1IJdGhyZWFkX2lkGjIKC0ZvY3VzVGhyZWFkEhEKCXRocmVhZF9pZBgBIAEoCRIQCghleHBsaWNpdBgCIAEoCBokCg1Gb2N1c1Rlcm1pbmFsEhMKC3Rlcm1pbmFsX2lkGAEgASgJGjkKDEZvY3VzUHJvamVjdBISCgpwcm9qZWN0X2lkGAEgASgJEhUKDXdvcmt0cmVlX3BhdGgYAiABKAkaHAoLT3BlblBhbGV0dGUSDQoFcXVlcnkYASABKAkasgIKBk5vdGlmeRI0CgVsZXZlbBgBIAEoDjIlLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50Lk5vdGlmeS5MZXZlbBINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEgwKBGxpbmsYBCABKAkSEgoKbGlua19sYWJlbBgFIAEoCRIWCg5zZWNvbmRhcnlfbGluaxgGIAEoCRIcChRzZWNvbmRhcnlfbGlua19sYWJlbBgHIAEoCRIWCg51bmxlc3Nfc2hvd2luZxgIIAEoCSJlCgVMZXZlbBIVChFMRVZFTF9VTlNQRUNJRklFRBAAEg4KCkxFVkVMX0lORk8QARIRCg1MRVZFTF9XQVJOSU5HEAISDwoLTEVWRUxfRVJST1IQAxIRCg1MRVZFTF9TVUNDRVNTEARCCAoGaW50ZW50SgQIBxAIUhBwbGF5X2FsZXJ0X3NvdW5kMqcECglVaVNlcnZpY2USUQoMV2F0Y2hJbnRlbnRzEiMuY29kZWZvdW5kcnkudjEuV2F0Y2hJbnRlbnRzUmVxdWVzdBoYLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50IgAwARJbCgxQdWJsaXNoVGhlbWUSIy5jb2RlZm91bmRyeS52MS5QdWJsaXNoVGhlbWVSZXF1ZXN0GiQuY29kZWZvdW5kcnkudjEuUHVibGlzaFRoZW1lUmVzcG9uc2UiABJPCghHZXRUaGVtZRIfLmNvZGVmb3VuZHJ5LnYxLkdldFRoZW1lUmVxdWVzdBogLmNvZGVmb3VuZHJ5LnYxLkdldFRoZW1lUmVzcG9uc2UiABJtChJQdWJsaXNoVGhlbWVSZXBvcnQSKS5jb2RlZm91bmRyeS52MS5QdWJsaXNoVGhlbWVSZXBvcnRSZXF1ZXN0GiouY29kZWZvdW5kcnkudjEuUHVibGlzaFRoZW1lUmVwb3J0UmVzcG9uc2UiABJQCgpXYXRjaFNob3RzEiEuY29kZWZvdW5kcnkudjEuV2F0Y2hTaG90c1JlcXVlc3QaGy5jb2RlZm91bmRyeS52MS5TaG90UmVxdWVzdCIAMAESWAoLUHVibGlzaFNob3QSIi5jb2RlZm91bmRyeS52MS5QdWJsaXNoU2hvdFJlcXVlc3QaIy5jb2RlZm91bmRyeS52MS5QdWJsaXNoU2hvdFJlc3BvbnNlIgBCvwEKEmNvbS5jb2RlZm91bmRyeS52MUIHVWlQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z", [file_codefoundry_v1_command, file_codefoundry_v1_page, file_codefoundry_v1_plugin]);
+  fileDesc("Chdjb2RlZm91bmRyeS92MS91aS5wcm90bxIOY29kZWZvdW5kcnkudjEiYwoSVGhlbWVDb250cmFzdElzc3VlEgwKBHNsb3QYASABKAkSDwoHYWdhaW5zdBgCIAEoCRINCgVsYWJlbBgDIAEoCRINCgVyYXRpbxgEIAEoARIQCghyZXF1aXJlZBgFIAEoASJNCg1UaGVtZVN0YWxlUGluEgwKBHNsb3QYASABKAkSDgoGcGlubmVkGAIgASgJEg0KBWJhc2lzGAMgASgJEg8KB2Rlcml2ZWQYBCABKAkijAEKC1RoZW1lUmVwb3J0EgoKAmlkGAEgASgJEg8KB3ZlcnNpb24YAiABKAkSMgoGaXNzdWVzGAMgAygLMiIuY29kZWZvdW5kcnkudjEuVGhlbWVDb250cmFzdElzc3VlEiwKBXN0YWxlGAQgAygLMh0uY29kZWZvdW5kcnkudjEuVGhlbWVTdGFsZVBpbiJJChlQdWJsaXNoVGhlbWVSZXBvcnRSZXF1ZXN0EiwKB3JlcG9ydHMYASADKAsyGy5jb2RlZm91bmRyeS52MS5UaGVtZVJlcG9ydCIcChpQdWJsaXNoVGhlbWVSZXBvcnRSZXNwb25zZSKdAQoaUHVibGlzaFNpZGViYXJPcmRlclJlcXVlc3QSEQoJY2xpZW50X2lkGAEgASgJEgwKBGxpc3QYAiADKAkSDgoGZm9sZGVkGAMgAygJEg8KB3dhaXRpbmcYBCADKAkSDQoFZW1iZXIYBSABKAkSDAoEZG9uZRgGIAMoCRINCgVwb3B1cBgHIAEoCRIRCglwb3B1cF9zZXEYCCABKAMiHQobUHVibGlzaFNpZGViYXJPcmRlclJlc3BvbnNlIhMKEVdhdGNoU2hvdHNSZXF1ZXN0IsABCgtTaG90UmVxdWVzdBIKCgJpZBgBIAEoCRInCgNyZWYYAiABKAsyGi5jb2RlZm91bmRyeS52MS5TdXJmYWNlUmVmEhAKCGluc3RhbmNlGAMgASgJEhMKC21pbl92ZXJzaW9uGAQgASgEEg0KBXdpZHRoGAUgASgFEg4KBmhlaWdodBgGIAEoBRImCgRwYWdlGAcgASgLMhguY29kZWZvdW5kcnkudjEuUGFnZVNob3QSDgoGc2NoZW1lGAggASgJIksKCFBhZ2VTaG90EgwKBHBhdGgYASABKAkSEQoJdGhyZWFkX2lkGAIgASgJEhEKCXNldHRsZV9tcxgDIAEoBRILCgNwbmcYBCABKAgiuwEKElB1Ymxpc2hTaG90UmVxdWVzdBIKCgJpZBgBIAEoCRILCgNwbmcYAiABKAwSDQoFZXJyb3IYAyABKAkSFgoOY29udGVudF9oZWlnaHQYBCABKAUSNAoLcGFnZV9yZXBvcnQYBSABKAsyHy5jb2RlZm91bmRyeS52MS5QYWdlQ2hlY2tSZXBvcnQSLwoHbWV0cmljcxgGIAEoCzIeLmNvZGVmb3VuZHJ5LnYxLlN1cmZhY2VNZXRyaWNzIhUKE1B1Ymxpc2hTaG90UmVzcG9uc2UimwEKE1B1Ymxpc2hUaGVtZVJlcXVlc3QSCgoCaWQYASABKAkSDgoGc2NoZW1lGAIgASgJEjsKBHZhcnMYAyADKAsyLS5jb2RlZm91bmRyeS52MS5QdWJsaXNoVGhlbWVSZXF1ZXN0LlZhcnNFbnRyeRorCglWYXJzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASIWChRQdWJsaXNoVGhlbWVSZXNwb25zZSIRCg9HZXRUaGVtZVJlcXVlc3QiqAEKEEdldFRoZW1lUmVzcG9uc2USCgoCaWQYASABKAkSDgoGc2NoZW1lGAIgASgJEjgKBHZhcnMYAyADKAsyKi5jb2RlZm91bmRyeS52MS5HZXRUaGVtZVJlc3BvbnNlLlZhcnNFbnRyeRIRCglwdWJsaXNoZWQYBCABKAgaKwoJVmFyc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiFQoTV2F0Y2hJbnRlbnRzUmVxdWVzdCKKDAoIVWlJbnRlbnQSQAoOZm9jdXNfdGVybWluYWwYASABKAsyJi5jb2RlZm91bmRyeS52MS5VaUludGVudC5Gb2N1c1Rlcm1pbmFsSAASPgoNZm9jdXNfcHJvamVjdBgCIAEoCzIlLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50LkZvY3VzUHJvamVjdEgAEjwKDG9wZW5fcGFsZXR0ZRgDIAEoCzIkLmNvZGVmb3VuZHJ5LnYxLlVpSW50ZW50Lk9wZW5QYWxldHRlSAASMQoGbm90aWZ5GAQgASgLMh8uY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuTm90aWZ5SAASPAoMZm9jdXNfdGhyZWFkGAUgASgLMiQuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuRm9jdXNUaHJlYWRIABI2CglzaG93X3ZpZXcYBiABKAsyIS5jb2RlZm91bmRyeS52MS5VaUludGVudC5TaG93Vmlld0gAEj8KDnNob3dfYWdlbnRfcnVuGAggASgLMiUuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuU2hvd0FnZW50UnVuSAASQAoOaW52b2tlX2NvbW1hbmQYCSABKAsyJi5jb2RlZm91bmRyeS52MS5VaUludGVudC5JbnZva2VDb21tYW5kSAASQAoOc3RhZ2VfY29tcG9zZXIYCiABKAsyJi5jb2RlZm91bmRyeS52MS5VaUludGVudC5TdGFnZUNvbXBvc2VySAAaMAoNU3RhZ2VDb21wb3NlchIRCgl0aHJlYWRfaWQYASABKAkSDAoEdGV4dBgCIAEoCRrGAQoNSW52b2tlQ29tbWFuZBIMCgRuYW1lGAEgASgJEj4KBGFyZ3MYAiADKAsyMC5jb2RlZm91bmRyeS52MS5VaUludGVudC5JbnZva2VDb21tYW5kLkFyZ3NFbnRyeRIqCgdjb250ZXh0GAMgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0Eg4KBmNhbGxlchgEIAEoCRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ARoxCgxTaG93QWdlbnRSdW4SEQoJdGhyZWFkX2lkGAEgASgJEg4KBnJ1bl9pZBgCIAEoCRqXAQoIU2hvd1ZpZXcSDAoEbmFtZRgBIAEoCRI9CgZwYXJhbXMYAyADKAsyLS5jb2RlZm91bmRyeS52MS5VaUludGVudC5TaG93Vmlldy5QYXJhbXNFbnRyeRotCgtQYXJhbXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBSgQIAhADUgl0aHJlYWRfaWQaMgoLRm9jdXNUaHJlYWQSEQoJdGhyZWFkX2lkGAEgASgJEhAKCGV4cGxpY2l0GAIgASgIGiQKDUZvY3VzVGVybWluYWwSEwoLdGVybWluYWxfaWQYASABKAkaOQoMRm9jdXNQcm9qZWN0EhIKCnByb2plY3RfaWQYASABKAkSFQoNd29ya3RyZWVfcGF0aBgCIAEoCRocCgtPcGVuUGFsZXR0ZRINCgVxdWVyeRgBIAEoCRqyAgoGTm90aWZ5EjQKBWxldmVsGAEgASgOMiUuY29kZWZvdW5kcnkudjEuVWlJbnRlbnQuTm90aWZ5LkxldmVsEg0KBXRpdGxlGAIgASgJEgwKBGJvZHkYAyABKAkSDAoEbGluaxgEIAEoCRISCgpsaW5rX2xhYmVsGAUgASgJEhYKDnNlY29uZGFyeV9saW5rGAYgASgJEhwKFHNlY29uZGFyeV9saW5rX2xhYmVsGAcgASgJEhYKDnVubGVzc19zaG93aW5nGAggASgJImUKBUxldmVsEhUKEUxFVkVMX1VOU1BFQ0lGSUVEEAASDgoKTEVWRUxfSU5GTxABEhEKDUxFVkVMX1dBUk5JTkcQAhIPCgtMRVZFTF9FUlJPUhADEhEKDUxFVkVMX1NVQ0NFU1MQBEIICgZpbnRlbnRKBAgHEAhSEHBsYXlfYWxlcnRfc291bmQymQUKCVVpU2VydmljZRJRCgxXYXRjaEludGVudHMSIy5jb2RlZm91bmRyeS52MS5XYXRjaEludGVudHNSZXF1ZXN0GhguY29kZWZvdW5kcnkudjEuVWlJbnRlbnQiADABElsKDFB1Ymxpc2hUaGVtZRIjLmNvZGVmb3VuZHJ5LnYxLlB1Ymxpc2hUaGVtZVJlcXVlc3QaJC5jb2RlZm91bmRyeS52MS5QdWJsaXNoVGhlbWVSZXNwb25zZSIAEk8KCEdldFRoZW1lEh8uY29kZWZvdW5kcnkudjEuR2V0VGhlbWVSZXF1ZXN0GiAuY29kZWZvdW5kcnkudjEuR2V0VGhlbWVSZXNwb25zZSIAEm0KElB1Ymxpc2hUaGVtZVJlcG9ydBIpLmNvZGVmb3VuZHJ5LnYxLlB1Ymxpc2hUaGVtZVJlcG9ydFJlcXVlc3QaKi5jb2RlZm91bmRyeS52MS5QdWJsaXNoVGhlbWVSZXBvcnRSZXNwb25zZSIAEnAKE1B1Ymxpc2hTaWRlYmFyT3JkZXISKi5jb2RlZm91bmRyeS52MS5QdWJsaXNoU2lkZWJhck9yZGVyUmVxdWVzdBorLmNvZGVmb3VuZHJ5LnYxLlB1Ymxpc2hTaWRlYmFyT3JkZXJSZXNwb25zZSIAElAKCldhdGNoU2hvdHMSIS5jb2RlZm91bmRyeS52MS5XYXRjaFNob3RzUmVxdWVzdBobLmNvZGVmb3VuZHJ5LnYxLlNob3RSZXF1ZXN0IgAwARJYCgtQdWJsaXNoU2hvdBIiLmNvZGVmb3VuZHJ5LnYxLlB1Ymxpc2hTaG90UmVxdWVzdBojLmNvZGVmb3VuZHJ5LnYxLlB1Ymxpc2hTaG90UmVzcG9uc2UiAEK/AQoSY29tLmNvZGVmb3VuZHJ5LnYxQgdVaVByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_command, file_codefoundry_v1_page, file_codefoundry_v1_plugin]);
 
 /**
  * ThemeContrastIssue is one pair of resolved slots that falls short (the GUI's
@@ -172,6 +172,94 @@ export const PublishThemeReportResponseSchema: GenMessage<PublishThemeReportResp
   messageDesc(file_codefoundry_v1_ui, 4);
 
 /**
+ * PublishSidebarOrderRequest is one window's sidebar, as thread ids in the order drawn.
+ *
+ * @generated from message codefoundry.v1.PublishSidebarOrderRequest
+ */
+export type PublishSidebarOrderRequest = Message<"codefoundry.v1.PublishSidebarOrderRequest"> & {
+  /**
+   * The window's stream (WatchEventsRequest.client_id).
+   *
+   * @generated from field: string client_id = 1;
+   */
+  clientId: string;
+
+  /**
+   * The thread rows top to bottom, as if Working, Snoozed and Archived were open; on the
+   * collapsed rail, only those of Needs you and Active. A row under a collapsed Needs you or
+   * Active is left out.
+   *
+   * @generated from field: repeated string list = 2;
+   */
+  list: string[];
+
+  /**
+   * The ones of list under a collapsed Working, Snoozed or Archived: shown only while the
+   * thread is the one open.
+   *
+   * @generated from field: repeated string folded = 3;
+   */
+  folded: string[];
+
+  /**
+   * The round of the threads waiting on the user: Ember's first while it waits, then Needs you
+   * in its order.
+   *
+   * @generated from field: repeated string waiting = 4;
+   */
+  waiting: string[];
+
+  /**
+   * Ember's thread when it heads waiting, else "": it opens where the others open their Needs
+   * you popup.
+   *
+   * @generated from field: string ember = 5;
+   */
+  ember: string;
+
+  /**
+   * The unread threads, the most recent status change first.
+   *
+   * @generated from field: repeated string done = 6;
+   */
+  done: string[];
+
+  /**
+   * The thread whose Needs you popup is open, "" for none.
+   *
+   * @generated from field: string popup = 7;
+   */
+  popup: string;
+
+  /**
+   * The last ShowView needs.popup the window carried out (its seq param), 0 for none.
+   *
+   * @generated from field: int64 popup_seq = 8;
+   */
+  popupSeq: bigint;
+};
+
+/**
+ * Describes the message codefoundry.v1.PublishSidebarOrderRequest.
+ * Use `create(PublishSidebarOrderRequestSchema)` to create a new message.
+ */
+export const PublishSidebarOrderRequestSchema: GenMessage<PublishSidebarOrderRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_ui, 5);
+
+/**
+ * @generated from message codefoundry.v1.PublishSidebarOrderResponse
+ */
+export type PublishSidebarOrderResponse = Message<"codefoundry.v1.PublishSidebarOrderResponse"> & {
+};
+
+/**
+ * Describes the message codefoundry.v1.PublishSidebarOrderResponse.
+ * Use `create(PublishSidebarOrderResponseSchema)` to create a new message.
+ */
+export const PublishSidebarOrderResponseSchema: GenMessage<PublishSidebarOrderResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_ui, 6);
+
+/**
  * @generated from message codefoundry.v1.WatchShotsRequest
  */
 export type WatchShotsRequest = Message<"codefoundry.v1.WatchShotsRequest"> & {
@@ -182,7 +270,7 @@ export type WatchShotsRequest = Message<"codefoundry.v1.WatchShotsRequest"> & {
  * Use `create(WatchShotsRequestSchema)` to create a new message.
  */
 export const WatchShotsRequestSchema: GenMessage<WatchShotsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 5);
+  messageDesc(file_codefoundry_v1_ui, 7);
 
 /**
  * ShotRequest asks the app's host to draw a plugin surface in a hidden window of the
@@ -244,7 +332,7 @@ export type ShotRequest = Message<"codefoundry.v1.ShotRequest"> & {
  * Use `create(ShotRequestSchema)` to create a new message.
  */
 export const ShotRequestSchema: GenMessage<ShotRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 6);
+  messageDesc(file_codefoundry_v1_ui, 8);
 
 /**
  * PageShot is the page a check renders.
@@ -286,7 +374,7 @@ export type PageShot = Message<"codefoundry.v1.PageShot"> & {
  * Use `create(PageShotSchema)` to create a new message.
  */
 export const PageShotSchema: GenMessage<PageShot> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 7);
+  messageDesc(file_codefoundry_v1_ui, 9);
 
 /**
  * @generated from message codefoundry.v1.PublishShotRequest
@@ -339,7 +427,7 @@ export type PublishShotRequest = Message<"codefoundry.v1.PublishShotRequest"> & 
  * Use `create(PublishShotRequestSchema)` to create a new message.
  */
 export const PublishShotRequestSchema: GenMessage<PublishShotRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 8);
+  messageDesc(file_codefoundry_v1_ui, 10);
 
 /**
  * @generated from message codefoundry.v1.PublishShotResponse
@@ -352,7 +440,7 @@ export type PublishShotResponse = Message<"codefoundry.v1.PublishShotResponse"> 
  * Use `create(PublishShotResponseSchema)` to create a new message.
  */
 export const PublishShotResponseSchema: GenMessage<PublishShotResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 9);
+  messageDesc(file_codefoundry_v1_ui, 11);
 
 /**
  * @generated from message codefoundry.v1.PublishThemeRequest
@@ -386,7 +474,7 @@ export type PublishThemeRequest = Message<"codefoundry.v1.PublishThemeRequest"> 
  * Use `create(PublishThemeRequestSchema)` to create a new message.
  */
 export const PublishThemeRequestSchema: GenMessage<PublishThemeRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 10);
+  messageDesc(file_codefoundry_v1_ui, 12);
 
 /**
  * @generated from message codefoundry.v1.PublishThemeResponse
@@ -399,7 +487,7 @@ export type PublishThemeResponse = Message<"codefoundry.v1.PublishThemeResponse"
  * Use `create(PublishThemeResponseSchema)` to create a new message.
  */
 export const PublishThemeResponseSchema: GenMessage<PublishThemeResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 11);
+  messageDesc(file_codefoundry_v1_ui, 13);
 
 /**
  * @generated from message codefoundry.v1.GetThemeRequest
@@ -412,7 +500,7 @@ export type GetThemeRequest = Message<"codefoundry.v1.GetThemeRequest"> & {
  * Use `create(GetThemeRequestSchema)` to create a new message.
  */
 export const GetThemeRequestSchema: GenMessage<GetThemeRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 12);
+  messageDesc(file_codefoundry_v1_ui, 14);
 
 /**
  * GetThemeResponse is the theme PublishThemeRequest last carried.
@@ -448,7 +536,7 @@ export type GetThemeResponse = Message<"codefoundry.v1.GetThemeResponse"> & {
  * Use `create(GetThemeResponseSchema)` to create a new message.
  */
 export const GetThemeResponseSchema: GenMessage<GetThemeResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 13);
+  messageDesc(file_codefoundry_v1_ui, 15);
 
 /**
  * @generated from message codefoundry.v1.WatchIntentsRequest
@@ -461,7 +549,7 @@ export type WatchIntentsRequest = Message<"codefoundry.v1.WatchIntentsRequest"> 
  * Use `create(WatchIntentsRequestSchema)` to create a new message.
  */
 export const WatchIntentsRequestSchema: GenMessage<WatchIntentsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 14);
+  messageDesc(file_codefoundry_v1_ui, 16);
 
 /**
  * @generated from message codefoundry.v1.UiIntent
@@ -532,7 +620,7 @@ export type UiIntent = Message<"codefoundry.v1.UiIntent"> & {
  * Use `create(UiIntentSchema)` to create a new message.
  */
 export const UiIntentSchema: GenMessage<UiIntent> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15);
+  messageDesc(file_codefoundry_v1_ui, 17);
 
 /**
  * StageComposer puts text in a thread's composer without sending it (composer.stage,
@@ -560,7 +648,7 @@ export type UiIntent_StageComposer = Message<"codefoundry.v1.UiIntent.StageCompo
  * Use `create(UiIntent_StageComposerSchema)` to create a new message.
  */
 export const UiIntent_StageComposerSchema: GenMessage<UiIntent_StageComposer> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 0);
+  messageDesc(file_codefoundry_v1_ui, 17, 0);
 
 /**
  * InvokeCommand asks the GUI to run a command through its normal flow (runCommand):
@@ -599,7 +687,7 @@ export type UiIntent_InvokeCommand = Message<"codefoundry.v1.UiIntent.InvokeComm
  * Use `create(UiIntent_InvokeCommandSchema)` to create a new message.
  */
 export const UiIntent_InvokeCommandSchema: GenMessage<UiIntent_InvokeCommand> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 1);
+  messageDesc(file_codefoundry_v1_ui, 17, 1);
 
 /**
  * ShowAgentRun selects a thread and shows one of its own subagent runs (spawn depth 1)
@@ -628,7 +716,7 @@ export type UiIntent_ShowAgentRun = Message<"codefoundry.v1.UiIntent.ShowAgentRu
  * Use `create(UiIntent_ShowAgentRunSchema)` to create a new message.
  */
 export const UiIntent_ShowAgentRunSchema: GenMessage<UiIntent_ShowAgentRun> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 2);
+  messageDesc(file_codefoundry_v1_ui, 17, 2);
 
 /**
  * ShowView opens a named GUI view: "help", "settings", "usage". "settings.<page
@@ -659,7 +747,7 @@ export type UiIntent_ShowView = Message<"codefoundry.v1.UiIntent.ShowView"> & {
  * Use `create(UiIntent_ShowViewSchema)` to create a new message.
  */
 export const UiIntent_ShowViewSchema: GenMessage<UiIntent_ShowView> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 3);
+  messageDesc(file_codefoundry_v1_ui, 17, 3);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.FocusThread
@@ -685,7 +773,7 @@ export type UiIntent_FocusThread = Message<"codefoundry.v1.UiIntent.FocusThread"
  * Use `create(UiIntent_FocusThreadSchema)` to create a new message.
  */
 export const UiIntent_FocusThreadSchema: GenMessage<UiIntent_FocusThread> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 4);
+  messageDesc(file_codefoundry_v1_ui, 17, 4);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.FocusTerminal
@@ -702,7 +790,7 @@ export type UiIntent_FocusTerminal = Message<"codefoundry.v1.UiIntent.FocusTermi
  * Use `create(UiIntent_FocusTerminalSchema)` to create a new message.
  */
 export const UiIntent_FocusTerminalSchema: GenMessage<UiIntent_FocusTerminal> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 5);
+  messageDesc(file_codefoundry_v1_ui, 17, 5);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.FocusProject
@@ -724,7 +812,7 @@ export type UiIntent_FocusProject = Message<"codefoundry.v1.UiIntent.FocusProjec
  * Use `create(UiIntent_FocusProjectSchema)` to create a new message.
  */
 export const UiIntent_FocusProjectSchema: GenMessage<UiIntent_FocusProject> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 6);
+  messageDesc(file_codefoundry_v1_ui, 17, 6);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.OpenPalette
@@ -743,7 +831,7 @@ export type UiIntent_OpenPalette = Message<"codefoundry.v1.UiIntent.OpenPalette"
  * Use `create(UiIntent_OpenPaletteSchema)` to create a new message.
  */
 export const UiIntent_OpenPaletteSchema: GenMessage<UiIntent_OpenPalette> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 7);
+  messageDesc(file_codefoundry_v1_ui, 17, 7);
 
 /**
  * @generated from message codefoundry.v1.UiIntent.Notify
@@ -807,7 +895,7 @@ export type UiIntent_Notify = Message<"codefoundry.v1.UiIntent.Notify"> & {
  * Use `create(UiIntent_NotifySchema)` to create a new message.
  */
 export const UiIntent_NotifySchema: GenMessage<UiIntent_Notify> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_ui, 15, 8);
+  messageDesc(file_codefoundry_v1_ui, 17, 8);
 
 /**
  * @generated from enum codefoundry.v1.UiIntent.Notify.Level
@@ -846,7 +934,7 @@ export enum UiIntent_Notify_Level {
  * Describes the enum codefoundry.v1.UiIntent.Notify.Level.
  */
 export const UiIntent_Notify_LevelSchema: GenEnum<UiIntent_Notify_Level> = /*@__PURE__*/
-  enumDesc(file_codefoundry_v1_ui, 15, 8, 0);
+  enumDesc(file_codefoundry_v1_ui, 17, 8, 0);
 
 /**
  * UiService lets the daemon (and the CLI through it) steer a running GUI.
@@ -905,6 +993,21 @@ export const UiService: GenService<{
     methodKind: "unary";
     input: typeof PublishThemeReportRequestSchema;
     output: typeof PublishThemeReportResponseSchema;
+  },
+  /**
+   * PublishSidebarOrder records the order of the threads a window's sidebar draws, which
+   * thread.next chooses by (internal/sidebar): the window computes it, and so the daemon cannot
+   * choose by another. Only the window's credential sends one, nothing reads it but thread.next,
+   * and a window that goes takes its own with it. The window sends one when it joins and then
+   * one per frame in which an order changed. NotFound when no open stream has the client_id,
+   * PermissionDenied for any credential but the window's.
+   *
+   * @generated from rpc codefoundry.v1.UiService.PublishSidebarOrder
+   */
+  publishSidebarOrder: {
+    methodKind: "unary";
+    input: typeof PublishSidebarOrderRequestSchema;
+    output: typeof PublishSidebarOrderResponseSchema;
   },
   /**
    * WatchShots is held open by the app's host, the one capturer of screenshots

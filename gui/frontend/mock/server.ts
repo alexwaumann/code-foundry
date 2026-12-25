@@ -708,6 +708,12 @@ function routes(base: ConnectRouter): void {
       return {};
     },
     getTheme: () => mockThemeJson(),
+    // The window's sidebar order (internal/api PublishSidebarOrder); NotFound with no stream.
+    publishSidebarOrder: (req) => {
+      const r = { list: req.list, folded: req.folded, waiting: req.waiting, ember: req.ember, done: req.done, popup: req.popup, popupSeq: Number(req.popupSeq) };
+      if (!world.sidebarOrders.publish(req.clientId, r)) throw new ConnectError("no open stream has this client id", Code.NotFound);
+      return {};
+    },
     publishThemeReport: (req) => {
       try {
         world.themes.publishReports(req.reports);

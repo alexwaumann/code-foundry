@@ -9142,7 +9142,7 @@
     {
       "name": "thread.next",
       "title": "Next Thread",
-      "description": "Go to the next thread: the one below in the sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen.",
+      "description": "Go to the next thread in the window in front: the one below in its sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen. It goes by the order the window draws, and refuses when no window is open.",
       "category": "View",
       "args": [
         {
@@ -9160,6 +9160,17 @@
           "name": "back",
           "type": "ARG_TYPE_BOOL",
           "description": "With list: the thread above instead"
+        },
+        {
+          "name": "focus",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+        },
+        {
+          "name": "window",
+          "type": "ARG_TYPE_STRING",
+          "description": "The window whose sidebar it goes by (its events stream's client id); default: the one in front",
+          "internal": true
         }
       ],
       "rows": [

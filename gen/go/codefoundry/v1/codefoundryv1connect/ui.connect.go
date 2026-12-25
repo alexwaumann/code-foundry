@@ -42,6 +42,9 @@ const (
 	// UiServicePublishThemeReportProcedure is the fully-qualified name of the UiService's
 	// PublishThemeReport RPC.
 	UiServicePublishThemeReportProcedure = "/codefoundry.v1.UiService/PublishThemeReport"
+	// UiServicePublishSidebarOrderProcedure is the fully-qualified name of the UiService's
+	// PublishSidebarOrder RPC.
+	UiServicePublishSidebarOrderProcedure = "/codefoundry.v1.UiService/PublishSidebarOrder"
 	// UiServiceWatchShotsProcedure is the fully-qualified name of the UiService's WatchShots RPC.
 	UiServiceWatchShotsProcedure = "/codefoundry.v1.UiService/WatchShots"
 	// UiServicePublishShotProcedure is the fully-qualified name of the UiService's PublishShot RPC.
@@ -70,6 +73,13 @@ type UiServiceClient interface {
 	// report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
 	// version, slot name or value.
 	PublishThemeReport(context.Context, *connect.Request[v1.PublishThemeReportRequest]) (*connect.Response[v1.PublishThemeReportResponse], error)
+	// PublishSidebarOrder records the order of the threads a window's sidebar draws, which
+	// thread.next chooses by (internal/sidebar): the window computes it, and so the daemon cannot
+	// choose by another. Only the window's credential sends one, nothing reads it but thread.next,
+	// and a window that goes takes its own with it. The window sends one when it joins and then
+	// one per frame in which an order changed. NotFound when no open stream has the client_id,
+	// PermissionDenied for any credential but the window's.
+	PublishSidebarOrder(context.Context, *connect.Request[v1.PublishSidebarOrderRequest]) (*connect.Response[v1.PublishSidebarOrderResponse], error)
 	// WatchShots is held open by the app's host, the one capturer of screenshots
 	// (PluginService.ShotSurface): it sends each request to draw and snapshot, and the host
 	// answers with PublishShot. One capturer at a time: a new stream replaces the one before
@@ -116,6 +126,12 @@ func NewUiServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 			connect.WithSchema(uiServiceMethods.ByName("PublishThemeReport")),
 			connect.WithClientOptions(opts...),
 		),
+		publishSidebarOrder: connect.NewClient[v1.PublishSidebarOrderRequest, v1.PublishSidebarOrderResponse](
+			httpClient,
+			baseURL+UiServicePublishSidebarOrderProcedure,
+			connect.WithSchema(uiServiceMethods.ByName("PublishSidebarOrder")),
+			connect.WithClientOptions(opts...),
+		),
 		watchShots: connect.NewClient[v1.WatchShotsRequest, v1.ShotRequest](
 			httpClient,
 			baseURL+UiServiceWatchShotsProcedure,
@@ -133,12 +149,13 @@ func NewUiServiceClient(httpClient connect.HTTPClient, baseURL string, opts ...c
 
 // uiServiceClient implements UiServiceClient.
 type uiServiceClient struct {
-	watchIntents       *connect.Client[v1.WatchIntentsRequest, v1.UiIntent]
-	publishTheme       *connect.Client[v1.PublishThemeRequest, v1.PublishThemeResponse]
-	getTheme           *connect.Client[v1.GetThemeRequest, v1.GetThemeResponse]
-	publishThemeReport *connect.Client[v1.PublishThemeReportRequest, v1.PublishThemeReportResponse]
-	watchShots         *connect.Client[v1.WatchShotsRequest, v1.ShotRequest]
-	publishShot        *connect.Client[v1.PublishShotRequest, v1.PublishShotResponse]
+	watchIntents        *connect.Client[v1.WatchIntentsRequest, v1.UiIntent]
+	publishTheme        *connect.Client[v1.PublishThemeRequest, v1.PublishThemeResponse]
+	getTheme            *connect.Client[v1.GetThemeRequest, v1.GetThemeResponse]
+	publishThemeReport  *connect.Client[v1.PublishThemeReportRequest, v1.PublishThemeReportResponse]
+	publishSidebarOrder *connect.Client[v1.PublishSidebarOrderRequest, v1.PublishSidebarOrderResponse]
+	watchShots          *connect.Client[v1.WatchShotsRequest, v1.ShotRequest]
+	publishShot         *connect.Client[v1.PublishShotRequest, v1.PublishShotResponse]
 }
 
 // WatchIntents calls codefoundry.v1.UiService.WatchIntents.
@@ -159,6 +176,11 @@ func (c *uiServiceClient) GetTheme(ctx context.Context, req *connect.Request[v1.
 // PublishThemeReport calls codefoundry.v1.UiService.PublishThemeReport.
 func (c *uiServiceClient) PublishThemeReport(ctx context.Context, req *connect.Request[v1.PublishThemeReportRequest]) (*connect.Response[v1.PublishThemeReportResponse], error) {
 	return c.publishThemeReport.CallUnary(ctx, req)
+}
+
+// PublishSidebarOrder calls codefoundry.v1.UiService.PublishSidebarOrder.
+func (c *uiServiceClient) PublishSidebarOrder(ctx context.Context, req *connect.Request[v1.PublishSidebarOrderRequest]) (*connect.Response[v1.PublishSidebarOrderResponse], error) {
+	return c.publishSidebarOrder.CallUnary(ctx, req)
 }
 
 // WatchShots calls codefoundry.v1.UiService.WatchShots.
@@ -193,6 +215,13 @@ type UiServiceHandler interface {
 	// report it holds on connect, then each new one, debounced. InvalidArgument for a bad id,
 	// version, slot name or value.
 	PublishThemeReport(context.Context, *connect.Request[v1.PublishThemeReportRequest]) (*connect.Response[v1.PublishThemeReportResponse], error)
+	// PublishSidebarOrder records the order of the threads a window's sidebar draws, which
+	// thread.next chooses by (internal/sidebar): the window computes it, and so the daemon cannot
+	// choose by another. Only the window's credential sends one, nothing reads it but thread.next,
+	// and a window that goes takes its own with it. The window sends one when it joins and then
+	// one per frame in which an order changed. NotFound when no open stream has the client_id,
+	// PermissionDenied for any credential but the window's.
+	PublishSidebarOrder(context.Context, *connect.Request[v1.PublishSidebarOrderRequest]) (*connect.Response[v1.PublishSidebarOrderResponse], error)
 	// WatchShots is held open by the app's host, the one capturer of screenshots
 	// (PluginService.ShotSurface): it sends each request to draw and snapshot, and the host
 	// answers with PublishShot. One capturer at a time: a new stream replaces the one before
@@ -235,6 +264,12 @@ func NewUiServiceHandler(svc UiServiceHandler, opts ...connect.HandlerOption) (s
 		connect.WithSchema(uiServiceMethods.ByName("PublishThemeReport")),
 		connect.WithHandlerOptions(opts...),
 	)
+	uiServicePublishSidebarOrderHandler := connect.NewUnaryHandler(
+		UiServicePublishSidebarOrderProcedure,
+		svc.PublishSidebarOrder,
+		connect.WithSchema(uiServiceMethods.ByName("PublishSidebarOrder")),
+		connect.WithHandlerOptions(opts...),
+	)
 	uiServiceWatchShotsHandler := connect.NewServerStreamHandler(
 		UiServiceWatchShotsProcedure,
 		svc.WatchShots,
@@ -257,6 +292,8 @@ func NewUiServiceHandler(svc UiServiceHandler, opts ...connect.HandlerOption) (s
 			uiServiceGetThemeHandler.ServeHTTP(w, r)
 		case UiServicePublishThemeReportProcedure:
 			uiServicePublishThemeReportHandler.ServeHTTP(w, r)
+		case UiServicePublishSidebarOrderProcedure:
+			uiServicePublishSidebarOrderHandler.ServeHTTP(w, r)
 		case UiServiceWatchShotsProcedure:
 			uiServiceWatchShotsHandler.ServeHTTP(w, r)
 		case UiServicePublishShotProcedure:
@@ -284,6 +321,10 @@ func (UnimplementedUiServiceHandler) GetTheme(context.Context, *connect.Request[
 
 func (UnimplementedUiServiceHandler) PublishThemeReport(context.Context, *connect.Request[v1.PublishThemeReportRequest]) (*connect.Response[v1.PublishThemeReportResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.UiService.PublishThemeReport is not implemented"))
+}
+
+func (UnimplementedUiServiceHandler) PublishSidebarOrder(context.Context, *connect.Request[v1.PublishSidebarOrderRequest]) (*connect.Response[v1.PublishSidebarOrderResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.UiService.PublishSidebarOrder is not implemented"))
 }
 
 func (UnimplementedUiServiceHandler) WatchShots(context.Context, *connect.Request[v1.WatchShotsRequest], *connect.ServerStream[v1.ShotRequest]) error {

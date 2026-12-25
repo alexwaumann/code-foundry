@@ -35,7 +35,7 @@ var (
 		"skill.install --asked-entry", "skill.setup --asked-setup", "skill.update --asked-offers",
 		"tab.close --next", "terminal.quick --height", "thread.archive --next",
 		"thread.new --background-setup", "thread.new --compose", "thread.new --composer-prompt", "thread.new --draft-json",
-		"thread.open --from", "thread.remove --next", "thread.send --composer-text",
+		"thread.next --window", "thread.open --from", "thread.remove --next", "thread.send --composer-text",
 		"thread.snooze --next", "thread.unsubscribe --shown-digest",
 	}
 )

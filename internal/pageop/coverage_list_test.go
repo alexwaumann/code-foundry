@@ -542,6 +542,6 @@ var changes = []string{
 	"rpc Settings.ImportBackdrop", "rpc Settings.RemoveBackdrop", "rpc Settings.Update",
 	"rpc Terminal.Resize", "rpc Terminal.Write",
 	"rpc Thread.StageAttachment",
-	"rpc Ui.PublishShot", "rpc Ui.PublishTheme", "rpc Ui.PublishThemeReport",
+	"rpc Ui.PublishShot", "rpc Ui.PublishSidebarOrder", "rpc Ui.PublishTheme", "rpc Ui.PublishThemeReport",
 	"rpc Update.Check", "rpc Update.Download",
 }
