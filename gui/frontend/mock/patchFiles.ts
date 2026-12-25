@@ -82,18 +82,31 @@ export function patchFiles(patch: string): { files: File[]; skipped: number } {
     if (name === null) bad = true;
     else f[key] = name;
   };
+  // The file before f, if it was deleted: Git writes a file that turns into a symlink or a
+  // repository, or back, as its deletion and then its addition, and a checkout lists it once.
+  let deleted = { path: "", mode: "", listed: false };
   const done = () => {
     if (!f) return;
     if (oldMode && newMode && oldMode !== newMode) {
       f.baseMode = oldMode;
       f.headMode = newMode;
-      if (f.status === "modified" && [oldMode, newMode].some((m) => m === "120000" || m === "160000")) f.status = "type-changed";
     }
     if (f.binary) f.added = f.deleted = 0;
-    if (bad || !f.path) skipped++;
+    const pair = f.status === "added" && deleted.path !== "" && deleted.path === f.path;
+    const g = files.at(-1);
+    if (pair && deleted.listed && g) {
+      Object.assign(g, { status: "type-changed", path: f.path, added: f.added, binary: g.binary || f.binary, submodule: g.submodule || f.submodule });
+      delete g.oldPath;
+      if (deleted.mode !== newMode) Object.assign(g, { baseMode: deleted.mode, headMode: newMode });
+    } else if (pair) {
+      // Its deletion was counted in skipped already.
+    } else if (bad || !f.path) skipped++;
     else files.push(f);
+    deleted = f.status === "deleted" && !pair ? { path: f.path, mode: oldMode, listed: !bad && !!f.path } : { path: "", mode: "", listed: false };
     f = null;
   };
+  // A name on a "---" or "+++" line: Git writes a tab after one with a space in it.
+  const fileName = (line: string) => line.slice(4).replace(/\t$/, "");
   const lines = patch.split("\n");
   if (lines.at(-1) === "") lines.pop();
   for (let line of lines) {
@@ -127,8 +140,8 @@ export function patchFiles(patch: string): { files: File[]; skipped: number } {
       at.status = line.startsWith("copy ") ? "copied" : "renamed";
       set("oldPath", unquote(line.slice(line.indexOf(" from ") + 6)));
     } else if (line.startsWith("rename to ") || line.startsWith("copy to ")) set("path", unquote(line.slice(line.indexOf(" to ") + 4)));
-    else if (line.startsWith("--- ")) { const name = after("--- "); if (name !== "/dev/null") set("oldPath", unquote(name)?.replace(/^a\//, "") ?? null); }
-    else if (line.startsWith("+++ ")) { const name = after("+++ "); if (name !== "/dev/null") set("path", unquote(name)?.replace(/^b\//, "") ?? null); }
+    else if (line.startsWith("--- ")) { const name = fileName(line); if (name !== "/dev/null") set("oldPath", unquote(name)?.replace(/^a\//, "") ?? null); }
+    else if (line.startsWith("+++ ")) { const name = fileName(line); if (name !== "/dev/null") set("path", unquote(name)?.replace(/^b\//, "") ?? null); }
     else if (line.startsWith("Binary files ") || line === "GIT binary patch") at.binary = true;
   }
   done();

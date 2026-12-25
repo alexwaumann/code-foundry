@@ -19,23 +19,42 @@ func patchFiles(patch string) (files []pageapi.ComparedFile, skipped int) {
 	var bad bool
 	// What is left of the hunk being read: a line there is never a header, whatever it begins with.
 	var baseLeft, headLeft int
+	// The file before f, if it was deleted: Git writes a file that turns into a symlink or a
+	// repository, or back, as its deletion and then its addition, and a checkout's list has it
+	// once, as a type change.
+	var deleted struct {
+		path, mode string
+		listed     bool
+	}
 	done := func() {
 		if f == nil {
 			return
 		}
 		if oldMode != "" && newMode != "" && oldMode != newMode {
 			f.BaseMode, f.HeadMode = oldMode, newMode
-			if f.Status == pageapi.FileModified && (oldMode == "120000" || newMode == "120000" || oldMode == "160000" || newMode == "160000") {
-				f.Status = pageapi.FileTypeChanged
-			}
 		}
 		if f.Binary {
 			f.Added, f.Deleted = 0, 0
 		}
-		if bad || f.Path == "" {
+		pair := f.Status == pageapi.FileAdded && deleted.path != "" && deleted.path == f.Path
+		switch {
+		case pair && deleted.listed:
+			g := &files[len(files)-1]
+			g.Status, g.Path, g.OldPath = pageapi.FileTypeChanged, f.Path, ""
+			g.Added, g.Binary, g.Submodule = f.Added, g.Binary || f.Binary, g.Submodule || f.Submodule
+			if deleted.mode != newMode {
+				g.BaseMode, g.HeadMode = deleted.mode, newMode
+			}
+		case pair:
+			// Its deletion was counted in skipped already.
+		case bad || f.Path == "":
 			skipped++
-		} else {
+		default:
 			files = append(files, *f)
+		}
+		deleted.path, deleted.mode, deleted.listed = "", "", false
+		if f.Status == pageapi.FileDeleted && !pair {
+			deleted.path, deleted.mode, deleted.listed = f.Path, oldMode, !bad && f.Path != ""
 		}
 		f = nil
 	}
@@ -99,11 +118,11 @@ func patchFiles(patch string) (files []pageapi.ComparedFile, skipped int) {
 		case strings.HasPrefix(line, "rename to "), strings.HasPrefix(line, "copy to "):
 			bad = !setPath(&f.Path, line[strings.Index(line, " to ")+len(" to "):]) || bad
 		case strings.HasPrefix(line, "--- "):
-			if name := strings.TrimPrefix(line, "--- "); name != "/dev/null" {
+			if name := fileLineName(line); name != "/dev/null" {
 				bad = !setPath(&f.OldPath, strings.TrimPrefix(unquoteName(name), "a/")) || bad
 			}
 		case strings.HasPrefix(line, "+++ "):
-			if name := strings.TrimPrefix(line, "+++ "); name != "/dev/null" {
+			if name := fileLineName(line); name != "/dev/null" {
 				bad = !setPath(&f.Path, strings.TrimPrefix(unquoteName(name), "b/")) || bad
 			}
 		case strings.HasPrefix(line, "Binary files "), line == "GIT binary patch":
@@ -122,6 +141,12 @@ func patchFiles(patch string) (files []pageapi.ComparedFile, skipped int) {
 		}
 	}
 	return files, skipped
+}
+
+// fileLineName is the name of a "--- a/x" or "+++ b/x" line. Git writes a tab after a name with a
+// space in it, quoted or not, and a name's own tab only ever as \t inside quotes.
+func fileLineName(line string) string {
+	return strings.TrimSuffix(line[len("--- "):], "\t")
 }
 
 // setPath sets *to to name, as Git wrote it quoted or not, and reports whether it is valid UTF-8.
