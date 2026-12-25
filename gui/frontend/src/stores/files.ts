@@ -1,5 +1,5 @@
 /**
- * Files and directories the composer offers after "@" (FilesystemService.SearchFiles),
+ * Files and directories the composer offers after "@" (file.match),
  * per source list (lib/completion skillSourcesKey: the draft's projects and the checkouts
  * to search). The composer asks with `requestFiles` on every change of the query:
  *
@@ -17,6 +17,7 @@
 import { create } from "zustand";
 import { searchFiles, type FileSearchRequest, type FileSearchView, type SkillSourceView } from "@/api/filesystem";
 import { skillSourcesKey, type FileResults } from "@/lib/completion";
+import { sourceCheckout } from "./projects";
 
 export const DEBOUNCE_MS = 80;
 export const SEARCHING_AFTER_MS = 300;
@@ -38,8 +39,13 @@ interface FilesState {
 
 export const useFilesStore = create<FilesState>()(() => ({ byKey: {} }));
 
-/** SearchFiles, replaceable in tests. */
-export type SearchFilesFn = (req: FileSearchRequest) => Promise<FileSearchView>;
+/** A search of one source: its checkout when it names one, else the project's main checkout. */
+export type SourceSearch = Omit<FileSearchRequest, "path"> & { path?: string };
+
+/** file.match of one source, replaceable in tests. */
+export type SearchFilesFn = (req: SourceSearch) => Promise<FileSearchView>;
+
+const searchSource: SearchFilesFn = (req) => searchFiles({ ...req, path: sourceCheckout(req) });
 
 /** Per list: timers and the request bookkeeping (not state anything renders). */
 interface Control {
@@ -99,7 +105,7 @@ function send(key: string, sources: readonly SkillSourceView[], query: string, s
  * for the answered query while it is fresh, or for the query already on its way, sends
  * nothing.
  */
-export function requestFiles(sources: readonly SkillSourceView[], query: string, search: SearchFilesFn = searchFiles): void {
+export function requestFiles(sources: readonly SkillSourceView[], query: string, search: SearchFilesFn = searchSource): void {
   const key = skillSourcesKey(sources);
   const c = control(key);
   clearTimeout(c.debounce);

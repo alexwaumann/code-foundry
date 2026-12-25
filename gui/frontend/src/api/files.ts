@@ -1,7 +1,9 @@
 import { FilesystemService, type ReadFileResponse } from "@/gen/codefoundry/v1/filesystem_pb";
+import type { InferredFile } from "@/pagelib/operations";
 import type { FinderSourceView } from "./filesystem";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { toPageAccessView, type PageAccessView } from "./page";
+import { read } from "./reads";
 import { PDF_MIME_TYPE } from "./threads";
 
 /**
@@ -62,7 +64,6 @@ export interface FileReadView {
 export const READ_MAX_BYTES = 32 * 1024 * 1024;
 
 const utf8 = new TextDecoder("utf-8");
-const encoder = new TextEncoder();
 const strictUtf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const BOM = 0xfeff;
 
@@ -165,34 +166,6 @@ export function versionStamp(v: FileVersion): string {
   return v.etag || `${String(v.size)}:${String(v.modifiedAtMs)}`;
 }
 
-/** FilesystemService.WriteFile's answer. A conflict wrote nothing. */
-export interface FileWriteView extends FileVersion {
-  /** Absolute, cleaned path as asked for (before following symlinks). */
-  path: string;
-  /** The file is not the version asked for; size and time are of what is there. */
-  conflict: boolean;
-  /** With conflict: nothing is at the path. */
-  notFound: boolean;
-}
-
-/**
- * Replaces a file's contents with `text`, as UTF-8, if it is still `version` (`force`
- * writes whatever is there, and makes a file that went; `create` makes a file where none
- * is, at 0600, and never replaces one that appeared). `path` as for readFile. A conflict
- * is an answer, not an error. A refusal is an error with a message fit to show:
- * FailedPrecondition (read-only, locked, an unwritable folder), ResourceExhausted (disk
- * full), PermissionDenied (macOS privacy), InvalidArgument (over 1 MiB, a config home
- * file).
- */
-export async function writeFile(baseDir: string, path: string, text: string, version: FileVersion, opts: { force?: boolean; create?: boolean } = {}, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<FileWriteView> {
-  const c = await conn.client(FilesystemService);
-  const r = await c.writeFile(
-    { baseDir, path, contents: encoder.encode(text), modifiedAt: BigInt(version.modifiedAtMs ?? 0), size: BigInt(version.size), force: opts.force ?? false, create: opts.create ?? false },
-    { signal },
-  );
-  return { path: r.resolvedPath, size: Number(r.size), modifiedAtMs: r.modifiedAt > 0n ? Number(r.modifiedAt) : null, conflict: r.conflict, notFound: r.notFound };
-}
-
 /**
  * What tells one version of a file from the next without reading it: "<size>:<mtime ms>",
  * or "" when nothing is there. Any write moves the time (an editor's save, `cp` over the
@@ -271,11 +244,10 @@ export async function streamFile(baseDir: string, path: string, conn: DaemonConn
   return { url: new URL(r.url, baseUrl).toString(), mime: r.mimeType, size: Number(r.size), modifiedAtMs: r.modifiedAt > 0n ? Number(r.modifiedAt) : null };
 }
 
-/** Resolved candidate paths that the daemon can open in the File tab. */
+/** Which of some paths the File tab shows (file.viewable), and which name nothing: up to 64 at once. */
 export async function viewableFiles(paths: string[]): Promise<{ paths: string[]; missing: string[] }> {
-  const client = await daemon.client(FilesystemService);
-  const response = await client.viewableFiles({ paths });
-  return { paths: response.paths, missing: response.missing };
+  const { items } = await read("file.viewable", { paths });
+  return { paths: items.filter((i) => i.viewable).map((i) => i.path), missing: items.filter((i) => i.missing).map((i) => i.path) };
 }
 
 export interface InferredTarget {
@@ -284,12 +256,18 @@ export interface InferredTarget {
   path: string;
 }
 
-export async function inferFiles(sources: FinderSourceView[], paths: string[], offset?: number, signal?: AbortSignal) {
-  const client = await daemon.client(FilesystemService);
-  const { results } = await client.inferFiles({ sources, paths, choices: offset !== undefined, offset: offset ?? 0 }, { signal });
-  return results.map((r) => ({
-    path: r.path,
-    more: r.more,
-    matches: r.matches.map((m): InferredTarget => ({ project: m.projectId, base: m.checkout, path: m.path })),
-  }));
+function toTarget(m: InferredFile): InferredTarget {
+  return { project: m.projectId, base: m.checkout, path: m.path };
+}
+
+/** What each of up to 64 relative paths may mean (file.infer with paths): up to two files, and two say there are several. */
+export async function inferFiles(sources: readonly FinderSourceView[], paths: string[], signal?: AbortSignal): Promise<{ path: string; matches: InferredTarget[] }[]> {
+  const { rows } = await read("file.infer", { checkouts: sources.map((s) => s.path), paths }, { signal });
+  return rows.map((r) => ({ path: r.path, matches: r.items.map(toTarget) }));
+}
+
+/** One page of the files a relative path may mean (file.infer), from `after`, the page before's next ("" for the first). */
+export async function inferChoices(sources: readonly FinderSourceView[], path: string, after: string, signal?: AbortSignal): Promise<{ matches: InferredTarget[]; next: string }> {
+  const res = await read("file.infer", { checkouts: sources.map((s) => s.path), path, ...(after ? { after } : {}) }, { signal });
+  return { matches: res.items.map(toTarget), next: res.next ?? "" };
 }

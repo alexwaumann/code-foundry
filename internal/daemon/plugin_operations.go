@@ -51,6 +51,8 @@ type appServices struct {
 	// plugins is called once the plugin store is there, which takes these providers.
 	plugins  func() pageop.Plugins
 	commands *command.Registry
+	// appSkills is the folder every thread's claude loads besides its checkout (paths.Paths.Claude).
+	appSkills string
 }
 
 // pageProviders answer what a page asks of the host, with the services the app's windows use.
@@ -63,6 +65,6 @@ func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, 
 		Actions:              own.actions, Terminals: own.terminals, Operations: own.operations, Requests: own.requests,
 		Settings: app.settings, Update: app.update, Notification: app.notification, Skill: app.skill, Health: app.health, App: app.process,
 		Themes: app.themes, ThemeReports: app.reports, Plugins: app.plugins, Commands: app.commands,
-		Finder: finder, Artifacts: own.artifacts, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation,
+		Finder: finder, AppSkills: app.appSkills, Artifacts: own.artifacts, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation,
 	})
 }

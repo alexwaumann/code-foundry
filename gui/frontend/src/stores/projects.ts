@@ -84,3 +84,8 @@ export function mainWorktreePath(data: ProjectsData, projectId: string): string 
   const project = data.byId[projectId];
   return project?.worktrees.find((w) => w.isMain)?.path ?? project?.path ?? "";
 }
+
+/** The checkout a source names: its path, else its project's main worktree; "" for an unknown project. */
+export function sourceCheckout(source: { projectId: string; path?: string }): string {
+  return source.path || mainWorktreePath(useProjectsStore.getState(), source.projectId);
+}

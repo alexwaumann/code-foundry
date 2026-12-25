@@ -52,7 +52,7 @@ func Deps() pageop.Deps {
 		CheckEdit:            func(_ context.Context, _, path string) (string, error) { return path, nil },
 		Unsaved:              unsaved.New(b),
 		Artifacts:            noArtifacts{},
-		Finder:               noFinder{}, Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
+		Finder:               noFinder{}, AppSkills: "/no/app/skills", Ember: &ember.Store{}, Memory: &memory.Store{}, Searches: &search.Store{}, Dictation: &dictation.Store{},
 		Desktop: desktoptest.New(journal), Operations: journal,
 		Actions: actiontest.New(b), Terminals: terminaltest.New(b), Requests: &request.Store{},
 		Settings: noSettings{}, Update: noUpdate{},

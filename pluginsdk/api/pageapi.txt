@@ -426,10 +426,11 @@ CheckoutCommit.Parents []string `json:"parents"`
 CheckoutCommit.Shallow bool `json:"shallow"`
 CheckoutCommit.ShortSHA string `json:"shortSha"`
 type CheckoutSkill struct
+CheckoutSkill.App bool `json:"app,omitempty"`
 CheckoutSkill.Checkout string `json:"checkout,omitempty"`
 CheckoutSkill.Description string `json:"description,omitempty"`
 CheckoutSkill.Name string `json:"name"`
-CheckoutSkill.Path string `json:"path"`
+CheckoutSkill.Path string `json:"path,omitempty"`
 CheckoutSkill.ProjectID string `json:"projectId,omitempty"`
 type CheckoutTarget struct
 CheckoutTarget.Project string `json:"project"`
@@ -1089,7 +1090,8 @@ FileIgnoredArgs.Text string `json:"text,omitempty"`
 type FileInferArgs struct
 FileInferArgs.After string `json:"after,omitempty"`
 FileInferArgs.Checkouts []string `json:"checkouts"`
-FileInferArgs.Path string `json:"path"`
+FileInferArgs.Path string `json:"path,omitempty"`
+FileInferArgs.Paths []string `json:"paths,omitempty"`
 type FileInfo struct
 FileInfo.Dir bool `json:"dir"`
 FileInfo.Editable bool `json:"editable"`
@@ -1157,6 +1159,8 @@ FileReadArgs.Tail bool `json:"tail,omitempty"`
 type FileTarget struct
 FileTarget.Base string `json:"base,omitempty"`
 FileTarget.Path string `json:"path"`
+type FileViewableArgs struct
+FileViewableArgs.Paths []string `json:"paths"`
 type FileWriteArgs struct
 FileWriteArgs embeds FileTarget
 FileWriteArgs.Contents string `json:"contents,omitempty"`
@@ -1309,6 +1313,10 @@ type InferredFiles struct
 InferredFiles.Items []InferredFile `json:"items"`
 InferredFiles.More bool `json:"more"`
 InferredFiles.Next string `json:"next,omitempty"`
+InferredFiles.Rows []InferredRow `json:"rows"`
+type InferredRow struct
+InferredRow.Items []InferredFile `json:"items"`
+InferredRow.Path string `json:"path"`
 type InspectedFolder struct
 InspectedFolder.ChildRepos []FolderRepository `json:"childRepos"`
 InspectedFolder.Git bool `json:"git"`
@@ -2760,6 +2768,7 @@ SkillKind has "plugin"
 SkillKind has "skill"
 func (SkillKind) Values() []string
 type SkillListArgs struct
+SkillListArgs.App Inclusion `json:"app,omitempty"`
 SkillListArgs.Skill string `json:"skill,omitempty"`
 SkillListArgs.User bool `json:"user,omitempty"`
 SkillListArgs.Worktree []string `json:"worktree,omitempty"`
@@ -3955,6 +3964,12 @@ UserRequest.TerminalID string `json:"terminalId,omitempty"`
 UserRequest.Text string `json:"text,omitempty"`
 UserRequest.ThreadID string `json:"threadId"`
 UserRequest.Title string `json:"title"`
+type ViewableFile struct
+ViewableFile.Missing bool `json:"missing"`
+ViewableFile.Path string `json:"path"`
+ViewableFile.Viewable bool `json:"viewable"`
+type ViewableFiles struct
+ViewableFiles.Items []ViewableFile `json:"items"`
 type ViewerScope struct
 ViewerScope.CanClose bool `json:"canClose"`
 ViewerScope.CanReopen bool `json:"canReopen"`
@@ -4172,6 +4187,7 @@ var FileOpenIn = action[FileOpenInArgs, None]("file.open-in", AnyPage)
 var FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage)
 var FileStat = watchForOpenPage[FileTarget, FileInfo]("file.stat", AnyPage)
 var FileUnsaved = read[FileTarget, UnsavedText]("file.unsaved", OwnFile)
+var FileViewable = read[FileViewableArgs, ViewableFiles]("file.viewable", AnyPage)
 var FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage)
 var GitBranchDelete = action[GitBranchDeleteArgs, *DeletedBranch]("git.branch.delete", AnyPage)
 var GitBranchList = watch[GitBranchListArgs, ProjectRefs]("git.branch.list", AnyPage)

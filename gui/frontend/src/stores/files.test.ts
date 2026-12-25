@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileSearchRequest, FileSearchView, SkillSourceView } from "@/api/filesystem";
+import type { FileSearchView, SkillSourceView } from "@/api/filesystem";
 import { skillSources, skillSourcesKey, type CheckoutSourceInput } from "@/lib/completion";
-import { cancelFiles, DEBOUNCE_MS, FILE_LIMIT, FRESH_MS, requestFiles, resetFiles, SEARCHING_AFTER_MS, useFilesStore, type SearchFilesFn } from "./files";
+import { cancelFiles, DEBOUNCE_MS, FILE_LIMIT, FRESH_MS, requestFiles, resetFiles, SEARCHING_AFTER_MS, useFilesStore, type SearchFilesFn, type SourceSearch } from "./files";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -16,9 +16,9 @@ const R1: SkillSourceView[] = [{ projectId: "r1" }];
 const R12: SkillSourceView[] = [{ projectId: "r1" }, { projectId: "r2", path: "/h/w/r2" }];
 const entry = (sources: readonly SkillSourceView[]) => useFilesStore.getState().byKey[skillSourcesKey(sources)];
 
-/** A fake SearchFiles whose calls resolve when told to. */
+/** A fake file.match whose calls resolve when told to. */
 function deferred() {
-  const calls: { req: FileSearchRequest; resolve: (v: FileSearchView) => void; reject: (e: unknown) => void }[] = [];
+  const calls: { req: SourceSearch; resolve: (v: FileSearchView) => void; reject: (e: unknown) => void }[] = [];
   const fn: SearchFilesFn = (req) =>
     new Promise<FileSearchView>((resolve, reject) => {
       calls.push({ req, resolve, reject });
@@ -198,7 +198,7 @@ describe("files store", () => {
   });
 
   describe("the checkout searched per project", () => {
-    it.each<[string, CheckoutSourceInput, Omit<FileSearchRequest, "query" | "limit">[]]>([
+    it.each<[string, CheckoutSourceInput, Omit<SourceSearch, "query" | "limit">[]]>([
       ["a project, new worktree: the main checkout", { projectIds: ["r1"] }, [{ projectId: "r1" }]],
       ["a project, existing worktree: that worktree", { projectIds: ["r1"], paths: { r1: "/h/r1-wt" } }, [{ projectId: "r1", path: "/h/r1-wt" }]],
       ["a set: each main checkout", { projectIds: ["r1", "r3"] }, [{ projectId: "r1" }, { projectId: "r3" }]],

@@ -84,7 +84,10 @@ type Deps struct {
 	// learns only whether a file has it.
 	Unsaved *unsaved.Store
 	// Finder has the app's searches of the projects' files. They hide nothing by themselves.
-	Finder    Finder
+	Finder Finder
+	// AppSkills is the folder whose .claude every thread's claude loads besides its checkout:
+	// the app's skills and the enabled plugins' (paths.Paths.Claude).
+	AppSkills string
 	Artifacts Artifacts
 	Ember     Ember
 	Memory    Memory
@@ -203,8 +206,8 @@ var providers []func(Deps) plugin.Provider
 // provide registers an operation's provider. A file calls it once from its init.
 func provide(p func(Deps) plugin.Provider) { providers = append(providers, p) }
 
-// Providers are all of them, for the plugin store's options. A field of d that is nil is an
-// error, since the first page to ask would find out otherwise.
+// Providers are all of them, for the plugin store's options. A field of d that is nil or empty
+// is an error, since the first page to ask would find out otherwise.
 func Providers(d Deps) ([]plugin.Provider, error) {
 	for f, v := range reflect.ValueOf(d).Fields() {
 		if v.Kind() == reflect.Interface && !v.IsNil() {
@@ -214,6 +217,10 @@ func Providers(d Deps) ([]plugin.Provider, error) {
 		case reflect.Interface, reflect.Pointer, reflect.Func:
 			if v.IsNil() {
 				return nil, fmt.Errorf("page operations: Deps.%s is nil", f.Name)
+			}
+		case reflect.String:
+			if v.Len() == 0 {
+				return nil, fmt.Errorf("page operations: Deps.%s is empty", f.Name)
 			}
 		}
 	}

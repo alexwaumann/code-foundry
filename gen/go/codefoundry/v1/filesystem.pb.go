@@ -21,488 +21,6 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type SkillScope int32
-
-const (
-	SkillScope_SKILL_SCOPE_UNSPECIFIED SkillScope = 0
-	// ~/.claude/skills or ~/.claude/commands.
-	SkillScope_SKILL_SCOPE_USER SkillScope = 1
-	// <checkout>/.claude/skills or <checkout>/.claude/commands.
-	SkillScope_SKILL_SCOPE_PROJECT SkillScope = 2
-	// The app's own or an enabled plugin's, in every thread.
-	SkillScope_SKILL_SCOPE_APP SkillScope = 3
-)
-
-// Enum value maps for SkillScope.
-var (
-	SkillScope_name = map[int32]string{
-		0: "SKILL_SCOPE_UNSPECIFIED",
-		1: "SKILL_SCOPE_USER",
-		2: "SKILL_SCOPE_PROJECT",
-		3: "SKILL_SCOPE_APP",
-	}
-	SkillScope_value = map[string]int32{
-		"SKILL_SCOPE_UNSPECIFIED": 0,
-		"SKILL_SCOPE_USER":        1,
-		"SKILL_SCOPE_PROJECT":     2,
-		"SKILL_SCOPE_APP":         3,
-	}
-)
-
-func (x SkillScope) Enum() *SkillScope {
-	p := new(SkillScope)
-	*p = x
-	return p
-}
-
-func (x SkillScope) String() string {
-	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
-}
-
-func (SkillScope) Descriptor() protoreflect.EnumDescriptor {
-	return file_codefoundry_v1_filesystem_proto_enumTypes[0].Descriptor()
-}
-
-func (SkillScope) Type() protoreflect.EnumType {
-	return &file_codefoundry_v1_filesystem_proto_enumTypes[0]
-}
-
-func (x SkillScope) Number() protoreflect.EnumNumber {
-	return protoreflect.EnumNumber(x)
-}
-
-// Deprecated: Use SkillScope.Descriptor instead.
-func (SkillScope) EnumDescriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{0}
-}
-
-type ListDirectoriesRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// A path prefix as typed: "~", "~/", "~/co", or an absolute path.
-	Prefix        string `protobuf:"bytes,1,opt,name=prefix,proto3" json:"prefix,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListDirectoriesRequest) Reset() {
-	*x = ListDirectoriesRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[0]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListDirectoriesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListDirectoriesRequest) ProtoMessage() {}
-
-func (x *ListDirectoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[0]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListDirectoriesRequest.ProtoReflect.Descriptor instead.
-func (*ListDirectoriesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{0}
-}
-
-func (x *ListDirectoriesRequest) GetPrefix() string {
-	if x != nil {
-		return x.Prefix
-	}
-	return ""
-}
-
-type DirectoryEntry struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Absolute path of the directory, with no trailing slash.
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// Base name.
-	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	// The directory contains a ".git" entry (a repository or a worktree).
-	IsGit bool `protobuf:"varint,3,opt,name=is_git,json=isGit,proto3" json:"is_git,omitempty"`
-	// The directory is already a registered project.
-	Registered    bool `protobuf:"varint,4,opt,name=registered,proto3" json:"registered,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DirectoryEntry) Reset() {
-	*x = DirectoryEntry{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DirectoryEntry) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DirectoryEntry) ProtoMessage() {}
-
-func (x *DirectoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[1]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DirectoryEntry.ProtoReflect.Descriptor instead.
-func (*DirectoryEntry) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *DirectoryEntry) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *DirectoryEntry) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *DirectoryEntry) GetIsGit() bool {
-	if x != nil {
-		return x.IsGit
-	}
-	return false
-}
-
-func (x *DirectoryEntry) GetRegistered() bool {
-	if x != nil {
-		return x.Registered
-	}
-	return false
-}
-
-type ListDirectoriesResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Matching directories, sorted by name (case-insensitively), at most 200.
-	Entries []*DirectoryEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
-	// The longest completion of the prefix every entry shares, in the prefix's own
-	// spelling ("~/co" -> "~/code-"; the entry plus "/" when exactly one matches).
-	// Equal to the prefix when nothing extends it.
-	Completion string `protobuf:"bytes,2,opt,name=completion,proto3" json:"completion,omitempty"`
-	// More directories matched than were returned.
-	Truncated     bool `protobuf:"varint,3,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListDirectoriesResponse) Reset() {
-	*x = ListDirectoriesResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListDirectoriesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListDirectoriesResponse) ProtoMessage() {}
-
-func (x *ListDirectoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[2]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListDirectoriesResponse.ProtoReflect.Descriptor instead.
-func (*ListDirectoriesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *ListDirectoriesResponse) GetEntries() []*DirectoryEntry {
-	if x != nil {
-		return x.Entries
-	}
-	return nil
-}
-
-func (x *ListDirectoriesResponse) GetCompletion() string {
-	if x != nil {
-		return x.Completion
-	}
-	return ""
-}
-
-func (x *ListDirectoriesResponse) GetTruncated() bool {
-	if x != nil {
-		return x.Truncated
-	}
-	return false
-}
-
-// SkillSource is one checkout to read skills from.
-type SkillSource struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The registered project.
-	ProjectId string `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	// Absolute path of the checkout to read (a worktree of the project). Empty: the
-	// project's main worktree.
-	Path          string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SkillSource) Reset() {
-	*x = SkillSource{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SkillSource) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SkillSource) ProtoMessage() {}
-
-func (x *SkillSource) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SkillSource.ProtoReflect.Descriptor instead.
-func (*SkillSource) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *SkillSource) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *SkillSource) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-type ListSkillsRequest struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Sources []*SkillSource         `protobuf:"bytes,1,rep,name=sources,proto3" json:"sources,omitempty"`
-	// Also list the user's skills and commands under ~/.claude.
-	IncludeUser bool `protobuf:"varint,2,opt,name=include_user,json=includeUser,proto3" json:"include_user,omitempty"`
-	// Also list the skills the app gives every thread, its own and the enabled plugins', but
-	// those only Claude loads ("user-invocable: false") and those that share their name with a
-	// listed project's or user's, which "/name" then runs.
-	IncludeApp    bool `protobuf:"varint,3,opt,name=include_app,json=includeApp,proto3" json:"include_app,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSkillsRequest) Reset() {
-	*x = ListSkillsRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[4]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSkillsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSkillsRequest) ProtoMessage() {}
-
-func (x *ListSkillsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[4]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSkillsRequest.ProtoReflect.Descriptor instead.
-func (*ListSkillsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{4}
-}
-
-func (x *ListSkillsRequest) GetSources() []*SkillSource {
-	if x != nil {
-		return x.Sources
-	}
-	return nil
-}
-
-func (x *ListSkillsRequest) GetIncludeUser() bool {
-	if x != nil {
-		return x.IncludeUser
-	}
-	return false
-}
-
-func (x *ListSkillsRequest) GetIncludeApp() bool {
-	if x != nil {
-		return x.IncludeApp
-	}
-	return false
-}
-
-type Skill struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// What follows "/": the skill's directory name, or a command file's stem.
-	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// The SKILL.md frontmatter's description, or a command file's first non-empty line
-	// that is not a heading (frontmatter skipped). May be empty.
-	Description string     `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	Scope       SkillScope `protobuf:"varint,3,opt,name=scope,proto3,enum=codefoundry.v1.SkillScope" json:"scope,omitempty"`
-	// The project, for SKILL_SCOPE_PROJECT.
-	ProjectId string `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	// Absolute path of the SKILL.md or command .md file.
-	Path          string `protobuf:"bytes,5,opt,name=path,proto3" json:"path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *Skill) Reset() {
-	*x = Skill{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *Skill) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*Skill) ProtoMessage() {}
-
-func (x *Skill) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use Skill.ProtoReflect.Descriptor instead.
-func (*Skill) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *Skill) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *Skill) GetDescription() string {
-	if x != nil {
-		return x.Description
-	}
-	return ""
-}
-
-func (x *Skill) GetScope() SkillScope {
-	if x != nil {
-		return x.Scope
-	}
-	return SkillScope_SKILL_SCOPE_UNSPECIFIED
-}
-
-func (x *Skill) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *Skill) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-type ListSkillsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Skills        []*Skill               `protobuf:"bytes,1,rep,name=skills,proto3" json:"skills,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ListSkillsResponse) Reset() {
-	*x = ListSkillsResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ListSkillsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ListSkillsResponse) ProtoMessage() {}
-
-func (x *ListSkillsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ListSkillsResponse.ProtoReflect.Descriptor instead.
-func (*ListSkillsResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *ListSkillsResponse) GetSkills() []*Skill {
-	if x != nil {
-		return x.Skills
-	}
-	return nil
-}
-
 // FileSource is one checkout to search.
 type FileSource struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -517,7 +35,7 @@ type FileSource struct {
 
 func (x *FileSource) Reset() {
 	*x = FileSource{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -529,7 +47,7 @@ func (x *FileSource) String() string {
 func (*FileSource) ProtoMessage() {}
 
 func (x *FileSource) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -542,7 +60,7 @@ func (x *FileSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FileSource.ProtoReflect.Descriptor instead.
 func (*FileSource) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *FileSource) GetProjectId() string {
@@ -557,269 +75,6 @@ func (x *FileSource) GetPath() string {
 		return x.Path
 	}
 	return ""
-}
-
-type SearchFilesRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// The registered project, for a one-checkout search. Unset when sources is set.
-	ProjectId string `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	// Absolute path of the checkout to search (a worktree of the project). Empty: the
-	// project's main worktree. Unset when sources is set.
-	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	// Typed text after "@", or the file finder's query. Its whitespace-separated words
-	// each match as a case-insensitive subsequence (see SearchFiles).
-	Query string `protobuf:"bytes,3,opt,name=query,proto3" json:"query,omitempty"`
-	// Maximum matches across all sources. Zero means 50; at most 200.
-	Limit int32 `protobuf:"varint,4,opt,name=limit,proto3" json:"limit,omitempty"`
-	// The checkouts to search, in order (ties go to the earlier one; a thread sends its
-	// primary project first). At most 16; a checkout named twice is searched once.
-	// Empty: the one checkout of project_id and path.
-	Sources []*FileSource `protobuf:"bytes,5,rep,name=sources,proto3" json:"sources,omitempty"`
-	// Drop directories from the candidates.
-	FilesOnly     bool `protobuf:"varint,6,opt,name=files_only,json=filesOnly,proto3" json:"files_only,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SearchFilesRequest) Reset() {
-	*x = SearchFilesRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SearchFilesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SearchFilesRequest) ProtoMessage() {}
-
-func (x *SearchFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SearchFilesRequest.ProtoReflect.Descriptor instead.
-func (*SearchFilesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{8}
-}
-
-func (x *SearchFilesRequest) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *SearchFilesRequest) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *SearchFilesRequest) GetQuery() string {
-	if x != nil {
-		return x.Query
-	}
-	return ""
-}
-
-func (x *SearchFilesRequest) GetLimit() int32 {
-	if x != nil {
-		return x.Limit
-	}
-	return 0
-}
-
-func (x *SearchFilesRequest) GetSources() []*FileSource {
-	if x != nil {
-		return x.Sources
-	}
-	return nil
-}
-
-func (x *SearchFilesRequest) GetFilesOnly() bool {
-	if x != nil {
-		return x.FilesOnly
-	}
-	return false
-}
-
-type FileMatch struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Relative to the checkout, forward slashes, no leading "./", no trailing "/".
-	Path  string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	IsDir bool   `protobuf:"varint,2,opt,name=is_dir,json=isDir,proto3" json:"is_dir,omitempty"`
-	// The project of the source this match is from.
-	ProjectId string `protobuf:"bytes,3,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	// Absolute path of the checkout path is relative to: the source's path as given
-	// (cleaned), or the project's main worktree.
-	Checkout string `protobuf:"bytes,4,opt,name=checkout,proto3" json:"checkout,omitempty"`
-	// Indices of the characters of path the query's path words matched, every word's,
-	// ascending and without repeats. Characters are Unicode code points (Go runes; in
-	// JavaScript the indices of Array.from(path)), not bytes. Empty for an empty query.
-	PathPositions []int32 `protobuf:"varint,5,rep,packed,name=path_positions,json=pathPositions,proto3" json:"path_positions,omitempty"`
-	// Indices (code points, as path_positions) of the characters of the project's name
-	// that project words matched, ascending and without repeats; empty when every word
-	// matched the path.
-	ProjectPositions []int32 `protobuf:"varint,6,rep,packed,name=project_positions,json=projectPositions,proto3" json:"project_positions,omitempty"`
-	// Git ignores this file, and an include pattern lists it anyway: the files.include_ignored
-	// setting's or the project's (Project.include_ignored). A directory: only included
-	// ignored files are under it.
-	Ignored       bool `protobuf:"varint,7,opt,name=ignored,proto3" json:"ignored,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *FileMatch) Reset() {
-	*x = FileMatch{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *FileMatch) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*FileMatch) ProtoMessage() {}
-
-func (x *FileMatch) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use FileMatch.ProtoReflect.Descriptor instead.
-func (*FileMatch) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *FileMatch) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *FileMatch) GetIsDir() bool {
-	if x != nil {
-		return x.IsDir
-	}
-	return false
-}
-
-func (x *FileMatch) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *FileMatch) GetCheckout() string {
-	if x != nil {
-		return x.Checkout
-	}
-	return ""
-}
-
-func (x *FileMatch) GetPathPositions() []int32 {
-	if x != nil {
-		return x.PathPositions
-	}
-	return nil
-}
-
-func (x *FileMatch) GetProjectPositions() []int32 {
-	if x != nil {
-		return x.ProjectPositions
-	}
-	return nil
-}
-
-func (x *FileMatch) GetIgnored() bool {
-	if x != nil {
-		return x.Ignored
-	}
-	return false
-}
-
-type SearchFilesResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Best match first, across all sources.
-	Matches []*FileMatch `protobuf:"bytes,1,rep,name=matches,proto3" json:"matches,omitempty"`
-	// More entries matched than were returned.
-	Truncated bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	// Some checkout's included ignored files (files.include_ignored, the project's patterns)
-	// were cut at 20,000: the ones past them were not searched.
-	IncludedCapped bool `protobuf:"varint,3,opt,name=included_capped,json=includedCapped,proto3" json:"included_capped,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
-}
-
-func (x *SearchFilesResponse) Reset() {
-	*x = SearchFilesResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SearchFilesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SearchFilesResponse) ProtoMessage() {}
-
-func (x *SearchFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SearchFilesResponse.ProtoReflect.Descriptor instead.
-func (*SearchFilesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{10}
-}
-
-func (x *SearchFilesResponse) GetMatches() []*FileMatch {
-	if x != nil {
-		return x.Matches
-	}
-	return nil
-}
-
-func (x *SearchFilesResponse) GetTruncated() bool {
-	if x != nil {
-		return x.Truncated
-	}
-	return false
-}
-
-func (x *SearchFilesResponse) GetIncludedCapped() bool {
-	if x != nil {
-		return x.IncludedCapped
-	}
-	return false
 }
 
 type SearchTextRequest struct {
@@ -841,7 +96,7 @@ type SearchTextRequest struct {
 
 func (x *SearchTextRequest) Reset() {
 	*x = SearchTextRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -853,7 +108,7 @@ func (x *SearchTextRequest) String() string {
 func (*SearchTextRequest) ProtoMessage() {}
 
 func (x *SearchTextRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -866,7 +121,7 @@ func (x *SearchTextRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchTextRequest.ProtoReflect.Descriptor instead.
 func (*SearchTextRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{11}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *SearchTextRequest) GetSources() []*FileSource {
@@ -916,7 +171,7 @@ type SearchTextResponse struct {
 
 func (x *SearchTextResponse) Reset() {
 	*x = SearchTextResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -928,7 +183,7 @@ func (x *SearchTextResponse) String() string {
 func (*SearchTextResponse) ProtoMessage() {}
 
 func (x *SearchTextResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -941,7 +196,7 @@ func (x *SearchTextResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchTextResponse.ProtoReflect.Descriptor instead.
 func (*SearchTextResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{12}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SearchTextResponse) GetFiles() []*TextFileMatch {
@@ -983,7 +238,7 @@ type TextFileMatch struct {
 
 func (x *TextFileMatch) Reset() {
 	*x = TextFileMatch{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -995,7 +250,7 @@ func (x *TextFileMatch) String() string {
 func (*TextFileMatch) ProtoMessage() {}
 
 func (x *TextFileMatch) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1008,7 +263,7 @@ func (x *TextFileMatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextFileMatch.ProtoReflect.Descriptor instead.
 func (*TextFileMatch) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{13}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *TextFileMatch) GetProjectId() string {
@@ -1080,7 +335,7 @@ type TextLineMatch struct {
 
 func (x *TextLineMatch) Reset() {
 	*x = TextLineMatch{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1092,7 +347,7 @@ func (x *TextLineMatch) String() string {
 func (*TextLineMatch) ProtoMessage() {}
 
 func (x *TextLineMatch) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1105,7 +360,7 @@ func (x *TextLineMatch) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextLineMatch.ProtoReflect.Descriptor instead.
 func (*TextLineMatch) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{14}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *TextLineMatch) GetLine() int32 {
@@ -1156,7 +411,7 @@ type TextRange struct {
 
 func (x *TextRange) Reset() {
 	*x = TextRange{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1168,7 +423,7 @@ func (x *TextRange) String() string {
 func (*TextRange) ProtoMessage() {}
 
 func (x *TextRange) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1181,7 +436,7 @@ func (x *TextRange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TextRange.ProtoReflect.Descriptor instead.
 func (*TextRange) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *TextRange) GetStart() int32 {
@@ -1219,7 +474,7 @@ type SearchTextSummary struct {
 	// From the request to the summary.
 	ElapsedMs int64 `protobuf:"varint,8,opt,name=elapsed_ms,json=elapsedMs,proto3" json:"elapsed_ms,omitempty"`
 	// Some checkout's included ignored files were cut at 20,000: the ones past them were not
-	// searched (SearchFilesResponse.included_capped).
+	// searched (file.match's includedCapped).
 	IncludedCapped bool `protobuf:"varint,9,opt,name=included_capped,json=includedCapped,proto3" json:"included_capped,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
@@ -1227,7 +482,7 @@ type SearchTextSummary struct {
 
 func (x *SearchTextSummary) Reset() {
 	*x = SearchTextSummary{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1239,7 +494,7 @@ func (x *SearchTextSummary) String() string {
 func (*SearchTextSummary) ProtoMessage() {}
 
 func (x *SearchTextSummary) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[16]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1252,7 +507,7 @@ func (x *SearchTextSummary) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchTextSummary.ProtoReflect.Descriptor instead.
 func (*SearchTextSummary) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{16}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SearchTextSummary) GetLines() int32 {
@@ -1318,250 +573,6 @@ func (x *SearchTextSummary) GetIncludedCapped() bool {
 	return false
 }
 
-type SuggestIncludeIgnoredRequest struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	// What the user typed in the add field.
-	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
-	// Maximum suggestions. Zero means 20; at most 100.
-	Limit         int32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SuggestIncludeIgnoredRequest) Reset() {
-	*x = SuggestIncludeIgnoredRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[17]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SuggestIncludeIgnoredRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SuggestIncludeIgnoredRequest) ProtoMessage() {}
-
-func (x *SuggestIncludeIgnoredRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[17]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SuggestIncludeIgnoredRequest.ProtoReflect.Descriptor instead.
-func (*SuggestIncludeIgnoredRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{17}
-}
-
-func (x *SuggestIncludeIgnoredRequest) GetProjectId() string {
-	if x != nil {
-		return x.ProjectId
-	}
-	return ""
-}
-
-func (x *SuggestIncludeIgnoredRequest) GetText() string {
-	if x != nil {
-		return x.Text
-	}
-	return ""
-}
-
-func (x *SuggestIncludeIgnoredRequest) GetLimit() int32 {
-	if x != nil {
-		return x.Limit
-	}
-	return 0
-}
-
-type IgnoredSuggestion struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Relative to the project's main worktree, forward slashes, no trailing "/".
-	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// A folder git ignores as a whole (git did not look inside it).
-	IsDir bool `protobuf:"varint,2,opt,name=is_dir,json=isDir,proto3" json:"is_dir,omitempty"`
-	// The folder's files, links counted as files, .git skipped; 0 for a file. With
-	// file_count_capped, at least this many (0 and capped: not counted, the budget ran out).
-	FileCount       int32 `protobuf:"varint,3,opt,name=file_count,json=fileCount,proto3" json:"file_count,omitempty"`
-	FileCountCapped bool  `protobuf:"varint,4,opt,name=file_count_capped,json=fileCountCapped,proto3" json:"file_count_capped,omitempty"`
-	// The project's effective patterns (the setting's and its own) already include it as a
-	// whole: the file, or every file in the folder.
-	Included bool `protobuf:"varint,5,opt,name=included,proto3" json:"included,omitempty"`
-	// The typed text, as a pattern, includes it as a whole.
-	MatchesText bool `protobuf:"varint,6,opt,name=matches_text,json=matchesText,proto3" json:"matches_text,omitempty"`
-	// Indices (code points) of the characters of path the text matched, for highlighting.
-	PathPositions []int32 `protobuf:"varint,7,rep,packed,name=path_positions,json=pathPositions,proto3" json:"path_positions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *IgnoredSuggestion) Reset() {
-	*x = IgnoredSuggestion{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[18]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *IgnoredSuggestion) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*IgnoredSuggestion) ProtoMessage() {}
-
-func (x *IgnoredSuggestion) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[18]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use IgnoredSuggestion.ProtoReflect.Descriptor instead.
-func (*IgnoredSuggestion) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{18}
-}
-
-func (x *IgnoredSuggestion) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *IgnoredSuggestion) GetIsDir() bool {
-	if x != nil {
-		return x.IsDir
-	}
-	return false
-}
-
-func (x *IgnoredSuggestion) GetFileCount() int32 {
-	if x != nil {
-		return x.FileCount
-	}
-	return 0
-}
-
-func (x *IgnoredSuggestion) GetFileCountCapped() bool {
-	if x != nil {
-		return x.FileCountCapped
-	}
-	return false
-}
-
-func (x *IgnoredSuggestion) GetIncluded() bool {
-	if x != nil {
-		return x.Included
-	}
-	return false
-}
-
-func (x *IgnoredSuggestion) GetMatchesText() bool {
-	if x != nil {
-		return x.MatchesText
-	}
-	return false
-}
-
-func (x *IgnoredSuggestion) GetPathPositions() []int32 {
-	if x != nil {
-		return x.PathPositions
-	}
-	return nil
-}
-
-type SuggestIncludeIgnoredResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Best match first.
-	Suggestions []*IgnoredSuggestion `protobuf:"bytes,1,rep,name=suggestions,proto3" json:"suggestions,omitempty"`
-	// More entries matched than were returned.
-	Truncated bool `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
-	// How many files the typed text includes as a pattern on its own, in the main worktree;
-	// 0 for an empty or invalid text. With text_files_capped, at least this many.
-	TextFiles       int32 `protobuf:"varint,3,opt,name=text_files,json=textFiles,proto3" json:"text_files,omitempty"`
-	TextFilesCapped bool  `protobuf:"varint,4,opt,name=text_files_capped,json=textFilesCapped,proto3" json:"text_files_capped,omitempty"`
-	// Why the typed text is not a valid pattern (SetIncludeIgnored's rules), for showing
-	// under the field; empty when it is valid or empty.
-	TextError     string `protobuf:"bytes,5,opt,name=text_error,json=textError,proto3" json:"text_error,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SuggestIncludeIgnoredResponse) Reset() {
-	*x = SuggestIncludeIgnoredResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[19]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SuggestIncludeIgnoredResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SuggestIncludeIgnoredResponse) ProtoMessage() {}
-
-func (x *SuggestIncludeIgnoredResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[19]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use SuggestIncludeIgnoredResponse.ProtoReflect.Descriptor instead.
-func (*SuggestIncludeIgnoredResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{19}
-}
-
-func (x *SuggestIncludeIgnoredResponse) GetSuggestions() []*IgnoredSuggestion {
-	if x != nil {
-		return x.Suggestions
-	}
-	return nil
-}
-
-func (x *SuggestIncludeIgnoredResponse) GetTruncated() bool {
-	if x != nil {
-		return x.Truncated
-	}
-	return false
-}
-
-func (x *SuggestIncludeIgnoredResponse) GetTextFiles() int32 {
-	if x != nil {
-		return x.TextFiles
-	}
-	return 0
-}
-
-func (x *SuggestIncludeIgnoredResponse) GetTextFilesCapped() bool {
-	if x != nil {
-		return x.TextFilesCapped
-	}
-	return false
-}
-
-func (x *SuggestIncludeIgnoredResponse) GetTextError() string {
-	if x != nil {
-		return x.TextError
-	}
-	return ""
-}
-
 type ReadFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absolute directory a relative path is resolved against. Ignored for an absolute
@@ -1584,7 +595,7 @@ type ReadFileRequest struct {
 
 func (x *ReadFileRequest) Reset() {
 	*x = ReadFileRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1596,7 +607,7 @@ func (x *ReadFileRequest) String() string {
 func (*ReadFileRequest) ProtoMessage() {}
 
 func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1609,7 +620,7 @@ func (x *ReadFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileRequest.ProtoReflect.Descriptor instead.
 func (*ReadFileRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{20}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ReadFileRequest) GetBaseDir() string {
@@ -1670,8 +681,7 @@ type ReadFileResponse struct {
 	Mode uint32 `protobuf:"varint,11,opt,name=mode,proto3" json:"mode,omitempty"`
 	// The file is outside the home directory, or was reached through a temp folder, so what
 	// the path leads to can change. The File tab offers no editing and no page gets the
-	// bridge. WriteFile goes by the real file alone: it refuses one outside home, and takes a
-	// link in a temp folder that leads into home.
+	// bridge.
 	OutsideHome bool `protobuf:"varint,12,opt,name=outside_home,json=outsideHome,proto3" json:"outside_home,omitempty"`
 	// A tail read left out the file's start: contents begin at offset, a line's start (or a
 	// character's, when no line break was in reach), and run to the end. truncated is then
@@ -1691,7 +701,7 @@ type ReadFileResponse struct {
 
 func (x *ReadFileResponse) Reset() {
 	*x = ReadFileResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1703,7 +713,7 @@ func (x *ReadFileResponse) String() string {
 func (*ReadFileResponse) ProtoMessage() {}
 
 func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1716,7 +726,7 @@ func (x *ReadFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadFileResponse.ProtoReflect.Descriptor instead.
 func (*ReadFileResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{21}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReadFileResponse) GetContents() []byte {
@@ -1831,190 +841,6 @@ func (x *ReadFileResponse) GetEtag() string {
 	return ""
 }
 
-type WriteFileRequest struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Absolute directory a relative path is resolved against. Ignored for an absolute
-	// path.
-	BaseDir string `protobuf:"bytes,1,opt,name=base_dir,json=baseDir,proto3" json:"base_dir,omitempty"`
-	// Absolute, "~/"-prefixed, or relative to base_dir.
-	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
-	// The file's new contents, at most 1 MiB. Never logged.
-	Contents []byte `protobuf:"bytes,3,opt,name=contents,proto3" json:"contents,omitempty"`
-	// What the read saw: ReadFileResponse.modified_at, unix milliseconds. Ignored with
-	// force or create.
-	ModifiedAt int64 `protobuf:"varint,4,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
-	// What the read saw: ReadFileResponse.size. Ignored with force or create.
-	Size int64 `protobuf:"varint,5,opt,name=size,proto3" json:"size,omitempty"`
-	// Write whatever is there now (the viewer's Overwrite), even if the file is gone.
-	Force bool `protobuf:"varint,6,opt,name=force,proto3" json:"force,omitempty"`
-	// Create a file that does not exist. Not with force.
-	Create        bool `protobuf:"varint,7,opt,name=create,proto3" json:"create,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WriteFileRequest) Reset() {
-	*x = WriteFileRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[22]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WriteFileRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WriteFileRequest) ProtoMessage() {}
-
-func (x *WriteFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[22]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WriteFileRequest.ProtoReflect.Descriptor instead.
-func (*WriteFileRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{22}
-}
-
-func (x *WriteFileRequest) GetBaseDir() string {
-	if x != nil {
-		return x.BaseDir
-	}
-	return ""
-}
-
-func (x *WriteFileRequest) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *WriteFileRequest) GetContents() []byte {
-	if x != nil {
-		return x.Contents
-	}
-	return nil
-}
-
-func (x *WriteFileRequest) GetModifiedAt() int64 {
-	if x != nil {
-		return x.ModifiedAt
-	}
-	return 0
-}
-
-func (x *WriteFileRequest) GetSize() int64 {
-	if x != nil {
-		return x.Size
-	}
-	return 0
-}
-
-func (x *WriteFileRequest) GetForce() bool {
-	if x != nil {
-		return x.Force
-	}
-	return false
-}
-
-func (x *WriteFileRequest) GetCreate() bool {
-	if x != nil {
-		return x.Create
-	}
-	return false
-}
-
-type WriteFileResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// Modification time, unix milliseconds: of the file as written, so a later edit's
-	// baseline matches, or of the file found there on a conflict. Zero with not_found.
-	ModifiedAt int64 `protobuf:"varint,1,opt,name=modified_at,json=modifiedAt,proto3" json:"modified_at,omitempty"`
-	// Size in bytes: as modified_at. Zero with not_found.
-	Size int64 `protobuf:"varint,2,opt,name=size,proto3" json:"size,omitempty"`
-	// Absolute, cleaned path as asked for (before following symlinks).
-	ResolvedPath string `protobuf:"bytes,3,opt,name=resolved_path,json=resolvedPath,proto3" json:"resolved_path,omitempty"`
-	// Nothing was written: the file is not what the request expected.
-	Conflict bool `protobuf:"varint,4,opt,name=conflict,proto3" json:"conflict,omitempty"`
-	// With conflict: no file is at resolved_path (a symlink that leads nowhere, or a loop,
-	// counts).
-	NotFound      bool `protobuf:"varint,5,opt,name=not_found,json=notFound,proto3" json:"not_found,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *WriteFileResponse) Reset() {
-	*x = WriteFileResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[23]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *WriteFileResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*WriteFileResponse) ProtoMessage() {}
-
-func (x *WriteFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[23]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use WriteFileResponse.ProtoReflect.Descriptor instead.
-func (*WriteFileResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{23}
-}
-
-func (x *WriteFileResponse) GetModifiedAt() int64 {
-	if x != nil {
-		return x.ModifiedAt
-	}
-	return 0
-}
-
-func (x *WriteFileResponse) GetSize() int64 {
-	if x != nil {
-		return x.Size
-	}
-	return 0
-}
-
-func (x *WriteFileResponse) GetResolvedPath() string {
-	if x != nil {
-		return x.ResolvedPath
-	}
-	return ""
-}
-
-func (x *WriteFileResponse) GetConflict() bool {
-	if x != nil {
-		return x.Conflict
-	}
-	return false
-}
-
-func (x *WriteFileResponse) GetNotFound() bool {
-	if x != nil {
-		return x.NotFound
-	}
-	return false
-}
-
 type PreviewFileRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Absolute directory a relative path is resolved against. Ignored for an absolute
@@ -2034,7 +860,7 @@ type PreviewFileRequest struct {
 
 func (x *PreviewFileRequest) Reset() {
 	*x = PreviewFileRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2046,7 +872,7 @@ func (x *PreviewFileRequest) String() string {
 func (*PreviewFileRequest) ProtoMessage() {}
 
 func (x *PreviewFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2059,7 +885,7 @@ func (x *PreviewFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewFileRequest.ProtoReflect.Descriptor instead.
 func (*PreviewFileRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{24}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PreviewFileRequest) GetBaseDir() string {
@@ -2096,7 +922,7 @@ type StreamFileRequest struct {
 
 func (x *StreamFileRequest) Reset() {
 	*x = StreamFileRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2108,7 +934,7 @@ func (x *StreamFileRequest) String() string {
 func (*StreamFileRequest) ProtoMessage() {}
 
 func (x *StreamFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2121,7 +947,7 @@ func (x *StreamFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamFileRequest.ProtoReflect.Descriptor instead.
 func (*StreamFileRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{25}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *StreamFileRequest) GetBaseDir() string {
@@ -2155,7 +981,7 @@ type StreamFileResponse struct {
 
 func (x *StreamFileResponse) Reset() {
 	*x = StreamFileResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2167,7 +993,7 @@ func (x *StreamFileResponse) String() string {
 func (*StreamFileResponse) ProtoMessage() {}
 
 func (x *StreamFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2180,7 +1006,7 @@ func (x *StreamFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StreamFileResponse.ProtoReflect.Descriptor instead.
 func (*StreamFileResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{26}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *StreamFileResponse) GetUrl() string {
@@ -2236,7 +1062,7 @@ type PreviewFileResponse struct {
 
 func (x *PreviewFileResponse) Reset() {
 	*x = PreviewFileResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2248,7 +1074,7 @@ func (x *PreviewFileResponse) String() string {
 func (*PreviewFileResponse) ProtoMessage() {}
 
 func (x *PreviewFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[27]
+	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2261,7 +1087,7 @@ func (x *PreviewFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewFileResponse.ProtoReflect.Descriptor instead.
 func (*PreviewFileResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{27}
+	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PreviewFileResponse) GetUrl() string {
@@ -2292,342 +1118,16 @@ func (x *PreviewFileResponse) GetPage() *PageAccess {
 	return nil
 }
 
-type ViewableFilesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Paths         []string               `protobuf:"bytes,1,rep,name=paths,proto3" json:"paths,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ViewableFilesRequest) Reset() {
-	*x = ViewableFilesRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[28]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ViewableFilesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ViewableFilesRequest) ProtoMessage() {}
-
-func (x *ViewableFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[28]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ViewableFilesRequest.ProtoReflect.Descriptor instead.
-func (*ViewableFilesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{28}
-}
-
-func (x *ViewableFilesRequest) GetPaths() []string {
-	if x != nil {
-		return x.Paths
-	}
-	return nil
-}
-
-type ViewableFilesResponse struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	// As supplied, without file contents or resolved symlink targets.
-	Paths         []string `protobuf:"bytes,1,rep,name=paths,proto3" json:"paths,omitempty"`
-	Missing       []string `protobuf:"bytes,2,rep,name=missing,proto3" json:"missing,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *ViewableFilesResponse) Reset() {
-	*x = ViewableFilesResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[29]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *ViewableFilesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*ViewableFilesResponse) ProtoMessage() {}
-
-func (x *ViewableFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[29]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use ViewableFilesResponse.ProtoReflect.Descriptor instead.
-func (*ViewableFilesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{29}
-}
-
-func (x *ViewableFilesResponse) GetPaths() []string {
-	if x != nil {
-		return x.Paths
-	}
-	return nil
-}
-
-func (x *ViewableFilesResponse) GetMissing() []string {
-	if x != nil {
-		return x.Missing
-	}
-	return nil
-}
-
-type InferFilesRequest struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Sources []*FileSource          `protobuf:"bytes,1,rep,name=sources,proto3" json:"sources,omitempty"`
-	// Up to 64 distinct relative paths, or one when requesting choices.
-	Paths []string `protobuf:"bytes,2,rep,name=paths,proto3" json:"paths,omitempty"`
-	// Normally stop at two verified matches. Fetch choices on demand.
-	Choices       bool   `protobuf:"varint,3,opt,name=choices,proto3" json:"choices,omitempty"`
-	Offset        uint32 `protobuf:"varint,4,opt,name=offset,proto3" json:"offset,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *InferFilesRequest) Reset() {
-	*x = InferFilesRequest{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[30]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *InferFilesRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*InferFilesRequest) ProtoMessage() {}
-
-func (x *InferFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[30]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use InferFilesRequest.ProtoReflect.Descriptor instead.
-func (*InferFilesRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{30}
-}
-
-func (x *InferFilesRequest) GetSources() []*FileSource {
-	if x != nil {
-		return x.Sources
-	}
-	return nil
-}
-
-func (x *InferFilesRequest) GetPaths() []string {
-	if x != nil {
-		return x.Paths
-	}
-	return nil
-}
-
-func (x *InferFilesRequest) GetChoices() bool {
-	if x != nil {
-		return x.Choices
-	}
-	return false
-}
-
-func (x *InferFilesRequest) GetOffset() uint32 {
-	if x != nil {
-		return x.Offset
-	}
-	return 0
-}
-
-type InferredFile struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	Matches       []*FileMatch           `protobuf:"bytes,2,rep,name=matches,proto3" json:"matches,omitempty"`
-	More          bool                   `protobuf:"varint,3,opt,name=more,proto3" json:"more,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *InferredFile) Reset() {
-	*x = InferredFile{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[31]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *InferredFile) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*InferredFile) ProtoMessage() {}
-
-func (x *InferredFile) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[31]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use InferredFile.ProtoReflect.Descriptor instead.
-func (*InferredFile) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{31}
-}
-
-func (x *InferredFile) GetPath() string {
-	if x != nil {
-		return x.Path
-	}
-	return ""
-}
-
-func (x *InferredFile) GetMatches() []*FileMatch {
-	if x != nil {
-		return x.Matches
-	}
-	return nil
-}
-
-func (x *InferredFile) GetMore() bool {
-	if x != nil {
-		return x.More
-	}
-	return false
-}
-
-type InferFilesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Results       []*InferredFile        `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *InferFilesResponse) Reset() {
-	*x = InferFilesResponse{}
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[32]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *InferFilesResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*InferFilesResponse) ProtoMessage() {}
-
-func (x *InferFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_filesystem_proto_msgTypes[32]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use InferFilesResponse.ProtoReflect.Descriptor instead.
-func (*InferFilesResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_filesystem_proto_rawDescGZIP(), []int{32}
-}
-
-func (x *InferFilesResponse) GetResults() []*InferredFile {
-	if x != nil {
-		return x.Results
-	}
-	return nil
-}
-
 var File_codefoundry_v1_filesystem_proto protoreflect.FileDescriptor
 
 const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\n" +
-	"\x1fcodefoundry/v1/filesystem.proto\x12\x0ecodefoundry.v1\x1a\x19codefoundry/v1/page.proto\"0\n" +
-	"\x16ListDirectoriesRequest\x12\x16\n" +
-	"\x06prefix\x18\x01 \x01(\tR\x06prefix\"o\n" +
-	"\x0eDirectoryEntry\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x15\n" +
-	"\x06is_git\x18\x03 \x01(\bR\x05isGit\x12\x1e\n" +
-	"\n" +
-	"registered\x18\x04 \x01(\bR\n" +
-	"registered\"\x91\x01\n" +
-	"\x17ListDirectoriesResponse\x128\n" +
-	"\aentries\x18\x01 \x03(\v2\x1e.codefoundry.v1.DirectoryEntryR\aentries\x12\x1e\n" +
-	"\n" +
-	"completion\x18\x02 \x01(\tR\n" +
-	"completion\x12\x1c\n" +
-	"\ttruncated\x18\x03 \x01(\bR\ttruncated\"@\n" +
-	"\vSkillSource\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\x8e\x01\n" +
-	"\x11ListSkillsRequest\x125\n" +
-	"\asources\x18\x01 \x03(\v2\x1b.codefoundry.v1.SkillSourceR\asources\x12!\n" +
-	"\finclude_user\x18\x02 \x01(\bR\vincludeUser\x12\x1f\n" +
-	"\vinclude_app\x18\x03 \x01(\bR\n" +
-	"includeApp\"\xa2\x01\n" +
-	"\x05Skill\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x02 \x01(\tR\vdescription\x120\n" +
-	"\x05scope\x18\x03 \x01(\x0e2\x1a.codefoundry.v1.SkillScopeR\x05scope\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x04 \x01(\tR\tprojectId\x12\x12\n" +
-	"\x04path\x18\x05 \x01(\tR\x04path\"C\n" +
-	"\x12ListSkillsResponse\x12-\n" +
-	"\x06skills\x18\x01 \x03(\v2\x15.codefoundry.v1.SkillR\x06skills\"?\n" +
+	"\x1fcodefoundry/v1/filesystem.proto\x12\x0ecodefoundry.v1\x1a\x19codefoundry/v1/page.proto\"?\n" +
 	"\n" +
 	"FileSource\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\"\xc8\x01\n" +
-	"\x12SearchFilesRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
-	"\x05query\x18\x03 \x01(\tR\x05query\x12\x14\n" +
-	"\x05limit\x18\x04 \x01(\x05R\x05limit\x124\n" +
-	"\asources\x18\x05 \x03(\v2\x1a.codefoundry.v1.FileSourceR\asources\x12\x1d\n" +
-	"\n" +
-	"files_only\x18\x06 \x01(\bR\tfilesOnly\"\xdf\x01\n" +
-	"\tFileMatch\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x15\n" +
-	"\x06is_dir\x18\x02 \x01(\bR\x05isDir\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x03 \x01(\tR\tprojectId\x12\x1a\n" +
-	"\bcheckout\x18\x04 \x01(\tR\bcheckout\x12%\n" +
-	"\x0epath_positions\x18\x05 \x03(\x05R\rpathPositions\x12+\n" +
-	"\x11project_positions\x18\x06 \x03(\x05R\x10projectPositions\x12\x18\n" +
-	"\aignored\x18\a \x01(\bR\aignored\"\x91\x01\n" +
-	"\x13SearchFilesResponse\x123\n" +
-	"\amatches\x18\x01 \x03(\v2\x19.codefoundry.v1.FileMatchR\amatches\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12'\n" +
-	"\x0fincluded_capped\x18\x03 \x01(\bR\x0eincludedCapped\"\xb3\x01\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\"\xb3\x01\n" +
 	"\x11SearchTextRequest\x124\n" +
 	"\asources\x18\x01 \x03(\v2\x1a.codefoundry.v1.FileSourceR\asources\x12\x14\n" +
 	"\x05query\x18\x02 \x01(\tR\x05query\x12\x1d\n" +
@@ -2669,29 +1169,7 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\x0ecase_sensitive\x18\a \x01(\bR\rcaseSensitive\x12\x1d\n" +
 	"\n" +
 	"elapsed_ms\x18\b \x01(\x03R\telapsedMs\x12'\n" +
-	"\x0fincluded_capped\x18\t \x01(\bR\x0eincludedCapped\"g\n" +
-	"\x1cSuggestIncludeIgnoredRequest\x12\x1d\n" +
-	"\n" +
-	"project_id\x18\x01 \x01(\tR\tprojectId\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\x05R\x05limit\"\xef\x01\n" +
-	"\x11IgnoredSuggestion\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x12\x15\n" +
-	"\x06is_dir\x18\x02 \x01(\bR\x05isDir\x12\x1d\n" +
-	"\n" +
-	"file_count\x18\x03 \x01(\x05R\tfileCount\x12*\n" +
-	"\x11file_count_capped\x18\x04 \x01(\bR\x0ffileCountCapped\x12\x1a\n" +
-	"\bincluded\x18\x05 \x01(\bR\bincluded\x12!\n" +
-	"\fmatches_text\x18\x06 \x01(\bR\vmatchesText\x12%\n" +
-	"\x0epath_positions\x18\a \x03(\x05R\rpathPositions\"\xec\x01\n" +
-	"\x1dSuggestIncludeIgnoredResponse\x12C\n" +
-	"\vsuggestions\x18\x01 \x03(\v2!.codefoundry.v1.IgnoredSuggestionR\vsuggestions\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\x12\x1d\n" +
-	"\n" +
-	"text_files\x18\x03 \x01(\x05R\ttextFiles\x12*\n" +
-	"\x11text_files_capped\x18\x04 \x01(\bR\x0ftextFilesCapped\x12\x1d\n" +
-	"\n" +
-	"text_error\x18\x05 \x01(\tR\ttextError\"q\n" +
+	"\x0fincluded_capped\x18\t \x01(\bR\x0eincludedCapped\"q\n" +
 	"\x0fReadFileRequest\x12\x19\n" +
 	"\bbase_dir\x18\x01 \x01(\tR\abaseDir\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1b\n" +
@@ -2715,23 +1193,7 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\x0ftruncated_start\x18\r \x01(\bR\x0etruncatedStart\x12\x16\n" +
 	"\x06offset\x18\x0e \x01(\x03R\x06offset\x12\x14\n" +
 	"\x05media\x18\x0f \x01(\bR\x05media\x12\x12\n" +
-	"\x04etag\x18\x10 \x01(\tR\x04etag\"\xc0\x01\n" +
-	"\x10WriteFileRequest\x12\x19\n" +
-	"\bbase_dir\x18\x01 \x01(\tR\abaseDir\x12\x12\n" +
-	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1a\n" +
-	"\bcontents\x18\x03 \x01(\fR\bcontents\x12\x1f\n" +
-	"\vmodified_at\x18\x04 \x01(\x03R\n" +
-	"modifiedAt\x12\x12\n" +
-	"\x04size\x18\x05 \x01(\x03R\x04size\x12\x14\n" +
-	"\x05force\x18\x06 \x01(\bR\x05force\x12\x16\n" +
-	"\x06create\x18\a \x01(\bR\x06create\"\xa6\x01\n" +
-	"\x11WriteFileResponse\x12\x1f\n" +
-	"\vmodified_at\x18\x01 \x01(\x03R\n" +
-	"modifiedAt\x12\x12\n" +
-	"\x04size\x18\x02 \x01(\x03R\x04size\x12#\n" +
-	"\rresolved_path\x18\x03 \x01(\tR\fresolvedPath\x12\x1a\n" +
-	"\bconflict\x18\x04 \x01(\bR\bconflict\x12\x1b\n" +
-	"\tnot_found\x18\x05 \x01(\bR\bnotFound\"b\n" +
+	"\x04etag\x18\x10 \x01(\tR\x04etag\"b\n" +
 	"\x12PreviewFileRequest\x12\x19\n" +
 	"\bbase_dir\x18\x01 \x01(\tR\abaseDir\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
@@ -2751,42 +1213,11 @@ const file_codefoundry_v1_filesystem_proto_rawDesc = "" +
 	"\x05scope\x18\x02 \x01(\tR\x05scope\x12\x1f\n" +
 	"\vsingle_file\x18\x03 \x01(\bR\n" +
 	"singleFile\x12.\n" +
-	"\x04page\x18\x05 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04pageJ\x04\b\x04\x10\x05R\vpage_thread\",\n" +
-	"\x14ViewableFilesRequest\x12\x14\n" +
-	"\x05paths\x18\x01 \x03(\tR\x05paths\"G\n" +
-	"\x15ViewableFilesResponse\x12\x14\n" +
-	"\x05paths\x18\x01 \x03(\tR\x05paths\x12\x18\n" +
-	"\amissing\x18\x02 \x03(\tR\amissing\"\x91\x01\n" +
-	"\x11InferFilesRequest\x124\n" +
-	"\asources\x18\x01 \x03(\v2\x1a.codefoundry.v1.FileSourceR\asources\x12\x14\n" +
-	"\x05paths\x18\x02 \x03(\tR\x05paths\x12\x18\n" +
-	"\achoices\x18\x03 \x01(\bR\achoices\x12\x16\n" +
-	"\x06offset\x18\x04 \x01(\rR\x06offset\"k\n" +
-	"\fInferredFile\x12\x12\n" +
-	"\x04path\x18\x01 \x01(\tR\x04path\x123\n" +
-	"\amatches\x18\x02 \x03(\v2\x19.codefoundry.v1.FileMatchR\amatches\x12\x12\n" +
-	"\x04more\x18\x03 \x01(\bR\x04more\"L\n" +
-	"\x12InferFilesResponse\x126\n" +
-	"\aresults\x18\x01 \x03(\v2\x1c.codefoundry.v1.InferredFileR\aresults*m\n" +
+	"\x04page\x18\x05 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04pageJ\x04\b\x04\x10\x05R\vpage_thread2\xee\x02\n" +
+	"\x11FilesystemService\x12W\n" +
 	"\n" +
-	"SkillScope\x12\x1b\n" +
-	"\x17SKILL_SCOPE_UNSPECIFIED\x10\x00\x12\x14\n" +
-	"\x10SKILL_SCOPE_USER\x10\x01\x12\x17\n" +
-	"\x13SKILL_SCOPE_PROJECT\x10\x02\x12\x13\n" +
-	"\x0fSKILL_SCOPE_APP\x10\x032\x88\b\n" +
-	"\x11FilesystemService\x12^\n" +
-	"\rViewableFiles\x12$.codefoundry.v1.ViewableFilesRequest\x1a%.codefoundry.v1.ViewableFilesResponse\"\x00\x12U\n" +
-	"\n" +
-	"InferFiles\x12!.codefoundry.v1.InferFilesRequest\x1a\".codefoundry.v1.InferFilesResponse\"\x00\x12d\n" +
-	"\x0fListDirectories\x12&.codefoundry.v1.ListDirectoriesRequest\x1a'.codefoundry.v1.ListDirectoriesResponse\"\x00\x12U\n" +
-	"\n" +
-	"ListSkills\x12!.codefoundry.v1.ListSkillsRequest\x1a\".codefoundry.v1.ListSkillsResponse\"\x00\x12X\n" +
-	"\vSearchFiles\x12\".codefoundry.v1.SearchFilesRequest\x1a#.codefoundry.v1.SearchFilesResponse\"\x00\x12W\n" +
-	"\n" +
-	"SearchText\x12!.codefoundry.v1.SearchTextRequest\x1a\".codefoundry.v1.SearchTextResponse\"\x000\x01\x12v\n" +
-	"\x15SuggestIncludeIgnored\x12,.codefoundry.v1.SuggestIncludeIgnoredRequest\x1a-.codefoundry.v1.SuggestIncludeIgnoredResponse\"\x00\x12O\n" +
-	"\bReadFile\x12\x1f.codefoundry.v1.ReadFileRequest\x1a .codefoundry.v1.ReadFileResponse\"\x00\x12R\n" +
-	"\tWriteFile\x12 .codefoundry.v1.WriteFileRequest\x1a!.codefoundry.v1.WriteFileResponse\"\x00\x12X\n" +
+	"SearchText\x12!.codefoundry.v1.SearchTextRequest\x1a\".codefoundry.v1.SearchTextResponse\"\x000\x01\x12O\n" +
+	"\bReadFile\x12\x1f.codefoundry.v1.ReadFileRequest\x1a .codefoundry.v1.ReadFileResponse\"\x00\x12X\n" +
 	"\vPreviewFile\x12\".codefoundry.v1.PreviewFileRequest\x1a#.codefoundry.v1.PreviewFileResponse\"\x00\x12U\n" +
 	"\n" +
 	"StreamFile\x12!.codefoundry.v1.StreamFileRequest\x1a\".codefoundry.v1.StreamFileResponse\"\x00B\xc7\x01\n" +
@@ -2804,89 +1235,43 @@ func file_codefoundry_v1_filesystem_proto_rawDescGZIP() []byte {
 	return file_codefoundry_v1_filesystem_proto_rawDescData
 }
 
-var file_codefoundry_v1_filesystem_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_codefoundry_v1_filesystem_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_codefoundry_v1_filesystem_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_codefoundry_v1_filesystem_proto_goTypes = []any{
-	(SkillScope)(0),                       // 0: codefoundry.v1.SkillScope
-	(*ListDirectoriesRequest)(nil),        // 1: codefoundry.v1.ListDirectoriesRequest
-	(*DirectoryEntry)(nil),                // 2: codefoundry.v1.DirectoryEntry
-	(*ListDirectoriesResponse)(nil),       // 3: codefoundry.v1.ListDirectoriesResponse
-	(*SkillSource)(nil),                   // 4: codefoundry.v1.SkillSource
-	(*ListSkillsRequest)(nil),             // 5: codefoundry.v1.ListSkillsRequest
-	(*Skill)(nil),                         // 6: codefoundry.v1.Skill
-	(*ListSkillsResponse)(nil),            // 7: codefoundry.v1.ListSkillsResponse
-	(*FileSource)(nil),                    // 8: codefoundry.v1.FileSource
-	(*SearchFilesRequest)(nil),            // 9: codefoundry.v1.SearchFilesRequest
-	(*FileMatch)(nil),                     // 10: codefoundry.v1.FileMatch
-	(*SearchFilesResponse)(nil),           // 11: codefoundry.v1.SearchFilesResponse
-	(*SearchTextRequest)(nil),             // 12: codefoundry.v1.SearchTextRequest
-	(*SearchTextResponse)(nil),            // 13: codefoundry.v1.SearchTextResponse
-	(*TextFileMatch)(nil),                 // 14: codefoundry.v1.TextFileMatch
-	(*TextLineMatch)(nil),                 // 15: codefoundry.v1.TextLineMatch
-	(*TextRange)(nil),                     // 16: codefoundry.v1.TextRange
-	(*SearchTextSummary)(nil),             // 17: codefoundry.v1.SearchTextSummary
-	(*SuggestIncludeIgnoredRequest)(nil),  // 18: codefoundry.v1.SuggestIncludeIgnoredRequest
-	(*IgnoredSuggestion)(nil),             // 19: codefoundry.v1.IgnoredSuggestion
-	(*SuggestIncludeIgnoredResponse)(nil), // 20: codefoundry.v1.SuggestIncludeIgnoredResponse
-	(*ReadFileRequest)(nil),               // 21: codefoundry.v1.ReadFileRequest
-	(*ReadFileResponse)(nil),              // 22: codefoundry.v1.ReadFileResponse
-	(*WriteFileRequest)(nil),              // 23: codefoundry.v1.WriteFileRequest
-	(*WriteFileResponse)(nil),             // 24: codefoundry.v1.WriteFileResponse
-	(*PreviewFileRequest)(nil),            // 25: codefoundry.v1.PreviewFileRequest
-	(*StreamFileRequest)(nil),             // 26: codefoundry.v1.StreamFileRequest
-	(*StreamFileResponse)(nil),            // 27: codefoundry.v1.StreamFileResponse
-	(*PreviewFileResponse)(nil),           // 28: codefoundry.v1.PreviewFileResponse
-	(*ViewableFilesRequest)(nil),          // 29: codefoundry.v1.ViewableFilesRequest
-	(*ViewableFilesResponse)(nil),         // 30: codefoundry.v1.ViewableFilesResponse
-	(*InferFilesRequest)(nil),             // 31: codefoundry.v1.InferFilesRequest
-	(*InferredFile)(nil),                  // 32: codefoundry.v1.InferredFile
-	(*InferFilesResponse)(nil),            // 33: codefoundry.v1.InferFilesResponse
-	(*PageAccess)(nil),                    // 34: codefoundry.v1.PageAccess
+	(*FileSource)(nil),          // 0: codefoundry.v1.FileSource
+	(*SearchTextRequest)(nil),   // 1: codefoundry.v1.SearchTextRequest
+	(*SearchTextResponse)(nil),  // 2: codefoundry.v1.SearchTextResponse
+	(*TextFileMatch)(nil),       // 3: codefoundry.v1.TextFileMatch
+	(*TextLineMatch)(nil),       // 4: codefoundry.v1.TextLineMatch
+	(*TextRange)(nil),           // 5: codefoundry.v1.TextRange
+	(*SearchTextSummary)(nil),   // 6: codefoundry.v1.SearchTextSummary
+	(*ReadFileRequest)(nil),     // 7: codefoundry.v1.ReadFileRequest
+	(*ReadFileResponse)(nil),    // 8: codefoundry.v1.ReadFileResponse
+	(*PreviewFileRequest)(nil),  // 9: codefoundry.v1.PreviewFileRequest
+	(*StreamFileRequest)(nil),   // 10: codefoundry.v1.StreamFileRequest
+	(*StreamFileResponse)(nil),  // 11: codefoundry.v1.StreamFileResponse
+	(*PreviewFileResponse)(nil), // 12: codefoundry.v1.PreviewFileResponse
+	(*PageAccess)(nil),          // 13: codefoundry.v1.PageAccess
 }
 var file_codefoundry_v1_filesystem_proto_depIdxs = []int32{
-	2,  // 0: codefoundry.v1.ListDirectoriesResponse.entries:type_name -> codefoundry.v1.DirectoryEntry
-	4,  // 1: codefoundry.v1.ListSkillsRequest.sources:type_name -> codefoundry.v1.SkillSource
-	0,  // 2: codefoundry.v1.Skill.scope:type_name -> codefoundry.v1.SkillScope
-	6,  // 3: codefoundry.v1.ListSkillsResponse.skills:type_name -> codefoundry.v1.Skill
-	8,  // 4: codefoundry.v1.SearchFilesRequest.sources:type_name -> codefoundry.v1.FileSource
-	10, // 5: codefoundry.v1.SearchFilesResponse.matches:type_name -> codefoundry.v1.FileMatch
-	8,  // 6: codefoundry.v1.SearchTextRequest.sources:type_name -> codefoundry.v1.FileSource
-	14, // 7: codefoundry.v1.SearchTextResponse.files:type_name -> codefoundry.v1.TextFileMatch
-	17, // 8: codefoundry.v1.SearchTextResponse.summary:type_name -> codefoundry.v1.SearchTextSummary
-	15, // 9: codefoundry.v1.TextFileMatch.lines:type_name -> codefoundry.v1.TextLineMatch
-	16, // 10: codefoundry.v1.TextLineMatch.ranges:type_name -> codefoundry.v1.TextRange
-	19, // 11: codefoundry.v1.SuggestIncludeIgnoredResponse.suggestions:type_name -> codefoundry.v1.IgnoredSuggestion
-	34, // 12: codefoundry.v1.PreviewFileResponse.page:type_name -> codefoundry.v1.PageAccess
-	8,  // 13: codefoundry.v1.InferFilesRequest.sources:type_name -> codefoundry.v1.FileSource
-	10, // 14: codefoundry.v1.InferredFile.matches:type_name -> codefoundry.v1.FileMatch
-	32, // 15: codefoundry.v1.InferFilesResponse.results:type_name -> codefoundry.v1.InferredFile
-	29, // 16: codefoundry.v1.FilesystemService.ViewableFiles:input_type -> codefoundry.v1.ViewableFilesRequest
-	31, // 17: codefoundry.v1.FilesystemService.InferFiles:input_type -> codefoundry.v1.InferFilesRequest
-	1,  // 18: codefoundry.v1.FilesystemService.ListDirectories:input_type -> codefoundry.v1.ListDirectoriesRequest
-	5,  // 19: codefoundry.v1.FilesystemService.ListSkills:input_type -> codefoundry.v1.ListSkillsRequest
-	9,  // 20: codefoundry.v1.FilesystemService.SearchFiles:input_type -> codefoundry.v1.SearchFilesRequest
-	12, // 21: codefoundry.v1.FilesystemService.SearchText:input_type -> codefoundry.v1.SearchTextRequest
-	18, // 22: codefoundry.v1.FilesystemService.SuggestIncludeIgnored:input_type -> codefoundry.v1.SuggestIncludeIgnoredRequest
-	21, // 23: codefoundry.v1.FilesystemService.ReadFile:input_type -> codefoundry.v1.ReadFileRequest
-	23, // 24: codefoundry.v1.FilesystemService.WriteFile:input_type -> codefoundry.v1.WriteFileRequest
-	25, // 25: codefoundry.v1.FilesystemService.PreviewFile:input_type -> codefoundry.v1.PreviewFileRequest
-	26, // 26: codefoundry.v1.FilesystemService.StreamFile:input_type -> codefoundry.v1.StreamFileRequest
-	30, // 27: codefoundry.v1.FilesystemService.ViewableFiles:output_type -> codefoundry.v1.ViewableFilesResponse
-	33, // 28: codefoundry.v1.FilesystemService.InferFiles:output_type -> codefoundry.v1.InferFilesResponse
-	3,  // 29: codefoundry.v1.FilesystemService.ListDirectories:output_type -> codefoundry.v1.ListDirectoriesResponse
-	7,  // 30: codefoundry.v1.FilesystemService.ListSkills:output_type -> codefoundry.v1.ListSkillsResponse
-	11, // 31: codefoundry.v1.FilesystemService.SearchFiles:output_type -> codefoundry.v1.SearchFilesResponse
-	13, // 32: codefoundry.v1.FilesystemService.SearchText:output_type -> codefoundry.v1.SearchTextResponse
-	20, // 33: codefoundry.v1.FilesystemService.SuggestIncludeIgnored:output_type -> codefoundry.v1.SuggestIncludeIgnoredResponse
-	22, // 34: codefoundry.v1.FilesystemService.ReadFile:output_type -> codefoundry.v1.ReadFileResponse
-	24, // 35: codefoundry.v1.FilesystemService.WriteFile:output_type -> codefoundry.v1.WriteFileResponse
-	28, // 36: codefoundry.v1.FilesystemService.PreviewFile:output_type -> codefoundry.v1.PreviewFileResponse
-	27, // 37: codefoundry.v1.FilesystemService.StreamFile:output_type -> codefoundry.v1.StreamFileResponse
-	27, // [27:38] is the sub-list for method output_type
-	16, // [16:27] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	0,  // 0: codefoundry.v1.SearchTextRequest.sources:type_name -> codefoundry.v1.FileSource
+	3,  // 1: codefoundry.v1.SearchTextResponse.files:type_name -> codefoundry.v1.TextFileMatch
+	6,  // 2: codefoundry.v1.SearchTextResponse.summary:type_name -> codefoundry.v1.SearchTextSummary
+	4,  // 3: codefoundry.v1.TextFileMatch.lines:type_name -> codefoundry.v1.TextLineMatch
+	5,  // 4: codefoundry.v1.TextLineMatch.ranges:type_name -> codefoundry.v1.TextRange
+	13, // 5: codefoundry.v1.PreviewFileResponse.page:type_name -> codefoundry.v1.PageAccess
+	1,  // 6: codefoundry.v1.FilesystemService.SearchText:input_type -> codefoundry.v1.SearchTextRequest
+	7,  // 7: codefoundry.v1.FilesystemService.ReadFile:input_type -> codefoundry.v1.ReadFileRequest
+	9,  // 8: codefoundry.v1.FilesystemService.PreviewFile:input_type -> codefoundry.v1.PreviewFileRequest
+	10, // 9: codefoundry.v1.FilesystemService.StreamFile:input_type -> codefoundry.v1.StreamFileRequest
+	2,  // 10: codefoundry.v1.FilesystemService.SearchText:output_type -> codefoundry.v1.SearchTextResponse
+	8,  // 11: codefoundry.v1.FilesystemService.ReadFile:output_type -> codefoundry.v1.ReadFileResponse
+	12, // 12: codefoundry.v1.FilesystemService.PreviewFile:output_type -> codefoundry.v1.PreviewFileResponse
+	11, // 13: codefoundry.v1.FilesystemService.StreamFile:output_type -> codefoundry.v1.StreamFileResponse
+	10, // [10:14] is the sub-list for method output_type
+	6,  // [6:10] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_codefoundry_v1_filesystem_proto_init() }
@@ -2900,14 +1285,13 @@ func file_codefoundry_v1_filesystem_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_filesystem_proto_rawDesc), len(file_codefoundry_v1_filesystem_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   33,
+			NumEnums:      0,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_codefoundry_v1_filesystem_proto_goTypes,
 		DependencyIndexes: file_codefoundry_v1_filesystem_proto_depIdxs,
-		EnumInfos:         file_codefoundry_v1_filesystem_proto_enumTypes,
 		MessageInfos:      file_codefoundry_v1_filesystem_proto_msgTypes,
 	}.Build()
 	File_codefoundry_v1_filesystem_proto = out.File

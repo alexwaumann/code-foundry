@@ -12,6 +12,8 @@ var (
 	MatchText = read[FileMatchTextArgs, TextMatches]("file.search", AnyPage, "The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.")
 	// FileInfer is file.infer.
 	FileInfer = read[FileInferArgs, InferredFiles]("file.infer", AnyPage, "The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.")
+	// FileViewable is file.viewable.
+	FileViewable = read[FileViewableArgs, ViewableFiles]("file.viewable", AnyPage, "Whether the app's viewer shows what is at each of some paths, as file.stat's viewable, and whether nothing is there: many at once, for the paths that a text names.")
 	// FileDirectories is file.directories.
 	FileDirectories = read[DirectoriesArgs, DirectoryMatches]("file.directories", AnyPage, "The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none.")
 	// FileIgnored is file.ignored.
@@ -97,15 +99,40 @@ type TextRange struct {
 // FileInferArgs are file.infer's.
 type FileInferArgs struct {
 	Checkouts []string `json:"checkouts" doc:"As for file.match, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one."`
-	Path      string   `json:"path" doc:"Relative and plain: main.go or src/main.go, with no ./ and no .. in it."`
+	Path      string   `json:"path,omitempty" doc:"Relative and plain: main.go or src/main.go, with no ./ and no .. in it."`
+	Paths     []string `json:"paths,omitempty" doc:"Up to 64 such paths at once, in place of path and after: a row for each, with no more files than tell one from several."`
 	After     string   `json:"after,omitempty" doc:"next of the page before, with the same other arguments. If that page's last file is at another place by now, the error is changed: start again without it."`
 }
 
 // InferredFiles is file.infer's result.
 type InferredFiles struct {
-	Items []InferredFile `json:"items" doc:"Up to 50. Open the only one, and let the user choose between several."`
+	Items []InferredFile `json:"items" doc:"Up to 50. Open the only one, and let the user choose between several. Empty with paths."`
 	More  bool           `json:"more" doc:"There are more."`
 	Next  string         `json:"next,omitempty" doc:"Give it as after for them. Left out on the last page."`
+	Rows  []InferredRow  `json:"rows" doc:"With paths: one for each, in their order. Empty without."`
+}
+
+// InferredRow is what one of file.infer's paths may mean.
+type InferredRow struct {
+	Path  string         `json:"path"`
+	Items []InferredFile `json:"items" doc:"Up to two: two say that there are several, which path pages through."`
+}
+
+// FileViewableArgs are file.viewable's.
+type FileViewableArgs struct {
+	Paths []string `json:"paths" doc:"1 to 64 paths, absolute or in the home folder with ~."`
+}
+
+// ViewableFiles is file.viewable's result.
+type ViewableFiles struct {
+	Items []ViewableFile `json:"items" doc:"One for each path, in their order."`
+}
+
+// ViewableFile is what is at a path, for the app's viewer.
+type ViewableFile struct {
+	Path     string `json:"path" doc:"As given."`
+	Viewable bool   `json:"viewable" doc:"A file that the app's viewer shows, as file.stat's viewable."`
+	Missing  bool   `json:"missing" doc:"Nothing is there. False also for a path that cannot be read or that file.stat refuses."`
 }
 
 // InferredFile is a file that a path may mean.

@@ -1236,7 +1236,14 @@
         {
           "name": "path",
           "type": "string",
+          "optional": true,
           "doc": "Relative and plain: main.go or src/main.go, with no ./ and no .. in it."
+        },
+        {
+          "name": "paths",
+          "type": "list of string",
+          "optional": true,
+          "doc": "Up to 64 such paths at once, in place of path and after: a row for each, with no more files than tell one from several."
         },
         {
           "name": "after",
@@ -1252,7 +1259,14 @@
         "items.path",
         "items.ignored",
         "more",
-        "next"
+        "next",
+        "rows",
+        "rows.path",
+        "rows.items",
+        "rows.items.projectId",
+        "rows.items.checkout",
+        "rows.items.path",
+        "rows.items.ignored"
       ]
     },
     {
@@ -1449,6 +1463,24 @@
         "editable",
         "unsaved",
         "url"
+      ]
+    },
+    {
+      "name": "file.viewable",
+      "doc": "Whether the app's viewer shows what is at each of some paths, as file.stat's viewable, and whether nothing is there: many at once, for the paths that a text names.",
+      "watch": false,
+      "args": [
+        {
+          "name": "paths",
+          "type": "list of string",
+          "doc": "1 to 64 paths, absolute or in the home folder with ~."
+        }
+      ],
+      "paths": [
+        "items",
+        "items.path",
+        "items.viewable",
+        "items.missing"
       ]
     },
     {
@@ -2823,7 +2855,7 @@
     },
     {
       "name": "skill.list",
-      "doc": "The skills and Claude Code plugins on this Mac, with the update each has; or, with worktree or user, the skills and commands in the .claude folders of those checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins.",
+      "doc": "The skills and Claude Code plugins on this Mac, with the update each has; or, with worktree, user or app, the skills and commands in the .claude folders of those checkouts, of the user and of the app: what they offer after a slash beside Claude Code's own and those of its plugins.",
       "watch": true,
       "args": [
         {
@@ -2843,6 +2875,12 @@
           "type": "bool",
           "optional": true,
           "doc": "The skills and commands in the user's own .claude folder, by themselves or beside the checkouts', in place of what is installed."
+        },
+        {
+          "name": "app",
+          "type": "include or only",
+          "optional": true,
+          "doc": "The skills that the app and the enabled Code Foundry plugins give every thread, in place of what is installed. include: after those of worktree and user. only: these alone, without worktree and user. One by the name of one of theirs is left out, as a slash runs theirs."
         }
       ],
       "paths": [
@@ -2874,7 +2912,8 @@
         "folders.description",
         "folders.path",
         "folders.projectId",
-        "folders.checkout"
+        "folders.checkout",
+        "folders.app"
       ]
     },
     {
@@ -4396,6 +4435,7 @@
     "file.match": "file.match cannot be watched, only read",
     "file.read": "file.read cannot be watched, only read",
     "file.search": "file.search cannot be watched, only read",
+    "file.viewable": "file.viewable cannot be watched, only read",
     "git.log": "git.log cannot be watched, only read",
     "pr.image": "pr.image cannot be watched, only read",
     "project.inspect": "project.inspect cannot be watched, only read",

@@ -1,6 +1,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileReadView, FileWriteView } from "@/api/files";
+import type { FileReadView } from "@/api/files";
+import type { FileWriteView } from "@/test/fakeUnsaved";
 import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
 import {
   canSaveFile,

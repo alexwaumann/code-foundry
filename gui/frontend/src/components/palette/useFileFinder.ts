@@ -106,7 +106,7 @@ export interface FinderSearch {
   includedCapped: boolean;
 }
 
-/** SearchFiles over several checkouts, replaceable in tests. */
+/** file.match over several checkouts, replaceable in tests. */
 export type FindFilesFn = typeof findFiles;
 
 const NOTHING: FinderSearch = { answered: null, matches: [], error: null, includedCapped: false };

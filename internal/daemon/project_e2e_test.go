@@ -117,11 +117,10 @@ func TestProjectEndToEnd(t *testing.T) {
 	// sees whether the daemon ends the stream itself.
 	cctx, cancelClient := context.WithCancel(context.Background())
 	defer cancelClient()
-	// invoke runs a command as the CLI does, and reads its JSON into out unless that is nil.
-	invoke := func(out any, name string, args map[string]string) {
+	// as runs a command from where, and reads its JSON into out unless that is nil.
+	as := func(where *v1.UiContext, out any, name string, args map[string]string) {
 		t.Helper()
-		res, err := commands.Invoke(cctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Args: args, Confirmed: true,
-			Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}}))
+		res, err := commands.Invoke(cctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: name, Args: args, Confirmed: true, Context: where}))
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -130,6 +129,11 @@ func TestProjectEndToEnd(t *testing.T) {
 				t.Fatalf("%s: %v in %s", name, err, res.Msg.GetResultJson())
 			}
 		}
+	}
+	// invoke runs a command as the CLI does.
+	invoke := func(out any, name string, args map[string]string) {
+		t.Helper()
+		as(&v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, out, name, args)
 	}
 	stream, err := codefoundryv1connect.NewEventServiceClient(hc, ep.BaseURL).Watch(cctx,
 		connect.NewRequest(&v1.WatchEventsRequest{Sources: []v1.EventSource{v1.EventSource_EVENT_SOURCE_PROJECT}}))
@@ -185,13 +189,13 @@ func TestProjectEndToEnd(t *testing.T) {
 		!strings.Contains(err.Error(), "is outside your home directory") {
 		t.Fatalf("Register outside home err = %v", err)
 	}
-	fsc := codefoundryv1connect.NewFilesystemServiceClient(hc, ep.BaseURL)
-	ld, err := fsc.ListDirectories(cctx, connect.NewRequest(&v1.ListDirectoriesRequest{Prefix: "~/pr"}))
-	if err != nil {
-		t.Fatal(err)
+	var folders struct {
+		Completion string
+		Items      []struct{ Git, Registered bool }
 	}
-	if es := ld.Msg.GetEntries(); ld.Msg.GetCompletion() != "~/proj/" || len(es) != 1 || !es[0].GetIsGit() || !es[0].GetRegistered() {
-		t.Fatalf("ListDirectories(~/pr) = %v", ld.Msg)
+	// The Add Project dialog's, so the window's alone.
+	if as(&v1.UiContext{ActiveView: "window"}, &folders, "file.directories", map[string]string{"prefix": "~/pr"}); folders.Completion != "~/proj/" || len(folders.Items) != 1 || !folders.Items[0].Git || !folders.Items[0].Registered {
+		t.Fatalf("file.directories ~/pr = %+v", folders)
 	}
 
 	var made struct{ Path string }

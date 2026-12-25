@@ -18,7 +18,7 @@ import (
 const PluginSkillMarker = ".code-foundry-plugin"
 
 // Skills and slash commands for the composer's "/" completion
-// (FilesystemService.ListSkills).
+// (skill.list).
 
 // Skill is one skill or command Claude Code would offer after "/".
 type Skill struct {

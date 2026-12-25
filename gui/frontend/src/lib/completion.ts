@@ -200,7 +200,7 @@ const BUILTIN = "\u0001claude";
 
 /**
  * The card's rows for a running thread's slash commands (Claude's list, which is what
- * "/name" runs). A command the disk scan (ListSkills: `skills`) knows by name keeps its
+ * "/name" runs). A command the disk scan (skill.list: `skills`) knows by name keeps its
  * scope and today's tag: a project's under that project (member order; headings only
  * when the draft has more than one project), the user's under "User". Claude Code's own
  * (builtin, bundled skills included) go under "Claude Code", last, and insert "/name" as

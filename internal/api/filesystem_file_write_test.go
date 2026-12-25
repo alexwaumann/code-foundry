@@ -15,7 +15,7 @@ import (
 // on a disk that does not tell them apart, through the Data volume that the system's folders are
 // firmlinks into, and through links in a parent folder. A checkout in it is written all the same.
 func TestWriteAnywhereOwnDataByAnyName(t *testing.T) {
-	root, _ := writeHome(t)
+	root := writeHome(t)
 	settings := filepath.Join(root, ".code-foundry/settings.toml")
 	if err := os.WriteFile(settings, []byte("mine"), 0o600); err != nil {
 		t.Fatal(err)

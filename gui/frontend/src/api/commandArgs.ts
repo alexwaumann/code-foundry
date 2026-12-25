@@ -84,7 +84,7 @@ export interface CommandArgNames {
   "file.edit": "base" | "etag" | "path" | "text";
   "file.goto": "query" | "text";
   "file.ignored": "limit" | "project" | "select" | "text";
-  "file.infer": "after" | "checkouts" | "path" | "select";
+  "file.infer": "after" | "checkouts" | "path" | "paths" | "select";
   "file.match": "checkouts" | "files-only" | "limit" | "query" | "select";
   "file.open": "base" | "edit" | "end-line" | "focus" | "images" | "line" | "note" | "pane" | "path" | "thread" | "title";
   "file.open-in": "app" | "base" | "line" | "path" | "settings" | "workspace";
@@ -93,6 +93,7 @@ export interface CommandArgNames {
   "file.search": "checkouts" | "limit" | "match-case" | "query" | "regex" | "select" | "whole-word";
   "file.stat": "base" | "path" | "select" | "watch";
   "file.unsaved": "base" | "path";
+  "file.viewable": "paths" | "select";
   "file.write": "base" | "contents" | "create" | "etag" | "path" | "save-as" | "saved" | "tell" | "text";
   "git.branch.delete": "branch" | "force" | "project" | "remote";
   "git.branch.list": "after" | "branch" | "limit" | "project" | "query" | "select" | "watch";
@@ -193,7 +194,7 @@ export interface CommandArgNames {
   "settings.set": "key" | "reason" | "value";
   "skill.enable": "enabled" | "kind" | "plugin" | "reason" | "skill";
   "skill.install": "asked-entry" | "kind" | "reason" | "skill";
-  "skill.list": "select" | "skill" | "user" | "watch" | "worktree";
+  "skill.list": "app" | "select" | "skill" | "user" | "watch" | "worktree";
   "skill.search": "after" | "fresh" | "kind" | "limit" | "query" | "select" | "tier" | "watch";
   "skill.setup": "asked-setup" | "reason" | "skill";
   "skill.uninstall": "kind" | "skill";

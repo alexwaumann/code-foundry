@@ -120,31 +120,10 @@ func TestFilesystemPreviewTemp(t *testing.T) {
 	}
 }
 
-// Only reads leave home: a write, an edit check and directory completion in a temp folder
-// are refused as they were.
+// Only reads leave home: the File tab does not offer to edit a file in a temp folder.
 func TestFilesystemTempStaysReadOnly(t *testing.T) {
 	h, at := tempFilesystem(t)
-	const refusal = "outside your home directory"
-	before, err := os.ReadFile(at("tmp/note.txt"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = h.WriteFile(context.Background(), connect.NewRequest(&v1.WriteFileRequest{Path: at("tmp/note.txt"), Contents: []byte("new"), Force: true}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), refusal) {
-		t.Errorf("WriteFile: %v", err)
-	}
-	_, err = h.WriteFile(context.Background(), connect.NewRequest(&v1.WriteFileRequest{Path: at("tmp/made.txt"), Contents: []byte("new"), Create: true}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), refusal) {
-		t.Errorf("WriteFile create: %v", err)
-	}
-	if after, err := os.ReadFile(at("tmp/note.txt")); err != nil || string(after) != string(before) {
-		t.Errorf("the file changed: %q, %v", after, err)
-	}
-	if _, err := h.CheckEdit(context.Background(), "", at("tmp/note.txt")); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), refusal) {
+	if _, err := h.CheckEdit(context.Background(), "", at("tmp/note.txt")); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "outside your home directory") {
 		t.Errorf("CheckEdit: %v", err)
-	}
-	_, err = h.ListDirectories(context.Background(), connect.NewRequest(&v1.ListDirectoriesRequest{Prefix: at("tmp/")}))
-	if connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), refusal) {
-		t.Errorf("ListDirectories: %v", err)
 	}
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ChevronDown, FileText } from "lucide-react";
-import { inferFiles, type InferredTarget } from "@/api/files";
+import { inferChoices, type InferredTarget } from "@/api/files";
+import { pageFailure } from "@/api/pageFailure";
 import type { FinderSourceView } from "@/api/filesystem";
 import { TAG_ACCENT, tagClass } from "@/components/compose/tagStyle";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -40,23 +41,33 @@ export function FileChoices(props: Props) {
 }
 
 function ChoiceList({ match, sources, names }: Props) {
-  const [offset, setOffset] = useState(0);
-  const [page, setPage] = useState<{ offset: number; matches: InferredTarget[]; more: boolean }>();
+  // file.infer pages by the next of the page before: Previous goes back to a cursor kept.
+  const [cursors, setCursors] = useState<readonly string[]>([""]);
+  const [at, setAt] = useState(0);
+  const after = cursors[at] ?? "";
+  const [page, setPage] = useState<{ after: string; matches: InferredTarget[]; next: string }>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    void inferFiles(sources, [normalizePath(match.path)], offset, signal).then(([result]) => {
-      if (!signal.aborted) setPage({ offset, matches: result?.matches ?? [], more: result?.more ?? false });
-    }, () => {
-      if (!signal.aborted) setFailed(true);
+    void inferChoices(sources, normalizePath(match.path), after, signal).then((result) => {
+      if (!signal.aborted) setPage({ after, ...result });
+    }, (err: unknown) => {
+      if (signal.aborted) return;
+      // The files moved since the page before: start again from the first.
+      if (after && pageFailure(err).code === "changed") {
+        setCursors([""]);
+        setAt(0);
+        return;
+      }
+      setFailed(true);
     });
     return () => { controller.abort(); };
-  }, [sources, match.path, offset]);
-  const ready = page?.offset === offset;
+  }, [sources, match.path, after]);
+  const ready = page?.after === after;
   return (
     <DropdownMenuContent align="start" className="max-w-[min(32rem,90vw)]" onClick={(e) => { e.stopPropagation(); }}>
-      {offset > 0 && <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setOffset(offset - 50); setFailed(false); }}>Previous files</DropdownMenuItem>}
+      {at > 0 && <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setAt(at - 1); setFailed(false); }}>Previous files</DropdownMenuItem>}
       {failed || !ready || !page.matches.length ? (
         <DropdownMenuItem disabled>{failed ? "Couldn’t load files" : ready ? "No matching files" : "Loading files…"}</DropdownMenuItem>
       ) : page.matches.map((file) => (
@@ -68,7 +79,7 @@ function ChoiceList({ match, sources, names }: Props) {
           <span className="min-w-0 break-all font-mono">{file.path}</span>
         </DropdownMenuItem>
       ))}
-      {ready && page.more && <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setOffset(offset + page.matches.length); }}>Next files</DropdownMenuItem>}
+      {ready && page.next && <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setCursors([...cursors.slice(0, at + 1), page.next]); setAt(at + 1); }}>Next files</DropdownMenuItem>}
     </DropdownMenuContent>
   );
 }

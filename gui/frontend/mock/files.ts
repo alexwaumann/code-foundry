@@ -17,7 +17,7 @@
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
-import type { PreviewFileResponseSchema, ReadFileResponseSchema, StreamFileResponseSchema, WriteFileRequest, WriteFileResponseSchema } from "../src/gen/codefoundry/v1/filesystem_pb";
+import type { PreviewFileResponseSchema, ReadFileResponseSchema, StreamFileResponseSchema } from "../src/gen/codefoundry/v1/filesystem_pb";
 import { DiffSourceKind, type CompareWorktreeResponseSchema, type DiffSource, type GetWorktreeCompareFileResponseSchema, type ListCompareCommitsResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -39,7 +39,28 @@ import { fixturePng } from "./png";
 import { MockUnsaved } from "./unsaved";
 
 type ReadInit = MessageInitShape<typeof ReadFileResponseSchema>;
-type WriteInit = MessageInitShape<typeof WriteFileResponseSchema>;
+/** A write (fsx.Writer.Write): the file at path, under baseDir when it is relative. */
+export interface WriteRequest {
+  baseDir: string;
+  path: string;
+  contents: Uint8Array;
+  /** The version the writer had (modifiedAt and size, or etag): another there is a conflict. */
+  modifiedAt: bigint;
+  size: bigint;
+  force: boolean;
+  create: boolean;
+  etag?: string;
+  anywhere?: boolean;
+}
+
+/** What a write did: conflict when nothing was written, with the version that is there. */
+interface WriteInit {
+  resolvedPath?: string;
+  modifiedAt?: bigint;
+  size?: bigint;
+  conflict?: boolean;
+  notFound?: boolean;
+}
 type PreviewInit = MessageInitShape<typeof PreviewFileResponseSchema>;
 type StreamInit = MessageInitShape<typeof StreamFileResponseSchema>;
 type CompareInit = MessageInitShape<typeof CompareWorktreeResponseSchema>;
@@ -1132,7 +1153,7 @@ export class MockFiles {
    * whatever is there; create takes a place where nothing is; an etag replaces the file that has
    * it (file.write, with `anywhere`). Its refusals in its order.
    */
-  writeFile(req: Pick<WriteFileRequest, "baseDir" | "path" | "contents" | "modifiedAt" | "size" | "force" | "create"> & { etag?: string; anywhere?: boolean }, within_ = ""): WriteInit & { etag?: string } {
+  writeFile(req: WriteRequest, within_ = ""): WriteInit & { etag?: string } {
     if (req.contents.length > TEXT_MAX) throw invalidArg(`contents are ${String(req.contents.length)} bytes, at most ${String(TEXT_MAX)}`);
     if (req.force && req.create) throw invalidArg("set force or create, not both");
     if (req.etag && (req.force || req.create)) throw invalidArg("an etag is the file a write replaces, so not with force or create");

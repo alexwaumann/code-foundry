@@ -5,7 +5,7 @@
  *
  * A draft is the library's: its `EditStateManager` keeps each `editStateKey`'s document
  * and undo history in memory, also while the tab is not on screen. Nothing else holds the
- * edited text, and nothing writes it anywhere but FilesystemService.WriteFile. A reader that
+ * edited text, and nothing writes it anywhere but file.write. A reader that
  * follows the text as it changes subscribes here (`subscribeDraft`, `draftSnapshot`): every
  * editor made through `createCodeEditor` reports its changes by its key.
  */

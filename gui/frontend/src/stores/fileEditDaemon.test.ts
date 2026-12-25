@@ -4,7 +4,8 @@
  * end, or not, that a test can show.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileReadView, FileWriteView } from "@/api/files";
+import type { FileReadView } from "@/api/files";
+import type { FileWriteView } from "@/test/fakeUnsaved";
 import { fileTab } from "@/surfaces/fileTarget";
 import { findTab, openTab } from "@/shell/host";
 import { layoutSettled, resetFakeLayout } from "@/test/fakeLayout";

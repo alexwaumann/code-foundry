@@ -19,14 +19,11 @@ import { artifactActionHandlers } from "../artifactActions";
 import { artifactResource, holdArtifact } from "../artifactResources";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
-import { resolveCheckout, resolveSources, sourceEntries } from "../filesystem";
 import { guarded as previewGuarded } from "../fsRules";
 import type { MockFiles } from "../files";
-import { suggestIncludeIgnored } from "../includeIgnored";
 import { askingThread, blankArg, byteSize, byUser, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed, viewFile, viewOf } from "../invoke";
 import { SaveDialogEnded, type SaveDialogAnswer } from "../saveDialogs";
 import { tildePath } from "../requests";
-import { probe } from "../pageFiles";
 import { MAX_TEXT, MAX_TOTAL } from "../unsaved";
 import { answerAsks, fileAsks } from "../fileAsks";
 import { formatPageCheck, pageCheckFailed, type CheckedPage } from "../pageChecks";
@@ -617,51 +614,13 @@ export const commands: AreaCommands = (world) => [
 // ---- RPCs ----
 
 export const filesystemService: AreaService<typeof FilesystemService> = (world) => ({
-  viewableFiles: (req) => {
-    const paths: string[] = [];
-    const missing: string[] = [];
-    for (const path of req.paths) {
-      const result = probe(disk(world), path);
-      if (result === "viewable") paths.push(path);
-      if (result === "missing") missing.push(path);
-    }
-    return { paths, missing };
-  },
-  inferFiles: (req) => {
-    const sources = resolveSources(world.projects, req.sources);
-    const patterns = world.settings.list("files.include_ignored");
-    const lists = sources.map((src) => sourceEntries(src, patterns).filter((f) => !f.isDir));
-    const limit = req.choices ? 50 : 2;
-    const results = req.paths.map((path) => {
-      const matches = [];
-      for (const [i, src] of sources.entries()) {
-        if (i === 1 && matches.length) break;
-        for (const file of lists[i] ?? []) {
-          if (file.path !== path && !file.path.endsWith("/" + path)) continue;
-          if (probe(disk(world), src.checkout + "/" + file.path) !== "viewable") continue;
-          matches.push({ ...file, checkout: src.checkout, projectId: src.project.id });
-        }
-      }
-      return { path, matches: matches.slice(req.offset, req.offset + limit), more: req.choices && matches.length > req.offset + limit };
-    });
-    return { results };
-  },
   readFile: (req) => disk(world).readFile(req.baseDir, req.path, req.maxBytes, req.tail),
-  writeFile: (req) => disk(world).writeFile(req),
   // With who owns the page and whether it is trusted (mock/pages.ts).
   previewFile: (req) => {
     const r = disk(world).previewFile(req.baseDir, req.path, req.grantHost);
     return { url: r.url, scope: r.scope, singleFile: r.singleFile, page: world.pages.previewPage(r.resolvedPath) };
   },
   streamFile: (req) => disk(world).streamFile(req.baseDir, req.path),
-  suggestIncludeIgnored: (req) => {
-    if (req.limit < 0) throw new ConnectError(`limit ${String(req.limit)} is negative`, Code.InvalidArgument);
-    const p = resolveCheckout(world.projects, req.projectId, "");
-    const project = world.projects.get(p.id);
-    if (project?.git === false) throw new ConnectError(`project ${project.name} is not a git repository, so it has no ignored files`, Code.FailedPrecondition);
-    const effective = [...world.settings.list("files.include_ignored"), ...(project?.includeIgnored ?? [])];
-    return suggestIncludeIgnored(p.id, true, effective, req.text, req.limit);
-  },
 });
 
 export const pageService: AreaService<typeof PageService> = (world) => ({

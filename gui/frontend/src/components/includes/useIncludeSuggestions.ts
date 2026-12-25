@@ -7,7 +7,7 @@ export const SUGGEST_DEBOUNCE_MS = 100;
 /** Suggestions asked for: about eight show, the rest scroll. */
 export const SUGGEST_LIMIT = 20;
 
-/** SuggestIncludeIgnored, replaceable in tests. */
+/** file.ignored, replaceable in tests. */
 export type SuggestFn = typeof suggestIncludeIgnored;
 
 export interface SuggestState {

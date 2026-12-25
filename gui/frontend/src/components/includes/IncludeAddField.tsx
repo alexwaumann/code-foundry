@@ -53,7 +53,7 @@ interface Pick {
 
 /**
  * A project's add field: a monospace input with, while it has the keyboard, a popover of the project's ignored
- * entries (SuggestIncludeIgnored: folders collapsed with their file counts, the typed letters bold, ones the
+ * entries (file.ignored: folders collapsed with their file counts, the typed letters bold, ones the
  * patterns already include marked and not pickable) and the typed text's own file count at the input's right. ↑↓
  * pick a suggestion (or, with text, the text itself). With no text the first suggestion is picked; with text, the
  * first whose path the text begins (a path being typed out), else nothing, and Enter adds what was typed. Enter

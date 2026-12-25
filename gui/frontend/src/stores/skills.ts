@@ -1,5 +1,5 @@
 /**
- * Skills and slash commands the composer offers after "/" (FilesystemService.ListSkills),
+ * Skills and slash commands the composer offers after "/" (skill.list's folders),
  * cached per source list (lib/completion skillSourcesKey: the draft's projects and their
  * checkouts) with the user's, the app's and the enabled plugins' included. The composer
  * loads its list on mount, whenever its members change, and when "/" is typed after a
@@ -12,6 +12,7 @@ import { listSkills, type SkillSourceView, type SkillView } from "@/api/filesyst
 import { skillSourcesKey } from "@/lib/completion";
 import { SEARCHING_AFTER_MS } from "./files";
 import { usePluginsStore } from "./plugins";
+import { sourceCheckout } from "./projects";
 
 export interface SkillsEntry {
   status: "loading" | "ready" | "error";
@@ -26,8 +27,11 @@ interface SkillsState {
 
 export const useSkillsStore = create<SkillsState>()(() => ({ byKey: {} }));
 
-/** ListSkills, replaceable in tests. */
+/** skill.list of a source list, replaceable in tests. */
 export type ListSkillsFn = (sources: readonly SkillSourceView[], includeUser: boolean) => Promise<SkillView[]>;
+
+// A source without a path is the project's main checkout; one of a project not loaded is passed over.
+const listSources: ListSkillsFn = (sources, includeUser) => listSkills(sources.map(sourceCheckout).filter(Boolean), includeUser);
 
 const inFlight = new Map<string, Promise<void>>();
 
@@ -39,7 +43,7 @@ function set(key: string, entry: SkillsEntry): void {
  * Loads (or reloads) the skills of a source list plus the user's. Concurrent loads of
  * one list share a request. A failed reload keeps a list that loaded before.
  */
-export function loadSkills(sources: readonly SkillSourceView[], list: ListSkillsFn = listSkills): Promise<void> {
+export function loadSkills(sources: readonly SkillSourceView[], list: ListSkillsFn = listSources): Promise<void> {
   const key = skillSourcesKey(sources);
   const pending = inFlight.get(key);
   if (pending) return pending;
@@ -54,6 +58,7 @@ export function loadSkills(sources: readonly SkillSourceView[], list: ListSkills
   }
   const run = (async () => {
     try {
+      // A project the window does not know yet has no checkout to read, as one that is gone.
       const skills = await list(sources, true);
       set(key, { status: "ready", skills });
     } catch {

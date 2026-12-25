@@ -1,20 +1,13 @@
 /**
- * FilesystemService over a fake home directory, mirroring internal/fsx: "~" expansion,
+ * The file reads (file.directories, file.match, skill.list) over a fake home directory, mirroring internal/fsx: "~" expansion,
  * case-insensitive prefix match, dot-directories only for a "." segment, a 200-entry
  * bound, and InvalidArgument outside home. The tree holds the mock's registered projects
- * (world.ts) plus a few unregistered folders to add. ListSkills and SearchFiles (the
+ * (world.ts) plus a few unregistered folders to add. skill.list and file.match (the
  * composer's "/" and "@" completion) are at the end.
  */
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { MessageInitShape } from "@bufbuild/protobuf";
-import {
-  SkillScope,
-  type ListDirectoriesResponseSchema,
-  type SearchFilesResponseSchema,
-  type SkillSchema,
-} from "../src/gen/codefoundry/v1/filesystem_pb";
 import { ignoredPath, includedIgnored, includedIgnoredCapped, mergeIncludes, setMockIgnored } from "./includeIgnored";
-import { MAX_WORDS, rankSources, words as fuzzyWords } from "./fuzzy";
+import { rankSources } from "./fuzzy";
 
 export const HOME = "/Users/dev";
 const MAX_ENTRIES = 200;
@@ -54,7 +47,12 @@ const tree: Dir = {
   },
 };
 
-type ListingInit = MessageInitShape<typeof ListDirectoriesResponseSchema>;
+/** file.directories' answer before it is renamed for a page (fsx.Listing). */
+interface ListingInit {
+  entries: { path: string; name: string; isGit: boolean; registered: boolean }[];
+  completion: string;
+  truncated: boolean;
+}
 
 function invalid(msg: string): ConnectError {
   return new ConnectError(`invalid argument: ${msg}`, Code.InvalidArgument);
@@ -182,7 +180,7 @@ export function folderInfo(abs: string): { path: string; isRepo: boolean; childR
   return { path: abs, isRepo: false, childRepos };
 }
 
-// ---- composer completion and the file finder: ListSkills and SearchFiles ---------------
+// ---- composer completion and the file finder: skill.list and file.match --------------
 //
 // Every project has the same small file list unless a test sets its own
 // (POST /__mock/files?project=repo-cf&path=a.ts&path=src/b.ts, or several projects at once:
@@ -235,14 +233,14 @@ export function setMockFiles(projectId: string, files: string[]): void {
   setMockIgnored(projectId, []);
 }
 
-/** How long ListSkills waits before it answers (POST /__mock/skills/delay; reset: 0). */
+/** How long skill.list of folders waits before it answers (POST /__mock/skills/delay; reset: 0). */
 let skillsDelayMs = 0;
 
 export function setSkillsDelay(ms: number): void {
   skillsDelayMs = ms;
 }
 
-/** ListSkills' wait: a slow disk scan, so the "/" card's waiting shows. */
+/** skill.list's wait: a slow disk scan, so the "/" card's waiting shows. */
 export function skillsDelay(): Promise<void> {
   return skillsDelayMs > 0 ? new Promise((resolve) => setTimeout(resolve, skillsDelayMs)) : Promise.resolve();
 }
@@ -253,8 +251,22 @@ export function resetCompletion(): void {
   skillsDelayMs = 0;
 }
 
-type SkillInit = MessageInitShape<typeof SkillSchema>;
-type SearchInit = MessageInitShape<typeof SearchFilesResponseSchema>;
+/** One of skill.list's folders (pageapi.CheckoutSkill). */
+export interface CheckoutSkill {
+  name: string;
+  description?: string;
+  path?: string;
+  projectId?: string;
+  checkout?: string;
+  app?: boolean;
+}
+
+/** file.match's answer before it is renamed for a page. */
+interface SearchInit {
+  matches: { path: string; isDir: boolean; projectId: string; checkout: string; pathPositions: number[]; projectPositions: number[]; ignored: boolean }[];
+  truncated: boolean;
+  includedCapped: boolean;
+}
 
 /**
  * The checkout a request names, as the daemon's Filesystem.resolve: path (absolute, under
@@ -291,41 +303,27 @@ export function setFileAt(fn: (abs: string) => boolean): void {
   fileAt = fn;
 }
 
-/** Filesystem.resolve's project and checkout, for the RPCs that name one (SuggestIncludeIgnored). */
-export function resolveCheckout(projects: ReadonlyMap<string, CompletionProject>, projectId: string, path: string): CompletionProject {
-  return completionCheckout(projects, projectId, path);
-}
-
+/**
+ * The skills in the .claude folders of some checkouts (one that is gone is passed over), then the
+ * user's when user, then the app's (pageop skillList.appSkills): those of the app and the enabled
+ * plugins, but for one by the name of one of theirs.
+ */
 export function listSkills(
   projects: ReadonlyMap<string, CompletionProject>,
-  sources: readonly { projectId: string; path: string }[],
-  includeUser: boolean,
-  /** include_app: the app's own and the enabled plugins' skills (WithAppSkills), by name. */
+  sources: readonly SearchSource[],
+  user: boolean,
   app: readonly { name: string; description: string }[] = [],
-): SkillInit[] {
-  completionCalls.push(`skills ${sources.map((s) => s.projectId).join(",") || "-"} ${String(includeUser)}`);
-  const out: SkillInit[] = [];
+): CheckoutSkill[] {
+  completionCalls.push(`skills ${sources.map((s) => s.projectId).join(",") || "-"} ${String(user)}`);
+  const out: CheckoutSkill[] = [];
   for (const src of sources) {
-    // Like the daemon: a malformed source (InvalidArgument) fails; a gone project or checkout is skipped.
-    let project: CompletionProject;
-    try {
-      project = completionCheckout(projects, src.projectId, src.path);
-    } catch (err) {
-      if (err instanceof ConnectError && err.code === Code.InvalidArgument) throw err;
-      continue;
-    }
-    const dir = src.path || project.path;
-    for (const s of PROJECT_SKILLS) {
-      out.push({ name: s.name, description: s.description, scope: SkillScope.PROJECT, projectId: project.id, path: `${dir}/${s.file}` });
-    }
+    const project = projects.get(src.projectId);
+    if (!project) continue;
+    for (const s of PROJECT_SKILLS) out.push({ name: s.name, description: s.description, projectId: project.id, checkout: src.path, path: `${src.path}/${s.file}` });
   }
-  if (includeUser) {
-    for (const s of USER_SKILLS) out.push({ name: s.name, description: s.description, scope: SkillScope.USER, projectId: "", path: s.path });
-  }
+  if (user) for (const s of USER_SKILLS) out.push({ name: s.name, description: s.description, path: s.path });
   for (const s of app) {
-    // "/name" is the project's or the user's skill when they share it.
-    if (out.some((o) => o.name === s.name)) continue;
-    out.push({ ...s, scope: SkillScope.APP, projectId: "", path: `${HOME}/.code-foundry/claude/.claude/skills/${s.name}/SKILL.md` });
+    if (!out.some((o) => o.name === s.name)) out.push({ name: s.name, description: s.description, app: true });
   }
   return out;
 }
@@ -362,7 +360,7 @@ export interface ResolvedSource {
   checkout: string;
 }
 
-/** A search's sources resolved, a checkout named twice kept once (SearchFiles, SearchText). */
+/** A search's sources resolved, a checkout named twice kept once (file.match, SearchText). */
 export function resolveSources(projects: ReadonlyMap<string, CompletionProject>, named: readonly SearchSource[]): ResolvedSource[] {
   const sources: ResolvedSource[] = [];
   for (const n of named) {
@@ -388,28 +386,24 @@ export function sourceEntries(src: ResolvedSource, settingIncludes: readonly str
   );
 }
 
-/** Some source's included ignored files were cut at the cap (SearchFilesResponse.included_capped). */
+/** Some source's included ignored files were cut at the cap (includedCapped). */
 export function sourcesIncludeCapped(sources: readonly ResolvedSource[], settingIncludes: readonly string[]): boolean {
   return sources.some((src) => src.project.git !== false && includedIgnoredCapped(src.project.id, mergeIncludes(settingIncludes, src.project.includeIgnored ?? [])));
 }
 
-/** One checkout of a SearchFiles request. */
+/** One checkout a search names. */
 export interface SearchSource {
   projectId: string;
   path: string;
 }
 
-/** The SearchFiles request fields the mock reads (SearchFilesRequest). */
+/** What file.match asks: limit is how many at most, 0 for the default. */
 export interface SearchRequest {
-  projectId: string;
-  path: string;
   query: string;
   limit: number;
   sources: readonly SearchSource[];
   filesOnly: boolean;
 }
-
-const MAX_SOURCES = 16;
 /**
  * settingIncludes is files.include_ignored's patterns; each git project adds its own and the
  * ignored files they include are listed too, marked (mock/includeIgnored.ts). hidden leaves out
@@ -417,16 +411,7 @@ const MAX_SOURCES = 16;
  */
 export function searchFiles(projects: ReadonlyMap<string, CompletionProject>, req: SearchRequest, settingIncludes: readonly string[] = [], hidden: (abs: string) => boolean = () => false): SearchInit {
   const { query, limit } = req;
-  // The daemon's own refusals here carry no "invalid argument: " prefix (internal/api SearchFiles).
-  const refuse = (msg: string) => new ConnectError(msg, Code.InvalidArgument);
-  if (limit < 0) throw refuse(`limit ${String(limit)} is negative`);
-  let named: readonly SearchSource[] = req.sources;
-  if (named.length === 0) named = [{ projectId: req.projectId, path: req.path }];
-  else if (req.projectId !== "" || req.path !== "") throw refuse("set sources or project_id and path, not both");
-  else if (named.length > MAX_SOURCES) throw refuse(`${String(named.length)} sources, at most ${String(MAX_SOURCES)}`);
-  const n = fuzzyWords(query).length;
-  if (n > MAX_WORDS) throw refuse(`query has ${String(n)} words, at most ${String(MAX_WORDS)}`);
-  const sources = resolveSources(projects, named);
+  const sources = resolveSources(projects, req.sources);
   completionCalls.push(`search ${sources.map((s) => s.project.id).join(",")} ${query}`);
   const lists = sources.map((src) => sourceEntries(src, settingIncludes).filter((e) => (!req.filesOnly || !e.isDir) && !hidden(`${src.checkout}/${e.path}`)));
   const { hits, truncated } = rankSources(

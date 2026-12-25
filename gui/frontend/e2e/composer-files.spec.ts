@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { composeProject, freshCopyByDefault, invocations, invoked, mockPost, mockUrl, openApp, resetMock } from "./fixtures";
 
-// `@` file completion against the mock's SearchFiles (mock/filesystem.ts): each test sets
+// `@` file completion against the mock's file.match (mock/filesystem.ts): each test sets
 // the projects' files with POST /__mock/files; the mock logs "search <project> <query>" per
 // request. Its ranking is its own: the daemon's (internal/fuzzy) is tested in Go.
 
@@ -32,7 +32,7 @@ async function newThreads(): Promise<number> {
   return (await invocations()).filter((i) => i.name === "thread.new").length;
 }
 
-/** The mock's SearchFiles calls ("search <project> <query>"). */
+/** The mock's file.match calls ("search <project> <query>"). */
 async function searches(): Promise<string[]> {
   const res = await fetch(`${mockUrl}/__mock/files/calls`);
   return ((await res.json()) as string[]).filter((c) => c.startsWith("search "));

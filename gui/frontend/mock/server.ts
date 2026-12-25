@@ -180,23 +180,23 @@
  *   GET  /__mock/attachments                      (StageAttachment uploads: path, name, type, size, pages)
  *   POST /__mock/attachments/hold?on=true|false   (StageAttachment waits until on=false: a send mid-upload)
  *   POST /__mock/attachments/read-hold?on=true|false   (ReadAttachment waits until on=false: a draft's bytes loading)
- *   FilesystemService.ListSkills / SearchFiles: mock/filesystem.ts (project skills review and
+ *   skill.list / file.match: mock/filesystem.ts (project skills review and
  *        deploy in every project, user skill commit; DEFAULT_FILES in every project)
  *   POST /__mock/files?project=repo-cf&path=a.ts&path=src/b.ts   (that project's files; no path:
  *                                                 none; reset restores DEFAULT_FILES; several
  *                                                 projects: project=a&path=x&project=b&path=y)
  *   GET  /__mock/files/calls                      ("skills <project,…|-> <includeUser>", "search <project,…> <query>",
  *                                                 "text <project,…> <query>")
- *   FilesystemService.SearchText: mock/textSearch.ts (SearchFiles' files; contents from the mock
+ *   FilesystemService.SearchText: mock/textSearch.ts (file.match's files; contents from the mock
  *        disk, DEFAULT_TEXT, or one line naming the file)
  *   POST /__mock/text?project=repo-cf&path=src/a.ts&text=…   (files' contents for text search: path=
  *                                                 then its text=, repeated; reset forgets them)
  *   POST /__mock/text/delay?ms=300               (each SearchText message waits this long; reset: 0)
  *   POST /__mock/unsaved?path=/Users/dev/src/a.ts&text=…   (the user typed text into that file and has not
  *                                                 saved it, as a File tab's file.edit hands it in; reset forgets it)
- *   POST /__mock/skills/delay?ms=2000            (each ListSkills waits this long: the "/" card waits; reset: 0)
- *   Include patterns (files.include_ignored, project.edit --include-ignored, SuggestIncludeIgnored,
- *        FileMatch.ignored): mock/includeIgnored.ts (every git project has its IGNORED entries; one
+ *   POST /__mock/skills/delay?ms=2000            (each skill.list of folders waits this long: the "/" card waits; reset: 0)
+ *   Include patterns (files.include_ignored, project.edit --include-ignored, file.ignored,
+ *        file.match's ignored): mock/includeIgnored.ts (every git project has its IGNORED entries; one
  *        whose files POST /__mock/files set has none until this sets them)
  *   POST /__mock/ignored?project=repo-cf&path=.env&dir=dist&file=dist/a.js   (that project's ignored
  *                                                 entries: path= a file, dir= a collapsed folder whose
@@ -372,16 +372,12 @@ import { areaService } from "./areas";
 import {
   completionCalls,
   folderExists,
-  listDirectories,
-  listSkills,
   resetCompletion,
-  searchFiles,
   setFileAt,
   setGone,
   setMockFiles,
   setSkillsDelay,
   setWrittenUnder,
-  skillsDelay,
   treeChildren,
 } from "./filesystem";
 import { TreeWindows, type TreeWindow } from "./treeWindow";
@@ -622,15 +618,6 @@ function routes(base: ConnectRouter): void {
   }));
 
   router.service(FilesystemService, areaService(FilesystemService, world, {
-    listDirectories: (req) => {
-      const registered = new Set([...world.projects.values()].flatMap((r) => [r.path, ...r.worktrees.map((w) => w.path)]));
-      return listDirectories(req.prefix, registered);
-    },
-    listSkills: async (req) => {
-      await skillsDelay();
-      return { skills: listSkills(world.projects, req.sources, req.includeUser, req.includeApp ? world.plugins.appSkills() : []) };
-    },
-    searchFiles: (req) => searchFiles(world.projects, req, world.settings.list("files.include_ignored")),
     searchText: (req, ctx) =>
       tracked(
         "FilesystemService/SearchText",

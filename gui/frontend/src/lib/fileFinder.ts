@@ -21,7 +21,7 @@ export function queryWords(query: string): string[] {
 
 /** What a typed query asks for: the words to search, and a line to open at (`name:42`). */
 export interface FinderQuery {
-  /** The text sent to SearchFiles ("" for the empty state). */
+  /** The text sent to file.match ("" for the empty state). */
   query: string;
   /** 1-based line from a trailing `:<line>`; absent without one. */
   line?: number;

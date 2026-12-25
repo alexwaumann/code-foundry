@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"log/slog"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/fuzzy"
 	"github.com/alexwaumann/code-foundry/internal/ripgrep"
@@ -30,6 +32,7 @@ func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.MatchFiles, matchFiles{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.MatchText, matchText{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileInfer, fileInfer{d}) })
+	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileViewable, fileViewable{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileDirectories, fileDirectories{d}) })
 	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.FileIgnored, fileIgnored{d}) })
 }
@@ -207,14 +210,39 @@ type fileInfer struct{ Deps }
 
 const inferredFiles = 50
 
+// inferredRow is how many files a row of paths has: two tell one from several.
+const (
+	inferredRow   = 2
+	maxInferPaths = 64
+)
+
 func (fileInfer) Normalize(a *pageapi.FileInferArgs) error {
-	if !filepath.IsLocal(a.Path) || filepath.Clean(a.Path) != a.Path || a.Path == "." || strings.HasPrefix(a.Path, "~/") {
-		return errors.New("path is not the plain relative path of a file")
-	}
-	if err := checkAfter(a.After); err != nil {
+	if err := checkCheckouts(a.Checkouts, 1); err != nil {
 		return err
 	}
-	return checkCheckouts(a.Checkouts, 1)
+	if len(a.Paths) > 0 {
+		if a.Path != "" || a.After != "" {
+			return errors.New("paths is in place of path and after")
+		}
+		if len(a.Paths) > maxInferPaths {
+			return fmt.Errorf("%d paths, at most %d", len(a.Paths), maxInferPaths)
+		}
+		for _, path := range a.Paths {
+			if !plainPath(path) {
+				return fmt.Errorf("%q is not the plain relative path of a file", path)
+			}
+		}
+		return nil
+	}
+	if !plainPath(a.Path) {
+		return errors.New("path is not the plain relative path of a file")
+	}
+	return checkAfter(a.After)
+}
+
+// plainPath is a relative path with no ./, .. or ~ in it.
+func plainPath(path string) bool {
+	return filepath.IsLocal(path) && filepath.Clean(path) == path && path != "." && !strings.HasPrefix(path, "~/")
 }
 
 func (p fileInfer) Read(ctx context.Context, a pageapi.FileInferArgs) (pageapi.InferredFiles, error) {
@@ -224,6 +252,9 @@ func (p fileInfer) Read(ctx context.Context, a pageapi.FileInferArgs) (pageapi.I
 	}
 	if err != nil {
 		return pageapi.InferredFiles{}, err
+	}
+	if len(a.Paths) > 0 {
+		return p.rows(ctx, srcs, places, a.Paths)
 	}
 	// A later page begins with the last file of the one before, to see that it is still there.
 	from, _, _ := cutCursor(a.After)
@@ -241,7 +272,7 @@ func (p fileInfer) Read(ctx context.Context, a pageapi.FileInferArgs) (pageapi.I
 		return pageapi.InferredFiles{}, errMoved
 	}
 	found = found[before:]
-	out := pageapi.InferredFiles{Items: found, More: len(found) > inferredFiles}
+	out := pageapi.InferredFiles{Items: found, More: len(found) > inferredFiles, Rows: []pageapi.InferredRow{}}
 	if out.More {
 		out.Items = found[:inferredFiles:inferredFiles]
 		out.Next = afterFile(from+inferredFiles, found[inferredFiles-1])
@@ -249,7 +280,76 @@ func (p fileInfer) Read(ctx context.Context, a pageapi.FileInferArgs) (pageapi.I
 	return out, nil
 }
 
+// rows are what each of paths may mean, for a text that names them all.
+func (p fileInfer) rows(ctx context.Context, srcs []fsx.Source, places []place, paths []string) (pageapi.InferredFiles, error) {
+	found, err := p.Finder.Index().InferFiles(ctx, p.Files.Roots, srcs, paths, 0, inferredRow)
+	if err != nil {
+		return pageapi.InferredFiles{}, err
+	}
+	out := pageapi.InferredFiles{Items: []pageapi.InferredFile{}, Rows: make([]pageapi.InferredRow, len(paths))}
+	for i, path := range paths {
+		row := pageapi.InferredRow{Path: path, Items: []pageapi.InferredFile{}}
+		if i < len(found) {
+			for _, m := range found[i] {
+				at := places[m.Source]
+				row.Items = append(row.Items, pageapi.InferredFile{ProjectID: at.project, Checkout: at.checkout, Path: m.Path, Ignored: m.Ignored})
+			}
+		}
+		out.Rows[i] = row
+	}
+	return out, nil
+}
+
 func afterFile(from int, f pageapi.InferredFile) string { return afterItem(from, f.Checkout, f.Path) }
+
+// fileViewable is whether the viewer shows what is at some paths.
+type fileViewable struct{ Deps }
+
+func (fileViewable) Normalize(a *pageapi.FileViewableArgs) error {
+	if len(a.Paths) == 0 || len(a.Paths) > maxInferPaths {
+		return fmt.Errorf("expected 1 to %d paths", maxInferPaths)
+	}
+	return nil
+}
+
+// Read looks as the app's viewer does, which shows the user what no page may read: Keep takes
+// that out for everybody else.
+func (p fileViewable) Read(ctx context.Context, a pageapi.FileViewableArgs) (pageapi.ViewableFiles, error) {
+	out := pageapi.ViewableFiles{Items: make([]pageapi.ViewableFile, len(a.Paths))}
+	for i, path := range a.Paths {
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		viewable, missing := p.Files.Roots.Probe("", path)
+		out.Items[i] = pageapi.ViewableFile{Path: path, Viewable: viewable, Missing: missing}
+	}
+	return out, nil
+}
+
+// Keep gives a page, a plugin and an agent nothing of a path that file.stat refuses them.
+func (p fileViewable) Keep(by command.Asker, _ pageapi.FileViewableArgs) (func(pageapi.ViewableFiles) pageapi.ViewableFiles, error) {
+	if !by.Agent && !by.Outside {
+		return nil, nil
+	}
+	return func(v pageapi.ViewableFiles) pageapi.ViewableFiles {
+		items := slices.Clone(v.Items)
+		for i, it := range items {
+			if p.refused(it.Path) {
+				items[i] = pageapi.ViewableFile{Path: it.Path}
+			}
+		}
+		return pageapi.ViewableFiles{Items: items}
+	}, nil
+}
+
+// refused is a path that file.stat does not answer for a page.
+func (p fileViewable) refused(path string) bool {
+	abs, err := p.Files.Resolve("", path)
+	if err == nil {
+		_, err = p.Files.Stat(abs)
+	}
+	return err != nil
+}
 
 // fileDirectories completes a path to folders.
 type fileDirectories struct{ Deps }

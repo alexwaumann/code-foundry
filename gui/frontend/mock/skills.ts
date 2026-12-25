@@ -365,7 +365,7 @@ function formatInstalledSkills(list: SkillListResult): string {
 function formatFolderSkills(found: CheckoutSkill[]): string {
   if (found.length === 0) return "no skills or commands in those .claude folders";
   const cut = (t: string) => (Array.from(t).length <= 60 ? t : `${Array.from(t).slice(0, 59).join("").trim()}…`);
-  const rows = found.map((s) => [`/${s.name}`, s.checkout ? tildePath(s.checkout) : "~", cut(s.description ?? "")]);
+  const rows = found.map((s) => [`/${s.name}`, s.app ? "(app)" : s.checkout ? tildePath(s.checkout) : "~", cut(s.description ?? "")]);
   return table([["NAME", "CHECKOUT", "DESCRIPTION"], ...rows]).split("\n").map((l) => l.trimEnd()).join("\n");
 }
 
@@ -783,11 +783,11 @@ export class MockSkills {
     return [
       verb("skill.list", {
         run: async (_c, a) => {
-          this.record("skill.list", a, ["skill", "worktree", "user"]);
+          this.record("skill.list", a, ["skill", "worktree", "user", "app"]);
           // A repeatable arg travels as its values joined by newlines.
           const worktree = (a.worktree ?? "").split("\n").filter(Boolean);
-          const folders = worktree.length > 0 || a.user === "true";
-          const list = await world.operationResult("skill.list", { ...(a.skill ? { skill: a.skill } : {}), ...(worktree.length ? { worktree } : {}), ...(a.user === "true" ? { user: true } : {}) }) as SkillListResult;
+          const folders = worktree.length > 0 || a.user === "true" || !!a.app;
+          const list = await world.operationResult("skill.list", { ...(a.skill ? { skill: a.skill } : {}), ...(worktree.length ? { worktree } : {}), ...(a.user === "true" ? { user: true } : {}), ...(a.app ? { app: a.app } : {}) }) as SkillListResult;
           return { message: folders ? formatFolderSkills(list.folders) : formatInstalledSkills(list), resultJson: JSON.stringify(list) };
         },
       }),

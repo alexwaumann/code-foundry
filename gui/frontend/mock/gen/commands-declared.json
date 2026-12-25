@@ -816,9 +816,6 @@
       "args": {
         "checkouts": {
           "required": true
-        },
-        "path": {
-          "required": true
         }
       }
     },
@@ -909,6 +906,15 @@
     "file.unsaved": {
       "noKeybinding": true,
       "internal": "window"
+    },
+    "file.viewable": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "paths": {
+          "required": true
+        }
+      }
     },
     "file.write": {
       "args": {

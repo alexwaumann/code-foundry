@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { FileReadView, FileWriteView } from "@/api/files";
+import type { FileReadView } from "@/api/files";
+import type { FileWriteView } from "@/test/fakeUnsaved";
 import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
 import { fileEditKey, noteDraft, startEdit, useFileEditStore } from "./fileEdit";
 import { confirmRestartOverHeld, guardArchive, guardRemove, guardRemoveSpace, guardRestart, guardSpaceRemoveCommand, spaceRemoved, startFileEditGuards, threadsArchived, threadsRemoved } from "./fileEditGuards";

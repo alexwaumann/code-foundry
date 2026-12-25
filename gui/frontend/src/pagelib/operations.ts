@@ -373,7 +373,9 @@ export interface ReadTypes {
     /** As for file.match, with the one that the text is about first. If another one is gone, the first is looked in alone, since nobody could tell that a match elsewhere is the only one. */
     checkouts: string[];
     /** Relative and plain: main.go or src/main.go, with no ./ and no .. in it. */
-    path: string;
+    path?: string;
+    /** Up to 64 such paths at once, in place of path and after: a row for each, with no more files than tell one from several. */
+    paths?: string[];
     /** next of the page before, with the same other arguments. If that page's last file is at another place by now, the error is changed: start again without it. */
     after?: string;
   }, InferredFiles];
@@ -422,6 +424,11 @@ export interface ReadTypes {
   "file.stat": [FileTarget, FileInfo];
   /** What the user typed in the view's file and has not saved, which the app holds: the view's own hand-ins (file.edit), or another tab's or window's, also from before the view was opened. Not-found when there is none. Only a plugin's view of a File tab reads it, and only for that tab's file: everybody else learns from file.stat that there is some, and nothing more. */
   "file.unsaved": [FileTarget, UnsavedText];
+  /** Whether the app's viewer shows what is at each of some paths, as file.stat's viewable, and whether nothing is there: many at once, for the paths that a text names. */
+  "file.viewable": [{
+    /** 1 to 64 paths, absolute or in the home folder with ~. */
+    paths: string[];
+  }, ViewableFiles];
   /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command. */
   "git.branch.list": [{
     /** The project's id, as project.list gives it. */
@@ -580,7 +587,7 @@ export interface ReadTypes {
     /** Such as appearance.theme. Every setting if left out. One that does not exist is the error not-found. */
     keys?: string[];
   }, Settings];
-  /** The skills and Claude Code plugins on this Mac, with the update each has; or, with worktree or user, the skills and commands in the .claude folders of those checkouts and of the user: what they offer after a slash beside Claude Code's own and those of plugins. */
+  /** The skills and Claude Code plugins on this Mac, with the update each has; or, with worktree, user or app, the skills and commands in the .claude folders of those checkouts, of the user and of the app: what they offer after a slash beside Claude Code's own and those of its plugins. */
   "skill.list": [{
     /** Only the one with this id or name. One that is not there is an error. */
     skill?: string;
@@ -588,6 +595,8 @@ export interface ReadTypes {
     worktree?: string[];
     /** The skills and commands in the user's own .claude folder, by themselves or beside the checkouts', in place of what is installed. */
     user?: boolean;
+    /** The skills that the app and the enabled Code Foundry plugins give every thread, in place of what is installed. include: after those of worktree and user. only: these alone, without worktree and user. One by the name of one of theirs is left out, as a slash runs theirs. */
+    app?: Inclusion;
   }, SkillListResult];
   /** A search of what the marketplaces offer, best match first, with the marketplaces themselves. It searches what the app read last, which it fetches about once an hour; readAt and fetchedAt move then. */
   "skill.search": [{
@@ -3321,12 +3330,14 @@ export interface IgnoredFile {
 
 /** InferredFiles is file.infer's result. */
 export interface InferredFiles {
-  /** Up to 50. Open the only one, and let the user choose between several. */
+  /** Up to 50. Open the only one, and let the user choose between several. Empty with paths. */
   items: InferredFile[];
   /** There are more. */
   more: boolean;
   /** Give it as after for them. Left out on the last page. */
   next?: string;
+  /** With paths: one for each, in their order. Empty without. */
+  rows: InferredRow[];
 }
 
 /** InferredFile is a file that a path may mean. */
@@ -3337,6 +3348,13 @@ export interface InferredFile {
   path: string;
   /** As for file.match. */
   ignored: boolean;
+}
+
+/** InferredRow is what one of file.infer's paths may mean. */
+export interface InferredRow {
+  path: string;
+  /** Up to two: two say that there are several, which path pages through. */
+  items: InferredFile[];
 }
 
 /** FileMatches is file.match's result. */
@@ -3495,6 +3513,22 @@ export interface UnsavedText {
   etag: string;
   /** The etag of the file the text was typed over. Left out for a file that was not there. */
   base?: string;
+}
+
+/** ViewableFiles is file.viewable's result. */
+export interface ViewableFiles {
+  /** One for each path, in their order. */
+  items: ViewableFile[];
+}
+
+/** ViewableFile is what is at a path, for the app's viewer. */
+export interface ViewableFile {
+  /** As given. */
+  path: string;
+  /** A file that the app's viewer shows, as file.stat's viewable. */
+  viewable: boolean;
+  /** Nothing is there. False also for a path that cannot be read or that file.stat refuses. */
+  missing: boolean;
 }
 
 /** FileWritten is file.write's result. */
@@ -5442,13 +5476,19 @@ export interface SkillChange {
 /** SkillOp is what a skill command did. */
 export type SkillOp = "install" | "enable" | "disable" | "update" | "uninstall";
 
+/**
+ * Inclusion asks a list for what it leaves out when it is not asked. include: those too. only:
+ * those and no others.
+ */
+export type Inclusion = "include" | "only";
+
 /** SkillListResult is skill.list's result. */
 export interface SkillListResult {
-  /** What is installed, by name. Empty with worktree or user. */
+  /** What is installed, by name. Empty with worktree, user or app. */
   items: InstalledSkill[];
   /** Why Claude Code's plugins could not be listed. Those here are from the last time they could. */
   pluginsError?: string;
-  /** With worktree or user: their skills and commands, by checkout, then the user's, each by name. Empty without. */
+  /** With worktree, user or app: their skills and commands, by checkout, then the user's, then the app's, each by name. Empty without. */
   folders: CheckoutSkill[];
 }
 
@@ -5507,11 +5547,13 @@ export interface CheckoutSkill {
   /** What follows the slash. */
   name: string;
   description?: string;
-  /** Its file, absolute. */
-  path: string;
-  /** Left out, as checkout, for the user's own. */
+  /** Its file, absolute. Left out of the app's, which are in Code Foundry's own data. */
+  path?: string;
+  /** Left out, as checkout, for the user's own and the app's. */
   projectId?: string;
   checkout?: string;
+  /** The app or an enabled Code Foundry plugin gives it to every thread. */
+  app?: boolean;
 }
 
 /** SkillSearchTier is a tier that has marketplaces to search. */
@@ -6641,12 +6683,6 @@ export interface ThreadFilter {
   /** At most this many, the most recently active. 50 if left out. */
   limit?: number;
 }
-
-/**
- * Inclusion asks a list for what it leaves out when it is not asked. include: those too. only:
- * those and no others.
- */
-export type Inclusion = "include" | "only";
 
 /** ReportFilter is the report that thread.list asks for: a status of one, none, or any. */
 export type ReportFilter = "done" | "blocked" | "failed" | "progress" | "finished" | "none" | "any";

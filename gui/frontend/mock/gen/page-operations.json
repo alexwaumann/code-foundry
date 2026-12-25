@@ -171,6 +171,9 @@
     "file.unsaved": {
       "result": "UnsavedText"
     },
+    "file.viewable": {
+      "result": "ViewableFiles"
+    },
     "file.write": {
       "result": "FileWritten"
     },
@@ -1627,7 +1630,8 @@
         },
         {
           "name": "path",
-          "type": "string"
+          "type": "string",
+          "optional": true
         },
         {
           "name": "projectId",
@@ -1637,6 +1641,11 @@
         {
           "name": "checkout",
           "type": "string",
+          "optional": true
+        },
+        {
+          "name": "app",
+          "type": "boolean",
           "optional": true
         }
       ]
@@ -4018,6 +4027,22 @@
           "name": "next",
           "type": "string",
           "optional": true
+        },
+        {
+          "name": "rows",
+          "type": "InferredRow[]"
+        }
+      ]
+    },
+    "InferredRow": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "items",
+          "type": "InferredFile[]"
         }
       ]
     },
@@ -11266,6 +11291,30 @@
           "name": "createdAt",
           "type": "time",
           "optional": true
+        }
+      ]
+    },
+    "ViewableFile": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "viewable",
+          "type": "boolean"
+        },
+        {
+          "name": "missing",
+          "type": "boolean"
+        }
+      ]
+    },
+    "ViewableFiles": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "ViewableFile[]"
         }
       ]
     },
