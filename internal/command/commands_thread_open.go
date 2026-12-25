@@ -303,7 +303,8 @@ func (l layout) threadCommands() []Command {
 		},
 		{
 			Name: "thread.space.move", Title: "Move Thread to Space", Category: layoutCategory,
-			JSON: reflect.TypeFor[SpaceMoveResult](),
+			Page: &PageAction{Changes: []string{"thread.list"}},
+			JSON: reflect.TypeFor[pageapi.SpaceMoveResult](),
 			Description: "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that " +
 				"space's focused pane; nothing switches spaces.",
 			Args: []ArgSpec{
@@ -328,20 +329,11 @@ func (l layout) threadCommands() []Command {
 					return Result{}, err
 				}
 				res := layoutResult(uctx, c, fmt.Sprintf("thread %s is in space %s %q", id, a.String("space"), spaceName(l, a.String("space"))))
-				res.JSON = SpaceMoveResult{ThreadBatch: oneThread(id), Revision: int64(c.Rev), Changed: c.Changed}
+				res.JSON = pageapi.SpaceMoveResult{ThreadBatch: oneThread(id), Revision: int(c.Rev), Changed: c.Changed}
 				return res, nil
 			},
 		},
 	}
-}
-
-// SpaceMoveResult is thread.space.move's answer: the threads moved and those that failed
-// (pageapi.ThreadBatch), and the layout's revision after the last move, which the window waits
-// for (LayoutResult's).
-type SpaceMoveResult struct {
-	pageapi.ThreadBatch
-	Revision int64 `json:"revision" doc:"The layout's revision after the last move."`
-	Changed  bool  `json:"changed" doc:"A move changed the layout."`
 }
 
 // moveThreadsToSpace is thread.space.move given several threads (the sidebar's bulk Move to space ▸ and
@@ -359,7 +351,7 @@ func (l layout) moveThreadsToSpace(ctx context.Context, uctx Context, ids []stri
 	})
 	res = afterCount(res, "moved", fmt.Sprintf(" to space %s %q", space, spaceName(l, space)))
 	out, _ := res.JSON.(pageapi.ThreadBatch)
-	res.JSON = SpaceMoveResult{ThreadBatch: out, Revision: int64(last.Rev), Changed: last.Changed}
+	res.JSON = pageapi.SpaceMoveResult{ThreadBatch: out, Revision: int(last.Rev), Changed: last.Changed}
 	return res, nil
 }
 

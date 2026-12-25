@@ -264,8 +264,8 @@ export interface BridgeFrame {
   userPresent: () => boolean;
   /** Posts to the frame's window. */
   post: (msg: HostMessage) => void;
-  /** The reads, watches and actions of one document of the trusted page at path (components/files/framedResources.ts). */
-  resources: (path: string, answer: (values: ResourceValue[]) => void, lost: () => void, gate: QuestionGate) => FramedResources;
+  /** The reads, watches and actions of one document of the trusted page at path, whose actions run in thread (components/files/framedResources.ts). */
+  resources: (path: string, thread: string, answer: (values: ResourceValue[]) => void, lost: () => void, gate: QuestionGate) => FramedResources;
   /**
    * Hears each error the page is answered with whose code the strip reports
    * (lib/pageErrors.ts REPORTED_CODES), for the current document only.
@@ -689,7 +689,7 @@ export function createBridgeHost(frame: BridgeFrame): BridgeHost {
     // A check waits for a read, and for the first value of a watch.
     frame.check?.busy(1);
     if (m.kind === "watch" && dev) dev.subscriptions++;
-    resources ??= frame.resources(page.path, (came) => {
+    resources ??= frame.resources(page.path, tid, (came) => {
       const values = came.filter(({ id, result }) => {
         const r = reading.get(id);
         if (r?.kind !== "invoke") return !!r;

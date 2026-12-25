@@ -81,7 +81,7 @@ func generate(root string) (map[string][]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	g := gen{taken: taken, enums: handEnums(cmds), ownEnums: map[string]string{}, declared: map[string]bool{}}
+	g := gen{taken: taken, enums: handEnums(cmds), ownEnums: map[string]string{}, declared: map[string]bool{}, shared: sharedEnums(cmds)}
 	for _, c := range cmds {
 		if handOps[c.Name] {
 			return nil, fmt.Errorf("%s: pluginsdk/pageapi declares it by hand, so its command has no Page", c.Name)
@@ -189,6 +189,43 @@ func handEnums(cmds []command.Command) map[string]reflect.Type {
 	return out
 }
 
+// sharedEnum is the type of an argument that more than one command has, with the same values.
+type sharedEnum struct {
+	name string
+	// of are the commands, in order.
+	of []string
+}
+
+// sharedEnums are the closed sets that arguments of one name have in more than one command,
+// by their values.
+func sharedEnums(cmds []command.Command) map[string]sharedEnum {
+	names := map[string]map[string][]string{}
+	for _, c := range cmds {
+		for _, a := range c.Args {
+			if a.Type != command.Enum || len(a.Enum) == 0 {
+				continue
+			}
+			k := enumKey(a.Enum)
+			if names[k] == nil {
+				names[k] = map[string][]string{}
+			}
+			names[k][a.Name] = append(names[k][a.Name], c.Name)
+		}
+	}
+	out := map[string]sharedEnum{}
+	for k, by := range names {
+		if len(by) != 1 {
+			continue
+		}
+		for name, of := range by {
+			if len(of) > 1 {
+				out[k] = sharedEnum{name: pascal(name), of: of}
+			}
+		}
+	}
+	return out
+}
+
 func enumKey(values []string) string { return strings.Join(slices.Sorted(slices.Values(values)), " ") }
 
 type gen struct {
@@ -197,6 +234,10 @@ type gen struct {
 	// ownEnums are the closed sets declared here, by their values: a second argument with the
 	// same values has the same type.
 	ownEnums map[string]string
+	// shared are the closed sets that arguments of one name have in more than one command, by
+	// their values: the type is named for the argument alone, so that a command added in front
+	// of the others does not rename it.
+	shared   map[string]sharedEnum
 	declared map[string]bool
 	vars     bytes.Buffer
 	types    bytes.Buffer
@@ -297,6 +338,13 @@ func (g *gen) field(c command.Command, v string, a command.ArgSpec) string {
 		typ = "string"
 	}
 	optional := !a.Required
+	if typ == "string" && a.Name == "thread" && a.ID == command.ThreadID && a.Required && a.Context == command.ContextThread && !c.Page.Navigation {
+		// The thread it acts on, which is the caller's own when it names none: a plugin's page
+		// that leaves it out acts on its tab's, any page may name another
+		// (pageapi.Operation.NamesThread). Not another thread that it names (thread.pass-up's
+		// worker), nor where a navigation takes the user (thread.open).
+		typ = "Thread"
+	}
 	if optional && (typ == "bool" || typ == "int") {
 		// Left out is not the same as false or 0: the command's default holds.
 		typ = "*" + typ
@@ -309,6 +357,10 @@ func (g *gen) field(c command.Command, v string, a command.ArgSpec) string {
 	if a.Type == command.Int && a.Default != "" {
 		doc += "; " + a.Default + " if left out"
 	}
+	if typ == "Thread" {
+		// The command's says what the CLI takes by default, which a page does not.
+		doc = threadDoc
+	}
 	tag := `json:"` + name
 	if optional {
 		tag += ",omitempty"
@@ -316,6 +368,9 @@ func (g *gen) field(c command.Command, v string, a command.ArgSpec) string {
 	tag += `" doc:` + strconv.Quote(doc)
 	return fmt.Sprintf("\t%s %s %s\n", pascal(a.Name), typ, rawOrQuoted(tag))
 }
+
+// threadDoc is the doc of the thread an action acts on, as pageapi.OnThread's.
+var threadDoc = reflect.TypeFor[pageapi.OnThread]().Field(0).Tag.Get("doc")
 
 // enum is the type of a's values: the one an operation declared by hand has for the same values,
 // or one of its own.
@@ -326,13 +381,21 @@ func (g *gen) enum(c command.Command, v string, a command.ArgSpec) string {
 	if n, ok := g.ownEnums[enumKey(a.Enum)]; ok {
 		return n
 	}
-	n := g.name(strings.TrimSuffix(v, "Op")+pascal(a.Name), c.Name+" --"+a.Name)
+	n, of := strings.TrimSuffix(v, "Op")+pascal(a.Name), c.Name
+	if s, ok := g.shared[enumKey(a.Enum)]; ok && !g.taken[s.name] && !g.declared[s.name] {
+		n, of = s.name, strings.Join(s.of, " and ")
+	} else if g.taken[n] || g.declared[n] {
+		// A record's type has that name, with other values (thread.report's status has no
+		// finished): the type of the argument is named for the arguments.
+		n = strings.TrimSuffix(v, "Op") + "Args" + pascal(a.Name)
+	}
+	n = g.name(n, c.Name+" --"+a.Name)
 	quoted := make([]string, len(a.Enum))
 	for i, e := range a.Enum {
 		quoted[i] = strconv.Quote(e)
 	}
 	fmt.Fprintf(&g.types, "// %s is the --%s of %s.\ntype %s string\n\nfunc (%s) Values() []string { return []string{%s} }\n\n",
-		n, a.Name, c.Name, n, n, strings.Join(quoted, ", "))
+		n, a.Name, of, n, n, strings.Join(quoted, ", "))
 	g.ownEnums[enumKey(a.Enum)] = n
 	return n
 }

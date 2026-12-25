@@ -105,7 +105,7 @@ func emberTaskStart(r *Registry, d EmberDeps) Command {
 				}
 				return Result{}, fmt.Errorf("the worker did not start, so no task was added: %w", err)
 			}
-			made, ok := res.JSON.(ThreadCreated)
+			made, ok := res.JSON.(pageapi.ThreadCreated)
 			w := made.Thread
 			if !ok || w.ID == "" {
 				return Result{}, Failed(fmt.Errorf("thread.new answered no thread for task %s", p.id))

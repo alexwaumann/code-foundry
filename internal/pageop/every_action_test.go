@@ -59,10 +59,10 @@ const (
 	// The keys that docs/PLUGIN-ACTIONS.md calls internal ("Internal"): they act on what the
 	// window has in focus, which a page does not see.
 	windowKey = "a key of the window: becomes internal with the window's actions"
-	// What the next pull requests of this work bring, in this order.
-	withThreads = "comes with the thread actions"
-	withWindow  = "comes with the window actions"
-	withRest    = "comes with the rest of the actions"
+	// What the next pull requests of this work bring, in this order. thread.goto and
+	// thread.next are the window's: they take the user to a thread they pick or to the next.
+	withWindow = "comes with the window actions"
+	withRest   = "comes with the rest of the actions"
 )
 
 // notForViews are the public actions that no page can call, each with its reason. Those with
@@ -87,15 +87,9 @@ var notForViews = map[string]string{
 }
 
 func init() {
-	for _, n := range strings.Fields(`thread.ask thread.compact thread.edit thread.fork thread.goto thread.interrupt
-		thread.message.cancel thread.move thread.new thread.next thread.pass-up thread.project.add thread.project.remove
-		thread.remove thread.report thread.respond thread.restart thread.send thread.shell.stop thread.snooze
-		thread.space.move thread.subscribe thread.unread thread.unsubscribe thread.visual.add`) {
-		notForViews[n] = withThreads
-	}
 	for _, n := range strings.Fields(`pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize
 		space.focus space.move space.new space.remove space.rename tab.close tab.focus tab.move tab.rename tab.reopen
-		help.open pr.goto`) {
+		help.open pr.goto thread.goto thread.next`) {
 		notForViews[n] = withWindow
 	}
 	for _, n := range strings.Fields(`app.open app.restart app.update artifact.attach daemon.stop

@@ -7355,7 +7355,7 @@
         {
           "name": "budget",
           "type": "ARG_TYPE_STRING",
-          "description": "Spending limit in USD at Claude API rates, e.g. 5 or 0.25; 0 removes it. Reaching it while Claude works interrupts Claude and the thread needs attention (\"budget reached\"); a budget above the cost re-arms it"
+          "description": "Spending limit in USD at Claude API rates, e.g. 5.00; 0 removes it. Reaching it while Claude works interrupts Claude and the thread needs attention (\"budget reached\"); a budget above the cost re-arms it"
         },
         {
           "name": "add-label",

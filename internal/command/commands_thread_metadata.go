@@ -237,6 +237,7 @@ const AskAnswerRule = "The answer arrives as a message: at your next tool call, 
 func threadReportCmd(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.report",
+		Page:      &PageAction{Changes: []string{"thread.list"}},
 		JSON:      threadRecord,
 		NoPalette: true,
 		Title:     "Report on Thread",
@@ -274,6 +275,7 @@ func threadReportCmd(b ThreadBackend) Command {
 func threadAskCmd(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.ask",
+		Page:      &PageAction{Changes: []string{"thread.read"}},
 		JSON:      threadRecord,
 		NoPalette: true,
 		Title:     "Ask the Thread That Created This One",

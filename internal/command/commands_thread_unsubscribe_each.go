@@ -16,21 +16,6 @@ import (
 // reach unsubscribeEach with the full ids, suffixes resolved and repeats dropped by
 // Invoke. One id keeps the single call and its answer.
 
-// UnsubscribeResult is thread.unsubscribe's --json: the subscriptions removed and the ids
-// whose removal failed, with why.
-type UnsubscribeResult struct {
-	Removed []pageapi.ThreadSubscription `json:"removed"`
-	Failed  []SubscriptionFailure        `json:"failed" doc:"Only when several ids were given: those that could not be removed."`
-	// With all, the thread is in removed's subscriptions.
-	StoppedShells []pageapi.BackgroundShell `json:"stoppedShells" doc:"With shells: the background shells it is stopping."`
-}
-
-// SubscriptionFailure is one id thread.unsubscribe could not remove.
-type SubscriptionFailure struct {
-	ID    string `json:"id"`
-	Error string `json:"error"`
-}
-
 // unsubscribeEach removes the subscriptions ids. Every id must be listed first: Invoke
 // resolved the suffixes, but a full id passes resolution unchecked, so without this a
 // mistyped one would fail only after the others were removed. Then each is removed past
@@ -58,12 +43,12 @@ func unsubscribeEach(ctx context.Context, b SubscriptionBackend, ids []string) (
 		}
 		return Result{}, connect.NewError(connect.CodeNotFound, fmt.Errorf("no %s %s; removed none", noun, strings.Join(missing, ", ")))
 	}
-	out := UnsubscribeResult{Removed: []pageapi.ThreadSubscription{}, Failed: []SubscriptionFailure{}, StoppedShells: []pageapi.BackgroundShell{}}
+	out := pageapi.UnsubscribeResult{Removed: []pageapi.ThreadSubscription{}, Failed: []pageapi.SubscriptionFailure{}, StoppedShells: []pageapi.BackgroundShell{}}
 	var lines []string
 	for _, id := range ids {
 		res, err := b.Unsubscribe(ctx, UnsubscribeThreadParams{SubscriptionID: id})
 		if err != nil {
-			out.Failed = append(out.Failed, SubscriptionFailure{ID: id, Error: err.Error()})
+			out.Failed = append(out.Failed, pageapi.SubscriptionFailure{ID: id, Error: err.Error()})
 			continue
 		}
 		for _, s := range res {

@@ -59,7 +59,9 @@ const commands = [
   // An operation's command, which a page calls with cf.invoke.
   cmd("file.write"),
   cmd("notification.post"),
-  cmd("thread.new", {
+  // A verb that starts a thread for its caller, as cf.run may call (made up: thread.new is an
+  // operation, which cf.invoke calls).
+  cmd("task.start", {
     args: [
       { name: "created-by", type: "string", required: false, description: "", enumValues: [], defaultValue: "", defaultToThreadEnv: true },
       { name: "focus", type: "bool", required: false, description: "", enumValues: [], defaultValue: "true" },
@@ -156,7 +158,7 @@ describe("bridge host", () => {
     expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["layout.get", "thread.wait"] });
     // Every command's name, so the page knows a misspelt one from one that needs a click: an
     // operation's is cf.invoke's.
-    expect(posts[0]?.verbs).toEqual(["layout.get", "memory.remove", "notification.post", "thread.new", "thread.wait", "workspace.members"]);
+    expect(posts[0]?.verbs).toEqual(["layout.get", "memory.remove", "notification.post", "task.start", "thread.wait", "workspace.members"]);
     expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page", pagePath: PAGE }, { includeUnavailable: true });
   });
 
@@ -164,12 +166,12 @@ describe("bridge host", () => {
     invokeCommand.mockResolvedValue({ message: "started", resultJson: '{"id":"t-2"}' });
     const { h, posts } = host();
     h.loaded();
-    h.receive(run("r1", "thread.new", { prompt: "hi" }));
+    h.receive(run("r1", "task.start", { prompt: "hi" }));
     await vi.waitFor(() => {
       expect(posts.find((p) => p.type === "cf:result")).toEqual({ type: "cf:result", id: "r1", result: { ok: true, message: "started", data: { id: "t-2" } } });
     });
-    // focus=false: a page's thread.new does not move the view (unless the page passes focus).
-    expect(invokeCommand).toHaveBeenCalledWith("thread.new", expect.objectContaining({ activeThreadId: "t-1" }), { prompt: "hi", "created-by": "t-1", focus: "false" }, ...signalled);
+    // focus=false: a page's run does not move the view (unless the page passes focus).
+    expect(invokeCommand).toHaveBeenCalledWith("task.start", expect.objectContaining({ activeThreadId: "t-1" }), { prompt: "hi", "created-by": "t-1", focus: "false" }, ...signalled);
   });
 
   it("sends the thread's checkout for an arg that defaults to the CLI's cwd", async () => {
@@ -283,11 +285,11 @@ describe("bridge host", () => {
   });
 
   it("runs no operation of the app, and names the call that does it", async () => {
-    listCommands.mockResolvedValue([cmd("layout.get", { readOnly: true }), cmd("thread.archive"), cmd("thread.list", { readOnly: true }), cmd("thread.snooze")]);
+    listCommands.mockResolvedValue([cmd("layout.get", { readOnly: true }), cmd("thread.archive"), cmd("thread.list", { readOnly: true }), cmd("memory.add")]);
     const { h, posts } = host();
     h.receive(hello);
     // The page itself must not hold one back for its click: the host's answer says more.
-    await vi.waitFor(() => { expect(posts[0]).toMatchObject({ type: "cf:ready", readOnly: ["layout.get"], verbs: ["layout.get", "thread.snooze"] }); });
+    await vi.waitFor(() => { expect(posts[0]).toMatchObject({ type: "cf:ready", readOnly: ["layout.get"], verbs: ["layout.get", "memory.add"] }); });
     for (const [verb, call] of [
       ["thread.archive", 'cf.invoke("thread.archive", …)'],
       ["thread.open", 'cf.invoke("thread.open", …)'],
@@ -963,7 +965,7 @@ describe("bridge host: cf.invoke", () => {
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:result", id: "a", result: { ok: true, data: { number: 7 }, message: "Closed" } }]);
     });
-    expect(actions.run.mock.calls[0]?.slice(0, 2)).toEqual([{ path: PAGE, artifactId: "", documentId: "" }, { command: "pr.close", argsJson: '{"repo":"o/r","number":7}', yes: true }]);
+    expect(actions.run.mock.calls[0]?.slice(0, 2)).toEqual([{ path: PAGE, artifactId: "", documentId: "" }, { command: "pr.close", argsJson: '{"repo":"o/r","number":7}', yes: true, threadId: "t-1" }]);
   });
 
   it("hands an action that succeeded, and only that, to the app's notice for saved files, when the page has a thread", async () => {
@@ -998,7 +1000,7 @@ describe("bridge host: cf.invoke", () => {
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(1);
     });
-    expect(actions.run.mock.calls[0]?.[1]).toEqual({ command: "file.write", argsJson: JSON.stringify({ path: "rows.csv", base: "/wt", text: csv }), yes: false });
+    expect(actions.run.mock.calls[0]?.[1]).toEqual({ command: "file.write", argsJson: JSON.stringify({ path: "rows.csv", base: "/wt", text: csv }), yes: false, threadId: "t-1" });
   });
 
   it("needs the user in the frame, and says so of a name that is no action whether they are or not", () => {
@@ -1174,11 +1176,11 @@ describe("bridge host: a page no thread owns", () => {
   it("a run has no thread in its context and sends no thread arg; the confirmation names the page's file", async () => {
     invokeCommand.mockResolvedValue({ message: "started", resultJson: "" });
     const { h, posts } = host("");
-    h.receive(run("r", "thread.new", { prompt: "go" }));
+    h.receive(run("r", "task.start", { prompt: "go" }));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", result: expect.objectContaining({ ok: true }) as unknown }));
     });
-    expect(invokeCommand).toHaveBeenCalledWith("thread.new", expect.objectContaining({ activeThreadId: "", origin: "page" }), { prompt: "go", focus: "false" }, ...signalled);
+    expect(invokeCommand).toHaveBeenCalledWith("task.start", expect.objectContaining({ activeThreadId: "", origin: "page" }), { prompt: "go", focus: "false" }, ...signalled);
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
     h.receive(run("a", "memory.remove", { id: "t-1" }));
     await vi.waitFor(() => {

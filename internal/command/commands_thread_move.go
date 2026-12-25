@@ -22,6 +22,7 @@ import (
 func threadMove(r *Registry, b ThreadBackend, e Emitter) Command {
 	return Command{
 		Name:  "thread.move",
+		Page:  &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
 		JSON:  threadRecord,
 		Title: "Move Thread to Project…",
 		Description: "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. " +
@@ -40,7 +41,7 @@ func threadMove(r *Registry, b ThreadBackend, e Emitter) Command {
 		Args: []ArgSpec{
 			{Name: "project", Type: String, Positional: true, Description: "Project or workspace; for a thread with a project, one of its projects (id or name)"},
 			threadArg(),
-			{Name: "pick", Type: Bool, Description: "Open the window's picker for the thread instead: where it works, then Move"},
+			notForPages(ArgSpec{Name: "pick", Type: Bool, Description: "Open the window's picker for the thread instead: where it works, then Move"}),
 			{Name: "workspace", Type: String, Description: "Workspace id or name (a thread without a project); project is then where it runs (workspace: its folder)"},
 			{Name: "worktree", Type: Path, Description: "An existing checkout to run in; for a thread with a project, one of its checkout paths"},
 			{Name: "new-worktree", Type: Bool, Description: "New worktree, branch named from the conversation; =false: the project's folder (default: threads.default_worktree)"},

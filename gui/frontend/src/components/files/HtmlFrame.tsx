@@ -398,7 +398,7 @@ export function HtmlFrame({
       userPresent,
       onOutdated: (outdated) => outdatedRef.current?.(outdated),
       updateDismissed: () => dismissedRef.current,
-      resources: (path, answer, lost, gate) => framedResources(path, answer, lost, gate, prompt),
+      resources: (path, thread, answer, lost, gate) => framedResources(path, thread, answer, lost, gate, prompt),
       post: (msg) => {
         if (target) send(msg, target);
       },

@@ -279,29 +279,98 @@
     "thread.artifact.link": {
       "result": "ThreadArtifactLinked"
     },
+    "thread.ask": {
+      "result": "ThreadSummary"
+    },
     "thread.commands.builtin": {
       "result": "BuiltinCommands"
+    },
+    "thread.compact": {
+      "result": "TranscriptItem"
+    },
+    "thread.edit": {
+      "result": "ThreadSummary"
+    },
+    "thread.fork": {
+      "result": "ThreadSummary"
+    },
+    "thread.interrupt": {
+      "result": "ThreadInterrupted"
     },
     "thread.list": {
       "result": "ThreadListResult"
     },
+    "thread.message.cancel": {
+      "result": "TranscriptItem"
+    },
+    "thread.move": {
+      "result": "ThreadSummary"
+    },
+    "thread.new": {
+      "result": "ThreadCreated"
+    },
     "thread.open": {
       "result": "NavigationResult"
+    },
+    "thread.pass-up": {
+      "result": "PassedUp"
     },
     "thread.placement": {
       "result": "PlacementReport"
     },
+    "thread.project.add": {
+      "result": "ThreadSummary"
+    },
+    "thread.project.remove": {
+      "result": "ThreadSummary"
+    },
     "thread.read": {
       "result": "TranscriptPage"
+    },
+    "thread.remove": {
+      "result": "ThreadBatch"
     },
     "thread.rename": {
       "result": "ThreadSummary"
     },
+    "thread.report": {
+      "result": "ThreadSummary"
+    },
+    "thread.respond": {
+      "result": "ThreadResponded"
+    },
+    "thread.restart": {
+      "result": "ThreadRestarted"
+    },
     "thread.search": {
       "result": "ThreadSearchResult"
     },
+    "thread.send": {
+      "result": "ThreadSent"
+    },
+    "thread.shell.stop": {
+      "result": "ThreadSummary"
+    },
+    "thread.snooze": {
+      "result": "ThreadBatch"
+    },
+    "thread.space.move": {
+      "result": "SpaceMoveResult"
+    },
+    "thread.subscribe": {
+      "result": "Subscribed"
+    },
     "thread.subscriptions": {
       "result": "ThreadSubscriptionList"
+    },
+    "thread.unread": {
+      "result": "ThreadBatch"
+    },
+    "thread.unsubscribe": {
+      "result": "UnsubscribeResult"
+    },
+    "thread.visual.add": {
+      "result": "VisualResult"
     },
     "usage.get": {
       "result": "UsageReport"
@@ -972,6 +1041,27 @@
           "name": "assetsMissing",
           "type": "number",
           "optional": true
+        }
+      ]
+    },
+    "AskedByWorker": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "threadName",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "question",
+          "type": "string"
+        },
+        {
+          "name": "assuming",
+          "type": "string"
         }
       ]
     },
@@ -4323,6 +4413,30 @@
         }
       ]
     },
+    "PassedUp": {
+      "fields": [
+        {
+          "name": "thread",
+          "type": "ThreadSummary"
+        },
+        {
+          "name": "question",
+          "type": "string"
+        },
+        {
+          "name": "item",
+          "type": "TranscriptItem"
+        },
+        {
+          "name": "permission",
+          "type": "boolean"
+        },
+        {
+          "name": "threadAsk",
+          "type": "boolean"
+        }
+      ]
+    },
     "PassedUpRequest": {
       "fields": [
         {
@@ -7341,6 +7455,62 @@
         }
       ]
     },
+    "SpaceMoveResult": {
+      "fields": [
+        {
+          "name": "done",
+          "type": "string[]"
+        },
+        {
+          "name": "failed",
+          "type": "ThreadFailure[]"
+        },
+        {
+          "name": "deferred",
+          "type": "string[]"
+        },
+        {
+          "name": "revision",
+          "type": "number"
+        },
+        {
+          "name": "changed",
+          "type": "boolean"
+        }
+      ]
+    },
+    "Subscribed": {
+      "fields": [
+        {
+          "name": "subscription",
+          "type": "ThreadSubscription"
+        },
+        {
+          "name": "fired",
+          "type": "boolean"
+        },
+        {
+          "name": "existed",
+          "type": "boolean"
+        },
+        {
+          "name": "warnings",
+          "type": "string[]"
+        }
+      ]
+    },
+    "SubscriptionFailure": {
+      "fields": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "error",
+          "type": "string"
+        }
+      ]
+    },
     "Terminal": {
       "fields": [
         {
@@ -8098,6 +8268,18 @@
         }
       ]
     },
+    "ThreadCreated": {
+      "fields": [
+        {
+          "name": "thread",
+          "type": "ThreadSummary"
+        },
+        {
+          "name": "reused",
+          "type": "boolean"
+        }
+      ]
+    },
     "ThreadFailure": {
       "fields": [
         {
@@ -8192,6 +8374,18 @@
         {
           "name": "total",
           "type": "number"
+        }
+      ]
+    },
+    "ThreadInterrupted": {
+      "fields": [
+        {
+          "name": "stopped",
+          "type": "string"
+        },
+        {
+          "name": "keptWorktrees",
+          "type": "string[]"
         }
       ]
     },
@@ -8443,6 +8637,34 @@
         "cancelled"
       ]
     },
+    "ThreadResponded": {
+      "fields": [
+        {
+          "name": "item",
+          "type": "TranscriptItem"
+        },
+        {
+          "name": "pending",
+          "type": "PendingRequest[]"
+        }
+      ]
+    },
+    "ThreadRestarted": {
+      "fields": [
+        {
+          "name": "thread",
+          "type": "ThreadSummary"
+        },
+        {
+          "name": "restarted",
+          "type": "boolean"
+        },
+        {
+          "name": "setup",
+          "type": "boolean"
+        }
+      ]
+    },
     "ThreadRetry": {
       "fields": [
         {
@@ -8500,6 +8722,42 @@
           "type": "PromptList",
           "optional": true,
           "empty": true
+        }
+      ]
+    },
+    "ThreadSent": {
+      "fields": [
+        {
+          "name": "item",
+          "type": "TranscriptItem",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "thread",
+          "type": "ThreadSummary",
+          "optional": true
+        },
+        {
+          "name": "ended",
+          "type": "WaitEnd",
+          "optional": true
+        },
+        {
+          "name": "asked",
+          "type": "AskedByWorker",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "pending",
+          "type": "PendingRequest[]",
+          "optional": true
+        },
+        {
+          "name": "lastMessage",
+          "type": "string",
+          "optional": true
         }
       ]
     },
@@ -9686,6 +9944,22 @@
         }
       ]
     },
+    "UnsubscribeResult": {
+      "fields": [
+        {
+          "name": "removed",
+          "type": "ThreadSubscription[]"
+        },
+        {
+          "name": "failed",
+          "type": "SubscriptionFailure[]"
+        },
+        {
+          "name": "stoppedShells",
+          "type": "BackgroundShell[]"
+        }
+      ]
+    },
     "UpdateChannel": {
       "values": [
         "stable",
@@ -9951,6 +10225,24 @@
           "type": "RepoPermission",
           "optional": true
         }
+      ]
+    },
+    "VisualResult": {
+      "fields": [
+        {
+          "name": "threadId",
+          "type": "string"
+        },
+        {
+          "name": "itemId",
+          "type": "string"
+        }
+      ]
+    },
+    "WaitEnd": {
+      "values": [
+        "reached",
+        "asked"
       ]
     },
     "WaitTarget": {

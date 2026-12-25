@@ -67,7 +67,7 @@ export class ArtifactResources {
   private readonly watches: PageWatches;
   private held?: { ready: Promise<void>; stop: () => void } | undefined;
 
-  constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly asks: { prompt?: ThreadPrompt; gate?: QuestionGate } = {}) {
+  constructor(private readonly identity: ArtifactDocument, private readonly port: PagePort, private readonly lost: () => void, private readonly asks: { prompt?: ThreadPrompt; gate?: QuestionGate; thread?: string } = {}) {
     this.watches = new PageWatches(this.feeds, {
       open: (session, signal) => watchArtifactResources(identity, session, signal),
       tell: values => { port.post({ type: "cf:view:resource", values }, "*"); },
@@ -180,7 +180,7 @@ export class ArtifactResources {
     } else {
       const shown = invoke ? new AbortController() : undefined;
       void this.call(id, invoke ? "invoke" : "read", (signal, agreed) => invoke
-        ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true }, signal,
+        ? runArtifactAction(this.identity, { command, argsJson: query.argsJson, yes: msg.yes === true, threadId: this.asks.thread ?? "" }, signal,
           (reply, active, answer) => endAction(command, reply, active, answer, { ...this.asks, shown: shown?.signal, agreed }))
         : needsOpenPage(command)
           ? this.hold().then(() => readArtifactResource({ ...query, viewId: this.port.id }, signal))

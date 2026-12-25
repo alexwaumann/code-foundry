@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The ways out of a thread's setup. The GUI offers them in the composer: Cancel while a
@@ -32,7 +33,8 @@ func setupEnded(s *v1.Thread) bool {
 func threadInterruptCmd(b ThreadBackend) Command {
 	return Command{
 		Name:  "thread.interrupt",
-		JSON:  reflect.TypeFor[ThreadInterrupted](),
+		Page:  &PageAction{Changes: []string{"thread.list", "thread.read"}},
+		JSON:  reflect.TypeFor[pageapi.ThreadInterrupted](),
 		Title: "Interrupt Thread",
 		Description: "Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made " +
 			"(worktrees with work in them stay). Once Claude is starting, that is its turn.",
@@ -49,14 +51,14 @@ func threadInterruptCmd(b ThreadBackend) Command {
 					return Result{}, err
 				}
 				msg := "canceled the setup of thread " + threadLabel(res.Thread) + keptClause(res.KeptWorktrees)
-				return Result{Message: msg, JSON: ThreadInterrupted{Stopped: "setup", KeptWorktrees: orEmpty(res.KeptWorktrees)}}, nil
+				return Result{Message: msg, JSON: pageapi.ThreadInterrupted{Stopped: "setup", KeptWorktrees: orEmpty(res.KeptWorktrees)}}, nil
 			}
 			// Inside a thread the stopped thread's next message names the thread that
 			// stopped it, not the user.
 			if err := b.Interrupt(ctx, id, uctx.SenderThread()); err != nil {
 				return Result{}, err
 			}
-			return Result{Message: "interrupted thread " + id, JSON: ThreadInterrupted{Stopped: "turn", KeptWorktrees: []string{}}}, nil
+			return Result{Message: "interrupted thread " + id, JSON: pageapi.ThreadInterrupted{Stopped: "turn", KeptWorktrees: []string{}}}, nil
 		},
 	}
 }

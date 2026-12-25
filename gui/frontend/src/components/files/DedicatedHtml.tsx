@@ -46,7 +46,8 @@ function PageDocument({ access, cacheTabId, navigation, ...given }: DedicatedPro
   }
   if (access?.artifactSdk && access.path && access.artifactId && access.documentId) {
     const { path, artifactId, documentId } = access;
-    return <ArtifactView {...props} cacheTabId={cacheTabId} path={path} artifactId={artifactId} documentId={documentId} />;
+    return <ArtifactView {...props} cacheTabId={cacheTabId} path={path} artifactId={artifactId} documentId={documentId}
+      thread={props.bridge?.kind === "trusted" ? props.bridge.thread : ""} />;
   }
   if (access?.directPreview && access.artifactId && access.path && access.documentId) {
     return <VerifiedPreview {...props} tabId={cacheTabId} navigation={navigation} previewID={access.documentId} failed={() => { setFailed(true); }} />;

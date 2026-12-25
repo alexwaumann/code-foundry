@@ -427,7 +427,12 @@ type InvokeArtifactActionRequest struct {
 	Command    string                 `protobuf:"bytes,4,opt,name=command,proto3" json:"command,omitempty"`
 	ArgsJson   string                 `protobuf:"bytes,5,opt,name=args_json,json=argsJson,proto3" json:"args_json,omitempty"`
 	// The page says yes to the command's question up front (InvokeCommandRequest.yes).
-	Yes           bool `protobuf:"varint,6,opt,name=yes,proto3" json:"yes,omitempty"`
+	Yes bool `protobuf:"varint,6,opt,name=yes,proto3" json:"yes,omitempty"`
+	// The thread the page acts for, which the window's host sends and never the page: the
+	// thread its bridge runs cf.run in (UiContext.active_thread_id), else the page's first
+	// owner. The command runs as in that thread's page. A thread the daemon does not know, or
+	// an archived one, is none.
+	ThreadId      string `protobuf:"bytes,7,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -502,6 +507,13 @@ func (x *InvokeArtifactActionRequest) GetYes() bool {
 		return x.Yes
 	}
 	return false
+}
+
+func (x *InvokeArtifactActionRequest) GetThreadId() string {
+	if x != nil {
+		return x.ThreadId
+	}
+	return ""
 }
 
 // What a plugin's page gets for the same action. A response with a confirmation is followed by
@@ -2061,7 +2073,7 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"\x0fGetPageResponse\x12.\n" +
 	"\x04page\x18\x01 \x01(\v2\x1a.codefoundry.v1.PageAccessR\x04page\x12(\n" +
 	"\rartifact_html\x18\x02 \x01(\fH\x00R\fartifactHtml\x88\x01\x01B\x10\n" +
-	"\x0e_artifact_html\"\xbc\x01\n" +
+	"\x0e_artifact_html\"\xd9\x01\n" +
 	"\x1bInvokeArtifactActionRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1f\n" +
 	"\vartifact_id\x18\x02 \x01(\tR\n" +
@@ -2070,7 +2082,8 @@ const file_codefoundry_v1_page_proto_rawDesc = "" +
 	"documentId\x12\x18\n" +
 	"\acommand\x18\x04 \x01(\tR\acommand\x12\x1b\n" +
 	"\targs_json\x18\x05 \x01(\tR\bargsJson\x12\x10\n" +
-	"\x03yes\x18\x06 \x01(\bR\x03yes\"\\\n" +
+	"\x03yes\x18\x06 \x01(\bR\x03yes\x12\x1b\n" +
+	"\tthread_id\x18\a \x01(\tR\bthreadId\"\\\n" +
 	"\x16ArtifactActionResponse\x12<\n" +
 	"\x06result\x18\x04 \x01(\v2$.codefoundry.v1.CallFrontendResponseR\x06resultJ\x04\b\x01\x10\x04\"|\n" +
 	"\x1cApproveArtifactActionRequest\x12\x1f\n" +

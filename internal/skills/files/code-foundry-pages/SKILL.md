@@ -73,9 +73,9 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 {{cf.bridgeAPI}}
 ```
 
-- `cf.invoke(action, args)` for actions: `cf.invoke("pr.merge", {repo, number, method: "squash", head})`.
-  `cf.run(verb, flags)` for the other verbs, flags without the dashes: `cf.run("thread.new", {prompt,
-  "new-worktree": true})`. Never pass `force`.
+- `cf.invoke(action, args)` for actions, arguments in camelCase: `cf.invoke("thread.new", {prompt,
+  newWorktree: true})`. `cf.run(verb, flags)` for the other verbs, flags without the dashes:
+  `cf.run("settings.set", {key, value})`. Never pass `force`.
 - **Reads run any time** (on load, in a callback): `cf.read`, `cf.watch` (thread.list, thread.read, pr.get, settings.get), and the verbs in `cf.readOnly`.
 - **Actions and other verbs run only from a click or key press in the page**: in the `click` (or
   `submit`) handler, never on load, from a timer or a callback. The press counts for 5 seconds:

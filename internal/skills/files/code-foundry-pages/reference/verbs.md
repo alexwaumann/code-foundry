@@ -27,6 +27,9 @@ result's `data` is the action's own, often null.
 | `cf.invoke("usage.open")` | the Usage page's tab, one in each space; `focus` false as above |
 | `cf.invoke("terminal.new")` | `thread` an id, or `cwd` a folder in a checkout of a project, or `noThread` true for the home folder; `run` a command line typed into the new shell; `focus` false as above |
 | `cf.invoke("thread.pin")`, `cf.invoke("thread.rename")` | `thread`; `pinned` true or false; `name` |
+| `cf.invoke("thread.send")` | `thread` an id, needed, also for this one (cf.thread.id); `text` the message; `reply` wanted or none, required when `thread` is another thread than the page's |
+| `cf.invoke("thread.new")` | `prompt`, `name`, `project` id, `newWorktree` true, `createdBy` "" for a thread of the user's own; the new thread is the data's thread. The user goes there only if they clicked, and `focus` false keeps them put |
+| `cf.invoke("thread.snooze")` | `thread` a list of ids; `at` 1h, 3h, tomorrow, next-week, mon…sun or a date; or `save` true (no wake); `snoozed` false ends it. The other actions on threads are in threads.md of the code-foundry-plugin skill |
 | `cf.invoke("composer.stage")` | `text`, a `quote` (an object of file, lines and text) or `attachments` go in the composer for the user to send (never sent); `thread` an id, needed, also for this one (cf.thread.id); its data says shown false when no window shows the thread, which then gets it once one does |
 | `cf.invoke("composer.open")` | a new thread's composer in a tab, or the space's empty one, with `text` and `attachments` as for composer.stage (never sent); `project` or `workspace` an id, `like` a thread's id, or `noProject` true; `focus` false as above |
 | `cf.invoke("url.open")`, `cf.invoke("file.open")`, `cf.invoke("file.open-in")` | `url`; `path` (`line`); `path` with `line` or `app`, an editor's bundle id from file.apps, or com.apple.finder for Finder |
@@ -46,9 +49,6 @@ and `message` what it prints without.
 
 | Verb | Args |
 |---|---|
-| `cf.run("thread.snooze")` | `thread`, `at` 1h, 3h, tomorrow, next-week, mon…sun or a date; or `save` true (no wake); `snoozed` false ends it |
-| `cf.run("thread.send")` | `thread`; `text` the message; `reply` wanted or none, required when `thread` is another thread than the page's |
-| `cf.run("thread.new")` | `prompt`, `name`, `project` id, `new-worktree` true, `created-by` "" for a thread of the user's own; the new thread is the result's thread |
 | `cf.run("settings.set")` (shows the user a dialog; user-only settings refused) | `key`; `value` as it reads in the settings: a number, a boolean, a text, or a list of texts (`[]` empties it); several: one per line in `key` and in `value`, as one change, and one refused key changes nothing |
 | `cf.run("page.open")` | `path` an absolute .html path (write it into the page: its location is not it) opens as a tab beside this thread only (no card), with this bridge; `title` names its tab |
 | `cf.run("settings.open")` | `page` general, appearance, memory, plugins, skills…; an unknown one lists them |

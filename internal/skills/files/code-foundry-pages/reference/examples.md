@@ -174,7 +174,7 @@ made the first time, which is a success, not an error.
     const lines = tasks.value.split("\n").map((s) => s.trim()).filter(Boolean);
     // Every call starts here, inside the submit: an await between them would lose the gesture.
     const results = await Promise.all(lines.map((line) =>
-      cf.run("thread.new", { prompt: line, key: "spawner-" + key(line) })));
+      cf.invoke("thread.new", { prompt: line, key: "spawner-" + key(line), focus: false })));
     const out = document.getElementById("done");
     results.forEach((r, i) => {
       const li = document.createElement("li");

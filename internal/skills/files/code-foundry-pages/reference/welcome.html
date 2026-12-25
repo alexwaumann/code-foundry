@@ -44,7 +44,7 @@
           const Icon = c.send ? Send : Pencil;
           return (
             <button key={c.text} type="button" disabled={dim}
-              onClick={() => { clear(); if (c.send) onSend?.(c.text); (c.send ? cf.run("thread.send", { text: c.text }) : cf.invoke("composer.stage", { thread: cf.thread?.id, text: c.text })).then(say); }}
+              onClick={() => { clear(); if (c.send) onSend?.(c.text); (c.send ? cf.invoke("thread.send", { thread: cf.thread?.id, text: c.text }) : cf.invoke("composer.stage", { thread: cf.thread?.id, text: c.text })).then(say); }}
               className="group flex items-start gap-2 rounded-2xl border border-cf-border bg-cf-surface-raised px-3 py-1.5 text-left text-body-sm text-cf-text hover:border-cf-border-strong hover:bg-cf-control-hover disabled:opacity-50">
               <span className="min-w-0">“{c.text}”{c.note && <span className="ml-2 inline-block whitespace-nowrap text-caption text-cf-text-muted">{c.note}</span>}</span>
               <Icon className="mt-0.5 size-3.5 shrink-0 text-cf-text-muted hover-accent" />
@@ -94,7 +94,7 @@
       <div className="mt-3 rounded-lg border border-cf-border bg-cf-surface-sunken p-3">
         <div className="flex items-center justify-between">
           <p className="text-overline">Your agents, live · click one to open it</p>
-          <Button size="xs" disabled={!live || ran} onClick={() => { clear(); onRun(); cf.run("thread.send", { text: demoSentence(project) }).then(say); }}><Play /> {ran ? "Demo started" : "Run the demo"}</Button>
+          <Button size="xs" disabled={!live || ran} onClick={() => { clear(); onRun(); cf.invoke("thread.send", { thread: cf.thread?.id, text: demoSentence(project) }).then(say); }}><Play /> {ran ? "Demo started" : "Run the demo"}</Button>
         </div>
         {rows.length === 0
           ? <p className="mt-2 text-body-sm text-cf-text-muted">Three agents read your folder at the same time and report back here. Nothing is changed.</p>

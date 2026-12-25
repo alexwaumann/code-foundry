@@ -333,7 +333,8 @@ func boolCount(b bool) int {
 func threadSubscribe(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.subscribe",
-		JSON:      reflect.TypeFor[Subscribed](),
+		Page:      &PageAction{Changes: []string{"thread.subscriptions"}},
+		JSON:      reflect.TypeFor[pageapi.Subscribed](),
 		NoPalette: true,
 		Title:     "Subscribe Thread to Wakes",
 		Description: "Wake a thread with a message when another thread settles, " +
@@ -426,7 +427,7 @@ func threadSubscribe(b ThreadBackend) Command {
 			if !res.Existed && (!res.Fired || s.GetRepeat()) {
 				msg += "\n" + lookHint(s.GetSubscriberThreadId())
 			}
-			out := Subscribed{Subscription: publicrecord.Subscriptions([]*v1.ThreadSubscription{s})[0], Fired: res.Fired, Existed: res.Existed,
+			out := pageapi.Subscribed{Subscription: publicrecord.Subscriptions([]*v1.ThreadSubscription{s})[0], Fired: res.Fired, Existed: res.Existed,
 				Warnings: orEmpty(res.Warnings)}
 			return Result{Message: msg, JSON: out, Warnings: res.Warnings}, nil
 		},
@@ -445,7 +446,8 @@ func threadUnsubscribe(b ThreadBackend) Command {
 	stopping := stopWaitingShells(b)
 	return Command{
 		Name:      "thread.unsubscribe",
-		JSON:      reflect.TypeFor[UnsubscribeResult](),
+		Page:      &PageAction{Changes: []string{"thread.subscriptions"}},
+		JSON:      reflect.TypeFor[pageapi.UnsubscribeResult](),
 		NoPalette: true,
 		Title:     "Unsubscribe Thread from Wakes",
 		Description: "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none " +
@@ -527,17 +529,9 @@ func threadUnsubscribe(b ThreadBackend) Command {
 			for _, s := range res {
 				lines = append(lines, "removed "+subscriptionLine(s))
 			}
-			return Result{Message: strings.Join(lines, "\n"), JSON: UnsubscribeResult{Removed: publicrecord.Subscriptions(res), Failed: []SubscriptionFailure{}, StoppedShells: []pageapi.BackgroundShell{}}}, nil
+			return Result{Message: strings.Join(lines, "\n"), JSON: pageapi.UnsubscribeResult{Removed: publicrecord.Subscriptions(res), Failed: []pageapi.SubscriptionFailure{}, StoppedShells: []pageapi.BackgroundShell{}}}, nil
 		},
 	}
-}
-
-// Subscribed is thread.subscribe's --json.
-type Subscribed struct {
-	Subscription pageapi.ThreadSubscription `json:"subscription" doc:"For a one-shot that fired at once, as it was when it fired: it is no longer listed."`
-	Fired        bool                       `json:"fired" doc:"The target already met the condition, and the wake went at once."`
-	Existed      bool                       `json:"existed" doc:"The same subscription was there: it is given, with repeat as asked, and nothing fired."`
-	Warnings     []string                   `json:"warnings" doc:"Why it may not fire, a line each."`
 }
 
 func threadSubscriptions(r *Registry, b ThreadBackend) Command {

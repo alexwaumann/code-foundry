@@ -149,7 +149,8 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 	return r.RegisterAll(needs(b,
 		Command{
 			Name:  "thread.new",
-			JSON:  reflect.TypeFor[ThreadCreated](),
+			Page:  &PageAction{Changes: []string{"thread.list"}, NewTab: true},
+			JSON:  reflect.TypeFor[pageapi.ThreadCreated](),
 			Title: "New Thread",
 			Description: "Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. " +
 				"Inside a thread it copies that thread's projects, branch and mode. " +
@@ -302,7 +303,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				s := res.Thread
 				if res.Reused {
 					return Result{Message: "thread " + threadLabel(s) + " in " + s.GetWorktreePath() +
-						" was created earlier for request id " + req.RequestID + "; nothing new started", JSON: ThreadCreated{Thread: publicrecord.Thread(s), Reused: true}}, nil
+						" was created earlier for request id " + req.RequestID + "; nothing new started", JSON: pageapi.ThreadCreated{Thread: publicrecord.Thread(s), Reused: true}}, nil
 				}
 				focusCreated(e, a, s)
 				msg := createdMessage(req, res, r.projectNamer(ctx))
@@ -314,7 +315,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 				if req.Notify {
 					msg += "; " + notifyLine(req)
 				}
-				return Result{Message: msg, JSON: ThreadCreated{Thread: publicrecord.Thread(s)}, Warnings: warnings}, nil
+				return Result{Message: msg, JSON: pageapi.ThreadCreated{Thread: publicrecord.Thread(s)}, Warnings: warnings}, nil
 			},
 		},
 		Command{
@@ -354,6 +355,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		},
 		Command{
 			Name:        "thread.fork",
+			Page:        &PageAction{Changes: []string{"thread.list"}, NewTab: true},
 			JSON:        threadRecord,
 			Title:       "Fork Thread",
 			Description: "Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn.",
@@ -375,6 +377,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 		},
 		Command{
 			Name:         "thread.remove",
+			Page:         &PageAction{Changes: []string{"command.list", "mcp.list", "thread.agents", "thread.list", "thread.read", "thread.subscriptions", "usage.get", "worktree.list"}},
 			JSON:         reflect.TypeFor[pageapi.ThreadBatch](),
 			Title:        "Remove Thread",
 			Description:  "Forget a thread, stopping Claude first if it runs.",

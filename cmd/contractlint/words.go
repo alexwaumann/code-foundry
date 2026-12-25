@@ -48,6 +48,7 @@ var kept = map[string]string{
 	"ReportFilter":                "finished",
 	"ThreadReportStatus":          "finished",
 	"ThreadSubscriptionCondition": "finished",
+	"ThreadSubscribeUntil":        "finished",
 	"thread.list --report":        "finished",
 	"thread.subscribe --until":    "finished",
 }
@@ -56,7 +57,7 @@ var kept = map[string]string{
 // far it is, in one word. A status is what somebody says or what stands beside a state: what a
 // thread does while its state says whether it runs, what an open pull request waits for, how its
 // task went by its own report, what Git says of a file, and what GitHub calls so.
-var statuses = []string{"CheckStatus", "FileChange", "MergeStatus", "PullRequestStatus", "ThreadReportStatus", "ThreadStatus"}
+var statuses = []string{"CheckStatus", "FileChange", "MergeStatus", "PullRequestStatus", "ThreadReportArgsStatus", "ThreadReportStatus", "ThreadStatus"}
 
 // planned are the types whose at is not when something happened, which has a name of its own
 // (createdAt, archivedAt), but what the thing is set for.
@@ -65,6 +66,7 @@ var planned = []string{"EmberFollowUp", "EmberFollowUpChange", "WaitTarget"}
 // ids are the sets whose values are not words but the names that somebody else gave.
 var ids = map[string]string{
 	"--model":               "Claude Code's ids of its models",
+	"Model":                 "as --model",
 	"threads.default_model": "as --model",
 	"models.utility":        "as --model",
 	"ember.model":           "as --model",

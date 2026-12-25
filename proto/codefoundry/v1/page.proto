@@ -151,6 +151,11 @@ message InvokeArtifactActionRequest {
   string args_json = 5;
   // The page says yes to the command's question up front (InvokeCommandRequest.yes).
   bool yes = 6;
+  // The thread the page acts for, which the window's host sends and never the page: the
+  // thread its bridge runs cf.run in (UiContext.active_thread_id), else the page's first
+  // owner. The command runs as in that thread's page. A thread the daemon does not know, or
+  // an archived one, is none.
+  string thread_id = 7;
 }
 
 // What a plugin's page gets for the same action. A response with a confirmation is followed by

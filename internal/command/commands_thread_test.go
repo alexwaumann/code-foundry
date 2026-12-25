@@ -12,6 +12,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/internal/store/thread/threadtest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func newThreadRegistry(t *testing.T) (*command.Registry, *threadtest.Fake) {
@@ -262,7 +263,7 @@ func TestThreadRespondJSON(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		out, ok := res.JSON.(command.ThreadResponded)
+		out, ok := res.JSON.(pageapi.ThreadResponded)
 		if !ok || out.Item.Request == nil || out.Item.Request.RequestID != "r1" || len(out.Pending) != 1 || out.Pending[0].RequestID != "r2" ||
 			out.Pending[0].ThreadID != "s1" || out.Pending[0].ThreadName != "fix" || out.Pending[0].Summary == "" {
 			t.Errorf("again %v: JSON = %+v", again, res.JSON)

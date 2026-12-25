@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.space.move given ids (the sidebar's bulk Move to space ▸ and a selection dropped on
@@ -47,7 +48,7 @@ func TestThreadSpaceMoveIDs(t *testing.T) {
 			if res.ExitCode != tt.wantExit {
 				t.Errorf("exit = %d, want %d (%s)", res.ExitCode, tt.wantExit, res.Message)
 			}
-			out, ok := res.JSON.(command.SpaceMoveResult)
+			out, ok := res.JSON.(pageapi.SpaceMoveResult)
 			if !ok {
 				t.Fatalf("JSON = %T", res.JSON)
 			}
@@ -58,7 +59,7 @@ func TestThreadSpaceMoveIDs(t *testing.T) {
 			if fmt.Sprint(out.Done) != fmt.Sprint(tt.wantDone) || fmt.Sprint(failed) != fmt.Sprint(tt.wantFail) {
 				t.Errorf("done %v failed %v, want %v and %v", out.Done, failed, tt.wantDone, tt.wantFail)
 			}
-			if out.Revision != int64(f.store.Snapshot().Rev) || !out.Changed {
+			if uint64(out.Revision) != f.store.Snapshot().Rev || !out.Changed {
 				t.Errorf("revision %d changed %v, want the store's %d", out.Revision, out.Changed, f.store.Snapshot().Rev)
 			}
 			st := f.state()

@@ -4,18 +4,15 @@ import (
 	"context"
 	"reflect"
 	"strings"
-)
 
-// VisualResult is thread.visual.add's JSON.
-type VisualResult struct {
-	ThreadID string `json:"threadId"`
-	ItemID   string `json:"itemId" doc:"The visual's item in the thread's conversation."`
-}
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+)
 
 func (d ViewDeps) visualCommand() Command {
 	return Command{
 		Name: "thread.visual.add", NoPalette: true, NoKeybinding: true, Category: "Thread",
-		JSON:  reflect.TypeFor[VisualResult](),
+		Page:  &PageAction{Changes: []string{"thread.read"}},
+		JSON:  reflect.TypeFor[pageapi.VisualResult](),
 		Title: "Add Reply Visual", Description: "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.",
 		When: hasThreadOrCLI,
 		Args: []ArgSpec{
@@ -36,7 +33,7 @@ func (d ViewDeps) visualCommand() Command {
 			if err != nil {
 				return Result{}, err
 			}
-			return Result{Message: "shown visual " + item + " in thread " + id, JSON: VisualResult{ThreadID: id, ItemID: item}}, nil
+			return Result{Message: "shown visual " + item + " in thread " + id, JSON: pageapi.VisualResult{ThreadID: id, ItemID: item}}, nil
 		},
 	}
 }

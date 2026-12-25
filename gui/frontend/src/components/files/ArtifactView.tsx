@@ -29,6 +29,8 @@ type Props = ArtifactDocument & {
   cacheTabId?: string | undefined;
   /** A page check's tap: the page stays up whatever fails, and nothing of it acts. Set for the view's life. */
   check?: PageCheckTap;
+  /** The thread the page belongs to, which its actions run in: "" for none. */
+  thread?: string;
 } & Pick<ComponentProps<typeof HtmlFrame>, "name" | "testId" | "className" | "onKey" | "onPageErrors" | "onOutdated" | "updateDismissed">;
 
 /** The first line of a self-contained page, with what it is written for. One without that is from an earlier version. */
@@ -38,7 +40,7 @@ const asks = new Set(["cf:view:read", "cf:view:watchResource", "cf:view:invoke",
 
 /** Keyed by the host's verified edition. Never fall back to the preview URL
  * on failure. Every retry creates a separate channel and document. */
-export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, testId, className, onKey, onPageErrors, onOutdated, updateDismissed, check }: Props) {
+export function ArtifactView({ path, artifactId, documentId, thread = "", cacheTabId, name, testId, className, onKey, onPageErrors, onOutdated, updateDismissed, check }: Props) {
   const pane = useShellPane();
   const { prompt: askThread, request: threadDialog } = useThreadPrompt();
   const hidden = !!pane?.background;
@@ -100,10 +102,10 @@ export function ArtifactView({ path, artifactId, documentId, cacheTabId, name, t
     };
     const checked = port && check ? checkedPort(port, check, { entry: name, before }) : undefined;
     checked?.attach();
-    session.current = port ? { port, checked, resources: new ArtifactResources(document, checked?.port ?? port, lost, { prompt: askThread }) } : null;
+    session.current = port ? { port, checked, resources: new ArtifactResources(document, checked?.port ?? port, lost, { prompt: askThread, thread }) } : null;
     setReady(null);
     report([]);
-  }, [path, artifactId, documentId, askThread, report, check, name, before]);
+  }, [path, artifactId, documentId, thread, askThread, report, check, name, before]);
   useLayoutEffect(() => {
     session.current?.resources.setHidden(hidden, active);
   }, [hidden, active, ready]);

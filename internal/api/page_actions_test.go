@@ -103,7 +103,7 @@ func TestArtifactActions(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg))
+	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg), nil)
 	srv := httptest.NewServer(h.Route().Handler)
 	t.Cleanup(srv.Close)
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)
@@ -287,7 +287,7 @@ func TestArtifactActionOutlivesAnEdit(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			srv := httptest.NewServer(NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg)).Route().Handler)
+			srv := httptest.NewServer(NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg), nil).Route().Handler)
 			defer srv.Close()
 			go func() {
 				<-running

@@ -6,83 +6,12 @@ import (
 
 // The --json of the thread commands that answer with more than the thread's record.
 
-// ThreadCreated is thread.new's --json.
-type ThreadCreated struct {
-	Thread pageapi.ThreadSummary `json:"thread"`
-	Reused bool                  `json:"reused" doc:"The thread was made earlier with the same key, and nothing new started."`
-}
-
-// WaitEnd is why a wait for a thread ended without an error.
-type WaitEnd string
-
-const (
-	// WaitReached: what the wait was for came true.
-	WaitReached WaitEnd = "reached"
-	// WaitAsked: a thread that the caller created asked it something first.
-	WaitAsked WaitEnd = "asked"
-)
-
-// Values are the ways a wait ends.
-func (WaitEnd) Values() []string { return []string{string(WaitReached), string(WaitAsked)} }
-
-// ThreadWaited is thread.wait's --json.
-type ThreadWaited struct {
-	Thread      pageapi.ThreadSummary    `json:"thread" doc:"The thread as it was when the wait ended."`
-	Ended       WaitEnd                  `json:"ended" doc:"Why the wait ended. When a worker asked, what it was for has not come true: answer, then wait again."`
-	Asked       *AskedByWorker           `json:"asked,omitempty" doc:"The question that ended the wait."`
-	Pending     []pageapi.PendingRequest `json:"pending" doc:"What the thread waits for you to answer with thread.respond, as pending of thread.list gives it, the oldest first."`
-	LastMessage string                   `json:"lastMessage,omitempty" doc:"What the thread said last, when it is idle. It is cut at 16 Ki characters."`
-}
-
-// AskedByWorker is a thread.ask of a thread that the caller created.
-type AskedByWorker struct {
-	ThreadID   string `json:"threadId" doc:"The thread that asked. It goes on working."`
-	ThreadName string `json:"threadName,omitempty"`
-	Question   string `json:"question"`
-	Assuming   string `json:"assuming" doc:"What it goes on assuming until it is told otherwise."`
-}
-
-// ThreadSent is thread.send's --json: the message and, with wait, how the wait ended in the
-// same fields as thread.wait's.
-type ThreadSent struct {
-	Item *pageapi.TranscriptItem `json:"item,omitempty" doc:"The message, as thread.read gives it with item. Left out only when the daemon restarted during the wait."`
-	*ThreadWaited
-}
-
-// ThreadResponded is thread.respond's --json.
-type ThreadResponded struct {
-	Item    pageapi.TranscriptItem   `json:"item" doc:"The request with its answer, as thread.read gives it with item."`
-	Pending []pageapi.PendingRequest `json:"pending" doc:"What the thread still waits for you to answer, as pending of thread.list gives it, the oldest first."`
-}
-
-// ThreadRestarted is thread.restart's --json.
-type ThreadRestarted struct {
-	Thread    pageapi.ThreadSummary `json:"thread"`
-	Restarted bool                  `json:"restarted" doc:"Claude was running and was restarted. false: it was not running, and nothing changed."`
-	Setup     bool                  `json:"setup" doc:"The thread's setup had failed or was canceled, and runs again in the background instead: from the step that failed, or from the start after a cancel."`
-}
-
 // PullRequestLinked is thread.pr.link's --json.
 type PullRequestLinked struct {
 	Thread      pageapi.ThreadSummary     `json:"thread"`
 	Linked      bool                      `json:"linked" doc:"The link is new. false: the thread had it already, or it was taken off."`
 	Removed     bool                      `json:"removed,omitempty" doc:"With linked=false: the thread had the link, and no longer has it. It stays off either way."`
 	PullRequest pageapi.LinkedPullRequest `json:"pullRequest" doc:"The link as the thread has it; taken off, the pull request."`
-}
-
-// PassedUp is thread.pass-up's --json.
-type PassedUp struct {
-	Thread     pageapi.ThreadSummary  `json:"thread" doc:"The worker whose request went up."`
-	Question   string                 `json:"question" doc:"Its first question's text."`
-	Item       pageapi.TranscriptItem `json:"item" doc:"The request on the lead that the user answers."`
-	Permission bool                   `json:"permission" doc:"It was the worker's permission prompt."`
-	ThreadAsk  bool                   `json:"threadAsk" doc:"It was the worker's thread ask, and the worker goes on working."`
-}
-
-// ThreadInterrupted is thread.interrupt's --json.
-type ThreadInterrupted struct {
-	Stopped       string   `json:"stopped" doc:"turn: Claude's turn was interrupted. setup: the thread's setup was canceled, and what it made removed."`
-	KeptWorktrees []string `json:"keptWorktrees" doc:"Worktrees the canceled setup made that stayed for the work in them."`
 }
 
 // SetupDiscarded is thread.setup.discard's --json: what the thread was sent, to send again.

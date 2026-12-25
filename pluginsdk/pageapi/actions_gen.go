@@ -46,8 +46,54 @@ var (
 	ProjectRemove = action[ProjectRemoveArgs, None]("project.remove", AnyPage, changes("action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"), "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.")
 	// ProjectRename is project.rename.
 	ProjectRename = action[ProjectRenameArgs, *ProjectSummary]("project.rename", AnyPage, changes("project.list"), "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,.")
+	// ThreadAsk is thread.ask.
+	ThreadAsk = action[ThreadAskArgs, *ThreadSummary]("thread.ask", AnyPage, changes("thread.read"), "Ask the thread that created this one something and keep working: it gets a wake at once and answers with thread send. assuming says what you do until then. The answer arrives as a message: at your next tool call, or as a new turn once yours has ended. Never wait for it with sleep, a timer or polling: with nothing left to do, end your turn. To stop until you have the answer, use your question tool instead.")
+	// ThreadCompact is thread.compact.
+	ThreadCompact = action[ThreadCompactArgs, *TranscriptItem]("thread.compact", AnyPage, changes("mcp.list", "notification.list", "thread.list", "thread.read"), "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.")
+	// ThreadEdit is thread.edit.
+	ThreadEdit = action[ThreadEditArgs, *ThreadSummary]("thread.edit", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.")
+	// ThreadFork is thread.fork.
+	ThreadFork = action[ThreadForkArgs, *ThreadSummary]("thread.fork", AnyPage, changes("thread.list"), "Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn.")
+	// ThreadInterrupt is thread.interrupt.
+	ThreadInterrupt = action[ThreadInterruptArgs, *ThreadInterrupted]("thread.interrupt", AnyPage, changes("thread.list", "thread.read"), "Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made (worktrees with work in them stay). Once Claude is starting, that is its turn.")
+	// ThreadMessageCancel is thread.message.cancel.
+	ThreadMessageCancel = action[ThreadMessageCancelArgs, *TranscriptItem]("thread.message.cancel", AnyPage, changes("thread.read"), "Take back a message you sent that Claude has not read: one still queued (sent while Claude worked) leaves Claude's queue and Claude never sees it; a not sent one (Claude stopped first, or an interrupt held it) just goes. It leaves the conversation; its text is printed (the app puts it back in the composer). Refused when Claude already read it, or for a message another thread sent or a wake.")
+	// ThreadMoveOp is thread.move.
+	ThreadMoveOp = action[ThreadMoveArgs, *ThreadSummary]("thread.move", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).")
+	// ThreadNew is thread.new.
+	ThreadNew = action[ThreadNewArgs, *ThreadCreated]("thread.new", AnyPage, changes("thread.list"), "Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. Inside a thread it copies that thread's projects, branch and mode. With no-project it belongs to no project and runs in your home directory.")
 	// ThreadOpen is thread.open.
 	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes(), "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's one thread pane; under tabs (the default) it opens as a tab as above.")
+	// ThreadPassUp is thread.pass-up.
+	ThreadPassUp = action[ThreadPassUpArgs, *PassedUp]("thread.pass-up", AnyPage, changes("thread.list", "thread.read"), "Pass a worker's question or permission prompt up to the user without answering it: its pending request (its question tool's prompt or its permission prompt), else its thread ask you have not answered. The user sees it as yours; their answer goes straight to the worker, and you are woken with it. The app passes a permission prompt up itself when you end a turn you were told of it in without answering. A worker's question is yours to answer. Answer it when you know the answer or can infer what the user wants. Pass it up (thread pass-up) only for a product decision you are genuinely unsure of; then keep working. A permission prompt: approve or deny it yourself; if your answer is refused, or the call is not yours to make, pass it up.")
+	// ThreadProjectAdd is thread.project.add.
+	ThreadProjectAdd = action[ThreadProjectAddArgs, *ThreadSummary]("thread.project.add", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle.")
+	// ThreadProjectRemove is thread.project.remove.
+	ThreadProjectRemove = action[ThreadProjectRemoveArgs, *ThreadSummary]("thread.project.remove", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.")
+	// ThreadRemove is thread.remove.
+	ThreadRemove = action[ThreadRemoveArgs, *ThreadBatch]("thread.remove", AnyPage, changes("command.list", "mcp.list", "thread.agents", "thread.list", "thread.read", "thread.subscriptions", "usage.get", "worktree.list"), "Forget a thread, stopping Claude first if it runs.")
+	// ThreadReportOp is thread.report.
+	ThreadReportOp = action[ThreadReportArgs, *ThreadSummary]("thread.report", AnyPage, changes("thread.list"), "Record how a thread's task went: done, blocked, failed or progress, a summary and optional JSON data. A new report replaces the previous one; the thread's creator reads it with thread list report.")
+	// ThreadRespond is thread.respond.
+	ThreadRespond = action[ThreadRespondArgs, *ThreadResponded]("thread.respond", AnyPage, changes("thread.list", "thread.read"), "Answer a thread's pending permission request (decision) or question (answer). Told too little, it answers nothing and lists what is pending. Prints what is still pending.")
+	// ThreadRestart is thread.restart.
+	ThreadRestart = action[ThreadRestartArgs, *ThreadRestarted]("thread.restart", AnyPage, changes("thread.list", "thread.read"), "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh. After a setup failed or was canceled, run the setup again, in the background: from the step that failed, or from the start after a cancel.")
+	// ThreadSend is thread.send.
+	ThreadSend = action[ThreadSendArgs, *ThreadSent]("thread.send", AnyPage, changes("ember.request.messages", "ember.status", "mcp.list", "thread.list", "thread.read"), "Send a message to a thread, also while it works: Claude picks it up mid-turn. A thread whose Claude is not running starts with it. During a setup it waits behind the first prompt; after a failed or canceled setup it tries the setup again. From a thread: a snoozed thread gets it and stays snoozed; an archived thread it did not create refuses it (read it, or ask the user). From a thread to another thread, reply is required: wanted when you need its answer (you are woken when it answers; do not poll), none for an instruction, a hand-off or information (it does not confirm or report back, and you do not hear back).")
+	// ThreadShellStop is thread.shell.stop.
+	ThreadShellStop = action[ThreadShellStopArgs, *ThreadSummary]("thread.shell.stop", AnyPage, changes("thread.list"), "Stop one of a thread's own background shells (a Bash call run in the background, a Monitor): its process group gets SIGTERM, then SIGKILL 3 seconds later. A note in the conversation records it; Claude sees the shell end.")
+	// ThreadSnooze is thread.snooze.
+	ThreadSnooze = action[ThreadSnoozeArgs, *ThreadBatch]("thread.snooze", AnyPage, changes("thread.list"), "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.")
+	// ThreadSpaceMove is thread.space.move.
+	ThreadSpaceMove = action[ThreadSpaceMoveArgs, *SpaceMoveResult]("thread.space.move", AnyPage, changes("thread.list"), "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces.")
+	// ThreadSubscribe is thread.subscribe.
+	ThreadSubscribe = action[ThreadSubscribeArgs, *Subscribed]("thread.subscribe", AnyPage, changes("thread.subscriptions"), "Wake a thread with a message when another thread settles, an action run finishes, a pull request's checks finish, a plugin wake fires (plugin list <plugin>), or at a time or every interval (at, every). Fires on each change into the condition, and at once when already met; once by default, every time with repeat. Refuses a wake that cannot fire; warns when it may not.")
+	// ThreadUnread is thread.unread.
+	ThreadUnread = action[ThreadUnreadArgs, *ThreadBatch]("thread.unread", AnyPage, changes("thread.list"), "Mark an idle thread unread: it shows Done again, as after a turn you have not seen, until you open or focus it, or a message or a new turn clears it. Only for a thread idle at its prompt (not working, asking, in error, archived, snoozed or saved).")
+	// ThreadUnsubscribe is thread.unsubscribe.
+	ThreadUnsubscribe = action[ThreadUnsubscribeArgs, *UnsubscribeResult]("thread.unsubscribe", AnyPage, changes("thread.subscriptions"), "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none is removed; exit 1 if a removal fails), or every subscription of a thread (default: the thread this runs in) to a target, or with all everything that would wake it; all with shells also stops its background shells. Child threads keep working, subagents run to their end.")
+	// ThreadVisualAdd is thread.visual.add.
+	ThreadVisualAdd = action[ThreadVisualAddArgs, *VisualResult]("thread.visual.add", AnyPage, changes("thread.read"), "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.")
 	// UsageOpen is usage.open.
 	UsageOpen = navigation[UsageOpenArgs, NavigationResult]("usage.open", AnyPage, changes(), "Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.
@@ -201,11 +247,262 @@ type ProjectRenameArgs struct {
 	Name    string `json:"name" doc:"New name"`
 }
 
+// ThreadAskArgs are the arguments of thread.ask.
+type ThreadAskArgs struct {
+	Thread   Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Question string `json:"question" doc:"What you need to know, in at most 4000 characters"`
+	Assuming string `json:"assuming" doc:"What you do until an answer comes, in at most 4000 characters"`
+}
+
+// ThreadCompactArgs are the arguments of thread.compact.
+type ThreadCompactArgs struct {
+	Thread Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+}
+
+// Model is the --model of thread.edit and thread.new.
+type Model string
+
+func (Model) Values() []string {
+	return []string{"claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"}
+}
+
+// Effort is the --effort of thread.edit and thread.new.
+type Effort string
+
+func (Effort) Values() []string { return []string{"low", "medium", "high", "xhigh"} }
+
+// ThreadEditArgs are the arguments of thread.edit.
+type ThreadEditArgs struct {
+	Thread      Thread         `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Model       Model          `json:"model,omitempty" doc:"Model: a claude-* id with the 1M context suffix; quote it in the shell ('claude-opus-5-5[1m]')"`
+	Effort      Effort         `json:"effort,omitempty" doc:"Reasoning: low, medium, high, xhigh"`
+	Permission  PermissionMode `json:"permission,omitempty" doc:"supervised, accept-edits, or auto"`
+	Budget      string         `json:"budget,omitempty" doc:"Spending limit in USD at Claude API rates, e.g. 5.00; 0 removes it. Reaching it while Claude works interrupts Claude and the thread needs attention (\"budget reached\"); a budget above the cost re-arms it"`
+	AddLabel    []string       `json:"addLabel,omitempty" doc:"Labels to add (a-z, 0-9, -, _, . and /; up to 40 characters each), comma-separated or repeated"`
+	RemoveLabel []string       `json:"removeLabel,omitempty" doc:"Labels to remove, before those added"`
+	Workspace   string         `json:"workspace,omitempty" doc:"Workspace id or name for the thread to reference (its instructions and skills), or none. Its projects stay"`
+}
+
+// ThreadForkArgs are the arguments of thread.fork.
+type ThreadForkArgs struct {
+	Thread Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Name   string `json:"name,omitempty" doc:"Name for the fork"`
+	At     string `json:"at,omitempty" doc:"A finished turn to fork from: its turn end's item id, or its #ordinal (a \"turn end\" line of thread read). The fork's conversation and timeline end with that turn; later turns, and items placed after it, are left out (default: the whole conversation)"`
+	Focus  *bool  `json:"focus,omitempty" doc:"Select the new thread in every window (focus=false: no window moves). Never for a thread another thread created (created-by): thread open focus shows one on request"`
+}
+
+// ThreadInterruptArgs are the arguments of thread.interrupt.
+type ThreadInterruptArgs struct {
+	Thread Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+}
+
+// ThreadMessageCancelArgs are the arguments of thread.message.cancel.
+type ThreadMessageCancelArgs struct {
+	Message string `json:"message" doc:"The message: #N as thread read prints it, or its item id"`
+	Thread  Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+}
+
+// ThreadMoveArgs are the arguments of thread.move.
+type ThreadMoveArgs struct {
+	Project     string `json:"project,omitempty" doc:"Project or workspace; for a thread with a project, one of its projects (id or name)"`
+	Thread      Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Workspace   string `json:"workspace,omitempty" doc:"Workspace id or name (a thread without a project); project is then where it runs (workspace: its folder)"`
+	Worktree    string `json:"worktree,omitempty" doc:"An existing checkout to run in; for a thread with a project, one of its checkout paths"`
+	NewWorktree *bool  `json:"newWorktree,omitempty" doc:"New worktree, branch named from the conversation; =false: the project's folder (default: threads.default_worktree)"`
+	Base        string `json:"base,omitempty" doc:"As thread new's"`
+	Branch      string `json:"branch,omitempty" doc:"As thread new's"`
+}
+
+// BaseFromOrigin is the --base-from-origin of thread.new and worktree.new.
+type BaseFromOrigin string
+
+func (BaseFromOrigin) Values() []string { return []string{"yes", "no"} }
+
+// ThreadNewArgs are the arguments of thread.new.
+type ThreadNewArgs struct {
+	Project        string         `json:"project,omitempty" doc:"Project id or name it runs in (with projects or like: one of them)"`
+	Worktree       string         `json:"worktree,omitempty" doc:"Worktree path (with workspace: a member worktree)"`
+	Workspace      string         `json:"workspace,omitempty" doc:"Workspace id or name: its projects (unless projects) and instructions; project workspace runs it in its folder (a project named workspace wins)"`
+	Projects       []string       `json:"projects,omitempty" doc:"Projects it works in (project:base with new-worktree); it runs in the first unless project"`
+	Like           string         `json:"like,omitempty" doc:"Thread to copy projects, branch, mode and checkouts from"`
+	NewBranch      *bool          `json:"newBranch,omitempty" doc:"With like, or in a thread: a new branch, new worktrees"`
+	Model          Model          `json:"model,omitempty" doc:"Model: a claude-* id with the 1M context suffix; quote it in the shell ('claude-opus-5-5[1m]') (default: settings threads.default_model)"`
+	Effort         Effort         `json:"effort,omitempty" doc:"Reasoning level (default: settings threads.default_effort)"`
+	Permission     PermissionMode `json:"permission,omitempty" doc:"supervised (asks before edits and commands, not read-only ones or thread report/ask/list/read, project list), accept-edits (edits allowed) or auto"`
+	NewWorktree    *bool          `json:"newWorktree,omitempty" doc:"New worktrees on a new branch (named from the prompt by projects.branch_naming, e.g. feat/add-filter, else cf/<thread id>); =false: each project's own checkout"`
+	Base           string         `json:"base,omitempty" doc:"Ref the new worktree branches from (default: the default branch; a branch name means origin's copy, fetched, unless the local one is ahead or base-from-origin is no); needs new-worktree; ignored when branch exists"`
+	BaseFromOrigin BaseFromOrigin `json:"baseFromOrigin,omitempty" doc:"Override settings projects.base_from_origin for this worktree (default: the setting). yes: the default branch, or a base that is a branch name, is origin's copy, fetched first, unless the local one is ahead. no: the local branch, or base exactly as typed (an unpushed local branch works), and new branches are not fetched from origin; checking out a branch only origin has still fetches it."`
+	Branch         string         `json:"branch,omitempty" doc:"The new worktree's branch: an existing one is checked out; a new one with a / is used as given, else it is the slug the naming mode wraps (feat/<slug>, <prefix>/<slug>); needs new-worktree"`
+	Name           string         `json:"name,omitempty" doc:"Thread name (default: generated from the first message)"`
+	Prompt         string         `json:"prompt,omitempty" doc:"The first message"`
+	Attachments    []string       `json:"attachments,omitempty" doc:"An image or PDF to send"`
+	NoProject      *bool          `json:"noProject,omitempty" doc:"Start the thread without a project, in your home directory (no placement or worktree flags with it)"`
+	CreatedBy      string         `json:"createdBy,omitempty" doc:"Id of the thread whose agent creates this one, noted at the top of the new thread (default: the thread this command runs in, $CODE_FOUNDRY_THREAD; pass an empty value to opt out)"`
+	Brief          string         `json:"brief,omitempty" doc:"What the thread is for, in at most 500 characters (shown with the creator's note)"`
+	Labels         []string       `json:"labels,omitempty" doc:"Comma-separated labels (lowercase letters, digits, -, _, . and /)"`
+	Budget         string         `json:"budget,omitempty" doc:"Spending limit in USD at Claude API rates, e.g. 5.00: Claude is interrupted when the thread's cost reaches it"`
+	Notify         *bool          `json:"notify,omitempty" doc:"With created-by: wake the creator with a message when the new thread settles, until a wake says it finished (a prompt, a question or an error does not end it); the creator's next thread.send to it subscribes again"`
+	NotifyRepeat   *bool          `json:"notifyRepeat,omitempty" doc:"With notify: keep waking the creator each time the thread settles, until it is archived"`
+	NotifyGroup    string         `json:"notifyGroup,omitempty" doc:"Like notify, but one wake for the group: its threads' wakes wait until all of them settled, and come at once for a failure, a prompt or a question"`
+	Focus          *bool          `json:"focus,omitempty" doc:"Select the new thread in every window (focus=false: no window moves). Never for a thread another thread created (created-by): thread open focus shows one on request"`
+	Key            string         `json:"key,omitempty" doc:"An idempotency key (at most 128 characters): repeating thread.new with a key its creator used in the last 24 hours prints the thread made then and starts nothing (json: reused is true)"`
+}
+
 // ThreadOpenArgs are the arguments of thread.open.
 type ThreadOpenArgs struct {
 	Thread string `json:"thread" doc:"The thread (or a unique suffix of 4+ characters); a plugin's page in a thread's tab has its id from its view"`
 	Item   string `json:"item,omitempty" doc:"Then show this message, scrolled to the top of the conversation in each window that shows the thread, or when it next shows there: its id or its ordinal (#12), as thread.read gives them. A thread the user has on screen stays where they are reading unless they are taken there (focus), and the answer says so"`
 	Focus  *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// ThreadPassUpArgs are the arguments of thread.pass-up.
+type ThreadPassUpArgs struct {
+	Thread  string `json:"thread" doc:"The worker whose request goes up (or a unique suffix of 4+ characters)"`
+	Request string `json:"request,omitempty" doc:"Its pending request's id (default: its oldest pending question or permission prompt, else its thread ask)"`
+}
+
+// ThreadProjectAddArgs are the arguments of thread.project.add.
+type ThreadProjectAddArgs struct {
+	Thread  Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Project string `json:"project" doc:"Project id or name"`
+}
+
+// ThreadProjectRemoveArgs are the arguments of thread.project.remove.
+type ThreadProjectRemoveArgs struct {
+	Thread  Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Project string `json:"project" doc:"Project id or name"`
+}
+
+// ThreadRemoveArgs are the arguments of thread.remove.
+type ThreadRemoveArgs struct {
+	Thread []string `json:"thread" doc:"The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters)"`
+}
+
+// ThreadReportArgsStatus is the --status of thread.report.
+type ThreadReportArgsStatus string
+
+func (ThreadReportArgsStatus) Values() []string {
+	return []string{"done", "blocked", "failed", "progress"}
+}
+
+// ThreadReportArgs are the arguments of thread.report.
+type ThreadReportArgs struct {
+	Thread  Thread                 `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Status  ThreadReportArgsStatus `json:"status" doc:"done, blocked, failed or progress"`
+	Summary string                 `json:"summary,omitempty" doc:"What happened, in at most 1000 characters (a longer one is cut)"`
+	Data    string                 `json:"data,omitempty" doc:"A JSON object of results, at most 16 KiB"`
+}
+
+// ThreadRespondDecision is the --decision of thread.respond.
+type ThreadRespondDecision string
+
+func (ThreadRespondDecision) Values() []string { return []string{"allow", "allow-session", "deny"} }
+
+// ThreadRespondArgs are the arguments of thread.respond.
+type ThreadRespondArgs struct {
+	Thread    Thread                `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Decision  ThreadRespondDecision `json:"decision,omitempty" doc:"allow, allow-session (allow and keep Claude's suggested rule for the session), or deny (required without answer)"`
+	Request   string                `json:"request,omitempty" doc:"Request id (required while several are pending)"`
+	Answer    string                `json:"answer,omitempty" doc:"A question's answer: an option label (one question) or {\"question\": \"label\", ...}"`
+	Message   string                `json:"message,omitempty" doc:"With deny: the reason Claude sees"`
+	Interrupt *bool                 `json:"interrupt,omitempty" doc:"With deny: also stop the turn"`
+}
+
+// ThreadRestartArgs are the arguments of thread.restart.
+type ThreadRestartArgs struct {
+	Thread Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+}
+
+// ThreadSendArgs are the arguments of thread.send.
+type ThreadSendArgs struct {
+	Thread      Thread    `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Text        string    `json:"text" doc:"The message"`
+	Attachments []string  `json:"attachments,omitempty" doc:"An image or PDF to send"`
+	Wait        *bool     `json:"wait,omitempty" doc:"Then wait like thread.wait until Claude has answered it and the thread settled"`
+	For         string    `json:"for,omitempty" doc:"With wait: how long to wait at most, as thread.wait's for"`
+	Notify      *bool     `json:"notify,omitempty" doc:"When your thread's notify subscription to the thread ended with its finish, subscribe it again, so the answer wakes it (=false: no; never with wait, which waits instead, or reply none)"`
+	Reply       ReplyMark `json:"reply,omitempty" doc:"Required from a thread to another thread: wanted (a question, or a request whose result you need: it answers once and that wakes you) or none (an instruction, a hand-off or information: it does not confirm or report back). wait implies wanted. The user's own messages take none"`
+}
+
+// ThreadShellStopArgs are the arguments of thread.shell.stop.
+type ThreadShellStopArgs struct {
+	Task   string `json:"task" doc:"The shell's task id (thread list <thread> lists them)"`
+	Thread Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+}
+
+// ThreadSnoozeUntil is the --until of thread.snooze.
+type ThreadSnoozeUntil string
+
+func (ThreadSnoozeUntil) Values() []string {
+	return []string{"checks-done", "checks-passed", "checks-failed", "review", "comment", "review-requested", "head-pushed", "merged", "closed"}
+}
+
+// ThreadSnoozeArgs are the arguments of thread.snooze.
+type ThreadSnoozeArgs struct {
+	Thread  []string          `json:"thread" doc:"The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters)"`
+	Snoozed *bool             `json:"snoozed,omitempty" doc:"false: end its snooze or save; it is back in the list with its tabs, and \"snooze ended\" clears from one that already woke"`
+	At      string            `json:"at,omitempty" doc:"When the thread wakes: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339; default: your default snooze (the setting threads.default_snooze, save among its values)"`
+	Save    *bool             `json:"save,omitempty" doc:"Save it for later: it never wakes"`
+	Repo    string            `json:"repo,omitempty" doc:"The pull request's repository, owner/name, with number: snooze until an event on that pull request; number alone is one of the thread's"`
+	Number  *int              `json:"number,omitempty" doc:"The pull request's number, with repo"`
+	Until   ThreadSnoozeUntil `json:"until,omitempty" doc:"With repo and number, the event: checks-done (default; whatever the result), checks-passed, checks-failed, review, comment, review-requested, head-pushed, merged or closed"`
+	Plugin  string            `json:"plugin,omitempty" doc:"Snooze until a plugin's wake source fires: <plugin>/<source>"`
+	Arg     []string          `json:"arg,omitempty" doc:"With plugin, a source arg as name=value; the rest default from the source and this thread (its id, pull request, project)"`
+}
+
+// ThreadSpaceMoveArgs are the arguments of thread.space.move.
+type ThreadSpaceMoveArgs struct {
+	Thread []string `json:"thread" doc:"The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters)"`
+	Space  string   `json:"space" doc:"The space (an id, a unique id suffix, or its name)"`
+}
+
+// ThreadSubscribeUntil is the --until of thread.subscribe.
+type ThreadSubscribeUntil string
+
+func (ThreadSubscribeUntil) Values() []string {
+	return []string{"settled", "idle", "attention", "error", "disconnected", "finished", "checks-done", "checks-failed", "checks-passed", "review", "comment", "review-requested", "head-pushed", "merged", "closed", "changed"}
+}
+
+// ThreadSubscribeArgs are the arguments of thread.subscribe.
+type ThreadSubscribeArgs struct {
+	Thread Thread               `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+	Target string               `json:"target,omitempty" doc:"Target thread id (or a unique suffix of 4+ characters)"`
+	Run    string               `json:"run,omitempty" doc:"Target action run id (r-…; see action runs) (or a unique suffix of 4+ characters)"`
+	Repo   string               `json:"repo,omitempty" doc:"The pull request's repository, owner/name, with number: wake on that pull request"`
+	Number *int                 `json:"number,omitempty" doc:"The pull request's number, with repo"`
+	Plugin string               `json:"plugin,omitempty" doc:"Target wake source, <plugin>/<source> (code-foundry plugin list <plugin> lists them)"`
+	Arg    []string             `json:"arg,omitempty" doc:"A wake source's arg as name=value; args with a context default to this thread's (its id, pull request, project)"`
+	At     string               `json:"at,omitempty" doc:"A timer: wake once at this time, RFC 3339 (2026-10-20T09:00:00-05:00) or a duration from now (30m, 2h)"`
+	Every  string               `json:"every,omitempty" doc:"A timer: wake every interval (at least 1m: 30m, 2h) until unsubscribed; repeat is implied"`
+	Until  ThreadSubscribeUntil `json:"until,omitempty" doc:"Default: settled for a thread, finished for a run, checks-done for a pull request"`
+	Repeat *bool                `json:"repeat,omitempty" doc:"Wake on every change into the condition, not once"`
+	Note   string               `json:"note,omitempty" doc:"Why: what to do when it fires (one line, at most 200 characters); the wake carries it and thread subscriptions lists it. Subscribing again with a note replaces it"`
+}
+
+// ThreadUnreadArgs are the arguments of thread.unread.
+type ThreadUnreadArgs struct {
+	Thread []string `json:"thread" doc:"The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters)"`
+}
+
+// ThreadUnsubscribeArgs are the arguments of thread.unsubscribe.
+type ThreadUnsubscribeArgs struct {
+	Subscription []string `json:"subscription,omitempty" doc:"Subscription id (sub-…), or several separated by spaces or commas (or a unique suffix of 4+ characters)"`
+	Thread       string   `json:"thread,omitempty" doc:"With a target or all: the subscribed thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters)"`
+	Target       string   `json:"target,omitempty" doc:"Remove the subscriptions to this thread (or a unique suffix of 4+ characters)"`
+	Run          string   `json:"run,omitempty" doc:"Remove the subscriptions to this action run (or a unique suffix of 4+ characters)"`
+	Repo         string   `json:"repo,omitempty" doc:"The pull request's repository, owner/name, with number: remove the subscriptions to that pull request"`
+	Number       *int     `json:"number,omitempty" doc:"The pull request's number, with repo"`
+	Plugin       string   `json:"plugin,omitempty" doc:"Remove the subscriptions to this wake source, <plugin>/<source> (whatever their args)"`
+	Timers       *bool    `json:"timers,omitempty" doc:"Remove every timer (at, every) of the thread"`
+	All          *bool    `json:"all,omitempty" doc:"Remove everything that would wake the thread: its subscriptions of every kind, and the wakes on their way or held for it"`
+	Shells       *bool    `json:"shells,omitempty" doc:"With all: also stop the thread's background shells (it asks first, naming them)"`
+}
+
+// ThreadVisualAddArgs are the arguments of thread.visual.add.
+type ThreadVisualAddArgs struct {
+	Html   string `json:"html" doc:"HTML fragment, up to 256 KiB"`
+	Title  string `json:"title,omitempty" doc:"Accessible label"`
+	Thread string `json:"thread,omitempty" doc:"Default: yours"`
 }
 
 // UsageOpenArgs are the arguments of usage.open.
@@ -253,15 +550,10 @@ type WorktreeDeleteArgs struct {
 	Force        *bool  `json:"force,omitempty" doc:"Remove even with uncommitted changes, deleting them (without it: asked), or while a thread, terminal or workspace uses it; with deleteBranch, delete an unmerged branch too"`
 }
 
-// WorktreeNewBaseFromOrigin is the --base-from-origin of worktree.new.
-type WorktreeNewBaseFromOrigin string
-
-func (WorktreeNewBaseFromOrigin) Values() []string { return []string{"yes", "no"} }
-
 // WorktreeNewArgs are the arguments of worktree.new.
 type WorktreeNewArgs struct {
-	Branch         string                    `json:"branch" doc:"Branch to check out"`
-	Project        string                    `json:"project" doc:"Project id, name, or a path inside it"`
-	Base           string                    `json:"base,omitempty" doc:"Ref to branch from (default: the default branch; a branch name means origin's copy, fetched, unless the local branch is ahead of it; the local branch with base-from-origin no or projects.base_from_origin off)"`
-	BaseFromOrigin WorktreeNewBaseFromOrigin `json:"baseFromOrigin,omitempty" doc:"Override settings projects.base_from_origin for this worktree (default: the setting). yes: the default branch, or a base that is a branch name, is origin's copy, fetched first, unless the local one is ahead. no: the local branch, or base exactly as typed (an unpushed local branch works), and new branches are not fetched from origin; checking out a branch only origin has still fetches it."`
+	Branch         string         `json:"branch" doc:"Branch to check out"`
+	Project        string         `json:"project" doc:"Project id, name, or a path inside it"`
+	Base           string         `json:"base,omitempty" doc:"Ref to branch from (default: the default branch; a branch name means origin's copy, fetched, unless the local branch is ahead of it; the local branch with base-from-origin no or projects.base_from_origin off)"`
+	BaseFromOrigin BaseFromOrigin `json:"baseFromOrigin,omitempty" doc:"Override settings projects.base_from_origin for this worktree (default: the setting). yes: the default branch, or a base that is a branch name, is origin's copy, fetched first, unless the local one is ahead. no: the local branch, or base exactly as typed (an unpushed local branch works), and new branches are not fetched from origin; checking out a branch only origin has still fetches it."`
 }
