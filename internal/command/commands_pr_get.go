@@ -215,6 +215,9 @@ func formatPullRequest(d pageapi.PullRequestDetail, now time.Time) string {
 		if p.Draft && p.State == "open" {
 			state = "draft"
 		}
+		if p.Status != "" && string(p.Status) != state {
+			state += ", " + string(p.Status)
+		}
 		sb.WriteString(" (" + state + ")")
 	}
 	if p.URL != "" {
@@ -222,6 +225,9 @@ func formatPullRequest(d pageapi.PullRequestDetail, now time.Time) string {
 	}
 	if d.Error != "" {
 		sb.WriteString(" (cached; refresh failed: " + d.Error + ")")
+	}
+	if n := needsText(p.Needs); n != "" {
+		sb.WriteString("\n" + strings.ToUpper(n[:1]) + n[1:])
 	}
 	return formatChecks(&sb, d.Commit.Checks, now)
 }

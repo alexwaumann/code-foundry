@@ -136,6 +136,9 @@ type PullRequest struct {
 	Mergeable   Mergeable          `json:"mergeable,omitempty"`
 	MergeStatus MergeStatus        `json:"mergeStatus,omitempty"`
 
+	Status PullRequestStatus `json:"status,omitempty" doc:"What it waits for, the most pressing. Left out when it is not open, and while partial."`
+	Needs  []PullRequestNeed `json:"needs" doc:"What of it the user should do, the most pressing first: their review of somebody else's, or what their own needs of its author. Empty when nothing."`
+
 	Additions    int32 `json:"additions"`
 	Deletions    int32 `json:"deletions"`
 	ChangedFiles int32 `json:"changedFiles"`
@@ -145,6 +148,39 @@ type PullRequest struct {
 	CreatedAt time.Time `json:"createdAt,omitzero"`
 	UpdatedAt time.Time `json:"updatedAt,omitzero"`
 	MergedAt  time.Time `json:"mergedAt,omitzero"`
+}
+
+// PullRequestStatus is what an open pull request waits for, the most pressing: in this order, the
+// first five being the author's to do.
+type PullRequestStatus string
+
+func (PullRequestStatus) Values() []string {
+	return []string{"conflicts", "checks-failing", "changes-requested", "behind", "blocked", "draft", "awaiting-review", "no-reviewers", "checks-running", "ready", "open"}
+}
+
+// PullRequestNeed is one thing that a pull request needs of the user. Each kind but blocked is
+// the kind of pr.task that hands it to a thread.
+type PullRequestNeed struct {
+	Kind        PullRequestNeedKind `json:"kind"`
+	Reason      ReviewReason        `json:"reason,omitempty" doc:"Why a review is needed. Left out for the other kinds."`
+	PushedSince bool                `json:"pushedSince,omitempty" doc:"Of changes: the author pushed after every review that asked for them, which still stand until the reviewer reviews again or the review is dismissed."`
+}
+
+// PullRequestNeedKind is what a pull request needs of the user: their review of somebody else's,
+// or of their own conflicts resolved, failing checks fixed, the changes asked for, the branch
+// brought up to date, or what else keeps GitHub from merging it.
+type PullRequestNeedKind string
+
+func (PullRequestNeedKind) Values() []string {
+	return []string{"review", "conflicts", "checks", "changes", "behind", "blocked"}
+}
+
+// ReviewReason is why a pull request needs the user's review: asked by name, asked through a team
+// they are in, changed since their review, or their review was dismissed.
+type ReviewReason string
+
+func (ReviewReason) Values() []string {
+	return []string{"requested", "team", "new-commits", "dismissed"}
 }
 
 // PullRequestHead is where a pull request's changes are.

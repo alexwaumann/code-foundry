@@ -19,44 +19,41 @@ export const groups = Object.keys(sections);
 export function statusLabel(label) {
     return label.replace(/^Checks /, "CI ");
 }
+/** How each of the app's statuses looks here: its label, tone and place among the author's. */
+const looks = {
+    "conflicts": ["Conflicts", "error", 1],
+    "checks-failing": ["Checks failing", "error", 2],
+    "changes-requested": ["Changes requested", "error", 3],
+    "behind": ["Behind base", "warning", 4],
+    "blocked": ["Blocked", "warning", 5],
+    "draft": ["Draft", "muted", 6],
+    "awaiting-review": ["Awaiting review", "muted", 6],
+    "no-reviewers": ["No reviewers", "muted", 6],
+    "checks-running": ["Checks running", "warning", 6],
+    "ready": ["Ready to merge", "success", 6],
+    "open": ["Open", "muted", 6],
+};
+/** The app's status of a pull request, as this page shows it. The app works it out; the page only draws it. */
 export function state(pr) {
-    function status(label, tone = "muted", rank = 6) {
-        return { label, tone, rank };
-    }
-    const checks = pr.checks;
-    const running = checks && (checks.pending > 0 || checks.state === "pending" || checks.state === "expected");
-    const merge = pr.mergeStatus;
-    const { decision, requested, latest } = pr.review;
     if (pr.state === "merged")
-        return status("Merged", "merged");
+        return { label: "Merged", tone: "merged", rank: 6 };
     if (pr.state === "closed")
-        return status("Closed", "error");
-    if (pr.mergeable === "conflicting" || merge === "dirty")
-        return status("Conflicts", "error", 1);
-    if (checks && (checks.failed || checks.state === "error" || checks.state === "failure"))
-        return status("Checks failing", "error", 2);
-    if (decision === "changes-requested")
-        return status("Changes requested", "error", 3);
-    if (merge === "behind")
-        return status("Behind base", "warning", 4);
-    if (merge === "blocked" && !pr.draft && decision !== "review-required" && !running)
-        return status("Blocked", "warning", 5);
-    if (pr.draft)
-        return status("Draft");
-    if (pr.partial)
-        return status("Partial data");
+        return { label: "Closed", tone: "error", rank: 6 };
+    if (!pr.status)
+        return { label: "Partial data", tone: "muted", rank: 6 };
+    const [label, tone, rank] = looks[pr.status];
     // Counted by GitHub where it was: the lists have the first few.
-    const asked = requested.total ?? requested.items.length, reviewed = latest.total ?? latest.items.length;
-    if (asked && decision !== "approved")
-        return status("Awaiting review · " + asked);
-    if (!asked && !reviewed && decision !== "approved")
-        return status("No reviewers");
-    if (running)
-        return status("Checks running", "warning");
-    if (decision !== "review-required" &&
-        (merge === "clean" || merge === "has-hooks" || merge === "unstable"))
-        return status("Ready to merge", "success");
-    return status("Open");
+    const asked = pr.review.requested.total ?? pr.review.requested.items.length;
+    return { label: pr.status === "awaiting-review" ? label + " · " + asked : label, tone, rank };
+}
+/** Why the app says that the user should review a pull request, as this page names it. */
+const reasons = {
+    "requested": "Requested", "team": "Team request", "new-commits": "New commits", "dismissed": "Dismissed",
+};
+/** Why the app says that the user should review pr; "" when it does not. */
+export function reviewReason(pr) {
+    const need = pr.needs.find(n => n.kind === "review");
+    return need ? reasons[need.reason ?? "requested"] : "";
 }
 function time(value) {
     return value ? Date.parse(value) || 0 : 0;
@@ -72,25 +69,19 @@ export function queues(d) {
         seen.add(key(pr));
         return true;
     }
-    for (const pr of d.reviewRequested.items) {
-        if (include(pr)) {
-            // A request of the viewer's own may be past the first few: only a whole list says it is a team's.
-            const { requested } = pr.review;
-            const team = viewer && requested.items.length && !requested.more && !requested.items.some(r => r.kind === "user" && r.login.toLowerCase() === viewer);
-            rows.needs.push(row(pr, team ? "Team request" : "Requested"));
+    // The app says which of them need the user's review, and why. The rest of those they reviewed show their latest review.
+    for (const [list, reviewed] of [[d.reviewRequested.items, false], [d.reviewed.items, true]]) {
+        for (const pr of list) {
+            if (!include(pr))
+                continue;
+            const reason = reviewReason(pr);
+            if (reason)
+                rows.needs.push(row(pr, reason));
+            else if (reviewed) {
+                const mine = pr.review.latest.items.find(r => r.author?.login?.toLowerCase() === viewer);
+                rows.reviewed.push(row(pr, mine?.state === "approved" ? "Approved" : mine?.state === "changes-requested" ? "Changes requested" : "Commented"));
+            }
         }
-    }
-    for (const pr of d.reviewed.items) {
-        if (!include(pr))
-            continue;
-        const mine = pr.review.latest.items.find(r => r.author?.login?.toLowerCase() === viewer);
-        if (mine && pr.head.sha && mine.commitSha !== pr.head.sha)
-            rows.needs.push(row(pr, "New commits"));
-        else if (mine?.state === "dismissed")
-            rows.needs.push(row(pr, "Dismissed"));
-        else
-            rows.reviewed.push(row(pr, mine?.state === "approved" ? "Approved" :
-                mine?.state === "changes-requested" ? "Changes requested" : "Commented"));
     }
     // An author may also appear in the reviewed list. Only the project
     // section excludes every PR already present in a personal queue.
@@ -135,7 +126,7 @@ export function filtered(rows, query, repo, attention) {
         matches[group] = rows[group].filter(({ pr, reason, status }) => {
             if (repo && pr.repo.toLowerCase() !== repo.toLowerCase())
                 return false;
-            if (attention && group !== "needs" && !(group === "authored" && status.rank <= 5))
+            if (attention && group !== "needs" && !(group === "authored" && pr.needs.length))
                 return false;
             const text = [key(pr), pr.title, "@" + (pr.author?.login ?? ""), pr.head.branch, reason, status.label, statusLabel(status.label)].join(" ").toLowerCase();
             return words.every(word => text.includes(word));

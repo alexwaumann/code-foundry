@@ -13,6 +13,7 @@ import type { PullRequestView } from "@/api/gh";
 import { authoredStatus } from "@/components/prs/authoredStatus";
 import { PR_AGE, repoName } from "@/components/prs/format";
 import { otherStatus } from "@/components/prs/pageModel";
+import { asksForReview } from "@/components/prs/reviewQueue";
 import { formatAge } from "./duration";
 import { nameMatch } from "./gotoThread";
 import { knownTitle, type KnownPr } from "./knownPrs";
@@ -77,24 +78,17 @@ export function gotoPullRequests(known: Iterable<KnownPr>, query: string): GotoP
   return scored.map(({ k, score }) => ({ known: k, match: score >= 5 ? null : nameMatch(knownTitle(k), q) }));
 }
 
-/** Who the viewer is and which pull requests ask for their review, for a row's status. */
-export interface PrStatusViewer {
-  /** The viewer's login; "" while unknown (then no pull request counts as theirs). */
-  login: string;
-  /** prKey (lib/knownPrs) of the pull requests the dashboard lists as asking for the viewer's review. */
-  requested: ReadonlySet<string>;
-}
-
 /**
  * A row's short status, in the Pull Requests page's words: a merged one "Merged 2h ago"
- * (format.ts PR_AGE), a closed one "Closed"; an open one the viewer wrote, the "Your pull
- * requests" status (authoredStatus: "Ready to merge", "CI failing", "Changes requested",
- * "Draft", ...); one asking for the viewer's review "Review requested" (the page's "Needs
- * your review" row); anyone else's, the "Everything else open" status (otherStatus). Null
- * when it cannot be told honestly: nothing has read the pull request, or only the poll's
- * partial fingerprint has (no checks, no review, no merge state), or its state is unknown.
+ * (format.ts PR_AGE), a closed one "Closed"; an open one the viewer (their login, "" while
+ * unknown) wrote, the "Your pull requests" status (authoredStatus: "Ready to merge", "CI
+ * failing", "Changes requested", "Draft", ...); one that the daemon says asks for the viewer's
+ * review "Review requested" (the page's "Needs your review" row); anyone else's, the
+ * "Everything else open" status (otherStatus). Null when it cannot be told honestly: nothing
+ * has read the pull request, or only the poll's partial fingerprint has (no checks, no review,
+ * no merge state), or its state is unknown.
  */
-export function prRowStatus(pr: PullRequestView | null, viewer: PrStatusViewer, key: string, now: number): string | null {
+export function prRowStatus(pr: PullRequestView | null, viewer: string, now: number): string | null {
   if (pr === null || pr.partial) return null;
   switch (pr.state) {
     case "merged":
@@ -102,10 +96,10 @@ export function prRowStatus(pr: PullRequestView | null, viewer: PrStatusViewer, 
     case "closed":
       return "Closed";
     case "open": {
-      const mine = viewer.login !== "" && pr.author.toLowerCase() === viewer.login.toLowerCase();
-      if (mine) return authoredStatus(pr).label;
-      if (viewer.requested.has(key)) return "Review requested";
-      return otherStatus(pr).label;
+      const mine = viewer !== "" && pr.author.toLowerCase() === viewer.toLowerCase();
+      if (mine) return authoredStatus(pr)?.label ?? null;
+      if (asksForReview(pr)) return "Review requested";
+      return otherStatus(pr)?.label ?? null;
     }
     default:
       return null;

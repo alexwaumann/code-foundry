@@ -10,10 +10,13 @@ import {
   PullRequestCommentKind,
   PullRequestDetailSchema,
   PullRequestMergeMethod,
+  PullRequestNeedKind,
   PullRequestReviewState,
   PullRequestSchema,
   PullRequestState,
+  PullRequestStatus,
   ReviewDecision,
+  ReviewReason,
   ReviewerKind,
   type ActivityStats,
   type CheckRollup,
@@ -53,6 +56,35 @@ export interface CheckRunView {
 }
 
 export type MergeableView = "mergeable" | "conflicting" | "unknown" | null;
+
+/**
+ * What an open pull request waits for, the most pressing, in this order: the first five need
+ * its author. "" when it is not open, or not read yet (partial). The daemon's
+ * (internal/store/gh/pr_needs.go): a view shows it, and works none of it out again.
+ */
+export type PrStatusView =
+  | ""
+  | "conflicts"
+  | "checks-failing"
+  | "changes-requested"
+  | "behind"
+  | "blocked"
+  | "draft"
+  | "awaiting-review"
+  | "no-reviewers"
+  | "checks-running"
+  | "ready"
+  | "open";
+
+/** One thing that a pull request needs of the viewer, as the daemon says it (pr_needs.go). */
+export interface PrNeedView {
+  /** Their review of somebody else's; of their own, what keeps it from merging that is theirs to do. */
+  kind: "review" | "conflicts" | "checks" | "changes" | "behind" | "blocked";
+  /** A review's: asked by name, through a team, changed since their review, or that review dismissed. */
+  reason: "" | "requested" | "team" | "new-commits" | "dismissed";
+  /** Of changes: the author pushed after every review that asked for them. */
+  pushedSince: boolean;
+}
 
 export interface ReviewEntryView {
   author: string;
@@ -108,6 +140,9 @@ export interface PullRequestView {
   nodeId: string;
   /** The daemon's count of its changes: of two answers the higher is the newer, whichever arrived last. 0: unknown. */
   revision: number;
+  status: PrStatusView;
+  /** What of it the viewer should do, the most pressing first; empty when nothing. */
+  needs: PrNeedView[];
 }
 
 export interface MonthView {
@@ -413,6 +448,47 @@ const prStates: Record<PullRequestState, PrStateView> = {
   [PullRequestState.MERGED]: "merged",
 };
 
+const prStatuses: Record<PullRequestStatus, PrStatusView> = {
+  [PullRequestStatus.UNSPECIFIED]: "",
+  [PullRequestStatus.CONFLICTS]: "conflicts",
+  [PullRequestStatus.CHECKS_FAILING]: "checks-failing",
+  [PullRequestStatus.CHANGES_REQUESTED]: "changes-requested",
+  [PullRequestStatus.BEHIND]: "behind",
+  [PullRequestStatus.BLOCKED]: "blocked",
+  [PullRequestStatus.DRAFT]: "draft",
+  [PullRequestStatus.AWAITING_REVIEW]: "awaiting-review",
+  [PullRequestStatus.NO_REVIEWERS]: "no-reviewers",
+  [PullRequestStatus.CHECKS_RUNNING]: "checks-running",
+  [PullRequestStatus.READY]: "ready",
+  [PullRequestStatus.OPEN]: "open",
+};
+
+const needKinds: Record<PullRequestNeedKind, PrNeedView["kind"] | null> = {
+  [PullRequestNeedKind.UNSPECIFIED]: null,
+  [PullRequestNeedKind.REVIEW]: "review",
+  [PullRequestNeedKind.CONFLICTS]: "conflicts",
+  [PullRequestNeedKind.CHECKS]: "checks",
+  [PullRequestNeedKind.CHANGES]: "changes",
+  [PullRequestNeedKind.BEHIND]: "behind",
+  [PullRequestNeedKind.BLOCKED]: "blocked",
+};
+
+const reviewReasons: Record<ReviewReason, PrNeedView["reason"]> = {
+  [ReviewReason.UNSPECIFIED]: "",
+  [ReviewReason.REQUESTED]: "requested",
+  [ReviewReason.TEAM]: "team",
+  [ReviewReason.NEW_COMMITS]: "new-commits",
+  [ReviewReason.DISMISSED]: "dismissed",
+};
+
+/** The needs this version knows: a newer daemon's other kind is none it can show. */
+function toNeedViews(needs: PullRequest["needs"]): PrNeedView[] {
+  return needs.flatMap((n) => {
+    const kind = n.kind in needKinds ? needKinds[n.kind] : null;
+    return kind ? [{ kind, reason: n.reason in reviewReasons ? reviewReasons[n.reason] : "", pushedSince: n.pushedSince }] : [];
+  });
+}
+
 export function toRollupView(r: CheckRollup | undefined): CheckRollupView {
   return {
     state: r ? rollupStates[r.state] : "none",
@@ -462,6 +538,8 @@ export function toPullRequestView(p: PullRequest): PullRequestView {
     partial: p.partial,
     nodeId: p.nodeId,
     revision: p.revision,
+    status: p.status in prStatuses ? prStatuses[p.status] : "", // a newer daemon's value: none this build shows
+    needs: toNeedViews(p.needs),
   };
 }
 

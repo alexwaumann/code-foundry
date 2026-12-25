@@ -69,7 +69,8 @@ after it needs the next major version.
 * **How far a thing is, is its `state`** (a search, a subagent, a tool call, a notification, a step
   of a setup), and there is one of it. A `status` is only what stands beside a state or what
   somebody says (`name-status`, with the types in `words.go`): what a thread does while its `state`
-  says whether its process runs, what its report says, what Git says of a file, what GitHub calls so.
+  says whether its process runs, what an open pull request waits for, what its report says, what Git
+  says of a file, what GitHub calls so.
   Something that is not as it should be and still goes on is a `warning`, never `warn`, in a log's
   level as in a card's.
 * **Times** end in `At`, or in `Until` if something lasts to then (`snoozedUntil`). A bare `at` is

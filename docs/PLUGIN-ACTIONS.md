@@ -280,8 +280,9 @@ Pull requests.
 | `pr.checkbox` | *pr*, **index**, **checked**, text | Tick or untick one task-list item of a pull request's description, as on GitHub. |  |
 | `pr.revert` | *pr* | Open a pull request that reverses a merged one (GitHub's Revert button). |  |
 
-Built so far, as of the rename. `pr.list` and `pr.get` give what the app has today: what a pull request needs, whether it
-can merge and where its work would go are still worked out by the window (the pull request views, below). `pr.list` takes
+Built so far, as of the rename. `pr.list` and `pr.get` say what a pull request needs: `status`, what it waits for, and
+`needs`, what of it the user should do. Whether it can merge and where its work would go are still worked out by the
+window (the pull request views, below). `pr.list` takes
 `limit` and says `more`, without `after` and `next`: its lists are the app's copy, whole. *place* is `pane` and `focus`, as
 for the other tabs, and of *worker* `pr.task` takes `model`, `effort` and `focus`. A part of `pr.get` asks GitHub for no
 more than the read it replaced: `pullRequest` alone nothing for a listed pull request, with `commit.sha`, `commit.checks`,
@@ -544,7 +545,7 @@ refused, a yes carries out only what the card named, and the card names all that
 
 | Change | Size | Needed for |
 | --- | --- | --- |
-| `pr.get` and `pr.list` say what a pull request needs, whether it can merge, and where its work would go | medium | the pull request views |
+| `pr.get` says whether a pull request can merge, and where its work would go | medium | the pull request views |
 | `composer.stage` takes quotes and images, and works for a thread that is not on screen. `composer.open` takes attachments | large | pointing at things |
 | A composer opens at a place in a pane's strip, beside a pane on any edge, or on an outer edge, as `thread.open` does: `composer.open` takes the whole *place* | small | |
 | Every public action can be called from a plugin's view | medium | the projects view |

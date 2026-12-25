@@ -1760,6 +1760,7 @@ PullRequest.ID string `json:"id,omitempty"`
 PullRequest.MergeStatus MergeStatus `json:"mergeStatus,omitempty"`
 PullRequest.Mergeable Mergeable `json:"mergeable,omitempty"`
 PullRequest.MergedAt time.Time `json:"mergedAt,omitzero"`
+PullRequest.Needs []PullRequestNeed `json:"needs"`
 PullRequest.Number int32 `json:"number"`
 PullRequest.Partial bool `json:"partial"`
 PullRequest.Repo string `json:"repo"`
@@ -1767,6 +1768,7 @@ PullRequest.Review PullRequestReviews `json:"review"`
 PullRequest.ReviewCount int32 `json:"reviewCount"`
 PullRequest.Revision float64 `json:"revision"`
 PullRequest.State PullRequestState `json:"state,omitempty"`
+PullRequest.Status PullRequestStatus `json:"status,omitempty"`
 PullRequest.Title string `json:"title,omitempty"`
 PullRequest.URL string `json:"url"`
 PullRequest.UpdatedAt time.Time `json:"updatedAt,omitzero"`
@@ -1848,6 +1850,18 @@ PullRequestList.SearchURL string `json:"searchUrl,omitempty"`
 PullRequestList.Stats *ActivityStats `json:"stats,omitempty"`
 PullRequestList.Total int32 `json:"total"`
 PullRequestList.TrackedRepos []string `json:"trackedRepos"`
+type PullRequestNeed struct
+PullRequestNeed.Kind PullRequestNeedKind `json:"kind"`
+PullRequestNeed.PushedSince bool `json:"pushedSince,omitempty"`
+PullRequestNeed.Reason ReviewReason `json:"reason,omitempty"`
+type PullRequestNeedKind string
+PullRequestNeedKind has "review"
+PullRequestNeedKind has "conflicts"
+PullRequestNeedKind has "checks"
+PullRequestNeedKind has "changes"
+PullRequestNeedKind has "behind"
+PullRequestNeedKind has "blocked"
+func (PullRequestNeedKind) Values() []string
 type PullRequestReviewThread struct
 PullRequestReviewThread.Comments PullRequestComments `json:"comments"`
 PullRequestReviewThread.ID string `json:"id"`
@@ -1877,6 +1891,19 @@ PullRequestState has "open"
 PullRequestState has "closed"
 PullRequestState has "merged"
 func (PullRequestState) Values() []string
+type PullRequestStatus string
+PullRequestStatus has "conflicts"
+PullRequestStatus has "checks-failing"
+PullRequestStatus has "changes-requested"
+PullRequestStatus has "behind"
+PullRequestStatus has "blocked"
+PullRequestStatus has "draft"
+PullRequestStatus has "awaiting-review"
+PullRequestStatus has "no-reviewers"
+PullRequestStatus has "checks-running"
+PullRequestStatus has "ready"
+PullRequestStatus has "open"
+func (PullRequestStatus) Values() []string
 type PullRequestTarget struct
 PullRequestTarget.Number int32 `json:"number" min:"1"`
 PullRequestTarget.Repo string `json:"repo"`
@@ -1975,6 +2002,12 @@ ReviewDecision has "review-required"
 func (ReviewDecision) Values() []string
 type ReviewOutcome struct
 ReviewOutcome.CommitSHA string `json:"commitSha"`
+type ReviewReason string
+ReviewReason has "requested"
+ReviewReason has "team"
+ReviewReason has "new-commits"
+ReviewReason has "dismissed"
+func (ReviewReason) Values() []string
 type ReviewState string
 ReviewState has "pending"
 ReviewState has "commented"

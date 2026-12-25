@@ -74,7 +74,7 @@ func (s *Store) SetPoll(p gh.PollState) {
 func (s *Store) SetPullRequest(slug string, d gh.PullRequestDetail) {
 	key, _ := gh.NormalizeSlug(slug)
 	d.PullRequest.Repo = cmp.Or(d.PullRequest.Repo, key)
-	d.PullRequest = known([]gh.PullRequest{d.PullRequest})[0]
+	d.PullRequest = s.knownOne(d.PullRequest)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.details[fmt.Sprintf("%s#%d", key, d.PullRequest.Number)] = d

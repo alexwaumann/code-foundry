@@ -1,17 +1,7 @@
-import type { PullRequestView } from "@/api/gh";
+import type { PrStatusView, PullRequestView } from "@/api/gh";
 
-export type AuthoredStatusKind =
-  | "conflicts"
-  | "ci_failing"
-  | "changes_requested"
-  | "behind"
-  | "blocked"
-  | "draft"
-  | "awaiting_review"
-  | "no_reviewers"
-  | "ci_running"
-  | "ready"
-  | "open";
+/** A pull request's status: the daemon's (internal/store/gh/pr_needs.go), of one that it has read. */
+export type AuthoredStatusKind = Exclude<PrStatusView, "">;
 
 export type StatusTone = "error" | "warning" | "success" | "neutral";
 
@@ -23,54 +13,53 @@ export interface AuthoredStatus {
   rank: number;
 }
 
-/** Statuses up to this rank need the author's action and sort first. */
+/** Statuses up to this rank need the author's action. */
 export const ACTION_RANK = 5;
 
-const READY_STATES = new Set(["clean", "has_hooks", "unstable"]);
+/** The page's words for the daemon's statuses, in the daemon's order. */
+const LOOKS: Record<AuthoredStatusKind, { label: string; tone: StatusTone }> = {
+  conflicts: { label: "Conflicts", tone: "error" },
+  "checks-failing": { label: "CI failing", tone: "error" },
+  "changes-requested": { label: "Changes requested", tone: "error" },
+  behind: { label: "Behind base", tone: "warning" },
+  blocked: { label: "Blocked", tone: "warning" },
+  draft: { label: "Draft", tone: "neutral" },
+  "awaiting-review": { label: "Awaiting review", tone: "neutral" },
+  "no-reviewers": { label: "No reviewers", tone: "neutral" },
+  "checks-running": { label: "CI running", tone: "neutral" },
+  ready: { label: "Ready to merge", tone: "success" },
+  open: { label: "Open", tone: "neutral" },
+};
 
-type Input = Pick<PullRequestView, "draft" | "mergeable" | "mergeState" | "checks" | "review" | "reviewRequests" | "latestReviews" | "reviewRequestsTotal" | "latestReviewsTotal">;
+const ORDER = Object.keys(LOOKS) as AuthoredStatusKind[];
+
+type Input = Pick<PullRequestView, "status" | "reviewRequests" | "reviewRequestsTotal">;
 
 /**
- * One status for a pull request the viewer authored, the worst that applies: Conflicts,
- * CI failing, Changes requested, Behind base, Blocked, Draft, Awaiting review · N, No
- * reviewers, CI running, Ready to merge; "Open" when none does (GitHub has not computed
- * the merge state yet).
- *
- * Blocked is for a block nothing below explains: GitHub reports BLOCKED for a draft, a
- * missing required review and required checks still running too, and those read better
- * as their own status.
+ * A pull request's status in the page's words: Conflicts, CI failing, Changes requested, Behind
+ * base, Blocked, Draft, Awaiting review · N, No reviewers, CI running, Ready to merge or Open.
+ * The daemon says which, and null for one it has not read yet, which the page draws as loading.
  */
-export function authoredStatus(pr: Input): AuthoredStatus {
-  const c = pr.checks;
-  const failing = c.failed > 0 || c.state === "failure" || c.state === "error";
-  const running = !failing && (c.pending > 0 || c.state === "pending" || c.state === "expected");
-  if (pr.mergeable === "conflicting" || pr.mergeState === "dirty") return { kind: "conflicts", label: "Conflicts", tone: "error", rank: 1 };
-  if (failing) return { kind: "ci_failing", label: "CI failing", tone: "error", rank: 2 };
-  if (pr.review === "changes_requested") return { kind: "changes_requested", label: "Changes requested", tone: "error", rank: 3 };
-  if (pr.mergeState === "behind") return { kind: "behind", label: "Behind base", tone: "warning", rank: 4 };
-  if (pr.mergeState === "blocked" && !pr.draft && pr.review !== "review_required" && !running) {
-    return { kind: "blocked", label: "Blocked", tone: "warning", rank: 5 };
-  }
-  if (pr.draft) return { kind: "draft", label: "Draft", tone: "neutral", rank: 6 };
-  // GitHub's counts where it gave them: the lists have the first few.
-  const requests = pr.reviewRequestsTotal ?? pr.reviewRequests.length;
-  if (requests > 0 && pr.review !== "approved") return { kind: "awaiting_review", label: `Awaiting review · ${String(requests)}`, tone: "neutral", rank: 7 };
-  if (requests === 0 && (pr.latestReviewsTotal ?? pr.latestReviews.length) === 0 && (pr.review === "review_required" || pr.review === null)) {
-    return { kind: "no_reviewers", label: "No reviewers", tone: "neutral", rank: 8 };
-  }
-  if (running) return { kind: "ci_running", label: "CI running", tone: "neutral", rank: 9 };
-  if ((pr.review === "approved" || pr.review === null) && READY_STATES.has(pr.mergeState)) return { kind: "ready", label: "Ready to merge", tone: "success", rank: 10 };
-  return { kind: "open", label: "Open", tone: "neutral", rank: 11 };
+export function authoredStatus(pr: Input): AuthoredStatus | null {
+  if (pr.status === "") return null;
+  const look = LOOKS[pr.status];
+  // GitHub's count where it gave one: the list has the first few.
+  const label = pr.status === "awaiting-review" ? `${look.label} · ${String(pr.reviewRequestsTotal ?? pr.reviewRequests.length)}` : look.label;
+  return { kind: pr.status, label, tone: look.tone, rank: ORDER.indexOf(pr.status) + 1 };
 }
 
 export interface AuthoredRow {
   pr: PullRequestView;
-  status: AuthoredStatus;
+  /** Null while the pull request is not read yet. */
+  status: AuthoredStatus | null;
 }
 
-/** The viewer's open pull requests with their status: action needed first (worst first), then newest updated. */
+/**
+ * The viewer's open pull requests with their status: those that need something of the viewer
+ * first (the daemon's needs), worst status first, then newest updated.
+ */
 export function authoredRows(prs: readonly PullRequestView[]): AuthoredRow[] {
   const rows = prs.map((pr) => ({ pr, status: authoredStatus(pr) }));
-  const bucket = (r: AuthoredRow) => (r.status.rank <= ACTION_RANK ? r.status.rank : ACTION_RANK + 1);
+  const bucket = (r: AuthoredRow) => (r.pr.needs.length > 0 ? (r.status?.rank ?? ACTION_RANK) : ACTION_RANK + 1);
   return rows.sort((a, b) => bucket(a) - bucket(b) || (b.pr.updatedAtMs ?? -Infinity) - (a.pr.updatedAtMs ?? -Infinity));
 }

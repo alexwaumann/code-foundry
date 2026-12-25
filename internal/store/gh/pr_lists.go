@@ -59,8 +59,9 @@ const (
 
 // updateLists lets fn change the polled lists, the marks and the fetch state in n's lists,
 // and publishes the lists as they are shown then. It reports whether that differs from
-// before in more than the fetch time.
-func (s *Store) updateLists(by searched, fn func(n *Snapshot, v viewpoint)) (changed bool) {
+// before in more than the fetch time, and which pull requests' needs it changed (records.view),
+// for those who show them elsewhere.
+func (s *Store) updateLists(by searched, fn func(n *Snapshot, v viewpoint)) (changed bool, needs map[string]bool) {
 	v := viewpoint{login: s.viewerLogin(), tracked: map[string]bool{}, now: s.opts.Now()}
 	for _, slug := range s.projectSlugs() {
 		v.tracked[slug] = true
@@ -76,11 +77,12 @@ func (s *Store) updateLists(by searched, fn func(n *Snapshot, v viewpoint)) (cha
 		d, p := s.marks.shownDashboard(s.polledLists), s.marks.shownProjects(s.polledLists)
 		d.FetchedAt, d.LastError, d.Stats = n.Dashboard.FetchedAt, n.Dashboard.LastError, n.Dashboard.Stats
 		p.FetchedAt, p.LastError = n.Projects.FetchedAt, n.Projects.LastError
+		needs = s.records.view(v.login, d.ReviewRequested, len(d.ReviewRequested) >= d.ReviewRequestedTotal)
 		s.records.fill(&d.Authored, &d.ReviewRequested, &d.Reviewed, &d.RecentlyMerged, &p.Open.PullRequests, &p.Merged.PullRequests)
 		n.Dashboard, n.Projects = d, p
 		changed = !sameDashboard(dashboard, d) || !sameProjects(projects, p)
 	})
-	return changed
+	return changed, needs
 }
 
 // polledRows are the rows that a poll leaves in a list for what it found there (fps): what
@@ -131,8 +133,12 @@ func (s *Store) everywhere(changed map[string]bool, skip fullKey) []bus.Event {
 	if len(changed) == 0 {
 		return nil
 	}
+	lists, needs := s.updateLists(noSearch, func(*Snapshot, viewpoint) {})
+	for id := range needs {
+		changed[id] = true
+	}
 	events := slices.Concat(s.branchesUpdated(changed), s.detailsUpdated(changed, skip))
-	if s.updateLists(noSearch, func(*Snapshot, viewpoint) {}) {
+	if lists {
 		events = append(events, s.dashboardUpdated())
 	}
 	return events

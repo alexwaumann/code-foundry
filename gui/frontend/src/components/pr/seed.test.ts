@@ -1,14 +1,15 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import type { PullRequestView } from "@/api/gh";
-import { prSummary } from "@/test/prWorld";
+import { prSummary, withNeeds } from "@/test/prWorld";
 import { seedDetail, seedReadiness } from "./seed";
 
 const NOW = Date.UTC(2026, 10, 3, 12);
 const HOUR = 3_600_000;
 const HEAD = "a".repeat(40);
 
-const row = (o: Parameters<typeof prSummary>[4] = {}) => prSummary(NOW, "o/r", 7, "t", { headSha: HEAD, ...o });
+/** A row of the lists, with what the daemon says it needs of "me". */
+const row = (o: Parameters<typeof prSummary>[4] = {}) => withNeeds(prSummary(NOW, "o/r", 7, "t", { headSha: HEAD, ...o }), false, "me");
 const seeded = (pr: PullRequestView, viewer = "me") => seedReadiness(seedDetail(pr), viewer, NOW);
 const ids = (pr: PullRequestView, viewer?: string) => seeded(pr, viewer).rows.map((r) => r.id);
 const titled = (pr: PullRequestView) => seeded(pr).rows.map((r) => r.title);
@@ -28,8 +29,8 @@ describe("seedReadiness", () => {
     expect(s.footerPending).toBe(true);
   });
 
-  it("offers nothing: no row has a button or a task, even for the author of a draft with failing checks", () => {
-    const s = seeded(row({ author: "me", draft: true, checks: { state: "failure", total: 1, passed: 0, failed: 1, pending: 0, skipped: 0 }, mergeable: "conflicting", reviewRequests: ["me"] }));
+  it("offers nothing: no row has a button or a task, even for a draft with failing checks that asks for the viewer's review", () => {
+    const s = seeded(row({ author: "kim", draft: true, checks: { state: "failure", total: 1, passed: 0, failed: 1, pending: 0, skipped: 0 }, mergeable: "conflicting", reviewRequests: ["me"] }));
     expect(s.rows.map((r) => r.id)).toEqual(["draft", "checks", "review-request", "conflicts"]);
     expect(s.rows.every((r) => r.action === null && r.task === null)).toBe(true);
   });

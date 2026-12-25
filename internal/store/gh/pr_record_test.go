@@ -169,7 +169,8 @@ func TestRecordOrdersAnswers(t *testing.T) {
 				sent.Store(st.sent)
 				st.a.seq = st.seq
 				o := rs.observe(fullKey{}, st.a)
-				st.want.Revision = o.pr.Revision // TestRevisionOrdersWhatIsShown
+				st.want.Revision = o.pr.Revision   // TestRevisionOrdersWhatIsShown
+				st.want.Status = statusOf(st.want) // TestStatusAndNeeds
 				if o.worth != st.worth {
 					t.Errorf("answer %d is worth %v, want %v", i+1, o.worth, st.worth)
 				}

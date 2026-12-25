@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { CheckView, PullRequestDetailView, PullRequestReviewerView, PullRequestView, ReviewThreadView } from "@/api/gh";
+import type { CheckView, PrNeedView, PullRequestDetailView, PullRequestReviewerView, PullRequestView, ReviewThreadView } from "@/api/gh";
 import { AUTO_MERGE_OFF_NOTE, awaitingApproval, cardChecks, detailFresh, readiness, readinessCards, statusTone, type ReadinessRow, type SubLine } from "./readiness";
+
+/** What the daemon says that the pull request needs of the viewer: their review, and why. */
+const asked = (reason: PrNeedView["reason"]): PrNeedView[] => [{ kind: "review", reason, pushedSince: false }];
 
 const NOW = Date.UTC(2026, 10, 3, 12);
 const HOUR = 3_600_000;
@@ -70,7 +73,7 @@ function detail(s: Shape = {}): PullRequestDetailView {
     reviewRequests: [],
     isCrossRepository: false,
     headRepoSlug: "o/r",
-    partial: false, nodeId: "", revision: 0,
+    partial: false, nodeId: "", revision: 0, status: "open", needs: [],
     ...s.pr,
   };
   return {
@@ -224,7 +227,7 @@ describe("readiness: headline, rows and footer", () => {
     },
     {
       name: "your review is requested: primary Review, no review-required row",
-      s: { pr: { author: "kim", review: "review_required", mergeState: "blocked" }, d: { reviewers: [reviewer(VIEWER, { requested: true })] } },
+      s: { pr: { author: "kim", review: "review_required", mergeState: "blocked", needs: asked("requested") }, d: { reviewers: [reviewer(VIEWER, { requested: true })] } },
       headline: "Waiting on your review",
       rows: ["checks success: All 2 checks passed", "review-request pending: Your review is requested", "mergeable success: No conflicts with trunk"],
       footer: { review: true, reviewPrimary: true, main: "auto-merge" },
@@ -252,7 +255,7 @@ describe("readiness: headline, rows and footer", () => {
     },
     {
       name: "read access, your review requested: Review ▾ (primary), no merge controls",
-      s: { pr: { author: "kim", review: "review_required", mergeState: "blocked" }, d: { viewerCanUpdate: false, viewerPermission: "read", reviewers: [reviewer(VIEWER, { requested: true })] } },
+      s: { pr: { author: "kim", review: "review_required", mergeState: "blocked", needs: asked("requested") }, d: { viewerCanUpdate: false, viewerPermission: "read", reviewers: [reviewer(VIEWER, { requested: true })] } },
       headline: "Waiting on your review",
       rows: ["checks success: All 2 checks passed", "review-request pending: Your review is requested", "mergeable success: No conflicts with trunk"],
       footer: { review: true, reviewPrimary: true, main: null },
@@ -450,14 +453,17 @@ describe("readiness rows in detail", () => {
     expect(rowOf(d, "review")?.lines.map(lineText)).toEqual(["person kim approved 1h ago", "Waiting on ana"]);
   });
 
+  // Whether the viewer's review is needed, and why, is the daemon's (internal/store/gh/pr_needs.go): the rows say what it says.
   it("your review is requested: who asked, the review-request task", () => {
-    const d = detail({ pr: { author: "kim", review: "review_required", mergeState: "blocked" }, d: { reviewers: [reviewer(VIEWER, { requested: true })] } });
-    expect(rowOf(d, "review-request")).toMatchObject({ lines: [{ kind: "text", text: "kim asked for your review" }], task: "review", blocking: true });
+    const d = (reason: "requested" | "team") => detail({ pr: { author: "kim", review: "review_required", mergeState: "blocked", needs: asked(reason) }, d: { reviewers: [reviewer(VIEWER, { requested: true })] } });
+    expect(rowOf(d("requested"), "review-request")).toMatchObject({ lines: [{ kind: "text", text: "kim asked for your review" }], task: "review", blocking: true });
+    expect(rowOf(d("team"), "review-request")).toMatchObject({ lines: [{ kind: "text", text: "kim asked your team for a review" }], task: "review", blocking: true });
+    expect(readiness(d("team"), VIEWER, true, NOW).headline.title).toBe("Waiting on your review");
   });
 
-  it("your review and the head moved since, no new request: a calm Changed since your review row with the review-request task", () => {
+  it("your review and the head moved since, or your review dismissed: a calm row with the review task", () => {
     const mine = (o: Partial<PullRequestReviewerView> = {}) => reviewer(VIEWER, { state: "approved", submittedAtMs: NOW - 2 * HOUR, stale: true, ...o });
-    const d = (r: PullRequestReviewerView, author = "kim") => detail({ pr: { author }, d: { reviewers: [r] } });
+    const d = (r: PullRequestReviewerView, reason: "new-commits" | "dismissed" | null = "new-commits") => detail({ pr: { author: "kim", needs: reason ? asked(reason) : [] }, d: { reviewers: [r] } });
     const row = rowOf(d(mine()), "review-stale");
     expect(row).toMatchObject({ title: "Changed since your review", tone: "info", icon: "eye", task: "review", blocking: false, lines: [{ kind: "text", text: "You approved 2h ago" }] });
     expect(readinessCards(readiness(d(mine()), VIEWER, true, NOW).rows, "open").issues.map((r) => r.id)).toEqual(["review-stale"]);
@@ -465,16 +471,10 @@ describe("readiness rows in detail", () => {
     expect(readiness(d(mine()), VIEWER, true, NOW).headline.title).toBe("Ready to merge");
     expect(rowOf(d(mine({ state: "changes_requested" })), "review-stale")?.lines.map(lineText)).toEqual(["You requested changes 2h ago"]);
     expect(rowOf(d(mine({ state: "commented", submittedAtMs: null })), "review-stale")?.lines.map(lineText)).toEqual(["You commented"]);
-    expect(rowOf(d(mine({ state: "dismissed" })), "review-stale")?.lines.map(lineText)).toEqual(["Your review was dismissed 2h ago"]);
-    // Not stale, re-requested (the requested row says it), never reviewed, a pending draft review, or the viewer's own pull request: no row.
-    expect(rowOf(d(mine({ stale: false })), "review-stale")).toBeUndefined();
-    expect(rowOf(d(mine({ requested: true })), "review-stale")).toBeUndefined();
-    expect(rowOf(d(mine({ requested: true })), "review-request")).toBeDefined();
-    expect(rowOf(d(mine({ state: "" })), "review-stale")).toBeUndefined();
-    expect(rowOf(d(mine({ state: "pending" })), "review-stale")).toBeUndefined();
-    expect(rowOf(d(mine(), VIEWER), "review-stale")).toBeUndefined();
-    // A team's stale review is not the viewer's.
-    expect(rowOf(d(reviewer("acme/me", { state: "approved", stale: true })), "review-stale")).toBeUndefined();
+    expect(rowOf(d(mine({ state: "dismissed", stale: false }), "dismissed"), "review-stale")).toMatchObject({ title: "Your review was dismissed", lines: [{ kind: "text", text: "You reviewed 2h ago" }] });
+    // Nothing needed of the viewer: no row, whatever the reviews say.
+    expect(rowOf(d(mine(), null), "review-stale")).toBeUndefined();
+    expect(rowOf(d(mine(), null), "review-request")).toBeUndefined();
   });
 
   it("unresolved conversations: file:line each, outdated flagged, resolved left out", () => {

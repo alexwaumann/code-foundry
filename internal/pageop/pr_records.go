@@ -95,6 +95,13 @@ func pullRequestOf(pr *v1.PullRequest) pageapi.PullRequest {
 		Additions: pr.GetAdditions(), Deletions: pr.GetDeletions(), ChangedFiles: pr.GetChangedFiles(),
 		CommentCount: pr.GetCommentCount(), ReviewCount: pr.GetReviewCount(),
 		CreatedAt: timeOf(pr.GetCreatedAt()), UpdatedAt: timeOf(pr.GetUpdatedAt()), MergedAt: timeOf(pr.GetMergedAt()),
+		Status: wordOf[pageapi.PullRequestStatus](pr.GetStatus()), Needs: make([]pageapi.PullRequestNeed, 0, len(pr.GetNeeds())),
+	}
+	for _, n := range pr.GetNeeds() {
+		// A kind that this version does not know is no need it can say.
+		if k := wordOf[pageapi.PullRequestNeedKind](n.GetKind()); k != "" {
+			out.Needs = append(out.Needs, pageapi.PullRequestNeed{Kind: k, Reason: wordOf[pageapi.ReviewReason](n.GetReason()), PushedSince: n.GetPushedSince()})
+		}
 	}
 	if pr.GetChecks() != nil {
 		r := rollupOf(pr.GetChecks())

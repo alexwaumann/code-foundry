@@ -364,7 +364,7 @@ func (s *Store) setProjects(ctx context.Context, next ProjectPullRequests) {
 	if next.LastError != "" && next.FetchedAt.Equal(prev.FetchedAt) {
 		by = noSearch // it failed, and these are the old ones
 	}
-	changed := s.updateLists(by, func(n *Snapshot, _ viewpoint) {
+	changed, needs := s.updateLists(by, func(n *Snapshot, _ viewpoint) {
 		s.polledLists.projects = next
 		n.Projects.FetchedAt, n.Projects.LastError = next.FetchedAt, next.LastError
 	})
@@ -379,9 +379,11 @@ func (s *Store) setProjects(ctx context.Context, next ProjectPullRequests) {
 			s.log.Warn("gh cache write failed", "err", err)
 		}
 	}
+	events := s.needsMoved(needs, nil)
 	if changed {
-		publish(s, DashboardUpdated{FetchedAt: s.Snapshot().Dashboard.FetchedAt})
+		events = append(events, s.dashboardUpdated())
 	}
+	s.publish(events...)
 }
 
 // polled is the Polled event for a poll with fetchedAt and lastErr, with the project

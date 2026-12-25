@@ -3,9 +3,7 @@
  * (pr.goto). The page is a page of the command palette
  * (components/palette/GotoPullRequest.tsx).
  */
-import { useMemo } from "react";
 import type { CommandView } from "@/api/command";
-import type { PrStatusViewer } from "@/lib/gotoPullRequest";
 import { rankCommands } from "@/palette/rank";
 import { DASHBOARD_KEY, dashboardResource } from "./gh";
 import { openPullRequestInPanel } from "./prPanel";
@@ -46,20 +44,7 @@ export function jumpsToPullRequests(typed: string, commands: readonly CommandVie
   return rankCommands(commands, typed).length === 0;
 }
 
-const NO_REQUESTED: ReadonlySet<string> = new Set();
-
-/**
- * What a row's status needs of the viewer (lib/gotoPullRequest prRowStatus): their login
- * and the pull requests asking for their review, from the dashboard the page watches (the
- * known list's watch holds it).
- */
-export function usePrStatusViewer(): PrStatusViewer {
-  const data = dashboardResource.store((s) => s.entries[DASHBOARD_KEY]?.data ?? null);
-  return useMemo(
-    () => ({
-      login: data?.viewer?.login ?? "",
-      requested: data ? new Set(data.reviewRequested) : NO_REQUESTED,
-    }),
-    [data],
-  );
+/** Whose pull requests are the viewer's, for a row's status (lib/gotoPullRequest prRowStatus): their login, from the dashboard the page watches (the known list's watch holds it). */
+export function usePrStatusViewer(): string {
+  return dashboardResource.store((s) => s.entries[DASHBOARD_KEY]?.data?.viewer?.login ?? "");
 }

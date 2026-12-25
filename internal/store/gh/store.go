@@ -325,7 +325,7 @@ func New(ctx context.Context, opts Options) (*Store, error) {
 			s.polledLists.elsewhere[p.ID] = p.reviewedBy(s.viewerLogin())
 		}
 	}
-	s.updateLists(noSearch, func(*Snapshot, viewpoint) {})
+	_, _ = s.updateLists(noSearch, func(*Snapshot, viewpoint) {})
 	// A recent poll in the cache (with the viewer's id, which stats need) waits out its
 	// interval, so restarts do not poll in a burst.
 	s.pollNext = now

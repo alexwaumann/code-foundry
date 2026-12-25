@@ -1,16 +1,17 @@
 import { expect, it } from "bun:test";
-import type { Dashboard, PullRequest, PullRequestDetail, Review } from "@cf/view";
+import type { Dashboard, PullRequest, PullRequestDetail, Review, ReviewReason } from "@cf/view";
 import { activity, age, conversation, filtered, key, matchingFiles, queues, state, target } from "../src/model";
 
 type Change = Partial<PullRequest> & { headSha?: string; requested?: string[]; moreRequested?: boolean; latest?: Review[] };
 function pr(number: number, { headSha = "new", requested = [], moreRequested = false, latest = [], ...extra }: Change = {}): PullRequest {
   return {
     repo: "Org/Atlas", number, title: "Restore tab focus", author: { login: "Rory" },
-    head: { branch: "ui", sha: headSha }, base: { branch: "main" },
+    state: "open", needs: [], head: { branch: "ui", sha: headSha }, base: { branch: "main" },
     review: { requested: { items: requested.map(login => ({ kind: "user", login })), more: moreRequested }, latest: { items: latest, more: false } }, ...extra,
   } as PullRequest;
 }
 const list = (items: PullRequest[], total = items.length) => ({ items, more: total > items.length, total });
+const asks = (reason: ReviewReason): Change => ({ needs: [{ kind: "review", reason }] });
 
 type Lists = "reviewRequested" | "reviewed" | "authored" | "recentlyMerged";
 function board(extra: Partial<Record<Lists, PullRequest[]>> & Pick<Partial<Dashboard>, "projectOpen" | "projectMerged"> = {}) {
@@ -21,18 +22,18 @@ function board(extra: Partial<Record<Lists, PullRequest[]>> & Pick<Partial<Dashb
   } as Dashboard);
 }
 
-it("deduplicates team requests and brings stale and dismissed reviews back to the queue", () => {
+it("queues what the app says needs the user's review once, and why, and shows the user's verdict on the rest", () => {
   const review: Review = { author: { login: "me" }, commitSha: "old", state: "approved" };
   const d = board({
-    reviewRequested: [pr(4, { requested: ["team"] }), pr(4), pr(9, { requested: ["me"] }), pr(10, { requested: ["team"], moreRequested: true })],
+    reviewRequested: [pr(4, asks("team")), pr(4, asks("requested")), pr(9, asks("requested")), pr(10, asks("requested"))],
     reviewed: [
-      pr(4, { repo: "org/atlas" }), pr(1, { latest: [review] }),
-      pr(2, { latest: [{ ...review, commitSha: "new", state: "dismissed" }] }),
+      pr(4, { repo: "org/atlas" }), pr(1, { latest: [review], ...asks("new-commits") }),
+      pr(2, { latest: [{ ...review, commitSha: "new", state: "dismissed" }], ...asks("dismissed") }),
       pr(3, { headSha: "", latest: [review] }),
     ],
   });
   expect(d.needs.map(row => row.reason)).toEqual(["Team request", "Requested", "Requested", "New commits", "Dismissed"]);
-  expect(d.reviewed.map(row => row.pr.number)).toEqual([3]);
+  expect(d.reviewed.map(row => [row.pr.number, row.reason])).toEqual([[3, "Approved"]]);
 });
 
 it("keeps the repository in the identity and removes repeated project rows", () => {
@@ -49,20 +50,21 @@ it("keeps the repository in the identity and removes repeated project rows", () 
 
 it("orders blockers ahead of newer PRs and combines text, repo and action filters", () => {
   const d = board({ authored: [
-    pr(3, { updatedAt: "2026-01-02", draft: true }),
-    pr(2, { checks: { state: "failure", total: 5, failed: 1, passed: 4, skipped: 0, pending: 0 } }),
-    pr(1, { mergeable: "conflicting" }),
+    pr(3, { updatedAt: "2026-01-02", draft: true, status: "draft" }),
+    pr(2, { status: "checks-failing", needs: [{ kind: "checks" }] }),
+    pr(1, { status: "conflicts", needs: [{ kind: "conflicts" }] }),
   ] });
   expect(d.authored.map(row => row.status.label)).toEqual(["Conflicts", "Checks failing", "Draft"]);
   expect(filtered(d, "Focus @rOrY #2", "Org/Atlas", true).authored.map(row => row.pr.number)).toEqual([2]);
   expect(filtered(d, "", "", true).authored).toHaveLength(2);
   expect(filtered(d, "focus", "other", false).authored).toHaveLength(0);
   expect(state(pr(5, { partial: true, mergeStatus: "clean" })).label).toBe("Partial data");
+  expect(state(pr(5, { state: "merged" })).label).toBe("Merged");
 });
 
 it("counts the reviewers GitHub has, past the first few that a list gives", () => {
   const asked = (requested: string[], total?: number) => {
-    const p = pr(6, { requested });
+    const p = pr(6, { requested, status: requested.length || total ? "awaiting-review" : "no-reviewers" });
     return state({ ...p, review: { ...p.review, requested: { ...p.review.requested, more: (total ?? 0) > requested.length, total } } }).label;
   };
   expect(asked(["a", "b"])).toBe("Awaiting review · 2");

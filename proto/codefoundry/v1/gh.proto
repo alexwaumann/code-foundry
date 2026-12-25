@@ -238,6 +238,58 @@ message PullRequest {
   // request, and a cache written before they were, until the next detail fetch.
   optional int32 latest_reviews_total = 31;
   optional int32 review_requests_total = 32;
+  // What the pull request waits for, the most pressing. Unspecified when it is not open, or not
+  // read yet (partial). The daemon works it out (internal/store/gh/pr_needs.go), and nobody else.
+  PullRequestStatus status = 33;
+  // What of it the viewer should do, the most pressing first; none when nothing.
+  repeated PullRequestNeed needs = 34;
+}
+
+// What an open pull request waits for, in this order: the first five need its author.
+enum PullRequestStatus {
+  PULL_REQUEST_STATUS_UNSPECIFIED = 0;
+  PULL_REQUEST_STATUS_CONFLICTS = 1;
+  PULL_REQUEST_STATUS_CHECKS_FAILING = 2;
+  PULL_REQUEST_STATUS_CHANGES_REQUESTED = 3;
+  PULL_REQUEST_STATUS_BEHIND = 4;
+  PULL_REQUEST_STATUS_BLOCKED = 5;
+  PULL_REQUEST_STATUS_DRAFT = 6;
+  PULL_REQUEST_STATUS_AWAITING_REVIEW = 7;
+  PULL_REQUEST_STATUS_NO_REVIEWERS = 8;
+  PULL_REQUEST_STATUS_CHECKS_RUNNING = 9;
+  PULL_REQUEST_STATUS_READY = 10;
+  PULL_REQUEST_STATUS_OPEN = 11;
+}
+
+// PullRequestNeed is one thing that a pull request needs of the viewer.
+message PullRequestNeed {
+  PullRequestNeedKind kind = 1;
+  // A review's.
+  ReviewReason reason = 2;
+  // Of changes: the author pushed after every review that asked for them.
+  bool pushed_since = 3;
+}
+
+// What a pull request needs of the viewer: a review of somebody else's, or of the viewer's own
+// what keeps it from merging that is theirs to do.
+enum PullRequestNeedKind {
+  PULL_REQUEST_NEED_KIND_UNSPECIFIED = 0;
+  PULL_REQUEST_NEED_KIND_REVIEW = 1;
+  PULL_REQUEST_NEED_KIND_CONFLICTS = 2;
+  PULL_REQUEST_NEED_KIND_CHECKS = 3;
+  PULL_REQUEST_NEED_KIND_CHANGES = 4;
+  PULL_REQUEST_NEED_KIND_BEHIND = 5;
+  PULL_REQUEST_NEED_KIND_BLOCKED = 6;
+}
+
+// Why a pull request needs the viewer's review: asked by name, asked through a team, asked
+// before and changed since, or the viewer's review was dismissed.
+enum ReviewReason {
+  REVIEW_REASON_UNSPECIFIED = 0;
+  REVIEW_REASON_REQUESTED = 1;
+  REVIEW_REASON_TEAM = 2;
+  REVIEW_REASON_NEW_COMMITS = 3;
+  REVIEW_REASON_DISMISSED = 4;
 }
 
 message PullRequestReview {

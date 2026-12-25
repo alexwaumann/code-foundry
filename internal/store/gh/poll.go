@@ -544,7 +544,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 	}
 
 	var repoChanged []string
-	dashChanged := s.updateLists(searchedDashboard, func(n *Snapshot, _ viewpoint) {
+	dashChanged, needs := s.updateLists(searchedDashboard, func(n *Snapshot, _ viewpoint) {
 		s.polledLists.dashboard, s.polledLists.failed, s.polledLists.elsewhere = newDash, failed, elsewhere
 		// One that was found on its branch, or by itself, before the searches have it.
 		for _, p := range fetched {
@@ -595,6 +595,7 @@ func (s *Store) applyPoll(ctx context.Context, cfg Config, plan *pollPlan, res *
 	for k, st := range branchShown {
 		events = append(events, bus.Of(BranchPullRequestsUpdated{Slug: k.slug, HeadRef: k.head, FetchedAt: st.FetchedAt}))
 	}
+	events = slices.Concat(events, s.needsMoved(needs, branchShown))
 	for _, e := range prChanges(slices.Concat(openLists, branchLists, mergedLists), known, s.appearing, login) {
 		e.Shown = s.records.shown(e.PullRequest)
 		events = append(events, bus.Of(e))

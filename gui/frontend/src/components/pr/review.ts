@@ -103,12 +103,7 @@ export function reviewVisible(
   viewer: string,
 ): boolean {
   if (d.pullRequest.state !== "open") return false;
-  return d.viewerCanUpdate || reviewRequested(d.reviewers, viewer);
-}
-
-/** Whether the viewer's own review is requested (again, too): Review is then the primary button. */
-export function reviewRequested(reviewers: readonly Pick<PullRequestReviewerView, "login" | "isTeam" | "requested">[], viewer: string): boolean {
-  return reviewers.some((r) => r.requested && !r.isTeam && sameLogin(r.login, viewer));
+  return d.viewerCanUpdate || d.reviewers.some((r) => r.requested && !r.isTeam && sameLogin(r.login, viewer));
 }
 
 export type YourReview = "approved" | "changes_requested" | "commented";

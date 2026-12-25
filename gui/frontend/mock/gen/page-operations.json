@@ -5325,6 +5325,15 @@
           "optional": true
         },
         {
+          "name": "status",
+          "type": "PullRequestStatus",
+          "optional": true
+        },
+        {
+          "name": "needs",
+          "type": "PullRequestNeed[]"
+        },
+        {
           "name": "additions",
           "type": "number"
         },
@@ -5687,6 +5696,34 @@
         }
       ]
     },
+    "PullRequestNeed": {
+      "fields": [
+        {
+          "name": "kind",
+          "type": "PullRequestNeedKind"
+        },
+        {
+          "name": "reason",
+          "type": "ReviewReason",
+          "optional": true
+        },
+        {
+          "name": "pushedSince",
+          "type": "boolean",
+          "optional": true
+        }
+      ]
+    },
+    "PullRequestNeedKind": {
+      "values": [
+        "review",
+        "conflicts",
+        "checks",
+        "changes",
+        "behind",
+        "blocked"
+      ]
+    },
     "PullRequestReviewThread": {
       "fields": [
         {
@@ -5816,6 +5853,21 @@
         "open",
         "closed",
         "merged"
+      ]
+    },
+    "PullRequestStatus": {
+      "values": [
+        "conflicts",
+        "checks-failing",
+        "changes-requested",
+        "behind",
+        "blocked",
+        "draft",
+        "awaiting-review",
+        "no-reviewers",
+        "checks-running",
+        "ready",
+        "open"
       ]
     },
     "QuestionAnswer": {
@@ -5991,6 +6043,14 @@
           "name": "commitSha",
           "type": "string"
         }
+      ]
+    },
+    "ReviewReason": {
+      "values": [
+        "requested",
+        "team",
+        "new-commits",
+        "dismissed"
       ]
     },
     "ReviewState": {

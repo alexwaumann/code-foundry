@@ -1,7 +1,7 @@
 import { memo, useMemo, useState } from "react";
 import { PrStateIcon } from "@/components/prs/PrBits";
 import { useNow } from "@/lib/clock";
-import { gotoPullRequests, prRowStatus, rankShape, repoLabels, type GotoPrHit, type PrStatusViewer } from "@/lib/gotoPullRequest";
+import { gotoPullRequests, prRowStatus, rankShape, repoLabels, type GotoPrHit } from "@/lib/gotoPullRequest";
 import { knownTitle, type KnownPr } from "@/lib/knownPrs";
 import { openGotoPullRequest, usePrStatusViewer } from "@/stores/gotoPullRequest";
 import { useKnownPullRequests, useReadUntitled } from "@/stores/knownPrs";
@@ -67,7 +67,7 @@ export function GotoPullRequest() {
   const hits = useMemo(() => gotoPullRequests(ranked, query), [ranked, query]);
   const live = useMemo(() => new Map(list.map((k) => [k.key, k])), [list]);
   const repos = useMemo(() => repoLabels(ranked.map((k) => k.slug)), [ranked]);
-  const viewer: PrStatusViewer = usePrStatusViewer();
+  const viewer = usePrStatusViewer();
   const now = useNow(30_000);
   const back = useMemo(
     () => ({
@@ -86,7 +86,7 @@ export function GotoPullRequest() {
       keyOf={(h) => h.known.key}
       renderItem={(h) => {
         const k = live.get(h.known.key) ?? h.known;
-        return <PrItem k={k} match={h.match} repo={repos.get(k.slug) ?? k.slug} status={prRowStatus(k.pr, viewer, k.key, now)} />;
+        return <PrItem k={k} match={h.match} repo={repos.get(k.slug) ?? k.slug} status={prRowStatus(k.pr, viewer, now)} />;
       }}
       onOpen={(h) => {
         openGotoPullRequest(h.known.slug, h.known.number);

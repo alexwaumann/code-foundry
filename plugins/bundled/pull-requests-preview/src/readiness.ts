@@ -93,13 +93,11 @@ function requirements(d: Detail, login: string) {
   } else if (pr.review.decision === "approved") {
     rows.push({ tone: "success", text: "Review approved" });
   }
-  const { requested } = reviewAccess(d, login);
+  const { requested, again } = reviewAccess(d, login);
   if (required || pending) {
     rows.push({ requested, tone: required || requested ? "warning" : "accent", task: requested ? "review" : undefined, text: required ? "Review required" : "Review requested", detail: pending });
   }
-  if (login && d.reviewers.items.some(r => r.stale && r.kind === "user" && r.login.toLowerCase() === login.toLowerCase())) {
-    rows.push({ tone: "warning", task: requested ? undefined : "review", text: "New commits since your review" });
-  }
+  if (again) rows.push({ tone: "warning", task: "review", text: again === "dismissed" ? "Your review was dismissed" : "New commits since your review" });
   const threads = d.reviewThreads.items.filter(t => !t.resolved);
   if (threads.length) {
     rows.push({ tone: "warning", task: "conversations", text: threads.length + (d.reviewThreads.more ? "+" : "") +

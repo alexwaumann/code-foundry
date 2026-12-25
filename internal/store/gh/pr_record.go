@@ -188,6 +188,9 @@ type record struct {
 	asked, fastAsked uint64
 	used             uint64 // for pruning
 	revision         int64  // PullRequest.Revision
+	// requested: GitHub's search for the pull requests that ask for the viewer's review found it
+	// (records.view), which is how a request of a team that the viewer is in is known.
+	requested bool
 }
 
 // ownWrite is a change that this store made. GitHub may answer with what was before it for a
@@ -258,8 +261,8 @@ func latest(a, b time.Time) time.Time {
 	return b
 }
 
-// shown is the pull request as everything shows it.
-func (r *record) shown() PullRequest {
+// shown is the pull request as everything shows it to viewer.
+func (r *record) shown(viewer string) PullRequest {
 	p := r.pr
 	p.Partial, p.Revision = r.rest == told{}, r.revision
 	for _, w := range r.wrote {
@@ -267,7 +270,7 @@ func (r *record) shown() PullRequest {
 			p.UpdatedAt = w.updatedAt
 		}
 	}
-	return p
+	return Shown(p, viewer, r.requested)
 }
 
 // unresolved reports whether GitHub is computing p's mergeability, which says nothing.
@@ -482,6 +485,8 @@ type records struct {
 	reqSeq    *atomic.Uint64
 	now       func() time.Time
 	canonical func(slug string) string
+	// viewer is whom the pull requests' needs are of (records.view).
+	viewer string
 }
 
 // observed is what came of an answer.
@@ -509,7 +514,7 @@ func (rs *records) observe(k fullKey, a answer) observed {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 	r := rs.of(k, a.pr)
-	was := r.shown()
+	was := r.shown(rs.viewer)
 	sent := a.seq
 	if rs.reqSeq != nil && a.seq > 0 {
 		sent = max(sent, rs.reqSeq.Load())
@@ -535,7 +540,7 @@ func (rs *records) write(k fullKey, w ownWrite) observed {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 	r := rs.of(k, PullRequest{Repo: k.slug, Number: k.number})
-	was := r.shown()
+	was := r.shown(rs.viewer)
 	overtaken := func(t told) bool { return !w.updatedAt.IsZero() && t.updatedAt.After(w.updatedAt) }
 	if overtaken(r.state) {
 		w.state = ""
@@ -583,7 +588,7 @@ func (rs *records) write(k fullKey, w ownWrite) observed {
 // changed is r's pull request as it is shown now, with its next revision if that is not how it
 // was shown. Everything that writes to a record ends with it. rs.mu is held.
 func (rs *records) changed(r *record, was PullRequest) (PullRequest, bool) {
-	p := r.shown()
+	p := r.shown(rs.viewer)
 	if samePullRequestValue(was, p) {
 		return p, false
 	}
@@ -612,7 +617,7 @@ func (rs *records) get(k fullKey) (p PullRequest, ok bool) {
 	if r == nil {
 		return PullRequest{}, false
 	}
-	return r.shown(), true
+	return r.shown(rs.viewer), true
 }
 
 // any reports whether is holds for one of the pull requests known.
@@ -620,7 +625,7 @@ func (rs *records) any(is func(PullRequest) bool) bool {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 	for _, r := range rs.byID {
-		if is(r.shown()) {
+		if is(r.shown(rs.viewer)) {
 			return true
 		}
 	}
@@ -701,7 +706,7 @@ func (rs *records) show(k fullKey, p *PullRequest) (now PullRequest, ofHead bool
 		return *p, true
 	}
 	was := *p
-	now = r.shown()
+	now = r.shown(rs.viewer)
 	if *p = now; p.HeadSHA == was.HeadSHA {
 		return now, true
 	}
@@ -767,7 +772,7 @@ func (rs *records) fill(lists ...*[]PullRequest) {
 		rows := make([]PullRequest, len(*l))
 		for i, p := range *l {
 			if r := rs.find(fullKey{p.Repo, p.Number}, p.ID); r != nil {
-				p = r.shown()
+				p = r.shown(rs.viewer)
 			}
 			rows[i] = p
 		}
@@ -786,7 +791,7 @@ func (rs *records) needsRead(f prFingerprint, recheck bool) bool {
 	defer rs.mu.Unlock()
 	r := rs.byID[f.ID]
 	switch {
-	case r == nil || r.shown().Partial:
+	case r == nil || r.shown(rs.viewer).Partial:
 		return true
 	case f.UpdatedAt.Before(r.read.UpdatedAt):
 		return false // read since
@@ -809,7 +814,7 @@ func (rs *records) lastRead(id string) (p PullRequest, ok bool) {
 	rs.mu.Lock()
 	defer rs.mu.Unlock()
 	r := rs.byID[id]
-	if r == nil || r.shown().Partial {
+	if r == nil || r.shown(rs.viewer).Partial {
 		return PullRequest{}, false
 	}
 	p = r.pr

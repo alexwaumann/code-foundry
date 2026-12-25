@@ -16,6 +16,9 @@ import {
   PullRequestState,
   ReviewDecision,
   type DefaultBranchStatusSchema,
+  type PullRequestNeedKind,
+  type PullRequestStatus,
+  type ReviewReason,
   type GhEventSchema,
   type ActivityStatsSchema,
 } from "../src/gen/codefoundry/v1/gh_pb";
@@ -64,8 +67,9 @@ export interface PrInit {
   reviewRequestsTotal?: number;
   /**
    * The store's gh.PullRequest.ReviewCommits (not on the wire): its reviews' commits were read, so
-   * a review's commit is known; the GitHub notifications' review-again and changes-requested
-   * rules need it (mock/ghNotifications.ts). Unset as a pull request from an old cache.
+   * a review's commit is known; whether the viewer's review is stale and whether changes were
+   * pushed since need it (mock/prNeeds.ts). Every poll reads them, so the seed's have them; false
+   * is a pull request from an old cache, which the next poll reads again.
    */
   reviewCommits?: boolean;
   /** gh.PullRequest.Partial (not on the wire): known only by its fingerprint, its detail not fetched yet. */
@@ -73,6 +77,9 @@ export interface PrInit {
   /** Set when it is told (mock/ghRecords.ts). */
   nodeId?: string;
   revision?: number;
+  /** Set when it is told, as the daemon's records work them out (mock/prNeeds.ts). */
+  status?: PullRequestStatus;
+  needs?: { kind: PullRequestNeedKind; reason: ReviewReason; pushedSince: boolean }[];
 }
 /** One project-wide search (GetDashboardResponse.project_open / project_merged). */
 interface ProjectListInit {
@@ -180,7 +187,7 @@ export class GhWorld {
   authenticated = true;
   /** What the last poll saw of each listed pull request (pr_changes.go's previous summaries), by "slug#n". */
   private seen = new Map<string, Seen>();
-  private records = new PrRecords();
+  private records = this.newRecords();
   /** The lists that a closed pull request left, for its reopen (pr_merged_overlay.go listMark.was). */
   private closedFrom = new Map<string, readonly Section[]>();
   /** Branches polled since the reset that no fixture lists: when ("slug\0head" → ms). */
@@ -200,6 +207,14 @@ export class GhWorld {
     private readonly lookup: GhLookup = { setting: () => undefined, projects: () => [] },
   ) {
     this.reset();
+  }
+
+  /** The records, whose pull requests' needs are of the viewer, those in the review-requested list asking for their review. */
+  private newRecords(): PrRecords {
+    return new PrRecords({
+      viewer: () => (this.authenticated ? this.dashboard.viewer.login : ""),
+      requested: (p) => this.dashboard.reviewRequested.some((r) => r.repoSlug.toLowerCase() === p.repoSlug.toLowerCase() && r.number === p.number),
+    });
   }
 
   private at(msAgo: number) {
@@ -222,6 +237,7 @@ export class GhWorld {
       mergedAt: mergedAgoMs !== undefined ? this.at(mergedAgoMs) : undefined,
       checks: rollup(CheckRollupState.SUCCESS, 12),
       reviewDecision: ReviewDecision.REVIEW_REQUIRED,
+      reviewCommits: true,
       mergeable: mergedAgoMs !== undefined ? Mergeable.UNSPECIFIED : Mergeable.MERGEABLE,
       mergeStateStatus: mergedAgoMs !== undefined ? MergeStateStatus.UNSPECIFIED : MergeStateStatus.BLOCKED,
       additions: 10 * number,
@@ -239,7 +255,7 @@ export class GhWorld {
     this.cold = false;
     this.authenticated = true;
     this.seen = new Map();
-    this.records = new PrRecords();
+    this.records = this.newRecords();
     this.closedFrom = new Map();
     this.polledBranches = new Map();
     this.detailRequested = new Map();
@@ -675,6 +691,13 @@ export class GhWorld {
       ...d, authoredTotal: d.authored.length, reviewRequestedTotal: d.reviewRequested.length,
       reviewedTotal: d.reviewed.length, recentlyMergedTotal: d.recentlyMerged.length,
     };
+  }
+
+  /** The dashboard's lists as the daemon tells them, with their needs: the GitHub notifications' rules read them. */
+  toldLists(): Pick<DashboardInit, "authored" | "reviewRequested" | "reviewed" | "recentlyMerged"> {
+    const told = (l: PrInit[]) => l.map((p) => this.records.told(p));
+    const d = this.dashboard;
+    return { authored: told(d.authored), reviewRequested: told(d.reviewRequested), reviewed: told(d.reviewed), recentlyMerged: told(d.recentlyMerged) };
   }
 
   private currentDashboard(): DashboardInit {

@@ -21,8 +21,9 @@ const { HOME, PROJECTS_INDEX, projectPage, useUiStore, workspacePage } = await i
  */
 
 const cmd = (name: string, title: string, keybindings: string[] = []): CommandView => ({ name, title, description: "", category: "View", args: [], keybindings, available: true });
+/** One that the daemon says asks for the viewer's review. */
 const pr = (number: number, o: Partial<PullRequestView> = {}) =>
-  ({ repoSlug: "o/r", number, state: "open", draft: false, title: `PR ${String(number)}`, headSha: "h", reviewRequests: [], latestReviews: [], updatedAtMs: 1, partial: false, nodeId: "", revision: 0, ...o }) as unknown as PullRequestView;
+  ({ repoSlug: "o/r", number, state: "open", draft: false, title: `PR ${String(number)}`, headSha: "h", reviewRequests: [], latestReviews: [], updatedAtMs: 1, partial: false, nodeId: "", revision: 0, status: "awaiting-review", needs: [{ kind: "review", reason: "requested", pushedSince: false }], ...o }) as unknown as PullRequestView;
 const dashboard = (reviewRequested: PullRequestView[], reviewed: PullRequestView[] = []) =>
   dashboardView({ viewer: { login: "me", name: "", url: "" }, reviewRequested, reviewed });
 

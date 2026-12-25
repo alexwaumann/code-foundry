@@ -31,26 +31,27 @@ const OTHER = "other-org/lib";
 const pr = (n: number, o: Parameters<typeof prSummary>[4] = {}, slug = SLUG): PullRequestView => prSummary(T0, slug, n, `pr ${String(n)}`, { author: "someone", ...o });
 const nums = (rows: readonly { pr: PullRequestView }[]) => rows.map((r) => r.pr.number);
 const list = (prs: PullRequestView[], totalCount = prs.length): ProjectPullRequestsView => ({ pullRequests: prs, totalCount, searchUrl: "https://github.com/search?q=x" });
-const ok = { state: "success", total: 4, passed: 4, failed: 0, pending: 0, skipped: 0 } as const;
 
 describe("otherStatus", () => {
+  // The status is the daemon's (internal/store/gh/pr_needs.go); "Ready to merge" is an author's call.
   it.each<[string, Parameters<typeof prSummary>[4], AuthoredStatusKind, string]>([
-    ["approved and green", { review: "approved", mergeState: "clean", checks: ok }, "ready", "Approved"],
-    ["mergeable, no review required, reviewed", { review: null, mergeState: "clean", checks: ok, latestReviews: [{ author: "kim", state: "commented", submittedAtMs: T0, commitSha: "" }] }, "ready", "Mergeable"],
-    ["draft", { draft: true, review: "review_required", mergeState: "blocked", checks: ok }, "draft", "Draft"],
-    ["awaiting two reviewers", { reviewRequests: ["kim", "lee"], mergeState: "blocked", checks: ok }, "awaiting_review", "Awaiting review · 2"],
-    ["nobody asked", { review: null, mergeState: "clean", checks: { ...ok, total: 0, passed: 0, state: "none" } }, "no_reviewers", "No reviewers"],
-    ["changes requested", { review: "changes_requested", mergeState: "blocked", checks: ok }, "changes_requested", "Changes requested"],
-    ["CI failing", { review: "approved", mergeState: "unstable", checks: { ...ok, failed: 1, passed: 3, state: "failure" } }, "ci_failing", "CI failing"],
-    ["conflicts", { review: "approved", mergeable: "conflicting", mergeState: "dirty", checks: ok }, "conflicts", "Conflicts"],
+    ["ready, approved", { status: "ready", review: "approved" }, "ready", "Approved"],
+    ["ready, no review required", { status: "ready", review: null }, "ready", "Mergeable"],
+    ["draft", { status: "draft" }, "draft", "Draft"],
+    ["awaiting two reviewers", { status: "awaiting-review", reviewRequests: ["kim", "lee"] }, "awaiting-review", "Awaiting review · 2"],
+    ["changes requested", { status: "changes-requested", review: "approved" }, "changes-requested", "Changes requested"],
   ])("%s", (_name, o, kind, label) => {
     const s = otherStatus(pr(1, o));
-    expect([s.kind, s.label]).toEqual([kind, label]);
+    expect([s?.kind, s?.label]).toEqual([kind, label]);
+  });
+
+  it("none for one not read yet", () => {
+    expect(otherStatus(pr(1, { status: "", partial: true }))).toBeNull();
   });
 
   it("an author's own ready pull request still reads Ready to merge on the authored table", async () => {
     const { authoredStatus } = await import("./authoredStatus");
-    expect(authoredStatus(pr(1, { review: "approved", mergeState: "clean", checks: ok })).label).toBe("Ready to merge");
+    expect(authoredStatus(pr(1, { status: "ready", review: "approved" }))?.label).toBe("Ready to merge");
   });
 });
 
@@ -133,22 +134,25 @@ describe("subtitles", () => {
   const needs = (...whys: NeedsWhy[]): NeedsRow[] => whys.map((why, i) => ({ pr: pr(i + 1), why }));
   it.each<[NeedsRow[], string]>([
     [[], "nothing waiting on you"],
-    [needs("requested", "requested_team", "new_commits"), "2 requested · 1 re-review"],
+    [needs("requested", "team", "new-commits"), "2 requested · 1 re-review"],
     [needs("requested"), "1 requested"],
-    [needs("dismissed", "new_commits"), "2 re-review"],
+    [needs("dismissed", "new-commits"), "2 re-review"],
   ])("needs %#: %s", (rows, want) => {
     expect(needsSubtitle(rows)).toBe(want);
   });
 
-  const authored = (...kinds: [AuthoredStatusKind, number][]): AuthoredRow[] => kinds.map(([kind, rank], i) => ({ pr: pr(i + 1), status: { kind, rank, label: kind, tone: "neutral" } }));
+  const authored = (...kinds: ([AuthoredStatusKind, number] | null)[]): AuthoredRow[] => kinds.map((k, i) => ({ pr: pr(i + 1), status: k && { kind: k[0], rank: k[1], label: k[0], tone: "neutral" } }));
   it.each<[AuthoredRow[], string]>([
     [[], "none open"],
-    [authored(["ready", 10], ["ci_failing", 2]), "1 CI failing · 1 ready to merge"],
+    [authored(["ready", 10], ["checks-failing", 2]), "1 CI failing · 1 ready to merge"],
     // Ready to merge comes before what waits on others; action needed before it.
-    [authored(["awaiting_review", 7], ["awaiting_review", 7], ["draft", 6], ["ready", 10]), "1 ready to merge · 1 draft"],
-    [authored(["ci_failing", 2], ["awaiting_review", 7], ["ready", 10]), "1 CI failing · 1 ready to merge"],
-    [authored(["awaiting_review", 7], ["awaiting_review", 7], ["draft", 6]), "1 draft · 2 awaiting review"],
+    [authored(["awaiting-review", 7], ["awaiting-review", 7], ["draft", 6], ["ready", 10]), "1 ready to merge · 1 draft"],
+    [authored(["checks-failing", 2], ["awaiting-review", 7], ["ready", 10]), "1 CI failing · 1 ready to merge"],
+    [authored(["awaiting-review", 7], ["awaiting-review", 7], ["draft", 6]), "1 draft · 2 awaiting review"],
     [authored(["conflicts", 1]), "1 with conflicts"],
+    // Not read yet: no status to count.
+    [authored(null, ["draft", 6]), "1 draft"],
+    [authored(null, null), "2 open"],
   ])("authored %#: %s", (rows, want) => {
     expect(authoredSubtitle(rows)).toBe(want);
   });
@@ -172,7 +176,7 @@ describe("pageModel", () => {
     expect(m.counts).toEqual({ review: 3, reviewed: 2, authored: 3, else: 5, merged: 7 });
     // Grouped by repository, the newest first; newest updated first inside.
     expect(nums(m.others)).toEqual([148, 149, 144, 16, 15]);
-    expect(m.others.map((r) => r.status.label)).toEqual(["Awaiting review · 2", "Draft", "Blocked", "Approved", "No reviewers"]);
+    expect(m.others.map((r) => r.status?.label)).toEqual(["Awaiting review · 2", "Draft", "Blocked", "Approved", "No reviewers"]);
     expect(m.merged.map((r) => [r.pr.number, r.involved])).toEqual([
       [138, true],
       [137, false],

@@ -1,12 +1,13 @@
 import { Eye, Loader2 } from "lucide-react";
 import type { PullRequestDetailView } from "@/api/gh";
+import { asksForReview } from "@/components/prs/reviewQueue";
 import { cn } from "@/lib/utils";
 import { pullRequestKey, usePullRequestDetail, useViewerLogin } from "@/stores/gh";
 import { pullRequestDiffResource } from "@/stores/prDiff";
 import { useReviewingVerdict } from "@/stores/prPanel";
 import { draftVerdict, openReviewDialog } from "@/stores/reviewDialog";
 import type { PrRef } from "@/surfaces/pullrequestTarget";
-import { disabledVerdicts, initialVerdict, reviewRequested, reviewVisible, VERDICT_SPECS, YOUR_REVIEW_SPECS, yourReview } from "./review";
+import { disabledVerdicts, initialVerdict, reviewVisible, VERDICT_SPECS, YOUR_REVIEW_SPECS, yourReview } from "./review";
 import { yourReviewIcon } from "./reviewIcons";
 import { toneBadge } from "./tones";
 
@@ -70,9 +71,8 @@ export function ReviewButton({ prRef, detail, primary = false, size = "default",
  * head until the new one's patch is here.
  */
 export function PrDiffReviewButton({ prRef }: { prRef: PrRef }) {
-  const viewer = useViewerLogin();
   const detail = usePullRequestDetail(pullRequestKey(prRef.slug, prRef.number));
   const head = pullRequestDiffResource.store((s) => s.entries[pullRequestKey(prRef.slug, prRef.number)]?.data?.headSha);
   if (!detail) return null;
-  return <ReviewButton prRef={prRef} detail={detail} primary={reviewRequested(detail.reviewers, viewer)} size="sm" head={head} />;
+  return <ReviewButton prRef={prRef} detail={detail} primary={asksForReview(detail.pullRequest)} size="sm" head={head} />;
 }
