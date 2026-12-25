@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -32,8 +33,12 @@ func setupEnded(s *v1.Thread) bool {
 // Worktrees that hold work stay, and the message names them.
 func threadInterruptCmd(b ThreadBackend) Command {
 	return Command{
-		Name:  "thread.interrupt",
-		Page:  &PageAction{Changes: []string{"thread.list", "thread.read"}},
+		Name: "thread.interrupt",
+		Page: &PageAction{
+			Changes: []string{"thread.list", "thread.read"},
+			// Claude gets 10 s to give back each message queued behind the turn, then 10 s for the interrupt.
+			Takes: time.Minute,
+		},
 		JSON:  reflect.TypeFor[pageapi.ThreadInterrupted](),
 		Title: "Interrupt Thread",
 		Description: "Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made " +

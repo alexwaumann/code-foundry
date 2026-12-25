@@ -28,6 +28,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -243,7 +244,25 @@ type gen struct {
 	types    bytes.Buffer
 	provide  bytes.Buffer
 	names    bytes.Buffer
-	err      error
+	// time: a declaration says how long its action takes, in time's units.
+	time bool
+	err  error
+}
+
+// goDuration is d as Go code, in the largest unit that it is a whole number of.
+func goDuration(d time.Duration) string {
+	for _, u := range []struct {
+		d    time.Duration
+		name string
+	}{{time.Hour, "time.Hour"}, {time.Minute, "time.Minute"}, {time.Second, "time.Second"}} {
+		if d%u.d == 0 {
+			if d == u.d {
+				return u.name
+			}
+			return strconv.FormatInt(int64(d/u.d), 10) + " * " + u.name
+		}
+	}
+	return strconv.FormatInt(int64(d), 10)
 }
 
 func (g *gen) fail(format string, args ...any) {
@@ -297,8 +316,18 @@ func (g *gen) command(c command.Command) {
 	if line := unquoted(c.Description); line != "" {
 		g.fail("%s: its description has a command line out of backquotes (%q): quote it, so that its flags are not read as the command's", c.Name, line)
 	}
-	fmt.Fprintf(&g.vars, "\t// %s is %s.\n\t%s = %s[%s, %s](%q, AnyPage, changes(%s), %q)\n",
-		v, c.Name, v, kind, args, result, c.Name, strings.Join(changes, ", "), prose(c.Description))
+	more := ""
+	switch {
+	case c.Page.Takes < 0 || c.Page.Takes > 0 && c.Page.Takes <= pageapi.CallTime:
+		g.fail("%s: it takes %v, where the usual is %v: say Takes only of a command that takes longer", c.Name, c.Page.Takes, pageapi.CallTime)
+	case c.Page.Takes > 0 && c.Page.Navigation:
+		g.fail("%s: a navigation takes the usual time, as it only shows a tab", c.Name)
+	case c.Page.Takes > 0:
+		more = ", takes(" + goDuration(c.Page.Takes) + ")"
+		g.time = true
+	}
+	fmt.Fprintf(&g.vars, "\t// %s is %s.\n\t%s = %s[%s, %s](%q, AnyPage, changes(%s), %q%s)\n",
+		v, c.Name, v, kind, args, result, c.Name, strings.Join(changes, ", "), prose(c.Description), more)
 	fmt.Fprintf(&g.names, "\t%q: true,\n", c.Name)
 	switch {
 	case c.Page.Navigation:
@@ -418,6 +447,9 @@ func (g *gen) decls() []byte {
 	var b bytes.Buffer
 	b.WriteString(header)
 	b.WriteString("package pageapi\n\n")
+	if g.time {
+		b.WriteString("import \"time\"\n\n")
+	}
 	b.WriteString("// The actions that the app's commands do, as each command declares them (internal/command,\n// Command.Page): a page's call runs the command of the same name.\n\n")
 	if g.vars.Len() > 0 {
 		b.WriteString("var (\n")

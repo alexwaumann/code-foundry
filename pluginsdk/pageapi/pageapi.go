@@ -127,8 +127,8 @@ type Operation struct {
 	changes string
 	// sent is SentLimit.
 	sent int
-	// waits is WaitsForUser.
-	waits bool
+	// takes is Takes.
+	takes time.Duration
 }
 
 // Changes are the watchable reads whose values an action or a navigation can change, by name.
@@ -214,18 +214,19 @@ func watchForOpenPage[A, R any](name string, needs Needs, doc string) WatchOp[A,
 	return WatchOp[A, R]{declare[A, R](Operation{Name: name, Kind: Read, Watch: true, ForOpenPage: true, Needs: needs, Doc: doc})}
 }
 
-func action[A, R any](name string, needs Needs, c changed, doc string) ActionOp[A, R] {
-	return ActionOp[A, R]{declare[A, R](Operation{Name: name, Kind: Action, Needs: needs, Doc: doc, changes: c.names})}
-}
-
-// carryingAction is action for one that carries a file's contents: its call takes what one call
-// carries (SentLimit). more says more of it, such as waitsForUser.
-func carryingAction[A, R any](name string, needs Needs, c changed, doc string, more ...func(*Operation)) ActionOp[A, R] {
-	op := Operation{Name: name, Kind: Action, Needs: needs, Doc: doc, changes: c.names, sent: SentArgs}
+// action declares an action. more says more of it, such as how long it takes (takes).
+func action[A, R any](name string, needs Needs, c changed, doc string, more ...func(*Operation)) ActionOp[A, R] {
+	op := Operation{Name: name, Kind: Action, Needs: needs, Doc: doc, changes: c.names}
 	for _, f := range more {
 		f(&op)
 	}
 	return ActionOp[A, R]{declare[A, R](op)}
+}
+
+// carryingAction is action for one that carries a file's contents: its call takes what one call
+// carries (SentLimit).
+func carryingAction[A, R any](name string, needs Needs, c changed, doc string, more ...func(*Operation)) ActionOp[A, R] {
+	return action[A, R](name, needs, c, doc, append([]func(*Operation){func(op *Operation) { op.sent = SentArgs }}, more...)...)
 }
 
 func navigation[A, R any](name string, needs Needs, c changed, doc string) NavigationOp[A, R] {
@@ -306,18 +307,26 @@ func (o Operation) ArgsLimit() int {
 	return limit
 }
 
-// UserWait is the longest that an operation which waits for the user (WaitsForUser) waits for
-// them, such as for the place they pick in the save dialog: the call itself may take that long,
-// and what the app keeps of it longer. Outside the promise: only the app uses it.
+// CallTime is how long the host gives a page's call of an action or a navigation, unless the
+// operation takes longer (Takes). The user's answer to a question that it asks first is not
+// counted. Outside the promise: only the app uses it.
+const CallTime = 15 * time.Second
+
+// UserWait is the longest that an operation waits for the user's answer in a dialog of the Mac's,
+// such as for the place they pick in the save dialog: what the app keeps of the call may stay
+// that long after the page left. Outside the promise: only the app uses it.
 const UserWait = 10 * time.Minute
 
-// WaitsForUser reports that a call of the operation may wait for the user's answer in a dialog
-// of the Mac's, as file.write with saveAs waits for the place they pick: the host gives the call
-// UserWait for that, where any other has seconds. Outside the promise: only the app uses it.
-func (o Operation) WaitsForUser() bool { return o.waits }
+// Takes is how long a call of the action may take, where that is more than CallTime: the most
+// that its own work is given, such as a clone's or a push's, with the wait for its turn. 0 is
+// CallTime. Past it the call ends, and what the action started either stopped and was undone, or
+// goes on to its end and says so (Running). Outside the promise: only the app uses it.
+func (o Operation) Takes() time.Duration { return o.takes }
 
-// waitsForUser is said of an action that may wait for the user (WaitsForUser).
-func waitsForUser(op *Operation) { op.waits = true }
+// takes says how long an action takes (Takes).
+func takes(d time.Duration) func(*Operation) {
+	return func(op *Operation) { op.takes = d }
+}
 
 // SentLimit is, for an action that carries a file's contents, how many bytes of JSON its
 // arguments may have together as they are sent, and 0 for any other. Its texts have no Max: what

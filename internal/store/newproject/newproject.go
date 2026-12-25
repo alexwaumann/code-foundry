@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
@@ -295,8 +296,17 @@ func (s *Store) Publish(ctx context.Context, opts PublishOptions) (project.Proje
 	if !s.claim(r.ID) {
 		return project.Project{}, fmt.Errorf("%w: %s is being published", ErrFailedPrecondition, r.Name)
 	}
-	defer s.release(r.ID)
+	// gh makes the repository on GitHub, then adds origin and pushes: a caller who leaves (a
+	// closed page, an interrupted CLI) must not stop it in between, so it goes on to its end.
+	return detached.Run(ctx, s.opts.PublishTimeout+settleTimeout, "Publishing "+r.Name+" to "+slug, "project.list",
+		func(ctx context.Context) (project.Project, error) {
+			defer s.release(r.ID)
+			return s.publish(ctx, r, slug, vis)
+		})
+}
 
+// publish is Publish once the project is claimed: under its own limit, not its caller's.
+func (s *Store) publish(ctx context.Context, r project.Project, slug string, vis Visibility) (project.Project, error) {
 	log := s.opts.Log.With("project", r.ID, "slug", slug, "visibility", string(vis))
 	log.Info("publish started")
 	start := time.Now()

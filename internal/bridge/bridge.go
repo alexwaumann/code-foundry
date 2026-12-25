@@ -14,7 +14,10 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 const (
@@ -36,9 +39,21 @@ var (
 	//go:embed bridge.js
 	client []byte
 
-	script   = slices.Concat(calls, client)
+	script   = slices.Concat(takes(), calls, client)
 	outdated = slices.Concat([]byte("window.__cfOutdated = true;\n"), script)
 )
+
+// takes is what calls.js finds in front of it: the actions that take longer than the usual
+// seconds, and how long each may take in ms (pageapi.Operation.Takes).
+func takes() []byte {
+	var each []string
+	for _, op := range pageapi.Operations() { // by name: the same script, and ETag, every time
+		if t := op.Takes(); t > 0 {
+			each = append(each, strconv.Quote(op.Name)+": "+strconv.FormatInt(t.Milliseconds(), 10)) // names are plain ASCII
+		}
+	}
+	return []byte("window.__cfTakes = {" + strings.Join(each, ", ") + "};\n")
+}
 
 // loads is the address of the script for any contract, or the one from before there was a number.
 var loads = regexp.MustCompile(`/cf/(?:v(\d+)/)?bridge\.js`)

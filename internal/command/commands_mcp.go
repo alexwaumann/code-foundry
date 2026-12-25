@@ -80,8 +80,12 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 			},
 		},
 		Command{
-			Name:      "mcp.reconnect",
-			Page:      &PageAction{Changes: []string{"mcp.list"}},
+			Name: "mcp.reconnect",
+			Page: &PageAction{
+				Changes: []string{"mcp.list"},
+				// A stopped thread's Claude starts (15 s), the reconnect has 60 s, the check after it 5 s.
+				Takes: 2 * time.Minute,
+			},
 			JSON:      reflect.TypeFor[pageapi.MCPReconnected](),
 			NoPalette: true,
 			Title:     "Reconnect Thread MCP Server",

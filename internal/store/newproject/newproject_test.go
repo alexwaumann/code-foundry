@@ -11,8 +11,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/repolock"
 	"github.com/alexwaumann/code-foundry/internal/repolock/repolocktest"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
@@ -294,6 +296,8 @@ type fakeGh struct {
 	err   error
 	block bool
 	ran   chan struct{}
+	// release ends a run that blocks, as its own end; nil: only its ctx ends it.
+	release chan struct{}
 }
 
 func (f *fakeGh) Run(ctx context.Context, dir, name string, args []string, _ func(clone.Progress)) error {
@@ -305,8 +309,11 @@ func (f *fakeGh) Run(ctx context.Context, dir, name string, args []string, _ fun
 		f.ran <- struct{}{}
 	}
 	if f.block {
-		<-ctx.Done()
-		return &clone.ExitError{ExitCode: -1, Err: ctx.Err()}
+		select {
+		case <-ctx.Done():
+			return &clone.ExitError{ExitCode: -1, Err: ctx.Err()}
+		case <-f.release:
+		}
 	}
 	return f.err
 }
@@ -398,7 +405,7 @@ func TestPublishHoldsConfig(t *testing.T) {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	repos, waits := repolocktest.New()
-	f := &fakeGh{block: true, ran: make(chan struct{}, 1)}
+	f := &fakeGh{block: true, ran: make(chan struct{}, 1), release: make(chan struct{})}
 	s, err := New(Options{Root: "/home/me/p", Projects: newFakeProjects(project.Project{ID: "r1", Name: "demo", Path: dir, Git: true}), Runner: f, Repos: repos})
 	if err != nil {
 		t.Fatal(err)
@@ -420,18 +427,26 @@ func TestPublishHoldsConfig(t *testing.T) {
 	case <-other:
 		t.Fatal("another command may write .git/config while gh publishes")
 	}
+	// A caller who leaves does not end gh, which holds the config until its own end.
 	cancel()
-	if err := repolocktest.Next(t, published, "end of the publish"); !errors.Is(err, context.Canceled) {
-		t.Errorf("err = %v, want Canceled", err)
+	if err := repolocktest.Next(t, published, "end of the wait for the publish"); !goesOn(err) {
+		t.Errorf("err = %v, want one that says the publish goes on", err)
 	}
+	close(f.release)
 	if err := repolocktest.Next(t, other, "turn of the other command"); err != nil {
 		t.Error(err)
 	}
 }
 
+// goesOn reports that err tells a caller who left that what it started goes on.
+func goesOn(err error) bool {
+	var left *detached.Error
+	return errors.As(err, &left) && errors.Is(err, context.Canceled)
+}
+
 func TestPublishBusyAndTimeout(t *testing.T) {
 	projects := newFakeProjects(project.Project{ID: "r1", Name: "demo", Path: t.TempDir(), Git: true})
-	f := &fakeGh{block: true, ran: make(chan struct{}, 1)}
+	f := &fakeGh{block: true, ran: make(chan struct{}, 1), release: make(chan struct{})}
 	publish := func(ctx context.Context, s *Store) error {
 		_, err := s.Publish(ctx, PublishOptions{ProjectID: "r1", Owner: "me", Visibility: Public})
 		return err
@@ -448,18 +463,52 @@ func TestPublishBusyAndTimeout(t *testing.T) {
 	if err := publish(context.Background(), s); !errors.Is(err, ErrFailedPrecondition) {
 		t.Errorf("second publish: err = %v, want ErrFailedPrecondition (busy)", err)
 	}
-	cancel() // by the caller
-	if err := repolocktest.Next(t, done, "end of the publish"); !errors.Is(err, context.Canceled) {
-		t.Errorf("err = %v, want Canceled", err)
+	cancel() // by the caller: gh has begun, and goes on to its end
+	if err := repolocktest.Next(t, done, "end of the wait for the publish"); !goesOn(err) {
+		t.Errorf("err = %v, want one that says the publish goes on", err)
 	}
+	if err := publish(context.Background(), s); !errors.Is(err, ErrFailedPrecondition) {
+		t.Errorf("publish while the first goes on: err = %v, want ErrFailedPrecondition (busy)", err)
+	}
+	close(f.release)
 
-	s, err = New(Options{Root: "/home/me/p", Projects: projects, Runner: f, PublishTimeout: 50 * time.Millisecond})
+	s, err = New(Options{Root: "/home/me/p", Projects: projects, Runner: &fakeGh{block: true}, PublishTimeout: 50 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := publish(context.Background(), s); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("err = %v, want DeadlineExceeded", err)
 	}
+}
+
+// A caller who left before the publish began leaves no claim behind: the publish runs all the
+// same, and the next one may begin once it has ended.
+func TestPublishWhoseCallerLeftFirst(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		projects := newFakeProjects(project.Project{ID: "r1", Name: "demo", Path: "/home/me/demo", Git: true})
+		f := &fakeGh{block: true, release: make(chan struct{})}
+		s, err := New(Options{Root: "/home/me/p", Projects: projects, Runner: f, Gh: "gh"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		publish := func(ctx context.Context) error {
+			_, err := s.Publish(ctx, PublishOptions{ProjectID: "r1", Owner: "me", Visibility: Public})
+			return err
+		}
+		ctx, leave := context.WithCancel(t.Context())
+		leave()
+		if err := publish(ctx); !goesOn(err) {
+			t.Fatalf("err = %v, want one that says the publish goes on", err)
+		}
+		close(f.release)
+		synctest.Wait()
+		if err := publish(t.Context()); err != nil {
+			t.Fatalf("the publish after it: %v", err)
+		}
+		if len(f.calls) != 2 {
+			t.Errorf("gh ran %d times, want 2", len(f.calls))
+		}
+	})
 }
 
 func TestDelete(t *testing.T) {

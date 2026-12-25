@@ -1,12 +1,18 @@
 package pageapi
 
+import "time"
+
+// pluginCommand is the longest that one run of a plugin's command takes (pluginsdk.CommandSpec's
+// TimeoutSeconds, which is at most 600).
+const pluginCommand = 10 * time.Minute
+
 // What the app can be asked to do or tell, by name: every action and read, the plugins' among
 // them, as the command line, a thread, a page and a plugin call them.
 var (
 	// CommandList is command.list.
 	CommandList = watch[CommandListArgs, Commands]("command.list", AnyPage, "The app's actions and reads, also the plugins', each by name with its title; with command, one of them in full: its arguments, the fields of its result and who may call it. With menu, the plugins' commands that the app's menu of a thread or of a pull request offers for it, as the menu does under Plugins: plugin.menu.run runs one there. A page and a plugin are given only what they may call.")
 	// PluginMenuRun is plugin.menu.run.
-	PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage, changes(), "Run one of the commands that command.list with menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when the menu does not offer it there now, and asks the user what the command asks. The message is the command's.")
+	PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage, changes(), "Run one of the commands that command.list with menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when the menu does not offer it there now, and asks the user what the command asks. The message is the command's.", takes(pluginCommand+CallTime))
 )
 
 // CommandListArgs are command.list's.

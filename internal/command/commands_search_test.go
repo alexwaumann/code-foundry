@@ -2,6 +2,7 @@ package command_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -29,6 +31,23 @@ func (b *searchBackend) Report(_ context.Context, p command.ReportSearchHitParam
 	b.report = p
 	return &command.ReportSearchHitResult{Left: b.left, QuoteTrimmed: b.trimmed,
 		Hit: &v1.AgentSearchHit{N: 2, ThreadId: p.ThreadID, ThreadName: "Poller design", Ordinal: 12, Quote: "the poller keeps"}}, nil
+}
+
+// A caller who stops waiting for a search is told that it goes on, and where it shows how it
+// ends: the search runs apart from its caller.
+func TestSearchWaitLeftGoesOn(t *testing.T) {
+	r := command.NewRegistry()
+	wait := func(ctx context.Context, _ string) (*v1.SearchEntry, error) { <-ctx.Done(); return nil, ctx.Err() }
+	if err := command.RegisterSearch(r, command.SearchDeps{Search: &searchBackend{}, Wait: wait}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	_, err := r.Invoke(ctx, command.Context{}, "search.start", map[string]string{"question": "where?"})
+	var left *detached.Error
+	if !errors.As(err, &left) || left.Follow != "search.list" || !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("search.start, its caller gone = %v, want that it goes on (search.list)", err)
+	}
 }
 
 func TestSearchCommands(t *testing.T) {

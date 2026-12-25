@@ -11,6 +11,7 @@ import (
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/store/page"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
@@ -179,6 +180,18 @@ func commandError(name string, err error) error {
 			cr.Declined = &v1.InvokeCommandResponse{Message: res.Message, ResultJson: js, ExitCode: int32(res.ExitCode), Warnings: res.Warnings}
 		}
 		if d, derr := connect.NewErrorDetail(cr); derr == nil {
+			out.AddDetail(d)
+		}
+		return out
+	case errors.As(err, new(*detached.Error)):
+		// What the command started goes on without its caller: a page's cf.run is told so, as its
+		// cf.invoke is (running), and the CLI's --json too.
+		code := connect.CodeOf(err)
+		if code == connect.CodeUnknown {
+			code = connect.CodeDeadlineExceeded
+		}
+		out := connect.NewError(code, err)
+		if d, derr := connect.NewErrorDetail(&v1.CommandFailed{Command: name, Code: string(plugin.CommandErrorCode(err))}); derr == nil {
 			out.AddDetail(d)
 		}
 		return out

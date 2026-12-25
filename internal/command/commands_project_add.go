@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -77,7 +78,11 @@ func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc,
 		Command{
 			Name: "project.add",
 			// pr.get: whether a project has its GitHub repository decides if a new thread clones it (work).
-			Page:  &PageAction{Changes: []string{"pr.get", "pr.list", "project.list", "worktree.list"}},
+			Page: &PageAction{
+				Changes: []string{"pr.get", "pr.list", "project.list", "worktree.list"},
+				// A clone gets 15 minutes.
+				Takes: 16 * time.Minute,
+			},
 			JSON:  projectJSON,
 			Title: "Add Project",
 			Description: "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. " +

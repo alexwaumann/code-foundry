@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/model"
@@ -37,8 +38,12 @@ var editRows = []Row{
 
 func threadEditCmd(b ThreadBackend) Command {
 	return Command{
-		Name:  "thread.edit",
-		Page:  &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
+		Name: "thread.edit",
+		Page: &PageAction{
+			Changes: []string{"thread.list", "thread.read", "worktree.list"},
+			// Claude gets 10 s for each of the model and the permissions, and as long to undo one when another fails.
+			Takes: time.Minute,
+		},
 		JSON:  threadRecord,
 		Title: "Edit Thread",
 		Description: "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends " +

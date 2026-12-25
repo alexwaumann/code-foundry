@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/alexwaumann/code-foundry/internal/detached"
 )
 
 // Deleting a branch whose worktree is gone: once `worktree delete` ran,
@@ -73,8 +76,13 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 		return res, fmt.Errorf("%w: %s is the default branch of %s", ErrInvalidArgument, o.Branch, m.Name)
 	}
 	// However this ends: it deletes here and then on origin, and one that refuses has
-	// fetched what it compared with.
-	defer g.settleRefs(ctx, m.ID)
+	// fetched what it compared with. The deletion settles its own (finish).
+	finishing := false
+	defer func() {
+		if !finishing {
+			g.settleRefs(ctx, m.ID)
+		}
+	}()
 	localTip := g.revParse(ctx, m.Path, "refs/heads/"+o.Branch)
 	if localTip != "" {
 		// A worktree deleted by hand still "uses" the branch for git.
@@ -114,6 +122,28 @@ func (g *Git) DeleteBranch(ctx context.Context, o DeleteBranchOptions) (DeleteBr
 		}
 	}
 	onOrigin := o.Remote && (o.Force || remoteTip != "")
+	finishing = true
+	finish := func(ctx context.Context) (DeleteBranchResult, error) {
+		defer g.settleRefs(ctx, m.ID)
+		return g.deleteBranch(ctx, m, o, localTip, remoteTip, slug, onOrigin)
+	}
+	if !onOrigin {
+		return finish(ctx)
+	}
+	// From here it changes GitHub: the pull requests on the branch move, then the branch goes. A
+	// caller who leaves (a closed page, an interrupted CLI) must not stop it in between, with the
+	// pull requests moved and the branch still there, so it goes on to its end.
+	return detached.Run(ctx, OriginDeleteTimeout, "Deleting "+o.Branch+" here and on origin", "git.branch.list", finish)
+}
+
+// OriginDeleteTimeout bounds what DeleteBranch does once it changes GitHub: the requests that move
+// the pull requests based on the branch, each of which may take 30 s, and the push that deletes it.
+const OriginDeleteTimeout = fetchTimeout + 2*time.Minute
+
+// deleteBranch is DeleteBranch once every check passed: the pull requests on origin's branch move
+// (BeforeOrigin), then the branch goes here and, with onOrigin, on origin.
+func (g *Git) deleteBranch(ctx context.Context, m *projectMeta, o DeleteBranchOptions, localTip, remoteTip, slug string, onOrigin bool) (DeleteBranchResult, error) {
+	var res DeleteBranchResult
 	// git refuses to delete a branch that a worktree has, below: then nothing goes from origin.
 	if onOrigin && slug != "" && o.BeforeOrigin != nil && !g.checkedOut(ctx, m, o.Branch) {
 		b := OriginBranch{Slug: slug, Branch: o.Branch}

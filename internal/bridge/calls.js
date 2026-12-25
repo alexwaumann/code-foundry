@@ -16,9 +16,9 @@
     // Those of an action: room for every one, as the daemon holds each to what it declares.
     invokeArgs: 392 * KB,
     readMs: 16000, // how long a read may take at the app, which gives up by itself after 15 s
-    // The app bounds its questions and each call by itself before that, also one that waits for
-    // the user's answer in a dialog of the Mac's: 10 minutes for that (pageapi.UserWait).
-    invokeMs: 725000,
+    invokeMs: 125000, // the app bounds its questions and each call by itself before that
+    callMs: 15000, // how long the app gives an action, but one that takes longer (takes)
+    answerMs: 10000, // how long past an action's own limit the app's answer may take to come
     calls: 8, // reads and actions at the app at once: it refuses more
     reads: 6, // reads of them, so that an action, which cannot wait, finds a place
     waiting: 64, // calls that wait for a place
@@ -29,6 +29,19 @@
     fetchGraceMs: 5000, // how long past its timeout a fetch waits for the daemon's own
     fetchBody: KB * KB, // in UTF-8 bytes
   };
+
+  // The actions that take longer than callMs: how long each may take, in ms by name (pageapi's
+  // Operation.Takes). The daemon puts them in front of this script for a page in a frame
+  // (internal/bridge), the app for its own pages (pageCalls.ts).
+  var takes = window.__cfTakes || {};
+  delete window.__cfTakes;
+
+  // How long a page waits for the app's answer to an action: invokeMs, and as much longer as the
+  // action takes longer than callMs.
+  function invokeMs(name) {
+    var t = Object.prototype.hasOwnProperty.call(takes, name) ? takes[name] : 0;
+    return typeof t === "number" && t > limits.callMs ? limits.invokeMs + t - limits.callMs + limits.answerMs : limits.invokeMs;
+  }
 
   function failure(code, error) {
     return { ok: false, code: code, error: error };
@@ -246,6 +259,7 @@
 
   window.__cfCalls = {
     limits: limits,
+    invokeMs: invokeMs,
     failure: failure,
     cancelled: cancelled,
     timedOut: timedOut,

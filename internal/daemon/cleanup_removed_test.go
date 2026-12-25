@@ -81,6 +81,7 @@ func TestRemoveCleanup(t *testing.T) {
 			}
 			c.ctx, c.cancel = context.WithCancel(context.Background())
 			c.removed(removed)
+			c.wg.Wait() // its end: stop would have it begin no removal
 			c.stop()
 			if got := pf.removed(); !slices.Equal(got, tt.wantRemoved) {
 				t.Errorf("removed %q, want %q", got, tt.wantRemoved)

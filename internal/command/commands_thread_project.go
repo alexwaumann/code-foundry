@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
@@ -55,8 +56,12 @@ func threadWorkspaceOf(ctx context.Context, b ThreadBackend, id string) string {
 // checkout placed as thread new places one.
 func threadProjectAdd(b ThreadBackend) Command {
 	return Command{
-		Name:        "thread.project.add",
-		Page:        &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
+		Name: "thread.project.add",
+		Page: &PageAction{
+			Changes: []string{"thread.list", "thread.read", "worktree.list"},
+			// Its checkout as worktree.new.
+			Takes: 6 * time.Minute,
+		},
 		JSON:        threadRecord,
 		NoPalette:   true,
 		Title:       "Add Project to Thread",

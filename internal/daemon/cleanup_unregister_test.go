@@ -43,6 +43,7 @@ func TestArchiveCleanupSharedWorktree(t *testing.T) {
 	for _, s := range threads {
 		c.archived(s)
 	}
+	c.wg.Wait() // their end: stop would have them begin no removal
 	c.stop()
 	if got := pf.removed(); !slices.Equal(got, []string{wt}) {
 		t.Errorf("removed %q, want %s once", got, wt)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -13,8 +14,12 @@ import (
 // composer's chip and the thread info card's row.
 func threadCompact(b ThreadBackend) Command {
 	return Command{
-		Name:        "thread.compact",
-		Page:        &PageAction{Changes: []string{"layout.get", "mcp.list", "notification.list", "thread.list", "thread.read"}},
+		Name: "thread.compact",
+		Page: &PageAction{
+			Changes: []string{"layout.get", "mcp.list", "notification.list", "thread.list", "thread.read"},
+			// As thread.send: a stopped thread's Claude starts first, and gets 15 s for that.
+			Takes: time.Minute,
+		},
 		JSON:        reflect.TypeFor[pageapi.TranscriptItem](),
 		Title:       "Compact Thread",
 		Description: "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.",

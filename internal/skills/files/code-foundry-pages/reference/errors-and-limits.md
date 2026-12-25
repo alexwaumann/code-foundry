@@ -30,6 +30,8 @@ as `failed`. Show `error` in the page where it happened (that row, that button);
   - `failed`: it ran and failed: show the message, keep the rest working. A verb that ends with an
     error has its `--json` as `data` beside it.
   - `timeout`: no answer in time (`cf.run`: 60 s, `{timeout: ms}` as a third arg, 0 waits): offer a retry.
+  - `running`: an action that takes longer than the call goes on by itself (a push, a merge, a run
+    with `wait`): show it as under way and watch the read that `error` names. Offer no retry.
 
 A read's codes in detail: the table in the code-foundry-plugin skill's `reference/reads.md`. A
 watch that failed with `unavailable` or `timeout` tries again by itself, and one cut off from the app says so after 5 s. If it had a value that may still be right, as while the user is offline, the failure has it

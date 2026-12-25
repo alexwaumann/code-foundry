@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -279,8 +280,12 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 	fetchWT.Required = false
 	return r.RegisterAll(needs(b,
 		Command{
-			Name:  "git.fetch",
-			Page:  &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
+			Name: "git.fetch",
+			Page: &PageAction{
+				Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"},
+				// The operation gets 3 minutes, after those before it in the checkout.
+				Takes: 5 * time.Minute,
+			},
 			JSON:  gitOperationJSON,
 			Title: "Git: Fetch",
 			Description: "Fetch from the remote and prune deleted branches (`git fetch --prune`). With --project: in its main checkout " +
@@ -307,8 +312,12 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			},
 		},
 		Command{
-			Name:        "git.pull",
-			Page:        &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
+			Name: "git.pull",
+			Page: &PageAction{
+				Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"},
+				// The operation gets 3 minutes, after those before it in the checkout.
+				Takes: 5 * time.Minute,
+			},
 			JSON:        gitOperationJSON,
 			Title:       "Git: Pull",
 			Description: "Pull the upstream branch, fast-forward only unless --rebase. A conflicting rebase is aborted.",
@@ -324,8 +333,12 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			}),
 		},
 		Command{
-			Name:        "git.push",
-			Page:        &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
+			Name: "git.push",
+			Page: &PageAction{
+				Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"},
+				// The operation gets 3 minutes, after those before it in the checkout.
+				Takes: 5 * time.Minute,
+			},
 			JSON:        gitOperationJSON,
 			Title:       "Git: Push",
 			Description: "Push the current branch; a branch without upstream is pushed to origin and tracks it.",
@@ -343,7 +356,11 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 		Command{
 			Name: "pr.create",
 			// It links the pull request to the thread it is for (pr.get's of its branch, and its work).
-			Page:        &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "pr.get", "pr.list", "thread.list", "worktree.list"}},
+			Page: &PageAction{
+				Changes: []string{"diff.file", "diff.get", "git.branch.list", "pr.get", "pr.list", "thread.list", "worktree.list"},
+				// The push and gh pr create get 3 minutes, after those before them in the checkout.
+				Takes: 5 * time.Minute,
+			},
 			JSON:        reflect.TypeFor[pageapi.PullRequestCreated](),
 			Title:       "Create Pull Request",
 			Description: "Push the branch under its own name and open a GitHub pull request for it (gh pr create); refused, with nothing pushed, on the default or the base branch. The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.",

@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"reflect"
+	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
@@ -50,8 +51,12 @@ func threadRestartConfirm(ctx context.Context, b ThreadBackend, a Args) string {
 
 func threadRestartCmd(b ThreadBackend) Command {
 	return Command{
-		Name:  "thread.restart",
-		Page:  &PageAction{Changes: []string{"thread.list", "thread.read"}},
+		Name: "thread.restart",
+		Page: &PageAction{
+			Changes: []string{"thread.list", "thread.read"},
+			// Claude gets 10 s to end by itself, then 15 s to start.
+			Takes: time.Minute,
+		},
 		JSON:  reflect.TypeFor[pageapi.ThreadRestarted](),
 		Title: "Restart Claude",
 		Description: "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, " +

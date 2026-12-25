@@ -12,6 +12,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -36,6 +37,10 @@ func TestCommandErrorCodes(t *testing.T) {
 		{"command failed: down", command.Failed(fmt.Errorf("%w: plugin x is disabled", command.ErrUnavailable)), connect.CodeFailedPrecondition, pageapi.Unavailable},
 		{"command failed: bad args", command.Failed(command.InvalidArg("", "no such run")), connect.CodeInvalidArgument, pageapi.Invalid},
 		{"command failed: too slow", command.Failed(fmt.Errorf("plugin x: %w", context.DeadlineExceeded)), connect.CodeFailedPrecondition, pageapi.Timeout},
+		{"goes on", connect.NewError(connect.CodeDeadlineExceeded, &detached.Error{What: "Push", Follow: "worktree.list", Err: context.DeadlineExceeded}),
+			connect.CodeDeadlineExceeded, pageapi.Running},
+		{"goes on, from a store", fmt.Errorf("publish: %w", &detached.Error{What: "Publishing", Follow: "project.list", Err: context.Canceled}),
+			connect.CodeDeadlineExceeded, pageapi.Running},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -54,8 +59,8 @@ func TestCommandErrorCodes(t *testing.T) {
 					}
 				}
 			}
-			if failed != command.IsFailed(tt.err) || why != string(tt.why) {
-				t.Errorf("CommandFailed detail = %v (%q), want %v (%q)", failed, why, command.IsFailed(tt.err), tt.why)
+			if failed != (tt.why != "") || why != string(tt.why) {
+				t.Errorf("CommandFailed detail = %v (%q), want %q", failed, why, tt.why)
 			}
 		})
 	}

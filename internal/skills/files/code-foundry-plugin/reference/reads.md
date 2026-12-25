@@ -270,6 +270,7 @@ app may have more: treat one you do not know as `failed`.
 | `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("diff.get"). | Ask for less: only what you `select` counts. For the patch, link to the pull request on GitHub. |
 | `too-many` | The page has 1000 watches already, and this one did not start. (A backend may have 128, a thread in a terminal 64.) | Watch only what is in view. It starts when the component mounts again, or with another `watch`. |
 | `timeout` | No answer in time. What an action started may still happen. | Show `error`. A watch tries again by itself. Never repeat an action by yourself. |
+| `running` | The action takes longer than the call, and goes on to its end by itself: a push, a merge, a clone being published, a run that was waited for. `error` names the read that shows how it ends. | Show it as under way, and watch that read. Do not call it again. |
 | `cancelled` | The page ended the call (its `signal`). | Nothing. |
 | `declined` | The user was asked and said no. | Not an error: put the button back. Do not ask again by yourself. |
 | `gesture` | An action without a click or key press in the page just before: 2 seconds in a plugin's page, or 2 after the last action it started ([the rule](pages.md#reading-and-changing-application-data)), and 5 in a page with `/cf/v1/bridge.js`. | Start it from the click, before slow awaits. |

@@ -98,6 +98,8 @@ func New(o Options) *Manager {
 	maps.Copy(timeouts, o.Timeouts)
 	return &Manager{opts: o, log: o.Log, ctx: ctx, stop: stop, after: time.After, exec: operation.NewExecutor(operation.ExecutorOptions{
 		Journal: o.Journal, Log: o.Log, Runner: o.Runner, Workers: o.Workers, Timeouts: timeouts,
+		// The operations of each checkout are in its row.
+		Follow: "worktree.list",
 	})}
 }
 
