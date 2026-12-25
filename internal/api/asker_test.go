@@ -144,44 +144,37 @@ func TestTheAskerIsTheTokens(t *testing.T) {
 	})
 }
 
-// Who reads or watches the app's data is the token's thread; the one that the request names is
-// only what the resource is about.
+// Who reads or watches the app's data with a command is the token's caller, and the thread of the
+// context is what the read is about. A call with no agent's token is that thread's.
 func TestDataAskerIsTheTokens(t *testing.T) {
 	for _, tt := range []struct {
-		by   capability.Caller
-		want command.Asker
+		by     capability.Caller
+		want   command.Asker
+		thread string
 	}{
-		{capability.Caller{Agent: true, Thread: "s-1"}, command.Asker{Agent: true, Thread: "s-1"}},
-		{capability.Caller{Agent: true}, command.Asker{Agent: true}},
-		{capability.Caller{}, command.Asker{Thread: "s-ember"}},
+		{capability.Caller{Agent: true, Thread: "s-1"}, command.Asker{Agent: true, Thread: "s-1"}, "s-ember"},
+		{capability.Caller{Agent: true}, command.Asker{Agent: true}, "s-ember"},
+		{capability.Caller{}, command.Asker{Thread: "s-ember"}, "s-ember"},
 	} {
-		f := &fakeData{values: []plugin.ResourceSnapshot{{Data: json.RawMessage(`1`)}}}
-		h := NewData(f)
-		srv := asIf(t, tt.by, h.Route())
-		s, err := codefoundryv1connect.NewDataServiceClient(srv.Client(), srv.URL).Watch(t.Context(),
-			connect.NewRequest(&v1.WatchDataRequest{Resource: "ember.memory.list", ThreadId: "s-ember"}))
+		f := &fakeData{values: []plugin.ResourceSnapshot{{Data: json.RawMessage(`{"items":[]}`)}}}
+		c := watchCommand(t, f, tt.by)
+		uctx := &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI, ActiveThreadId: "s-ember"}
+		s, err := c.Watch(t.Context(), connect.NewRequest(&v1.WatchCommandRequest{Name: "command.list", Context: uctx}))
 		if err != nil {
 			t.Fatal(err)
 		}
 		for s.Receive() {
 		}
-		if f.asked.By != tt.want || f.asked.Thread != "s-ember" {
-			t.Errorf("a watch by %+v: %+v, want %+v about s-ember", tt.by, f.asked, tt.want)
+		if f.asked.By != tt.want || f.asked.Thread != tt.thread {
+			t.Errorf("a watch by %+v: %+v, want %+v about %q", tt.by, f.asked, tt.want, tt.thread)
 		}
 
 		f.asked = plugin.DataCall{}
-		reg := command.NewRegistry()
-		if err := command.RegisterData(reg, h); err != nil {
+		if _, err := c.Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{Name: "command.list", Context: uctx})); err != nil {
 			t.Fatal(err)
 		}
-		srv = asIf(t, tt.by, NewCommand(reg).Route())
-		if _, err := codefoundryv1connect.NewCommandServiceClient(srv.Client(), srv.URL).Invoke(t.Context(), connect.NewRequest(&v1.InvokeCommandRequest{
-			Name: "data.read", Args: map[string]string{"resource": "ember.memory.list"}, Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI, ActiveThreadId: "s-ember"},
-		})); err != nil {
-			t.Fatal(err)
-		}
-		if f.asked.By != tt.want || f.asked.Thread != "s-ember" {
-			t.Errorf("a read by %+v: %+v, want %+v about s-ember", tt.by, f.asked, tt.want)
+		if f.asked.By != tt.want || f.asked.Thread != tt.thread {
+			t.Errorf("a read by %+v: %+v, want %+v about %q", tt.by, f.asked, tt.want, tt.thread)
 		}
 	}
 }

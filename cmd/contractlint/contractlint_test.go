@@ -317,7 +317,6 @@ func TestRules(t *testing.T) {
 			verbOf("thing.d", reflect.TypeFor[map[string]any]()),
 			verbOf("thing.e", reflect.TypeFor[wrongResult]()),
 			verbOf("thing.f", reflect.TypeFor[[]person]()),
-			verbOf("thing.read", reflect.TypeFor[command.ResourceValue]()),
 			read[target, []person]("thing.people"),
 		}, want: []string{
 			`the --json of thing.b is the protobuf message Thread; give a type of its own (command-result)`,

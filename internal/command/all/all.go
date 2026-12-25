@@ -17,7 +17,7 @@ import (
 type Deps struct {
 	Daemon  command.DaemonInfo
 	Emitter command.Emitter
-	// Presence says what a thread is told of the app's windows. Nil fields read as no GUI.
+	// Presence says whether a window shows a thread. Nil fields read as no GUI.
 	Presence command.PresenceDeps
 	// Terminal backs terminal.* (terminal.new also reads Project and Thread to find a
 	// shell's owner). Nil registers the commands, so they list but fail with Unimplemented.
@@ -84,8 +84,8 @@ type Deps struct {
 	// PluginSurface backs plugin.check, plugin.act and plugin.open (which also uses Layout). Nil
 	// works like Terminal.
 	PluginSurface command.PluginSurfaceBackend
-	// Data backs data.read, and what the commands print of the app's resources. Nil makes
-	// those fail; data.list needs nothing.
+	// Data is what the commands of the reads (command.list, thread.list, …) read, as pages
+	// read it. Nil makes those fail.
 	Data command.DataBackend
 	// PluginRegistry backs plugin.search, plugin.install (with Plugin for a folder that it
 	// enables), plugin.update, plugin.uninstall, and plugin.new's copies. Nil works like Terminal.
@@ -169,10 +169,6 @@ type Deps struct {
 	// one into one file for page.export; nil: those fail with Unimplemented.
 	PageInBrowser func(ctx context.Context, path string) (url string, err error)
 	PageExport    command.PageExporter
-	// ShippedSkills lists the skills the daemon ships to every thread (skills.Shipped),
-	// for daemon.capabilities, which also reads Daemon, Settings, Memory, Plugin, Skills
-	// and Presence. Nil: none listed.
-	ShippedSkills func() []command.ShippedSkill
 }
 
 // Register registers every domain's commands into r.
@@ -236,10 +232,9 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterAction(r, command.ActionDeps{Action: d.Action, Project: d.Project, Thread: d.Thread, Layout: d.Layout}),
 		command.RegisterPlugin(r, d.Plugin),
 		command.RegisterPluginSurface(r, d.PluginSurface, d.Layout),
-		command.RegisterData(r, d.Data),
 		command.RegisterPluginRegistry(r, d.PluginRegistry, d.Plugin, d.Thread),
 		command.RegisterPluginNew(r, d.PluginScaffolder, pluginCopier(d.PluginRegistry)),
-		command.RegisterPluginMenu(r),
+		command.RegisterCommandList(r),
 		command.RegisterPullRequestGet(r),
 		command.RegisterPullRequestList(r),
 		command.RegisterSkill(r, command.SkillDeps{Skills: d.Skills, Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, Plugins: d.Plugin}),
@@ -249,10 +244,6 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterMemory(r, command.MemoryDeps{Memory: d.Memory, Threads: d.Thread, Emitter: d.Emitter}),
 		command.RegisterNotification(r, command.NotificationDeps{Store: d.Notification, Layout: d.Layout, Emitter: d.Emitter}),
 		command.RegisterLayout(r, command.LayoutDeps{Layout: d.Layout, Thread: d.Thread, Settings: d.Settings, Emitter: d.Emitter}),
-		command.RegisterCapabilities(r, command.CapabilitiesDeps{
-			Version: d.Daemon.Version, Settings: d.Settings, Memory: d.Memory, Plugins: d.Plugin,
-			Skills: d.Skills, Shipped: d.ShippedSkills, Presence: d.Presence,
-		}),
 	)
 	// Last: a read with a command of its own above keeps that one.
 	return errors.Join(err, command.RegisterReads(r))

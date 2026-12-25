@@ -20,6 +20,7 @@ export interface CommandArgNames {
   "artifact.list": "after" | "artifact" | "limit" | "project" | "saved" | "select" | "thread" | "watch";
   "artifact.open": "artifact" | "beside" | "edge" | "focus" | "index" | "outer" | "pane" | "size" | "version";
   "artifact.save": "artifact" | "path" | "saved";
+  "command.list": "all" | "command" | "kind" | "menu" | "number" | "repo" | "select" | "thread" | "watch";
   "composer.draft.clear": "draft";
   "composer.draft.discard": "draft";
   "composer.draft.label": "draft" | "label";
@@ -28,12 +29,8 @@ export interface CommandArgNames {
   "composer.history": never;
   "composer.open": "beside" | "focus" | "like" | "no-project" | "pane" | "project" | "space" | "text" | "workspace";
   "composer.stage": "text" | "thread";
-  "daemon.capabilities": "group" | "select" | "watch";
   "daemon.start": never;
   "daemon.stop": "reason";
-  "data.list": "paths" | "resource";
-  "data.read": "args" | "reason" | "resource" | "select";
-  "data.watch": "args" | "resource" | "select";
   "dictation.allow": never;
   "dictation.hold-key": "paused" | "phase";
   "dictation.model.download": never;
@@ -130,7 +127,6 @@ export interface CommandArgNames {
   "plugin.install": "build" | "consent-digest" | "enable" | "follow" | "force" | "fresh" | "reason" | "ref" | "watch";
   "plugin.list": "plugin" | "select" | "watch";
   "plugin.logs": "after" | "before" | "follow" | "limit" | "plugin" | "select" | "watch";
-  "plugin.menu": "number" | "repo" | "select" | "thread" | "watch";
   "plugin.new": "dir" | "from" | "name" | "owner";
   "plugin.open": "beside" | "edge" | "focus" | "index" | "item" | "number" | "outer" | "pane" | "plugin" | "repo" | "size" | "thread" | "view";
   "plugin.restart": "plugin";

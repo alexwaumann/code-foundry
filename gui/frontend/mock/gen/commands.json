@@ -692,27 +692,55 @@
       "noPalette": true
     },
     {
-      "name": "daemon.capabilities",
-      "title": "Show Capabilities",
-      "description": "List what Code Foundry can do, one line per group (build, commands, pages, panel, rendering, skills, plugins, settings, memory, presence); --group <name> shows one group in detail.",
-      "category": "Daemon",
+      "name": "command.list",
+      "title": "List Commands",
+      "description": "The app's actions and reads, also the plugins', each by name with its title; with command, one of them in full: its arguments, the fields of its result and who may call it. With menu, the plugins' commands that the app's menu of a thread or of a pull request offers for it, as the menu does under Plugins: plugin.menu.run runs one there. A page and a plugin are given only what they may call.",
+      "category": "Command",
       "args": [
         {
-          "name": "group",
+          "name": "command",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only this one, in full: its arguments, the fields of its --json and who may call it",
+          "positional": true
+        },
+        {
+          "name": "kind",
           "type": "ARG_TYPE_ENUM",
-          "description": "Show this group in detail (the text; --json is the same whatever the group)",
+          "description": "Only actions, or only reads",
           "enumValues": [
-            "build",
-            "commands",
-            "pages",
-            "panel",
-            "rendering",
-            "skills",
-            "plugins",
-            "settings",
-            "memory",
-            "presence"
+            "action",
+            "read"
           ]
+        },
+        {
+          "name": "menu",
+          "type": "ARG_TYPE_ENUM",
+          "description": "Only the plugins' commands that this menu offers: a thread's (--thread) or a pull request's (--repo, --number)",
+          "enumValues": [
+            "thread",
+            "pr"
+          ]
+        },
+        {
+          "name": "thread",
+          "type": "ARG_TYPE_STRING",
+          "description": "With --menu thread: the thread (or a unique suffix of 4+ characters)",
+          "id": true
+        },
+        {
+          "name": "repo",
+          "type": "ARG_TYPE_STRING",
+          "description": "With --menu pr: the pull request's repository, owner/name"
+        },
+        {
+          "name": "number",
+          "type": "ARG_TYPE_INT",
+          "description": "With --menu pr: the pull request's number"
+        },
+        {
+          "name": "all",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Also what only the app's window, the user or Ember may call, marked"
         },
         {
           "name": "select",
@@ -750,88 +778,6 @@
         }
       ],
       "requiresConfirmation": true
-    },
-    {
-      "name": "data.list",
-      "title": "List Data",
-      "description": "List the app's data that data read and data watch give: each resource with its arguments (an optional one in brackets) and whether it can be watched. With a resource's name, say what each argument is; with --paths also the fields that --select can name.",
-      "category": "Data",
-      "args": [
-        {
-          "name": "resource",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only this one",
-          "positional": true
-        },
-        {
-          "name": "paths",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Name the fields of each that --select can name"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "data.read",
-      "title": "Read Data",
-      "description": "Read one of the app's resources (code-foundry data list) as JSON: what pages and plugins read, with the same arguments and fields. A failure says its code: invalid, not-found, changed, unavailable, too-large, too-many or failed.",
-      "category": "Data",
-      "args": [
-        {
-          "name": "resource",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Its name (code-foundry data list)",
-          "positional": true
-        },
-        {
-          "name": "args",
-          "type": "ARG_TYPE_STRING",
-          "description": "Its arguments as a JSON object, e.g. {\"repo\":\"o/r\",\"number\":7}. A thread that it takes and they leave out is yours"
-        },
-        {
-          "name": "select",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only these fields of the result, as dotted paths separated by commas: pullRequest.title,commit.commits.items.sha. A path goes through a list, and one to an object takes it whole",
-          "repeatable": true
-        },
-        {
-          "name": "reason",
-          "type": "ARG_TYPE_STRING",
-          "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
-    },
-    {
-      "name": "data.watch",
-      "title": "Watch Data",
-      "description": "Follow one of the app's resources: print its value as a line of JSON now, and again whenever something in it (or in what --select names) is different, until interrupted. Always the whole value, never a difference. It goes on when the daemon restarts. A failure goes to stderr with its code and the watch goes on; with --json every line is {\"data\":…} or {\"error\":…,\"code\":…}, and the last value is beside the error as data unless it is gone.",
-      "category": "Data",
-      "args": [
-        {
-          "name": "resource",
-          "type": "ARG_TYPE_STRING",
-          "required": true,
-          "description": "Its name (code-foundry data list)",
-          "positional": true
-        },
-        {
-          "name": "args",
-          "type": "ARG_TYPE_STRING",
-          "description": "Its arguments as a JSON object, e.g. {\"repo\":\"o/r\",\"number\":7}. A thread that it takes and they leave out is yours"
-        },
-        {
-          "name": "select",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only these fields of the result, as dotted paths separated by commas: pullRequest.title,commit.commits.items.sha. A path goes through a list, and one to an object takes it whole",
-          "repeatable": true
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true
     },
     {
       "name": "dictation.vocabulary.add",
@@ -4238,44 +4184,6 @@
           "noPalette": true
         }
       ]
-    },
-    {
-      "name": "plugin.menu",
-      "title": "List Plugin Menu Commands",
-      "description": "List the plugin commands that the menu of a thread (--thread) or of a pull request (--repo, --number) offers, by plugin: those whose plugin lists that menu and whose condition holds for that thread or pull request. One whose condition waits on the pull request's checks is listed as not available yet. Run one with the item in its arg. As the read plugin.menu.",
-      "category": "Plugin",
-      "args": [
-        {
-          "name": "thread",
-          "type": "ARG_TYPE_STRING",
-          "description": "The thread whose menu it is (or a unique suffix of 4+ characters)",
-          "id": true
-        },
-        {
-          "name": "repo",
-          "type": "ARG_TYPE_STRING",
-          "description": "The repository (owner/name) of the pull request whose menu it is, with --number"
-        },
-        {
-          "name": "number",
-          "type": "ARG_TYPE_INT",
-          "description": "The number of that pull request"
-        },
-        {
-          "name": "select",
-          "type": "ARG_TYPE_STRING",
-          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
-          "repeatable": true
-        },
-        {
-          "name": "watch",
-          "type": "ARG_TYPE_BOOL",
-          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
-        }
-      ],
-      "readOnly": true,
-      "noPalette": true,
-      "watch": true
     },
     {
       "name": "plugin.secrets.list",
@@ -9479,7 +9387,7 @@
     {
       "name": "file.write",
       "title": "Save File",
-      "description": "Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most 1 MiB. A file that is there is replaced only with --etag, its etag from file.stat (data read file.stat) or file.read: refused if it changed since, and without --etag the answer has the etag it has now. With --create, refused if anything is there. Asks nobody. Prints the path it wrote. Without text it saves what the user typed in the app's editor, which only the app's window does: cmd+S in a File tab.",
+      "description": "Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most 1 MiB. A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. With --create, refused if anything is there. Asks nobody. Prints the path it wrote. Without text it saves what the user typed in the app's editor, which only the app's window does: cmd+S in a File tab.",
       "category": "View",
       "args": [
         {
@@ -9509,7 +9417,7 @@
         {
           "name": "etag",
           "type": "ARG_TYPE_STRING",
-          "description": "The etag of the file that is there (data read file.stat, file.read): it is replaced only while it has this one"
+          "description": "The etag of the file that is there (file.stat, file.read): it is replaced only while it has this one"
         },
         {
           "name": "create",

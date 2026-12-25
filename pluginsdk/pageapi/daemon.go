@@ -6,8 +6,6 @@ import "time"
 var (
 	// AppStatusRead is app.status.
 	AppStatusRead = watch[None, AppStatus]("app.status", AnyPage, "Which version of Code Foundry runs and its source, whether there is a newer one and how far its download is, the daemon's process, and whether the user has the window in front. update.progress moves several times a second during a download, so leave it out of select if you do not show it.")
-	// DaemonCapabilities is daemon.capabilities.
-	DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage, "What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.list, and settings in settings.get.")
 )
 
 // AppStatus is app.status's result.
@@ -41,42 +39,6 @@ type AppWindow struct {
 	State    AppWindowState `json:"state" doc:"none: no window is open. background: every window is hidden, minimized, on another desktop or covered. foreground: one can be seen, at least in part."`
 	Attended bool           `json:"attended" doc:"A window that can be seen has the focus: the user is looking at the app."`
 	Windows  int            `json:"windows" doc:"How many windows are open."`
-}
-
-// Capabilities is daemon.capabilities' result.
-type Capabilities struct {
-	Commands  []CapabilityCommand `json:"commands" doc:"Every command, also those of plugins, by category. Most buttons and menu items run one."`
-	Pages     []CapabilityView    `json:"pages" doc:"The app's main pages."`
-	Panels    []CapabilityView    `json:"panels" doc:"What opens as a tab beside a thread."`
-	Rendering []CapabilityNote    `json:"rendering" doc:"What the app draws of a thread's reply."`
-	Skills    []CapabilitySkill   `json:"skills" doc:"The skills that Code Foundry gives every thread."`
-}
-
-// CapabilityCommand is a command of the app.
-type CapabilityCommand struct {
-	Name     string `json:"name"`
-	Title    string `json:"title"`
-	Category string `json:"category"`
-}
-
-// CapabilityView is something the app shows, and the command that opens it.
-type CapabilityView struct {
-	Name        string `json:"name"`
-	Command     string `json:"command"`
-	Description string `json:"description"`
-}
-
-// CapabilityNote is one thing the app draws.
-type CapabilityNote struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-}
-
-// CapabilitySkill is a skill that comes with the app.
-type CapabilitySkill struct {
-	Name    string `json:"name"`
-	Purpose string `json:"purpose"`
-	Path    string `json:"path" doc:"Its SKILL.md."`
 }
 
 // UpdateState is how far an update is.

@@ -49,8 +49,8 @@ type appServices struct {
 	reports      *theme.Reports
 	process      *pageop.AppProcess
 	// plugins is called once the plugin store is there, which takes these providers.
-	plugins      func() pageop.Plugins
-	capabilities func() command.Capabilities
+	plugins  func() pageop.Plugins
+	commands *command.Registry
 }
 
 // pageProviders answer what a page asks of the host, with the services the app's windows use.
@@ -62,7 +62,7 @@ func pageProviders(events *bus.Bus, github *api.Gh, git project.CheckoutReader, 
 		ReadWorkspaceFolders: own.workspaces.EnsureDirs,
 		Actions:              own.actions, Terminals: own.terminals, Operations: own.operations, Requests: own.requests,
 		Settings: app.settings, Update: app.update, Notification: app.notification, Skill: app.skill, Health: app.health, App: app.process,
-		Themes: app.themes, ThemeReports: app.reports, Plugins: app.plugins, Capabilities: app.capabilities,
+		Themes: app.themes, ThemeReports: app.reports, Plugins: app.plugins, Commands: app.commands,
 		Finder: finder, Artifacts: own.artifacts, Ember: own.ember, Memory: own.memory, Searches: own.search, Dictation: own.dictation,
 	})
 }

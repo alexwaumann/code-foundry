@@ -2,30 +2,14 @@ package command
 
 import (
 	"context"
-	"encoding/json"
 
 	"github.com/alexwaumann/code-foundry/internal/store/request"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// terminalReadAsk is data.read's question for a sandboxed thread that reads a terminal other
+// terminalTextAsk is terminal.text's question for a sandboxed thread that reads a terminal other
 // than its own command's: the user's terminals hold what they typed and saw
 // (request/reads.go). A yes gives the text once, in the thread's wake; "allow in this thread"
-// lets this call through from then on. Every other resource asks nothing.
-func (r *Registry) terminalReadAsk(ctx context.Context, c Context, a Args) (*request.Ask, error) {
-	if a.String("resource") != pageapi.TerminalText.Name {
-		return nil, nil
-	}
-	var target pageapi.TerminalTarget
-	if args := a.String("args"); args != "" {
-		if err := json.Unmarshal([]byte(args), &target); err != nil {
-			return nil, InvalidArg("args", "%v", err)
-		}
-	}
-	return r.askToReadTerminal(ctx, c, target.Terminal)
-}
-
-// terminalTextAsk is terminal.text's question, as data.read's of terminal.text.
+// lets this call through from then on.
 func (r *Registry) terminalTextAsk(ctx context.Context, c Context, a Args) (*request.Ask, error) {
 	return r.askToReadTerminal(ctx, c, a.String("terminal"))
 }

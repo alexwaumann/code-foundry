@@ -181,7 +181,7 @@ func TestEmberReads(t *testing.T) {
 }
 
 // A page or a plugin gets Ember's status and tasks, and none of what the user and Ember say to
-// each other, by its own read or by data.read.
+// each other, by its own read or by the command of the read's name.
 func TestEmberKeepsPagesOut(t *testing.T) {
 	d, _ := emberDeps(t)
 	m := manager(t, d)
@@ -196,8 +196,8 @@ func TestEmberKeepsPagesOut(t *testing.T) {
 			args = "{}"
 		}
 		for how, got := range map[string]string{
-			"its own read": told(m.ReadArtifactResource(t.Context(), op, args)),
-			"data.read":    told(m.ReadData(t.Context(), plugin.DataCall{Resource: op, Args: args, By: command.Asker{Outside: true}})),
+			"its own read":  told(m.ReadArtifactResource(t.Context(), op, args)),
+			"its command's": told(m.ReadData(t.Context(), plugin.DataCall{Resource: op, Args: args, By: command.Asker{Outside: true}})),
 		} {
 			if (got[0] == '{') != want {
 				t.Errorf("%s by %s: %s", op, how, got)

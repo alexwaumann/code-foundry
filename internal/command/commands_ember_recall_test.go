@@ -110,7 +110,7 @@ func TestEmberRecall(t *testing.T) {
 	if got := recall(map[string]string{"query": "hidden"}, false); len(got) != 0 {
 		t.Fatalf("private: %+v", got)
 	}
-	// The read's refusal, as data.read gives it.
+	// The read's refusal, as a page gets it.
 	if _, err := f.reg.Invoke(t.Context(), userCLI, "ember.recall", map[string]string{"around": "draft"}); err == nil || !strings.Contains(err.Error(), "no visible Ember chat item draft") {
 		t.Errorf("draft: %v", err)
 	}

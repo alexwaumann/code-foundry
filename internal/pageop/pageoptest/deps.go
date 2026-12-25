@@ -56,8 +56,8 @@ func Deps() pageop.Deps {
 		Settings: noSettings{}, Update: codefoundryv1connect.UnimplementedUpdateServiceHandler{},
 		Notification: noNotifications{}, Skill: codefoundryv1connect.UnimplementedSkillServiceHandler{},
 		Health: codefoundryv1connect.UnimplementedHealthServiceHandler{}, Themes: usertheme.New(usertheme.Options{Dir: "themes", Bus: b}), ThemeReports: theme.NewReports(), App: &pageop.AppProcess{},
-		Plugins:      func() pageop.Plugins { return pageop.Plugins{} },
-		Capabilities: func() command.Capabilities { return command.Capabilities{} },
+		Plugins:  func() pageop.Plugins { return pageop.Plugins{} },
+		Commands: command.NewRegistry(),
 	}
 }
 

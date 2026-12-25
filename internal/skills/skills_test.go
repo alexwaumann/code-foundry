@@ -159,17 +159,16 @@ func TestRender(t *testing.T) {
 		}
 	}
 
-	// The entry skill routes: to every other skill, and to every capabilities group.
+	// The entry skill routes: to every other skill, to the list of commands and to what the app
+	// renders.
 	entry := string(files[skills.Entry+"/SKILL.md"])
-	for _, s := range []string{skills.Help, skills.Orchestrate, skills.Plugin, skills.Pages} {
+	for _, s := range []string{skills.Help, skills.Orchestrate, skills.Plugin, skills.Pages, "code-foundry command list", "reference/rendering.md"} {
 		if !strings.Contains(entry, s) {
 			t.Errorf("entry SKILL.md does not route to %s", s)
 		}
 	}
-	for _, g := range command.CapabilityGroups() {
-		if !strings.Contains(entry, g) {
-			t.Errorf("entry SKILL.md does not name the capabilities group %s", g)
-		}
+	if !strings.Contains(string(files[skills.Entry+"/reference/rendering.md"]), "- **markdown**: ") {
+		t.Error("reference/rendering.md does not list what the app renders")
 	}
 
 	// The settings reference has one entry per setting with its type and default, and the

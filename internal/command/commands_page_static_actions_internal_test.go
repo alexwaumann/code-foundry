@@ -21,7 +21,7 @@ func TestUnknownActions(t *testing.T) {
 			`cf.run("thread.archive") (an action: use cf.invoke, with its arguments in camelCase)`, `cf.run("thread.list") (a read: use cf.read or cf.watch)`}},
 		{"a flag's own spelling", bridged + "cf.invoke(\n  \"pr.merge\",\n  { repo, number, method: 'merge', \"head-sha\": sha })", []string{`cf.invoke("pr.merge") (does not take head-sha; it takes repo, number, method, head, deleteBranch)`}},
 		{"a read", bridged + `cf.invoke("pr.get", {repo, number})`, []string{`cf.invoke("pr.get") (a read: use cf.read or cf.watch)`}},
-		{"a read of the plugins", bridged + `cf.invoke("plugin.menu", {})`, []string{`cf.invoke("plugin.menu") (a read: use cf.read or cf.watch)`}},
+		{"a read of the commands", bridged + `cf.invoke("command.list", {})`, []string{`cf.invoke("command.list") (a read: use cf.read or cf.watch)`}},
 		{"what is inside a value is no argument", bridged + `cf.invoke("composer.stage", {text: fmt({focus: 1, x: [a, b]}, "a, b: c"), /* who, which: */ thread: cf.thread.id, ...more, [key]: 1})`, nil},
 		{"a name or arguments that are not written out", bridged + `cf.invoke(name, {focus: 1}); cf.invoke("thread." + verb, {focus: 1}); cf.invoke("thread.open", args)`, nil},
 		{"no arguments, and a call that does not close", bridged + `cf.invoke("pr.revert"); cf.invoke("thread.open", {focus: true`, nil},

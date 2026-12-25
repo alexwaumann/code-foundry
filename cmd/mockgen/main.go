@@ -21,7 +21,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strings"
 
 	"connectrpc.com/connect"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -32,7 +34,6 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/model"
-	"github.com/alexwaumann/code-foundry/internal/skills"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -57,11 +58,7 @@ func (noWindows) Windows() int          { return 0 }
 
 func run(ctx context.Context, out, argsFile string) error {
 	reg := command.NewRegistry()
-	shipped, err := shippedSkills()
-	if err != nil {
-		return err
-	}
-	if err := all.Register(reg, all.Deps{Emitter: noWindows{}, ShippedSkills: func() []command.ShippedSkill { return shipped }}); err != nil {
+	if err := all.Register(reg, all.Deps{Emitter: noWindows{}}); err != nil {
 		return err
 	}
 	cmds := api.DeclaredCommands(reg)
@@ -99,14 +96,7 @@ func run(ctx context.Context, out, argsFile string) error {
 		return err
 	}
 	rules := SettingsRules{Chords: command.Syntax(), FieldChecks: checks, SnoozePullRequestEvents: settings.SnoozePullRequestEvents, FileLists: settings.FileLists()}
-	caps, err := capabilities(ctx, reg, func() []command.ShippedSkill { return shipped })
-	if err != nil {
-		return err
-	}
-	data, err := dataResources(ctx, reg)
-	if err != nil {
-		return err
-	}
+	data := dataResources()
 	return errors.Join(
 		os.WriteFile(argsFile, []byte(commandArgs(listed)), 0o644),
 		write(filepath.Join(out, "commands.json"), cmds),
@@ -114,7 +104,6 @@ func run(ctx context.Context, out, argsFile string) error {
 		writeJSON(filepath.Join(out, "commands-declared.json"), decl),
 		writeJSON(filepath.Join(out, "settings-rules.json"), rules),
 		writeJSON(filepath.Join(out, "models.json"), models()),
-		writeJSON(filepath.Join(out, "capabilities.json"), caps),
 		writeJSON(filepath.Join(out, "data-resources.json"), data),
 		writeJSON(filepath.Join(out, "plugin-facts.json"), plugin.HostFactNames()),
 		writeJSON(filepath.Join(out, "renamed.json"), renamed()),
@@ -192,106 +181,49 @@ func models() Models {
 	return out
 }
 
-// mockHome is the mock's fake home (gui/frontend/mock/filesystem.ts HOME): the shipped
-// skills' paths are under its config home, as a daemon there would list them.
-const mockHome = "/Users/dev"
-
-// shippedSkills is the skills every thread gets, at the paths a daemon in mockHome gives them.
-func shippedSkills() ([]command.ShippedSkill, error) {
-	list, err := skills.Shipped(filepath.Join(mockHome, ".code-foundry", "claude", skills.SkillsDir))
-	if err != nil {
-		return nil, err
-	}
-	out := make([]command.ShippedSkill, len(list))
-	for i, s := range list {
-		out[i] = command.ShippedSkill{Name: s.Name, Purpose: s.Purpose, Path: s.Path}
-	}
-	return out, nil
-}
-
-// Capabilities is what daemon.capabilities says that holds for every daemon of this build:
-// each group's line in the index, and the text of the groups it writes by hand (rendering,
-// the panel's prose, the shipped skills). The mock composes the groups that follow state
-// (its commands, plugins, settings, memory, presence) around them. Its --json is the page
-// read daemon.capabilities, which the mock answers from its own commands and Read.
-type Capabilities struct {
-	// Groups are the index's lines, in order: each group's name and description.
-	Groups []command.CapabilityRow `json:"groups"`
-	// Texts are each group's --group text, as a daemon with no backends answers it (a group
-	// that needs one it has not is left out).
-	Texts map[string]string `json:"texts"`
-	// Read is the page read daemon.capabilities without its commands, which follow the plugins.
-	Read pageapi.Capabilities `json:"read"`
-}
-
-// capabilities runs daemon.capabilities' index and each --group on reg.
-func capabilities(ctx context.Context, reg *command.Registry, shipped func() []command.ShippedSkill) (Capabilities, error) {
-	out := Capabilities{Texts: map[string]string{}}
-	has := command.CapabilitiesOf(reg, shipped)
-	out.Read.Commands = []pageapi.CapabilityCommand{}
-	for _, x := range has.Pages {
-		out.Read.Pages = append(out.Read.Pages, pageapi.CapabilityView(x))
-	}
-	for _, x := range has.Panels {
-		out.Read.Panels = append(out.Read.Panels, pageapi.CapabilityView(x))
-	}
-	for _, x := range has.Rendering {
-		out.Read.Rendering = append(out.Read.Rendering, pageapi.CapabilityNote{Name: x.Name, Description: x.What})
-	}
-	for _, x := range has.Skills {
-		out.Read.Skills = append(out.Read.Skills, pageapi.CapabilitySkill(x))
-	}
-	for _, g := range command.CapabilityGroups() {
-		_, text, _, err := reg.Capabilities(ctx, g)
-		if err != nil {
-			continue // a group read from a backend mockgen has not (settings): the mock's own
-		}
-		out.Texts[g] = text
-	}
-	idx, _, ok, _ := reg.Capabilities(ctx, "")
-	if !ok {
-		return out, errors.New("daemon.capabilities is not registered")
-	}
-	out.Groups = idx.Groups
-	return out, nil
-}
-
-// DataResources is what data.list prints, and which of the pages' operations it has none of.
+// DataResources are the reads that a page makes, as the mock's commands of their names take
+// them, and which of the pages' operations a caller without a page cannot read.
 type DataResources struct {
-	// Text is the list without a resource's name, and Resources the items of its JSON with --paths.
-	Text      string          `json:"text"`
-	Resources json.RawMessage `json:"resources"`
-	// Texts are what it says about each resource alone, without its paths.
-	Texts map[string]string `json:"texts"`
+	Resources []DataResource `json:"resources"`
 	// Refused says why an operation cannot be read by a caller without a page, and Unwatched
 	// why one that can be read cannot be watched.
 	Refused   map[string]string `json:"refused"`
 	Unwatched map[string]string `json:"unwatched"`
 }
 
-// dataResources runs data.list on reg, for all and for each.
-func dataResources(ctx context.Context, reg *command.Registry) (DataResources, error) {
-	out := DataResources{Texts: map[string]string{}, Refused: map[string]string{}, Unwatched: map[string]string{}}
-	list := func(args map[string]string) (command.Result, error) {
-		return reg.Invoke(ctx, command.Context{}, "data.list", args)
+// DataResource is a read: its arguments, whether it can be watched, and the fields that select
+// can name.
+type DataResource struct {
+	Name  string         `json:"name"`
+	Doc   string         `json:"doc"`
+	Watch bool           `json:"watch"`
+	Args  []DataArgument `json:"args"`
+	Paths []string       `json:"paths"`
+}
+
+// DataArgument is an argument of a read: its type in words (number, list of …, {…}, one of
+// some values joined by " or ").
+type DataArgument struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Optional bool   `json:"optional,omitempty"`
+	Doc      string `json:"doc,omitempty"`
+}
+
+// dataResources are pageapi's reads, for every caller and for one without a page.
+func dataResources() DataResources {
+	out := DataResources{Resources: []DataResource{}, Refused: map[string]string{}, Unwatched: map[string]string{}}
+	for _, op := range pageapi.Resources() {
+		r := DataResource{Name: op.Name, Doc: op.Doc, Watch: op.Watch, Args: []DataArgument{}, Paths: op.Paths()}
+		for _, f := range op.CallerArgs() {
+			doc := f.Doc
+			if f.Type == reflect.TypeFor[pageapi.Thread]() {
+				doc = "The thread's id. Yours if left out."
+			}
+			r.Args = append(r.Args, DataArgument{Name: f.Name, Type: argWords(f.Type), Optional: f.Optional, Doc: doc})
+		}
+		out.Resources = append(out.Resources, r)
 	}
-	res, err := list(nil)
-	if err != nil {
-		return out, err
-	}
-	out.Text = res.Message
-	if res, err = list(map[string]string{"paths": "true"}); err != nil {
-		return out, err
-	}
-	js, err := res.EncodeJSON()
-	if err != nil {
-		return out, err
-	}
-	var listed struct{ Items json.RawMessage }
-	if err := json.Unmarshal([]byte(js), &listed); err != nil {
-		return out, err
-	}
-	out.Resources = listed.Items
 	for _, op := range pageapi.Operations() {
 		if err := op.CheckCaller(false); err != nil {
 			out.Refused[op.Name] = err.Error()
@@ -300,12 +232,34 @@ func dataResources(ctx context.Context, reg *command.Registry) (DataResources, e
 		if err := op.CheckCaller(true); err != nil {
 			out.Unwatched[op.Name] = err.Error()
 		}
-		if res, err = list(map[string]string{"resource": op.Name}); err != nil {
-			return out, err
-		}
-		out.Texts[op.Name] = res.Message
 	}
-	return out, nil
+	return out
+}
+
+// argWords says what an argument of type t is.
+func argWords(t reflect.Type) string {
+	if values := pageapi.Values(t); values != nil {
+		return strings.Join(values, " or ")
+	}
+	switch t.Kind() {
+	case reflect.Pointer:
+		return argWords(t.Elem())
+	case reflect.Slice:
+		return "list of " + argWords(t.Elem())
+	case reflect.Struct:
+		var members []string
+		for _, f := range pageapi.Fields(t) {
+			name := f.Name
+			if f.Optional {
+				name = "[" + name + "]"
+			}
+			members = append(members, name)
+		}
+		return "{" + strings.Join(members, ", ") + "}"
+	case reflect.Int, reflect.Int32:
+		return "number"
+	}
+	return t.Kind().String()
 }
 
 // Declared is what the registry declares about its commands that CommandService.List does

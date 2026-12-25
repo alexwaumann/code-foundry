@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -363,7 +362,7 @@ func thingFirst(c contract, r report) {
 // there is more of it.
 func bareLists(c contract, r report) {
 	check := func(at decl, what string, t reflect.Type) {
-		if t == nil || t == reflect.TypeFor[command.ResourceValue]() || t.Kind() != reflect.Slice {
+		if t == nil || t.Kind() != reflect.Slice {
 			return
 		}
 		r(at, "%s is a bare list, which nothing can be added to; give an object with the list as items", what)
@@ -663,7 +662,7 @@ func readTwins(c contract, r report) {
 			return
 		}
 		t = bare(t)
-		if t.Name() == "" || t == reflect.TypeFor[pageapi.None]() || t == reflect.TypeFor[command.ResourceValue]() {
+		if t.Name() == "" || t == reflect.TypeFor[pageapi.None]() {
 			return
 		}
 		a, ok := first[t]

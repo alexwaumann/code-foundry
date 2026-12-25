@@ -3,6 +3,7 @@ package daemontest
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"slices"
 	"strings"
@@ -23,7 +24,7 @@ func TestAThreadsCredential(t *testing.T) {
 	project := at(t, d.command(t, true, "project.add", map[string]any{"path": d.Root + "/app"}), "id")
 	claude("text-table.jsonl")(t, w)
 	d.command(t, true, "settings.set", map[string]any{"key": "ember.enabled", "value": true})
-	ember := at(t, d.command(t, true, "data.read", map[string]any{"resource": "ember.status"}), "threadId")
+	ember := at(t, d.command(t, true, "ember.status", nil), "threadId")
 	d.command(t, true, "thread.send", map[string]any{"thread": ember, "text": "Hello"}) // its Claude starts with a message
 	note := d.Root + "/note.gif"
 	if err := os.WriteFile(note, []byte("GIF89a\x01\x00\x01\x00\x00\x00\x00;"), 0o600); err != nil {
@@ -31,6 +32,13 @@ func TestAThreadsCredential(t *testing.T) {
 	}
 	d.command(t, true, "thread.send", map[string]any{"thread": ember, "text": "See this", "attachments": note})
 	attachment := emberAttachment(t, d, ember)
+	key := d.Root + "/.ssh/id_test" // a protected file, which no read gives anybody
+	if err := os.MkdirAll(d.Root+"/.ssh", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(key, []byte("secret"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	d.command(t, true, "ember.memory.add", map[string]any{"text": "Likes tables", "kind": "personal"})
 	start := func(name string) string {
 		return at(t, d.command(t, true, "thread.new", map[string]any{"project": project, "prompt": "Hello", "name": name}), "thread.id")
@@ -52,34 +60,32 @@ func TestAThreadsCredential(t *testing.T) {
 		t.Helper()
 		return invoke(t, c, &v1.InvokeCommandRequest{Name: name, Context: claim, Yes: true, Confirmed: true}, args)
 	}
+	// What the worker is refused, whatever it says it is.
+	refusals := []struct {
+		name, why string
+		args      map[string]any
+	}{
+		{"settings.set", "can only be changed by hand", map[string]any{"key": "update.channel", "value": "tip"}},
+		{"page.trust", "only the user can", map[string]any{"path": d.Root + "/page.html", "etag": "e", "action": "trust"}},
+		{"plugin.secrets.list", "only the user can", map[string]any{"plugin": "any"}},
+		{"plugin.secrets.delete", "only the user can", map[string]any{"plugin": "any", "key": "k"}},
+		{"ember.memory.list", "is Ember's own", nil},
+		{"ember.followup.answer", "is the user's alone", map[string]any{"id": "p", "decision": "allow"}},
+		{"thread.read", "is Ember's chat", map[string]any{"thread": ember}},
+		{"thread.read", "is Ember's chat", map[string]any{"thread": ember, "item": "i-1"}},
+		{"thread.fork", "is Ember's chat", map[string]any{"thread": ember}},
+		{"thread.agents", "is Ember's chat", map[string]any{"thread": ember}},
+		{"ember.request.list", "is Ember's own", nil},
+		{"ember.archive.list", "is the user's alone", nil},
+		{"ember.archive.read", "is the user's alone", map[string]any{"id": "x"}},
+		{"file.read", "is in Ember's chat", map[string]any{"path": attachment}},
+		{"request.list", "is Ember's chat", map[string]any{"thread": ember}},
+		{"file.read", "keys and Code Foundry's own data may not be read", map[string]any{"path": key}},
+		{"file.stat", "keys and Code Foundry's own data may not be read", map[string]any{"path": key}},
+	}
 	for name, claim := range claims {
 		t.Run("a worker that says it is "+name, func(t *testing.T) {
-			for _, refused := range []struct {
-				name, why string
-				args      map[string]any
-			}{
-				{"settings.set", "can only be changed by hand", map[string]any{"key": "update.channel", "value": "tip"}},
-				{"page.trust", "only the user can", map[string]any{"path": d.Root + "/page.html", "etag": "e", "action": "trust"}},
-				{"plugin.secrets.list", "only the user can", map[string]any{"plugin": "any"}},
-				{"plugin.secrets.delete", "only the user can", map[string]any{"plugin": "any", "key": "k"}},
-				{"ember.memory.list", "is Ember's own", nil},
-				{"ember.followup.answer", "is the user's alone", map[string]any{"id": "p", "decision": "allow"}},
-				{"data.read", "only the user and Ember can", map[string]any{"resource": "ember.request.list"}},
-				{"data.read", "is Ember's chat", map[string]any{"resource": "thread.read", "args": `{"thread":"` + ember + `"}`}},
-				{"data.read", "is Ember's chat", map[string]any{"resource": "thread.read", "args": `{"thread":"` + ember + `","item":"i-1"}`}},
-				{"thread.read", "is Ember's chat", map[string]any{"thread": ember}},
-				{"thread.fork", "is Ember's chat", map[string]any{"thread": ember}},
-				{"thread.agents", "is Ember's chat", map[string]any{"thread": ember}},
-				{"data.read", "is Ember's chat", map[string]any{"resource": "request.list", "args": `{"thread":"` + ember + `"}`}},
-				// The reads' own commands, which read as data.read does.
-				{"ember.request.list", "is Ember's own", nil},
-				{"ember.archive.list", "is the user's alone", nil},
-				{"ember.archive.read", "is the user's alone", map[string]any{"id": "x"}},
-				{"data.read", "only the user can", map[string]any{"resource": "ember.archive.list"}},
-				{"file.read", "is in Ember's chat", map[string]any{"path": attachment}},
-				{"data.read", "is in Ember's chat", map[string]any{"resource": "file.read", "args": `{"path":"` + attachment + `"}`}},
-				{"request.list", "is Ember's chat", map[string]any{"thread": ember}},
-			} {
+			for _, refused := range refusals {
 				if res, err := run(t, as, claim, refused.name, refused.args); err == nil || !strings.Contains(err.Error(), refused.why) {
 					t.Errorf("%s: %q, %v, want it refused: %s", refused.name, res, err, refused.why)
 				}
@@ -87,8 +93,8 @@ func TestAThreadsCredential(t *testing.T) {
 			if _, err := run(t, as, claim, "thread.send", map[string]any{"thread": other, "text": "From " + name, "reply": "none"}); err != nil {
 				t.Errorf("thread.send: %v", err)
 			}
-			if _, err := run(t, as, claim, "data.read", map[string]any{"resource": "thread.list"}); err != nil {
-				t.Errorf("data.read thread.list: %v", err)
+			if _, err := run(t, as, claim, "thread.list", nil); err != nil {
+				t.Errorf("thread.list: %v", err)
 			}
 		})
 	}
@@ -105,7 +111,7 @@ func TestAThreadsCredential(t *testing.T) {
 				}
 			}
 		}
-		res := d.command(t, true, "data.read", map[string]any{"resource": "thread.read", "args": `{"thread":"` + other + `"}`})
+		res := d.command(t, true, "thread.read", map[string]any{"thread": other})
 		if err := json.Unmarshal([]byte(res), &got); err != nil {
 			t.Fatal(err)
 		}
@@ -122,57 +128,52 @@ func TestAThreadsCredential(t *testing.T) {
 		}
 	})
 
+	// The --watch of a read is refused what its command is, in the same words: before the watch,
+	// or as its first value when the refusal is the read's own (a protected file).
 	t.Run("a watch goes by it too", func(t *testing.T) {
-		watch := func(c *client.Client, resource string) string {
+		watch := func(c *client.Client, name string, claim *v1.UiContext, args map[string]any) string {
 			ctx, stop := context.WithCancel(t.Context())
 			defer stop()
-			stream, err := c.Data.Watch(ctx, connect.NewRequest(&v1.WatchDataRequest{Resource: resource, ThreadId: ember}))
+			raw := map[string]string{}
+			for k, v := range args {
+				raw[k] = v.(string)
+			}
+			stream, err := c.Command.Watch(ctx, connect.NewRequest(&v1.WatchCommandRequest{Name: name, Args: raw, Context: claim}))
 			if err != nil {
 				t.Fatal(err)
 			}
 			for stream.Receive() {
 				if m := stream.Msg(); m.Code != "" || m.DataJson != "" {
-					return m.Code
+					return m.Error
 				}
 			}
-			return connect.CodeOf(stream.Err()).String()
-		}
-		if code := watch(as, "ember.request.list"); code != "invalid_argument" {
-			t.Errorf("the worker's: %q, want it refused", code)
-		}
-		if code := watch(d.as(t, ember), "ember.request.list"); code != "" {
-			t.Errorf("Ember's: %q", code)
-		}
-		if code := watch(as, "thread.list"); code != "" {
-			t.Errorf("the list of threads: %q", code)
-		}
-	})
-
-	t.Run("and a command's --watch", func(t *testing.T) {
-		watch := func(c *client.Client, name string, claim *v1.UiContext) string {
-			ctx, stop := context.WithCancel(t.Context())
-			defer stop()
-			stream, err := c.Command.Watch(ctx, connect.NewRequest(&v1.WatchCommandRequest{Name: name, Context: claim}))
-			if err != nil {
-				t.Fatal(err)
+			if ce, ok := errors.AsType[*connect.Error](stream.Err()); ok {
+				return ce.Message()
 			}
-			for stream.Receive() {
-				if m := stream.Msg(); m.Code != "" || m.DataJson != "" {
-					return m.Code
-				}
-			}
-			return connect.CodeOf(stream.Err()).String()
+			return ""
 		}
+		watched := 0
 		for name, claim := range claims {
-			if code := watch(as, "ember.request.list", claim); code == "" {
-				t.Errorf("the worker's, as %s: want it refused", name)
+			for _, refused := range refusals {
+				why := watch(as, refused.name, claim, refused.args)
+				if strings.Contains(why, "has no --watch") {
+					continue
+				}
+				_, err := run(t, as, claim, refused.name, refused.args)
+				if ce, ok := errors.AsType[*connect.Error](err); !ok || why != ce.Message() || !strings.Contains(why, refused.why) {
+					t.Errorf("the worker's watch of %s, as %s: %q, want it refused as its command is: %v", refused.name, name, why, err)
+				}
+				watched++
 			}
-			if code := watch(as, "thread.list", claim); code != "" {
-				t.Errorf("the list of threads, as %s: %q", name, code)
+			if why := watch(as, "thread.list", claim, nil); why != "" {
+				t.Errorf("the list of threads, as %s: %q", name, why)
 			}
 		}
-		if code := watch(d.as(t, ember), "ember.request.list", &v1.UiContext{Origin: cli, ActiveThreadId: ember}); code != "" {
-			t.Errorf("Ember's: %q", code)
+		if watched < 9*len(claims) {
+			t.Errorf("%d watches refused, want at least 9 for each claim", watched)
+		}
+		if why := watch(d.as(t, ember), "ember.request.list", &v1.UiContext{Origin: cli, ActiveThreadId: ember}, nil); why != "" {
+			t.Errorf("Ember's: %q", why)
 		}
 	})
 

@@ -27,8 +27,7 @@ import (
 
 // The skills' names (their directories under .claude/skills).
 const (
-	// Entry routes a thread to the other skills and to
-	// daemon.capabilities.
+	// Entry routes a thread to the other skills and to command.list.
 	Entry       = "code-foundry"
 	Orchestrate = "code-foundry-orchestrate"
 	Help        = "code-foundry-help"
@@ -93,6 +92,7 @@ type reference struct {
 // entry here.
 var references = []reference{
 	{Entry + "/reference/commands.md", commandIndex},
+	{Entry + "/reference/rendering.md", renderingReference},
 	{Help + "/reference/settings.md", settingsReference},
 	{Help + "/reference/keybindings.md", keybindingsReference},
 	{Help + "/reference/getting-started.md", func(w io.Writer, src Sources) {

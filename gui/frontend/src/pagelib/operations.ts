@@ -24,7 +24,7 @@ export type WatchName =
   | "app.status"
   | "artifact.list"
   | "backdrop.list"
-  | "daemon.capabilities"
+  | "command.list"
   | "dictation.status"
   | "dictation.vocabulary.list"
   | "diff.get"
@@ -43,7 +43,6 @@ export type WatchName =
   | "notification.list"
   | "plugin.list"
   | "plugin.logs"
-  | "plugin.menu"
   | "plugin.search"
   | "pr.get"
   | "pr.list"
@@ -74,7 +73,7 @@ export type PrefetchName =
   | "artifact.list"
   | "backdrop.list"
   | "backdrop.read"
-  | "daemon.capabilities"
+  | "command.list"
   | "dictation.status"
   | "dictation.vocabulary.list"
   | "diff.file"
@@ -95,7 +94,6 @@ export type PrefetchName =
   | "notification.list"
   | "plugin.list"
   | "plugin.logs"
-  | "plugin.menu"
   | "plugin.search"
   | "pr.get"
   | "pr.list"
@@ -171,8 +169,22 @@ export interface ReadTypes {
     /** The byte to begin at: the next of the part before. */
     offset?: number;
   }, BackdropPart];
-  /** What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.list, and settings in settings.get. */
-  "daemon.capabilities": [Record<string, never>, Capabilities];
+  /** The app's actions and reads, also the plugins', each by name with its title; with command, one of them in full: its arguments, the fields of its result and who may call it. With menu, the plugins' commands that the app's menu of a thread or of a pull request offers for it, as the menu does under Plugins: plugin.menu.run runs one there. A page and a plugin are given only what they may call. */
+  "command.list": [{
+    /** Only this one, in full. One that there is not, or that the caller may not call, is an error. */
+    command?: string;
+    /** Only actions, or only reads. */
+    kind?: CommandKind;
+    /** Only what this menu offers: the plugins' commands for its thread, or for its pull request. */
+    menu?: PluginMenu;
+    /** With menu thread: the thread's id. */
+    thread?: string;
+    /** With menu pr: owner/name of the pull request, with number. */
+    repo?: string;
+    number?: number;
+    /** Also those that only the app's window, the user or Ember may call, each marked by internal. A page and a plugin are not given them. */
+    all?: boolean;
+  }, Commands];
   /** Whether dictation can be used, and whether the user dictates now. What they say is in no read. While the model is downloaded model.download moves often: select what you show. */
   "dictation.status": [Record<string, never>, DictationSummary];
   /** The words dictation knows, and what each is misheard as: the names and terms the user, or a correction, taught it. */
@@ -461,14 +473,6 @@ export interface ReadTypes {
     /** after of a page: the lines after that page, the first of them. Not with before. */
     after?: string;
   }, PluginLog];
-  /** The plugins' commands that the app's menus of a thread or of a pull request offer for it, under Plugins, by plugin: each whose condition holds for that thread or pull request, or waits on what is not known yet. plugin.menu.run runs one. */
-  "plugin.menu": [{
-    /** The thread's id. Not with repo. */
-    thread?: string;
-    /** owner/name of the pull request, with number. */
-    repo?: string;
-    number?: number;
-  }, PluginMenuList];
   /** The plugins that the registries offer, and how each stands to the installed one. The app reads a registry again after an hour, when somebody asks. */
   "plugin.search": [{
     /** Words that all have to be in the name, the display name or the description, in any case. Every plugin if left out. */
@@ -793,9 +797,9 @@ export interface CommandTypes {
     /** Make a new file: anything at the path is an error, also a file that appears during the write. */
     create?: boolean;
   }, FileWritten | null];
-  /** Run one of the commands that plugin.menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when plugin.menu does not offer it there now, and asks the user what the command asks. The message is the command's. Changes no watch: the result does not wait. */
+  /** Run one of the commands that command.list with menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when the menu does not offer it there now, and asks the user what the command asks. The message is the command's. Changes no watch: the result does not wait. */
   "plugin.menu.run": [{
-    /** Its whole name, as plugin.menu gives it: plugin.<plugin>.<command>. */
+    /** Its whole name, as command.list gives it: plugin.<plugin>.<command>. */
     command: string;
     /** The thread's id. Not with repo. */
     thread?: string;
@@ -1273,54 +1277,80 @@ export interface BackdropPart {
   contents?: string;
 }
 
+/** CommandKind is whether a command changes something. */
+export type CommandKind = "action" | "read";
+
+/**
+ * PluginMenu is a menu of the app's that offers plugins' commands for what it belongs to: a
+ * thread's (its header's, its tab's and its sidebar row's) or a pull request's.
+ */
+export type PluginMenu = "thread" | "pr";
+
+/** Commands is command.list's result. */
+export interface Commands {
+  /** By name; with menu, by plugin as the menu has them. */
+  items: Command[];
+}
+
+/** Command is an action or a read of the app's. */
+export interface Command {
+  name: string;
+  title: string;
+  kind: CommandKind;
+  /** Where the palette and help put it: a part of the app, or a plugin's display name. */
+  category: string;
+  /** A read whose changes can be followed: a page's watch, and --watch on the command line. */
+  watch?: boolean;
+  /** It asks whoever runs it before it runs, as before something is deleted. */
+  confirm?: boolean;
+  /** It can wait for the user's yes when a thread or a page calls it. */
+  asks?: boolean;
+  /** Who alone may call it: window, the app's window; user, the user, in the window or a terminal of theirs; ember, Ember and the user; search, an agent search's own run. Left out for what everybody may call. Given with all, or with command. */
+  internal?: CommandOwner;
+  /** With command. */
+  description?: string;
+  /** With command: what it takes, in the order of the command line. Empty without. */
+  args: CommandArgument[];
+  /** With command: the fields of what it gives, as select names them. Empty without, and for a command that gives nothing. */
+  result: string[];
+  /** With menu: the plugin whose command it is. */
+  plugin?: string;
+  /** With menu: its argument that takes the thread's id or the pull request (owner/name#123). */
+  arg?: string;
+  /** With menu: why it cannot run yet, while its condition waits on what is not known yet, such as a pull request's checks. */
+  unavailable?: string;
+}
+
+/** CommandOwner is who alone may call a command that is the app's own part. */
+export type CommandOwner = "window" | "user" | "ember" | "search";
+
+/** CommandArgument is an argument of a command. */
+export interface CommandArgument {
+  name: string;
+  /** path: absolute, or on the command line relative to where it runs. json: a value written as JSON. */
+  type: CommandArgType;
+  description?: string;
+  required?: boolean;
+  /** On the command line it can be a word without its flag. */
+  positional?: boolean;
+  /** It can be given more than once. */
+  repeatable?: boolean;
+  /** Of an enum. Empty for the other types. */
+  values: string[];
+  default?: string;
+  /** Only on the command line: a page and a plugin do not give it. */
+  commandLine?: boolean;
+}
+
+/** CommandArgType is what an argument takes. */
+export type CommandArgType = "string" | "path" | "int" | "bool" | "enum" | "json";
+
 /** ComposerStaged is composer.stage's result. */
 export interface ComposerStaged {
   /** The text is in the composer. False when no window of the app shows the thread. */
   staged: boolean;
   /** The thread whose composer it was for. */
   threadId: string;
-}
-
-/** Capabilities is daemon.capabilities' result. */
-export interface Capabilities {
-  /** Every command, also those of plugins, by category. Most buttons and menu items run one. */
-  commands: CapabilityCommand[];
-  /** The app's main pages. */
-  pages: CapabilityView[];
-  /** What opens as a tab beside a thread. */
-  panels: CapabilityView[];
-  /** What the app draws of a thread's reply. */
-  rendering: CapabilityNote[];
-  /** The skills that Code Foundry gives every thread. */
-  skills: CapabilitySkill[];
-}
-
-/** CapabilityCommand is a command of the app. */
-export interface CapabilityCommand {
-  name: string;
-  title: string;
-  category: string;
-}
-
-/** CapabilityView is something the app shows, and the command that opens it. */
-export interface CapabilityView {
-  name: string;
-  command: string;
-  description: string;
-}
-
-/** CapabilityNote is one thing the app draws. */
-export interface CapabilityNote {
-  name: string;
-  description: string;
-}
-
-/** CapabilitySkill is a skill that comes with the app. */
-export interface CapabilitySkill {
-  name: string;
-  purpose: string;
-  /** Its SKILL.md. */
-  path: string;
 }
 
 /** DictationSummary is dictation.status's result. */
@@ -2564,12 +2594,6 @@ export interface PluginCommand {
   menus: PluginMenu[];
 }
 
-/**
- * PluginMenu is a menu of the app's that offers plugins' commands for what it belongs to: a
- * thread's (its header's, its tab's and its sidebar row's) or a pull request's.
- */
-export type PluginMenu = "thread" | "pr";
-
 /** PluginSurface is a tab or a page that a plugin adds. */
 export interface PluginSurface {
   id: string;
@@ -2711,38 +2735,6 @@ export type PluginLogSource = "log" | "stderr" | "build" | "host";
 
 /** PluginLogLevel is how bad a logged line is. */
 export type PluginLogLevel = "debug" | "info" | "warning" | "error";
-
-/** PluginMenuList is plugin.menu's result. */
-export interface PluginMenuList {
-  /** One for each plugin that offers a command here, by display name. */
-  items: PluginMenuGroup[];
-}
-
-/**
- * PluginMenuGroup is one plugin's commands in a menu of the app's, for one thread or pull
- * request.
- */
-export interface PluginMenuGroup {
-  plugin: string;
-  displayName: string;
-  /** In the order that the plugin declares them. */
-  commands: PluginMenuCommand[];
-}
-
-/** PluginMenuCommand is a plugin's command that a menu offers for its thread or pull request. */
-export interface PluginMenuCommand {
-  /** Its whole name: plugin.<plugin>.<command>. */
-  name: string;
-  title: string;
-  /** It asks the user before it runs. */
-  confirm: boolean;
-  /** Its argument that takes the thread's id or the pull request (owner/name#123). */
-  arg: string;
-  /** False while its condition waits on what is not known yet, such as a pull request's checks. Run then, it says why it cannot. */
-  available: boolean;
-  /** Why it is not available yet. */
-  reason?: string;
-}
 
 /** PluginCatalog is plugin.search's result. */
 export interface PluginCatalog {

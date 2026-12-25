@@ -29,8 +29,6 @@ type Registry struct {
 	projectNames ProjectNameLister
 	// data reads what pages read (same_read.go).
 	data DataBackend
-	// capDeps is what daemon.capabilities reads (RegisterCapabilities).
-	capDeps *CapabilitiesDeps
 	// absences say why a name is not registered (absent.go).
 	absences Absences
 	// queue asks the user what threads may not do by themselves (asks.go).

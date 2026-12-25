@@ -120,6 +120,18 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["command.list", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      command: { type: "string", required: false },
+      kind: { type: "string", required: false, values: ["action", "read"] },
+      menu: { type: "string", required: false, values: ["thread", "pr"] },
+      thread: { type: "string", required: false },
+      repo: { type: "string", required: false },
+      number: { type: "number", required: false, min: 1 },
+      all: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+  }],
   ["composer.stage", {
     kind: "action", watch: false, needs: "", args: {
       text: { type: "string", required: true, max: 16384 },
@@ -127,10 +139,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 106496,
     changes: [],
-  }],
-  ["daemon.capabilities", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {},
-    argsLimit: 8192,
   }],
   ["dictation.status", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
@@ -435,14 +443,6 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       limit: { type: "number", required: false, min: 1 },
       before: { type: "string", required: false },
       after: { type: "string", required: false },
-    },
-    argsLimit: 8192,
-  }],
-  ["plugin.menu", {
-    kind: "read", watch: true, prefetch: true, needs: "", args: {
-      thread: { type: "string", required: false },
-      repo: { type: "string", required: false },
-      number: { type: "number", required: false, min: 1 },
     },
     argsLimit: 8192,
   }],

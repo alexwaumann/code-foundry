@@ -17,7 +17,9 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/api"
 	"github.com/alexwaumann/code-foundry/internal/client"
+	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
 const session = "page"
@@ -247,26 +249,33 @@ func (p *page) waits() bool {
 	return slices.ContainsFunc(p.watches, func(call string) bool { _, ok := p.shows[call]; return call != "" && !ok })
 }
 
-// fresh reads everything that the page watches once more, but for what skip says.
+// fresh reads everything that the page watches once more, as the user does, but for what skip
+// says.
 func (p *page) fresh(t *testing.T, skip func(call string) bool) map[string]string {
 	t.Helper()
 	return p.d.readAll(t, slices.DeleteFunc(slices.Clone(p.watches), func(call string) bool { return call == "" || skip(call) }))
 }
 
-// readAll reads each call as the user does, its value or the code of its error.
+// readAll reads each call as the user does, as the command of the read prints it with --json.
 func (d *Daemon) readAll(t *testing.T, calls []string) map[string]string {
+	t.Helper()
+	data := api.NewData(d.reads)
+	return readEach(t, calls, func(call string) (string, error) {
+		name, args, fields := parseCall(call)
+		value, err := data.ReadData(t.Context(), command.DataRequest{Resource: name, ArgsJSON: args, Select: fields})
+		return string(value), err
+	})
+}
+
+// readEach reads each call at once, its value or the code of its error.
+func readEach(t *testing.T, calls []string, read func(call string) (string, error)) map[string]string {
 	t.Helper()
 	out := make(map[string]string, len(calls))
 	var mu sync.Mutex
 	var wg sync.WaitGroup
 	for _, call := range calls {
 		wg.Go(func() {
-			name, args, fields := parseCall(call)
-			read := map[string]any{"resource": name, "args": args}
-			if len(fields) > 0 {
-				read["select"] = strings.Join(fields, "\n")
-			}
-			value, err := d.run(t, true, "data.read", read)
+			value, err := read(call)
 			if err != nil {
 				value = readCode(err)
 				if strings.Contains(err.Error(), "omitempty") { // publicrecord.RefuseUnset
@@ -286,7 +295,7 @@ func (d *Daemon) readAll(t *testing.T, calls []string) map[string]string {
 // pr.get that selects two fields, as a page that draws only them has it.
 func parseCall(call string) (name, args string, fields []string) {
 	name, rest, _ := strings.Cut(call, " ")
-	rest, sel, _ := strings.Cut(rest, " select ")
+	rest, sel, _ := strings.Cut(" "+rest, " select ")
 	return name, cmp.Or(strings.TrimSpace(rest), "{}"), strings.Fields(sel)
 }
 

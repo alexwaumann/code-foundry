@@ -50,8 +50,6 @@ type Client struct {
 	Search codefoundryv1connect.SearchServiceClient
 	// Layout reads and changes the window shell's layout (LayoutService).
 	Layout codefoundryv1connect.LayoutServiceClient
-	// Data is for data watch, which streams DataService.Watch.
-	Data codefoundryv1connect.DataServiceClient
 }
 
 // New returns a client for the daemon at p's Unix socket. It does not touch the
@@ -92,7 +90,6 @@ func newClient(hc *http.Client, baseURL string) *Client {
 		Dictation: codefoundryv1connect.NewDictationServiceClient(hc, baseURL),
 		Search:    codefoundryv1connect.NewSearchServiceClient(hc, baseURL),
 		Layout:    codefoundryv1connect.NewLayoutServiceClient(hc, baseURL),
-		Data:      codefoundryv1connect.NewDataServiceClient(hc, baseURL),
 	}
 }
 

@@ -31,10 +31,6 @@ var threadProcedures = map[string]bool{
 	// what the read keeps from the thread of the token.
 	v1connect.CommandServiceWatchProcedure: true,
 
-	// data watch. What threads are kept from goes by the token's thread (plugin.ThreadGuard), as
-	// for data.read.
-	v1connect.DataServiceWatchProcedure: true,
-
 	// events. It only reads, has no event of Ember or of dictation, and an agent's stream is never
 	// a window's (api.Events).
 	v1connect.EventServiceWatchProcedure: true,
@@ -67,6 +63,6 @@ func AllowThread(path string) error {
 	if threadProcedures[path] {
 		return nil
 	}
-	return fmt.Errorf("%w (%s): run a command instead (`code-foundry commands` lists them), or read with `code-foundry data` (`code-foundry data list`)",
+	return fmt.Errorf("%w (%s): run a command instead (`code-foundry commands` lists them), also to read (`code-foundry command list --kind read`)",
 		ErrThread, strings.TrimPrefix(path, "/codefoundry.v1."))
 }

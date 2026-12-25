@@ -149,7 +149,7 @@ func TestWatches(t *testing.T) {
 		"dictation.status": true, "dictation.vocabulary.list": true, "request.list": true,
 		"action.list": true, "action.runs": true, "action.output": true,
 		"terminal.list": true, "terminal.text": true,
-		"plugin.logs": true, "plugin.menu": true, "daemon.capabilities": true,
+		"plugin.logs": true, "command.list": true,
 		"artifact.list": true,
 	}
 	for _, tc := range threadWatches {

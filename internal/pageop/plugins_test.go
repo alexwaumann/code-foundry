@@ -274,45 +274,6 @@ func TestMisspelledPluginRecord(t *testing.T) {
 	}
 }
 
-// plugin.menu is what the plugin store's Menu gives for the thread or the pull request named,
-// and a watch hears when that may be another: a plugin changed, or what its conditions read.
-func TestPluginMenuRead(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		d := deps()
-		store := plugintest.New(d.Bus)
-		d.Plugins = func() pageop.Plugins { return pageop.Plugins{PluginServiceHandler: api.NewPlugin(store), Store: store} }
-		threads := d.Threads.ThreadStore.(*threadtest.Fake)
-		threads.Put(thread.Thread{ID: "s-a"})
-		m := manager(t, d)
-		hello := []pageapi.PluginMenuGroup{{Plugin: "hello", DisplayName: "Hello", Commands: []pageapi.PluginMenuCommand{
-			{Name: "plugin.hello.greet-pr", Title: "Say Hello to Pull Request", Arg: "pr", Available: true},
-		}}}
-		pr := following(t, m, "plugin.menu", `{"repo":" O/R ","number":7}`)
-		equal(t, "nothing offered", pr(), `{"items":[]}`)
-		store.PutMenu("pr", "o/r#7", hello)
-		equal(t, "a command offered", pr(), `{"items":[{"plugin":"hello","displayName":"Hello","commands":[{"name":"plugin.hello.greet-pr","title":"Say Hello to Pull Request","confirm":false,"arg":"pr","available":true}]}]}`)
-		store.PutMenu("pr", "o/r#8", nil)
-		equal(t, "another pull request's", pr(), "")
-
-		th := following(t, m, "plugin.menu", `{"thread":"s-a"}`, "items.commands.name")
-		equal(t, "a thread", th(), `{"items":[]}`)
-		store.PutMenu("thread", "s-a", []pageapi.PluginMenuGroup{{Plugin: "hello", DisplayName: "Hello", Commands: []pageapi.PluginMenuCommand{{Name: "plugin.hello.send", Arg: "thread", Available: true}}}})
-		equal(t, "a thread's command", th(), `{"items":[{"commands":[{"name":"plugin.hello.send"}]}]}`)
-
-		for args, want := range map[string]string{
-			`{"thread":"s-gone"}`:                      `not-found: no thread "s-gone"`,
-			`{"thread":"s-a","repo":"o/r","number":1}`: "invalid: give thread, or repo with number, not both",
-			`{}`:                         "invalid: give thread, or repo with number",
-			`{"repo":"o/r"}`:             "invalid: a pull request is repo, owner/name, with number",
-			`{"repo":"nope","number":3}`: "invalid",
-		} {
-			if got := told(m.ReadArtifactResource(t.Context(), "plugin.menu", args)); !strings.HasPrefix(got, want) {
-				t.Errorf("%s: %s, want %s", args, got, want)
-			}
-		}
-	})
-}
-
 // plugin.menu.run names a plugin's command and a thread that there is, or a pull request.
 func TestPluginMenuRunArgs(t *testing.T) {
 	d := deps()

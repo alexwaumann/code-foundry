@@ -72,7 +72,7 @@ func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
 		// the window does itself (keys/bindings.ts), and a call with a path is the window's save.
 		Title: "Save File",
 		Description: fmt.Sprintf("Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most %d MiB. "+
-			"A file that is there is replaced only with --etag, its etag from file.stat (data read file.stat) or file.read: refused if it changed since, and without --etag the answer has the etag it has now. "+
+			"A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. "+
 			"With --create, refused if anything is there. Asks nobody. Prints the path it wrote. "+
 			"Without text it saves what the user typed in the app's editor, which only the app's window does: cmd+S in a File tab.", MaxWriteBytes>>20),
 		Category:    "View",
@@ -85,7 +85,7 @@ func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
 			{Name: "base", Type: Path, Description: "The folder a relative path starts from"},
 			{Name: "text", Type: String, FileOrStdin: true, ShowSize: true, Description: "What the file is to hold, as text" + FileInput},
 			{Name: "contents", Type: String, FileOrStdin: true, ShowSize: true, Description: "What the file is to hold, as base64, for bytes that are not text" + FileInput},
-			{Name: "etag", Type: String, Description: "The etag of the file that is there (data read file.stat, file.read): it is replaced only while it has this one"},
+			{Name: "etag", Type: String, Description: "The etag of the file that is there (file.stat, file.read): it is replaced only while it has this one"},
 			{Name: "create", Type: Bool, Description: "Make a new file: refused if anything is at the path"},
 			{Name: "tell", Type: String, Internal: ForWindow, Description: "Without text: the request to edit the file (file.open --edit) whose thread to tell that it was saved, once the save stood; the request then ends"},
 			{Name: "saved", Type: Bool, Internal: ForWindow, Description: "With tell: write nothing, as the user saved the file already since the request, and tell only while the file is still what that save left"},

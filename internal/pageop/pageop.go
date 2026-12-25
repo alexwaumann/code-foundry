@@ -6,7 +6,7 @@
 //
 // To add an operation: declare it in pluginsdk/pageapi, write its file here, with an init that
 // calls provide, and run `make gen`. The daemon, the page SDK's types, the app's allowlists, the
-// SDK of a plugin's backend, `code-foundry data` and the mock's lists follow from those. The mock
+// SDK of a plugin's backend, the read's own command and the mock's lists follow from those. The mock
 // daemon answers a read in gui/frontend/mock/pageReads.ts. Last, move what the read now gives to
 // covered in coverage_list_test.go: every rpc, topic and read-only command of the daemon is
 // there, with the resource that gives the same or why there is none. So is every field of the
@@ -110,8 +110,8 @@ type Deps struct {
 	// Plugins is the plugin store, which there is only once it has these providers. Nothing
 	// calls this before.
 	Plugins func() Plugins
-	// Capabilities is what the command registry and the shipped skills say the app can do.
-	Capabilities func() command.Capabilities
+	// Commands are the app's commands, the plugins' among them.
+	Commands *command.Registry
 }
 
 // GitHub is what the app shows of GitHub (api.Gh).

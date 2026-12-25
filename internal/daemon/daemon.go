@@ -99,6 +99,9 @@ type Options struct {
 	LockBusy func()
 	// GitHub changes how GitHub is asked, for a test: it answers itself, and needs no pauses.
 	GitHub func(*gh.Options)
+	// Reads is given what the commands of the reads read, for a test that reads a resource as
+	// the user does with no command's flags in between (internal/daemon/daemontest).
+	Reads func(api.DataSource)
 }
 
 // Run starts the daemon and blocks until ctx is cancelled or the process receives
@@ -307,7 +310,6 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pageLinks := preview.NewPageLinks(pageFiles, "http://"+tcpLn.Addr().String(), log.With("component", "page-files"))
 	healthAPI := api.NewHealth(started, opts.Version, skills.WelcomePath(p.Artifacts()))
 	notificationAPI, skillAPI := api.NewNotification(st.notification), api.NewSkill(st.skills)
-	shipped := shippedSkills(log, p.Claude())
 	var pluginReads pageop.Plugins // set below: the plugin store takes the providers that read it
 	pageReads, err := pageProviders(events, ghAPI, st.project, pageFiles, pageLinks, filesystemAPI, st.thread, threadAPI, projectAPI, workspaceAPI, st.desktop, facts, appServices{
 		settings: settingsAPI, update: updateAPI, notification: notificationAPI, skill: skillAPI, health: healthAPI, themes: st.themes, reports: themeReports,
@@ -315,8 +317,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			PID: os.Getpid(), Started: started, Home: p.Home(), Socket: p.Socket(),
 			Presence: pres.Current, Windows: clients.Windows, WindowsChanged: clients.OnChange,
 		},
-		plugins:      func() pageop.Plugins { return pluginReads },
-		capabilities: func() command.Capabilities { return command.CapabilitiesOf(commands, shipped) },
+		plugins:  func() pageop.Plugins { return pluginReads },
+		commands: commands,
 	}, ownData{ember: st.ember, memory: st.memory, search: st.search, dictation: st.dictation, artifacts: artifacts, workspaces: st.workspace, actions: st.action, terminals: st.terminal, operations: st.operations, requests: requests, unsaved: st.unsaved})
 	if err != nil {
 		return fmt.Errorf("plugins: %w", err)
@@ -349,6 +351,9 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// A command of a plugin that does not run says what the plugin needs (plugin/absent.go).
 	commands.SetAbsences(plugins)
 	dataAPI := api.NewData(plugins)
+	if opts.Reads != nil {
+		opts.Reads(plugins)
+	}
 	pluginAPI := api.NewPlugin(plugins).WithSurfaces(plugins).WithFetch(pageFetch).WithShots(shots).WithDirs(p.Plugins(), p.PluginData())
 	pluginReads = pageop.Plugins{PluginServiceHandler: pluginAPI, Store: plugins}
 	// Every claude spawn gets the plugins' session environments (plugin_hooks.go), and
@@ -367,7 +372,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		},
 		Emitter: command.BusEmitter{Bus: events, CountWindows: clients.Windows},
 		// The same presence the thread store's Options.Attended reads (openStores).
-		Presence: command.PresenceDeps{Presence: pres.Current, Windows: clients.Windows, Viewed: st.thread.Viewed},
+		Presence: command.PresenceDeps{Viewed: st.thread.Viewed},
 		Terminal: terminalAPI,
 		IsShellTerminal: func(id string) bool {
 			t, err := st.terminal.Get(context.Background(), id)
@@ -444,7 +449,6 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 			f, ok := liveTheme.Current()
 			return f.Scheme, ok
 		},
-		ShippedSkills:      shipped,
 		Layout:             st.layout,
 		Pages:              pages,
 		Artifacts:          artifacts,
@@ -536,7 +540,6 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		updateAPI.Route(),
 		actionAPI.Route(),
 		pluginAPI.Route(),
-		dataAPI.Route(),
 		skillAPI.Route(),
 		api.NewMemory(st.memory).Route(),
 		api.NewEmber(st.ember, events).Route(),

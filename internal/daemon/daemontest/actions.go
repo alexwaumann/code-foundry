@@ -68,8 +68,8 @@ var watched = []string{
 	`action.runs {"run":"$run"}`,
 	`artifact.list`,
 	`backdrop.list`,
-	`daemon.capabilities`,
 	`app.status`,
+	`command.list`,
 	`dictation.status`,
 	`dictation.vocabulary.list`,
 	`ember.archive.list`,
@@ -91,8 +91,8 @@ var watched = []string{
 	`plugin.list`,
 	`plugin.list {"plugin":"$plugin"}`,
 	`plugin.logs {"plugin":"$plugin"}`,
-	`plugin.menu {"thread":"$thread"}`,
-	`plugin.menu {"repo":"o/web","number":$pr}`,
+	`command.list {"menu":"thread","thread":"$thread"}`,
+	`command.list {"menu":"pr","repo":"o/web","number":$pr}`,
 	`pr.get {"repo":"o/web","number":$pr}`,
 	`pr.get {"repo":"o/web","number":$pr} select pullRequest`,
 	`pr.get {"repo":"o/web","number":$pr} select pullRequest commit`,
@@ -182,7 +182,7 @@ func with(name string, args Args, makes ids) step {
 
 // read takes an id from where a page reads it.
 func read(id, resource, path string) step {
-	return with("data.read", Args{"resource": resource}, ids{id: path})
+	return with(resource, nil, ids{id: path})
 }
 
 // wait waits until the page shows it: see Action.Until.
@@ -379,7 +379,7 @@ var threads = []Action{
 	{Name: "thread.new", Args: Args{"like": "$thread"}, Makes: ids{"like": "thread.id"}, Until: []string{resumed},
 		Changes: "thread.list", Later: "thread.list"},
 	{Name: "thread.remove", Args: Args{"thread": "$thread"},
-		Changes: "mcp.list plugin.menu thread.agents thread.list thread.read thread.subscriptions usage.get worktree.list"},
+		Changes: "command.list mcp.list thread.agents thread.list thread.read thread.subscriptions usage.get worktree.list"},
 	// A thread that works on, with a child.
 	{Name: "thread.new", Args: Args{"project": "$project", "prompt": "Hello", "name": "Lead"}, Before: steps{claude("interrupt-pending.jsonl")}, Makes: ids{"thread": "thread.id", "lead": "thread.id"}, Until: []string{asks, attention},
 		Changes: "thread.list", Later: "thread.list"},
@@ -534,7 +534,7 @@ func skillCommit(name string, day int) step {
 // receipt names the result of the task that is done, as a review of it does.
 func receipt(t *testing.T, w *world) {
 	t.Helper()
-	read := w.command(t, true, "data.read", map[string]any{"resource": "ember.task.list", "args": w.filled(t, `{"task":["$task"]}`)})
+	read := w.command(t, true, "ember.task.list", map[string]any{"task": w.ids["task"]})
 	done, err := time.Parse(time.RFC3339Nano, at(t, read, "items.updatedAt"))
 	if err != nil {
 		t.Fatal(err)
@@ -637,15 +637,15 @@ var app = []Action{
 	{Name: "plugin.new", User: true, Args: Args{"name": "mine", "from": "file-viewer"}, Makes: ids{"plugin": "plugin.name", "plug": "dir"},
 		Changes: "plugin.list"},
 	{Name: "plugin.enable", User: true, Args: Args{"plugin": "$plugin"}, Until: []string{ready, running},
-		Changes: "daemon.capabilities plugin.list plugin.logs settings.get", Later: "plugin.list plugin.logs"},
+		Changes: "command.list plugin.list plugin.logs settings.get", Later: "plugin.list plugin.logs"},
 	{Name: "plugin.restart", Args: Args{"plugin": "$plugin"}, Until: []string{ready, running},
 		Changes: "plugin.list plugin.logs", Later: "plugin.list plugin.logs"},
 	{Name: "plugin.enable", Args: Args{"plugin": "$plugin", "enabled": false},
-		Changes: "daemon.capabilities plugin.list plugin.logs settings.get"},
+		Changes: "command.list plugin.list plugin.logs settings.get"},
 	{Name: "plugin.uninstall", Args: Args{"plugin": "$plugin"},
 		Changes: "plugin.list plugin.logs"},
 	{Name: "plugin.install", User: true, Args: Args{"ref": "$plug", "enable": true}, Until: []string{ready, running},
-		Changes: "daemon.capabilities plugin.list plugin.logs settings.get", Later: "plugin.list plugin.logs"},
+		Changes: "command.list plugin.list plugin.logs settings.get", Later: "plugin.list plugin.logs"},
 	{Name: "skill.enable", Args: Args{"skill": "taught", "plugin": "$plugin", "enabled": false}, Before: steps{
 		file("taught/plugin.json", `{"name":"taught","version":"0.1.0","protocol":2,"skills":"skills","surfaces":[{"id":"main","title":"Taught","entry":"ui/index.html","scope":"global"}]}`),
 		file("taught/ui/index.html", "<!doctype html><title>Taught</title>"),

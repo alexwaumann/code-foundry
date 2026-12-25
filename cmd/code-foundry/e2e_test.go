@@ -131,7 +131,7 @@ func TestCLIAgainstDaemon(t *testing.T) {
 		{"an unknown notification", []string{"notification", "snooze", "n-nope", "--until", "1h"}, exits(1), "", "code-foundry notification.snooze: no notification n-nope\n"},
 		{"a base without a new worktree", []string{"thread", "new", "--worktree", "/work", "--base", "main"}, exits(2), "",
 			"code-foundry thread.new: --base only applies with --new-worktree or --new-branch\n"},
-		{"args that are not JSON", []string{"data", "read", "thread.list", "--args", "{bad"}, exits(2), "", "data.read: invalid: the arguments are not valid JSON\n"},
+		{"a read that refuses its arguments", []string{"command", "list", "--menu", "thread"}, exits(2), "", "code-foundry command.list: invalid: a thread's menu needs thread\n"},
 		{"subscriptions of no thread", []string{"thread", "subscriptions"}, exits(2), "",
 			"code-foundry thread.subscriptions: give a thread, or --all for every thread\n"},
 		{"a flag's name without its dashes", []string{"thread", "subscriptions", "s-1", "all"}, exits(2), "", "unexpected arguments [all] (did you mean --all?)\n"},
