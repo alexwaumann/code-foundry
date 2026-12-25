@@ -245,6 +245,12 @@ type Git struct {
 	pollNudge  chan struct{}
 	fetchNudge chan struct{}
 	fetchWake  chan struct{}
+	// net is whether the Mac is offline, and whether a fetch round waited for it
+	// (offline.go).
+	net struct {
+		sync.Mutex
+		offline, missed bool
+	}
 	// fetchLoop says that fetching is on; asked are the fetches wanted before their time
 	// (fetch_asked.go).
 	fetchLoop  bool
@@ -379,7 +385,7 @@ func Start(ctx context.Context, opts Options) (*Git, error) {
 		s := newTierSched(t, time.Time{})
 		s.sooner, g.fetchLoop = g.asked.pace, true
 		g.wg.Go(func() {
-			g.tierLoop(ctx, "fetch", s, min(t.live, firstFetchDelay), g.fetchNudge, g.fetchWake, g.fetchAsync, nil)
+			g.tierLoop(ctx, "fetch", s, min(t.live, firstFetchDelay), g.fetchNudge, g.fetchWake, g.fetchWaits, g.fetchAsync, nil)
 		})
 	}
 	if t := tiers(opts.PollInterval, opts.IdlePollInterval, DefaultPollInterval, DefaultIdlePollInterval); t.live > 0 {
@@ -387,7 +393,7 @@ func Start(ctx context.Context, opts Options) (*Git, error) {
 		// reconcile, and each worktree's first status, is one interval after start.
 		s, ws := newTierSched(t, g.now()), newWtPollSched(t, g.now())
 		g.wg.Go(func() {
-			g.tierLoop(ctx, "poll", s, t.live, g.pollNudge, nil, g.poll, func(now time.Time) time.Duration {
+			g.tierLoop(ctx, "poll", s, t.live, g.pollNudge, nil, nil, g.poll, func(now time.Time) time.Duration {
 				return g.pollWorktrees(ws, now)
 			})
 		})

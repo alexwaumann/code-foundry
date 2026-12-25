@@ -40,7 +40,7 @@ func TestStartSkills(t *testing.T) {
 			t.Setenv(update.EnvInitialDelay, "0s")
 			b := bus.New()
 			c := &countSkills{}
-			stop := startSkills(context.Background(), slog.New(slog.DiscardHandler), b, fakeUpdater{enabled: tt.enabled}, c)
+			stop := startSkills(context.Background(), slog.New(slog.DiscardHandler), b, fakeUpdater{enabled: tt.enabled}, nil, c)
 			defer stop()
 			waitFor(t, "loads", &c.loads, 1)
 			if !tt.enabled {

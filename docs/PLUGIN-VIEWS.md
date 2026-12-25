@@ -346,7 +346,7 @@ Each gap is closed before the view that needs it, or its rules are copied into e
 | A plugin's question to the user | Needs a window, may be asked twice, and the plugin never hears the answer | `dialog.show`: one question, one answer | 1.0.0 |
 | A thread's way out of its sandbox | `terminal.new --run`, or `action.add` and then `action.run`, runs any command, and `--yes` answers the question | The user says yes, in the app or in their own terminal | 1.0.0, or sooner |
 | Which threads need the user | The window decides, and the CLI has another set | `thread.list` says it, and the badge, the bell and `thread.next` use it | 1.0.0 |
-| Online or not | Nobody knows. After a dropped connection GitHub can stay paused for 15 minutes | `app.status` says it. What needs the network pauses, and goes on by itself. What the user asks for is always tried | 1.0.0 |
+| Online or not | Closed: `app.status` says it. While the Mac is offline GitHub's polling, the projects' fetches, the update check and the registries wait, with no error, and go on at once when it is back. What the user asks for is always tried | `app.status` says it. What needs the network pauses, and goes on by itself. What the user asks for is always tried | 1.0.0 |
 | Theme contrast | Checked only while a window is open | The daemon checks it | any time |
 | Drawing a page or a view for a check | Needs a window | Works without one | can wait |
 

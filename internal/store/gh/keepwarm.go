@@ -140,7 +140,7 @@ func (s *Store) warmConnection() {
 		return
 	}
 	s.mu.Lock()
-	if s.stopped != nil || s.warmClosing {
+	if s.stopped != nil || s.warmClosing || s.offline {
 		s.mu.Unlock()
 		return
 	}

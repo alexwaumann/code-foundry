@@ -171,6 +171,7 @@ type Store struct {
 	authFailures         int
 	pauseUntil           time.Time
 	pauseErr             error
+	offline              bool // the Mac is offline: what goes on by itself waits (offline.go)
 	globalFailures       int
 	lastResetAt          time.Time // rateLimit.resetAt of the last successful response
 	queue                []*job
@@ -762,9 +763,16 @@ func (s *Store) next() (*job, time.Duration) {
 	defer s.mu.Unlock()
 	var sched *job
 	var at time.Time
-	if s.authBad {
+	switch {
+	case s.offline:
+		// Only what someone waits for runs; the poll and background jobs wait (offline.go).
+		if len(s.queue) == 0 || s.queue[0].background {
+			return nil, 0
+		}
+		at = now.Add(time.Hour)
+	case s.authBad:
 		sched, at = &job{kind: jobAuth}, laterOf(s.authNext, s.pauseUntil)
-	} else {
+	default:
 		sched, at = s.nextScheduledLocked(now, pres, hotEligible)
 	}
 	due := !at.After(now)
@@ -976,6 +984,8 @@ func (s *Store) noteResult(ctx context.Context, err error, rl *rateLimitJSON) {
 		s.allowance.exhaust(now)
 		s.mu.Unlock()
 		s.log.Warn("gh rate limited, pausing", "err", err, "until", until)
+	case errors.Is(err, ErrNetwork) && s.isOffline():
+		// The Mac is offline: no failure, and no pause for what the user asks (offline.go).
 	case errors.Is(err, ErrNetwork):
 		s.mu.Lock()
 		s.globalFailures++

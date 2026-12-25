@@ -525,9 +525,9 @@ func (s *Store) hotPollFailed(err error) {
 	s.mu.Lock()
 	if hotInt <= 0 {
 		s.hotNext = time.Time{}
-	} else if isGlobal(err) && (s.authBad || now.Before(s.pauseUntil)) {
-		// Global pause or auth check holds it; reset next slot after hotInt so a short
-		// pause still spaces cleanly.
+	} else if s.offline || (isGlobal(err) && (s.authBad || now.Before(s.pauseUntil))) {
+		// The Mac offline, a global pause or the auth check holds it; reset next slot after
+		// hotInt so a short pause still spaces cleanly.
 		s.hotNext = now.Add(hotInt)
 	} else {
 		s.hotFailures++

@@ -53,8 +53,8 @@ type pluginUpdateChecker interface {
 // a plugin change for each plugin whose offer changed. A build whose updater is disabled
 // (a dev build) checks on the same cadence by itself. Nothing is ever installed. stop
 // waits for a check in flight.
-func startPluginUpdateChecks(ctx context.Context, log *slog.Logger, b *bus.Bus, u update.Service, plugins pluginUpdateChecker) (stop func()) {
-	return onUpdateChecks(ctx, b, u, func(ctx context.Context) {
+func startPluginUpdateChecks(ctx context.Context, log *slog.Logger, b *bus.Bus, u update.Service, online func() bool, plugins pluginUpdateChecker) (stop func()) {
+	return onUpdateChecks(ctx, b, u, online, func(ctx context.Context) {
 		ups, err := plugins.CheckUpdates(ctx, false)
 		switch {
 		case ctx.Err() != nil:

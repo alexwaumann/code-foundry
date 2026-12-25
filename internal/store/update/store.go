@@ -268,8 +268,12 @@ type Store struct {
 	replaceCancel context.CancelFunc
 	replaceDone   chan struct{}
 
-	// recheck asks the loop for an immediate check (a channel change); buffered 1.
+	// recheck asks the loop for an immediate check (a channel change, the network back);
+	// buffered 1.
 	recheck chan struct{}
+	// offline is whether the Mac is offline (SetOnline), and missed whether something
+	// that goes on by itself waited for the network meanwhile (offline.go).
+	offline, missed bool
 
 	stop context.CancelFunc
 	wg   sync.WaitGroup
@@ -361,14 +365,20 @@ func (s *Store) loop() {
 		case <-s.ctx.Done():
 			return
 		case <-initial.C:
+			if s.waitForNetwork() {
+				continue
+			}
 		case <-s.recheck:
 		case <-tick.C:
 			// Round(0) strips the monotonic reading so Sub measures wall-clock time.
 			if last.IsZero() || s.opts.Now().Round(0).Sub(last) < s.opts.Interval {
 				continue
 			}
+			if s.waitForNetwork() {
+				continue
+			}
 		}
-		if _, err := s.Check(s.ctx); err != nil && s.ctx.Err() == nil {
+		if _, err := s.check(s.ctx, autoAll, true); err != nil && s.ctx.Err() == nil {
 			s.log.Warn("update check failed", "err", err)
 		}
 		last = s.opts.Now().Round(0)
@@ -439,10 +449,13 @@ const (
 // leaves the state as it was and records LastCheckError. A newer release starts
 // downloading at once (see the package doc).
 func (s *Store) Check(ctx context.Context) (Status, error) {
-	return s.check(ctx, autoAll)
+	return s.check(ctx, autoAll, false)
 }
 
-func (s *Store) check(ctx context.Context, mode autoMode) (Status, error) {
+// check is Check, Download's check and the ones that go on by themselves (byItself: the
+// schedule's, and the one after a failed download), whose failure while the Mac is offline
+// is no failure: it records nothing, and the check runs again once the network is back.
+func (s *Store) check(ctx context.Context, mode autoMode, byItself bool) (Status, error) {
 	if !s.Snapshot().Enabled {
 		return s.Snapshot(), fmt.Errorf("%w: %s", ErrDisabled, s.opts.DisabledReason)
 	}
@@ -473,6 +486,9 @@ func (s *Store) check(ctx context.Context, mode autoMode) (Status, error) {
 		err = nil
 	case err != nil && ctx.Err() != nil:
 		// The caller gave up (or the daemon is stopping): not a failed check.
+	case err != nil && byItself && s.offline:
+		// The network went while it asked: it waits for it, as a paused check does.
+		s.missed = true
 	case err != nil:
 		st.LastCheckedAt = now
 		st.LastCheckError = err.Error()
@@ -625,7 +641,7 @@ func (s *Store) Download(ctx context.Context) (Status, error) {
 	// new channel rather than download the old channel's release.
 	for range 2 {
 		ch := s.Snapshot().Channel
-		if _, err := s.check(ctx, autoNone); err != nil && ctx.Err() == nil {
+		if _, err := s.check(ctx, autoNone, false); err != nil && ctx.Err() == nil {
 			s.log.Warn("update check before download failed; downloading the version offered", "err", err)
 		}
 		if s.Snapshot().Channel == ch {
@@ -683,10 +699,17 @@ func (s *Store) runDownload(target string, auto bool) {
 		}
 	}
 	s.mu.Lock()
-	if err != nil {
+	// A download nobody asked for that failed while the Mac is offline is no failure: it is
+	// offered as before, and downloaded again once the network is back (offline.go).
+	paused := err != nil && auto && s.offline
+	if err != nil && !paused {
 		s.noteFailureLocked(target)
 	}
 	switch {
+	case paused:
+		s.log.Info("automatic update download stopped: the Mac is offline; trying again when it is back", "version", target)
+		s.missed = true
+		s.moveTo(Available, target)
 	case err != nil && auto && s.failCount < MaxAutoAttempts:
 		// Nobody asked for it: offer it as before automatic downloads (the Download
 		// button) and try again at the next check.
@@ -712,13 +735,13 @@ func (s *Store) runDownload(target string, auto bool) {
 	}
 	s.publishLocked()
 	s.mu.Unlock()
-	if err == nil {
+	if err == nil || paused {
 		return
 	}
 	// The release may have been deleted since it was offered (a pruned tip): check at
 	// once, so a newer release replaces the failure instead of waiting for the next
 	// scheduled check. The failure stays when the same version is still the latest.
-	if _, cerr := s.check(s.ctx, autoNew); cerr != nil && s.ctx.Err() == nil {
+	if _, cerr := s.check(s.ctx, autoNew, true); cerr != nil && s.ctx.Err() == nil {
 		s.log.Warn("update check after a failed download failed", "err", cerr)
 	}
 }
@@ -755,6 +778,10 @@ func (s *Store) runReplace(ctx context.Context, tag string) {
 		case s.ctx.Err() != nil: // stopping
 		case ctx.Err() != nil:
 			s.log.Info("replacing the downloaded update cancelled; keeping it", "version", tag, "downloaded", st.Target)
+		case s.offline:
+			// No failure: the next check once the network is back replaces it again.
+			s.log.Info("replacing the downloaded update stopped: the Mac is offline; keeping it", "version", tag, "downloaded", st.Target)
+			s.missed = true
 		default:
 			s.log.Warn("replacing the downloaded update failed; keeping it", "version", tag, "downloaded", st.Target, "err", err)
 			s.noteFailureLocked(tag)

@@ -305,6 +305,12 @@ func (s *Store) pollFailed(ctx context.Context, cfg Config, err error, retryNow 
 	}
 	now := s.opts.Now()
 	s.mu.Lock()
+	if s.offline {
+		// No failure and no error shown: it stays due, and runs once the network is back.
+		s.mu.Unlock()
+		s.log.Info("gh poll stopped: the Mac is offline", "err", err)
+		return err
+	}
 	switch {
 	case retryNow:
 		s.schedulePollLocked(now, now)
