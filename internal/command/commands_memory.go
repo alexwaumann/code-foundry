@@ -54,17 +54,6 @@ const memoryApplies = "New threads will follow it; threads already open get it o
 // would otherwise add a line to every thread's system prompt without the user seeing.
 var errMemoryChildThread = errors.New("memory is written from the user's own threads only")
 
-// MemoryAdded is memory.add's JSON.
-type MemoryAdded struct {
-	Entry pageapi.MemoryEntry `json:"entry" doc:"As memory.list has it."`
-	Added bool                `json:"added" doc:"false: the memory had it already, and nothing changed."`
-}
-
-// MemoryRemoved is memory.remove's JSON.
-type MemoryRemoved struct {
-	Items []pageapi.MemoryEntry `json:"items" doc:"The entries as they were: one, or with all every one."`
-}
-
 // RegisterMemory registers memory.list, memory.add and memory.remove.
 func RegisterMemory(r *Registry, d MemoryDeps) error {
 	b := d.Memory
@@ -96,7 +85,8 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 		},
 		Command{
 			Name:      "memory.add",
-			JSON:      reflect.TypeFor[MemoryAdded](),
+			Page:      &PageAction{Changes: []string{"memory.list"}},
+			JSON:      reflect.TypeFor[pageapi.MemoryAdded](),
 			NoPalette: true,
 			Title:     "Memory: Remember a Preference",
 			Description: "Remember a standing preference (\"always open PRs as drafts\") for every thread in every project, " +
@@ -119,16 +109,17 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 				e := added.Entry
 				if added.Duplicate {
 					return Result{Message: fmt.Sprintf("Already remembered: %q (nothing changed).", e.Text),
-						JSON: MemoryAdded{Entry: publicrecord.MemoryEntry(e)}}, nil
+						JSON: pageapi.MemoryAdded{Entry: publicrecord.MemoryEntry(e)}}, nil
 				}
 				memoryNotify(d.Emitter, c, "Remembered: "+e.Text)
 				return Result{Message: fmt.Sprintf("Remembered: %q. %s", e.Text, memoryApplies),
-					JSON: MemoryAdded{Entry: publicrecord.MemoryEntry(e), Added: true}}, nil
+					JSON: pageapi.MemoryAdded{Entry: publicrecord.MemoryEntry(e), Added: true}}, nil
 			},
 		},
 		Command{
 			Name:      "memory.remove",
-			JSON:      reflect.TypeFor[MemoryRemoved](),
+			Page:      &PageAction{Changes: []string{"memory.list"}},
+			JSON:      reflect.TypeFor[pageapi.MemoryRemoved](),
 			NoPalette: true,
 			Title:     "Memory: Forget a Preference",
 			Description: "Forget one remembered preference: by its number in `memory list`, its text, its id, or text found in it alone; " +
@@ -180,7 +171,7 @@ func RegisterMemory(r *Registry, d MemoryDeps) error {
 					return Result{}, memoryErr(arg, err)
 				}
 				memoryNotify(d.Emitter, c, "Forgot: "+e.Text)
-				return Result{Message: fmt.Sprintf("Forgot: %q.", e.Text), JSON: MemoryRemoved{Items: []pageapi.MemoryEntry{publicrecord.MemoryEntry(e)}}}, nil
+				return Result{Message: fmt.Sprintf("Forgot: %q.", e.Text), JSON: pageapi.MemoryRemoved{Items: []pageapi.MemoryEntry{publicrecord.MemoryEntry(e)}}}, nil
 			},
 		},
 	)
@@ -196,7 +187,7 @@ func forgetAll(b MemoryBackend, c memoryCallerInfo) (Result, error) {
 	if err != nil {
 		return Result{}, memoryErr("", err)
 	}
-	out := MemoryRemoved{Items: make([]pageapi.MemoryEntry, 0, len(before))}
+	out := pageapi.MemoryRemoved{Items: make([]pageapi.MemoryEntry, 0, len(before))}
 	for _, e := range before {
 		out.Items = append(out.Items, publicrecord.MemoryEntry(e))
 	}

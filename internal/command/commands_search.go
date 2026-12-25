@@ -88,6 +88,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 	return r.RegisterAll(needs(b,
 		Command{
 			Name:      "search.start",
+			Page:      &PageAction{Changes: []string{"search.list"}},
 			JSON:      searchEntryJSON,
 			NoPalette: true,
 			Title:     "Agent Search",
@@ -117,6 +118,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 		},
 		Command{
 			Name:         "search.stop",
+			Page:         &PageAction{Changes: []string{"search.list"}},
 			JSON:         searchEntryJSON,
 			NoPalette:    true,
 			Title:        "Stop Agent Search",
@@ -210,7 +212,8 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 		},
 		Command{
 			Name:         "search.remove",
-			JSON:         reflect.TypeFor[SearchCleared](),
+			Page:         &PageAction{Changes: []string{"search.list"}},
+			JSON:         reflect.TypeFor[pageapi.SearchesRemoved](),
 			NoPalette:    true,
 			Title:        "Forget Search",
 			Description:  "Remove a search from the history, or with --all every one; an agent search is stopped first and its run's transcript deleted. --all asks first.",
@@ -236,19 +239,20 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 					if err != nil {
 						return Result{}, err
 					}
-					return Result{Message: "forgot " + searchesWord(res), JSON: SearchCleared{Removed: res}}, nil
+					return Result{Message: "forgot " + searchesWord(res), JSON: pageapi.SearchesRemoved{Removed: res}}, nil
 				case id == "":
 					return Result{}, InvalidArg("search", "name the search, or give --all")
 				}
 				if err := b.Forget(ctx, id); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "forgot " + id, JSON: SearchCleared{Removed: 1}}, nil
+				return Result{Message: "forgot " + id, JSON: pageapi.SearchesRemoved{Removed: 1}}, nil
 			},
 		},
 		Command{
 			Name:      "search.promote",
-			JSON:      reflect.TypeFor[SearchPromoted](),
+			Page:      &PageAction{Changes: []string{"search.list", "thread.list"}},
+			JSON:      reflect.TypeFor[pageapi.SearchPromoted](),
 			NoPalette: true,
 			Title:     "Continue Search as Thread",
 			Description: "Continue a finished agent search as a thread without a project: it keeps everything the search read, " +
@@ -261,7 +265,7 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 				if err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "continued as thread " + res, JSON: SearchPromoted{ThreadID: res}}, nil
+				return Result{Message: "continued as thread " + res, JSON: pageapi.SearchPromoted{ThreadID: res}}, nil
 			},
 		},
 		Command{
@@ -319,16 +323,6 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 
 // searchEntryJSON is the JSON of a command that prints a search: the search as search.list gives it.
 var searchEntryJSON = reflect.TypeFor[pageapi.SearchEntry]()
-
-// SearchCleared is search.remove's JSON.
-type SearchCleared struct {
-	Removed int `json:"removed" doc:"How many searches were forgotten."`
-}
-
-// SearchPromoted is search.promote's JSON.
-type SearchPromoted struct {
-	ThreadID string `json:"threadId" doc:"The thread that continues the search."`
-}
 
 // SearchReported is search.report's JSON.
 type SearchReported struct {

@@ -177,7 +177,9 @@ func TestRenderPagesSkill(t *testing.T) {
 			}
 		}
 	}
-	if n < 3 {
+	// Most of what a page does is an operation now, which cf.run refuses: one call shows that the
+	// pattern still matches.
+	if n < 1 {
 		t.Errorf("found %d cf.run calls in the pages skill; the pattern no longer matches", n)
 	}
 

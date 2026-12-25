@@ -81,7 +81,8 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 		},
 		Command{
 			Name:      "mcp.reconnect",
-			JSON:      reflect.TypeFor[McpReconnected](),
+			Page:      &PageAction{Changes: []string{"mcp.list"}},
+			JSON:      reflect.TypeFor[pageapi.MCPReconnected](),
 			NoPalette: true,
 			Title:     "Reconnect Thread MCP Server",
 			Description: "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. " +
@@ -109,7 +110,7 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 					msg = fmt.Sprintf("reconnect %s failed: %s (%s)", name, e, status)
 				}
 				// The check after the attempt, which the answer has, as mcp.list reads it.
-				return Result{Message: msg, JSON: McpReconnected{Status: publicrecord.ThreadMCP(res.Status), Error: res.Error}}, nil
+				return Result{Message: msg, JSON: pageapi.MCPReconnected{Status: publicrecord.ThreadMCP(res.Status), Error: res.Error}}, nil
 			},
 		},
 	}
@@ -120,20 +121,26 @@ func RegisterMcp(r *Registry, b McpBackend, e Emitter, opts ...McpOption) error 
 func mcpOpenCommand(o tabs, b McpBackend, e Emitter) Command {
 	return Command{
 		Name:  "mcp.open",
-		JSON:  panelJSON,
+		Page:  &PageAction{Changes: []string{"layout.get"}, Navigation: true},
+		JSON:  reflect.TypeFor[pageapi.NavigationResult](),
 		Title: "Show MCP Servers",
 		Description: "Open the MCP surface " + openLead +
 			"the thread's MCP servers with status, errors and tools, and Reconnect.",
 		Category: "View",
 		// No default chord: in the app the thread info card's MCP row opens it.
 		When: hasThread,
-		Args: append([]ArgSpec{openThreadArg}, placeArgs()...),
+		Args: append([]ArgSpec{openThreadArg}, placeArgsFocusForPages()...),
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 			id := a.String("thread")
 			if id == "" {
 				return Result{}, InvalidArg("thread", "needs a thread whose tab to open (--thread, or run it inside a thread)")
 			}
-			return showTab(ctx, o, b, e, uctx, a, id, tabMcp, nil)
+			// What a page's mcp.open gives: the message says where the tab is.
+			res, err := showTab(ctx, o, b, e, uctx, a, id, tabMcp, nil)
+			if r, ok := res.JSON.(PanelResult); ok {
+				res.JSON, res.panel = pageapi.NavigationResult{Existing: r.Existing, Focused: r.TabFocused}, &r
+			}
+			return res, err
 		},
 	}
 }

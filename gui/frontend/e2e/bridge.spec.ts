@@ -48,7 +48,7 @@ test("a page in a thread is ready with its thread and the read-only verbs", asyn
   await expect(doc(page).locator("#visits")).toHaveText("1");
 });
 
-test("cf:run reads and mutates in the thread's context; the daemon's errors come back mapped", async ({ page }) => {
+test("a page reads and acts in the thread's context; the daemon's errors come back mapped", async ({ page }) => {
   await openBridgeThread(page);
   await doc(page).locator("#list").click();
   await expect(doc(page).locator("#list-out")).toHaveText(/^\{"threads":\d+\}$/);
@@ -276,7 +276,7 @@ test("a frame led to another grant's page, or to its own without its nonce, has 
   // A raw run with no nonce, or a guessed one, is not heard either.
   await doc(page).locator("body").evaluate(() => {
     parent.postMessage({ cf: 1, type: "cf:hello" }, "*");
-    parent.postMessage({ cf: 1, type: "cf:run", id: "x", verb: "notification.post", args: { title: "t", toast: "true" }, nonce: "0".repeat(32) }, "*");
+    parent.postMessage({ cf: 1, type: "cf:invoke", id: "x", name: "notification.post", args: { title: "t", toast: true }, nonce: "0".repeat(32) }, "*");
   });
   await page.waitForTimeout(400);
   expect((await invocations()).some((i) => i.name === "notification.post")).toBe(false);

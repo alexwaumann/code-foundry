@@ -559,6 +559,8 @@ DictationModel.Download *DictationDownload `json:"download,omitempty"`
 DictationModel.Downloaded bool `json:"downloaded"`
 DictationModel.Name string `json:"name"`
 DictationModel.Size int `json:"size"`
+type DictationModelDownloadArgs struct
+type DictationModelRemoveArgs struct
 type DictationOpenSession struct
 DictationOpenSession.ID string `json:"id"`
 DictationOpenSession.StartedAt time.Time `json:"startedAt,omitzero"`
@@ -586,6 +588,12 @@ DictationTerm.Misheard []string `json:"misheard"`
 DictationTerm.Term string `json:"term"`
 type DictationVocabulary struct
 DictationVocabulary.Items []DictationTerm `json:"items"`
+type DictationVocabularyAddArgs struct
+DictationVocabularyAddArgs.Misheard []string `json:"misheard,omitempty"`
+DictationVocabularyAddArgs.Replaces string `json:"replaces,omitempty"`
+DictationVocabularyAddArgs.Term string `json:"term,omitempty"`
+type DictationVocabularyRemoveArgs struct
+DictationVocabularyRemoveArgs.Term string `json:"term"`
 type DiffFileArgs struct
 DiffFileArgs embeds DiffTarget
 DiffFileArgs.Etag string `json:"etag,omitempty"`
@@ -1362,6 +1370,15 @@ LinkedPullRequestRole has "review"
 func (LinkedPullRequestRole) Values() []string
 type MCPListArgs struct
 MCPListArgs.Thread string `json:"thread"`
+type MCPOpenArgs struct
+MCPOpenArgs.Focus *bool `json:"focus,omitempty"`
+MCPOpenArgs.Thread string `json:"thread,omitempty"`
+type MCPReconnectArgs struct
+MCPReconnectArgs.Server string `json:"server"`
+MCPReconnectArgs.Thread Thread `json:"thread"`
+type MCPReconnected struct
+MCPReconnected.Error string `json:"error,omitempty"`
+MCPReconnected.Status ThreadMCPStatus `json:"status"`
 type MCPServer struct
 MCPServer.Error string `json:"error,omitempty"`
 MCPServer.Name string `json:"name"`
@@ -1413,6 +1430,11 @@ MediaKind has "pdf"
 MediaKind has "audio"
 MediaKind has "video"
 func (MediaKind) Values() []string
+type MemoryAddArgs struct
+MemoryAddArgs.Text string `json:"text"`
+type MemoryAdded struct
+MemoryAdded.Added bool `json:"added"`
+MemoryAdded.Entry MemoryEntry `json:"entry"`
 type MemoryEntry struct
 MemoryEntry.CreatedAt time.Time `json:"createdAt,omitzero"`
 MemoryEntry.File string `json:"file"`
@@ -1428,6 +1450,12 @@ MemoryLeftOut has "too-long"
 MemoryLeftOut has "entries"
 MemoryLeftOut has "bytes"
 func (MemoryLeftOut) Values() []string
+type MemoryRemoveArgs struct
+MemoryRemoveArgs.All *bool `json:"all,omitempty"`
+MemoryRemoveArgs.Entry string `json:"entry,omitempty"`
+MemoryRemoveArgs.ID string `json:"id,omitempty"`
+type MemoryRemoved struct
+MemoryRemoved.Items []MemoryEntry `json:"items"`
 type MergeBlocker string
 MergeBlocker has "closed"
 MergeBlocker has "merged"
@@ -1537,6 +1565,9 @@ NotificationActionKind has "start"
 NotificationActionKind has "open"
 NotificationActionKind has "other"
 func (NotificationActionKind) Values() []string
+type NotificationDismissArgs struct
+NotificationDismissArgs.All *bool `json:"all,omitempty"`
+NotificationDismissArgs.Notification []string `json:"notification,omitempty"`
 type NotificationLevel string
 NotificationLevel has "info"
 NotificationLevel has "warning"
@@ -1546,6 +1577,35 @@ type NotificationListArgs struct
 NotificationListArgs.After string `json:"after,omitempty"`
 NotificationListArgs.Closed int32 `json:"closed,omitempty" min:"0"`
 NotificationListArgs.Notification string `json:"notification,omitempty"`
+type NotificationPostArgs struct
+NotificationPostArgs.Body string `json:"body,omitempty"`
+NotificationPostArgs.Key string `json:"key,omitempty"`
+NotificationPostArgs.Level NotificationPostLevel `json:"level,omitempty"`
+NotificationPostArgs.ShowAt string `json:"showAt,omitempty"`
+NotificationPostArgs.Thread string `json:"thread,omitempty"`
+NotificationPostArgs.TimeSensitive *bool `json:"timeSensitive,omitempty"`
+NotificationPostArgs.Title string `json:"title"`
+NotificationPostArgs.Toast *bool `json:"toast,omitempty"`
+type NotificationPostLevel string
+NotificationPostLevel has "info"
+NotificationPostLevel has "warning"
+NotificationPostLevel has "error"
+NotificationPostLevel has "success"
+func (NotificationPostLevel) Values() []string
+type NotificationPostOutcome string
+NotificationPostOutcome has "posted"
+NotificationPostOutcome has "scheduled"
+NotificationPostOutcome has "updated"
+NotificationPostOutcome has "unchanged"
+func (NotificationPostOutcome) Values() []string
+type NotificationPosted struct
+NotificationPosted.Notification *Notification `json:"notification,omitempty"`
+NotificationPosted.Outcome NotificationPostOutcome `json:"outcome,omitempty"`
+NotificationPosted.Reason string `json:"reason,omitempty"`
+NotificationPosted.Windows *int `json:"windows,omitempty"`
+type NotificationSnoozeArgs struct
+NotificationSnoozeArgs.Notification string `json:"notification"`
+NotificationSnoozeArgs.Until string `json:"until"`
 type NotificationState string
 NotificationState has "shown"
 NotificationState has "snoozed"
@@ -1554,11 +1614,16 @@ NotificationState has "dismissed"
 NotificationState has "withdrawn"
 NotificationState has "resolved"
 func (NotificationState) Values() []string
+type NotificationWithdrawArgs struct
+NotificationWithdrawArgs.Key string `json:"key"`
 type Notifications struct
 Notifications.Closed *ClosedNotifications `json:"closed,omitempty"`
 Notifications.Items []Notification `json:"items"`
 Notifications.TimeSensitive int32 `json:"timeSensitive"`
 Notifications.Unseen int32 `json:"unseen"`
+type NotificationsDismissed struct
+NotificationsDismissed.Dismissed int `json:"dismissed"`
+NotificationsDismissed.Notifications []Notification `json:"notifications"`
 type OnThread struct
 OnThread.Thread Thread `json:"thread"`
 type PRAutoMergeArgs struct
@@ -2385,6 +2450,13 @@ type SearchMode string
 SearchMode has "agent"
 SearchMode has "find"
 func (SearchMode) Values() []string
+type SearchPromoteArgs struct
+SearchPromoteArgs.Search string `json:"search"`
+type SearchPromoted struct
+SearchPromoted.ThreadID string `json:"threadId"`
+type SearchRemoveArgs struct
+SearchRemoveArgs.All *bool `json:"all,omitempty"`
+SearchRemoveArgs.Search string `json:"search,omitempty"`
 type SearchRole string
 SearchRole has "user"
 func (SearchRole) Values() []string
@@ -2393,6 +2465,9 @@ SearchSpeaker has "user"
 SearchSpeaker has "assistant"
 SearchSpeaker has "question"
 func (SearchSpeaker) Values() []string
+type SearchStartArgs struct
+SearchStartArgs.Question string `json:"question"`
+SearchStartArgs.Wait *bool `json:"wait,omitempty"`
 type SearchState string
 SearchState has "running"
 SearchState has "done"
@@ -2416,6 +2491,10 @@ SearchStepKind has "search"
 SearchStepKind has "read"
 SearchStepKind has "other"
 func (SearchStepKind) Values() []string
+type SearchStopArgs struct
+SearchStopArgs.Search string `json:"search"`
+type SearchesRemoved struct
+SearchesRemoved.Removed int `json:"removed"`
 type SentPrompt struct
 SentPrompt.ComposerText string `json:"composerText,omitempty"`
 SentPrompt.CreatedAt time.Time `json:"createdAt,omitzero"`
@@ -2494,8 +2573,38 @@ Settings.Path string `json:"path"`
 Settings.RestartPending []string `json:"restartPending"`
 type SettingsArgs struct
 SettingsArgs.Keys []string `json:"keys,omitempty"`
+type SettingsOpenArgs struct
+SettingsOpenArgs.Focus *bool `json:"focus,omitempty"`
+SettingsOpenArgs.Page string `json:"page,omitempty"`
+SettingsOpenArgs.Setting string `json:"setting,omitempty"`
+type SettingsResetArgs struct
+SettingsResetArgs.Key string `json:"key"`
+type SettingsSetArgs struct
+SettingsSetArgs.Key []string `json:"key"`
+SettingsSetArgs.Value []string `json:"value"`
 type ShownInWindows struct
 ShownInWindows.Windows int `json:"windows"`
+type SkillChange struct
+SkillChange.Dir string `json:"dir,omitempty"`
+SkillChange.Error string `json:"error,omitempty"`
+SkillChange.Kind SkillKind `json:"kind"`
+SkillChange.Message string `json:"message,omitempty"`
+SkillChange.Name string `json:"name"`
+SkillChange.NeedsSetup bool `json:"needsSetup,omitempty"`
+SkillChange.Op SkillOp `json:"op"`
+SkillChange.Plugin string `json:"plugin,omitempty"`
+SkillChange.PreviousVersion string `json:"previousVersion,omitempty"`
+SkillChange.Registry string `json:"registry,omitempty"`
+SkillChange.SetupScript string `json:"setupScript,omitempty"`
+SkillChange.Unchanged bool `json:"unchanged,omitempty"`
+SkillChange.Version string `json:"version,omitempty"`
+type SkillChangeList struct
+SkillChangeList.Items []SkillChange `json:"items"`
+type SkillEnableArgs struct
+SkillEnableArgs.Enabled *bool `json:"enabled,omitempty"`
+SkillEnableArgs.Kind SkillKind `json:"kind,omitempty"`
+SkillEnableArgs.Plugin string `json:"plugin,omitempty"`
+SkillEnableArgs.Skill string `json:"skill"`
 type SkillEntry struct
 SkillEntry.By string `json:"by,omitempty"`
 SkillEntry.DeclaredVersion string `json:"declaredVersion,omitempty"`
@@ -2518,6 +2627,9 @@ SkillEntryState has "not-installed"
 SkillEntryState has "enabled"
 SkillEntryState has "disabled"
 func (SkillEntryState) Values() []string
+type SkillInstallArgs struct
+SkillInstallArgs.Kind SkillKind `json:"kind,omitempty"`
+SkillInstallArgs.Skill string `json:"skill"`
 type SkillKind string
 SkillKind has "plugin"
 SkillKind has "skill"
@@ -2534,6 +2646,13 @@ type SkillOffer struct
 SkillOffer.CommitSHA string `json:"commitSha,omitempty"`
 SkillOffer.UpdatedAt time.Time `json:"updatedAt,omitzero"`
 SkillOffer.Version string `json:"version"`
+type SkillOp string
+SkillOp has "install"
+SkillOp has "enable"
+SkillOp has "disable"
+SkillOp has "update"
+SkillOp has "uninstall"
+func (SkillOp) Values() []string
 type SkillScope string
 SkillScope has "user"
 SkillScope has "project"
@@ -2560,11 +2679,20 @@ type SkillSearchTier string
 SkillSearchTier has "enterprise"
 SkillSearchTier has "community"
 func (SkillSearchTier) Values() []string
+type SkillSetupArgs struct
+SkillSetupArgs.Skill string `json:"skill"`
 type SkillTier string
 SkillTier has "public"
 SkillTier has "enterprise"
 SkillTier has "community"
 func (SkillTier) Values() []string
+type SkillUninstallArgs struct
+SkillUninstallArgs.Kind SkillKind `json:"kind,omitempty"`
+SkillUninstallArgs.Skill string `json:"skill"`
+type SkillUpdateArgs struct
+SkillUpdateArgs.Check *bool `json:"check,omitempty"`
+SkillUpdateArgs.Kind SkillKind `json:"kind,omitempty"`
+SkillUpdateArgs.Skill string `json:"skill,omitempty"`
 type SlashCommand struct
 SlashCommand.Aliases []string `json:"aliases"`
 SlashCommand.ArgumentHint string `json:"argumentHint,omitempty"`
@@ -2781,20 +2909,48 @@ ThemeContrastGap.Label string `json:"label"`
 ThemeContrastGap.Ratio float64 `json:"ratio"`
 ThemeContrastGap.Required float64 `json:"required"`
 ThemeContrastGap.Slot string `json:"slot"`
+type ThemeDeleteArgs struct
+ThemeDeleteArgs.File string `json:"file,omitempty"`
+ThemeDeleteArgs.Theme string `json:"theme,omitempty"`
+type ThemeDeleted struct
+ThemeDeleted.File string `json:"file,omitempty"`
+ThemeDeleted.ID string `json:"id,omitempty"`
+ThemeDeleted.ReplacedBy string `json:"replacedBy,omitempty"`
 type ThemeFileIssue struct
 ThemeFileIssue.File string `json:"file"`
 ThemeFileIssue.Message string `json:"message"`
 type ThemeListArgs struct
 ThemeListArgs.Theme string `json:"theme,omitempty"`
+type ThemeOpenArgs struct
+ThemeOpenArgs.Copy *bool `json:"copy,omitempty"`
+ThemeOpenArgs.Slot ThemeScheme `json:"slot,omitempty"`
+ThemeOpenArgs.Theme string `json:"theme,omitempty"`
+type ThemeOpened struct
+ThemeOpened.CopiedFrom string `json:"copiedFrom,omitempty"`
+ThemeOpened.Theme string `json:"theme,omitempty"`
+ThemeOpened.Windows int `json:"windows"`
 type ThemePreference string
 ThemePreference has "system"
 ThemePreference has "dark"
 ThemePreference has "light"
 func (ThemePreference) Values() []string
+type ThemeRestoreArgs struct
+ThemeRestoreArgs.Theme string `json:"theme"`
+ThemeRestoreArgs.Version string `json:"version"`
+type ThemeSaveArgs struct
+ThemeSaveArgs.Apply *bool `json:"apply,omitempty"`
+ThemeSaveArgs.Data string `json:"data,omitempty"`
+ThemeSaveArgs.Replace *bool `json:"replace,omitempty"`
+type ThemeSaved struct
+ThemeSaved.Applied bool `json:"applied,omitempty"`
+ThemeSaved.Replaced bool `json:"replaced"`
+ThemeSaved.Theme Theme `json:"theme"`
 type ThemeScheme string
 ThemeScheme has "dark"
 ThemeScheme has "light"
 func (ThemeScheme) Values() []string
+type ThemeSetArgs struct
+ThemeSetArgs.Theme string `json:"theme"`
 type ThemeSlot struct
 ThemeSlot.Color string `json:"color"`
 ThemeSlot.Slot string `json:"slot"`
@@ -3822,8 +3978,12 @@ var BackdropRead = readFixed[BackdropReadArgs, BackdropPart]("backdrop.read", An
 var CommandList = watch[CommandListArgs, Commands]("command.list", AnyPage)
 var ComposerOpen = navigation[ComposerOpenArgs, NavigationResult]("composer.open", AnyPage)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
+var DictationModelDownload = action[DictationModelDownloadArgs, *DictationSummary]("dictation.model.download", AnyPage)
+var DictationModelRemove = action[DictationModelRemoveArgs, *DictationSummary]("dictation.model.remove", AnyPage)
 var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)
+var DictationVocabularyAdd = action[DictationVocabularyAddArgs, *DictationSummary]("dictation.vocabulary.add", AnyPage)
 var DictationVocabularyList = watch[None, DictationVocabulary]("dictation.vocabulary.list", AnyPage)
+var DictationVocabularyRemove = action[DictationVocabularyRemoveArgs, *DictationSummary]("dictation.vocabulary.remove", AnyPage)
 var DiffFile = watch[DiffFileArgs, GitFileVersion]("diff.file", AnyPage)
 var DiffGet = watch[DiffGetArgs, Differences]("diff.get", AnyPage)
 var DiffOpen = navigation[DiffOpenArgs, NavigationResult]("diff.open", AnyPage)
@@ -3862,10 +4022,18 @@ var GitPush = action[GitPushArgs, *GitOp]("git.push", AnyPage)
 var HelpOpen = action[HelpOpenArgs, *ShownInWindows]("help.open", AnyPage)
 var LayoutGet = watch[LayoutGetArgs, Layout]("layout.get", AnyPage)
 var MCPList = watch[MCPListArgs, ThreadMCPStatus]("mcp.list", AnyPage)
+var MCPOpen = navigation[MCPOpenArgs, NavigationResult]("mcp.open", AnyPage)
+var MCPReconnect = action[MCPReconnectArgs, *MCPReconnected]("mcp.reconnect", AnyPage)
 var MatchFiles = read[FileMatchArgs, FileMatches]("file.match", AnyPage)
 var MatchText = read[FileMatchTextArgs, TextMatches]("file.search", AnyPage)
+var MemoryAdd = action[MemoryAddArgs, *MemoryAdded]("memory.add", AnyPage)
 var MemoryList = watch[None, AppMemory]("memory.list", AnyPage)
+var MemoryRemove = action[MemoryRemoveArgs, *MemoryRemoved]("memory.remove", AnyPage)
+var NotificationDismiss = action[NotificationDismissArgs, *NotificationsDismissed]("notification.dismiss", AnyPage)
 var NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage)
+var NotificationPost = action[NotificationPostArgs, *NotificationPosted]("notification.post", AnyPage)
+var NotificationSnooze = action[NotificationSnoozeArgs, *Notification]("notification.snooze", AnyPage)
+var NotificationWithdraw = action[NotificationWithdrawArgs, *Notification]("notification.withdraw", AnyPage)
 var PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage)
 var PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage)
 var PRClose = action[PRCloseArgs, None]("pr.close", AnyPage)
@@ -3910,9 +4078,21 @@ var RepoGet = read[RepoArgs, GitHubRepository]("repo.get", AnyPage)
 var RepoSearch = read[RepoSearchArgs, GitHubRepositories]("repo.search", AnyPage)
 var RequestList = watch[RequestListArgs, RequestListResult]("request.list", AnyPage)
 var SearchList = watch[SearchListArgs, SearchHistory]("search.list", AnyPage)
+var SearchPromote = action[SearchPromoteArgs, *SearchPromoted]("search.promote", AnyPage)
+var SearchRemove = action[SearchRemoveArgs, *SearchesRemoved]("search.remove", AnyPage)
+var SearchStart = action[SearchStartArgs, *SearchEntry]("search.start", AnyPage)
+var SearchStop = action[SearchStopArgs, *SearchEntry]("search.stop", AnyPage)
 var SettingsGet = watch[SettingsArgs, Settings]("settings.get", AnyPage)
+var SettingsOpen = action[SettingsOpenArgs, *ShownInWindows]("settings.open", AnyPage)
+var SettingsReset = action[SettingsResetArgs, *Settings]("settings.reset", AnyPage)
+var SettingsSet = action[SettingsSetArgs, *Settings]("settings.set", AnyPage)
+var SkillEnable = action[SkillEnableArgs, *SkillChange]("skill.enable", AnyPage)
+var SkillInstall = action[SkillInstallArgs, *SkillChange]("skill.install", AnyPage)
 var SkillList = watch[SkillListArgs, SkillListResult]("skill.list", AnyPage)
 var SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage)
+var SkillSetup = action[SkillSetupArgs, *Terminal]("skill.setup", AnyPage)
+var SkillUninstall = action[SkillUninstallArgs, *SkillChange]("skill.uninstall", AnyPage)
+var SkillUpdate = action[SkillUpdateArgs, *SkillChangeList]("skill.update", AnyPage)
 var SpaceFocus = action[SpaceFocusArgs, *LayoutChange]("space.focus", AnyPage)
 var SpaceMove = action[SpaceMoveArgs, *LayoutChange]("space.move", AnyPage)
 var SpaceNew = action[SpaceNewArgs, *LayoutChange]("space.new", AnyPage)
@@ -3927,7 +4107,12 @@ var TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", 
 var TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage)
 var TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage)
 var TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage)
+var ThemeDelete = action[ThemeDeleteArgs, *ThemeDeleted]("theme.delete", AnyPage)
 var ThemeList = watch[ThemeListArgs, Themes]("theme.list", AnyPage)
+var ThemeOpen = action[ThemeOpenArgs, *ThemeOpened]("theme.open", AnyPage)
+var ThemeRestore = action[ThemeRestoreArgs, *ThemeSaved]("theme.restore", AnyPage)
+var ThemeSave = action[ThemeSaveArgs, *ThemeSaved]("theme.save", AnyPage)
+var ThemeSet = action[ThemeSetArgs, *Theme]("theme.set", AnyPage)
 var ThreadAgents = watch[OnThread, ThreadAgentList]("thread.agents", AnyPage)
 var ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread)
 var ThreadArtifactLink = action[ThreadArtifactLinkArgs, *ThreadArtifactLinked]("thread.artifact.link", AnyPage)

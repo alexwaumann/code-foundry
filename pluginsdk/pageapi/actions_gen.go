@@ -16,6 +16,14 @@ var (
 	ActionRunOp = action[ActionRunArgs, *ActionRunOutcome]("action.run", AnyPage, changes("action.list", "action.runs", "terminal.list"), "Run an action for a thread (thread; default: the active one): an action of any of its projects, in its checkout of that project; else for a worktree (worktree; default: the active one), else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); mode says where instead. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane (pane: in that pane); it stays after the run ends. wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.")
 	// ActionStop is action.stop.
 	ActionStop = action[ActionStopArgs, *ActionRunOutcome]("action.stop", AnyPage, changes("action.list", "action.output", "action.runs"), "Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's terminal is killed. A finished run is left as it is. `code-foundry action output <run> --watch` waits for the end.")
+	// DictationModelDownload is dictation.model.download.
+	DictationModelDownload = action[DictationModelDownloadArgs, *DictationSummary]("dictation.model.download", AnyPage, changes("dictation.status"), "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.")
+	// DictationModelRemove is dictation.model.remove.
+	DictationModelRemove = action[DictationModelRemoveArgs, *DictationSummary]("dictation.model.remove", AnyPage, changes("dictation.status"), "Delete the dictation model from this Mac, stopping dictation until it is downloaded again. While it downloads, stop the download instead, keeping what arrived so the next download resumes.")
+	// DictationVocabularyAdd is dictation.vocabulary.add.
+	DictationVocabularyAdd = action[DictationVocabularyAddArgs, *DictationSummary]("dictation.vocabulary.add", AnyPage, changes("dictation.vocabulary.list"), "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. With replaces, it takes the place of a term it has: that term's forms stay, unless misheard gives new ones (\"\" leaves none). Without a term it opens the form in Settings → Dictation.")
+	// DictationVocabularyRemove is dictation.vocabulary.remove.
+	DictationVocabularyRemove = action[DictationVocabularyRemoveArgs, *DictationSummary]("dictation.vocabulary.remove", AnyPage, changes("dictation.vocabulary.list"), "Take a term and the forms it is misheard as off the dictation vocabulary.")
 	// FileGoto is file.goto.
 	FileGoto = action[FileGotoArgs, *ShownInWindows]("file.goto", AnyPage, changes(), "Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with text, by what is in it, at the line.")
 	// GitBranchDelete is git.branch.delete.
@@ -30,6 +38,22 @@ var (
 	GitPush = action[GitPushArgs, *GitOp]("git.push", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "worktree.list"), "Push the current branch; a branch without upstream is pushed to origin and tracks it.")
 	// HelpOpen is help.open.
 	HelpOpen = action[HelpOpenArgs, *ShownInWindows]("help.open", AnyPage, changes(), "Show how the app works, or its keyboard shortcuts, in every app window.")
+	// MCPOpen is mcp.open.
+	MCPOpen = navigation[MCPOpenArgs, NavigationResult]("mcp.open", AnyPage, changes("layout.get"), "Open the MCP surface beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the thread's MCP servers with status, errors and tools, and Reconnect.")
+	// MCPReconnect is mcp.reconnect.
+	MCPReconnect = action[MCPReconnectArgs, *MCPReconnected]("mcp.reconnect", AnyPage, changes("mcp.list"), "Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. It picks up a login made with /mcp in an interactive claude (a terminal tab).")
+	// MemoryAdd is memory.add.
+	MemoryAdd = action[MemoryAddArgs, *MemoryAdded]("memory.add", AnyPage, changes("memory.list"), "Remember a standing preference (\"always open PRs as drafts\") for every thread in every project, in the user's words. New threads follow it; threads already open get it with their next message after a restart. At most 500 characters, 40 entries and 4 KiB in all; text the memory has already is not added again. Refused in a thread another thread started.")
+	// MemoryRemove is memory.remove.
+	MemoryRemove = action[MemoryRemoveArgs, *MemoryRemoved]("memory.remove", AnyPage, changes("memory.list"), "Forget one remembered preference: by its number in `memory list`, its text, its id, or text found in it alone; id names it by id only and fails once it is gone, whatever the list looks like then. all forgets every one, and asks first. New threads no longer get it. Refused in a thread another thread started.")
+	// NotificationDismiss is notification.dismiss.
+	NotificationDismiss = action[NotificationDismissArgs, *NotificationsDismissed]("notification.dismiss", AnyPage, changes("notification.list"), "Dismiss notifications, or with all every one in the bell (snoozed and scheduled ones stay). Its source posting one again with the same content leaves it dismissed.")
+	// NotificationPost is notification.post.
+	NotificationPost = action[NotificationPostArgs, *NotificationPosted]("notification.post", AnyPage, changes("notification.list"), "Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread (a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread is on screen where the user looks, and it goes once they open it.")
+	// NotificationSnooze is notification.snooze.
+	NotificationSnooze = action[NotificationSnoozeArgs, *Notification]("notification.snooze", AnyPage, changes("notification.list"), "Hide a notification until a time, when it comes back to the bell as if it had just arrived.")
+	// NotificationWithdraw is notification.withdraw.
+	NotificationWithdraw = action[NotificationWithdrawArgs, *Notification]("notification.withdraw", AnyPage, changes("notification.list"), "Take back a notification notification post put up with a key, once what it says no longer holds.")
 	// PaneClose is pane.close.
 	PaneClose = action[PaneCloseArgs, *LayoutChange]("pane.close", AnyPage, changes("layout.get", "terminal.list"), "Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen).")
 	// PaneCollapse is pane.collapse.
@@ -64,6 +88,30 @@ var (
 	ProjectRemove = action[ProjectRemoveArgs, None]("project.remove", AnyPage, changes("action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"), "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.")
 	// ProjectRename is project.rename.
 	ProjectRename = action[ProjectRenameArgs, *ProjectSummary]("project.rename", AnyPage, changes("project.list"), "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,.")
+	// SearchPromote is search.promote.
+	SearchPromote = action[SearchPromoteArgs, *SearchPromoted]("search.promote", AnyPage, changes("search.list", "thread.list"), "Continue a finished agent search as a thread without a project: it keeps everything the search read, runs on your default model with full tools, and starts with the question and the hits.")
+	// SearchRemove is search.remove.
+	SearchRemove = action[SearchRemoveArgs, *SearchesRemoved]("search.remove", AnyPage, changes("search.list"), "Remove a search from the history, or with all every one; an agent search is stopped first and its run's transcript deleted. all asks first.")
+	// SearchStart is search.start.
+	SearchStart = action[SearchStartArgs, *SearchEntry]("search.start", AnyPage, changes("search.list"), "Ask a question about your earlier threads in your own words: a hidden run on the utility model searches them and reports the messages that answer it, each verified by a quote, with a short answer. Runs up to 2 minutes; `search promote` continues it as a thread.")
+	// SearchStop is search.stop.
+	SearchStop = action[SearchStopArgs, *SearchEntry]("search.stop", AnyPage, changes("search.list"), "Stop a running agent search; it keeps the hits it reported.")
+	// SettingsOpen is settings.open.
+	SettingsOpen = action[SettingsOpenArgs, *ShownInWindows]("settings.open", AnyPage, changes(), "Show the settings page in every app window; page opens it on one page (memory, plugins, skills, appearance, …), setting at one setting's row (layout.threads_open_as).")
+	// SettingsReset is settings.reset.
+	SettingsReset = action[SettingsResetArgs, *Settings]("settings.reset", AnyPage, changes("dictation.status", "ember.status", "settings.get", "theme.list"), "Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole).")
+	// SettingsSet is settings.set.
+	SettingsSet = action[SettingsSetArgs, *Settings]("settings.set", AnyPage, changes("dictation.status", "ember.status", "settings.get", "theme.list"), "Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). Switching layout.threads_open_as asks first when it would close or move tabs.")
+	// SkillEnable is skill.enable.
+	SkillEnable = action[SkillEnableArgs, *SkillChange]("skill.enable", AnyPage, changes("plugin.list", "plugin.logs", "skill.list", "skill.search"), "Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills; enabled=false disables it (claude plugin disable), or moves a skill out of ~/.claude/skills into Code Foundry's disabled skills. With plugin, give one of that Code Foundry plugin's skills back to every thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. Threads that are running keep it until they restart. New threads pick this up at once.")
+	// SkillInstall is skill.install.
+	SkillInstall = action[SkillInstallArgs, *SkillChange]("skill.install", AnyPage, changes("skill.list", "skill.search"), "Install a marketplace plugin (claude plugin install <name>@<marketplace>) or copy a skill into ~/.claude/skills/<name>. A skill whose name is taken by a directory Code Foundry did not install is refused. New threads pick it up at once.")
+	// SkillSetup is skill.setup.
+	SkillSetup = action[SkillSetupArgs, *Terminal]("skill.setup", AnyPage, changes("layout.get", "skill.list", "skill.search", "terminal.list"), "Run a skill's setup script (/bin/sh <script> in the skill's directory) in a terminal tab of the active thread or worktree; when it exits 0 the skill no longer needs setup.")
+	// SkillUninstall is skill.uninstall.
+	SkillUninstall = action[SkillUninstallArgs, *SkillChange]("skill.uninstall", AnyPage, changes("skill.list", "skill.search"), "Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill, one that Code Foundry did not install, is the user's own folder, which it leaves alone. Threads that are running keep it until they restart. New threads pick this up at once.")
+	// SkillUpdate is skill.update.
+	SkillUpdate = action[SkillUpdateArgs, *SkillChangeList]("skill.update", AnyPage, changes("skill.list", "skill.search"), "Update a plugin (claude plugin update) or a skill (copied again from its marketplace when that has a newer commit; a disabled skill updates where it is), or every plugin and skill with an update; check only lists them. A skill's setup counts as done only while its setup script is unchanged.")
 	// SpaceFocus is space.focus.
 	SpaceFocus = action[SpaceFocusArgs, *LayoutChange]("space.focus", AnyPage, changes("layout.get"), "Show another space: by its id or name, or by its place in the top bar (index, from 1).")
 	// SpaceMove is space.move.
@@ -84,6 +132,16 @@ var (
 	TabRename = action[TabRenameArgs, *LayoutChange]("tab.rename", AnyPage, changes("layout.get", "thread.list"), "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until auto gives it back its automatic name. Other tabs are named by what they show.")
 	// TabReopen is tab.reopen.
 	TabReopen = action[TabReopenArgs, *LayoutChange]("tab.reopen", AnyPage, changes("layout.get", "terminal.list"), "Reopen the most recently closed tab or pane of a space (default: the current one), as the user closed it (the app's closes and the CLI's outside a thread are recorded, at most 20 per space). A tab goes back into its pane at its place, a pane beside the panes it sat beside; a thread's tab opens the thread with its remembered tabs; a terminal's starts a fresh shell where the old one started. What can no longer come back (a thread archived, a file gone) is skipped and dropped; what is open again is focused.")
+	// ThemeDelete is theme.delete.
+	ThemeDelete = action[ThemeDeleteArgs, *ThemeDeleted]("theme.delete", AnyPage, changes("settings.get", "theme.list"), "Delete one of your themes. A slot that used it shows the theme it was copied from, else the default. file removes a file of the themes directory that did not load (theme list names them).")
+	// ThemeOpen is theme.open.
+	ThemeOpen = action[ThemeOpenArgs, *ThemeOpened]("theme.open", AnyPage, changes("settings.get", "theme.list"), "Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot. With a theme, open it in the page's editor: change its base colors or pin single slots, with the gallery previewing every change and the contrast checked as you go; Save writes the file. A curated theme is copied into your themes first, and the copy is edited.")
+	// ThemeRestore is theme.restore.
+	ThemeRestore = action[ThemeRestoreArgs, *ThemeSaved]("theme.restore", AnyPage, changes("settings.get", "theme.list"), "Put back an earlier version of one of your themes: each save keeps the version it replaces (the last 10). A theme card's Undo runs it when the save changed the colors of the theme in use.")
+	// ThemeSave is theme.save.
+	ThemeSave = action[ThemeSaveArgs, *ThemeSaved]("theme.save", AnyPage, changes("settings.get", "theme.list"), "Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. From a thread, the file records the thread as createdBy, and replacing a theme the thread did not make needs replace. apply also makes it the dark or light theme, per its scheme.")
+	// ThemeSet is theme.set.
+	ThemeSet = action[ThemeSetArgs, *Theme]("theme.set", AnyPage, changes("settings.get", "theme.list"), "Use a theme, a curated one or one of yours, for its scheme: the dark slot for a dark theme, the light slot for a light one. Run theme list for the ids.")
 	// ThreadAsk is thread.ask.
 	ThreadAsk = action[ThreadAskArgs, *ThreadSummary]("thread.ask", AnyPage, changes("thread.read"), "Ask the thread that created this one something and keep working: it gets a wake at once and answers with thread send. assuming says what you do until then. The answer arrives as a message: at your next tool call, or as a new turn once yours has ended. Never wait for it with sleep, a timer or polling: with nothing left to do, end your turn. To stop until you have the answer, use your question tool instead.")
 	// ThreadCompact is thread.compact.
@@ -197,6 +255,26 @@ type ActionStopArgs struct {
 	Run string `json:"run" doc:"Run id (r-...) (or a unique suffix of 4+ characters)"`
 }
 
+// DictationModelDownloadArgs are the arguments of dictation.model.download.
+type DictationModelDownloadArgs struct {
+}
+
+// DictationModelRemoveArgs are the arguments of dictation.model.remove.
+type DictationModelRemoveArgs struct {
+}
+
+// DictationVocabularyAddArgs are the arguments of dictation.vocabulary.add.
+type DictationVocabularyAddArgs struct {
+	Term     string   `json:"term,omitempty" doc:"How it is spelled, at most 64 characters (several words need no quotes)"`
+	Misheard []string `json:"misheard,omitempty" doc:"What dictation writes instead, found as whole words in any case; repeat it for more (at most 16)"`
+	Replaces string   `json:"replaces,omitempty" doc:"A term of the vocabulary as it is spelled now, in any case, that this one replaces"`
+}
+
+// DictationVocabularyRemoveArgs are the arguments of dictation.vocabulary.remove.
+type DictationVocabularyRemoveArgs struct {
+	Term string `json:"term" doc:"The term, in any case (several words need no quotes)"`
+}
+
 // FileGotoArgs are the arguments of file.goto.
 type FileGotoArgs struct {
 	Query string `json:"query,omitempty" doc:"What the finder starts with"`
@@ -243,6 +321,66 @@ func (HelpOpenPage) Values() []string { return []string{"guide", "shortcuts"} }
 type HelpOpenArgs struct {
 	Page  HelpOpenPage `json:"page,omitempty" doc:"The page to open it on (default: the guide)"`
 	Focus *bool        `json:"focus,omitempty" doc:"Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// MCPOpenArgs are the arguments of mcp.open.
+type MCPOpenArgs struct {
+	Thread string `json:"thread,omitempty" doc:"Thread the tab belongs to; it opens beside it without taking the user's focus (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the selected thread) (or a unique suffix of 4+ characters)"`
+	Focus  *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"`
+}
+
+// MCPReconnectArgs are the arguments of mcp.reconnect.
+type MCPReconnectArgs struct {
+	Server string `json:"server" doc:"The server's name as mcp list prints it"`
+	Thread Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
+}
+
+// MemoryAddArgs are the arguments of memory.add.
+type MemoryAddArgs struct {
+	Text string `json:"text" doc:"The preference, one line (several words need no quotes)"`
+}
+
+// MemoryRemoveArgs are the arguments of memory.remove.
+type MemoryRemoveArgs struct {
+	Entry string `json:"entry,omitempty" doc:"The entry's number in memory list, its text, its id, or text that only that entry contains"`
+	ID    string `json:"id,omitempty" doc:"The entry's id (memory list json): its file name without .md. Instead of entry"`
+	All   *bool  `json:"all,omitempty" doc:"Every remembered preference: new threads get none"`
+}
+
+// NotificationDismissArgs are the arguments of notification.dismiss.
+type NotificationDismissArgs struct {
+	Notification []string `json:"notification,omitempty" doc:"Notification ids (notification list); several separated by spaces or commas (or a unique suffix of 4+ characters)"`
+	All          *bool    `json:"all,omitempty" doc:"Every one in the bell"`
+}
+
+// NotificationPostLevel is the --level of notification.post.
+type NotificationPostLevel string
+
+func (NotificationPostLevel) Values() []string {
+	return []string{"info", "warning", "error", "success"}
+}
+
+// NotificationPostArgs are the arguments of notification.post.
+type NotificationPostArgs struct {
+	Title         string                `json:"title" doc:"The title, one line of at most 120 characters (several words need no quotes)"`
+	Body          string                `json:"body,omitempty" doc:"More detail, at most 1000 characters"`
+	Level         NotificationPostLevel `json:"level,omitempty" doc:"How serious it is (success: a toast's alone)"`
+	Key           string                `json:"key,omitempty" doc:"Identifies it: post the key again to update it, notification withdraw to take it back"`
+	Thread        string                `json:"thread,omitempty" doc:"The thread it asks the user to look at (or a unique suffix of 4+ characters)"`
+	TimeSensitive *bool                 `json:"timeSensitive,omitempty" doc:"Sort it first and count it in the Dock badge"`
+	ShowAt        string                `json:"showAt,omitempty" doc:"Keep it out of the bell until then: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339"`
+	Toast         *bool                 `json:"toast,omitempty" doc:"Only show it for a moment in the app's windows, and not in the bell"`
+}
+
+// NotificationSnoozeArgs are the arguments of notification.snooze.
+type NotificationSnoozeArgs struct {
+	Notification string `json:"notification" doc:"Notification id (notification list) (or a unique suffix of 4+ characters)"`
+	Until        string `json:"until" doc:"When it comes back: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339"`
+}
+
+// NotificationWithdrawArgs are the arguments of notification.withdraw.
+type NotificationWithdrawArgs struct {
+	Key string `json:"key" doc:"The key it was posted with"`
 }
 
 // PaneCloseArgs are the arguments of pane.close.
@@ -365,6 +503,78 @@ type ProjectRenameArgs struct {
 	Name    string `json:"name" doc:"New name"`
 }
 
+// SearchPromoteArgs are the arguments of search.promote.
+type SearchPromoteArgs struct {
+	Search string `json:"search" doc:"The search's id (q-…; search.list lists them)"`
+}
+
+// SearchRemoveArgs are the arguments of search.remove.
+type SearchRemoveArgs struct {
+	Search string `json:"search,omitempty" doc:"The search's id (q-…; search.list lists them)"`
+	All    *bool  `json:"all,omitempty" doc:"Every search of the history"`
+}
+
+// SearchStartArgs are the arguments of search.start.
+type SearchStartArgs struct {
+	Question string `json:"question" doc:"The question"`
+	Wait     *bool  `json:"wait,omitempty" doc:"Wait for the answer; false gives the running search at once, which search.list follows"`
+}
+
+// SearchStopArgs are the arguments of search.stop.
+type SearchStopArgs struct {
+	Search string `json:"search" doc:"The search's id (q-…; search.list lists them)"`
+}
+
+// SettingsOpenArgs are the arguments of settings.open.
+type SettingsOpenArgs struct {
+	Focus   *bool  `json:"focus,omitempty" doc:"Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+	Page    string `json:"page,omitempty" doc:"The page to open it on: general, appearance, memory, plugins, skills, … (default: the page it shows)"`
+	Setting string `json:"setting,omitempty" doc:"A setting's key (settings get lists them): open its page with its row in view and focused; leave out page"`
+}
+
+// SettingsResetArgs are the arguments of settings.reset.
+type SettingsResetArgs struct {
+	Key string `json:"key" doc:"Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" and \"keybindings.pane.focus left\" for the chord of a command"`
+}
+
+// SettingsSetArgs are the arguments of settings.set.
+type SettingsSetArgs struct {
+	Key   []string `json:"key" doc:"Setting key, e.g. \"appearance.font_size\", or \"keybindings.tab.close\" and \"keybindings.pane.focus left\" for the chord of a command; with value, repeat both for more"`
+	Value []string `json:"value" doc:"New value (bool: true/false; list: its items with commas between them, \"\" for an empty list; keybinding: a chord such as \"cmd+shift+n\", or \"none\"). A value with a line break is the only one"`
+}
+
+// SkillEnableArgs are the arguments of skill.enable.
+type SkillEnableArgs struct {
+	Skill   string    `json:"skill" doc:"The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin"`
+	Plugin  string    `json:"plugin,omitempty" doc:"The Code Foundry plugin whose skill it is (plugin.list: its skills[].name)"`
+	Enabled *bool     `json:"enabled,omitempty" doc:"On (default), or off (false)"`
+	Kind    SkillKind `json:"kind,omitempty" doc:"plugin or skill, when a plugin and a skill share the name"`
+}
+
+// SkillInstallArgs are the arguments of skill.install.
+type SkillInstallArgs struct {
+	Skill string    `json:"skill" doc:"The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin"`
+	Kind  SkillKind `json:"kind,omitempty" doc:"plugin or skill, when a plugin and a skill share the name"`
+}
+
+// SkillSetupArgs are the arguments of skill.setup.
+type SkillSetupArgs struct {
+	Skill string `json:"skill" doc:"The skill's name"`
+}
+
+// SkillUninstallArgs are the arguments of skill.uninstall.
+type SkillUninstallArgs struct {
+	Skill string    `json:"skill" doc:"The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin"`
+	Kind  SkillKind `json:"kind,omitempty" doc:"plugin or skill, when a plugin and a skill share the name"`
+}
+
+// SkillUpdateArgs are the arguments of skill.update.
+type SkillUpdateArgs struct {
+	Skill string    `json:"skill,omitempty" doc:"The plugin or skill (default: every one with an update)"`
+	Kind  SkillKind `json:"kind,omitempty" doc:"plugin or skill, when a plugin and a skill share the name"`
+	Check *bool     `json:"check,omitempty" doc:"List the updates and install none"`
+}
+
 // SpaceFocusArgs are the arguments of space.focus.
 type SpaceFocusArgs struct {
 	Space string `json:"space,omitempty" doc:"The space (an id, a unique id suffix, or its name)"`
@@ -441,6 +651,37 @@ type TabRenameArgs struct {
 type TabReopenArgs struct {
 	Space string `json:"space,omitempty" doc:"The space (default: the current one; from inside a thread, required) (an id, a unique id suffix, or its name)"`
 	Focus *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// ThemeDeleteArgs are the arguments of theme.delete.
+type ThemeDeleteArgs struct {
+	Theme string `json:"theme,omitempty" doc:"One of your themes' ids (theme list marks them)"`
+	File  string `json:"file,omitempty" doc:"A file in the themes directory that did not load, by its name (theme list's \"not loaded\")"`
+}
+
+// ThemeOpenArgs are the arguments of theme.open.
+type ThemeOpenArgs struct {
+	Theme string      `json:"theme,omitempty" doc:"A theme's id: open it in the editor (theme list prints them)"`
+	Slot  ThemeScheme `json:"slot,omitempty" doc:"The slot to pick a theme for (default: the one in use); leave out the theme"`
+	Copy  *bool       `json:"copy,omitempty" doc:"Copy the theme first and open the copy, also one of yours (a curated theme is always copied)"`
+}
+
+// ThemeRestoreArgs are the arguments of theme.restore.
+type ThemeRestoreArgs struct {
+	Theme   string `json:"theme" doc:"One of your themes' ids"`
+	Version string `json:"version" doc:"The version to put back (a theme card's previous_version)"`
+}
+
+// ThemeSaveArgs are the arguments of theme.save.
+type ThemeSaveArgs struct {
+	Data    string `json:"data,omitempty" doc:"The theme file itself, its JSON, instead of file"`
+	Apply   *bool  `json:"apply,omitempty" doc:"Also set it as the dark or light theme, per its scheme"`
+	Replace *bool  `json:"replace,omitempty" doc:"From a thread: replace a theme with this id that the thread did not make (once the user asked to change it)"`
+}
+
+// ThemeSetArgs are the arguments of theme.set.
+type ThemeSetArgs struct {
+	Theme string `json:"theme" doc:"A theme id, e.g. github-dark"`
 }
 
 // ThreadAskArgs are the arguments of thread.ask.

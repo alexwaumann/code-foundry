@@ -215,6 +215,7 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 		},
 		Command{
 			Name:      "settings.set",
+			Page:      &PageAction{Changes: []string{"dictation.status", "ember.status", "settings.get", "theme.list"}},
 			JSON:      settingJSON,
 			NoPalette: true,
 			Title:     "Change Setting",
@@ -297,6 +298,7 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 		},
 		Command{
 			Name:         "settings.reset",
+			Page:         &PageAction{Changes: []string{"dictation.status", "ember.status", "settings.get", "theme.list"}},
 			JSON:         settingJSON,
 			NoPalette:    true,
 			Title:        "Reset Setting",

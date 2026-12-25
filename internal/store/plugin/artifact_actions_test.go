@@ -87,6 +87,11 @@ func TestArtifactActions(t *testing.T) {
 		{"workspace.new", `{"name":"Both","projects":["web","api"]}`, map[string]string{"name": "Both", "projects": "web\napi"}},
 		{"worktree.delete", `{"worktree":"/w/side","deleteBranch":false}`, map[string]string{"worktree": "/w/side", "delete-branch": "false"}},
 		{"action.edit", `{"action":"Say","position":0}`, map[string]string{"action": "Say", "position": "0"}},
+		// What a plugin's view is asked nothing for, an HTML page is: it runs as a page,
+		// whatever it says, and the command asks the page what it asks the page's thread.
+		{"skill.install", `{"skill":"pdf"}`, map[string]string{"skill": "pdf"}},
+		{"settings.set", `{"key":["dictation.enabled"],"value":["true"]}`, map[string]string{"key": "dictation.enabled", "value": "true"}},
+		{"theme.delete", `{"theme":"mine"}`, map[string]string{"theme": "mine"}},
 	} {
 		tried[tc.name] = true
 		a, err := m.ArtifactAction(tc.name, tc.raw, "a file", "", false)
@@ -117,6 +122,8 @@ func TestArtifactActions(t *testing.T) {
 		{"plugin.enable", `{"plugin":"demo"}`}, {"plugin.open", `{"view":"main"}`}, {"terminal.new", `{"key":"a"}`}, {"pr.merge ", target + "}"},
 		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"thread":"suffix","pinned":true}`}, {"thread.pin", `{"thread":"s-a,s-b","pinned":true}`},
 		{"thread.archive", `{"thread":"s-a,s-b"}`},
+		// No page says who it is: the window does.
+		{"skill.install", `{"skill":"pdf","origin":"plugin"}`}, {"settings.set", `{"key":["a"],"value":["b"],"plugin":"demo"}`},
 		// What an older page sends whose commit is no longer where it looks: JSON has no undefined.
 		{"pr.merge", target + `,"method":"merge"}`}, {"pr.auto-merge", target + `,"method":"merge"}`},
 		{"pr.review", target + `,"verdict":"approve"}`}, {"pr.review", target + `,"verdict":"comment","body":"Nice"}`},

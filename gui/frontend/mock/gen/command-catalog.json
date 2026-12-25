@@ -1620,7 +1620,24 @@
       "category": "Dictation",
       "description": "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes.",
       "args": [],
-      "result": []
+      "result": [
+        "enabled",
+        "state",
+        "error",
+        "micDenied",
+        "model",
+        "model.name",
+        "model.size",
+        "model.downloaded",
+        "model.download",
+        "model.download.receivedBytes",
+        "model.download.totalBytes",
+        "model.download.bytesPerSecond",
+        "session",
+        "session.id",
+        "session.startedAt",
+        "session.stopping"
+      ]
     },
     {
       "name": "dictation.model.remove",
@@ -1630,7 +1647,24 @@
       "confirm": true,
       "description": "Delete the dictation model from this Mac, stopping dictation until it is downloaded again. While it downloads, stop the download instead, keeping what arrived so the next download resumes.",
       "args": [],
-      "result": []
+      "result": [
+        "enabled",
+        "state",
+        "error",
+        "micDenied",
+        "model",
+        "model.name",
+        "model.size",
+        "model.downloaded",
+        "model.download",
+        "model.download.receivedBytes",
+        "model.download.totalBytes",
+        "model.download.bytesPerSecond",
+        "session",
+        "session.id",
+        "session.startedAt",
+        "session.stopping"
+      ]
     },
     {
       "name": "dictation.paste-last",
@@ -1733,7 +1767,24 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "enabled",
+        "state",
+        "error",
+        "micDenied",
+        "model",
+        "model.name",
+        "model.size",
+        "model.downloaded",
+        "model.download",
+        "model.download.receivedBytes",
+        "model.download.totalBytes",
+        "model.download.bytesPerSecond",
+        "session",
+        "session.id",
+        "session.startedAt",
+        "session.stopping"
+      ]
     },
     {
       "name": "dictation.vocabulary.list",
@@ -1782,7 +1833,24 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "enabled",
+        "state",
+        "error",
+        "micDenied",
+        "model",
+        "model.name",
+        "model.size",
+        "model.downloaded",
+        "model.download",
+        "model.download.receivedBytes",
+        "model.download.totalBytes",
+        "model.download.bytesPerSecond",
+        "session",
+        "session.id",
+        "session.startedAt",
+        "session.stopping"
+      ]
     },
     {
       "name": "diff.file",
@@ -4871,19 +4939,22 @@
           "name": "pane",
           "type": "string",
           "description": "Into this pane's strip (or a unique suffix of 4+ characters)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "index",
           "type": "int",
           "description": "With --pane: its place in the strip, from 0 (default: the end)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "beside",
           "type": "string",
           "description": "Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "edge",
@@ -4894,7 +4965,8 @@
             "right",
             "top",
             "bottom"
-          ]
+          ],
+          "commandLine": true
         },
         {
           "name": "outer",
@@ -4905,13 +4977,15 @@
             "right",
             "top",
             "bottom"
-          ]
+          ],
+          "commandLine": true
         },
         {
           "name": "size",
           "type": "string",
           "description": "The share of the room the new pane takes, between 0 and 1 (default: half)",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "focus",
@@ -4920,7 +4994,10 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "existing",
+        "focused"
+      ]
     },
     {
       "name": "mcp.reconnect",
@@ -4945,7 +5022,27 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "status",
+        "status.checked",
+        "status.checkedAt",
+        "status.items",
+        "status.items.name",
+        "status.items.state",
+        "status.items.serverName",
+        "status.items.version",
+        "status.items.error",
+        "status.items.scope",
+        "status.items.source",
+        "status.items.transport",
+        "status.items.tools",
+        "status.items.tools.name",
+        "status.items.tools.description",
+        "status.items.tools.readOnly",
+        "status.items.tools.destructive",
+        "status.items.tools.openWorld",
+        "error"
+      ]
     },
     {
       "name": "memory.add",
@@ -4963,7 +5060,19 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "entry",
+        "entry.id",
+        "entry.index",
+        "entry.text",
+        "entry.file",
+        "entry.createdAt",
+        "entry.threadId",
+        "entry.threadName",
+        "entry.injected",
+        "entry.leftOut",
+        "added"
+      ]
     },
     {
       "name": "memory.list",
@@ -5037,7 +5146,18 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "items",
+        "items.id",
+        "items.index",
+        "items.text",
+        "items.file",
+        "items.createdAt",
+        "items.threadId",
+        "items.threadName",
+        "items.injected",
+        "items.leftOut"
+      ]
     },
     {
       "name": "notification.act",
@@ -5087,7 +5207,38 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "dismissed",
+        "notifications",
+        "notifications.id",
+        "notifications.source",
+        "notifications.key",
+        "notifications.level",
+        "notifications.timeSensitive",
+        "notifications.title",
+        "notifications.body",
+        "notifications.threadId",
+        "notifications.actions",
+        "notifications.actions.label",
+        "notifications.actions.resolves",
+        "notifications.actions.kind",
+        "notifications.actions.command",
+        "notifications.actions.args",
+        "notifications.actions.args.name",
+        "notifications.actions.args.value",
+        "notifications.actions.threadId",
+        "notifications.actions.text",
+        "notifications.actions.prompt",
+        "notifications.actions.projectId",
+        "notifications.actions.url",
+        "notifications.state",
+        "notifications.seen",
+        "notifications.showAt",
+        "notifications.createdAt",
+        "notifications.updatedAt",
+        "notifications.arrivedAt",
+        "notifications.snoozedUntil"
+      ]
     },
     {
       "name": "notification.list",
@@ -5270,7 +5421,40 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "outcome",
+        "notification",
+        "notification.id",
+        "notification.source",
+        "notification.key",
+        "notification.level",
+        "notification.timeSensitive",
+        "notification.title",
+        "notification.body",
+        "notification.threadId",
+        "notification.actions",
+        "notification.actions.label",
+        "notification.actions.resolves",
+        "notification.actions.kind",
+        "notification.actions.command",
+        "notification.actions.args",
+        "notification.actions.args.name",
+        "notification.actions.args.value",
+        "notification.actions.threadId",
+        "notification.actions.text",
+        "notification.actions.prompt",
+        "notification.actions.projectId",
+        "notification.actions.url",
+        "notification.state",
+        "notification.seen",
+        "notification.showAt",
+        "notification.createdAt",
+        "notification.updatedAt",
+        "notification.arrivedAt",
+        "notification.snoozedUntil",
+        "reason",
+        "windows"
+      ]
     },
     {
       "name": "notification.seen",
@@ -5313,7 +5497,36 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "source",
+        "key",
+        "level",
+        "timeSensitive",
+        "title",
+        "body",
+        "threadId",
+        "actions",
+        "actions.label",
+        "actions.resolves",
+        "actions.kind",
+        "actions.command",
+        "actions.args",
+        "actions.args.name",
+        "actions.args.value",
+        "actions.threadId",
+        "actions.text",
+        "actions.prompt",
+        "actions.projectId",
+        "actions.url",
+        "state",
+        "seen",
+        "showAt",
+        "createdAt",
+        "updatedAt",
+        "arrivedAt",
+        "snoozedUntil"
+      ]
     },
     {
       "name": "notification.withdraw",
@@ -5331,7 +5544,36 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "source",
+        "key",
+        "level",
+        "timeSensitive",
+        "title",
+        "body",
+        "threadId",
+        "actions",
+        "actions.label",
+        "actions.resolves",
+        "actions.kind",
+        "actions.command",
+        "actions.args",
+        "actions.args.name",
+        "actions.args.value",
+        "actions.threadId",
+        "actions.text",
+        "actions.prompt",
+        "actions.projectId",
+        "actions.url",
+        "state",
+        "seen",
+        "showAt",
+        "createdAt",
+        "updatedAt",
+        "arrivedAt",
+        "snoozedUntil"
+      ]
     },
     {
       "name": "page.check",
@@ -8765,7 +9007,9 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "threadId"
+      ]
     },
     {
       "name": "search.record",
@@ -8814,7 +9058,9 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "removed"
+      ]
     },
     {
       "name": "search.report",
@@ -8910,7 +9156,50 @@
           "default": "true"
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "mode",
+        "query",
+        "createdAt",
+        "endedAt",
+        "state",
+        "error",
+        "answer",
+        "hits",
+        "hits.n",
+        "hits.threadId",
+        "hits.threadName",
+        "hits.archived",
+        "hits.itemId",
+        "hits.ordinal",
+        "hits.speaker",
+        "hits.createdAt",
+        "hits.quote",
+        "hits.why",
+        "hits.opened",
+        "hits.reportedAt",
+        "steps",
+        "steps.index",
+        "steps.kind",
+        "steps.done",
+        "steps.failed",
+        "steps.text",
+        "steps.query",
+        "steps.hits",
+        "steps.threadId",
+        "steps.threadName",
+        "steps.fromOrdinal",
+        "steps.toOrdinal",
+        "searches",
+        "threadsRead",
+        "claudeSessionId",
+        "model",
+        "costUsd",
+        "durationMs",
+        "unseen",
+        "promotedThreadId",
+        "findHits"
+      ]
     },
     {
       "name": "search.stop",
@@ -8928,7 +9217,50 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "mode",
+        "query",
+        "createdAt",
+        "endedAt",
+        "state",
+        "error",
+        "answer",
+        "hits",
+        "hits.n",
+        "hits.threadId",
+        "hits.threadName",
+        "hits.archived",
+        "hits.itemId",
+        "hits.ordinal",
+        "hits.speaker",
+        "hits.createdAt",
+        "hits.quote",
+        "hits.why",
+        "hits.opened",
+        "hits.reportedAt",
+        "steps",
+        "steps.index",
+        "steps.kind",
+        "steps.done",
+        "steps.failed",
+        "steps.text",
+        "steps.query",
+        "steps.hits",
+        "steps.threadId",
+        "steps.threadName",
+        "steps.fromOrdinal",
+        "steps.toOrdinal",
+        "searches",
+        "threadsRead",
+        "claudeSessionId",
+        "model",
+        "costUsd",
+        "durationMs",
+        "unseen",
+        "promotedThreadId",
+        "findHits"
+      ]
     },
     {
       "name": "settings.get",
@@ -9026,7 +9358,7 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there",
+          "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         },
         {
@@ -9042,7 +9374,9 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "windows"
+      ]
     },
     {
       "name": "settings.reset",
@@ -9068,7 +9402,60 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "items",
+        "items.key",
+        "items.title",
+        "items.description",
+        "items.group",
+        "items.type",
+        "items.defaultValue",
+        "items.options",
+        "items.options.value",
+        "items.options.label",
+        "items.options.description",
+        "items.options.example",
+        "items.options.replacement",
+        "items.min",
+        "items.max",
+        "items.unit",
+        "items.placeholder",
+        "items.restartRequired",
+        "items.userOnly",
+        "items.asks",
+        "items.hidden",
+        "items.page",
+        "items.section",
+        "items.row",
+        "items.dependsOn",
+        "items.dependsOnValue",
+        "items.replaced",
+        "items.replaced.value",
+        "items.replaced.label",
+        "items.replaced.description",
+        "items.replaced.example",
+        "items.replaced.replacement",
+        "items.value",
+        "items.set",
+        "path",
+        "loadError",
+        "issues",
+        "issues.key",
+        "issues.message",
+        "restartPending",
+        "groups",
+        "groups.id",
+        "groups.title",
+        "groups.description",
+        "pages",
+        "pages.id",
+        "pages.title",
+        "pages.description",
+        "pages.sections",
+        "pages.sections.id",
+        "pages.sections.title",
+        "pages.sections.description"
+      ]
     },
     {
       "name": "settings.set",
@@ -9105,7 +9492,60 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "items",
+        "items.key",
+        "items.title",
+        "items.description",
+        "items.group",
+        "items.type",
+        "items.defaultValue",
+        "items.options",
+        "items.options.value",
+        "items.options.label",
+        "items.options.description",
+        "items.options.example",
+        "items.options.replacement",
+        "items.min",
+        "items.max",
+        "items.unit",
+        "items.placeholder",
+        "items.restartRequired",
+        "items.userOnly",
+        "items.asks",
+        "items.hidden",
+        "items.page",
+        "items.section",
+        "items.row",
+        "items.dependsOn",
+        "items.dependsOnValue",
+        "items.replaced",
+        "items.replaced.value",
+        "items.replaced.label",
+        "items.replaced.description",
+        "items.replaced.example",
+        "items.replaced.replacement",
+        "items.value",
+        "items.set",
+        "path",
+        "loadError",
+        "issues",
+        "issues.key",
+        "issues.message",
+        "restartPending",
+        "groups",
+        "groups.id",
+        "groups.title",
+        "groups.description",
+        "pages",
+        "pages.id",
+        "pages.title",
+        "pages.description",
+        "pages.sections",
+        "pages.sections.id",
+        "pages.sections.title",
+        "pages.sections.description"
+      ]
     },
     {
       "name": "skill.enable",
@@ -9119,7 +9559,7 @@
         {
           "name": "skill",
           "type": "string",
-          "description": "The plugin or skill's name (code-foundry skill search); \u003cname\u003e@\u003cmarketplace\u003e names a plugin",
+          "description": "The plugin or skill's name (skill.search lists them); \u003cname\u003e@\u003cmarketplace\u003e names a plugin",
           "required": true,
           "positional": true,
           "values": []
@@ -9127,7 +9567,7 @@
         {
           "name": "plugin",
           "type": "string",
-          "description": "The Code Foundry plugin whose skill it is (code-foundry plugin list --json: skills[].name)",
+          "description": "The Code Foundry plugin whose skill it is (plugin.list: its skills[].name)",
           "values": []
         },
         {
@@ -9154,7 +9594,21 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "op",
+        "kind",
+        "name",
+        "plugin",
+        "registry",
+        "message",
+        "version",
+        "previousVersion",
+        "unchanged",
+        "dir",
+        "needsSetup",
+        "setupScript",
+        "error"
+      ]
     },
     {
       "name": "skill.install",
@@ -9167,7 +9621,7 @@
         {
           "name": "skill",
           "type": "string",
-          "description": "The plugin or skill's name (code-foundry skill search); \u003cname\u003e@\u003cmarketplace\u003e names a plugin",
+          "description": "The plugin or skill's name (skill.search lists them); \u003cname\u003e@\u003cmarketplace\u003e names a plugin",
           "required": true,
           "positional": true,
           "values": []
@@ -9189,7 +9643,21 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "op",
+        "kind",
+        "name",
+        "plugin",
+        "registry",
+        "message",
+        "version",
+        "previousVersion",
+        "unchanged",
+        "dir",
+        "needsSetup",
+        "setupScript",
+        "error"
+      ]
     },
     {
       "name": "skill.list",
@@ -9400,7 +9868,35 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "title",
+        "name",
+        "argv",
+        "cwd",
+        "liveCwd",
+        "cols",
+        "rows",
+        "state",
+        "exitCode",
+        "startedAt",
+        "endedAt",
+        "altScreen",
+        "busy",
+        "kind",
+        "threadId",
+        "projectId",
+        "worktreePath",
+        "actionId",
+        "actionRunId",
+        "plugin",
+        "skill",
+        "quick",
+        "replaces",
+        "labels",
+        "labels.name",
+        "labels.value"
+      ]
     },
     {
       "name": "skill.uninstall",
@@ -9413,7 +9909,7 @@
         {
           "name": "skill",
           "type": "string",
-          "description": "The plugin or skill's name (code-foundry skill search); \u003cname\u003e@\u003cmarketplace\u003e names a plugin",
+          "description": "The plugin or skill's name (skill.search lists them); \u003cname\u003e@\u003cmarketplace\u003e names a plugin",
           "required": true,
           "positional": true,
           "values": []
@@ -9428,7 +9924,21 @@
           ]
         }
       ],
-      "result": []
+      "result": [
+        "op",
+        "kind",
+        "name",
+        "plugin",
+        "registry",
+        "message",
+        "version",
+        "previousVersion",
+        "unchanged",
+        "dir",
+        "needsSetup",
+        "setupScript",
+        "error"
+      ]
     },
     {
       "name": "skill.update",
@@ -9468,7 +9978,22 @@
           "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "items",
+        "items.op",
+        "items.kind",
+        "items.name",
+        "items.plugin",
+        "items.registry",
+        "items.message",
+        "items.version",
+        "items.previousVersion",
+        "items.unchanged",
+        "items.dir",
+        "items.needsSetup",
+        "items.setupScript",
+        "items.error"
+      ]
     },
     {
       "name": "space.focus",
@@ -10364,7 +10889,11 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "file",
+        "replacedBy"
+      ]
     },
     {
       "name": "theme.list",
@@ -10529,7 +11058,11 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "windows",
+        "theme",
+        "copiedFrom"
+      ]
     },
     {
       "name": "theme.restore",
@@ -10554,7 +11087,56 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "theme",
+        "theme.id",
+        "theme.name",
+        "theme.scheme",
+        "theme.user",
+        "theme.selected",
+        "theme.pair",
+        "theme.from",
+        "theme.createdByThreadId",
+        "theme.source",
+        "theme.base",
+        "theme.base.canvas",
+        "theme.base.surface",
+        "theme.base.text",
+        "theme.base.accent",
+        "theme.base.success",
+        "theme.base.warning",
+        "theme.base.error",
+        "theme.base.info",
+        "theme.base.highlight",
+        "theme.base.link",
+        "theme.base.terminal",
+        "theme.base.terminal.foreground",
+        "theme.base.terminal.cursor",
+        "theme.base.terminal.cursorText",
+        "theme.base.terminal.selection",
+        "theme.base.terminal.ansi",
+        "theme.overrides",
+        "theme.overrides.slot",
+        "theme.overrides.color",
+        "theme.path",
+        "theme.version",
+        "theme.history",
+        "theme.contrast",
+        "theme.contrast.checked",
+        "theme.contrast.issues",
+        "theme.contrast.issues.slot",
+        "theme.contrast.issues.against",
+        "theme.contrast.issues.label",
+        "theme.contrast.issues.ratio",
+        "theme.contrast.issues.required",
+        "theme.contrast.stale",
+        "theme.contrast.stale.slot",
+        "theme.contrast.stale.pinned",
+        "theme.contrast.stale.basis",
+        "theme.contrast.stale.derived",
+        "replaced",
+        "applied"
+      ]
     },
     {
       "name": "theme.save",
@@ -10567,12 +11149,13 @@
           "name": "file",
           "type": "path",
           "description": "The theme file (JSON) to read",
-          "values": []
+          "values": [],
+          "commandLine": true
         },
         {
           "name": "data",
           "type": "string",
-          "description": "The theme file itself, its JSON (@\u003cpath\u003e: read from that file, -: stdin); instead of --file",
+          "description": "The theme file itself, its JSON, instead of --file (@\u003cpath\u003e: read from that file, -: stdin)",
           "values": []
         },
         {
@@ -10588,7 +11171,56 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "theme",
+        "theme.id",
+        "theme.name",
+        "theme.scheme",
+        "theme.user",
+        "theme.selected",
+        "theme.pair",
+        "theme.from",
+        "theme.createdByThreadId",
+        "theme.source",
+        "theme.base",
+        "theme.base.canvas",
+        "theme.base.surface",
+        "theme.base.text",
+        "theme.base.accent",
+        "theme.base.success",
+        "theme.base.warning",
+        "theme.base.error",
+        "theme.base.info",
+        "theme.base.highlight",
+        "theme.base.link",
+        "theme.base.terminal",
+        "theme.base.terminal.foreground",
+        "theme.base.terminal.cursor",
+        "theme.base.terminal.cursorText",
+        "theme.base.terminal.selection",
+        "theme.base.terminal.ansi",
+        "theme.overrides",
+        "theme.overrides.slot",
+        "theme.overrides.color",
+        "theme.path",
+        "theme.version",
+        "theme.history",
+        "theme.contrast",
+        "theme.contrast.checked",
+        "theme.contrast.issues",
+        "theme.contrast.issues.slot",
+        "theme.contrast.issues.against",
+        "theme.contrast.issues.label",
+        "theme.contrast.issues.ratio",
+        "theme.contrast.issues.required",
+        "theme.contrast.stale",
+        "theme.contrast.stale.slot",
+        "theme.contrast.stale.pinned",
+        "theme.contrast.stale.basis",
+        "theme.contrast.stale.derived",
+        "replaced",
+        "applied"
+      ]
     },
     {
       "name": "theme.set",
@@ -10629,7 +11261,53 @@
           ]
         }
       ],
-      "result": []
+      "result": [
+        "id",
+        "name",
+        "scheme",
+        "user",
+        "selected",
+        "pair",
+        "from",
+        "createdByThreadId",
+        "source",
+        "base",
+        "base.canvas",
+        "base.surface",
+        "base.text",
+        "base.accent",
+        "base.success",
+        "base.warning",
+        "base.error",
+        "base.info",
+        "base.highlight",
+        "base.link",
+        "base.terminal",
+        "base.terminal.foreground",
+        "base.terminal.cursor",
+        "base.terminal.cursorText",
+        "base.terminal.selection",
+        "base.terminal.ansi",
+        "overrides",
+        "overrides.slot",
+        "overrides.color",
+        "path",
+        "version",
+        "history",
+        "contrast",
+        "contrast.checked",
+        "contrast.issues",
+        "contrast.issues.slot",
+        "contrast.issues.against",
+        "contrast.issues.label",
+        "contrast.issues.ratio",
+        "contrast.issues.required",
+        "contrast.stale",
+        "contrast.stale.slot",
+        "contrast.stale.pinned",
+        "contrast.stale.basis",
+        "contrast.stale.derived"
+      ]
     },
     {
       "name": "thread.agent.up",

@@ -88,7 +88,7 @@ cf.watch("thread.list", { limit: 500 }, (r) => {
   $("events").textContent = String(events);
 }, { select: ["items.id"] });
 $("list").addEventListener("click", () => show($("list-out"), cf.read("thread.list").then((r) => (r.ok ? { ok: true, data: { threads: r.data.items.length } } : r))));
-$("notify").addEventListener("click", () => show($("notify-out"), cf.run("notification.post", { level: "info", title: "Hello from a page", body: "Sent through the bridge", toast: "true" })));
+$("notify").addEventListener("click", () => show($("notify-out"), cf.invoke("notification.post", { level: "info", title: "Hello from a page", body: "Sent through the bridge", toast: true })));
 $("archive").addEventListener("click", () => show($("archive-out"), cf.invoke("thread.archive", { thread: "s-1" })));
 // A page cannot download: its Export writes into the thread's checkout, as thread.list names it, and
 // shows where. Its CSV is 200 KiB, as a long table's is, in one call.
@@ -109,7 +109,7 @@ $("export").addEventListener("click", () =>
   ),
 );
 $("missing").addEventListener("click", () => show($("error-out"), cf.run("no.such.verb")));
-$("invalid").addEventListener("click", () => show($("error-out"), cf.run("notification.post", {})));
+$("invalid").addEventListener("click", () => show($("error-out"), cf.invoke("notification.post", {})));
 $("misspelt").addEventListener("click", () => show($("error-out"), cf.run("thread.wait", { archivd: "true" })));
 // A page starts a thread: no project; created by the page's thread, so out of the sidebar.
 let started = 0;

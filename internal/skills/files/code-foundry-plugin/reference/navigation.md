@@ -301,6 +301,8 @@ side.onclick = () => cfView.invoke("tab.move", { tab: tabId, beside: space.focus
 | "pane.fullscreen", "help.open" | One pane over the whole pane area; the guide or the keyboard shortcuts. | `{ windows }` |
 | "thread.goto", "pr.goto", "file.goto" | Open the app's own switcher; "thread.goto" and "file.goto" start it with a `query`. The user picks. | `{ windows }` |
 | "thread.next" | Go to the next thread of the sidebar, or with `among` the next waiting on the user or the last to finish. | `{ thread, popup, revision }` |
+| "settings.open", "theme.open" | The settings over every window, on a `page` or at a `setting`; the Themes page, or one `theme` in its editor (a curated one is copied first). | `{ windows }`; the theme opened |
+| "mcp.open" | A thread's MCP servers in a tab of their own: `thread`, and `focus` as for the other tabs. | Where the tab is |
 
 The change is `{ revision, changed, spaceId, paneId, tabId, ... }`: `changed` is false when it
 was so already, and "layout.get" has the change from `revision` on. `{ windows }` counts the
@@ -309,7 +311,7 @@ windows that showed it: 0 when none was open, and then nothing happened.
 These move the user only just after a click in the page, as the other actions with `focus` do.
 `focus: false` makes the change and leaves the user where they are. An action that does nothing
 but move the user ("pane.focus", "space.focus") refuses it, and so does one that takes over the
-window ("help.open", the three switchers) when nobody clicked. A page that belongs to a thread
+window ("help.open", "settings.open", "theme.open", the three switchers) when nobody clicked. A page that belongs to a thread
 names the space, pane or tab, as that thread does with the CLI.
 
 ## Saying yes up front

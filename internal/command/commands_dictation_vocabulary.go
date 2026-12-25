@@ -62,6 +62,7 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 		},
 		{
 			Name:  "dictation.vocabulary.add",
+			Page:  &PageAction{Changes: []string{"dictation.vocabulary.list"}},
 			JSON:  dictationJSON,
 			Title: "Add to Dictation Vocabulary",
 			Description: "Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the " +
@@ -99,6 +100,7 @@ func vocabularyCommands(r *Registry, d DictationDeps, status func() *v1.Dictatio
 		},
 		{
 			Name:           "dictation.vocabulary.remove",
+			Page:           &PageAction{Changes: []string{"dictation.vocabulary.list"}},
 			JSON:           dictationJSON,
 			NoKeybinding:   true,
 			Title:          "Remove from Dictation Vocabulary",

@@ -49,7 +49,7 @@ it("requires presence and routes only the host identity and an offered operation
   const { session, post, press } = open();
   press.mockReturnValueOnce(0);
   session.receive(request);
-  session.receive({ ...request, command: "memory.add" });
+  session.receive({ ...request, command: "thread.wait" });
   session.receive({ ...request, command: "__proto__" });
   session.receive({ ...request, version: 2 });
   expect(post).toHaveBeenCalledTimes(4);

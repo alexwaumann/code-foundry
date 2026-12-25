@@ -109,3 +109,24 @@ type ThemeStaleSlot struct {
 	Basis   string `json:"basis" doc:"What the slot would have been when that was set."`
 	Derived string `json:"derived" doc:"What it would be now."`
 }
+
+// ThemeSaved is the result of theme.save and theme.restore.
+type ThemeSaved struct {
+	Theme    Theme `json:"theme" doc:"As theme.list has it now, with the app's check of it."`
+	Replaced bool  `json:"replaced" doc:"The id was one of the user's themes already. theme.restore puts back the version it replaced."`
+	Applied  bool  `json:"applied,omitempty" doc:"With apply: its scheme uses it now."`
+}
+
+// ThemeDeleted is theme.delete's result.
+type ThemeDeleted struct {
+	ID         string `json:"id,omitempty" doc:"The theme it deleted. Left out with file."`
+	File       string `json:"file,omitempty" doc:"With file: the file it deleted, which was no theme."`
+	ReplacedBy string `json:"replacedBy,omitempty" doc:"When its scheme used it: the theme that the scheme uses now."`
+}
+
+// ThemeOpened is theme.open's result.
+type ThemeOpened struct {
+	Windows    int    `json:"windows" doc:"The app windows that opened the page. 0: nobody saw anything."`
+	Theme      string `json:"theme,omitempty" doc:"The theme the editor opened: one of yours, or the copy of a curated one."`
+	CopiedFrom string `json:"copiedFrom,omitempty" doc:"The curated theme it is a copy of, when it was copied now."`
+}

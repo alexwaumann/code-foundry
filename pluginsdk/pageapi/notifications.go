@@ -94,3 +94,26 @@ type NotificationAction struct {
 	ProjectID string                 `json:"projectId,omitempty" doc:"The new thread's project, if it has one."`
 	URL       string                 `json:"url,omitempty"`
 }
+
+// NotificationPostOutcome is what a post did: posted, scheduled (it waits for its show-at), updated (its
+// key was posted before) or unchanged.
+type NotificationPostOutcome string
+
+// Values are notification.Outcome's.
+func (NotificationPostOutcome) Values() []string {
+	return []string{"posted", "scheduled", "updated", "unchanged"}
+}
+
+// NotificationPosted is notification.post's result: the notification and what the post did.
+type NotificationPosted struct {
+	Outcome      NotificationPostOutcome `json:"outcome,omitempty" doc:"What the post did. Left out when nothing was posted."`
+	Notification *Notification           `json:"notification,omitempty" doc:"Left out when nothing was posted."`
+	Reason       string                  `json:"reason,omitempty" doc:"Why nothing was posted: on-screen, a post about a thread that is on screen where the user looks."`
+	Windows      *int                    `json:"windows,omitempty" doc:"With toast: the app windows that showed it. 0: nobody saw it."`
+}
+
+// NotificationsDismissed is notification.dismiss's result.
+type NotificationsDismissed struct {
+	Dismissed     int            `json:"dismissed" doc:"How many were shown before."`
+	Notifications []Notification `json:"notifications" doc:"Those named, as they are now. Empty with all."`
+}

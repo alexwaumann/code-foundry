@@ -25,12 +25,12 @@
   const Problem = ({ text }: { text: string }) => text ? <p role="alert" className="mt-1 text-caption text-cf-error-text">{text}</p> : null;
 
   type Chip = { text: string; send?: boolean; note?: string };
-  type After = { label: string; verb: string; args?: Record<string, string>; once?: string }[];
+  type After = { label: string; action: string; args?: Record<string, unknown>; once?: string }[];
   const STEP1: (Chip & { after: After })[] = [
     { text: "give the app a calmer look: a soft teal accent and slightly warmer dark grays", send: true, note: "it restyles the app",
-      after: [{ label: "Open theme settings", verb: "theme.open" }] },
+      after: [{ label: "Open theme settings", action: "theme.open" }] },
     { text: "remember that I like short answers, and ask before you assume", send: true, note: "it keeps that, everywhere",
-      after: [{ label: "Open memories", verb: "settings.open", args: { page: "memory" } }, { label: "Reset memory", verb: "memory.remove", args: { all: true }, once: "Memory reset" }] },
+      after: [{ label: "Open memories", action: "settings.open", args: { page: "memory" } }, { label: "Reset memory", action: "memory.remove", args: { all: true }, once: "Memory reset" }] },
     { text: "make me a to-do page with three boxes: things to try today, questions for you, things to come back to. Keep everything I do on it between visits", send: true, note: "it builds tools you keep",
       after: [] },
   ];
@@ -57,7 +57,7 @@
   function SentChip({ c, after }: { c: Chip; after: After }) {
     const [used, setUsed] = useState<Record<string, boolean>>(() => Object.fromEntries(after.filter((a) => a.once).map((a) => [a.label, store.get("used:" + a.label) === true])));
     const { text, clear, say } = useProblem();
-    const run = (a: After[number]) => { clear(); cf.run(a.verb, a.args ?? {}).then(say).then((r) => { if (r.ok && a.once) { setUsed((m) => ({ ...m, [a.label]: true })); store.set("used:" + a.label, true).catch(() => {}); } }); };
+    const run = (a: After[number]) => { clear(); cf.invoke(a.action, a.args ?? {}).then(say).then((r) => { if (r.ok && a.once) { setUsed((m) => ({ ...m, [a.label]: true })); store.set("used:" + a.label, true).catch(() => {}); } }); };
     return (
       <div className="mt-2 rounded-lg border border-cf-border bg-cf-surface-raised px-3 py-2">
         <div className="flex items-center gap-2 text-body-sm"><Check className="size-3.5 text-cf-success-text" /><span className="text-cf-text-muted">Sent:</span><span>“{c.text}”</span></div>
@@ -121,10 +121,10 @@
     const toggle = (next: boolean) => {
       clear();
       if (next && !snap?.model?.downloaded) {
-        cf.run("dictation.model.download", {}).then(say).then((r) => { if (r.ok) setNote(r.message); });
+        cf.invoke("dictation.model.download", {}).then(say).then((r) => { if (r.ok) setNote(r.message); });
         return;
       }
-      cf.run("settings.set", { key: "dictation.enabled", value: next }).then(say).then((r) => { if (r.ok && next) onOn(); });
+      cf.invoke("settings.set", { key: ["dictation.enabled"], value: [String(next)] }).then(say).then((r) => { if (r.ok && next) onOn(); });
     };
     return (
       <div>

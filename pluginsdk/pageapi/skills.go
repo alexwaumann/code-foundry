@@ -159,3 +159,33 @@ type SkillEntry struct {
 	InstalledVersion string          `json:"installedVersion,omitempty"`
 	UpdateVersion    string          `json:"updateVersion,omitempty" doc:"The version that an update would bring."`
 }
+
+// SkillChangeList is skill.update's result.
+type SkillChangeList struct {
+	Items []SkillChange `json:"items" doc:"Each that was updated, or with check that has an update."`
+}
+
+// SkillChange is the result of skill.install, skill.enable and skill.uninstall, and one of
+// skill.update's.
+type SkillChange struct {
+	Op              SkillOp   `json:"op"`
+	Kind            SkillKind `json:"kind"`
+	Name            string    `json:"name"`
+	Plugin          string    `json:"plugin,omitempty" doc:"The Code Foundry plugin whose skill it is, with skill.enable and a plugin."`
+	Registry        string    `json:"registry,omitempty" doc:"The marketplace."`
+	Message         string    `json:"message,omitempty" doc:"What Claude Code said, for a plugin."`
+	Version         string    `json:"version,omitempty" doc:"The version afterwards. A skill's is the day of its last commit, as YYYYMMDD. With skill.update and check, the one on offer."`
+	PreviousVersion string    `json:"previousVersion,omitempty" doc:"The version that an update replaced, or with check the one installed."`
+	Unchanged       bool      `json:"unchanged,omitempty" doc:"It was so already: installed, enabled, disabled or up to date."`
+	Dir             string    `json:"dir,omitempty" doc:"Where it is afterwards. Left out once it is uninstalled or removed."`
+	NeedsSetup      bool      `json:"needsSetup,omitempty" doc:"Its setup script has not run as it is now: skill.setup runs it."`
+	SetupScript     string    `json:"setupScript,omitempty" doc:"Relative to dir."`
+	Error           string    `json:"error,omitempty" doc:"Why this one did not update, when skill.update updated them all."`
+}
+
+// SkillOp is what a skill command did.
+type SkillOp string
+
+func (SkillOp) Values() []string {
+	return []string{"install", "enable", "disable", "update", "uninstall"}
+}

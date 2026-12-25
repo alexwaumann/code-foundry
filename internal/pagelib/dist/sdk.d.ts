@@ -2278,6 +2278,30 @@ declare module "@cf/view" {
           },
           ComposerStaged | null
       ];
+      /** Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. Dictation turns on when it finishes. The result waits for the page's watches of dictation.status. */
+      "dictation.model.download": [Record<string, never>, DictationSummary | null];
+      /** Delete the dictation model from this Mac, stopping dictation until it is downloaded again. While it downloads, stop the download instead, keeping what arrived so the next download resumes. The result waits for the page's watches of dictation.status. */
+      "dictation.model.remove": [Record<string, never>, DictationSummary | null];
+      /** Add a name or term that dictation should spell your way, with the forms it is misheard as. A term it has already gets the new forms. With replaces, it takes the place of a term it has: that term's forms stay, unless misheard gives new ones ("" leaves none). Without a term it opens the form in Settings → Dictation. The result waits for the page's watches of dictation.vocabulary.list. */
+      "dictation.vocabulary.add": [
+          {
+              /** How it is spelled, at most 64 characters (several words need no quotes) */
+              term?: string;
+              /** What dictation writes instead, found as whole words in any case; repeat it for more (at most 16) */
+              misheard?: string[];
+              /** A term of the vocabulary as it is spelled now, in any case, that this one replaces */
+              replaces?: string;
+          },
+          DictationSummary | null
+      ];
+      /** Take a term and the forms it is misheard as off the dictation vocabulary. The result waits for the page's watches of dictation.vocabulary.list. */
+      "dictation.vocabulary.remove": [
+          {
+              /** The term, in any case (several words need no quotes) */
+              term: string;
+          },
+          DictationSummary | null
+      ];
       /** Opens a checkout's diff or a pull request's in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. The result waits for the page's watches of layout.get. */
       "diff.open": [
           {
@@ -2450,6 +2474,96 @@ declare module "@cf/view" {
               focus?: boolean;
           },
           ShownInWindows | null
+      ];
+      /** Open the MCP surface beside a thread (from a thread: its own; in the app: the selected one), or focus it where it is when the same one is open: the thread's MCP servers with status, errors and tools, and Reconnect. The result waits for the page's watches of layout.get. */
+      "mcp.open": [
+          {
+              /** Thread the tab belongs to; it opens beside it without taking the user's focus (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the selected thread) (or a unique suffix of 4+ characters) */
+              thread?: string;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there */
+              focus?: boolean;
+          },
+          NavigationResult
+      ];
+      /** Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. It picks up a login made with /mcp in an interactive claude (a terminal tab). The result waits for the page's watches of mcp.list. */
+      "mcp.reconnect": [
+          {
+              /** The server's name as mcp list prints it */
+              server: string;
+              /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+              thread?: string;
+          },
+          MCPReconnected | null
+      ];
+      /** Remember a standing preference ("always open PRs as drafts") for every thread in every project, in the user's words. New threads follow it; threads already open get it with their next message after a restart. At most 500 characters, 40 entries and 4 KiB in all; text the memory has already is not added again. Refused in a thread another thread started. The result waits for the page's watches of memory.list. */
+      "memory.add": [
+          {
+              /** The preference, one line (several words need no quotes) */
+              text: string;
+          },
+          MemoryAdded | null
+      ];
+      /** Forget one remembered preference: by its number in `memory list`, its text, its id, or text found in it alone; id names it by id only and fails once it is gone, whatever the list looks like then. all forgets every one, and asks first. New threads no longer get it. Refused in a thread another thread started. The result waits for the page's watches of memory.list. */
+      "memory.remove": [
+          {
+              /** The entry's number in memory list, its text, its id, or text that only that entry contains */
+              entry?: string;
+              /** The entry's id (memory list json): its file name without .md. Instead of entry */
+              id?: string;
+              /** Every remembered preference: new threads get none */
+              all?: boolean;
+          },
+          MemoryRemoved | null
+      ];
+      /** Dismiss notifications, or with all every one in the bell (snoozed and scheduled ones stay). Its source posting one again with the same content leaves it dismissed. The result waits for the page's watches of notification.list. */
+      "notification.dismiss": [
+          {
+              /** Notification ids (notification list); several separated by spaces or commas (or a unique suffix of 4+ characters) */
+              notification?: string[];
+              /** Every one in the bell */
+              all?: boolean;
+          },
+          NotificationsDismissed | null
+      ];
+      /** Tell the user something: in the bell, or with toast only for a moment. One per key: posting a key again with the same content changes nothing, with new content updates it in place; a key the user dismissed stays dismissed until its content changes. Without a key, the title and body are the key; about a thread, the thread is: it asks the user to look at the thread (a warning and time-sensitive unless said otherwise), the next post about it replaces this one, nothing is posted while the thread is on screen where the user looks, and it goes once they open it. The result waits for the page's watches of notification.list. */
+      "notification.post": [
+          {
+              /** The title, one line of at most 120 characters (several words need no quotes) */
+              title: string;
+              /** More detail, at most 1000 characters */
+              body?: string;
+              /** How serious it is (success: a toast's alone) */
+              level?: NotificationPostLevel;
+              /** Identifies it: post the key again to update it, notification withdraw to take it back */
+              key?: string;
+              /** The thread it asks the user to look at (or a unique suffix of 4+ characters) */
+              thread?: string;
+              /** Sort it first and count it in the Dock badge */
+              timeSensitive?: boolean;
+              /** Keep it out of the bell until then: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339 */
+              showAt?: string;
+              /** Only show it for a moment in the app's windows, and not in the bell */
+              toast?: boolean;
+          },
+          NotificationPosted | null
+      ];
+      /** Hide a notification until a time, when it comes back to the bell as if it had just arrived. The result waits for the page's watches of notification.list. */
+      "notification.snooze": [
+          {
+              /** Notification id (notification list) (or a unique suffix of 4+ characters) */
+              notification: string;
+              /** When it comes back: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339 */
+              until: string;
+          },
+          Notification | null
+      ];
+      /** Take back a notification notification post put up with a key, once what it says no longer holds. The result waits for the page's watches of notification.list. */
+      "notification.withdraw": [
+          {
+              /** The key it was posted with */
+              key: string;
+          },
+          Notification | null
       ];
       /** Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen). The result waits for the page's watches of layout.get, terminal.list. */
       "pane.close": [
@@ -2769,6 +2883,126 @@ declare module "@cf/view" {
           },
           ProjectSummary | null
       ];
+      /** Continue a finished agent search as a thread without a project: it keeps everything the search read, runs on your default model with full tools, and starts with the question and the hits. The result waits for the page's watches of search.list, thread.list. */
+      "search.promote": [
+          {
+              /** The search's id (q-…; search.list lists them) */
+              search: string;
+          },
+          SearchPromoted | null
+      ];
+      /** Remove a search from the history, or with all every one; an agent search is stopped first and its run's transcript deleted. all asks first. The result waits for the page's watches of search.list. */
+      "search.remove": [
+          {
+              /** The search's id (q-…; search.list lists them) */
+              search?: string;
+              /** Every search of the history */
+              all?: boolean;
+          },
+          SearchesRemoved | null
+      ];
+      /** Ask a question about your earlier threads in your own words: a hidden run on the utility model searches them and reports the messages that answer it, each verified by a quote, with a short answer. Runs up to 2 minutes; `search promote` continues it as a thread. The result waits for the page's watches of search.list. */
+      "search.start": [
+          {
+              /** The question */
+              question: string;
+              /** Wait for the answer; false gives the running search at once, which search.list follows */
+              wait?: boolean;
+          },
+          SearchEntry | null
+      ];
+      /** Stop a running agent search; it keeps the hits it reported. The result waits for the page's watches of search.list. */
+      "search.stop": [
+          {
+              /** The search's id (q-…; search.list lists them) */
+              search: string;
+          },
+          SearchEntry | null
+      ];
+      /** Show the settings page in every app window; page opens it on one page (memory, plugins, skills, appearance, …), setting at one setting's row (layout.threads_open_as). Changes no watch: the result does not wait. */
+      "settings.open": [
+          {
+              /** Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+              /** The page to open it on: general, appearance, memory, plugins, skills, … (default: the page it shows) */
+              page?: string;
+              /** A setting's key (settings get lists them): open its page with its row in view and focused; leave out page */
+              setting?: string;
+          },
+          ShownInWindows | null
+      ];
+      /** Return one setting to its default. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). The result waits for the page's watches of dictation.status, ember.status, settings.get, theme.list. */
+      "settings.reset": [
+          {
+              /** Setting key, e.g. "appearance.font_size", or "keybindings.tab.close" and "keybindings.pane.focus left" for the chord of a command */
+              key: string;
+          },
+          Settings | null
+      ];
+      /** Set one setting, or several as one change: `settings set appearance.theme dark appearance.font_size 14`. Each value is checked against its setting's type before any is written, and one that is refused changes nothing. A user-only setting is refused from a page, a plugin or a thread. A change of advanced.claude_path, advanced.gh_path, gitops.editor_command or plugins.registries waits for the user's yes when a sandboxed thread or a page makes it (the call is held whole). Switching layout.threads_open_as asks first when it would close or move tabs. The result waits for the page's watches of dictation.status, ember.status, settings.get, theme.list. */
+      "settings.set": [
+          {
+              /** Setting key, e.g. "appearance.font_size", or "keybindings.tab.close" and "keybindings.pane.focus left" for the chord of a command; with value, repeat both for more */
+              key: string[];
+              /** New value (bool: true/false; list: its items with commas between them, "" for an empty list; keybinding: a chord such as "cmd+shift+n", or "none"). A value with a line break is the only one */
+              value: string[];
+          },
+          Settings | null
+      ];
+      /** Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills; enabled=false disables it (claude plugin disable), or moves a skill out of ~/.claude/skills into Code Foundry's disabled skills. With plugin, give one of that Code Foundry plugin's skills back to every thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. Threads that are running keep it until they restart. New threads pick this up at once. The result waits for the page's watches of plugin.list, plugin.logs, skill.list, skill.search. */
+      "skill.enable": [
+          {
+              /** The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin */
+              skill: string;
+              /** The Code Foundry plugin whose skill it is (plugin.list: its skills[].name) */
+              plugin?: string;
+              /** On (default), or off (false) */
+              enabled?: boolean;
+              /** plugin or skill, when a plugin and a skill share the name */
+              kind?: SkillKind;
+          },
+          SkillChange | null
+      ];
+      /** Install a marketplace plugin (claude plugin install <name>@<marketplace>) or copy a skill into ~/.claude/skills/<name>. A skill whose name is taken by a directory Code Foundry did not install is refused. New threads pick it up at once. The result waits for the page's watches of skill.list, skill.search. */
+      "skill.install": [
+          {
+              /** The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin */
+              skill: string;
+              /** plugin or skill, when a plugin and a skill share the name */
+              kind?: SkillKind;
+          },
+          SkillChange | null
+      ];
+      /** Run a skill's setup script (/bin/sh <script> in the skill's directory) in a terminal tab of the active thread or worktree; when it exits 0 the skill no longer needs setup. The result waits for the page's watches of layout.get, skill.list, skill.search, terminal.list. */
+      "skill.setup": [
+          {
+              /** The skill's name */
+              skill: string;
+          },
+          Terminal | null
+      ];
+      /** Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill, one that Code Foundry did not install, is the user's own folder, which it leaves alone. Threads that are running keep it until they restart. New threads pick this up at once. The result waits for the page's watches of skill.list, skill.search. */
+      "skill.uninstall": [
+          {
+              /** The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin */
+              skill: string;
+              /** plugin or skill, when a plugin and a skill share the name */
+              kind?: SkillKind;
+          },
+          SkillChange | null
+      ];
+      /** Update a plugin (claude plugin update) or a skill (copied again from its marketplace when that has a newer commit; a disabled skill updates where it is), or every plugin and skill with an update; check only lists them. A skill's setup counts as done only while its setup script is unchanged. The result waits for the page's watches of skill.list, skill.search. */
+      "skill.update": [
+          {
+              /** The plugin or skill (default: every one with an update) */
+              skill?: string;
+              /** plugin or skill, when a plugin and a skill share the name */
+              kind?: SkillKind;
+              /** List the updates and install none */
+              check?: boolean;
+          },
+          SkillChangeList | null
+      ];
       /** Show another space: by its id or name, or by its place in the top bar (index, from 1). The result waits for the page's watches of layout.get. */
       "space.focus": [
           {
@@ -2922,6 +3156,58 @@ declare module "@cf/view" {
               focus?: boolean;
           },
           NavigationResult
+      ];
+      /** Delete one of your themes. A slot that used it shows the theme it was copied from, else the default. file removes a file of the themes directory that did not load (theme list names them). The result waits for the page's watches of settings.get, theme.list. */
+      "theme.delete": [
+          {
+              /** One of your themes' ids (theme list marks them) */
+              theme?: string;
+              /** A file in the themes directory that did not load, by its name (theme list's "not loaded") */
+              file?: string;
+          },
+          ThemeDeleted | null
+      ];
+      /** Open the Themes page: preview each theme in a gallery of the app's controls, then apply it to the dark or light slot. With a theme, open it in the page's editor: change its base colors or pin single slots, with the gallery previewing every change and the contrast checked as you go; Save writes the file. A curated theme is copied into your themes first, and the copy is edited. The result waits for the page's watches of settings.get, theme.list. */
+      "theme.open": [
+          {
+              /** A theme's id: open it in the editor (theme list prints them) */
+              theme?: string;
+              /** The slot to pick a theme for (default: the one in use); leave out the theme */
+              slot?: ThemeScheme;
+              /** Copy the theme first and open the copy, also one of yours (a curated theme is always copied) */
+              copy?: boolean;
+          },
+          ThemeOpened | null
+      ];
+      /** Put back an earlier version of one of your themes: each save keeps the version it replaces (the last 10). A theme card's Undo runs it when the save changed the colors of the theme in use. The result waits for the page's watches of settings.get, theme.list. */
+      "theme.restore": [
+          {
+              /** One of your themes' ids */
+              theme: string;
+              /** The version to put back (a theme card's previous_version) */
+              version: string;
+          },
+          ThemeSaved | null
+      ];
+      /** Save a theme file as one of your themes. It replaces yours with the same id (the version it replaces is kept for Undo); a curated id is refused. From a thread, the file records the thread as createdBy, and replacing a theme the thread did not make needs replace. apply also makes it the dark or light theme, per its scheme. The result waits for the page's watches of settings.get, theme.list. */
+      "theme.save": [
+          {
+              /** The theme file itself, its JSON, instead of file */
+              data?: string;
+              /** Also set it as the dark or light theme, per its scheme */
+              apply?: boolean;
+              /** From a thread: replace a theme with this id that the thread did not make (once the user asked to change it) */
+              replace?: boolean;
+          },
+          ThemeSaved | null
+      ];
+      /** Use a theme, a curated one or one of yours, for its scheme: the dark slot for a dark theme, the light slot for a light one. Run theme list for the ids. The result waits for the page's watches of settings.get, theme.list. */
+      "theme.set": [
+          {
+              /** A theme id, e.g. github-dark */
+              theme: string;
+          },
+          Theme | null
       ];
       /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of layout.get, pr.get, terminal.list, thread.list, thread.read. */
       "thread.archive": [
@@ -4991,23 +5277,19 @@ declare module "@cf/view" {
       destructive?: boolean;
       openWorld?: boolean;
   }
-  /** AppMemory is memory.list's result. */
-  export interface AppMemory {
-      /** All of them in order, also those that threads are not given. */
-      items: MemoryEntry[];
-      /** How many of them threads are given. */
-      injected: number;
-      injectedBytes: number;
-      /** At most how many threads are given. */
-      maxEntries: number;
-      /** At most how many bytes those have together. */
-      maxBytes: number;
-      /** At most how many characters one has. */
-      maxEntryChars: number;
-      /** The folder they are in, a file each. file.read refuses it. */
-      dir: string;
-      /** Why the folder could not be read. entries is then what was read before. */
+  /** MCPReconnected is mcp.reconnect's result. */
+  export interface MCPReconnected {
+      /** The servers as checked after the attempt. */
+      status: ThreadMCPStatus;
+      /** Claude's answer when the attempt failed, and the server still fails. */
       error?: string;
+  }
+  /** MemoryAdded is memory.add's result. */
+  export interface MemoryAdded {
+      /** As memory.list has it. */
+      entry: MemoryEntry;
+      /** false: the memory had it already, and nothing changed. */
+      added: boolean;
   }
   /** MemoryEntry is one of the user's preferences. */
   export interface MemoryEntry {
@@ -5030,16 +5312,35 @@ declare module "@cf/view" {
   }
   /** MemoryLeftOut is why an entry is not given to threads. */
   export type MemoryLeftOut = "too-long" | "entries" | "bytes";
-  /** Notifications is notification.list's result. */
-  export interface Notifications {
-      /** Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first. */
-      items: Notification[];
-      /** How many are shown that the user has not seen. */
-      unseen: number;
-      /** How many of those shown are time-sensitive. */
-      timeSensitive: number;
-      /** The dismissed, withdrawn and resolved ones that the app keeps, a page of them. Left out unless closed is given. */
-      closed?: ClosedNotifications;
+  /** AppMemory is memory.list's result. */
+  export interface AppMemory {
+      /** All of them in order, also those that threads are not given. */
+      items: MemoryEntry[];
+      /** How many of them threads are given. */
+      injected: number;
+      injectedBytes: number;
+      /** At most how many threads are given. */
+      maxEntries: number;
+      /** At most how many bytes those have together. */
+      maxBytes: number;
+      /** At most how many characters one has. */
+      maxEntryChars: number;
+      /** The folder they are in, a file each. file.read refuses it. */
+      dir: string;
+      /** Why the folder could not be read. entries is then what was read before. */
+      error?: string;
+  }
+  /** MemoryRemoved is memory.remove's result. */
+  export interface MemoryRemoved {
+      /** The entries as they were: one, or with all every one. */
+      items: MemoryEntry[];
+  }
+  /** NotificationsDismissed is notification.dismiss's result. */
+  export interface NotificationsDismissed {
+      /** How many were shown before. */
+      dismissed: number;
+      /** Those named, as they are now. Empty with all. */
+      notifications: Notification[];
   }
   /** Notification is one in the bell. */
   export interface Notification {
@@ -5099,6 +5400,17 @@ declare module "@cf/view" {
   }
   /** NotificationState is where a notification is. */
   export type NotificationState = "shown" | "snoozed" | "scheduled" | "dismissed" | "withdrawn" | "resolved";
+  /** Notifications is notification.list's result. */
+  export interface Notifications {
+      /** Those shown first: the time-sensitive ones, then the newest. Then those that come later, the next one first. */
+      items: Notification[];
+      /** How many are shown that the user has not seen. */
+      unseen: number;
+      /** How many of those shown are time-sensitive. */
+      timeSensitive: number;
+      /** The dismissed, withdrawn and resolved ones that the app keeps, a page of them. Left out unless closed is given. */
+      closed?: ClosedNotifications;
+  }
   /** ClosedNotifications are a page of the closed notifications, the latest change first. */
   export interface ClosedNotifications {
       items: Notification[];
@@ -5109,6 +5421,24 @@ declare module "@cf/view" {
       /** Give it as after for the page that follows. Left out on the last page. */
       next?: string;
   }
+  /** NotificationPostLevel is the --level of notification.post. */
+  export type NotificationPostLevel = "info" | "warning" | "error" | "success";
+  /** NotificationPosted is notification.post's result: the notification and what the post did. */
+  export interface NotificationPosted {
+      /** What the post did. Left out when nothing was posted. */
+      outcome?: NotificationPostOutcome;
+      /** Left out when nothing was posted. */
+      notification?: Notification;
+      /** Why nothing was posted: on-screen, a post about a thread that is on screen where the user looks. */
+      reason?: string;
+      /** With toast: the app windows that showed it. 0: nobody saw it. */
+      windows?: number;
+  }
+  /**
+   * NotificationPostOutcome is what a post did: posted, scheduled (it waits for its show-at), updated (its
+   * key was posted before) or unchanged.
+   */
+  export type NotificationPostOutcome = "posted" | "scheduled" | "updated" | "unchanged";
   /** LayoutChange is what an action that changes the layout did. */
   export interface LayoutChange {
       /** The layout's revision once the change is in it. layout.get has it from this one on. */
@@ -6232,6 +6562,16 @@ declare module "@cf/view" {
   }
   /** SearchStepKind is what a step does. */
   export type SearchStepKind = "search" | "read" | "other";
+  /** SearchPromoted is search.promote's result. */
+  export interface SearchPromoted {
+      /** The thread that continues the search. */
+      threadId: string;
+  }
+  /** SearchesRemoved is search.remove's result. */
+  export interface SearchesRemoved {
+      /** How many searches were forgotten. */
+      removed: number;
+  }
   /** Settings is settings.get's result. */
   export interface Settings {
       /** In the order of the settings page. */
@@ -6333,6 +6673,39 @@ declare module "@cf/view" {
       title?: string;
       description?: string;
   }
+  /** SkillKind is what sort of thing it is. */
+  export type SkillKind = "plugin" | "skill";
+  /**
+   * SkillChange is the result of skill.install, skill.enable and skill.uninstall, and one of
+   * skill.update's.
+   */
+  export interface SkillChange {
+      op: SkillOp;
+      kind: SkillKind;
+      name: string;
+      /** The Code Foundry plugin whose skill it is, with skill.enable and a plugin. */
+      plugin?: string;
+      /** The marketplace. */
+      registry?: string;
+      /** What Claude Code said, for a plugin. */
+      message?: string;
+      /** The version afterwards. A skill's is the day of its last commit, as YYYYMMDD. With skill.update and check, the one on offer. */
+      version?: string;
+      /** The version that an update replaced, or with check the one installed. */
+      previousVersion?: string;
+      /** It was so already: installed, enabled, disabled or up to date. */
+      unchanged?: boolean;
+      /** Where it is afterwards. Left out once it is uninstalled or removed. */
+      dir?: string;
+      /** Its setup script has not run as it is now: skill.setup runs it. */
+      needsSetup?: boolean;
+      /** Relative to dir. */
+      setupScript?: string;
+      /** Why this one did not update, when skill.update updated them all. */
+      error?: string;
+  }
+  /** SkillOp is what a skill command did. */
+  export type SkillOp = "install" | "enable" | "disable" | "update" | "uninstall";
   /** SkillListResult is skill.list's result. */
   export interface SkillListResult {
       /** What is installed, by name. Empty with worktree or user. */
@@ -6375,8 +6748,6 @@ declare module "@cf/view" {
       /** The marketplace's newer version, if it has one. */
       update?: SkillOffer;
   }
-  /** SkillKind is what sort of thing it is. */
-  export type SkillKind = "plugin" | "skill";
   /** InstalledSkillState is how an installed one stands to its marketplace. */
   export type InstalledSkillState = "installed" | "local" | "missing";
   /** SkillTier is who stands behind it. */
@@ -6476,12 +6847,6 @@ declare module "@cf/view" {
       /** What was left out of it, and why. */
       issues: string[];
   }
-  /** TabFocusStep is the --step of tab.focus. */
-  export type TabFocusStep = "next" | "previous";
-  /** TerminalListResult is terminal.list's result. */
-  export interface TerminalListResult {
-      items: Terminal[];
-  }
   /** Terminal is a terminal and what it belongs to. */
   export interface Terminal {
       id: string;
@@ -6538,6 +6903,17 @@ declare module "@cf/view" {
       /** Can be "". */
       value: string;
   }
+  /** SkillChangeList is skill.update's result. */
+  export interface SkillChangeList {
+      /** Each that was updated, or with check that has an update. */
+      items: SkillChange[];
+  }
+  /** TabFocusStep is the --step of tab.focus. */
+  export type TabFocusStep = "next" | "previous";
+  /** TerminalListResult is terminal.list's result. */
+  export interface TerminalListResult {
+      items: Terminal[];
+  }
   /** TerminalRows is terminal.text's result. */
   export interface TerminalRows {
       /** A line for each row, without colors, the spaces after its end and the empty rows at the bottom. The program can have printed a secret here. It can be "". One row longer than 4,000 characters keeps its end, after "…". */
@@ -6550,6 +6926,15 @@ declare module "@cf/view" {
       before?: number;
       /** How many rows it keeps, its screen among them. Rows get other numbers when old ones are dropped, the terminal is cleared or it gets another width. */
       total: number;
+  }
+  /** ThemeDeleted is theme.delete's result. */
+  export interface ThemeDeleted {
+      /** The theme it deleted. Left out with file. */
+      id?: string;
+      /** With file: the file it deleted, which was no theme. */
+      file?: string;
+      /** When its scheme used it: the theme that the scheme uses now. */
+      replacedBy?: string;
   }
   /** Themes is theme.list's result. */
   export interface Themes {
@@ -6663,6 +7048,24 @@ declare module "@cf/view" {
   export interface ThemeFileIssue {
       file: string;
       message: string;
+  }
+  /** ThemeOpened is theme.open's result. */
+  export interface ThemeOpened {
+      /** The app windows that opened the page. 0: nobody saw anything. */
+      windows: number;
+      /** The theme the editor opened: one of yours, or the copy of a curated one. */
+      theme?: string;
+      /** The curated theme it is a copy of, when it was copied now. */
+      copiedFrom?: string;
+  }
+  /** ThemeSaved is the result of theme.save and theme.restore. */
+  export interface ThemeSaved {
+      /** As theme.list has it now, with the app's check of it. */
+      theme: Theme;
+      /** The id was one of the user's themes already. theme.restore puts back the version it replaced. */
+      replaced: boolean;
+      /** With apply: its scheme uses it now. */
+      applied?: boolean;
   }
   /** OnThread is the argument of an operation on one thread. */
   export interface OnThread {

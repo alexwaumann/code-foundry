@@ -1,4 +1,4 @@
-# Read the app itself: settings, plugins, themes, updates
+# Read and change the app itself: settings, plugins, themes, updates
 
 {{cf.provenance}}
 
@@ -46,3 +46,23 @@ function PluginRow({ plugin }) {
 - `skill.search` gives what the app read last, which it does about once an hour. `plugin.search`
   reads a registry again if the last time was more than an hour ago. Read either once with
   `fresh` to have them read again now.
+
+## Change it
+
+| Action | Arguments | Does |
+| --- | --- | --- |
+| `settings.set`, `settings.reset` | `{ key, value }` lists, one value per key; `{ key }` | Sets several settings as one change, or one back to its default. |
+| `theme.set`, `theme.save`, `theme.restore`, `theme.delete` | `{ theme }`, `{ data, apply?, replace? }`, `{ theme, version }`, `{ theme }` | Wears a theme, saves one from its JSON, puts back an earlier version, deletes one of the user's. |
+| `memory.add`, `memory.remove` | `{ text }`, `{ entry }` or `{ all }` | What new threads are told of the user. |
+| `notification.post`, `notification.withdraw`, `notification.dismiss`, `notification.snooze` | `{ title, body?, key? }`, `{ key }`, `{ notification }` or `{ all }`, `{ notification, until }` | The bell. A `key` makes a second post update the first. |
+| `search.start`, `search.stop`, `search.promote`, `search.remove` | `{ question }`, `{ search }` | An agent search, and the searches the user made. |
+| `skill.install`, `skill.enable`, `skill.update`, `skill.uninstall`, `skill.setup` | `{ skill }`, also `enabled`, `plugin` | Claude Code's skills; with `plugin`, one of a Code Foundry plugin's skills for every thread. |
+| `dictation.model.download`, `dictation.model.remove`, `dictation.vocabulary.add`, `dictation.vocabulary.remove` | `{}`, `{ term, misheard? }` | The model dictation uses, and the words it knows. |
+| `mcp.reconnect` | `{ thread, server }` | Connects a thread's MCP server again. |
+
+What shows something ("settings.open", "theme.open", "mcp.open") is in `navigation.md`.
+
+- A user-only setting is refused to a view, as it is to a thread.
+- A view of an installed plugin is asked nothing beyond what the app asks before something is
+  deleted (`theme.delete`, `memory.remove`, `skill.uninstall`, `dictation.model.remove`), which
+  `yes` answers. Installing the plugin was the question. An HTML page is asked what a thread is.

@@ -21,8 +21,8 @@ const FRAMED = `<!doctype html><link rel="stylesheet" href="/cf/theme.css"><scri
 <script>
   const out = document.getElementById("out");
   document.getElementById("read").onclick = async () => { const r = await cf.read("thread.list", {}); out.textContent = r.ok ? "read" : r.code; };
-  // As a page from then runs a command: what went wrong is thrown.
-  document.getElementById("notify").onclick = () => cf.run("notification.post", { title: "Board", toast: "true" }).then(() => { out.textContent = "notified"; }, (e) => { out.textContent = e.code; });
+  // Its one action, which the app holds back until the user dismisses the notice.
+  document.getElementById("notify").onclick = () => cf.invoke("notification.post", { title: "Board", toast: true }).then((r) => { out.textContent = r.ok ? "notified" : r.code; });
 </script>`;
 
 /** A self-contained page whose first line has no number. */

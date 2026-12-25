@@ -72,13 +72,9 @@ var notForViews = map[string]string{
 
 func init() {
 	for _, n := range strings.Fields(`app.open app.restart app.update artifact.attach daemon.stop
-		dictation.model.download dictation.model.remove dictation.vocabulary.add dictation.vocabulary.remove
-		ember.open mcp.open mcp.reconnect memory.add memory.remove
-		notification.dismiss notification.post notification.snooze notification.withdraw page.export page.open
+		ember.open page.export page.open
 		plugin.act plugin.enable plugin.install plugin.new plugin.restart plugin.uninstall plugin.update
-		search.promote search.remove search.start search.stop settings.open settings.reset settings.set
-		skill.enable skill.install skill.setup skill.uninstall skill.update terminal.quick terminal.remove
-		terminal.send theme.delete theme.open theme.restore theme.save theme.set`) {
+		terminal.quick terminal.remove terminal.send`) {
 		notForViews[n] = withRest
 	}
 }

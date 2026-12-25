@@ -6616,7 +6616,7 @@
         {
           "name": "data",
           "type": "ARG_TYPE_STRING",
-          "description": "The theme file itself, its JSON (@<path>: read from that file, -: stdin); instead of --file",
+          "description": "The theme file itself, its JSON, instead of --file (@<path>: read from that file, -: stdin)",
           "fileOrStdin": true
         },
         {
@@ -6709,13 +6709,13 @@
           "name": "skill",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
+          "description": "The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin",
           "positional": true
         },
         {
           "name": "plugin",
           "type": "ARG_TYPE_STRING",
-          "description": "The Code Foundry plugin whose skill it is (code-foundry plugin list --json: skills[].name)"
+          "description": "The Code Foundry plugin whose skill it is (plugin.list: its skills[].name)"
         },
         {
           "name": "enabled",
@@ -6764,7 +6764,7 @@
           "name": "skill",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
+          "description": "The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin",
           "positional": true
         },
         {
@@ -6939,7 +6939,7 @@
           "name": "skill",
           "type": "ARG_TYPE_STRING",
           "required": true,
-          "description": "The plugin or skill's name (code-foundry skill search); <name>@<marketplace> names a plugin",
+          "description": "The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin",
           "positional": true
         },
         {
@@ -9978,7 +9978,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there"
+          "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         },
         {
           "name": "page",

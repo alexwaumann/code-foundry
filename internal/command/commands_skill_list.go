@@ -103,6 +103,7 @@ func formatFolderSkills(found []pageapi.CheckoutSkill) string {
 func skillEnableCommand(d SkillDeps, nameArg, kindArg ArgSpec) Command {
 	return Command{
 		Name:      "skill.enable",
+		Page:      &PageAction{Changes: []string{"plugin.list", "plugin.logs", "skill.list", "skill.search"}},
 		JSON:      skillChangeJSON,
 		NoPalette: true,
 		Title:     "Enable Skill",
@@ -112,7 +113,7 @@ func skillEnableCommand(d SkillDeps, nameArg, kindArg ArgSpec) Command {
 			"thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. " + RestartWarning,
 		Category: "Skill",
 		Args: []ArgSpec{nameArg,
-			{Name: "plugin", Type: String, Description: "The Code Foundry plugin whose skill it is (code-foundry plugin list --json: skills[].name)"},
+			{Name: "plugin", Type: String, Description: "The Code Foundry plugin whose skill it is (plugin.list: its skills[].name)"},
 			{Name: "enabled", Type: Bool, Default: "true", Description: "On (default), or off (false)"},
 			kindArg,
 		},
@@ -153,12 +154,12 @@ func pluginSkillSwitch(ctx context.Context, b PluginSkills, plugin, skill string
 	if _, err := b.SetSkill(ctx, plugin, skill, on); err != nil {
 		return Result{}, err
 	}
-	op, word := SkillOp("disable"), "off"
+	op, word := pageapi.SkillOp("disable"), "off"
 	if on {
 		op, word = "enable", "on"
 	}
 	return Result{
 		Message: "turned " + word + " skill " + skill + " of plugin " + plugin,
-		JSON:    SkillChange{Op: op, Kind: "skill", Name: skill, Plugin: plugin},
+		JSON:    pageapi.SkillChange{Op: op, Kind: "skill", Name: skill, Plugin: plugin},
 	}, nil
 }

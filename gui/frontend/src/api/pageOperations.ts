@@ -215,13 +215,39 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 106496,
     changes: [],
   }],
+  ["dictation.model.download", {
+    kind: "action", watch: false, needs: "", args: {},
+    argsLimit: 8192,
+    changes: ["dictation.status"],
+  }],
+  ["dictation.model.remove", {
+    kind: "action", watch: false, needs: "", args: {},
+    argsLimit: 8192,
+    changes: ["dictation.status"],
+  }],
   ["dictation.status", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
   }],
+  ["dictation.vocabulary.add", {
+    kind: "action", watch: false, needs: "", args: {
+      term: { type: "string", required: false },
+      misheard: { type: "strings", required: false },
+      replaces: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["dictation.vocabulary.list"],
+  }],
   ["dictation.vocabulary.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
+  }],
+  ["dictation.vocabulary.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      term: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["dictation.vocabulary.list"],
   }],
   ["diff.file", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -581,9 +607,49 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["mcp.open", {
+    kind: "navigation", watch: false, needs: "", args: {
+      thread: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
+  ["mcp.reconnect", {
+    kind: "action", watch: false, needs: "", args: {
+      server: { type: "string", required: true },
+      thread: { type: "string", required: false, thread: true },
+    },
+    argsLimit: 8192,
+    changes: ["mcp.list"],
+  }],
+  ["memory.add", {
+    kind: "action", watch: false, needs: "", args: {
+      text: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["memory.list"],
+  }],
   ["memory.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
     argsLimit: 8192,
+  }],
+  ["memory.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      entry: { type: "string", required: false },
+      id: { type: "string", required: false },
+      all: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["memory.list"],
+  }],
+  ["notification.dismiss", {
+    kind: "action", watch: false, needs: "", args: {
+      notification: { type: "strings", required: false },
+      all: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["notification.list"],
   }],
   ["notification.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -592,6 +658,35 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       after: { type: "string", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["notification.post", {
+    kind: "action", watch: false, needs: "", args: {
+      title: { type: "string", required: true },
+      body: { type: "string", required: false },
+      level: { type: "string", required: false, values: ["info", "warning", "error", "success"] },
+      key: { type: "string", required: false },
+      thread: { type: "string", required: false },
+      timeSensitive: { type: "boolean", required: false },
+      showAt: { type: "string", required: false },
+      toast: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["notification.list"],
+  }],
+  ["notification.snooze", {
+    kind: "action", watch: false, needs: "", args: {
+      notification: { type: "string", required: true },
+      until: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["notification.list"],
+  }],
+  ["notification.withdraw", {
+    kind: "action", watch: false, needs: "", args: {
+      key: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["notification.list"],
   }],
   ["pane.close", {
     kind: "action", watch: false, needs: "", args: {
@@ -965,11 +1060,83 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["search.promote", {
+    kind: "action", watch: false, needs: "", args: {
+      search: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["search.list", "thread.list"],
+  }],
+  ["search.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      search: { type: "string", required: false },
+      all: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["search.list"],
+  }],
+  ["search.start", {
+    kind: "action", watch: false, needs: "", args: {
+      question: { type: "string", required: true },
+      wait: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["search.list"],
+  }],
+  ["search.stop", {
+    kind: "action", watch: false, needs: "", args: {
+      search: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["search.list"],
+  }],
   ["settings.get", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       keys: { type: "strings", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["settings.open", {
+    kind: "action", watch: false, needs: "", args: {
+      focus: { type: "boolean", required: false },
+      page: { type: "string", required: false },
+      setting: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: [],
+  }],
+  ["settings.reset", {
+    kind: "action", watch: false, needs: "", args: {
+      key: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["dictation.status", "ember.status", "settings.get", "theme.list"],
+  }],
+  ["settings.set", {
+    kind: "action", watch: false, needs: "", args: {
+      key: { type: "strings", required: true },
+      value: { type: "strings", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["dictation.status", "ember.status", "settings.get", "theme.list"],
+  }],
+  ["skill.enable", {
+    kind: "action", watch: false, needs: "", args: {
+      skill: { type: "string", required: true },
+      plugin: { type: "string", required: false },
+      enabled: { type: "boolean", required: false },
+      kind: { type: "string", required: false, values: ["plugin", "skill"] },
+    },
+    argsLimit: 8192,
+    changes: ["plugin.list", "plugin.logs", "skill.list", "skill.search"],
+  }],
+  ["skill.install", {
+    kind: "action", watch: false, needs: "", args: {
+      skill: { type: "string", required: true },
+      kind: { type: "string", required: false, values: ["plugin", "skill"] },
+    },
+    argsLimit: 8192,
+    changes: ["skill.list", "skill.search"],
   }],
   ["skill.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -989,6 +1156,30 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       fresh: { type: "boolean", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["skill.setup", {
+    kind: "action", watch: false, needs: "", args: {
+      skill: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get", "skill.list", "skill.search", "terminal.list"],
+  }],
+  ["skill.uninstall", {
+    kind: "action", watch: false, needs: "", args: {
+      skill: { type: "string", required: true },
+      kind: { type: "string", required: false, values: ["plugin", "skill"] },
+    },
+    argsLimit: 8192,
+    changes: ["skill.list", "skill.search"],
+  }],
+  ["skill.update", {
+    kind: "action", watch: false, needs: "", args: {
+      skill: { type: "string", required: false },
+      kind: { type: "string", required: false, values: ["plugin", "skill"] },
+      check: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["skill.list", "skill.search"],
   }],
   ["space.focus", {
     kind: "action", watch: false, needs: "", args: {
@@ -1121,11 +1312,52 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["theme.delete", {
+    kind: "action", watch: false, needs: "", args: {
+      theme: { type: "string", required: false },
+      file: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["settings.get", "theme.list"],
+  }],
   ["theme.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       theme: { type: "string", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["theme.open", {
+    kind: "action", watch: false, needs: "", args: {
+      theme: { type: "string", required: false },
+      slot: { type: "string", required: false, values: ["dark", "light"] },
+      copy: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["settings.get", "theme.list"],
+  }],
+  ["theme.restore", {
+    kind: "action", watch: false, needs: "", args: {
+      theme: { type: "string", required: true },
+      version: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["settings.get", "theme.list"],
+  }],
+  ["theme.save", {
+    kind: "action", watch: false, needs: "", args: {
+      data: { type: "string", required: false },
+      apply: { type: "boolean", required: false },
+      replace: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["settings.get", "theme.list"],
+  }],
+  ["theme.set", {
+    kind: "action", watch: false, needs: "", args: {
+      theme: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["settings.get", "theme.list"],
   }],
   ["thread.agents", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {

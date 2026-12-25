@@ -298,6 +298,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 		},
 		Command{
 			Name:  "dictation.model.download",
+			Page:  &PageAction{Changes: []string{"dictation.status"}},
 			JSON:  dictationJSON,
 			Title: "Download Dictation Model",
 			Description: "Download the Whisper model dictation uses (about 0.9 GB, once) in the background; an interrupted download resumes. " +
@@ -324,6 +325,7 @@ func RegisterDictation(r *Registry, d DictationDeps) error {
 		},
 		Command{
 			Name:  "dictation.model.remove",
+			Page:  &PageAction{Changes: []string{"dictation.status"}},
 			JSON:  dictationJSON,
 			Title: "Remove Dictation Model",
 			// While the model downloads, it is the download that stops: the palette names that.
