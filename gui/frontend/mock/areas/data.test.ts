@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { create } from "@bufbuild/protobuf";
 import { ConnectError } from "@connectrpc/connect";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { CallOrigin, UiContextSchema } from "../../src/gen/codefoundry/v1/command_pb";
 import { PageCallFailureSchema } from "../../src/gen/codefoundry/v1/plugin_pb";
 import { commandList } from "../commandList";
@@ -33,6 +33,13 @@ it("lists the commands by name, a line each, and one in full", async () => {
   expect((await run(world, "command.list", { kind: "read" })).message).toMatch(/^\d+ reads \(W: --watch follows it\)\./);
   const one = await run(world, "command.list", { command: "worktree.list" });
   expect(one.message).toMatch(/^worktree\.list: List Worktrees \(a read that --watch follows, in Worktree\)\n[^]*\nWho may call it: anybody[^]*\nArguments:\n {2}--project <string>[^]*\nFields of --json \(--select\): [^]*items\.branch/);
+});
+
+it("asks for the registry once, however many commands the plugins have", () => {
+  const world = new World();
+  const asked = vi.spyOn(world, "listCommands");
+  commandList(world, {});
+  expect(asked).toHaveBeenCalledOnce();
 });
 
 it("gives a page and a plugin only what they may call", () => {
