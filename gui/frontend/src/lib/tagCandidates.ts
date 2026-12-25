@@ -1,13 +1,16 @@
 /**
- * What the composer offers to tag besides skills and files: other threads under `@` (a "Threads"
- * group above "Files") and pull requests after `#`. Both come from what the GUI already holds: the
- * thread list (stores/threads.ts) and the pull requests it knows (lib/knownPrs.ts, the one list
- * every picker reads). Pure: matching, ranking, caps and rows.
+ * What the composer offers to tag besides skills and files: other threads and artifacts under `@`
+ * (a "Threads" group above "Files", "Artifacts" after them) and pull requests after `#`. They come
+ * from the thread list (stores/threads.ts), the artifacts (stores/artifacts.ts) and the pull
+ * requests the GUI knows (lib/knownPrs.ts, the one list every picker reads). Pure: matching,
+ * ranking, caps and rows.
  */
+import type { ArtifactView } from "@/api/artifacts";
 import type { PullRequestView } from "@/api/gh";
 import type { ThreadView } from "@/api/threads";
 import type { CompletionGroup, CompletionItem } from "./completion";
 import { knownTitle, type KnownPr } from "./knownPrs";
+import { namedTagLabel } from "./namedTags";
 import { threadLabel } from "./prompt";
 import { isSnoozed } from "./snooze";
 
@@ -69,6 +72,41 @@ export function threadItems(rows: readonly ThreadRow[]): CompletionItem[] {
   });
 }
 
+/** At most this many artifacts under `@`. */
+export const ARTIFACT_ROWS = 3;
+
+/**
+ * Whether thread may not know of a (the daemon's artifact.Private): no one saved it, and only
+ * resident threads (Ember's chat) link it, not this one. The daemon refuses such a tag anyway.
+ */
+export function artifactKeptFrom(a: Pick<ArtifactView, "saved" | "threadIds">, thread: string, residents: ReadonlySet<string>): boolean {
+  return !a.saved && a.threadIds.length > 0 && a.threadIds.every((t) => residents.has(t)) && !a.threadIds.includes(thread);
+}
+
+/**
+ * The artifacts a `@` query offers: those the thread may know of (artifactKeptFrom), matching by
+ * title as threads match by name; best match first, then the latest changed; at most `cap`.
+ */
+export function artifactCandidates(artifacts: readonly ArtifactView[], query: string, currentId: string, residents: ReadonlySet<string>, cap = ARTIFACT_ROWS): ArtifactView[] {
+  return artifacts
+    .flatMap((a) => {
+      const score = artifactKeptFrom(a, currentId, residents) ? 0 : threadScore(a.title || a.id, query);
+      return score > 0 ? [{ a, score }] : [];
+    })
+    .sort((x, y) => y.score - x.score || y.a.updatedAtMs - x.a.updatedAtMs || x.a.id.localeCompare(y.a.id))
+    .slice(0, cap)
+    .map((h) => h.a);
+}
+
+const ARTIFACT_KIND = { page: "Page", document: "Document", images: "Images" } as const;
+
+export function artifactItems(artifacts: readonly ArtifactView[]): CompletionItem[] {
+  return artifacts.map((a) => {
+    const name = namedTagLabel(a.title, a.id);
+    return { key: `artifact:${a.id}`, label: name, detail: ARTIFACT_KIND[a.kind], tag: { tagKind: "artifact", id: a.id, name } };
+  });
+}
+
 /** A thread match at least this good (a word of its name starts with the query) is listed above the files. */
 export const THREAD_STRONG_MATCH = 3;
 
@@ -78,15 +116,18 @@ export const THREAD_STRONG_MATCH = 3;
  * projects keep their project headings). Threads lead for an empty query, with no file rows,
  * or when the best one matches at least at a word start (`@res` → "Fix resize race" above
  * resize.md); a thread whose name merely contains the query goes below the files, so
- * `@read` + Enter picks README.md, not "Write thread docs".
+ * `@read` + Enter picks README.md, not "Write thread docs". The artifacts (`artifacts`, best
+ * first) come last, in an "Artifacts" group.
  */
-export function mentionGroups(rows: readonly ThreadRow[], query: string, fileGroups: readonly CompletionGroup[]): CompletionGroup[] {
-  if (rows.length === 0) return [...fileGroups];
-  const threads: CompletionGroup = { key: "\u0001threads", heading: { kind: "label", text: "Threads" }, items: threadItems(rows) };
+export function mentionGroups(rows: readonly ThreadRow[], query: string, fileGroups: readonly CompletionGroup[], artifacts: readonly ArtifactView[] = []): CompletionGroup[] {
+  const after: CompletionGroup[] = artifacts.length === 0 ? [] : [{ key: "\u0002artifacts", heading: { kind: "label", text: "Artifacts" }, items: artifactItems(artifacts) }];
+  if (rows.length === 0 && after.length === 0) return [...fileGroups];
   const files = fileGroups.map((g) => (g.heading ? g : { ...g, heading: { kind: "label" as const, text: "Files" } }));
+  if (rows.length === 0) return [...files, ...after];
+  const threads: CompletionGroup = { key: "\u0001threads", heading: { kind: "label", text: "Threads" }, items: threadItems(rows) };
   const best = rows[0];
   const threadsLead = query === "" || !fileGroups.some((g) => g.items.length > 0) || (best !== undefined && threadScore(best.name || best.id, query) >= THREAD_STRONG_MATCH);
-  return threadsLead ? [threads, ...files] : [...files, threads];
+  return threadsLead ? [threads, ...files, ...after] : [...files, threads, ...after];
 }
 
 // ---- pull requests ---------------------------------------------------------------------

@@ -272,7 +272,7 @@ func (m *Manager) landPlacement(j *setupJob, p placedThread) {
 			m.log.Warn("file references outside the thread's projects; passing their relative paths",
 				"thread", j.id, "project", placed.ProjectID, "workspace", placed.WorkspaceID, "refs", dropped)
 		}
-		prompt = m.rewriteThreadRefsLogged(j.id, prompt, j.o.ComposerPrompt)
+		prompt = m.rewriteRefs(j.id, prompt, j.o.ComposerPrompt)
 	}
 	m.update(j.id, true, func(r *record) {
 		r.s = p.apply(r.s)

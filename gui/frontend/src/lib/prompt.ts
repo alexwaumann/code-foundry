@@ -15,6 +15,9 @@
  *   cite   [Assistant quote](cf-cite://c0123456789ab)
  *          text quoted from one of Claude's answers, by the id of its body in the draft
  *          (lib/citation.ts)
+ *   named  [Usage](cf-artifact://a-0123456789ab)
+ *          a record by its id, of a kind that registered itself (lib/namedTags.ts): an
+ *          artifact (lib/artifactTag.ts); the label is its title when it was inserted
  *
  * The editor (components/compose/PromptEditor.tsx) parses the string into its document
  * and serializes it back on every edit; on send, projectPrompt turns each token into what
@@ -27,6 +30,9 @@
  */
 
 import { CITE_LABEL, citeLink, citeToken, type CitationBody } from "./citation";
+import { isNamedTag, namedTagByScheme, namedTagLabel, namedTagSpec, type NamedTag } from "./namedTags";
+// The named tags' kinds register themselves when their module loads.
+import "./artifactTag";
 
 export const ATTACHMENT_SCHEME = "cf-attachment://";
 export const SKILL_SCHEME = "cf-skill://";
@@ -48,18 +54,20 @@ export type PromptTag =
   /** slug: "owner/repo" (lower case, as the daemon's gh store keeps it). */
   | { tagKind: "pr"; slug: string; number: number }
   /** id: the citation's id in the draft (Draft.citations holds its body). */
-  | { tagKind: "cite"; id: string };
+  | { tagKind: "cite"; id: string }
+  | NamedTag;
 
 export type TagKind = PromptTag["tagKind"];
 
 export type PromptPiece = { kind: "text"; text: string } | ({ kind: "tag" } & PromptTag);
 
 // Groups: 1 image label, 2 attachment id | 3 label, 4 skill|file, 5 project slot, 6 the rest
-// | 7 thread label, 8 thread id | 9 owner, 10 repo, 11 pull request number | 12 citation id.
+// | 7 thread label, 8 thread id | 9 owner, 10 repo, 11 pull request number | 12 citation id
+// | 13 a named tag's label, 14 its scheme, 15 its id (a scheme no kind registered stays text).
 // Labels exclude "[" (tokens never have one), so an unclosed "[" typed before a tag stays text.
 // A citation id has no "/": a sent citation link (cf-cite://v1/…) is not a draft token.
 const TOKEN =
-  /!\[([^[\]\n]*)\]\(cf-attachment:\/\/([A-Za-z0-9_-]+)\)|\[([^[\]\n]*)\]\(cf-(skill|file):\/\/([A-Za-z0-9_.~-]+)\/([^\s()]+)\)|\[([^[\]\n]*)\]\(cf-thread:\/\/([A-Za-z0-9_-]{1,64})\)|\[[^[\]\n]*\]\(cf-pr:\/\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/([1-9][0-9]{0,9})\)|\[[^[\]\n]*\]\(cf-cite:\/\/([A-Za-z0-9_-]{1,64})\)/g;
+  /!\[([^[\]\n]*)\]\(cf-attachment:\/\/([A-Za-z0-9_-]+)\)|\[([^[\]\n]*)\]\(cf-(skill|file):\/\/([A-Za-z0-9_.~-]+)\/([^\s()]+)\)|\[([^[\]\n]*)\]\(cf-thread:\/\/([A-Za-z0-9_-]{1,64})\)|\[[^[\]\n]*\]\(cf-pr:\/\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/([1-9][0-9]{0,9})\)|\[[^[\]\n]*\]\(cf-cite:\/\/([A-Za-z0-9_-]{1,64})\)|\[([^[\]\n]*)\]\((cf-[a-z]+):\/\/([A-Za-z0-9_-]{1,64})\)/g;
 
 /** A thread name safe inside its token and its projection's quotes: no brackets, quotes or newlines; the id when blank. */
 export function threadLabel(name: string, id: string): string {
@@ -91,6 +99,7 @@ function decode(s: string): string | null {
 
 /** The text a tag shows: the image name, `/skill`, or a file's base name (a directory's with "/", a line's after a colon: `a.ts:24`). */
 export function tagLabel(tag: PromptTag): string {
+  if (isNamedTag(tag)) return namedTagLabel(tag.name, tag.id);
   switch (tag.tagKind) {
     case "image":
       return cleanLabel(tag.name);
@@ -133,6 +142,7 @@ function linkLabel(s: string): string {
 
 /** The token for a tag. */
 export function tagToken(tag: PromptTag): string {
+  if (isNamedTag(tag)) return `[${tagLabel(tag)}](${namedTagSpec(tag.tagKind)?.scheme ?? ""}${tag.id})`;
   switch (tag.tagKind) {
     case "image":
       return `![${cleanLabel(tag.name)}](${ATTACHMENT_SCHEME}${tag.id})`;
@@ -160,6 +170,10 @@ function matchTag(m: RegExpExecArray): PromptTag | null {
   if (m[8] !== undefined) return { tagKind: "thread", id: m[8], name: m[7] ?? "" };
   if (m[11] !== undefined) return { tagKind: "pr", slug: `${m[9] ?? ""}/${m[10] ?? ""}`.toLowerCase(), number: Number(m[11]) };
   if (m[12] !== undefined) return { tagKind: "cite", id: m[12] };
+  if (m[15] !== undefined) {
+    const spec = namedTagByScheme(m[14] ?? "");
+    return spec ? { tagKind: spec.kind, id: m[15], name: m[13] ?? "" } : null;
+  }
   const slot = m[5] ?? "";
   const rest = decode(m[6] ?? "");
   if (rest === null || rest === "") return null;
@@ -336,7 +350,8 @@ export function stagedPdfPages(path: string): number | null {
  * after either when anything but whitespace follows, because a slash command and the
  * daemon's file reference both end at whitespace. A thread becomes `[Thread "<label>" (id
  * <id>)]`, which the daemon completes with where to read it (internal/store/thread
- * threadrefs.go), a pull request `owner/repo#123` (what gh takes; a space between it and
+ * threadrefs.go), a named tag its kind's projection (an artifact's `[Artifact "<title>" (id
+ * <id>)]`, artifactrefs.go), a pull request `owner/repo#123` (what gh takes; a space between it and
  * a word right against it). One quote keeps its link. Regions and multiple citations
  * become numbered markers and a list of quoted sources at the end of the message.
  */
@@ -354,6 +369,10 @@ export function projectPrompt(
     last = m.index + m[0].length;
     const next = text.charAt(last);
     const gap = next !== "" && !/\s/.test(next) ? " " : "";
+    if (isNamedTag(tag)) {
+      out += namedTagSpec(tag.tagKind)?.projection(tag.name, tag.id) ?? "";
+      continue;
+    }
     switch (tag.tagKind) {
       case "image": {
         const a = lookup(tag.id);

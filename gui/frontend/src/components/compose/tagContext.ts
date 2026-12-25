@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import { isNamedTag, namedTagSpec, type NamedTagKind } from "@/lib/namedTags";
 import type { PromptTag } from "@/lib/prompt";
 
 /** The editor node name of an inline tag (an image chip, a skill, a file, a thread, a pull request, a citation). */
@@ -7,9 +8,9 @@ export const TAG_NODE = "promptTag";
 /** The node's attributes: kind and every kind's fields (unused ones stay ""). */
 interface TagAttrs {
   kind: PromptTag["tagKind"];
-  /** image: the attachment id; thread: the thread id; cite: the citation id. */
+  /** image: the attachment id; thread: the thread id; cite: the citation id; a named tag's id. */
   id: string;
-  /** image: the file name; skill: the skill name; thread: its name when inserted. */
+  /** image: the file name; skill: the skill name; thread and a named tag: its name when inserted. */
   name: string;
   /** skill ("" for a user skill), file. */
   projectId: string;
@@ -38,6 +39,7 @@ export const TAG_ATTR_SPEC = {
 };
 
 export function tagAttrs(tag: PromptTag): TagAttrs {
+  if (isNamedTag(tag)) return { ...TAG_ATTR_DEFAULTS, kind: tag.tagKind, id: tag.id, name: tag.name };
   switch (tag.tagKind) {
     case "image":
       return { ...TAG_ATTR_DEFAULTS, kind: "image", id: tag.id, name: tag.name };
@@ -60,7 +62,9 @@ export function tagOf(attrs: Record<string, unknown>): PromptTag {
     const v = attrs[k];
     return typeof v === "string" ? v : "";
   };
-  switch (s("kind")) {
+  const kind = s("kind");
+  if (namedTagSpec(kind)) return { tagKind: kind as NamedTagKind, id: s("id"), name: s("name") };
+  switch (kind) {
     case "skill":
       return { tagKind: "skill", name: s("name"), projectId: s("projectId") };
     case "file": {

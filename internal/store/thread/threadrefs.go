@@ -5,7 +5,9 @@ import (
 	"strings"
 )
 
-// Thread references in a message.
+func init() { registerRefs((*Manager).rewriteThreadRefsLogged) }
+
+// Thread references in a message (refs.go).
 //
 // The GUI composer's thread tag reaches the daemon as one bracketed line naming
 // another thread by its Code Foundry id:

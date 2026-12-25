@@ -92,6 +92,7 @@ import { contextFields, recordCompaction, recordResult, type MockContext } from 
 import { layoutIdListers, resolveSpaceRef, type DiskRead } from "./areas/layout";
 import { MockShots } from "./shots";
 import { MockArtifacts } from "./artifacts";
+import { linkArtifactTags } from "./artifactTags";
 import { MockPages } from "./pages";
 import { fetchOp, gitOpResult } from "./areas/projectGitOps";
 import { branchLinksFor } from "./branchLinks";
@@ -4253,7 +4254,10 @@ export class World {
       s.nameProvisional = true;
     }
     // Create writes the first message as sent at once; it goes out after the handshake.
-    if (first) this.logs.send(id, first.text, first.attachments, first.composerText, { first: true });
+    if (first) {
+      this.logs.send(id, first.text, first.attachments, first.composerText, { first: true });
+      linkArtifactTags(this, id, first.composerText);
+    }
     if (!fork) this.publishThread(s);
     return s;
   }

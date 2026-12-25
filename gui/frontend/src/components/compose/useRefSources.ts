@@ -2,9 +2,10 @@ import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { KnownPr } from "@/lib/knownPrs";
 import type { CompletionGroup } from "@/lib/completion";
-import { mentionGroups, prCandidates, prEnterPicks, prItems, threadCandidates, type ThreadRow } from "@/lib/tagCandidates";
+import { artifactCandidates, mentionGroups, prCandidates, prEnterPicks, prItems, threadCandidates, type ThreadRow } from "@/lib/tagCandidates";
 import { statusLine, statusText } from "@/lib/statusLine";
 import { NO_PROJECT } from "@/lib/threadRow";
+import { useArtifacts } from "@/stores/artifacts";
 import { useKnownPullRequests, useReadUntitled } from "@/stores/knownPrs";
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
@@ -53,9 +54,16 @@ function useThreadRows(query: string | null, currentId: string): ThreadRow[] {
   );
 }
 
+/** The artifacts a `@` query offers (lib/tagCandidates artifactCandidates), read while "@" is live. */
+function useArtifactRows(query: string | null, currentId: string) {
+  const all = useArtifacts(query !== null);
+  const residents = useThreadsStore(useShallow((s) => (query === null ? NONE : Object.values(s.byId).flatMap((t) => (t.resident ? [t.id] : [])))));
+  return useMemo(() => (query === null ? [] : artifactCandidates(all, query, currentId, new Set(residents))), [all, query, currentId, residents]);
+}
+
 /**
  * `@`: other threads (lib/tagCandidates threadCandidates: active, not this one, at most
- * three) in a "Threads" group above the files, or below them when the best thread only
+ * three) in a "Threads" group above the files, and artifacts in an "Artifacts" group after them, or below them when the best thread only
  * contains the query (lib/tagCandidates mentionGroups). The rows answer the query the files
  * answer, so both groups move together while the file search catches up; without files
  * (a composer without a project) the trigger's own.
@@ -67,15 +75,16 @@ export function useMentionSource(trigger: EditorTrigger | null, files: Completio
   const withFiles = files !== null && files.available;
   const query = withFiles ? files.query : live;
   const rows = useThreadRows(query, currentThreadId);
+  const artifacts = useArtifactRows(query, currentThreadId);
   // Only while "@" is live: otherwise every thread update would rank the whole list again.
   const anyThread = useThreadsStore((s) => live !== null && threadCandidates(Object.values(s.byId), "", currentThreadId, 1).length > 0);
   const fileGroups = withFiles ? files.groups : null;
-  const groups = useMemo<CompletionGroup[]>(() => (query === null ? [] : mentionGroups(rows, query, fileGroups ?? [])), [query, rows, fileGroups]);
+  const groups = useMemo<CompletionGroup[]>(() => (query === null ? [] : mentionGroups(rows, query, fileGroups ?? [], artifacts)), [query, rows, fileGroups, artifacts]);
   const label = rows.length === 0 ? "Files" : withFiles ? "Threads and files" : "Threads";
   return {
     char: "@",
     label,
-    available: withFiles || anyThread,
+    available: withFiles || anyThread || artifacts.length > 0,
     groups,
     query,
     searching: withFiles && files.searching,

@@ -178,7 +178,7 @@ func (m *Manager) send(ctx context.Context, id string, msg Message) (Item, error
 	if len(dropped) > 0 {
 		m.log.Warn("file references outside the thread's projects; passing their relative paths", "thread", id, "refs", dropped)
 	}
-	prompt = m.rewriteThreadRefsLogged(id, prompt, msg.ComposerText)
+	prompt = m.rewriteRefs(id, prompt, msg.ComposerText)
 	// After a stop that was not the user's, the message starts with what happened
 	// (resumenote.go); cleared once it went out.
 	var note string

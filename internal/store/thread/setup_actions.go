@@ -662,7 +662,7 @@ func (m *Manager) rewriteQueued(s Thread, msgs []*outgoing) {
 		if len(dropped) > 0 {
 			m.log.Warn("file references outside the thread's projects; passing their relative paths", "thread", s.ID, "refs", dropped)
 		}
-		o.prompt = m.rewriteThreadRefsLogged(s.ID, prompt, o.composer)
+		o.prompt = m.rewriteRefs(s.ID, prompt, o.composer)
 	}
 }
 

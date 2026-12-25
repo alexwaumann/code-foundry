@@ -156,7 +156,7 @@ func (e *env) open(mutate ...func(*Options)) {
 	e.artifacts, err = artifact.New(context.Background(), artifact.Options{DB: opts.DB, Root: opts.PagesRoot, Bus: e.bus, Log: opts.Log,
 		Thread: func(id string) (artifact.Thread, bool) {
 			s, ok := m.Snapshot().Thread(id)
-			return artifact.Thread{CreatedBy: s.CreatedBy, ProjectIDs: s.Projects()}, ok
+			return artifact.Thread{CreatedBy: s.CreatedBy, ProjectIDs: s.Projects(), Resident: s.Kind == KindResident}, ok
 		}})
 	if err != nil {
 		e.t.Fatal(err)

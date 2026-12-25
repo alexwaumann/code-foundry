@@ -43,6 +43,19 @@ const citeLinkPattern = `\[[^\[\]\n]*\]\(cf-cite://v1/[^\s/?()]+/[^\s?()]+\?([^\
 // citeLink matches a citation link alone (typed text).
 var citeLink = regexp.MustCompile(citeLinkPattern)
 
+// promptTag is a kind of tag that registered how its chip reads (registerPromptTag), in a file of
+// its own: its composer token and its projection in typed text, each with what it shows.
+type promptTag struct {
+	token, typed         *regexp.Regexp
+	tokenText, typedText func(sub []string) string
+}
+
+// promptTags are the registered kinds, read before the composer tags above.
+var promptTags []promptTag
+
+// registerPromptTag adds a kind of tag. It is called from init.
+func registerPromptTag(t promptTag) { promptTags = append(promptTags, t) }
+
 // promptText returns the prompt's display text (trimmed; "" for an attachment-only
 // prompt) and its composer text without image and PDF chips ("" without composer text).
 // name returns a thread's current name ("" or false when unknown).
@@ -50,7 +63,11 @@ func promptText(text, composer string, name func(id string) (string, bool)) (dis
 	if strings.TrimSpace(composer) == "" {
 		return strings.TrimSpace(typedText(text, name)), ""
 	}
-	return strings.TrimSpace(renderTags(composer, func(m []string) string { return tagText(m, name) })),
+	shown := composer
+	for _, t := range promptTags {
+		shown = t.token.ReplaceAllStringFunc(shown, func(s string) string { return t.tokenText(t.token.FindStringSubmatch(s)) })
+	}
+	return strings.TrimSpace(renderTags(shown, func(m []string) string { return tagText(m, name) })),
 		strings.TrimSpace(renderTags(composer, func(m []string) string {
 			if strings.HasPrefix(m[0], "!") {
 				return ""
@@ -134,6 +151,9 @@ func citeText(query string) string {
 // typedText is typed text (no composer text) with its projections read back.
 func typedText(text string, name func(string) (string, bool)) string {
 	text = stripFileRefs(text)
+	for _, t := range promptTags {
+		text = t.typed.ReplaceAllStringFunc(text, func(s string) string { return t.typedText(t.typed.FindStringSubmatch(s)) })
+	}
 	text = threadRefPattern.ReplaceAllStringFunc(text, func(line string) string {
 		m := threadRefPattern.FindStringSubmatch(line)
 		if n, ok := name(m[2]); ok && n != "" {

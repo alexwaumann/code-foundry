@@ -43,7 +43,7 @@ export function promptInView(starts: readonly (number | undefined)[], middle: nu
 
 /**
  * A prompt as one line of text for its tick's tooltip: its text with each tag as its label
- * (/skill, file name, thread name, #PR, a citation's "Assistant quote") and whitespace runs
+ * (/skill, file name, thread name, #PR, an artifact's title, a citation's "Assistant quote") and whitespace runs
  * collapsed; images and PDFs left out.
  */
 export function promptPreview(pieces: readonly MessagePiece[]): string {
@@ -59,6 +59,8 @@ export function promptPreview(pieces: readonly MessagePiece[]): string {
         return tagLabel({ tagKind: "thread", id: p.id, name: p.name });
       case "pr":
         return tagLabel({ tagKind: "pr", slug: p.slug, number: p.number });
+      case "named":
+        return tagLabel({ tagKind: p.tagKind, id: p.id, name: p.name });
       case "cite":
         return CITE_LABEL;
       case "image":

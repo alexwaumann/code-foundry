@@ -12,8 +12,11 @@ import { useSkillDescription } from "@/stores/skills";
 import { AttachmentChip } from "./AttachmentChip";
 import { CitationPreview } from "./CitationPreview";
 import { QuoteGlyph } from "./QuoteGlyph";
+import { isNamedTag, type NamedTagKind } from "@/lib/namedTags";
+import { useNamedTagInfo } from "./namedTagInfo";
+import "./namedTagKinds";
 import { fileTagTip, TagDraftContext, TagMultiProjectContext, tagOf } from "./tagContext";
-import { TAG_ACCENT, tagClass } from "./tagStyle";
+import { NAMED_ACCENT, TAG_ACCENT, tagClass } from "./tagStyle";
 import { usePrTagInfo, useThreadTagInfo } from "./useTagInfo";
 
 /** A project's name for a tag ("" for none, the id when the project is gone). */
@@ -22,7 +25,7 @@ function useProjectName(projectId: string): string {
 }
 
 /**
- * A text-only tag (a skill, a file, a thread, a pull request) with a hover tooltip: one
+ * A text-only tag (a skill, a file, a thread, a pull request, a named tag) with a hover tooltip: one
  * line saying what it is, an optional muted second line. The app root's TooltipProvider
  * sets the delays. `accent` overrides the kind's (a pull request's state). A null `tip`
  * shows none (the content is left out, so the trigger stays as it is).
@@ -37,7 +40,7 @@ function TextTag({
   data,
   accent,
 }: {
-  kind: "skill" | "file" | "thread" | "pr";
+  kind: "skill" | "file" | "thread" | "pr" | NamedTagKind;
   accent?: string;
   label: string;
   selected: boolean;
@@ -49,7 +52,7 @@ function TextTag({
   return (
     <Tooltip disableHoverableContent>
       <TooltipTrigger asChild>
-        <NodeViewWrapper as="span" data-testid="prompt-tag" data-tag-kind={kind} {...data} role="img" aria-label={ariaLabel} className={tagClass(selected, accent ?? TAG_ACCENT[kind])}>
+        <NodeViewWrapper as="span" data-testid="prompt-tag" data-tag-kind={kind} {...data} role="img" aria-label={ariaLabel} className={tagClass(selected, accent ?? (kind in TAG_ACCENT ? TAG_ACCENT[kind as keyof typeof TAG_ACCENT] : NAMED_ACCENT))}>
           <span className="truncate">{label}</span>
         </NodeViewWrapper>
       </TooltipTrigger>
@@ -123,6 +126,23 @@ function ThreadTag({ id, label, selected }: { id: string; label: string; selecte
   );
 }
 
+/** A named tag (lib/namedTags.ts: an artifact): what its kind's hook says of it, as a thread's tag looks. */
+function NamedTagView({ kind, id, label, selected }: { kind: NamedTagKind; id: string; label: string; selected: boolean }) {
+  const info = useNamedTagInfo(kind, id, label);
+  return (
+    <TextTag
+      kind={kind}
+      accent={NAMED_ACCENT}
+      label={info.name}
+      selected={selected}
+      ariaLabel={info.ariaLabel}
+      tip={info.tip || null}
+      detail={info.detail}
+      data={{ "data-id": id }}
+    />
+  );
+}
+
 /** A pull request: #N in its state's colour; the tooltip is its title, the repository muted below. */
 function PrTag({ slug, number, selected }: { slug: string; number: number; selected: boolean }) {
   const info = usePrTagInfo(slug, number);
@@ -189,9 +209,10 @@ function CiteTag({ id, selected }: { id: string; selected: boolean }) {
   );
 }
 
-/** The node view of a prompt tag (tagNode.ts): an image chip, a skill, a file, a thread, a pull request or a citation. */
+/** The node view of a prompt tag (tagNode.ts): an image chip, a skill, a file, a thread, a pull request, a citation or a named tag. */
 export function TagView({ node, selected, editor }: NodeViewProps) {
   const tag = tagOf(node.attrs);
+  if (isNamedTag(tag)) return <NamedTagView kind={tag.tagKind} id={tag.id} label={tag.name} selected={selected} />;
   switch (tag.tagKind) {
     case "image":
       return <AttachmentChip id={tag.id} label={tag.name} selected={selected} editor={editor} />;
