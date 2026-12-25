@@ -729,13 +729,14 @@ function routes(base: ConnectRouter): void {
       }
       return {};
     },
-    micDenied: (req) => (world.dictation.setMicDenied(req.denied), {}),
-    // The host's reports (POST /__mock/dictation?access=&mic= stand in for a host).
-    accessibility: (req) => (world.dictation.reportAccessibility(req.accessibility ?? {}), {}),
-    inputs: (req) => (world.dictation.reportInputs(req.inputs ?? {}), {}),
-    watchVocabulary: (_req, ctx) => tracked("DictationService/WatchVocabulary", world.vocabulary.watch(ctx.signal)),
-    learnCorrections: (req) => ({ learned: world.vocabulary.learn(req.corrections) }),
-    composerTarget: (req) => (world.dictation.setComposerTarget(req.available, req.field), {}),
+    // The host's reports (POST /__mock/dictation?access=&mic= stand in for a host), and the window's.
+    report: (req) => {
+      if (req.microphone) world.dictation.setMicDenied(req.microphone.denied);
+      if (req.accessibility) world.dictation.reportAccessibility(req.accessibility);
+      if (req.inputs) world.dictation.reportInputs(req.inputs);
+      if (req.composerTarget) world.dictation.setComposerTarget(req.composerTarget.available, req.composerTarget.field);
+      return {};
+    },
   }));
 
   // The window shell's layout (mock/layout.ts, a port of internal/layout).

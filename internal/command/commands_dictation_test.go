@@ -2,7 +2,10 @@ package command_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -401,5 +404,43 @@ func TestDictationTermForm(t *testing.T) {
 		if _, err := reg.Invoke(context.Background(), command.Context{}, "dictation.vocabulary.add", args); !errors.Is(err, command.ErrInvalidArgs) {
 			t.Errorf("add %v: %v", args, err)
 		}
+	}
+}
+
+// dictation.learn reads at most 50 texts, refuses what is no list without quoting it, and answers
+// what the vocabulary took.
+func TestDictationLearn(t *testing.T) {
+	before := &pageapi.DictationTerm{Term: "Kowalczyk", Misheard: []string{"koval chick"}, Learned: true}
+	b := &commandtest.Dictation{Learned: []command.LearnedDictationTerm{{Term: "Kowalczyk", Before: before}}}
+	reg := newDictationRegistry(t, b, dictationSnapshot(v1.DictationState_DICTATION_STATE_READY, nil), &commandtest.Emitter{})
+	learn := func(corrections string) (command.Result, error) {
+		return reg.Invoke(context.Background(), inWindow, "dictation.learn", map[string]string{"corrections": corrections})
+	}
+
+	if _, err := learn(`Ask koval chick`); err == nil || strings.Contains(err.Error(), "koval") {
+		t.Errorf("no JSON: %v", err)
+	}
+	if len(b.Requests()) > 0 {
+		t.Fatalf("learned from no JSON: %v", b.Requests())
+	}
+	texts := slices.Repeat([]command.DictationCorrection{{Written: "See her.", Edited: "See him."}}, command.MaxDictationCorrections+1)
+	raw, _ := json.Marshal(texts)
+	res, err := learn(string(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Requests(); len(got) != 1 || len(got[0].(commandtest.LearnDictation).Texts) != command.MaxDictationCorrections {
+		t.Errorf("sent %v", got)
+	}
+	if want := (command.DictationLearned{Items: []command.LearnedDictationTerm{{Term: "Kowalczyk", Before: before}}}); res.Message != "learned 1 term" || !reflect.DeepEqual(res.JSON, want) {
+		t.Errorf("got %q %+v", res.Message, res.JSON)
+	}
+
+	b.Learned = nil
+	if res, err := learn(`[]`); err != nil || res.Message != "learned nothing" || !reflect.DeepEqual(res.JSON, command.DictationLearned{Items: []command.LearnedDictationTerm{}}) {
+		t.Errorf("nothing: %q %+v %v", res.Message, res.JSON, err)
+	}
+	if _, err := reg.Invoke(context.Background(), command.Context{}, "dictation.learn", map[string]string{"corrections": `[]`}); err == nil {
+		t.Error("the CLI taught dictation")
 	}
 }

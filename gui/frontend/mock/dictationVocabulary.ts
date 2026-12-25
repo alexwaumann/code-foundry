@@ -1,22 +1,22 @@
 /**
- * The mock's dictation vocabulary (internal/store/dictation/vocabulary.go): the word list,
- * DictationService's WatchVocabulary, AddTerm, EditTerm and RemoveTerm, and the dictation.vocabulary.*
- * commands. No answer but WatchVocabulary's and LearnCorrections' has a word. Which edits teach something
+ * The mock's dictation vocabulary (internal/store/dictation/vocabulary.go): the word list that
+ * dictation.vocabulary.list gives, and the dictation.vocabulary.* commands and dictation.learn that
+ * change it. No answer but those of dictation.vocabulary.list and dictation.learn has a word. Which edits teach something
  * is internal/dictate's to say (corrections.go): the mock knows only a new name or term, in capitals, that
  * starts as the words it replaced do.
  *
  *   POST /__mock/dictation/vocabulary?term=kubectl|cube%20cuttle,kube%20control&term=Wails|whales|learned
  *        (the whole list, the newest first; without a term it is emptied)
  */
-import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
-import type { DictationCorrection, DictationVocabularySchema, LearnedDictationTermSchema } from "../src/gen/codefoundry/v1/dictation_pb";
+import type { DictationCorrection } from "../src/lib/dictatedText";
 import { verb, type CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
 import { CommandError } from "./errors";
 import { Hub } from "./hub";
 import { askingThread, blank, given } from "./invoke";
+import { plural } from "./areas/lifecycleWords";
 
 export interface Term {
   spelling: string;
@@ -24,7 +24,19 @@ export interface Term {
   learned: boolean;
 }
 
-type ListInit = MessageInitShape<typeof DictationVocabularySchema>;
+/** The whole list, the newest first. */
+interface ListInit {
+  terms: Term[];
+}
+
+/** A term that dictation.learn added or changed (command.LearnedDictationTerm). */
+interface LearnedTerm {
+  term: string;
+  before?: { term: string; misheard: string[]; learned?: true };
+}
+
+/** dictation.learn reads at most this many texts (command.MaxDictationCorrections). */
+const MAX_CORRECTIONS = 50;
 
 const MAX_TERMS = 500;
 const MAX_MISHEARD = 16;
@@ -142,8 +154,8 @@ export class MockVocabulary {
     this.dropped.add(clean(spelling).toLowerCase());
   }
 
-  /** LearnCorrections: what the list cannot take is left out without a word. */
-  learn(corrections: readonly DictationCorrection[]): MessageInitShape<typeof LearnedDictationTermSchema>[] {
+  /** dictation.learn: what the list cannot take is left out without a word. */
+  learn(corrections: readonly DictationCorrection[]): LearnedTerm[] {
     if (!this.deps.enabled() || !this.deps.learns()) return [];
     return corrections.flatMap(({ written, edited }) => {
       const t = taught(written, edited);
@@ -154,7 +166,7 @@ export class MockVocabulary {
         const now = cleanTerm(before ? { ...before, misheard: [...before.misheard, ...t.misheard] } : t);
         if (before && now.misheard.length === before.misheard.length) return [];
         this.put(now, i);
-        return [{ spelling: now.spelling, ...(before && { before }) }];
+        return [{ term: now.spelling, ...(before && { before: { term: before.spelling, misheard: before.misheard, ...(before.learned && { learned: true as const }) } }) }];
       } catch {
         return [];
       }
@@ -205,6 +217,20 @@ export class MockVocabulary {
           }
           this.add({ spelling: term, misheard: forms(a), learned: false });
           return result("added to the dictation vocabulary");
+        },
+      }),
+      // The window's alone: a text that is no JSON list is refused without being quoted.
+      verb("dictation.learn", {
+        run: (_c, a) => {
+          let texts: unknown;
+          try {
+            texts = JSON.parse(a.corrections ?? "");
+          } catch {
+            texts = null;
+          }
+          if (!Array.isArray(texts)) throw new CommandError("invalid", 'corrections: want a JSON list of {"written": "...", "edited": "..."}');
+          const items = this.learn((texts as Partial<DictationCorrection>[]).slice(0, MAX_CORRECTIONS).map((t) => ({ written: t.written ?? "", edited: t.edited ?? "" })));
+          return Promise.resolve({ message: items.length ? `learned ${plural(items.length, "term")}` : "learned nothing", resultJson: JSON.stringify({ items }) });
         },
       }),
       verb("dictation.vocabulary.remove", {

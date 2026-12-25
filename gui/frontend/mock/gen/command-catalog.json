@@ -1664,6 +1664,24 @@
       "result": []
     },
     {
+      "name": "dictation.learn",
+      "title": "Learn from Dictation Corrections",
+      "kind": "action",
+      "category": "Dictation",
+      "internal": "window",
+      "description": "Add the spellings the user gave words that dictation got wrong to the dictation vocabulary. It learns nothing, and says so with no items, from an edit that is no such correction, for a term the vocabulary cannot take, and with dictation.learn_corrections off.",
+      "args": [
+        {
+          "name": "corrections",
+          "type": "string",
+          "description": "The texts, as JSON: [{\"written\": \"...\", \"edited\": \"...\"}], at most 50 are read",
+          "required": true,
+          "values": []
+        }
+      ],
+      "result": []
+    },
+    {
       "name": "dictation.model.download",
       "title": "Download Dictation Model",
       "kind": "action",

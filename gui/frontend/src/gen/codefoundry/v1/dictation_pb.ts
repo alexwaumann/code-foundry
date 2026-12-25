@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file codefoundry/v1/dictation.proto.
  */
 export const file_codefoundry_v1_dictation: GenFile = /*@__PURE__*/
-  fileDesc("Ch5jb2RlZm91bmRyeS92MS9kaWN0YXRpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIhcKFVdhdGNoRGljdGF0aW9uUmVxdWVzdCLcBQoRRGljdGF0aW9uU25hcHNob3QSDwoHZW5hYmxlZBgBIAEoCBItCgVzdGF0ZRgCIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblN0YXRlEi0KBW1vZGVsGAMgASgLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTW9kZWwSMwoIaGFyZHdhcmUYBCABKAsyIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25IYXJkd2FyZRIxCgdzZXNzaW9uGAUgASgLMiAuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU2Vzc2lvbhINCgVlcnJvchgGIAEoCRISCgptaWNfZGVuaWVkGAcgASgIEjIKCWhlYXJ0YmVhdBgIIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIQCghhbnl3aGVyZRgJIAEoCBIQCghob2xkX2tleRgKIAEoCRIOCgZzb3VuZHMYCyABKAgSFAoMc291bmRfdm9sdW1lGAwgASgFEhcKD2NvbXBvc2VyX3RhcmdldBgNIAEoCBI9Cg1hY2Nlc3NpYmlsaXR5GA4gASgLMiYuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQWNjZXNzaWJpbGl0eRITCgtvdGhlcl9hdWRpbxgPIAEoCRISCgptaWNyb3Bob25lGBAgASgJEhcKD2F2b2lkX2JsdWV0b290aBgRIAEoCBIvCgZpbnB1dHMYEiABKAsyHy5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25JbnB1dHMSFAoMZmllbGRfdGFyZ2V0GBQgASgIEhIKCmhhbmRzX2ZyZWUYFSABKAgSQAoPbWljcm9waG9uZV9waWNrGBMgASgLMicuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTWljcm9waG9uZVBpY2sSGAoQcGFzdGVfbGFzdF9jaG9yZBgWIAEoCSI+Cg5EaWN0YXRpb25JbnB1dBILCgN1aWQYASABKAkSDAoEbmFtZRgCIAEoCRIRCgl0cmFuc3BvcnQYAyABKAkihAEKD0RpY3RhdGlvbklucHV0cxIvCgdkZXZpY2VzGAEgAygLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXQSEwoLZGVmYXVsdF91aWQYAiABKAkSEgoKbGlkX2Nsb3NlZBgDIAEoCBIXCg9taWNyb3Bob25lX25hbWUYBCABKAkiTAoXRGljdGF0aW9uTWljcm9waG9uZVBpY2sSDQoFc3RhdGUYASABKAkSDAoEbmFtZRgCIAEoCRIUCgxkZWZhdWx0X25hbWUYAyABKAkidAoWRGljdGF0aW9uQWNjZXNzaWJpbGl0eRIPCgdncmFudGVkGAEgASgIEhIKCnRhcF9zaWxlbnQYAiABKAgSEQoJbGlzdF9uYW1lGAMgASgJEhIKCmV4ZWN1dGFibGUYBCABKAkSDgoGcGF1c2VkGAUgASgIInsKDkRpY3RhdGlvbk1vZGVsEgwKBG5hbWUYASABKAkSEgoKc2l6ZV9ieXRlcxgCIAEoAxISCgpkb3dubG9hZGVkGAMgASgIEjMKCGRvd25sb2FkGAQgASgLMiEuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRG93bmxvYWQiWgoRRGljdGF0aW9uRG93bmxvYWQSFgoOcmVjZWl2ZWRfYnl0ZXMYASABKAMSEwoLdG90YWxfYnl0ZXMYAiABKAMSGAoQYnl0ZXNfcGVyX3NlY29uZBgDIAEoAyJKChFEaWN0YXRpb25IYXJkd2FyZRIMCgRjaGlwGAEgASgJEhQKDG1lbW9yeV9ieXRlcxgCIAEoAxIRCgltMV9mYW1pbHkYAyABKAgicwoQRGljdGF0aW9uU2Vzc2lvbhIKCgJpZBgBIAEoCRIRCgljbGllbnRfaWQYAiABKAkSLgoKc3RhcnRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIc3RvcHBpbmcYBCABKAgiUQoVU3RhcnREaWN0YXRpb25SZXF1ZXN0EhEKCWNsaWVudF9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSEgoKcHJvamVjdF9pZBgDIAEoCSIsChZTdGFydERpY3RhdGlvblJlc3BvbnNlEhIKCnNlc3Npb25faWQYASABKAkiRwoUU3RvcERpY3RhdGlvblJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRINCgVmbHVzaBgCIAEoCBIMCgR0YWlsGAMgASgIIhcKFVN0b3BEaWN0YXRpb25SZXNwb25zZSItChdEaWN0YXRpb25TZXNzaW9uUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIusBChVEaWN0YXRpb25TZXNzaW9uRXZlbnQSLwoFbGV2ZWwYASABKAsyHi5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25MZXZlbEgAEjEKBnBocmFzZRgCIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblBocmFzZUgAEi8KBWVuZGVkGAMgASgLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRW5kZWRIABI0CgloZWFydGJlYXQYBCABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXRIAEIHCgVldmVudCIdCg5EaWN0YXRpb25MZXZlbBILCgNybXMYASABKAIiHwoPRGljdGF0aW9uUGhyYXNlEgwKBHRleHQYASABKAkiRAoORGljdGF0aW9uRW5kZWQSMgoGcmVhc29uGAEgASgOMiIuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRW5kUmVhc29uIkMKE0RpY3RhdGlvbkF1ZGlvRnJhbWUSEgoKc2Vzc2lvbl9pZBgBIAEoCRILCgNwY20YAiABKAwSCwoDcm1zGAMgASgCIhgKFkRpY3RhdGlvbkF1ZGlvUmVzcG9uc2UiKwoZRGljdGF0aW9uTWljRGVuaWVkUmVxdWVzdBIOCgZkZW5pZWQYASABKAgiHAoaRGljdGF0aW9uTWljRGVuaWVkUmVzcG9uc2UiXgodRGljdGF0aW9uQWNjZXNzaWJpbGl0eVJlcXVlc3QSPQoNYWNjZXNzaWJpbGl0eRgBIAEoCzImLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkFjY2Vzc2liaWxpdHkiIAoeRGljdGF0aW9uQWNjZXNzaWJpbGl0eVJlc3BvbnNlIkkKFkRpY3RhdGlvbklucHV0c1JlcXVlc3QSLwoGaW5wdXRzGAEgASgLMh8uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXRzIhkKF0RpY3RhdGlvbklucHV0c1Jlc3BvbnNlIkIKHkRpY3RhdGlvbkNvbXBvc2VyVGFyZ2V0UmVxdWVzdBIRCglhdmFpbGFibGUYASABKAgSDQoFZmllbGQYAiABKAgiIQofRGljdGF0aW9uQ29tcG9zZXJUYXJnZXRSZXNwb25zZSJECg1EaWN0YXRpb25UZXJtEhAKCHNwZWxsaW5nGAEgASgJEhAKCG1pc2hlYXJkGAIgAygJEg8KB2xlYXJuZWQYAyABKAgiIQofV2F0Y2hEaWN0YXRpb25Wb2NhYnVsYXJ5UmVxdWVzdCJ3ChNEaWN0YXRpb25Wb2NhYnVsYXJ5EiwKBXRlcm1zGAEgAygLMh0uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uVGVybRIyCgloZWFydGJlYXQYAiABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXQiNgoTRGljdGF0aW9uQ29ycmVjdGlvbhIPCgd3cml0dGVuGAEgASgJEg4KBmVkaXRlZBgCIAEoCSJcCiBMZWFybkRpY3RhdGlvbkNvcnJlY3Rpb25zUmVxdWVzdBI4Cgtjb3JyZWN0aW9ucxgBIAMoCzIjLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkNvcnJlY3Rpb24iVwoUTGVhcm5lZERpY3RhdGlvblRlcm0SEAoIc3BlbGxpbmcYASABKAkSLQoGYmVmb3JlGAIgASgLMh0uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uVGVybSJaCiFMZWFybkRpY3RhdGlvbkNvcnJlY3Rpb25zUmVzcG9uc2USNQoHbGVhcm5lZBgBIAMoCzIkLmNvZGVmb3VuZHJ5LnYxLkxlYXJuZWREaWN0YXRpb25UZXJtKp4CCg5EaWN0YXRpb25TdGF0ZRIfChtESUNUQVRJT05fU1RBVEVfVU5TUEVDSUZJRUQQABIcChhESUNUQVRJT05fU1RBVEVfRElTQUJMRUQQARIcChhESUNUQVRJT05fU1RBVEVfTk9fTU9ERUwQAhIfChtESUNUQVRJT05fU1RBVEVfRE9XTkxPQURJTkcQAxIbChdESUNUQVRJT05fU1RBVEVfTE9BRElORxAEEhkKFURJQ1RBVElPTl9TVEFURV9SRUFEWRAFEhwKGERJQ1RBVElPTl9TVEFURV9VTkxPQURFRBAGEh0KGURJQ1RBVElPTl9TVEFURV9MSVNURU5JTkcQBxIZChVESUNUQVRJT05fU1RBVEVfRVJST1IQCCrlAQoSRGljdGF0aW9uRW5kUmVhc29uEiQKIERJQ1RBVElPTl9FTkRfUkVBU09OX1VOU1BFQ0lGSUVEEAASIAocRElDVEFUSU9OX0VORF9SRUFTT05fU1RPUFBFRBABEiAKHERJQ1RBVElPTl9FTkRfUkVBU09OX1NJTEVOQ0UQAhIhCh1ESUNUQVRJT05fRU5EX1JFQVNPTl9ESVNBQkxFRBADEh4KGkRJQ1RBVElPTl9FTkRfUkVBU09OX0VSUk9SEAQSIgoeRElDVEFUSU9OX0VORF9SRUFTT05fRElTQ0FSREVEEAUy5QgKEERpY3RhdGlvblNlcnZpY2USVQoFV2F0Y2gSJS5jb2RlZm91bmRyeS52MS5XYXRjaERpY3RhdGlvblJlcXVlc3QaIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25TbmFwc2hvdCIAMAESWAoFU3RhcnQSJS5jb2RlZm91bmRyeS52MS5TdGFydERpY3RhdGlvblJlcXVlc3QaJi5jb2RlZm91bmRyeS52MS5TdGFydERpY3RhdGlvblJlc3BvbnNlIgASVQoEU3RvcBIkLmNvZGVmb3VuZHJ5LnYxLlN0b3BEaWN0YXRpb25SZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuU3RvcERpY3RhdGlvblJlc3BvbnNlIgASXQoHU2Vzc2lvbhInLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblNlc3Npb25SZXF1ZXN0GiUuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU2Vzc2lvbkV2ZW50IgAwARJYCgVBdWRpbxIjLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkF1ZGlvRnJhbWUaJi5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25BdWRpb1Jlc3BvbnNlIgAoARJkCglNaWNEZW5pZWQSKS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25NaWNEZW5pZWRSZXF1ZXN0GiouY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTWljRGVuaWVkUmVzcG9uc2UiABJwCg1BY2Nlc3NpYmlsaXR5Ei0uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQWNjZXNzaWJpbGl0eVJlcXVlc3QaLi5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25BY2Nlc3NpYmlsaXR5UmVzcG9uc2UiABJbCgZJbnB1dHMSJi5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25JbnB1dHNSZXF1ZXN0GicuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXRzUmVzcG9uc2UiABJzCg5Db21wb3NlclRhcmdldBIuLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkNvbXBvc2VyVGFyZ2V0UmVxdWVzdBovLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkNvbXBvc2VyVGFyZ2V0UmVzcG9uc2UiABJrCg9XYXRjaFZvY2FidWxhcnkSLy5jb2RlZm91bmRyeS52MS5XYXRjaERpY3RhdGlvblZvY2FidWxhcnlSZXF1ZXN0GiMuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uVm9jYWJ1bGFyeSIAMAESeQoQTGVhcm5Db3JyZWN0aW9ucxIwLmNvZGVmb3VuZHJ5LnYxLkxlYXJuRGljdGF0aW9uQ29ycmVjdGlvbnNSZXF1ZXN0GjEuY29kZWZvdW5kcnkudjEuTGVhcm5EaWN0YXRpb25Db3JyZWN0aW9uc1Jlc3BvbnNlIgBCxgEKEmNvbS5jb2RlZm91bmRyeS52MUIORGljdGF0aW9uUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_codefoundry_v1_heartbeat, file_google_protobuf_timestamp]);
+  fileDesc("Ch5jb2RlZm91bmRyeS92MS9kaWN0YXRpb24ucHJvdG8SDmNvZGVmb3VuZHJ5LnYxIhcKFVdhdGNoRGljdGF0aW9uUmVxdWVzdCLcBQoRRGljdGF0aW9uU25hcHNob3QSDwoHZW5hYmxlZBgBIAEoCBItCgVzdGF0ZRgCIAEoDjIeLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblN0YXRlEi0KBW1vZGVsGAMgASgLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTW9kZWwSMwoIaGFyZHdhcmUYBCABKAsyIS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25IYXJkd2FyZRIxCgdzZXNzaW9uGAUgASgLMiAuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU2Vzc2lvbhINCgVlcnJvchgGIAEoCRISCgptaWNfZGVuaWVkGAcgASgIEjIKCWhlYXJ0YmVhdBgIIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLlN0cmVhbUhlYXJ0YmVhdBIQCghhbnl3aGVyZRgJIAEoCBIQCghob2xkX2tleRgKIAEoCRIOCgZzb3VuZHMYCyABKAgSFAoMc291bmRfdm9sdW1lGAwgASgFEhcKD2NvbXBvc2VyX3RhcmdldBgNIAEoCBI9Cg1hY2Nlc3NpYmlsaXR5GA4gASgLMiYuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQWNjZXNzaWJpbGl0eRITCgtvdGhlcl9hdWRpbxgPIAEoCRISCgptaWNyb3Bob25lGBAgASgJEhcKD2F2b2lkX2JsdWV0b290aBgRIAEoCBIvCgZpbnB1dHMYEiABKAsyHy5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25JbnB1dHMSFAoMZmllbGRfdGFyZ2V0GBQgASgIEhIKCmhhbmRzX2ZyZWUYFSABKAgSQAoPbWljcm9waG9uZV9waWNrGBMgASgLMicuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uTWljcm9waG9uZVBpY2sSGAoQcGFzdGVfbGFzdF9jaG9yZBgWIAEoCSI+Cg5EaWN0YXRpb25JbnB1dBILCgN1aWQYASABKAkSDAoEbmFtZRgCIAEoCRIRCgl0cmFuc3BvcnQYAyABKAkihAEKD0RpY3RhdGlvbklucHV0cxIvCgdkZXZpY2VzGAEgAygLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXQSEwoLZGVmYXVsdF91aWQYAiABKAkSEgoKbGlkX2Nsb3NlZBgDIAEoCBIXCg9taWNyb3Bob25lX25hbWUYBCABKAkiTAoXRGljdGF0aW9uTWljcm9waG9uZVBpY2sSDQoFc3RhdGUYASABKAkSDAoEbmFtZRgCIAEoCRIUCgxkZWZhdWx0X25hbWUYAyABKAkidAoWRGljdGF0aW9uQWNjZXNzaWJpbGl0eRIPCgdncmFudGVkGAEgASgIEhIKCnRhcF9zaWxlbnQYAiABKAgSEQoJbGlzdF9uYW1lGAMgASgJEhIKCmV4ZWN1dGFibGUYBCABKAkSDgoGcGF1c2VkGAUgASgIInsKDkRpY3RhdGlvbk1vZGVsEgwKBG5hbWUYASABKAkSEgoKc2l6ZV9ieXRlcxgCIAEoAxISCgpkb3dubG9hZGVkGAMgASgIEjMKCGRvd25sb2FkGAQgASgLMiEuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRG93bmxvYWQiWgoRRGljdGF0aW9uRG93bmxvYWQSFgoOcmVjZWl2ZWRfYnl0ZXMYASABKAMSEwoLdG90YWxfYnl0ZXMYAiABKAMSGAoQYnl0ZXNfcGVyX3NlY29uZBgDIAEoAyJKChFEaWN0YXRpb25IYXJkd2FyZRIMCgRjaGlwGAEgASgJEhQKDG1lbW9yeV9ieXRlcxgCIAEoAxIRCgltMV9mYW1pbHkYAyABKAgicwoQRGljdGF0aW9uU2Vzc2lvbhIKCgJpZBgBIAEoCRIRCgljbGllbnRfaWQYAiABKAkSLgoKc3RhcnRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIc3RvcHBpbmcYBCABKAgiUQoVU3RhcnREaWN0YXRpb25SZXF1ZXN0EhEKCWNsaWVudF9pZBgBIAEoCRIRCgl0aHJlYWRfaWQYAiABKAkSEgoKcHJvamVjdF9pZBgDIAEoCSIsChZTdGFydERpY3RhdGlvblJlc3BvbnNlEhIKCnNlc3Npb25faWQYASABKAkiRwoUU3RvcERpY3RhdGlvblJlcXVlc3QSEgoKc2Vzc2lvbl9pZBgBIAEoCRINCgVmbHVzaBgCIAEoCBIMCgR0YWlsGAMgASgIIhcKFVN0b3BEaWN0YXRpb25SZXNwb25zZSItChdEaWN0YXRpb25TZXNzaW9uUmVxdWVzdBISCgpzZXNzaW9uX2lkGAEgASgJIusBChVEaWN0YXRpb25TZXNzaW9uRXZlbnQSLwoFbGV2ZWwYASABKAsyHi5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25MZXZlbEgAEjEKBnBocmFzZRgCIAEoCzIfLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblBocmFzZUgAEi8KBWVuZGVkGAMgASgLMh4uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRW5kZWRIABI0CgloZWFydGJlYXQYBCABKAsyHy5jb2RlZm91bmRyeS52MS5TdHJlYW1IZWFydGJlYXRIAEIHCgVldmVudCIdCg5EaWN0YXRpb25MZXZlbBILCgNybXMYASABKAIiHwoPRGljdGF0aW9uUGhyYXNlEgwKBHRleHQYASABKAkiRAoORGljdGF0aW9uRW5kZWQSMgoGcmVhc29uGAEgASgOMiIuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uRW5kUmVhc29uIkMKE0RpY3RhdGlvbkF1ZGlvRnJhbWUSEgoKc2Vzc2lvbl9pZBgBIAEoCRILCgNwY20YAiABKAwSCwoDcm1zGAMgASgCIhgKFkRpY3RhdGlvbkF1ZGlvUmVzcG9uc2UigwIKFkRpY3RhdGlvblJlcG9ydFJlcXVlc3QSNwoKbWljcm9waG9uZRgBIAEoCzIjLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbk1pY3JvcGhvbmUSPQoNYWNjZXNzaWJpbGl0eRgCIAEoCzImLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkFjY2Vzc2liaWxpdHkSLwoGaW5wdXRzGAMgASgLMh8uY29kZWZvdW5kcnkudjEuRGljdGF0aW9uSW5wdXRzEkAKD2NvbXBvc2VyX3RhcmdldBgEIAEoCzInLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkNvbXBvc2VyVGFyZ2V0IiUKE0RpY3RhdGlvbk1pY3JvcGhvbmUSDgoGZGVuaWVkGAEgASgIIjsKF0RpY3RhdGlvbkNvbXBvc2VyVGFyZ2V0EhEKCWF2YWlsYWJsZRgBIAEoCBINCgVmaWVsZBgCIAEoCCIZChdEaWN0YXRpb25SZXBvcnRSZXNwb25zZSJECg1EaWN0YXRpb25UZXJtEhAKCHNwZWxsaW5nGAEgASgJEhAKCG1pc2hlYXJkGAIgAygJEg8KB2xlYXJuZWQYAyABKAgqngIKDkRpY3RhdGlvblN0YXRlEh8KG0RJQ1RBVElPTl9TVEFURV9VTlNQRUNJRklFRBAAEhwKGERJQ1RBVElPTl9TVEFURV9ESVNBQkxFRBABEhwKGERJQ1RBVElPTl9TVEFURV9OT19NT0RFTBACEh8KG0RJQ1RBVElPTl9TVEFURV9ET1dOTE9BRElORxADEhsKF0RJQ1RBVElPTl9TVEFURV9MT0FESU5HEAQSGQoVRElDVEFUSU9OX1NUQVRFX1JFQURZEAUSHAoYRElDVEFUSU9OX1NUQVRFX1VOTE9BREVEEAYSHQoZRElDVEFUSU9OX1NUQVRFX0xJU1RFTklORxAHEhkKFURJQ1RBVElPTl9TVEFURV9FUlJPUhAIKuUBChJEaWN0YXRpb25FbmRSZWFzb24SJAogRElDVEFUSU9OX0VORF9SRUFTT05fVU5TUEVDSUZJRUQQABIgChxESUNUQVRJT05fRU5EX1JFQVNPTl9TVE9QUEVEEAESIAocRElDVEFUSU9OX0VORF9SRUFTT05fU0lMRU5DRRACEiEKHURJQ1RBVElPTl9FTkRfUkVBU09OX0RJU0FCTEVEEAMSHgoaRElDVEFUSU9OX0VORF9SRUFTT05fRVJST1IQBBIiCh5ESUNUQVRJT05fRU5EX1JFQVNPTl9ESVNDQVJERUQQBTKwBAoQRGljdGF0aW9uU2VydmljZRJVCgVXYXRjaBIlLmNvZGVmb3VuZHJ5LnYxLldhdGNoRGljdGF0aW9uUmVxdWVzdBohLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblNuYXBzaG90IgAwARJYCgVTdGFydBIlLmNvZGVmb3VuZHJ5LnYxLlN0YXJ0RGljdGF0aW9uUmVxdWVzdBomLmNvZGVmb3VuZHJ5LnYxLlN0YXJ0RGljdGF0aW9uUmVzcG9uc2UiABJVCgRTdG9wEiQuY29kZWZvdW5kcnkudjEuU3RvcERpY3RhdGlvblJlcXVlc3QaJS5jb2RlZm91bmRyeS52MS5TdG9wRGljdGF0aW9uUmVzcG9uc2UiABJdCgdTZXNzaW9uEicuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uU2Vzc2lvblJlcXVlc3QaJS5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25TZXNzaW9uRXZlbnQiADABElgKBUF1ZGlvEiMuY29kZWZvdW5kcnkudjEuRGljdGF0aW9uQXVkaW9GcmFtZRomLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvbkF1ZGlvUmVzcG9uc2UiACgBElsKBlJlcG9ydBImLmNvZGVmb3VuZHJ5LnYxLkRpY3RhdGlvblJlcG9ydFJlcXVlc3QaJy5jb2RlZm91bmRyeS52MS5EaWN0YXRpb25SZXBvcnRSZXNwb25zZSIAQsYBChJjb20uY29kZWZvdW5kcnkudjFCDkRpY3RhdGlvblByb3RvUAFaR2dpdGh1Yi5jb20vYWxleHdhdW1hbm4vY29kZS1mb3VuZHJ5L2dlbi9nby9jb2RlZm91bmRyeS92MTtjb2RlZm91bmRyeXYxogIDQ1hYqgIOQ29kZWZvdW5kcnkuVjHKAg5Db2RlZm91bmRyeVxWMeICGkNvZGVmb3VuZHJ5XFYxXEdQQk1ldGFkYXRh6gIPQ29kZWZvdW5kcnk6OlYxYgZwcm90bzM", [file_codefoundry_v1_heartbeat, file_google_protobuf_timestamp]);
 
 /**
  * @generated from message codefoundry.v1.WatchDictationRequest
@@ -116,7 +116,7 @@ export type DictationSnapshot = Message<"codefoundry.v1.DictationSnapshot"> & {
   soundVolume: number;
 
   /**
-   * The window has a composer dictation can target (ComposerTarget).
+   * The window has a composer dictation can target (Report's composer_target).
    *
    * @generated from field: bool composer_target = 13;
    */
@@ -159,9 +159,9 @@ export type DictationSnapshot = Message<"codefoundry.v1.DictationSnapshot"> & {
   inputs?: DictationInputs | undefined;
 
   /**
-   * A text field of the window outside every composer has the keyboard (ComposerTarget's
-   * field): the host pastes a hold's words into it. With this and composer_target both
-   * unset, a hold in the window goes nowhere.
+   * A text field of the window outside every composer has the keyboard (Report's
+   * composer_target.field): the host pastes a hold's words into it. With this and
+   * composer_target both unset, a hold in the window goes nowhere.
    *
    * @generated from field: bool field_target = 20;
    */
@@ -764,9 +764,51 @@ export const DictationAudioResponseSchema: GenMessage<DictationAudioResponse> = 
   messageDesc(file_codefoundry_v1_dictation, 20);
 
 /**
- * @generated from message codefoundry.v1.DictationMicDeniedRequest
+ * @generated from message codefoundry.v1.DictationReportRequest
  */
-export type DictationMicDeniedRequest = Message<"codefoundry.v1.DictationMicDeniedRequest"> & {
+export type DictationReportRequest = Message<"codefoundry.v1.DictationReportRequest"> & {
+  /**
+   * The host: whether macOS denied the microphone (mic_denied on Watch).
+   *
+   * @generated from field: codefoundry.v1.DictationMicrophone microphone = 1;
+   */
+  microphone?: DictationMicrophone | undefined;
+
+  /**
+   * The host: what macOS allows the hold key (accessibility on Watch).
+   *
+   * @generated from field: codefoundry.v1.DictationAccessibility accessibility = 2;
+   */
+  accessibility?: DictationAccessibility | undefined;
+
+  /**
+   * The host: the Mac's input devices (inputs on Watch).
+   *
+   * @generated from field: codefoundry.v1.DictationInputs inputs = 3;
+   */
+  inputs?: DictationInputs | undefined;
+
+  /**
+   * The window: where a hold in it goes (composer_target and field_target on Watch).
+   *
+   * @generated from field: codefoundry.v1.DictationComposerTarget composer_target = 4;
+   */
+  composerTarget?: DictationComposerTarget | undefined;
+};
+
+/**
+ * Describes the message codefoundry.v1.DictationReportRequest.
+ * Use `create(DictationReportRequestSchema)` to create a new message.
+ */
+export const DictationReportRequestSchema: GenMessage<DictationReportRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 21);
+
+/**
+ * DictationMicrophone is what the host knows of the microphone.
+ *
+ * @generated from message codefoundry.v1.DictationMicrophone
+ */
+export type DictationMicrophone = Message<"codefoundry.v1.DictationMicrophone"> & {
   /**
    * @generated from field: bool denied = 1;
    */
@@ -774,90 +816,22 @@ export type DictationMicDeniedRequest = Message<"codefoundry.v1.DictationMicDeni
 };
 
 /**
- * Describes the message codefoundry.v1.DictationMicDeniedRequest.
- * Use `create(DictationMicDeniedRequestSchema)` to create a new message.
+ * Describes the message codefoundry.v1.DictationMicrophone.
+ * Use `create(DictationMicrophoneSchema)` to create a new message.
  */
-export const DictationMicDeniedRequestSchema: GenMessage<DictationMicDeniedRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 21);
-
-/**
- * @generated from message codefoundry.v1.DictationMicDeniedResponse
- */
-export type DictationMicDeniedResponse = Message<"codefoundry.v1.DictationMicDeniedResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.DictationMicDeniedResponse.
- * Use `create(DictationMicDeniedResponseSchema)` to create a new message.
- */
-export const DictationMicDeniedResponseSchema: GenMessage<DictationMicDeniedResponse> = /*@__PURE__*/
+export const DictationMicrophoneSchema: GenMessage<DictationMicrophone> = /*@__PURE__*/
   messageDesc(file_codefoundry_v1_dictation, 22);
 
 /**
- * @generated from message codefoundry.v1.DictationAccessibilityRequest
+ * DictationComposerTarget is where a hold of the key in the window goes, the choice
+ * dictation.toggle makes, so that the host can route a press without asking the window.
+ *
+ * @generated from message codefoundry.v1.DictationComposerTarget
  */
-export type DictationAccessibilityRequest = Message<"codefoundry.v1.DictationAccessibilityRequest"> & {
+export type DictationComposerTarget = Message<"codefoundry.v1.DictationComposerTarget"> & {
   /**
-   * @generated from field: codefoundry.v1.DictationAccessibility accessibility = 1;
-   */
-  accessibility?: DictationAccessibility | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.DictationAccessibilityRequest.
- * Use `create(DictationAccessibilityRequestSchema)` to create a new message.
- */
-export const DictationAccessibilityRequestSchema: GenMessage<DictationAccessibilityRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 23);
-
-/**
- * @generated from message codefoundry.v1.DictationAccessibilityResponse
- */
-export type DictationAccessibilityResponse = Message<"codefoundry.v1.DictationAccessibilityResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.DictationAccessibilityResponse.
- * Use `create(DictationAccessibilityResponseSchema)` to create a new message.
- */
-export const DictationAccessibilityResponseSchema: GenMessage<DictationAccessibilityResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 24);
-
-/**
- * @generated from message codefoundry.v1.DictationInputsRequest
- */
-export type DictationInputsRequest = Message<"codefoundry.v1.DictationInputsRequest"> & {
-  /**
-   * @generated from field: codefoundry.v1.DictationInputs inputs = 1;
-   */
-  inputs?: DictationInputs | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.DictationInputsRequest.
- * Use `create(DictationInputsRequestSchema)` to create a new message.
- */
-export const DictationInputsRequestSchema: GenMessage<DictationInputsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 25);
-
-/**
- * @generated from message codefoundry.v1.DictationInputsResponse
- */
-export type DictationInputsResponse = Message<"codefoundry.v1.DictationInputsResponse"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.DictationInputsResponse.
- * Use `create(DictationInputsResponseSchema)` to create a new message.
- */
-export const DictationInputsResponseSchema: GenMessage<DictationInputsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 26);
-
-/**
- * @generated from message codefoundry.v1.DictationComposerTargetRequest
- */
-export type DictationComposerTargetRequest = Message<"codefoundry.v1.DictationComposerTargetRequest"> & {
-  /**
+   * A composer can take dictation now.
+   *
    * @generated from field: bool available = 1;
    */
   available: boolean;
@@ -872,24 +846,24 @@ export type DictationComposerTargetRequest = Message<"codefoundry.v1.DictationCo
 };
 
 /**
- * Describes the message codefoundry.v1.DictationComposerTargetRequest.
- * Use `create(DictationComposerTargetRequestSchema)` to create a new message.
+ * Describes the message codefoundry.v1.DictationComposerTarget.
+ * Use `create(DictationComposerTargetSchema)` to create a new message.
  */
-export const DictationComposerTargetRequestSchema: GenMessage<DictationComposerTargetRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 27);
+export const DictationComposerTargetSchema: GenMessage<DictationComposerTarget> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 23);
 
 /**
- * @generated from message codefoundry.v1.DictationComposerTargetResponse
+ * @generated from message codefoundry.v1.DictationReportResponse
  */
-export type DictationComposerTargetResponse = Message<"codefoundry.v1.DictationComposerTargetResponse"> & {
+export type DictationReportResponse = Message<"codefoundry.v1.DictationReportResponse"> & {
 };
 
 /**
- * Describes the message codefoundry.v1.DictationComposerTargetResponse.
- * Use `create(DictationComposerTargetResponseSchema)` to create a new message.
+ * Describes the message codefoundry.v1.DictationReportResponse.
+ * Use `create(DictationReportResponseSchema)` to create a new message.
  */
-export const DictationComposerTargetResponseSchema: GenMessage<DictationComposerTargetResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 28);
+export const DictationReportResponseSchema: GenMessage<DictationReportResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_dictation, 24);
 
 /**
  * DictationTerm is an entry of the user's word list.
@@ -913,7 +887,7 @@ export type DictationTerm = Message<"codefoundry.v1.DictationTerm"> & {
   misheard: string[];
 
   /**
-   * It came from a correction (LearnCorrections). What is added or edited by hand is not learned,
+   * It came from a correction (dictation.learn). What is added or edited by hand is not learned,
    * so AddTerm and EditTerm ignore it.
    *
    * @generated from field: bool learned = 3;
@@ -926,136 +900,7 @@ export type DictationTerm = Message<"codefoundry.v1.DictationTerm"> & {
  * Use `create(DictationTermSchema)` to create a new message.
  */
 export const DictationTermSchema: GenMessage<DictationTerm> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 29);
-
-/**
- * @generated from message codefoundry.v1.WatchDictationVocabularyRequest
- */
-export type WatchDictationVocabularyRequest = Message<"codefoundry.v1.WatchDictationVocabularyRequest"> & {
-};
-
-/**
- * Describes the message codefoundry.v1.WatchDictationVocabularyRequest.
- * Use `create(WatchDictationVocabularyRequestSchema)` to create a new message.
- */
-export const WatchDictationVocabularyRequestSchema: GenMessage<WatchDictationVocabularyRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 30);
-
-/**
- * DictationVocabulary is the whole word list.
- *
- * @generated from message codefoundry.v1.DictationVocabulary
- */
-export type DictationVocabulary = Message<"codefoundry.v1.DictationVocabulary"> & {
-  /**
-   * The newest first. 500 at most.
-   *
-   * @generated from field: repeated codefoundry.v1.DictationTerm terms = 1;
-   */
-  terms: DictationTerm[];
-
-  /**
-   * Set on a heartbeat, which carries nothing else.
-   *
-   * @generated from field: codefoundry.v1.StreamHeartbeat heartbeat = 2;
-   */
-  heartbeat?: StreamHeartbeat | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.DictationVocabulary.
- * Use `create(DictationVocabularySchema)` to create a new message.
- */
-export const DictationVocabularySchema: GenMessage<DictationVocabulary> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 31);
-
-/**
- * DictationCorrection is one dictated text as dictation wrote it and as the user left it.
- *
- * @generated from message codefoundry.v1.DictationCorrection
- */
-export type DictationCorrection = Message<"codefoundry.v1.DictationCorrection"> & {
-  /**
-   * @generated from field: string written = 1;
-   */
-  written: string;
-
-  /**
-   * U+FFFC stands for what neither dictation nor the user's keys wrote (a tag, a completion).
-   *
-   * @generated from field: string edited = 2;
-   */
-  edited: string;
-};
-
-/**
- * Describes the message codefoundry.v1.DictationCorrection.
- * Use `create(DictationCorrectionSchema)` to create a new message.
- */
-export const DictationCorrectionSchema: GenMessage<DictationCorrection> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 32);
-
-/**
- * @generated from message codefoundry.v1.LearnDictationCorrectionsRequest
- */
-export type LearnDictationCorrectionsRequest = Message<"codefoundry.v1.LearnDictationCorrectionsRequest"> & {
-  /**
-   * 50 are read at most.
-   *
-   * @generated from field: repeated codefoundry.v1.DictationCorrection corrections = 1;
-   */
-  corrections: DictationCorrection[];
-};
-
-/**
- * Describes the message codefoundry.v1.LearnDictationCorrectionsRequest.
- * Use `create(LearnDictationCorrectionsRequestSchema)` to create a new message.
- */
-export const LearnDictationCorrectionsRequestSchema: GenMessage<LearnDictationCorrectionsRequest> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 33);
-
-/**
- * LearnedDictationTerm is one entry that LearnCorrections added or changed.
- *
- * @generated from message codefoundry.v1.LearnedDictationTerm
- */
-export type LearnedDictationTerm = Message<"codefoundry.v1.LearnedDictationTerm"> & {
-  /**
-   * @generated from field: string spelling = 1;
-   */
-  spelling: string;
-
-  /**
-   * The entry as it was, to put back. Unset for a new one.
-   *
-   * @generated from field: codefoundry.v1.DictationTerm before = 2;
-   */
-  before?: DictationTerm | undefined;
-};
-
-/**
- * Describes the message codefoundry.v1.LearnedDictationTerm.
- * Use `create(LearnedDictationTermSchema)` to create a new message.
- */
-export const LearnedDictationTermSchema: GenMessage<LearnedDictationTerm> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 34);
-
-/**
- * @generated from message codefoundry.v1.LearnDictationCorrectionsResponse
- */
-export type LearnDictationCorrectionsResponse = Message<"codefoundry.v1.LearnDictationCorrectionsResponse"> & {
-  /**
-   * @generated from field: repeated codefoundry.v1.LearnedDictationTerm learned = 1;
-   */
-  learned: LearnedDictationTerm[];
-};
-
-/**
- * Describes the message codefoundry.v1.LearnDictationCorrectionsResponse.
- * Use `create(LearnDictationCorrectionsResponseSchema)` to create a new message.
- */
-export const LearnDictationCorrectionsResponseSchema: GenMessage<LearnDictationCorrectionsResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_dictation, 35);
+  messageDesc(file_codefoundry_v1_dictation, 25);
 
 /**
  * DictationState is dictation's state as the settings page and composers show it.
@@ -1269,76 +1114,16 @@ export const DictationService: GenService<{
     output: typeof DictationAudioResponseSchema;
   },
   /**
-   * MicDenied is the host reporting whether macOS denied the microphone; it shows as
-   * mic_denied on Watch.
+   * Report is what the daemon cannot see for itself, as the host and the window tell it. Each
+   * field that is set replaces what was reported of it and shows on Watch; the others stay.
+   * Nothing is stored: a restarted daemon has none until they report again.
    *
-   * @generated from rpc codefoundry.v1.DictationService.MicDenied
+   * @generated from rpc codefoundry.v1.DictationService.Report
    */
-  micDenied: {
+  report: {
     methodKind: "unary";
-    input: typeof DictationMicDeniedRequestSchema;
-    output: typeof DictationMicDeniedResponseSchema;
-  },
-  /**
-   * Accessibility is the host reporting what macOS allows the hold key; it shows as
-   * accessibility on Watch. Nothing is stored: a restarted daemon has none until the host
-   * reports again.
-   *
-   * @generated from rpc codefoundry.v1.DictationService.Accessibility
-   */
-  accessibility: {
-    methodKind: "unary";
-    input: typeof DictationAccessibilityRequestSchema;
-    output: typeof DictationAccessibilityResponseSchema;
-  },
-  /**
-   * Inputs is the host reporting the Mac's input devices; it shows as inputs on Watch. Nothing
-   * is stored: a restarted daemon has none until the host reports again.
-   *
-   * @generated from rpc codefoundry.v1.DictationService.Inputs
-   */
-  inputs: {
-    methodKind: "unary";
-    input: typeof DictationInputsRequestSchema;
-    output: typeof DictationInputsResponseSchema;
-  },
-  /**
-   * ComposerTarget is the window saying whether a composer can take dictation now (the
-   * choice dictation.toggle makes); it shows as composer_target on Watch, so the host can
-   * route a press of the hold key without asking the window.
-   *
-   * @generated from rpc codefoundry.v1.DictationService.ComposerTarget
-   */
-  composerTarget: {
-    methodKind: "unary";
-    input: typeof DictationComposerTargetRequestSchema;
-    output: typeof DictationComposerTargetResponseSchema;
-  },
-  /**
-   * WatchVocabulary sends the user's word list now, then again on every change, and a
-   * heartbeat after 5 s of silence. It is for the settings page alone, PermissionDenied for anyone
-   * but the app's window: the list is in no snapshot, public read or log.
-   *
-   * @generated from rpc codefoundry.v1.DictationService.WatchVocabulary
-   */
-  watchVocabulary: {
-    methodKind: "server_streaming";
-    input: typeof WatchDictationVocabularyRequestSchema;
-    output: typeof DictationVocabularySchema;
-  },
-  /**
-   * LearnCorrections adds the spellings the user gave words that dictation got wrong in a
-   * composer. It learns nothing, and says so with an empty answer, from an edit that is no such
-   * correction, for a term the list cannot take, and with dictation.learn_corrections off. The
-   * texts are kept nowhere and are in no log or error. PermissionDenied for anyone but the app's
-   * window.
-   *
-   * @generated from rpc codefoundry.v1.DictationService.LearnCorrections
-   */
-  learnCorrections: {
-    methodKind: "unary";
-    input: typeof LearnDictationCorrectionsRequestSchema;
-    output: typeof LearnDictationCorrectionsResponseSchema;
+    input: typeof DictationReportRequestSchema;
+    output: typeof DictationReportResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_dictation, 0);

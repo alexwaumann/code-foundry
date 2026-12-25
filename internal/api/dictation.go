@@ -254,36 +254,29 @@ func (h *Dictation) Audio(ctx context.Context, stream *connect.ClientStream[v1.D
 	return connect.NewResponse(&v1.DictationAudioResponse{}), nil
 }
 
-// MicDenied records the host's microphone permission.
-func (h *Dictation) MicDenied(_ context.Context, req *connect.Request[v1.DictationMicDeniedRequest]) (*connect.Response[v1.DictationMicDeniedResponse], error) {
-	h.store.MicDenied(req.Msg.GetDenied())
-	return connect.NewResponse(&v1.DictationMicDeniedResponse{}), nil
-}
-
-// Inputs records what the host says about the input devices.
-func (h *Dictation) Inputs(_ context.Context, req *connect.Request[v1.DictationInputsRequest]) (*connect.Response[v1.DictationInputsResponse], error) {
-	in := req.Msg.GetInputs()
-	devices := make([]dictate.Input, 0, len(in.GetDevices()))
-	for _, d := range in.GetDevices() {
-		devices = append(devices, dictate.Input{UID: d.GetUid(), Name: d.GetName(), Transport: dictate.Transport(d.GetTransport())})
+// Report records what the host and the window tell of what the daemon cannot see: each part
+// that is set replaces what was reported of it.
+func (h *Dictation) Report(_ context.Context, req *connect.Request[v1.DictationReportRequest]) (*connect.Response[v1.DictationReportResponse], error) {
+	m := req.Msg
+	if mic := m.GetMicrophone(); mic != nil {
+		h.store.MicDenied(mic.GetDenied())
 	}
-	h.store.ReportInputs(dictation.Inputs{Devices: devices, Default: in.GetDefaultUid(), LidClosed: in.GetLidClosed(), MicrophoneName: in.GetMicrophoneName()})
-	return connect.NewResponse(&v1.DictationInputsResponse{}), nil
-}
-
-// Accessibility records what the host says macOS allows the hold key.
-func (h *Dictation) Accessibility(_ context.Context, req *connect.Request[v1.DictationAccessibilityRequest]) (*connect.Response[v1.DictationAccessibilityResponse], error) {
-	a := req.Msg.GetAccessibility()
-	h.store.ReportAccessibility(dictation.Accessibility{
-		Granted: a.GetGranted(), TapSilent: a.GetTapSilent(), Paused: a.GetPaused(), ListName: a.GetListName(), Executable: a.GetExecutable(),
-	})
-	return connect.NewResponse(&v1.DictationAccessibilityResponse{}), nil
-}
-
-// ComposerTarget records whether the window has a composer dictation can target.
-func (h *Dictation) ComposerTarget(_ context.Context, req *connect.Request[v1.DictationComposerTargetRequest]) (*connect.Response[v1.DictationComposerTargetResponse], error) {
-	h.store.ComposerTarget(req.Msg.GetAvailable(), req.Msg.GetField())
-	return connect.NewResponse(&v1.DictationComposerTargetResponse{}), nil
+	if a := m.GetAccessibility(); a != nil {
+		h.store.ReportAccessibility(dictation.Accessibility{
+			Granted: a.GetGranted(), TapSilent: a.GetTapSilent(), Paused: a.GetPaused(), ListName: a.GetListName(), Executable: a.GetExecutable(),
+		})
+	}
+	if in := m.GetInputs(); in != nil {
+		devices := make([]dictate.Input, 0, len(in.GetDevices()))
+		for _, d := range in.GetDevices() {
+			devices = append(devices, dictate.Input{UID: d.GetUid(), Name: d.GetName(), Transport: dictate.Transport(d.GetTransport())})
+		}
+		h.store.ReportInputs(dictation.Inputs{Devices: devices, Default: in.GetDefaultUid(), LidClosed: in.GetLidClosed(), MicrophoneName: in.GetMicrophoneName()})
+	}
+	if t := m.GetComposerTarget(); t != nil {
+		h.store.ComposerTarget(t.GetAvailable(), t.GetField())
+	}
+	return connect.NewResponse(&v1.DictationReportResponse{}), nil
 }
 
 func dictationError(err error) error {

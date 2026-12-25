@@ -13,6 +13,8 @@ type Dictation struct {
 	Calls
 	Err      error
 	Snapshot *v1.DictationSnapshot
+	// Learned is what Learn answers.
+	Learned []command.LearnedDictationTerm
 }
 
 var _ command.DictationBackend = (*Dictation)(nil)
@@ -95,4 +97,15 @@ func (d *Dictation) RemoveTerm(_ context.Context, spelling string) error {
 		return d.Err
 	}
 	return nil
+}
+
+// LearnDictation is a call of Dictation.Learn.
+type LearnDictation struct {
+	Texts []command.DictationCorrection
+}
+
+// Learn records the call and answers Learned.
+func (d *Dictation) Learn(_ context.Context, texts []command.DictationCorrection) []command.LearnedDictationTerm {
+	d.record(LearnDictation{texts})
+	return d.Learned
 }

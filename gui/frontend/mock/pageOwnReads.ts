@@ -227,7 +227,7 @@ export const ownReads: Readonly<Record<string, Answer>> = {
   },
   // The oldest first, as the store keeps it; the app's stream has the newest first.
   "dictation.vocabulary.list": ({ world }) => ({
-    items: (world.vocabulary.list().terms ?? []).toReversed().map((t) => ({ term: t.spelling ?? "", misheard: t.misheard ?? [], ...(t.learned && { learned: true }) })),
+    items: world.vocabulary.list().terms.toReversed().map((t) => ({ term: t.spelling, misheard: t.misheard, ...(t.learned && { learned: true }) })),
   }),
 };
 

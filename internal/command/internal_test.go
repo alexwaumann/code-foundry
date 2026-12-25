@@ -17,7 +17,7 @@ var (
 	internalCommands = []string{
 		"backdrop.import", "backdrop.list", "backdrop.read", "backdrop.remove",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start", "composer.history", "composer.take",
-		"dictation.allow", "dictation.hold-key", "dictation.paste-last", "dictation.recent.open", "dictation.toggle",
+		"dictation.allow", "dictation.hold-key", "dictation.learn", "dictation.paste-last", "dictation.recent.open", "dictation.toggle",
 		"ember.archive.list", "ember.archive.read",
 		"ember.followup.act", "ember.followup.answer", "ember.followup.list", "ember.followup.propose",
 		"ember.memory.add", "ember.memory.edit", "ember.memory.list", "ember.memory.remove", "ember.recall",

@@ -453,7 +453,7 @@ func (d daemonDictation) Audio(ctx context.Context) audioSink {
 }
 
 func (d daemonDictation) MicDenied(ctx context.Context, denied bool) error {
-	_, err := d.c.MicDenied(ctx, connect.NewRequest(&v1.DictationMicDeniedRequest{Denied: denied}))
+	_, err := d.c.Report(ctx, connect.NewRequest(&v1.DictationReportRequest{Microphone: &v1.DictationMicrophone{Denied: denied}}))
 	return err
 }
 
@@ -490,12 +490,12 @@ func (d daemonDictation) Hold(ctx context.Context, phase string) error {
 }
 
 func (d daemonDictation) Inputs(ctx context.Context, in *v1.DictationInputs) error {
-	_, err := d.c.Inputs(ctx, connect.NewRequest(&v1.DictationInputsRequest{Inputs: in}))
+	_, err := d.c.Report(ctx, connect.NewRequest(&v1.DictationReportRequest{Inputs: in}))
 	return err
 }
 
 func (d daemonDictation) Accessibility(ctx context.Context, a *v1.DictationAccessibility) error {
-	_, err := d.c.Accessibility(ctx, connect.NewRequest(&v1.DictationAccessibilityRequest{Accessibility: a}))
+	_, err := d.c.Report(ctx, connect.NewRequest(&v1.DictationReportRequest{Accessibility: a}))
 	return err
 }
 

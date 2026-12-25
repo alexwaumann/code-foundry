@@ -947,6 +947,23 @@
       "category": "Dictation"
     },
     {
+      "name": "dictation.learn",
+      "title": "Learn from Dictation Corrections",
+      "description": "Add the spellings the user gave words that dictation got wrong to the dictation vocabulary. It learns nothing, and says so with no items, from an edit that is no such correction, for a term the vocabulary cannot take, and with dictation.learn_corrections off.",
+      "category": "Dictation",
+      "args": [
+        {
+          "name": "corrections",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The texts, as JSON: [{\"written\": \"...\", \"edited\": \"...\"}], at most 50 are read"
+        }
+      ],
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "dictation.paste-last",
       "title": "Paste Last Dictation",
       "description": "Paste the newest dictation again, into the app in front. Its keybinding works in every app, and held down it opens the recent dictations instead.",
