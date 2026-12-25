@@ -99,6 +99,21 @@ test("a mark is tinted and scrolled to on either side, in a folded file, and amo
   expect(await page.getByRole("region").evaluate((el) => el.scrollTop)).toBe(500);
 });
 
+test("a click on the marked lines makes them the reader's selection, and another takes it away", async ({ page }) => {
+  await openDiffPage(page);
+  await show(page, { files: [changedFile("a.ts", ["one", "two", "three", "four"], [2])], onSelect: null });
+  await page.evaluate(() => { const { diffPage } = window as unknown as { diffPage: { selected: unknown[]; show: (props: object) => void } }; diffPage.show({ onSelect: (lines: unknown) => diffPage.selected.push(lines) }); });
+  await show(page, { marked: { path: "a.ts", side: "head", start: 2, end: 2 }, reveal: 1 });
+  await ready(page);
+  const number = fileBox(page, "a.ts").locator('[data-column-number="2"]').last();
+  await number.click();
+  await expect.poll(() => lastTold(page, "selected")).toEqual({ path: "a.ts", side: "head", start: 2, end: 2, endSide: undefined, text: "+two // now another" });
+  await number.click();
+  await expect.poll(() => lastTold(page, "selected")).toBeNull();
+  // The page's mark is still there.
+  await expect(line(page, "a.ts", 2)).toHaveAttribute("data-selected-line", /./);
+});
+
 test("lines are selected by their numbers and by their text, as a patch has them", async ({ page }) => {
   await openDiffPage(page);
   await show(page, { files: [changedFile("a.ts", ["one", "two", "three", "four"], [2])], onSelect: null });

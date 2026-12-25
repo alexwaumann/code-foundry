@@ -1,4 +1,4 @@
-import type { DiffFile } from "@cf/view";
+import type { DiffFile, DiffLines, DiffLocation } from "@cf/view";
 
 /** The file's name, and the folder it is in with its "/". A repository inside the checkout ends in "/", which stays with its name. */
 export function splitPath(path: string): { folder: string; name: string } {
@@ -81,3 +81,9 @@ export function firstChange(base: string | null | undefined, head: string | null
 }
 
 export const count = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+
+/** The lines of `path` that the tab was opened at, for `Diff`'s `marked`. The app drops the line with another file or other sides, and one of another file is not this one's. */
+export function markOf(at: Pick<DiffLocation, "path" | "line" | "endLine" | "side"> | undefined, path: string): DiffLines | null {
+  if (!at?.line || at.path !== path) return null;
+  return { path, side: at.side ?? "head", start: at.line, end: Math.max(at.line, at.endLine ?? at.line) };
+}

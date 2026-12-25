@@ -27,6 +27,8 @@ const theirs = (side: DiffPlace["side"]) => (side === "base" ? "deletions" : "ad
 interface Target extends DiffPlace {
   /** Lines left out around it are brought in first, or are being read. */
   hidden?: "show" | "wait";
+  /** Its offset is a third of the box, which is measured when it goes there: a page that opens at a line has no box yet. */
+  third?: boolean;
 }
 
 /**
@@ -95,8 +97,7 @@ export class DiffKeeper {
 
   /** Brings a line into view, or with line 0 a file's row to the top. */
   reveal(path: string, side: DiffPlace["side"], line: number): void {
-    const height = this.#root?.clientHeight ?? 0;
-    this.#target = { path, side, line, offset: line ? Math.round(height * LINE_AT) : 0, left: 0, hidden: "show" };
+    this.#target = { path, side, line, offset: 0, left: 0, hidden: "show", third: line > 0 };
     this.#follow();
   }
 
@@ -134,7 +135,8 @@ export class DiffKeeper {
         return;
       }
       this.#target = null;
-      this.#go(target);
+      const { third, hidden: _, ...place } = target;
+      this.#go(third ? { ...place, offset: Math.round((this.#root?.clientHeight ?? 0) * LINE_AT) } : place);
       return;
     }
     if (done) this.#target = null;

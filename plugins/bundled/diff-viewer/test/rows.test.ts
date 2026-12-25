@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { age, besideContents, commitRows, filterFiles, firstChange, fitTop, splitPath, step } from "../src/rows.ts";
+import { age, besideContents, commitRows, filterFiles, firstChange, fitTop, markOf, splitPath, step } from "../src/rows.ts";
 
 test("a path's folder and name", () => {
   expect(splitPath("src/a/b.ts")).toEqual({ folder: "src/a/", name: "b.ts" });
@@ -55,4 +55,14 @@ test("a file whose contents are the same is listed for something else", () => {
   expect(besideContents(file)).toBe("Something else about the file changed.");
   // Their contents did change: past the first MiB, or between the list and the read.
   for (const more of [{ truncated: true }, { added: 1 }, { status: "conflicted" }] as const) expect(besideContents({ ...file, ...more })).toBeUndefined();
+});
+
+test("the lines that the tab was opened at are marked in their file alone", () => {
+  expect(markOf({ path: "a.ts", line: 40 }, "a.ts")).toEqual({ path: "a.ts", side: "head", start: 40, end: 40 });
+  expect(markOf({ path: "a.ts", line: 40, endLine: 44, side: "base" }, "a.ts")).toEqual({ path: "a.ts", side: "base", start: 40, end: 44 });
+  // A range that ends before it starts is the one line.
+  expect(markOf({ path: "a.ts", line: 40, endLine: 3 }, "a.ts")).toEqual({ path: "a.ts", side: "head", start: 40, end: 40 });
+  expect(markOf({ path: "a.ts", line: 40 }, "b.ts")).toBeNull();
+  expect(markOf({ path: "a.ts" }, "a.ts")).toBeNull();
+  expect(markOf(undefined, "a.ts")).toBeNull();
 });

@@ -2,7 +2,7 @@ import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-run
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Copy, FileText, FolderOpen, GitCompare, RefreshCw, SquareArrowOutUpRight, TriangleAlert } from "@cf/icons";
 import { Button } from "@cf/ui";
-import { useComparison, useDraft, usePreference, useResource, view } from "@cf/view";
+import { useComparison, usePreference, useResource, view } from "@cf/view";
 import { CopyButton, IconButton } from "./buttons.js";
 import { CommitBand, CommitList, commitsHeight, useCommits } from "./commits.js";
 import { CompareBar } from "./compareBar.js";
@@ -35,7 +35,8 @@ export function Checkout({ model, given }) {
     const height = useHeight();
     const look = useLook();
     const { act, problem, setProblem } = useAct();
-    const [query, setQuery] = useDraft("filter", "");
+    // Kept with the tab, as the app's own Diff tab did.
+    const [query, setQuery] = usePreference("filter", "");
     const [folded, setFolded] = usePreference("folded", null);
     const [commitsOpen, setCommitsOpen] = usePreference("commits", false);
     const target = { project: projectId, worktree, base, head, ...(paths && { paths }) };
@@ -92,7 +93,7 @@ export function Checkout({ model, given }) {
                 return _jsx("p", { className: "loading text-caption", children: "Loading\u2026" });
             const full = `${worktree}/${path}`;
             const there = !!file && file.status !== "deleted";
-            return _jsx(FileView, { file: file, path: path, fullPath: file?.oldPath ? `${full}\nrenamed from ${file.oldPath}` : full, compared: compared, look: look, gone: `${path} is no longer in this comparison.`, same: same, quotes: !!model.threadId, ...(file && !found && { notice: "Not in this comparison's file list" }), actions: (line) => _jsxs(_Fragment, { children: [there && !file.submodule && _jsx(IconButton, { icon: FileText, label: "Open file", onClick: () => { const to = line(); void act(view.invoke("file.open", { path, base: worktree, ...(to && { line: to }) })); } }), _jsx(CopyButton, { icon: Copy, label: "Copy path", text: full }), there && _jsx(IconButton, { icon: SquareArrowOutUpRight, label: "Open in editor", onClick: () => void act(open.editor(full, line())) }), there && _jsx(IconButton, { icon: FolderOpen, label: "Open in Finder", onClick: () => void act(open.finder(full)) }), _jsx(IconButton, { icon: RefreshCw, label: "Refresh", onClick: refresh })] }) }, `${compared}\n${path}`);
+            return _jsx(FileView, { file: file, path: path, fullPath: file?.oldPath ? `${full}\nrenamed from ${file.oldPath}` : full, compared: compared, look: look, gone: `${path} is no longer in this comparison.`, same: same, quotes: !!model.threadId, at: location, ...(file && !found && { notice: "Not in this comparison's file list" }), actions: (line) => _jsxs(_Fragment, { children: [there && !file.submodule && _jsx(IconButton, { icon: FileText, label: "Open file", onClick: () => { const to = line(); void act(view.invoke("file.open", { path, base: worktree, ...(to && { line: to }) })); } }), _jsx(CopyButton, { icon: Copy, label: "Copy path", text: full }), there && _jsx(IconButton, { icon: SquareArrowOutUpRight, label: "Open in editor", onClick: () => void act(open.editor(full, line())) }), there && _jsx(IconButton, { icon: FolderOpen, label: "Open in Finder", onClick: () => void act(open.finder(full)) }), _jsx(IconButton, { icon: RefreshCw, label: "Refresh", onClick: refresh })] }) }, `${compared}\n${path}`);
         }
         if (notes.length)
             return _jsx(State, { icon: GitCompare, title: "Nothing to show", detail: `${notes.join(". ")}.` });

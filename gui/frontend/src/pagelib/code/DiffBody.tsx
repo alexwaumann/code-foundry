@@ -296,6 +296,17 @@ function Reader({ instance, name, files, patch, split = false, wrap = false, who
     if (markedIn) setPicked(null);
   }
   const selectable = onSelect !== undefined;
+  // The library takes a selected line away when it is clicked again. A click on the marked lines,
+  // which are the page's and not the reader's, selects them instead.
+  const markNow = useRef(mark.lines);
+  useLayoutEffect(() => { markNow.current = mark.lines; });
+  const unpick = useCallback((id: string) => {
+    setPicked((now) => {
+      const at = markNow.current;
+      const of = !now && at?.id === id && models.get().find((entry) => entry.id === id)?.drawn?.of;
+      return at && of ? { id, range: at.range, text: false, of } : null;
+    });
+  }, [models]);
   useEffect(() => {
     if (!selectable) return;
     let had = false;
@@ -378,8 +389,8 @@ function Reader({ instance, name, files, patch, split = false, wrap = false, who
     },
     // Without it the library shows no way to more lines, and throws when it is asked for them all.
     ...((expands || whole) && { loadDiffFiles }),
-    ...(selectable && { enableLineSelection: true, onLineSelectionEnd: (range: SelectedLineRange | null, { item }: { item: { id: string } }) => { if (range) pick(item.id, range, false); else setPicked(null); } }),
-  }), [split, wraps, whole, header, keepSideways, keepSelection, keeper, scrolled, expands, loadDiffFiles, selectable, pick]);
+    ...(selectable && { enableLineSelection: true, onLineSelectionEnd: (range: SelectedLineRange | null, { item }: { item: { id: string } }) => { if (range) pick(item.id, range, false); else unpick(item.id); } }),
+  }), [split, wraps, whole, header, keepSideways, keepSelection, keeper, scrolled, expands, loadDiffFiles, selectable, pick, unpick]);
 
   const fold = useCallback((entry: DiffEntry) => {
     const { path } = entry.file;

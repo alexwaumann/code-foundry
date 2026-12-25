@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ChevronDown, Copy, ExternalLink, GitCompare, RefreshCw, TriangleAlert } from "@cf/icons";
 import { Button, Popover, PopoverContent, PopoverTrigger, Tip } from "@cf/ui";
-import { useDraft, usePullRequestDiff, useResource, useView, view, type DiffFile, type PullRequestDiffLocation, type PullRequestTarget } from "@cf/view";
+import { useDraft, usePullRequestDiff, useResource, view, type DiffFile, type PullRequestDiffLocation, type PullRequestTarget } from "@cf/view";
 import { CopyButton, IconButton } from "./buttons.js";
 import { Counts, FileList } from "./fileList.js";
 import { FileView } from "./fileView.js";
@@ -44,9 +44,6 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
   const file = files?.find((one) => one.path === path);
   const pick = useCallback((to: DiffFile) => { setMenu(false); go({ path: to.path }); }, [go]);
   useEffect(() => { if (!location.path && file) go({ path: file.path }); }, [location.path, file, go]);
-  const instance = useView()?.instance;
-  // The tab names the file shown: "Diff #12 · parser.go".
-  useEffect(() => { if (path) view.setTitle?.(`Diff #${target.number} · ${path.slice(path.lastIndexOf("/") + 1)}`, instance); }, [path, target.number, instance]);
 
   const onGitHub = () => void act(view.invoke("url.open", { url: `${pr?.url ?? `https://github.com/${target.repo}/pull/${target.number}`}/files` }));
   const refresh = () => void act(view.read("pr.get", { ...target, fresh: true }, { select: ["fetchedAt"] })).then(reload);
@@ -63,7 +60,7 @@ export function PullRequest({ target, threadId, given }: { target: PullRequestTa
       {beside && list}
       <div className="right">
         <FileView key={path} file={file} path={path} fullPath={file?.oldPath ? `${path}\nrenamed from ${file.oldPath}` : path} compared={`${target.repo}#${target.number}`} look={look}
-          gone={`${path} is no longer in this pull request's diff.`} quotes={!!threadId}
+          gone={`${path} is no longer in this pull request's diff.`} quotes={!!threadId} at={location}
           actions={() => <>
             <CopyButton icon={Copy} label="Copy path" text={path} />
             <IconButton icon={ExternalLink} label="Open on GitHub" onClick={onGitHub} />

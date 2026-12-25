@@ -4,6 +4,8 @@ import { Button } from "@cf/ui";
 import { useDraft, useResource, view, type DialogValue, type PullRequestTarget } from "@cf/view";
 
 type Verdict = "comment" | "approve" | "request-changes";
+/** What the button says while GitHub takes the review. */
+const busyWords: Record<Verdict, string> = { approve: "Approving…", "request-changes": "Requesting changes…", comment: "Commenting…" };
 const given: Partial<Record<string, { verdict: Verdict; label: string; icon: typeof Eye }>> = {
   approved: { verdict: "approve", label: "You approved", icon: CircleCheck },
   "changes-requested": { verdict: "request-changes", label: "You requested changes", icon: CircleX },
@@ -20,7 +22,7 @@ export function Review({ target, head, onProblem }: { target: PullRequestTarget;
   const login = useResource("pr.list", { relation: "authored" }, { select: ["account.login"] }).data?.account?.login.toLowerCase() ?? "";
   const detail = useResource("pr.get", target, { select: fields }).data;
   const [draft, setDraft] = useDraft<DialogValue | null>("review", null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<Verdict | null>(null);
   const asking = useRef<AbortController | null>(null);
   useEffect(() => () => asking.current?.abort(), []);
   const pr = detail?.pullRequest;
@@ -52,14 +54,15 @@ export function Review({ target, head, onProblem }: { target: PullRequestTarget;
     }
     // Kept until GitHub has it.
     setDraft(answer.data);
-    setBusy(true);
-    const result = await view.invoke("pr.review", { ...target, verdict: answer.data.choice as Verdict, body: answer.data.text.trim(), head });
-    setBusy(false);
+    const verdict = answer.data.choice as Verdict;
+    setBusy(verdict);
+    const result = await view.invoke("pr.review", { ...target, verdict, body: answer.data.text.trim(), head });
+    setBusy(null);
     if (result.ok) setDraft(null);
     else onProblem(result.error);
   };
   const Icon = mine?.icon ?? Eye;
-  return <Button size="xs" variant={me?.requested ? "default" : "outline"} className={`review ${mine?.verdict ?? ""}`} aria-haspopup="dialog" disabled={busy} onClick={() => void write(view.dialogs!)}>
-    <Icon />{busy ? "Submitting…" : mine?.label ?? "Review"}
+  return <Button size="xs" variant={me?.requested ? "default" : "outline"} className={`review ${mine?.verdict ?? ""}`} aria-haspopup="dialog" disabled={busy !== null} aria-busy={busy !== null || undefined} onClick={() => void write(view.dialogs!)}>
+    <Icon />{busy ? busyWords[busy] : mine?.label ?? "Review"}
   </Button>;
 }

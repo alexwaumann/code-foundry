@@ -70,3 +70,9 @@ export function firstChange(base, head) {
     return line;
 }
 export const count = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+/** The lines of `path` that the tab was opened at, for `Diff`'s `marked`. The app drops the line with another file or other sides, and one of another file is not this one's. */
+export function markOf(at, path) {
+    if (!at?.line || at.path !== path)
+        return null;
+    return { path, side: at.side ?? "head", start: at.line, end: Math.max(at.line, at.endLine ?? at.line) };
+}
