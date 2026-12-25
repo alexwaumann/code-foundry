@@ -33,6 +33,7 @@ const { useTabCut } = await import("@/shell/tabCut");
 const { resetLayout } = await import("@/stores/layout");
 const { useThreadsStore } = await import("@/stores/threads");
 const { statusRegistry } = await import("@/lib/statusRegistry");
+const { resetPageKeyboard, takePageKeyboard } = await import("@/shell/pageKeyboard");
 
 const strip = layoutOf([
   space(
@@ -46,6 +47,7 @@ const tabs = () => screen.getAllByTestId("shell-tab");
 beforeEach(async () => {
   calls.length = 0;
   resetLayout();
+  resetPageKeyboard();
   useThreadsStore.setState({ byId: { "s-1": { id: "s-1", name: "Refactor sidebar tree" } } as never });
   await seedLayout(strip);
 });
@@ -82,6 +84,16 @@ describe("PaneTabStrip", () => {
     expect(calls).toEqual([]);
     fireEvent.click(thread);
     expect(calls).toEqual([["tab.focus", "t-th"]]);
+  });
+
+  it("a click on a tab asks its page for the keyboard (shell/pageKeyboard.ts), the active one's too: the press focused its pane first", () => {
+    render(<PaneTabStrip paneId="p-1" focused />);
+    const [, diff, prs] = screen.getAllByRole("tab");
+    if (!diff || !prs) throw new Error("tabs");
+    fireEvent.click(prs);
+    expect(takePageKeyboard("t-prs")).toBe(true);
+    fireEvent.click(diff);
+    expect(takePageKeyboard("t-d")).toBe(true);
   });
 
   it("the active tab of a pane without the focus focuses on a click", () => {

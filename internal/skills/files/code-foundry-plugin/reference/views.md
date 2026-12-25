@@ -322,6 +322,13 @@ async function load(instance, path) {
 }
 ```
 
+## The keyboard
+
+A page gets the keyboard when the user goes to its tab: opens it, clicks it or moves there by
+key. Its window hears `focus`, and the focus is where it was in the document (the body in a new
+one). To have keys start on your list's cursor row, focus that row then, when nothing else has
+the focus. A thread's open without `--focus` gives the page nothing.
+
 ## Find in a page
 
 The app's find bar (⌘F) searches what a page has drawn, hidden text left out. An element

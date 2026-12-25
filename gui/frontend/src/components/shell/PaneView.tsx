@@ -12,6 +12,7 @@ import { usePaneDragged } from "@/shell/drag/state";
 import { ShellPaneContext, type ShellPane } from "@/shell/paneContext";
 import { useRetainedPages } from "@/shell/pageCache";
 import { focusPaneBody } from "@/shell/paneBox";
+import { askPageKeyboard } from "@/shell/pageKeyboard";
 import { shellSurfaceOf } from "@/shell/surfaces/registry";
 import { useLayoutStore, usePane, useTab, type TabEntry } from "@/stores/layout";
 import { takeFocusRequest, useShellViewStore } from "@/stores/shellView";
@@ -119,6 +120,8 @@ function OpenPane({ paneId, rect, focused, retained }: { paneId: string; rect: P
     // A dialog that opened after the request (the update dialog over a launch) keeps the keyboard.
     if (heldByModal(document.activeElement, bodyRef.current)) return;
     focusInto(bodyRef.current, kind);
+    // A plugin's page in the tab takes it from there, once it is drawn (shell/pageKeyboard.ts).
+    if (tab) askPageKeyboard(tab.id);
     // Only a new request moves the keyboard, once; a tab switching under it or a remount does not.
     // oxlint-disable-next-line react/exhaustive-deps
   }, [request]);
