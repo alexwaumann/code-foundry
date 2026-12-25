@@ -456,6 +456,71 @@ describe("the daemon", () => {
     }
   });
 
+  describe("an answer lost on the way back, the text taken", () => {
+    /** The daemon takes "a=2\n", and its answer does not come. */
+    const lost = async () => {
+      fakeDaemon.lose = 1;
+      await typed("a=2\n");
+      await flushUnsaved();
+      expect(held()).toBe("a=2\n");
+    };
+
+    it("the next hand-in goes on from the text the daemon took", async () => {
+      await lost();
+      type("a=22\n");
+      await flushUnsaved();
+      expect(held()).toBe("a=22\n");
+      expect(edit()).toMatchObject({ behind: false, failure: null });
+    });
+
+    it("the same text again: taken up, not handed in twice", async () => {
+      await lost();
+      const stop = startUnsavedSync();
+      try {
+        ok(10);
+        await vi.waitFor(() => {
+          expect(handedIn).toHaveLength(1);
+        });
+        await flushUnsaved();
+        expect(edit()?.behind).toBe(false);
+        type("a=22\n");
+        await flushUnsaved();
+        expect(held()).toBe("a=22\n");
+      } finally {
+        stop();
+      }
+    });
+
+    it("a save saves it", async () => {
+      await lost();
+      api.write.mockResolvedValue(written());
+      await expect(saveFile(KEY)).resolves.toBe("saved");
+      expect(api.write.mock.lastCall?.[2]).toBe("a=2\n");
+      expect(held()).toBeUndefined();
+    });
+
+    it("typed back to the file: the daemon's copy goes", async () => {
+      await lost();
+      type("a=1\n");
+      await flushUnsaved();
+      expect(held()).toBeUndefined();
+      expect(useFileEditStore.getState().held[ENV]).toBeUndefined();
+    });
+
+    it("another tab's text since is still another's: behind", async () => {
+      await lost();
+      await typed("theirs\n", B);
+      await flushUnsaved();
+      await keepOwnText(OTHER);
+      await flushUnsaved();
+      expect(held()).toBe("theirs\n");
+      type("a=22\n");
+      await flushUnsaved();
+      expect(edit()?.behind).toBe(true);
+      expect(held()).toBe("theirs\n");
+    });
+  });
+
   it("answering late: a save waits for the hand-in before it, and what was typed after goes after it", async () => {
     await typed("a=2\n");
     let release: (w: FileWriteView) => void = () => undefined;

@@ -81,13 +81,14 @@ export const fakeUnsaved = new MockUnsaved();
 /** Every hand-in the daemon took, in order. */
 export const handedIn: { path: string; text: string; etag: string }[] = [];
 
-/** Set to make the next calls fail as a daemon that is not there would. */
-export const fakeDaemon = { down: false };
+/** `down`: the next calls fail as a daemon that is not there would. `lose`: the next so many hand-ins are taken, and their answers fail on the way back as a dropped connection does. */
+export const fakeDaemon = { down: false, lose: 0 };
 
 export function resetFakeUnsaved(): void {
   fakeUnsaved.reset();
   handedIn.length = 0;
   fakeDaemon.down = false;
+  fakeDaemon.lose = 0;
 }
 
 /** A refusal with CommandFailed's code "changed", as the daemon sends one. */
@@ -119,6 +120,10 @@ export function fakeUnsavedApi(real: UnsavedApi, write: FakeWrite, tell: FakeTel
       if (t === "large") return Promise.reject(new ConnectError("text is too large", Code.InvalidArgument));
       if (t === "full") return Promise.reject(new ConnectError("unsaved text already takes 64 MiB, the most Code Foundry keeps: save or discard another file's to make room", Code.ResourceExhausted));
       handedIn.push({ path, text, etag });
+      if (fakeDaemon.lose > 0) {
+        fakeDaemon.lose -= 1;
+        return Promise.reject(new TypeError("Load failed"));
+      }
       return Promise.resolve(t.etag);
     },
     dropText: (_ctx, path, etag) => {
