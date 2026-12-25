@@ -15,6 +15,7 @@ import { branchKey, branchPullRequestsResource, DASHBOARD_KEY, dashboardResource
 import { useProjectsStore } from "@/stores/projects";
 import { useThreadsStore } from "@/stores/threads";
 import { useUiStore } from "@/stores/ui";
+import { worktreeDetailResource } from "@/stores/worktreeDetail";
 import { ThreadInfoContent } from "./ThreadInfoCard";
 import { dropToasterTimers } from "@/test/toaster";
 
@@ -211,6 +212,24 @@ describe("ThreadInfoCard: one project", () => {
       expect(order()).toEqual(["ti-git", "ti-changes", "ti-changes-meta", "ti-pr"]);
     });
   });
+
+  // What the daemon answers when a checkout's detail cannot be read: NotFound for a folder
+  // that is gone, the detail with its error and no files when git fails (project/detail.go).
+  for (const [name, fail] of [
+    ["the folder is gone", () => daemon.worktreeDetail.delete(`repo-cf\u0000${TREE}`)],
+    ["git fails", () => daemon.worktreeDetail.set(`repo-cf\u0000${TREE}`, { files: [], filesTruncated: false, error: "fatal: not a git repository" } as never)],
+  ] as const) {
+    it(`a detail that cannot be read lets Changes' place go (${name}): No changes`, async () => {
+      worktreeDetailResource.store.setState({ entries: {} });
+      const id = seedSingle();
+      fail();
+      await renderCard(id);
+      await waitFor(() => {
+        expect(screen.getByTestId("ti-changes").textContent).toBe("No changes");
+      });
+      expect(screen.queryByTestId("ti-changes-pending")).toBeNull();
+    });
+  }
 
   it("the git group: the branch 3 ahead, #78, merged #63 unnamed under Merged and closed, the changes; a click copies the branch and opens the tabs", async () => {
     const id = seedSingle();
