@@ -25,6 +25,8 @@ const ms = time.Millisecond
 // stock is a small store with a snapshot, as the app's own are: how many there are of each
 // thing, which is a letter.
 type stock struct {
+	// follows is what another store does of its own because of a change (Options.CaughtUp).
+	follows func()
 	t       *testing.T
 	bus     *bus.Bus
 	m       *plugin.Manager
@@ -152,6 +154,11 @@ func stocked(t *testing.T, shelves map[string]*shelf) *stock {
 		}
 	})
 	e.opts.Operations = append(e.opts.Operations, stocking.Operation, shelving.Operation)
+	e.opts.CaughtUp = func(context.Context) {
+		if s.follows != nil {
+			s.follows()
+		}
+	}
 	e.start()
 	s.m = e.m
 	return s

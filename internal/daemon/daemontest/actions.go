@@ -423,7 +423,7 @@ var threads = []Action{
 	{Name: "thread.snooze", Args: Args{"thread": []string{"$thread"}, "at": "2099-01-01T00:00:00Z"},
 		Changes: "layout.get thread.list"},
 	{Name: "thread.snooze", Args: Args{"thread": []string{"$thread"}, "snoozed": false},
-		Changes: "thread.list", Later: "layout.get"},
+		Changes: "layout.get thread.list"},
 	{Name: "thread.snooze", Args: Args{"thread": []string{"$thread"}},
 		Changes: "layout.get thread.list"},
 	{Name: "thread.edit", Args: Args{"thread": "$thread", "workspace": "$workspace"},

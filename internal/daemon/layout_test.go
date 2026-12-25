@@ -33,7 +33,9 @@ type glueEnv struct {
 	mu     sync.Mutex
 	thrs   []thread.Thread
 	stop   func()
-	goings func(context.Context, string, thread.ShellsGo)
+	// caughtUp waits until the layout follows what was published.
+	caughtUp func(context.Context)
+	goings   func(context.Context, string, thread.ShellsGo)
 }
 
 const glueWT = "/tmp/wt-a"
@@ -65,13 +67,13 @@ func newGlueEnvWith(t *testing.T, threads []thread.Thread, seed func(e *glueEnv)
 	if opts != nil {
 		opts(&o)
 	}
-	stop, err := startLayoutGlue(e.ctx, o)
+	g, err := startLayoutGlue(e.ctx, o)
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.stop = stop
+	e.stop, e.caughtUp = g.stop, g.caughtUp
 	e.goings = layoutShellsGoing(log, e.layout)
-	t.Cleanup(stop)
+	t.Cleanup(g.stop)
 	return e
 }
 
@@ -299,6 +301,26 @@ func (e *glueEnv) olderSnooze(thread string) {
 			}
 		}
 	}
+}
+
+// Once the glue has caught up, the layout shows every snooze and wake from before: a page's own
+// put-away is shown by the time that it goes on.
+func TestLayoutGlueCaughtUp(t *testing.T) {
+	e := newGlueEnv(t, []thread.Thread{th("th-a")}, nil)
+	for i := range 100 {
+		snoozed := i%2 == 0
+		put := th("th-a")
+		if snoozed {
+			put = snoozedTh("th-a")
+		}
+		e.publish(thread.Updated{Thread: put})
+		e.caughtUp(t.Context())
+		if ts := e.state().Threads["th-a"]; (ts != nil && ts.Snoozed) != snoozed {
+			t.Fatalf("change %d: the layout has %+v, want snoozed %v", i, ts, snoozed)
+		}
+	}
+	e.stop()
+	e.caughtUp(t.Context()) // nobody is left to wait for
 }
 
 // A snooze closes the thread's tab and its linked tabs as closing its tab does: they join its

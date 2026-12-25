@@ -172,9 +172,8 @@ type stores struct {
 	// layout is the window shell's layout (spaces, panes, tabs); it reads no other store.
 	// Closed before the db, writing a focus change still waiting.
 	layout *layout.Manager
-	// stopLayout stops the glue that keeps the layout true to threads and terminals
-	// (layout.go).
-	stopLayout func()
+	// layoutGlue keeps the layout true to threads and terminals (layout.go).
+	layoutGlue *layoutGlue
 	// notification holds the bell's notifications; opened after thread, whose threads a
 	// notification may name, and closed before the db, stopping its show_at and snooze
 	// loop.
@@ -464,7 +463,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	s.stopNotificationThreads = startNotificationThreads(ctx, log.With("store", "notification"), s.notification, s.thread.Snapshot, s.bus)
 	s.stopThreadLook = startThreadLook(ctx, log.With("store", "notification"), s.thread, s.thread.Snapshot, s.notification, s.bus)
 	// After thread and terminal: the layout follows their lifecycles (layout.go).
-	if s.stopLayout, err = startLayoutGlue(ctx, layoutGlueOptions{
+	if s.layoutGlue, err = startLayoutGlue(ctx, layoutGlueOptions{
 		Log: log.With("store", "layout"), Layout: s.layout, Terminals: s.terminal, Bus: s.bus, Threads: s.thread.Snapshot,
 		Saves: termsave.New(s.db),
 	}); err != nil {
@@ -576,8 +575,8 @@ func (s *stores) close() error {
 	if s.stopThreadFocus != nil {
 		s.stopThreadFocus()
 	}
-	if s.stopLayout != nil {
-		s.stopLayout()
+	if s.layoutGlue != nil {
+		s.layoutGlue.stop()
 	}
 	if s.stopThreadLook != nil {
 		s.stopThreadLook()

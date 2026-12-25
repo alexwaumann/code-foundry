@@ -349,6 +349,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		return fmt.Errorf("plugins: %w", err)
 	}
 	plugins, err := plugin.New(plugin.Options{
+		CaughtUp: st.layoutGlue.caughtUp,
 		Services: pageFetch,
 		Bundled:  packages.Bundled,
 		Dir:      p.Plugins(), DataDir: p.PluginData(), LogDir: p.PluginLogs(), Children: children,

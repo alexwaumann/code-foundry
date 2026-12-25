@@ -123,11 +123,12 @@ type layoutGlue struct {
 	terms        <-chan terminal.Event
 	threadEvents *bus.Subscription[thread.Event]
 	layoutEvents *bus.Subscription[layoutstore.Event]
+	// asked are the waits of caughtUp: each is closed once the loop has done its part.
+	asked chan chan struct{}
 }
 
-// startLayoutGlue starts the glue's loop. The returned func stops it and waits for terminals
-// it is ending (they end with its context).
-func startLayoutGlue(ctx context.Context, opts layoutGlueOptions) (func(), error) {
+// startLayoutGlue starts the glue's loop, until its stop.
+func startLayoutGlue(ctx context.Context, opts layoutGlueOptions) (*layoutGlue, error) {
 	g, err := newLayoutGlue(ctx, opts)
 	if err != nil {
 		return nil, err
@@ -137,7 +138,7 @@ func startLayoutGlue(ctx context.Context, opts layoutGlueOptions) (func(), error
 	g.restoreShown(true)
 	g.save(g.ctx)
 	g.wg.Go(g.run)
-	return g.stop, nil
+	return g, nil
 }
 
 // newLayoutGlue subscribes the glue and reads the stores' state, without the start sweep or
@@ -162,6 +163,7 @@ func newLayoutGlue(ctx context.Context, opts layoutGlueOptions) (*layoutGlue, er
 		opts: opts, labels: map[string]map[string]string{}, seen: map[string]threadSeen{},
 		waiting: map[string]bool{}, waitingQuick: map[string]bool{},
 		pending: map[string]termsave.Shell{}, pendingQuick: map[string]termsave.Shell{},
+		asked: make(chan chan struct{}),
 	}
 	g.ctx, g.cancel = context.WithCancel(ctx)
 	// Subscribe before reading the state, so nothing between the two is missed.
@@ -210,6 +212,12 @@ func (g *layoutGlue) run() {
 		case ev := <-g.threadEvents.C():
 			g.threadEvent(ev)
 			g.resync()
+		case done := <-g.asked:
+			for range len(g.threadEvents.C()) {
+				g.threadEvent(<-g.threadEvents.C())
+			}
+			g.resync()
+			close(done)
 		case ev := <-g.layoutEvents.C():
 			g.commit(ev)
 			g.resync()
@@ -218,6 +226,24 @@ func (g *layoutGlue) run() {
 		case <-g.saveC:
 			g.save(g.ctx)
 		}
+	}
+}
+
+// caughtUp returns when the layout shows what the threads' changes until now mean for it, such as
+// the tabs that a snooze closes, or when ctx is over.
+func (g *layoutGlue) caughtUp(ctx context.Context) {
+	done := make(chan struct{})
+	select {
+	case g.asked <- done:
+	case <-ctx.Done():
+		return
+	case <-g.ctx.Done():
+		return
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+	case <-g.ctx.Done():
 	}
 }
 
