@@ -40,7 +40,8 @@ func TestRefsOfHTML(t *testing.T) {
 		{"a comment is not loaded", `<!-- <img src="no.png"> -->`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := refsText(refsOfHTML([]byte(tc.html))); got != tc.want {
+			refs, _ := refsOfHTML([]byte(tc.html))
+			if got := refsText(refs); got != tc.want {
 				t.Errorf("got  %q\nwant %q", got, tc.want)
 			}
 		})
@@ -106,10 +107,46 @@ func TestResolveRef(t *testing.T) {
 // text.
 func TestRefsOfHTMLAnyText(t *testing.T) {
 	for _, html := range []string{"<", "<img src=", `<img src="a.png`, "<script type=module>import x from './a.js", "\x00\xff<style>url("} {
-		_ = refsOfHTML([]byte(html))
+		_, _ = refsOfHTML([]byte(html))
 	}
-	got := refsOfHTML([]byte(`<img src="a.png`))
+	got, _ := refsOfHTML([]byte(`<img src="a.png`))
 	if slices.ContainsFunc(got, func(r rawRef) bool { return r.url == "" }) {
 		t.Errorf("an empty URL: %v", got)
+	}
+}
+
+// The first <base> with an href is the folder that a page's URLs go from.
+func TestBaseFolder(t *testing.T) {
+	if _, base := refsOfHTML([]byte(`<base target="_top"><base href="sub/"><base href="other/"><img src="a.png">`)); base != "sub/" {
+		t.Errorf("base %q, want the first with an href", base)
+	}
+	for _, tc := range []struct {
+		href  string
+		want  string
+		place refPlace
+	}{
+		{"", "", placeInside},
+		{"#top", "", placeInside},
+		{"sub/", "sub", placeInside},
+		{"sub/page.html", "sub", placeInside},
+		{"./a/b/../c/", "a/c", placeInside},
+		{"sub/../", "", placeInside},
+		{"../", "", placeOutside},
+		{"sub/../../x/", "", placeOutside},
+		{"%2e%2e/", "", placeOutside},
+		{"/", "", placeOutside},
+		{"/site/", "", placeOutside},
+		{`sub\`, "", placeOutside},
+		{"https://cdn.example/", "", placeNone},
+		{"//cdn.example/", "", placeNone},
+		{"file:///etc/", "", placeNone},
+		{"data:text/html,x", "", placeInside},
+		{"javascript:void(0)", "", placeInside},
+		{"%zz/", "", placeInside},
+	} {
+		got, place := baseFolder(tc.href)
+		if got != tc.want || place != tc.place {
+			t.Errorf("baseFolder(%q) = %q, %d; want %q, %d", tc.href, got, place, tc.want, tc.place)
+		}
 	}
 }

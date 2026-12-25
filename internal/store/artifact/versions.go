@@ -277,19 +277,8 @@ func (s *Store) copyOne(src, dst string) (VersionFile, statSig, time.Time, error
 
 // copyTo writes what f holds into a new file at dst, and syncs it.
 func copyTo(f *os.File, dst string) error {
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := io.Copy(out, io.NewSectionReader(f, 0, 1<<62)); err != nil {
-		_ = out.Close()
-		return err
-	}
-	if err := out.Sync(); err != nil {
-		_ = out.Close()
-		return err
-	}
-	return out.Close()
+	_, err := copyNew(f, dst)
+	return err
 }
 
 // digest is the hex SHA-256 of the file at path and its size.

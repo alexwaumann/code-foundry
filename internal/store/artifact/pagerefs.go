@@ -42,9 +42,9 @@ type rawRef struct {
 }
 
 // refsOfHTML are the URLs that page refers to for what it loads, with those in its inline styles
-// and module scripts.
-func refsOfHTML(page []byte) []rawRef {
-	var out []rawRef
+// and module scripts, and the href of its first <base> ("" for none), which they go from.
+func refsOfHTML(page []byte) (out []rawRef, base string) {
+	baseSet := false
 	add := func(u string, class refClass, syntax refSyntax) {
 		if u = strings.TrimSpace(u); u != "" {
 			out = append(out, rawRef{url: u, class: class, syntax: syntax})
@@ -55,7 +55,7 @@ func refsOfHTML(page []byte) []rawRef {
 	for {
 		switch z.Next() {
 		case html.ErrorToken:
-			return out
+			return out, base
 		case html.TextToken:
 			// The tokenizer gives a <style> or <script>'s text raw, in one or more pieces.
 			switch {
@@ -68,18 +68,24 @@ func refsOfHTML(page []byte) []rawRef {
 			inStyle, inModule = false, false
 		case html.StartTagToken, html.SelfClosingTagToken:
 			t := z.Token()
-			attr := func(name string) string {
+			attrOK := func(name string) (string, bool) {
 				for _, a := range t.Attr {
 					if a.Namespace == "" && strings.EqualFold(a.Key, name) || a.Namespace == "xlink" && name == "xlink:href" && a.Key == "href" {
-						return a.Val
+						return a.Val, true
 					}
 				}
-				return ""
+				return "", false
 			}
+			attr := func(name string) string { v, _ := attrOK(name); return v }
 			if s := attr("style"); s != "" {
 				out = append(out, refsOfCSS([]byte(s))...)
 			}
 			switch t.Data {
+			case "base":
+				// The first one with an href counts, wherever it is (the HTML standard).
+				if h, ok := attrOK("href"); ok && !baseSet {
+					base, baseSet = h, true
+				}
 			case "style":
 				inStyle = t.Type == html.StartTagToken
 			case "script":
@@ -239,6 +245,46 @@ const (
 	placeInside                  // a file in the page's folder or below it
 	placeOutside                 // a file above the page's folder, or by an absolute path
 )
+
+// baseFolder is the folder that a page's <base href> makes its relative URLs go from, as
+// resolveRef takes it, and where that folder is: placeInside for none, or one in the page's folder
+// or below it; placeOutside for one above it or by an absolute path; placeNone for another host or
+// scheme, where a relative URL names no file beside the page. A base that a browser would not
+// take (one that does not parse, a data: or javascript: URL) is none.
+func baseFolder(href string) (string, refPlace) {
+	href = strings.TrimSpace(href)
+	if href == "" || strings.HasPrefix(href, "#") || strings.HasPrefix(href, "?") {
+		return "", placeInside
+	}
+	if strings.ContainsAny(href, "\\\x00") {
+		return "", placeOutside
+	}
+	u, err := url.Parse(href)
+	if err != nil {
+		return "", placeInside
+	}
+	switch s := strings.ToLower(u.Scheme); {
+	case s == "data" || s == "javascript":
+		return "", placeInside
+	case s != "" || u.Host != "" || strings.HasPrefix(href, "//"):
+		return "", placeNone
+	case u.Path == "":
+		return "", placeInside
+	case strings.HasPrefix(u.Path, "/"):
+		return "", placeOutside
+	}
+	dir := u.Path
+	if !strings.HasSuffix(dir, "/") {
+		dir = path.Dir(dir) // a base names a file: its folder is what URLs go from
+	}
+	switch dir = path.Clean(dir); {
+	case dir == "..", strings.HasPrefix(dir, "../"):
+		return "", placeOutside
+	case dir == ".":
+		return "", placeInside
+	}
+	return dir, placeInside
+}
 
 // resolveRef is the file that the URL u leads to from the folder from ("" for the page's own,
 // else slash-separated below it): a path below the page's folder, cleaned, for placeInside.

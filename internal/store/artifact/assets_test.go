@@ -1,6 +1,7 @@
 package artifact
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
@@ -276,6 +279,7 @@ func TestTamperedBeside(t *testing.T) {
 			writeFile(t, p, "changed")
 		}},
 		{"added", func(t *testing.T, dir string) { writeFile(t, filepath.Join(dir, "extra.js"), "x") }},
+		{"gone", func(t *testing.T, dir string) { _ = os.Remove(filepath.Join(dir, "style.css")) }},
 		{"a link", func(t *testing.T, dir string) {
 			_ = os.Remove(filepath.Join(dir, "style.css"))
 			_ = os.Symlink("/etc/hosts", filepath.Join(dir, "style.css"))
@@ -362,5 +366,140 @@ func TestDroppedVersionTakesWhatIsBeside(t *testing.T) {
 	}
 	if _, err := os.Stat(e.keepDir(a.ID)); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the versions of a deleted artifact: %v", err)
+	}
+}
+
+// blindTo skips the test unless the disk under dir finds a file by the name other gives for the
+// one name makes: what the tests of other spellings are about.
+func blindTo(t *testing.T, dir, name, other string) {
+	t.Helper()
+	writeFile(t, filepath.Join(dir, name), "probe")
+	defer func() { _ = os.Remove(filepath.Join(dir, name)) }()
+	if _, err := os.Stat(filepath.Join(dir, other)); err != nil {
+		t.Skipf("this disk tells %q from %q", name, other)
+	}
+}
+
+// On a disk that does not tell one spelling of a name from another, a URL that names the page
+// or a kept file otherwise loads its copy: nothing is copied over it, and the version opens.
+func TestOtherSpellings(t *testing.T) {
+	nfc, nfd := norm.NFC.String("é"), norm.NFD.String("é")
+	for _, tc := range []struct {
+		name  string
+		page  string // the page's name
+		files map[string]string
+		html  string
+		want  string
+	}{
+		{"the page in capitals", "index.html", nil, `<iframe src="INDEX.html"></iframe><img src="Index.HTML">`, "; 0 missing"},
+		{"a sheet twice", "index.html", map[string]string{"a.css": "sheet"},
+			`<link rel="stylesheet" href="a.css"><link rel="stylesheet" href="A.css"><link rel="stylesheet" href="A.CSS">`, "a.css; 0 missing"},
+		{"a sheet in capitals first", "index.html", map[string]string{"a.css": "sheet"},
+			`<link rel="stylesheet" href="A.css"><link rel="stylesheet" href="a.css">`, "A.css; 0 missing"},
+		{"a folder in capitals", "index.html", map[string]string{"img/a.png": "a", "img/b.png": "b"},
+			`<img src="IMG/a.png"><img src="img/b.png">`, "IMG/a.png img/b.png; 0 missing"},
+		{"an accent composed, named decomposed", "index.html", map[string]string{nfc + ".css": "sheet"},
+			`<link rel="stylesheet" href="` + nfc + `.css"><link rel="stylesheet" href="` + nfd + `.css">`, nfc + ".css; 0 missing"},
+		{"an accent decomposed, named composed", "index.html", map[string]string{nfd + ".css": "sheet"},
+			`<link rel="stylesheet" href="` + nfd + `.css"><link rel="stylesheet" href="` + nfc + `.css">`, nfd + ".css; 0 missing"},
+		{"a page with an accent, named the other way", nfc + ".html", nil, `<iframe src="` + nfd + `.html"></iframe>`, "; 0 missing"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			e := setup(t)
+			site := filepath.Join(e.root, "s-lead/site")
+			if err := os.MkdirAll(site, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			blindTo(t, site, "probe-"+nfc+".x", "PROBE-"+nfd+".X")
+			for name, text := range tc.files {
+				e.file("s-lead/site/"+name, text)
+			}
+			page := e.file("s-lead/site/"+tc.page, tc.html)
+			a := e.attach("s-lead", Attachment{Files: []string{page}})
+			e.save(a.ID)
+			if got := e.assets(a.ID, 1); got != tc.want {
+				t.Errorf("version 1 keeps %q, want %q", got, tc.want)
+			}
+			kept, err := e.KeptFile(a.ID, 1, 0)
+			if err != nil {
+				t.Fatalf("the version does not open: %v", err)
+			}
+			if got := read(t, kept); got != tc.html {
+				t.Errorf("the kept page holds %q", got)
+			}
+			for name, text := range tc.files {
+				if got := e.keptBeside(a.ID, 1, name); got != text {
+					t.Errorf("%s kept holds %q", name, got)
+				}
+			}
+		})
+	}
+}
+
+// A file that something is there for already, and that is another file, is missing, and what
+// was there is left as it is.
+func TestCopyOntoAnotherLeavesIt(t *testing.T) {
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src")
+	writeFile(t, src, "new")
+	dst := filepath.Join(dir, "dst")
+	writeFile(t, dst, "kept")
+	f, err := os.Open(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	if _, _, made, err := keepCopy(f, dst); err == nil || made {
+		t.Errorf("keepCopy onto a file: made %v, %v", made, err)
+	}
+	if got := read(t, dst); got != "kept" {
+		t.Errorf("the file there holds %q", got)
+	}
+}
+
+// A <base href> moves what the page's URLs name; one out of the folder makes them missing, and
+// one on another host names no file beside the page.
+func TestBaseOfAPage(t *testing.T) {
+	for _, tc := range []struct{ base, want string }{
+		{"sub/", "sub/a.css sub/i.png; 0 missing"},
+		{"sub/page.html", "sub/a.css sub/i.png; 0 missing"},
+		{"../", "; 1 missing"},
+		{"/", "; 1 missing"},
+		{"https://cdn.example/", "; 0 missing"},
+	} {
+		t.Run(tc.base, func(t *testing.T) {
+			e := setup(t)
+			e.file("s-lead/site/a.css", "top")
+			e.file("s-lead/site/sub/a.css", `body { background: url(i.png) }`)
+			e.file("s-lead/site/sub/i.png", "img")
+			page := e.file("s-lead/site/index.html", `<head><base href="`+tc.base+`"><link rel="stylesheet" href="a.css"><img src="https://x.example/y.png">`)
+			a := e.attach("s-lead", Attachment{Files: []string{page}})
+			e.save(a.ID)
+			if got := e.assets(a.ID, 1); got != tc.want {
+				t.Errorf("version 1 keeps %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// What counts toward refCap is each file in the folder once: fragments and repeats do not, and
+// what is past it is missing.
+func TestRefCap(t *testing.T) {
+	defer func(n int) { refCap = n }(refCap)
+	refCap = 3
+	e := setup(t)
+	var html bytes.Buffer
+	for range 50 {
+		html.WriteString(`<svg><use href="#icon"/></svg><img src="0.png"><img src="./0.png">`)
+	}
+	for i := range 5 {
+		e.file(fmt.Sprintf("s-lead/site/%d.png", i), "img")
+		fmt.Fprintf(&html, `<img src="%d.png">`, i)
+	}
+	page := e.file("s-lead/site/index.html", html.String())
+	a := e.attach("s-lead", Attachment{Files: []string{page}})
+	e.save(a.ID)
+	if got, want := e.assets(a.ID, 1), "0.png 1.png 2.png; 2 missing"; got != want {
+		t.Errorf("version 1 keeps %q, want %q", got, want)
 	}
 }

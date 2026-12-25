@@ -46,7 +46,8 @@ const (
 	// maxRefDepth is how far imports are followed from the page: a sheet that imports a sheet
 	// that imports ...
 	maxRefDepth = 8
-	// maxRefs is how many URLs one version looks at, in all its files.
+	// maxRefs is how many files in the page's folder one version looks for, each once however
+	// often it is named; past it, each is missing.
 	maxRefs = 4 * MaxAssets
 )
 
@@ -55,6 +56,7 @@ var (
 	assetCap     = MaxAssets
 	assetByteCap = int64(MaxAssetBytes)
 	pageParseCap = int64(maxPageParse)
+	refCap       = maxRefs
 )
 
 // Asset is a file beside a page that a version keeps.
@@ -79,7 +81,7 @@ func (s *Store) keepAssets(a *Artifact, c *copied) {
 	}
 	k := &keeper{
 		s: s, base: filepath.Dir(a.Files[0]), kept: filepath.Join(c.dir, "0"), page: c.files[0].Name,
-		queued: map[string]bool{}, outside: map[string]bool{},
+		queued: map[string]bool{}, outside: map[string]bool{}, done: map[fileKey]os.FileInfo{},
 	}
 	html, err := readAtMost(filepath.Join(k.kept, k.page), pageParseCap)
 	if err != nil {
@@ -90,8 +92,17 @@ func (s *Store) keepAssets(a *Artifact, c *copied) {
 		k.dir = nil // each file it loads is then missing
 	} else {
 		defer func() { _ = k.dir.Close() }()
+		// The page is kept already: a URL that names it by another spelling is answered by its copy.
+		var st unix.Stat_t
+		if unix.Fstatat(int(k.dir.Fd()), filepath.Base(a.Files[0]), &st, unix.AT_SYMLINK_NOFOLLOW) == nil {
+			if fi, err := os.Lstat(filepath.Join(k.kept, k.page)); err == nil {
+				k.done[fileKey{uint64(st.Dev), st.Ino}] = fi
+			}
+		}
 	}
-	k.add(refsOfHTML(html), "", 0)
+	refs, base := refsOfHTML(html)
+	from, scope := baseFolder(base)
+	k.add(refs, from, scope, 0)
 	k.run()
 	if k.failed > 0 {
 		s.o.Log.Warn("keep the files beside a page", "artifact", a.ID, "missing", k.missing, "failed", k.failed)
@@ -110,7 +121,11 @@ type keeper struct {
 	queue   [refMedia + 1][]pending
 	queued  map[string]bool // paths below the folder, once each
 	outside map[string]bool // URLs that lead out of it, once each
-	looked  int
+	looked  int             // of queued, those looked for (refCap)
+	// done are the files of the folder kept so far, the page's among them, by what they are and
+	// not by name: the disk may not tell "a.css" from "A.css", or "é" written in one way from the
+	// other, and then both name one file.
+	done map[fileKey]os.FileInfo // what was opened: the copy
 
 	assets  []Asset
 	bytes   int64
@@ -126,30 +141,33 @@ type pending struct {
 	depth  int
 }
 
-// add queues the files that refs lead to, found in the file at from below the folder ("" for the
-// page).
-func (k *keeper) add(refs []rawRef, from string, depth int) {
+// add queues the files that refs lead to, which go from the folder from below the page's ("" for
+// its own); scope is where that folder is (baseFolder): out of the page's folder, a URL that would
+// name a file in it leads out, and on another host it names none.
+func (k *keeper) add(refs []rawRef, from string, scope refPlace, depth int) {
 	for _, r := range refs {
-		if k.looked >= maxRefs {
-			return
-		}
-		k.looked++
 		p, place := resolveRef(from, r.url)
-		switch place {
-		case placeOutside:
+		switch {
+		case place == placeNone || scope == placeNone:
+			continue
+		case place == placeOutside || scope == placeOutside:
 			if key := from + "\x00" + r.url; !k.outside[key] {
 				k.outside[key] = true
 				k.missing++
 			}
-		case placeInside:
-			if p == k.page || k.queued[p] {
-				continue
-			}
-			k.queued[p] = true
-			if depth > maxRefDepth { // found, and too far to follow
-				k.missing++
-				continue
-			}
+			continue
+		}
+		if p == k.page || k.queued[p] {
+			continue
+		}
+		k.queued[p] = true
+		switch {
+		case depth > maxRefDepth: // found, and too far to follow
+			k.missing++
+		case k.looked >= refCap:
+			k.missing++
+		default:
+			k.looked++
 			k.queue[r.class] = append(k.queue[r.class], pending{path: p, class: r.class, syntax: r.syntax, depth: depth})
 		}
 	}
@@ -186,24 +204,42 @@ func (k *keeper) keep(p pending) {
 	}
 	defer func() { _ = f.Close() }()
 	fi, err := f.Stat()
-	if err != nil || len(k.assets) >= assetCap || k.bytes+fi.Size() > assetByteCap {
-		k.missing++
-		return
-	}
-	dst := filepath.Join(k.kept, filepath.FromSlash(p.path))
-	sum, size, err := keepCopy(f, dst)
-	if err == nil && k.bytes+size > assetByteCap { // it grew since the stat
-		err = os.Remove(dst)
-		if err == nil {
-			k.missing++
-			return
-		}
-	}
 	if err != nil {
-		_ = os.Remove(dst)
 		k.missing++
 		k.failed++
 		return
+	}
+	dst := filepath.Join(k.kept, filepath.FromSlash(p.path))
+	key := keyOf(fi)
+	if copied, ok := k.done[key]; ok {
+		// A file kept already, by another name. If its copy answers to this one too, the URL
+		// loads it; if not (a hard link elsewhere in the folder), it is copied again below.
+		if at, err := os.Lstat(dst); err == nil && os.SameFile(at, copied) {
+			return
+		}
+	}
+	if len(k.assets) >= assetCap || k.bytes+fi.Size() > assetByteCap {
+		k.missing++
+		return
+	}
+	sum, size, made, err := keepCopy(f, dst)
+	if err == nil && k.bytes+size > assetByteCap { // it grew since the stat
+		err = errTooBig
+	}
+	if err != nil {
+		// Only what this call made: something there already is another file's copy, the page's
+		// among them.
+		if made {
+			_ = os.Remove(dst)
+		}
+		k.missing++
+		if !errors.Is(err, errTooBig) {
+			k.failed++
+		}
+		return
+	}
+	if copied, err := os.Lstat(dst); err == nil {
+		k.done[key] = copied
 	}
 	k.assets = append(k.assets, Asset{Path: p.path, Size: size, SHA256: sum})
 	k.bytes += size
@@ -219,36 +255,68 @@ func (k *keeper) keep(p pending) {
 		from = ""
 	}
 	if p.syntax == syntaxCSS {
-		k.add(refsOfCSS(text), from, p.depth+1)
+		k.add(refsOfCSS(text), from, placeInside, p.depth+1)
 	} else {
-		k.add(refsOfModule(text), from, p.depth+1)
+		k.add(refsOfModule(text), from, placeInside, p.depth+1)
 	}
 }
 
-// keepCopy copies what f holds to a new read-only file at dst, its folders made as needed, and
-// gives the digest and size of the copy.
-func keepCopy(f *os.File, dst string) (string, int64, error) {
-	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
-		return "", 0, diskErr(err)
+// errTooBig: a file that grew past the cap between its stat and its copy.
+var errTooBig = errors.New("past the cap of bytes")
+
+// fileKey is what a file is, whatever names it: its device and inode.
+type fileKey struct{ dev, ino uint64 }
+
+func keyOf(fi os.FileInfo) fileKey {
+	st, ok := fi.Sys().(*syscall.Stat_t)
+	if !ok {
+		return fileKey{}
 	}
+	return fileKey{uint64(st.Dev), st.Ino} // Dev is an int32 on darwin
+}
+
+// keepCopy copies what f holds to a new read-only file at dst, its folders made as needed, and
+// gives the digest and size of the copy. made is whether this call made dst, which is then the
+// caller's to remove on an error: one that was there already, it leaves alone.
+func keepCopy(f *os.File, dst string) (sum string, size int64, made bool, err error) {
+	if err := os.MkdirAll(filepath.Dir(dst), 0o700); err != nil {
+		return "", 0, false, diskErr(err)
+	}
+	// Both refuse a dst that is there already, whatever its spelling.
 	cloned, err := cloneTo(f, dst)
 	if err != nil {
-		return "", 0, diskErr(err)
+		return "", 0, false, diskErr(err)
 	}
 	if !cloned {
-		if err := copyTo(f, dst); err != nil {
-			return "", 0, diskErr(err)
+		if made, err := copyNew(f, dst); err != nil {
+			return "", 0, made, diskErr(err)
 		}
 	}
 	// A clone has the mode of its file, which may be one that cannot be read.
 	if err := os.Chmod(dst, 0o600); err != nil {
-		return "", 0, err
+		return "", 0, true, err
 	}
-	sum, size, err := digest(dst)
+	if sum, size, err = digest(dst); err != nil {
+		return "", 0, true, err
+	}
+	return sum, size, true, os.Chmod(dst, 0o444)
+}
+
+// copyNew is copyTo, and whether it made dst.
+func copyNew(f *os.File, dst string) (bool, error) {
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
-		return "", 0, err
+		return false, err
 	}
-	return sum, size, os.Chmod(dst, 0o444)
+	if _, err := io.Copy(out, io.NewSectionReader(f, 0, 1<<62)); err != nil {
+		_ = out.Close()
+		return true, err
+	}
+	if err := out.Sync(); err != nil {
+		_ = out.Close()
+		return true, err
+	}
+	return true, out.Close()
 }
 
 // readAtMost is up to n bytes of the file at p.
@@ -352,20 +420,38 @@ func noEINTR(open func() (int, error)) (int, error) {
 
 // checkBeside refuses version v of the artifact id unless the folder of its file 0 holds that file
 // and the files beside it that it kept, each as it was kept, and nothing else: the version's tab
-// serves that folder.
+// serves that folder. Files are matched by what they are, not by name, as the disk may spell a
+// name otherwise than the version has it.
 func (s *Store) checkBeside(id string, v *Version) error {
 	if len(v.Files) != 1 {
 		return nil
-	}
-	want := map[string]Asset{}
-	for _, a := range v.Assets {
-		want[a.Path] = a
 	}
 	dir := filepath.Join(s.versionDir(id, v.Number), "0")
 	tampered := func(what string) error {
 		return fmt.Errorf("%w: version %d of artifact %s: %s", ErrTampered, v.Number, id, what)
 	}
-	return filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	want := map[fileKey]Asset{}
+	for _, a := range v.Assets {
+		fi, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(a.Path)))
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			return tampered(a.Path + " is gone")
+		case err != nil:
+			return tampered(err.Error())
+		case !fi.Mode().IsRegular():
+			return tampered(a.Path + " is no file")
+		}
+		key := keyOf(fi)
+		if _, twice := want[key]; twice {
+			return tampered(a.Path + " is kept twice")
+		}
+		want[key] = a
+	}
+	var page fileKey
+	if fi, err := os.Lstat(filepath.Join(dir, v.Files[0].Name)); err == nil {
+		page = keyOf(fi) // checkKeptFile
+	}
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return tampered(err.Error())
 		}
@@ -376,20 +462,33 @@ func (s *Store) checkBeside(id string, v *Version) error {
 			return nil
 		case !d.Type().IsRegular():
 			return tampered(rel + " is no file")
-		case rel == v.Files[0].Name:
-			return nil // checkKeptFile
 		}
-		a, ok := want[rel]
+		fi, err := d.Info()
+		if err != nil {
+			return tampered(err.Error())
+		}
+		key := keyOf(fi)
+		if key == page {
+			return nil
+		}
+		a, ok := want[key]
 		if !ok {
 			return tampered(rel + " was not kept")
 		}
-		delete(want, rel)
+		delete(want, key)
 		sum, size, err := digest(p)
 		if err != nil || sum != a.SHA256 || size != a.Size {
 			return tampered(rel + " is not what was kept")
 		}
 		return nil
 	})
+	if err != nil {
+		return err
+	}
+	for _, a := range want {
+		return tampered(a.Path + " is gone")
+	}
+	return nil
 }
 
 // besideNow are the files beside a's page that version v kept and that differ now from what it
