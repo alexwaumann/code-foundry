@@ -1889,6 +1889,10 @@ export interface EmberWorker {
   descendantsWaiting: number;
   /** The threads below it. */
   descendants: EmberTeam;
+  /** As thread.list's. */
+  needs?: ThreadNeed;
+  /** As thread.list's. */
+  needsAnswer?: boolean;
 }
 
 /** ThreadState is how a thread's Claude session is. */
@@ -1943,7 +1947,19 @@ export interface EmberTeamMember {
   lastActivityAt?: string;
   /** 1 for a thread that the task's own thread made. */
   depth: number;
+  /** As thread.list's. */
+  needs?: ThreadNeed;
+  /** As thread.list's. */
+  needsAnswer?: boolean;
 }
+
+/**
+ * ThreadNeed is what a thread needs the user for. permission, question and request wait for
+ * their answer. done is a turn that they have not seen, failed one that ended in an error of
+ * Claude's API, woke a snooze that ended, budget a turn stopped at the thread's budget, other
+ * anything else to look at, such as wakes that are being dropped.
+ */
+export type ThreadNeed = "permission" | "question" | "request" | "done" | "failed" | "woke" | "budget" | "other";
 
 /** EmberTimer is one of Ember's timers. */
 export interface EmberTimer {
@@ -4363,14 +4379,6 @@ export interface ThreadCheckout {
 
 /** PermissionMode is what a thread may do without asking. */
 export type PermissionMode = "supervised" | "accept-edits" | "auto";
-
-/**
- * ThreadNeed is what a thread needs the user for. permission, question and request wait for
- * their answer. done is a turn that they have not seen, failed one that ended in an error of
- * Claude's API, woke a snooze that ended, budget a turn stopped at the thread's budget, other
- * anything else to look at, such as wakes that are being dropped.
- */
-export type ThreadNeed = "permission" | "question" | "request" | "done" | "failed" | "woke" | "budget" | "other";
 
 /** ThreadRetry is a failed request that Claude is about to repeat. */
 export interface ThreadRetry {

@@ -1173,7 +1173,7 @@ export class World {
     residentId: () => (this.threads.has(EMBER_THREAD) ? EMBER_THREAD : ""),
     thread: (id) => {
       const s = this.threads.get(id);
-      return s && { name: s.name, state: s.state, status: s.status, statusReason: s.statusReason, createdAt: s.createdAt, lastActivityAt: s.lastActivityAt, archived: s.archivedAt !== null, saved: s.savedAt !== null, setup: s.setup ?? undefined };
+      return s && { name: s.name, state: s.state, status: s.status, statusReason: s.statusReason, createdAt: s.createdAt, lastActivityAt: s.lastActivityAt, archived: s.archivedAt !== null, saved: s.savedAt !== null, setup: s.setup ?? undefined, ...threadNeeds(s) };
     },
     children: (id) =>
       [...this.threads.values()]

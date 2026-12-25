@@ -65,6 +65,9 @@ export interface EmberThreadView {
   saved?: boolean;
   /** Its worktree setup (Thread.setup); undefined for none. */
   setup?: ThreadSetupInit;
+  /** Thread.needs and needs_answer, as the world has them; a fixture without a thread works them out from its status (needsOfView). */
+  needs?: string;
+  needsAnswer?: boolean;
 }
 
 /** A seeded worker thread: what World.addEmberWorkers creates, and the board's fallback while it does not exist. */
@@ -214,10 +217,16 @@ function teamWorking(t: EmberThreadView): boolean {
   return t.status === ThreadStatus.BUSY && t.state !== ThreadState.DISCONNECTED && t.state !== ThreadState.CLOSING;
 }
 
+/** What a board thread needs the user for (Thread.Needs): the world's, else a fixture's from its status. */
+function needsOfView(t: EmberThreadView): { needs: string; needsAnswer: boolean } {
+  if (t.needs !== undefined) return { needs: t.needs, needsAnswer: t.needsAnswer ?? false };
+  const at = new Date(0);
+  return threadNeeds({ status: t.status, statusReason: t.statusReason, transcriptMissing: false, archivedAt: t.archived ? at : null, snoozedUntil: null, savedAt: t.saved === true ? at : null });
+}
+
 /** A team member waits on the user (team.go waitsOnUser): what it needs waits for an answer (Thread.Needs) while its process runs. */
 function teamAsks(t: EmberThreadView): boolean {
-  const { needsAnswer } = threadNeeds({ status: t.status, statusReason: t.statusReason, transcriptMissing: false, archivedAt: null, snoozedUntil: null, savedAt: null });
-  return needsAnswer && t.state !== ThreadState.DISCONNECTED && t.state !== ThreadState.CLOSING;
+  return needsOfView(t).needsAnswer && t.state !== ThreadState.DISCONNECTED && t.state !== ThreadState.CLOSING;
 }
 
 export interface EmberMemoryEntry {
@@ -418,6 +427,7 @@ export class MockEmber {
       saved: live.saved ?? false,
       ...(live.setup ? { setup: live.setup } : {}),
       ...(open(t.state) ? this.team(id) : {}),
+      ...needsOfView(live),
     };
   }
 
@@ -449,6 +459,7 @@ export class MockEmber {
             out.descendants.push({
               id: kid, name: t.name, state: t.state, status: t.status, statusReason: t.statusReason, lastActivityAt: timestampFromDate(t.lastActivityAt), depth,
               ...(report ? { reportStatus: report.status, reportSummary: report.summary } : {}),
+              ...needsOfView(t),
             });
           }
         }

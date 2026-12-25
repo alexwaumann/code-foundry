@@ -6,7 +6,7 @@ import { EmberService, EmberTaskState, type EmberBoard, type EmberStatus, type E
 import { toFollowUps, type EmberFollowUpProposalView, type EmberFollowUpView } from "./emberFollowUps";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { HEARTBEAT, type Heartbeat } from "./stream";
-import { reportStatusMap, stateMap, statusMap, toThreadSetupView, type ThreadReportStatusView, type ThreadSetupView, type ThreadStateView, type ThreadStatusView } from "./threads";
+import { needsOf, reportStatusMap, stateMap, statusMap, toThreadSetupView, type ThreadNeedView, type ThreadReportStatusView, type ThreadSetupView, type ThreadStateView, type ThreadStatusView } from "./threads";
 import { ms } from "./timestamp";
 
 export type EmberTaskStateView = "todo" | "doing" | "blocked" | "done" | "cancelled";
@@ -37,6 +37,9 @@ export interface EmberTaskThreadView {
   descendants: readonly EmberTaskDescendantView[];
   /** Thread.setup; null without one. */
   setup: ThreadSetupView | null;
+  /** As ThreadView's: what it needs the user for, and whether that waits for an answer. */
+  needs?: ThreadNeedView;
+  needsAnswer?: true;
 }
 
 /** A thread below a task's worker thread (a lead's worker). */
@@ -51,6 +54,9 @@ export interface EmberTaskDescendantView {
   lastActivityAtMs: number | null;
   /** 1: a thread the task's thread created. */
   depth: number;
+  /** As ThreadView's. */
+  needs?: ThreadNeedView;
+  needsAnswer?: true;
 }
 
 export interface EmberTaskView {
@@ -161,6 +167,7 @@ function toTaskThreadView(t: EmberTaskThread): EmberTaskThreadView {
     descendantsTotal: t.descendantsTotal,
     descendants: t.descendants.map(toDescendantView),
     setup: toThreadSetupView(t.setup),
+    ...needsOf(t),
   };
 }
 
@@ -175,6 +182,7 @@ function toDescendantView(d: EmberTaskDescendant): EmberTaskDescendantView {
     reportSummary: d.reportSummary,
     lastActivityAtMs: ms(d.lastActivityAt),
     depth: d.depth,
+    ...needsOf(d),
   };
 }
 

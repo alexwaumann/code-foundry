@@ -155,13 +155,13 @@ func emberTaskToProto(t ember.Task) *v1.EmberTask {
 			ReportStatus: v1.ThreadReportStatus(w.Report.Status), ReportSummary: w.Report.Summary, ReportAt: timestamp(w.Report.At),
 			CreatedAt: timestamp(w.CreatedAt), LastActivityAt: timestamp(w.LastActivityAt), Archived: w.Archived, Saved: w.Saved, Removed: w.Removed,
 			DescendantsWorking: int32(w.Team.Working), DescendantsWaiting: int32(w.Team.Waiting), DescendantsTotal: int32(w.Team.Total),
-			Setup: setupToProto(w.Setup),
+			Setup: setupToProto(w.Setup), Needs: string(w.Needs), NeedsAnswer: w.Needs.Answer(),
 		}
 		for _, m := range w.Team.Members {
 			out.Thread.Descendants = append(out.Thread.Descendants, &v1.EmberTaskDescendant{
 				Id: m.ID, Name: m.Name, Status: v1.ThreadStatus(m.Status), StatusReason: m.StatusReason,
 				ReportStatus: v1.ThreadReportStatus(m.Report.Status), ReportSummary: m.Report.Summary, State: v1.ThreadState(m.State),
-				LastActivityAt: timestamp(m.LastActivityAt), Depth: int32(m.Depth),
+				LastActivityAt: timestamp(m.LastActivityAt), Depth: int32(m.Depth), Needs: string(m.Needs), NeedsAnswer: m.Needs.Answer(),
 			})
 		}
 	}

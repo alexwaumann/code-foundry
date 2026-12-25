@@ -40,6 +40,7 @@ func EmberTask(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 			CreatedAt: In(w.CreatedAt, time.UTC), LastActivityAt: In(w.LastActivityAt, time.UTC), Archived: w.Archived, Saved: w.Saved, Removed: w.Removed,
 			DescendantsWorking: w.Team.Working, DescendantsWaiting: w.Team.Waiting,
 			Descendants: pageapi.EmberTeam{Items: []pageapi.EmberTeamMember{}, More: w.Team.Total > len(w.Team.Members), Total: w.Team.Total},
+			Needs:       pageapi.ThreadNeed(w.Needs), NeedsAnswer: w.Needs.Answer(),
 		}
 		if w.Setup != nil {
 			out.Thread.Setup = &pageapi.EmberWorkerSetup{Phase: Named[pageapi.ThreadSetupPhase](v1.ThreadSetupPhase(w.Setup.Phase)), Error: w.Setup.Error}
@@ -48,6 +49,7 @@ func EmberTask(t ember.Task, all []ember.Task) pageapi.EmberTaskSummary {
 			out.Thread.Descendants.Items = append(out.Thread.Descendants.Items, pageapi.EmberTeamMember{
 				ID: m.ID, Name: m.Name, State: threadState(m.State), Status: threadStatus(m.Status), StatusReason: m.StatusReason,
 				Report: emberReport(m.Report, m.ReportStale), LastActivityAt: In(m.LastActivityAt, time.UTC), Depth: m.Depth,
+				Needs: pageapi.ThreadNeed(m.Needs), NeedsAnswer: m.Needs.Answer(),
 			})
 		}
 	}

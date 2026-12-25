@@ -30,6 +30,7 @@ import {
   waitingWords,
   wakeLabel,
   withNames,
+  workerAsks,
   workerRows,
   workerWords,
   workingThreads,
@@ -38,12 +39,13 @@ import {
   type EmberRowOptions,
 } from "./ember";
 import type { TimelineItem } from "./threadTimeline";
+import { withWorkerNeeds } from "@/test/needs";
 
 const NOW = new Date(2026, 9, 20, 15, 0).getTime();
 const MIN = 60_000;
 
 function thread(over: Partial<EmberTaskThreadView> = {}): EmberTaskThreadView {
-  return {
+  return withWorkerNeeds({
     setup: null,
     id: "s-w",
     name: "Worker",
@@ -63,7 +65,7 @@ function thread(over: Partial<EmberTaskThreadView> = {}): EmberTaskThreadView {
     descendantsTotal: 0,
     descendants: [],
     ...over,
-  };
+  });
 }
 
 function task(id: string, over: Partial<EmberTaskView> = {}): EmberTaskView {
@@ -388,18 +390,19 @@ describe("the board", () => {
 
 describe("the Board's layout", () => {
   const asking = (id: string, reason = "question: 404 or 422?") => thread({ id, status: "attention", statusReason: reason });
-  const member = (id: string, depth: number, over: Partial<EmberTaskThreadView["descendants"][number]> = {}) => ({
-    id,
-    name: id,
-    state: "connected" as const,
-    status: "busy" as const,
-    statusReason: "working",
-    reportStatus: null,
-    reportSummary: "",
-    lastActivityAtMs: NOW - MIN,
-    depth,
-    ...over,
-  });
+  const member = (id: string, depth: number, over: Partial<EmberTaskThreadView["descendants"][number]> = {}) =>
+    withWorkerNeeds({
+      id,
+      name: id,
+      state: "connected" as const,
+      status: "busy" as const,
+      statusReason: "working",
+      reportStatus: null,
+      reportSummary: "",
+      lastActivityAtMs: NOW - MIN,
+      depth,
+      ...over,
+    });
   const doing = task("t-doing", { state: "doing", threadId: "s-d", thread: thread({ id: "s-d" }) });
   const blocked = task("t-blocked", { state: "blocked", outcome: "no certificate", threadId: "s-b", thread: thread({ id: "s-b", state: "disconnected", status: "attention", statusReason: "finished", reportStatus: "blocked" }) });
   const asks = task("t-asks", { state: "doing", threadId: "s-a", thread: asking("s-a") });
@@ -491,18 +494,19 @@ describe("the Board's layout", () => {
 });
 
 describe("a lead's team", () => {
-  const member = (id: string, over: Partial<EmberTaskThreadView["descendants"][number]> = {}) => ({
-    id,
-    name: `Worker ${id}`,
-    state: "connected" as const,
-    status: "busy" as const,
-    statusReason: "working",
-    reportStatus: null,
-    reportSummary: "",
-    lastActivityAtMs: NOW - MIN,
-    depth: 1,
-    ...over,
-  });
+  const member = (id: string, over: Partial<EmberTaskThreadView["descendants"][number]> = {}) =>
+    withWorkerNeeds({
+      id,
+      name: `Worker ${id}`,
+      state: "connected" as const,
+      status: "busy" as const,
+      statusReason: "working",
+      reportStatus: null,
+      reportSummary: "",
+      lastActivityAtMs: NOW - MIN,
+      depth: 1,
+      ...over,
+    });
   const leadThread = thread({
     id: "s-lead",
     name: "Lead",
@@ -619,6 +623,18 @@ describe("blocked tasks, timers and budget stops", () => {
     expect(budgetStop(th)).not.toBeNull();
     expect(workerWords(th)).toEqual({ text: want, tone: "amber" });
     expect(waitingWords([task("t-x", { state: "doing", threadId: th.id, thread: th })])).toEqual({ text: want, tone: "amber" });
+  });
+
+  // Whether a worker asks is the daemon's (needs), not its status words.
+  it.each<[string, Partial<EmberTaskThreadView>, boolean]>([
+    ["a question", { status: "attention", statusReason: "question: 404?" }, true],
+    ["a request of the app's own", { status: "attention", statusReason: "permission: app.restart", needs: "request", needsAnswer: true }, true],
+    ["a budget stop", { status: "attention", statusReason: "budget reached" }, true],
+    ["a budget stop, saved for later: it needs nothing until it wakes", { status: "attention", statusReason: "budget reached", saved: true }, false],
+    ["a finished turn", { status: "attention", statusReason: "finished" }, false],
+    ["a status that reads as an ask, with no need", { status: "attention", statusReason: "question: 404?", needs: "done" }, false],
+  ])("asks the user: %s", (_, over, want) => {
+    expect(workerAsks(thread(over))).toBe(want);
   });
 
   it("is no budget stop for another reason", () => {

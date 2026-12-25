@@ -41,6 +41,8 @@ type TeamMember struct {
 	LastActivityAt time.Time
 	// Depth is how far below the task's thread it is (1: a thread that one created).
 	Depth int
+	// Needs is what it needs the user for (thread.Thread.Needs).
+	Needs thread.Need
 }
 
 // teamIndex is the threads of one snapshot, by id, and their lineage, built once per
@@ -81,7 +83,7 @@ func (ix *teamIndex) team(root string) Team {
 		if len(out.Members) < MaxTeamList {
 			out.Members = append(out.Members, TeamMember{
 				ID: t.ID, Name: t.Name, State: t.State, Status: t.Status, StatusReason: t.StatusReason, Report: t.Report, ReportStale: t.ReportStale(),
-				LastActivityAt: t.LastActivityAt, Depth: e.Depth,
+				LastActivityAt: t.LastActivityAt, Depth: e.Depth, Needs: t.Needs(),
 			})
 		}
 	}
@@ -120,7 +122,7 @@ func (tt *TaskThread) WaitsOnUser() bool {
 	if tt == nil || tt.Removed || tt.Archived {
 		return false
 	}
-	return askingUser(tt.State, tt.NeedsAnswer) || tt.Team.Waiting > 0
+	return askingUser(tt.State, tt.Needs.Answer()) || tt.Team.Waiting > 0
 }
 
 // waitsOnUser reports whether t waits on the user's answer (thread.Need.Answer: a

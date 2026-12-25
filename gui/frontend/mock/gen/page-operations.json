@@ -2599,6 +2599,16 @@
         {
           "name": "depth",
           "type": "number"
+        },
+        {
+          "name": "needs",
+          "type": "ThreadNeed",
+          "optional": true
+        },
+        {
+          "name": "needsAnswer",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },
@@ -2830,6 +2840,16 @@
         {
           "name": "descendants",
           "type": "EmberTeam"
+        },
+        {
+          "name": "needs",
+          "type": "ThreadNeed",
+          "optional": true
+        },
+        {
+          "name": "needsAnswer",
+          "type": "boolean",
+          "optional": true
         }
       ]
     },

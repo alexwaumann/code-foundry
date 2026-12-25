@@ -140,8 +140,8 @@ type TaskThread struct {
 	StatusReason string
 	Report       thread.Report
 	ReportStale  bool // thread.Thread.ReportStale
-	// NeedsAnswer: what it needs the user for waits for an answer (thread.Thread.Needs).
-	NeedsAnswer    bool
+	// Needs is what it needs the user for (thread.Thread.Needs).
+	Needs          thread.Need
 	CreatedAt      time.Time
 	LastActivityAt time.Time
 	Archived       bool

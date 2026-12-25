@@ -159,6 +159,8 @@ type EmberWorker struct {
 	DescendantsWorking int               `json:"descendantsWorking" doc:"How many of the threads below it work: those it made, those they made, and so on. 0 for a task that is closed, as the other two."`
 	DescendantsWaiting int               `json:"descendantsWaiting" doc:"How many of them wait for the user."`
 	Descendants        EmberTeam         `json:"descendants" doc:"The threads below it."`
+	Needs              ThreadNeed        `json:"needs,omitempty" doc:"As thread.list's."`
+	NeedsAnswer        bool              `json:"needsAnswer,omitempty" doc:"As thread.list's."`
 }
 
 // EmberTeam is the threads below the one that works on a task: the first 10 of them, each
@@ -185,6 +187,8 @@ type EmberTeamMember struct {
 	Report         *ThreadReport `json:"report,omitempty" doc:"As that of the task's own thread."`
 	LastActivityAt time.Time     `json:"lastActivityAt,omitzero"`
 	Depth          int           `json:"depth" doc:"1 for a thread that the task's own thread made."`
+	Needs          ThreadNeed    `json:"needs,omitempty" doc:"As thread.list's."`
+	NeedsAnswer    bool          `json:"needsAnswer,omitempty" doc:"As thread.list's."`
 }
 
 // EmberTimer is one of Ember's timers.

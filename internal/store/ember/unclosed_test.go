@@ -22,7 +22,7 @@ func TestUnclosed(t *testing.T) {
 	busy := finished(reported(thread.ReportDone))
 	busy.Status, busy.StatusReason = thread.StatusBusy, "working"
 	asks := finished(reported(thread.ReportDone))
-	asks.StatusReason, asks.NeedsAnswer = "question: which flag?", true // as newTaskThread reads it
+	asks.StatusReason, asks.Needs = "question: which flag?", thread.NeedQuestion // as newTaskThread reads it
 	lead := finished(reported(thread.ReportDone))
 	lead.Team = Team{Working: 1, Total: 2}
 	teamAsks := finished(reported(thread.ReportDone))

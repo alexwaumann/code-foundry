@@ -835,6 +835,8 @@ EmberTeamMember.Depth int `json:"depth"`
 EmberTeamMember.ID string `json:"id"`
 EmberTeamMember.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
 EmberTeamMember.Name string `json:"name,omitempty"`
+EmberTeamMember.Needs ThreadNeed `json:"needs,omitempty"`
+EmberTeamMember.NeedsAnswer bool `json:"needsAnswer,omitempty"`
 EmberTeamMember.Report *ThreadReport `json:"report,omitempty"`
 EmberTeamMember.State ThreadState `json:"state,omitempty"`
 EmberTeamMember.Status ThreadStatus `json:"status,omitempty"`
@@ -893,6 +895,8 @@ EmberWorker.DescendantsWorking int `json:"descendantsWorking"`
 EmberWorker.ID string `json:"id"`
 EmberWorker.LastActivityAt time.Time `json:"lastActivityAt,omitzero"`
 EmberWorker.Name string `json:"name,omitempty"`
+EmberWorker.Needs ThreadNeed `json:"needs,omitempty"`
+EmberWorker.NeedsAnswer bool `json:"needsAnswer,omitempty"`
 EmberWorker.Removed bool `json:"removed"`
 EmberWorker.Report *ThreadReport `json:"report,omitempty"`
 EmberWorker.Saved bool `json:"saved"`
