@@ -92,6 +92,14 @@ function hidden(c: string): boolean {
   return /[\p{Cf}\u2028\u2029]/u.test(c) || (/\p{Cc}/u.test(c) && c !== "\n" && c !== "\t");
 }
 
+/**
+ * asks_thread.go legible: what a card shows and the call did not give (a thread's name, a
+ * project's, a folder), with each character that the user would not see written as its code point.
+ */
+export function legible(s: string): string {
+  return Array.from(s, (c) => (hidden(c) ? `<U+${(c.codePointAt(0) ?? 0).toString(16).toUpperCase().padStart(4, "0")}>` : c)).join("");
+}
+
 /** asks.go shown: arg's value when the user can read all of it. */
 export function shown(_arg: string, v: string): void {
   for (const c of v) {

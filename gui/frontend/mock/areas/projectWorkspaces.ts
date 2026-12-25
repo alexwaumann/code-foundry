@@ -9,7 +9,7 @@ import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
 import type { MockWorkspace, World } from "../world";
 import { andList } from "../asksThread";
-import { tildePath } from "../requests";
+import { legible, tildePath } from "../requests";
 import { describeWorkspace } from "./projectRules";
 
 /** Registry.projectNamer: a project id's name, else the ref as given. */
@@ -86,12 +86,12 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
         if (!ref) return "";
         const w = [...world.workspaces.values()].find((x) => x.id === ref || x.name.toLowerCase() === ref.toLowerCase());
         if (!w) return "";
-        const q = `Remove ${name(a["remove-project"] ?? "")} from workspace ${w.name}? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.`;
-        // The rest of the call waits with it, and a yes carries it out.
+        const q = `Remove ${legible(name(a["remove-project"] ?? ""))} from workspace ${legible(w.name)}? Nothing on disk is deleted, and its threads keep their checkouts; new threads in the workspace no longer check it out.`;
+        // The rest of the call waits with it, and a yes carries it out. A question cannot refuse, so a character that the user would not see is written out.
         const also = [
-          ...(a["add-project"] ? [`adds the project ${name(a["add-project"])}`] : []),
-          ...(a.primary ? [`sets where new threads start to ${name(a.primary)}`] : []),
-          ...(a.root ? [`points its root at ${tildePath(a.root)}`] : []),
+          ...(a["add-project"] ? [`adds the project ${legible(name(a["add-project"]))}`] : []),
+          ...(a.primary ? [`sets where new threads start to ${legible(name(a.primary))}`] : []),
+          ...(a.root ? [`points its root at ${legible(tildePath(a.root))}`] : []),
         ];
         return also.length > 0 ? `${q} The same call also ${andList(also)}.` : q;
       },

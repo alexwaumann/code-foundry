@@ -170,14 +170,15 @@ func RegisterWorkspace(r *Registry, b WorkspaceBackend, folders FolderBackend) e
 				q := removeProjectConfirm(ctx, b, name(a.String("remove-project")), w)
 				// The rest of the call waits with it, and a yes carries it out.
 				var also []string
+				// A question cannot refuse, so a character that the user would not see is written out.
 				if p := a.String("add-project"); p != "" {
-					also = append(also, "adds the project "+name(p))
+					also = append(also, "adds the project "+legible(name(p)))
 				}
 				if p := a.String("primary"); p != "" {
-					also = append(also, "sets where new threads start to "+name(p))
+					also = append(also, "sets where new threads start to "+legible(name(p)))
 				}
 				if root := a.Path("root"); root != "" {
-					also = append(also, "points its root at "+tildePath(root))
+					also = append(also, "points its root at "+legible(tildePath(root)))
 				}
 				if q != "" && len(also) > 0 {
 					q += " The same call also " + andList(also) + "."

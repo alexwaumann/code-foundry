@@ -1,7 +1,9 @@
 package command
 
 import (
+	"cmp"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -114,63 +116,95 @@ func threadPermissionName(mode v1.PermissionMode) string {
 
 // newThreadAsk is thread.new's question. Its card shows all that the yes starts: the first
 // message in the box, as it is; where the thread runs, the model and reasoning that the call
-// names, the files it attaches and the rest that the call gives, in the note.
+// names, the files it attaches and the rest that the call gives, in the note. Each value it
+// prints of the call is one that the user can read all of (shown); what it looks up, such as a
+// thread's name, has any character they would not see written out (legible).
 func newThreadAsk(b ThreadBackend, projectName func(context.Context) func(string) string) func(context.Context, Context, Args) (*request.Ask, error) {
 	return func(ctx context.Context, c Context, a Args) (*request.Ask, error) {
 		ask := looserAsk(ctx, b, c, a, threadPermissionModes[a.String("permission")], "thread.new", "Start a thread", "Start thread")
 		if ask == nil {
 			return nil, nil
 		}
-		if err := shownArgs(a, "prompt", "name", "brief", "labels", "branch", "base", "projects", "notify-group", attachmentsArg.Name); err != nil {
+		if err := shownArgs(a, newThreadShown...); err != nil {
 			return nil, err
 		}
-		where, err := newThreadPlace(ctx, b, projectName(ctx), c, a)
+		name := projectName(ctx)
+		where, err := newThreadPlace(ctx, b, func(id string) string { return legible(name(id)) }, c, a)
+		if err != nil {
+			return nil, err
+		}
+		details, err := newThreadDetails(ctx, b, c, a)
 		if err != nil {
 			return nil, err
 		}
 		ask.Text = a.String("prompt")
-		ask.Note = sentences(ask.Note, where, newThreadDetails(a))
+		ask.Note = sentences(ask.Note, where, details)
 		return ask, nil
 	}
 }
 
-// newThreadPlace is where thread.new's thread runs, as its card says it: the folder, the
-// projects, and a new worktree. A thread that cannot be read refuses the call.
+// newThreadShown are thread.new's arguments that its card prints as the call gives them.
+var newThreadShown = []string{"prompt", "name", "brief", "labels", "budget", "project", "projects", "worktree", "workspace",
+	"like", "branch", "base", "created-by", "notify-group", attachmentsArg.Name}
+
+// newThreadPlace is where thread.new's thread runs, as its card says it: each place that the
+// call names (a folder, a project, the projects, a workspace and its instructions, another
+// thread to run like), and a new worktree. A thread that cannot be read refuses the call.
 func newThreadPlace(ctx context.Context, b ThreadBackend, name func(string) string, c Context, a Args) (string, error) {
-	var where string
-	switch {
-	case a.Bool("no-project"):
+	if a.Bool("no-project") {
 		return "It runs in your home folder, with no project.", nil
-	case a.String("like") != "":
-		t, err := b.Get(ctx, a.String("like"), false)
+	}
+	project, worktree, ws, like := a.String("project"), a.Path("worktree"), a.String("workspace"), a.String("like")
+	if like != "" {
+		// As thread.new's Run: like copies the thread's placement, and a project or worktree
+		// that the window's context filled in is no choice of another.
+		if !a.Given("project") {
+			project = ""
+		}
+		if !a.Given("worktree") {
+			worktree = ""
+		}
+	}
+	projects := projectList(name, projectRefs(a.String("projects")))
+	inFolder := project == workspaceWord && ws != "" && name(project) == project
+	var where []string
+	if worktree != "" {
+		where = append(where, "in "+tildePath(worktree))
+	}
+	switch {
+	case inFolder:
+		where = append(where, "in the folder of the workspace "+ws)
+	case project != "" && worktree != "":
+		where = append(where, "of the project "+projectList(name, []string{project})[0])
+	case project != "":
+		where = append(where, "in "+projectList(name, []string{project})[0])
+	}
+	switch {
+	case len(projects) > 0 && len(where) == 0:
+		where = append(where, "in "+andList(projects))
+	case len(projects) > 0:
+		where = append(where, "with the projects "+andList(projects))
+	}
+	if ws != "" {
+		what := "its projects and instructions"
+		if len(projects) > 0 {
+			what = "its instructions"
+		}
+		where = append(where, "in the workspace "+ws+", with "+what)
+	}
+	if like != "" {
+		t, err := b.Get(ctx, like, false)
 		if err != nil {
 			return "", unworkable("the thread it is like", err)
 		}
-		where = "where the thread " + threadNameOrID(t) + " runs, in " + tildePath(t.GetWorktreePath()) + " with its projects"
-	case a.Path("worktree") != "":
-		where = "in " + tildePath(a.Path("worktree"))
-	case a.String("workspace") != "":
-		where = "in the workspace " + a.String("workspace")
-	case a.String("project") != "" || a.String("projects") != "":
-		var names []string
-		for _, ref := range append([]string{a.String("project")}, projectRefs(a.String("projects"))...) {
-			ref, base, _ := strings.Cut(ref, ":")
-			if ref == "" {
-				continue
-			}
-			n := name(ref)
-			if n == ref {
-				n = tildePath(ref) // a path, or a project the registry does not name
-			}
-			if base != "" {
-				n += " (from " + base + ")"
-			}
-			if !slices.Contains(names, n) {
-				names = append(names, n)
-			}
+		other, folder := legible(threadNameOrID(t)), legible(tildePath(t.GetWorktreePath()))
+		if len(where) == 0 {
+			where = append(where, "where the thread "+other+" runs, in "+folder+" with its projects")
+		} else {
+			where = append(where, "like the thread "+other+" (in "+folder+", with its projects)")
 		}
-		where = "in " + andList(names)
-	default:
+	}
+	if len(where) == 0 {
 		if c.ActiveThreadID == "" || a.Blank("created-by") {
 			return "", nil // the call says what is missing
 		}
@@ -181,28 +215,68 @@ func newThreadPlace(ctx context.Context, b ThreadBackend, name func(string) stri
 		if len(t.GetProjectIds()) == 0 && t.GetProjectId() == "" && t.GetWorkspaceId() == "" {
 			return "It runs in your home folder, with no project, as this thread does.", nil
 		}
-		where = "where this thread runs, in " + tildePath(t.GetWorktreePath())
+		where = append(where, "where this thread runs, in "+legible(tildePath(t.GetWorktreePath())))
 	}
-	switch {
-	case a.Bool("new-worktree") || a.Bool("new-branch"):
-		where += ", in a new worktree"
-		if br := a.String("branch"); br != "" {
-			where += " on the branch " + br
-		} else {
-			where += " on a new branch"
+	return "It runs " + strings.Join(where, ", ") + newWorktree(a) + ".", nil
+}
+
+// workspaceWord is thread.new's project that runs a thread in its workspace's folder.
+const workspaceWord = "workspace"
+
+// projectList is refs as a card names them: each project by its name, a path from home, and
+// the base that it starts from. One that is there twice is named once.
+func projectList(name func(string) string, refs []string) []string {
+	var out []string
+	for _, ref := range refs {
+		ref, base, _ := strings.Cut(ref, ":")
+		if ref == "" {
+			continue
 		}
-		if base := a.String("base"); base != "" {
-			where += " from " + base
+		n := name(ref)
+		if n == ref {
+			n = tildePath(ref) // a path, or a project the registry does not name
 		}
-	case a.Given("new-worktree"):
-		where += ", in each project's own checkout"
+		if base != "" {
+			n += " (from " + base + ")"
+		}
+		if !slices.Contains(out, n) {
+			out = append(out, n)
+		}
 	}
-	return "It runs " + where + ".", nil
+	return out
+}
+
+// newWorktree is what thread.new's call says of the thread's checkouts: a new worktree, its
+// branch and what it starts from, or each project's own checkout. "" when it says nothing.
+func newWorktree(a Args) string {
+	if !a.Bool("new-worktree") && !a.Bool("new-branch") {
+		if a.Given("new-worktree") {
+			return ", in each project's own checkout"
+		}
+		return ""
+	}
+	out := ", in a new worktree on a new branch"
+	if br := a.String("branch"); br != "" {
+		out = ", in a new worktree on the branch " + br
+	}
+	base := a.String("base")
+	switch a.String(baseFromOriginArg.Name) {
+	case "yes":
+		out += " from origin's copy of " + cmp.Or(base, "the default branch") + ", fetched first"
+	case "no":
+		out += " from " + cmp.Or(base, "the default branch") + " as it is here, not fetched"
+	default:
+		if base != "" {
+			out += " from " + base
+		}
+	}
+	return out
 }
 
 // newThreadDetails is the rest of what thread.new's yes starts the thread with, that the call
-// gives: the model and reasoning, its files, name, brief, labels, budget and wake.
-func newThreadDetails(a Args) string {
+// gives: the model and reasoning, its files, name, brief, labels, budget, the thread noted as
+// its creator and when it is woken. A creator that cannot be read refuses the call.
+func newThreadDetails(ctx context.Context, b ThreadBackend, c Context, a Args) (string, error) {
 	var out []string
 	var runs []string
 	if a.Given("model") {
@@ -233,15 +307,46 @@ func newThreadDetails(a Args) string {
 	if v := a.String("budget"); v != "" {
 		out = append(out, "Budget: $"+strings.TrimPrefix(v, "$")+".")
 	}
+	// The creator is the thread that calls, unless the call names another or none.
+	woken := "the thread that starts it"
+	switch by := a.String("created-by"); {
+	case a.Blank("created-by"):
+		out = append(out, "No thread is noted as its creator.")
+	case by != "" && by != callersThread(c):
+		t, err := b.Get(ctx, by, false)
+		if err != nil {
+			return "", unworkable("the thread noted as its creator", err)
+		}
+		woken = "the thread " + legible(threadNameOrID(t))
+		out = append(out, "It is noted as created by "+woken+", and goes under it.")
+	}
 	switch {
 	case a.String("notify-group") != "":
-		out = append(out, "It wakes the thread that starts it when the group "+a.String("notify-group")+" settles.")
+		out = append(out, "It wakes "+woken+" when the group "+a.String("notify-group")+" settles.")
 	case a.Bool("notify-repeat"):
-		out = append(out, "It wakes the thread that starts it each time it settles.")
+		out = append(out, "It wakes "+woken+" each time it settles.")
 	case a.Bool("notify"):
-		out = append(out, "It wakes the thread that starts it when it settles.")
+		out = append(out, "It wakes "+woken+" when it settles.")
 	}
-	return strings.Join(out, " ")
+	return strings.Join(out, " "), nil
+}
+
+// legible is s, which a card shows and the call did not give (a thread's name, a project's,
+// a folder), with each character that the user would not see written as its code point: what
+// they read is then all that is there.
+func legible(s string) string {
+	if !strings.ContainsFunc(s, hidden) {
+		return s
+	}
+	var sb strings.Builder
+	for _, r := range s {
+		if hidden(r) {
+			fmt.Fprintf(&sb, "<%U>", r)
+		} else {
+			sb.WriteRune(r)
+		}
+	}
+	return sb.String()
 }
 
 // editThreadAsk is thread.edit's question, before a call that changes the permission mode. The
@@ -261,7 +366,7 @@ func editThreadAsk(b ThreadBackend) func(context.Context, Context, Args) (*reque
 		}
 		what := "Put this thread"
 		if t.GetId() != c.CallerThreadID {
-			what = "Put the thread " + threadNameOrID(t)
+			what = "Put the thread " + legible(threadNameOrID(t))
 		}
 		ask := looserAsk(ctx, b, c, a, mode, "thread.edit", what, "Change permissions")
 		if ask == nil {

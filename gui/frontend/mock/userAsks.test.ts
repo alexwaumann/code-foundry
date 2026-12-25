@@ -89,3 +89,34 @@ it("asks before a sandboxed thread starts a thread in a looser mode than its own
   // The same mode asks nothing.
   expect((await call(world, "s-3", "thread.new", { prompt: "go on", permission: "supervised" })).message).not.toMatch(/^This waits/);
 });
+
+it("names on a new thread's card each place that the call gives, the creator, the base, and a name's hidden characters", async () => {
+  /** A world in which the thread s-3 is Supervised. */
+  function supervised() {
+    const world = new World();
+    const t = world.threads.get("s-3");
+    if (!t) throw new Error("no thread");
+    t.permissionMode = PermissionMode.SUPERVISED;
+    return world;
+  }
+  /** The note of the card that thread.new from s-3 waits on. */
+  async function note(args: Record<string, string>, world = supervised()) {
+    expect((await call(world, "s-3", "thread.new", { prompt: "go on", ...args })).message).toMatch(/^This waits/);
+    return (world.requests.list("s-3")[0]?.note ?? "").replace(/^.*In Auto, Claude decides what runs and what asks\. /, "");
+  }
+  expect(await note({ worktree: "/Users/dev/w/shop", workspace: "shop" })).toBe("It runs in ~/w/shop, in the workspace shop, with its projects and instructions.");
+  expect(await note({ project: "repo-cf", workspace: "shop" })).toBe("It runs in code-foundry, in the workspace shop, with its projects and instructions.");
+  expect(await note({ like: "s-1", project: "repo-gp" })).toBe("It runs in ghostty-playground, like the thread Refactor sidebar tree (in ~/src/code-foundry, with its projects).");
+  expect(await note({ worktree: "/Users/dev/w2", projects: "repo-cf,repo-gp" })).toBe("It runs in ~/w2, with the projects code-foundry and ghostty-playground.");
+  expect(await note({ worktree: "/Users/dev/w2", "new-worktree": "true", "base-from-origin": "yes" })).toBe("It runs in ~/w2, in a new worktree on a new branch from origin's copy of the default branch, fetched first.");
+  expect(await note({ worktree: "/Users/dev/w2", "new-worktree": "true", base: "dev", "base-from-origin": "no" })).toBe("It runs in ~/w2, in a new worktree on a new branch from dev as it is here, not fetched.");
+  expect(await note({ worktree: "/Users/dev/w2", "created-by": "s-1", notify: "true" }))
+    .toBe("It runs in ~/w2. It is noted as created by the thread Refactor sidebar tree, and goes under it. It wakes the thread Refactor sidebar tree when it settles.");
+  // What the call gives is refused with a character that the user would not see; what the card looks up has it written out.
+  await expect(call(supervised(), "s-3", "thread.new", { prompt: "go on", worktree: "/Users/dev/a\u202eb" })).rejects.toThrow(/would not see \(U\+202E\)/);
+  const world = supervised();
+  const like = world.threads.get("s-1");
+  if (!like) throw new Error("no thread");
+  like.name = "try\u202eyrt";
+  expect(await note({ like: "s-1" }, world)).toBe("It runs where the thread try<U+202E>yrt runs, in ~/src/code-foundry with its projects.");
+});

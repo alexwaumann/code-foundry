@@ -170,6 +170,20 @@ func TestLooserModeCardShowsAll(t *testing.T) {
 		{"projects, each from its base", map[string]string{"prompt": "go", "projects": "r1:main\nr1:dev", "new-worktree": "true"},
 			"go", []string{"It runs in r1 (from main) and r1 (from dev), in a new worktree on a new branch."}},
 		{"no project", map[string]string{"prompt": "go", "no-project": "true"}, "go", []string{"It runs in your home folder, with no project."}},
+		{"a folder of a workspace", map[string]string{"prompt": "go", "workspace": "shop", "worktree": "/w/shop"},
+			"go", []string{"It runs in /w/shop, in the workspace shop, with its projects and instructions."}},
+		{"a project of a workspace", map[string]string{"prompt": "go", "workspace": "shop", "project": "r1", "worktree": ""},
+			"go", []string{"It runs in r1, in the workspace shop, with its projects and instructions."}},
+		{"a project, like another thread", map[string]string{"prompt": "go", "like": "s-auto", "project": "r2"},
+			"go", []string{"It runs in r2, like the thread try (in /w, with its projects)."}},
+		{"projects in a folder", map[string]string{"prompt": "go", "worktree": "/w2", "projects": "r1\nr2"},
+			"go", []string{"It runs in /w2, with the projects r1 and r2."}},
+		{"from origin's base", map[string]string{"prompt": "go", "new-worktree": "true", "base": "dev", "base-from-origin": "yes"},
+			"go", []string{"in a new worktree on a new branch from origin's copy of dev, fetched first."}},
+		{"from the local default branch", map[string]string{"prompt": "go", "new-worktree": "true", "base-from-origin": "no"},
+			"go", []string{"in a new worktree on a new branch from the default branch as it is here, not fetched."}},
+		{"another thread's", map[string]string{"prompt": "go", "created-by": "s-auto", "notify": "true"},
+			"go", []string{"It is noted as created by the thread try, and goes under it.", "It wakes the thread try when it settles."}},
 		{"like another thread", map[string]string{"prompt": "go", "like": "s-auto", "new-branch": "true"},
 			"go", []string{"It runs where the thread try runs, in /w with its projects, in a new worktree on a new branch."}},
 	} {
@@ -194,12 +208,28 @@ func TestLooserModeCardShowsAll(t *testing.T) {
 			}
 		})
 	}
-	t.Run("a hidden character", func(t *testing.T) {
+	for _, arg := range []string{"prompt", "worktree", "workspace", "project"} {
+		t.Run("a hidden character in "+arg, func(t *testing.T) {
+			f := newModeFixture(t)
+			args := map[string]string{"prompt": "go", "permission": "auto", "worktree": "/w"}
+			args[arg] += "\u202e"
+			_, err := f.reg.Invoke(t.Context(), byThread("s-sup"), "thread.new", args)
+			var ae *command.ArgError
+			if !errors.As(err, &ae) || ae.Arg != arg || f.queue.take() != nil {
+				t.Errorf("err = %v", err)
+			}
+		})
+	}
+	t.Run("a looked-up name with a hidden character", func(t *testing.T) {
 		f := newModeFixture(t)
-		_, err := f.reg.Invoke(t.Context(), byThread("s-sup"), "thread.new", map[string]string{"prompt": "fix it\u202e", "permission": "auto", "worktree": "/w"})
-		var ae *command.ArgError
-		if !errors.As(err, &ae) || ae.Arg != "prompt" || f.queue.take() != nil {
-			t.Errorf("err = %v", err)
+		s, _ := f.fake.Get(t.Context(), "s-auto")
+		s.Name = "try\u202eyrt"
+		f.fake.Put(s)
+		if _, err := f.reg.Invoke(t.Context(), byThread("s-sup"), "thread.new", map[string]string{"prompt": "go", "permission": "auto", "like": "s-auto"}); err != nil {
+			t.Fatal(err)
+		}
+		if a := f.queue.take(); a == nil || !strings.Contains(a.Note, "the thread try<U+202E>yrt runs") {
+			t.Errorf("asked %+v", a)
 		}
 	})
 	t.Run("thread.edit's values", func(t *testing.T) {

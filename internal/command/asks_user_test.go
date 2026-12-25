@@ -239,4 +239,13 @@ func TestUserCardNamesAll(t *testing.T) {
 	if a := q.take(); a == nil || !strings.Contains(a.Note, want) {
 		t.Errorf("the card of workspace.edit: %+v, want %q", a, want)
 	}
+	// A name that the card looks up has each character that the user would not see written out.
+	ws.ws[0].Name = "sh\u202eop"
+	args["workspace"] = "w-000000000001"
+	if _, err := reg.Invoke(t.Context(), byThread("s-lead"), "workspace.edit", args); err != nil {
+		t.Fatal(err)
+	}
+	if a := q.take(); a == nil || !strings.Contains(a.Title+" "+a.Note, "from workspace sh<U+202E>op?") {
+		t.Errorf("the card of workspace.edit with a hidden character in its name: %+v", a)
+	}
 }

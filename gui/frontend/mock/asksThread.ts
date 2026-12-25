@@ -9,7 +9,7 @@ import { PermissionMode } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { declaredCommand } from "./gen";
 import { callerThread, type CallContext } from "./invoke";
 import { EFFORT_LEVELS, MODELS } from "./models";
-import { DENY_LABEL, heldCall, shown, tildePath, type MockAsk } from "./requests";
+import { DENY_LABEL, heldCall, legible, shown, tildePath, type MockAsk } from "./requests";
 import type { World } from "./world";
 
 /** permissionWords: a mode's name in the composer, what it asks before (as the caller's), what it lets run (as the looser one). */
@@ -73,51 +73,76 @@ const nameOrId = (t: { name: string; id: string }) => t.name || t.id;
 export function newThreadAsk(w: World, ctx: CallContext, a: Record<string, string>): MockAsk | null {
   const ask = looserAsk(w, ctx, a, MODES[a.permission ?? ""] ?? PermissionMode.UNSPECIFIED, "thread.new", "Start a thread", "Start thread");
   if (!ask) return null;
-  for (const name of ["prompt", "name", "brief", "labels", "branch", "base", "projects", "notify-group", "attachments"]) shown(name, a[name] ?? "");
+  for (const name of NEW_THREAD_SHOWN) shown(name, a[name] ?? "");
   ask.text = a.prompt ?? "";
-  ask.note = sentences(ask.note, newThreadPlace(w, ctx, a), newThreadDetails(ctx, a));
+  ask.note = sentences(ask.note, newThreadPlace(w, ctx, a), newThreadDetails(w, ctx, a));
   return ask;
 }
 
-/** newThreadPlace: where thread.new's thread runs, as its card says it: the folder, the projects, and a new worktree. */
+/** newThreadShown: thread.new's arguments that its card prints as the call gives them. */
+const NEW_THREAD_SHOWN = ["prompt", "name", "brief", "labels", "budget", "project", "projects", "worktree", "workspace", "like", "branch", "base", "created-by", "notify-group", "attachments"];
+
+/** projectList: refs as a card names them: each project by its name, a path from home, and the base it starts from; once each. */
+function projectList(w: World, refs: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const r of refs) {
+    const [ref = "", base = ""] = r.split(/:(.*)/s);
+    if (!ref) continue;
+    // A path, or a project the registry does not name.
+    const n = legible(w.projects.get(ref)?.name || tildePath(ref)) + (base ? ` (from ${base})` : "");
+    if (!out.includes(n)) out.push(n);
+  }
+  return out;
+}
+
+/**
+ * newThreadPlace: where thread.new's thread runs, as its card says it: each place that the call
+ * names (a folder, a project, the projects, a workspace and its instructions, another thread to
+ * run like), and a new worktree.
+ */
 function newThreadPlace(w: World, ctx: CallContext, a: Record<string, string>): string {
-  const on = (v: string | undefined) => v === "true";
-  let where: string;
-  if (on(a["no-project"])) return "It runs in your home folder, with no project.";
-  if (a.like) {
-    const t = w.thread(a.like);
-    where = `where the thread ${nameOrId(t)} runs, in ${tildePath(t.worktreePath)} with its projects`;
-  } else if (a.worktree) {
-    where = `in ${tildePath(a.worktree)}`;
-  } else if (a.workspace) {
-    where = `in the workspace ${a.workspace}`;
-  } else if (a.project || a.projects) {
-    const names: string[] = [];
-    for (const r of [a.project ?? "", ...splitList(a.projects)]) {
-      const [ref = "", base = ""] = r.split(/:(.*)/s);
-      if (!ref) continue;
-      const own = w.projects.get(ref)?.name;
-      // A path, or a project the registry does not name.
-      const n = (own || tildePath(ref)) + (base ? ` (from ${base})` : "");
-      if (!names.includes(n)) names.push(n);
-    }
-    where = `in ${andList(names)}`;
-  } else {
+  if (a["no-project"] === "true") return "It runs in your home folder, with no project.";
+  const given = (n: string) => ctx.given?.has(n) ?? false;
+  const like = a.like ?? "", ws = a.workspace ?? "";
+  // As thread.new's run: like copies the thread's placement, and a project or worktree that the window's context filled in is no choice of another.
+  const project = like && !given("project") ? "" : (a.project ?? "");
+  const worktree = like && !given("worktree") ? "" : (a.worktree ?? "");
+  const projects = projectList(w, splitList(a.projects));
+  const inFolder = project === "workspace" && ws !== "" && !w.projects.has(project);
+  const where: string[] = [];
+  if (worktree) where.push(`in ${tildePath(worktree)}`);
+  if (inFolder) where.push(`in the folder of the workspace ${ws}`);
+  else if (project && worktree) where.push(`of the project ${projectList(w, [project])[0] ?? ""}`);
+  else if (project) where.push(`in ${projectList(w, [project])[0] ?? ""}`);
+  if (projects.length > 0) where.push(where.length === 0 ? `in ${andList(projects)}` : `with the projects ${andList(projects)}`);
+  if (ws) where.push(`in the workspace ${ws}, with ${projects.length > 0 ? "its instructions" : "its projects and instructions"}`);
+  if (like) {
+    const t = w.thread(like);
+    const other = legible(nameOrId(t)), folder = legible(tildePath(t.worktreePath));
+    where.push(where.length === 0 ? `where the thread ${other} runs, in ${folder} with its projects` : `like the thread ${other} (in ${folder}, with its projects)`);
+  }
+  if (where.length === 0) {
     if (!ctx.activeThreadId || ctx.blank?.has("created-by")) return ""; // the call says what is missing
     const t = w.thread(ctx.activeThreadId);
     if (t.projectIds.length === 0 && !t.projectId && !t.workspaceId) return "It runs in your home folder, with no project, as this thread does.";
-    where = `where this thread runs, in ${tildePath(t.worktreePath)}`;
+    where.push(`where this thread runs, in ${legible(tildePath(t.worktreePath))}`);
   }
-  if (on(a["new-worktree"]) || on(a["new-branch"])) {
-    where += `, in a new worktree on ${a.branch ? `the branch ${a.branch}` : "a new branch"}${a.base ? ` from ${a.base}` : ""}`;
-  } else if (ctx.given?.has("new-worktree")) {
-    where += ", in each project's own checkout";
-  }
-  return `It runs ${where}.`;
+  return `It runs ${where.join(", ")}${newWorktree(ctx, a)}.`;
 }
 
-/** newThreadDetails: the rest of what thread.new's yes starts the thread with, that the call gives. */
-function newThreadDetails(ctx: CallContext, a: Record<string, string>): string {
+/** newWorktree: what the call says of the thread's checkouts: a new worktree, its branch and what it starts from, or each project's own. */
+function newWorktree(ctx: CallContext, a: Record<string, string>): string {
+  if (a["new-worktree"] !== "true" && a["new-branch"] !== "true") return ctx.given?.has("new-worktree") ? ", in each project's own checkout" : "";
+  let out = a.branch ? `, in a new worktree on the branch ${a.branch}` : ", in a new worktree on a new branch";
+  const base = a.base ?? "";
+  if (a["base-from-origin"] === "yes") out += ` from origin's copy of ${base || "the default branch"}, fetched first`;
+  else if (a["base-from-origin"] === "no") out += ` from ${base || "the default branch"} as it is here, not fetched`;
+  else if (base) out += ` from ${base}`;
+  return out;
+}
+
+/** newThreadDetails: the rest of what thread.new's yes starts the thread with, that the call gives, the thread noted as its creator and when it is woken. */
+function newThreadDetails(w: World, ctx: CallContext, a: Record<string, string>): string {
   const out: string[] = [];
   // What the call names: not the defaults that fill the rest.
   const given = (n: string) => ctx.given?.has(n) ?? false;
@@ -129,9 +154,17 @@ function newThreadDetails(ctx: CallContext, a: Record<string, string>): string {
   const labels = splitList(a.labels);
   if (labels.length > 0) out.push(`Labels: ${labels.join(", ")}.`);
   if (a.budget) out.push(`Budget: $${a.budget.replace(/^\$/, "")}.`);
-  if (a["notify-group"]) out.push(`It wakes the thread that starts it when the group ${a["notify-group"]} settles.`);
-  else if (a["notify-repeat"] === "true") out.push("It wakes the thread that starts it each time it settles.");
-  else if (a.notify === "true") out.push("It wakes the thread that starts it when it settles.");
+  // The creator is the thread that calls, unless the call names another or none.
+  let woken = "the thread that starts it";
+  const by = a["created-by"] ?? "";
+  if (ctx.blank?.has("created-by")) out.push("No thread is noted as its creator.");
+  else if (by && by !== callerThread(ctx)) {
+    woken = `the thread ${legible(nameOrId(w.thread(by)))}`;
+    out.push(`It is noted as created by ${woken}, and goes under it.`);
+  }
+  if (a["notify-group"]) out.push(`It wakes ${woken} when the group ${a["notify-group"]} settles.`);
+  else if (a["notify-repeat"] === "true") out.push(`It wakes ${woken} each time it settles.`);
+  else if (a.notify === "true") out.push(`It wakes ${woken} when it settles.`);
   return out.join(" ");
 }
 
@@ -159,7 +192,7 @@ export function editThreadAsk(w: World, ctx: CallContext, a: Record<string, stri
   const t = w.threads.get(a.thread ?? "");
   const mode = MODES[a.permission] ?? PermissionMode.UNSPECIFIED;
   if (!t || orAuto(t.permissionMode) === mode) return null;
-  const what = t.id === callerThread(ctx) ? "Put this thread" : `Put the thread ${t.name || t.id}`;
+  const what = t.id === callerThread(ctx) ? "Put this thread" : `Put the thread ${legible(t.name || t.id)}`;
   const ask = looserAsk(w, ctx, a, mode, "thread.edit", what, "Change permissions");
   if (!ask?.call) return null;
   ask.call.args.thread = t.id;
