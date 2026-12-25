@@ -885,12 +885,15 @@ export function handleKeyDown(e: KeyboardEvent): void {
     e.stopPropagation();
     return;
   }
-  if (/^(cmd|ctrl|alt)\+/.test(chord)) startWhenListed(e, chord);
+  // A bare key only where it fires, and only one that a command declares: Escape in a subagent's
+  // view right after it opened, before the re-list for the view's context.
+  if (/^(cmd|ctrl|alt)\+/.test(chord) || (chordFires(chord, target) && declaredChord(chord))) startWhenListed(e, chord);
 }
 
 /**
- * Clicking a worktree and pressing cmd+n at once beats the debounced re-list: when the
- * list is for an older context, re-list now and look the chord up again. Nothing happens
+ * Clicking a worktree and pressing cmd+n at once beats the debounced re-list, as Escape can
+ * opening a subagent's view: when the list is for an older context, re-list now and look the
+ * chord up again. Nothing happens
  * when the list is current (the chord is simply unbound). A chord no command may bind is not
  * held: it is the surface's under it (a pull request's cmd+shift+c) or the browser's (cmd+c).
  */
