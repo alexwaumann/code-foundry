@@ -2,7 +2,7 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { emptyContext } from "@/stores/context";
 import type { SurfaceManifest } from "@/stores/plugins";
 import { startSurfaceWatch, watchKeyOf } from "@/stores/pluginSurfaces";
-import { useViewChoice, type ProvidedView } from "@/stores/pluginViews";
+import { scopesOf, useViewChoice, type ProvidedView } from "@/stores/pluginViews";
 import { usePanelKey } from "@/shell/panelKeyContext";
 import { useShellPane } from "@/shell/paneContext";
 import { viewRoles } from "@/api/viewRoles";
@@ -40,7 +40,7 @@ interface ViewProps {
 export function DefaultView({ view, ...props }: ViewProps & { view: ProvidedView }) {
   const { tabId, target = "", children } = props;
   const linked = usePanelKey();
-  const threadId = viewRoles[view].scope !== "global" && linked.startsWith("thread:") ? linked.slice("thread:".length) : "";
+  const threadId = !scopesOf(view).includes("global") && linked.startsWith("thread:") ? linked.slice("thread:".length) : "";
   const { chosen, builtIn, standIn } = useViewChoice(view);
   const hidden = useShellPane()?.background;
   const own = builtIn ? <BuiltInBody view={view} panel={builtIn} threadId={threadId} {...props} above={standIn ? <>{props.above}<StandInNotice kind={standIn} /></> : props.above} /> : children;
@@ -61,7 +61,7 @@ function ProvidedBody({ view, panel, tabId, watchKey, target, threadId, location
   const { plugin, id: surface } = panel;
   const context = useMemo(() => (threadId ? { ...emptyContext, activeThreadId: threadId } : emptyContext), [threadId]);
   useEffect(() => startSurfaceWatch(watchKey, { plugin, surface, context, ...(target && { target }) }), [watchKey, plugin, surface, context, target]);
-  const setLocation = useMemo(() => locationWrites(view, tabId, keep), [view, tabId, keep]);
+  const setLocation = useMemo(() => locationWrites(view, target, tabId, keep), [view, target, tabId, keep]);
   return (
     <PluginSurfaceBody
       watchKey={watchKey}

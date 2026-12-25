@@ -962,17 +962,7 @@
     {
       "key": "plugins.diff_view",
       "title": "Diff viewer",
-      "description": "How the changes in a checkout are shown.",
-      "group": "plugins",
-      "type": "SETTING_TYPE_STRING",
-      "page": "plugins",
-      "section": "views",
-      "userOnly": true
-    },
-    {
-      "key": "plugins.pull_request_diff_view",
-      "title": "Pull request diff",
-      "description": "How the changes in a pull request are shown.",
+      "description": "How the changes in a checkout or a pull request are shown.",
       "group": "plugins",
       "type": "SETTING_TYPE_STRING",
       "page": "plugins",

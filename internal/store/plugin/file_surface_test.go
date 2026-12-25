@@ -54,7 +54,6 @@ func (r *readerEnv) install(version int) {
 		{"id":"file","title":"File","scope":"file","provides":"file","entry":"ui/index.html","preferenceVersion":%d},
 		{"id":"diff","title":"Diff","scope":"worktree","provides":"diff","entry":"ui/index.html"},
 		{"id":"pr","title":"Pull request","scope":"pr","provides":"pr","entry":"ui/index.html"},
-		{"id":"pr-diff","title":"Pull request diff","scope":"pr","provides":"pr-diff","entry":"ui/index.html"},
 		{"id":"review","title":"Review","scope":"pr","entry":"ui/index.html"},
 		{"id":"board","title":"Board","scope":"global","entry":"ui/index.html"}]}`, version)
 	if err := os.WriteFile(filepath.Join(r.dir, "plugin.json"), []byte(manifest), 0o600); err != nil {

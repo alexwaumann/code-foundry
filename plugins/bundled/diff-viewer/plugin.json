@@ -1,11 +1,10 @@
 {
   "name": "diff-viewer",
   "displayName": "Diff Viewer",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "protocol": 2,
   "description": "Shows the changes of a checkout and the diff of a pull request in the app's Diff tabs, and puts lines you select in the message. A starting point for a viewer of your own.",
   "surfaces": [
-    { "id": "diff", "title": "Diff", "icon": "git-compare", "entry": "ui/index.html", "scope": "worktree", "provides": "diff" },
-    { "id": "pr-diff", "title": "Pull request diff", "icon": "git-pull-request", "entry": "ui/index.html", "scope": "pr", "provides": "pr-diff" }
+    { "id": "diff", "title": "Diff", "icon": "git-compare", "entry": "ui/index.html", "scope": "worktree", "provides": "diff" }
   ]
 }

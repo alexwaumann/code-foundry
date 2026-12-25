@@ -1,6 +1,7 @@
 package hostkit
 
 import (
+	"maps"
 	"slices"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -8,11 +9,10 @@ import (
 
 // Views which can be provided by a surface without a when clause: what its provides says.
 const (
-	ViewPRs    = "prs"
-	ViewPR     = "pr"
-	ViewFile   = "file"
-	ViewDiff   = "diff"
-	ViewPRDiff = "pr-diff"
+	ViewPRs  = "prs"
+	ViewPR   = "pr"
+	ViewFile = "file"
+	ViewDiff = "diff"
 )
 
 // ViewRole is one of the app's own views that a surface can draw in place of the original,
@@ -20,8 +20,10 @@ const (
 type ViewRole struct {
 	// Name is what the surface's provides says.
 	Name string
-	// Scope is the scope the surface must have: what one instance of the view shows.
-	Scope pageapi.PluginScope
+	// Scopes are what one instance of the view shows. A surface that provides the role has one
+	// of them, and takes the targets of each: the diff of a checkout and of a pull request are
+	// one view, with two kinds of tab.
+	Scopes []pageapi.PluginScope
 	// Setting is the key of the setting that holds the user's choice: the chosen surface's
 	// kind (plugin.<plugin>.<surface>), or nothing for the original.
 	Setting string
@@ -31,9 +33,10 @@ type ViewRole struct {
 	// follows what reference/views.md of the plugin skill says about that. It is a promise of
 	// every page with this role, so a role gains it only in a breaking release.
 	Reuse bool
-	// Keeps are the members of the page's location that the tab keeps, and the page may set
-	// (cfView.setLocation). The place in the app that draws the view checks the values.
-	Keeps []string
+	// Keeps are, by the scope of the target, the members of the page's location that the tab
+	// keeps, and the page may set (cfView.setLocation). The place in the app that draws the view
+	// checks the values.
+	Keeps map[pageapi.PluginScope][]string
 }
 
 // ViewRoles is the one declaration of the replaceable views. The manifest validation, the
@@ -44,35 +47,34 @@ type ViewRole struct {
 func ViewRoles() []ViewRole {
 	out := slices.Clone(viewRoles)
 	for i := range out {
-		out[i].Keeps = slices.Clone(out[i].Keeps)
+		out[i].Scopes = slices.Clone(out[i].Scopes)
+		out[i].Keeps = maps.Clone(out[i].Keeps)
+		for scope, keeps := range out[i].Keeps {
+			out[i].Keeps[scope] = slices.Clone(keeps)
+		}
 	}
 	return out
 }
 
 var viewRoles = []ViewRole{
 	{
-		Name: ViewPRs, Scope: "global", Setting: "plugins.pull_requests_view",
+		Name: ViewPRs, Scopes: []pageapi.PluginScope{"global"}, Setting: "plugins.pull_requests_view",
 		Title: "Pull requests dashboard", Description: "The queue of pull requests you authored or need to review.",
 	},
 	{
-		Name: ViewPR, Scope: "pr", Setting: "plugins.pull_request_view",
+		Name: ViewPR, Scopes: []pageapi.PluginScope{"pr"}, Setting: "plugins.pull_request_view",
 		Title: "Pull request details", Description: "The overview and activity for an individual pull request.",
 		Reuse: true,
 	},
 	{
-		Name: ViewFile, Scope: "file", Setting: "plugins.file_view",
+		Name: ViewFile, Scopes: []pageapi.PluginScope{"file"}, Setting: "plugins.file_view",
 		Title: "File viewer", Description: "How an open file is shown. Editing and HTML pages stay with Code Foundry.",
 		Reuse: true,
 	},
 	{
-		Name: ViewDiff, Scope: "worktree", Setting: "plugins.diff_view",
-		Title: "Diff viewer", Description: "How the changes in a checkout are shown.",
-		Reuse: true, Keeps: []string{"base", "head", "path", "oldPath", "commit"},
-	},
-	{
-		Name: ViewPRDiff, Scope: "pr", Setting: "plugins.pull_request_diff_view",
-		Title: "Pull request diff", Description: "How the changes in a pull request are shown.",
-		Reuse: true, Keeps: []string{"path"},
+		Name: ViewDiff, Scopes: []pageapi.PluginScope{"worktree", "pr"}, Setting: "plugins.diff_view",
+		Title: "Diff viewer", Description: "How the changes in a checkout or a pull request are shown.",
+		Reuse: true, Keeps: map[pageapi.PluginScope][]string{"worktree": {"base", "head", "path", "oldPath", "commit"}, "pr": {"path"}},
 	},
 }
 

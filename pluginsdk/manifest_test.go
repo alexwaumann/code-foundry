@@ -188,8 +188,8 @@ func TestProvidedViews(t *testing.T) {
 		{hostkit.ViewPRs, ScopeFile, "", false},
 		{hostkit.ViewDiff, ScopeWorktree, "", true},
 		{hostkit.ViewDiff, ScopeThread, "", false},
-		{hostkit.ViewPRDiff, ScopePR, "", true},
-		{hostkit.ViewPRDiff, ScopeWorktree, "", false},
+		{hostkit.ViewDiff, ScopePR, "", true},
+		{"pr-diff", ScopePR, "", false},
 		{"", ScopeItem, "", true},
 		{"unknown", ScopeGlobal, "", false},
 	} {
@@ -198,6 +198,11 @@ func TestProvidedViews(t *testing.T) {
 		if err := mf.validate(); (err == nil) != tt.ok || (err != nil && !strings.Contains(err.Error(), ".provides")) {
 			t.Errorf("%+v: %v", tt, err)
 		}
+	}
+	// A role that went says what a manifest has now.
+	gone := Manifest{Name: "reader", Version: "1.0.0", Protocol: ProtocolVersion, Surfaces: []SurfaceSpec{{ID: "pr-diff", Title: "Diff", Entry: "ui/index.html", Scope: ScopePR, Provides: "pr-diff"}}}
+	if err := gone.validate(); err == nil || !strings.Contains(err.Error(), `provide "diff"`) {
+		t.Errorf("pr-diff: %v", err)
 	}
 	// Nothing opens a file surface that the app's File tabs cannot show.
 	m := Manifest{Name: "reader", Version: "1.0.0", Protocol: ProtocolVersion, Surfaces: []SurfaceSpec{{ID: "file", Title: "File", Entry: "ui/index.html", Scope: ScopeFile}}}

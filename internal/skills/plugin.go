@@ -79,7 +79,19 @@ func viewRoles() string {
 	var b strings.Builder
 	b.WriteString("| `provides` | `scope` | In Settings | Setting | What the page can set |\n|---|---|---|---|---|")
 	for _, r := range hostkit.ViewRoles() {
-		fmt.Fprintf(&b, "\n| `%s` | `%s` | %s | `%s` | %s |", r.Name, r.Scope, r.Title, r.Setting, cmp.Or(codeList(r.Keeps), "-"))
+		scopes := make([]string, len(r.Scopes))
+		var keeps []string
+		for i, scope := range r.Scopes {
+			scopes[i] = string(scope)
+			if k := r.Keeps[scope]; len(k) > 0 {
+				if len(r.Scopes) > 1 {
+					keeps = append(keeps, fmt.Sprintf("%s: %s", scope, codeList(k)))
+				} else {
+					keeps = append(keeps, codeList(k))
+				}
+			}
+		}
+		fmt.Fprintf(&b, "\n| `%s` | %s | %s | `%s` | %s |", r.Name, codeList(scopes), r.Title, r.Setting, cmp.Or(strings.Join(keeps, "; "), "-"))
 	}
 	return b.String()
 }

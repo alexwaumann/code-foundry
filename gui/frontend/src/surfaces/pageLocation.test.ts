@@ -8,6 +8,9 @@ const target = (o: Partial<DiffTarget> = {}): DiffTarget => ({ project: "web", w
 
 const SHA = "c".repeat(40);
 const PARENT = "b".repeat(40);
+/** The targets of the diff view: a checkout and a pull request. */
+const W = "worktree:/w";
+const PR = "pr:o/web#7";
 
 describe("what a page is told of a Diff tab", () => {
   it.each<[string, Partial<DiffTarget>, object]>([
@@ -81,7 +84,7 @@ describe("what a page sets", () => {
     const t = target({ base: { kind: "staged" }, head: COMMITTED_HEAD, file: "b.ts", oldPath: "a.ts", filter: "x" });
     const set = (now: DiffTarget, change: object) => {
       const { path, head } = diffLocation(now);
-      const checked = checkedChange("diff", change, { path: path ?? null, head });
+      const checked = checkedChange("diff", W, change, { path: path ?? null, head });
       if (typeof checked === "string") throw new Error(checked);
       return movedDiff(now, checked);
     };
@@ -105,59 +108,61 @@ describe("what a page sets", () => {
   });
 
   it("is taken as it is named", () => {
-    expect(checkedChange("diff", {})).toEqual({});
-    expect(checkedChange("diff", { base: { kind: "index" }, head: null })).toEqual({ base: { kind: "index" }, head: null });
-    for (const ref of ["main", "origin/main", "HEAD~2", "v1^", "HEAD@{1}", "a".repeat(40)]) expect(checkedChange("diff", { head: { kind: "ref", ref } })).toEqual({ head: { kind: "ref", ref } });
+    expect(checkedChange("diff", W, {})).toEqual({});
+    expect(checkedChange("diff", W, { base: { kind: "index" }, head: null })).toEqual({ base: { kind: "index" }, head: null });
+    for (const ref of ["main", "origin/main", "HEAD~2", "v1^", "HEAD@{1}", "a".repeat(40)]) expect(checkedChange("diff", W, { head: { kind: "ref", ref } })).toEqual({ head: { kind: "ref", ref } });
     // A path is another file, so the source of a rename goes unless it is named.
-    expect(checkedChange("diff", { path: "src/a b.ts" })).toEqual({ path: "src/a b.ts", oldPath: null });
-    expect(checkedChange("diff", { path: "b.ts", oldPath: "a.ts" })).toEqual({ path: "b.ts", oldPath: "a.ts" });
-    expect(checkedChange("diff", { path: "./vendor/lib/" })).toMatchObject({ path: "vendor/lib/" });
+    expect(checkedChange("diff", W, { path: "src/a b.ts" })).toEqual({ path: "src/a b.ts", oldPath: null });
+    expect(checkedChange("diff", W, { path: "b.ts", oldPath: "a.ts" })).toEqual({ path: "b.ts", oldPath: "a.ts" });
+    expect(checkedChange("diff", W, { path: "./vendor/lib/" })).toMatchObject({ path: "vendor/lib/" });
     // The source of a rename alone is of the file that the tab is at.
-    expect(checkedChange("diff", { oldPath: "a.ts" }, { path: "b.ts" })).toEqual({ oldPath: "a.ts" });
-    expect(checkedChange("diff", { oldPath: null })).toEqual({ oldPath: null });
-    expect(checkedChange("pr-diff", { path: "a.ts" })).toEqual({ path: "a.ts" });
+    expect(checkedChange("diff", W, { oldPath: "a.ts" }, { path: "b.ts" })).toEqual({ oldPath: "a.ts" });
+    expect(checkedChange("diff", W, { oldPath: null })).toEqual({ oldPath: null });
+    expect(checkedChange("diff", PR, { path: "a.ts" })).toEqual({ path: "a.ts" });
+    // What the page may set is by its target: the same view of a pull request has a file alone.
+    expect(checkedChange("diff", PR, { path: "a b.ts" })).toEqual({ path: "a b.ts" });
   });
 
   const side = (s: object) => ({ base: s as DiffSource });
   const head = { head: { kind: "ref", ref: SHA } };
   const at = (back: object = {}, sha = SHA) => ({ sha, back: { base: { kind: "merge-base" }, head: { kind: "working-tree" }, ...back } });
-  it.each<[string, Parameters<typeof checkedChange>[0], unknown, RegExp]>([
-    ["nothing", "diff", undefined, /^expected an object/],
-    ["a list", "diff", ["a.ts"], /^expected an object/],
-    ["how it was opened", "diff", { seq: 3 }, /^seq is not for the page/],
-    ["what a thread narrowed it to", "diff", { paths: ["a.ts"] }, /^paths is not for the page/],
-    ["what a thread hid", "diff", { hide: [] }, /^hide is not for the page/],
-    ["a side of a pull request", "pr-diff", side({ kind: "index" }), /^base is not for the page/],
-    ["anything of a file", "file", { line: 3 }, /^a page cannot set the location of this view$/],
-    ["a word for a side", "diff", { base: "staged" }, /^base is not a side/],
-    ["the app's own word for a side", "diff", side({ kind: "staged" }), /^base is not a side/],
-    ["a side with more to it", "diff", side({ kind: "index", path: "a" }), /^base is not a side/],
-    ["no ref", "diff", side({ kind: "ref" }), /needs a ref/],
-    ["a ref with no use for one", "diff", side({ kind: "index", ref: "main" }), /only with the kind/],
-    ["a path out of the checkout", "diff", { path: "../a.ts" }, /^path: file "..\/a.ts" must be a path inside/],
-    ["one of Git's own files", "diff", { path: "a.ts", oldPath: ".git/config" }, /^oldPath: .* is inside \.git$/],
-    ["no file by its name", "diff", { path: "" }, /^path: /],
-    ["a commit of a pull request", "pr-diff", { commit: null }, /^commit is not for the page/],
-    ["a commit that the tab is not at", "diff", { commit: at() }, /^commit goes with a head/],
-    ["a commit with another head", "diff", { head: { kind: "ref", ref: PARENT }, commit: at() }, /^commit goes with a head/],
-    ["a commit with a new tab's head", "diff", { head: null, commit: at() }, /^commit goes with a head/],
-    ["a short sha", "diff", { head: { kind: "ref", ref: "ccccccc" }, commit: at({}, "ccccccc") }, /^commit needs its full sha/],
-    ["a commit without a way back", "diff", { ...head, commit: { sha: SHA } }, /^commit needs its full sha and the way back/],
-    ["a commit with more to it", "diff", { ...head, commit: { ...at(), subject: "Fix" } }, /nothing else$/],
-    ["a way back to one side", "diff", { ...head, commit: at({ head: null }) }, /^commit.back needs a base and a head/],
-    ["a way back to no side", "diff", { ...head, commit: at({ base: { kind: "staged" } }) }, /^commit.back: base is not a side/],
-    ["a way back out of the checkout", "diff", { ...head, commit: at({ path: "../a.ts" }) }, /^commit.back: path: /],
-    ["a way back to the source of a rename alone", "diff", { ...head, commit: at({ oldPath: "a.ts" }) }, /^commit.back: oldPath goes with a path/],
-    ["a way back to a commit", "diff", { ...head, commit: at({ commit: at() }) }, /^commit.back: commit is not for the page/],
-    ["a number", "diff", { oldPath: 3 }, /^oldPath: expected a path/],
-    ["the source of a rename with no file", "diff", { oldPath: "a.ts" }, /^oldPath goes with a path/],
-    ["the source of a rename without its file", "diff", { path: null, oldPath: "a.ts" }, /^oldPath goes with a path/],
-    ["a path that a pull request cannot have", "pr-diff", { path: "./a.ts" }, /^path: expected a repository-relative/],
-  ])("is refused: %s", (_name, view, change, why) => {
-    expect(checkedChange(view, change)).toMatch(why);
+  it.each<[string, string, unknown, RegExp]>([
+    ["nothing", W, undefined, /^expected an object/],
+    ["a list", W, ["a.ts"], /^expected an object/],
+    ["how it was opened", W, { seq: 3 }, /^seq is not for the page/],
+    ["what a thread narrowed it to", W, { paths: ["a.ts"] }, /^paths is not for the page/],
+    ["what a thread hid", W, { hide: [] }, /^hide is not for the page/],
+    ["a side of a pull request", PR, side({ kind: "index" }), /^base is not for the page/],
+    ["anything of a file", "file:/r/a.ts", { line: 3 }, /^a page cannot set the location of this view$/],
+    ["a word for a side", W, { base: "staged" }, /^base is not a side/],
+    ["the app's own word for a side", W, side({ kind: "staged" }), /^base is not a side/],
+    ["a side with more to it", W, side({ kind: "index", path: "a" }), /^base is not a side/],
+    ["no ref", W, side({ kind: "ref" }), /needs a ref/],
+    ["a ref with no use for one", W, side({ kind: "index", ref: "main" }), /only with the kind/],
+    ["a path out of the checkout", W, { path: "../a.ts" }, /^path: file "..\/a.ts" must be a path inside/],
+    ["one of Git's own files", W, { path: "a.ts", oldPath: ".git/config" }, /^oldPath: .* is inside \.git$/],
+    ["no file by its name", W, { path: "" }, /^path: /],
+    ["a commit of a pull request", PR, { commit: null }, /^commit is not for the page/],
+    ["a commit that the tab is not at", W, { commit: at() }, /^commit goes with a head/],
+    ["a commit with another head", W, { head: { kind: "ref", ref: PARENT }, commit: at() }, /^commit goes with a head/],
+    ["a commit with a new tab's head", W, { head: null, commit: at() }, /^commit goes with a head/],
+    ["a short sha", W, { head: { kind: "ref", ref: "ccccccc" }, commit: at({}, "ccccccc") }, /^commit needs its full sha/],
+    ["a commit without a way back", W, { ...head, commit: { sha: SHA } }, /^commit needs its full sha and the way back/],
+    ["a commit with more to it", W, { ...head, commit: { ...at(), subject: "Fix" } }, /nothing else$/],
+    ["a way back to one side", W, { ...head, commit: at({ head: null }) }, /^commit.back needs a base and a head/],
+    ["a way back to no side", W, { ...head, commit: at({ base: { kind: "staged" } }) }, /^commit.back: base is not a side/],
+    ["a way back out of the checkout", W, { ...head, commit: at({ path: "../a.ts" }) }, /^commit.back: path: /],
+    ["a way back to the source of a rename alone", W, { ...head, commit: at({ oldPath: "a.ts" }) }, /^commit.back: oldPath goes with a path/],
+    ["a way back to a commit", W, { ...head, commit: at({ commit: at() }) }, /^commit.back: commit is not for the page/],
+    ["a number", W, { oldPath: 3 }, /^oldPath: expected a path/],
+    ["the source of a rename with no file", W, { oldPath: "a.ts" }, /^oldPath goes with a path/],
+    ["the source of a rename without its file", W, { path: null, oldPath: "a.ts" }, /^oldPath goes with a path/],
+    ["a path that a pull request cannot have", PR, { path: "./a.ts" }, /^path: expected a repository-relative/],
+  ])("is refused: %s", (_name, target, change, why) => {
+    expect(checkedChange(target.startsWith("file:") ? "file" : "diff", target, change)).toMatch(why);
   });
 
   it.each(["main..HEAD", "-p", "^main", "a b", "a:b", "a*", "a\u0000", "a".repeat(257)])("is refused: the ref %j", (ref) => {
-    expect(checkedChange("diff", { head: { kind: "ref", ref } })).toMatch(/^head has a ref/);
+    expect(checkedChange("diff", W, { head: { kind: "ref", ref } })).toMatch(/^head has a ref/);
   });
 });

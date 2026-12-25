@@ -103,10 +103,13 @@ function sideProblem(value: unknown): string {
 
 type Role = keyof typeof viewRoles;
 
+/** The kind of a target, its scope: "pr" of "pr:owner/name#42". */
+const kindOf = (target: string) => target.slice(0, Math.max(0, target.indexOf(":")));
+
 /** A file as the view's read "diff.file" takes it, in a checkout or of a pull request. */
-function fileOf(view: Role, value: unknown): CheckedPath {
+function fileOf(kind: string, value: unknown): CheckedPath {
   if (typeof value !== "string") return { refused: "expected a path" };
-  if (view === "pr-diff") return isRepoPath(value) ? { path: value } : { refused: "expected a repository-relative file path" };
+  if (kind === "pr") return isRepoPath(value) ? { path: value } : { refused: "expected a repository-relative file path" };
   return comparedPath(value);
 }
 
@@ -117,7 +120,7 @@ function commitOf(value: unknown, head: DiffSource | null | undefined): DiffComm
   const { sha, back, ...rest } = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
   if (typeof sha !== "string" || !FULL_SHA.test(sha) || typeof back !== "object" || back === null || Object.keys(rest).length > 0) return "commit needs its full sha and the way back, and nothing else";
   if (head?.kind !== "ref" || head.ref !== sha) return "commit goes with a head that is this commit";
-  const shown = checkedMembers("diff", back as Record<string, unknown>, ["base", "head", "path", "oldPath"]);
+  const shown = checkedMembers("worktree", back as Record<string, unknown>, ["base", "head", "path", "oldPath"]);
   if (typeof shown === "string") return `commit.back: ${shown}`;
   const { base, head: backHead, path, oldPath } = shown;
   if (!base || !backHead) return "commit.back needs a base and a head";
@@ -126,12 +129,12 @@ function commitOf(value: unknown, head: DiffSource | null | undefined): DiffComm
 }
 
 /** The sides and the files of a change, each by itself. */
-function checkedMembers(view: Role, change: Readonly<Record<string, unknown>>, keeps: readonly string[]): LocationChange | string {
+function checkedMembers(kind: string, change: Readonly<Record<string, unknown>>, keeps: readonly string[]): LocationChange | string {
   const out: LocationChange = {};
   for (const [name, value] of Object.entries(change)) {
     if (!keeps.includes(name)) return `${name.slice(0, 40)} is not for the page to set`;
     if (name === "path" || name === "oldPath") {
-      const { path = null, refused } = value === null ? { path: null } : fileOf(view, value);
+      const { path = null, refused } = value === null ? { path: null } : fileOf(kind, value);
       if (refused !== undefined) return `${name}: ${refused}`;
       out[name] = path;
     } else if (name === "base" || name === "head") {
@@ -144,15 +147,16 @@ function checkedMembers(view: Role, change: Readonly<Record<string, unknown>>, k
 }
 
 /**
- * What a page asks for of its location, with the members that the role `view` lets a page set, or
- * the text of why not. It comes from the page's document, so nothing of it is trusted. `now` is what
- * the tab shows by then.
+ * What a page asks for of its location, with the members that the role `view` lets a page set for
+ * the kind of its target, or the text of why not. It comes from the page's document, so nothing of
+ * it is trusted. `now` is what the tab shows by then.
  */
-export function checkedChange(view: Role, change: unknown, now: Pick<LocationChange, "path" | "head"> = {}): LocationChange | string {
-  const keeps: readonly string[] = viewRoles[view].keeps;
+export function checkedChange(view: Role, target: string | undefined, change: unknown, now: Pick<LocationChange, "path" | "head"> = {}): LocationChange | string {
+  const kind = kindOf(target ?? "");
+  const keeps: readonly string[] = (viewRoles[view].keeps as Partial<Record<string, readonly string[]>>)[kind] ?? [];
   if (keeps.length === 0) return "a page cannot set the location of this view";
   if (typeof change !== "object" || change === null || Array.isArray(change)) return "expected an object with the members to change";
-  const out = checkedMembers(view, change as Record<string, unknown>, keeps);
+  const out = checkedMembers(kind, change as Record<string, unknown>, keeps);
   if (typeof out === "string") return out;
   const { commit } = change as { commit?: unknown };
   if (commit !== undefined) {

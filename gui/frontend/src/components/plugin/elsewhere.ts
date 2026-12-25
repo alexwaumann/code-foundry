@@ -27,16 +27,17 @@ export function elsewhereOf(view: ProvidedView, target: string): Elsewhere | nul
   switch (view) {
     case "prs":
       return { label: "Open on GitHub", run: () => void openUrl("https://github.com/pulls") };
-    case "pr":
-    case "pr-diff": {
+    case "pr": {
       const url = pullRequestUrl(target);
-      return url ? { label: "Open on GitHub", run: () => void openUrl(view === "pr-diff" ? `${url}/files` : url) } : null;
+      return url ? { label: "Open on GitHub", run: () => void openUrl(url) } : null;
     }
     case "file": {
       const file = target.startsWith("file:/") ? target.slice("file:".length) : "";
       return file ? { label: "Open in Editor", run: () => { openInEditor({ project: "", dir: file.slice(0, file.lastIndexOf("/")) || "/", file }); } } : null;
     }
     case "diff": {
+      const url = pullRequestUrl(target);
+      if (url) return { label: "Open on GitHub", run: () => void openUrl(`${url}/files`) };
       const path = worktreePath(target);
       return path ? { label: "Open in Finder", run: () => void runCommand("file.open-in", { base: path, app: FINDER_BUNDLE_ID }) } : null;
     }

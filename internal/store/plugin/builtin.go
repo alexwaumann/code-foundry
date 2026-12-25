@@ -6,8 +6,11 @@ import (
 	"io/fs"
 	"maps"
 	"slices"
+	"strconv"
+	"strings"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
@@ -58,8 +61,8 @@ func checkBuiltIn(root fs.FS, kind string, v BuiltIn) error {
 		return fmt.Errorf("built-in %s of %q: it has no surface %q", v.Package, kind, v.Surface)
 	}
 	s := b.manifest.Surfaces[i]
-	if s.Provides != kind || string(s.Scope) != string(role.Scope) || s.When != "" {
-		return fmt.Errorf("built-in %s of %q: its surface %q has to provide %q, with the scope %q and no when", v.Package, kind, v.Surface, kind, role.Scope)
+	if s.Provides != kind || !slices.Contains(role.Scopes, s.Scope) || s.When != "" {
+		return fmt.Errorf("built-in %s of %q: its surface %q has to provide %q, with the scope %s and no when", v.Package, kind, v.Surface, kind, scopeWords(role.Scopes))
 	}
 	return nil
 }
@@ -95,4 +98,13 @@ func (m *Manager) refuseBuiltIn(name, doing string) error {
 		return nil
 	}
 	return fmt.Errorf("%w: %s comes with Code Foundry and draws one of its views, so it cannot be %s. To change it, copy it (Create editable copy in Settings › Plugins, or plugin new <name> --from %s) and choose the copy in Settings › Plugins › Default views", ErrFailedPrecondition, name, doing, name)
+}
+
+// scopeWords is "a" or "a or b".
+func scopeWords(scopes []pageapi.PluginScope) string {
+	words := make([]string, len(scopes))
+	for i, s := range scopes {
+		words[i] = strconv.Quote(string(s))
+	}
+	return strings.Join(words, " or ")
 }

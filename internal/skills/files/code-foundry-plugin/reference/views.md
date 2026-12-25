@@ -72,7 +72,10 @@ when the snapshot has another one.
 { "id": "diff", "title": "Diff", "icon": "git-compare", "entry": "ui/diff.html", "scope": "worktree", "provides": "diff" }
 ```
 
-The target is a checkout. `snapshot.model` has its `projectId` and `worktreePath`, which are
+One surface draws the diff of a checkout and of a pull request: its target is either, and a
+`pr` scope takes both as well. The page tells them apart by `snapshot.model`.
+
+The target is a checkout here. `snapshot.model` has its `projectId` and `worktreePath`, which are
 `project` and `worktree` for "diff.get" and "diff.file" ([Git](git.md#draw-a-diff)), and the
 tab's `threadId` if it has a thread. What the tab shows of the checkout is `snapshot.location`.
 It changes while the page and its `instance` stay:
@@ -111,10 +114,16 @@ page with `plugin check <name> <id> --worktree <absolute path> --thread <id> --m
 
 ## A pull request's diff
 
-A `pr` surface with `provides: "pr-diff"` draws the Diff tab of a pull request, which
-"diff.open" opens with `repo` and `number`. `snapshot.model` has `repo`, `number` and the tab's `threadId` if it has a
-thread, and `snapshot.location` is `{ path?, seq, line?, endLine?, side? }`, with the meaning above. A plugin can offer
-this view without `pr`, whose `snapshot.model` has the same three.
+The same surface draws the Diff tab of a pull request, which "diff.open" opens with `repo` and
+`number`. Its target is the pull request: `snapshot.model` has `repo`, `number` and the tab's
+`threadId` if it has a thread, and no `worktreePath`. `snapshot.location` is
+`{ path?, seq, line?, endLine?, side? }`, with the meaning above, and the page sets only its `path`.
+A plugin can offer this view without `pr`, whose `snapshot.model` has the same three.
+
+```jsx
+const { model } = snapshot
+return model.repo ? <PullRequestDiff {...model} /> : <CheckoutDiff {...model} />
+```
 
 One pull request open from two threads is two instances, as a file is. What you keep with
 `usePreference` is the pull request's: both have it. A `pr` surface without `provides` stays one
@@ -236,8 +245,8 @@ when they are full, those of the files saved longest ago go. Shared values never
 
 ## When the page is given another target
 
-In a pane, the tabs that one surface draws as `file`, `diff`, `pr` or `pr-diff` share their
-documents. The one in view has one, and the one before it keeps its own for a while, so going
+In a pane, the tabs that one surface draws as `file`, `diff` or `pr` share their documents, so a
+diff page may go from a checkout to a pull request. The one in view has one, and the one before it keeps its own for a while, so going
 back to that is instant. The next tab gets the document of the one before those. Write the page
 for that: one document shows many files, or many checkouts. This section says "file" for each.
 `snapshot.instance` names the plugin, the surface and the target. Another `instance` is another

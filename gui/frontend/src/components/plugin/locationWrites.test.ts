@@ -8,7 +8,7 @@ vi.mock("@/shell/host", () => ({ findTab: () => tab, tabParamsSent: () => new Pr
 
 it("sends one at a time, and what came meanwhile after it as one", async () => {
   const kept: LocationChange[] = [];
-  const write = locationWrites("diff", "t-1", (change) => kept.push(change));
+  const write = locationWrites("diff", "worktree:/r", "t-1", (change) => kept.push(change));
   expect(write({ path: "b.ts", oldPath: "a.ts" })).toBeUndefined();
   expect(write({ path: "c.ts", oldPath: "x.ts" })).toBeUndefined();
   expect(write({ base: { kind: "index" } })).toBeUndefined();
@@ -28,7 +28,7 @@ it("sends one at a time, and what came meanwhile after it as one", async () => {
 });
 
 it("takes the source of a rename only with a file, the tab's or the one on its way", () => {
-  const write = locationWrites("diff", "t-1", () => undefined);
+  const write = locationWrites("diff", "worktree:/r", "t-1", () => undefined);
   expect(write({ oldPath: "a.ts" })).toMatch(/^oldPath goes with a path/);
   tab.params = { path: "b.ts" };
   expect(write({ oldPath: "a.ts" })).toBeUndefined();
@@ -41,7 +41,7 @@ it("puts the tab at a commit, and a side that comes after it leaves it", async (
   const commit = { sha, back: { base: { kind: "merge-base" }, head: { kind: "working-tree" } } } as const;
   const sides = { base: { kind: "empty" }, head: { kind: "ref", ref: sha } } as const;
   const kept: LocationChange[] = [];
-  const write = locationWrites("diff", "t-1", (change) => kept.push(change));
+  const write = locationWrites("diff", "worktree:/r", "t-1", (change) => kept.push(change));
   tab.params = {};
   expect(write({ commit })).toMatch(/^commit goes with a head/);
   tab.params = { head: "ref:" + sha };

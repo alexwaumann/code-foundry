@@ -15,10 +15,13 @@ export function viewForSetting(key: string): ProvidedView | undefined {
   return views.find((view) => viewRoles[view].setting === key);
 }
 
+/** The scopes of a view: what one instance shows, and the kinds of target its surface takes. */
+export const scopesOf = (view: ProvidedView): readonly string[] => viewRoles[view].scopes;
+
 /** A declaration alone neither runs a plugin nor selects it. The daemon
  * validates panel placement, scope and absence of a predicate. */
 export function canProvide(view: ProvidedView, surface: Pick<SurfaceManifest, "provides" | "scope" | "when">): boolean {
-  return surface.provides === view && surface.scope === viewRoles[view].scope && !surface.when;
+  return surface.provides === view && scopesOf(view).includes(surface.scope) && !surface.when;
 }
 
 /** The plugins with a surface that can draw the view in place of the app's own: the view's

@@ -11,6 +11,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { SurfaceViewSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import { pageOperations } from "../src/api/pageOperations";
+import { viewRoles } from "../src/api/viewRoles";
 import { pageRefused } from "./fsRules";
 import { normalizeSlug } from "./ghRules";
 
@@ -84,11 +85,18 @@ const targetScopes: Readonly<Record<string, (value: string, threadId: string, de
   },
 };
 
-/** Manager.target: the scope id of a surface with a target, and what its page is told. */
-export function placeTarget(scope: string, target: string, threadId: string, deps: TargetDeps): Placed {
+/** targetKinds (target.go): the scopes of the targets a surface takes, its own and those of the view it draws. */
+export function targetKinds({ scope, provides }: { scope: string; provides?: string }): readonly string[] {
+  const role = provides ? (viewRoles as Record<string, { scopes: readonly string[] } | undefined>)[provides] : undefined;
+  return role?.scopes.includes(scope) ? role.scopes : [scope];
+}
+
+/** Manager.target: the scope id of a surface with a target, and what its page is told. `kinds`: the
+ * scopes of the targets it takes (targetKinds), its own and those of the view it draws. */
+export function placeTarget(scope: string, kinds: readonly string[], target: string, threadId: string, deps: TargetDeps): Placed {
   const cut = target.indexOf(":");
-  if (cut < 0 || target.slice(0, cut) !== scope) throw invalid(`target does not match ${scope} surface`);
-  const place = targetScopes[scope];
+  if (cut < 0 || !kinds.includes(target.slice(0, cut))) throw invalid(`target does not match ${scope} surface`);
+  const place = targetScopes[target.slice(0, cut)];
   if (!place) throw invalid(`a ${scope} surface takes no target`);
   return place(target.slice(cut + 1), threadId, deps);
 }
