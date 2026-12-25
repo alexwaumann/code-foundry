@@ -55,7 +55,7 @@ var (
 	// NotificationWithdraw is notification.withdraw.
 	NotificationWithdraw = action[NotificationWithdrawArgs, *Notification]("notification.withdraw", AnyPage, changes("notification.list"), "Take back a notification notification post put up with a key, once what it says no longer holds.")
 	// PaneClose is pane.close.
-	PaneClose = action[PaneCloseArgs, *LayoutChange]("pane.close", AnyPage, changes("layout.get", "terminal.list"), "Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen).")
+	PaneClose = action[PaneCloseArgs, *LayoutChange]("pane.close", AnyPage, changes("layout.get", "terminal.list", "terminal.text"), "Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen).")
 	// PaneCollapse is pane.collapse.
 	PaneCollapse = action[PaneCollapseArgs, *LayoutChange]("pane.collapse", AnyPage, changes("layout.get"), "Collapse a pane to a rail, giving its room to the panes beside it, or open it again (default: the focused pane, toggled). The choice is kept with the pane until it is opened: a click on one of its rail's icons, this verb again, or giving one of its tabs the focus. The last open pane of a space cannot be collapsed.")
 	// PaneFocus is pane.focus.
@@ -123,7 +123,7 @@ var (
 	// SpaceRename is space.rename.
 	SpaceRename = action[SpaceRenameArgs, *LayoutChange]("space.rename", AnyPage, changes("layout.get"), "Rename a space (default: the current one).")
 	// TabClose is tab.close.
-	TabClose = action[TabCloseArgs, *LayoutChange]("tab.close", AnyPage, changes("layout.get", "terminal.list"), "Close tabs (default: the focused one), a thread's tab (thread), or every other tab of a tab's pane (others). The focus returns to what had it before. Closing a thread's tab puts its linked tabs away with it: they are remembered and come back when it opens again, and the thread itself is not archived. Several tabs with a terminal among them end its shell, so that asks first. Closed by the user (the app, or the CLI outside a thread), tabs go in their space's reopen history (tab.reopen), those of others as one entry.")
+	TabClose = action[TabCloseArgs, *LayoutChange]("tab.close", AnyPage, changes("layout.get", "terminal.list", "terminal.text"), "Close tabs (default: the focused one), a thread's tab (thread), or every other tab of a tab's pane (others). The focus returns to what had it before. Closing a thread's tab puts its linked tabs away with it: they are remembered and come back when it opens again, and the thread itself is not archived. Several tabs with a terminal among them end its shell, so that asks first. Closed by the user (the app, or the CLI outside a thread), tabs go in their space's reopen history (tab.reopen), those of others as one entry.")
 	// TabFocus is tab.focus.
 	TabFocus = action[TabFocusArgs, *LayoutChange]("tab.focus", AnyPage, changes("layout.get"), "Make a tab active in its pane and give it the focus (switching to its space): the tab, or the next or the previous one of a pane, going round its strip. From inside a thread without focus it only becomes active in its pane, unless that pane has the user's focus.")
 	// TabMove is tab.move.

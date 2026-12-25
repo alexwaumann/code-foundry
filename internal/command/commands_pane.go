@@ -99,7 +99,7 @@ func (l layout) paneCommands() []Command {
 		},
 		{
 			Name: "pane.close", Title: "Close Pane", Category: layoutCategory,
-			JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "terminal.list"}},
+			JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "terminal.list", "terminal.text"}},
 			Description: "Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes " +
 				"it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its " +
 				"space's reopen history (tab.reopen).",

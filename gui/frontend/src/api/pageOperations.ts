@@ -699,7 +699,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       pane: { type: "string", required: false },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "terminal.list"],
+    changes: ["layout.get", "terminal.list", "terminal.text"],
   }],
   ["pane.collapse", {
     kind: "action", watch: false, needs: "", args: {
@@ -1236,7 +1236,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       others: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["layout.get", "terminal.list"],
+    changes: ["layout.get", "terminal.list", "terminal.text"],
   }],
   ["tab.focus", {
     kind: "action", watch: false, needs: "", args: {
