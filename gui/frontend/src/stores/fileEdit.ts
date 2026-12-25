@@ -782,6 +782,8 @@ export async function takeHeldText(key: string): Promise<void> {
   patch(key, { busy: true });
   try {
     const draft = await readText(getUiContext(), s.path);
+    // Typed over a version the tab does not know: what it is dirty against is read from the file.
+    const disk = draft?.text !== undefined && draft.base !== s.view.etag ? await readFile(s.base, s.path).catch(() => null) : null;
     const now = session(key);
     if (now?.stateKey !== s.stateKey || !now.view) {
       patch(key, { busy: false });
@@ -799,11 +801,30 @@ export async function takeHeldText(key: string): Promise<void> {
     h.etag = draft.etag;
     h.sent = draft.text;
     h.lost = [];
-    const view = now.view.etag === draft.base || now.creating ? now.view : { ...now.view, etag: draft.base };
-    patch(key, { view, seed: draft.text, stateKey: nextStateKey(), revision: now.revision + 1, dirty: draft.text !== view.text, failure: null, busy: false, behind: false, readsFrom: clock });
+    const over = now.view.etag === draft.base ? { view: now.view, dirty: draft.text !== now.view.text } : baseline({ ...now, view: now.view }, draft.base, draft.text, disk);
+    patch(key, { ...over, seed: draft.text, stateKey: nextStateKey(), revision: now.revision + 1, failure: null, busy: false, behind: false, readsFrom: clock });
   } catch (err) {
     patch(key, { busy: false, failure: `Could not take the other text: ${errorMessage(err)}` });
   }
+}
+
+/**
+ * What a held text typed over the version `base` is dirty against, in a tab that knows another
+ * version, whose text it is not: the file as it is now (`disk`). When that is `base`, that
+ * version's own text. When the file moved on, what is there now, and the band says so. With no
+ * telling, it is dirty.
+ */
+function baseline(s: FileEdit & { view: FileReadView }, base: string, text: string, disk: FileReadView | null): Pick<FileEdit, "view" | "creating" | "dirty" | "conflict" | "onDisk"> {
+  if (disk?.notFound === true) {
+    // Typed as a new file, and there is still none: it is a new file's text.
+    if (base === "") return { view: blankFile(s.path, disk.realPath), creating: true, dirty: text !== "", conflict: null, onDisk: "" };
+    return { view: { ...s.view, etag: base }, creating: s.creating, dirty: true, conflict: "deleted", onDisk: "" };
+  }
+  if (disk !== null && canEdit(disk)) {
+    const dirty = text !== disk.text;
+    return { view: disk, creating: false, dirty, conflict: dirty && disk.etag !== base ? "changed" : null, onDisk: disk.etag };
+  }
+  return { view: { ...s.view, etag: base }, creating: s.creating, dirty: true, conflict: s.conflict, onDisk: s.onDisk };
 }
 
 /** The tab is behind: its own text goes in over the newer one another tab or window handed in, which is then gone. */

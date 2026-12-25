@@ -340,6 +340,48 @@ describe("two tabs of one file", () => {
     expect(held()).toBe("mine, and more\n");
   });
 
+  describe("Use theirs, typed over another version than this tab's", () => {
+    // This tab read the first version; the other, the one after it, and typed it back to the first's text.
+    const v2 = view({ text: "a=2\n", modifiedAtMs: 200 });
+    const behind = async () => {
+      await typed("a=1\n", B, v2);
+      await flushUnsaved();
+      expect(fakeUnsaved.get(ENV)?.base).toBe(v2.etag);
+      await typed("mine\n");
+      await flushUnsaved();
+      expect(edit()?.behind).toBe(true);
+    };
+
+    it("is dirty against that version's own text, though it is this tab's version's", async () => {
+      await behind();
+      api.read.mockResolvedValue(v2);
+      await takeHeldText(KEY);
+      expect(edit()).toMatchObject({ behind: false, seed: "a=1\n", dirty: true, conflict: null, onDisk: v2.etag });
+      expect(edit()?.view?.text).toBe("a=2\n");
+      await flushUnsaved();
+      expect(held()).toBe("a=1\n");
+    });
+
+    it("the file moved on since: dirty against what is there now, with the band", async () => {
+      await behind();
+      const v3 = view({ text: "a=3\n", modifiedAtMs: 300 });
+      api.read.mockResolvedValue(v3);
+      await takeHeldText(KEY);
+      expect(edit()).toMatchObject({ dirty: true, conflict: "changed", onDisk: v3.etag });
+      await flushUnsaved();
+      expect(held()).toBe("a=1\n");
+    });
+
+    it("the file cannot be read: dirty all the same", async () => {
+      await behind();
+      api.read.mockRejectedValue(new Error("unreadable"));
+      await takeHeldText(KEY);
+      expect(edit()).toMatchObject({ behind: false, seed: "a=1\n", dirty: true });
+      await flushUnsaved();
+      expect(held()).toBe("a=1\n");
+    });
+  });
+
   it("the other discarded: the one behind hands its own in", async () => {
     await typed("mine\n");
     await flushUnsaved();
