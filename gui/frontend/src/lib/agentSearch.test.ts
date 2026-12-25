@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AgentHitView, AgentStepView, SearchEntryView, SearchWatchEventView } from "@/api/search";
+import type { AgentHitView, SearchEntryView } from "@/api/search";
 import { answerPieces } from "./answerMarkdown";
 import {
   ANSWER_ROW,
@@ -8,7 +8,6 @@ import {
   openingSelection,
   hasAnswerRow,
   moveHit,
-  reduceSearch,
   resultsWord,
   RESTORE_MS,
   restoreSelection,
@@ -21,7 +20,6 @@ import {
   type SearchSession,
 } from "./agentSearch";
 
-const step = (index: number, over: Partial<AgentStepView> = {}): AgentStepView => ({ index, kind: "search", done: false, failed: false, text: `Searching q${String(index)}…`, query: `q${String(index)}`, threadName: "", ...over });
 const hit = (n: number, over: Partial<AgentHitView> = {}): AgentHitView => ({
   n,
   threadId: "s-a",
@@ -60,53 +58,6 @@ function entry(over: Partial<SearchEntryView> = {}): SearchEntryView {
     ...over,
   };
 }
-
-describe("reduceSearch", () => {
-  it("folds Watch's documented order: snapshot, steps (upserts), hits, answer, status", () => {
-    const evs: SearchWatchEventView[] = [
-      { kind: "snapshot", version: 1, entry: entry() },
-      { kind: "step", version: 2, step: step(0) },
-      { kind: "step", version: 3, step: step(1) },
-      // Steps may complete out of order.
-      { kind: "step", version: 4, step: step(1, { done: true, text: "Searched q1 · 2 hits" }) },
-      { kind: "step", version: 5, step: step(0, { done: true, text: "Searched q0 · no hits" }) },
-      { kind: "step", version: 6, step: step(2, { kind: "read", query: "", threadName: "Poller", text: "Reading Poller…" }) },
-      { kind: "step", version: 7, step: step(2, { kind: "read", query: "", threadName: "Poller", done: true, text: "Read Poller · #1–#3" }) },
-      { kind: "hit", version: 8, hit: hit(1) },
-      { kind: "hit", version: 9, hit: hit(2) },
-      { kind: "answer", version: 10, text: "It skips reruns [1][2]." },
-      { kind: "status", version: 11, status: "done", error: "", finishedAtMs: 21_000, costUsd: 0.02, durationMs: 21_000, unseen: true },
-    ];
-    const e = evs.reduce<SearchEntryView | null>(reduceSearch, null);
-    expect(e).toMatchObject({ version: 11, status: "done", answer: "It skips reruns [1][2].", searches: 2, threadsRead: 1, durationMs: 21_000, unseen: true });
-    expect(e?.steps.map((s) => [s.index, s.done, s.text])).toEqual([
-      [0, true, "Searched q0 · no hits"],
-      [1, true, "Searched q1 · 2 hits"],
-      [2, true, "Read Poller · #1–#3"],
-    ]);
-    expect(e?.hits.map((h) => h.n)).toEqual([1, 2]);
-  });
-
-  it("drops changes before the snapshot and changes it already has (an old version)", () => {
-    expect(reduceSearch(null, { kind: "hit", version: 2, hit: hit(1) })).toBeNull();
-    const e = entry({ version: 5, hits: [hit(1)] });
-    expect(reduceSearch(e, { kind: "hit", version: 5, hit: hit(2) })).toBe(e);
-    expect(reduceSearch(e, { kind: "answer", version: 3, text: "old" })).toBe(e);
-  });
-
-  it("a hit it has already is not added twice", () => {
-    const e = reduceSearch(entry({ version: 2, hits: [hit(1)] }), { kind: "hit", version: 3, hit: hit(1) });
-    expect(e?.hits).toHaveLength(1);
-    expect(e?.version).toBe(3);
-  });
-
-  it("a resync snapshot replaces the entry (a dropped event, opened or seen); an older snapshot does not", () => {
-    const shown = entry({ version: 6, hits: [hit(1)] });
-    const resync = entry({ version: 9, hits: [hit(1, { opened: true }), hit(2)], unseen: false });
-    expect(reduceSearch(shown, { kind: "snapshot", version: 9, entry: resync })).toBe(resync);
-    expect(reduceSearch(resync, { kind: "snapshot", version: 4, entry: shown })).toBe(resync);
-  });
-});
 
 describe("the restore rules", () => {
   const session = (closedAtMs: number): SearchSession => ({ mode: "agent", query: "q", entryId: "q-1", selectedN: 2, openedN: 1, scrollTop: 40, closedAtMs });

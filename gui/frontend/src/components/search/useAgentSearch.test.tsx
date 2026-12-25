@@ -2,7 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { describe, expect, it } from "vitest";
-import type { SearchEntryView, SearchWatchEventView } from "@/api/search";
+import type { SearchEntryView } from "@/api/search";
 import { HEARTBEAT, type Heartbeat } from "@/api/stream";
 import { useSearchWatch } from "./useAgentSearch";
 
@@ -33,10 +33,10 @@ function entry(over: Partial<SearchEntryView> = {}): SearchEntryView {
 const hit = (n: number) => ({ n, threadId: "s-a", threadName: "A", archived: false, itemId: `i-${String(n)}`, ordinal: n, speaker: "assistant" as const, itemAtMs: null, quote: "q", why: "w", opened: false });
 
 /** A Watch whose attempts play scripts in turn: events, then an end or an error. */
-function scripted(attempts: { events: SearchWatchEventView[]; then: "end" | "hold" | Error }[]) {
+function scripted(attempts: { events: SearchEntryView[]; then: "end" | "hold" | Error }[]) {
   let i = 0;
   const opens = { n: 0 };
-  const watch = async function* (_id: string, signal: AbortSignal): AsyncGenerator<SearchWatchEventView | Heartbeat> {
+  const watch = async function* (_id: string, signal: AbortSignal): AsyncGenerator<SearchEntryView | Heartbeat> {
     opens.n++;
     const a = attempts[Math.min(i++, attempts.length - 1)];
     if (!a) return;
@@ -58,14 +58,14 @@ async function wait(ms: number): Promise<void> {
 }
 
 describe("useSearchWatch", () => {
-  it("shows the seed until the snapshot, folds the events, and ends after the status without reconnecting", async () => {
+  it("shows the seed until the first entry, then each, and ends after a finished one without reconnecting", async () => {
     const { watch, opens } = scripted([
       {
         events: [
-          { kind: "snapshot", version: 1, entry: entry() },
-          { kind: "hit", version: 2, hit: hit(1) },
-          { kind: "answer", version: 3, text: "Yes [1]." },
-          { kind: "status", version: 4, status: "done", error: "", finishedAtMs: 1, costUsd: 0.02, durationMs: 9000, unseen: true },
+          entry(),
+          entry({ version: 2, hits: [hit(1)] }),
+          entry({ version: 3, hits: [hit(1)], answer: "Yes [1]." }),
+          entry({ version: 4, hits: [hit(1)], answer: "Yes [1].", status: "done", finishedAtMs: 1, costUsd: 0.02, durationMs: 9000, unseen: true }),
         ],
         then: "end",
       },
@@ -80,10 +80,10 @@ describe("useSearchWatch", () => {
     expect(opens.n).toBe(1);
   });
 
-  it("a dropped stream while it runs reconnects and resyncs from the new snapshot", async () => {
+  it("a dropped stream while it runs reconnects and takes the new follow's entry", async () => {
     const { watch, opens } = scripted([
-      { events: [{ kind: "snapshot", version: 1, entry: entry() }, { kind: "hit", version: 2, hit: hit(1) }], then: new Error("network") },
-      { events: [{ kind: "snapshot", version: 5, entry: entry({ version: 5, hits: [hit(1), hit(2)] }) }], then: "hold" },
+      { events: [entry(), entry({ version: 2, hits: [hit(1)] })], then: new Error("network") },
+      { events: [entry({ version: 5, hits: [hit(1), hit(2)] })], then: "hold" },
     ]);
     const { result, unmount } = renderHook(() => useSearchWatch("q-1", null, watch));
     await wait(700);
@@ -93,18 +93,18 @@ describe("useSearchWatch", () => {
     unmount();
   });
 
-  it("a daemon restart while it runs: the reconnect's snapshot (versions from 1 again) replaces the old entry, and the ended search is not watched again", async () => {
+  it("a daemon restart while it runs: the reconnect's entry (versions from 1 again) replaces the old one, and the ended search is not watched again", async () => {
     const { watch, opens } = scripted([
       {
         events: [
-          { kind: "snapshot", version: 1, entry: entry() },
-          { kind: "hit", version: 2, hit: hit(1) },
-          { kind: "answer", version: 3, text: "Partly [1]." },
+          entry(),
+          entry({ version: 2, hits: [hit(1)] }),
+          entry({ version: 3, hits: [hit(1)], answer: "Partly [1]." }),
         ],
         then: new Error("network"),
       },
-      { events: [{ kind: "snapshot", version: 2, entry: entry({ version: 2, status: "failed", error: "daemon restarted", hits: [hit(1)] }) }], then: "end" },
-      { events: [{ kind: "snapshot", version: 9, entry: entry({ version: 9 }) }], then: "hold" },
+      { events: [entry({ version: 2, status: "failed", error: "daemon restarted", hits: [hit(1)] })], then: "end" },
+      { events: [entry({ version: 9 })], then: "hold" },
     ]);
     const { result, unmount } = renderHook(() => useSearchWatch("q-1", null, watch));
     await wait(700);
@@ -116,7 +116,7 @@ describe("useSearchWatch", () => {
   });
 
   it("a forgotten search (NOT_FOUND) is gone and not watched again", async () => {
-    const { watch, opens } = scripted([{ events: [{ kind: "snapshot", version: 1, entry: entry() }], then: new ConnectError("no search q-1", Code.NotFound) }]);
+    const { watch, opens } = scripted([{ events: [entry()], then: new ConnectError("no search q-1", Code.NotFound) }]);
     const { result } = renderHook(() => useSearchWatch("q-1", null, watch));
     await wait(600);
     expect(result.current.gone).toBe(true);

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { invalidateOnTransportError } from "@/api/endpoint";
-import { isSearchGone, watchRecentSearches, watchSearch, type SearchEntryView, type SearchWatchEventView } from "@/api/search";
+import { isSearchGone, watchRecentSearches, watchSearch, type SearchEntryView } from "@/api/search";
 import { runStream, type Heartbeat } from "@/api/stream";
-import { reduceSearch, searchEnded } from "@/lib/agentSearch";
+import { searchEnded } from "@/lib/agentSearch";
 
 /** Opens one Watch attempt (a test passes a fake). */
-export type WatchSearchFn = (id: string, signal: AbortSignal) => AsyncIterable<SearchWatchEventView | Heartbeat>;
+export type WatchSearchFn = (id: string, signal: AbortSignal) => AsyncIterable<SearchEntryView | Heartbeat>;
 /** Opens one WatchRecent attempt (a test passes a fake). */
 export type WatchRecentFn = (signal: AbortSignal) => AsyncIterable<SearchEntryView[] | Heartbeat>;
 
@@ -17,8 +17,7 @@ export interface WatchedSearch {
 
 /**
  * The agent search `id` while the dialog shows it: search.list --search followed, each entry
- * folded in (lib/agentSearch reduceSearch). `seed` (the entry search.start or Recent searches
- * gave) shows until the first. The follow ends once the search stops running; it reconnects
+ * whole. `seed` (the entry search.start or Recent searches gave) shows until the first. The follow ends once the search stops running; it reconnects
  * only while the search runs. One follow while shown: closing the dialog closes it, and the
  * run goes on.
  */
@@ -30,22 +29,19 @@ export function useSearchWatch(id: string | null, seed: SearchEntryView | null, 
   }
   useEffect(() => {
     if (!id) return;
-    // The entry as folded from this attempt (events arrive in order; the seed only shows).
-    // Every attempt starts from scratch: a restarted daemon numbers versions from 1 again
-    // (and marks the run it lost FAILED), so its snapshot must not lose to the old versions.
+    // The last entry of this attempt (the seed only shows). Each value is the entry whole, and
+    // the newest, so a reconnect's first replaces what the last attempt had.
     let cur: SearchEntryView | null = null;
-    return runStream<SearchWatchEventView>({
+    return runStream<SearchEntryView>({
       open: (signal) => {
         cur = null;
         return watch(id, signal);
       },
-      onEvent: (ev) => {
-        const next = reduceSearch(cur, ev);
-        if (next === cur) return;
+      onEvent: (next) => {
         cur = next;
         setState((s) => (s.id === id ? { ...s, entry: next } : s));
       },
-      // Ended after the status (or a finished entry's snapshot): nothing more will come.
+      // Ended after a finished entry: nothing more will come.
       shouldReconnectOnEnd: () => !(cur && searchEnded(cur)),
       onError: (err) => {
         if (isSearchGone(err)) {

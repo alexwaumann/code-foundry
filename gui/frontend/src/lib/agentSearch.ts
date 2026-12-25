@@ -1,9 +1,8 @@
 /**
- * The search dialog's Agent search, the parts that are not components: folding Watch's
- * events into the entry, the restore rules, the selection after an opened hit, and the
- * texts of rows and summary lines.
+ * The search dialog's Agent search, the parts that are not components: the restore rules,
+ * the selection after an opened hit, and the texts of rows and summary lines.
  */
-import type { AgentHitView, AgentStepView, SearchEntryView, SearchWatchEventView } from "@/api/search";
+import type { AgentHitView, SearchEntryView } from "@/api/search";
 import { answerPieces, withoutRefs } from "./answerMarkdown";
 import { formatDuration } from "./duration";
 import { markdownText } from "./markdownText";
@@ -15,38 +14,6 @@ export const RESTORE_MS = 3 * 60_000;
 /** The dialog's two modes. */
 export type SearchModeId = "agent" | "find";
 export const SEARCH_MODE_IDS: readonly SearchModeId[] = ["agent", "find"];
-
-/**
- * Folds a Watch event into the entry. A snapshot replaces it unless it is older than what
- * is shown (a resync after a dropped event, or a change only a snapshot says: opened,
- * seen, promoted); a change applies when it is newer than the entry: a step is an upsert
- * by index, a hit is added by its n, the answer and the status set their fields. Before a
- * snapshot nothing applies a change (there is nothing to change).
- */
-export function reduceSearch(entry: SearchEntryView | null, ev: SearchWatchEventView): SearchEntryView | null {
-  if (ev.kind === "snapshot") return entry && ev.version < entry.version ? entry : ev.entry;
-  if (!entry || ev.version <= entry.version) return entry;
-  const version = ev.version;
-  switch (ev.kind) {
-    case "step": {
-      const steps = entry.steps.some((s) => s.index === ev.step.index) ? entry.steps.map((s) => (s.index === ev.step.index ? ev.step : s)) : [...entry.steps, ev.step].sort((a, b) => a.index - b.index);
-      return { ...entry, version, steps, searches: steps.filter((s) => s.kind === "search").length, threadsRead: readCount(steps, entry.threadsRead) };
-    }
-    case "hit":
-      if (entry.hits.some((h) => h.n === ev.hit.n)) return { ...entry, version };
-      return { ...entry, version, hits: [...entry.hits, ev.hit].sort((a, b) => a.n - b.n) };
-    case "answer":
-      return { ...entry, version, answer: ev.text };
-    case "status":
-      return { ...entry, version, status: ev.status, error: ev.error, finishedAtMs: ev.finishedAtMs, costUsd: ev.costUsd, durationMs: ev.durationMs, unseen: ev.unseen };
-  }
-}
-
-/** Distinct threads read: steps name threads by name only, so the snapshot's count is kept when it is higher. */
-function readCount(steps: readonly AgentStepView[], known: number): number {
-  const names = new Set(steps.filter((s) => s.kind === "read" && s.threadName !== "").map((s) => s.threadName));
-  return Math.max(known, names.size);
-}
 
 /** Whether a search has ended (DONE, FAILED or STOPPED). */
 export function searchEnded(e: Pick<SearchEntryView, "status">): boolean {
