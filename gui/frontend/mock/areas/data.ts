@@ -5,11 +5,12 @@
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import type { DataService } from "../../src/gen/codefoundry/v1/data_pb";
 import { pageOperations } from "../../src/api/pageOperations";
-import { verb } from "../command";
+import { verb, type CommandEntry } from "../command";
 import { askerOf } from "../emberChatKept";
 import { CommandError } from "../errors";
-import { DATA, type DataResource } from "../gen";
-import { goQuote } from "../invoke";
+import { DATA, daemonCommand, type DataResource } from "../gen";
+import { callerThread, callSignal, givenArg, goQuote, type CallContext } from "../invoke";
+import { READ_ACTION } from "../requests";
 import { threadRefusal } from "../pageOwnReads";
 import { nowCalled, pageReadFailed, pageReadRefused } from "../pageReadFailed";
 import { pageResource, watchPageResource, type PageCaller } from "../pageResources";
@@ -82,6 +83,46 @@ export const commands: AreaCommands = (world) => [
     run: () => { throw new CommandError("unavailable", "data.watch prints in the CLI; a page and a plugin's backend have a watch of their own", true); },
   }),
 ];
+
+/** kebab (commands_reads.go): a read's argument as its command's flag, filesOnly as files-only. */
+const flagOf = (arg: string) => arg.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
+/** readArgs (same_read.go): what the command was given, as its read's arguments. */
+function readArgsOf(r: DataResource, ctx: UiContext | undefined, given: Record<string, string>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const { name, type } of r.args) {
+    const flag = flagOf(name), v = given[flag];
+    if (v === undefined) continue;
+    if (type === "bool") {
+      if (givenArg(ctx, flag) || v === "true") out[name] = v === "true";
+    } else if (type === "number") out[name] = Number(v);
+    else if (type.startsWith("list of")) {
+      // An empty one is left out: a read takes no null for a list.
+      const list = v.split(/[,\n]/).map((p) => p.trim()).filter(Boolean);
+      if (list.length > 0) out[name] = list;
+    } else if (type.startsWith("{")) out[name] = JSON.parse(v) as unknown;
+    else out[name] = v;
+  }
+  return out;
+}
+
+/**
+ * RegisterReads (commands_reads.go): a command for each public read that has none of its name, whose
+ * --json is the read. Its text is the read too, where the daemon writes some of them out in words.
+ */
+export function readCommands(world: World, has: (name: string) => boolean): CommandEntry[] {
+  return DATA.resources.filter((r) => !has(r.name) && daemonCommand(r.name)).map((r) => verb(r.name, {
+    // terminalTextAsk: the question of data.read's of terminal.text.
+    ...(r.name === READ_ACTION ? { asks: (ctx: CallContext, a: Record<string, string>) => world.requests.readAsk(ctx, { resource: r.name, args: JSON.stringify({ terminal: a.terminal ?? "" }) }) } : {}),
+    run: async (ctx, a) => {
+      // readAs: who asks is the caller's thread, unless the user does.
+      const thread = (ctx as Partial<CallContext> | undefined)?.fromUser === false ? callerThread(ctx) : "";
+      const { caller, query } = asked(world, { resource: r.name, argsJson: JSON.stringify(readArgsOf(r, ctx, a)), select: [], threadId: thread, ctx }, false);
+      const resultJson = await pageResource(world, caller, query, callSignal(ctx) ?? new AbortController().signal);
+      return { message: JSON.stringify(JSON.parse(resultJson), null, 2), resultJson };
+    },
+  }));
+}
 
 export const dataService: AreaService<typeof DataService> = (world) => ({
   watch: async function* (req, ctx) {

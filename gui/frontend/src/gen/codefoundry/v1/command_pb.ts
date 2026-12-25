@@ -4,13 +4,15 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { StreamHeartbeat } from "./heartbeat_pb";
+import { file_codefoundry_v1_heartbeat } from "./heartbeat_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file codefoundry/v1/command.proto.
  */
 export const file_codefoundry_v1_command: GenFile = /*@__PURE__*/
-  fileDesc("Chxjb2RlZm91bmRyeS92MS9jb21tYW5kLnByb3RvEg5jb2RlZm91bmRyeS52MSKnAgoJVWlDb250ZXh0EhoKEmFjdGl2ZV90ZXJtaW5hbF9pZBgBIAEoCRIYChBhY3RpdmVfdGhyZWFkX2lkGAIgASgJEhkKEWFjdGl2ZV9wcm9qZWN0X2lkGAMgASgJEhwKFGFjdGl2ZV93b3JrdHJlZV9wYXRoGAQgASgJEhMKC2FjdGl2ZV92aWV3GAUgASgJEhsKE2FjdGl2ZV93b3Jrc3BhY2VfaWQYBiABKAkSKgoGb3JpZ2luGAggASgOMhouY29kZWZvdW5kcnkudjEuQ2FsbE9yaWdpbhIRCglwYWdlX3BhdGgYCSABKAkSGwoTYWN0aXZlX3B1bGxfcmVxdWVzdBgKIAEoCUoECAcQCFIXYWN0aXZlX3Nlc3Npb25fcmVuZGVyZWQi5QIKB0FyZ1NwZWMSDAoEbmFtZRgBIAEoCRIlCgR0eXBlGAIgASgOMhcuY29kZWZvdW5kcnkudjEuQXJnVHlwZRIQCghyZXF1aXJlZBgDIAEoCBITCgtkZXNjcmlwdGlvbhgEIAEoCRITCgtlbnVtX3ZhbHVlcxgFIAMoCRIVCg1kZWZhdWx0X3ZhbHVlGAYgASgJEhIKCnBvc2l0aW9uYWwYByABKAgSFgoOZGVmYXVsdF90b19jd2QYCCABKAgSHQoVZGVmYXVsdF90b190aHJlYWRfZW52GAkgASgIEhUKDWZpbGVfb3Jfc3RkaW4YCiABKAgSEgoKcmVwZWF0YWJsZRgLIAEoCBIKCgJpZBgMIAEoCBIVCg1jb250ZXh0X2JvdW5kGA0gASgIEgwKBHJlc3QYDiABKAgSEAoIaW50ZXJuYWwYDyABKAgSGQoRdGhyZWFkX2Vudl91bmxlc3MYECADKAki+gEKCkNvbW1hbmRSb3cSDAoEY2FsbBgBIAEoCRIyCgRhcmdzGAIgAygLMiQuY29kZWZvdW5kcnkudjEuQ29tbWFuZFJvdy5BcmdzRW50cnkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEAoIY2F0ZWdvcnkYBSABKAkSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEhIKCm5vX3BhbGV0dGUYCCABKAgSCwoDYXNrGAkgAygJGisKCUFyZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIr0CCgdDb21tYW5kEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkSJQoEYXJncxgFIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1NwZWMSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEh0KFXJlcXVpcmVzX2NvbmZpcm1hdGlvbhgIIAEoCBIRCglyZWFkX29ubHkYCSABKAgSEgoKbm9fcGFsZXR0ZRgKIAEoCBIQCghub19pbmRleBgLIAEoCBIQCghpbnRlcm5hbBgMIAEoCBIoCgRyb3dzGA0gAygLMhouY29kZWZvdW5kcnkudjEuQ29tbWFuZFJvdxILCgNhc2sYDiADKAkiXgoTTGlzdENvbW1hbmRzUmVxdWVzdBIqCgdjb250ZXh0GAEgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0EhsKE2luY2x1ZGVfdW5hdmFpbGFibGUYAiABKAgiQQoUTGlzdENvbW1hbmRzUmVzcG9uc2USKQoIY29tbWFuZHMYASADKAsyFy5jb2RlZm91bmRyeS52MS5Db21tYW5kIiUKFU1pc3NpbmdDb21tYW5kUmVxdWVzdBIMCgRuYW1lGAEgASgJIjkKFk1pc3NpbmdDb21tYW5kUmVzcG9uc2USDgoGcmVhc29uGAEgASgJEg8KB3JlbmFtZWQYAiABKAgi2wEKFEludm9rZUNvbW1hbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkSKgoHY29udGV4dBgCIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLlVpQ29udGV4dBI8CgRhcmdzGAMgAygLMi4uY29kZWZvdW5kcnkudjEuSW52b2tlQ29tbWFuZFJlcXVlc3QuQXJnc0VudHJ5EhEKCWNvbmZpcm1lZBgEIAEoCBILCgN5ZXMYBSABKAgaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiewoVSW52b2tlQ29tbWFuZFJlc3BvbnNlEg8KB21lc3NhZ2UYASABKAkSEwoLcmVzdWx0X2pzb24YAiABKAkSEQoJZXhpdF9jb2RlGAMgASgFEhAKCHdhcm5pbmdzGAQgAygJEhcKD2xheW91dF9yZXZpc2lvbhgFIAEoAyL7AgoUQ29uZmlybWF0aW9uUmVxdWlyZWQSDwoHY29tbWFuZBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEg0KBXRpdGxlGAMgASgJEjwKBGFyZ3MYBCADKAsyLi5jb2RlZm91bmRyeS52MS5Db25maXJtYXRpb25SZXF1aXJlZC5BcmdzRW50cnkSNwoIZGVjbGluZWQYBSABKAsyJS5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVzcG9uc2USPAoEYmluZBgGIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLkNvbmZpcm1hdGlvblJlcXVpcmVkLkJpbmRFbnRyeRIVCg1jb25maXJtX2xhYmVsGAcgASgJEgwKBHRvbmUYCCABKAkaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaKwoJQmluZEVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiLgoNQ29tbWFuZEZhaWxlZBIPCgdjb21tYW5kGAEgASgJEgwKBGNvZGUYAiABKAkqbAoKQ2FsbE9yaWdpbhIbChdDQUxMX09SSUdJTl9VTlNQRUNJRklFRBAAEhQKEENBTExfT1JJR0lOX1BBR0UQARIWChJDQUxMX09SSUdJTl9QTFVHSU4QAhITCg9DQUxMX09SSUdJTl9DTEkQAyqDAQoHQXJnVHlwZRIYChRBUkdfVFlQRV9VTlNQRUNJRklFRBAAEhMKD0FSR19UWVBFX1NUUklORxABEhEKDUFSR19UWVBFX0JPT0wQAhIQCgxBUkdfVFlQRV9JTlQQAxIRCg1BUkdfVFlQRV9FTlVNEAQSEQoNQVJHX1RZUEVfUEFUSBAFMpoCCg5Db21tYW5kU2VydmljZRJTCgRMaXN0EiMuY29kZWZvdW5kcnkudjEuTGlzdENvbW1hbmRzUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkxpc3RDb21tYW5kc1Jlc3BvbnNlIgASVwoGSW52b2tlEiQuY29kZWZvdW5kcnkudjEuSW52b2tlQ29tbWFuZFJlcXVlc3QaJS5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVzcG9uc2UiABJaCgdNaXNzaW5nEiUuY29kZWZvdW5kcnkudjEuTWlzc2luZ0NvbW1hbmRSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuTWlzc2luZ0NvbW1hbmRSZXNwb25zZSIAQsQBChJjb20uY29kZWZvdW5kcnkudjFCDENvbW1hbmRQcm90b1ABWkdnaXRodWIuY29tL2FsZXh3YXVtYW5uL2NvZGUtZm91bmRyeS9nZW4vZ28vY29kZWZvdW5kcnkvdjE7Y29kZWZvdW5kcnl2MaICA0NYWKoCDkNvZGVmb3VuZHJ5LlYxygIOQ29kZWZvdW5kcnlcVjHiAhpDb2RlZm91bmRyeVxWMVxHUEJNZXRhZGF0YeoCD0NvZGVmb3VuZHJ5OjpWMWIGcHJvdG8z");
+  fileDesc("Chxjb2RlZm91bmRyeS92MS9jb21tYW5kLnByb3RvEg5jb2RlZm91bmRyeS52MSKnAgoJVWlDb250ZXh0EhoKEmFjdGl2ZV90ZXJtaW5hbF9pZBgBIAEoCRIYChBhY3RpdmVfdGhyZWFkX2lkGAIgASgJEhkKEWFjdGl2ZV9wcm9qZWN0X2lkGAMgASgJEhwKFGFjdGl2ZV93b3JrdHJlZV9wYXRoGAQgASgJEhMKC2FjdGl2ZV92aWV3GAUgASgJEhsKE2FjdGl2ZV93b3Jrc3BhY2VfaWQYBiABKAkSKgoGb3JpZ2luGAggASgOMhouY29kZWZvdW5kcnkudjEuQ2FsbE9yaWdpbhIRCglwYWdlX3BhdGgYCSABKAkSGwoTYWN0aXZlX3B1bGxfcmVxdWVzdBgKIAEoCUoECAcQCFIXYWN0aXZlX3Nlc3Npb25fcmVuZGVyZWQi5QIKB0FyZ1NwZWMSDAoEbmFtZRgBIAEoCRIlCgR0eXBlGAIgASgOMhcuY29kZWZvdW5kcnkudjEuQXJnVHlwZRIQCghyZXF1aXJlZBgDIAEoCBITCgtkZXNjcmlwdGlvbhgEIAEoCRITCgtlbnVtX3ZhbHVlcxgFIAMoCRIVCg1kZWZhdWx0X3ZhbHVlGAYgASgJEhIKCnBvc2l0aW9uYWwYByABKAgSFgoOZGVmYXVsdF90b19jd2QYCCABKAgSHQoVZGVmYXVsdF90b190aHJlYWRfZW52GAkgASgIEhUKDWZpbGVfb3Jfc3RkaW4YCiABKAgSEgoKcmVwZWF0YWJsZRgLIAEoCBIKCgJpZBgMIAEoCBIVCg1jb250ZXh0X2JvdW5kGA0gASgIEgwKBHJlc3QYDiABKAgSEAoIaW50ZXJuYWwYDyABKAgSGQoRdGhyZWFkX2Vudl91bmxlc3MYECADKAki+gEKCkNvbW1hbmRSb3cSDAoEY2FsbBgBIAEoCRIyCgRhcmdzGAIgAygLMiQuY29kZWZvdW5kcnkudjEuQ29tbWFuZFJvdy5BcmdzRW50cnkSDQoFdGl0bGUYAyABKAkSEwoLZGVzY3JpcHRpb24YBCABKAkSEAoIY2F0ZWdvcnkYBSABKAkSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEhIKCm5vX3BhbGV0dGUYCCABKAgSCwoDYXNrGAkgAygJGisKCUFyZ3NFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIswCCgdDb21tYW5kEgwKBG5hbWUYASABKAkSDQoFdGl0bGUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkSEAoIY2F0ZWdvcnkYBCABKAkSJQoEYXJncxgFIAMoCzIXLmNvZGVmb3VuZHJ5LnYxLkFyZ1NwZWMSEwoLa2V5YmluZGluZ3MYBiADKAkSEQoJYXZhaWxhYmxlGAcgASgIEh0KFXJlcXVpcmVzX2NvbmZpcm1hdGlvbhgIIAEoCBIRCglyZWFkX29ubHkYCSABKAgSEgoKbm9fcGFsZXR0ZRgKIAEoCBIQCghub19pbmRleBgLIAEoCBIQCghpbnRlcm5hbBgMIAEoCBIoCgRyb3dzGA0gAygLMhouY29kZWZvdW5kcnkudjEuQ29tbWFuZFJvdxILCgNhc2sYDiADKAkSDQoFd2F0Y2gYDyABKAgiXgoTTGlzdENvbW1hbmRzUmVxdWVzdBIqCgdjb250ZXh0GAEgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0EhsKE2luY2x1ZGVfdW5hdmFpbGFibGUYAiABKAgiQQoUTGlzdENvbW1hbmRzUmVzcG9uc2USKQoIY29tbWFuZHMYASADKAsyFy5jb2RlZm91bmRyeS52MS5Db21tYW5kIiUKFU1pc3NpbmdDb21tYW5kUmVxdWVzdBIMCgRuYW1lGAEgASgJIjkKFk1pc3NpbmdDb21tYW5kUmVzcG9uc2USDgoGcmVhc29uGAEgASgJEg8KB3JlbmFtZWQYAiABKAgi2wEKFEludm9rZUNvbW1hbmRSZXF1ZXN0EgwKBG5hbWUYASABKAkSKgoHY29udGV4dBgCIAEoCzIZLmNvZGVmb3VuZHJ5LnYxLlVpQ29udGV4dBI8CgRhcmdzGAMgAygLMi4uY29kZWZvdW5kcnkudjEuSW52b2tlQ29tbWFuZFJlcXVlc3QuQXJnc0VudHJ5EhEKCWNvbmZpcm1lZBgEIAEoCBILCgN5ZXMYBSABKAgaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiuQEKE1dhdGNoQ29tbWFuZFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIqCgdjb250ZXh0GAIgASgLMhkuY29kZWZvdW5kcnkudjEuVWlDb250ZXh0EjsKBGFyZ3MYAyADKAsyLS5jb2RlZm91bmRyeS52MS5XYXRjaENvbW1hbmRSZXF1ZXN0LkFyZ3NFbnRyeRorCglBcmdzRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgJOgI4ASKLAQoUV2F0Y2hDb21tYW5kUmVzcG9uc2USEQoJZGF0YV9qc29uGAEgASgJEg0KBWVycm9yGAIgASgJEgwKBGNvZGUYAyABKAkSMgoJaGVhcnRiZWF0GAQgASgLMh8uY29kZWZvdW5kcnkudjEuU3RyZWFtSGVhcnRiZWF0Eg8KB2NsZWFyZWQYBSABKAgiewoVSW52b2tlQ29tbWFuZFJlc3BvbnNlEg8KB21lc3NhZ2UYASABKAkSEwoLcmVzdWx0X2pzb24YAiABKAkSEQoJZXhpdF9jb2RlGAMgASgFEhAKCHdhcm5pbmdzGAQgAygJEhcKD2xheW91dF9yZXZpc2lvbhgFIAEoAyL7AgoUQ29uZmlybWF0aW9uUmVxdWlyZWQSDwoHY29tbWFuZBgBIAEoCRIPCgdtZXNzYWdlGAIgASgJEg0KBXRpdGxlGAMgASgJEjwKBGFyZ3MYBCADKAsyLi5jb2RlZm91bmRyeS52MS5Db25maXJtYXRpb25SZXF1aXJlZC5BcmdzRW50cnkSNwoIZGVjbGluZWQYBSABKAsyJS5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVzcG9uc2USPAoEYmluZBgGIAMoCzIuLmNvZGVmb3VuZHJ5LnYxLkNvbmZpcm1hdGlvblJlcXVpcmVkLkJpbmRFbnRyeRIVCg1jb25maXJtX2xhYmVsGAcgASgJEgwKBHRvbmUYCCABKAkaKwoJQXJnc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEaKwoJQmluZEVudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiLgoNQ29tbWFuZEZhaWxlZBIPCgdjb21tYW5kGAEgASgJEgwKBGNvZGUYAiABKAkqbAoKQ2FsbE9yaWdpbhIbChdDQUxMX09SSUdJTl9VTlNQRUNJRklFRBAAEhQKEENBTExfT1JJR0lOX1BBR0UQARIWChJDQUxMX09SSUdJTl9QTFVHSU4QAhITCg9DQUxMX09SSUdJTl9DTEkQAyqDAQoHQXJnVHlwZRIYChRBUkdfVFlQRV9VTlNQRUNJRklFRBAAEhMKD0FSR19UWVBFX1NUUklORxABEhEKDUFSR19UWVBFX0JPT0wQAhIQCgxBUkdfVFlQRV9JTlQQAxIRCg1BUkdfVFlQRV9FTlVNEAQSEQoNQVJHX1RZUEVfUEFUSBAFMvICCg5Db21tYW5kU2VydmljZRJTCgRMaXN0EiMuY29kZWZvdW5kcnkudjEuTGlzdENvbW1hbmRzUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLkxpc3RDb21tYW5kc1Jlc3BvbnNlIgASVwoGSW52b2tlEiQuY29kZWZvdW5kcnkudjEuSW52b2tlQ29tbWFuZFJlcXVlc3QaJS5jb2RlZm91bmRyeS52MS5JbnZva2VDb21tYW5kUmVzcG9uc2UiABJaCgdNaXNzaW5nEiUuY29kZWZvdW5kcnkudjEuTWlzc2luZ0NvbW1hbmRSZXF1ZXN0GiYuY29kZWZvdW5kcnkudjEuTWlzc2luZ0NvbW1hbmRSZXNwb25zZSIAElYKBVdhdGNoEiMuY29kZWZvdW5kcnkudjEuV2F0Y2hDb21tYW5kUmVxdWVzdBokLmNvZGVmb3VuZHJ5LnYxLldhdGNoQ29tbWFuZFJlc3BvbnNlIgAwAULEAQoSY29tLmNvZGVmb3VuZHJ5LnYxQgxDb21tYW5kUHJvdG9QAVpHZ2l0aHViLmNvbS9hbGV4d2F1bWFubi9jb2RlLWZvdW5kcnkvZ2VuL2dvL2NvZGVmb3VuZHJ5L3YxO2NvZGVmb3VuZHJ5djGiAgNDWFiqAg5Db2RlZm91bmRyeS5WMcoCDkNvZGVmb3VuZHJ5XFYx4gIaQ29kZWZvdW5kcnlcVjFcR1BCTWV0YWRhdGHqAg9Db2RlZm91bmRyeTo6VjFiBnByb3RvMw", [file_codefoundry_v1_heartbeat]);
 
 /**
  * UiContext describes what the caller is looking at. The daemon never guesses it.
@@ -387,6 +389,14 @@ export type Command = Message<"codefoundry.v1.Command"> & {
    * @generated from field: repeated string ask = 14;
    */
   ask: string[];
+
+  /**
+   * --watch follows the read of the command's name (Watch): a line of JSON now and on each
+   * change.
+   *
+   * @generated from field: bool watch = 15;
+   */
+  watch: boolean;
 };
 
 /**
@@ -523,6 +533,84 @@ export const InvokeCommandRequestSchema: GenMessage<InvokeCommandRequest> = /*@_
   messageDesc(file_codefoundry_v1_command, 8);
 
 /**
+ * A command's --watch: its name, its arguments and who asks, as for Invoke.
+ *
+ * @generated from message codefoundry.v1.WatchCommandRequest
+ */
+export type WatchCommandRequest = Message<"codefoundry.v1.WatchCommandRequest"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: codefoundry.v1.UiContext context = 2;
+   */
+  context?: UiContext | undefined;
+
+  /**
+   * @generated from field: map<string, string> args = 3;
+   */
+  args: { [key: string]: string };
+};
+
+/**
+ * Describes the message codefoundry.v1.WatchCommandRequest.
+ * Use `create(WatchCommandRequestSchema)` to create a new message.
+ */
+export const WatchCommandRequestSchema: GenMessage<WatchCommandRequest> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_command, 9);
+
+/**
+ * What a command's --watch sends, as DataService.Watch does.
+ *
+ * @generated from message codefoundry.v1.WatchCommandResponse
+ */
+export type WatchCommandResponse = Message<"codefoundry.v1.WatchCommandResponse"> & {
+  /**
+   * The value, the read's result as the command's --json gives it. With error it is the last
+   * one that was read, if that still stands.
+   *
+   * @generated from field: string data_json = 1;
+   */
+  dataJson: string;
+
+  /**
+   * Why the value cannot be read now, and beside it one of pageapi.ErrorCodes.
+   *
+   * @generated from field: string error = 2;
+   */
+  error: string;
+
+  /**
+   * @generated from field: string code = 3;
+   */
+  code: string;
+
+  /**
+   * Nothing but that the stream is alive. The first message is one: the watch is there.
+   *
+   * @generated from field: codefoundry.v1.StreamHeartbeat heartbeat = 4;
+   */
+  heartbeat?: StreamHeartbeat | undefined;
+
+  /**
+   * Set with error, and then without data_json: there is no value to have, also not one from
+   * before this watch. Without both, this daemon has not read one yet.
+   *
+   * @generated from field: bool cleared = 5;
+   */
+  cleared: boolean;
+};
+
+/**
+ * Describes the message codefoundry.v1.WatchCommandResponse.
+ * Use `create(WatchCommandResponseSchema)` to create a new message.
+ */
+export const WatchCommandResponseSchema: GenMessage<WatchCommandResponse> = /*@__PURE__*/
+  messageDesc(file_codefoundry_v1_command, 10);
+
+/**
  * @generated from message codefoundry.v1.InvokeCommandResponse
  */
 export type InvokeCommandResponse = Message<"codefoundry.v1.InvokeCommandResponse"> & {
@@ -570,7 +658,7 @@ export type InvokeCommandResponse = Message<"codefoundry.v1.InvokeCommandRespons
  * Use `create(InvokeCommandResponseSchema)` to create a new message.
  */
 export const InvokeCommandResponseSchema: GenMessage<InvokeCommandResponse> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 9);
+  messageDesc(file_codefoundry_v1_command, 11);
 
 /**
  * ConfirmationRequired is the error detail of an Invoke that needs confirmation.
@@ -656,7 +744,7 @@ export type ConfirmationRequired = Message<"codefoundry.v1.ConfirmationRequired"
  * Use `create(ConfirmationRequiredSchema)` to create a new message.
  */
 export const ConfirmationRequiredSchema: GenMessage<ConfirmationRequired> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 10);
+  messageDesc(file_codefoundry_v1_command, 12);
 
 /**
  * CommandFailed is the error detail of an Invoke whose command could not do what it was
@@ -687,7 +775,7 @@ export type CommandFailed = Message<"codefoundry.v1.CommandFailed"> & {
  * Use `create(CommandFailedSchema)` to create a new message.
  */
 export const CommandFailedSchema: GenMessage<CommandFailed> = /*@__PURE__*/
-  messageDesc(file_codefoundry_v1_command, 11);
+  messageDesc(file_codefoundry_v1_command, 13);
 
 /**
  * CallOrigin says what asked for a command when it is not what the context looks like. A
@@ -821,6 +909,19 @@ export const CommandService: GenService<{
     methodKind: "unary";
     input: typeof MissingCommandRequestSchema;
     output: typeof MissingCommandResponseSchema;
+  },
+  /**
+   * Watch follows the read of a command's name, with the command's own arguments, as its --json
+   * reads it once: the value now and each later one, as DataService.Watch sends them, until the
+   * caller goes. Only a command with watch set has one. It is refused what Invoke refuses the
+   * command, and a flag that only changes what the command prints.
+   *
+   * @generated from rpc codefoundry.v1.CommandService.Watch
+   */
+  watch: {
+    methodKind: "server_streaming";
+    input: typeof WatchCommandRequestSchema;
+    output: typeof WatchCommandResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_codefoundry_v1_command, 0);

@@ -58,12 +58,6 @@ func readOnce[R any](ctx context.Context, r *Registry, uctx Context, name string
 // that a read has (the message that thread.send sent, as thread.read --item gives it). ok is false
 // without data to read.
 func readAs[R any](ctx context.Context, r *Registry, uctx Context, name string, args map[string]any) (out R, ok bool, err error) {
-	r.mu.RLock()
-	b := r.data
-	r.mu.RUnlock()
-	if b == nil {
-		return out, false, nil
-	}
 	if args == nil {
 		// A read's arguments are an object, also when none is given.
 		args = map[string]any{}
@@ -76,6 +70,15 @@ func readAs[R any](ctx context.Context, r *Registry, uctx Context, name string, 
 	if !uctx.FromUser() {
 		// The user in a window that shows a thread is no thread's agent, and reads what the user may.
 		q.ThreadID, q.By = uctx.ActiveThreadID, uctx.dataAsker()
+	}
+	if captured(ctx, name, q) {
+		return out, false, errReadCaptured
+	}
+	r.mu.RLock()
+	b := r.data
+	r.mu.RUnlock()
+	if b == nil {
+		return out, false, nil
 	}
 	raw, err := b.ReadData(ctx, q)
 	if err != nil {
@@ -115,6 +118,8 @@ func readArgs(specs []ArgSpec, a Args) map[string]any {
 			}
 		case s.Type == Int:
 			out[name] = a.Int(s.Name)
+		case s.Type == Object:
+			out[name] = json.RawMessage(a.String(s.Name))
 		case s.Repeatable || s.IDList:
 			// An empty one is left out: a read takes no null for a list.
 			if list := splitList(a.String(s.Name)); len(list) > 0 {

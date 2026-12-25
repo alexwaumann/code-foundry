@@ -167,6 +167,19 @@ var covered = map[string][]string{
 	"verb worktree.list":          {"worktree.list"},
 	"verb thread.subscriptions":   {"thread.subscriptions"},
 	"verb thread.wait":            {"thread.list", "thread.read"},
+
+	// The reads that RegisterReads gives a command of their names: each prints its read.
+	"verb diff.file":       {"diff.file"},
+	"verb diff.get":        {"diff.get"},
+	"verb file.match":      {"file.match"},
+	"verb file.read":       {"file.read"},
+	"verb file.search":     {"file.search"},
+	"verb file.stat":       {"file.stat"},
+	"verb git.branch.list": {"git.branch.list"},
+	"verb git.log":         {"git.log"},
+	"verb pr.image":        {"pr.image"},
+	"verb pr.reviewers":    {"pr.reviewers"},
+	"verb terminal.text":   {"terminal.text"},
 }
 
 // records are the messages that a resource gives field by field, so that a field which the
@@ -471,6 +484,7 @@ var private = map[reason]map[string]string{
 	plumbing: {
 		"rpc Command.List":                  "what a client can invoke. `code-foundry help` prints it",
 		"rpc Command.Missing":               "why a name is not in Command.List; a page's cf.run gets the same words",
+		"rpc Command.Watch":                 "how the command line follows a read: its command's --watch",
 		"rpc Data.Watch":                    "how the command line watches a resource",
 		"rpc Event.Watch":                   "the app's one stream of what the topics here say",
 		"rpc Filesystem.PreviewFile":        "an address for the app's viewer. A page has file.url, and file.read gives the bytes",

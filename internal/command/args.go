@@ -1,6 +1,7 @@
 package command
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -28,6 +29,10 @@ const (
 	// (the daemon's cwd is /, so relative paths are meaningless there; the CLI makes
 	// them absolute against its own cwd before sending).
 	Path
+	// Object is a JSON value, written as text on the command line: an argument that a read
+	// takes as an object, such as git.log's base ({"kind":"ref","ref":"main"}). The command
+	// gives it to the read as it is.
+	Object
 )
 
 // String returns the lowercase type name used in help output.
@@ -43,6 +48,8 @@ func (t ArgType) String() string {
 		return "enum"
 	case Path:
 		return "path"
+	case Object:
+		return "json"
 	default:
 		return "ArgType(" + strconv.Itoa(int(t)) + ")"
 	}
@@ -144,7 +151,7 @@ func (s ArgSpec) validate() error {
 		return fmt.Errorf("name must match %s", argNamePattern)
 	case slices.Contains(ReservedArgNames, s.Name) || strings.HasPrefix(s.Name, "context-"):
 		return errors.New("name is reserved for a CLI flag")
-	case s.Type < String || s.Type > Path:
+	case s.Type < String || s.Type > Object:
 		return fmt.Errorf("unknown type %d", s.Type)
 	case s.Type == Enum && len(s.Enum) == 0 && s.EnumFunc == nil:
 		return errors.New("enum arg needs values")
@@ -392,6 +399,11 @@ func (s ArgSpec) parse(v string) (any, error) {
 				list += fmt.Sprintf(" and %d more", n)
 			}
 			return nil, fmt.Errorf("want one of %s, got %q", list, v)
+		}
+		return v, nil
+	case Object:
+		if !json.Valid([]byte(v)) {
+			return nil, fmt.Errorf("want a JSON value, such as {\"kind\":\"ref\",\"ref\":\"main\"}, got %q", v)
 		}
 		return v, nil
 	case Path:

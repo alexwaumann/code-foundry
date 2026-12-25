@@ -420,6 +420,13 @@ func (cl *cli) runRegistry(ctx context.Context, args []string) error {
 		vals[f.spec.GetName()] = v
 	}
 
+	if cmd.GetWatch() && vals["watch"] == "true" {
+		c, err := cl.daemon(ctx)
+		if err != nil {
+			return err
+		}
+		return presentCommandWatch(ctx, cl, c, cmd.GetName(), uctx, vals, cl.asJSON)
+	}
 	if present, ok := cliPresenters[cmd.GetName()]; ok && presents(cmd.GetName(), vals) {
 		c, err := cl.daemon(ctx)
 		if err != nil {

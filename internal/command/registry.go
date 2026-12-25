@@ -122,6 +122,7 @@ func (r *Registry) Register(cmd Command) error {
 	if cmd.Asks != nil {
 		cmd.Args = append(cmd.Args, reasonArg)
 	}
+	readFlags(&cmd)
 	cmd.Keybindings = slices.Clone(cmd.Keybindings)
 	cmd.Rows = cmd.ownRows()
 	r.mu.Lock()
@@ -245,42 +246,13 @@ func (r *Registry) Invoke(ctx context.Context, uctx Context, name string, raw ma
 
 func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[string]string, o invokeOptions) (Result, error) {
 	name := c.Name
-	raw, err := r.ownArgs(c, uctx, raw)
+	args, eff, err := r.prepare(ctx, c, uctx, raw)
 	if err != nil {
-		return Result{}, fmt.Errorf("%s: %w", name, err)
-	}
-	if err := renamedArg(name, c.Args, raw); err != nil {
 		return Result{}, err
 	}
-	if raw, err = activeThread(c.Args, uctx, raw); err != nil {
-		return Result{}, fmt.Errorf("%s: %w", name, err)
+	if c.watches && args.Bool(watchArg.Name) {
+		return Result{}, InvalidArg(watchArg.Name, "--watch follows the read on the command line; a page and a plugin follow it with a watch of their own")
 	}
-	args, eff, err := parseArgs(c.Args, raw, uctx)
-	if err != nil {
-		return Result{}, fmt.Errorf("%s: %w", name, err)
-	}
-	// Id suffixes resolve first, so When sees the full id an explicit arg names
-	// (terminal.remove 3ec0 looks the terminal up). A missing one is skipped.
-	if eff, err = r.resolveIDs(ctx, c.Args, args, eff); err != nil {
-		return Result{}, fmt.Errorf("%s: %w", name, err)
-	}
-	if !c.Available(eff) {
-		if err := missingContextArg(c.Args, args); err != nil && uctx.ActiveView == "" {
-			// From the CLI the usual reason is no --id and no active thread: say so, not
-			// "unavailable" (the GUI only offers what is available).
-			return Result{}, fmt.Errorf("%s: %w", name, err)
-		}
-		if c.WhyUnavailable != nil {
-			if why := c.WhyUnavailable(eff); why != "" {
-				return Result{}, fmt.Errorf("%s: %w: %s", name, ErrUnavailable, why)
-			}
-		}
-		return Result{}, fmt.Errorf("%s: %w", name, ErrUnavailable)
-	}
-	if err := checkRequired(c.Args, args); err != nil {
-		return Result{}, fmt.Errorf("%s: %w", name, err)
-	}
-	eff.CallerThreadID = uctx.callerThread()
 	if res, asked, err := r.ask(ctx, c, eff, args, o); asked {
 		return res, err
 	}
@@ -308,11 +280,58 @@ func (r *Registry) invoke(ctx context.Context, c Command, uctx Context, raw map[
 		ctx = context.WithValue(ctx, answerKey{}, o)
 	}
 	ctx = context.WithValue(ctx, askerKey{}, eff.dataAsker())
+	if c.selects && args.Given(selectArg.Name) {
+		return r.selected(ctx, c, eff, args)
+	}
 	res, err := c.Run(ctx, eff, args)
 	if err == nil {
 		err = r.checkJSON(c, res)
 	}
 	return res, shortIDHint(c.Args, args, err)
+}
+
+// prepare is what Invoke does before it asks anybody anything: the arguments that the caller may
+// give, parsed and with their ids resolved, and the context the command runs in. It refuses a
+// call that the command does not take here.
+func (r *Registry) prepare(ctx context.Context, c Command, uctx Context, raw map[string]string) (Args, Context, error) {
+	name := c.Name
+	raw, err := r.ownArgs(c, uctx, raw)
+	if err != nil {
+		return Args{}, Context{}, fmt.Errorf("%s: %w", name, err)
+	}
+	if err := renamedArg(name, c.Args, raw); err != nil {
+		return Args{}, Context{}, err
+	}
+	if raw, err = activeThread(c.Args, uctx, raw); err != nil {
+		return Args{}, Context{}, fmt.Errorf("%s: %w", name, err)
+	}
+	args, eff, err := parseArgs(c.Args, raw, uctx)
+	if err != nil {
+		return Args{}, Context{}, fmt.Errorf("%s: %w", name, err)
+	}
+	// Id suffixes resolve first, so When sees the full id an explicit arg names
+	// (terminal.remove 3ec0 looks the terminal up). A missing one is skipped.
+	if eff, err = r.resolveIDs(ctx, c.Args, args, eff); err != nil {
+		return Args{}, Context{}, fmt.Errorf("%s: %w", name, err)
+	}
+	if !c.Available(eff) {
+		if err := missingContextArg(c.Args, args); err != nil && uctx.ActiveView == "" {
+			// From the CLI the usual reason is no --id and no active thread: say so, not
+			// "unavailable" (the GUI only offers what is available).
+			return Args{}, Context{}, fmt.Errorf("%s: %w", name, err)
+		}
+		if c.WhyUnavailable != nil {
+			if why := c.WhyUnavailable(eff); why != "" {
+				return Args{}, Context{}, fmt.Errorf("%s: %w: %s", name, ErrUnavailable, why)
+			}
+		}
+		return Args{}, Context{}, fmt.Errorf("%s: %w", name, ErrUnavailable)
+	}
+	if err := checkRequired(c.Args, args); err != nil {
+		return Args{}, Context{}, fmt.Errorf("%s: %w", name, err)
+	}
+	eff.CallerThreadID = uctx.callerThread()
+	return args, eff, nil
 }
 
 // checkJSON holds a result to the type its command declares. The command has run by now, so

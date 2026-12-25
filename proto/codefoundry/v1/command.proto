@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package codefoundry.v1;
 
+import "codefoundry/v1/heartbeat.proto";
+
 // CommandService exposes the daemon's command registry. Every user action is a command.
 // The palette, keybindings, and CLI verbs are all generated from List.
 service CommandService {
@@ -18,6 +20,11 @@ service CommandService {
   // it before they call a name unknown. Invoke answers such a name with the same words. It
   // also knows the names that commands had before 1.0.0, and what they are called now.
   rpc Missing(MissingCommandRequest) returns (MissingCommandResponse) {}
+  // Watch follows the read of a command's name, with the command's own arguments, as its --json
+  // reads it once: the value now and each later one, as DataService.Watch sends them, until the
+  // caller goes. Only a command with watch set has one. It is refused what Invoke refuses the
+  // command, and a flag that only changes what the command prints.
+  rpc Watch(WatchCommandRequest) returns (stream WatchCommandResponse) {}
 }
 
 // CallOrigin says what asked for a command when it is not what the context looks like. A
@@ -173,6 +180,9 @@ message Command {
   // command itself, of a command with rows, as a row's ask is for the row: thread.rename asks
   // for the name, which its row Regenerate Thread Name does without.
   repeated string ask = 14;
+  // --watch follows the read of the command's name (Watch): a line of JSON now and on each
+  // change.
+  bool watch = 15;
 }
 
 message ListCommandsRequest {
@@ -206,6 +216,28 @@ message InvokeCommandRequest {
   // A page's or a plugin's yes to that question, given before anybody asked. It answers what
   // the CLI's --yes does, except the user's consent to run somebody's code (plugin.enable).
   bool yes = 5;
+}
+
+// A command's --watch: its name, its arguments and who asks, as for Invoke.
+message WatchCommandRequest {
+  string name = 1;
+  UiContext context = 2;
+  map<string, string> args = 3;
+}
+
+// What a command's --watch sends, as DataService.Watch does.
+message WatchCommandResponse {
+  // The value, the read's result as the command's --json gives it. With error it is the last
+  // one that was read, if that still stands.
+  string data_json = 1;
+  // Why the value cannot be read now, and beside it one of pageapi.ErrorCodes.
+  string error = 2;
+  string code = 3;
+  // Nothing but that the stream is alive. The first message is one: the watch is there.
+  StreamHeartbeat heartbeat = 4;
+  // Set with error, and then without data_json: there is no value to have, also not one from
+  // before this watch. Without both, this daemon has not read one yet.
+  bool cleared = 5;
 }
 
 message InvokeCommandResponse {

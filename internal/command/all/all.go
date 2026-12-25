@@ -197,7 +197,7 @@ func Register(r *command.Registry, d Deps) error {
 		d.NewProjects.Dialog = dialog
 	}
 	r.SetData(d.Data)
-	return errors.Join(
+	err := errors.Join(
 		command.RegisterUI(r, d.Emitter, command.WithTerminalTabs(d.Layout, d.Terminal)),
 		command.RegisterTerminal(r, command.TerminalDeps{Terminal: d.Terminal, Project: d.Project, Thread: d.Thread, IsShell: d.IsShellTerminal, AwaitOutput: d.AwaitTerminalOutput, BracketedPaste: d.TerminalBracketedPaste, AtPrompt: d.TerminalAtPrompt, Layout: d.Layout}),
 		command.RegisterRequest(r, d.Requests),
@@ -254,6 +254,8 @@ func Register(r *command.Registry, d Deps) error {
 			Skills: d.Skills, Shipped: d.ShippedSkills, Presence: d.Presence,
 		}),
 	)
+	// Last: a read with a command of its own above keeps that one.
+	return errors.Join(err, command.RegisterReads(r))
 }
 
 // folders is workspace.new --root's way to add a folder's repositories: none without projects.

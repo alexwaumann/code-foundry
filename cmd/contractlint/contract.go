@@ -214,7 +214,7 @@ func (l *loader) method(m pluginproto.Method) {
 
 func (l *loader) command(c command.Command) {
 	v := verb{decl: l.source.literal("internal/command", c.Name), json: c.JSON, read: c.ReadOnly}
-	kinds := map[command.ArgType]kind{command.Bool: yesNo, command.Int: number, command.Enum: oneOf}
+	kinds := map[command.ArgType]kind{command.Bool: yesNo, command.Int: number, command.Enum: oneOf, command.Object: other}
 	for _, a := range c.Args {
 		m := member{decl: v.decl, kind: kinds[a.Type], arg: true, doc: a.Description, values: a.Enum}
 		m.name, m.optional = a.Name, !a.Required

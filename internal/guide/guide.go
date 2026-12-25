@@ -38,6 +38,8 @@ func Write(w io.Writer, cmds []*v1.Command, self string) {
 	p("  It is the default for `--thread` (\"the thread\" of thread commands), for `--context-thread`, and for")
 	p("  `thread new --created-by` (pass `--created-by=` to opt out).")
 	p("- Daemon commands take `--json`: camelCase keys, short values (`idle`), what is not set left out.")
+	p("  One that prints a read (`thread list`, `pr get`, `terminal text`) takes `--select a.b,c` for only those fields,")
+	p("  and where the read changes `--watch`: a line of JSON now and on each change, until interrupted.")
 	p("- Ids (threads `s-...`, action runs `r-...`, subscriptions `sub-...`, terminals `t-...`) may be given as a unique")
 	p("  suffix of at least 4 characters: `code-foundry thread list 8f3a`.")
 	p("- Exit code: 0 done; 1 failed, not found or refused; 2 bad usage; 3 it asks first and did nothing (`--yes`")
@@ -184,14 +186,32 @@ func writeCategory(w io.Writer, level, cat string, list []*v1.Command, detailed 
 			fmt.Fprintf(w, "- `%s` %s\n", Usage(c), firstSentence(c.GetDescription()))
 			continue
 		}
-		fmt.Fprintf(w, "- `%s` %s\n", Usage(c), oneLine(c.GetDescription()))
+		fmt.Fprintf(w, "- `%s`%s %s\n", Usage(c), readMarks(c), oneLine(c.GetDescription()))
 		for _, a := range c.GetArgs() {
-			if !guideShowsArg(a) {
+			if !guideShowsArg(a) || readFlag(c, a) {
 				continue
 			}
 			fmt.Fprintf(w, "  - `%s`%s\n", guideArg(a), guideArgDetail(a))
 		}
 	}
+}
+
+// readFlag: a is --select or --watch, which every command that prints a read has (internal/command
+// read_flags.go). The conventions say what they do, and readMarks that the command has them.
+func readFlag(c *v1.Command, a *v1.ArgSpec) bool {
+	return a.GetName() == "select" && strings.HasPrefix(a.GetDescription(), "Only these fields of --json") ||
+		a.GetName() == "watch" && c.GetWatch()
+}
+
+// readMarks is " [--select] [--watch]" for the read flags that c has.
+func readMarks(c *v1.Command) string {
+	var b strings.Builder
+	for _, a := range c.GetArgs() {
+		if readFlag(c, a) {
+			fmt.Fprintf(&b, " [--%s]", a.GetName())
+		}
+	}
+	return b.String()
 }
 
 // guideShowsArg: the arg gets its own line. Not the thread every thread command takes (the

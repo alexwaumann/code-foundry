@@ -22,13 +22,24 @@ func (r *Registry) terminalReadAsk(ctx context.Context, c Context, a Args) (*req
 			return nil, InvalidArg("args", "%v", err)
 		}
 	}
+	return r.askToReadTerminal(ctx, c, target.Terminal)
+}
+
+// terminalTextAsk is terminal.text's question, as data.read's of terminal.text.
+func (r *Registry) terminalTextAsk(ctx context.Context, c Context, a Args) (*request.Ask, error) {
+	return r.askToReadTerminal(ctx, c, a.String("terminal"))
+}
+
+// askToReadTerminal is the question for a read of terminal, nil when the read is let through or
+// refuses it itself.
+func (r *Registry) askToReadTerminal(ctx context.Context, c Context, terminal string) (*request.Ask, error) {
 	r.mu.RLock()
 	queue := r.queue
 	r.mu.RUnlock()
-	if target.Terminal == "" || queue == nil {
+	if terminal == "" || queue == nil {
 		return nil, nil // the read refuses it
 	}
-	q, err := queue.ReadAsk(ctx, c.CallerThreadID, target.Terminal)
+	q, err := queue.ReadAsk(ctx, c.CallerThreadID, terminal)
 	if q != nil && !c.Agent && c.Origin == OriginPage {
 		// The app's dialog shows the title and the note alone.
 		q.Title, q.Note = "Let this page read your terminal?", q.Summary+".\n\n"+q.Note

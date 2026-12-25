@@ -21,7 +21,8 @@ when they differ, or **new** when nothing does it today.
    another app. `goto` lets the user pick. `remove` takes something out of the app, `delete` deletes the user's files.
 6. **No name is the beginning of another one.** The CLI takes the longest name that matches, so `action run stop` could
    never run an action called "stop".
-7. **Every read can be followed** with `--watch` where that makes sense. `fresh` asks the source again now.
+7. **Every read can be followed** with `--watch` where that makes sense, and `--select` prints only some of its
+   fields. `fresh` asks the source again now.
 8. **Everybody can call every public action.** Some wait for the user's yes when a thread or a page asks (⚿). What
    decides trust or guards secrets is the user's alone, and nobody can ask for it.
 9. **Left out if in doubt.** A name can be added after 1.0.0, and not taken away.
@@ -41,7 +42,8 @@ when they differ, or **new** when nothing does it today.
   thread that asks. "Several" is the same argument given again.
 - `path` is relative to `base` (left out, the thread's checkout). `worktree` is a checkout's path.
 - A side of a diff is `working`, `staged`, `merge-base`, `empty`, or anything Git understands.
-- Every command also has `json`, and `yes` to answer the question it asks first.
+- Every command also has `json`, and `yes` to answer the question it asks first. A read on the command line also has
+  `select`, and `watch` where it can be followed: they go by what its `json` reads.
 
 ## Contents
 
@@ -502,7 +504,7 @@ rest, and only the window and the user's own terminal answer for the user. How i
 
 `page.trust`, `page.get`, `plugin.secrets.list`, `plugin.secrets.delete`, `request.answer`, `ember.followup.answer`, `ember.reset.prepare`, `ember.reset.apply`, `ember.archive.list`, `ember.archive.read`.
 
-`ember.followup.answer` approves or turns down a batch of follow-ups that Ember proposed, until the request queue asks it. `ember.reset.*` and `ember.archive.*` stay the window's alone: the reset is reviewed on the Settings page, and the user's own terminal reads the archive with `data.read`.
+`ember.followup.answer` approves or turns down a batch of follow-ups that Ember proposed, until the request queue asks it. `ember.reset.*` stays the window's alone: the reset is reviewed on the Settings page. The user's own terminal reads the archive with `ember.archive.list` and `ember.archive.read`, which Ember does not.
 
 **Ember's own.** How Ember keeps its tasks, requests and memory, and what it knows of the user. Only Ember, the window and the user's own terminal can use them. Everybody else sends Ember a message. Its chat is as private: `thread.read`, `thread.search` and the reads of a transcript refuse it, or leave it out, to every other thread, page and plugin. Sending Ember a message and its workers' messages from Ember are not touched. A page and a plugin read only `ember.status` and `ember.task.list` of Ember's data.
 
@@ -535,7 +537,7 @@ rest, and only the window and the user's own terminal answer for the user. How i
 | `plugin.reload` | The app watches the folder. |
 | `skill.delete` | Code Foundry did not install a local skill, so it cannot turn it off either: its folder is the user's to delete, or an agent's. |
 | `dictation.start`, `dictation.stop` | A script that calls them never gets the words. |
-| `data.read`, `data.watch` | Every read has its own name, and `--watch`. |
+| `data.read`, `data.watch` | Every read has its own name, with `--select`, and `--watch`. |
 
 ## What has to change for this list
 

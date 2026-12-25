@@ -5,10 +5,10 @@ import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_p
 import { HOME } from "./filesystem";
 import { World } from "./world";
 
-/** Thread `thread`'s own CLI reads terminal `id`, as /__mock/request calls it. */
+/** Thread `thread`'s own CLI reads terminal `id`: `code-foundry terminal text <id> --reason …`. */
 async function read(world: World, thread: string, id: string) {
   const ctx = create(UiContextSchema, { activeThreadId: thread, origin: CallOrigin.CLI });
-  const out = await world.invoke("data.read", ctx, { resource: "terminal.text", args: JSON.stringify({ terminal: id }), reason: "to see why the release failed" }, false, true);
+  const out = await world.invoke("terminal.text", ctx, { terminal: id, reason: "to see why the release failed" }, false, true);
   if (typeof out === "string") throw new Error(out);
   return out;
 }
@@ -60,7 +60,7 @@ it("lets the thread read that terminal for the rest of the thread, and no other"
   world.requests.answer(world.requests.list("s-3")[0]?.id ?? "", { allow: true, inThread: true, message: "" });
   await vi.waitFor(() => { expect(wakes.length).toBe(1); });
   expect(wakes[0]).toContain("for the rest of this thread");
-  expect(wakes[0]).toContain("`code-foundry data watch terminal.text`");
+  expect(wakes[0]).toContain(`\`code-foundry terminal text ${t.id} --watch\``);
   expect(JSON.parse((await read(world, "s-3", t.id)).resultJson)).toMatchObject({ text: expect.stringContaining("TOKEN=secret-42") as unknown });
   expect((await read(world, "s-3", other.id)).message).toMatch(/^This waits for the user's yes/);
   expect((await read(world, "s-1", t.id)).message).toMatch(/^This waits for the user's yes/);
