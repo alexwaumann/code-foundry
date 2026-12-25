@@ -53,6 +53,18 @@ describe("runGridDrop", () => {
     expect(request()).toEqual({ paneId: "p-b", seq: 1 });
   });
 
+  it("waits for the focus written before it: the press that began the drag focused a pane, and the daemon finds room by it", async () => {
+    let sent: (rev: number | null) => void = () => {};
+    const focused = focusPane("p-a", () => new Promise((resolve) => (sent = resolve)));
+    const dropped = runGridDrop([{ name: "tab.move", args: { tab: "t-b", outer: "right" } }]);
+    await Promise.resolve();
+    expect(ran).toEqual([]);
+    sent(1);
+    await focused;
+    await dropped;
+    expect(ran).toEqual(["tab.move"]);
+  });
+
   it("a refused drop asks nothing", async () => {
     refused = new Set(["tab.move"]);
     await runGridDrop([{ name: "tab.move", args: { tab: "t-b", outer: "right" } }]);
