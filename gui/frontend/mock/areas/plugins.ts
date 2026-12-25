@@ -591,7 +591,8 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     },
     watchFrontendResources: (req, ctx) => {
       plugins.pageCaller(req);
-      return watchPage(world, req.session, resource => plugins.pageCaller(req, resource), ctx.signal);
+      // The window's watches have the file that the user showed in the tab that they name.
+      return watchPage(world, req.session, resource => plugins.pageCaller(req, resource, true, false, true), ctx.signal);
     },
     changePageWatches: (req) => changePageWatches(world, req),
     settlePageWatches: (req) => settlePageWatches(world, req),

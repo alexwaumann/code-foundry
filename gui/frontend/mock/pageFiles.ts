@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { ConnectError } from "@connectrpc/connect";
 import type { FileInfo, FilePart } from "../src/pagelib/operations";
+import type { MockGrant } from "./fileGrants";
 import { etagOf, type MockFiles, type PageFile } from "./files";
 import { resolveReadPath } from "./fsRules";
 import { tailOf } from "./media";
@@ -43,8 +44,8 @@ export function probe(files: MockFiles, path: string): "missing" | "viewable" | 
   return "blocked";
 }
 
-export function fileStat(files: MockFiles, args: Record<string, unknown>): FileInfo {
-  const f = files.pageFile(resolve(args));
+export function fileStat(files: MockFiles, args: Record<string, unknown>, grant?: MockGrant): FileInfo {
+  const f = files.pageFile(resolve(args), grant);
   // What the user typed in the app's editor and did not save: that there is some, and nothing of it.
   const unsaved = files.unsaved.has(files.realOf(f.path));
   if (!f.realPath) return { path: f.path, exists: false, dir: false, size: 0, outsideHome: f.outsideHome, editable: false, viewable: false, unsaved };
@@ -111,19 +112,19 @@ function textPart(b: Uint8Array, length: number): { text: string; bytes: number 
 }
 
 /** pageop.openFile: the file at the path, and no folder. */
-export function openFile(files: MockFiles, args: Record<string, unknown>) {
-  const f = files.pageFile(resolve(args));
+export function openFile(files: MockFiles, args: Record<string, unknown>, grant?: MockGrant) {
+  const f = files.pageFile(resolve(args), grant);
   if (!f.realPath) throw pageReadFailed(`there is no file at ${f.path}`, "not-found");
   if (!f.data) throw pageReadRefused(`${f.path} is a folder`);
   return { path: f.path, data: f.data, mime: f.mime ?? "", binary: !!f.binary, modifiedAt: f.modifiedAt, etag: revisionOf(f) };
 }
 
-export function fileRead(files: MockFiles, args: Record<string, unknown>): FilePart {
+export function fileRead(files: MockFiles, args: Record<string, unknown>, grant?: MockGrant): FilePart {
   const { offset = 0, length = 0, tail = false, etag = "", after = "" } = args as { offset?: number; length?: number; tail?: boolean; etag?: string; after?: string };
   if (offset < 0 || length < 0) throw pageReadRefused("offset and length are not negative");
   if (tail && offset) throw pageReadRefused("tail reads the end, so it takes no offset");
   if (after && (tail || offset)) throw pageReadRefused("after says where to begin, so it takes no offset and no tail");
-  const f = openFile(files, args);
+  const f = openFile(files, args, grant);
   const now = f.etag;
   if (etag && etag !== now) throw pageReadFailed(`${f.path} has changed`, "changed");
   const size = f.data.length;

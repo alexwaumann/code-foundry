@@ -723,8 +723,12 @@ function routes(base: ConnectRouter): void {
       try {
         const { rev, result: r } = world.layout.apply(opFromProto(req.op), req.clientId);
         // A path that the user clicked in a thread opens through no command (internal/api layout.go WithOpened).
-        const tab = req.op?.op.case === "openSurface" ? req.op.op.value.tab : undefined;
+        const open = req.op?.op.case === "openSurface" ? req.op.op.value : undefined, tab = open?.tab;
         if (tab?.kind === "file") world.artifacts.opened(tab.threadId, tab.params.path ?? "", "user");
+        // The user opened a file from the window, and so showed it to the tab's view (WithShown).
+        if (tab?.kind === "file" && open?.focus && r.tab) {
+          try { world.fileGrants.showIn(r.tab); } catch { /* as the daemon: the tab shows Show */ }
+        }
         // internal/api applyResponse.
         return {
           rev: BigInt(rev),

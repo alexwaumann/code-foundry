@@ -309,6 +309,8 @@ export interface PluginDeps {
   realOf?: (path: string) => string;
   /** The registered checkout that holds a path. */
   checkout: TargetDeps["checkout"];
+  /** The files that the user showed to a File tab's view. */
+  fileGrants?: TargetDeps["fileGrants"];
   /** The thread store's FirePlugin: the subscriptions to the source whose args match woken; how many. */
   fireWake?: (plugin: string, display: string, source: string, match: Record<string, string>, title: string, payload: unknown) => number;
 }
@@ -573,6 +575,12 @@ export class MockPlugins {
 
   private link(name: string): string {
     return `${this.dirs().pluginsDir}/${name}`;
+  }
+
+  /** filegrant releaseOf: what a grant to a plugin's view is bound to, its folder and its version; "" for a plugin that is not there or is off. */
+  releaseOf(name: string): string {
+    const p = this.plugins.get(name);
+    return p?.enabled ? JSON.stringify([p.dev ? p.devPath : this.link(name), p.manifest.version, p.install?.version ?? "", p.install?.sha256 ?? ""]) : "";
   }
 
   private logPath(name: string): string {
@@ -1802,7 +1810,7 @@ export class MockPlugins {
     if (!p.enabled) throw precondition(`plugin ${ref.plugin} is disabled`);
     // tabThread (target.go): a pull request surface that draws none of the app's views is told of no thread.
     const thread = s.scope === "pr" && !s.provides ? "" : (this.env(ref.context).thread?.id ?? "");
-    const target = ref.target ? placeTarget(s.scope || "thread", targetKinds({ scope: s.scope || "thread", provides: s.provides }), ref.target, thread, this.deps) : undefined;
+    const target = ref.target ? placeTarget(s.scope || "thread", targetKinds({ scope: s.scope || "thread", provides: s.provides }), ref.target, thread, this.deps, { tab: ref.tabId, kind: `plugin.${ref.plugin}.${ref.surface}` }) : undefined;
     const { scope, why, threadId } = target ? { scope: target.scope, why: "", threadId: target.context.threadId ?? "" } : this.scopeOf(s, ref.context);
     if (why) throw precondition(`${ref.plugin} ${ref.surface} is not available here: ${why}`);
     const a = this.evalWhen(s.when ?? "", ref.context);
@@ -1851,7 +1859,7 @@ export class MockPlugins {
    * Manager.authorizePage: the page on screen that reads name; its `check` refuses another one in its place. Another model of a backend is not one.
    * `window`: the window relays the call from its page (FrontendCall.Window), and only then is a File tab's file the page's.
    */
-  pageCaller(q: { instance: string; version: bigint; binding: string }, name?: string, readOnly = true, window = false): PageCaller {
+  pageCaller(q: { instance: string; version: bigint; binding: string; tabId?: string }, name?: string, readOnly = true, window = false, granted = window): PageCaller {
     const inst = this.instances.get(q.instance);
     const { extras, threadId } = inst?.view ?? {};
     const page = extras?.frontend ?? extras?.pageAssets;
@@ -1861,11 +1869,15 @@ export class MockPlugins {
     };
     check();
     if (name !== undefined && !(readOnly ? page?.reads : page?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}${nowCalled(name)}`);
+    // Manager.fileGrant: the file that the user showed in the tab that the window names, to the
+    // page of that tab (`granted`: the window relays its call or its watches).
+    const told = inst?.told?.path ?? "";
+    const grant = granted && inst && told && q.tabId ? this.deps.fileGrants?.().grant(q.tabId, `plugin.${inst.plugin}.${inst.surface}`, told) : undefined;
     // Manager.viewFile: the file of a File tab, where its links lead, from the tab and never from
-    // the page; none that pages may not read.
-    const told = window ? inst?.told?.path ?? "" : "", real = told && (this.deps.realOf?.(told) ?? told);
-    const file = real && !pageRefused(real) ? real : "";
-    return { path: "", view: q.instance, check, ...(threadId && { thread: threadId }), ...(file && { file }) };
+    // the page; none that pages may not read, unless the user showed it there.
+    const real = window && told ? (this.deps.realOf?.(told) ?? told) : "";
+    const file = real && (!pageRefused(real) || grant?.covers(real)) ? real : "";
+    return { path: "", view: q.instance, check, ...(threadId && { thread: threadId }), ...(file && { file }), ...(grant && { grant }) };
   }
 
   /** PluginService.PagePreferences: a mounted page's own values and what its surface shares. */

@@ -42,6 +42,7 @@ import { repoActivityOf, repositoryOf, reviewerCandidatesOf } from "./prRecords"
 import { cleanedWorktrees, workspaceRecord } from "./publicRecords";
 import { publicJson, publicWord } from "./publicValue";
 import { attachmentPart, threadReads } from "./threadReads";
+import type { MockGrant } from "./fileGrants";
 import type { World } from "./world";
 
 export interface PageRead {
@@ -61,6 +62,8 @@ export interface PageRead {
   by?: ChatAsker;
   /** The file of the File tab whose plugin's view reads, where its links lead (plugin.FileGuard); "" for anybody else. */
   file?: string;
+  /** For file.stat and file.read: the file of that tab that the user showed to the view, which pages may not read (fsx.Grant). */
+  grant?: MockGrant;
 }
 export type Answer = (read: PageRead) => unknown;
 
@@ -208,13 +211,13 @@ function files({ files }: World) {
 
 const reads: Record<string, Answer> = {
   // A page's read, not a watch, has the address for that page.
-  "file.stat": ({ world, args, view, followed }) => {
-    const info = fileStat(files(world), args);
-    const url = !followed && info.exists && !info.dir ? world.pageLinks?.urlOf(view, args) : undefined;
+  "file.stat": ({ world, args, view, followed, grant }) => {
+    const info = fileStat(files(world), args, grant);
+    const url = !followed && info.exists && !info.dir ? world.pageLinks?.urlOf(view, args, grant) : undefined;
     return url ? { ...info, url } : info;
   },
   // What a thread was sent is in Code Foundry's own data, which file.read reads of nothing else.
-  "file.read": ({ world, args }) => attachmentPart(world, args) ?? fileRead(files(world), args),
+  "file.read": ({ world, args, grant }) => attachmentPart(world, args) ?? fileRead(files(world), args, grant),
   // The user's unsaved text, which a plugin's view of a File tab reads of its tab's file alone
   // (pageop file_unsaved.go). The file is the tab's, never what the page says.
   "file.unsaved": ({ world, args, file = "" }) => {

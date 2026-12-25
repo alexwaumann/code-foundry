@@ -88,6 +88,18 @@ export function pageRefused(p: string): boolean {
   return inConfigHomeOutside(p, READABLE) || PAGE_REFUSED.some((c) => within(c, p));
 }
 
+/** paths.Shown: the files of the config home that the app opens for the user to edit, as paths in it. */
+const SHOWN = [/^settings\.toml$/, /^workspaces\/[^/]+\/(CLAUDE|AGENTS)\.md$/, /^skills\/disabled\/[^/]+\/SKILL\.md$/];
+
+/**
+ * Floor.Showable by its path (the caller checks that a file is there, and no folder): a file that
+ * pages may not read and that the user may show to a plugin's view of a File tab, which is any of
+ * them but those of the config home that the app does not open for the user.
+ */
+export function pageShowable(real: string): boolean {
+  return !inConfigHomeOutside(real, READABLE) || SHOWN.some((r) => r.test(real.slice(CONFIG_HOME.length + 1)));
+}
+
 /** fsx.Reader.Check of p, which a page reaches by the path asked. */
 export function checkPageRead(p: string, asked = p): void {
   if (pageRefused(p)) throw invalidArg(`keys and Code Foundry's own data may not be read: ${asked}`);

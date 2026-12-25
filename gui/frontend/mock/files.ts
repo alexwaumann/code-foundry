@@ -25,6 +25,7 @@ import { comparePath as checkedPath } from "../src/lib/repoPath";
 import { HOME } from "./filesystem";
 import { cleanPath } from "./ghRules";
 import { goQuote } from "./invoke";
+import type { MockGrant } from "./fileGrants";
 import { checkPageRead, cleanAbs, escapePath, escapeSegment, guarded, inConfigHome, inGitDir, inTemp, invalidArg, keptFromThreads, mediaType, readable, resolveReadPath, scopeOK, systemReal, within } from "./fsRules";
 import { WELCOME_PAGE } from "./pages";
 import { mockLog, tailOf } from "./media";
@@ -1061,8 +1062,10 @@ export class MockFiles {
   }
 
   /** What a page's file operations find at an absolute path (fsx.Reader.look): the whole file, a folder or nothing. */
-  pageFile(abs: string): PageFile {
-    checkPageRead(abs);
+  pageFile(abs: string, grant?: MockGrant): PageFile {
+    // Reader.Granting: what pages may not read and the grant covers is read.
+    const check = (p: string, asked = p) => { if (!grant?.covers(p)) checkPageRead(p, asked); };
+    check(abs);
     let r: ReadInit;
     try {
       r = this.readFile("", abs, 1n);
@@ -1074,7 +1077,7 @@ export class MockFiles {
     const base = { path: abs, outsideHome: r.outsideHome ?? false };
     if (r.notFound) return base;
     const real = r.realPath ?? abs;
-    checkPageRead(real, abs);
+    check(real, abs);
     const at = { ...base, realPath: real, modifiedAt: Number(r.modifiedAt) };
     const e = this.onDisk(real);
     return !e || e.dir ? { ...at, isDir: true } : { ...at, data: e.data, mime: r.mimeType ?? "", binary: r.binary ?? false };

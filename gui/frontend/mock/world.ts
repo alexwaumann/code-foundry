@@ -44,6 +44,7 @@ import { GhWorld, ghEvent } from "./github";
 import { GITHUB_SOURCE, githubCardsFixture, planGitHubNotifications, type GhNotifyInput, type ReviewThread } from "./ghNotifications";
 import type { MockFiles } from "./files";
 import type { PageLinks } from "./pageLinks";
+import { FileGrants } from "./fileGrants";
 import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
@@ -1261,6 +1262,7 @@ export class World {
     fileOnDisk: (path) => (this.files?.textOf(path) ?? null) !== null,
     diskText: (path) => this.files?.textOf(path) ?? null,
     realOf: (path) => this.files?.realOf(path) ?? path,
+    fileGrants: () => this.fileGrants,
     checkout: (path) => {
       const all = [...this.projects.values()].flatMap((p) => p.worktrees.map((w) => ({ projectId: p.id, worktreePath: w.path })));
       return all.filter((w) => `${path}/`.startsWith(`${w.worktreePath}/`)).sort((a, b) => b.worktreePath.length - a.worktreePath.length)[0];
@@ -1323,6 +1325,14 @@ export class World {
       const sp = st.spaces.find((x) => x.id === st.current_space);
       return !!sp && layoutPanes(sp.root).some((p) => (p.tabs ?? []).some((t) => t.kind === "thread" && t.thread === id));
     },
+  });
+  /** The files that the user showed to the plugin's view of a File tab (mock/fileGrants.ts). */
+  readonly fileGrants = new FileGrants({
+    layout: () => this.layout.state(),
+    view: () => this.settings.value("plugins.file_view"),
+    release: (plugin) => this.plugins.releaseOf(plugin),
+    realOf: (path) => this.files?.realOf(path) ?? path,
+    isFile: (path) => this.files?.kindAt(path) === "file",
   });
   /** The window shell's layout (mock/layout.ts); LayoutService and the EventService layout source. */
   readonly layout = new MockLayout({
@@ -1595,6 +1605,7 @@ export class World {
     for (const r of initialProjects()) this.projects.set(r.id, r);
     this.gh.reset();
     this.plugins.reset();
+    this.fileGrants.reset();
     this.skills.reset();
     this.memory.reset();
     this.requests.reset();
