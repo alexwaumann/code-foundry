@@ -4,6 +4,7 @@ import { ExternalLink, GitPullRequest, Search, X } from "@cf/icons";
 import { VirtualList, useDraft, view, type PullRequestTarget } from "@cf/view";
 import { columns, rowText } from "./columns.js";
 import { Cells, headings, TableHeading } from "./queueTable.js";
+import { pointerMoved } from "./pointer.js";
 import { useWidth } from "./width.js";
 import { Charts } from "./charts.js";
 import { Empty, Time, useActions, useClock } from "./common.js";
@@ -277,8 +278,8 @@ function Board({ data, hosted }: { data: Lists; hosted: boolean }) {
         data-quiet={item.section === "reviewed" || (item.section === "merged" && !involved)}
         aria-description={[key(pr), pr.author?.login, involved && "involving you", pr.partial && "partial data"].filter(Boolean).join(", ")}
         aria-keyshortcuts="Meta+Enter"
-        onPointerMove={e => {
-          if (pointer.current === id || (!e.movementX && !e.movementY) || performance.now() < scrolling.current) return;
+        onPointerMove={() => {
+          if (pointer.current === id || !pointerMoved() || performance.now() < scrolling.current) return;
           pointer.current = id;
           prefetch(target(pr));
         }}
