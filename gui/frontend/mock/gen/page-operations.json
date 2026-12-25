@@ -1507,7 +1507,7 @@
     "ComposerStaged": {
       "fields": [
         {
-          "name": "staged",
+          "name": "shown",
           "type": "boolean"
         },
         {

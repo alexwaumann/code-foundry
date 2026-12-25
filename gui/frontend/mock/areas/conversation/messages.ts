@@ -28,6 +28,7 @@ import { answerAsks, answersAsk, awaitReply, renotify } from "./subscriptions";
 import { waitThread } from "./wait";
 import { trimSpace } from "../../goStrings";
 import { linkArtifactTags } from "../../artifactTags";
+import { askerOf } from "../../emberChatKept";
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
@@ -158,7 +159,7 @@ export function messageCommands(world: World): CommandEntry[] {
           if (reply === "none") throw new CommandError("invalid", "--wait waits for its answer, so it goes with --reply wanted (or none given), not none");
           reply = "wanted";
         }
-        const atts = world.stageAttachments(a.attachments ?? "");
+        const atts = world.stageAttachments(a.attachments ?? "", askerOf(ctx));
         logs.calls.push(`send ${id} ${a.text ?? ""}${atts.length > 0 ? ` [${atts.join(",")}]` : ""}`);
         // A removed thread: not found, with what is known of it (exit 1, not a usage error).
         const gone = world.threads.has(id) ? undefined : world.threadNotFound(id).detail?.removed;

@@ -113,7 +113,7 @@ func TestActionsMatchTheirCommands(t *testing.T) {
 			continue
 		}
 		for _, f := range op.OutsideArgs() {
-			if err := matches(cmd, f); err != nil {
+			if err := matches(cmd, plugin.CommandArg(f.Name), f.Type); err != nil {
 				t.Errorf("%s: %v", op.Name, err)
 			}
 		}
@@ -136,23 +136,40 @@ func TestCommentLimit(t *testing.T) {
 	}
 }
 
-func matches(cmd command.Command, f pageapi.Field) error {
-	name := plugin.CommandArg(f.Name)
-	if f.Type.Kind() == reflect.Pointer {
-		f.Type = f.Type.Elem()
+// matches finds the command's argument name for a page's argument of type t: a list of strings
+// is a repeatable one (which also takes one), and each member of an object one of its own
+// (plugin.CommandArg).
+func matches(cmd command.Command, name string, t reflect.Type) error {
+	if t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	if t.Kind() == reflect.Struct {
+		for _, m := range pageapi.Fields(t) {
+			if err := matches(cmd, name+"-"+plugin.CommandArg(m.Name), m.Type); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	list := t.Kind() == reflect.Slice
+	if list {
+		t = t.Elem()
 	}
 	for _, a := range cmd.Args {
 		if a.Name != name {
 			continue
 		}
-		values := pageapi.Values(f.Type)
+		if list && !a.Repeatable {
+			return fmt.Errorf("--%s is given once, declared a list", name)
+		}
+		values := pageapi.Values(t)
 		want := command.String
 		switch {
 		case values != nil:
 			want = command.Enum
-		case f.Type.Kind().String() == "bool":
+		case t.Kind().String() == "bool":
 			want = command.Bool
-		case f.Type.Kind().String() != "string":
+		case t.Kind().String() != "string":
 			want = command.Int
 		}
 		// The page's path is absolute, so there is no folder for the command to resolve it from.
@@ -166,5 +183,5 @@ func matches(cmd command.Command, f pageapi.Field) error {
 		}
 		return nil
 	}
-	return fmt.Errorf("no argument --%s for %s", name, f.Name)
+	return fmt.Errorf("no argument --%s", name)
 }

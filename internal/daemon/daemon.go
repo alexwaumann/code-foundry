@@ -253,7 +253,11 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	pageFetch := proxyfetch.New(proxyfetch.Options{UserAgent: "code-foundry/" + opts.Version.Version, OwnPorts: []int{port, pagesPort},
 		Log: log.With("component", "page-fetch")})
 	defer pageFetch.Close()
-	threadAPI := api.NewThread(st.thread, events)
+	// The file viewer also reads the temp folders, where agents write; nothing else does.
+	tempRoots := fsx.TempRoots(st.home)
+	// What pages read, and what a page or a thread attaches by path.
+	pageFiles := preview.PageFiles(st.home, p, tempRoots)
+	threadAPI := api.NewThread(st.thread, events).WithFiles(pageFiles)
 	gitopsAPI := api.NewGitOps(st.gitops, st.prs, st.desktop)
 	ghAPI := api.NewGh(st.gh)
 	settingsAPI := api.NewSettings(st.settings).WithBackdrops(st.backdrops)
@@ -262,8 +266,6 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	actionAPI := api.NewAction(st.action)
 	dictationAPI := api.NewDictation(st.dictation, events)
 	searchAPI := api.NewSearch(st.search, events)
-	// The file viewer also reads the temp folders, where agents write; nothing else does.
-	tempRoots := fsx.TempRoots(st.home)
 	key, err := pagesKey(log, p.PagesKey())
 	if err != nil {
 		return err
@@ -317,7 +319,6 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// host/invoke finds them; they stop before the stores close (defers run in reverse),
 	// so a last host/invoke still has a registry and stores behind it.
 	pluginEmitter := command.BusEmitter{Bus: events, CountWindows: clients.Windows}
-	pageFiles := preview.PageFiles(st.home, p, tempRoots)
 	artifacts, err := openArtifacts(ctx, log, p, st, pageFiles, pages, events)
 	if err != nil {
 		return err
@@ -382,7 +383,8 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 	// and tell the plugins as they come and go (plugin_wakes.go).
 	st.thread.SetPluginWakes(threadPluginWakes{plugins: plugins})
 	st.terminal.SetSpawnExtras(pluginShellExtras(plugins, st.thread))
-	eventsAPI := api.NewEvents(api.EventsDeps{Bus: events, Project: st.project, Terminal: st.terminal, Thread: st.thread, Gh: st.gh, Operations: st.operations, Settings: st.settings, Update: st.update, Workspace: st.workspace, Action: st.action, Plugin: plugins, Skill: st.skills, Memory: st.memory, Themes: st.themes, Search: st.search, Layout: st.layout, Notification: st.notification, Pages: pages, Done: ctx.Done(), Clients: clients})
+	eventsAPI := api.NewEvents(api.EventsDeps{Bus: events, Project: st.project, Terminal: st.terminal, Thread: st.thread, Gh: st.gh, Operations: st.operations, Settings: st.settings, Update: st.update, Workspace: st.workspace, Action: st.action, Plugin: plugins, Skill: st.skills, Memory: st.memory, Themes: st.themes, Search: st.search, Layout: st.layout, Notification: st.notification, Pages: pages, Done: ctx.Done(), Clients: clients,
+		Standing: []api.Standing{command.HeldIntents(st.staged)}})
 	// page.check renders a page in the app's hidden shot window.
 	pageAPI := api.NewPage(pages, st.home, pageFetch).WithChecks(shots).WithResources(plugins).WithArtifactActions(plugins)
 	if err := all.Register(commands, all.Deps{
@@ -443,6 +445,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		FileEdits:       filesystemAPI,
 		FileWrites:      filesystemAPI,
 		Unsaved:         st.unsaved,
+		Composer:        st.staged,
 		FileExports:     filesystemAPI,
 		FileDiffs:       projectAPI,
 		Settings:        settingsAPI,

@@ -347,7 +347,7 @@ Each gap is closed before the view that needs it, or its rules are copied into e
 | Unsaved text | Closed: the daemon holds it in memory, and asks before it is lost | The daemon holds it in memory, and asks before it is lost | the file view |
 | A thread's request to edit a file | Closed: the daemon tells the thread that it was saved | The daemon does | the file view |
 | Projects, worktrees and Git from a plugin's view | Not possible | Every public action is | the projects view |
-| Pointing at something | `composer.stage` takes text, and only for a thread on screen | Quotes with their file and lines, and images, for any thread | 1.0.0 |
+| Pointing at something | Closed: `composer.stage` takes quotes with their file and lines, and files, for any thread, which the daemon holds until a window shows it | Quotes with their file and lines, and images, for any thread | 1.0.0 |
 | A plugin's question to the user | Needs a window, may be asked twice, and the plugin never hears the answer | `dialog.show`: one question, one answer | 1.0.0 |
 | A thread's way out of its sandbox | `terminal.new --run`, or `action.add` and then `action.run`, runs any command, and `--yes` answers the question | The user says yes, in the app or in their own terminal | 1.0.0, or sooner |
 | Which threads need the user | Closed: `thread.list` says what each one needs the user for (`needs`, and `needsAnswer` for an ask), and `ember.task.list` of each worker and its team; the sidebar, the space tabs, the Dock badge, Ember's slot and board and the CLI read it | `thread.list` says it, and the badge, the bell and `thread.next` use it | 1.0.0 |

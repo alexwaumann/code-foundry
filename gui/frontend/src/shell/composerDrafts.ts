@@ -55,12 +55,14 @@
  * (saveComposerDrafts, stores/beforeRestart), and so does the page going away.
  */
 import { create } from "zustand";
+import type { HeldAttachment } from "@/api/composer";
 import { CITE_SCHEME, validRegion, type Citation } from "@/lib/citation";
 import { DEFAULT_PERMISSION, DRAFT_KEY, HOME_KEY, SPACE_KEY, type ComposeTarget } from "@/lib/compose";
 import { draftLabel } from "@/lib/draftLabel";
 import { keptBranches, keptModel, keptPlace, parsePicks, type BranchList, type DraftPicks } from "@/lib/setupDraft";
 import { draftThreadId, threadDraftKey } from "@/lib/threadDraft";
 import { onBeforeRestart } from "@/stores/beforeRestart";
+import { attachHeld, readHeld } from "@/stores/heldFiles";
 import {
   attachmentRecords,
   clearDraft,
@@ -197,17 +199,22 @@ async function start(tabId: string, fromKey: string, fallbackKey = fromKey): Pro
 }
 
 /**
- * Fills a space's empty composer in with the text that composer.open gave it (the tab's `text`
- * param), as if the user had typed it: the text gets a new draft's key and `composer.draft.start`
- * makes the tab that draft, which drops the param. Once per tab: a tab already becoming a draft
- * is left alone. Refused (another window made it a draft first, or the tab went), the text is
- * that window's, and nothing is kept here.
+ * Fills a space's empty composer in with the text and files that composer.open gave it (the
+ * tab's `text` and `attachments` params), as if the user had typed and attached them: they get a
+ * new draft's key and `composer.draft.start` makes the tab that draft, which drops the params. A
+ * file is read back from the daemon, which staged it; one it no longer has is left out with the
+ * notice. Once per tab: a tab already becoming a draft is left alone. Refused (another window
+ * made it a draft first, or the tab went), the draft is that window's, and nothing is kept here.
  */
-export async function fillComposer(tabId: string, text: string): Promise<void> {
+export async function fillComposer(tabId: string, text: string, files: readonly HeldAttachment[] = []): Promise<void> {
   if (usePendingStore.getState().byTab[tabId]) return;
   const id = newDraftId();
   updateDraft(DRAFT_KEY + id, { text });
   setPending(tabId, id);
+  if (files.length > 0) {
+    const notices = attachHeld(DRAFT_KEY + id, files, await readHeld(files));
+    if (notices.length > 0) updateDraft(DRAFT_KEY + id, { notice: notices.join(" · ") });
+  }
   const label = labelOf(getDraft(DRAFT_KEY + id));
   sentLabels.set(id, label);
   if (await runLayoutCommand("composer.draft.start", { tab: tabId, id, ...(label ? { label } : {}) })) return;

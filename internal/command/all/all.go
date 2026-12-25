@@ -9,6 +9,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/store/composer"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 )
@@ -172,6 +173,9 @@ type Deps struct {
 	// one into one file for page.export; nil: those fail with Unimplemented.
 	PageInBrowser func(ctx context.Context, path string) (url string, err error)
 	PageExport    command.PageExporter
+	// Composer holds what composer.stage puts in a thread's composer until a window takes it
+	// (composer.take). Nil: they fail with Unimplemented.
+	Composer *composer.Store
 }
 
 // Register registers every domain's commands into r.
@@ -224,6 +228,7 @@ func Register(r *command.Registry, d Deps) error {
 			Workspaces: d.Workspace, Layout: d.Layout, PageShown: d.PageShown, TakesSelfContained: d.TakesSelfContained, PagesRoot: d.PagesRoot,
 			PageInBrowser: d.PageInBrowser,
 		}),
+		command.RegisterComposer(r, command.ComposerDeps{Emitter: d.Emitter, Thread: d.Thread, Attachments: d.Thread, Viewed: d.Presence.Viewed, Held: d.Composer}),
 		command.RegisterPage(r, d.Pages),
 		command.RegisterArtifact(r, command.ArtifactDeps{Artifacts: d.Artifacts, Thread: d.Thread}),
 		command.RegisterPageCheck(r, d.PageCheck),

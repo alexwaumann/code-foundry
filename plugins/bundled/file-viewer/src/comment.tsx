@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Button, Input } from "@cf/ui";
 import { useDraft, view, type LineRange } from "@cf/view";
-import { quoteLines } from "./quote.js";
+import { staged } from "./quote.js";
 
 /** A comment on the selected lines, for the message the reader is writing to the tab's thread. */
 export function Comment({ path, text, lines }: { path: string; text: string; lines: LineRange }) {
@@ -9,10 +9,11 @@ export function Comment({ path, text, lines }: { path: string; text: string; lin
   const [note, setNote] = useState("");
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const result = await view.invoke("composer.stage", { text: quoteLines(path, text, lines, words) });
-    // The thread may be behind another tab. The words stay, to be added once it is shown.
-    if (result.ok && result.data?.staged) { setWords(""); setNote("Added to the message"); }
-    else setNote(result.ok ? "Show the thread first, then add it again" : result.error);
+    const result = await view.invoke("composer.stage", staged(path, text, lines, words));
+    // The thread may be behind another tab: the app keeps the words for its composer until it is shown.
+    if (!result.ok) { setNote(result.error); return; }
+    setWords("");
+    setNote(result.data?.shown ? "Added to the message" : "Added to the message; show the thread to see it");
   };
   const where = lines.start === lines.end ? `line ${lines.start}` : `lines ${lines.start}–${lines.end}`;
   return <form className="comment" onSubmit={(e) => void add(e)}>

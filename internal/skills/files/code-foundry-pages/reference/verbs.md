@@ -26,7 +26,7 @@ result's `data` is the action's own, often null.
 | `cf.invoke("thread.open")`, `cf.invoke("terminal.open")` | `thread` of the thread, `terminal` of the terminal; takes the user there; with `focus` false its tab opens and they stay put |
 | `cf.invoke("terminal.new")` | `thread` an id, or `cwd` a folder in a checkout of a project, or `noThread` true for the home folder; `run` a command line typed into the new shell; `focus` false as above |
 | `cf.invoke("thread.pin")`, `cf.invoke("thread.rename")` | `thread`; `pinned` true or false; `name` |
-| `cf.invoke("composer.stage")` | `text` goes in the composer for the user to send (never sent); `thread` an id, needed, also for this one (cf.thread.id); its data says staged false when the thread is not on screen |
+| `cf.invoke("composer.stage")` | `text`, a `quote` (an object of file, lines and text) or `attachments` go in the composer for the user to send (never sent); `thread` an id, needed, also for this one (cf.thread.id); its data says shown false when no window shows the thread, which then gets it once one does |
 | `cf.invoke("url.open")`, `cf.invoke("file.open")`, `cf.invoke("file.open-in")` | `url`; `path` (`line`); `path` with `line` or `app`, an editor's bundle id from file.apps, or com.apple.finder for Finder |
 | `cf.invoke("file.write")` | `path`, absolute or with `base` a folder, in a folder that exists; `text`, or `contents` in base64 for bytes; a file that is there is replaced only with `etag` from "file.stat", and otherwise the code is "changed" and the error has the etag it has now; asks nothing; the call's arguments at most 392 KiB as JSON: about that much plain text, or 290 KiB of bytes |
 

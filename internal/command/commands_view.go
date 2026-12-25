@@ -246,7 +246,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 	}
 	cmds = append(append(cmds, d.itemCommands()...), d.pageOpenCommand(), d.artifactOpenCommand())
-	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.threadGotoCommand(), d.prGotoCommand())
+	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.threadGotoCommand(), d.prGotoCommand())
 	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.findCommand()), d.pageFindCommands()...)...)
 }
 

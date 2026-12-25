@@ -135,7 +135,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["composer.stage", {
     kind: "action", watch: false, needs: "", args: {
-      text: { type: "string", required: true, max: 16384 },
+      text: { type: "string", required: false, max: 16384 },
+      quote: { type: "object", required: false, fields: { text: { type: "string", required: false }, file: { type: "string", required: true }, lines: { type: "string", required: false } } },
+      attachments: { type: "strings", required: false },
       thread: { type: "string", required: false },
     },
     argsLimit: 106496,

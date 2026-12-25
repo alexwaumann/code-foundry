@@ -156,7 +156,7 @@ func TestComposerOpenBeside(t *testing.T) {
 		{"panes: beside the thread's pane", core.ModePanes, map[string]string{"beside": lead}, ""},
 		{"tabs: beside too", core.ModeTabs, map[string]string{"beside": lead}, ""},
 		{"single: refused", core.ModeSingle, map[string]string{"beside": lead}, "threads open as single"},
-		{"with --pane: refused", core.ModePanes, map[string]string{"beside": lead, "pane": "p-left"}, "--beside is a place of its own"},
+		{"with --pane: refused", core.ModePanes, map[string]string{"beside": lead, "pane": "p-left"}, "give one of --pane, --beside (with --edge) or --outer"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

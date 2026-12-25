@@ -98,6 +98,12 @@ func TestAThreadsCredential(t *testing.T) {
 		{"artifact.attach", "no file at", map[string]any{"path": talk, "thread": worker}},
 		{"file.read", "keys and Code Foundry's own data may not be read", map[string]any{"path": key}},
 		{"file.stat", "keys and Code Foundry's own data may not be read", map[string]any{"path": key}},
+		// A file it attaches is read as it may read one (api openerFor), in each way to attach one.
+		{"composer.stage", "keys and Code Foundry's own data may not be read", map[string]any{"thread": other, "attachments": key}},
+		{"composer.open", "keys and Code Foundry's own data may not be read", map[string]any{"attachments": key}},
+		{"thread.send", "keys and Code Foundry's own data may not be read", map[string]any{"thread": other, "text": "x", "attachments": key}},
+		{"thread.new", "keys and Code Foundry's own data may not be read", map[string]any{"project": project, "prompt": "x", "attachments": key}},
+		{"composer.stage", "is Ember's chat", map[string]any{"thread": ember, "text": "x"}},
 	}
 	for name, claim := range claims {
 		t.Run("a worker that says it is "+name, func(t *testing.T) {

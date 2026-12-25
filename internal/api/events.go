@@ -37,6 +37,11 @@ import (
 // terminalWatchBuffer matches terminal.Manager.Watch's per-topic bus buffer.
 const terminalWatchBuffer = 256
 
+// Standing gives intents that hold while some state lasts, such as a thread's composer holding
+// what composer.stage put there (command.HeldIntents). They are the ui source's snapshot, so that
+// a window that connects later, or again, learns what it missed.
+type Standing func() []*v1.UiIntent
+
 // EventsDeps are what EventService multiplexes. Bus is required; a nil store leaves its
 // source out of the stream.
 type EventsDeps struct {
@@ -70,6 +75,8 @@ type EventsDeps struct {
 	Notification NotificationStore
 	// Pages is the page store: its source says which pages to read again (api/page_events.go).
 	Pages PageStore
+	// Standing give the intents that hold while some state lasts: the ui source's snapshot.
+	Standing []Standing
 	// Done ends every stream when closed (daemon shutdown). May be nil.
 	Done <-chan struct{}
 	// Epoch is Event.epoch, the daemon instance; empty draws a random one (NewEvents).
@@ -210,7 +217,7 @@ func (h *Events) sources() []eventSource {
 	if d.Pages != nil {
 		out = append(out, pageSource{bus: d.Bus}) // api/page_events.go
 	}
-	out = append(out, uiSource{bus: d.Bus})
+	out = append(out, uiSource{bus: d.Bus, standing: d.Standing})
 	return out
 }
 
@@ -828,14 +835,16 @@ func (s gitopsSource) snapshot(context.Context) []*v1.Event {
 
 // ---- ui ------------------------------------------------------------------------
 
-// uiSource carries intents. They are fire-and-forget: there is no state to snapshot,
-// and intents dropped for a slow client are lost (as with UiService.WatchIntents). The
-// topic is transient: a resumed stream never replays an old intent. Every Watch stream
-// that asks for the ui source, an app window's or a CLI events stream's, shares the
-// hub's one bus subscription, so an Emitter's receiver count says nothing about
-// windows; Clients.Windows counts those (command.EmitResult).
+// uiSource carries intents. They are fire-and-forget, and intents dropped for a slow client
+// are lost (as with UiService.WatchIntents). The topic is transient: a resumed stream never
+// replays an old intent. Its snapshot is the standing intents, those that hold while some
+// state lasts (EventsDeps.Standing). Every Watch stream that asks for the ui source, an app
+// window's or a CLI events stream's, shares the hub's one bus subscription, so an Emitter's
+// receiver count says nothing about windows; Clients.Windows counts those
+// (command.EmitResult).
 type uiSource struct {
-	bus *bus.Bus
+	bus      *bus.Bus
+	standing []Standing
 }
 
 func (uiSource) kind() v1.EventSource { return v1.EventSource_EVENT_SOURCE_UI }
@@ -849,4 +858,12 @@ func (s uiSource) topics() []topic {
 	})}
 }
 
-func (uiSource) snapshot(context.Context) []*v1.Event { return nil }
+func (s uiSource) snapshot(context.Context) []*v1.Event {
+	var out []*v1.Event
+	for _, fn := range s.standing {
+		for _, in := range fn() {
+			out = append(out, &v1.Event{Event: &v1.Event_Ui{Ui: in}})
+		}
+	}
+	return out
+}

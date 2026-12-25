@@ -288,11 +288,18 @@
     "composer.stage": {
       "noKeybinding": true,
       "args": {
-        "text": {
-          "required": true
-        },
         "thread": {
           "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "composer.take": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "thread": {
+          "required": true,
           "id": "thread"
         }
       }

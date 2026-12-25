@@ -56,6 +56,8 @@ import { unsavedNote } from "./unsaved";
 import { pageUsage, retire, retiredFixture, retiredUsage, sampleUsage, usageFields, type MockUsage } from "./usage";
 import { provisionalName } from "./areas/provisionalName";
 import { trimSpace } from "./goStrings";
+import { pageRefused, readable } from "./fsRules";
+import { askerOf, type ChatAsker } from "./emberChatKept";
 import { newBranchName, validRef } from "./areas/lifecycleBackend";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
@@ -1503,6 +1505,8 @@ export class World {
   attachments = new Map<string, { name: string; mimeType: string; size: number; pages: number }>();
   /** The bytes of files staged as bytes, which ReadAttachment serves back (one staged by path reads as the scripted PNG). */
   attachmentBytes = new Map<string, Uint8Array>();
+  /** What composer.stage holds for each thread until a window takes it (composer.take): in memory, as the daemon's (internal/store/composer). */
+  readonly composerHeld = new Map<string, { text: string; attachments: { path: string; name: string }[] }[]>();
   /** The setup state the next thread.new with background-setup stops in; "": it finishes at once (POST /__mock/thread-setup). */
   nextSetup = "";
   /** How long thread.new takes to create a worktree (ms). */
@@ -1556,6 +1560,7 @@ export class World {
     this.invocations = [];
     this.attachments.clear();
     this.attachmentBytes.clear();
+    this.composerHeld.clear();
     this.logs.reset();
     this.passUpOverlay.clear();
     this.wakeLimited.clear();
@@ -5527,7 +5532,7 @@ export class World {
    * defaults (model and effort "").
    */
   async newThread(ctx: UiContext | undefined, given: Record<string, string>, init: Partial<MockThread> = {}): Promise<InvokeOut> {
-    const args = given.attachments ? { ...given, attachments: this.stageAttachments(given.attachments).join("\n") } : given;
+    const args = given.attachments ? { ...given, attachments: this.stageAttachments(given.attachments, askerOf(ctx)).join("\n") } : given;
     if (args["no-project"] === "true") return this.newHomeThread(ctx, args, init);
     if (args.like) return this.newLikeThread(args.like, args, init);
     if (args.workspace || args.projects) return this.newWorkspaceThread(args, init);
@@ -6019,18 +6024,27 @@ export class World {
     return path;
   }
 
-  /** stageAttachments (commands_thread_attachments.go): the files of --attachments, one a line; a staged one is itself. */
-  stageAttachments(files: string): string[] {
-    return files.split("\n").filter(Boolean).map((p) => (p === MOCK_ATTACHMENT || this.attachments.has(p) ? p : this.stageAttachmentPath(p, "")));
+  /**
+   * stageAttachments (commands_thread_attachments.go): the files of --attachments, one a line; a
+   * staged one is itself. `by`: who attaches them, a page or a thread reading as its caller.
+   */
+  stageAttachments(files: string, by: ChatAsker = {}): string[] {
+    return files.split("\n").filter(Boolean).map((p) => (p === MOCK_ATTACHMENT || this.attachments.has(p) ? p : this.stageAttachmentPath(p, "", 0, by)));
   }
 
   /**
    * ThreadService.StageAttachment with a path (StageAttachmentFile): absolute, a declared type
    * checked when given, then the file on the mock's disk read and its content sniffed, as the
-   * daemon does; the type and the stored extension are the content's.
+   * daemon does; the type and the stored extension are the content's. A page or a thread (`by`)
+   * reads it as file.read reads for them (api openerFor): within the home and temp folders, and
+   * no key or Code Foundry's own data, by the file a link leads to.
    */
-  stageAttachmentPath(path: string, declaredType: string, pages = 0): string {
+  stageAttachmentPath(path: string, declaredType: string, pages = 0, by: ChatAsker = {}): string {
     if (!path.startsWith("/")) throw new CommandError("invalid", `invalid argument: attachment path ${goQuote(path)} is not absolute`);
+    if (by.outside || by.thread) {
+      if (!readable(path)) throw new CommandError("invalid", `invalid argument: attachment ${path} is outside your home directory and the temp folders`);
+      if (pageRefused(path) || pageRefused(this.files?.realOf(path) ?? path)) throw new CommandError("invalid", `invalid argument: attachment ${goQuote(path)}: keys and Code Foundry's own data may not be read`);
+    }
     const declared = declaredType === "" ? "" : (declaredType.split(";")[0]?.trim().toLowerCase() ?? "");
     if (declaredType !== "" && !(declared in ATTACHMENT_TYPES)) {
       throw new CommandError("invalid", `invalid argument: attachment type ${goQuote(declaredType)} (want image/png, image/jpeg, image/gif, image/webp or application/pdf)`);
@@ -6461,6 +6475,7 @@ export class World {
         archiveThread: (id) => {
           this.archiveThread(id, true);
         },
+        stageAttachments: (files, ctx) => this.stageAttachments(files, askerOf(ctx)),
         threadCheckout: (id) => {
           const t = this.threads.get(id);
           return { projectId: t?.projectId ?? "", worktreePath: t?.worktreePath ?? "" };

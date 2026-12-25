@@ -289,12 +289,16 @@ func TestRules(t *testing.T) {
 				command.ArgSpec{Name: "head-sha", Type: command.Bool, Required: true},
 				command.ArgSpec{Name: "method", Type: command.Enum, Enum: []string{"merge"}},
 				command.ArgSpec{Name: "limit", Type: command.Int, Default: "20"},
-				command.ArgSpec{Name: "all", Type: command.Bool}),
+				command.ArgSpec{Name: "all", Type: command.Bool},
+				command.ArgSpec{Name: "quote-file", Type: command.String},
+				command.ArgSpec{Name: "quote-line", Type: command.String}),
 		}, want: []string{
 			`commandArgs: threadId is the wrong name; write thread, since an argument is named for what it names; only a result has its id (name-id)`,
 			`the --json of thing.get is main.person, and the page operation of that name gives main.result; give that (command-result)`,
 			`thing.get has --all, which the page operation of that name does not take; add it there, or set CLIOnly (command-args)`,
+			`thing.get has --quote-line, which the page operation of that name does not take; add it there, or set CLIOnly (command-args)`,
 			`thing.get has no --number, which the page operation of that name takes; add it (command-args)`,
+			`thing.get has no --quote-lines, which the page operation of that name takes; add it (command-args)`,
 			`thing.get: --head-sha is a bool, and the page operation's a text; make them the same (command-args)`,
 			`thing.get: --limit has the default "20", and the doc of the page operation's says "50"; make them the same (command-args)`,
 			`thing.get: --method has other values than the page operation's; make them the same (command-args)`,
@@ -572,10 +576,17 @@ type textBesideList struct {
 
 type commandArgs struct {
 	target
-	ThreadID string `json:"threadId"`
-	HeadSha  string `json:"headSha"`
-	Method   method `json:"method,omitempty"`
-	Limit    int    `json:"limit,omitempty" doc:"At most this many. 50 if left out."`
+	ThreadID string  `json:"threadId"`
+	HeadSha  string  `json:"headSha"`
+	Method   method  `json:"method,omitempty"`
+	Limit    int     `json:"limit,omitempty" doc:"At most this many. 50 if left out."`
+	Quote    *quoted `json:"quote,omitempty"`
+}
+
+// quoted is an argument that is an object: a flag for each of its members.
+type quoted struct {
+	File  string `json:"file"`
+	Lines string `json:"lines,omitempty"`
 }
 
 // sent is what a plugin sends: its arguments.

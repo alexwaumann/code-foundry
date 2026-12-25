@@ -25,7 +25,7 @@ var (
 	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes(), "Opens a thread's tab, or shows the one it has.")
 
 	// ComposerStage is composer.stage.
-	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, changes(), "Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error.")
+	ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage, changes(), "Puts text, a quote of a file's lines or files in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. A thread that is not on screen gets it when it is next shown, an archived one too. A thread that is gone is an error, and so is Ember's chat.")
 )
 
 // ThreadFilter narrows thread.list. A thread has to match all that is given.
@@ -131,16 +131,25 @@ type ThreadFailure struct {
 	Error string `json:"error"`
 }
 
-// ComposerStageArgs are composer.stage's.
+// ComposerStageArgs are composer.stage's. It needs text, a quote or attachments.
 type ComposerStageArgs struct {
-	Text   string `json:"text" max:"16384" doc:"Plain text as the user would type it, such as a path with its lines and a quote. Not blank."`
-	Thread string `json:"thread,omitempty" doc:"The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one."`
+	Text        string         `json:"text,omitempty" max:"16384" doc:"Words as the user would type them. They go after the quote."`
+	Quote       *ComposerQuote `json:"quote,omitempty" doc:"Lines of a file, quoted as the app's file viewers quote them: the file and its lines, then each line after \"> \"."`
+	Attachments []string       `json:"attachments,omitempty" doc:"Images and PDFs by their absolute paths, at most 10. Each is read as file.read reads it for the page: keys and Code Foundry's own data are refused."`
+	Thread      string         `json:"thread,omitempty" doc:"The thread's id. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one."`
+}
+
+// ComposerQuote is the quote of composer.stage.
+type ComposerQuote struct {
+	Text  string `json:"text,omitempty" doc:"The quoted lines, at most 16384 characters. Left out, the file and its lines are named and not quoted."`
+	File  string `json:"file" doc:"The file they are from, as the user knows it: a path in the project. One line of at most 1024 characters."`
+	Lines string `json:"lines,omitempty" doc:"One line, as 12, or the first and the last, as 12-18."`
 }
 
 // ComposerStaged is composer.stage's result.
 type ComposerStaged struct {
-	Staged   bool   `json:"staged" doc:"The text is in the composer. False when no window of the app shows the thread."`
-	ThreadID string `json:"threadId" doc:"The thread whose composer it was for."`
+	Shown    bool   `json:"shown" doc:"A window shows the thread, and its composer has it now. False: the app keeps it until the thread is shown, and a restart of the app drops it."`
+	ThreadID string `json:"threadId" doc:"The thread whose composer it is for."`
 }
 
 // Inclusion asks a list for what it leaves out when it is not asked. include: those too. only:

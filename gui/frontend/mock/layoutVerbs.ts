@@ -53,10 +53,14 @@ export interface LayoutVerbsWorld {
   agentRun?(id: string, ref: string): string;
   /** Emits a UiIntent to every window: FocusThread (thread.open --focus from a thread or the CLI) and ShowAgentRun. */
   emit?(intent: UiIntentInit): void;
+  /** Stages composer.open's --attachments (one a line), read as the caller (ctx) may read them: their staged paths. */
+  stageAttachments?(files: string, ctx: UiContext | undefined): string[];
 }
 
 /** How long composer.open's text may be, in characters (the daemon's composerStageMost). */
 const COMPOSER_TEXT_MOST = 16384;
+/** How many files composer.open takes (stageAttachmentsMost): as many as a message. */
+const COMPOSER_FILES_MOST = 10;
 
 function refuse(message: string, kind: "invalid" | "unavailable" | "notfound" = "invalid"): never {
   throw new CommandError(kind, message);
@@ -284,15 +288,40 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         const text = a.text ?? "";
         const chars = Array.from(text).length; // runes, as the daemon counts them
         if (chars > COMPOSER_TEXT_MOST) refuse(`is ${String(chars)} characters, more than ${String(COMPOSER_TEXT_MOST)}`);
-        if (a.beside && a.pane) refuse("--beside is a place of its own: no --pane");
-        const focus = wantsFocus(c, a);
+        const op: Op = { op: "new_thread", focus: wantsFocus(c, a) };
+        if (a.space) op.space = a.space;
+        // composerPlace: as thread.open's place.
+        const { beside = "", edge = "", outer = "" } = a;
+        const hasIndex = a.index !== undefined && a.index !== "";
+        if ((a.pane && (beside || outer)) || (beside && outer)) refuse("give one of --pane, --beside (with --edge) or --outer");
+        if (edge && !beside) refuse("--edge goes with --beside; an edge of the whole area is --outer");
+        if (hasIndex && !a.pane) refuse("--index goes with --pane");
+        if (a.size && !beside && !outer) refuse("--size is that of a new pane: it goes with --beside or --outer");
+        if (beside && !edge && !a.size) op.beside = beside;
+        else if (beside) {
+          op.pane = paneOf(L.state(), beside);
+          op.edge = edge || "right";
+        } else if (outer) op.edge = outer;
+        else if (a.pane) op.pane = resolvePane(L.state(), a.pane).pane.id;
+        if (hasIndex) op.index = Number(a.index);
+        if (a.size) {
+          const f = Number(a.size);
+          if (!(f > 0 && f < 1)) refuse(`--size ${JSON.stringify(a.size)}: a number between 0 and 1`);
+          op.frac = f;
+        }
+        // composerFiles: staged as the caller may read them, as the tab's attachments param takes them.
+        const files = a.attachments ? a.attachments.split("\n") : [];
+        if (files.length > COMPOSER_FILES_MOST) refuse(`are ${String(files.length)} files, more than ${String(COMPOSER_FILES_MOST)}`);
+        if (files.length > 0) {
+          const staged = files.map((f) => ({ path: world.stageAttachments?.(f, c)[0] ?? f, name: f.slice(f.lastIndexOf("/") + 1) }));
+          op.attachments = JSON.stringify(staged);
+        }
         // --no-project: no params, which replace the composer's; no target at all: the composer keeps its own.
-        const given = noProject ? { params: {} } : Object.keys(params).length > 0 ? { params } : {};
-        const out = run(
-          { op: "new_thread", ...(a.space ? { space: a.space } : {}), ...(a.pane ? { pane: resolvePane(L.state(), a.pane).pane.id } : {}), ...(a.beside ? { beside: a.beside } : {}), ...given, ...(text ? { text } : {}), focus },
-          !focus,
-          (r) => `composer ${placed(r)}${text ? ", filled in" : ""}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`,
-        );
+        if (noProject) op.params = {};
+        else if (Object.keys(params).length > 0) op.params = params;
+        if (text) op.text = text;
+        const filled = text !== "" || files.length > 0;
+        const out = run(op, !op.focus, (r) => `composer ${placed(r)}${filled ? ", filled in" : ""}${r.result.collapsed ? " (folded: no room for another open pane)" : ""}`);
         return said(c, out);
       },
     },

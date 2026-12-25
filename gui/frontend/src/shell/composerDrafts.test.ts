@@ -13,6 +13,8 @@ vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/
 // Staging a pasted file waits for the test (a restart saves after it).
 const stages = vi.hoisted(() => [] as ((path: string) => void)[]);
 vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), stageAttachment: () => new Promise<string>((r) => stages.push(r)) }));
+const readAttachmentFile = vi.hoisted(() => vi.fn<(path: string) => Promise<Blob | null>>());
+vi.mock("@/stores/attachments", async (orig) => ({ ...(await orig<typeof import("@/stores/attachments")>()), readAttachmentFile }));
 
 const { CLEAR_MS, LABEL_MS, PARK_MAX, STORAGE_KEY, composerTextChanged, fillComposer, readStored, readStoredTexts, resetComposerDrafts, restoreArchivedDraft, startComposerDrafts } = await import("./composerDrafts");
 const { addAttachments, clearDraft, getDraft, updateDraft, useComposeStore } = await import("@/stores/compose");
@@ -103,6 +105,16 @@ describe("a compose tab's draft", () => {
     await act(() => fillComposer("t-other", "hello"));
     expect(runLayoutCommand).toHaveBeenLastCalledWith("composer.draft.start", expect.objectContaining({ tab: "t-other", label: "hello" }));
     expect(useComposeStore.getState().drafts).toEqual({});
+  });
+
+  it("composer.open's files come into the draft with its text; one the daemon no longer has is left out with the notice", async () => {
+    stop = startComposerDrafts();
+    readAttachmentFile.mockImplementation((path: string) => Promise.resolve(path === "/att/a.png" ? new Blob(["a"], { type: "image/png" }) : null));
+    await act(() => fillComposer("t-c", "", [{ path: "/att/a.png", name: "a.png" }, { path: "/att/gone.png", name: "gone.png" }]));
+    const d = getDraft(`draft:${started()}`);
+    expect(d.attachments.map((a) => [a.name, a.stagedPath])).toEqual([["a.png", "/att/a.png"]]);
+    expect(d.notice).toBe("gone.png: no longer staged; attach it again");
+    expect(runs.map((r) => [r.name, r.args.tab])).toEqual([["composer.draft.start", "t-c"]]);
   });
 
   it("relabels once the typing pauses, and only when the label changed", async () => {

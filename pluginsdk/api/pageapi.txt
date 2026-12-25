@@ -459,11 +459,17 @@ ComparedFile.OldPath string `json:"oldPath,omitempty"`
 ComparedFile.Path string `json:"path"`
 ComparedFile.Status FileChange `json:"status"`
 ComparedFile.Submodule bool `json:"submodule"`
+type ComposerQuote struct
+ComposerQuote.File string `json:"file"`
+ComposerQuote.Lines string `json:"lines,omitempty"`
+ComposerQuote.Text string `json:"text,omitempty"`
 type ComposerStageArgs struct
-ComposerStageArgs.Text string `json:"text" max:"16384"`
+ComposerStageArgs.Attachments []string `json:"attachments,omitempty"`
+ComposerStageArgs.Quote *ComposerQuote `json:"quote,omitempty"`
+ComposerStageArgs.Text string `json:"text,omitempty" max:"16384"`
 ComposerStageArgs.Thread string `json:"thread,omitempty"`
 type ComposerStaged struct
-ComposerStaged.Staged bool `json:"staged"`
+ComposerStaged.Shown bool `json:"shown"`
 ComposerStaged.ThreadID string `json:"threadId"`
 type DefaultBranchStatus struct
 DefaultBranchStatus.Branch string `json:"branch"`

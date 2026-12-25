@@ -154,14 +154,19 @@ func (m *Manager) StageAttachment(ctx context.Context, name, mimeType string, da
 	})
 }
 
+// Opener opens a file that is staged by path, as its caller may read it: a regular file, or
+// an error (fs.ErrNotExist when there is none). Its errors of this package (ErrInvalidArgument,
+// ErrPermissionDenied) say all there is to say and are returned as they are.
+type Opener func(path string) (*os.File, error)
+
 // StageAttachmentFile stages the file at path like StageAttachment stages bytes: the
 // same types (sniffed from the content; mimeType, when set, is checked like
 // StageAttachment's), limits, page count and naming. path must be absolute (else
 // ErrInvalidArgument) and name a regular file (ErrNotFound when missing,
-// ErrInvalidArgument for a directory or anything else). The size limit is checked
-// before the copy, which streams; a file that grows past it meanwhile is refused too. A file
-// that is staged already is itself, and is not copied again.
-func (m *Manager) StageAttachmentFile(ctx context.Context, path, mimeType string, pages int) (string, error) {
+// ErrInvalidArgument for a directory or anything else). open opens it, nil as the daemon's
+// user. The size limit is checked before the copy, which streams; a file that grows past it
+// meanwhile is refused too. A file that is staged already is itself, and is not copied again.
+func (m *Manager) StageAttachmentFile(ctx context.Context, path, mimeType string, pages int, open Opener) (string, error) {
 	if _, err := m.attachmentsDir(); err != nil {
 		return "", err
 	}
@@ -178,22 +183,21 @@ func (m *Manager) StageAttachmentFile(ctx context.Context, path, mimeType string
 	if staged, err := checkAttachments(m.opts.AttachmentsDir, []string{path}); err == nil {
 		return staged[0], nil
 	}
-	// Stat before opening: opening a FIFO would block.
-	fi, err := os.Stat(path)
-	if err != nil {
-		return "", attachmentFileError(path, err)
+	if open == nil {
+		open = openRegular
 	}
-	if fi.IsDir() {
-		return "", fmt.Errorf("%w: attachment %q is a directory", ErrInvalidArgument, path)
-	}
-	if !fi.Mode().IsRegular() {
-		return "", fmt.Errorf("%w: attachment %q is not a regular file", ErrInvalidArgument, path)
-	}
-	f, err := os.Open(path)
+	f, err := open(path)
 	if err != nil {
 		return "", attachmentFileError(path, err)
 	}
 	defer func() { _ = f.Close() }()
+	fi, err := f.Stat()
+	if err != nil {
+		return "", attachmentFileError(path, err)
+	}
+	if !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("%w: attachment %q is not a regular file", ErrInvalidArgument, path)
+	}
 	head := make([]byte, 512)
 	n, err := io.ReadFull(f, head)
 	if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
@@ -216,9 +220,28 @@ func (m *Manager) StageAttachmentFile(ctx context.Context, path, mimeType string
 	})
 }
 
+// openRegular is the Opener of the daemon's user: it opens a regular file, and stats it first,
+// since opening a FIFO would block.
+func openRegular(path string) (*os.File, error) {
+	fi, err := os.Stat(path)
+	switch {
+	case err != nil:
+		return nil, err
+	case fi.IsDir():
+		return nil, fmt.Errorf("%w: attachment %q is a directory", ErrInvalidArgument, path)
+	case !fi.Mode().IsRegular():
+		return nil, fmt.Errorf("%w: attachment %q is not a regular file", ErrInvalidArgument, path)
+	}
+	return os.Open(path)
+}
+
 // attachmentFileError maps an error reading a file staged by path: ErrNotFound when it
-// does not exist, else ErrInvalidArgument (not readable by the daemon's user).
+// does not exist, else ErrInvalidArgument (not readable by the daemon's user). An Opener's own
+// refusal stays what it is.
 func attachmentFileError(path string, err error) error {
+	if errors.Is(err, ErrInvalidArgument) || errors.Is(err, ErrPermissionDenied) || errors.Is(err, ErrFailedPrecondition) {
+		return err
+	}
 	if errors.Is(err, fs.ErrNotExist) {
 		return attachmentNotFound(fmt.Sprintf("attachment %q does not exist", path))
 	}

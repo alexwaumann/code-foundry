@@ -140,8 +140,8 @@ func (o *OpenSurface) apply(t *tx) (Result, error) {
 		}
 	}
 	placed := o.Index != nil || o.Edge != ""
-	if placed && (o.Kind() == "compose" || o.Index != nil && o.Pane == "" || o.Index != nil && o.Edge != "") {
-		return Result{}, fmt.Errorf("index goes with a pane and no edge, and a composer goes where a thread opens: %w", ErrInvalidArgument)
+	if placed && (o.Index != nil && o.Pane == "" || o.Index != nil && o.Edge != "") {
+		return Result{}, fmt.Errorf("index goes with a pane and no edge: %w", ErrInvalidArgument)
 	}
 	if !placed && o.By != "" && !o.Focus && tb.IsLinked() && tb.Kind != "compose" && t.ownerOnScreen(tb.Thread) == "" && t.ownerOnScreen(o.By) == "" {
 		return t.openLater(sp, tb, o.Merge, o.Pane, o.By)
@@ -161,8 +161,10 @@ func (o *OpenSurface) apply(t *tx) (Result, error) {
 	// The starting value of "Closes with thread" (decided before the tab is placed: placing it
 	// does not open an owner). A tab that is already open keeps its own (placeExisting).
 	tb.Stays = o.User && tb.IsLinked() && !t.ownerOpen(sp, tb.Thread)
-	res, err := t.place(sp, pane, tb, o.Focus, w, h)
-	if err == nil && placed {
+	res, err := t.placeBy(sp, pane, tb, o.Focus, w, h, tb.Thread, o.Edge)
+	// Under Panes and Single a new composer was seated where its place says, as a thread is
+	// (placeComposer); any other tab, and a composer that was open already, moves there.
+	if seated := t.opts.Mode.Panes() && tb.Kind == "compose" && !res.Existing; err == nil && placed && !seated {
 		res, err = t.moveOpened(res, o)
 	}
 	if err == nil && keep != nil && res.Pane == keep.ID && keep.TabIndex(o.Behind) >= 0 {
@@ -224,13 +226,15 @@ func (o *OpenSurface) Kind() string {
 // (the focused pane, rule 6) it goes to the most recently focused pane of other tabs, else to a
 // new pane on that pane's right (surfacePane).
 func (t *tx) place(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64) (Result, error) {
-	return t.placeBy(sp, chosen, tb, focus, w, h, tb.Thread)
+	return t.placeBy(sp, chosen, tb, focus, w, h, tb.Thread, "")
 }
 
 // placeBy is place with the rules measured from the pane of thread anchor's tab instead of tb's
 // thread's (rules 3 to 6 and the kind rules' ranking): a descendant's tab coming back with the
-// lead it was put away with, while its own thread's tab is not open (restore).
-func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64, anchor string) (Result, error) {
+// lead it was put away with, while its own thread's tab is not open (restore). edge is the side
+// of chosen (or of the whole area) that a new composer goes on under Panes and Single, as a
+// thread's tab does (placeComposer); the other rules leave it to the caller (OpenSurface).
+func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64, anchor string, edge Edge) (Result, error) {
 	panes := t.opts.Mode.Panes()
 	if panes && chosen != nil && tb.Kind != "compose" && holdsThread(chosen) {
 		chosen = nil
@@ -251,7 +255,7 @@ func (t *tx) placeBy(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64,
 		return t.placeExisting(sp, chosen, same, tb, focus), nil
 	}
 	if panes && tb.Kind == "compose" {
-		return t.placeComposer(sp, chosen, tb, focus, w, h)
+		return t.placeComposer(sp, chosen, tb, focus, edge, w, h)
 	}
 	put := func(p *Node, at int, rule string) (Result, error) {
 		if panes && holdsThread(p) {

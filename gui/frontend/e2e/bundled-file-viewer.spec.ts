@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { invoked, openPluginPage, showFile, writeFile } from "./pluginPage";
+import { invoked, openPluginPage, showFile, threadOffScreen, writeFile } from "./pluginPage";
 
 /**
  * The bundled file viewer (plugins/bundled/file-viewer) as one document that is given one file
@@ -144,7 +144,18 @@ test("a comment on selected lines goes to the message with the place and the lin
   await comment.press("Enter");
   await expect(page.getByRole("status")).toHaveText("Added to the message");
   await expect(comment).toHaveValue("");
-  expect(await invoked(page)).toEqual([["composer.stage", { text: "/r/b.ts:3-4\n> const other3 = 3\n> const other4 = 4\nWhy both?" }]]);
+  expect(await invoked(page)).toEqual([["composer.stage", { text: "Why both?", quote: { file: "/r/b.ts", lines: "3-4", text: "const other3 = 3\nconst other4 = 4" } }]]);
+});
+
+test("a comment for a thread that no window shows is kept for it: the words go, and the note says where they are", async ({ page }) => {
+  await threadOffScreen(page);
+  await showFile(page, { path: "/r/b.ts" });
+  await page.locator('[data-column-number="3"]').click();
+  const comment = page.getByRole("textbox", { name: "Comment on line 3" });
+  await comment.fill("Why?");
+  await comment.press("Enter");
+  await expect(page.getByRole("status")).toHaveText("Added to the message; show the thread to see it");
+  await expect(comment).toHaveValue("");
 });
 
 test("a document's links go to a heading, to a file's lines and to the browser", async ({ page }) => {

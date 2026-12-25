@@ -287,7 +287,8 @@ func commandResult[R any](result any) (R, error) {
 	return out, json.Unmarshal(raw, &out)
 }
 
-// CommandArg is the registry's name for a page's argument: the same words with hyphens.
+// CommandArg is the registry's name for a page's argument: the same words with hyphens. A member
+// of an argument that is an object is the argument's name and its own: quote.file is quote-file.
 func CommandArg(name string) string {
 	var b strings.Builder
 	for _, r := range name {
@@ -301,7 +302,9 @@ func CommandArg(name string) string {
 }
 
 // commandArgs are an action's arguments as the registry takes them. What the declaration
-// leaves out when it has no value is left to the command.
+// leaves out when it has no value is left to the command. A list of strings is a repeatable
+// argument, given once for each (a value on two lines would be two); an object's members are
+// arguments of their own (CommandArg).
 func commandArgs(args any) (map[string]string, error) {
 	raw, err := json.Marshal(args)
 	if err != nil {
@@ -315,14 +318,44 @@ func commandArgs(args any) (map[string]string, error) {
 	}
 	out := make(map[string]string, len(members))
 	for name, v := range members {
-		switch v.(type) {
-		case string, json.Number, bool:
-			out[CommandArg(name)] = fmt.Sprint(v)
-		default:
-			return nil, fmt.Errorf("a command has no argument like %s", name)
+		if err := commandArg(out, CommandArg(name), v, true); err != nil {
+			return nil, err
 		}
 	}
 	return out, nil
+}
+
+// commandArg puts one argument in out, as commandArgs says; nested says whether an object may
+// hold it.
+func commandArg(out map[string]string, name string, v any, nested bool) error {
+	switch v := v.(type) {
+	case string, json.Number, bool:
+		out[name] = fmt.Sprint(v)
+	case []any:
+		values := make([]string, len(v))
+		for i, item := range v {
+			s, ok := item.(string)
+			if !ok || strings.ContainsAny(s, "\r\n") {
+				return fmt.Errorf("%w: each of %s is one line", ErrInvalidArgument, name)
+			}
+			values[i] = s
+		}
+		if len(values) > 0 {
+			out[name] = strings.Join(values, "\n")
+		}
+	case map[string]any:
+		if !nested {
+			return fmt.Errorf("a command has no argument like %s", name)
+		}
+		for member, mv := range v {
+			if err := commandArg(out, name+"-"+CommandArg(member), mv, false); err != nil {
+				return err
+			}
+		}
+	default:
+		return fmt.Errorf("a command has no argument like %s", name)
+	}
+	return nil
 }
 
 func wholeThreadID(id string) bool {

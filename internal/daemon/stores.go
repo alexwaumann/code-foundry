@@ -23,6 +23,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/backdrop"
 	"github.com/alexwaumann/code-foundry/internal/store/clone"
+	"github.com/alexwaumann/code-foundry/internal/store/composer"
 	"github.com/alexwaumann/code-foundry/internal/store/desktop"
 	"github.com/alexwaumann/code-foundry/internal/store/dictation"
 	"github.com/alexwaumann/code-foundry/internal/store/ember"
@@ -139,6 +140,9 @@ type stores struct {
 	// unsaved holds the text the user typed in the app's editor and has not saved, in memory
 	// only: it outlives the window and dies with the daemon. It holds no resources.
 	unsaved *unsaved.Store
+	// staged holds what composer.stage puts in a thread's composer until a window takes it, in
+	// memory only (internal/store/composer).
+	staged *composer.Store
 	// files is the daemon's file-search candidate index, invalidated from project
 	// FSEvents (fileindex_watch.go); stopFileIndexWatch stops its subscriber.
 	files              *fsx.FileIndex
@@ -225,6 +229,7 @@ func openStores(ctx context.Context, log *slog.Logger, p paths.Paths, children *
 	s.themes.OnChange(func(snap *usertheme.Snapshot) { s.settings.SetThemes(snap.Set()) })
 	s.themes.Watch(ctx)
 	s.unsaved = unsaved.New(s.bus)
+	s.staged = composer.New()
 	s.backdrops = backdrop.New(backdrop.Options{Dir: p.Backdrops(), Settings: s.settings, Bus: s.bus, Log: log.With("store", "backdrop")})
 	// Start-time settings (see internal/daemon/settings.go for the live ones).
 	cfg := s.settings.Settings()

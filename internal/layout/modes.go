@@ -389,13 +389,18 @@ func (o *OpenThread) openPanes(t *tx, preview, snoozed bool) (Result, error) {
 }
 
 // placeComposer opens composer tab tb (prepared, not open yet) under Panes and Single: it is
-// the content of a thread pane while it is written, so it goes where a thread opens (seat): in
-// place of the thread of chosen when chosen holds one, beside chosen on its left when it is a
-// pane of other tabs (Panes), else in place of the space's thread pane's thread.
-func (t *tx) placeComposer(sp *Space, chosen *Node, tb *Tab, focus bool, w, h float64) (Result, error) {
+// the content of a thread pane while it is written, so it goes where a thread opens (seat): with
+// an edge, in a new pane on that side of chosen or of the whole area (Panes; Single replaces the
+// thread shown, as a thread's open does: openPanes); in place of the thread of chosen when chosen
+// holds one, beside chosen on its left when it is a pane of other tabs (Panes), else in place of
+// the space's thread pane's thread.
+func (t *tx) placeComposer(sp *Space, chosen *Node, tb *Tab, focus bool, edge Edge, w, h float64) (Result, error) {
 	var into, anchor *Node
-	var edge Edge
 	switch {
+	case edge != "" && t.opts.Mode == ModeSingle:
+		edge = ""
+	case edge != "":
+		anchor = chosen
 	case chosen != nil && holdsThread(chosen):
 		into = chosen
 	case chosen != nil && (t.opts.Mode != ModeSingle || threadPane(sp) == nil):

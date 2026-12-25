@@ -111,7 +111,7 @@ test("lines that are selected go to the message with their file, their numbers a
   await expect(page.locator(".quote")).toContainText("Lines 3–4 of b.ts");
   await page.getByRole("button", { name: "Add to message" }).click();
   await expect(page.getByRole("status")).toHaveText("Added to the message");
-  expect(await invoked(page)).toEqual([["composer.stage", { text: "src/b.ts:3-4, in the diff of Working tree against origin/main\n> +const b3 = 3; // now another\n>  const b4 = 4;" }]]);
+  expect(await invoked(page)).toEqual([["composer.stage", { quote: { file: "src/b.ts:3-4, in the diff of Working tree against origin/main", text: "+const b3 = 3; // now another\n const b4 = 4;" } }]]);
 });
 
 test("what went wrong with an action stays until the reader takes it away", async ({ page }) => {
@@ -179,7 +179,7 @@ test("a pull request opens at a file, shows more of it around a change, and list
   await number.click();
   await page.getByRole("button", { name: "Add to message" }).click();
   await expect(page.getByRole("status")).toHaveText("Added to the message");
-  expect(await invoked(page)).toEqual([["composer.stage", { text: "src/a.ts:40, in the diff of o/r#7\n> +changed();" }]]);
+  expect(await invoked(page)).toEqual([["composer.stage", { quote: { file: "src/a.ts:40, in the diff of o/r#7", text: "+changed();" } }]]);
 
   await expect(list(page)).toHaveCount(0);
   await page.getByRole("button", { name: "Files: 3" }).click();

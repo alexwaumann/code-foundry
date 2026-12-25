@@ -15,6 +15,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
+	"github.com/alexwaumann/code-foundry/internal/store/composer"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -235,8 +236,8 @@ func TestPageLifecycleResults(t *testing.T) {
 // A page in a thread's tab stages text in that thread, and any page in one that it names.
 func TestPagesStageText(t *testing.T) {
 	e, _, _ := actionEnv(t)
-	emit := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}
-	if err := command.RegisterView(e.reg, command.ViewDeps{Emitter: emit, Thread: &commandtest.Thread{}, Viewed: func(id string) bool { return id == "s-1" }}); err != nil {
+	emit, held := &commandtest.Emitter{Delivered: 1, OpenWindows: 1}, composer.New()
+	if err := command.RegisterComposer(e.reg, command.ComposerDeps{Emitter: emit, Thread: &commandtest.Thread{}, Viewed: func(id string) bool { return id == "s-1" }, Held: held}); err != nil {
 		t.Fatal(err)
 	}
 	board, linked, _, call := e.frontendCalls()
@@ -245,9 +246,9 @@ func TestPagesStageText(t *testing.T) {
 		page       plugin.FrontendCall
 		args, want string
 	}{
-		{linked, `{"text":"a"}`, `{"staged":true,"threadId":"s-1"}`},
-		{linked, `{"text":"b","thread":"s-2"}`, `{"staged":false,"threadId":"s-2"}`},
-		{board, `{"text":"c","thread":"s-1"}`, `{"staged":true,"threadId":"s-1"}`},
+		{linked, `{"text":"a"}`, `{"shown":true,"threadId":"s-1"}`},
+		{linked, `{"text":"b","thread":"s-2"}`, `{"shown":false,"threadId":"s-2"}`},
+		{board, `{"text":"c","thread":"s-1"}`, `{"shown":true,"threadId":"s-1"}`},
 	} {
 		if r := call(tc.page, false, "composer.stage", tc.args, nil); string(r.JSON) != tc.want || r.Asked {
 			t.Errorf("%s: %+v, want %s", tc.args, r, tc.want)
@@ -258,10 +259,20 @@ func TestPagesStageText(t *testing.T) {
 	call(linked, false, "terminal.new", `{"run":"make"}`, plugin.ErrInvalidArgument)
 	var got []string
 	for _, i := range emit.Intents() {
-		got = append(got, i.GetStageComposer().GetThreadId()+" "+i.GetStageComposer().GetText())
+		got = append(got, i.GetStageComposer().GetThreadId())
 	}
-	if want := []string{"s-1 a", "s-1 c"}; !slices.Equal(got, want) {
-		t.Errorf("staged %q, want %q", got, want)
+	// Every window hears of each, whether it shows that thread or not: shown says whether one does.
+	if want := []string{"s-1", "s-2", "s-1"}; !slices.Equal(got, want) {
+		t.Errorf("told the windows of %q, want %q", got, want)
+	}
+	for id, want := range map[string][]string{"s-1": {"a", "c"}, "s-2": {"b"}} {
+		var texts []string
+		for _, st := range held.Take(id) {
+			texts = append(texts, st.Text)
+		}
+		if !slices.Equal(texts, want) {
+			t.Errorf("held for %s %q, want %q", id, texts, want)
+		}
 	}
 }
 

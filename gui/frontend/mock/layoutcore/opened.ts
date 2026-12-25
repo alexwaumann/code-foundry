@@ -120,7 +120,7 @@ function placeOpened(t: Tx, sp: Space, o: OpenedTab, lead: string): Result | nul
   let anchor = tb.thread ?? "";
   if (findTab(t.st, threadTabId(t.st, anchor))?.sp !== sp) anchor = lead;
   try {
-    return placeBy(t, sp, chosen, tb, false, w, h, anchor);
+    return placeBy(t, sp, chosen, tb, false, w, h, anchor, "");
   } catch (err) {
     if (!(err instanceof LayoutError)) throw err;
     remember(t, tb.thread ?? "", tb);

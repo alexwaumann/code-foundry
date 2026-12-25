@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -239,7 +240,7 @@ func TestStageAttachmentFile(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			p, err := e.m.StageAttachmentFile(e.ctx(), tt.path, tt.mime, tt.pages)
+			p, err := e.m.StageAttachmentFile(e.ctx(), tt.path, tt.mime, tt.pages, nil)
 			if tt.wantErr != nil {
 				if !errors.Is(err, tt.wantErr) || !strings.Contains(fmt.Sprint(err), tt.errText) {
 					t.Fatalf("err = %v, want %v containing %q", err, tt.wantErr, tt.errText)
@@ -263,12 +264,26 @@ func TestStageAttachmentFile(t *testing.T) {
 		})
 	}
 	// A file that is staged already is itself: the composer hands thread.send its own.
-	staged, err := e.m.StageAttachmentFile(e.ctx(), write("a, b.png", pngData), "", 0)
+	staged, err := e.m.StageAttachmentFile(e.ctx(), write("a, b.png", pngData), "", 0, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if again, err := e.m.StageAttachmentFile(e.ctx(), staged, "", 0); err != nil || again != staged {
+	if again, err := e.m.StageAttachmentFile(e.ctx(), staged, "", 0, nil); err != nil || again != staged {
 		t.Errorf("staged again as %q, %v; want %q", again, err, staged)
+	}
+	// The caller's opener reads what is not staged yet, and its refusal is the answer; a file
+	// staged already is itself, whatever the opener would say.
+	refused := fmt.Errorf("%w: attachment: may not be read", ErrInvalidArgument)
+	refuse := func(string) (*os.File, error) { return nil, refused }
+	if _, err := e.m.StageAttachmentFile(e.ctx(), write("kept.png", pngData), "", 0, refuse); !errors.Is(err, refused) || err.Error() != refused.Error() {
+		t.Errorf("refused by the opener: %v", err)
+	}
+	if again, err := e.m.StageAttachmentFile(e.ctx(), staged, "", 0, refuse); err != nil || again != staged {
+		t.Errorf("a staged file with an opener that refuses: %q, %v", again, err)
+	}
+	gone := func(string) (*os.File, error) { return nil, fs.ErrNotExist }
+	if _, err := e.m.StageAttachmentFile(e.ctx(), filepath.Join(src, "x.png"), "", 0, gone); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an opener that finds nothing: %v", err)
 	}
 	// Refusals leave nothing behind: only the eight staged files are there.
 	if entries, err := os.ReadDir(dir); err != nil || len(entries) != 8 {
@@ -276,7 +291,7 @@ func TestStageAttachmentFile(t *testing.T) {
 	}
 
 	off := newEnv(t)
-	if _, err := off.m.StageAttachmentFile(off.ctx(), write("c.png", pngData), "", 0); !errors.Is(err, ErrFailedPrecondition) {
+	if _, err := off.m.StageAttachmentFile(off.ctx(), write("c.png", pngData), "", 0, nil); !errors.Is(err, ErrFailedPrecondition) {
 		t.Errorf("staging without a dir: %v", err)
 	}
 }

@@ -27,8 +27,9 @@ export interface CommandArgNames {
   "composer.draft.open": "draft" | "focus";
   "composer.draft.start": "id" | "label" | "tab";
   "composer.history": never;
-  "composer.open": "beside" | "focus" | "like" | "no-project" | "pane" | "project" | "space" | "text" | "workspace";
-  "composer.stage": "text" | "thread";
+  "composer.open": "attachments" | "beside" | "edge" | "focus" | "index" | "like" | "no-project" | "outer" | "pane" | "project" | "size" | "space" | "text" | "workspace";
+  "composer.stage": "attachments" | "quote-file" | "quote-lines" | "quote-text" | "text" | "thread";
+  "composer.take": "thread";
   "daemon.start": never;
   "daemon.stop": "asked-unsaved" | "reason";
   "dictation.allow": never;

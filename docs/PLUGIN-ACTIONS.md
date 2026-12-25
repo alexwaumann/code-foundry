@@ -105,8 +105,8 @@ What the app is for.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `composer.open` | project, workspace, like, no-project, text, space, pane, beside | Open a new thread's composer, filled in if asked, for the user to send. Without project, workspace, like or no-project the composer starts from what it did. The Themes page's Ask the model opens one in no project, filled in to ask for a theme. | `composer.new`, `theme.ask` |
-| `composer.stage` | text, quote (text, file, lines), attachments, thread | Put something in a thread's composer for the user to send, also when the thread is not on screen. |  |
+| `composer.open` | project, workspace, like, no-project, text, attachments, space, *place* | Open a new thread's composer, filled in if asked, for the user to send. Without project, workspace, like or no-project the composer starts from what it did. The Themes page's Ask the model opens one in no project, filled in to ask for a theme. | `composer.new`, `theme.ask` |
+| `composer.stage` | text, quote (text, file, lines), attachments, thread | Put something in a thread's composer for the user to send, also when the thread is not on screen: the daemon holds it until a window shows the thread. |  |
 
 ### ember
 
@@ -546,8 +546,6 @@ refused, a yes carries out only what the card named, and the card names all that
 | Change | Size | Needed for |
 | --- | --- | --- |
 | `pr.get` says whether a pull request can merge, and where its work would go | medium | the pull request views |
-| `composer.stage` takes quotes and images, and works for a thread that is not on screen. `composer.open` takes attachments | large | pointing at things |
-| A composer opens at a place in a pane's strip, beside a pane on any edge, or on an outer edge, as `thread.open` does: `composer.open` takes the whole *place* | small | |
 | Every public action can be called from a plugin's view | medium | the projects view |
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is on hold | large | plugins |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |

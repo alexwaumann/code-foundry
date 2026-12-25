@@ -529,7 +529,7 @@ export function restore(t: Tx, sp: Space, thread: string, w: number, h: number, 
   for (const it of rest) {
     let anchor = it.tab.thread ?? "";
     if (findTab(t.st, threadTabId(t.st, anchor))?.sp !== sp) anchor = thread;
-    const r = placeBy(t, sp, null, it.tab, false, w, h, anchor);
+    const r = placeBy(t, sp, null, it.tab, false, w, h, anchor, "");
     res.placed = [...(res.placed ?? []), r.tab ?? ""];
     if (it.rec.fresh) res.fresh = [...(res.fresh ?? []), r.tab ?? ""];
     const rp = r.pane ?? "";

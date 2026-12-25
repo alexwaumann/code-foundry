@@ -1,0 +1,139 @@
+{
+  "doc": "Index places the composer in Pane's strip, as open_surface does: the space's empty composer that is open elsewhere moves there.",
+  "state": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-1",
+          "dir": "row",
+          "sizes": [
+            0.5,
+            0.5
+          ],
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {
+                  "id": "t-a",
+                  "kind": "thread",
+                  "thread": "th-a"
+                },
+                {
+                  "id": "t-c",
+                  "kind": "compose"
+                }
+              ],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-f",
+                  "kind": "file",
+                  "params": {
+                    "path": "/a"
+                  }
+                },
+                {
+                  "id": "t-g",
+                  "kind": "file",
+                  "params": {
+                    "path": "/b"
+                  }
+                }
+              ],
+              "active": "t-f"
+            }
+          ]
+        },
+        "focus": "p-a"
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "op": {
+    "op": "new_thread",
+    "pane": "p-b",
+    "index": 1,
+    "focus": true
+  },
+  "want": {
+    "v": 1,
+    "spaces": [
+      {
+        "id": "sp-a",
+        "name": "Space A",
+        "root": {
+          "t": "split",
+          "id": "s-1",
+          "dir": "row",
+          "kids": [
+            {
+              "t": "pane",
+              "id": "p-a",
+              "tabs": [
+                {
+                  "id": "t-a",
+                  "kind": "thread",
+                  "thread": "th-a"
+                }
+              ],
+              "active": "t-a"
+            },
+            {
+              "t": "pane",
+              "id": "p-b",
+              "tabs": [
+                {
+                  "id": "t-f",
+                  "kind": "file",
+                  "params": {
+                    "path": "/a"
+                  }
+                },
+                {
+                  "id": "t-c",
+                  "kind": "compose"
+                },
+                {
+                  "id": "t-g",
+                  "kind": "file",
+                  "params": {
+                    "path": "/b"
+                  }
+                }
+              ],
+              "active": "t-c"
+            }
+          ],
+          "sizes": [
+            0.5,
+            0.5
+          ]
+        },
+        "focus": "p-b",
+        "mru": [
+          "t-c"
+        ]
+      }
+    ],
+    "current_space": "sp-a",
+    "default_space": "sp-a"
+  },
+  "result": {
+    "space": "sp-a",
+    "pane": "p-b",
+    "tab": "t-c",
+    "existing": true,
+    "rule": "pane"
+  }
+}
