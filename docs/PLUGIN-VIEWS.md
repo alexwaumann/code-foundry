@@ -340,7 +340,7 @@ Each gap is closed before the view that needs it, or its rules are copied into e
 
 | Gap | Today | Target | Before |
 | --- | --- | --- | --- |
-| What a pull request needs from the user | Worked out in the window, in the preview plugin and for the bell, and they differ | `pr.list` and `pr.get` say it | the pull request views |
+| What a pull request needs from the user | Closed: each pull request in `pr.list` and `pr.get` has its `status` and the user's `needs`, and every place reads them. The window and the preview plugin show them all. The bell picks fewer on purpose, because it interrupts: no draft, no row not read yet, a conflict only when GitHub says the branch conflicts, changes only until the author pushes, and no review that a review thread took | `pr.list` and `pr.get` say it | the pull request views |
 | Whether it can merge, and why not | The window. The daemon checks open, draft and method | `pr.get` says it, and `pr.merge` holds to the same rule | the pull request views |
 | Which thread gets a task | The window. Without a thread, the CLI always starts a new one | The daemon chooses, for every caller | the pull request views |
 | A diff is read in two ways | Closed: `diff.get` lists the files of both, with their totals, and both it and `diff.file` can be followed | `diff.get` and `diff.file` for both | the diff view |

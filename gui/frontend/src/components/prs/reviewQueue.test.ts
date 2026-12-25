@@ -1,44 +1,39 @@
 import { describe, expect, it } from "vitest";
-import type { PullRequestView, ReviewEntryView } from "@/api/gh";
-import { needsReviewCount, reviewQueue, type NeedsWhy, type Verdict } from "./reviewQueue";
+import type { PrNeedView, PullRequestView, ReviewEntryView } from "@/api/gh";
+import { asksForReview, needsReviewCount, reviewNeed, reviewQueue, type NeedsWhy, type Verdict } from "./reviewQueue";
 
-const HEAD = "h".repeat(40);
-const OLD = "o".repeat(40);
+const review = (author: string, state: string): ReviewEntryView => ({ author, state, submittedAtMs: 1, commitSha: "h" });
+const needs = (reason: PrNeedView["reason"]): PrNeedView[] => [{ kind: "review", reason, pushedSince: false }];
 
-const review = (author: string, state: string, commitSha = HEAD): ReviewEntryView => ({ author, state, submittedAtMs: 1, commitSha });
-
+/** One whose needs the daemon gave (its rule is internal/store/gh/pr_needs.go's, tested there). */
 function pr(number: number, o: Partial<PullRequestView> = {}): PullRequestView {
-  return { repoSlug: "o/r", number, headSha: HEAD, updatedAtMs: 1000 - number, reviewRequests: [], latestReviews: [], ...o } as PullRequestView;
+  return { repoSlug: "o/r", number, updatedAtMs: 1000 - number, latestReviews: [], needs: [], ...o } as PullRequestView;
 }
 
-describe("reviewQueue: requested", () => {
-  it.each<[string, string[], number | undefined, string, NeedsWhy]>([
-    ["named", ["Me", "acme/core"], 2, "me", "requested"],
-    ["team only", ["acme/core"], 1, "me", "requested_team"],
-    ["team only, not counted", ["acme/core"], undefined, "me", "requested_team"],
-    ["teams first, the viewer maybe past them", ["acme/core"], 11, "me", "requested"],
-    ["requests unknown", [], undefined, "me", "requested"],
-    ["viewer unknown", ["acme/core"], 1, "", "requested"],
-  ])("%s", (_name, reviewRequests, reviewRequestsTotal, viewer, why) => {
-    const q = reviewQueue([pr(1, { reviewRequests, reviewRequestsTotal })], [], viewer);
-    expect(q.needs.map((r) => r.why)).toEqual([why]);
-    expect(q.reviewed).toEqual([]);
+describe("reviewNeed", () => {
+  it.each<[PrNeedView[], NeedsWhy | null, boolean]>([
+    [needs("requested"), "requested", true],
+    [needs("team"), "team", true],
+    [needs("new-commits"), "new-commits", false],
+    [needs("dismissed"), "dismissed", false],
+    [[{ kind: "checks", reason: "", pushedSince: false }], null, false],
+    [[], null, false],
+  ])("%o", (n, why, asks) => {
+    expect(reviewNeed(pr(1, { needs: n }))).toBe(why);
+    expect(asksForReview(pr(1, { needs: n }))).toBe(asks);
   });
 });
 
-describe("reviewQueue: reviewed", () => {
+describe("reviewQueue", () => {
   it.each<[string, Partial<PullRequestView>, { needs: NeedsWhy } | { verdict: Verdict }]>([
-    ["approved on the head", { latestReviews: [review("ME", "approved")] }, { verdict: "approved" }],
-    ["changes requested on the head", { latestReviews: [review("me", "changes_requested")] }, { verdict: "changes_requested" }],
-    ["commented on the head", { latestReviews: [review("me", "commented")] }, { verdict: "commented" }],
+    ["changed since", { needs: needs("new-commits"), latestReviews: [review("me", "approved")] }, { needs: "new-commits" }],
+    ["dismissed", { needs: needs("dismissed"), latestReviews: [review("me", "dismissed")] }, { needs: "dismissed" }],
+    ["approved", { latestReviews: [review("ME", "approved")] }, { verdict: "approved" }],
+    ["changes requested", { latestReviews: [review("me", "changes_requested")] }, { verdict: "changes_requested" }],
+    ["commented", { latestReviews: [review("me", "commented")] }, { verdict: "commented" }],
     ["pending reads as commented", { latestReviews: [review("me", "pending")] }, { verdict: "commented" }],
-    ["no review of mine", { latestReviews: [review("kim", "approved", OLD)] }, { verdict: "commented" }],
-    ["approved on an older commit", { latestReviews: [review("me", "approved", OLD)] }, { needs: "new_commits" }],
-    ["review without a commit (force-pushed away)", { latestReviews: [review("me", "approved", "")] }, { needs: "new_commits" }],
-    ["dismissed on the head", { latestReviews: [review("me", "dismissed")] }, { needs: "dismissed" }],
-    ["dismissed on an older commit: new commits first", { latestReviews: [review("me", "dismissed", OLD)] }, { needs: "new_commits" }],
-    ["head unknown: not stale", { headSha: "", latestReviews: [review("me", "approved", OLD)] }, { verdict: "approved" }],
-  ])("%s", (_name, o, want) => {
+    ["no review of mine", { latestReviews: [review("kim", "approved")] }, { verdict: "commented" }],
+  ])("reviewed, %s", (_name, o, want) => {
     const q = reviewQueue([], [pr(1, o)], "me");
     if ("needs" in want) {
       expect(q.needs.map((r) => r.why)).toEqual([want.needs]);
@@ -48,24 +43,23 @@ describe("reviewQueue: reviewed", () => {
       expect(q.needs).toEqual([]);
     }
   });
-});
 
-describe("reviewQueue: merging and order", () => {
-  it("a requested pull request also in reviewed is listed once, as requested", () => {
-    const p = pr(1, { reviewRequests: ["me"], latestReviews: [review("me", "approved", OLD)] });
+  it("a requested pull request also in reviewed is listed once, as the daemon says", () => {
+    const p = pr(1, { needs: needs("team"), latestReviews: [review("me", "approved")] });
     const q = reviewQueue([p], [p], "me");
-    expect(q.needs.map((r) => [r.pr.number, r.why])).toEqual([[1, "requested"]]);
+    expect(q.needs.map((r) => [r.pr.number, r.why])).toEqual([[1, "team"]]);
     expect(q.reviewed).toEqual([]);
   });
 
   it("both lists newest updated first; unknown times last", () => {
+    const asked = needs("requested");
     const q = reviewQueue(
-      [pr(1, { updatedAtMs: 10 }), pr(2, { updatedAtMs: null })],
-      [pr(3, { updatedAtMs: 30, latestReviews: [review("me", "approved", OLD)] }), pr(4, { updatedAtMs: 5, latestReviews: [review("me", "approved")] }), pr(5, { updatedAtMs: 50, latestReviews: [review("me", "commented")] })],
+      [pr(1, { updatedAtMs: 10, needs: asked }), pr(2, { updatedAtMs: null, needs: asked })],
+      [pr(3, { updatedAtMs: 30, needs: needs("new-commits") }), pr(4, { updatedAtMs: 5 }), pr(5, { updatedAtMs: 50 })],
       "me",
     );
     expect(q.needs.map((r) => r.pr.number)).toEqual([3, 1, 2]);
     expect(q.reviewed.map((r) => r.pr.number)).toEqual([5, 4]);
-    expect(needsReviewCount([pr(1)], [pr(3, { latestReviews: [review("me", "approved", OLD)] }), pr(4, { latestReviews: [review("me", "approved")] })], "me")).toBe(2);
+    expect(needsReviewCount([pr(1, { needs: asked })], [pr(3, { needs: needs("dismissed") }), pr(4)], "me")).toBe(2);
   });
 });

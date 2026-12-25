@@ -1990,7 +1990,11 @@ describe("Review and its dialog", () => {
   });
 
   it("read access with the viewer's review requested: Review (primary) and every verdict, no merge controls", async () => {
-    world.update(140, (d) => ({ ...d, reviewers: [...d.reviewers, { login: "alexwaumann", isTeam: false, isBot: false, avatarUrl: "", state: "", submittedAtMs: null, requested: true, stale: false }] }));
+    world.update(140, (d) => ({
+      ...d,
+      pullRequest: { ...d.pullRequest, reviewRequests: [...d.pullRequest.reviewRequests, "alexwaumann"] },
+      reviewers: [...d.reviewers, { login: "alexwaumann", isTeam: false, isBot: false, avatarUrl: "", state: "", submittedAtMs: null, requested: true, stale: false }],
+    }));
     renderPrPanel();
     await openPr(140);
     expect(byTestId("pr-ready-headline").textContent).toBe("Waiting on your review");

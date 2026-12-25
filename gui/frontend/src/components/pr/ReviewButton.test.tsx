@@ -14,9 +14,11 @@ const { PrDiffReviewButton, ReviewButton } = await import("./ReviewButton");
 const REF = { slug: "acme/repo", number: 7 };
 const KEY = pullRequestKey(REF.slug, REF.number);
 
-function detail(over: { author?: string; state?: string; reviewers?: { login: string; state?: string; requested?: boolean }[]; write?: boolean } = {}): PullRequestDetailView {
+/** A detail; asked: the daemon says that it asks for the viewer's review (its needs). */
+function detail(over: { author?: string; state?: string; reviewers?: { login: string; state?: string; requested?: boolean }[]; write?: boolean; asked?: boolean } = {}): PullRequestDetailView {
+  const needs = over.asked ? [{ kind: "review", reason: "requested", pushedSince: false }] : [];
   return {
-    pullRequest: { state: over.state ?? "open", author: over.author ?? "kim", repoSlug: REF.slug, number: REF.number, title: "A change", revision: 0 },
+    pullRequest: { state: over.state ?? "open", author: over.author ?? "kim", repoSlug: REF.slug, number: REF.number, title: "A change", revision: 0, needs },
     reviewers: (over.reviewers ?? []).map((r) => ({ isTeam: false, state: "", requested: false, ...r })),
     viewerCanUpdate: over.write ?? true,
   } as unknown as PullRequestDetailView;
@@ -130,7 +132,7 @@ describe("PrDiffReviewButton (the Diff tab's bar)", () => {
     render(<PrDiffReviewButton prRef={REF} />);
     expect(screen.queryByTestId("pr-review-button")).toBeNull();
     act(() => {
-      pullRequestDetailResource.set(KEY, { data: detail({ write: false, reviewers: [{ login: "me", requested: true }] }) });
+      pullRequestDetailResource.set(KEY, { data: detail({ write: false, reviewers: [{ login: "me", requested: true }], asked: true }) });
     });
     const b = screen.getByTestId("pr-review-button");
     expect(b.dataset.size).toBe("sm");

@@ -384,7 +384,13 @@ describe("the review rows' routing", () => {
   });
 
   it("your review with the head moved since and no new request: Changed since your review, routed the same way", async () => {
-    world.update(139, (d) => ({ ...d, reviewers: [{ login: VIEWER, isTeam: false, isBot: false, avatarUrl: "", state: "approved", submittedAtMs: Date.now() - 2 * 3_600_000, requested: false, stale: true }] }));
+    // No longer asked (the search lists it no more), and reviewed on a commit before the head: the daemon says it needs the viewer's review again.
+    world.dashboard = { ...world.dashboard, reviewRequested: world.dashboard.reviewRequested.filter((p) => p.number !== 139) };
+    world.update(139, (d) => ({
+      ...d,
+      pullRequest: { ...d.pullRequest, headSha: "c".repeat(40), reviewRequests: [], latestReviews: [{ author: VIEWER, state: "approved", submittedAtMs: Date.now() - 2 * 3_600_000, commitSha: "b".repeat(40) }] },
+      reviewers: [{ login: VIEWER, isTeam: false, isBot: false, avatarUrl: "", state: "approved", submittedAtMs: Date.now() - 2 * 3_600_000, requested: false, stale: true }],
+    }));
     await fromThread("s-1");
     renderPrPanel();
     await openPr(139);

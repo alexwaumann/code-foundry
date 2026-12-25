@@ -49,6 +49,9 @@ function cut<T>(items: T[], total: unknown) {
   return { items, more: n > items.length, total: n };
 }
 
+/** One thing a pull request needs: a reason only of a review, pushedSince only when it is so. */
+const needOf = (n: Json) => ({ kind: n.kind, ...(str(n.reason) ? { reason: n.reason } : {}), ...(n.pushedSince ? { pushedSince: true } : {}) });
+
 /** pullRequestOf: a pull request as the lists have it. */
 export function pullRequestOf(pr: Json) {
   return {
@@ -62,6 +65,7 @@ export function pullRequestOf(pr: Json) {
       latest: cut(list(pr.latestReviews).map(reviewOf), pr.latestReviewsTotal),
     },
     mergeable: pr.mergeable ?? "", mergeStatus: pr.mergeStateStatus ?? "",
+    status: pr.status ?? "", needs: list(pr.needs).filter((n) => str(n.kind) !== "").map(needOf),
     additions: num(pr.additions), deletions: num(pr.deletions), changedFiles: num(pr.changedFiles),
     commentCount: num(pr.commentCount), reviewCount: num(pr.reviewCount),
     createdAt: pr.createdAt, updatedAt: pr.updatedAt, mergedAt: pr.mergedAt,

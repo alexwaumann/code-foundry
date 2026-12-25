@@ -299,6 +299,12 @@ type PullRequest struct {
 	// Partial is set while only the poll's fingerprint is known (the detail fetch is
 	// pending or failed): Title and the detail fields are empty.
 	Partial bool `json:"partial,omitempty"`
+	// Status and Needs are what the pull request waits for and what of it the viewer should do
+	// (pr_needs.go). Its record works them out (records.shown), from the fields above, the viewer
+	// and the search for review requests, so they are not in SQLite: a row that no record has
+	// filled has none.
+	Status PullRequestStatus `json:"-"`
+	Needs  []Need            `json:"-"`
 	// Revision orders what the store said about this pull request: it grows with every change
 	// of the fields above (records.changed), and the same one has the same fields. Not in
 	// SQLite; zero in a row that no record has filled, and in a detail that keeps an older head

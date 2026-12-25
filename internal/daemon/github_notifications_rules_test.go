@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
+	"github.com/alexwaumann/code-foundry/internal/store/gh/ghtest"
 	"github.com/alexwaumann/code-foundry/internal/store/notification"
 )
 
@@ -42,11 +43,16 @@ func partial(p *gh.PullRequest) {
 
 func draft(p *gh.PullRequest) { p.Draft = true }
 
-// dash builds a dashboard whose lists are whole.
+// dash builds a dashboard whose lists are whole, the authored ones the viewer's, with the
+// needs that the store gives them.
 func dash(requested, reviewed, authored, merged []gh.PullRequest) gh.Dashboard {
-	return gh.Dashboard{ReviewRequested: requested, Reviewed: reviewed, Authored: authored, RecentlyMerged: merged,
+	authored = slices.Clone(authored)
+	for i := range authored {
+		authored[i].Author = ghViewer
+	}
+	return ghtest.Shown(gh.Dashboard{ReviewRequested: requested, Reviewed: reviewed, Authored: authored, RecentlyMerged: merged,
 		ReviewRequestedTotal: len(requested), ReviewedTotal: len(reviewed), ReviewedListed: len(reviewed),
-		AuthoredTotal: len(authored), RecentlyMergedTotal: len(merged), FetchedAt: ghT0}
+		AuthoredTotal: len(authored), RecentlyMergedTotal: len(merged), FetchedAt: ghT0}, ghViewer)
 }
 
 func ghIn(d gh.Dashboard) ghNotifyInput {

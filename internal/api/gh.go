@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -185,6 +186,11 @@ func enumOf[E ~int32](values map[string]int32, prefix, s string) E {
 	return E(values[prefix+s])
 }
 
+// wordEnumOf is enumOf for the store's own words, which are in lower case with hyphens.
+func wordEnumOf[E ~int32, S ~string](values map[string]int32, prefix string, s S) E {
+	return enumOf[E](values, prefix, strings.ToUpper(strings.ReplaceAll(string(s), "-", "_")))
+}
+
 func pullRequestToProto(slug string, p *gh.PullRequest) *v1.PullRequest {
 	out := &v1.PullRequest{
 		RepoSlug:          cmp.Or(p.Repo, slug),
@@ -216,6 +222,13 @@ func pullRequestToProto(slug string, p *gh.PullRequest) *v1.PullRequest {
 		Partial:           p.Partial,
 		NodeId:            p.ID,
 		Revision:          float64(p.Revision),
+		Status:            wordEnumOf[v1.PullRequestStatus](v1.PullRequestStatus_value, "PULL_REQUEST_STATUS_", p.Status),
+	}
+	for _, n := range p.Needs {
+		out.Needs = append(out.Needs, &v1.PullRequestNeed{
+			Kind:        wordEnumOf[v1.PullRequestNeedKind](v1.PullRequestNeedKind_value, "PULL_REQUEST_NEED_KIND_", n.Kind),
+			Reason:      wordEnumOf[v1.ReviewReason](v1.ReviewReason_value, "REVIEW_REASON_", n.Reason),
+			PushedSince: n.PushedSince})
 	}
 	if p.LatestReviewsTotal != nil {
 		out.LatestReviewsTotal = new(int32(*p.LatestReviewsTotal))

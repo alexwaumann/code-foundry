@@ -16,6 +16,12 @@ import (
 // active cards are known to be gone. Only positive knowledge withdraws: a pull request
 // missing from a list cut at its page size, or known only by its fingerprint, keeps its
 // cards as they are.
+//
+// What a pull request needs of the user is the store's to say (gh.PullRequest.Needs), and the
+// bell posts only for what it says. It interrupts, where a list is looked up, so of that it
+// picks less: no draft, no pull request whose detail it has not read, a conflict only when
+// GitHub says so (not a merge state alone), changes only until the author pushes, and no review
+// that a review thread has taken.
 
 // githubSource is the notifications' source; the bell shows it as "GitHub".
 const githubSource = notification.SourceGitHub
@@ -231,81 +237,58 @@ func planGitHubNotifications(in ghNotifyInput) ghPlan {
 		}
 	}
 	for _, p := range in.Dashboard.ReviewRequested {
-		if prOpen(p, x) && !p.Partial && !p.Draft && reviewStateOf(p, in).TookBy == "" {
-			add(reviewRequestedPost(p, in))
+		n, ok := need(p, gh.NeedReview)
+		if ok && (n.Reason == gh.ReasonRequested || n.Reason == gh.ReasonTeam) && prOpen(p, x) && !p.Partial && !p.Draft &&
+			reviewStateOf(p, in).TookBy == "" {
+			add(reviewRequestedPost(p, n.Reason, in))
 		}
 	}
 	for _, p := range in.Dashboard.Reviewed {
-		if _, req := x.requested[ghPROf(p)]; req || !prOpen(p, x) || p.Partial || p.Draft || !p.ReviewCommits {
-			continue
-		}
-		why, ok := reviewAgain(p, in.Viewer)
-		if !ok {
+		n, ok := need(p, gh.NeedReview)
+		if _, req := x.requested[ghPROf(p)]; req || !ok || !prOpen(p, x) || p.Partial || p.Draft ||
+			n.Reason != gh.ReasonNewCommits && n.Reason != gh.ReasonDismissed {
 			continue
 		}
 		// A review thread that took the push covers it, except a dismissed review: the
 		// card then names the thread, with Open PR only.
-		if st := reviewStateOf(p, in); st.TookBy == "" || why == whyDismissed {
-			add(reviewAgainPost(p, why, in))
+		if st := reviewStateOf(p, in); st.TookBy == "" || n.Reason == gh.ReasonDismissed {
+			add(reviewAgainPost(p, n.Reason, in))
 		}
 	}
 	for _, p := range in.Dashboard.Authored {
 		if !prOpen(p, x) || p.Partial {
 			continue
 		}
-		if who := changesRequestedBy(p, in.Viewer); p.ReviewCommits && len(who) > 0 {
-			add(changesRequestedPost(p, who, in))
+		// The card names who asked for changes on the head, so it goes with the push.
+		if n, ok := need(p, gh.NeedChanges); ok && !n.PushedSince {
+			if who := changesRequestedOnHead(p, in.Viewer); len(who) > 0 {
+				add(changesRequestedPost(p, who, in))
+			}
 		}
-		if p.Mergeable == gh.MergeableConflicting {
+		if _, ok := need(p, gh.NeedConflicts); ok && p.Mergeable == gh.MergeableConflicting {
 			add(conflictPost(p, in))
 		}
 	}
 	return plan
 }
 
+// need is what p needs of the viewer of kind k, if it needs that.
+func need(p gh.PullRequest, k gh.NeedKind) (gh.Need, bool) {
+	for _, n := range p.Needs {
+		if n.Kind == k {
+			return n, true
+		}
+	}
+	return gh.Need{}, false
+}
+
 func prOpen(p gh.PullRequest, x ghIndex) bool {
 	return p.Repo != "" && p.Number > 0 && p.URL != "" && !x.closed(ghPROf(p))
 }
 
-// ghWhy is why a reviewed pull request needs the viewer's review again.
-type ghWhy int
-
-const (
-	whyNewCommits ghWhy = iota
-	whyDismissed
-)
-
-// reviewAgain is the PRs inbox's stale rule (gui/frontend/src/components/prs/reviewQueue.ts)
-// for a pull request in the reviewed list: the viewer's latest review is not on the head
-// (one without a commit counts: GitHub has none when a force-push dropped it), or it was
-// dismissed. An unknown head never makes it stale, and no review of the viewer's reads as
-// "commented", not stale.
-func reviewAgain(p gh.PullRequest, viewer string) (ghWhy, bool) {
-	mine, ok := latestReviewBy(p, viewer)
-	switch {
-	case !ok:
-		return 0, false
-	case p.HeadSHA != "" && mine.CommitSHA != p.HeadSHA:
-		return whyNewCommits, true
-	case strings.EqualFold(mine.State, "DISMISSED"):
-		return whyDismissed, true
-	}
-	return 0, false
-}
-
-func latestReviewBy(p gh.PullRequest, login string) (gh.Review, bool) {
-	for _, r := range p.LatestReviews {
-		if strings.EqualFold(r.Author, login) {
-			return r, true
-		}
-	}
-	return gh.Review{}, false
-}
-
-// changesRequestedBy is who requested changes on the viewer's pull request at its head
-// commit: each reviewer's latest review, CHANGES_REQUESTED, on the head. A push moves the
-// head past them; an approval or a dismissal replaces the latest review.
-func changesRequestedBy(p gh.PullRequest, viewer string) []string {
+// changesRequestedOnHead is who asked for changes on the viewer's pull request at its head
+// commit, for the card's words: each reviewer's latest review, CHANGES_REQUESTED, on the head.
+func changesRequestedOnHead(p gh.PullRequest, viewer string) []string {
 	if p.HeadSHA == "" {
 		return nil
 	}
@@ -382,14 +365,14 @@ func startAction(label, prompt string, p gh.PullRequest, in ghNotifyInput) notif
 		ProjectID: in.Projects[strings.ToLower(p.Repo)]}}
 }
 
-func reviewRequestedPost(p gh.PullRequest, in ghNotifyInput) notification.Post {
+func reviewRequestedPost(p gh.PullRequest, reason gh.ReviewReason, in ghNotifyInput) notification.Post {
 	// GitHub's search matched the viewer; the requests say how, when they are known.
 	what := "your review is requested"
 	switch {
+	case reason == gh.ReasonTeam:
+		what = "requested from your team"
 	case requestsName(p.ReviewRequests, in.Viewer):
 		what = "requested from you"
-	case len(p.ReviewRequests) > 0:
-		what = "requested from your team"
 	}
 	thread, actions := reviewActions(p, reviewStateOf(p, in), false)
 	return notification.Post{
@@ -407,9 +390,9 @@ func requestsName(requests []string, viewer string) bool {
 	return false
 }
 
-func reviewAgainPost(p gh.PullRequest, why ghWhy, in ghNotifyInput) notification.Post {
+func reviewAgainPost(p gh.PullRequest, why gh.ReviewReason, in ghNotifyInput) notification.Post {
 	what := "changed since your review"
-	if why == whyDismissed {
+	if why == gh.ReasonDismissed {
 		what = "your review was dismissed"
 	}
 	// The head is in the body ("now at abc1234"), so each push is new content: a

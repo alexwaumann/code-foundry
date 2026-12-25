@@ -126,7 +126,7 @@ function threads(): ThreadView[] {
 const rollup = (o: Partial<CheckRollupView>): CheckRollupView => ({ state: "success", total: 0, passed: 0, failed: 0, pending: 0, skipped: 0, ...o });
 
 export function pullRequest(o: Partial<PullRequestView>): PullRequestView {
-  return { repoSlug: "", number: 1, title: "", author: "dev", url: "", state: "open", draft: false, headRef: "", headSha: "", baseRef: "main", baseSha: "", review: "none", checks: rollup({ state: "none" }), createdAtMs: null, updatedAtMs: null, mergedAtMs: null, mergeable: "unknown", mergeState: "", additions: 0, deletions: 0, changedFiles: 0, comments: 0, reviews: 0, latestReviews: [], reviewRequests: [], isCrossRepository: false, headRepoSlug: "", partial: false, nodeId: "", revision: 0, ...o } as PullRequestView;
+  return { repoSlug: "", number: 1, title: "", author: "dev", url: "", state: "open", draft: false, headRef: "", headSha: "", baseRef: "main", baseSha: "", review: "none", checks: rollup({ state: "none" }), createdAtMs: null, updatedAtMs: null, mergedAtMs: null, mergeable: "unknown", mergeState: "", additions: 0, deletions: 0, changedFiles: 0, comments: 0, reviews: 0, latestReviews: [], reviewRequests: [], isCrossRepository: false, headRepoSlug: "", partial: false, nodeId: "", revision: 0, status: "open", needs: [], ...o } as PullRequestView;
 }
 
 function branchPrs(prs: PullRequestView[]): BranchPullRequestsView {

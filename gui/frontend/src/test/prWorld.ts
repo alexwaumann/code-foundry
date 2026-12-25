@@ -30,6 +30,7 @@ import type {
   StatsView,
 } from "@/api/gh";
 import { matchesReviewerSearch, reviewerSearchTokens } from "@/components/pr/reviewerSearch";
+import { needsOf, statusOf, type NeedFacts } from "../../mock/prNeeds";
 import { setTaskLine, taskMessage } from "../../mock/taskBody";
 import { daemon, needsConfirm, type Invocation } from "./daemonFakes";
 
@@ -50,11 +51,25 @@ const rollup = (state: CheckRollupView["state"], passed: number, failed = 0, pen
 /** One OK result. */
 const OK = { message: "", resultJson: "" };
 
-/** A pull request summary built like the mock's GhWorld.pr. */
+/**
+ * pr with its status and what it needs of the viewer, as the daemon's records give them (the
+ * mock's port, mock/prNeeds.ts); requested: the search for the viewer's review requests lists it.
+ */
+export function withNeeds(pr: PullRequestView, requested = false, viewer = VIEWER): PullRequestView {
+  const f: NeedFacts = {
+    open: pr.state === "open", partial: pr.partial, draft: pr.draft, author: pr.author, headSha: pr.headSha,
+    mergeable: pr.mergeable ?? "", mergeState: pr.mergeState, checks: pr.checks, review: pr.review ?? "",
+    latestReviews: pr.latestReviews, reviewRequests: pr.reviewRequests, latestReviewsTotal: pr.latestReviewsTotal, reviewRequestsTotal: pr.reviewRequestsTotal,
+    reviewCommits: true,
+  };
+  return { ...pr, status: statusOf(f), needs: needsOf(f, viewer, requested) };
+}
+
+/** A pull request summary built like the mock's GhWorld.pr, with its status and needs unless the case gives them. */
 export function prSummary(t0: number, repoSlug: string, number: number, title: string, o: Partial<PullRequestView> & { ageMs?: number; mergedAgoMs?: number } = {}): PullRequestView {
   const { ageMs = 3 * HOUR, mergedAgoMs, ...rest } = o;
   const merged = mergedAgoMs !== undefined;
-  return {
+  const pr: PullRequestView = {
     repoSlug,
     number,
     title,
@@ -85,8 +100,11 @@ export function prSummary(t0: number, repoSlug: string, number: number, title: s
     partial: false,
     nodeId: `PR_${repoSlug}_${String(number)}`,
     revision: 0,
+    status: "open",
+    needs: [],
     ...rest,
   };
+  return "status" in rest || "needs" in rest ? pr : withNeeds(pr);
 }
 
 function detailBase(pr: PullRequestView, t0: number): PullRequestDetailView {
@@ -337,7 +355,7 @@ function dashboardLists(t0: number) {
     reviewRequested: [
       pr(SLUG, 139, "feat(thread): JSONL transcript discovery", { author: "teammate-kim", headRef: "jsonl", checks: rollup("success", 30), reviewRequests: [VIEWER], ageMs: 3 * HOUR }),
       pr("other-org/lib", 77, "chore: bump deps", { author: "renovate", checks: rollup("success", 4), reviewRequests: ["other-org/maintainers"], ageMs: 6 * HOUR }),
-    ],
+    ].map((p) => withNeeds(p, true)),
     reviewed: [
       pr(SLUG, 133, "refactor(api): one events stream", { author: "teammate-kim", headRef: "events", headSha: sha("133"), latestReviews: [{ author: VIEWER, state: "approved", submittedAtMs: t0 - 10 * HOUR, commitSha: sha("133") }], ageMs: 9 * HOUR }),
       pr(GP_SLUG, 14, "renderer: subpixel glyph positioning", { author: "teammate-kim", headRef: "subpixel", headSha: sha("14b"), latestReviews: [{ author: VIEWER, state: "changes_requested", submittedAtMs: t0 - DAY, commitSha: sha("14a") }], ageMs: 4 * HOUR }),
@@ -718,7 +736,14 @@ class PrWorld {
       const added = comment(this.t0, n, "review", id, VIEWER, body, this.t0 - now, { reviewState: v.state });
       const rest = d.reviewers.filter((r) => r.login !== VIEWER);
       const reviewers = [...rest.filter((r) => r.requested), reviewer(VIEWER, { state: v.state, submittedAtMs: now }), ...rest.filter((r) => !r.requested)];
-      this.details.set(key(slug, n), { ...d, comments: [...d.comments, added], reviewers, fetchedAtMs: now });
+      // GitHub: the viewer's request is answered, and their review is the latest of theirs, on the head.
+      const pullRequest = {
+        ...d.pullRequest,
+        reviewRequests: d.pullRequest.reviewRequests.filter((r) => r.toLowerCase() !== VIEWER),
+        latestReviews: [...d.pullRequest.latestReviews.filter((r) => r.author !== VIEWER), { author: VIEWER, state: v.state, submittedAtMs: now, commitSha: head }],
+      };
+      this.details.set(key(slug, n), { ...d, pullRequest, comments: [...d.comments, added], reviewers, fetchedAtMs: now });
+      this.dashboard = { ...this.dashboard, reviewRequested: this.dashboard.reviewRequested.filter((p) => key(p.repoSlug, p.number) !== key(slug, n)) };
       this.memos.set(memo, true);
       return { message: v.done.replace("%d", String(n)), resultJson: JSON.stringify({ commitSha: head }) };
     });
@@ -817,8 +842,9 @@ const revisions = new Map<string, { of: string; revision: number }>();
  * detail's when it has one), with the next revision when that changed since it was last told.
  */
 function told(row: PullRequestView): PullRequestView {
-  const pr = prWorld.detail(row.number, row.repoSlug)?.pullRequest ?? row;
-  const k = key(pr.repoSlug, pr.number);
+  const k = key(row.repoSlug, row.number);
+  const requested = prWorld.dashboard.reviewRequested.some((p) => key(p.repoSlug, p.number) === k);
+  const pr = withNeeds(prWorld.detail(row.number, row.repoSlug)?.pullRequest ?? row, requested);
   const of = JSON.stringify(pr);
   if (revisions.get(k)?.of !== of) revisions.set(k, { of, revision: ++revision });
   return { ...structuredClone(pr), revision: revisions.get(k)?.revision ?? 0 };

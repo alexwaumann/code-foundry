@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import { composerKeyAction } from "./keys";
-import { canSubmit, disabledVerdicts, initialVerdict, REVIEW_KEYS_HINT, reviewHint, reviewRequested, reviewVisible, VERDICT_SPECS, VERDICTS, yourReview, type Verdict, type YourReview } from "./review";
+import { canSubmit, disabledVerdicts, initialVerdict, REVIEW_KEYS_HINT, reviewHint, reviewVisible, VERDICT_SPECS, VERDICTS, yourReview, type Verdict, type YourReview } from "./review";
 
 describe("VERDICT_SPECS", () => {
   it.each([
@@ -57,18 +57,6 @@ describe("initialVerdict", () => {
     { name: "own, a previous approval cannot be repeated", draft: null, mine: "approved", disabled: own, want: "comment" },
   ] as { name: string; draft: Verdict | null; mine: YourReview | null; disabled: readonly Verdict[]; want: Verdict }[])("$name → $want", ({ draft, mine, disabled, want }) => {
     expect(initialVerdict(draft, mine, disabled)).toBe(want);
-  });
-});
-
-describe("reviewRequested", () => {
-  it.each([
-    [[{ login: "Me", isTeam: false, requested: true }], true],
-    [[{ login: "me", isTeam: false, requested: false }], false],
-    [[{ login: "me", isTeam: true, requested: true }], false],
-    [[{ login: "kim", isTeam: false, requested: true }], false],
-    [[], false],
-  ] as const)("%j → %s", (reviewers, want) => {
-    expect(reviewRequested(reviewers, "me")).toBe(want);
   });
 });
 

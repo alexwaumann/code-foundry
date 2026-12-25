@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"reflect"
@@ -46,7 +47,28 @@ func RegisterPullRequestList(r *Registry) error {
 	})
 }
 
-// formatPullRequestList is pr.list's table: one pull request to a line.
+// needsText is what a pull request needs of the user, as the daemon says it: "needs review
+// (team), conflicts", or "" for nothing.
+func needsText(needs []pageapi.PullRequestNeed) string {
+	words := make([]string, 0, len(needs))
+	for _, n := range needs {
+		w := string(n.Kind)
+		switch {
+		case n.Reason != "":
+			w += " (" + strings.ReplaceAll(string(n.Reason), "-", " ") + ")"
+		case n.PushedSince:
+			w += " (pushed since)"
+		}
+		words = append(words, w)
+	}
+	if len(words) == 0 {
+		return ""
+	}
+	return "needs " + strings.Join(words, ", ")
+}
+
+// formatPullRequestList is pr.list's table: one pull request to a line, with its state, its
+// status and what it needs of the user.
 func formatPullRequestList(l pageapi.PullRequestList) string {
 	var sb strings.Builder
 	switch {
@@ -71,7 +93,7 @@ func formatPullRequestList(l pageapi.PullRequestList) string {
 		if p.Author != nil {
 			author = p.Author.Login
 		}
-		fmt.Fprintf(tw, "%s#%d\t%s\t%s\t%s\n", p.Repo, p.Number, state, author, p.Title)
+		fmt.Fprintf(tw, "%s#%d\t%s\t%s\t%s\t%s\t%s\n", p.Repo, p.Number, state, cmp.Or(string(p.Status), "-"), cmp.Or(needsText(p.Needs), "-"), author, p.Title)
 	}
 	_ = tw.Flush()
 	if l.More {

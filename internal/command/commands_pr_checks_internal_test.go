@@ -50,3 +50,21 @@ func TestChecksMayAppear(t *testing.T) {
 		t.Errorf("of one whose last change is not known: %v", got)
 	}
 }
+
+// What a pull request needs is the daemon's: the text says it in its words.
+func TestPullRequestNeedsText(t *testing.T) {
+	p := pageapi.PullRequest{Repo: "o/r", Number: 7, Title: "Fix it", State: "open", Draft: true, Author: &pageapi.Person{Login: "kim"},
+		Status: "changes-requested", Needs: []pageapi.PullRequestNeed{{Kind: "changes", PushedSince: true}, {Kind: "behind"}}}
+	other := pageapi.PullRequest{Repo: "o/r", Number: 8, Title: "Plain", State: "open", Author: &pageapi.Person{Login: "sam"},
+		Status: "awaiting-review", Needs: []pageapi.PullRequestNeed{{Kind: "review", Reason: "new-commits"}}}
+	merged := pageapi.PullRequest{Repo: "o/r", Number: 9, Title: "Done", State: "merged", Needs: []pageapi.PullRequestNeed{}}
+	if got, want := formatPullRequestList(pageapi.PullRequestList{Authenticated: true, Items: []pageapi.PullRequest{p, other, merged}}),
+		"o/r#7  draft   changes-requested  needs changes (pushed since), behind  kim  Fix it\n"+
+			"o/r#8  open    awaiting-review    needs review (new commits)            sam  Plain\n"+
+			"o/r#9  merged  -                  -                                          Done"; got != want {
+		t.Errorf("pr.list\n%s\nwant\n%s", got, want)
+	}
+	if got, want := formatPullRequest(pageapi.PullRequestDetail{PullRequest: other}, time.Now()), "o/r#8 Plain (open, awaiting-review)\nNeeds review (new commits)\nno checks"; got != want {
+		t.Errorf("pr.get\n%q\nwant\n%q", got, want)
+	}
+}

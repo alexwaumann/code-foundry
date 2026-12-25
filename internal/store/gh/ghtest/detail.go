@@ -34,9 +34,9 @@ func prKey(slug string, number int) (string, error) {
 func (s *Store) SetFullPullRequest(slug string, d gh.FullPullRequest) {
 	key, _ := gh.NormalizeSlug(slug)
 	d.PullRequest.Repo = cmp.Or(d.PullRequest.Repo, key)
-	d.PullRequest = known([]gh.PullRequest{d.PullRequest})[0]
+	d.PullRequest = s.knownOne(d.PullRequest)
 	if d.Now.Number != 0 {
-		d.Now = known([]gh.PullRequest{d.Now})[0]
+		d.Now = s.knownOne(d.Now)
 	}
 	s.mu.Lock()
 	if s.detail.full == nil {

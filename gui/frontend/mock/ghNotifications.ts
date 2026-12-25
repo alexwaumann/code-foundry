@@ -3,10 +3,11 @@
  * GitHub store's dashboard, the threads linked to its pull requests and the projects tracking
  * its repositories, the cards that should be in the bell, and which of the source's active
  * cards are known to be gone. Only positive knowledge withdraws. World.reconcileGitHubCards
- * (github_notifications.go) runs them after every change, as the daemon's glue does.
+ * (github_notifications.go) runs them after every change, as the daemon's glue does. What a pull
+ * request needs is its own (mock/prNeeds.ts): the bell posts for some of that.
  */
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { Mergeable, MergeStateStatus, PullRequestReviewState, PullRequestState } from "../src/gen/codefoundry/v1/gh_pb";
+import { Mergeable, MergeStateStatus, PullRequestNeedKind, PullRequestReviewState, PullRequestState, ReviewReason } from "../src/gen/codefoundry/v1/gh_pb";
 import type { GhWorld, PrInit } from "./github";
 import type { MockNotificationAction, PostInput } from "./notifications";
 
@@ -116,20 +117,11 @@ class Index {
 
 const prOpen = (p: PrInit, x: Index) => p.repoSlug !== "" && p.number > 0 && p.url !== "" && !x.closed(prKey(p));
 
-/** latestReviewBy: login's latest review. */
-const latestReviewBy = (p: PrInit, login: string) => (p.latestReviews ?? []).find((r) => r.author.toLowerCase() === login.toLowerCase());
+/** need: what p needs of the viewer of kind k, if it needs that. */
+const need = (p: PrInit, k: PullRequestNeedKind) => (p.needs ?? []).find((n) => n.kind === k);
 
-/** reviewAgain: the viewer's latest review is not on the head ("new-commits"), or it was dismissed. */
-function reviewAgain(p: PrInit, viewer: string): "new-commits" | "dismissed" | undefined {
-  const mine = latestReviewBy(p, viewer);
-  if (!mine) return undefined;
-  if ((p.headSha ?? "") !== "" && mine.commitSha !== p.headSha) return "new-commits";
-  if (mine.state === PullRequestReviewState.DISMISSED) return "dismissed";
-  return undefined;
-}
-
-/** changesRequestedBy: who requested changes at the head commit (each reviewer's latest review). */
-function changesRequestedBy(p: PrInit, viewer: string): string[] {
+/** changesRequestedOnHead: who asked for changes at the head commit (each reviewer's latest review), for the card's words. */
+function changesRequestedOnHead(p: PrInit, viewer: string): string[] {
   if (!p.headSha) return [];
   return (p.latestReviews ?? []).filter((r) => r.state === PullRequestReviewState.CHANGES_REQUESTED && r.commitSha === p.headSha && r.author !== "" && r.author.toLowerCase() !== viewer.toLowerCase()).map((r) => r.author);
 }
@@ -182,11 +174,10 @@ function reviewActions(p: PrInit, st: { latest: string; tookBy: string }, onlyOp
   return ["", [openAction(p), reviewTaskAction("Review in new thread", p, { clone: "false" })]];
 }
 
-function reviewRequestedPost(p: PrInit, input: GhNotifyInput): PostInput {
-  const requests = p.reviewRequests ?? [];
+function reviewRequestedPost(p: PrInit, reason: ReviewReason, input: GhNotifyInput): PostInput {
   let what = "your review is requested";
-  if (requests.some((r) => r.toLowerCase() === input.viewer.toLowerCase())) what = "requested from you";
-  else if (requests.length > 0) what = "requested from your team";
+  if (reason === ReviewReason.TEAM) what = "requested from your team";
+  else if ((p.reviewRequests ?? []).some((r) => r.toLowerCase() === input.viewer.toLowerCase())) what = "requested from you";
   const [thread, actions] = reviewActions(p, reviewStateOf(p, input), false);
   return { source: GITHUB_SOURCE, key: ghKey(p, "review-requested"), level: "info", timeSensitive: true, title: "Review requested", body: cardBody(p, byAuthor(p) + what), threadId: thread, actions };
 }
@@ -259,17 +250,23 @@ export function planGitHubNotifications(input: GhNotifyInput): GhPlan {
     const listed = x.requested.get(prKey(p)) ?? x.reviewed.get(prKey(p));
     if (listed && reviewStateOf(listed, input).tookBy !== "") for (const k of ["review-requested", "review-again"] as const) taken.add(ghKey(p, k));
   }
-  for (const p of input.reviewRequested) if (prOpen(p, x) && p.partial !== true && p.draft !== true && reviewStateOf(p, input).tookBy === "") add(reviewRequestedPost(p, input));
+  for (const p of input.reviewRequested) {
+    const n = need(p, PullRequestNeedKind.REVIEW);
+    if (n && (n.reason === ReviewReason.REQUESTED || n.reason === ReviewReason.TEAM) && prOpen(p, x) && p.partial !== true && p.draft !== true && reviewStateOf(p, input).tookBy === "") add(reviewRequestedPost(p, n.reason, input));
+  }
   for (const p of input.reviewed) {
-    if (x.requested.has(prKey(p)) || !prOpen(p, x) || p.partial === true || p.draft === true || p.reviewCommits !== true) continue;
-    const why = reviewAgain(p, input.viewer);
+    const n = need(p, PullRequestNeedKind.REVIEW);
+    if (x.requested.has(prKey(p)) || !n || !prOpen(p, x) || p.partial === true || p.draft === true) continue;
+    const why = n.reason === ReviewReason.NEW_COMMITS ? "new-commits" : n.reason === ReviewReason.DISMISSED ? "dismissed" : undefined;
+    // A review thread that took the push covers it, except a dismissed review: the card then names the thread, with Open PR only.
     if (why && (reviewStateOf(p, input).tookBy === "" || why === "dismissed")) add(reviewAgainPost(p, why, input));
   }
   for (const p of input.authored) {
     if (!prOpen(p, x) || p.partial === true) continue;
-    const who = changesRequestedBy(p, input.viewer);
-    if (p.reviewCommits === true && who.length > 0) add(changesRequestedPost(p, who, input));
-    if (p.mergeable === Mergeable.CONFLICTING) add(conflictPost(p, input));
+    // The card names who asked for changes on the head, so it goes with the push.
+    const who = need(p, PullRequestNeedKind.CHANGES)?.pushedSince === false ? changesRequestedOnHead(p, input.viewer) : [];
+    if (who.length > 0) add(changesRequestedPost(p, who, input));
+    if (need(p, PullRequestNeedKind.CONFLICTS) && p.mergeable === Mergeable.CONFLICTING) add(conflictPost(p, input));
   }
   return {
     posts,
@@ -283,9 +280,9 @@ export function planGitHubNotifications(input: GhNotifyInput): GhPlan {
 
 /**
  * The /__mock/notifications/github control's dashboard: the seeded one, changed so the rules post
- * the daemon's four cards: gp#14's reviews' commits read (review again: reviewed on 14a, the
- * head is 14b), teammate-lee's changes requested on cf#145's head, gp#12 conflicting with main.
- * cf#139 (requested from the viewer) posts as it is. The world links s-4 to cf#145.
+ * the daemon's four cards: teammate-lee's changes requested on cf#145's head, gp#12 conflicting
+ * with main. cf#139 (requested from the viewer) and gp#14 (review again: reviewed on 14a, the head
+ * is 14b) post as they are, gp#14's naming the thread that the world links to it, as s-4 to cf#145.
  */
 export function githubCardsFixture(gh: GhWorld): void {
   const d = gh.dashboard;
@@ -293,8 +290,7 @@ export function githubCardsFixture(gh: GhWorld): void {
   const cf = "alexwaumann/code-foundry";
   const gp = "alexwaumann/ghostty-playground";
   const head = "145c0ffee".padEnd(40, "0");
-  let authored = edit(d.authored, cf, 145, (p) => ({ ...p, headSha: head, reviewCommits: true, latestReviews: [{ author: "teammate-lee", state: PullRequestReviewState.CHANGES_REQUESTED, submittedAt: timestampFromDate(new Date(Date.now() - 6 * 60_000)), commitSha: head }] }));
-  authored = edit(authored, gp, 12, (p) => ({ ...p, mergeable: Mergeable.CONFLICTING, mergeStateStatus: MergeStateStatus.DIRTY, reviewCommits: true }));
-  const reviewed = edit(d.reviewed, gp, 14, (p) => ({ ...p, reviewCommits: true }));
-  gh.dashboard = { ...d, authored, reviewed, fetchedAt: timestampFromDate(new Date()) };
+  let authored = edit(d.authored, cf, 145, (p) => ({ ...p, headSha: head, latestReviews: [{ author: "teammate-lee", state: PullRequestReviewState.CHANGES_REQUESTED, submittedAt: timestampFromDate(new Date(Date.now() - 6 * 60_000)), commitSha: head }] }));
+  authored = edit(authored, gp, 12, (p) => ({ ...p, mergeable: Mergeable.CONFLICTING, mergeStateStatus: MergeStateStatus.DIRTY }));
+  gh.dashboard = { ...d, authored, fetchedAt: timestampFromDate(new Date()) };
 }

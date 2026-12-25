@@ -4187,6 +4187,10 @@ declare module "@cf/view" {
       review: PullRequestReviews;
       mergeable?: Mergeable;
       mergeStatus?: MergeStatus;
+      /** What it waits for, the most pressing. Left out when it is not open, and while partial. */
+      status?: PullRequestStatus;
+      /** What of it the user should do, the most pressing first: their review of somebody else's, or what their own needs of its author. Empty when nothing. */
+      needs: PullRequestNeed[];
       additions: number;
       deletions: number;
       changedFiles: number;
@@ -4293,6 +4297,33 @@ declare module "@cf/view" {
    * protection and checks.
    */
   export type MergeStatus = "behind" | "blocked" | "clean" | "dirty" | "has-hooks" | "unknown" | "unstable" | "draft";
+  /**
+   * PullRequestStatus is what an open pull request waits for, the most pressing: in this order, the
+   * first five being the author's to do.
+   */
+  export type PullRequestStatus = "conflicts" | "checks-failing" | "changes-requested" | "behind" | "blocked" | "draft" | "awaiting-review" | "no-reviewers" | "checks-running" | "ready" | "open";
+  /**
+   * PullRequestNeed is one thing that a pull request needs of the user. Each kind but blocked is
+   * the kind of pr.task that hands it to a thread.
+   */
+  export interface PullRequestNeed {
+      kind: PullRequestNeedKind;
+      /** Why a review is needed. Left out for the other kinds. */
+      reason?: ReviewReason;
+      /** Of changes: the author pushed after every review that asked for them, which still stand until the reviewer reviews again or the review is dismissed. */
+      pushedSince?: boolean;
+  }
+  /**
+   * PullRequestNeedKind is what a pull request needs of the user: their review of somebody else's,
+   * or of their own conflicts resolved, failing checks fixed, the changes asked for, the branch
+   * brought up to date, or what else keeps GitHub from merging it.
+   */
+  export type PullRequestNeedKind = "review" | "conflicts" | "checks" | "changes" | "behind" | "blocked";
+  /**
+   * ReviewReason is why a pull request needs the user's review: asked by name, asked through a team
+   * they are in, changed since their review, or their review was dismissed.
+   */
+  export type ReviewReason = "requested" | "team" | "new-commits" | "dismissed";
   /**
    * PullRequestAtCommit is what was read of one commit of a pull request, all of it of that
    * commit. The fields that a PullRequest has too have the same names, and are equal to those of

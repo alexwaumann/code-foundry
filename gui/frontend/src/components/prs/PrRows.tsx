@@ -20,6 +20,7 @@ import type { PullRequestView } from "@/api/gh";
 import { YOUR_REVIEW_SPECS } from "@/components/pr/review";
 import { statusPill, toneText } from "@/components/pr/tones";
 import { GroupLabel, RowGrid, TABLE_BODY, TABLE_BOX, TABLE_ROW, TABLE_ROW_H, TableHead } from "@/components/table/TableParts";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tip } from "@/components/ui/tooltip";
 import { NavRow } from "@/lib/NavRow";
 import { QUIET } from "@/lib/quiet";
@@ -44,8 +45,8 @@ const ShownColumns = createContext<Shown | null>(null);
 
 const WHY_LOOK: Record<NeedsWhy, { icon: LucideIcon; cls: string }> = {
   requested: { icon: Eye, cls: "text-cf-text" },
-  requested_team: { icon: Eye, cls: toneText.neutral },
-  new_commits: { icon: RotateCw, cls: toneText.pending },
+  team: { icon: Eye, cls: toneText.neutral },
+  "new-commits": { icon: RotateCw, cls: toneText.pending },
   dismissed: { icon: RotateCw, cls: toneText.pending },
 };
 
@@ -57,14 +58,14 @@ const VERDICT_LOOK: Record<Verdict, { icon: LucideIcon; cls: string }> = {
 
 const STATUS_ICON: Record<AuthoredStatusKind, LucideIcon> = {
   conflicts: GitCompareArrows,
-  ci_failing: CircleX,
-  changes_requested: TriangleAlert,
+  "checks-failing": CircleX,
+  "changes-requested": TriangleAlert,
   behind: Clock,
   blocked: Ban,
   draft: GitPullRequestDraft,
-  awaiting_review: Eye,
-  no_reviewers: UserX,
-  ci_running: CircleDot,
+  "awaiting-review": Eye,
+  "no-reviewers": UserX,
+  "checks-running": CircleDot,
   ready: CircleCheck,
   open: GitPullRequest,
 };
@@ -78,7 +79,9 @@ function IconLabel({ icon: Icon, cls, label, testId, value }: { icon: LucideIcon
   );
 }
 
-export function StatusPill({ status }: { status: AuthoredStatus }) {
+/** A status, or for a pull request not read yet a placeholder of a pill's size, as the page draws what is loading. */
+export function StatusPill({ status }: { status: AuthoredStatus | null }) {
+  if (!status) return <Skeleton className="h-5 w-24 rounded-sm" data-testid="prs-status" aria-label="Loading" />;
   const Icon = STATUS_ICON[status.kind];
   return (
     <span

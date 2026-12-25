@@ -5,8 +5,8 @@ import { useResource } from "@cf/view";
 /** A row's fields, each written whole from items: the check of what a page reads matches whole paths. */
 const row = [
     "items.repo", "items.number", "items.title", "items.author.login", "items.state", "items.draft", "items.partial", "items.head.branch",
-    "items.head.sha", "items.checks", "items.mergeable", "items.mergeStatus", "items.review", "items.commentCount", "items.reviewCount",
-    "items.additions", "items.deletions", "items.updatedAt", "items.mergedAt",
+    "items.head.sha", "items.checks", "items.mergeable", "items.mergeStatus", "items.status", "items.needs", "items.review",
+    "items.commentCount", "items.reviewCount", "items.additions", "items.deletions", "items.updatedAt", "items.mergedAt",
 ];
 /** Each list of the page is one pr.list: the app's copy of the polls, which asks GitHub for nothing. */
 const lists = {

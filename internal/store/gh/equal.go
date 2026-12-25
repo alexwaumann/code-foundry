@@ -126,7 +126,9 @@ func samePullRequestValue(a, b PullRequest) bool {
 		sameReviews(a.LatestReviews, b.LatestReviews) &&
 		slices.Equal(a.ReviewRequests, b.ReviewRequests) &&
 		sameCount(a.LatestReviewsTotal, b.LatestReviewsTotal) &&
-		sameCount(a.ReviewRequestsTotal, b.ReviewRequestsTotal)
+		sameCount(a.ReviewRequestsTotal, b.ReviewRequestsTotal) &&
+		a.Status == b.Status &&
+		slices.Equal(a.Needs, b.Needs)
 }
 
 // sameCount reports whether two counts that may be unknown are the same.

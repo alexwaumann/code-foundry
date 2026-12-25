@@ -1,22 +1,24 @@
 import { expect, it } from "bun:test";
-import type { PullRequestDetail, PullRequestReviewer, ReviewerCandidate } from "@cf/view";
+import type { PullRequestDetail, PullRequestNeed, PullRequestReviewer, ReviewerCandidate } from "@cf/view";
 import { bodyStatus, ended, rememberReviewer, reviewAccess, reviewerKey, reviewers, teamLogin, type Reviewer } from "../src/feedback";
 
-function detail(reviewer: Partial<PullRequestReviewer>, writer = false, closed = false) {
+/** needs is what the app says the pull request needs of the user, here that it asks for their review. */
+function detail(reviewer: Partial<PullRequestReviewer>, writer = false, closed = false, needs: PullRequestNeed[] = [{ kind: "review", reason: "requested" }]) {
   return {
     viewer: { canUpdate: writer, canClose: writer, canReopen: false },
-    pullRequest: { author: { login: "Aria" }, draft: true, state: closed ? "closed" : "open" },
+    pullRequest: { author: { login: "Aria" }, draft: true, state: closed ? "closed" : "open", needs },
     reviewers: { items: [{ kind: "user", login: "Morgan", requested: true, stale: false, ...reviewer }], more: false },
   } as PullRequestDetail;
 }
 
-it("offers reviews to individual invitees on open drafts and reserves requests for writers", () => {
+it("offers reviews to those the app says are asked on open drafts and reserves requests for writers", () => {
   const reader = reviewAccess(detail({}), "MORGAN");
   expect(reader.review).toBe(true);
   expect(reader.request).toBe(false);
   expect(reader.choose()).toBe("approve");
-  expect(reviewAccess(detail({ kind: "team" }), "Morgan").review).toBe(false);
-  expect(reviewAccess(detail({}), "").review).toBe(false);
+  expect(reviewAccess(detail({ kind: "team" }, false, false, [{ kind: "review", reason: "team" }]), "Morgan").review).toBe(true);
+  expect(reviewAccess(detail({}, false, false, []), "Morgan").review).toBe(false);
+  expect(reviewAccess(detail({}, false, false, [{ kind: "review", reason: "new-commits" }]), "Morgan")).toMatchObject({ review: false, again: "new-commits" });
   expect(reviewAccess(detail({}, true), "Sam").request).toBe(true);
   expect(reviewAccess(detail({}, true, true), "Morgan")).toMatchObject({ review: false, request: false });
 });

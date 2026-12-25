@@ -13,10 +13,10 @@ export type Section = "review" | "reviewed" | "authored" | "else" | "merged";
 
 export const SECTIONS: readonly Section[] = ["review", "reviewed", "authored", "else", "merged"];
 
-/** A row of "Everything else open in your projects": someone else's pull request and its status. */
+/** A row of "Everything else open in your projects": someone else's pull request and its status (null while not read yet). */
 export interface OtherRow {
   pr: PullRequestView;
-  status: AuthoredStatus;
+  status: AuthoredStatus | null;
 }
 
 /** A row of "Merged in the last 7 days"; `involved` when the viewer's own merged search has it (not dimmed), also beyond what GitHub returned of it. */
@@ -71,9 +71,9 @@ function cap(l: ProjectPullRequestsView, shown: number, total: number): Cap | nu
  * (authoredStatus), except that an approved, mergeable one is "Approved" (and one
  * mergeable without a required review "Mergeable"): "Ready to merge" is an author's call.
  */
-export function otherStatus(pr: PullRequestView): AuthoredStatus {
+export function otherStatus(pr: PullRequestView): AuthoredStatus | null {
   const s = authoredStatus(pr);
-  if (s.kind !== "ready") return s;
+  if (s?.kind !== "ready") return s;
   return { ...s, label: pr.review === "approved" ? "Approved" : "Mergeable" };
 }
 
@@ -246,14 +246,14 @@ const join = (...parts: (string | false)[]): string => parts.filter(Boolean).joi
 /** A status as a count's noun phrase: "1 CI failing", "2 awaiting review". */
 const STATUS_PHRASE: Record<AuthoredStatusKind, string> = {
   conflicts: "with conflicts",
-  ci_failing: "CI failing",
-  changes_requested: "changes requested",
+  "checks-failing": "CI failing",
+  "changes-requested": "changes requested",
   behind: "behind base",
   blocked: "blocked",
   draft: "draft",
-  awaiting_review: "awaiting review",
-  no_reviewers: "no reviewers",
-  ci_running: "CI running",
+  "awaiting-review": "awaiting review",
+  "no-reviewers": "no reviewers",
+  "checks-running": "CI running",
   ready: "ready to merge",
   open: "open",
 };
@@ -266,15 +266,18 @@ const subtitleOrder = (kind: AuthoredStatusKind, rank: number): number => (rank 
 
 /**
  * The viewer's own pull requests in two status counts at most, in subtitleOrder:
- * "1 CI failing · 1 ready to merge", "1 draft · 2 awaiting review".
+ * "1 CI failing · 1 ready to merge", "1 draft · 2 awaiting review". Those not read yet have no
+ * status to count: "2 open" while none has.
  */
 export function authoredSubtitle(rows: readonly AuthoredRow[]): string {
   if (rows.length === 0) return "none open";
   const byKind = new Map<AuthoredStatusKind, { n: number; rank: number }>();
   for (const { status } of rows) {
+    if (!status) continue;
     const c = byKind.get(status.kind);
     byKind.set(status.kind, { n: (c?.n ?? 0) + 1, rank: status.rank });
   }
+  if (byKind.size === 0) return `${String(rows.length)} open`;
   return [...byKind.entries()]
     .sort((a, b) => subtitleOrder(a[0], a[1].rank) - subtitleOrder(b[0], b[1].rank))
     .slice(0, 2)
@@ -285,7 +288,7 @@ export function authoredSubtitle(rows: readonly AuthoredRow[]): string {
 /** "2 requested · 1 re-review": requests (by name or team) and reviews gone stale; "nothing waiting on you" at 0. */
 export function needsSubtitle(rows: readonly NeedsRow[]): string {
   if (rows.length === 0) return "nothing waiting on you";
-  const requested = rows.filter((r) => r.why === "requested" || r.why === "requested_team").length;
+  const requested = rows.filter((r) => r.why === "requested" || r.why === "team").length;
   const again = rows.length - requested;
   return join(requested > 0 && `${String(requested)} requested`, again > 0 && `${String(again)} re-review`);
 }

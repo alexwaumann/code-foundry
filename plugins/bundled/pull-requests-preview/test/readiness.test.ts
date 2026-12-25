@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import type { Check, Checks, Mergeable, MergeMethod, MergeStatus, PullRequestDetail, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision } from "@cf/view";
+import type { Check, Checks, Mergeable, MergeMethod, MergeStatus, PullRequestDetail, PullRequestNeed, PullRequestReviewer, PullRequestReviewThread, PullRequestState, ReviewDecision, ReviewReason } from "@cf/view";
 import { allowedMethods, checkSummary, checkTone, keepBranchReason, mergeGuard, optionalChecks, preferredMethod, readiness, stands } from "../src/readiness";
 
 const sha = "1".repeat(40);
@@ -9,8 +9,10 @@ type Change = {
   decision?: ReviewDecision; sha?: string; baseSha?: string; mergeable?: Mergeable; mergeStatus?: MergeStatus;
   canUpdate?: boolean; canClose?: boolean; canReopen?: boolean; autoMergeAllowed?: boolean; autoMergeEnabled?: boolean;
   methods?: MergeMethod[]; reviewers?: PullRequestReviewer[]; reviewThreads?: Partial<PullRequestReviewThread>[];
-  defaultBranch?: string; rollup?: Partial<Checks>;
+  defaultBranch?: string; rollup?: Partial<Checks>; needs?: PullRequestNeed[];
 };
+/** What the app says of a pull request that needs the user's review. */
+const asked = (reason: ReviewReason): PullRequestNeed[] => [{ kind: "review", reason }];
 const none = { total: 0, passed: 0, failed: 0, pending: 0, skipped: 0 };
 /** One whose commit is the head: what the pull request and the commit both have is equal. */
 function detail(c: Change = {}, items: Check[] = []): PullRequestDetail {
@@ -22,7 +24,7 @@ function detail(c: Change = {}, items: Check[] = []): PullRequestDetail {
       author: { login: "aria" }, crossRepository: !!c.crossRepository,
       head: { branch: c.headRef ?? "topic", sha: head, ...(c.headRepo && { repo: c.headRepo }) }, base: { branch: c.baseRef ?? "main" },
       checks: rollup, review: { decision: c.decision, requested: { items: [], more: false }, latest: { items: [], more: false } }, mergeable, mergeStatus,
-      additions: 0, deletions: 0, changedFiles: 0, commentCount: 0, reviewCount: 0,
+      needs: c.needs ?? [], additions: 0, deletions: 0, changedFiles: 0, commentCount: 0, reviewCount: 0,
     },
     commit: {
       sha: head, baseSha: c.baseSha ?? "2".repeat(40), current: true, checks: { ...rollup, items, more: false },
@@ -76,13 +78,17 @@ it("distinguishes immediate merge, auto-merge and unavailable states", () => {
 it("keeps optional failures informative and surfaces workflow approvals and conversations", () => {
   const checks = [{ name: "Unit", conclusion: "failure" },
     { name: "Deploy", status: "waiting" }] as Check[];
-  const reviewers = [{ kind: "user", login: "me", requested: true, stale: true }] as PullRequestReviewer[];
-  const d = detail({ mergeStatus: "unstable", decision: "review-required",
+  const reviewers = [{ kind: "user", login: "me", requested: true }] as PullRequestReviewer[];
+  const d = detail({ mergeStatus: "unstable", decision: "review-required", needs: asked("requested"),
     reviewers, reviewThreads: [{ path: "src/main.ts", line: 8, resolved: false }] }, checks);
   const status = readiness(d, "Me");
   expect(status).toMatchObject({ title: "Waiting on your review", main: "merge" });
   expect(status.rows.map(row => row.detail)).toEqual(expect.arrayContaining(["Unit", "Deploy", "@me", "src/main.ts:8"]));
-  expect(status.rows.some(r => r.text.includes("since your review"))).toBe(true);
+  // The app says why the user should review it again.
+  const again = (reason: ReviewReason) => readiness(detail({ needs: asked(reason) }), "me").rows.filter(r => r.task === "review").map(r => r.text);
+  expect(again("new-commits")).toEqual(["New commits since your review"]);
+  expect(again("dismissed")).toEqual(["Your review was dismissed"]);
+  expect(readiness(detail({ needs: asked("team") }), "me").title).toBe("Waiting on your review");
   expect(checkTone({ conclusion: "stale" } as Check)).toBe("skipped");
   expect(checkTone({ conclusion: "action-required" } as Check)).toBe("approval");
 });
@@ -132,11 +138,13 @@ it("offers a single personal review and restricts tasks that push to the author 
   const checks = [{ name: "Unit", conclusion: "failure" }] as Check[];
   const d = detail({ mergeStatus: "behind", decision: "changes-requested",
     canUpdate: false, reviewers, reviewThreads: [{ resolved: false }] }, checks);
-  const tasks = (login: string) => readiness(d, login).rows.flatMap(r => r.task ?? []);
-  expect(tasks("me")).toEqual(["review"]);
+  // The app's needs are of the user that login names.
+  const tasks = (login: string, needs: PullRequestNeed[] = []) =>
+    readiness({ ...d, pullRequest: { ...d.pullRequest, needs } }, login).rows.flatMap(r => r.task ?? []);
+  expect(tasks("me", asked("requested"))).toEqual(["review"]);
+  expect(tasks("me", asked("team"))).toEqual(["review"]);
   expect(tasks("other")).toEqual([]);
   expect(tasks("Aria")).toEqual(["behind", "checks", "changes", "conversations"]);
-  reviewers[0]!.kind = "team";
   expect(tasks("me")).toEqual([]);
   d.viewer.canUpdate = true;
   d.commit.mergeStatus = "dirty";

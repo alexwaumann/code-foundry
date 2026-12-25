@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CheckRollupView, PullRequestView } from "@/api/gh";
-import { gotoPullRequests, prGotoQuery, prRowStatus, rankShape, repoLabels, type PrStatusViewer } from "./gotoPullRequest";
+import { gotoPullRequests, prGotoQuery, prRowStatus, rankShape, repoLabels } from "./gotoPullRequest";
 import { prKey, type KnownPr } from "./knownPrs";
 
 const HOUR = 3_600_000;
@@ -17,7 +17,7 @@ const view = (slug: string, number: number, title: string, o: Partial<PullReques
     draft: false,
     updatedAtMs: 0,
     mergedAtMs: null,
-    partial: false, nodeId: "", revision: 0,
+    partial: false, nodeId: "", revision: 0, status: "open", needs: [],
     mergeable: "mergeable",
     mergeState: "clean",
     review: null,
@@ -104,29 +104,30 @@ describe("gotoPullRequests", () => {
 });
 
 describe("prRowStatus", () => {
-  const viewer: PrStatusViewer = { login: "Me", requested: new Set(["o/cf#3"]) };
-  const status = (pr: PullRequestView | null, v: PrStatusViewer = viewer) => prRowStatus(pr, v, pr ? prKey(pr.repoSlug, pr.number) : "", NOW);
+  const status = (pr: PullRequestView | null, viewer = "Me") => prRowStatus(pr, viewer, NOW);
+  const asked = [{ kind: "review", reason: "team", pushedSince: false }] as const;
   it.each([
     ["nothing read", null, null],
-    ["a partial read", view("o/cf", 1, "", { partial: true, state: "open" }), null],
+    ["a partial read", view("o/cf", 1, "", { partial: true, state: "open", status: "" }), null],
     ["an unknown state", view("o/cf", 1, "t", { state: "unknown" }), null],
     ["merged", view("o/cf", 1, "t", { state: "merged", mergedAtMs: NOW - 2 * HOUR }), "Merged 2h ago"],
     ["merged at an unknown time", view("o/cf", 1, "t", { state: "merged" }), "Merged"],
     ["closed", view("o/cf", 1, "t", { state: "closed" }), "Closed"],
-    ["mine, ready", view("o/cf", 1, "t", { author: "me", review: "approved" }), "Ready to merge"],
-    ["mine, failing checks", view("o/cf", 1, "t", { author: "me", checks: { ...green, failed: 1, state: "failure" } }), "CI failing"],
-    ["mine, changes requested", view("o/cf", 1, "t", { author: "me", review: "changes_requested" }), "Changes requested"],
-    ["mine, a draft", view("o/cf", 1, "t", { author: "me", draft: true, mergeState: "draft" }), "Draft"],
-    ["asking for my review", view("o/cf", 3, "t"), "Review requested"],
-    ["someone else's, approved", view("o/cf", 1, "t", { review: "approved" }), "Approved"],
-    ["someone else's, a draft", view("o/cf", 1, "t", { draft: true, mergeState: "draft" }), "Draft"],
+    ["mine, ready", view("o/cf", 1, "t", { author: "me", status: "ready", review: "approved" }), "Ready to merge"],
+    ["mine, failing checks", view("o/cf", 1, "t", { author: "me", status: "checks-failing" }), "CI failing"],
+    ["mine, changes requested", view("o/cf", 1, "t", { author: "me", status: "changes-requested" }), "Changes requested"],
+    ["mine, a draft", view("o/cf", 1, "t", { author: "me", status: "draft" }), "Draft"],
+    ["asking for my review", view("o/cf", 3, "t", { status: "awaiting-review", needs: [...asked] }), "Review requested"],
+    ["someone else's, approved", view("o/cf", 1, "t", { status: "ready", review: "approved" }), "Approved"],
+    ["someone else's, mergeable without a review", view("o/cf", 1, "t", { status: "ready" }), "Mergeable"],
+    ["someone else's, a draft", view("o/cf", 1, "t", { status: "draft" }), "Draft"],
   ] as const)("%s", (_name, pr, want) => {
     expect(status(pr)).toBe(want);
   });
 
   it("an unknown viewer has no pull requests of their own", () => {
     // Ready, approved: "Ready to merge" is an author's word; not knowing the viewer, it is "Approved".
-    expect(status(view("o/cf", 1, "t", { author: "me", review: "approved" }), { login: "", requested: new Set() })).toBe("Approved");
+    expect(status(view("o/cf", 1, "t", { author: "me", status: "ready", review: "approved" }), "")).toBe("Approved");
   });
 });
 

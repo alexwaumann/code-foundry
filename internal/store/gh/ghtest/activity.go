@@ -11,21 +11,52 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 )
 
-// known gives pull requests what the store knows of every one, whatever else a test left out.
-func known(prs []gh.PullRequest) []gh.PullRequest {
+// known gives pull requests what the store knows of every one, whatever else a test left out,
+// and their status and needs of the viewer that SetViewer set.
+func (s *Store) known(prs []gh.PullRequest, requested []gh.PullRequest) []gh.PullRequest {
 	prs = slices.Clone(prs)
 	for i := range prs {
 		p := &prs[i]
 		p.URL = cmp.Or(p.URL, fmt.Sprintf("https://github.com/%s/pull/%d", p.Repo, p.Number))
 		p.HeadSHA = cmp.Or(p.HeadSHA, "0123456789012345678901234567890123456789")
 	}
+	var viewer string
+	if v := s.Snapshot().Viewer.Viewer; v != nil {
+		viewer = v.Login
+	}
+	return shown(prs, viewer, requested)
+}
+
+// knownOne is known of one pull request, with the dashboard's review requests.
+func (s *Store) knownOne(p gh.PullRequest) gh.PullRequest {
+	return s.known([]gh.PullRequest{p}, s.Snapshot().Dashboard.ReviewRequested)[0]
+}
+
+// shown is prs with their status and needs of viewer as the store gives them, those in
+// requested asking for the viewer's review.
+func shown(prs []gh.PullRequest, viewer string, requested []gh.PullRequest) []gh.PullRequest {
+	prs = slices.Clone(prs)
+	for i, p := range prs {
+		asked := slices.ContainsFunc(requested, func(r gh.PullRequest) bool { return r.Repo == p.Repo && r.Number == p.Number })
+		prs[i] = gh.Shown(p, viewer, asked)
+	}
 	return prs
+}
+
+// Shown is d as the store shows it to viewer: each row with its status and needs, a pull
+// request in ReviewRequested asking for the viewer's review wherever it is listed.
+func Shown(d gh.Dashboard, viewer string) gh.Dashboard {
+	asked := d.ReviewRequested
+	d.Authored, d.ReviewRequested, d.Reviewed, d.RecentlyMerged = shown(d.Authored, viewer, asked), shown(d.ReviewRequested, viewer, asked),
+		shown(d.Reviewed, viewer, asked), shown(d.RecentlyMerged, viewer, asked)
+	return d
 }
 
 // SetDashboard replaces the dashboard (including its Stats) and publishes
 // gh.DashboardUpdated.
 func (s *Store) SetDashboard(d gh.Dashboard) {
-	d.Authored, d.ReviewRequested, d.Reviewed, d.RecentlyMerged = known(d.Authored), known(d.ReviewRequested), known(d.Reviewed), known(d.RecentlyMerged)
+	asked := d.ReviewRequested
+	d.Authored, d.ReviewRequested, d.Reviewed, d.RecentlyMerged = s.known(d.Authored, asked), s.known(d.ReviewRequested, asked), s.known(d.Reviewed, asked), s.known(d.RecentlyMerged, asked)
 	s.update(func(n *gh.Snapshot) { n.Dashboard = d })
 	if s.bus != nil {
 		bus.Publish(s.bus, gh.DashboardUpdated{FetchedAt: d.FetchedAt})
@@ -34,6 +65,8 @@ func (s *Store) SetDashboard(d gh.Dashboard) {
 
 // SetProjects replaces the project-wide lists and publishes gh.DashboardUpdated.
 func (s *Store) SetProjects(p gh.ProjectPullRequests) {
+	asked := s.Snapshot().Dashboard.ReviewRequested
+	p.Open.PullRequests, p.Merged.PullRequests = s.known(p.Open.PullRequests, asked), s.known(p.Merged.PullRequests, asked)
 	s.update(func(n *gh.Snapshot) { n.Projects = p })
 	if s.bus != nil {
 		bus.Publish(s.bus, gh.DashboardUpdated{FetchedAt: s.Snapshot().Dashboard.FetchedAt})
@@ -66,7 +99,7 @@ func (s *Store) SetCanonicalSlug(slug, canon string) {
 // SetBranchPullRequests sets what BranchPullRequests returns for b.Slug and b.HeadRef
 // and publishes gh.BranchPullRequestsUpdated.
 func (s *Store) SetBranchPullRequests(b gh.BranchPullRequests) {
-	b.PullRequests = known(b.PullRequests)
+	b.PullRequests = s.known(b.PullRequests, s.Snapshot().Dashboard.ReviewRequested)
 	s.mu.Lock()
 	s.branch[b.Slug+"@"+b.HeadRef] = b
 	s.mu.Unlock()

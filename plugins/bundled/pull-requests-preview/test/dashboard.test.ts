@@ -5,7 +5,7 @@ import { filtered, queues } from "../src/model";
 
 function pr(number: number, repo = "org/atlas", author = "me") {
   return {
-    number, repo, author: { login: author }, title: "Fix " + number,
+    number, repo, author: { login: author }, title: "Fix " + number, state: "open", status: "ready", needs: [],
     review: { decision: "approved", requested: { items: [], more: false }, latest: { items: [], more: false } },
     head: { branch: "b" + number }, base: { branch: "main" },
     mergeStatus: "clean", updatedAt: new Date(2026, 1, number).toISOString(),
@@ -16,7 +16,7 @@ function fixture() {
   return {
     authenticated: true, disabled: false,
     account: { login: "me" }, trackedRepos: ["ORG/Atlas", "org/other"],
-    authored: list([pr(1)]), reviewRequested: list([pr(2)]), reviewed: list([pr(3)]),
+    authored: list([pr(1)]), reviewRequested: list([{ ...pr(2), needs: [{ kind: "review", reason: "requested" }] }]), reviewed: list([pr(3)]),
     recentlyMerged: list([pr(17), pr(18), pr(19, "elsewhere/lib")]),
     projectMerged: { ...list([pr(17), pr(20, "org/atlas", "someone")], 9), searchUrl: "merged" },
     projectOpen: { ...list([

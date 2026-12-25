@@ -5,6 +5,7 @@
  * only says what the detail shows.
  */
 import type { CheckView, PullRequestDetailView, PullRequestReviewerView } from "@/api/gh";
+import { asksForReview, reviewNeed } from "@/components/prs/reviewQueue";
 import { mergeAvailability } from "./merge";
 import { ago, checkTone, threadLocation, type Tone } from "./model";
 import { reviewVisible, sameLogin } from "./review";
@@ -274,31 +275,24 @@ const YOUR_REVIEW: Partial<Record<PullRequestReviewerView["state"], string>> = {
   approved: "You approved",
   changes_requested: "You requested changes",
   commented: "You commented",
-  dismissed: "Your review was dismissed",
 };
 
 /**
- * The viewer's submitted review that commits landed after, with no new request for it (the
- * bell's "Review again", reviewQueue's new_commits): never on their own pull request.
- */
-function staleReview(d: PullRequestDetailView, viewer: string): PullRequestReviewerView | undefined {
-  if (sameLogin(d.pullRequest.author, viewer)) return undefined;
-  return d.reviewers.find((r) => !r.isTeam && sameLogin(r.login, viewer) && !r.requested && r.stale && r.state !== "" && r.state !== "pending");
-}
-
-/**
- * The reviews rows of an open pull request: the viewer's requested review (or their review
- * that the head moved past: "Changed since your review", calm, never blocking), then what
- * the reviews say (changes requested, approved, required). The viewer is never in the
- * "waiting on" lists: their own row says it.
+ * The reviews rows of an open pull request: the viewer's review when the daemon says that it
+ * needs it (reviewNeed): asked for, by name or through a team, or asked before and changed
+ * since or dismissed ("Changed since your review", calm, never blocking); then what the reviews
+ * say (changes requested, approved, required). The viewer is never in the "waiting on" lists:
+ * their own row says it.
  */
 function reviewRows(d: PullRequestDetailView, viewer: string, now: number): ReadinessRow[] {
   const pr = d.pullRequest;
   const isViewer = (r: PullRequestReviewerView) => !r.isTeam && sameLogin(r.login, viewer);
-  const mine = d.reviewers.find((r) => r.requested && isViewer(r));
+  const why = reviewNeed(pr);
+  const asked = asksForReview(pr);
   const rows: ReadinessRow[] = [];
   const base = { action: null, expandable: false } as const;
-  if (mine) {
+  if (asked) {
+    const by = why === "team" ? "asked your team for a review" : "asked for your review";
     rows.push({
       ...base,
       id: "review-request",
@@ -306,23 +300,23 @@ function reviewRows(d: PullRequestDetailView, viewer: string, now: number): Read
       icon: "eye",
       title: "Your review is requested",
       meta: "",
-      lines: [{ kind: "text", text: pr.author ? `${pr.author} asked for your review` : "Asked for your review" }],
+      lines: [{ kind: "text", text: pr.author ? `${pr.author} ${by}` : by.charAt(0).toUpperCase() + by.slice(1) }],
       task: "review",
       // Required reviews: the viewer's is the one missing.
       blocking: pr.review === "review_required",
     });
   }
-  const stale = mine ? undefined : staleReview(d, viewer);
-  if (stale) {
-    const when = stale.submittedAtMs === null ? "" : ` ${ago(stale.submittedAtMs, now)}`;
+  if (why === "new-commits" || why === "dismissed") {
+    const mine = d.reviewers.find(isViewer);
+    const when = mine?.submittedAtMs == null ? "" : ` ${ago(mine.submittedAtMs, now)}`;
     rows.push({
       ...base,
       id: "review-stale",
       tone: "info",
       icon: "eye",
-      title: "Changed since your review",
+      title: why === "dismissed" ? "Your review was dismissed" : "Changed since your review",
       meta: "",
-      lines: [{ kind: "text", text: `${YOUR_REVIEW[stale.state] ?? "You reviewed"}${when}` }],
+      lines: [{ kind: "text", text: `${(why !== "dismissed" && mine && YOUR_REVIEW[mine.state]) || "You reviewed"}${when}` }],
       task: "review",
       blocking: false,
     });
@@ -344,7 +338,7 @@ function reviewRows(d: PullRequestDetailView, viewer: string, now: number): Read
     return rows;
   }
   if (pr.review === "review_required") {
-    if (mine && approvals.length === 0 && waiting.length === 0) return rows;
+    if (asked && approvals.length === 0 && waiting.length === 0) return rows;
     const lines: SubLine[] = [...approvals, { kind: "text", text: waiting.length > 0 ? `Waiting on ${names(waiting)}` : "Waiting on a reviewer with write access" }];
     rows.push({ ...base, id: "review", tone: "pending", icon: "clock", title: approvals.length > 0 ? "More approvals required" : "Review required", meta: "", lines, task: null, blocking: true });
     return rows;
@@ -357,7 +351,7 @@ function reviewRows(d: PullRequestDetailView, viewer: string, now: number): Read
     return rows;
   }
   // Reviews are not required here.
-  if (mine) return rows;
+  if (asked) return rows;
   rows.push({
     ...base,
     id: "review",

@@ -26,9 +26,14 @@ export function reviewAccess(d: Detail, login: string) {
     me?.state === "changes-requested" ? "request-changes" :
     me?.state === "commented" ? "comment" : null;
   const open = pr.state === "open";
+  // The app says whether it asks for the user's review, by name or through a team.
+  const reason = pr.needs.find(n => n.kind === "review")?.reason ?? "";
+  const requested = reason === "requested" || reason === "team";
   return {
-    mine, own, requested: !!me?.requested,
-    review: open && (d.viewer.canUpdate || !!me?.requested),
+    mine, own, requested,
+    /** Why the app says that the user should review it again; "" when it does not. */
+    again: reason === "new-commits" || reason === "dismissed" ? reason : "" as const,
+    review: open && (d.viewer.canUpdate || requested),
     request: open && d.viewer.canUpdate,
     choose(draft?: Verdict): Verdict {
       return own ? "comment" : draft ?? mine ?? "approve";

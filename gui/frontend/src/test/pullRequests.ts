@@ -34,6 +34,8 @@ export function pullRequestView(o: Partial<PullRequestView> = {}): PullRequestVi
     partial: false,
     nodeId: "",
     revision: 0,
+    status: "open",
+    needs: [],
     ...o,
   };
 }
