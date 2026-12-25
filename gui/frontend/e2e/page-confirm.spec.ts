@@ -76,19 +76,17 @@ test("Change comes on after the wait and only then answers", async ({ page }) =>
 
 test("presses in a row keep Change off", async ({ page }) => {
   await openBridgeThread(page);
-  await doc(page).locator("#archive").click();
-  const ok = dialog(page).getByTestId("confirm-ok");
-  await expect(ok).toBeDisabled();
-  const box = await ok.boundingBox();
-  if (!box) throw new Error("no Change button");
-  // In the page, so a busy machine cannot stretch the gaps past the wait. Each press goes to
-  // what is really at that point: the dialog while Change is off, Change once it is on.
-  await page.evaluate(
-    ({ x, y }) =>
-      new Promise<void>((done) => {
+  // In the page, from the moment Change shows, so a busy machine cannot stretch a gap past the
+  // wait: the first one either, which the test's own steps after the dialog opened did. Each
+  // press goes to what is really at Change's place: the dialog while Change is off, Change once it is on.
+  await page.evaluate(() => {
+    const change = () => document.querySelector<HTMLElement>('[data-testid="confirm-dialog"] [data-testid="confirm-ok"]');
+    (window as unknown as { presses: Promise<void> }).presses = new Promise<void>((done) => {
+      const press = (button: HTMLElement) => {
         let presses = 0;
         const stream = setInterval(() => {
-          const at = document.elementFromPoint(x, y);
+          const box = button.getBoundingClientRect();
+          const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
           at?.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
           at?.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
           (at as HTMLElement | null)?.click();
@@ -97,9 +95,19 @@ test("presses in a row keep Change off", async ({ page }) => {
             done();
           }
         }, 150);
-      }),
-    { x: box.x + box.width / 2, y: box.y + box.height / 2 },
-  );
+      };
+      const shown = new MutationObserver(() => {
+        const button = change();
+        if (!button) return;
+        shown.disconnect();
+        press(button);
+      });
+      shown.observe(document.body, { childList: true, subtree: true });
+    });
+  });
+  await doc(page).locator("#archive").click();
+  await page.evaluate(() => (window as unknown as { presses: Promise<void> }).presses);
+  const ok = dialog(page).getByTestId("confirm-ok");
   await expect(ok).toBeDisabled();
   expect(await ranConfirmed()).toBe(false);
   await expect(ok).toBeEnabled();
