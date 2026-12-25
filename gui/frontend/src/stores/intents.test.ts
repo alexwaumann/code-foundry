@@ -252,6 +252,22 @@ describe("notify", () => {
 });
 
 describe("showView from the daemon", () => {
+  it("needs.popup from this window's press stays shut once the user closed a popup since (Escape right after the key)", async () => {
+    const { useNeedsStore, dismissNeedsPopup, popupDismissals } = await import("./needs");
+    useNeedsStore.setState({ popup: null });
+    const at = String(popupDismissals());
+    applyIntent({ kind: "showView", name: "needs.popup", params: { thread: "s1", seq: "1", dismissed: at } });
+    expect(useNeedsStore.getState().popup).toBe("s1");
+    // The next press goes out with the count as it is; the user closes the popup before its answer.
+    const pressed = String(popupDismissals());
+    dismissNeedsPopup();
+    applyIntent({ kind: "showView", name: "needs.popup", params: { thread: "s2", seq: "2", dismissed: pressed } });
+    expect(useNeedsStore.getState().popup).toBeNull();
+    // Another window's or the CLI's press carries no count: it opens.
+    applyIntent({ kind: "showView", name: "needs.popup", params: { thread: "s2", seq: "3" } });
+    expect(useNeedsStore.getState().popup).toBe("s2");
+  });
+
   it("settings opens the sheet, needs.popup opens and closes the popup the daemon chose, help opens the overlay", async () => {
     const { startViewSync, useViewsStore } = await import("./views");
     const { useNeedsStore } = await import("./needs");

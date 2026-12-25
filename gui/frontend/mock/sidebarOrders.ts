@@ -42,6 +42,8 @@ export const NO_WINDOW = "no window shows a sidebar";
 
 export class SidebarOrders {
   private readonly byId = new Map<string, Window>();
+  /** Orders.seq: one popup count for every window, above any report. */
+  private seq = 0;
 
   /** `front` is the open windows, the one in front first (Clients.Front). */
   constructor(private readonly front: () => string[]) {}
@@ -51,6 +53,7 @@ export class SidebarOrders {
     if (!id || !this.front().includes(id)) return false;
     const w = this.byId.get(id) ?? { report: r, popup: "", popupSeq: 0, went: [] };
     w.report = r;
+    this.seq = Math.max(this.seq, r.popupSeq);
     w.went = w.went.filter((t) => r.done.includes(t));
     this.byId.set(id, w);
     this.prune();
@@ -65,6 +68,7 @@ export class SidebarOrders {
 
   reset(): void {
     this.byId.clear();
+    this.seq = 0;
   }
 
   /** Orders.Next: null when that window has no report; move takes the user there. */
@@ -72,12 +76,13 @@ export class SidebarOrders {
     this.prune();
     const w = id ? this.byId.get(id) : this.front().map((f) => this.byId.get(f)).find((x) => x !== undefined);
     if (!w) return null;
-    const g = choose(w, among, back, where());
+    const g = choose(w, among, back, where(), this.seq + 1);
     if (!g.thread) return g;
     move(g);
     if (among === "waiting") {
       w.popupSeq = g.popupSeq;
       w.popup = g.popup ? g.thread : "";
+      this.seq = Math.max(this.seq, g.popupSeq);
     } else if (among === "done") {
       if (w.report.done.every((t) => w.went.includes(t))) w.went = [];
       w.went.push(g.thread);
@@ -86,7 +91,7 @@ export class SidebarOrders {
   }
 }
 
-function choose(w: Window, among: Among, back: boolean, at: Where): Go {
+function choose(w: Window, among: Among, back: boolean, at: Where, seq: number): Go {
   const r = w.report;
   if (among === "waiting") {
     let from = at.thread;
@@ -94,7 +99,7 @@ function choose(w: Window, among: Among, back: boolean, at: Where): Go {
       if (w.popup) from = w.popup;
     } else if (r.popup) from = r.popup;
     const next = after(r.waiting, from);
-    return next ? { thread: next, popup: next !== r.ember, popupSeq: w.popupSeq + 1 } : none();
+    return next ? { thread: next, popup: next !== r.ember, popupSeq: seq } : none();
   }
   if (among === "done") {
     let unread = r.done.filter((t) => !w.went.includes(t));

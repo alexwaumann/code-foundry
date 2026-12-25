@@ -2488,6 +2488,9 @@
     },
     "thread.next": {
       "args": {
+        "dismissed": {
+          "internal": "window"
+        },
         "window": {
           "internal": "window"
         }

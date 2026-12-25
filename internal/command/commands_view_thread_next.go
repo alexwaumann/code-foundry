@@ -17,7 +17,9 @@ import (
 
 // ViewNeedsPopup is the ShowView name that opens the Needs you popup of the thread its
 // "thread" param names, or with none closes the one open. Its "seq" param is what the window
-// reports back once it carried it out (UiService.PublishSidebarOrder popup_seq).
+// reports back once it carried it out (UiService.PublishSidebarOrder popup_seq). Its
+// "dismissed" param, from the window's own press, is how many popups the user had closed then:
+// a window where the user closed one since opens none (an Escape right after the key).
 const ViewNeedsPopup = "needs.popup"
 
 // SidebarOrders is what thread.next chooses by: each window's sidebar order (sidebar.Orders).
@@ -79,6 +81,7 @@ func (d ThreadNextDeps) command() Command {
 			{Name: "back", Type: Bool, Description: "With list: the thread above instead"},
 			focusArg,
 			{Name: "window", Type: String, Internal: ForWindow, Description: "The window whose sidebar it goes by (its events stream's client id); default: the one in front"},
+			{Name: "dismissed", Type: String, Internal: ForWindow, Description: "How many Needs you popups the user had closed in the window when it pressed; it goes back with the popup"},
 		},
 		Run: d.run,
 	}
@@ -102,7 +105,7 @@ func (d ThreadNextDeps) run(ctx context.Context, uctx Context, a Args) (Result, 
 	g, err := d.Orders.Next(a.String("window"), among, a.Bool("back"),
 		func() (sidebar.Where, error) { return d.where(ctx) },
 		func(g sidebar.Go) (err error) {
-			commit, err = d.move(ctx, g)
+			commit, err = d.move(ctx, g, a.String("dismissed"))
 			return err
 		})
 	switch {
@@ -177,9 +180,9 @@ func (d ThreadNextDeps) anchor(ctx context.Context, id string) (string, error) {
 // move takes the user to g: its Needs you popup, or the thread's tab, focused or opened as the
 // window's own open does (thread.open --focus), with an open popup closed when it was a waiting
 // round's.
-func (d ThreadNextDeps) move(ctx context.Context, g sidebar.Go) (layoutstore.Commit, error) {
+func (d ThreadNextDeps) move(ctx context.Context, g sidebar.Go, dismissed string) (layoutstore.Commit, error) {
 	if g.Popup {
-		d.popup(g.Thread, g.PopupSeq)
+		d.popup(g.Thread, g.PopupSeq, dismissed)
 		return layoutstore.Commit{}, nil
 	}
 	op := &core.OpenThread{Thread: g.Thread, Focus: true}
@@ -196,17 +199,20 @@ func (d ThreadNextDeps) move(ctx context.Context, g sidebar.Go) (layoutstore.Com
 		return c, layoutErr(err)
 	}
 	if g.PopupSeq != 0 {
-		d.popup("", g.PopupSeq)
+		d.popup("", g.PopupSeq, "")
 	}
 	return c, nil
 }
 
-// popup opens thread's Needs you popup in the windows, or closes theirs for "".
-func (d ThreadNextDeps) popup(thread string, seq int64) {
+// popup opens thread's Needs you popup in the windows, or closes theirs for "". dismissed is
+// the pressing window's (ViewNeedsPopup).
+func (d ThreadNextDeps) popup(thread string, seq int64, dismissed string) {
 	if d.Emitter == nil {
 		return
 	}
-	d.Emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowView_{ShowView: &v1.UiIntent_ShowView{
-		Name: ViewNeedsPopup, Params: map[string]string{"thread": thread, "seq": strconv.FormatInt(seq, 10)},
-	}}})
+	params := map[string]string{"thread": thread, "seq": strconv.FormatInt(seq, 10)}
+	if dismissed != "" {
+		params["dismissed"] = dismissed
+	}
+	d.Emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowView_{ShowView: &v1.UiIntent_ShowView{Name: ViewNeedsPopup, Params: params}}})
 }
