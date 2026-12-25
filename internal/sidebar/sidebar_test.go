@@ -264,3 +264,81 @@ func TestWindows(t *testing.T) {
 }
 
 func (w *windows) Front() []string { return *w }
+
+// A window keeps its popup count across a new stream and a daemon restart: one that reports
+// seq 7 to a fresh daemon gets popups numbered above it, so quick presses before its next
+// report still go on from the popup each asked for.
+func TestPopupSeqAboveTheWindowsCount(t *testing.T) {
+	o := sidebar.New(&windows{"w"})
+	r := sidebar.Report{Waiting: []string{"p", "q", "r"}, Popup: "p", PopupSeq: 7}
+	if err := o.Publish("w", r); err != nil {
+		t.Fatal(err)
+	}
+	s := &screen{focused: "a", popup: "p"}
+	var got []string
+	var seqs []int64
+	for range 3 {
+		g, err := o.Next("", sidebar.Waiting, false, s.where, s.move)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, seqs = append(got, g.Thread), append(seqs, g.PopupSeq)
+	}
+	if want := []string{"q", "r", "p"}; !slices.Equal(got, want) {
+		t.Errorf("went to %v, want %v", got, want)
+	}
+	if want := []int64{8, 9, 10}; !slices.Equal(seqs, want) {
+		t.Errorf("seqs %v, want %v", seqs, want)
+	}
+}
+
+// Every window carries out every popup, so each reports the others' seqs as its own: the
+// numbers are one count, and a window's press before its report goes on from its own popup.
+func TestPopupSeqTwoWindows(t *testing.T) {
+	ws := &windows{"a", "b"}
+	o := sidebar.New(ws)
+	r := sidebar.Report{Waiting: []string{"p", "q", "r"}}
+	for _, id := range []string{"a", "b"} {
+		if err := o.Publish(id, r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sa, sb := &screen{focused: "x"}, &screen{focused: "x"}
+	ga, err := o.Next("a", sidebar.Waiting, false, sa.where, sa.move)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Both windows carried out a's popup and said so.
+	shown := sidebar.Report{Waiting: r.Waiting, Popup: ga.Thread, PopupSeq: ga.PopupSeq}
+	for _, id := range []string{"a", "b"} {
+		if err := o.Publish(id, shown); err != nil {
+			t.Fatal(err)
+		}
+	}
+	gb, err := o.Next("b", sidebar.Waiting, false, sb.where, sb.move)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gb.PopupSeq <= ga.PopupSeq {
+		t.Fatalf("b's popup seq %d, want above a's %d", gb.PopupSeq, ga.PopupSeq)
+	}
+	// b presses again before any report: it goes on from the popup it asked for.
+	gb2, err := o.Next("b", sidebar.Waiting, false, sb.where, sb.move)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := []string{ga.Thread, gb.Thread, gb2.Thread}; !slices.Equal(got, []string{"p", "q", "r"}) {
+		t.Errorf("went to %v, want p, q, r", got)
+	}
+	// a, which carried out b's popups too, goes on from the one on screen.
+	if err := o.Publish("a", sidebar.Report{Waiting: r.Waiting, Popup: gb2.Thread, PopupSeq: gb2.PopupSeq}); err != nil {
+		t.Fatal(err)
+	}
+	ga2, err := o.Next("a", sidebar.Waiting, false, sa.where, sa.move)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ga2.Thread != "p" || ga2.PopupSeq <= gb2.PopupSeq {
+		t.Errorf("a went to %s with seq %d, want p above %d", ga2.Thread, ga2.PopupSeq, gb2.PopupSeq)
+	}
+}

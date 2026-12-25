@@ -96,6 +96,11 @@ type Orders struct {
 	// mu is held from a choice through its move, so that the next press sees the focus moved.
 	mu   sync.Mutex
 	byID map[string]*window
+	// seq is the greatest popup seq given out or reported. Every window carries out every
+	// needs.popup, and a window's own count outlives its stream and the daemon, so one count
+	// for all windows that starts above any report keeps each new popup above what a window has
+	// done already.
+	seq int64
 }
 
 // New is Orders over the open windows.
@@ -116,6 +121,7 @@ func (o *Orders) Publish(id string, r Report) error {
 		o.byID[id] = w
 	}
 	w.report = r
+	o.seq = max(o.seq, r.PopupSeq)
 	w.went = slices.DeleteFunc(w.went, func(t string) bool { return !slices.Contains(r.Done, t) })
 	o.pruneLocked()
 	return nil
@@ -156,7 +162,7 @@ func (o *Orders) Next(id string, among Among, back bool, where func() (Where, er
 	if err != nil {
 		return Go{}, err
 	}
-	g := w.choose(among, back, at)
+	g := w.choose(among, back, at, o.seq+1)
 	if g.Thread == "" {
 		return g, nil
 	}
@@ -165,6 +171,7 @@ func (o *Orders) Next(id string, among Among, back bool, where func() (Where, er
 		return Go{}, err
 	}
 	w.commit(among, g)
+	o.seq = max(o.seq, g.PopupSeq)
 	return g, nil
 }
 
@@ -181,9 +188,9 @@ func (o *Orders) windowLocked(id string) *window {
 	return nil
 }
 
-// choose is where among goes from at, by w's report and what thread.next did since. It changes
-// nothing: commit records it once the move is made.
-func (w *window) choose(among Among, back bool, at Where) Go {
+// choose is where among goes from at, by w's report and what thread.next did since; a popup
+// it asks for takes seq. It changes nothing: commit records it once the move is made.
+func (w *window) choose(among Among, back bool, at Where, seq int64) Go {
 	r := w.report
 	switch among {
 	case Waiting:
@@ -201,7 +208,7 @@ func (w *window) choose(among Among, back bool, at Where) Go {
 		if next == "" {
 			return Go{}
 		}
-		g := Go{Thread: next, Popup: next != r.Ember, PopupSeq: w.popupSeq + 1}
+		g := Go{Thread: next, Popup: next != r.Ember, PopupSeq: seq}
 		return g
 	case Done:
 		return Go{Thread: finished(slices.DeleteFunc(slices.Clone(r.Done), func(t string) bool { return slices.Contains(w.went, t) }), r.Done, at.Thread)}
