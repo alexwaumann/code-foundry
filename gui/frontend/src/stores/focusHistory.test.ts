@@ -231,7 +231,7 @@ describe("back and forward", () => {
     expect(await stepFocus(-1)).toBe(false);
     useSettingsStore.setState({ snapshot: { values: { "layout.threads_open_as": "panes" } } as never });
     expect(await stepFocus(-1)).toBe(true);
-    expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-1", focus: "true" } });
+    expect(runs.at(-1)).toEqual({ name: "thread.open", args: { thread: "s-1", focus: "true" } });
     // s-1 comes back with a new tab id: still the same entry, so forward stays (nothing pushed).
     LAYOUT.spaces = [space(pane("p-1", [tab("t-e", "thread", "s-1")]), "p-1", { id: "sp-a", name: "Main" }), LAYOUT.spaces[1] ?? space(null, "")];
     await seedLayout({ ...LAYOUT, rev: 3, currentSpaceId: "sp-a" });
@@ -239,7 +239,7 @@ describe("back and forward", () => {
     expect(useFocusHistoryStore.getState()).toMatchObject({ index: 0 });
     expect(useFocusHistoryStore.getState().entries).toHaveLength(2);
     expect(await stepFocus(1)).toBe(true);
-    expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-3", focus: "true" } });
+    expect(runs.at(-1)).toEqual({ name: "thread.open", args: { thread: "s-3", focus: "true" } });
     useSettingsStore.setState({ snapshot: null });
   });
 
@@ -281,7 +281,7 @@ describe("back and forward", () => {
       expect(hook.result.current).toBe(true);
 
       expect(await stepFocus(-1)).toBe(true);
-      expect(runs).toEqual([{ name: "thread.open", args: { id: "s-0", focus: "true" } }]);
+      expect(runs).toEqual([{ name: "thread.open", args: { thread: "s-0", focus: "true" } }]);
       expect(useFocusHistoryStore.getState().index).toBe(0);
 
       // Only the removed s-1 behind s-3: back has nowhere to go, and the button follows the store.
@@ -316,7 +316,7 @@ describe("back and forward", () => {
       useFocusHistoryStore.setState({ entries: [entry("s-0", "t-0"), { space: "sp-a", pane: "p-1", tab: "t-c", thread: "s-3" }], index: 1 });
       loadThreads(t, thread("s-3"));
       expect(await stepFocus(-1)).toBe(true);
-      expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-0", focus: "true", ...(preview ? { preview: "true" } : {}) } });
+      expect(runs.at(-1)).toEqual({ name: "thread.open", args: { thread: "s-0", focus: "true", ...(preview ? { preview: "true" } : {}) } });
     });
 
     it("a thread opened again in another space than its entry's is still that entry, so forward stays", async () => {
@@ -328,7 +328,7 @@ describe("back and forward", () => {
       useFocusHistoryStore.setState({ entries: [{ space: "sp-b", pane: "p-9", tab: "t-z", thread: "s-9" }, { space: "sp-a", pane: "p-1", tab: "t-c", thread: "s-3" }], index: 1 });
       loadThreads(thread("s-9", { archived: true }), thread("s-3"));
       expect(await stepFocus(-1)).toBe(true);
-      expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-9", focus: "true", preview: "true" } });
+      expect(runs.at(-1)).toEqual({ name: "thread.open", args: { thread: "s-9", focus: "true", preview: "true" } });
       // The daemon opens s-9 in the current space, replacing s-3.
       LAYOUT.spaces = [space(pane("p-1", [tab("t-e", "thread", "s-9")]), "p-1", { id: "sp-a", name: "Main" }), LAYOUT.spaces[1] ?? space(null, "")];
       await seedLayout({ ...LAYOUT, rev: 3, currentSpaceId: "sp-a" });
@@ -336,7 +336,7 @@ describe("back and forward", () => {
       expect(useFocusHistoryStore.getState().index).toBe(0);
       expect(useFocusHistoryStore.getState().entries).toHaveLength(2);
       expect(await stepFocus(1)).toBe(true);
-      expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-3", focus: "true" } });
+      expect(runs.at(-1)).toEqual({ name: "thread.open", args: { thread: "s-3", focus: "true" } });
     });
   });
 });

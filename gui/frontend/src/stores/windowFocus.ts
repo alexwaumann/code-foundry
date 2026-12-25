@@ -2,7 +2,7 @@
  * Which of a daemon's windows a window-local intent from the CLI acts in: the focused one,
  * else the one focused most recently. The daemon sends a UiIntent to every window; most
  * ShowViews are meant for all of them, but some open a popover that only one window should
- * show (thread.move.open's move picker).
+ * show (thread.move --pick's move picker).
  *
  * Every window writes its id to localStorage when it takes the focus. WebKit's localStorage
  * is shared by every window on this machine (stores/persisted.ts), so the key names the

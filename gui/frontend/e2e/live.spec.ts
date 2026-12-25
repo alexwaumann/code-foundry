@@ -148,7 +148,7 @@ test("threads end to end against the real daemon", async ({ page }) => {
     // leaves it). Opened from the Archived section, the pane looks the same (the composer, no
     // reconnect card), and a message starts Claude again with the conversation kept.
     await test.step("d: an archived thread keeps its composer; a message continues it", async () => {
-      cli("thread", "archive", "--id", s1.id, "--archived", "--yes");
+      cli("thread", "archive", "--thread", s1.id, "--archived", "--yes");
       await expect
         .poll(() => threadInfo(s1.id)?.state, { timeout: 20_000 })
         .toBe("THREAD_STATE_DISCONNECTED");
@@ -204,14 +204,16 @@ test("threads end to end against the real daemon", async ({ page }) => {
       expect(listThreads()).toHaveLength(before); // nothing was created
     });
 
-    // (f) `thread focus` from the CLI selects the thread in the GUI.
+    // (f) `thread open --focus` from the CLI selects the thread in the GUI.
     await test.step("f: CLI focus selects the thread", async () => {
       await row(page, `s:${created[1] ?? ""}`).click();
       await expect(row(page, `s:${created[1] ?? ""}`)).toHaveAttribute(
         "aria-selected",
         "true",
       );
-      expect(cli("thread", "focus", "--id", s1.id)).toMatch(/windows=[1-9]/);
+      expect(cli("thread", "open", "--thread", s1.id, "--focus")).toMatch(
+        /thread \S+ (is open|opened) as /,
+      );
       await expect(row(page, `s:${s1.id}`)).toHaveAttribute(
         "aria-selected",
         "true",

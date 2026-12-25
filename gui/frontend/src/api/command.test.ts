@@ -18,6 +18,12 @@ it("a command lists before its rows, each a view of its own", () => {
   expect(views[1]).not.toHaveProperty("noPalette");
 });
 
+it("a command with rows asks for what its own ask names, as thread.rename asks for the name its Regenerate row does without", () => {
+  const args = [{ name: "name", type: ArgType.STRING, positional: true }, { name: "auto", type: ArgType.BOOL }];
+  const views = toCommandViews(create(CommandSchema, { name: "thread.rename", title: "Rename Thread", args, ask: ["name"], rows: [{ call: "thread.rename --auto", args: { auto: "true" }, title: "Regenerate Thread Name" }] }));
+  expect(views.map((v) => v.asks)).toEqual([["name"], []]);
+});
+
 it("a command without rows says nothing of what to ask", () => {
   expect(toCommandViews(create(CommandSchema, { name: "tab.close", title: "Close Tab" }))).toEqual([expect.not.objectContaining({ asks: expect.anything() as unknown })]);
 });

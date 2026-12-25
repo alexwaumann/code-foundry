@@ -61,7 +61,7 @@ func newNotificationRegistry(t *testing.T, fail error) (*command.Registry, *noti
 	}
 	forget := stand("plugin.ci.forget", "build")
 	forget.Confirm = "Forget build {build}?"
-	if err := r.RegisterAll(stand("thread.send", "id", "text"), stand("thread.new", "prompt", "project", "no-project"),
+	if err := r.RegisterAll(stand("thread.send", "thread", "text"), stand("thread.new", "prompt", "project", "no-project"),
 		stand("url.open", "url"), stand("plugin.ci.retry", "build"), forget, stand("plugin.restart", "plugin"),
 		stand("pr.open", "repo", "number", "focus"), stand("pr.task", "repo", "number", "kind", "thread", "clone")); err != nil {
 		t.Fatal(err)
@@ -193,7 +193,7 @@ func TestNotificationAct(t *testing.T) {
 		wantErr   func(error) bool
 	}{
 		{name: "send", action: notification.ActionSpec{Action: notification.Action{Label: "Tell", Kind: notification.KindSend, ThreadID: "s-7754a478e649", Text: "go on"}},
-			wantCall: call{name: "thread.send", args: map[string]string{"id": "s-7754a478e649", "text": "go on"}}, wantState: "resolved"},
+			wantCall: call{name: "thread.send", args: map[string]string{"thread": "s-7754a478e649", "text": "go on"}}, wantState: "resolved"},
 		{name: "start in a project", action: notification.ActionSpec{Action: notification.Action{Label: "Fix", Kind: notification.KindStart, Prompt: "fix it", ProjectID: "api"}},
 			wantCall: call{name: "thread.new", args: map[string]string{"prompt": "fix it", "project": "api"}}, wantState: "resolved"},
 		{name: "start without a project", action: notification.ActionSpec{Action: notification.Action{Label: "Ask", Kind: notification.KindStart, Prompt: "why"}},
@@ -202,7 +202,7 @@ func TestNotificationAct(t *testing.T) {
 			wantCall: call{name: "url.open", args: map[string]string{"url": "https://ci.example.com/1"}}, wantState: "shown"},
 		{name: "a failed action leaves it", fail: errors.New("thread is gone"),
 			action:   notification.ActionSpec{Action: notification.Action{Label: "Tell", Kind: notification.KindSend, ThreadID: "s-7754a478e649", Text: "go on"}},
-			wantCall: call{name: "thread.send", args: map[string]string{"id": "s-7754a478e649", "text": "go on"}}, wantState: "shown",
+			wantCall: call{name: "thread.send", args: map[string]string{"thread": "s-7754a478e649", "text": "go on"}}, wantState: "shown",
 			wantErr: func(err error) bool { return strings.Contains(err.Error(), "thread is gone") }},
 		{name: "a command action runs the plugin's command", source: "ci",
 			action:   notification.ActionSpec{Action: notification.Action{Label: "Retry", Kind: notification.KindCommand, Command: "retry", Args: map[string]string{"build": "7"}}},

@@ -109,7 +109,7 @@ function renderAgentUsage(agents: readonly ThreadAgent[]): string {
 export function usageCommands(world: World): CommandEntry[] {
   return [
     verb("thread.usage", {
-      // CLI only: the palette has view.usage, which opens the Usage page.
+      // CLI only: the palette has usage.open, which opens the Usage page.
       when: (ctx) => !ctx?.activeView,
       run: async (_ctx, a) => {
         const all = a.all === "true";

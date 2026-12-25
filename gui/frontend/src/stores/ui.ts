@@ -65,7 +65,7 @@ export type FocusRegion = "sidebar" | "content" | "palette";
  * the member picker of "Run in…" (for `palette.threadId`), the previous prompts
  * (composer.history; components/palette/PromptsPicker.tsx), or the file finder over
  * `palette.threadId` (file.goto; components/palette/FileFinder.tsx; its Text mode,
- * `palette.fileMode`, is file.goto --text), the Find dialog over every thread (search.open;
+ * `palette.fileMode`, is file.goto --text), the Find dialog over every thread (thread.goto --text;
  * components/search/SearchDialog.tsx), Go to Thread (thread.goto; components/palette/GotoThread.tsx),
  * or Go to Pull Request (pr.goto, or a number typed in the command list;
  * components/palette/GotoPullRequest.tsx).
@@ -184,7 +184,7 @@ interface UiState {
   openPalette: (query?: string, commandName?: string | null, context?: UiContextView) => void;
   /** Opens the palette on the project picker (thread.new's presenter). */
   openProjectPicker: (returnTo?: FocusRegion) => void;
-  /** Opens the palette on the "Run in…" member picker for a thread (thread.run-in's presenter). */
+  /** Opens the palette on the "Run in…" member picker for a thread (thread.move's presenter). */
   openRunInPicker: (threadId: string, returnTo?: FocusRegion) => void;
   /** Opens the palette on the previous prompts (composer.history's presenter without a focused composer). */
   openPromptsPalette: () => void;
@@ -192,10 +192,10 @@ interface UiState {
   openFilesPalette: (threadId: string, mode?: FileFinderMode, query?: string) => void;
   /** Switches the open file finder's mode (Tab, its Files / Text switch). */
   setFileFinderMode: (mode: FileFinderMode) => void;
-  /** Opens the palette on the Find dialog over every thread (search.open's presenter). */
-  openSearchPalette: () => void;
-  /** Opens the palette on Go to Thread (thread.goto's presenter). */
-  openThreadsPalette: () => void;
+  /** Opens the palette on the Find dialog over every thread (thread.goto --text's presenter). */
+  openSearchPalette: (query?: string) => void;
+  /** Opens the palette on Go to Thread (thread.goto's presenter), its field starting with `query`. */
+  openThreadsPalette: (query?: string) => void;
   /** Opens the palette on Go to Pull Request (pr.goto's presenter). */
   openPullRequestsPalette: () => void;
   /**
@@ -444,13 +444,13 @@ export const useUiStore = create<UiState>()(
       setFileFinderMode: (mode) => {
         set((s) => (s.palette.page === "files" && s.palette.fileMode !== mode ? { palette: { ...s.palette, fileMode: mode } } : s));
       },
-      openSearchPalette: () => {
+      openSearchPalette: (query = "") => {
         noteReturn(get().palette.open);
-        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "search", returnTo: returnRegion(s) } }));
+        set((s) => ({ palette: { open: true, query, commandName: null, page: "search", returnTo: returnRegion(s) } }));
       },
-      openThreadsPalette: () => {
+      openThreadsPalette: (query = "") => {
         noteReturn(get().palette.open);
-        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "threads", returnTo: returnRegion(s) } }));
+        set((s) => ({ palette: { open: true, query, commandName: null, page: "threads", returnTo: returnRegion(s) } }));
       },
       openPullRequestsPalette: () => {
         noteReturn(get().palette.open);

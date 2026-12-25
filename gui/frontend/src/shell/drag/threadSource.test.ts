@@ -80,18 +80,18 @@ describe("what an Archived or Snoozed row's drop runs", () => {
   it.each([
     ["a pane's middle", { kind: "pane", pane: "p-1" }, { pane: "p-1" }],
     ["a place in a strip", { kind: "strip", pane: "p-1", index: 1 }, { pane: "p-1", index: "1" }],
-    ["a pane's edge", { kind: "edge", pane: "p-1", edge: "right" }, { split: "p-1", edge: "right" }],
+    ["a pane's edge", { kind: "edge", pane: "p-1", edge: "right" }, { beside: "p-1", edge: "right" }],
     ["the grid's outer edge", { kind: "outer", edge: "bottom" }, { outer: "bottom" }],
   ] as const)("on %s: one thread.open with the place, archived or snoozed (no unarchive, no unsnooze)", (_, target, args) => {
     for (const [id, archived] of [["s-arch", true], ["s-gone", true], ["s-snz", false]] as const) {
       const plan = rowDrop(row(id, archived), target);
-      expect(plan).toEqual(open({ id, ...args }));
+      expect(plan).toEqual(open({ thread: id, ...args }));
       expect(plan?.commands.map((c) => c.name)).not.toContain("thread.unarchive");
     }
   });
 
   it("a rail is a pane as a whole: thread.open into it", () => {
-    expect(rowDrop(row("s-arch", true), { kind: "pane", pane: "p-1" })).toEqual(open({ id: "s-arch", pane: "p-1" }));
+    expect(rowDrop(row("s-arch", true), { kind: "pane", pane: "p-1" })).toEqual(open({ thread: "s-arch", pane: "p-1" }));
   });
 
   it("an archived thread whose tab is open here moves that tab, as an active row's does", () => {
@@ -105,8 +105,8 @@ describe("what an Archived or Snoozed row's drop runs", () => {
 
   describe("on a space tab", () => {
     it("a snoozed row moves its thread there, as an active row does; not to its own space", () => {
-      expect(rowDrop(row("s-snz"), null, "sp-b")).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { id: "s-snz", space: "sp-b" } }] });
-      expect(rowDrop(row("s-act"), null, "sp-b")).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { id: "s-act", space: "sp-b" } }] });
+      expect(rowDrop(row("s-snz"), null, "sp-b")).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { thread: "s-snz", space: "sp-b" } }] });
+      expect(rowDrop(row("s-act"), null, "sp-b")).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { thread: "s-act", space: "sp-b" } }] });
       expect(rowDrop(row("s-snz"), null, "sp-a")).toBeNull();
     });
 
@@ -118,8 +118,8 @@ describe("what an Archived or Snoozed row's drop runs", () => {
     });
 
     it("an archived row with its tab open moves that tab to the space; not to the space it is open in", () => {
-      expect(rowDrop(row("s-here", true), null, "sp-b")).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { id: "s-here", space: "sp-b" } }] });
-      expect(rowDrop(row("s-far", true), null, "sp-a")).toEqual({ space: "sp-a", commands: [{ name: "thread.space.move", args: { id: "s-far", space: "sp-a" } }] });
+      expect(rowDrop(row("s-here", true), null, "sp-b")).toEqual({ space: "sp-b", commands: [{ name: "thread.space.move", args: { thread: "s-here", space: "sp-b" } }] });
+      expect(rowDrop(row("s-far", true), null, "sp-a")).toEqual({ space: "sp-a", commands: [{ name: "thread.space.move", args: { thread: "s-far", space: "sp-a" } }] });
       expect(rowDrop(row("s-far", true), null, "sp-b")).toBeNull();
     });
   });

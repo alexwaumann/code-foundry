@@ -39,7 +39,7 @@ describe("defaultSnoozeOf", () => {
   });
 });
 
-describe("Snooze to Default (thread.snooze.default's presenter)", () => {
+describe("Snooze to Default (thread.snooze --snoozed's presenter)", () => {
   const at = (id: string) => snoozePresets(NOW).find((p) => p.id === id)?.untilMs;
 
   it.each([
@@ -67,7 +67,7 @@ describe("Snooze to Default (thread.snooze.default's presenter)", () => {
 
   it("is the command's presenter, on the thread in view", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
-    expect(presentCommand("thread.snooze.default")).toBe(true);
+    expect(presentCommand("thread.snooze --snoozed")).toBe(true);
     expect(snoozeThread).toHaveBeenCalledTimes(1);
     expect((snoozeThread.mock.calls[0] as unknown[])[0]).toBe("s-1");
   });

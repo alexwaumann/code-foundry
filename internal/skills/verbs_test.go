@@ -37,6 +37,7 @@ var notFlags = []string{
 	"until-seen", // an example of a plugin's own flag name (reference/manifest.md)
 	"card",       // a CSS variable (reference/react.md)
 	"flag",       // the guide's word for any flag ("every other arg is a `--flag`")
+	"add-dir",    // Claude Code's own, which a plugin's AddDirs become (reference/host-api.md)
 }
 
 // notFlagPrefixes are CSS custom properties.

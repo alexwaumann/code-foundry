@@ -11,6 +11,7 @@ import type { AreaCommands, AreaService } from "./area";
 import { agentCommands } from "./conversation/agents";
 import { mcpCommands, mcpStatusStarted } from "./conversation/mcp";
 import { messageCommands } from "./conversation/messages";
+import { editCommands } from "./conversation/edit";
 import { metadataCommands } from "./conversation/metadata";
 import { readCommands } from "./conversation/read";
 import { rpcAsync } from "./conversation/rpc";
@@ -22,7 +23,7 @@ import { waitCommands } from "./conversation/wait";
 export const commands: AreaCommands = (world) => {
   // Invoke resolves a subscription id's suffix against every thread's (resolve.go SubscriptionID).
   world.ids.listers.subscription ??= () => subscriptionIds(world);
-  return [...messageCommands(world), ...waitCommands(world), ...subscriptionCommands(world), ...stageCommands(world), ...agentCommands(world), ...mcpCommands(world), ...readCommands(world), ...metadataCommands(world), ...usageCommands(world)];
+  return [...messageCommands(world), ...editCommands(world), ...waitCommands(world), ...subscriptionCommands(world), ...stageCommands(world), ...agentCommands(world), ...mcpCommands(world), ...readCommands(world), ...metadataCommands(world), ...usageCommands(world)];
 };
 
 export const threadService: AreaService<typeof ThreadService> = (world) => ({

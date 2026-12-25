@@ -203,7 +203,7 @@ export async function stepFocus(by: 1 | -1): Promise<boolean> {
     // Panes and single: the thread opens again, replacing the one its pane shows now; as the
     // preview tab when a click would open it as one (archived, snoozed, a child).
     const preview: Record<string, string> = previewOnOpen(useThreadsStore.getState().byId, live.thread) ? { preview: "true" } : {};
-    return (await runLayoutCommand("thread.open", { id: live.thread, focus: "true", ...preview })) !== null;
+    return (await runLayoutCommand("thread.open", { thread: live.thread, focus: "true", ...preview })) !== null;
   }
   return (await runLayoutCommand("space.focus", { space: live.space, focus: "true" })) !== null;
 }

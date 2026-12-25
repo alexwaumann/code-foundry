@@ -56,28 +56,26 @@ afterEach(() => {
 });
 
 describe("during a background setup", () => {
-  it("Interrupt reads Cancel and runs thread.setup.cancel", async () => {
+  it("Interrupt reads Cancel and runs thread.interrupt once, which cancels the setup", async () => {
     composer();
     expect(interrupt()).toBeNull();
     expect(cancel()?.textContent).toBe("Cancel");
     pressCancel();
     await waitFor(() => {
-      expect(invocationsOf("thread.setup.cancel").map((i) => i.args)).toEqual([{ id: ID }]);
+      expect(invocationsOf("thread.interrupt").map((i) => i.args)).toEqual([{ thread: ID }]);
     });
-    expect(invocationsOf("thread.interrupt")).toEqual([]);
   });
 
-  it("Interrupt's key cancels too, and never reaches the daemon as an interrupt", async () => {
+  it("Interrupt's key cancels too: one thread.interrupt, the daemon deciding what it stops", async () => {
     useCommandsStore.setState({ commands: [INTERRUPT] });
     expect(startCommandNamed("thread.interrupt")).toBe(true);
     await waitFor(() => {
-      expect(invocationsOf("thread.setup.cancel").map((i) => i.args)).toEqual([{ id: ID }]);
+      expect(invocationsOf("thread.interrupt").map((i) => i.args)).toEqual([{ thread: ID }]);
     });
-    expect(invocationsOf("thread.interrupt")).toEqual([]);
   });
 
   it("too late: Interrupt returns once the daemon says Claude is starting", async () => {
-    daemon.handlers.set("thread.setup.cancel", () => {
+    daemon.handlers.set("thread.interrupt", () => {
       put({ setup: setup("done"), state: "connected", status: "busy", statusReason: "working" });
       throw refuse("it was too late to cancel it, and Claude is starting");
     });
@@ -97,7 +95,7 @@ describe("during a background setup", () => {
     });
     fireEvent.click(screen.getByTestId("thread-send"));
     await waitFor(() => {
-      expect(invocationsOf("thread.send").map((i) => i.args)).toEqual([{ id: ID, text: "and this" }]);
+      expect(invocationsOf("thread.send").map((i) => i.args)).toEqual([{ thread: ID, text: "and this" }]);
     });
   });
 
@@ -148,7 +146,7 @@ describe("a setup someone waits for", () => {
   it("Interrupt's key does nothing there", () => {
     useCommandsStore.setState({ commands: [INTERRUPT] });
     startCommandNamed("thread.interrupt");
-    expect(invocationsOf("thread.setup.cancel")).toEqual([]);
+    expect(invocationsOf("thread.interrupt")).toEqual([]);
     expect(invocationsOf("thread.interrupt")).toEqual([]);
   });
 });
@@ -179,9 +177,9 @@ describe("the setup's note", () => {
     expect(placeholder()).toBe(AWAITING);
   });
 
-  it("Try again runs thread.setup.retry, and its refusal is the error line", async () => {
+  it("Try again runs thread.restart, and its refusal is the error line", async () => {
     put(failed);
-    daemon.handlers.set("thread.setup.retry", () => {
+    daemon.handlers.set("thread.restart", () => {
       throw refuse("thread kept nothing to try its setup again with");
     });
     composer(false);
@@ -204,7 +202,7 @@ describe("the setup's note", () => {
     composer(false);
     fireEvent.click(screen.getByTestId("thread-setup-edit"));
     await waitFor(() => {
-      expect(invocationsOf("thread.setup.discard").map((i) => i.args)).toEqual([{ id: ID }]);
+      expect(invocationsOf("thread.setup.discard").map((i) => i.args)).toEqual([{ thread: ID }]);
     });
   });
 

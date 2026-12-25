@@ -18,7 +18,7 @@ type ShellBackend interface {
 	StopShell(ctx context.Context, threadID, taskID string) (*v1.Thread, error)
 }
 
-func threadShellStopCmd(b ThreadBackend, idArg ArgSpec) Command {
+func threadShellStopCmd(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.shell.stop",
 		JSON:      threadRecord,
@@ -31,11 +31,11 @@ func threadShellStopCmd(b ThreadBackend, idArg ArgSpec) Command {
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			{Name: "task", Type: String, Required: true, Positional: true, Description: "The shell's task id (thread get lists them)"},
-			idArg,
+			threadArg(),
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			res, err := b.StopShell(ctx, a.String("id"), a.String("task"))
+			res, err := b.StopShell(ctx, a.String("thread"), a.String("task"))
 			if err != nil {
 				return Result{}, err
 			}

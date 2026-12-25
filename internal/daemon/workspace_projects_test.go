@@ -26,10 +26,10 @@ func TestWorkspaceInUse(t *testing.T) {
 	}{
 		{name: "nobody there", threads: []thread.Thread{{ID: "s-1", WorktreePath: "/src/web"}}},
 		{name: "one thread", threads: []thread.Thread{{ID: "s-1", Name: "t", WorktreePath: "/cfg/workspaces/w-1"}},
-			want: "thread t (s-1) runs in its folder; archive it or move it with thread run-in"},
+			want: "thread t (s-1) runs in its folder; archive it or move it with thread move"},
 		{name: "two, one unnamed", threads: []thread.Thread{
 			{ID: "s-1", Name: "t", WorktreePath: "/cfg/workspaces/w-1"}, {ID: "s-2", WorktreePath: "/cfg/workspaces/w-1/sub"}},
-			want: "threads t (s-1), s-2 run in its folder; archive them or move them with thread run-in"},
+			want: "threads t (s-1), s-2 run in its folder; archive them or move them with thread move"},
 		{name: "archived or removing", threads: []thread.Thread{
 			{ID: "s-1", WorktreePath: "/cfg/workspaces/w-1", ArchivedAt: archived}, {ID: "s-2", WorktreePath: "/cfg/workspaces/w-1", Removing: true}}},
 		{name: "another workspace's folder", threads: []thread.Thread{{ID: "s-1", WorktreePath: "/cfg/workspaces/w-10"}}},

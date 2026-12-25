@@ -51,7 +51,7 @@ func unreadSentence(t Thread, by string) string {
 	if n > 1 {
 		what, goes = "your "+strconv.Itoa(n)+" messages: they wait", "go"
 	}
-	return fmt.Sprintf("It has not read %s, and %s if its setup is tried again (code-foundry thread setup retry %s).", what, goes, t.ID)
+	return fmt.Sprintf("It has not read %s, and %s if its setup is tried again (code-foundry thread restart %s).", what, goes, t.ID)
 }
 
 // waitsThroughSetup reports whether r, a one-shot that fired about t, stays for the turn it

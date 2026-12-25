@@ -348,7 +348,8 @@ func flagPairs(c contract, r report) {
 func thingFirst(c contract, r report) {
 	for _, v := range c.commands {
 		thing, rename := strings.CutSuffix(v.name, ".rename")
-		if !rename || !slices.ContainsFunc(v.args, func(a flagged) bool { return a.name == thing }) {
+		// A thread's verbs take theirs as --thread, since it is mostly the caller's own.
+		if !rename || thing == "thread" || !slices.ContainsFunc(v.args, func(a flagged) bool { return a.name == thing }) {
 			continue
 		}
 		first := slices.IndexFunc(v.args, func(a flagged) bool { return a.positional })
@@ -607,6 +608,8 @@ func differ(flag flagged, arg member) string {
 	}
 	sorted := func(values []string) []string { return slices.Sorted(slices.Values(values)) }
 	switch {
+	// A command that acts on each of several (thread.archive) takes the one that a page names.
+	case flag.ids && flag.kind == list && arg.kind == text:
 	case flag.kind != arg.kind:
 		return "is a " + string(flag.kind) + ", and the page operation's a " + string(arg.kind)
 	case flag.kind == oneOf && !slices.Equal(sorted(flag.values), sorted(arg.values)):

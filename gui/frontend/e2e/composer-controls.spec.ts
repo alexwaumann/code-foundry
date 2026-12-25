@@ -42,7 +42,7 @@ test("in a 480px pane the popover hangs from the pill's right edge, inside the p
   expect(b.y + b.height <= p.y || b.y >= p.y + p.height).toBe(true);
 
   await popover.getByRole("radio", { name: "Sonnet 5.5" }).click();
-  await expect.poll(async () => (await invocations()).some((i) => i.name === "thread.set-model" && i.args.model === "claude-sonnet-5-5[1m]")).toBe(true);
+  await expect.poll(async () => (await invocations()).some((i) => i.name === "thread.edit" && i.args.model === "claude-sonnet-5-5[1m]")).toBe(true);
   await expect(pill).toHaveAccessibleName(/^Model: Sonnet 5\.5,/);
   await expect(popover).toBeVisible();
   await expect(popover.getByRole("radio", { name: "Sonnet 5.5" })).toHaveAttribute("aria-checked", "true");

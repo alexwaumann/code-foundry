@@ -61,7 +61,7 @@ describe("archiving a thread with unsaved files", () => {
     ["archived=true", { archived: "true" }, ["s-1"]],
     ["the toggle on a live thread", {}, ["s-1"]],
     ["archived=false", { archived: "false" }, []],
-    ["ids", { ids: "s-1,s-3" }, ["s-1", "s-3"]],
+    ["several", { thread: "s-1,s-3" }, ["s-1", "s-3"]],
   ])("archives the threads %s names", (_name, args, want) => {
     expect(threadsArchived(args, ctx)).toEqual(want);
   });
@@ -107,8 +107,8 @@ describe("archiving a thread with unsaved files", () => {
 
 describe("removing a thread with unsaved files", () => {
   it.each([
-    ["id", { id: "s-3" }, ["s-3"]],
-    ["ids, trimmed", { ids: "s-1, s-3," }, ["s-1", "s-3"]],
+    ["one", { thread: "s-3" }, ["s-3"]],
+    ["several, trimmed", { thread: "s-1, s-3," }, ["s-1", "s-3"]],
     ["nothing: the thread in view", {}, ["s-1"]],
   ])("removes the threads %s names", (_name, args, want) => {
     expect(threadsRemoved(args, ctx)).toEqual(want);
@@ -121,7 +121,7 @@ describe("removing a thread with unsaved files", () => {
       "s-1": { ...thread("s-1", false), createdBy: "owned" },
     };
     useThreadsStore.setState({ byId: byId as never, order: ["s-1234abcd", "s-1"], owned: ["owned"] });
-    expect(threadsRemoved({ id: "abcd" }, ctx)).toEqual(["s-1234abcd", "owned", "s-1"]);
+    expect(threadsRemoved({ thread: "abcd" }, ctx)).toEqual(["s-1234abcd", "owned", "s-1"]);
   });
 
   it.each(["keep", "discard", "save", "save failed"])("guards a put-away grandchild through an archived creator: %s", async (choice) => {
@@ -133,11 +133,11 @@ describe("removing a thread with unsaved files", () => {
       fork: { ...thread("fork", false), parentId: "lead" },
     };
     useThreadsStore.setState({ byId: byId as never, order: Object.keys(byId) });
-    const args = { ids: "lead,worker,lead" };
+    const args = { thread: "lead,worker,lead" };
     expect(threadsRemoved(args, ctx)).toEqual(["lead", "worker", "s-1"]);
     if (choice === "save failed") api.write.mockRejectedValueOnce(new Error("read only"));
     else api.write.mockResolvedValueOnce({ path: view.path, size: 5, modifiedAtMs: 200, conflict: false, notFound: false });
-    const asked = guardRemove(choice === "save" ? { id: "lead" } : args, ctx);
+    const asked = guardRemove(choice === "save" ? { thread: "lead" } : args, ctx);
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.title).toBe("Save changes to .env?");
     });
@@ -151,7 +151,7 @@ describe("removing a thread with unsaved files", () => {
 
   it("asks for each dirty file, open or put away; Keep editing stops the removal and keeps the edits", async () => {
     await dirty(true);
-    const asked = guardRemove({ id: "s-1" }, ctx);
+    const asked = guardRemove({ thread: "s-1" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending).toMatchObject({ title: "Save changes to .env?", message: "Removing “Thread s-1” closes this file for good. Unsaved edits are lost if you discard them.", alternateLabel: "Discard", cancelLabel: "Keep editing" });
@@ -163,7 +163,7 @@ describe("removing a thread with unsaved files", () => {
 
   it("several threads say so; Discard lets the removal go", async () => {
     await dirty();
-    const asked = guardRemove({ ids: "s-1,s-3" }, ctx);
+    const asked = guardRemove({ thread: "s-1,s-3" }, ctx);
     if (asked === true) throw new Error("did not ask");
     await vi.waitFor(() => {
       expect(useConfirmStore.getState().pending?.message).toBe("Removing these threads closes this file for good. Unsaved edits are lost if you discard them.");
@@ -175,7 +175,7 @@ describe("removing a thread with unsaved files", () => {
 
   it("another thread's removal or a clean file asks nothing, at once", async () => {
     await dirty();
-    expect(guardRemove({ id: "s-3" }, ctx)).toBe(true);
+    expect(guardRemove({ thread: "s-3" }, ctx)).toBe(true);
     noteDraft(KEY, "a=1\n");
     expect(guardRemove({}, ctx)).toBe(true);
   });

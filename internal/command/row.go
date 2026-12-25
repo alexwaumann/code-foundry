@@ -16,7 +16,8 @@ import (
 //
 // The palette asks for the required arguments that a call does not give, and, for a command
 // without Rows, for its optional enums. A command with Rows asks for an optional argument only
-// where a row's Ask names it: its enums are mostly what its rows choose.
+// where a row's Ask, or for the call without arguments the command's own Ask, names it: its
+// enums are mostly what its rows choose.
 type Row struct {
 	// Args are what the row gives, as they travel ("true", "left"). A row without any is the
 	// command itself, which has its own title.
@@ -66,7 +67,7 @@ func callsOf(c *Command, eff Command, uctx Context, title string, avail bool) []
 	out = append(out, Call{
 		Call: c.Name, Title: title, Description: c.Description, Category: c.Category,
 		Keybindings: eff.Keybindings, DefaultKeybindings: slices.Clone(c.Keybindings),
-		KeybindingsYield: c.KeybindingsYield, NoKeybinding: c.NoKeybinding, NoPalette: c.NoPalette,
+		KeybindingsYield: c.KeybindingsYield, NoKeybinding: c.NoKeybinding, NoPalette: c.NoPalette, Ask: slices.Clone(c.Ask),
 		Available: avail && (c.CallWhen == nil || c.CallWhen(uctx)),
 	})
 	for i, r := range eff.Rows {
@@ -106,8 +107,16 @@ func (c *Command) ownRows() []Row {
 	return rows
 }
 
-// validateRows checks the shape of c's rows.
+// validateRows checks the shape of c's rows, and of what the command itself asks.
 func (c *Command) validateRows() error {
+	if len(c.Ask) > 0 && len(c.Rows) == 0 {
+		return errors.New("a command asks (Ask) only when it has rows: one without asks for its optional enums by itself")
+	}
+	for _, name := range c.Ask {
+		if _, err := c.rowArg(name); err != nil {
+			return fmt.Errorf("ask: %w", err)
+		}
+	}
 	seen := map[string]bool{}
 	for _, r := range c.Rows {
 		call := FormatCall(c.Name, c.Args, r.Args)
@@ -122,17 +131,20 @@ func (c *Command) validateRows() error {
 	return nil
 }
 
-func (c *Command) validateRow(r Row) error {
-	spec := func(name string) (ArgSpec, error) {
-		i := slices.IndexFunc(c.Args, func(a ArgSpec) bool { return a.Name == name })
-		if i < 0 {
-			return ArgSpec{}, fmt.Errorf("unknown argument %q", name)
-		}
-		if c.Args[i].Internal != Public {
-			return ArgSpec{}, fmt.Errorf("argument %q is internal, so nobody could write the call", name)
-		}
-		return c.Args[i], nil
+// rowArg is the spec of the argument name that a row gives or asks for.
+func (c *Command) rowArg(name string) (ArgSpec, error) {
+	i := slices.IndexFunc(c.Args, func(a ArgSpec) bool { return a.Name == name })
+	if i < 0 {
+		return ArgSpec{}, fmt.Errorf("unknown argument %q", name)
 	}
+	if c.Args[i].Internal != Public {
+		return ArgSpec{}, fmt.Errorf("argument %q is internal, so nobody could write the call", name)
+	}
+	return c.Args[i], nil
+}
+
+func (c *Command) validateRow(r Row) error {
+	spec := c.rowArg
 	if len(r.Args) == 0 {
 		return errors.New("a row gives an argument; the call without any is the command itself")
 	}

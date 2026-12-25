@@ -165,7 +165,7 @@ describe("Ember preview", () => {
     click("Approve v2");
     await waitFor(() => { expect(command).toHaveBeenCalledTimes(1); });
     expect(command).toHaveBeenCalledWith("thread.send", expect.objectContaining({
-      id: EMBER_THREAD, text: "Review request [u]\nApproved [t-1a2b3c4d@20]\nI accept this result only. This does not authorize merging, publishing or deploying.",
+      thread: EMBER_THREAD, text: "Review request [u]\nApproved [t-1a2b3c4d@20]\nI accept this result only. This does not authorize merging, publishing or deploying.",
     }), expect.anything());
   });
 
@@ -249,7 +249,7 @@ describe("Ember preview", () => {
     click("Send as feedback only");
     await screen.findByText(/Feedback wasn’t sent/);
     expect(command).toHaveBeenCalledWith("thread.send", expect.objectContaining({
-      id: EMBER_THREAD, text: expect.stringContaining("Feedback sent [t-1a2b3c4d@20]") as unknown,
+      thread: EMBER_THREAD, text: expect.stringContaining("Feedback sent [t-1a2b3c4d@20]") as unknown,
       "composer-text": "Feedback sent · Add release notes for 0.20 · v2\n1. Outcome\nMore detail",
     }), expect.anything());
     expect(screen.getByText("More detail")).toBeTruthy();
@@ -287,7 +287,7 @@ describe("Ember preview", () => {
     click("Add comment");
     click("Request changes");
     await waitFor(() => { expect(command).toHaveBeenCalledWith("thread.send", expect.objectContaining({
-      id: EMBER_THREAD, text: expect.stringContaining("Review request [u]\nChanges requested [t-2b3c4d5e@40]") as unknown,
+      thread: EMBER_THREAD, text: expect.stringContaining("Review request [u]\nChanges requested [t-2b3c4d5e@40]") as unknown,
     }), expect.anything()); });
   });
 });

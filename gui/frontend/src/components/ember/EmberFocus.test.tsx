@@ -184,7 +184,7 @@ describe("optional summary", () => {
     click("Share in main chat");
     await waitFor(() => { expect(screen.queryByRole("button", { name: /Review summary/ })).toBeNull(); });
     expect(command).toHaveBeenCalledTimes(2);
-    expect(command).toHaveBeenLastCalledWith("thread.send", { id: threadId, text: "Wait for the toolchain." }, expect.anything());
+    expect(command).toHaveBeenLastCalledWith("thread.send", { thread: threadId, text: "Wait for the toolchain." }, expect.anything());
     expect(getDraft(main)).toMatchObject({ text: "Later" });
   });
 });

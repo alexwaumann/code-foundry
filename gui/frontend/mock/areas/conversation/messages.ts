@@ -1,7 +1,6 @@
 /**
- * Messages, requests and a thread's settings: thread.send, .compact, .interrupt, .respond,
- * .message.cancel and .resend, .set-model, .set-mode and .set-effort
- * (internal/command/commands_thread.go, commands_thread_compact.go,
+ * Messages and requests: thread.send, .compact, .interrupt, .respond, .message.cancel and
+ * .resend (internal/command/commands_thread.go, commands_thread_compact.go,
  * commands_thread_message.go; internal/api/thread.go, thread_cancel.go).
  */
 import { randomBytes } from "node:crypto";
@@ -21,9 +20,10 @@ import { isAppRequest, NOT_USERS } from "../../requests";
 import { oneLine } from "../../thread";
 import type { World } from "../../world";
 import { answeredLine, describeRequest, parseAnswers, pendingIds, pendingLines, pendingRecords, questionTexts, requestItem, requestResolved, respondedBefore, stillPending, threadLabel, askingThread, type ItemInit } from "./format";
-import { removedError } from "../lifecycleWords";
+import { keptClause, removedError } from "../lifecycleWords";
+import { cancelSetup } from "../lifecycleBackend";
 import { plainResult } from "./rpc";
-import { threadRecord, transcriptItem } from "../../publicRecords";
+import { transcriptItem } from "../../publicRecords";
 import { answerAsks, answersAsk, awaitReply, renotify } from "./subscriptions";
 import { waitThread } from "./wait";
 import { trimSpace } from "../../goStrings";
@@ -113,12 +113,12 @@ export function sendMessage(world: World, req: { threadId: string; text: string;
 }
 
 /** model.Label: a listed model's label, else the value. */
-function modelLabel(value: string): string {
+export function modelLabel(value: string): string {
   return MODELS.find((m) => m.value === value)?.label ?? value;
 }
 
 /** notRunning: no Claude process up. */
-function notRunning(world: World, id: string): boolean {
+export function notRunning(world: World, id: string): boolean {
   const st = world.thread(id).state;
   return st === ThreadState.DISCONNECTED || st === ThreadState.CLOSING;
 }
@@ -135,22 +135,17 @@ function messageItemId(world: World, threadId: string, ref: string): string {
   return it.id ?? "";
 }
 
-/** The thread as ThreadService answers it. */
-function threadOf(world: World, id: string) {
-  return world.threadMsg(world.thread(id));
-}
-
 export function messageCommands(world: World): CommandEntry[] {
   const logs = world.logs;
   return [
     verb("thread.send", {
       when: hasThread,
       run: async (ctx, a) => {
-        const id = a.id ?? "";
+        const id = a.thread ?? "";
         const caller = askingThread(ctx, callerThread(ctx));
-        // notSelfSend: from inside a thread with no --id, the context default is the sender itself.
-        if (!ctx?.activeView && !givenArg(ctx, "id") && caller !== "" && id === caller) {
-          throw new CommandError("invalid", `not sending to the thread this runs in (${id}) without --id; name the thread the message is for with --id`);
+        // notSelfSend: from inside a thread with no --thread, the context default is the sender itself.
+        if (!ctx?.activeView && !givenArg(ctx, "thread") && caller !== "" && id === caller) {
+          throw new CommandError("invalid", `not sending to the thread this runs in (${id}) without --thread; name the thread the message is for with --thread`);
         }
         const wait = a.wait === "true";
         let limit = 0;
@@ -191,7 +186,7 @@ export function messageCommands(world: World): CommandEntry[] {
     verb("thread.compact", {
       when: hasThread,
       run: (ctx, a) => {
-        const id = a.id ?? "";
+        const id = a.thread ?? "";
         logs.calls.push(`compact ${id}`);
         const item = logs.compact(id);
         let msg = `compacting thread ${id}`;
@@ -200,21 +195,29 @@ export function messageCommands(world: World): CommandEntry[] {
         return plainResult(msg, transcriptItem(item, true));
       },
     }),
+    // thread.interrupt (commands_thread_setup.go): a setup running in the background is canceled
+    // instead, with what it made; worktrees with work in them stay.
     verb("thread.interrupt", {
       when: hasThread,
       run: async (ctx, a) => {
-        const id = a.id ?? "";
+        const id = a.thread ?? "";
+        const t = world.threads.get(id);
+        if (t?.setup?.background && t.setup.phase === ThreadSetupPhase.RUNNING) {
+          const { s, kept } = cancelSetup(world, id);
+          const label = threadLabel(world.threadMsg(s));
+          return plainResult(`canceled the setup of thread ${label}${keptClause(kept)}`, { stopped: "setup", keptWorktrees: kept });
+        }
         logs.calls.push(`interrupt ${id}`);
         world.thread(id);
         await interruptStarted(world, id);
         logs.interrupt(id, askingThread(ctx, callerThread(ctx)));
-        return { message: `interrupted thread ${id}`, resultJson: "" };
+        return plainResult(`interrupted thread ${id}`, { stopped: "turn", keptWorktrees: [] });
       },
     }),
     verb("thread.message.cancel", {
       when: hasThread,
       run: (_ctx, a) => {
-        const id = a.id ?? "";
+        const id = a.thread ?? "";
         logs.calls.push(`cancel-message ${id} ${a.message ?? ""}`);
         const it = logs.cancelMessage(id, messageItemId(world, id, a.message ?? ""));
         const text = it.payload?.case === "userMessage" ? (it.payload.value.text ?? "") : "";
@@ -224,7 +227,7 @@ export function messageCommands(world: World): CommandEntry[] {
     verb("thread.message.resend", {
       when: hasThread,
       run: (_ctx, a) => {
-        const id = a.id ?? "";
+        const id = a.thread ?? "";
         logs.calls.push(`resend-message ${id} ${a.message ?? ""}`);
         const r = logs.resendMessage(id, messageItemId(world, id, a.message ?? ""));
         let msg = `sent again to thread ${id} as #${String(r.item.ordinal ?? 0n)}`;
@@ -235,7 +238,7 @@ export function messageCommands(world: World): CommandEntry[] {
     verb("thread.respond", {
       when: hasThread,
       run: (ctx, a) => {
-        const id = a.id ?? "";
+        const id = a.thread ?? "";
         // An answer alone allows the question.
         const decision = (a.decision || "allow") as "allow" | "allow-session" | "deny";
         const req = a.request ?? "";
@@ -274,44 +277,6 @@ export function messageCommands(world: World): CommandEntry[] {
         return plainResult(line, { item: transcriptItem(it, true), pending: pendingRecords(world.thread(id), logs.itemsOf(id), logs.pendingOf(id), pending.requestId ?? "") });
       },
     }),
-    verb("thread.set-model", {
-      when: hasThread,
-      run: async (_ctx, a) => {
-        const id = a.id ?? "";
-        logs.calls.push(`set-model ${id} ${a.model ?? ""}`);
-        await liveSetting(world, id, () => {
-          logs.setModel(id, a.model ?? "");
-        });
-        const s = threadOf(world, id);
-        return plainResult(`thread ${threadLabel(s)} uses ${modelLabel(s.model ?? "")}`, threadRecord(s));
-      },
-    }),
-    verb("thread.set-mode", {
-      when: hasThread,
-      run: async (_ctx, a) => {
-        const id = a.id ?? "";
-        logs.calls.push(`set-mode ${id} ${a.permission ?? ""}`);
-        await liveSetting(world, id, () => {
-          logs.setPermission(id, a.permission ?? "");
-        });
-        const s = threadOf(world, id);
-        return plainResult(`thread ${threadLabel(s)} runs ${a.permission ?? ""}`, threadRecord(s));
-      },
-    }),
-    verb("thread.set-effort", {
-      when: hasThread,
-      run: (_ctx, a) => {
-        const id = a.id ?? "";
-        logs.calls.push(`set-effort ${id} ${a.effort ?? ""}`);
-        logs.setEffort(id, a.effort ?? "");
-        const s = threadOf(world, id);
-        const label = threadLabel(s);
-        let msg = `thread ${label} restarts with reasoning ${s.effort ?? ""}`;
-        if (s.effortPending && onTurn(world, id)) msg = `thread ${label} switches to reasoning ${s.effort ?? ""} after this turn`;
-        else if (notRunning(world, id)) msg = `thread ${label} uses reasoning ${s.effort ?? ""} from its next message`;
-        return plainResult(msg, threadRecord(s));
-      },
-    }),
   ];
 }
 
@@ -333,7 +298,7 @@ function noQuestion(request: string, lines: string[]): CommandError {
 }
 
 /** onTurn: working, or asking within its turn. */
-function onTurn(world: World, id: string): boolean {
+export function onTurn(world: World, id: string): boolean {
   const s = world.thread(id);
   if (s.status === ThreadStatus.BUSY) return true;
   return s.status === ThreadStatus.NEEDS_ATTENTION && /^(permission|question)/.test(s.statusReason);
@@ -381,7 +346,7 @@ export function formatGoDuration(ms: number): string {
  * setLive (conversation.go): a starting process gets the setting once it answered the
  * handshake; a thread still being set up is refused at once (apply's refusal).
  */
-async function liveSetting(world: World, id: string, apply: () => void): Promise<void> {
+export async function liveSetting(world: World, id: string, apply: () => void): Promise<void> {
   const s = world.thread(id);
   if (s.state === ThreadState.STARTING && s.setup?.phase !== ThreadSetupPhase.RUNNING) await world.untilStarted(id);
   apply();

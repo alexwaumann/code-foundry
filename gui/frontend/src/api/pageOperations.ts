@@ -727,10 +727,10 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.archive", {
     kind: "action", watch: false, needs: "thread", args: {
       archived: { type: "boolean", required: false },
-      id: { type: "string", required: false, thread: true },
+      thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["terminal.list", "thread.get", "thread.list"],
+    changes: ["terminal.list", "thread.get", "thread.list", "thread.transcript"],
   }],
   ["thread.artifact.link", {
     kind: "action", watch: false, needs: "", args: {
@@ -787,7 +787,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["thread.open", {
     kind: "navigation", watch: false, needs: "", args: {
-      id: { type: "string", required: true },
+      thread: { type: "string", required: true },
       focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
@@ -802,7 +802,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["thread.pin", {
     kind: "action", watch: false, needs: "thread", args: {
       pinned: { type: "boolean", required: false },
-      id: { type: "string", required: false, thread: true },
+      thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
     changes: ["thread.get", "thread.list"],
@@ -839,8 +839,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["thread.rename", {
     kind: "action", watch: false, needs: "thread", args: {
-      name: { type: "string", required: true },
-      id: { type: "string", required: false, thread: true },
+      name: { type: "string", required: false },
+      auto: { type: "boolean", required: false },
+      thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
     changes: ["thread.get", "thread.list"],

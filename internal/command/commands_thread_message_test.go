@@ -8,7 +8,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
 )
 
@@ -41,7 +40,7 @@ func TestThreadMessageCommands(t *testing.T) {
 			if _, err := fake.Send(context.Background(), "s1", thread.Message{Text: "status?"}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), command.Context{}, tt.verb, map[string]string{"id": "s1", "message": tt.message})
+			res, err := reg.Invoke(context.Background(), inWindow, tt.verb, map[string]string{"thread": "s1", "message": tt.message})
 			switch {
 			case tt.wantCode != 0:
 				if connect.CodeOf(err) != tt.wantCode {

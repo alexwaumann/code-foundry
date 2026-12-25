@@ -24,7 +24,8 @@ var (
 		"ember.reset.apply", "ember.reset.prepare",
 		"ember.task.add", "ember.task.done", "ember.task.edit", "ember.task.start", "ember.task.versions",
 		"file.save", "notification.act", "notification.seen", "page.update.dismiss", "palette.open",
-		"search.record", "search.report", "search.seen", "terminal.detach-companion", "view.find",
+		"search.record", "search.report", "search.seen", "terminal.detach-companion",
+		"thread.agent.up", "thread.diff", "thread.info", "thread.message.resend", "thread.setup.discard", "view.find",
 	}
 	internalArgs = []string{
 		"file.export --replaces", "page.export --replaces", "pane.close --next",
@@ -32,9 +33,8 @@ var (
 		"plugin.act --asked", "plugin.enable --consent-digest", "plugin.install --consent-digest",
 		"tab.close --next", "terminal.quick --height", "thread.archive --next",
 		"thread.new --background-setup", "thread.new --compose", "thread.new --composer-prompt", "thread.new --draft-json",
-		"thread.new-like --background-setup", "thread.new-like --compose", "thread.new-like --composer-prompt", "thread.new-like --draft-json",
 		"thread.open --from", "thread.remove --next", "thread.send --composer-text",
-		"thread.snooze --next", "thread.stop-waiting --shown-digest",
+		"thread.snooze --next", "thread.unsubscribe --shown-digest",
 	}
 )
 

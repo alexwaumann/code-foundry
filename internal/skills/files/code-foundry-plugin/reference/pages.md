@@ -64,7 +64,7 @@ A page written for an earlier Code Foundry, and what to write now: the code-foun
 
 The model holds the surface context. "terminal.new" starts the user's shell in a new tab: on a
 thread's page in the thread's checkout, elsewhere for the `thread` or the `cwd` (an absolute path) that
-you name. "thread.open" takes the user to a thread (`{ id: model.threadId }` for the page's own).
+you name. "thread.open" takes the user to a thread (`{ thread: model.threadId }`: the page's own).
 Both need a click or a key press. A page types nothing into the shell.
 **Details** shows package information, reads and available actions even if the page fails.
 

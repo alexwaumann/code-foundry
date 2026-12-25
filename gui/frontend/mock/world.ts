@@ -29,6 +29,7 @@ import type { WorkspaceEventSchema, WorkspaceSchema } from "../src/gen/codefound
 import { MockGitOps, type GitOpsEventInit, type InvokeOut, type ThreadLinkOut } from "./gitops";
 import { prDetailCall } from "./prDetail";
 import { prTaskCommand, type PrTaskDeps } from "./prTask";
+import { findAgentRun } from "./areas/conversation/agents";
 import { sendMessage, sendNext } from "./areas/conversation/messages";
 import { deliverRestartWakes, firePlugin, pluginWakesGone, pullRequestChanged, runFinished, stopWakes, subscribe } from "./areas/conversation/subscriptions";
 import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
@@ -253,7 +254,7 @@ export interface MockThread {
   checkoutPaths: Record<string, string>;
   /** The workspace the thread references; "" when none. */
   workspaceId: string;
-  /** A queued thread.run-in target; "" when none (published, not "persisted"). */
+  /** A queued thread.move target; "" when none (published, not "persisted"). */
   pendingWorktreePath: string;
   /** Thread.pending_move: a thread.move under way (World.moveThread); null when none. */
   pendingMove: { projectId: string; workspaceId: string; worktreePath: string; branch: string } | null;
@@ -282,7 +283,7 @@ export interface MockThread {
   autoSaved: { savedAt: Date; afterMs: number } | null;
   /** When it last came back from Snoozed or Archived (unsnooze, wake, unarchive): auto-tidy's idle clock starts no earlier. */
   returnedAt: Date | null;
-  /** An effort change waiting for the turn to end (thread.set-effort). */
+  /** An effort change waiting for the turn to end (thread.edit --effort). */
   effortPending: boolean;
   /** Mock-only: a new thread's first message, sent once it connects (the daemon sends it after the handshake). */
   firstMessage: { text: string; attachments: string[]; composerText: string } | null;
@@ -335,7 +336,7 @@ export interface MockThread {
   resident: string;
   /** Thread.epoch: its session count, 1 until a reseed. */
   epoch: number;
-  /** Thread.naming: thread.regenerate-name's call is in flight. Unset otherwise. */
+  /** Thread.naming: thread.rename --auto's call is in flight. Unset otherwise. */
   naming?: boolean;
   /**
    * Thread.transcript_missing (POST /__mock/thread/transcript):
@@ -352,11 +353,11 @@ export interface MockThread {
   pluginEnvChange?: string;
   /** Thread.background_wake_pending (POST /__mock/thread/facts). */
   wakePending?: boolean;
-  /** An unscripted background setup's run, which thread.setup.retry runs again (World.runInBackground). */
+  /** An unscripted background setup's run, which thread.restart runs again (World.runInBackground). */
   setupAgain?: () => Promise<void>;
   /** Bumped by a cancel: a background run that sees it changed stops where it waits. */
   setupRunId?: number;
-  /** Thread.reseed_pending and seed_pending (thread.reseed). */
+  /** Thread.reseed_pending and seed_pending (a resident thread's fresh session). */
   reseedPending?: boolean;
   seedPending?: boolean;
   /** The prefix a reseed put before the new session's first message (Item.seed_prefix). */
@@ -3000,7 +3001,7 @@ export class World {
     const id = p?.id ?? ref;
     if (!this.projectIdsOf(s).includes(id)) throw new CommandError("unavailable", `"${ref}" is not one of thread ${s.id}'s projects`);
     const name = p?.name ?? id;
-    if (id === s.projectId) throw new CommandError("unavailable", `${name} is where thread ${s.id} runs; run it in another project first (thread run-in)`);
+    if (id === s.projectId) throw new CommandError("unavailable", `${name} is where thread ${s.id} runs; run it in another project first (thread move)`);
     const path = s.checkoutPaths[id] ?? "";
     const left = this.leaveWorkspace(s);
     s.projectIds = this.projectIdsOf(s).filter((x) => x !== id);
@@ -3026,7 +3027,7 @@ export class World {
   refuseSetChange(s: MockThread): void {
     if (s.archivedAt !== null) throw new CommandError("unavailable", `thread ${s.id} is archived; unarchive it first`);
     if (this.projectIdsOf(s).length === 0 && !s.workspaceId) throw new CommandError("unavailable", `thread ${s.id} has no project; start a thread in the project instead`);
-    if (!s.projectId && s.workspaceId) throw new CommandError("unavailable", `thread ${s.id}: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread run-in)`);
+    if (!s.projectId && s.workspaceId) throw new CommandError("unavailable", `thread ${s.id}: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread move)`);
   }
 
   /** Clears the thread's workspace reference; the note's sentence about it ("" when it had none). */
@@ -3182,7 +3183,7 @@ export class World {
   }
 
   /**
-   * thread.run-in like the daemon: the target is one of the thread's checkouts (by project
+   * thread.move like the daemon: the target is one of the thread's checkouts (by project
    * or path) or "workspace" (its workspace's folder). A stopped thread moves at once; a
    * running one gets the target as pendingWorktreePath and moves ~2s after it stops being
    * busy (MockThread.moveIn). Asking for the current checkout cancels a queued move.
@@ -3282,7 +3283,7 @@ export class World {
     if (!ws.rootPath) {
       const dir = this.managedDirOf(ws);
       const names = [...this.threads.values()].filter((t) => t.archivedAt === null && t.worktreePath !== "" && (t.worktreePath === dir || t.worktreePath.startsWith(`${dir}/`))).map((t) => (t.name ? `${t.name} (${t.id})` : t.id));
-      if (names.length === 1) throw new CommandError("unavailable", `failed precondition: workspace ${ws.name}: thread ${names[0] ?? ""} runs in its folder; archive it or move it with thread run-in`);
+      if (names.length === 1) throw new CommandError("unavailable", `failed precondition: workspace ${ws.name}: thread ${names[0] ?? ""} runs in its folder; archive it or move it with thread move`);
       if (names.length > 1) throw new CommandError("unavailable", `failed precondition: workspace ${ws.name}: threads ${names.join(", ")} run in its folder; archive them or move them with thread run-in`);
     }
     this.workspaces.delete(ws.id);
@@ -3877,7 +3878,7 @@ export class World {
 
   /**
    * Holds a thread's name in regeneration (Thread.naming) until turned off, for a test or a
-   * screenshot of the muted, italic name; thread.regenerate-name turns it on only for its wait.
+   * screenshot of the muted, italic name; thread.rename --auto turns it on only for its wait.
    */
   setNaming(id: string, on: boolean): void {
     const s = this.thread(id);
@@ -3953,7 +3954,7 @@ export class World {
     return true;
   }
 
-  /** thread.setup.retry: back to running, or refused as scripted. */
+  /** thread.restart: back to running, or refused as scripted. */
   retrySetup(id: string): void {
     const s = this.thread(id);
     if (!isSetupStopped(s.setup?.phase)) throw new CommandError("unavailable", `thread ${id} has no setup to try again`);
@@ -3973,7 +3974,7 @@ export class World {
     void again().catch(() => undefined);
   }
 
-  /** thread.setup.cancel: what a running background setup made goes; too late once it is done. */
+  /** thread.interrupt: what a running background setup made goes; too late once it is done. */
   cancelSetup(id: string): void {
     const s = this.thread(id);
     if (s.setup?.phase === ThreadSetupPhase.DONE) {
@@ -4174,7 +4175,7 @@ export class World {
     this.publishThread(s);
   }
 
-  /** Emits FocusThread for an existing thread; `explicit` as thread.focus sends it. */
+  /** Emits FocusThread for an existing thread; `explicit` as thread.open --focus sends it. */
   focusThread(id: string, explicit = false): number {
     this.thread(id);
     return this.emit({ intent: { case: "focusThread", value: explicit ? { threadId: id, explicit } : { threadId: id } } });
@@ -4359,7 +4360,7 @@ export class World {
     if (refused.length > 0) throw new CommandError("unavailable", refused.map((m) => ("message" in m ? m.message : "")).join("\n"));
   }
 
-  /** A background setup run (setup.go's stage): Create does not wait for it; thread.setup.retry runs it again. */
+  /** A background setup run (setup.go's stage): Create does not wait for it; thread.restart runs it again. */
   private runInBackground(s: MockThread, run: () => Promise<void>): void {
     s.setupAgain = run;
     void run().catch(() => undefined);
@@ -5837,7 +5838,7 @@ export class World {
     return s;
   }
 
-  /** thread.workspace: the reference set or cleared (""); a thread in its workspace's folder keeps it. */
+  /** thread.edit --workspace: the reference set or cleared (""); a thread in its workspace's folder keeps it. */
   setThreadWorkspace(s: MockThread, ref: string): string {
     const label = s.name ? `${s.name} (${s.id})` : s.id;
     const id = trimSpace(ref) ? this.workspaceRef(trimSpace(ref)).id : "";
@@ -5849,7 +5850,7 @@ export class World {
   }
 
   /**
-   * thread.new-like (and thread.new --like): the source thread's set, branch, primary,
+   * thread.new --like: the source thread's set, branch, primary,
    * workspace reference and mode; `project` picks another primary of the set (or
    * `workspace`). In worktree mode the placement is the setup's (planWorktrees): Create's
    * commit has no cwd yet, a member whose checkout the source still has on disk shares it
@@ -6409,12 +6410,6 @@ export class World {
       ...this.memory.commands(),
       ...this.notifications.commands(),
       ...this.themes.commands(this),
-      verb("thread.move.open", {
-        // Like the daemon (canOpenMove): a thread without a project or workspace.
-        when: (ctx) => Boolean(ctx?.activeThreadId) && !ctx?.activeProjectId && !ctx?.activeWorkspaceId,
-        whyUnavailable: (ctx) => (ctx?.activeThreadId ? "the thread has a project already" : "no thread is active"),
-        run: (ctx, args) => this.emitTo({ intent: { case: "showView", value: { name: "thread.move", params: { id: args.id ?? "" } } } }).cliResult(ctx),
-      }),
       ...this.prThreadEntries(),
       ...layoutCommands({
         layout: this.layout,
@@ -6448,6 +6443,10 @@ export class World {
           return { projectId: t?.projectId ?? "", worktreePath: t?.worktreePath ?? "" };
         },
         threadInfoDefault: () => this.settings.value("layout.thread_info") !== "false",
+        agentRun: (id, ref) => findAgentRun(this.logs.agentsOf(id), id, ref).id ?? "",
+        emit: (intent) => {
+          this.emit(intent);
+        },
       }),
       verb("composer.history", { run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx) }),
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
@@ -6483,8 +6482,8 @@ export class World {
     const entries = this.declaredRegistry();
     const kb = this.settings.keybindings();
     const defaults: Record<string, string> = this.threadDefaults();
-    const startsThread = new Set(["thread.new", "thread.new-like", "pr.task", "theme.ask"]);
-    // threads.default_snooze: where cmd+shift+s (thread.snooze.default) puts a thread.
+    const startsThread = new Set(["thread.new", "pr.task", "theme.ask"]);
+    // threads.default_snooze: where cmd+shift+s (thread.snooze --snoozed) puts a thread.
     const snooze = this.settings.values()["threads.default_snooze"] ?? "";
     return entries.map((e) => ({
       ...e,
@@ -6494,7 +6493,7 @@ export class World {
         rows: e.cmd.rows?.map((r) => ({ ...r, keybindings: kb[r.call] ?? r.keybindings })),
         args: e.cmd.args.map((a) => {
           let d = startsThread.has(e.cmd.name) && (a.name === "model" || a.name === "effort") ? defaults[a.name] : "";
-          if (e.cmd.name === "thread.snooze.default" && a.name === "to") d = snooze;
+          if (e.cmd.name === "thread.snooze" && a.name === "at") d = snooze;
           // Registry.effective: a default that does not parse for the arg is ignored, and a required arg has none.
           return d && !a.required && (a.type !== ArgType.ENUM || a.enumValues?.includes(d)) ? { ...a, defaultValue: d } : a;
         }),

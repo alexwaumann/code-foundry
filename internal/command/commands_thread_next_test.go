@@ -109,15 +109,15 @@ func TestPutAwaysOpenTheNextThread(t *testing.T) {
 		seed func(st *core.State)
 		want string
 	}{
-		{"archive", "thread.archive", map[string]string{"id": closedA, "archived": "true", "next": nextB}, nil, withB},
-		{"archive toggles", "thread.archive", map[string]string{"id": closedA, "next": nextB}, nil, withB},
-		{"remove", "thread.remove", map[string]string{"id": closedA, "next": nextB}, nil, withB},
-		{"snooze", "thread.snooze", map[string]string{"id": closedA, "until": "1h", "next": nextB}, nil, withB},
-		{"save", "thread.snooze", map[string]string{"id": closedA, "save": "true", "next": nextB}, nil, withB},
-		{"unarchive", "thread.archive", map[string]string{"id": closedA, "archived": "false", "next": nextB}, nil, "thread:" + closedA + "* prs"},
-		{"unsnooze", "thread.unsnooze", map[string]string{"id": closedA}, nil, "thread:" + closedA + "* prs"},
-		{"archive without next", "thread.archive", map[string]string{"id": closedA, "archived": "true"}, nil, "thread:" + closedA + "* prs"},
-		{"archive, another thread open", "thread.archive", map[string]string{"id": closedA, "archived": "true", "next": nextB}, func(st *core.State) {
+		{"archive", "thread.archive", map[string]string{"thread": closedA, "archived": "true", "next": nextB}, nil, withB},
+		{"archive toggles", "thread.archive", map[string]string{"thread": closedA, "next": nextB}, nil, withB},
+		{"remove", "thread.remove", map[string]string{"thread": closedA, "next": nextB}, nil, withB},
+		{"snooze", "thread.snooze", map[string]string{"thread": closedA, "at": "1h", "next": nextB}, nil, withB},
+		{"save", "thread.snooze", map[string]string{"thread": closedA, "save": "true", "next": nextB}, nil, withB},
+		{"unarchive", "thread.archive", map[string]string{"thread": closedA, "archived": "false", "next": nextB}, nil, "thread:" + closedA + "* prs"},
+		{"unsnooze", "thread.snooze", map[string]string{"thread": closedA, "snoozed": "false"}, nil, "thread:" + closedA + "* prs"},
+		{"archive without next", "thread.archive", map[string]string{"thread": closedA, "archived": "true"}, nil, "thread:" + closedA + "* prs"},
+		{"archive, another thread open", "thread.archive", map[string]string{"thread": closedA, "archived": "true", "next": nextB}, func(st *core.State) {
 			_, p := st.FindPane("p-right")
 			p.Tabs = append(p.Tabs, &core.Tab{ID: "t-c", Kind: "thread", Thread: "s-cccc00000003", Key: "thread:s-cccc00000003"})
 		}, "thread:" + closedA + "* prs"},
@@ -155,7 +155,7 @@ func TestPutAwaysOpenTheNextThread(t *testing.T) {
 // beside the next thread.
 func TestFailedSnoozeGivesTheTabBack(t *testing.T) {
 	reg, store := lifecycle(t, failSnooze{&commandtest.Thread{}})
-	if _, err := reg.Invoke(context.Background(), fromApp, "thread.snooze", map[string]string{"id": closedA, "until": "1h", "next": nextB}); err == nil {
+	if _, err := reg.Invoke(context.Background(), fromApp, "thread.snooze", map[string]string{"thread": closedA, "at": "1h", "next": nextB}); err == nil {
 		t.Fatal("the snooze did not fail")
 	}
 	st := store.Snapshot().State
@@ -174,7 +174,7 @@ func TestBulkPutAwayFocusedLast(t *testing.T) {
 		t.Run(cmd, func(t *testing.T) {
 			b := &commandtest.Thread{}
 			reg, _ := lifecycle(t, b)
-			args := map[string]string{"ids": closedA + ",s-cccc00000003", "next": nextB}
+			args := map[string]string{"thread": closedA + ",s-cccc00000003", "next": nextB}
 			if cmd == "thread.snooze" {
 				args["save"] = "true"
 			}

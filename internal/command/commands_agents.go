@@ -24,7 +24,7 @@ type AgentsBackend interface {
 }
 
 // RegisterAgents registers thread.agents and the subagent view's
-// thread.agent.open and thread.agent.up (commands_agents_view.go).
+// thread.agent.up (commands_agents_view.go); thread.open --agent shows a run.
 func RegisterAgents(r *Registry, b AgentsBackend, e Emitter) error {
 	if err := r.RegisterAll(needs(b, agentViewCommands(b, e)...)...); err != nil {
 		return err

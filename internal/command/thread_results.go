@@ -59,12 +59,7 @@ type ThreadResponded struct {
 type ThreadRestarted struct {
 	Thread    pageapi.ThreadSummary `json:"thread"`
 	Restarted bool                  `json:"restarted" doc:"Claude was running and was restarted. false: it was not running, and nothing changed."`
-}
-
-// ThreadReseeded is thread.reseed's --json.
-type ThreadReseeded struct {
-	Thread  pageapi.ThreadSummary `json:"thread"`
-	Stopped bool                  `json:"stopped" doc:"Claude was running and stopped at once for the reseed."`
+	Setup     bool                  `json:"setup" doc:"The thread's setup had failed or was canceled, and runs again in the background instead: from the step that failed, or from the start after a cancel."`
 }
 
 // PullRequestLinked is thread.pr.link's --json.
@@ -84,10 +79,10 @@ type PassedUp struct {
 	ThreadAsk  bool                   `json:"threadAsk" doc:"It was the worker's thread ask, and the worker goes on working."`
 }
 
-// SetupCanceled is thread.setup.cancel's --json.
-type SetupCanceled struct {
-	Thread        pageapi.ThreadSummary `json:"thread"`
-	KeptWorktrees []string              `json:"keptWorktrees" doc:"Worktrees the setup made that stayed for the work in them."`
+// ThreadInterrupted is thread.interrupt's --json.
+type ThreadInterrupted struct {
+	Stopped       string   `json:"stopped" doc:"turn: Claude's turn was interrupted. setup: the thread's setup was canceled, and what it made removed."`
+	KeptWorktrees []string `json:"keptWorktrees" doc:"Worktrees the canceled setup made that stayed for the work in them."`
 }
 
 // SetupDiscarded is thread.setup.discard's --json: what the thread was sent, to send again.
@@ -104,13 +99,6 @@ type SetupMessage struct {
 	Text         string   `json:"text"`
 	ComposerText string   `json:"composerText,omitempty" doc:"The text as the composer had it, with its tags. Left out when it is text."`
 	Attachments  []string `json:"attachments" doc:"The paths of its attachments."`
-}
-
-// StoppedWaiting is thread.stop-waiting's --json.
-type StoppedWaiting struct {
-	Thread        pageapi.ThreadSummary        `json:"thread"`
-	Removed       []pageapi.ThreadSubscription `json:"removed" doc:"The subscriptions it removed, and any wake held for the thread."`
-	StoppedShells []pageapi.BackgroundShell    `json:"stoppedShells" doc:"The shells it is stopping."`
 }
 
 // McpReconnected is mcp.reconnect's --json.

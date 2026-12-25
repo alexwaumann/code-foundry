@@ -7,7 +7,7 @@
  * · …" note. The thread's agents_running / background_agents_running follow the list
  * (mock/world.ts threadMsg).
  *
- * The commands thread.agents and thread.agent.open (any active thread)
+ * The commands thread.agents and thread.open --agent (any active thread)
  * and thread.agent.up (the subagent view, or the CLI), like the daemon's. "PR 1" and the
  * failed run carry their own items (parent_tool_use_id = their Agent call) for the
  * read-only subagent view; the done Explore has its work and report.

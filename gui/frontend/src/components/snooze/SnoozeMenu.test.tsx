@@ -18,7 +18,7 @@ function Item({ onSelect, children, ...rest }: { onSelect: () => void; children?
 }
 const Separator = () => <hr />;
 
-const snoozeDefault: CommandView = { name: "thread.snooze.default", title: "Snooze to Default", description: "", category: "Thread", args: [], keybindings: ["cmd+shift+s"], available: true };
+const snoozeDefault: CommandView = { name: "thread.snooze", call: "thread.snooze --snoozed", given: { snoozed: "true" }, title: "Snooze to Default", description: "", category: "Thread", args: [], keybindings: ["cmd+shift+s"], available: true };
 
 function setDefault(v: string | undefined): void {
   useSettingsStore.setState({ snapshot: { values: v === undefined ? {} : { "threads.default_snooze": v }, path: "", revision: 1, loadError: "", issues: [], restartPending: [] } });

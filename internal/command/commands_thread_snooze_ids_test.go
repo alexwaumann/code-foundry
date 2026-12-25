@@ -33,22 +33,21 @@ func TestThreadSnoozeIDs(t *testing.T) {
 		wantSave  bool
 		wantUntil bool
 	}{
-		{name: "idle threads save for later without asking", args: map[string]string{"ids": "11112222,33334444", "save": "true"},
+		{name: "idle threads save for later without asking", args: map[string]string{"thread": "11112222,33334444", "save": "true"},
 			wantMsg: "saved 2 threads for later: s-aaaa11112222, s-bbbb33334444", wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"}, wantSave: true},
-		{name: "idle threads snooze until a time", args: map[string]string{"ids": "s-aaaa11112222,s-bbbb33334444", "until": "2099-01-02T15:04:00Z"},
+		{name: "idle threads snooze until a time", args: map[string]string{"thread": "s-aaaa11112222,s-bbbb33334444", "at": "2099-01-02T15:04:00Z"},
 			wantMsg: "snoozed 2 threads until " + farText + ": s-aaaa11112222, s-bbbb33334444", wantIDs: []string{"s-aaaa11112222", "s-bbbb33334444"}, wantUntil: true},
-		{name: "a busy thread among them does not ask", args: map[string]string{"ids": "11112222,55556666,33334444", "until": "2099-01-02T15:04:00Z"},
+		{name: "a busy thread among them does not ask", args: map[string]string{"thread": "11112222,55556666,33334444", "at": "2099-01-02T15:04:00Z"},
 			wantMsg:   "snoozed 3 threads until " + farText + ": s-aaaa11112222, s-cccc55556666, s-bbbb33334444",
 			wantIDs:   []string{"s-aaaa11112222", "s-cccc55556666", "s-bbbb33334444"},
 			wantUntil: true},
-		{name: "busy and asking threads save without asking", args: map[string]string{"ids": "55556666,77778888", "save": "true"},
+		{name: "busy and asking threads save without asking", args: map[string]string{"thread": "55556666,77778888", "save": "true"},
 			wantMsg: "saved 2 threads for later: s-cccc55556666, s-dddd77778888", wantIDs: []string{"s-cccc55556666", "s-dddd77778888"}, wantSave: true},
-		// In a thread id defaults to the caller's own thread; ids replaces it.
-		{name: "ids ignore the context thread", ctx: command.Context{ActiveThreadID: "s-cccc55556666", Window: true, ActiveView: "thread"},
-			args: map[string]string{"ids": "11112222", "save": "true"}, wantIDs: []string{"s-aaaa11112222"}, wantSave: true,
-			wantMsg: "saved 1 thread for later: s-aaaa11112222"},
-		{name: "ids with neither until nor save", args: map[string]string{"ids": "11112222"}, wantErr: command.ErrInvalidArgs},
-		{name: "neither id nor ids", args: map[string]string{"save": "true"}, wantErr: command.ErrInvalidArgs},
+		// In a thread the thread defaults to the caller's own; one named replaces it.
+		{name: "a named thread replaces the context thread", ctx: command.Context{ActiveThreadID: "s-cccc55556666", Window: true, ActiveView: "thread"},
+			args: map[string]string{"thread": "11112222", "save": "true"}, wantIDs: []string{"s-aaaa11112222"}, wantSave: true,
+			wantMsg: "saved thread s-aaaa11112222 for later"},
+		{name: "no thread", args: map[string]string{"save": "true"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

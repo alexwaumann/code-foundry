@@ -82,7 +82,7 @@ test("the pointer goes from a row into its card, from the title or from the ask'
   await expect(card(page)).toBeVisible();
   // Allow, from the card: the thread leaves Needs you and the window stays where it was.
   await card(page).getByTestId("needs-card-allow").click();
-  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.respond").map((i) => i.args)).toEqual([{ id: "s-ny-notes", request: "req-ask-s-ny-notes", decision: "allow" }]);
+  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.respond").map((i) => i.args)).toEqual([{ thread: "s-ny-notes", request: "req-ask-s-ny-notes", decision: "allow" }]);
   await expect(rowEl(page, "s-ny-notes")).not.toHaveAttribute("data-section", "needs");
   await expect(page.locator('[data-pane-id="p-1"] [data-testid="shell-tab"][data-active="true"]')).toHaveAttribute("data-tab-id", "t-s-1");
 });
@@ -211,7 +211,7 @@ test("a thread with three requests: its row grows by its lines in the list, and 
   await expect(page.locator(`[data-testid="needs-card"][data-anchor="sidebar:${MULTI}"]`)).toHaveCount(0);
   await expect(card(page)).toHaveAttribute("data-request-id", req(2));
   await card(page).getByTestId("needs-card-allow").click();
-  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.respond").map((i) => i.args)).toEqual([{ id: MULTI, request: req(2), decision: "allow" }]);
+  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.respond").map((i) => i.args)).toEqual([{ thread: MULTI, request: req(2), decision: "allow" }]);
   await expect(lines(page)).toHaveCount(2);
   // The press stayed in the card: no thread opened behind it.
   await expect(page.locator('[data-pane-id="p-1"] [data-testid="shell-tab"][data-active="true"]')).toHaveAttribute("data-tab-id", "t-s-1");
@@ -242,7 +242,7 @@ test("the popup's stepper: the arrow keys reach it from the ask, and an answer b
   await page.keyboard.press("1");
   await expect(popup).toHaveAttribute("data-request-id", req(3));
   await expect(popup.getByTestId("thread-question")).toBeFocused();
-  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.respond").map((i) => i.args)).toEqual([{ id: MULTI, request: req(2), decision: "allow" }]);
+  await expect.poll(async () => (await invocations()).filter((i) => i.name === "thread.respond").map((i) => i.args)).toEqual([{ thread: MULTI, request: req(2), decision: "allow" }]);
 });
 
 test("holding a decision key across focus changes answers once, then a fresh press works", async ({ page }) => {

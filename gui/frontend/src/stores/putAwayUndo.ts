@@ -28,7 +28,7 @@ import { applyLayoutOp } from "@/api/layout";
 import { dismissNotice, notify } from "@/lib/notify";
 import { snoozeUntilPhrase } from "@/lib/snooze";
 import { snoozeEventArgs } from "@/lib/snoozeEvents";
-import { threadTargets } from "@/lib/threadBatch";
+import { severalThreads, threadTargets } from "@/lib/threadBatch";
 import { focusTabNow, runLayoutCommand } from "@/shell/commands";
 import { createdUnder } from "@/lib/inSidebar";
 import { restoreArchivedDraft } from "@/shell/composerDrafts";
@@ -84,7 +84,7 @@ export interface PutAway extends PutAwayAction {
 }
 
 interface ReminderGroup {
-  /** thread.snooze's args; null: the threads had no reminder (thread.unsnooze). */
+  /** thread.snooze's args; null: the threads had no reminder (thread.snooze --snoozed=false). */
   args: Record<string, string> | null;
   ids: string[];
 }
@@ -96,16 +96,16 @@ interface ReminderGroup {
  * archived now, `archivedNow`) and archives several.
  */
 export function putAwayOf(name: string, args: Readonly<Record<string, string>>, ctx: UiContextView, archivedNow: (id: string) => boolean = isArchived): PutAwayAction | null {
-  if ((name !== "thread.archive" && name !== "thread.snooze") || args["descendants-of"]) return null;
+  if ((name !== "thread.archive" && name !== "thread.snooze") || args["descendants-of"] || args.snoozed === "false") return null;
   const ids = threadTargets(args, ctx, useThreadsStore.getState());
   const first = ids[0];
   if (first === undefined) return null;
   if (name === "thread.archive") {
-    const archiving = args.archived === undefined || args.archived === "" ? Boolean(args.ids) || !archivedNow(first) : args.archived !== "false";
+    const archiving = args.archived === undefined || args.archived === "" ? severalThreads(args) || !archivedNow(first) : args.archived !== "false";
     return archiving ? { kind: "archive", ids, untilMs: null } : null;
   }
   if (args.save === "true") return { kind: "save", ids, untilMs: null };
-  const until = args.until ? Date.parse(args.until) : Number.NaN;
+  const until = args.at ? Date.parse(args.at) : Number.NaN;
   return { kind: "snooze", ids, untilMs: Number.isFinite(until) ? until : null };
 }
 
@@ -207,10 +207,10 @@ export function dismissUndo(): boolean {
   return true;
 }
 
-/** A thread command on ids (`id` for one, `ids` for several), quiet: what it undoes shows. */
+/** A thread command on the threads (`thread`, a comma list), quiet: what it undoes shows. */
 async function onIds(name: string, args: Record<string, string>, ids: readonly string[]): Promise<readonly string[]> {
   const first = ids[0] ?? "";
-  const all: Record<string, string> = ids.length > 1 ? { ...args, ids: ids.join(",") } : { ...args, id: first };
+  const all: Record<string, string> = { ...args, thread: ids.join(",") };
   const res = await runCommandForResult(name, all, { ctx: threadContext(first), quiet: true, undo: true });
   return res ? res.batch?.done ?? ids : [];
 }
@@ -219,7 +219,7 @@ async function onIds(name: string, args: Record<string, string>, ids: readonly s
 function previousReminder(t: ThreadView | undefined): Record<string, string> | null {
   const event = t?.snoozeEvent;
   if (event) return snoozeEventArgs(event);
-  if (t?.snoozedUntilMs != null) return { until: new Date(t.snoozedUntilMs).toISOString() };
+  if (t?.snoozedUntilMs != null) return { at: new Date(t.snoozedUntilMs).toISOString() };
   if (t?.savedAtMs != null) return { save: "true" };
   return null;
 }
@@ -242,7 +242,7 @@ async function undo(p: PutAway): Promise<void> {
     const done = new Set(await onIds("thread.archive", { archived: "false" }, [...p.ids, ...workers]));
     const restored = p.ids.filter((id) => done.has(id));
     // After the unarchive, so it only pins (thread.pin --pinned true on an archived thread unarchives it).
-    for (const id of p.pinned ?? []) if (done.has(id)) await runCommandForResult("thread.pin", { id, pinned: "true" }, { ctx: threadContext(id), quiet: true });
+    for (const id of p.pinned ?? []) if (done.has(id)) await runCommandForResult("thread.pin", { thread: id, pinned: "true" }, { ctx: threadContext(id), quiet: true });
     // Before the tabs open, so each opens with its text.
     for (const id of restored) restoreArchivedDraft(id);
     for (const id of restored) await reopen(id, p.places[id], p.focused === id);
@@ -251,7 +251,7 @@ async function undo(p: PutAway): Promise<void> {
   // Reinstating a reminder leaves the thread snoozed. Only a successful unsnooze wakes a tab.
   const woken: string[] = [];
   for (const { args, ids } of p.reminders ?? [{ args: null, ids: p.ids }]) {
-    const done = await (args ? onIds("thread.snooze", args, ids) : onIds("thread.unsnooze", {}, ids));
+    const done = await onIds("thread.snooze", args ?? { snoozed: "false" }, ids);
     if (!args) woken.push(...done);
   }
   // A snooze whose place the next thread took (stores/nextThread.ts): the woken thread goes back
@@ -295,11 +295,11 @@ async function reopen(id: string, at: TabPlace | undefined, focus: boolean): Pro
       return;
     }
     // Refused quietly (the pane moved to another space with its tabs): it falls back below.
-    if (pane && (await runCommandForResult("thread.open", { id, pane: pane.id, index: String(at.index), ...flag }, { quiet: true, expected: () => true }))) return;
+    if (pane && (await runCommandForResult("thread.open", { thread: id, pane: pane.id, index: String(at.index), ...flag }, { quiet: true, expected: () => true }))) return;
   } catch {
     // The composer went meanwhile: it opens where a thread's tab opens.
   }
-  await runLayoutCommand("thread.open", { id, ...flag });
+  await runLayoutCommand("thread.open", { thread: id, ...flag });
 }
 
 /** Focuses a woken thread's tab once the daemon has put it back (or, after a while, opens it). */
@@ -324,7 +324,7 @@ async function focusWhenBack(id: string): Promise<void> {
     });
   });
   if (tab) await focusTabNow(tab.id);
-  else await runLayoutCommand("thread.open", { id, focus: "true" });
+  else await runLayoutCommand("thread.open", { thread: id, focus: "true" });
 }
 
 /** What the window shows of the threads a command is about to put away. */

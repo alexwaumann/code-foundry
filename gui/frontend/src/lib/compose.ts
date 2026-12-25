@@ -191,7 +191,7 @@ export const BASE_FROM_ORIGIN_KEY = "projects.base_from_origin";
 /**
  * What a composer starts a thread in: a project (and whatever the user adds to its set),
  * a workspace and its members, the set of an existing thread (`like`: "New thread on this
- * branch", thread.new-like), or no project at all (`home`: the thread runs in the
+ * branch", thread.new --like), or no project at all (`home`: the thread runs in the
  * daemon's home directory, thread.new --no-project).
  */
 export type ComposeTarget = (
@@ -281,7 +281,7 @@ export function movedDraft<D extends MovableDraft>(d: D, members: readonly strin
  * Where thread.new starts the thread: in one project (a new or existing worktree, exactly
  * as before sets), in a set of projects (several, or a workspace's: one primary, fresh
  * worktrees on one new branch or every project's own checkout), like an existing thread
- * (thread.new-like: its set, branch, workspace and mode; `primary` "" keeps its own), or
+ * (thread.new --like: its set, branch, workspace and mode; `primary` "" keeps its own), or
  * without a project in the home directory.
  */
 export type ThreadPlace =
@@ -497,14 +497,14 @@ export interface PromptArgsInput {
 }
 
 /**
- * The args of the command a place starts the thread with (thread.new; thread.new-like for
+ * The args of the command a place starts the thread with (thread.new; thread.new --like for
  * a like place). Empty values are omitted so the daemon applies its defaults. A project:
  * `worktree` is the path for an existing worktree, `new-worktree` + `branch` for an
  * existing branch, `new-worktree` + `base` otherwise. A set: `projects` (sorted; a picked
  * base on every git project as `<project>:<base>`), `project` the primary (a project, or
  * `workspace` for the workspace's folder), `workspace` when one is referenced, `branch`
  * for an existing branch, and `new-worktree` true (worktrees on one branch) or false
- * (every project's own checkout). Like: the thread's `id`, and the primary only when the user
+ * (every project's own checkout). Like: the thread as `like`, and the primary only when the user
  * changed it. No project: `no-project` alone (the daemon refuses it beside any of the others).
  */
 export function threadArgs(place: ThreadPlace, d: PromptArgsInput, attachments: readonly string[]): Record<string, string> {
@@ -534,7 +534,7 @@ export function threadArgs(place: ThreadPlace, d: PromptArgsInput, attachments: 
       if (place.branch) args.branch = place.branch;
       break;
     case "like":
-      args.id = place.threadId;
+      args.like = place.threadId;
       if (place.primary) args.project = place.primary;
       break;
   }
@@ -551,7 +551,7 @@ export function threadArgs(place: ThreadPlace, d: PromptArgsInput, attachments: 
   return args;
 }
 
-/** The id of the thread that thread.new ({ thread }) or thread.new-like (the thread) answered with, or null. */
+/** The id of the thread that thread.new answered with ({ thread }; a thread itself from an older daemon), or null. */
 export function createdThreadId(resultJson: string): string | null {
   if (!resultJson) return null;
   try {

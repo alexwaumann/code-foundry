@@ -96,7 +96,7 @@ beforeEach(async () => {
   useShellSidebarStore.setState({ needsCollapsed: false, activeCollapsed: false });
   resetNeeds();
   useSettingsStore.setState({ snapshot: null });
-  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread"), cmd("search.open", "Search Threads"), cmd("palette.open", "Command Palette"), cmd("view.usage", "Usage"), cmd("help.open", "Help"), cmd("settings.open", "Settings"), cmd("pr.dashboard.open", "Show Pull Requests"), cmd("project.open", "Show Projects")] });
+  useCommandsStore.setState({ commands: [cmd("thread.new", "New Thread"), { ...cmd("thread.goto", "Search Threads"), call: "thread.goto --text", given: { text: "true" } }, cmd("palette.open", "Command Palette"), cmd("usage.open", "Usage"), cmd("help.open", "Help"), cmd("settings.open", "Settings"), cmd("pr.dashboard.open", "Show Pull Requests"), cmd("project.open", "Show Projects")] });
   useUiStore.setState({ selection: HOME, cursorKey: null, sidebarExpanded: false, workingCollapsed: false, snoozedCollapsed: true, archivedCollapsed: true });
   useProjectsStore.setState({ byId: { api: PROJECT } as never, order: ["api"] });
   setThreads(
@@ -345,7 +345,7 @@ describe("Working, Snoozed and Archived", () => {
     fireEvent.click(card.querySelector('[data-row-key="s:a-2"]') as HTMLElement);
     await settle();
     // An Archived row opens the thread as the space's preview tab.
-    expect(runs.at(-1)).toMatchObject({ name: "thread.open", args: { id: "a-2" } });
+    expect(runs.at(-1)).toMatchObject({ name: "thread.open", args: { thread: "a-2" } });
     expect(runs.at(-1)?.args.preview).toBe("true");
     expect(screen.queryByTestId("rail-archived-card")).toBeNull();
   });
@@ -408,10 +408,10 @@ describe("an icon behaves as its row", () => {
     show();
     fireEvent.click(icon("s:s-3"));
     await settle();
-    expect(runs).toEqual([{ name: "thread.open", args: { id: "s-3", focus: "true" } }]);
+    expect(runs).toEqual([{ name: "thread.open", args: { thread: "s-3", focus: "true" } }]);
     fireEvent.click(icon("s:s-2"));
     await settle();
-    expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-2", focus: "true" } });
+    expect(runs.at(-1)).toEqual({ name: "thread.open", args: { thread: "s-2", focus: "true" } });
   });
 
   it("a right click shows the row's menu (Open ▸ first); a draft's, Open and Discard", async () => {

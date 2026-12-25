@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-// VisualResult is view.visual's JSON.
+// VisualResult is thread.visual.add's JSON.
 type VisualResult struct {
 	ThreadID string `json:"threadId"`
 	ItemID   string `json:"itemId" doc:"The visual's item in the thread's conversation."`
@@ -14,9 +14,9 @@ type VisualResult struct {
 
 func (d ViewDeps) visualCommand() Command {
 	return Command{
-		Name: "view.visual", NoPalette: true, NoKeybinding: true, Category: "Thread",
+		Name: "thread.visual.add", NoPalette: true, NoKeybinding: true, Category: "Thread",
 		JSON:  reflect.TypeFor[VisualResult](),
-		Title: "Show Reply Visual", Description: "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
+		Title: "Add Reply Visual", Description: "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
 		When: hasThreadOrCLI,
 		Args: []ArgSpec{
 			{Name: "html", Type: String, FileOrStdin: true, Required: true, Description: "HTML fragment, up to 256 KiB" + FileInput},

@@ -70,7 +70,7 @@ func TestArtifactActions(t *testing.T) {
 	running := make(chan struct{}, 1)
 	if err := reg.RegisterAll(command.Command{
 		Name: "thread.rename", Title: "Rename", Category: "Test",
-		Args: []command.ArgSpec{{Name: "id", Type: command.String, Context: command.ContextThread}, {Name: "name", Type: command.String, Required: true}},
+		Args: []command.ArgSpec{{Name: "thread", Type: command.String, Context: command.ContextThread}, {Name: "name", Type: command.String, Required: true}},
 		Run: func(_ context.Context, c command.Context, a command.Args) (command.Result, error) {
 			runs.Add(1)
 			if c.Origin != command.OriginPage || c.CallerThreadID != "" || c.ActiveThreadID != "s-1" || a.String("name") != "Example" {
@@ -150,7 +150,7 @@ func TestArtifactActions(t *testing.T) {
 		return q
 	}
 	question := func(s *stream) string { t.Helper(); return asks(s, "Revert #7?").Id }
-	const rename = `{"id":"s-1","name":"Example"}`
+	const rename = `{"thread":"s-1","name":"Example"}`
 	const target = `{"repo":"Org/Repo","number":7}`
 	const askTarget = `{"repo":"Org/Repo","number":7,"kind":"ask","pick":true}`
 	fail(invoke(ctx, "plugin.enable", "{}"), connect.CodeInvalidArgument)

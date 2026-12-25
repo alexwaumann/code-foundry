@@ -15,13 +15,13 @@ import { useUiStore } from "./ui";
 import { useWorkspacesStore } from "./workspaces";
 
 /**
- * thread.goto in this window: the palette's Go to Thread page. Deferred, so that picked in
- * the palette (which closes after a presenter runs) it reopens on the page. Works from any
- * view; the CLI's ShowView reaches every window.
+ * thread.goto in this window: the palette's Go to Thread page, its field starting with `query`.
+ * Deferred, so that picked in the palette (which closes after a presenter runs) it reopens on
+ * the page. Works from any view; the CLI's ShowView reaches every window.
  */
-export function presentGotoThread(): boolean {
+export function presentGotoThread(query = ""): boolean {
   queueMicrotask(() => {
-    useUiStore.getState().openThreadsPalette();
+    useUiStore.getState().openThreadsPalette(query);
   });
   return true;
 }

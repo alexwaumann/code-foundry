@@ -16,12 +16,12 @@ it("answers a request only when told which and what", async () => {
   const asks = [...world.threads.keys()].map((id) => ({ id, pending: world.logs.pendingOf(id) })).find((t) => t.pending.length === 1 && !t.pending[0]?.question);
   if (!asks) throw new Error("no thread waits for a permission");
   const { id } = asks, request = asks.pending[0]?.requestId ?? "";
-  const line = `answer with: code-foundry thread respond --id ${id} --request ${request} allow`;
-  await expect(run(world, "thread.respond", { id })).rejects.toThrow(line);
-  await expect(run(world, "thread.respond", { id, message: "looks good" })).rejects.toThrow("--message is the reason of a deny and never allows a request");
-  await expect(run(world, "thread.respond", { id, answer: "Red" })).rejects.toThrow(`request ${request} is a permission and takes no --answer`);
+  const line = `answer with: code-foundry thread respond --thread ${id} --request ${request} allow`;
+  await expect(run(world, "thread.respond", { thread: id })).rejects.toThrow(line);
+  await expect(run(world, "thread.respond", { thread: id, message: "looks good" })).rejects.toThrow("--message is the reason of a deny and never allows a request");
+  await expect(run(world, "thread.respond", { thread: id, answer: "Red" })).rejects.toThrow(`request ${request} is a permission and takes no --answer`);
   expect(world.logs.pendingOf(id)).toHaveLength(1);
 
   expect(await run(world, "thread.wait", { id, until: "attention", after: "0", for: "1s" })).toMatchObject({ thread: { id }, ended: "reached", pending: [{ requestId: request, threadId: id }] });
-  expect(await run(world, "thread.respond", { id, decision: "deny", message: "not now" })).toMatchObject({ item: { request: { requestId: request, state: "denied" } }, pending: [] });
+  expect(await run(world, "thread.respond", { thread: id, decision: "deny", message: "not now" })).toMatchObject({ item: { request: { requestId: request, state: "denied" } }, pending: [] });
 });

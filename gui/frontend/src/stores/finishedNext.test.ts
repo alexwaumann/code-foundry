@@ -3,7 +3,7 @@ import type { ThreadView } from "@/api/threads";
 import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 
 /**
- * thread.finished.next's pick over the real stores: the unread thread whose status changed last,
+ * thread.next done's pick over the real stores: the unread thread whose status changed last,
  * in any space, opened as a sidebar row's click opens it (openThread: select, which the selection
  * bridge turns into thread.open --focus, the daemon showing its space). The rule itself is
  * lib/shellSections.unread.test.ts.
@@ -52,7 +52,7 @@ afterEach(() => {
   resetLayout();
 });
 
-describe("thread.finished.next", () => {
+describe("thread.next done", () => {
   it("orders the unread threads of every space by their last status change, the blocked and the put away left out", () => {
     setThreads(
       thread("s-here", finished(10)),

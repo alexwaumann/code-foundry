@@ -111,7 +111,7 @@ function Calendar({ now, selected, onSelect }: { now: number; selected: Day; onS
  * confirmation).
  *
  * With `ids` (several threads from the sidebar's selection) each is snoozed or saved by one
- * thread.snooze --ids; Save for later is left out once one of them is saved already.
+ * thread.snooze given all of them; Save for later is left out once one of them is saved already.
  */
 function SnoozeBody({ threadId, ids }: { threadId: string; ids: readonly string[] }) {
   const now = useNow(30_000);

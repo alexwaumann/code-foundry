@@ -39,9 +39,9 @@ type SlashDenial struct {
 // slashDenied is the deny table, by command name (without the slash).
 var slashDenied = map[string]SlashDenial{
 	// Replaced by the app's own controls.
-	"model":  {SlashReplaced, "Change the model with the composer's model selector (or `thread.set-model`), not /model."},
-	"effort": {SlashReplaced, "Change the reasoning level with the composer's reasoning picker (or `thread.set-effort`), not /effort."},
-	"fast":   {SlashReplaced, "Pick the model with the composer's model selector (or `thread.set-model`), not /fast."},
+	"model":  {SlashReplaced, "Change the model with the composer's model selector (or `thread.edit --model`), not /model."},
+	"effort": {SlashReplaced, "Change the reasoning level with the composer's reasoning picker (or `thread.edit --effort`), not /effort."},
+	"fast":   {SlashReplaced, "Pick the model with the composer's model selector (or `thread.edit --model`), not /fast."},
 	"mcp":    {SlashReplaced, "Manage MCP servers in the MCP panel (or `mcp.list`), not /mcp."},
 	"rename": {SlashReplaced, "Rename the thread with Rename Thread (or `thread.rename`), not /rename."},
 	"clear":  {SlashReplaced, "Start a new thread instead of clearing this one."},

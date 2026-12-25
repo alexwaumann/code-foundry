@@ -75,7 +75,7 @@ func TestThreadUsage(t *testing.T) {
 		})
 	}
 	if _, err := reg.Invoke(context.Background(), command.Context{Window: true, ActiveView: "thread"}, "thread.usage", nil); err == nil {
-		t.Error("thread.usage ran from the GUI; it is the CLI's (the palette has view.usage)")
+		t.Error("thread.usage ran from the GUI; it is the CLI's (the palette has usage.open)")
 	}
 	_, err := reg.Invoke(context.Background(), command.Context{}, "thread.usage", map[string]string{"all": "true", "id": "s-1"})
 	var argErr *command.ArgError

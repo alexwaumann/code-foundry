@@ -190,7 +190,7 @@ func TestAddProjectStopped(t *testing.T) {
 		return hasNote("Added project api to this thread (checkout "+api.Path+").")(items) && hasNote("Added project lib")(items)
 	})
 	// Saved as a workspace (the GUI's Save as workspace: workspace.new, then
-	// thread.workspace), the thread references it again.
+	// thread.edit --workspace), the thread references it again.
 	e.m.opts.Workspaces.(*workspacetest.Fake).Put(workspace.Workspace{ID: "w-trio", Name: "trio", Members: []string{"r1", "r2", "r3"}, DefaultPrimary: "r1"})
 	if got, err := e.m.SetWorkspace(e.ctx(), s.ID, "trio"); err != nil || got.WorkspaceID != "w-trio" {
 		t.Fatalf("save as workspace = %+v, %v", got, err)

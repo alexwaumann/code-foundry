@@ -164,7 +164,7 @@ var testCmds = []CommandInfo{
 
 // yieldCmds adds a command whose default yields (CommandInfo.KeybindingsYield): a default given
 // to a chord users could bind before.
-var yieldCmds = append(slices.Clone(testCmds), CommandInfo{Name: "thread.needs.next", Title: "Next Thread Needing You", Category: "View", Keybindings: []string{"cmd+shift+n"}, KeybindingsYield: true})
+var yieldCmds = append(slices.Clone(testCmds), CommandInfo{Name: "thread.next", Title: "Next Thread Needing You", Category: "View", Keybindings: []string{"cmd+shift+n"}, KeybindingsYield: true})
 
 // sharedCmds share a default, as the find commands share cmd+f: the window picks by where the user is.
 var sharedCmds = append(slices.Clone(testCmds),
@@ -183,24 +183,24 @@ func TestResolveKeybindings(t *testing.T) {
 		wantValue map[string]string
 	}{
 		{name: "a yielding default with no override on its chord", cmds: yieldCmds, wantOver: map[string]string{},
-			wantValue: map[string]string{"keybindings.thread.needs.next": "cmd+shift+n"}},
+			wantValue: map[string]string{"keybindings.thread.next": "cmd+shift+n"}},
 		{name: "a user's override keeps a yielding default's chord", cmds: yieldCmds,
 			raw:       map[string]string{"keybindings.thread.new": "Shift+Cmd+N"},
 			wantOver:  map[string]string{"thread.new": "cmd+shift+n"},
-			wantYield: []string{"thread.needs.next"},
-			wantValue: map[string]string{"keybindings.thread.new": "cmd+shift+n", "keybindings.thread.needs.next": "none"}},
+			wantYield: []string{"thread.next"},
+			wantValue: map[string]string{"keybindings.thread.new": "cmd+shift+n", "keybindings.thread.next": "none"}},
 		{name: "the yielding command's own override takes a chord back", cmds: yieldCmds,
-			raw:       map[string]string{"keybindings.thread.new": "cmd+shift+n", "keybindings.thread.needs.next": "cmd+shift+y"},
-			wantOver:  map[string]string{"thread.new": "cmd+shift+n", "thread.needs.next": "cmd+shift+y"},
-			wantValue: map[string]string{"keybindings.thread.needs.next": "cmd+shift+y"}},
+			raw:       map[string]string{"keybindings.thread.new": "cmd+shift+n", "keybindings.thread.next": "cmd+shift+y"},
+			wantOver:  map[string]string{"thread.new": "cmd+shift+n", "thread.next": "cmd+shift+y"},
+			wantValue: map[string]string{"keybindings.thread.next": "cmd+shift+y"}},
 		{name: "a yielding command bound to its own default keeps it over a user's override", cmds: yieldCmds,
-			raw:      map[string]string{"keybindings.thread.new": "cmd+shift+n", "keybindings.thread.needs.next": "cmd+shift+n"},
+			raw:      map[string]string{"keybindings.thread.new": "cmd+shift+n", "keybindings.thread.next": "cmd+shift+n"},
 			wantOver: map[string]string{},
 			wantIssue: map[string]string{
-				"keybindings.thread.new":        "cmd+shift+n is already bound to thread.needs.next",
-				"keybindings.thread.needs.next": "cmd+shift+n is already bound to thread.new",
+				"keybindings.thread.new":  "cmd+shift+n is already bound to thread.next",
+				"keybindings.thread.next": "cmd+shift+n is already bound to thread.new",
 			},
-			wantValue: map[string]string{"keybindings.thread.new": "cmd+n", "keybindings.thread.needs.next": "cmd+shift+n"}},
+			wantValue: map[string]string{"keybindings.thread.new": "cmd+n", "keybindings.thread.next": "cmd+shift+n"}},
 		{name: "two overrides on a yielding default's chord drop each other, and it keeps it", cmds: yieldCmds,
 			raw:      map[string]string{"keybindings.thread.new": "cmd+shift+n", "keybindings.git.fetch": "cmd+shift+n"},
 			wantOver: map[string]string{},
@@ -208,11 +208,11 @@ func TestResolveKeybindings(t *testing.T) {
 				"keybindings.thread.new": "cmd+shift+n is already bound to git.fetch",
 				"keybindings.git.fetch":  "cmd+shift+n is already bound to thread.new",
 			},
-			wantValue: map[string]string{"keybindings.thread.needs.next": "cmd+shift+n"}},
+			wantValue: map[string]string{"keybindings.thread.next": "cmd+shift+n"}},
 		{name: "an unbound yielding command yields nothing", cmds: yieldCmds,
-			raw:       map[string]string{"keybindings.thread.needs.next": "none", "keybindings.git.fetch": "cmd+shift+n"},
-			wantOver:  map[string]string{"thread.needs.next": "none", "git.fetch": "cmd+shift+n"},
-			wantValue: map[string]string{"keybindings.thread.needs.next": "none"}},
+			raw:       map[string]string{"keybindings.thread.next": "none", "keybindings.git.fetch": "cmd+shift+n"},
+			wantOver:  map[string]string{"thread.next": "none", "git.fetch": "cmd+shift+n"},
+			wantValue: map[string]string{"keybindings.thread.next": "none"}},
 		{name: "defaults", cmds: testCmds, wantOver: map[string]string{},
 			wantValue: map[string]string{"keybindings.thread.new": "cmd+n", "keybindings.git.fetch": ""}},
 		{name: "override normalizes", cmds: testCmds, raw: map[string]string{"keybindings.git.fetch": "Alt+Cmd+R"},

@@ -167,7 +167,7 @@ func TestDemo(t *testing.T) {
 		t.Fatalf("%d threads and %d terminals, want one of each", len(threads), len(terms))
 	}
 	inv := h.Invocations()
-	if len(inv) != 3 || inv[0].Command != "thread.open" || inv[0].Args["id"] != threads[0].ID || inv[2].Command != "terminal.open" || inv[2].Args["terminal"] != terms[0].ID {
+	if len(inv) != 3 || inv[0].Command != "thread.open" || inv[0].Args["thread"] != threads[0].ID || inv[2].Command != "terminal.open" || inv[2].Args["terminal"] != terms[0].ID {
 		t.Errorf("invocations %+v", inv)
 	}
 	for input, want := range map[string]string{`{"text":"say hello"}`: "", `{"text":" "}`: "write a message first"} {

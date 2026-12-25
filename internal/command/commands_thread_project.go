@@ -21,7 +21,7 @@ type ProjectSetBackend interface {
 func setChangeNote(before string, s *v1.Thread) string {
 	msg := ""
 	if before != "" && s.GetWorkspaceId() == "" {
-		msg = "; it no longer follows workspace " + before + " (thread workspace saves the set as one)"
+		msg = "; it no longer follows workspace " + before + " (thread edit --workspace has it follow one again)"
 	}
 	if s.GetState() == v1.ThreadState_THREAD_STATE_CONNECTED {
 		msg += "; Claude restarts for it once idle, resuming the conversation"
@@ -53,7 +53,7 @@ func threadWorkspaceOf(ctx context.Context, b ThreadBackend, id string) string {
 
 // threadProjectAdd is thread.project.add: a project joins a thread's set, with a
 // checkout placed as thread new places one.
-func threadProjectAdd(b ThreadBackend, idArg ArgSpec) Command {
+func threadProjectAdd(b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.project.add",
 		JSON:        threadRecord,
@@ -62,13 +62,13 @@ func threadProjectAdd(b ThreadBackend, idArg ArgSpec) Command {
 		Description: "Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle.",
 		Category:    "Thread",
 		Args: []ArgSpec{
-			idArg,
+			threadArg(),
 			{Name: "project", Type: String, Required: true, Positional: true, Description: "Project id or name"},
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			before := threadWorkspaceOf(ctx, b, a.String("id"))
-			s, err := b.AddProject(ctx, a.String("id"), a.String("project"))
+			before := threadWorkspaceOf(ctx, b, a.String("thread"))
+			s, err := b.AddProject(ctx, a.String("thread"), a.String("project"))
 			if err != nil {
 				return Result{}, err
 			}
@@ -81,7 +81,7 @@ func threadProjectAdd(b ThreadBackend, idArg ArgSpec) Command {
 // threadProjectRemove is thread.project.remove: a member that is not the cwd's leaves
 // the set; its checkout stays on disk. A checkout with uncommitted changes asks first:
 // the thread no longer sees that work.
-func threadProjectRemove(b ThreadBackend, idArg ArgSpec) Command {
+func threadProjectRemove(b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.project.remove",
 		JSON:        threadRecord,
@@ -90,17 +90,17 @@ func threadProjectRemove(b ThreadBackend, idArg ArgSpec) Command {
 		Description: "Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace.",
 		Category:    "Thread",
 		Args: []ArgSpec{
-			idArg,
+			threadArg(),
 			{Name: "project", Type: String, Required: true, Positional: true, Description: "Project id or name"},
 		},
 		When:         hasThread,
 		Confirm:      "Remove {project} from the thread?",
 		ConfirmLabel: "Remove",
 		ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
-			return dirtyMember(ctx, b, a.String("id"), a.String("project")) != nil
+			return dirtyMember(ctx, b, a.String("thread"), a.String("project")) != nil
 		},
 		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-			c := dirtyMember(ctx, b, a.String("id"), a.String("project"))
+			c := dirtyMember(ctx, b, a.String("thread"), a.String("project"))
 			if c == nil {
 				return ""
 			}
@@ -109,8 +109,8 @@ func threadProjectRemove(b ThreadBackend, idArg ArgSpec) Command {
 				name, c.GetPath(), changeCounts(c.GetStatus()), name)
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			before := threadWorkspaceOf(ctx, b, a.String("id"))
-			s, err := b.RemoveProject(ctx, a.String("id"), a.String("project"))
+			before := threadWorkspaceOf(ctx, b, a.String("thread"))
+			s, err := b.RemoveProject(ctx, a.String("thread"), a.String("project"))
 			if err != nil {
 				return Result{}, err
 			}

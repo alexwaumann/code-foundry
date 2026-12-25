@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openApp, resetMock } from "./fixtures";
 
 /**
- * The Usage page (view.usage), in its sheet, over the mock's usage buckets
+ * The Usage page (usage.open), in its sheet, over the mock's usage buckets
  * (mock/usage.ts): two weeks of models from four families on s-1..s-4, an unpriced
  * claude-opus-4-1 on s-3, and a retired ledger with claude-opus-4-8 12 days ago, opus
  * 20, 33 and 60 days ago and <synthetic> ("Other") 5 days ago. The sheet itself: usage-sheet.spec.ts.
@@ -33,7 +33,7 @@ async function clickButtonSpot(page: Page) {
 }
 
 // The buttons' order, aria-pressed and the toggle: src/components/sidebar/SidebarStatus.test.tsx; a
-// selection change closing it and the CLI's view.usage only showing: src/stores/views.test.ts ("the usage page").
+// selection change closing it and the CLI's usage.open only showing: src/stores/views.test.ts ("the usage page").
 test("under the open sheet a click on the status-row button lands on the backdrop, so it stays a toggle", async ({ page }) => {
   await openApp(page);
   await button(page).click();

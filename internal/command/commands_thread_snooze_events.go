@@ -44,12 +44,13 @@ func snoozeEventsText(m *v1.SnoozeEventsResponse) string {
 	var lines []string
 	for _, p := range m.GetPullRequests() {
 		lines = append(lines, fmt.Sprintf("#%d %s", p.GetNumber(), p.GetTitle()))
+		repo, _, _ := strings.Cut(p.GetTarget(), "#")
 		for _, c := range p.GetConditions() {
-			lines = append(lines, fmt.Sprintf("  --until-pr %s --on %s", p.GetTarget(), c))
+			lines = append(lines, fmt.Sprintf("  --repo %s --number %d --until %s", repo, p.GetNumber(), c))
 		}
 	}
 	for _, p := range m.GetPlugins() {
-		line := fmt.Sprintf("%s (%s): --until-plugin %s", p.GetTitle(), p.GetPluginName(), p.GetTarget())
+		line := fmt.Sprintf("%s (%s): --plugin %s", p.GetTitle(), p.GetPluginName(), p.GetTarget())
 		keys := make([]string, 0, len(p.GetArgs()))
 		for k := range p.GetArgs() {
 			keys = append(keys, k)

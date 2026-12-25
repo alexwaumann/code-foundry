@@ -285,21 +285,30 @@ func parseTimerEvery(raw string) (time.Duration, error) {
 	return d, nil
 }
 
-// subscribeTargetArgs reads exactly one of thread, run, pr and plugin, or none of them
-// with timers (the count of the timer args given: at, every; unsubscribe's timers).
-func subscribeTargetArgs(a Args, timers int) (thread, run, pr, plugin string, err error) {
-	thread, run, pr = strings.TrimSpace(a.String("thread")), strings.TrimSpace(a.String("run")), strings.TrimSpace(a.String("pr"))
+// subscribeTargetArgs reads exactly one of target, run, a pull request (repo and number) and
+// plugin, or none of them with timers (the count of the timer args given: at, every;
+// unsubscribe's timers).
+func subscribeTargetArgs(a Args, timers int) (target, run, pr, plugin string, err error) {
+	target, run = strings.TrimSpace(a.String("target")), strings.TrimSpace(a.String("run"))
+	if pr, err = wakePR(a, false); err != nil {
+		return "", "", "", "", err
+	}
 	plugin = strings.TrimSpace(a.String("plugin"))
 	n := timers
-	for _, t := range []string{thread, run, pr, plugin} {
+	for _, t := range []string{target, run, pr, plugin} {
 		if t != "" {
 			n++
 		}
 	}
 	if n != 1 {
-		return "", "", "", "", InvalidArg("thread", "give exactly one target: thread (a thread id), run (an action run id), pr (owner/name#123 or a pull request URL), plugin (<plugin>/<source>; code-foundry plugin list <plugin> lists them), or a timer (at or every)")
+		why := "give exactly one target: target (a thread id), run (an action run id), repo and number (a pull request), plugin (<plugin>/<source>; code-foundry plugin list <plugin> lists them), or a timer (at or every)"
+		if n == 0 && a.Given("thread") {
+			// Until 1.0.0 --thread was the thread to wake on; it is the subscribed one now.
+			why += "; --thread is the subscribed thread (default: yours), the thread to wake on is --target"
+		}
+		return "", "", "", "", InvalidArg("target", "%s", why)
 	}
-	return thread, run, pr, plugin, nil
+	return target, run, pr, plugin, nil
 }
 
 // countSet counts the String args of names that are not empty.
@@ -334,10 +343,11 @@ func threadSubscribe(b ThreadBackend) Command {
 		Category:     "Thread",
 		NoKeybinding: true,
 		Args: []ArgSpec{
-			{Name: "id", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "The thread to wake (default: the thread this runs in)" + IDHelp},
-			{Name: "thread", Type: String, ID: ThreadID, Description: "Target thread id" + IDHelp},
+			{Name: "thread", Type: String, Required: true, Context: ContextThread, ID: ThreadID, Description: "The thread to wake (default: the active one; in a thread, your own)" + IDHelp},
+			{Name: "target", Type: String, ID: ThreadID, Description: "Target thread id" + IDHelp},
 			{Name: "run", Type: String, ID: RunID, Description: "Target action run id (r-…; see action runs)" + IDHelp},
-			{Name: "pr", Type: String, Description: "Target pull request: owner/name#123 or its URL"},
+			wakeRepoArg("wake on that pull request"),
+			wakeNumberArg(),
 			{Name: "plugin", Type: String, Description: "Target wake source, <plugin>/<source> (code-foundry plugin list <plugin> lists them)"},
 			{Name: "arg", Type: String, Repeatable: true, Description: "A wake source's arg as name=value; " +
 				"args with a context default to this thread's (its id, pull request, project)"},
@@ -351,7 +361,7 @@ func threadSubscribe(b ThreadBackend) Command {
 		},
 		When: hasThread,
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			thread, run, pr, plugin, err := subscribeTargetArgs(a, countSet(a, "at", "every"))
+			target, run, pr, plugin, err := subscribeTargetArgs(a, countSet(a, "at", "every"))
 			if err != nil {
 				return Result{}, err
 			}
@@ -379,7 +389,7 @@ func threadSubscribe(b ThreadBackend) Command {
 			switch {
 			case run != "" && until != "" && until != "settled" && until != "finished":
 				return Result{}, InvalidArg("until", "an action run's only condition is finished, not %s", until)
-			case thread != "" && (until == "finished" || isPR):
+			case target != "" && (until == "finished" || isPR):
 				return Result{}, InvalidArg("until", "%s is not a thread's condition; a thread takes settled, idle, attention, error or disconnected", until)
 			case pr != "" && until != "" && !isPR:
 				return Result{}, InvalidArg("until", "%s is not a pull request's condition; a pull request takes %s", until, strings.Join(pullRequestConditions, ", "))
@@ -395,7 +405,7 @@ func threadSubscribe(b ThreadBackend) Command {
 				cond = v1.ThreadSubscriptionCondition_THREAD_SUBSCRIPTION_CONDITION_UNSPECIFIED
 			}
 			res, err := b.Subscribe(ctx, SubscribeThreadParams{
-				SubscriberThreadID: a.String("id"), TargetThreadID: thread, TargetRunID: run, TargetPullRequest: pr,
+				SubscriberThreadID: a.String("thread"), TargetThreadID: target, TargetRunID: run, TargetPullRequest: pr,
 				TargetPlugin: plugin, TargetAt: at, TargetEvery: every, Args: args, Condition: cond, Repeat: a.Bool("repeat"),
 				Note: a.String("note"),
 			})
@@ -432,29 +442,59 @@ func lookHint(id string) string {
 }
 
 func threadUnsubscribe(b ThreadBackend) Command {
+	stopping := stopWaitingShells(b)
 	return Command{
 		Name:      "thread.unsubscribe",
 		JSON:      reflect.TypeFor[UnsubscribeResult](),
 		NoPalette: true,
 		Title:     "Unsubscribe Thread from Wakes",
 		Description: "Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none " +
-			"is removed; exit 1 if a removal fails), or every subscription of a thread (default: the thread this runs in) to a target.",
+			"is removed; exit 1 if a removal fails), or every subscription of a thread (default: the thread this runs in) to a target, " +
+			"or with all everything that would wake it; all with shells also stops its background shells. Child threads keep working, subagents run to their end.",
 		Category:     "Thread",
 		NoKeybinding: true,
+		// The waiting strip's Stop waiting.
+		Rows: []Row{{Args: map[string]string{"all": "true", "shells": "true"}, Title: "Stop Waiting", NoKeybinding: true, When: canStopWaiting(b)}},
 		Args: []ArgSpec{
 			{Name: "subscription", Type: String, Positional: true, Repeatable: true, ID: SubscriptionID, IDList: true,
 				Description: "Subscription id (sub-…), or several separated by spaces or commas" + IDHelp},
-			{Name: "id", Type: String, Context: ContextThread, ID: ThreadID, Description: "With a target: the subscribed thread (default: the thread this runs in)" + IDHelp},
-			{Name: "thread", Type: String, ID: ThreadID, Description: "Remove the subscriptions to this thread" + IDHelp},
+			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "With a target or all: the subscribed thread (default: the active one; in a thread, your own)" + IDHelp},
+			{Name: "target", Type: String, ID: ThreadID, Description: "Remove the subscriptions to this thread" + IDHelp},
 			{Name: "run", Type: String, ID: RunID, Description: "Remove the subscriptions to this action run" + IDHelp},
-			{Name: "pr", Type: String, Description: "Remove the subscriptions to this pull request"},
+			wakeRepoArg("remove the subscriptions to that pull request"),
+			wakeNumberArg(),
 			{Name: "plugin", Type: String, Description: "Remove the subscriptions to this wake source, <plugin>/<source> (whatever their args)"},
 			{Name: "timers", Type: Bool, Description: "Remove every timer (at, every) of the thread"},
+			{Name: "all", Type: Bool, Description: "Remove everything that would wake the thread: its subscriptions of every kind, and the wakes on their way or held for it"},
+			{Name: "shells", Type: Bool, Description: "With all: also stop the thread's background shells (it asks first, naming them)"},
+			shownArg,
+		},
+		Confirm:      "Stop this thread's background shells?",
+		ConfirmLabel: "Stop waiting",
+		BindConfirm:  shownArg.Name,
+		ConfirmIf:    func(ctx context.Context, _ Context, a Args) bool { return len(stopping(ctx, a)) > 0 },
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+			return stopWaitingConfirm(stopping(ctx, a))
+		},
+		ConfirmBind: func(ctx context.Context, _ Context, a Args, asked string) string {
+			now := stopping(ctx, a)
+			if stopWaitingConfirm(now) != asked {
+				return noShellsShown
+			}
+			return shellIDs(now)
 		},
 		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
 			ids := splitList(a.String("subscription"))
-			if len(ids) > 1 {
-				if a.String("thread") != "" || a.String("run") != "" || a.String("pr") != "" || a.String("plugin") != "" || a.Bool("timers") {
+			targeted := a.String("target") != "" || a.String("run") != "" || a.String("repo") != "" || a.Has("number") || a.String("plugin") != "" || a.Bool("timers")
+			switch {
+			case a.Bool("shells") && !a.Bool("all"):
+				return Result{}, InvalidArg("shells", "shells goes with all")
+			case a.Bool("all") && (len(ids) > 0 || targeted):
+				return Result{}, InvalidArg("all", "give all alone, without subscription ids or a target")
+			case a.Bool("all"):
+				return stopWaiting(ctx, b, a, stopping)
+			case len(ids) > 1:
+				if targeted {
 					return Result{}, InvalidArg("subscription", "give subscription ids or a target, not both")
 				}
 				return unsubscribeEach(ctx, b, ids)
@@ -464,16 +504,19 @@ func threadUnsubscribe(b ThreadBackend) Command {
 				req.SubscriptionID = ids[0]
 			}
 			if req.SubscriptionID == "" {
-				thread, run, pr, plugin, err := subscribeTargetArgs(a, boolCount(a.Bool("timers")))
+				target, run, pr, plugin, err := subscribeTargetArgs(a, boolCount(a.Bool("timers")))
 				if err != nil {
-					return Result{}, InvalidArg("subscription", "give a subscription id, or a target (thread, run, pr, plugin or timers)")
+					if targeted {
+						return Result{}, err
+					}
+					return Result{}, InvalidArg("subscription", "give a subscription id, a target (target, run, repo and number, plugin or timers), or all")
 				}
-				if a.String("id") == "" {
-					return Result{}, InvalidArg("id", "give the subscribed thread's id with a target")
+				if a.String("thread") == "" {
+					return Result{}, InvalidArg("thread", "give the subscribed thread's id with a target")
 				}
-				req.SubscriberThreadID, req.TargetThreadID, req.TargetRunID, req.TargetPullRequest, req.TargetPlugin = a.String("id"), thread, run, pr, plugin
+				req.SubscriberThreadID, req.TargetThreadID, req.TargetRunID, req.TargetPullRequest, req.TargetPlugin = a.String("thread"), target, run, pr, plugin
 				req.TargetTimer = a.Bool("timers")
-			} else if a.String("thread") != "" || a.String("run") != "" || a.String("pr") != "" || a.String("plugin") != "" || a.Bool("timers") {
+			} else if targeted {
 				return Result{}, InvalidArg("subscription", "give a subscription id or a target, not both")
 			}
 			res, err := b.Unsubscribe(ctx, req)
@@ -484,7 +527,7 @@ func threadUnsubscribe(b ThreadBackend) Command {
 			for _, s := range res {
 				lines = append(lines, "removed "+subscriptionLine(s))
 			}
-			return Result{Message: strings.Join(lines, "\n"), JSON: UnsubscribeResult{Removed: publicrecord.Subscriptions(res), Failed: []SubscriptionFailure{}}}, nil
+			return Result{Message: strings.Join(lines, "\n"), JSON: UnsubscribeResult{Removed: publicrecord.Subscriptions(res), Failed: []SubscriptionFailure{}, StoppedShells: []pageapi.BackgroundShell{}}}, nil
 		},
 	}
 }

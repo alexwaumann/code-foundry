@@ -16,7 +16,7 @@
 //	code-foundry plugin check hello demo --context-thread <thread id>
 //	code-foundry plugin act hello demo click --context-thread <thread id>
 //	code-foundry plugin hello read-shell
-//	code-foundry thread subscribe --plugin hello/tick --arg every=2s --id <thread id>
+//	code-foundry thread subscribe --plugin hello/tick --arg every=2s --thread <thread id>
 //	code-foundry plugin hello fire-tick
 package main
 

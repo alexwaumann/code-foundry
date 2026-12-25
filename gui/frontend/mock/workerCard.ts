@@ -151,7 +151,7 @@ export function scriptLead(s: WorkerCardScript, state: WorkerCardState): void {
 
   // W3 asked; the lead answered it: nothing for the user.
   s.it(wakeItem(askWake(w3, ago(14), "Should the header show the language too, or only the file name?")), { at: ago(14) });
-  bash(`code-foundry thread send --id ${w3.id} "Only the file name; the language is in the gutter."`, `sent to thread ${w3.id}`, sec(14, 5));
+  bash(`code-foundry thread send --thread ${w3.id} "Only the file name; the language is in the gutter."`, `sent to thread ${w3.id}`, sec(14, 5));
   // Claude Code asks again after a turn with no visible text: the daemon's marker (lib/workerRuns NOTHING_NEW).
   s.it({ case: "assistantText", value: { text: "[nothing new]" } }, { at: sec(14, 8) });
   end(s, sec(14, 9), 9, 0.04);
@@ -185,7 +185,7 @@ export function scriptLead(s: WorkerCardScript, state: WorkerCardState): void {
     // The lead's answer was refused where it runs; its turn ended, and the app passed the prompt up.
     const p = PASSUP_PERMISSION;
     s.it(wakeItem(workerWake(w3, ago(1), { status: "attention", reason: "permission: Bash rm -rf dist" }, "")), { at: ago(1) });
-    s.tool("Bash", { command: `code-foundry thread respond --id ${w3.id} --request ${p.workerRequest} allow` },
+    s.tool("Bash", { command: `code-foundry thread respond --thread ${w3.id} --request ${p.workerRequest} allow` },
       { output: "Permission to use Bash with command code-foundry thread respond has been denied.", status: ToolCallStatus.ERROR }, { at: sec(1, 4), until: sec(1, 5) });
     s.it({ case: "assistantText", value: { text: "My answer to the code block worker's `rm -rf dist` was refused." } }, { at: sec(1, 8) });
     end(s, sec(1, 9), 9, 0.05);
@@ -239,7 +239,7 @@ export function scriptRound(s: WorkerCardScript, i: number, at: Date): void {
   const w3 = WORKERS[2];
   const plus = (secs: number) => new Date(at.getTime() + secs * 1000);
   s.it(wakeItem(askWake(w3, at, `Question ${String(i + 1)}: should the header keep its copy button when the block is folded?`, "yes")), { at });
-  s.tool("Bash", { command: `code-foundry thread send --id ${w3.id} "Yes, keep it."` }, { output: `sent to thread ${w3.id}` }, { at: plus(3), until: plus(4) });
+  s.tool("Bash", { command: `code-foundry thread send --thread ${w3.id} "Yes, keep it."` }, { output: `sent to thread ${w3.id}` }, { at: plus(3), until: plus(4) });
   s.it(
     { case: "assistantText", value: { text: `Answered the code block worker's question ${String(i + 1)}: the header keeps its copy button when the block is folded, as the other headers do.` } },
     { at: plus(6) },

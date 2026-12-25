@@ -7,7 +7,7 @@ description: "Build an HTML or React page that reads Code Foundry live and acts 
 
 {{cf.provenance}}
 
-Reply visuals: `view.visual --html -`. For a page, Write one themed `.html` file in
+Reply visuals: `thread.visual.add --html -`. For a page, Write one themed `.html` file in
 `$CODE_FOUNDRY_PAGES`, this thread's folder (trusted from the start), never in the repository or
 home. Read nothing else in the app's home but another thread's artifact that you are to change.
 `/cf/v1/bridge.js` has live data and commands.
@@ -20,7 +20,7 @@ rest: `storage-and-apis.md` (threads' statuses, storage, `cf.fetch`),
 ## Page, wake, plugin or reply
 
 A page is to look at and click. To be told, reminded or have it done later or again: a wake,
-`thread subscribe` (`--pr owner/name#4 --until checks-passed`, `--every 1h`), never cron or a
+`thread subscribe` (`--repo o/r --number 4 --until checks-passed`, `--every 1h`), never cron or a
 `--watch` loop. With no thread, as its own tab or on every new PR: a plugin (the
 code-foundry-plugin skill). One answer: a reply.
 
@@ -83,7 +83,7 @@ A **mockup of another product** ("make it look real"): leave out both stylesheet
 - **The app asks the user** before a merge, delete, restart or replaced file: add no `confirm()`. A third arg `{yes: true}` skips it, for a button like "Merge now" (`verbs.md`). Others (push, comment) run on the click. One question at a time, 5 s apart, 3 a minute (more give `unavailable`): no loop.
 - **On success** your watches have the change, an earlier `cf.read` has not: watch what an action
   changes, never refetch.
-- **This thread**: pass `id` (`id: cf.thread?.id`: its own; archive, remove and snooze need it). Leave it out of lists of threads to act on: archiving it closes the page.
+- **This thread**: pass `thread: cf.thread?.id` (archive, remove and snooze need it). Leave it out of lists of threads to act on: archiving it closes the page.
 - **Threads a page starts** (`thread.new`) are this thread's hidden children (`"created-by": ""` and a `project` id: the user's own);
   pass a `prompt` and a `key` per row (a second click resolves with the same thread).
 - **Results** never reject: `{ok: true, data, message?}` or `{ok: false, code, error}`. Show `error` where it happened

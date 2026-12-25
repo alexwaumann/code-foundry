@@ -61,11 +61,11 @@ export function spaceDropCommands(source: DragSource, space: string, s: Pick<Lay
   if (source.kind === "thread" && livesInNoSpace(source.archived === true, openThreadTab(s, source.thread) !== undefined)) return null;
   const from = spaceOfSource(source, s);
   if (!from || from === space) return null;
-  if (source.kind === "thread") return [commandCall("thread.space.move", { id: source.thread, space })];
+  if (source.kind === "thread") return [commandCall("thread.space.move", { thread: source.thread, space })];
   if (source.kind === "tab") {
     const tab = s.tabs[source.tab];
     if (!tab) return null;
-    if (tab.kind === "thread") return [commandCall("thread.space.move", { id: tab.thread, space })];
+    if (tab.kind === "thread") return [commandCall("thread.space.move", { thread: tab.thread, space })];
     return [commandCall("tab.move", { tab: tab.id, space })];
   }
   const pane = s.panes[source.pane];

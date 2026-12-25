@@ -30,14 +30,14 @@ func TestThreadOpenArchivedOpensInTheCurrentSpace(t *testing.T) {
 		{Id: "s-live00000002"},
 	}
 	f.must(t, fromApp, "space.focus", map[string]string{"space": "Two"})
-	res := f.must(t, fromApp, "thread.open", map[string]string{"id": "s-arch00000001"})
+	res := f.must(t, fromApp, "thread.open", map[string]string{"thread": "s-arch00000001"})
 	if res.JSON != (pageapi.NavigationResult{Focused: true}) || res.LayoutRevision != int64(f.store.Snapshot().Rev) {
 		t.Errorf("thread.open answered %+v at revision %d; want a new tab, focused, at %d", res.JSON, res.LayoutRevision, f.store.Snapshot().Rev)
 	}
 	if st := f.state(); st.CurrentSpace != "sp-two" || st.SpaceOf("s-arch00000001") != "sp-two" {
 		t.Fatalf("archived thread opened in %s, lives in %s; want both sp-two", st.CurrentSpace, st.SpaceOf("s-arch00000001"))
 	}
-	f.must(t, fromApp, "thread.open", map[string]string{"id": "s-live00000002"})
+	f.must(t, fromApp, "thread.open", map[string]string{"thread": "s-live00000002"})
 	if st := f.state(); st.SpaceOf("s-live00000002") != "sp-main" || st.CurrentSpace != "sp-main" {
 		t.Fatalf("a live thread with no record: lives in %s, current %s; want the default space", st.SpaceOf("s-live00000002"), st.CurrentSpace)
 	}
@@ -57,7 +57,7 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 				t.Errorf("p-left %v; want the thread first", p.Tabs)
 			}
 		}},
-		{name: "a pane's edge", args: map[string]string{"split": "p-right", "edge": "bottom"}, check: func(t *testing.T, st *core.State, tab string) {
+		{name: "a pane's edge", args: map[string]string{"beside": "p-right", "edge": "bottom"}, check: func(t *testing.T, st *core.State, tab string) {
 			_, p, _ := st.FindTab(tab)
 			if p.ID == "p-right" || p.ID == "p-left" || len(p.Tabs) != 1 {
 				t.Errorf("the thread is in %s with %v; want a new pane of its own", p.ID, p.Tabs)
@@ -70,14 +70,19 @@ func TestThreadOpenAtADropPlace(t *testing.T) {
 			}
 		}},
 		{name: "an index without a pane", args: map[string]string{"index": "1"}, err: "--index"},
-		{name: "an edge without --split", args: map[string]string{"pane": "p-left", "edge": "left"}, err: "--edge goes with --split"},
-		{name: "--split without an edge", args: map[string]string{"split": "p-left"}, err: "--split needs --edge"},
+		{name: "beside a pane, on its right", args: map[string]string{"beside": "p-left"}, check: func(t *testing.T, st *core.State, tab string) {
+			_, p, _ := st.FindTab(tab)
+			if p.ID == "p-right" || p.ID == "p-left" || len(p.Tabs) != 1 {
+				t.Errorf("the thread is in %s with %v; want a new pane of its own", p.ID, p.Tabs)
+			}
+		}},
+		{name: "an edge without --beside", args: map[string]string{"pane": "p-left", "edge": "left"}, err: "--edge goes with --beside"},
 		{name: "two places", args: map[string]string{"pane": "p-left", "outer": "left"}, err: "give one of"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newLayoutFixture(t).wide(t)
-			args := map[string]string{"id": "s-new000000003"}
+			args := map[string]string{"thread": "s-new000000003"}
 			for k, v := range tt.args {
 				args[k] = v
 			}

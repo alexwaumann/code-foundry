@@ -340,7 +340,7 @@ home directory; so must an unpacked release tarball you try):
   errors of your pages, your own log lines.
 - **Wake sources**: `code-foundry plugin list <name>` lists them with the line that
   subscribes. Subscribe a test thread (`thread new --no-project --created-by=` as above):
-  `code-foundry thread subscribe --id <thread> --plugin <name>/<source> --arg k=v`;
+  `code-foundry thread subscribe --thread <thread> --plugin <name>/<source> --arg k=v`;
   `thread subscriptions --id <thread>` shows it; make the event happen (or a command that
   fires it), then `code-foundry thread read <thread>` shows `wake: <title>`. The
   wake starts the stopped thread's Claude (one cheap turn): unsubscribe when done.

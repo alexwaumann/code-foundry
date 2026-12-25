@@ -57,14 +57,14 @@ describe("isActingWindow: the focused window, else the last focused", () => {
   });
 });
 
-describe("ShowView thread.move (thread.move.open from the CLI)", () => {
+describe("ShowView thread.move (thread.move --pick from the CLI)", () => {
   it.each<[string, string | null, number]>([
     ["opens the picker in the last focused window", WINDOW_ID, 1],
     ["leaves it to the window focused since", "another", 0],
   ])("%s", async (_, last, calls) => {
-    const open = vi.spyOn(movePicker, "openMovePicker").mockReturnValue(true);
+    const open = vi.spyOn(movePicker, "openThreadPicker").mockReturnValue(true);
     if (last !== null) localStorage.setItem(KEY, last);
-    expect(showView("thread.move", { id: "s-1" })).toBe(true);
+    expect(showView("thread.move", { thread: "s-1" })).toBe(true);
     await new Promise((r) => setTimeout(r, 0));
     expect(open.mock.calls).toEqual(calls ? [["s-1"]] : []);
   });

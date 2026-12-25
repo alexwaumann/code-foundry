@@ -36,7 +36,7 @@ function MemberItem({ projectId, path, current, queued, onPick }: { projectId: s
 
 /**
  * The palette's "Run in…" page: the thread's workspace folder ("Workspace folder", when it
- * references one) and its projects' checkouts; picking one invokes thread.run-in for the
+ * references one) and its projects' checkouts; picking one invokes thread.move for the
  * thread (the daemon moves a live thread once it is idle).
  */
 export function RunInPicker({ threadId, close }: { threadId: string; close: () => void }) {

@@ -175,9 +175,9 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
   "tab.rename": renameFocusedTab,
   "tab.rename --auto": autoNameFocusedTab,
   // From a thread or a surface linked to it: the thread's diff; from that diff, back. The keyboard follows.
-  "view.thread-diff": () => {
+  "thread.diff": () => {
     const tab = focusedTab(useLayoutStore.getState());
-    if (tab) void runLayoutCommand("view.thread-diff", { tab: tab.id, focus: "true" }).then((r) => thenFocus(r?.revision));
+    if (tab) void runLayoutCommand("thread.diff", { tab: tab.id, focus: "true" }).then((r) => thenFocus(r?.revision));
   },
   ...Object.fromEntries(
     DIRECTIONS.flatMap((dir) => [

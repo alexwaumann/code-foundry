@@ -1612,7 +1612,7 @@
     {
       "key": "keybindings.tab.rename --auto",
       "title": "Name Tab Automatically",
-      "description": "Give the focused tab its automatic name again: a thread's name is generated again from its overall task (thread.regenerate-name), a terminal's tab drops its own name for what runs in it.",
+      "description": "Give the focused tab its automatic name again: a thread's name is generated again from its overall task (thread.rename --auto), a terminal's tab drops its own name for what runs in it.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+r",
@@ -2343,20 +2343,10 @@
     {
       "key": "keybindings.thread.interrupt",
       "title": "Interrupt Thread",
-      "description": "Stop a thread's running turn. Pending requests are withdrawn.",
+      "description": "Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made (worktrees with work in them stay). Once Claude is starting, that is its turn.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.interrupt",
-      "page": "keybindings",
-      "section": "thread"
-    },
-    {
-      "key": "keybindings.thread.label",
-      "title": "Label Thread",
-      "description": "Add or remove a thread's labels (a-z, 0-9, -, _, . and /; up to 40 characters each). clear removes every label first, then remove's go, then add's are added. Prints the labels.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.label",
       "page": "keybindings",
       "section": "thread"
     },
@@ -2392,12 +2382,12 @@
       "section": "thread"
     },
     {
-      "key": "keybindings.thread.move",
-      "title": "Move Thread to Project…",
-      "description": "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation.",
+      "key": "keybindings.thread.move --pick",
+      "title": "Move Thread to a Project or Workspace…",
+      "description": "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.move",
+      "placeholder": "thread.move --pick",
       "page": "keybindings",
       "section": "thread"
     },
@@ -2423,12 +2413,12 @@
       "section": "thread"
     },
     {
-      "key": "keybindings.thread.regenerate-name",
+      "key": "keybindings.thread.rename --auto",
       "title": "Regenerate Thread Name",
-      "description": "Name the thread again by its overall task, from its first message and latest turns.",
+      "description": "Set the thread's name, which turns off automatic naming; or with auto name it again by its overall task, from its first message and latest turns.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.regenerate-name",
+      "placeholder": "thread.rename --auto",
       "page": "keybindings",
       "section": "thread"
     },
@@ -2455,7 +2445,7 @@
     {
       "key": "keybindings.thread.rename",
       "title": "Rename Thread",
-      "description": "Set the thread's name. Turns off automatic naming.",
+      "description": "Set the thread's name, which turns off automatic naming; or with auto name it again by its overall task, from its first message and latest turns.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.rename",
@@ -2465,20 +2455,10 @@
     {
       "key": "keybindings.thread.restart",
       "title": "Restart Claude",
-      "description": "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh.",
+      "description": "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh. After a setup failed or was canceled, run the setup again, in the background: from the step that failed, or from the start after a cancel.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.restart",
-      "page": "keybindings",
-      "section": "thread"
-    },
-    {
-      "key": "keybindings.thread.run-in",
-      "title": "Run Thread In…",
-      "description": "Move a thread to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.run-in",
       "page": "keybindings",
       "section": "thread"
     },
@@ -2493,59 +2473,39 @@
       "section": "thread"
     },
     {
-      "key": "keybindings.thread.budget",
-      "title": "Set Thread Budget",
-      "description": "Set a thread's spending limit in USD at Claude API rates (0 removes it). Reaching it while Claude works interrupts Claude and the thread needs attention (\"budget reached\"); messages still go. A budget above the cost re-arms it.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.budget",
-      "page": "keybindings",
-      "section": "thread"
-    },
-    {
-      "key": "keybindings.thread.set-model",
+      "key": "keybindings.thread.edit --model claude-opus-5-5[1m]",
       "title": "Set Thread Model",
-      "description": "Switch a thread's model from its next request.",
+      "description": "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.set-model",
+      "placeholder": "thread.edit --model claude-opus-5-5[1m]",
       "page": "keybindings",
       "section": "thread"
     },
     {
-      "key": "keybindings.thread.set-mode",
+      "key": "keybindings.thread.edit --permission auto",
       "title": "Set Thread Permissions",
-      "description": "Switch a thread's permission mode (thread.new's permission): supervised, accept-edits, or auto.",
+      "description": "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.set-mode",
+      "placeholder": "thread.edit --permission auto",
       "page": "keybindings",
       "section": "thread"
     },
     {
-      "key": "keybindings.thread.set-effort",
+      "key": "keybindings.thread.edit --effort medium",
       "title": "Set Thread Reasoning",
-      "description": "Change a thread's reasoning level. A running Claude restarts with it (resuming the conversation) once idle; a stopped one gets it at its next start.",
+      "description": "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.set-effort",
-      "page": "keybindings",
-      "section": "thread"
-    },
-    {
-      "key": "keybindings.thread.workspace",
-      "title": "Set Thread Workspace",
-      "description": "Make a thread reference a workspace (its instructions and skills), or none; its projects stay. Applies from its next start.",
-      "group": "keybindings",
-      "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.workspace",
+      "placeholder": "thread.edit --effort medium",
       "page": "keybindings",
       "section": "thread"
     },
     {
       "key": "keybindings.thread.snooze",
       "title": "Snooze Thread",
-      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). Or until an event: until-pr with on ends it when the pull request's checks finish, it is reviewed, merged, …; until-plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. thread unsnooze ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnooze and pin work only on a thread it created.",
+      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.snooze",
@@ -2553,13 +2513,13 @@
       "section": "thread"
     },
     {
-      "key": "keybindings.thread.snooze.default",
+      "key": "keybindings.thread.snooze --snoozed",
       "title": "Snooze to Default",
-      "description": "Snooze a thread to your default snooze (Settings: Default snooze; tomorrow at 9:00 AM unless you change it), or save it for later when that is the default. As thread snooze with that time.",
+      "description": "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+s",
-      "placeholder": "thread.snooze.default",
+      "placeholder": "thread.snooze --snoozed",
       "page": "keybindings",
       "section": "thread"
     },
@@ -2741,7 +2701,7 @@
     {
       "key": "keybindings.thread.goto",
       "title": "Go to Thread",
-      "description": "Jump to a thread by name, project or linked pull request number: every thread that is not archived, the current space's first, snoozed ones last.",
+      "description": "Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.goto",
@@ -2770,20 +2730,20 @@
       "section": "view"
     },
     {
-      "key": "keybindings.thread.finished.next",
+      "key": "keybindings.thread.next done",
       "title": "Next Finished Thread",
       "description": "Open the thread that finished most recently and you have not seen, in any space: its space is shown and its tab focused.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+b",
-      "placeholder": "thread.finished.next",
+      "placeholder": "thread.next done",
       "page": "keybindings",
       "section": "view"
     },
     {
       "key": "keybindings.thread.next",
       "title": "Next Thread",
-      "description": "Select the thread below the current one in the sidebar.",
+      "description": "Go to the next thread: the one below in the sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.next",
@@ -2791,13 +2751,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.thread.needs.next",
+      "key": "keybindings.thread.next waiting",
       "title": "Next Thread Needing You",
       "description": "Open the Needs you popup of the next thread waiting on you: a question, a permission or a plan to approve.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+n",
-      "placeholder": "thread.needs.next",
+      "placeholder": "thread.next waiting",
       "page": "keybindings",
       "section": "view"
     },
@@ -2812,12 +2772,12 @@
       "section": "view"
     },
     {
-      "key": "keybindings.thread.previous",
+      "key": "keybindings.thread.next --back",
       "title": "Previous Thread",
       "description": "Select the thread above the current one in the sidebar.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "thread.previous",
+      "placeholder": "thread.next --back",
       "page": "keybindings",
       "section": "view"
     },
@@ -2833,13 +2793,13 @@
       "section": "view"
     },
     {
-      "key": "keybindings.search.open",
+      "key": "keybindings.thread.goto --text",
       "title": "Search Threads",
       "description": "Find threads by name and messages across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+f",
-      "placeholder": "search.open",
+      "placeholder": "thread.goto --text",
       "page": "keybindings",
       "section": "view"
     },
@@ -2907,34 +2867,34 @@
       "section": "view"
     },
     {
-      "key": "keybindings.view.thread-diff",
+      "key": "keybindings.thread.diff",
       "title": "Toggle Thread Diff",
       "description": "Go to the focused thread's diff, opening it beside the thread when it is not open; from that diff, go back to the thread. Acts on the focused tab (--tab: that one); it only moves the user's focus.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+d",
-      "placeholder": "view.thread-diff",
+      "placeholder": "thread.diff",
       "page": "keybindings",
       "section": "view"
     },
     {
-      "key": "keybindings.view.thread-info",
+      "key": "keybindings.thread.info",
       "title": "Toggle Thread Info",
-      "description": "Show or hide the focused thread's info card beside its conversation: its checkout, branch and pull requests, git state, shells, related threads and agents, MCP servers, context and usage. Each thread keeps its own choice (thread.info).",
+      "description": "Show or hide a thread's info card (its checkout, branch and pull requests, git state, shells, related threads, MCP servers, context and usage) beside its conversation. The choice is kept with the thread across panes, spaces and restarts; a thread never toggled follows the setting layout.thread_info. Default: toggle.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "defaultValue": "cmd+shift+i",
-      "placeholder": "view.thread-info",
+      "placeholder": "thread.info",
       "page": "keybindings",
       "section": "view"
     },
     {
-      "key": "keybindings.view.usage",
+      "key": "keybindings.usage.open",
       "title": "Usage",
       "description": "Show the Usage page in every app window: token usage and its cost per day and per model over every thread.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
-      "placeholder": "view.usage",
+      "placeholder": "usage.open",
       "page": "keybindings",
       "section": "view"
     },

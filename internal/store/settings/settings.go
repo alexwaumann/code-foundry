@@ -144,7 +144,7 @@ type Threads struct {
 	DefaultEffort   string // default "medium"
 	DefaultWorktree string // WorktreeNew or WorktreeCurrent; read by the GUI's composer and by a thread move without a placement
 	AutoName        bool
-	DefaultSnooze   string   // command.SnoozeDefaults; thread.snooze.default's preset, default "tomorrow"
+	DefaultSnooze   string   // command.SnoozeDefaults; thread.snooze's default at, default "tomorrow"
 	SnoozeEvents    []string // the Until event menu's events (KeySnoozeEvents); the GUI reads it
 	// AutoSaveAfter and AutoArchiveAfter are auto-tidy's two times (TidyAfter reads them):
 	// TidyOff, the default, or how long before the daemon saves an idle thread for later,

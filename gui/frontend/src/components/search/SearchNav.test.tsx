@@ -61,13 +61,13 @@ describe("SearchNav", () => {
     expect(screen.getByText("Search failed").className).toContain("text-cf-error-text");
   });
 
-  it("a click runs search.open on the search the row shows", () => {
+  it("a click runs thread.goto --text on the search the row shows", () => {
     say({ ...none, runningId: "q-r", unseenId: "q-d", unseenHits: 2 });
     fireEvent.click(screen.getByTestId("nav-search"));
-    expect(startCommandNamed.mock.calls).toEqual([["search.open", { id: "q-d" }]]);
+    expect(startCommandNamed.mock.calls).toEqual([["thread.goto --text", { search: "q-d" }]]);
     say({ ...none, runningId: "q-r" });
     fireEvent.click(screen.getByTestId("nav-search"));
-    expect(startCommandNamed.mock.calls[1]).toEqual(["search.open", { id: "q-r" }]);
+    expect(startCommandNamed.mock.calls[1]).toEqual(["thread.goto --text", { search: "q-r" }]);
   });
 
   it("hidden while the dialog is open, back on close; the palette's other pages leave it", () => {

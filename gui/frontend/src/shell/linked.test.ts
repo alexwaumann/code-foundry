@@ -94,7 +94,7 @@ describe("the row under a linked tab", () => {
     const row = linkedRowOf(s, diff);
     expect(row).toEqual({ thread: "s-1", threadTab: "", live: false, elsewhere: "" });
     if (!row) throw new Error("row");
-    expect(rowAction(row, "p-2")).toEqual({ run: "thread.open", args: { id: "s-1", pane: "p-2", focus: "true" } });
+    expect(rowAction(row, "p-2")).toEqual({ run: "thread.open", args: { thread: "s-1", pane: "p-2", focus: "true" } });
   });
 
   it("names the space of a thread that lives in another, and takes the window there", () => {
@@ -103,7 +103,7 @@ describe("the row under a linked tab", () => {
     expect(row).toMatchObject({ live: false, elsewhere: "sp-b" });
     if (!row) throw new Error("row");
     // The window switches to the thread's space, where its tab opens or is focused.
-    expect(rowAction(row, "p-2")).toEqual({ run: "thread.open", args: { id: "s-1", focus: "true" } });
+    expect(rowAction(row, "p-2")).toEqual({ run: "thread.open", args: { thread: "s-1", focus: "true" } });
   });
 
   it("of a child thread's tab names the lead given: live, its tab the link, its space", () => {

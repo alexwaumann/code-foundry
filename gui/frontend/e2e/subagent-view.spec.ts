@@ -7,7 +7,7 @@ import { commandsCurrent, infoCardOff, invocations, mockPost, openApp, resetMock
  * background "PR 1" a1 (a work log with a nested Agent call a1b, a running test and a streaming reply),
  * the running "PR 2" a2 and the failed a3 (a short log and its error, with its "Agent failed" note). The
  * view opens from the worker card, the strip's names, the thread info card's agent rows and the CLI
- * (thread.agent.open); Escape, the composer's Back, the crumb and the CLI (thread.agent.up) go back up.
+ * (thread.open --agent); Escape, the composer's Back, the crumb and the CLI (thread.agent.up) go back up.
  */
 
 
@@ -90,12 +90,12 @@ test.beforeEach(async () => {
 // run not openable, the composer card's words and chips, what is left out of it and its card):
 // unit-tested in src/components/thread/SubagentPane.test.tsx, RunInfoCard.test.tsx and
 // agentOpen.test.tsx. Left here: the parent's card, through
-// thread.agent.open to the view, and what needs a browser's layout and keyboard below.
+// thread.open --agent to the view, and what needs a browser's layout and keyboard below.
 test("a running subagent opens read-only from the card above a folded turn", async ({ page }) => {
   await openThread(page);
   await openFromRow(page, "PR 1: daemon task frames");
   await expectViewing(page, "a1", "PR 1: daemon task frames");
-  expect((await invocations()).filter((i) => i.name === "thread.agent.open").map((i) => i.args)).toEqual([{ id: "s-r1", run: "a1" }]);
+  expect((await invocations()).filter((i) => i.name === "thread.open" && i.args.agent).map((i) => i.args)).toEqual([{ thread: "s-r1", agent: "a1" }]);
   await expect(page.getByTestId("subagent-composer")).toBeVisible();
   await expect(page.getByTestId("thread-composer")).toHaveCount(0);
 });
@@ -213,7 +213,7 @@ test("a failed run opens from the card even with the work log expanded, with no 
 
 // Selecting another thread drops the view: unit-tested in src/stores/subagentView.test.ts
 
-// thread.agent.open from the CLI showing the run and thread.agent.up going back: src/stores/subagentView.test.ts ("UiIntent.ShowAgentRun shows the run, ShowView agent.up leaves it"); the palette not listing it: subagentView.test.ts and internal/command/palette_test.go; Back to Parent's Esc: src/keys/chord.test.ts; nested and unknown runs refused: internal/command/commands_agents_view_test.go.
+// thread.open --agent from the CLI showing the run and thread.agent.up going back: src/stores/subagentView.test.ts ("UiIntent.ShowAgentRun shows the run, ShowView agent.up leaves it"); the palette not listing it: subagentView.test.ts and internal/command/palette_test.go; Back to Parent's Esc: src/keys/chord.test.ts; nested and unknown runs refused: internal/command/commands_agents_view_test.go.
 
 async function openMixed(page: Page): Promise<void> {
   await mockPost("thread?state=agents");

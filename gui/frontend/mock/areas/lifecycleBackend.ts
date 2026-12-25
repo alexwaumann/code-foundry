@@ -872,9 +872,9 @@ export function removeProject(w: World, id: string, ref: string): MockThread {
   if (!projectsOf(w, s).includes(pid)) throw precondition(`"${ref}" is not one of thread ${s.id}'s projects (${projectsOf(w, s).join(", ")})`);
   refuseMembersNow(s);
   const name = p?.name ?? pid;
-  if (pid === s.projectId) throw precondition(`${name} is where thread ${s.id} runs; run it in another project first (thread run-in)`);
+  if (pid === s.projectId) throw precondition(`${name} is where thread ${s.id} runs; run it in another project first (thread move)`);
   const pending = s.pendingWorktreePath;
-  if (pending && w.checkoutsOf(s).some((c) => c.projectId === pid && c.path === pending)) throw precondition(`thread ${s.id} moves to ${name} once it is idle (thread run-in); move it elsewhere first`);
+  if (pending && w.checkoutsOf(s).some((c) => c.projectId === pid && c.path === pending)) throw precondition(`thread ${s.id} moves to ${name} once it is idle (thread move); move it elsewhere first`);
   return w.removeThreadProject(s, pid);
 }
 
@@ -890,7 +890,7 @@ export function setWorkspace(w: World, id: string, ref: string): MockThread {
   const s = w.thread(id);
   const r = setupRefusal(s, "given another workspace");
   if (r) throw r;
-  if (!s.projectId && s.workspaceId && wsId !== s.workspaceId) throw new CommandError("unavailable", `thread ${s.id}: failed precondition: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread run-in)`);
+  if (!s.projectId && s.workspaceId && wsId !== s.workspaceId) throw new CommandError("unavailable", `thread ${s.id}: failed precondition: it runs in workspace ${s.workspaceId}'s folder; move it to one of its projects first (thread move)`);
   if (s.workspaceId === wsId) return s;
   s.workspaceId = wsId;
   w.publishThread(s);
@@ -1154,7 +1154,6 @@ export function label(w: World, id: string, add: readonly string[], removeLabels
   return s;
 }
 
-/** Reseed (resident.go): a new session from the next message. */
 /** cleanSeed (resident.go): the append and prefix within their bounds and without NUL, the add-dirs absolute. */
 export function cleanSeed(prompt: string, dirs: readonly string[], prefix: string): void {
   const bytes = (x: string) => new TextEncoder().encode(x).length;
@@ -1162,40 +1161,6 @@ export function cleanSeed(prompt: string, dirs: readonly string[], prefix: strin
   if (bytes(prefix) > 256 << 10) throw invalidArgument(`the prefix has ${String(bytes(prefix))} bytes (at most ${String(256 << 10)})`);
   if (prompt.includes("\0") || prefix.includes("\0")) throw invalidArgument("the seed contains a NUL byte");
   for (const d of dirs) if (trimSpace(d) !== "" && !trimSpace(d).startsWith("/")) throw invalidArgument(`add-dir ${goQuote(trimSpace(d))} is not an absolute path`);
-}
-
-export function reseed(w: World, id: string, prefix = ""): { s: MockThread; stopped: boolean; t: Thread } {
-  const s = w.thread(id);
-  // applySeed and resetContext (reseed.go): the prefix waits for the first message, the context size goes.
-  s.epoch = Math.max(s.epoch, 1) + 1;
-  s.seedPending = prefix !== "";
-  s.seedPrefix = prefix || undefined;
-  s.transcriptMissing = false;
-  s.contextTokens = 0;
-  s.contextModel = "";
-  s.lastResultAt = null;
-  let stopped = false;
-  let t: Thread | null = null;
-  if (s.state === ThreadState.CONNECTED || s.state === ThreadState.STARTING) {
-    // onReseed: pending, and Claude stops now unless something holds it (reseedHoldOf: starting, a restart's
-    // new process starting, a turn, an open request).
-    if (s.state === ThreadState.STARTING || w.logs.isRestarting(s.id) || midTurnOf(msgOf(w, s)) !== "") {
-      s.reseedPending = true;
-    } else {
-      // beginClose: the answer is the thread closing, its reseed pending until the process is gone (finish).
-      s.reseedPending = true;
-      w.publishThread(s);
-      const state = s.state;
-      s.state = ThreadState.CLOSING;
-      t = msgOf(w, s);
-      s.state = state;
-      w.stopThread(s.id, "reseed", 0);
-      s.reseedPending = false;
-      stopped = true;
-    }
-  }
-  w.publishThread(s);
-  return { s, stopped, t: t ?? msgOf(w, s) };
 }
 
 /** Restart: only a running Claude restarts. */

@@ -133,7 +133,7 @@ export function threadInfo(id: string): LiveThread | undefined {
 export function archiveThreads(...ids: string[]): void {
   for (const id of ids) {
     try {
-      cli("thread", "archive", "--id", id, "--archived", "--yes");
+      cli("thread", "archive", "--thread", id, "--archived", "--yes");
     } catch {
       // already gone
     }

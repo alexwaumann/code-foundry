@@ -65,12 +65,12 @@ const proto = (world: World, id: string): ThreadInit => world.threadMsg(world.th
 const runes = (s: string) => Array.from(s).length;
 
 /** FormatUSD / formatBudget: two decimals, or every digit below a cent. */
-function formatBudget(usd: number): string {
+export function formatBudget(usd: number): string {
   return usd >= 0.01 || usd === 0 ? `$${usd.toFixed(2)}` : `$${String(usd)}`;
 }
 
 /** command formatUSD: four decimals below a cent. */
-function formatUSD(v: number): string {
+export function formatUSD(v: number): string {
   return v > 0 && v < 0.01 ? `$${v.toFixed(4)}` : `$${v.toFixed(2)}`;
 }
 
@@ -218,7 +218,7 @@ export function passUp(world: World, req: { leadThreadId: string; workerId: stri
   return { worker: proto(world, worker), threadAsk: kind === "ask", question, item, permission: kind === "permission" };
 }
 
-function parseUSD(s: string): number {
+export function parseUSD(s: string): number {
   const t = trimSpace(s).replace(/^\$/, "");
   const v = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(t) ? Number(t) : NaN;
   if (!Number.isFinite(v) || v < 0) throw new CommandError("invalid", `${JSON.stringify(s)} is not an amount in USD (5, 5.00, 0.25; 0 for none)`);
@@ -351,7 +351,7 @@ export function metadataCommands(world: World): CommandEntry[] {
     verb("thread.report", {
       when: hasThread,
       run: (_ctx, a) => {
-        const res = report(world, { id: a.id ?? "", status: REPORT_STATUSES[a.status ?? ""] ?? ThreadReportStatus.UNSPECIFIED, summary: a.summary ?? "", data: a.data ?? "" });
+        const res = report(world, { id: a.thread ?? "", status: REPORT_STATUSES[a.status ?? ""] ?? ThreadReportStatus.UNSPECIFIED, summary: a.summary ?? "", data: a.data ?? "" });
         const s = res.thread;
         let msg = `reported ${reportName(s.reportStatus ?? ThreadReportStatus.UNSPECIFIED)} on thread ${threadLabel(s)}`;
         if (res.summaryCutFrom > 0) msg += ` (the summary had ${String(res.summaryCutFrom)} characters and was cut to 1000; details belong in --data)`;
@@ -362,22 +362,12 @@ export function metadataCommands(world: World): CommandEntry[] {
     verb("thread.ask", {
       when: hasThread,
       run: (_ctx, a) => {
-        const res = ask(world, { id: a.id ?? "", question: a.question ?? "", assuming: a.assuming ?? "" });
+        const res = ask(world, { id: a.thread ?? "", question: a.question ?? "", assuming: a.assuming ?? "" });
         const who = threadLabel(res.creator);
         const msg = res.repeated
           ? `you just asked thread ${who} that; nothing was sent`
           : `asked thread ${who}; keep working on your assumption. If it is right you will not hear back; if it is wrong you get an answer. ${ASK_RULE}`;
         return plainResult(msg, threadRecord(res.creator));
-      },
-    }),
-    verb("thread.budget", {
-      when: hasThread,
-      run: (_ctx, a) => {
-        const res = setBudget(world, { id: a.id ?? "", budgetUsd: parseUSD(a.usd ?? "") });
-        const s = res.thread;
-        const spent = `spent ${formatUSD(s.costUsd ?? 0)}`;
-        const msg = s.budgetUsd ? `budget of thread ${threadLabel(s)}: ${formatBudget(s.budgetUsd)} (${spent})` : `removed the budget of thread ${threadLabel(s)} (${spent})`;
-        return plainResult(msg, threadRecord(s));
       },
     }),
     verb("thread.reports", {
@@ -393,7 +383,7 @@ export function metadataCommands(world: World): CommandEntry[] {
     verb("thread.pass-up", {
       when: hasThreadOrCLI,
       run: (ctx, a) => {
-        const res = passUp(world, { leadThreadId: askingThread(ctx, callerThread(ctx)), workerId: a.id ?? "", requestId: a.request ?? "" });
+        const res = passUp(world, { leadThreadId: askingThread(ctx, callerThread(ctx)), workerId: a.thread ?? "", requestId: a.request ?? "" });
         let msg = `passed thread ${threadLabel(res.worker)}'s ${res.permission ? "permission prompt" : "question"} up to the user; keep working. `;
         msg += res.threadAsk
           ? "It goes on with its assumption; the user's answer reaches it as your message, and you are woken with the answer"

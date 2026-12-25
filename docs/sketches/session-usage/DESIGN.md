@@ -355,7 +355,7 @@ then a per-model list (name, cost, tokens with share bar), then a token-bucket t
 session is a few hours; the day grain would be one bar. The subtitle counts agent runs
 folded in; a per-run list can come later from the same per-agent folds.
 
-**Usage page** (main pane, `view.usage`): header "Usage", then "Code Foundry threads
+**Usage page** (main pane, `usage.open`): header "Usage", then "Code Foundry threads
 only", a range segmented control (1 day · 7 days · 30 days · 90 days, default 30, the
 choice persisted in the ui store), and an × at the right like the settings page. Body:
 hero total spend with tokens, requests and thread count beneath; a stacked daily bar
@@ -368,7 +368,7 @@ buckets render as empty slots so the axis is continuous.
 
 **Entry point.** An icon button in the sidebar status row next to the palette button
 (`SidebarStatus.tsx`: `status-palette`, `status-settings`), lucide `ChartColumn`,
-`data-testid="status-usage"`, bound to a new `view.usage` command (ShowView name
+`data-testid="status-usage"`, bound to a new `usage.open` command (ShowView name
 `"usage"`, no default chord). It behaves as a toggle: first click opens the page, next
 click closes it, with `aria-pressed` while open. The page's × closes it too. Opening
 usage closes settings and vice versa (`usageOpen` next to `settingsOpen` in the views
@@ -389,7 +389,7 @@ merge; screenshots for approval on anything visible.
    captured lines), `session_usage` + `usage_retired` tables and migration, runner
    wiring (live lines, full rescan on discovery), `Store.Remove` retiring, proto
    `UsageBucket` on `Session` plus `cost_usd` / `unpriced` in the API layer, the
-   `usage` CLI command, the `view.usage` command. Parent transcript only. Exercised
+   `usage` CLI command, the `usage.open` command. Parent transcript only. Exercised
    end to end with a haiku session.
 2. **usage-2-agents** — subagent lifecycle (meta discovery, per-run folds, close on the
    parent's tool_result, rescan rules). Depends on 1.

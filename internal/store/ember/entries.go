@@ -316,7 +316,7 @@ func (s *Store) changeMemoryLocked(doc memoryDoc, id string, next *MemoryEntry) 
 
 // RefreshSeed takes current memory when a prepared Ember epoch actually starts.
 // Reuse that epoch's other files: reading the conversation again would include the
-// first message itself. Leave custom thread.reseed prefixes alone.
+// first message itself. Leave a custom prefix alone.
 func (s *Store) RefreshSeed(prefix string) string {
 	if !strings.HasPrefix(prefix, SeedHeader+"\n") {
 		return prefix

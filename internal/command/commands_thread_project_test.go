@@ -41,20 +41,20 @@ func TestThreadProjectSet(t *testing.T) {
 		{name: "add to a stopped thread", cmd: "thread.project.add", ctx: command.Context{ActiveThreadID: "s-c"}, args: map[string]string{"project": "api"},
 			current: stopped, wantMsg: "added api to thread fix (s-c) (2 projects)",
 			wantReq: commandtest.AddThreadProject{ID: "s-c", Project: "api"}},
-		{name: "add to a live thread in a workspace", cmd: "thread.project.add", args: map[string]string{"id": "s-c", "project": "lib"}, current: inWS, checkouts: inPlatform,
-			wantMsg: "added lib to thread fix (s-c) (3 projects); it no longer follows workspace platform (w-plat) (thread workspace saves the set as one); " +
+		{name: "add to a live thread in a workspace", cmd: "thread.project.add", args: map[string]string{"thread": "s-c", "project": "lib"}, current: inWS, checkouts: inPlatform,
+			wantMsg: "added lib to thread fix (s-c) (3 projects); it no longer follows workspace platform (w-plat) (thread edit --workspace has it follow one again); " +
 				"Claude restarts for it once idle, resuming the conversation",
 			wantReq: commandtest.AddThreadProject{ID: "s-c", Project: "lib"}},
-		{name: "remove a clean member", cmd: "thread.project.remove", args: map[string]string{"id": "s-c", "project": "lib"},
+		{name: "remove a clean member", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "lib"},
 			current: stopped, checkouts: dirty, wantMsg: "removed lib from thread fix (s-c) (1 project); its checkout stays on disk",
 			wantReq: commandtest.RemoveThreadProject{ID: "s-c", Project: "lib"}},
-		{name: "remove a dirty member asks", cmd: "thread.project.remove", args: map[string]string{"id": "s-c", "project": "api"},
+		{name: "remove a dirty member asks", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "api"},
 			current: stopped, checkouts: dirty,
 			wantAsk: "api's checkout at /w/api has uncommitted work: 2 modified, 1 untracked.\n\nIt stays on disk with the work, but this thread no longer sees it. Remove api from the thread?"},
-		{name: "remove a dirty member with --yes", cmd: "thread.project.remove", args: map[string]string{"id": "s-c", "project": "r-api"}, yes: true,
+		{name: "remove a dirty member with --yes", cmd: "thread.project.remove", args: map[string]string{"thread": "s-c", "project": "r-api"}, yes: true,
 			current: inWS, checkouts: inPlatform,
 			wantMsg: "removed r-api from thread fix (s-c) (1 project); its checkout stays on disk; it no longer follows workspace platform (w-plat) " +
-				"(thread workspace saves the set as one); Claude restarts for it once idle, resuming the conversation",
+				"(thread edit --workspace has it follow one again); Claude restarts for it once idle, resuming the conversation",
 			wantReq: commandtest.RemoveThreadProject{ID: "s-c", Project: "r-api"}},
 		{name: "no thread in the GUI", cmd: "thread.project.add", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, args: map[string]string{"project": "api"}, wantErr: command.ErrUnavailable},
 	}

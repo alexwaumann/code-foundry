@@ -967,7 +967,7 @@ export function composeInWorkspace(workspaceId: string): void {
 }
 
 /**
- * "New thread on this branch" (thread.new-like's presenter): the composer prefilled with
+ * "New thread on this branch" (thread.new --like's presenter): the composer prefilled with
  * the thread's set, branch, primary, workspace and mode, so only the prompt is typed; the
  * daemon copies all of it from the thread. False when the thread is not known (the
  * command then runs as usual).
@@ -1386,8 +1386,8 @@ export async function sendDraft(target: ComposeTarget, defaults: { model: string
     args["background-setup"] = "true";
     const draftJson = setupDraftJson(target, cur);
     if (draftJson) args["draft-json"] = draftJson;
-    // "New thread on this branch" is its own command (the daemon copies the thread's set, branch, workspace and mode).
-    const command = place.kind === "like" ? THREAD_COMMANDS.newLike : THREAD_COMMANDS.create;
+    // "New thread on this branch" is thread.new --like (the daemon copies the thread's set, branch, workspace and mode).
+    const command = THREAD_COMMANDS.create;
     // In the window shell the thread's tab takes the place of the compose tab that sent, as the
     // composer names it (--compose), never what has the focus now that the attachments are staged.
     // A tab closed meanwhile is not named: the thread opens as any new one does.

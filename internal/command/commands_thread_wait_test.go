@@ -26,7 +26,7 @@ func TestThreadWait(t *testing.T) {
 		RequestID: "r1", ToolName: "Bash", Description: "touch x", InputJSON: "{\n  \"command\": \"touch x\"\n}", State: thread.RequestPending}}
 	asks := thread.Item{ID: "q-r2", Kind: thread.KindQuestion, Request: &thread.Request{
 		RequestID: "r2", ToolName: "AskUserQuestion", InputJSON: question, State: thread.RequestPending}}
-	const allowR1 = "pending permission r1: Bash {\"command\":\"touch x\"}; answer with: code-foundry thread respond --id s1 --request r1 allow (or deny --message \"why\")"
+	const allowR1 = "pending permission r1: Bash {\"command\":\"touch x\"}; answer with: code-foundry thread respond --thread s1 --request r1 allow (or deny --message \"why\")"
 	user := func(id string) thread.Item { return thread.Item{ID: id, Kind: thread.KindUserMessage, Text: "go"} }
 	said := func(id, text string) thread.Item {
 		return thread.Item{ID: id, Kind: thread.KindAssistantText, Text: text}
@@ -80,7 +80,7 @@ func TestThreadWait(t *testing.T) {
 			name: "a question says no words: it is not idle", start: with(thread.StateConnected, thread.StatusNeedsAttention, "question: Which color?"),
 			items: []thread.Item{user("u1"), said("a1", "Let me ask."), asks}, args: map[string]string{"id": "s1"},
 			wantMsg: "thread s1 fix: needs attention (question: Which color?)\n" +
-				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --request r2 --answer "<label>"`,
+				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --thread s1 --request r2 --answer "<label>"`,
 		},
 		{
 			name: "a stopped idle thread is idle", start: with(thread.StateDisconnected, thread.StatusIdle, "at prompt"),
@@ -100,14 +100,14 @@ func TestThreadWait(t *testing.T) {
 			name: "settled at a question names it", start: working, items: []thread.Item{asks}, args: map[string]string{"id": "s1", "until": "settled"},
 			later: []thread.Thread{with(thread.StateConnected, thread.StatusNeedsAttention, "question: Which color?")},
 			wantMsg: "thread s1 fix: needs attention (question: Which color?)\n" +
-				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --request r2 --answer "<label>"`,
+				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --thread s1 --request r2 --answer "<label>"`,
 		},
 		{
 			name: "two pending requests take --request", start: with(thread.StateConnected, thread.StatusNeedsAttention, "permission: Bash touch x"),
 			items: []thread.Item{permission, asks}, args: map[string]string{"id": "s1"},
 			wantMsg: "thread s1 fix: needs attention (permission: Bash touch x)\n" +
-				"pending permission r1: Bash {\"command\":\"touch x\"}; answer with: code-foundry thread respond --id s1 --request r1 allow (or deny --message \"why\")\n" +
-				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --request r2 --answer "<label>"`,
+				"pending permission r1: Bash {\"command\":\"touch x\"}; answer with: code-foundry thread respond --thread s1 --request r1 allow (or deny --message \"why\")\n" +
+				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --thread s1 --request r2 --answer "<label>"`,
 		},
 		{
 			name: "a stopped thread's request status counts, nothing to answer", start: with(thread.StateDisconnected, thread.StatusNeedsAttention, "permission: Bash touch x"),
@@ -141,7 +141,7 @@ func TestThreadWait(t *testing.T) {
 			name: "attention", start: working, items: []thread.Item{asks}, args: map[string]string{"id": "s1", "until": "attention"},
 			later: []thread.Thread{with(thread.StateConnected, thread.StatusNeedsAttention, "question: Which color?")},
 			wantMsg: "thread s1 fix: needs attention (question: Which color?)\n" +
-				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --id s1 --request r2 --answer "<label>"`,
+				`pending question r2: Which color? (options: Red | Blue); answer with: code-foundry thread respond --thread s1 --request r2 --answer "<label>"`,
 		},
 		{
 			name: "error", start: working, args: map[string]string{"id": "s1", "until": "error"},
@@ -263,8 +263,8 @@ func TestThreadWaitAfterMessage(t *testing.T) {
 		// subagent: a subagent's turn end first, which is no reaction of the thread's.
 		subagent bool
 	}{
-		{name: "send --wait", cmd: "thread.send", args: map[string]string{"id": "s1", "text": "again", "wait": "true"}},
-		{name: "send --wait ignores a subagent's turn", cmd: "thread.send", args: map[string]string{"id": "s1", "text": "again", "wait": "true"}, subagent: true},
+		{name: "send --wait", cmd: "thread.send", args: map[string]string{"thread": "s1", "text": "again", "wait": "true"}},
+		{name: "send --wait ignores a subagent's turn", cmd: "thread.send", args: map[string]string{"thread": "s1", "text": "again", "wait": "true"}, subagent: true},
 		{name: "wait --after an id", cmd: "thread.wait", args: map[string]string{"id": "s1", "after": "u-new"}},
 		{name: "wait --after an ordinal", cmd: "thread.wait", args: map[string]string{"id": "s1", "after": "3"}},
 	}
@@ -335,12 +335,12 @@ func TestThreadWaitAfterErrors(t *testing.T) {
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("unknown item: %v", err)
 	}
-	_, err = reg.Invoke(context.Background(), command.Context{}, "thread.send", map[string]string{"id": "s1", "text": "x", "wait": "true", "for": "50ms"})
+	_, err = reg.Invoke(context.Background(), command.Context{}, "thread.send", map[string]string{"thread": "s1", "text": "x", "wait": "true", "for": "50ms"})
 	if connect.CodeOf(err) != connect.CodeDeadlineExceeded ||
 		!strings.Contains(err.Error(), "sent to thread s1 (#3); timed out after 50ms waiting for thread s1 to settle; it is needs attention (finished)") {
 		t.Errorf("timeout: %v", err)
 	}
-	_, err = reg.Invoke(context.Background(), command.Context{}, "thread.send", map[string]string{"id": "s1", "text": "x", "wait": "true", "for": "soon"})
+	_, err = reg.Invoke(context.Background(), command.Context{}, "thread.send", map[string]string{"thread": "s1", "text": "x", "wait": "true", "for": "soon"})
 	if !errors.Is(err, command.ErrInvalidArgs) || len(fake.Calls()) != 1 {
 		t.Errorf("a bad for sends nothing: %v, calls %v", err, fake.Calls())
 	}
@@ -414,7 +414,7 @@ func TestThreadWaitDefaultAfter(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			if tt.send {
-				if _, err := reg.Invoke(ctx, command.Context{}, "thread.send", map[string]string{"id": "s1", "text": "again"}); err != nil {
+				if _, err := reg.Invoke(ctx, command.Context{}, "thread.send", map[string]string{"thread": "s1", "text": "again"}); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -200,8 +200,8 @@ export function linkedRowOf(s: Pick<LayoutState, "panes" | "tabs" | "threads" | 
  */
 export function rowAction(row: LinkedRowState, pane: string): LinkedAction {
   if (row.threadTab) return { focus: row.threadTab };
-  if (row.elsewhere) return { run: "thread.open", args: { id: row.thread, focus: "true" } };
-  return { run: "thread.open", args: { id: row.thread, pane, focus: "true" } };
+  if (row.elsewhere) return { run: "thread.open", args: { thread: row.thread, focus: "true" } };
+  return { run: "thread.open", args: { thread: row.thread, pane, focus: "true" } };
 }
 
 /** The spaces a thread can move to, in the top bar's order, its own marked `here` (Move to space ▸). */

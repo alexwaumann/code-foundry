@@ -96,7 +96,8 @@ type ArgSpec struct {
 	// the full id before Run (resolve.go). String args only.
 	ID IDKind
 	// IDList makes an ID arg a comma-separated list of ids: Invoke resolves each entry
-	// and hands Run the full ids joined by commas (blanks dropped). Not context-bound.
+	// and hands Run the full ids joined by commas (blanks dropped). Context-bound only to the
+	// thread: left out, it is that one thread; When sees the first of those given.
 	// A repeatable one's newlines separate entries too, so `thread unsubscribe a b`
 	// and `thread unsubscribe a,b` hand Run the same list.
 	IDList bool
@@ -175,10 +176,10 @@ func (s ArgSpec) validate() error {
 		return errors.New("only a string arg can be read from a file or stdin")
 	case s.ID != NoID && (s.Type != String || !knownIDKind(s.ID)):
 		return errors.New("only a string arg can be an id, of a known kind")
-	case s.IDList && (s.ID == NoID || s.Context != NoContext):
-		return errors.New("an id list needs an id kind and no context")
-	case s.Repeatable && ((s.Type != String && s.Type != Path) || s.Context != NoContext || (s.Positional && s.ID != NoID && !s.IDList)):
-		return errors.New("only a string, a path or an id list without a context can be repeated")
+	case s.IDList && (s.ID == NoID || s.Context != NoContext && s.Context != ContextThread):
+		return errors.New("an id list needs an id kind, and no context but the thread")
+	case s.Repeatable && ((s.Type != String && s.Type != Path) || s.Context != NoContext && !s.IDList || (s.Positional && s.ID != NoID && !s.IDList)):
+		return errors.New("only a string, a path or an id list can be repeated, and only an id list with a context")
 	case s.Rest && (s.Type != String || !s.Positional):
 		return errors.New("only a string positional arg can take the rest of the words")
 	}
@@ -306,7 +307,7 @@ func parseArgs(specs []ArgSpec, raw map[string]string, uctx Context) (Args, Cont
 			vals[s.Name] = parsed
 			given[s.Name] = true
 			if s.Context != NoContext {
-				eff = eff.With(s.Context, parsed.(string))
+				eff = eff.With(s.Context, firstOf(s, parsed.(string)))
 			}
 		}
 	}
@@ -321,6 +322,17 @@ func parseArgs(specs []ArgSpec, raw map[string]string, uctx Context) (Args, Cont
 		}
 	}
 	return Args{vals: vals, given: given, blank: blank}, eff, nil
+}
+
+// firstOf is v, or for an id list the first of its ids: what stands in for the context.
+func firstOf(s ArgSpec, v string) string {
+	if !s.IDList {
+		return v
+	}
+	if ids := splitList(v); len(ids) > 0 {
+		return ids[0]
+	}
+	return ""
 }
 
 // checkRequired returns an *ArgError for the first required spec without a value.

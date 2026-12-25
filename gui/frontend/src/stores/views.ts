@@ -14,7 +14,6 @@ import { leaveSubagent } from "./subagentView";
 import { jumpToNeighbour } from "./threadNeighbours";
 import { openNextNeedsPopup } from "./needs";
 import { openNextFinished } from "./finishedNext";
-import { toggleThreadInfo } from "./threadInfoOverlay";
 import { presentPromptHistory } from "./historyComposers";
 import { presentFileFinder } from "./fileFinder";
 import { presentSearch } from "./threadSearch";
@@ -27,7 +26,7 @@ import { presentThreadFind } from "./threadFind";
 import { presentDictationHold, presentDictationToggle } from "./dictation";
 import { setAddingTerm } from "./dictationVocabulary";
 import { openAddProject } from "./addProject";
-import { openMovePicker } from "./movePicker";
+import { openThreadPicker } from "./movePicker";
 import { isActingWindow } from "./windowFocus";
 import { previewTheme, resetThemePicker, setPickerQuery, setPickerSlot, useThemePickerStore, whenTheme, type ThemeSlot } from "./themePicker";
 import { afterLeavingEditor, editorBack, editorDirty, leaveEditor, startEditing, stopEditing, syncFromDisk, useThemeEditorStore } from "./themeEditor";
@@ -45,7 +44,7 @@ interface ViewsState {
    */
   settingsPage: string;
   /**
-   * The Usage page (view.usage), shown in its own sheet. Never open with settings or
+   * The Usage page (usage.open), shown in its own sheet. Never open with settings or
    * themes.
    */
   usageOpen: boolean;
@@ -154,8 +153,8 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // view.forward: the selection after this one, after going back.
       historyCommand(1);
       return true;
-    case "thread.previous":
-      // thread.previous: the thread above the current one in the sidebar, wrapping.
+    case "thread.next.back":
+      // thread.next --back: the thread above the current one in the sidebar, wrapping.
       jumpToNeighbour(-1);
       return true;
     case "thread.next":
@@ -163,16 +162,12 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       jumpToNeighbour(1);
       return true;
     case "needs.next":
-      // thread.needs.next: the Needs you popup of the next thread that waits (nothing when none does).
+      // thread.next waiting: the Needs you popup of the next thread that waits (nothing when none does).
       openNextNeedsPopup();
       return true;
     case "finished.next":
-      // thread.finished.next: the unread thread that changed last, in any space (nothing when none is).
+      // thread.next done: the unread thread that changed last, in any space (nothing when none is).
       openNextFinished();
-      return true;
-    case "thread-info":
-      // view.thread-info: the focused thread's info card, kept per thread (thread.info; its overlay on a narrow pane).
-      toggleThreadInfo();
       return true;
     case "pane.fullscreen":
       // pane.fullscreen: the shell window's full screen pane (shell/fullscreen.ts); the classic window has none.
@@ -202,13 +197,13 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       return presentPageFind("next");
     case "page.find.previous":
       return presentPageFind("previous");
-    case "search.open":
-      // search.open: the palette's Find dialog over every thread, whatever the window shows,
-      // on the agent search in `id` when it names one.
-      return presentSearch(params?.id);
+    case "thread.goto.text":
+      // thread.goto --text: the palette's Find dialog over every thread, whatever the window
+      // shows, on the agent search in `id` when it names one, else on `query`.
+      return presentSearch(params?.id, params?.query);
     case "thread.goto":
       // thread.goto: the palette's Go to Thread page, whatever the window shows.
-      return presentGotoThread();
+      return presentGotoThread(params?.query);
     case "pr.goto":
       // pr.goto: the palette's Go to Pull Request page, whatever the window shows.
       return presentGotoPullRequest();
@@ -218,11 +213,12 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       openAddProject("local", { stay: true });
       return true;
     case "thread.move": {
-      // thread.move.open from the CLI: the move picker under that thread's crumb (the window
-      // selects it), in one window only: the focused one, else the last focused (stores/windowFocus).
-      const id = params?.id ?? "";
+      // thread.move --pick from the CLI: the move picker under that thread's crumb (the window
+      // selects it), or Run In for a thread with a project, in one window only: the focused
+      // one, else the last focused (stores/windowFocus).
+      const id = params?.thread ?? "";
       void isActingWindow().then((acts) => {
-        if (acts) openMovePicker(id);
+        if (acts) openThreadPicker(id);
       });
       return true;
     }

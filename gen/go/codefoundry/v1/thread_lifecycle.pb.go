@@ -1100,7 +1100,7 @@ type Thread struct {
 	// The thread's subagent runs, by start time (unknown last). Their usage is included
 	// in usage. The count of runs is the length. Persisted.
 	AgentRuns []*AgentRun `protobuf:"bytes,30,rep,name=agent_runs,json=agentRuns,proto3" json:"agent_runs,omitempty"`
-	// An effort change (thread.set-effort) not applied yet: effort is
+	// An effort change (thread.edit --effort) not applied yet: effort is
 	// the new level, and Claude restarts with it (--resume) once the running turn ends.
 	// Never set on a thread that is not running (its next start passes the row's
 	// effort). Not persisted.
@@ -1235,10 +1235,10 @@ type Thread struct {
 	Kind ThreadKind `protobuf:"varint,63,opt,name=kind,proto3,enum=codefoundry.v1.ThreadKind" json:"kind,omitempty"`
 	// With kind RESIDENT: its name ("ember"). Empty otherwise.
 	ResidentName string `protobuf:"bytes,64,opt,name=resident_name,json=residentName,proto3" json:"resident_name,omitempty"`
-	// The thread's session epoch: 1 until its first thread.reseed, then one more per
+	// The thread's session epoch: 1 until its first reseed (Ember's), then one more per
 	// reseed. Persisted.
 	Epoch int32 `protobuf:"varint,65,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	// A reseed (thread.reseed) waits for the running turn to end: Claude still runs
+	// A reseed waits for the running turn to end: Claude still runs
 	// the old session and stops once it is back at its prompt with nothing running; the
 	// next message starts the fresh one. Set until the old process is gone, also while
 	// it closes for the reseed. Never set on a stopped thread (its next start is fresh).

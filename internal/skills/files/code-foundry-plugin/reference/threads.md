@@ -87,7 +87,7 @@ deletes it once the user agrees, and leaves a file in a checkout.
 `summary` is the request in one line, and `input`, `questions` and `plan` are the whole of it.
 One that a thread passed up for another has `passedUp`.
 
-To answer, run the command `thread.respond` with the request's `threadId` as `id` and its
+To answer, run the command `thread.respond` with the request's `threadId` as `thread` and its
 `requestId` as `request`, and `decision` (`allow`, `allow-session`, `deny`) or a question's `answer`:
 nothing is assumed. From a click: `cf.run` in an HTML page, `Host.Invoke` in a backend.
 Without one, open the thread for the user ("thread.open").

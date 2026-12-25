@@ -35,7 +35,7 @@ function plural(n: number, one: string, many: string): string {
 }
 
 /**
- * The Usage page (view.usage, the sidebar's chart button): spend and tokens over every
+ * The Usage page (usage.open, the sidebar's chart button): spend and tokens over every
  * Code Foundry thread, live and removed, for a range of UTC days. Shown in the Usage
  * sheet (UsageSheet), which handles its Escape and focus. docs/sketches/session-usage/DESIGN.md "Views".
  */

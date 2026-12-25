@@ -233,7 +233,7 @@ const stop = (e: SyntheticEvent) => {
 /**
  * The row's hover actions, in HoverSlot: Snooze (the preset menu, SnoozePresetItems)
  * and Archive (at once, thread.archive); on a woken row Clear in Archive's place (at once,
- * thread.unsnooze; Archive stays in the context menu), and Archive again once cleared. Shown while the row is hovered, while one of them
+ * thread.snooze --snoozed=false; Archive stays in the context menu), and Archive again once cleared. Shown while the row is hovered, while one of them
  * has the keyboard, and while the snooze menu is open. They are tab stops only on the
  * keyboard cursor's row (`cursor`), so Tab leaves the list after one row's actions rather
  * than walking every row's; the context menu and the palette have the same commands.

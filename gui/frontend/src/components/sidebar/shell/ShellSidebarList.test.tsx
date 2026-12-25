@@ -177,11 +177,11 @@ describe("the shell sidebar list", () => {
     render(<ShellSidebarList bodyHeight={800} />);
     fireEvent.click(rowOf("s:s-3"));
     await settle();
-    expect(runs).toEqual([{ name: "thread.open", args: { id: "s-3", focus: "true" } }]);
+    expect(runs).toEqual([{ name: "thread.open", args: { thread: "s-3", focus: "true" } }]);
     // A Needs you row opens its thread the same way.
     fireEvent.click(rowOf("s:s-2"));
     await settle();
-    expect(runs.at(-1)).toEqual({ name: "thread.open", args: { id: "s-2", focus: "true" } });
+    expect(runs.at(-1)).toEqual({ name: "thread.open", args: { thread: "s-2", focus: "true" } });
   });
 
   it("a Needs you row's title opens its popup instead; its first line still goes to the thread", async () => {
@@ -196,7 +196,7 @@ describe("the shell sidebar list", () => {
     });
     fireEvent.click(within(rowOf("s:s-2")).getByTestId("row-line-1"));
     await settle();
-    expect(runs).toEqual([{ name: "thread.open", args: { id: "s-2", focus: "true" } }]);
+    expect(runs).toEqual([{ name: "thread.open", args: { thread: "s-2", focus: "true" } }]);
     expect(useNeedsStore.getState().popup).toBeNull();
   });
 
@@ -347,7 +347,7 @@ describe("the shell sidebar list", () => {
     if (!shown) return;
     fireEvent.click(within(sub).getByText("Open beside"));
     await settle();
-    expect(runs).toEqual([{ name: "thread.open", args: { id: "s-5", beside: "p-1", focus: "true" }, thread: "s-5" }]);
+    expect(runs).toEqual([{ name: "thread.open", args: { thread: "s-5", beside: "p-1", focus: "true" }, thread: "s-5" }]);
   });
 
   it("Open beside is not offered for a thread already open in the space", async () => {
@@ -371,7 +371,7 @@ describe("the shell sidebar list", () => {
     expect([...sub.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent)).toEqual(["Mainhere", "Review", "New space"]);
     fireEvent.click(within(sub).getByText("Review"));
     await settle();
-    expect(runs).toEqual([{ name: "thread.space.move", args: { id: "s-5", space: "sp-b" }, thread: "s-5" }]);
+    expect(runs).toEqual([{ name: "thread.space.move", args: { thread: "s-5", space: "sp-b" }, thread: "s-5" }]);
     // The row leaving the list is the result: no toast.
     expect(notify).not.toHaveBeenCalled();
   });
@@ -629,7 +629,7 @@ describe("selecting several rows", () => {
     cmd("s:s-4");
     fireEvent.click(rowOf("s:s-5"));
     await settle();
-    expect(runs).toEqual([{ name: "thread.open", args: { id: "s-5", focus: "true" } }]);
+    expect(runs).toEqual([{ name: "thread.open", args: { thread: "s-5", focus: "true" } }]);
     expect(picked()).toEqual([]);
   });
 
@@ -787,13 +787,13 @@ describe("selecting several rows", () => {
     await settle();
     const ids = order();
     const first = ids.split(",")[0];
-    expect(runs).toEqual([{ name: "thread.archive", args: { archived: "true", ids }, thread: first }]);
+    expect(runs).toEqual([{ name: "thread.archive", args: { archived: "true", thread: ids }, thread: first }]);
     expect(picked()).toEqual([]);
     cmd("s:s-3");
     cmd("s:s-4");
     fireEvent.click(within(await menuOn("s:s-3", "bulk-menu")).getByTestId("bulk-menu-remove"));
     await settle();
-    expect(runs.at(-1)).toEqual({ name: "thread.remove", args: { ids }, thread: first });
+    expect(runs.at(-1)).toEqual({ name: "thread.remove", args: { thread: ids }, thread: first });
     // The rows moving or going are the result: no toast.
     expect(notify).not.toHaveBeenCalled();
   });
@@ -806,7 +806,7 @@ describe("selecting several rows", () => {
     fireEvent.click(within(await menuOn("s:s-8", "bulk-menu")).getByTestId("bulk-menu-unread"));
     await settle();
     const ids = threadKeys().filter((k) => k === "s:s-7" || k === "s:s-8").map((k) => k.slice(2)).join(",");
-    expect(runs).toEqual([{ name: "thread.unread", args: { ids }, thread: ids.split(",")[0] }]);
+    expect(runs).toEqual([{ name: "thread.unread", args: { thread: ids }, thread: ids.split(",")[0] }]);
     expect(picked()).toEqual([]);
     expect(notify).not.toHaveBeenCalled();
   });
@@ -822,14 +822,14 @@ describe("selecting several rows", () => {
     const ids = order();
     expect(runs).toHaveLength(1);
     expect(runs[0]?.name).toBe("thread.snooze");
-    expect(runs[0]?.args.ids).toBe(ids);
-    expect(Date.parse(runs[0]?.args.until ?? "")).toBeGreaterThan(Date.now());
+    expect(runs[0]?.args.thread).toBe(ids);
+    expect(Date.parse(runs[0]?.args.at ?? "")).toBeGreaterThan(Date.now());
     cmd("s:s-3");
     cmd("s:s-4");
     fireEvent.keyDown(within(await menuOn("s:s-3", "bulk-menu")).getByTestId("bulk-menu-snooze"), { key: "ArrowRight" });
     fireEvent.click(within(await screen.findByTestId("menu-snooze-presets")).getByTestId("snooze-save"));
     await settle();
-    expect(runs.at(-1)).toEqual({ name: "thread.snooze", args: { save: "true", ids }, thread: ids.split(",")[0] });
+    expect(runs.at(-1)).toEqual({ name: "thread.snooze", args: { save: "true", thread: ids }, thread: ids.split(",")[0] });
     cmd("s:s-3");
     cmd("s:s-4");
     fireEvent.keyDown(within(await menuOn("s:s-3", "bulk-menu")).getByTestId("bulk-menu-snooze"), { key: "ArrowRight" });
@@ -850,7 +850,7 @@ describe("selecting several rows", () => {
     fireEvent.click(within(sub).getByText("Review"));
     await settle();
     const ids = order();
-    expect(runs).toEqual([{ name: "thread.space.move", args: { ids, space: "sp-b" }, thread: ids.split(",")[0] }]);
+    expect(runs).toEqual([{ name: "thread.space.move", args: { thread: ids, space: "sp-b" }, thread: ids.split(",")[0] }]);
     expect(picked()).toEqual([]);
   });
 
@@ -935,9 +935,9 @@ describe("dragging Snoozed and Archived rows", () => {
     fireEvent.click(rowOf("s:s-1"));
     await settle();
     expect(runs).toEqual([
-      { name: "thread.open", args: { id: "s-7", focus: "true", preview: "true" } },
-      { name: "thread.open", args: { id: "s-8", focus: "true", preview: "true" } },
-      { name: "thread.open", args: { id: "s-1", focus: "true" } },
+      { name: "thread.open", args: { thread: "s-7", focus: "true", preview: "true" } },
+      { name: "thread.open", args: { thread: "s-8", focus: "true", preview: "true" } },
+      { name: "thread.open", args: { thread: "s-1", focus: "true" } },
     ]);
   });
 
@@ -959,8 +959,8 @@ describe("dragging Snoozed and Archived rows", () => {
       await settle();
     }
     expect(runs).toEqual([
-      { name: "thread.open", args: { id: "s-7", focus: "true", preview: "true" } },
-      { name: "thread.open", args: { id: "s-8", focus: "true", preview: "true" } },
+      { name: "thread.open", args: { thread: "s-7", focus: "true", preview: "true" } },
+      { name: "thread.open", args: { thread: "s-8", focus: "true", preview: "true" } },
     ]);
   });
 

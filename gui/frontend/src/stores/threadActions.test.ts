@@ -45,8 +45,8 @@ describe("archiveThread", () => {
 describe("controls that show their own result", () => {
   it.each([
     ["renameThread (the row's name editor)", () => renameThread("s4", "New name"), THREAD_COMMANDS.rename],
-    ["setThreadModel (the composer's picker)", () => setThreadModel("s4", "opus"), THREAD_COMMANDS.setModel],
-    ["setThreadPermission (the composer's picker)", () => setThreadPermission("s4", "auto"), THREAD_COMMANDS.setMode],
+    ["setThreadModel (the composer's picker)", () => setThreadModel("s4", "opus"), THREAD_COMMANDS.edit],
+    ["setThreadPermission (the composer's picker)", () => setThreadPermission("s4", "auto"), THREAD_COMMANDS.edit],
   ] as const)("%s runs inView: no success toast", async (_what, run, name) => {
     await run();
     expect(commands.runCommand).toHaveBeenCalledWith(name, expect.anything(), { activeThreadId: "s4" }, { inView: true });
@@ -57,10 +57,10 @@ describe("respondThread", () => {
   it("sends the decision, the answers as JSON and a trimmed reason; the prompt leaves", async () => {
     commands.runCommandForResult.mockResolvedValueOnce({ message: "", resultJson: "" });
     expect(await respondThread("s1", "r1", "deny", { message: "  not now " })).toBe(true);
-    expect(commands.runCommandForResult).toHaveBeenCalledWith("thread.respond", { id: "s1", request: "r1", decision: "deny", message: "not now" }, expect.objectContaining({ quiet: true }));
+    expect(commands.runCommandForResult).toHaveBeenCalledWith("thread.respond", { thread: "s1", request: "r1", decision: "deny", message: "not now" }, expect.objectContaining({ quiet: true }));
     commands.runCommandForResult.mockResolvedValueOnce({ message: "", resultJson: "" });
     await respondThread("s1", "r2", "allow", { answers: { "Which?": "A, B" } });
-    expect(commands.runCommandForResult).toHaveBeenLastCalledWith("thread.respond", { id: "s1", request: "r2", decision: "allow", answer: '{"Which?":"A, B"}' }, expect.anything());
+    expect(commands.runCommandForResult).toHaveBeenLastCalledWith("thread.respond", { thread: "s1", request: "r2", decision: "allow", answer: '{"Which?":"A, B"}' }, expect.anything());
     expect(answering()).toEqual({ r1: true, r2: true });
   });
 

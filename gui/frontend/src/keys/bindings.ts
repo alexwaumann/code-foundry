@@ -1,4 +1,5 @@
 import { callName, callOf, type CommandView, type UiContextView } from "@/api/command";
+import { MOVE_PICK, NEW_LIKE, NEXT_BACK, NEXT_DONE, NEXT_WAITING, SEARCH_TEXT, SNOOZE_DEFAULT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
 import { promptedArgs } from "@/palette/args";
 import { lastInputWasKeyboard } from "@/lib/inputModality";
 import { keyTarget } from "@/lib/keyTarget";
@@ -10,7 +11,7 @@ import { contextKey, getUiContext } from "@/stores/context";
 import { sidebarThreadOrder } from "@/stores/shellList";
 import { openAddProject } from "@/stores/addProject";
 import { composeLike, openNewThreadPicker } from "@/stores/compose";
-import { canMoveThread, openMovePicker } from "@/stores/movePicker";
+import { canMoveThread, openThreadPicker } from "@/stores/movePicker";
 import { openPublishDialog } from "@/stores/publish";
 import { openNewWorkspaceDialog } from "@/stores/workspaceActions";
 import { allSurfaces } from "@/stores/plugins";
@@ -77,7 +78,7 @@ function jumpTo(n: number): void {
 }
 
 /**
- * thread.needs.next (cmd+shift+n): the popup of the next thread in the Needs you list
+ * thread.next waiting (cmd+shift+n): the popup of the next thread in the Needs you list
  * (stores/needs.ts; nothing visible when none waits). Before the window's first draw (the
  * layout has not arrived) the popup shows once it draws. True when it went somewhere.
  */
@@ -189,22 +190,16 @@ const notInSubagent: ReadonlySet<string> = new Set([
   "git.push",
   "thread.archive",
   "thread.fork",
+  "thread.edit",
   "thread.interrupt",
-  "thread.move.open",
+  "thread.move",
   "thread.pin",
-  "thread.regenerate-name",
   "thread.remove",
   "thread.rename",
   "thread.restart",
-  "thread.run-in",
-  "thread.set-effort",
-  "thread.set-mode",
-  "thread.set-model",
   "thread.snooze",
-  "thread.snooze.default",
-  "thread.stop-waiting",
   "thread.unread",
-  "thread.unsnooze",
+  "thread.unsubscribe --all --shells",
 ]);
 
 /** Whether the GUI can start this command here (see contextSupplied, notInSubagent). */
@@ -217,30 +212,28 @@ export function isStartable(c: CommandView): boolean {
 /**
  * Whether the palette lists this command: startable here, and not one the daemon marks
  * NoPalette (Command.no_palette: queries, model and CLI verbs, opaque-id prompts, Ember's
- * task board; internal/command/palette_test.go keeps the list). thread.run-in only for a
- * thread with somewhere else to run, thread.new-like only for one with a project or
- * workspace, thread.snooze only for one not snoozed and thread.unsnooze only for one that is or that the daemon woke, thread.stop-waiting not for Ember's, thread.unread only for one idle at its prompt (lib/threadRow,
+ * task board; internal/command/palette_test.go keeps the list). thread.move --pick only for a
+ * thread the move picker takes (lib/move canMove) or with somewhere else to run, thread.new --like only for one with a project or
+ * workspace, thread.snooze --snoozed only for one not snoozed and --snoozed=false only for one that is or that the daemon woke, Stop Waiting not for Ember's, thread.unread only for one idle at its prompt (lib/threadRow,
  * lib/markUnread; the daemon's availability is the same rule, this keeps a list
- * fetched before the thread changed honest), thread.move.open only for one the move picker
- * takes (lib/move canMove), file.save only over a tab that is editing, a command with a live
+ * fetched before the thread changed honest), file.save only over a tab that is editing, a command with a live
  * pick list (palette/liveArgs) only with something to pick, and the layout's commands only
  * where the layout lets them run (shell/paletteGates).
  */
 export function inPalette(c: CommandView): boolean {
   const call = callOf(c);
-  if (call === "thread.run-in" && !canRunElsewhere(activeThread())) return false;
-  if (call === "thread.new-like" && !canNewLike(activeThread())) return false;
-  // thread.snooze and thread.unsnooze: a snoozed or saved thread lists the second, a woken one both, any other the first.
+  // thread.move --pick: the move picker for a thread without a project (not an archived, resident or moving one: lib/move canMove), else Run In for one with somewhere else to run.
+  if (call === MOVE_PICK && !canMoveThread(getUiContext().activeThreadId) && !canRunElsewhere(activeThread())) return false;
+  if (call === NEW_LIKE && !canNewLike(activeThread())) return false;
+  // Snooze and Unsnooze: a snoozed or saved thread lists the second, a woken one both, any other the first (and Snooze Thread).
   const active = activeThread();
   const snoozed = active !== undefined && isSnoozed(active);
-  if (call === "thread.snooze" && snoozed) return false;
-  if (call === "thread.unsnooze" && !snoozed && statusLine(active).kind !== "snoozeEnded") return false;
-  // thread.stop-waiting: not in Ember's chat, which refuses it (the daemon's rule; the list may be of the thread shown before).
-  if (call === "thread.stop-waiting" && activeThread()?.resident !== undefined) return false;
+  if ((call === "thread.snooze" || call === SNOOZE_DEFAULT) && snoozed) return false;
+  if (call === UNSNOOZE && !snoozed && statusLine(active).kind !== "snoozeEnded") return false;
+  // Stop Waiting: not in Ember's chat, which refuses it (the daemon's rule; the list may be of the thread shown before).
+  if (call === STOP_WAITING && activeThread()?.resident !== undefined) return false;
   // thread.unread: only for a thread idle at its prompt (lib/markUnread; the daemon's rule, for a list fetched before it changed).
   if (call === "thread.unread" && !canMarkUnread(activeThread())) return false;
-  // thread.move.open: not for an archived, resident or moving thread either (lib/move canMove).
-  if (call === "thread.move.open" && !canMoveThread(getUiContext().activeThreadId)) return false;
   // file.save: only with a File tab editing in front of it.
   if (call === "file.save" && !canSaveFile()) return false;
   // view.find file and its steps: only with a File tab that can search on screen.
@@ -259,7 +252,7 @@ function activeThread() {
 }
 
 /** Presenters that also replace the palette's arg prompts when the command is picked there. */
-const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", "thread.new-like", "thread.interrupt", "thread.run-in", "thread.move.open", "thread.snooze", "project.new", "project.publish", "workspace.new", "theme.open"]);
+const paletteSupplied: ReadonlySet<string> = new Set(["thread.new", NEW_LIKE, "thread.interrupt", MOVE_PICK, "thread.snooze", "project.new", "project.publish", "workspace.new", "theme.open"]);
 
 /**
  * Commands that share their chords with another (internal/command SharedChords): they run
@@ -372,12 +365,12 @@ function terminalYields(chord: string, code = false): CommandView | undefined {
  * Commands whose chords also leave a focused text field (the settings search, which the
  * settings sheet focuses on open; a filter box): back and forward, as in Safari, and the
  * settings toggle, so cmd+, closes the sheet it just opened; and dictation, so a chord bound
- * to it works in the pull request review dialog's comment box (a plain textarea); and search.open, which works from
- * anywhere (a thread's find bar included); and thread.needs.next, so the next Needs you popup opens from
+ * to it works in the pull request review dialog's comment box (a plain textarea); and Search Threads, which works from
+ * anywhere (a thread's find bar included); and Next Thread Needing You, so the next Needs you popup opens from
  * the one before's reason field, as the view action it was did. Only cmd chords that do not move or delete text
  * (a user may rebind these to cmd+arrow).
  */
-const fieldYielded: ReadonlySet<string> = new Set(["view.back", "view.forward", "settings.open", "dictation.toggle", "search.open", "thread.needs.next"]);
+const fieldYielded: ReadonlySet<string> = new Set(["view.back", "view.forward", "settings.open", "dictation.toggle", SEARCH_TEXT, NEXT_WAITING]);
 
 /** A chord that moves or deletes text in a field (cmd+arrows, cmd+backspace, …). */
 function editingChord(chord: string): boolean {
@@ -406,7 +399,7 @@ const modalAlways: ReadonlySet<string> = new Set(["dictation.toggle", "composer.
  * cmd+shift+n steps through the Needs you popups; and cmd+t, whose new terminal takes the
  * keyboard and closes the sheet over it.
  */
-const modalPage: ReadonlySet<string> = new Set(["settings.open", "view.usage", "help.open", "help.open shortcuts", "view.back", "search.open", "thread.needs.next", "terminal.new"]);
+const modalPage: ReadonlySet<string> = new Set(["settings.open", "usage.open", "help.open", "help.open shortcuts", "view.back", SEARCH_TEXT, NEXT_WAITING, "terminal.new"]);
 
 /** A modal that is one of the window's pages (a sheet: Settings, Themes, Usage, a Needs you popup; or Help): cmd+k opens the palette over it. */
 export function pageModal(modal: Element): boolean {
@@ -476,21 +469,6 @@ export function isGlobalChord(chord: string): boolean {
   return viewActionMap.has(chord) || terminalCommand(chord) !== undefined || terminalYields(chord) !== undefined;
 }
 
-/**
- * Opens the "Run in…" picker for a thread with somewhere else to run (lib/threadRow
- * canRunElsewhere). False otherwise, so the command falls back to its default presentation.
- */
-export function openRunInPicker(threadId: string): boolean {
-  if (!canRunElsewhere(useThreadsStore.getState().byId[threadId])) return false;
-  const ui = useUiStore.getState();
-  const returnTo = ui.palette.open ? ui.palette.returnTo : ui.focus;
-  // Deferred: picked inside the palette, the palette closes after the presenter runs.
-  queueMicrotask(() => {
-    useUiStore.getState().openRunInPicker(threadId, returnTo);
-  });
-  return true;
-}
-
 /** Starts inline rename of the active thread's sidebar row. */
 export function beginRename(threadId: string | null = getUiContext().activeThreadId || null): boolean {
   if (!threadId || !useThreadsStore.getState().byId[threadId]) return false;
@@ -514,18 +492,18 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
     return true;
   },
   // "New thread on this branch": the composer prefilled with the active thread's set,
-  // branch, primary, workspace and mode; it invokes thread.new-like.
-  "thread.new-like": () => composeLike(getUiContext().activeThreadId),
-  // "Run in…": the picker of the active thread's other places to run; it invokes thread.run-in.
-  "thread.run-in": () => openRunInPicker(getUiContext().activeThreadId),
-  // The move picker under the active thread's crumb (a thread without a project); its Move invokes thread.move.
-  "thread.move.open": () => openMovePicker(getUiContext().activeThreadId),
+  // branch, primary, workspace and mode; it invokes thread.new --like.
+  [NEW_LIKE]: () => composeLike(getUiContext().activeThreadId),
+  // "Run Thread In…" for a thread with a project: the picker of its other places to run; for one
+  // without, the move picker under its crumb ("Move Thread to a Project or Workspace…"). Both
+  // invoke thread.move.
+  [MOVE_PICK]: () => openThreadPicker(getUiContext().activeThreadId),
   // Snooze: the custom date dialog for the active thread (the menus offer presets), or
-  // unsnooze it when it is snoozed (thread.unsnooze).
+  // unsnooze it when it is snoozed (thread.snooze --snoozed=false).
   "thread.snooze": () => presentSnooze(getUiContext().activeThreadId),
   // Snooze to Default (cmd+shift+s): the default preset's time as the menu computes it, through
   // thread.snooze like a menu pick (stores/snoozeDefault.ts).
-  "thread.snooze.default": () => presentSnoozeDefault(getUiContext().activeThreadId),
+  [SNOOZE_DEFAULT]: () => presentSnoozeDefault(getUiContext().activeThreadId),
   // The Add Project dialog; its tabs call ProjectService.Register (project.add's CLI form with
   // a folder), stream ProjectService.Clone (project.add's CLI form with a repo), or invoke
   // project.new. project.add's optional path and repo are never prompted for.
@@ -547,7 +525,7 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   // reach every window through UiIntent.ShowView instead).
   "settings.open": () => toggleView("settings"),
   // The Usage page: window-local like settings.open, and like it a toggle here (toggleView).
-  "view.usage": () => toggleView("usage"),
+  "usage.open": () => toggleView("usage"),
   // The Themes page, window-local like settings.open, on the slot given or the one in use (its
   // slot chips switch; the palette's prompts are skipped). The CLI's theme open [--slot] reaches
   // every window through ShowView "themes[.slot]". With a theme the daemon runs it: it may
@@ -577,7 +555,7 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
     return true;
   },
   // Window-local too: this window's sidebar order (the CLI's reach every window).
-  "thread.previous": () => {
+  [NEXT_BACK]: () => {
     jumpToNeighbour(-1);
     return true;
   },
@@ -587,13 +565,13 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   },
   // Window-local: this window's Needs you popups (the CLI's reaches every window through
   // ShowView). Nothing visible when none waits, but before the first draw, where it says so.
-  "thread.needs.next": () => {
+  [NEXT_WAITING]: () => {
     if (!nextAttention() && !shellDrawn()) notify({ level: "info", title: "No threads need attention" });
     return true;
   },
   // Window-local: this window opens the unread thread that changed last, in any space
   // (stores/finishedNext.ts; the CLI's reaches every window through ShowView). Nothing when none is.
-  "thread.finished.next": () => {
+  [NEXT_DONE]: () => {
     openNextFinished();
     return true;
   },
@@ -605,7 +583,7 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   },
   // Window-local: this window's thread info card, or its overlay on a narrow pane, focused
   // when a key started it (the CLI's reaches every window through ShowView).
-  "view.thread-info": () => {
+  "thread.info": () => {
     toggleThreadInfo(lastInputWasKeyboard());
     return true;
   },
@@ -643,12 +621,12 @@ const commandPresenters: Readonly<Record<string, (args?: Readonly<Record<string,
   "page.find.next": () => presentPageFind("next") || true,
   "page.find.previous": () => presentPageFind("previous") || true,
   // Window-local: the palette's Find dialog over every thread (stores/threadSearch.ts), from
-  // any view, on the search `id` names (the sidebar's search row). The CLI's reaches every
+  // any view, on the agent search `search` names (the sidebar's search row). The CLI's reaches every
   // window through ShowView.
-  "search.open": (args) => presentSearch(args?.id),
+  [SEARCH_TEXT]: (args) => presentSearch(args?.search, args?.query),
   // Window-local: the palette's Go to Thread page (stores/gotoThread.ts), from any view. The
   // CLI's reaches every window through ShowView.
-  "thread.goto": () => presentGotoThread(),
+  "thread.goto": (args) => args?.text === "true" ? presentSearch(args.search, args.query) : presentGotoThread(args?.query),
   // Window-local: the palette's Go to Pull Request page (stores/gotoPullRequest.ts), from any
   // view. The CLI's reaches every window through ShowView.
   "pr.goto": () => presentGotoPullRequest(),

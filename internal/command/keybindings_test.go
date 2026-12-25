@@ -32,9 +32,10 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"search.promote", "search.list", "search.record", "search.remove", "search.remove --all", "search.start", "search.report", "search.seen", "search.stop",
 		"settings.get", "settings.reset", "settings.set",
 		"skill.list", "skill.search",
-		"terminal.detach-companion", "terminal.list", "terminal.open", "theme.list", "theme.restore", "theme.save", "thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.list", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.stop-waiting", "thread.unsnooze",
-		"thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait",
-		"thread.usage", "view.visual", "diff.open", "file.open", "url.open", "view.find",
+		"terminal.detach-companion", "terminal.list", "terminal.open", "theme.list", "theme.restore", "theme.save",
+		"thread.agents", "thread.ask", "thread.pass-up", "thread.commands", "thread.get", "thread.list", "thread.message.cancel", "thread.message.resend", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.respond", "thread.setup.discard", "thread.shell.stop", "thread.snooze.events", "thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait", "thread.edit", "thread.move", "thread.visual.add",
+		"thread.new --like active", "thread.snooze --snoozed=false", "thread.unsubscribe --all --shells",
+		"thread.usage", "diff.open", "file.open", "url.open", "view.find",
 		"workspace.edit", "workspace.list", "worktree.list", "file.apps",
 		"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "space.rename", "space.focus", "tab.focus", "tab.move", "thread.open", "thread.space.move",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",
@@ -170,8 +171,8 @@ func TestShellKeyTable(t *testing.T) {
 		"cmd+shift+t":                       {"tab.reopen"},
 		"cmd+j":                             {"terminal.quick"},
 		"cmd+shift+j":                       {"terminal.cycle"},
-		"cmd+shift+d":                       {"view.thread-diff"},
-		"cmd+shift+i":                       {"view.thread-info"},
+		"cmd+shift+d":                       {"thread.diff"},
+		"cmd+shift+i":                       {"thread.info"},
 		"cmd+p":                             {"file.goto"},
 		"cmd+k":                             {view},
 		"cmd+w":                             {"tab.close"},
@@ -183,7 +184,7 @@ func TestShellKeyTable(t *testing.T) {
 		"cmd+1…9":                           {view},
 		"cmd+shift+enter":                   {"pane.fullscreen"},
 		"cmd+shift+m":                       {"pane.collapse"},
-		"cmd+shift+n":                       {"thread.needs.next"},
+		"cmd+shift+n":                       {"thread.next waiting"},
 		"cmd+r":                             {"tab.rename"},
 		"cmd+shift+r":                       {"tab.rename --auto"},
 		"cmd+b":                             {view},
@@ -261,7 +262,7 @@ func TestRetiredChords(t *testing.T) {
 			t.Errorf("ValidateBinding(%q) = %q, %v; want it free", c, got, err)
 		}
 	}
-	for _, name := range []string{"pr.dashboard.open", "project.open", "thread.previous", "thread.next", "thread.rename"} {
+	for _, name := range []string{"pr.dashboard.open", "project.open", "thread.next", "thread.rename"} {
 		c, ok := f.reg.Get(name)
 		if !ok {
 			t.Fatalf("%s not registered", name)
@@ -347,7 +348,7 @@ func TestValidateBinding(t *testing.T) {
 		{in: "f5", want: "f5"},
 		{in: "shift+f5", want: "shift+f5"},
 		{in: "Cmd+K", err: "cmd+k is reserved by the app"},
-		// thread.archive's default since the Needs you jump became thread.needs.next: bindable.
+		// thread.archive's default since the Needs you jump became `thread.next waiting`: bindable.
 		{in: "Shift+Cmd+A", want: "cmd+shift+a"},
 		// tab.close's default since the shell: bindable, no longer the side panel's.
 		{in: "cmd+w", want: "cmd+w"},

@@ -77,11 +77,11 @@ describe("routing a selection", () => {
     await seedLayout(grid);
     const s = useLayoutStore.getState();
     expect(planRoute({ kind: "thread", id: "s-1" }, s)).toEqual({ kind: "stay" });
-    expect(planRoute({ kind: "thread", id: "s-2" }, s)).toEqual({ kind: "command", name: "thread.open", args: { id: "s-2", focus: "true" } });
+    expect(planRoute({ kind: "thread", id: "s-2" }, s)).toEqual({ kind: "command", name: "thread.open", args: { thread: "s-2", focus: "true" } });
     // An Archived or Snoozed row asks for a preview; the daemon decides whether it is one.
-    expect(planRoute({ kind: "thread", id: "s-2" }, s, { preview: true })).toEqual({ kind: "command", name: "thread.open", args: { id: "s-2", focus: "true", preview: "true" } });
+    expect(planRoute({ kind: "thread", id: "s-2" }, s, { preview: true })).toEqual({ kind: "command", name: "thread.open", args: { thread: "s-2", focus: "true", preview: "true" } });
     // The thread the click is in goes along: under threads open as panes, its child opens beside it.
-    expect(planRoute({ kind: "thread", id: "s-2" }, s, { preview: true, from: "s-1" })).toEqual({ kind: "command", name: "thread.open", args: { id: "s-2", focus: "true", preview: "true", from: "s-1" } });
+    expect(planRoute({ kind: "thread", id: "s-2" }, s, { preview: true, from: "s-1" })).toEqual({ kind: "command", name: "thread.open", args: { thread: "s-2", focus: "true", preview: "true", from: "s-1" } });
     expect(planRoute({ kind: "thread", id: "s-1" }, s, { preview: true })).toEqual({ kind: "stay" });
   });
 
@@ -89,7 +89,7 @@ describe("routing a selection", () => {
     await seedLayout(focusOn("p-1", "t-c"));
     const s = useLayoutStore.getState();
     expect(focusedTab(s)?.id).toBe("t-c");
-    expect(planRoute({ kind: "thread", id: "s-9" }, s, { focusPrompt: true })).toEqual({ kind: "command", name: "thread.open", args: { id: "s-9", focus: "true" } });
+    expect(planRoute({ kind: "thread", id: "s-9" }, s, { focusPrompt: true })).toEqual({ kind: "command", name: "thread.open", args: { thread: "s-9", focus: "true" } });
   });
 
   it("Pull Requests focuses the space's tab, or opens one", async () => {
@@ -119,7 +119,7 @@ describe("routing a selection", () => {
   it("Ember's page is Ember's thread; an unknown page is not the shell's", async () => {
     await seedLayout(grid);
     const s = useLayoutStore.getState();
-    expect(planRoute({ kind: "view", name: "ember" }, s, {}, "s-e")).toEqual({ kind: "command", name: "thread.open", args: { id: "s-e", focus: "true" } });
+    expect(planRoute({ kind: "view", name: "ember" }, s, {}, "s-e")).toEqual({ kind: "command", name: "thread.open", args: { thread: "s-e", focus: "true" } });
     expect(planRoute({ kind: "view", name: "nope" }, s)).toEqual({ kind: "none" });
   });
 });
@@ -145,7 +145,7 @@ describe("the bridge", () => {
     useUiStore.getState().select({ kind: "thread", id: "s-4" }, { focusPrompt: true });
     // Shown at once; the layout follows.
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-4" });
-    expect(runLayoutCommand).toHaveBeenCalledWith("thread.open", { id: "s-4", focus: "true" });
+    expect(runLayoutCommand).toHaveBeenCalledWith("thread.open", { thread: "s-4", focus: "true" });
 
     // The daemon's answer focuses the Pull Requests pane: the selection follows it.
     await vi.waitFor(() => {
@@ -178,12 +178,12 @@ describe("the bridge", () => {
     useUiStore.getState().select({ kind: "thread", id: "s-2" });
     useUiStore.getState().select({ kind: "thread", id: "s-1" });
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
-    expect(runLayoutCommand.mock.calls.map(([, a]) => a.id)).toEqual(["s-2"]);
+    expect(runLayoutCommand.mock.calls.map(([, a]) => a.thread)).toEqual(["s-2"]);
 
     await seedLayout(two("t-s2", 2));
     answers[0]?.();
     await vi.waitFor(() => {
-      expect(runLayoutCommand.mock.calls.map(([, a]) => a.id)).toEqual(["s-2", "s-1"]);
+      expect(runLayoutCommand.mock.calls.map(([, a]) => a.thread)).toEqual(["s-2", "s-1"]);
     });
     // Never the first one's thread in between.
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-1" });
@@ -207,7 +207,7 @@ describe("the bridge", () => {
     await seedLayout(layoutOf([space(null, "")]));
     runLayoutCommand.mockResolvedValue({ revision: 2, changed: true });
     stop = startSelectionBridge();
-    expect(runLayoutCommand).toHaveBeenCalledWith("thread.open", { id: "s-4", focus: "true" });
+    expect(runLayoutCommand).toHaveBeenCalledWith("thread.open", { thread: "s-4", focus: "true" });
     expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "s-4" });
   });
 

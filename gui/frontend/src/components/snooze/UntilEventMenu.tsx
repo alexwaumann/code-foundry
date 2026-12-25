@@ -13,7 +13,7 @@ import { useSettingValue } from "@/stores/settings";
  * requests, each a label line "#812 Title" over its events, then up to three plugin events
  * with the plugin's name on the right; then More events… (the searchable list of all of them)
  * and Choose what shows here… (Settings at its section). Nothing while the read is out, or
- * when the thread has nothing to wait on. A pick is thread.snooze --until-pr/--until-plugin.
+ * when the thread has nothing to wait on. A pick is thread.snooze --repo --number --until, or --plugin.
  */
 export function UntilEventMenu({ id, kit, inView, onPreset }: { id: string; kit: MenuKit; inView: boolean; onPreset?: () => void }) {
   const evs = useSnoozeEvents(id);

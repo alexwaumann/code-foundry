@@ -287,15 +287,16 @@ func (d ViewDeps) showPageTab(ctx context.Context, uctx Context, a Args, kind st
 	return res, nil
 }
 
-// threadDiffCommand is view.thread-diff, the key for "the thread's diff, and back": from a
+// threadDiffCommand is thread.diff, the key for "the thread's diff, and back": from a
 // thread's tab or any surface linked to it, the thread's diff (its checkout's), focused; from
 // that diff, the thread's tab. Its chord is cmd+shift+d.
 func (d ViewDeps) threadDiffCommand() Command {
 	l := layout{store: d.Layout}
 	return Command{
-		Name:  "view.thread-diff",
-		JSON:  layoutJSON,
-		Title: "Toggle Thread Diff",
+		Name:     "thread.diff",
+		Internal: ForWindow,
+		JSON:     layoutJSON,
+		Title:    "Toggle Thread Diff",
 		Description: "Go to the focused thread's diff, opening it beside the thread when it is not open; from that diff, go back " +
 			"to the thread. Acts on the focused tab (--tab: that one); it only moves the user's focus.",
 		Category:    "View",
@@ -303,7 +304,7 @@ func (d ViewDeps) threadDiffCommand() Command {
 		Keybindings: []string{"cmd+shift+d"},
 		NoIndex:     true,
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			if err := onlyFocus(uctx, a, "view.thread-diff"); err != nil {
+			if err := onlyFocus(uctx, a, "thread.diff"); err != nil {
 				return Result{}, err
 			}
 			snap, err := l.state()

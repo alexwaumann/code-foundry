@@ -44,11 +44,11 @@ func TestArtifactActions(t *testing.T) {
 		name, raw string
 		args      map[string]string
 	}{
-		{"thread.pin", `{"id":"s-abc","pinned":false}`, map[string]string{"id": "s-abc", "pinned": "false"}},
-		{"thread.rename", `{"id":"s-abc","name":"New name"}`, map[string]string{"id": "s-abc", "name": "New name"}},
+		{"thread.pin", `{"thread":"s-abc","pinned":false}`, map[string]string{"thread": "s-abc", "pinned": "false"}},
+		{"thread.rename", `{"thread":"s-abc","name":"New name"}`, map[string]string{"thread": "s-abc", "name": "New name"}},
 		// Without archived the command archives; false unarchives.
-		{"thread.archive", `{"id":"s-abc"}`, map[string]string{"id": "s-abc"}},
-		{"thread.archive", `{"id":"s-abc","archived":false}`, map[string]string{"id": "s-abc", "archived": "false"}},
+		{"thread.archive", `{"thread":"s-abc"}`, map[string]string{"thread": "s-abc"}},
+		{"thread.archive", `{"thread":"s-abc","archived":false}`, map[string]string{"thread": "s-abc", "archived": "false"}},
 		{"composer.stage", `{"text":" a\n","thread":"s-abc"}`, map[string]string{"text": " a\n", "thread": "s-abc"}},
 		{"terminal.new", "{}", map[string]string{"focus": "true"}},
 		{"terminal.new", `{"run":"make","focus":false}`, map[string]string{"run": "make", "focus": "false"}},
@@ -104,10 +104,10 @@ func TestArtifactActions(t *testing.T) {
 	}
 	reg.name = ""
 	for _, tc := range []struct{ name, raw string }{
-		{"pr.list", "{}"}, {"pr.task", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"id":"s-abc"}`},
+		{"pr.list", "{}"}, {"pr.task", "{}"}, {"thread.get", `{"id":"s-abc"}`}, {"terminal.new", `{"cwd":"lib"}`}, {"terminal.quick", "{}"}, {"thread.remove", `{"thread":"s-abc"}`},
 		{"plugin.enable", `{"plugin":"demo"}`}, {"plugin.open", `{"view":"main"}`}, {"terminal.new", `{"key":"a"}`}, {"pr.merge ", target + "}"},
-		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"id":"suffix","pinned":true}`}, {"thread.pin", `{"id":"s-a,s-b","pinned":true}`},
-		{"thread.archive", `{"ids":"s-a,s-b"}`},
+		{"thread.pin", `{"pinned":true}`}, {"thread.pin", `{"thread":"suffix","pinned":true}`}, {"thread.pin", `{"thread":"s-a,s-b","pinned":true}`},
+		{"thread.archive", `{"thread":"s-a,s-b"}`},
 		// What an older page sends whose commit is no longer where it looks: JSON has no undefined.
 		{"pr.merge", target + `,"method":"merge"}`}, {"pr.auto-merge", target + `,"method":"merge"}`},
 		{"pr.review", target + `,"verdict":"approve"}`}, {"pr.review", target + `,"verdict":"comment","body":"Nice"}`},

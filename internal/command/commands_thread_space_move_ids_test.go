@@ -23,22 +23,22 @@ func TestThreadSpaceMoveIDs(t *testing.T) {
 		wantFail []string
 		wantTwo  []string // threads living in Two after
 	}{
-		{name: "an open thread and a closed one move", ctx: fromApp, args: map[string]string{"ids": a + "," + b, "space": "Two"},
+		{name: "an open thread and a closed one move", ctx: fromApp, args: map[string]string{"thread": a + "," + b, "space": "Two"},
 			wantDone: []string{a, b}, wantTwo: []string{a, b}},
-		{name: "the CLI's message names the space", ctx: fromCLI, args: map[string]string{"ids": b + "," + c, "space": "Two"},
+		{name: "the CLI's message names the space", ctx: fromCLI, args: map[string]string{"thread": b + "," + c, "space": "Two"},
 			wantMsg:  "moved 2 threads to space sp-two \"Two\": " + b + ", " + c,
 			wantDone: []string{b, c}, wantTwo: []string{b, c}},
-		{name: "one already there fails, the rest move", ctx: fromCLI, before: []string{b}, args: map[string]string{"ids": a + "," + b + "," + c, "space": "sp-two"},
+		{name: "one already there fails, the rest move", ctx: fromCLI, before: []string{b}, args: map[string]string{"thread": a + "," + b + "," + c, "space": "sp-two"},
 			wantExit: 1, wantDone: []string{a, c}, wantFail: []string{b}, wantTwo: []string{a, b, c}},
 		// ids are explicit, so a thread's CLI may move them (without the user's focus).
-		{name: "from inside a thread", ctx: fromThread, args: map[string]string{"ids": b, "space": "Two"},
+		{name: "from inside a thread", ctx: fromThread, args: map[string]string{"thread": b, "space": "Two"},
 			wantDone: []string{b}, wantTwo: []string{b}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newLayoutFixture(t)
 			for _, id := range tt.before {
-				f.must(t, fromCLI, "thread.space.move", map[string]string{"id": id, "space": "Two"})
+				f.must(t, fromCLI, "thread.space.move", map[string]string{"thread": id, "space": "Two"})
 			}
 			res := f.must(t, tt.ctx, "thread.space.move", tt.args)
 			if tt.wantMsg != "" && res.Message != tt.wantMsg {

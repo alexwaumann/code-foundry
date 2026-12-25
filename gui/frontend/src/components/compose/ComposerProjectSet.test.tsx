@@ -478,7 +478,7 @@ describe("Save as workspace and New thread on this branch", () => {
       const w = addWorkspace(inv.args.name ?? "", (inv.args.projects ?? "").split(","), { id: "w-000000000001" });
       return { message: "", resultJson: JSON.stringify({ id: w.id }) };
     });
-    daemon.handlers.set("thread.workspace", (inv) => {
+    daemon.handlers.set("thread.edit", (inv) => {
       addThreads({ ...(useThreadsStore.getState().byId["s-pair"] as ThreadView), workspaceId: inv.args.workspace ?? "" });
       return { message: "", resultJson: "" };
     });
@@ -496,7 +496,7 @@ describe("Save as workspace and New thread on this branch", () => {
       expect(screen.queryByTestId("save-workspace-dialog")).toBeNull();
     });
     expect(lastInvocation("workspace.new")?.args).toEqual({ name: "parser pair", projects: "repo-cf,repo-gp", primary: "repo-gp" });
-    expect(lastInvocation("thread.workspace")?.args).toEqual({ workspace: "w-000000000001" });
+    expect(lastInvocation("thread.edit")?.args).toEqual({ workspace: "w-000000000001" });
     // Saved: the set matches a workspace now, so the item is gone.
     expect(setItems(openTitleMenu())).toEqual(["New thread on this branch"]);
   });
@@ -557,7 +557,7 @@ describe("Save as workspace and New thread on this branch", () => {
     fireEvent.click(option(runIn, "ghostty-playground"));
     await tick();
     await sendPrompt("Add the error cases");
-    expect(lastInvocation("thread.new-like")?.args).toEqual({ ...BACKGROUND, id: "s-parser", project: "repo-gp", ...DEFAULTS, prompt: "Add the error cases" });
+    expect(lastInvocation("thread.new")?.args).toEqual({ ...BACKGROUND, like: "s-parser", project: "repo-gp", ...DEFAULTS, prompt: "Add the error cases" });
   });
 
   it("New thread on this branch from the title menu: one project in place, no primary", async () => {

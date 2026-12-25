@@ -1234,7 +1234,7 @@ function pageCheck(world: World, ctx: Ctx, thread: string, a: Args): Record<stri
   // filepath.Ext: from the last dot of the last element.
   const name = path.slice(path.lastIndexOf("/") + 1);
   const ext = name.includes(".") ? name.slice(name.lastIndexOf(".")).toLowerCase() : "";
-  if (ext !== ".html" && ext !== ".htm") invalid(`${path} is not an .html or .htm file (view.open.file shows any file)`);
+  if (ext !== ".html" && ext !== ".htm") invalid(`${path} is not an .html or .htm file (file.open shows any file)`);
   const { params, outsideHome } = readCheck(world, ctx, thread, a);
   if (outsideHome && !inPagesRoot(world, params.path ?? "")) {
     invalid(`${path} is outside your home directory, and a page with the thread's bridge must be under it: move it to your artifacts folder ($CODE_FOUNDRY_PAGES) or elsewhere under home, or show it without the bridge with view.open.file`);
@@ -1715,7 +1715,7 @@ function viewCommands(world: World): CommandEntry[] {
   };
   const findInThread = (ctx: Ctx) => !ctx?.activeView || (ctx.activeView === "thread" && Boolean(ctx.activeThreadId));
   return [
-    verb("view.usage", { run: (ctx, a) => showPage(ctx, a, "usage") }),
+    verb("usage.open", { run: (ctx, a) => showPage(ctx, a, "usage") }),
     verb("help.open", { run: (ctx, a) => showPage(ctx, a, "help", a.page ? { page: a.page } : undefined) }),
     verb("settings.open", {
       run: (ctx, a) => {
@@ -1757,18 +1757,32 @@ function viewCommands(world: World): CommandEntry[] {
     }),
     show("view.back", "back"),
     show("view.forward", "forward"),
-    show("thread.previous", "thread.previous"),
-    show("thread.next", "thread.next"),
-    show("view.thread-info", "thread-info"),
-    show("thread.needs.next", "needs.next"),
-    show("thread.finished.next", "finished.next"),
-    show("thread.goto", "thread.goto"),
-    show("pr.goto", "pr.goto"),
-    verb("search.open", { run: (ctx, a) => world.emitTo(showView("search.open", a.id ? { id: a.id } : undefined)).cliResult(ctx) }),
-    ...["thread.find", "thread.find.next", "thread.find.previous"].map((name) => show(name, name, { when: findInThread, whyUnavailable: () => "no thread is on screen" })),
-    verb("view.thread-diff", {
+    // thread.next (commands_view_thread_next.go): the sidebar's next (back: the one above), or among waiting or done.
+    verb("thread.next", {
       run: (ctx, a) => {
-        onlyFocus(ctx, a, "view.thread-diff");
+        const among = a.among ?? "";
+        const back = a.back === "true";
+        if (back && among !== "" && among !== "list") invalid(`back goes with the sidebar's list, not ${among}`);
+        const view = back ? "thread.next.back" : among === "waiting" ? "needs.next" : among === "done" ? "finished.next" : "thread.next";
+        return world.emitTo(showView(view)).cliResult(ctx);
+      },
+    }),
+    // thread.goto (commands_view_thread_goto.go): the Go to Thread page, or with text the Find dialog.
+    verb("thread.goto", {
+      run: (ctx, a) => {
+        const params: Record<string, string> = {};
+        if (a.query) params.query = a.query;
+        const text = a.text === "true";
+        if (a.search && !text) invalid("search goes with text: the Find dialog on an agent search");
+        if (text && a.search) params.id = a.search;
+        return world.emitTo(showView(text ? "thread.goto.text" : "thread.goto", Object.keys(params).length ? params : undefined)).cliResult(ctx);
+      },
+    }),
+    show("pr.goto", "pr.goto"),
+    ...["thread.find", "thread.find.next", "thread.find.previous"].map((name) => show(name, name, { when: findInThread, whyUnavailable: () => "no thread is on screen" })),
+    verb("thread.diff", {
+      run: (ctx, a) => {
+        onlyFocus(ctx, a, "thread.diff");
         const st = world.layout.state();
         const { tab } = tabArg(st, ctx, a, "tab");
         const thread = tab.thread ?? "";

@@ -26,7 +26,7 @@ type UnreadBackend interface {
 	MarkUnread(ctx context.Context, id string) (*v1.Thread, error)
 }
 
-func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
+func threadUnread(b ThreadBackend) Command {
 	return Command{
 		Name: "thread.unread",
 		JSON: reflect.TypeFor[pageapi.ThreadBatch](),
@@ -37,14 +37,14 @@ func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
 			"or a message or a new turn clears it. Only for a thread idle at its prompt (not working, asking, in error, archived, snoozed or saved).",
 		Category:    "Thread",
 		Keybindings: []string{"cmd+shift+u"},
-		Args:        []ArgSpec{positional(optionalID(idArg)), threadIDsArg},
+		Args:        []ArgSpec{threadsArg()},
 		When:        hasThreadOrCLI,
-		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-			ids, err := targetThreads(a)
+		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+			ids, err := targetThreads(c, a)
 			if err != nil {
 				return Result{}, err
 			}
-			if a.Has("ids") {
+			if len(ids) > 1 {
 				return unreadThreads(ctx, b, ids), nil
 			}
 			s, err := b.MarkUnread(ctx, ids[0])
@@ -56,7 +56,7 @@ func threadUnread(b ThreadBackend, idArg ArgSpec) Command {
 	}
 }
 
-// unreadThreads is thread.unread given ids: "marked 2 threads unread: a, b", and the ones the
+// unreadThreads is thread.unread given several threads: "marked 2 threads unread: a, b", and the ones the
 // daemon refused with why (eachThread).
 func unreadThreads(ctx context.Context, b ThreadBackend, ids []string) Result {
 	res := eachThread(ctx, ids, "marked", func(ctx context.Context, id string) error {

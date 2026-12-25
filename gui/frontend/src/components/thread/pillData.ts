@@ -80,7 +80,7 @@ export function useWaitData(threadId: string): WaitData {
 }
 
 /**
- * Stop waiting: thread.stop-waiting, which asks its own question (ConfirmationRequired); held
+ * Stop waiting: thread.unsubscribe --all --shells, which asks its own question (ConfirmationRequired); held
  * while it runs and until the Watch says what is current. The pill's own segment (idle) and the
  * panel's "Stop waiting on all".
  */

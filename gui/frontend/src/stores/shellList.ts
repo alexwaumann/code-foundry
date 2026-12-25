@@ -103,7 +103,7 @@ export function useUnreadBySpace(): Readonly<Record<string, number>> {
 }
 
 /**
- * The unread threads' ids in every space, read imperatively (thread.finished.next), most recent
+ * The unread threads' ids in every space, read imperatively (thread.next done), most recent
  * status change first. The time is the thread's own, not the list key's (which drops it for a
  * pinned thread); a thread without one comes last.
  */

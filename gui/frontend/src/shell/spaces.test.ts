@@ -38,7 +38,7 @@ describe("spaceDropCommands", () => {
   ]);
 
   it("moves a thread's tab as the thread, which takes its linked tabs along", () => {
-    expect(spaceDropCommands({ kind: "tab", tab: "t-th", pane: "p-1" }, "sp-b", s)).toEqual([{ name: "thread.space.move", args: { id: "s-1", space: "sp-b" } }]);
+    expect(spaceDropCommands({ kind: "tab", tab: "t-th", pane: "p-1" }, "sp-b", s)).toEqual([{ name: "thread.space.move", args: { thread: "s-1", space: "sp-b" } }]);
   });
 
   it("moves a linked tab by itself (it waits there, dormant) and an unlinked one with tab.move", () => {
@@ -57,8 +57,8 @@ describe("spaceDropCommands", () => {
   });
 
   it("moves a sidebar row's thread, open or not, to the space it is dropped on; not to its own", () => {
-    expect(spaceDropCommands({ kind: "thread", thread: "s-5" }, "sp-b", s)).toEqual([{ name: "thread.space.move", args: { id: "s-5", space: "sp-b" } }]);
-    expect(spaceDropCommands({ kind: "thread", thread: "s-7" }, "sp-a", s)).toEqual([{ name: "thread.space.move", args: { id: "s-7", space: "sp-a" } }]);
+    expect(spaceDropCommands({ kind: "thread", thread: "s-5" }, "sp-b", s)).toEqual([{ name: "thread.space.move", args: { thread: "s-5", space: "sp-b" } }]);
+    expect(spaceDropCommands({ kind: "thread", thread: "s-7" }, "sp-a", s)).toEqual([{ name: "thread.space.move", args: { thread: "s-7", space: "sp-a" } }]);
     expect(spaceDropCommands({ kind: "thread", thread: "s-5" }, "sp-a", s)).toBeNull();
     expect(spaceDropCommands({ kind: "thread", thread: "s-7" }, "sp-b", s)).toBeNull();
   });

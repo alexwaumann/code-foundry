@@ -8,14 +8,14 @@ const MAIN = "/src/web";
 
 describe("moveArgs: thread.move's args for each choice", () => {
   it.each<[string, MoveTarget, Parameters<typeof moveArgs>[2], Record<string, string>]>([
-    ["a fresh copy", web, { worktree: { kind: "new" }, base: "", primary: "web", mainPath: MAIN }, { id: "s-1", project: "web", "new-worktree": "true" }],
-    ["a fresh copy from a picked branch", web, { worktree: { kind: "new" }, base: "release/v0.3", primary: "web", mainPath: MAIN }, { id: "s-1", project: "web", "new-worktree": "true", base: "release/v0.3" }],
-    ["an existing branch (no base)", web, { worktree: { kind: "branch", name: "fix/resize" }, base: "main", primary: "web", mainPath: MAIN }, { id: "s-1", project: "web", "new-worktree": "true", branch: "fix/resize" }],
-    ["the project folder (its main checkout)", web, { worktree: { kind: "existing", path: MAIN }, base: "", primary: "web", mainPath: MAIN }, { id: "s-1", project: "web", "new-worktree": "false" }],
-    ["another existing worktree", web, { worktree: { kind: "existing", path: "/wt/feat" }, base: "", primary: "web", mainPath: MAIN }, { id: "s-1", project: "web", worktree: "/wt/feat" }],
-    ["a workspace in fresh copies, run in a member", platform, { worktree: { kind: "new" }, base: "", primary: "api" }, { id: "s-1", workspace: "w-1", project: "api", "new-worktree": "true" }],
-    ["a workspace in its projects' folders, run in its folder", platform, { worktree: { kind: "current" }, base: "", primary: "workspace" }, { id: "s-1", workspace: "w-1", project: "workspace", "new-worktree": "false" }],
-    ["a workspace on an existing branch", platform, { worktree: { kind: "branch", name: "cf/auth" }, base: "", primary: "web" }, { id: "s-1", workspace: "w-1", project: "web", "new-worktree": "true", branch: "cf/auth" }],
+    ["a fresh copy", web, { worktree: { kind: "new" }, base: "", primary: "web", mainPath: MAIN }, { thread: "s-1", project: "web", "new-worktree": "true" }],
+    ["a fresh copy from a picked branch", web, { worktree: { kind: "new" }, base: "release/v0.3", primary: "web", mainPath: MAIN }, { thread: "s-1", project: "web", "new-worktree": "true", base: "release/v0.3" }],
+    ["an existing branch (no base)", web, { worktree: { kind: "branch", name: "fix/resize" }, base: "main", primary: "web", mainPath: MAIN }, { thread: "s-1", project: "web", "new-worktree": "true", branch: "fix/resize" }],
+    ["the project folder (its main checkout)", web, { worktree: { kind: "existing", path: MAIN }, base: "", primary: "web", mainPath: MAIN }, { thread: "s-1", project: "web", "new-worktree": "false" }],
+    ["another existing worktree", web, { worktree: { kind: "existing", path: "/wt/feat" }, base: "", primary: "web", mainPath: MAIN }, { thread: "s-1", project: "web", worktree: "/wt/feat" }],
+    ["a workspace in fresh copies, run in a member", platform, { worktree: { kind: "new" }, base: "", primary: "api" }, { thread: "s-1", workspace: "w-1", project: "api", "new-worktree": "true" }],
+    ["a workspace in its projects' folders, run in its folder", platform, { worktree: { kind: "current" }, base: "", primary: "workspace" }, { thread: "s-1", workspace: "w-1", project: "workspace", "new-worktree": "false" }],
+    ["a workspace on an existing branch", platform, { worktree: { kind: "branch", name: "cf/auth" }, base: "", primary: "web" }, { thread: "s-1", workspace: "w-1", project: "web", "new-worktree": "true", branch: "cf/auth" }],
   ])("%s", (_, target, p, want) => {
     expect(moveArgs("s-1", target, p)).toEqual(want);
   });

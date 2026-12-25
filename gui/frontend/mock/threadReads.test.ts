@@ -91,9 +91,9 @@ it("gives a watch what concerns it", async () => {
   expect(await one()).toEqual({ items: [{ name: world.threads.get(id)?.name }] });
   await said();
   const [named, spoken] = [one(), said()];
-  await world.invoke("thread.rename", undefined, { id: other, name: "another" });
+  await world.invoke("thread.rename", undefined, { thread: other, name: "another" });
   await sleep(150);
-  await world.invoke("thread.rename", undefined, { id, name: "mine" });
+  await world.invoke("thread.rename", undefined, { thread: id, name: "mine" });
   // The first value after the two names is the one of this thread's own.
   expect(await named).toEqual({ items: [{ name: "mine" }] });
   world.logs.stream(id, "One");
@@ -136,7 +136,7 @@ it("names who made a thread and what it reported, and opens it as a navigation d
   expect(await read("thread.get", { id: HELLO_THREAD })).toMatchObject({ plugin: "hello" });
   expect(await read("thread.get", { id })).not.toHaveProperty("createdByThreadId");
 
-  const open = await world.invoke("thread.open", create(UiContextSchema, { activeView: "thread" }), { id, focus: "true" }, false, true);
+  const open = await world.invoke("thread.open", create(UiContextSchema, { activeView: "thread" }), { thread: id, focus: "true" }, false, true);
   if (typeof open === "string") throw new Error(open);
   expect(JSON.parse(open.resultJson)).toEqual({ existing: expect.any(Boolean) as boolean, focused: true });
   expect(open).toHaveProperty("layoutRevision", BigInt(world.layout.rev));

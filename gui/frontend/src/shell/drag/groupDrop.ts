@@ -13,10 +13,10 @@
  *     one command per thread and never one split per thread. The grid takes a group only when it
  *     takes every one of them, and only under Threads open as Tabs: under Panes and Single a
  *     thread pane holds one thread, so each next one would replace the one before.
- *   - On a space tab, one `thread.space.move --ids` with those not living there already, when
+ *   - On a space tab, one `thread.space.move` given those not living there already, when
  *     each of the others could go there.
- *   - On the Archived header, `thread.archive --ids` with those not archived; on the Snoozed
- *     header, `thread.snooze --ids --save` with those not snoozed or saved (and not being set
+ *   - On the Archived header, `thread.archive` given those not archived; on the Snoozed
+ *     header, `thread.snooze --save` given those not snoozed or saved (and not being set
  *     up, which the daemon refuses). A drop that would act on none is no target.
  */
 import { commandCall } from "@/api/commandCall";
@@ -88,7 +88,7 @@ export function groupGridSteps(ids: readonly string[], target: DropTarget, s: La
     const here = tab && s.panes[tab.paneId]?.spaceId === spaceId ? tab : undefined;
     // The first lands where the drop says; each next one after the one before (resolveStep).
     const place = prev ? {} : firstPlace(target, s);
-    const step = here ? commandCall("tab.move", { tab: here.id, ...place }) : commandCall("thread.open", { id, focus: "true", ...threadPlace(place) });
+    const step = here ? commandCall("tab.move", { tab: here.id, ...place }) : commandCall("thread.open", { thread: id, focus: "true", ...place });
     steps.push(prev ? { ...step, after: prev } : step);
     prev = id;
   }
@@ -103,7 +103,7 @@ interface Place {
   outer?: string;
 }
 
-/** Where the group's first thread lands, as tab.move takes it: the drop's place, a pane's middle meaning the end of its strip. */
+/** Where the group's first thread lands, as tab.move and thread.open take it: the drop's place, a pane's middle meaning the end of its strip. */
 function firstPlace(target: DropTarget, s: Layout): Place {
   switch (target.kind) {
     case "pane":
@@ -117,11 +117,6 @@ function firstPlace(target: DropTarget, s: Layout): Place {
   }
 }
 
-/** A place as thread.open takes it: a pane's edge is its `--split` until the area "Work" renames it `--beside`. */
-function threadPlace({ beside, ...place }: Place): Omit<Place, "beside"> & { split?: string } {
-  return beside === undefined ? place : { ...place, split: beside };
-}
-
 /** A step ready to run: `after`'s tab's pane and the place right after it; null when that tab is not open in the space (the step before failed). */
 export function resolveStep(step: DropStep, s: Pick<LayoutState, "panes" | "tabs">, spaceId: string): SpaceCommand | null {
   if (!step.after) return { name: step.name, args: step.args };
@@ -132,7 +127,7 @@ export function resolveStep(step: DropStep, s: Pick<LayoutState, "panes" | "tabs
 }
 
 /**
- * The one command a group dropped on a space tab runs: `thread.space.move --ids` with the threads
+ * The one command a group dropped on a space tab runs: `thread.space.move a,b,c` with the threads
  * not living there yet. Null (no target) when none would move, or when one of them could not go
  * (an archived thread with no tab open lives in no space: spaceDropCommands).
  */
@@ -140,5 +135,5 @@ export function groupSpaceCommands(ids: readonly string[], space: string, s: Lay
   const moving = ids.filter((id) => spaceOfThread(s, id) !== space || (archived(id) && !openThreadTab(s, id)));
   if (moving.length === 0) return null;
   if (moving.some((id) => !spaceDropCommands(threadSource(id, archived(id)), space, s))) return null;
-  return [{ name: "thread.space.move", args: { ids: moving.join(","), space } }];
+  return [{ name: "thread.space.move", args: { thread: moving.join(","), space } }];
 }

@@ -39,9 +39,8 @@ export function closingOf(name: string, args: Readonly<Record<string, string>>, 
     case "thread.snooze":
       return putAwayOf(name, args, ctx)?.ids ?? [];
     case "thread.remove": {
-      if (args.ids) return args.ids.split(",").map((x) => x.trim()).filter((x) => x !== "");
-      const id = args.id || ctx.activeThreadId;
-      return id ? [id] : [];
+      if (args.thread) return args.thread.split(",").map((x) => x.trim()).filter((x) => x !== "");
+      return ctx.activeThreadId ? [ctx.activeThreadId] : [];
     }
   }
   return [];

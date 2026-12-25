@@ -51,13 +51,16 @@ export function formatSnoozeEventsSetting(checked: ReadonlySet<string>): string 
 /** A snooze until an event, as the menu picks it. */
 export type SnoozeEventPick = { kind: "pr"; target: string; condition: string } | { kind: "plugin"; target: string; args: Readonly<Record<string, string>> };
 
-/** The thread.snooze args a pick takes: until-pr with on, or until-plugin with its args (one name=value per line, as the CLI joins a repeated flag). */
+/** The thread.snooze args a pick takes: repo and number (from its owner/name#123) with until, or plugin with its args (one name=value per line, as the CLI joins a repeated flag). */
 export function snoozeEventArgs(p: SnoozeEventPick): Record<string, string> {
-  if (p.kind === "pr") return { "until-pr": p.target, on: p.condition };
+  if (p.kind === "pr") {
+    const at = p.target.lastIndexOf("#");
+    return { repo: p.target.slice(0, at), number: p.target.slice(at + 1), until: p.condition };
+  }
   const lines = Object.entries(p.args)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${k}=${v}`);
-  return { "until-plugin": p.target, ...(lines.length > 0 ? { arg: lines.join("\n") } : {}) };
+  return { plugin: p.target, ...(lines.length > 0 ? { arg: lines.join("\n") } : {}) };
 }
 
 /** One pull request's group in the submenu: its label line and its events. */

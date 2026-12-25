@@ -14,13 +14,13 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// thread.stop-waiting asks only when shells would stop, naming them, and never says it
+// thread.unsubscribe --all --shells (the waiting strip's Stop waiting) asks only when shells would stop, naming them, and never says it
 // stops a child thread.
 func TestThreadStopWaiting(t *testing.T) {
 	shell := func(cmd, desc string) *v1.BackgroundShell {
 		return &v1.BackgroundShell{TaskId: "b1", Command: cmd, Description: desc}
 	}
-	stop := commandtest.StopThreadWaiting{ThreadID: "s5"}
+	stop := commandtest.StopThreadWaiting{ThreadID: "s5", Shells: true}
 	get := commandtest.GetThread{ID: "s5"}
 	tests := []struct {
 		name      string
@@ -43,13 +43,13 @@ func TestThreadStopWaiting(t *testing.T) {
 			wantReqs: []any{get, get, get}},
 		{name: "confirmed: it runs", ctx: command.Context{ActiveThreadID: "s5"}, shells: []*v1.BackgroundShell{shell("npm run dev", "")}, confirmed: true,
 			wantReqs: []any{stop}},
-		{name: "unavailable without a thread", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
+		{name: "no thread to stop", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, _ := newLifecycleRegistry(t)
 			b.Current = &v1.Thread{Id: "s5", Name: "drv", BackgroundShells: tt.shells}
-			res, err := reg.Invoke(context.Background(), tt.ctx, "thread.stop-waiting", nil, command.Confirmed(tt.confirmed))
+			res, err := reg.Invoke(context.Background(), tt.ctx, "thread.unsubscribe", stopAll(), command.Confirmed(tt.confirmed))
 			switch {
 			case tt.wantErr != nil:
 				if !errors.Is(err, tt.wantErr) {
@@ -74,13 +74,16 @@ func TestThreadStopWaiting(t *testing.T) {
 	}
 }
 
+// stopAll is the waiting strip's Stop waiting.
+func stopAll() map[string]string { return map[string]string{"all": "true", "shells": "true"} }
+
 // A yes is tied to the shells it named: one that started since refuses and stops nothing.
 // One that ended is fine, and --yes (no list) stops what runs.
 func TestThreadStopWaitingBindsTheYes(t *testing.T) {
 	dev := &v1.BackgroundShell{TaskId: "b1", Command: "npm run dev"}
 	build := &v1.BackgroundShell{TaskId: "b3", Command: "make"}
 	late := &v1.BackgroundShell{TaskId: "b2", Command: "rm -rf build"}
-	stop := commandtest.StopThreadWaiting{ThreadID: "s5"}
+	stop := commandtest.StopThreadWaiting{ThreadID: "s5", Shells: true}
 	tests := []struct {
 		name string
 		// shown are the shells asked about (default: dev alone).
@@ -108,10 +111,10 @@ func TestThreadStopWaitingBindsTheYes(t *testing.T) {
 			}
 			b.Current = &v1.Thread{Id: "s5", Name: "drv", BackgroundShells: shown}
 			var ce *command.ConfirmError
-			if _, err := reg.Invoke(context.Background(), ctx, "thread.stop-waiting", nil); !errors.As(err, &ce) {
+			if _, err := reg.Invoke(context.Background(), ctx, "thread.unsubscribe", stopAll()); !errors.As(err, &ce) {
 				t.Fatalf("err = %v, want the question", err)
 			}
-			args := map[string]string{}
+			args := stopAll()
 			if tt.bound {
 				maps.Copy(args, ce.Bind)
 				if args["shown-digest"] == "" {
@@ -119,7 +122,7 @@ func TestThreadStopWaitingBindsTheYes(t *testing.T) {
 				}
 			}
 			b.Current = &v1.Thread{Id: "s5", Name: "drv", BackgroundShells: tt.now}
-			_, err := reg.Invoke(context.Background(), ctx, "thread.stop-waiting", args, command.Confirmed(true))
+			_, err := reg.Invoke(context.Background(), ctx, "thread.unsubscribe", args, command.Confirmed(true))
 			if connect.CodeOf(err) != tt.wantCode && (tt.wantCode != 0 || err != nil) {
 				t.Fatalf("err = %v, want code %v", err, tt.wantCode)
 			}
@@ -138,7 +141,7 @@ func TestThreadStopWaitingResident(t *testing.T) {
 	reg, b, _ := newLifecycleRegistry(t)
 	b.Current = &v1.Thread{Id: "s5", Kind: v1.ThreadKind_THREAD_KIND_RESIDENT, BackgroundShells: []*v1.BackgroundShell{{TaskId: "b1", Command: "x"}}}
 	b.StopWaitingErr = refused
-	_, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s5"}, "thread.stop-waiting", nil)
+	_, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s5"}, "thread.unsubscribe", stopAll())
 	var ce *command.ConfirmError
 	if errors.As(err, &ce) {
 		t.Fatalf("it asked: %q", ce.Message)
@@ -148,7 +151,7 @@ func TestThreadStopWaitingResident(t *testing.T) {
 	}
 }
 
-// In the GUI a resident thread is not offered it, since the store always refuses. The CLI
+// In the GUI a resident thread is not offered the row, since the store always refuses. The CLI
 // has no view, and is told why (TestThreadStopWaitingResident).
 func TestThreadStopWaitingAvailability(t *testing.T) {
 	regular, resident := v1.ThreadKind_THREAD_KIND_UNSPECIFIED, v1.ThreadKind_THREAD_KIND_RESIDENT
@@ -171,8 +174,8 @@ func TestThreadStopWaitingAvailability(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, _ := newLifecycleRegistry(t)
 			b.Current, b.GetErrs = &v1.Thread{Kind: tt.kind}, map[string]error{"s5": tt.err}
-			c, _ := reg.Get("thread.stop-waiting")
-			if got := c.Available(tt.ctx); got != tt.want {
+			c, _ := reg.Get("thread.unsubscribe")
+			if got := c.Rows[0].When(tt.ctx); got != tt.want {
 				t.Errorf("available = %v, want %v", got, tt.want)
 			}
 			if got := len(b.Requests()); (got == 1) != tt.wantRead || got > 1 {

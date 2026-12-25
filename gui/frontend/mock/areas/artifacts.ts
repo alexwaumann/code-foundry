@@ -241,11 +241,13 @@ export const commands: AreaCommands = (world): CommandEntry[] => {
     saveVerb(world),
     deleteVerb(world),
     verb("thread.artifact.link", { when: hasThreadOrCLI, run: (_ctx, a) => link(world, a) }),
-    verb("view.visual", {
+    // thread.visual.add (commands_view_visual.go).
+    verb("thread.visual.add", {
       when: hasThreadOrCLI,
       run: (_ctx, a) => {
         const thread = a.thread ?? "";
-        if (!thread || !a.html?.trim()) throw new CommandError("invalid", "needs a thread and HTML");
+        if (!thread) throw new CommandError("invalid", "needs a thread (--thread, or run it inside a thread)");
+        if (!a.html?.trim()) throw new CommandError("invalid", "needs nonblank HTML");
         world.thread(thread);
         const item = world.logs.showVisual(thread, a.html, a.title ?? "").id ?? "";
         return Promise.resolve({ message: `shown visual ${item} in thread ${thread}`, resultJson: JSON.stringify({ threadId: thread, itemId: item }) });

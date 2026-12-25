@@ -141,7 +141,7 @@ type Deps struct {
 	FileDiffs command.WorktreeComparer
 	// Layout backs layout.get, space.*, pane.*, tab.*, thread.open and
 	// thread.space.move (which also use Thread). Nil registers them failing with
-	// Unimplemented. file.open, diff.open, mcp.open, pr.open, pr.dashboard.open, project.open, thread.focus and
+	// Unimplemented. file.open, diff.open, mcp.open, pr.open, pr.dashboard.open, project.open and
 	// terminal.open also open their tabs in it; nil: the classic window's intent alone.
 	Layout layoutstore.Store
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
@@ -245,7 +245,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterSearch(r, command.SearchDeps{Search: d.Search, Wait: d.SearchWait}),
 		command.RegisterMemory(r, command.MemoryDeps{Memory: d.Memory, Threads: d.Thread, Emitter: d.Emitter}),
 		command.RegisterNotification(r, command.NotificationDeps{Store: d.Notification, Layout: d.Layout, Emitter: d.Emitter}),
-		command.RegisterLayout(r, command.LayoutDeps{Layout: d.Layout, Thread: d.Thread, Settings: d.Settings}),
+		command.RegisterLayout(r, command.LayoutDeps{Layout: d.Layout, Thread: d.Thread, Settings: d.Settings, Emitter: d.Emitter}),
 		command.RegisterCapabilities(r, command.CapabilitiesDeps{
 			Version: d.Daemon.Version, Settings: d.Settings, Memory: d.Memory, Plugins: d.Plugin,
 			Skills: d.Skills, Shipped: d.ShippedSkills, Presence: d.Presence,

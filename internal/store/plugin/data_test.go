@@ -294,8 +294,8 @@ func TestDataCallThread(t *testing.T) {
 		want string // the arguments that the provider got
 		fail string
 	}{
-		"its own thread":            {call: plugin.DataCall{Resource: "test.thread", Thread: "s-1"}, want: `{"id":"s-1"}`},
-		"another thread":            {call: plugin.DataCall{Resource: "test.thread", Args: `{"id":"s-2"}`, Thread: "s-1"}, want: `{"id":"s-2"}`},
+		"its own thread":            {call: plugin.DataCall{Resource: "test.thread", Thread: "s-1"}, want: `{"thread":"s-1"}`},
+		"another thread":            {call: plugin.DataCall{Resource: "test.thread", Args: `{"thread":"s-2"}`, Thread: "s-1"}, want: `{"thread":"s-2"}`},
 		"no thread":                 {call: plugin.DataCall{Resource: "test.thread"}, fail: "test.thread needs a thread"},
 		"a default, its own":        {call: plugin.DataCall{Resource: "test.default", Thread: "s-1"}, want: `{"thread":"s-1"}`},
 		"a default, another":        {call: plugin.DataCall{Resource: "test.default", Args: `{"thread":"s-2"}`, Thread: "s-1"}, want: `{"thread":"s-2"}`},

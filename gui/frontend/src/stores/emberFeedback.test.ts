@@ -66,7 +66,7 @@ describe("contextual reviews", () => {
     expect(command).toHaveBeenCalledTimes(1);
     const [verb, args] = command.mock.calls[0] as [string, { text: string; "composer-text": string }];
     expect(verb).toBe("thread.send");
-    expect(args).toMatchObject({ id: EMBER_THREAD, attachments: "/staged/one.png" });
+    expect(args).toMatchObject({ thread: EMBER_THREAD, attachments: "/staged/one.png" });
     expect(args.text).toMatch(/^Review request \[request\]\nChanges requested \[t-2b3c4d5e@123\]\nPlease revise/);
     expect(args.text).toContain("Contextual feedback on v3");
     expect(args["composer-text"]).toContain("docs/title.md · Base · L2–3");

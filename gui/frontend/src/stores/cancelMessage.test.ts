@@ -94,7 +94,7 @@ describe("cancelThreadMessage", () => {
     expect(focus).toHaveBeenCalledTimes(1);
     expect(commands.runCommandForResult).toHaveBeenCalledTimes(1);
     expect(readAttachmentFile).toHaveBeenCalledTimes(1);
-    if (success) expect(commands.invokeConfirmed).toHaveBeenCalledWith("thread.send", { id: "s1", text: "later", attachments: "/stage/later.png" }, expect.anything());
+    if (success) expect(commands.invokeConfirmed).toHaveBeenCalledWith("thread.send", { thread: "s1", text: "later", attachments: "/stage/later.png" }, expect.anything());
   });
 
   it("retries a temporary read failure from the retained payload without cancelling or appending twice", async () => {
@@ -119,7 +119,7 @@ describe("cancelThreadMessage", () => {
     commands.runCommandForResult.mockResolvedValueOnce({ message: "cancelled", resultJson: "{}" });
     expect(await cancelThreadMessage("s1", "m1", sent)).toBe(true);
     expect(THREAD_COMMANDS.cancelMessage).toBe("thread.message.cancel");
-    expect(commands.runCommandForResult).toHaveBeenCalledWith("thread.message.cancel", { id: "s1", message: "m1" }, expect.objectContaining({ ctx: { activeThreadId: "s1" }, quiet: true }));
+    expect(commands.runCommandForResult).toHaveBeenCalledWith("thread.message.cancel", { thread: "s1", message: "m1" }, expect.objectContaining({ ctx: { activeThreadId: "s1" }, quiet: true }));
     expect(getDraft(key).text).toBe("Also add a README table");
     expect(focus).toHaveBeenCalledWith(key);
   });
@@ -182,7 +182,7 @@ describe("resendNotSentMessage", () => {
     updateDraft(key, { text: "draft" });
     commands.runCommandForResult.mockResolvedValueOnce({ message: "sent again", resultJson: "{}" });
     expect(await resendNotSentMessage("s1", "m2")).toBe(true);
-    expect(commands.runCommandForResult).toHaveBeenCalledWith("thread.message.resend", { id: "s1", message: "m2" }, expect.objectContaining({ quiet: true }));
+    expect(commands.runCommandForResult).toHaveBeenCalledWith("thread.message.resend", { thread: "s1", message: "m2" }, expect.objectContaining({ quiet: true }));
     expect(getDraft(key).text).toBe("draft");
     expect(notify).not.toHaveBeenCalled();
   });

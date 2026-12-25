@@ -313,7 +313,7 @@ export function renameFocusedTab(): void {
 export function autoNameFocusedTab(): void {
   const tab = focusedTab(useLayoutStore.getState());
   if (tab?.kind === "terminal") void autoNameTab(tab.id);
-  else if (tab?.kind === "thread") void runCommandForResult("thread.regenerate-name", { id: tab.thread }, { quiet: true });
+  else if (tab?.kind === "thread") void runCommandForResult("thread.rename", { thread: tab.thread, auto: "true" }, { quiet: true });
 }
 
 /** A tab's manual name; "" goes back to the automatic one. */

@@ -116,7 +116,7 @@ test("Escape in the palette or help over the sheet leaves it open", async ({ pag
   await expect(sheet(page)).toBeVisible();
 });
 
-// The status buttons' pressed state: src/components/sidebar/SidebarStatus.test.tsx; the CLI's view.usage
+// The status buttons' pressed state: src/components/sidebar/SidebarStatus.test.tsx; the CLI's usage.open
 // and theme.open replacing the other sheet: src/stores/views.test.ts ("the usage page").
 test("cmd+, from the usage sheet: the settings sheet replaces it, one dialog and one backdrop", async ({ page }) => {
   await openApp(page);

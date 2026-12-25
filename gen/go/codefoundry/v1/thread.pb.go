@@ -1053,7 +1053,7 @@ type ThreadItem_Note struct {
 }
 
 type ThreadItem_Html struct {
-	// An artifact's card (artifact.attach) or a visual (view.visual).
+	// An artifact's card (artifact.attach) or a visual (thread.visual.add).
 	Html *HtmlItem `protobuf:"bytes,21,opt,name=html,proto3,oneof"`
 }
 
@@ -1341,7 +1341,7 @@ type UserMessageItem struct {
 	// the item moves there (ThreadItem.placed_after). delivery says the same and more.
 	Queued bool `protobuf:"varint,8,opt,name=queued,proto3" json:"queued,omitempty"`
 	// The seed prefix Claude got before the text (and the resume note): the first message
-	// of a fresh session a thread.reseed asked for starts with it. Empty for most
+	// of a fresh session a reseed asked for (Ember's) starts with it. Empty for most
 	// messages.
 	SeedPrefix string `protobuf:"bytes,9,opt,name=seed_prefix,json=seedPrefix,proto3" json:"seed_prefix,omitempty"`
 	// The thread that sent it: another thread's thread send, or a created thread's first

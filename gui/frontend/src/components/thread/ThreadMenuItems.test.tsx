@@ -249,7 +249,7 @@ describe("ThreadMenuItems: one list for the sidebar row and the thread header's 
     expect(ids()).not.toEqual(expect.arrayContaining(["menu-new-like"]));
   });
 
-  it("Save as workspace goes while a setup has not finished: the daemon refuses thread.workspace there, after the workspace was made", () => {
+  it("Save as workspace goes while a setup has not finished: the daemon refuses thread.edit --workspace there, after the workspace was made", () => {
     const setup = (phase: "running" | "failed" | "cancelled" | "done") => ({ phase, startedAtMs: 1, endedAtMs: null, steps: [], error: "", background: true });
     const offered = () => within(openTitleMenu()).queryAllByTestId("menu-save-workspace").length;
     for (const phase of ["running", "failed", "cancelled"] as const) {

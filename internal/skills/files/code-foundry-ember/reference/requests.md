@@ -96,7 +96,7 @@ receipt can refer to an earlier result. Read the newer result and clarify which
 changes still apply before proceeding. For a legacy request without a receipt,
 check the intended task and use `ember task edit <task id> --state doing`.
 
-Send the requested changes to the original worker with `thread send --id <worker>
+Send the requested changes to the original worker with `thread send --thread <worker>
 --reply wanted`. Check its work again, then run `ember task done` on the same
 task with the revised outcome and any verified branch. Each completion saves
 a new local version. Keep intended screenshots in the primary checkout through

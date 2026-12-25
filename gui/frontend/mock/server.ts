@@ -57,7 +57,7 @@
  *   POST /__mock/live-count                       (the sidebar's live count: a working thread with background
  *        subagents, a lead "waiting on 2 child threads and 1 subagent" with a nested lead,
  *        one waiting on a shell alone; World.addLiveCount)
- *   POST /__mock/thread/focus?id=s-3     (FocusThread intent, explicit as thread.focus)
+ *   POST /__mock/thread/focus?id=s-3     (FocusThread intent, explicit as thread.open --focus)
  *   GET  /__mock/layout                           ({rev, state, viewport, applied, seeds}: the layout as internal/layout's
  *        JSON, the last SetViewport, every Apply as an op and client id; mock/layout.ts)
  *   POST /__mock/layout?seed=empty|one-thread|thread-and-diff|grid|spaces   (that layout as one commit; or
@@ -154,9 +154,9 @@
  *   POST /__mock/workspace/root-missing?workspace=mono[&missing=false]   (its root folder is gone until workspace.edit --root)
  *   POST /__mock/set-thread?projects=repo-sk,repo-wr[&project=…|workspace][&workspace=…][&branch=feat/x][&name=…]
  *                                                 (a thread over a project set; a branch: worktree mode, none: in place)
- *   thread.new --like and thread.new-like copy a thread's set, branch, workspace and mode; thread.new's
- *   sets and thread.new-like return the collision hints as warnings (mock/projectSets.ts);
- *   thread.workspace sets a thread's workspace reference; thread.project.add and .remove change a
+ *   thread.new --like copies a thread's set, branch, workspace and mode; thread.new over a set, and
+ *   with --like, returns the collision hints as warnings (mock/projectSets.ts);
+ *   thread.edit --workspace sets a thread's workspace reference; thread.project.add and .remove change a
  *   thread's set (its workspace reference goes; a dirty member's removal asks first).
  *   POST /__mock/thread-info?scenario=single|archived|ws9|home|child-server|lists   (the thread info card's fixtures, lists: a long day's PRs and agents for the folds; World.addThreadInfo)
  *   POST /__mock/multi-thread?projects=repo-cf,repo-gp[&project=repo-gp&branch=feat/x&name=multi&workspace=login&createdBy=s-ti-1]
@@ -168,7 +168,7 @@
  *   POST /__mock/workspace-thread?workspace=login[&project=repo-gp&name=driver&status=busy]
  *                                                 (a connected thread that references the workspace, its
  *                                                 members as its set, in project's main worktree)
- *   thread.run-in queues a move (pendingWorktreePath) that lands ~2s after the thread is not busy.
+ *   thread.move queues a move (pendingWorktreePath) that lands ~2s after the thread is not busy.
  *   thread.move takes a thread without a project into a project or a
  *   workspace: pending_move and naming for ~600ms, then renamed and placed (World.moveThread).
  *   POST /__mock/thread/move-fail[?message=…]  (the next moves fail after the wait; no message: they land)

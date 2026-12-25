@@ -106,7 +106,7 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `cfView.credentials.connect(key, origin)` | `cfView.credentials.configure(key, {origin})` |
 | `credentials.fetch`'s `body` in `data` | `data.json()` or `data.text()`, with `status`, `statusText`, `url` and `headers`, as `cf.fetch` answers |
 | `cfView.dialogs.register(name, spec)`, then `open(name, initial)` | `cfView.dialogs.open({id: name, ...spec}, initial)` |
-| `cfView.open("thread")`, `cfView.open("terminal")`, and `open-thread`, `open-terminal` in `actions` | `cfView.invoke("thread.open", {id})`, `cfView.invoke("terminal.new", {thread})` |
+| `cfView.open("thread")`, `cfView.open("terminal")`, and `open-thread`, `open-terminal` in `actions` | `cfView.invoke("thread.open", {thread})`, `cfView.invoke("terminal.new", {thread})` |
 | `useResource(name, args, [paths])` | `useResource(name, args, {select: [paths]})` |
 | `useThreads()`, `useThread(id)` | `useResource("thread.list", args, {select})`, `useResource("thread.get", {id}, {select})` |
 | `readPullRequestDiff`, `readPullRequestFile`, `parsePatch` | `usePullRequestDiff` and `Diff`; `cfView.read("diff.get", …)`, `cfView.read("diff.file", …)` |

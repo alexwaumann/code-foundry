@@ -79,7 +79,7 @@ export function parseSnoozeEvents(json: string): SnoozeEventsView | null {
   const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
   const str = (x: unknown): string => (typeof x === "string" ? x : "");
   const record = (x: unknown): Record<string, unknown> => (isRecord(x) ? x : {});
-  // The targets as thread.snooze's flags take them.
+  // The targets as the menus key them: owner/name#123 (snoozeEventArgs splits it into thread.snooze's repo and number).
   const pullRequest = (x: unknown) => {
     const { repo, number } = record(x);
     return { target: `${str(repo)}#${String(Number(number ?? 0))}`, number: Number(number ?? 0) };

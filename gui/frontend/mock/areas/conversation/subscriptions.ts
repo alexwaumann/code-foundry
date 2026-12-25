@@ -26,7 +26,9 @@ import type { GhEvent_PullRequestChangedSchema } from "../../../src/gen/codefoun
 import { type MessageInitShape } from "@bufbuild/protobuf";
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
-import { goQuote } from "../../invoke";
+import { givenArg, goQuote } from "../../invoke";
+import { wakePR } from "../wakePR";
+import type { UiContext } from "../../../src/gen/codefoundry/v1/command_pb";
 import { oneLine } from "../../thread";
 import type { WakeInit } from "../../wakes";
 import type { World } from "../../world";
@@ -36,7 +38,7 @@ import { checkPullRequest, checksMeet, lookupPullRequest, matchPullRequest, plug
 import { plainResult } from "./rpc";
 import { publicJson } from "../../publicValue";
 import { readFor } from "../../readRegistry";
-import { subscriptionRecord, threadRecord } from "../../publicRecords";
+import { subscriptionRecord } from "../../publicRecords";
 import { meets } from "./wait";
 import {
   clockTime,
@@ -1510,7 +1512,7 @@ const shellIds = (shells: readonly ShellInit[]) =>
     .join(",");
 
 /** Manager.StopWaiting (stop_waiting.go): its wakes go, its shells stop; the resident thread refuses. */
-export function stopWaiting(world: World, id: string) {
+export function stopWaiting(world: World, id: string, shells: boolean) {
   const s = world.thread(id);
   const t = world.threadMsg(s);
   if (t.kind === ThreadKind.RESIDENT) {
@@ -1519,13 +1521,13 @@ export function stopWaiting(world: World, id: string) {
   // dropWakes: its subscriptions, and the held wakes to it whose subscription is gone.
   const held = states.has(world) ? heldOnly(world, id) : [];
   const removed = [...world.logs.listWakes(id), ...held];
-  const stopped = shellsOf(world, id);
+  const stopped = shells ? shellsOf(world, id) : [];
   dropThreadWakes(world, id);
   removeRows(
     world,
     removed.map((r) => r.id ?? ""),
   );
-  world.logs.stopWaiting(id);
+  world.logs.stopWaiting(id, shells);
   world.logs.calls.push(`stop waiting ${id}`);
   return { thread: world.threadMsg(world.thread(id)), removed, stoppedShells: stopped };
 }
@@ -1571,14 +1573,8 @@ export function subscriptionCommands(world: World): CommandEntry[] {
   return [
     verb("thread.subscribe", {
       when: (ctx) => Boolean(ctx?.activeThreadId),
-      run: (_ctx, a) => {
-        const targets = ["thread", "run", "pr", "plugin", "at", "every"].filter((k) => trimSpace(a[k] ?? "") !== "").length;
-        if (targets !== 1) {
-          throw new CommandError(
-            "invalid",
-            "give exactly one target: thread (a thread id), run (an action run id), pr (owner/name#123 or a pull request URL), plugin (<plugin>/<source>; code-foundry plugin list <plugin> lists them), or a timer (at or every)",
-          );
-        }
+      run: (ctx, a) => {
+        const { target, run, pr, plugin } = subscribeTargetArgs(ctx, a, ["at", "every"].filter((k) => trimSpace(a[k] ?? "") !== "").length);
         let targetAt: number | undefined;
         let targetEvery: number | undefined;
         if (a.at) {
@@ -1599,16 +1595,16 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         const args = parseWakeArgs(a.arg ?? "");
         const note = fields(a.note ?? "").join(" ");
         if (Array.from(note).length > 200) throw new CommandError("invalid", "is at most 200 characters");
-        checkUntil(a);
-        if (!a.plugin && Object.keys(args).length > 0) throw new CommandError("invalid", "args are for a plugin's wake source (--plugin)");
+        checkUntil({ ...a, thread: target, pr });
+        if (!plugin && Object.keys(args).length > 0) throw new CommandError("invalid", "args are for a plugin's wake source (--plugin)");
         let cond = CONDITIONS[a.until ?? ""] ?? C.UNSPECIFIED;
-        if (a.plugin || a.at || a.every) cond = C.UNSPECIFIED;
+        if (plugin || a.at || a.every) cond = C.UNSPECIFIED;
         const res = subscribe(world, {
-          subscriberThreadId: a.id ?? "",
-          targetThreadId: a.thread ?? "",
-          targetRunId: a.run ?? "",
-          targetPullRequest: a.pr ?? "",
-          targetPlugin: a.plugin ?? "",
+          subscriberThreadId: a.thread ?? "",
+          targetThreadId: target,
+          targetRunId: run,
+          targetPullRequest: pr,
+          targetPlugin: plugin,
           targetAt,
           targetEvery,
           args,
@@ -1622,19 +1618,39 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         else if (res.fired && !s.repeat) msg = `woke ${s.subscriberThreadId ?? ""} at once: ${subscriptionTarget(s)} already met the condition (${conditionName(s.condition)}); the one-shot subscription ${s.id ?? ""} is done`;
         else if (res.fired) msg += "; woke it at once: the target already met the condition";
         if (!res.existed && (!res.fired || s.repeat)) msg += `\n${lookHint(s.subscriberThreadId ?? "")}`;
-        world.logs.calls.push(`subscribe ${a.id ?? ""} ${s.targetId ?? ""}`);
+        world.logs.calls.push(`subscribe ${a.thread ?? ""} ${s.targetId ?? ""}`);
         // Subscribed: lists are never left out.
         return plainResult(msg, { subscription: subscriptionRecord(bare(res.subscription)), fired: res.fired, existed: res.existed, warnings: res.warnings }, { warnings: res.warnings });
       },
     }),
     verb("thread.unsubscribe", {
-      run: (_ctx, a) => {
+      // The waiting strip's Stop waiting (canStopWaiting): in a window, not for the resident thread.
+      rows: {
+        "thread.unsubscribe --all --shells": {
+          when: (ctx) => {
+            if (!ctx?.activeThreadId) return false;
+            if (!ctx.activeView) return true;
+            const t = world.threads.get(ctx.activeThreadId);
+            return t !== undefined && !t.resident;
+          },
+        },
+      },
+      confirmIf: (_ctx, a) => stopping(world, a).length > 0,
+      confirm: (_ctx, a) => stopWaitingConfirm(stopping(world, a)),
+      confirmBind: (_ctx, a, asked) => {
+        const now = stopping(world, a);
+        return stopWaitingConfirm(now) !== asked ? "-" : shellIds(now);
+      },
+      run: (ctx, a) => {
         // splitList: comma separated.
         const ids = (a.subscription ?? "")
           .split(",")
           .map((s) => trimSpace(s))
           .filter(Boolean);
-        const target = Boolean(a.thread || a.run || a.pr || a.plugin || a.timers === "true");
+        const target = Boolean(a.target || a.run || a.repo || a.number || a.plugin || a.timers === "true");
+        if (a.shells === "true" && a.all !== "true") throw new CommandError("invalid", "shells goes with all");
+        if (a.all === "true" && (ids.length > 0 || target)) throw new CommandError("invalid", "give all alone, without subscription ids or a target");
+        if (a.all === "true") return stopWaitingRun(world, a);
         if (ids.length > 1) {
           if (target) throw new CommandError("invalid", "give subscription ids or a target, not both");
           const known = new Set(allSubscriptions(world).map((s) => s.id));
@@ -1649,20 +1665,25 @@ export function subscriptionCommands(world: World): CommandEntry[] {
             }
             world.logs.calls.push(`unsubscribe ${id}`);
           }
-          return plainResult(lines.join("\n"), { removed, failed: [] });
+          return plainResult(lines.join("\n"), { removed, failed: [], stoppedShells: [] });
         }
         const req = { subscriptionId: ids[0] ?? "", subscriberThreadId: "", targetThreadId: "", targetRunId: "", targetPullRequest: "", targetPlugin: "", targetTimer: false };
         if (req.subscriptionId === "") {
-          const count = ["thread", "run", "pr", "plugin"].filter((k) => trimSpace(a[k] ?? "") !== "").length + (a.timers === "true" ? 1 : 0);
-          if (count !== 1) throw new CommandError("invalid", "give a subscription id, or a target (thread, run, pr, plugin or timers)");
-          if (!a.id) throw new CommandError("invalid", "give the subscribed thread's id with a target");
-          Object.assign(req, { subscriberThreadId: a.id, targetThreadId: a.thread ?? "", targetRunId: a.run ?? "", targetPullRequest: a.pr ?? "", targetPlugin: a.plugin ?? "", targetTimer: a.timers === "true" });
+          let t: ReturnType<typeof subscribeTargetArgs>;
+          try {
+            t = subscribeTargetArgs(ctx, a, a.timers === "true" ? 1 : 0);
+          } catch (err) {
+            if (target) throw err;
+            throw new CommandError("invalid", "give a subscription id, a target (target, run, repo and number, plugin or timers), or all");
+          }
+          if (!a.thread) throw new CommandError("invalid", "give the subscribed thread's id with a target");
+          Object.assign(req, { subscriberThreadId: a.thread, targetThreadId: t.target, targetRunId: t.run, targetPullRequest: t.pr, targetPlugin: t.plugin, targetTimer: a.timers === "true" });
         } else if (target) {
           throw new CommandError("invalid", "give a subscription id or a target, not both");
         }
         const removed = unsubscribe(world, req);
         world.logs.calls.push(`unsubscribe ${req.subscriptionId || req.targetThreadId || req.targetRunId || req.targetPullRequest || req.targetPlugin || "timers"}`);
-        return plainResult(removed.map((s) => `removed ${subscriptionLine(s)}`).join("\n"), { removed: removed.map((s) => subscriptionRecord(bare(s))), failed: [] });
+        return plainResult(removed.map((s) => `removed ${subscriptionLine(s)}`).join("\n"), { removed: removed.map((s) => subscriptionRecord(bare(s))), failed: [], stoppedShells: [] });
       },
     }),
     verb("thread.subscriptions", {
@@ -1674,36 +1695,46 @@ export function subscriptionCommands(world: World): CommandEntry[] {
         return plainResult(formatSubscriptions(subs, id), await readFor(world, "thread.subscriptions", { id }));
       },
     }),
-    verb("thread.stop-waiting", {
-      // canStopWaiting: in a window, not for the resident thread.
-      when: (ctx) => {
-        if (!ctx?.activeThreadId) return false;
-        if (!ctx.activeView) return true;
-        const t = world.threads.get(ctx.activeThreadId);
-        return t !== undefined && !t.resident;
-      },
-      confirmIf: (_ctx, a) => shellsOf(world, a.id ?? "").length > 0,
-      confirm: (_ctx, a) => stopWaitingConfirm(shellsOf(world, a.id ?? "")),
-      confirmBind: (_ctx, a, asked) => {
-        const now = shellsOf(world, a.id ?? "");
-        return stopWaitingConfirm(now) !== asked ? "-" : shellIds(now);
-      },
-      run: (_ctx, a) => {
-        const id = a.id ?? "";
-        const shown = a["shown-digest"] ?? "";
-        if (shown !== "") {
-          const ids = shown.split(",");
-          if (shellsOf(world, id).some((sh) => !ids.includes(sh.taskId ?? ""))) {
-            throw new CommandError("unavailable", "the thread's background shells changed since you were asked; nothing was stopped, so ask again");
-          }
-        }
-        const res = stopWaiting(world, id);
-        const shells = res.stoppedShells.map((sh) => publicJson(BackgroundShellSchema, sh)).map((sh) => ({ ...sh, ports: Array.isArray(sh.ports) ? sh.ports : [] }));
-        // StoppedWaiting: the thread as thread.get reads it, and lists never left out.
-        return plainResult(stopWaitingMessage(res), { thread: threadRecord(res.thread), removed: res.removed.map(subscriptionRecord), stoppedShells: shells });
-      },
-    }),
   ];
+}
+
+/** stopWaitingShells: the shells thread.unsubscribe --all --shells stops, which it asks about; none for any other call. */
+function stopping(world: World, a: Record<string, string>): ShellInit[] {
+  return a.all === "true" && a.shells === "true" ? shellsOf(world, a.thread ?? "") : [];
+}
+
+/** stopWaiting's Run (commands_thread_stop_waiting.go): everything that would wake the thread goes, and with shells its shells stop. */
+function stopWaitingRun(world: World, a: Record<string, string>) {
+  const id = a.thread ?? "";
+  if (!id) throw new CommandError("invalid", "give the thread whose wakes to remove");
+  // A yes covers the shells it named. One that ended is fine; none is killed unnamed.
+  const shown = a["shown-digest"] ?? "";
+  if (shown !== "") {
+    const ids = shown.split(",");
+    if (stopping(world, a).some((sh) => !ids.includes(sh.taskId ?? ""))) {
+      throw new CommandError("unavailable", "the thread's background shells changed since you were asked; nothing was stopped, so ask again");
+    }
+  }
+  const res = stopWaiting(world, id, a.shells === "true");
+  const shells = res.stoppedShells.map((sh) => publicJson(BackgroundShellSchema, sh)).map((sh) => ({ ...sh, ports: Array.isArray(sh.ports) ? sh.ports : [] }));
+  // UnsubscribeResult: lists never left out.
+  return plainResult(stopWaitingMessage(res), { removed: res.removed.map(subscriptionRecord), failed: [], stoppedShells: shells });
+}
+
+/** subscribeTargetArgs (commands_thread_subscribe.go): the one target of a subscribe or an unsubscribe; timers counts at, every or timers. */
+function subscribeTargetArgs(ctx: UiContext | undefined, a: Record<string, string>, timers: number) {
+  const target = trimSpace(a.target ?? "");
+  const run = trimSpace(a.run ?? "");
+  const pr = wakePR(a, false);
+  const plugin = trimSpace(a.plugin ?? "");
+  const n = timers + [target, run, pr, plugin].filter((t) => t !== "").length;
+  if (n !== 1) {
+    let why = "give exactly one target: target (a thread id), run (an action run id), repo and number (a pull request), plugin (<plugin>/<source>; code-foundry plugin list <plugin> lists them), or a timer (at or every)";
+    // Until 1.0.0 --thread was the thread to wake on; it is the subscribed one now.
+    if (n === 0 && givenArg(ctx, "thread")) why += "; --thread is the subscribed thread (default: yours), the thread to wake on is --target";
+    throw new CommandError("invalid", why);
+  }
+  return { target, run, pr, plugin };
 }
 
 /** A subscription as the store returns it from Subscribe and Unsubscribe: only a listing names its subscriber and target (subscriptions.go). */

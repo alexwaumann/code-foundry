@@ -225,10 +225,10 @@ func WithMember(s Thread, projectID, path string) Thread {
 // refused for the primary (the cwd) and for a member a queued Run in moves to. Pure.
 func WithoutMember(s Thread, projectID, name string) (Thread, error) {
 	if projectID == s.ProjectID {
-		return s, fmt.Errorf("%w: %s is where thread %s runs; run it in another project first (thread run-in)", ErrFailedPrecondition, name, s.ID)
+		return s, fmt.Errorf("%w: %s is where thread %s runs; run it in another project first (thread move)", ErrFailedPrecondition, name, s.ID)
 	}
 	if p, ok := s.CheckoutPath(projectID); ok && s.PendingWorktreePath != "" && samePath(p, s.PendingWorktreePath) {
-		return s, fmt.Errorf("%w: thread %s moves to %s once it is idle (thread run-in); move it elsewhere first", ErrFailedPrecondition, s.ID, name)
+		return s, fmt.Errorf("%w: thread %s moves to %s once it is idle (thread move); move it elsewhere first", ErrFailedPrecondition, s.ID, name)
 	}
 	s.ProjectIDs = slices.DeleteFunc(CleanProjectIDs(s.ProjectID, s.ProjectIDs), func(id string) bool { return id == projectID })
 	if s.CheckoutPaths != nil {

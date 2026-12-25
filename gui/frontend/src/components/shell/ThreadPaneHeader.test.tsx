@@ -49,7 +49,7 @@ const buttons = () =>
 
 beforeEach(() => {
   kept.length = 0;
-  useCommandsStore.setState({ commands: [{ name: "view.thread-info", title: "Thread info", available: true, args: [], keybindings: [] } as never] });
+  useCommandsStore.setState({ commands: [{ name: "thread.info", title: "Thread info", available: true, args: [], keybindings: [] } as never] });
   resetLayout();
   resetShellView();
   useThreadsStore.setState({

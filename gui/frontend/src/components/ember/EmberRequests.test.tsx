@@ -175,7 +175,7 @@ describe("reviewing a result", () => {
     await waitFor(() => { expect(sent).toHaveBeenCalledTimes(1); });
     expect(command).toHaveBeenCalledTimes(1);
     expect(command).toHaveBeenCalledWith("thread.send", {
-      id: EMBER_THREAD, "composer-text": "Approved · " + task.title,
+      thread: EMBER_THREAD, "composer-text": "Approved · " + task.title,
       text: "Review request [r-1]\nApproved [" + resultKey(task) + "]\nI accept this result only. This does not authorize merging, publishing or deploying.",
     }, { ctx: { activeView: "thread", activeThreadId: EMBER_THREAD }, quiet: true });
   });

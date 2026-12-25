@@ -112,13 +112,13 @@ describe("Ember Focus in the thread composer", () => {
     expect(activeDraftKey({ kind: "thread", id: ID })).toBe(main);
     fireEvent.click(within(floating.container).getByTestId("thread-send"));
     await settle(20);
-    expect(sends()).toEqual([{ id: ID, text: "Main draft" }]);
+    expect(sends()).toEqual([{ thread: ID, text: "Main draft" }]);
     expect(getDraft(key).text).toBe("Try again");
     floating.unmount();
     expect(activeDraftKey({ kind: "thread", id: ID })).toBe(key);
     fireEvent.click(within(pane.container).getByTestId("thread-send"));
     await settle(20);
-    expect(sends().at(-1)).toEqual({ id: ID, text: "Continue request [u1]\n[Focus]\nTry again", "composer-text": "Try again" });
+    expect(sends().at(-1)).toEqual({ thread: ID, text: "Continue request [u1]\n[Focus]\nTry again", "composer-text": "Try again" });
     expect(getDraft(key).text).toBe("");
     pane.unmount();
     expect(activeDraftKey({ kind: "thread", id: ID })).toBe(main);
@@ -145,7 +145,7 @@ describe("the failed-prompt notice (composer-failed-notice.spec.ts)", () => {
     });
     await settle();
     expect(note()).toBeNull();
-    expect(sends()).toEqual([{ id: ID, text: CRASHED.text, attachments: ATTACHMENT, "composer-text": CRASHED.composerText }]);
+    expect(sends()).toEqual([{ thread: ID, text: CRASHED.text, attachments: ATTACHMENT, "composer-text": CRASHED.composerText }]);
     expect(getDraft(threadDraftKey(ID)).text).toBe("");
   });
 
@@ -195,6 +195,6 @@ describe("thread tags in the thread composer (composer-threads.spec.ts)", () => 
       fireEvent.click(screen.getByTestId("thread-send"));
     });
     await settle(20);
-    expect(sends()).toEqual([{ id: ID, text: '[Thread "Fix resize race" (id s-3)] has the same race', "composer-text": "[Fix resize race](cf-thread://s-3) has the same race" }]);
+    expect(sends()).toEqual([{ thread: ID, text: '[Thread "Fix resize race" (id s-3)] has the same race', "composer-text": "[Fix resize race](cf-thread://s-3) has the same race" }]);
   });
 });

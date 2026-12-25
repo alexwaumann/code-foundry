@@ -915,7 +915,7 @@ export class MockNotifications {
   private call(n: Note, a: Action): [string, Record<string, string>] {
     switch (a.kind) {
       case "send":
-        return ["thread.send", { id: a.threadId ?? n.threadId, text: a.arg }];
+        return ["thread.send", { thread: a.threadId ?? n.threadId, text: a.arg }];
       case "start":
         return a.projectId ? ["thread.new", { prompt: a.arg, project: a.projectId }] : ["thread.new", { prompt: a.arg, "no-project": "true" }];
       case "open":

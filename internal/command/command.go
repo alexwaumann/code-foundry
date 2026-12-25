@@ -46,7 +46,7 @@ type Command struct {
 	KeybindingsYield bool
 	// NoKeybinding marks a command a GUI chord is no use for: a CLI query that prints
 	// (listings, settings.get, app.status), a wait, or a verb the CLI uses to drive
-	// the GUI (notification.post --toast, thread.focus). The settings page offers no keybinding for it,
+	// the GUI (notification.post --toast, thread.open). The settings page offers no keybinding for it,
 	// and it may not have default Keybindings. The palette still lists it.
 	NoKeybinding bool
 	// NoPalette marks a command the GUI palette does not list: a query whose only output
@@ -69,6 +69,10 @@ type Command struct {
 	// Rows are further calls of the command that a key, the palette or a menu makes, each with
 	// its own arguments, title and chord (row.go).
 	Rows []Row
+	// Ask names optional arguments that the user is asked for when a key or the palette runs
+	// the command itself, of a command with Rows, as a Row's Ask does for the row: a command
+	// with rows asks for none by itself (row.go).
+	Ask []string
 	// CallDetail, when set, adds what the call alone does not show to the question an
 	// unnamed caller's call is (Context.Unnamed), such as the command line of the action it
 	// names. Its error is the call's.
@@ -145,7 +149,7 @@ type Command struct {
 	BindConfirm string
 	// ConfirmBind, when set with BindConfirm, is the value Bind carries in place of
 	// ConfirmDigest(message). It sees the message asked, so it can bind what that message
-	// names (thread.stop-waiting: the ids of the shells it names).
+	// names (thread.unsubscribe --all --shells: the ids of the shells it names).
 	ConfirmBind func(ctx context.Context, uctx Context, args Args, message string) string
 }
 
@@ -174,7 +178,7 @@ type Context struct {
 	// GUI's focused tab, or the CLI's --context-pr. Empty otherwise.
 	ActivePullRequest string
 	// CallerThreadID is the thread that asks: an agent's own (Thread), and for anybody else
-	// ActiveThreadID as the caller sent it, before Invoke overlaid an explicit thread arg (--id),
+	// ActiveThreadID as the caller sent it, before Invoke overlaid an explicit thread arg (--thread),
 	// such as the GUI's active thread. Invoke sets it for ConfirmIf, DynamicConfirm and Run; When
 	// does not see it. The thread that a call is about, which the caller chooses
 	// (--context-thread), is ActiveThreadID.

@@ -5,7 +5,7 @@
  * RESTORE_MS (lib/agentSearch). The session lives in memory only, as does the start in
  * flight: a dialog closed before StartAgent answered still gets its search (the saved
  * session takes the entry's id), and one reopened meanwhile waits for it. The target is the
- * search the next open shows (search.open with an id: the sidebar's row).
+ * search the next open shows (thread.goto --text with an id: the sidebar's row).
  */
 import { create } from "zustand";
 import { persist } from "zustand/middleware";

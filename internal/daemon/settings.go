@@ -58,7 +58,7 @@ func applySettings(st *settings.Store, reg *command.Registry, level *slog.LevelV
 // threadStarters are the commands that start a thread with a model and effort arg:
 // threads.default_model and threads.default_effort are their defaults (each marks a
 // value it did not get as defaulted, ModelDefaulted / EffortDefaulted).
-var threadStarters = []string{"thread.new", "thread.new-like", "pr.task", "theme.ask"}
+var threadStarters = []string{"thread.new", "pr.task", "theme.ask"}
 
 // registryOverrides maps settings onto command.Overrides.
 func registryOverrides(s settings.Settings) command.Overrides {
@@ -66,8 +66,9 @@ func registryOverrides(s settings.Settings) command.Overrides {
 	for _, name := range threadStarters {
 		defaults[name] = map[string]string{"model": s.Threads.DefaultModel, "effort": s.Threads.DefaultEffort}
 	}
-	// threads.default_snooze: where cmd+shift+s (thread.snooze.default) puts a thread.
-	defaults["thread.snooze.default"] = map[string]string{"to": s.Threads.DefaultSnooze}
+	// threads.default_snooze: where cmd+shift+s (thread.snooze --snoozed) and a thread.snooze
+	// with no time put a thread.
+	defaults["thread.snooze"] = map[string]string{"at": s.Threads.DefaultSnooze}
 	return command.Overrides{Keybindings: settings.KeybindingOverrides(s.Keybindings), ArgDefaults: defaults}
 }
 

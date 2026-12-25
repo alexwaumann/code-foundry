@@ -24,9 +24,9 @@ func TestThreadPutsItselfAway(t *testing.T) {
 	self := command.Context{ActiveThreadID: "s5"}
 	other := command.Context{ActiveThreadID: "s9"}
 	gui := command.Context{ActiveThreadID: "s5", Window: true, ActiveView: "thread"}
-	archive := map[string]string{"id": "s5", "archived": "true"}
-	save := map[string]string{"id": "s5", "save": "true"}
-	snooze := map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"}
+	archive := map[string]string{"thread": "s5", "archived": "true"}
+	save := map[string]string{"thread": "s5", "save": "true"}
+	snooze := map[string]string{"thread": "s5", "at": "2099-01-02T15:04:00Z"}
 
 	tests := []struct {
 		name    string
@@ -46,7 +46,7 @@ func TestThreadPutsItselfAway(t *testing.T) {
 			wantMsg: "will archive thread drv (s5) when this turn ends", wantBy: "s5", wantDo: "archive"},
 		{name: "snooze mid-turn", verb: "thread.snooze", ctx: self, args: snooze, current: busy,
 			wantMsg: "snoozed thread drv (s5) until", wantBy: "s5"},
-		{name: "snooze with the context's id mid-turn", verb: "thread.snooze", ctx: self, args: map[string]string{"until": "2099-01-02T15:04:00Z"}, current: busy,
+		{name: "snooze with the context's id mid-turn", verb: "thread.snooze", ctx: self, args: map[string]string{"at": "2099-01-02T15:04:00Z"}, current: busy,
 			wantMsg: "snoozed thread drv (s5) until", wantBy: "s5"},
 		{name: "save mid-turn", verb: "thread.snooze", ctx: self, args: save, current: busy,
 			wantMsg: "saved thread drv (s5) for later", wantBy: "s5"},
@@ -124,7 +124,7 @@ func TestPutAwayByThread(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, b, _ := newLifecycleRegistry(t)
-			if _, err := reg.Invoke(context.Background(), tt.ctx, "thread.archive", map[string]string{"id": "s5", "archived": "true"}, command.Confirmed(true)); err != nil {
+			if _, err := reg.Invoke(context.Background(), tt.ctx, "thread.archive", map[string]string{"thread": "s5", "archived": "true"}, command.Confirmed(true)); err != nil {
 				t.Fatal(err)
 			}
 			for _, m := range b.Requests() {
@@ -136,13 +136,13 @@ func TestPutAwayByThread(t *testing.T) {
 	}
 }
 
-// Among ids, the thread's own archive is deferred like a lone one, and says so; the rest
+// Among several, the thread's own archive is deferred like a lone one, and says so; the rest
 // happen now. It takes no question of its own, the others' still count.
 func TestThreadArchivesItselfAmongIDs(t *testing.T) {
 	reg, b, _ := newLifecycleRegistry(t)
 	b.Deferred = true
 	b.Current = &v1.Thread{State: v1.ThreadState_THREAD_STATE_DISCONNECTED}
-	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s5"}, "thread.archive", map[string]string{"ids": "s5,s6"}, command.Confirmed(true))
+	res, err := reg.Invoke(context.Background(), command.Context{ActiveThreadID: "s5"}, "thread.archive", map[string]string{"thread": "s5,s6"}, command.Confirmed(true))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,24 +7,28 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// thread.finished.next is the user's own key, beside thread.needs.next: on cmd+shift+b (free
-// until now, so a user's override already on it keeps it), out of the agents' index, under
-// View, and never on cmd+b (the sidebar's reserved toggle), which stays reserved.
+// thread.next's Next Finished Thread row is the user's own
+// key, beside Next Thread Needing You: on cmd+shift+b (a user's override already on it keeps
+// it), under View, and never on cmd+b (the sidebar's reserved toggle), which stays reserved.
 func TestFinishedNextCommand(t *testing.T) {
 	f := newFixture(t)
-	c, ok := f.reg.Get("thread.finished.next")
+	c, ok := f.reg.Get("thread.next")
 	if !ok {
-		t.Fatal("thread.finished.next not registered")
+		t.Fatal("thread.next not registered")
 	}
+	i := slices.IndexFunc(c.Rows, func(r command.Row) bool { return r.Args["among"] == "done" })
+	if i < 0 {
+		t.Fatal("no Next Finished Thread row")
+	}
+	r := c.Rows[i]
 	tests := []struct {
 		name      string
 		got, want any
 	}{
-		{"title", c.Title, "Next Finished Thread"},
+		{"title", r.Title, "Next Finished Thread"},
 		{"category", c.Category, "View"},
-		{"keybindings", c.Keybindings, []string{"cmd+shift+b"}},
-		{"yields to a user's override", c.KeybindingsYield, true},
-		{"left out of the index", c.NoIndex, true},
+		{"keybindings", r.Keybindings, []string{"cmd+shift+b"}},
+		{"yields to a user's override", r.KeybindingsYield, true},
 		{"cmd+b stays reserved", slices.Contains(command.ReservedChords, "cmd+b"), true},
 		{"cmd+shift+b is not reserved", slices.Contains(command.ReservedChords, "cmd+shift+b"), false},
 	}

@@ -14,7 +14,7 @@ import (
 
 func init() {
 	provide(func(Deps) plugin.Provider {
-		return plugin.ToOwnTab(pageapi.ThreadOpen, func(a *pageapi.ThreadOpenArgs) error { return needID(&a.ID) })
+		return plugin.ToOwnTab(pageapi.ThreadOpen, func(a *pageapi.ThreadOpenArgs) error { return needID(&a.Thread) })
 	})
 	provide(func(Deps) plugin.Provider {
 		return plugin.ToOwnTab(pageapi.TerminalOpen, func(a *pageapi.TerminalOpenArgs) error { return wantID(a.Terminal, "a terminal's") })

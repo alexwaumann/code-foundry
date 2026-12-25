@@ -10,9 +10,9 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 )
 
-// thread.snooze.default (cmd+shift+s) is thread.snooze given the default preset: the setting
-// threads.default_snooze reaches it as its to arg's default (Overrides.ArgDefaults), and it
-// asks what thread.snooze asks: nothing, a snooze cuts nothing off.
+// thread.snooze --snoozed (cmd+shift+s) is the default
+// preset: the setting threads.default_snooze reaches it as its at arg's default
+// (Overrides.ArgDefaults), and it asks nothing, as a snooze cuts nothing off.
 func TestThreadSnoozeDefault(t *testing.T) {
 	a := idle("s-aaaa11112222", "one")
 	busy := &v1.Thread{Id: "s-cccc55556666", Name: "three", State: v1.ThreadState_THREAD_STATE_CONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_BUSY}
@@ -39,22 +39,22 @@ func TestThreadSnoozeDefault(t *testing.T) {
 		{name: "save for later", ctx: inView("s-aaaa11112222"), setting: "save", wantSave: true},
 		{name: "a setting the arg does not take falls back to tomorrow", ctx: inView("s-aaaa11112222"), setting: "soon",
 			wantUntil: func(u time.Time) bool { return u.Equal(tomorrow) }},
-		{name: "to given wins over the setting", ctx: inView("s-aaaa11112222"), setting: "save", args: map[string]string{"to": "1h"},
+		{name: "at given wins over the setting", ctx: inView("s-aaaa11112222"), setting: "save", args: map[string]string{"at": "1h"},
 			wantUntil: func(u time.Time) bool { return time.Until(u) <= time.Hour && time.Until(u) > 59*time.Minute }},
-		{name: "a busy thread snoozes without asking, as thread.snooze does", ctx: inView("s-cccc55556666"),
+		{name: "a busy thread snoozes without asking", ctx: inView("s-cccc55556666"),
 			wantUntil: func(u time.Time) bool { return u.Equal(tomorrow) }},
 		{name: "a busy thread saves without asking", ctx: inView("s-cccc55556666"), setting: "save", wantSave: true},
-		{name: "from the CLI with an id", args: map[string]string{"id": "11112222"}, wantUntil: func(u time.Time) bool { return u.Equal(tomorrow) }},
-		{name: "a to it does not know", ctx: inView("s-aaaa11112222"), args: map[string]string{"to": "soon"}, wantErr: command.ErrInvalidArgs},
+		{name: "from the CLI with an id", args: map[string]string{"thread": "11112222"}, wantUntil: func(u time.Time) bool { return u.Equal(tomorrow) }},
+		{name: "an at it does not know", ctx: inView("s-aaaa11112222"), args: map[string]string{"at": "soon"}, wantErr: command.ErrInvalidArgs},
 		{name: "no thread in a window", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			reg, fake := newBulkRegistry(t, a, busy)
 			if tt.setting != "" {
-				reg.SetOverrides(command.Overrides{ArgDefaults: map[string]map[string]string{"thread.snooze.default": {"to": tt.setting}}})
+				reg.SetOverrides(command.Overrides{ArgDefaults: map[string]map[string]string{"thread.snooze": {"at": tt.setting}}})
 			}
-			_, err := reg.Invoke(context.Background(), tt.ctx, "thread.snooze.default", tt.args, command.Confirmed(tt.confirmed))
+			_, err := reg.Invoke(context.Background(), tt.ctx, "thread.snooze", withSnoozed(tt.args), command.Confirmed(tt.confirmed))
 			var ce *command.ConfirmError
 			switch {
 			case tt.wantErr != nil:
@@ -88,4 +88,13 @@ func TestThreadSnoozeDefault(t *testing.T) {
 			}
 		})
 	}
+}
+
+// withSnoozed is args as the Snooze to Default row gives them.
+func withSnoozed(args map[string]string) map[string]string {
+	out := map[string]string{"snoozed": "true"}
+	for k, v := range args {
+		out[k] = v
+	}
+	return out
 }

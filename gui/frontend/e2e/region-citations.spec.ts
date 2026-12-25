@@ -14,7 +14,7 @@ for (const theme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: theme });
     const html =
       '<div data-tabs><section data-tab="Summary">Release health</section><section data-tab="Details"><details><summary>Error rates by release</summary><svg viewBox="0 0 600 90" aria-label="Error rate"><rect x="0" y="0" width="600" height="90" fill="#142433"/><path d="M0 70L72 58 130 68 165 57 227 63 280 36 310 9 345 38 390 65 420 54 460 68 515 61 600 71" stroke="#30daaf" fill="none" stroke-width="3"/></svg><p>Errors returned to baseline within 15 minutes.</p></details></section></div>';
-    expect((await invokeAs("s-r1", "view.visual", { html, title: "Release health" })).ok).toBe(true);
+    expect((await invokeAs("s-r1", "thread.visual.add", { html, title: "Release health" })).ok).toBe(true);
     const v = page.locator("[data-reply-visual]");
     await v.getByText("Details").click();
     await v.locator("summary").click();

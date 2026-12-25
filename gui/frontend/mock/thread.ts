@@ -26,7 +26,7 @@
  * sends a not sent one again and drops the old one. thread.respond
  * resolves a request like the daemon: once nothing is pending, an allowed tool runs and Claude
  * carries on, a denied one makes Claude reply to the reason, answers are echoed; then the turn
- * ends. thread.set-effort applies at once when idle ("Set reasoning to …" after ~300 ms), else
+ * ends. thread.edit --effort applies at once when idle ("Set reasoning to …" after ~300 ms), else
  * when the turn ends (Thread.effort_pending meanwhile).
  */
 import { sampleWakes, scriptWaiting, type WakeInit } from "./wakes";
@@ -326,7 +326,7 @@ interface Log {
   nextOrdinal: number;
   /** Open Watch streams: a finished turn is seen at once while one is open. */
   watchers: number;
-  /** thread.set-effort while on a turn: applied when it ends. */
+  /** thread.edit --effort while on a turn: applied when it ends. */
   pendingEffort: string;
   /** The effort the running Claude has (st.effort); "" until it started. */
   runningEffort: string;
@@ -585,15 +585,15 @@ export class MockThreadLogs {
     this.setWakes(id, (this.wakes.get(id) ?? []).map((w) => (w.id === sub ? { ...w, targetStatus: status } : w)));
   }
 
-  /** The thread's running shells by name, for thread.stop-waiting's question. */
+  /** The thread's running shells by name, for thread.unsubscribe --all --shells's question. */
   shellNames(id: string): string[] {
     return (this.shells.get(id) ?? []).map((c) => c.command || c.description);
   }
 
-  /** thread.stop-waiting: its wakes go, its shells stop. Subagents run on. */
-  stopWaiting(id: string): { wakes: number; shells: number } {
+  /** thread.unsubscribe --all: its wakes go, and with shells its shells stop. Subagents run on. */
+  stopWaiting(id: string, shells: boolean): { wakes: number; shells: number } {
     const wakes = this.wakes.get(id)?.length ?? 0;
-    const running = [...(this.shells.get(id) ?? [])];
+    const running = shells ? [...(this.shells.get(id) ?? [])] : [];
     this.setWakes(id, []);
     for (const c of running) this.stopShell(id, c.taskId);
     return { wakes, shells: running.length };
@@ -1170,7 +1170,7 @@ export class MockThreadLogs {
   }
 
   /**
-   * thread.set-effort (effort.go): an effort that is not one of
+   * thread.edit --effort (effort.go): an effort that is not one of
    * Claude's is refused, and so is a thread whose setup runs. A stopped thread only keeps it
    * for its next start. A running one restarts with it once idle (after a short "restart":
    * "Set reasoning to …"), or when its turn ends; an effort the running Claude has already
@@ -1221,7 +1221,7 @@ export class MockThreadLogs {
   }
 
   /**
-   * thread.set-model (conversation.go SetModel): a model is required and must look
+   * thread.edit --model (conversation.go SetModel): a model is required and must look
    * like one (validateModelEffort); a thread whose setup runs refuses, and a running Claude
    * refuses a model it does not know.
    */
@@ -1243,7 +1243,7 @@ export class MockThreadLogs {
     this.world.setModel(id, model);
   }
 
-  /** thread.set-mode: supervised, accept-edits or auto (thread.new's words); a thread whose setup runs refuses. */
+  /** thread.edit --permission: supervised, accept-edits or auto (thread.new's words); a thread whose setup runs refuses. */
   setPermission(id: string, permission: string): void {
     this.world.worktreeOf(id);
     const f = this.world.facts(id);

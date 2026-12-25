@@ -272,7 +272,7 @@ export function threadOrder(threads: readonly ListThread[], opts: ListOptions = 
 }
 
 /**
- * The id `by` rows from `current` in `order`, wrapping at both ends (thread.previous and
+ * The id `by` rows from `current` in `order`, wrapping at both ends (thread.next --back and
  * thread.next, macOS tab switching). From an id not in the order (a page, the row of a
  * hidden thread's creator in a collapsed section): the first row going down, the last going up. Null when empty.
  */

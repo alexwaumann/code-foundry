@@ -122,7 +122,7 @@ describe("New thread on this branch and Run in, only where they apply (composer-
     ["a workspace without projects, in its folder: no Run in", { projectId: "", projectIds: [], workspaceId: "w-zero" }, true, false],
     ["two projects: Run in", { projectIds: ["repo-cf", "repo-gp"] }, true, true],
   ])("%s", async (_name, o, newLike, runIn) => {
-    daemon.commands = [...COMMANDS, cmd("thread.new-like", "New Thread on This Branch", "Thread"), cmd("thread.run-in", "Run Thread In", "Thread")];
+    daemon.commands = [...COMMANDS, { ...cmd("thread.new", "New Thread on This Branch", "Thread"), call: "thread.new --like active", given: { like: "active" } }, { ...cmd("thread.move", "Run Thread In", "Thread"), call: "thread.move --pick", given: { pick: "true" } }];
     addThreads(thread("s-x", { name: "X", ...o }));
     act(() => {
       useUiStore.getState().select({ kind: "thread", id: "s-x" });
@@ -130,8 +130,8 @@ describe("New thread on this branch and Run in, only where they apply (composer-
     await openPalette();
     typeQuery("thread");
     const listed = Array.from(document.querySelectorAll<HTMLElement>("[cmdk-item]")).map((i) => i.dataset.command);
-    expect(listed.includes("thread.new-like")).toBe(newLike);
-    expect(listed.includes("thread.run-in")).toBe(runIn);
+    expect(listed.includes("thread.new --like active")).toBe(newLike);
+    expect(listed.includes("thread.move --pick")).toBe(runIn);
   });
 });
 

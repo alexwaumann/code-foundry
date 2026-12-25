@@ -1,5 +1,5 @@
 /**
- * thread.previous and thread.next (cmd+shift+[ / cmd+shift+]): the thread above or below
+ * thread.next --back and thread.next (cmd+shift+[ / cmd+shift+]): the thread above or below
  * the current selection in sidebar order. Shared by the window-local chord presenters
  * (keys/bindings.ts) and the CLI's ShowView (stores/views.ts).
  */

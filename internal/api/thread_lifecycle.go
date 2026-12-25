@@ -346,7 +346,7 @@ func threadToProto(s thread.Thread) *v1.Thread {
 	p.Owner = s.Owner
 	p.PluginEnvStale, p.PluginEnvChange = s.PluginEnvStale, s.PluginEnvChange // thread_restart.go
 	p.TranscriptMissing = s.TranscriptMissing                                 // the store's transcriptmissing.go
-	residentToProto(s, p)                                                     // thread_reseed.go
+	residentToProto(s, p)                                                     // thread_resident.go
 	return p
 }
 

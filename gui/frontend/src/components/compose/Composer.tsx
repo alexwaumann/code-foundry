@@ -261,7 +261,7 @@ export const SEND_DISABLED = "disabled:bg-cf-surface-sunken disabled:text-cf-tex
  * workspace): fresh copies on one new branch, every project's own checkout, or an
  * existing branch from any project's list. Branch from lists the branches every git
  * project has (ListRefs.branches, loaded when a picker opens) and applies to all of them.
- * A like draft ("New thread on this branch") shows what thread.new-like copies (the set,
+ * A like draft ("New thread on this branch") shows what thread.new --like copies (the set,
  * branch, workspace and mode, read-only) and lets only the primary change.
  */
 function ComposerCard({
@@ -655,7 +655,7 @@ function ComposerCard({
           {!home && !empty && (
             <>
               {like ? (
-                // What thread.new-like copies: read-only, not a Tab stop. A collision: the Work in pill's amber icon and tooltip.
+                // What thread.new --like copies: read-only, not a Tab stop. A collision: the Work in pill's amber icon and tooltip.
                 <Tip label={collisionTip}>
                   <div
                     role="note"

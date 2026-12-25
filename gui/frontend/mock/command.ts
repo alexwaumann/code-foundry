@@ -65,6 +65,8 @@ export interface CmdDef {
   args: ArgDef[];
   /** Command.Rows. A daemon command's are the daemon's, but for what follows state. */
   rows?: RowDef[];
+  /** Command.Ask: what the command itself asks for, of one with rows. A daemon command's is the daemon's. */
+  ask?: string[];
   /**
    * Command.WhyUnavailable: why `when` is false, added to the refusal ("" adds nothing). It
    * sees the context `when` saw.
@@ -136,6 +138,7 @@ export function asDaemonDeclares(cmd: CmdDef): CmdDef {
       keybindingsYield: decl?.rows?.[r.call]?.keybindingsYield,
       when: ownRow.get(r.call)?.when,
     })),
+    ask: [...d.ask],
     readOnly: d.readOnly,
     noPalette: d.noPalette,
     noIndex: d.noIndex,

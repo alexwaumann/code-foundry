@@ -97,7 +97,7 @@ func TestWatchThreadWakeList(t *testing.T) {
 	if got := wakeTargets(nextWakes(t, stream).GetSubscriptions()); !slices.Equal(got, []string{"s3"}) {
 		t.Fatalf("after an unsubscribe: %v", got)
 	}
-	if _, err := h.StopWaiting(ctx, "s1"); err != nil {
+	if _, err := h.StopWaiting(ctx, "s1", true); err != nil {
 		t.Fatal(err)
 	}
 	if got := nextWakes(t, stream).GetSubscriptions(); len(got) != 0 {
@@ -141,7 +141,7 @@ func TestStopWaitingRPC(t *testing.T) {
 	if _, err := fake.Subscribe(ctx, thread.SubscribeOptions{SubscriberID: "s1", TargetThreadID: "s2"}); err != nil {
 		t.Fatal(err)
 	}
-	res, err := h.StopWaiting(ctx, "s1")
+	res, err := h.StopWaiting(ctx, "s1", true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,11 +154,11 @@ func TestStopWaitingRPC(t *testing.T) {
 	if res.Thread.GetBackgroundShellsRunning() != 0 {
 		t.Errorf("thread %v", res.Thread)
 	}
-	if _, err := h.StopWaiting(ctx, "nope"); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := h.StopWaiting(ctx, "nope", true); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("unknown thread: %v", err)
 	}
 	fake.Put(thread.Thread{ID: "ember", Kind: thread.KindResident, ResidentName: "ember"})
-	if _, err := h.StopWaiting(ctx, "ember"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	if _, err := h.StopWaiting(ctx, "ember", true); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("a resident thread: %v", err)
 	}
 }

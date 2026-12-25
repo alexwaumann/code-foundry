@@ -192,7 +192,7 @@ message UiIntent {
   }
 
   // ShowAgentRun selects a thread and shows one of its own subagent runs (spawn depth 1)
-  // read-only in the content pane, its prompt, work and report (thread.agent.open). The
+  // read-only in the content pane, its prompt, work and report (thread.open --agent). The
   // thread stays the selection. A run the window does not know (or a deeper one) leaves
   // the thread showing.
   message ShowAgentRun {
@@ -211,7 +211,7 @@ message UiIntent {
     reserved 2;
     reserved "thread_id";
     // What the view shows, for the names that take more than the name: an agent search
-    // (search.open), a full screen pane, the dictation hold's phase, the move picker's
+    // (thread.goto --text), a full screen pane, the dictation hold's phase, the move picker's
     // thread. Each name's keys are documented with its name's constant in
     // internal/command. Empty for every other name.
     map<string, string> params = 3;
@@ -219,7 +219,7 @@ message UiIntent {
 
   message FocusThread {
     string thread_id = 1;
-    // Someone asked for this thread (thread.focus): the
+    // Someone asked for this thread (thread.open --focus): the
     // window selects it even when it is a hidden child, which a non-explicit FocusThread
     // (a thread-starting verb's) leaves alone so an agent's threads never take the view.
     bool explicit = 2;

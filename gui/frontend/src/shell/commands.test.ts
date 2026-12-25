@@ -14,5 +14,5 @@ it.each([
   ["null for a refusal", null, null],
 ])("gives a layout verb's result: %s", async (_, response, want) => {
   runCommandForResult.mockResolvedValue(response);
-  expect(await runLayoutCommand("thread.open", { id: "s-1" })).toEqual(want);
+  expect(await runLayoutCommand("thread.open", { thread: "s-1" })).toEqual(want);
 });

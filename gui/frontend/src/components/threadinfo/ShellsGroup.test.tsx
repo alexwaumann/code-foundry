@@ -217,7 +217,7 @@ describe("the row's buttons", () => {
     fireEvent.click(stop);
     fireEvent.click(stop);
     await waitFor(() => {
-      expect(invocationsOf("thread.shell.stop").map((i) => [i.args.id, i.args.task])).toEqual([[child, "bd9r3t6w1"]]);
+      expect(invocationsOf("thread.shell.stop").map((i) => [i.args.thread, i.args.task])).toEqual([[child, "bd9r3t6w1"]]);
     });
     expect(stop.getAttribute("aria-disabled")).toBe("true");
     expect(opened()).toEqual([]);

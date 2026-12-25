@@ -77,7 +77,7 @@ func TestEmberWordsKeptFromCommands(t *testing.T) {
 		if err != nil || strings.Contains(got.Message, "secret") || strings.Contains(string(js), "secret") || !strings.Contains(got.Message, "Ember") || !strings.Contains(string(js), `"busyTool":"Bash"`) {
 			t.Errorf("%+v: thread.get %q %s, %v", c, got.Message, js, err)
 		}
-		if res, err := run(c, "thread.fork", map[string]string{"id": "s-ember"}); err == nil || !strings.Contains(err.Error(), "Ember's chat") {
+		if res, err := run(c, "thread.fork", map[string]string{"thread": "s-ember"}); err == nil || !strings.Contains(err.Error(), "Ember's chat") {
 			t.Errorf("%+v: thread.fork %q, %v", c, res, err)
 		}
 	}

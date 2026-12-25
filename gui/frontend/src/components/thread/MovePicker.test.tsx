@@ -230,7 +230,7 @@ describe("Move", () => {
     );
     openPicker();
     fireEvent.keyDown(pick("web"), { key: "Enter" });
-    expect(invocationsOf("thread.move").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ id: "s-1", project: "web", "new-worktree": "true" }, "s-1"]]);
+    expect(invocationsOf("thread.move").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ thread: "s-1", project: "web", "new-worktree": "true" }, "s-1"]]);
     await waitFor(() => {
       expect(useMovePickerStore.getState().open).toBeNull();
     });
@@ -253,7 +253,7 @@ describe("Move", () => {
   it("a workspace sends its id and the primary from Run in", () => {
     openPicker();
     fireEvent.click(within(pick("platform")).getByTestId("move-submit"));
-    expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([{ id: "s-1", workspace: "w-1", project: "api", "new-worktree": "true" }]);
+    expect(invocationsOf("thread.move").map((i) => i.args)).toEqual([{ thread: "s-1", workspace: "w-1", project: "api", "new-worktree": "true" }]);
   });
 
   it("a refusal toasts the daemon's words and the thread stays where it was", async () => {
@@ -384,7 +384,7 @@ describe("the picker across its header mounting", () => {
   });
 });
 
-describe("openMovePicker (the menus' Move to project…, thread.move.open)", () => {
+describe("openMovePicker (the menus' Move to project…, thread.move --pick)", () => {
   it("selects the thread, then opens its picker; false for a thread that cannot move", async () => {
     useUiStore.setState({ selection: { kind: "view", name: "pullrequests" } });
     expect(openMovePicker("s-1")).toBe(true);

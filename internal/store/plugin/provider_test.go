@@ -272,11 +272,11 @@ func TestProviderOfAThread(t *testing.T) {
 		return []plugin.Provider{
 			plugin.Watched(onThread, fake[threadArgs]{read: func(_ context.Context, a threadArgs) (value, error) {
 				reads.Add(1)
-				return value{Text: string(a.ID) + a.Note}, nil
+				return value{Text: string(a.Thread) + a.Note}, nil
 			}}),
 			plugin.Watched(anyThread, fake[threadArgs]{read: func(_ context.Context, a threadArgs) (value, error) {
 				reads.Add(1)
-				return value{Text: "any " + string(a.ID)}, nil
+				return value{Text: "any " + string(a.Thread)}, nil
 			}}),
 			plugin.Watched(byDefault, fake[defaultArgs]{
 				normalize: func(a *defaultArgs) error {
@@ -314,13 +314,13 @@ func TestProviderOfAThread(t *testing.T) {
 	}{
 		{"a plugin's page", inPlugin(one), "test.thread", `{}`, `{"text":"s-1"}`, 1, ""},
 		{"a page of another thread", inPlugin(two), "test.thread", `{}`, `{"text":"s-2"}`, 2, ""},
-		{"a file that names the first", inFile, "test.thread", `{"id":"s-1"}`, `{"text":"s-1"}`, 2, ""},
-		{"a file that names the second", inFile, "test.thread", `{"id":"s-2"}`, `{"text":"s-2"}`, 2, ""},
+		{"a file that names the first", inFile, "test.thread", `{"thread":"s-1"}`, `{"text":"s-1"}`, 2, ""},
+		{"a file that names the second", inFile, "test.thread", `{"thread":"s-2"}`, `{"text":"s-2"}`, 2, ""},
 		{"a plugin's page with more to say", inPlugin(one), "test.thread", `{"note":"!"}`, `{"text":"s-1!"}`, 3, ""},
-		{"a plugin's page that names a thread", inPlugin(one), "test.thread", `{"id":"s-2"}`, "", 3, `test.thread does not accept "id"`},
+		{"a plugin's page that names a thread", inPlugin(one), "test.thread", `{"thread":"s-2"}`, "", 3, `test.thread does not accept "thread"`},
 		{"a page without a thread", inPlugin(board), "test.thread", `{}`, "", 3, `this page cannot run "test.thread"`},
 		{"a file that names none", inFile, "test.thread", `{}`, "", 3, "test.thread needs a thread"},
-		{"a file that names nothing", inFile, "test.thread", `{"id":""}`, "", 3, "test.thread needs a thread"},
+		{"a file that names nothing", inFile, "test.thread", `{"thread":""}`, "", 3, "test.thread needs a thread"},
 
 		{"a page's default", inPlugin(one), "test.default", `{}`, `{"text":"s-1"}`, 4, ""},
 		{"another page's default", inPlugin(two), "test.default", `{}`, `{"text":"s-2"}`, 5, ""},
@@ -334,10 +334,10 @@ func TestProviderOfAThread(t *testing.T) {
 		{"a page that names a default", inPlugin(one), "test.default", `{"thread":"s-2"}`, "", 6, `test.default does not accept "thread"`},
 
 		{"the tab's of any thread", inPlugin(one), "test.any-thread", `{}`, `{"text":"any s-1"}`, 7, ""},
-		{"the tab's by its name", inPlugin(one), "test.any-thread", `{"id":"s-1"}`, `{"text":"any s-1"}`, 7, ""},
-		{"another one than the tab's", inPlugin(one), "test.any-thread", `{"id":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
-		{"one without a tab's", inPlugin(board), "test.any-thread", `{"id":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
-		{"one from a file", inFile, "test.any-thread", `{"id":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
+		{"the tab's by its name", inPlugin(one), "test.any-thread", `{"thread":"s-1"}`, `{"text":"any s-1"}`, 7, ""},
+		{"another one than the tab's", inPlugin(one), "test.any-thread", `{"thread":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
+		{"one without a tab's", inPlugin(board), "test.any-thread", `{"thread":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
+		{"one from a file", inFile, "test.any-thread", `{"thread":"s-2"}`, `{"text":"any s-2"}`, 8, ""},
 		{"none without a tab's", inPlugin(board), "test.any-thread", `{}`, "", 8, "test.any-thread needs a thread"},
 		{"none from a file", inFile, "test.any-thread", `{}`, "", 8, "test.any-thread needs a thread"},
 	} {
@@ -360,10 +360,10 @@ func TestProviderOfAThread(t *testing.T) {
 	if got := call(two, true, "test.thread", `{}`, nil); string(got.JSON) != `{"text":"s-2"}` {
 		t.Errorf("a plugin's read: %s", got.JSON)
 	}
-	if got := e.m.ReadArtifactResource(t.Context(), "test.thread", `{"id":"s-1"}`); string(got.Data) != `{"text":"s-1"}` {
+	if got := e.m.ReadArtifactResource(t.Context(), "test.thread", `{"thread":"s-1"}`); string(got.Data) != `{"text":"s-1"}` {
 		t.Errorf("a file's read: %s %v", got.Data, got.Err)
 	}
-	call(one, true, "test.thread", `{"id":"s-2"}`, plugin.ErrInvalidArgument)
+	call(one, true, "test.thread", `{"thread":"s-2"}`, plugin.ErrInvalidArgument)
 }
 
 // Two allowed pages with the same arguments, however spelled, share one read. It goes on

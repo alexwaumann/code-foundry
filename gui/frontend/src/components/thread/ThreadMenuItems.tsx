@@ -45,7 +45,7 @@ function MemberItem({ kit, threadId, projectId, path, current, queued }: { kit: 
 /**
  * "Run in" for a thread with somewhere else to run (canRunElsewhere): its workspace folder
  * and its projects' checkouts, the current one disabled. Picking one invokes
- * thread.run-in; the row shows the queued move until it happens.
+ * thread.move; the row shows the queued move until it happens.
  */
 function RunInMenu({ kit, threadId }: { kit: MenuKit; threadId: string }) {
   const cwd = useThreadsStore((s) => s.byId[threadId]?.worktreePath ?? "");

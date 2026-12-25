@@ -144,7 +144,7 @@ describe("the floating composer", () => {
       fireEvent.click(screen.getByTestId("thread-send"));
     });
     await settle(20);
-    expect(sends().map((s) => [s.id, s.text])).toEqual([[ID, "Keep the rest of the hunk"]]);
+    expect(sends().map((s) => [s.thread, s.text])).toEqual([[ID, "Keep the rest of the hunk"]]);
     expect(getDraft(threadDraftKey(ID)).text).toBe("");
     expect(useShellViewStore.getState().floating.expanded).toBe(false);
     expect(screen.getByTestId("floating-composer-pill")).toBeTruthy();
@@ -346,7 +346,7 @@ describe("a child's surface: the composer writes to the lead unless the child is
       fireEvent.click(screen.getByTestId("thread-send"));
     });
     await settle(20);
-    expect(sends().map((s) => [s.id, s.text])).toEqual([[ID, "Ask the child to keep the hunk"]]);
+    expect(sends().map((s) => [s.thread, s.text])).toEqual([[ID, "Ask the child to keep the hunk"]]);
   });
 
   it("follows the child's tab opening and closing while full screen is on", async () => {

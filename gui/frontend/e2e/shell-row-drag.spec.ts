@@ -101,5 +101,5 @@ test("a snoozed row dragged onto a pane's edge opens its thread in a new pane th
   await expect.poll(() => outline("sp-main")).toBe(`row([s-1] [${SNOOZED.id}])`);
   await expect(page.getByTestId("shell-pane")).toHaveCount(2);
   await expect(row(page, SNOOZED.id)).toHaveAttribute("data-section", "snoozed");
-  expect((await invocations()).filter((i) => i.name === "thread.open").map((i) => i.args)).toEqual([expect.objectContaining({ id: SNOOZED.id, split: "p-1", edge: "right" })]);
+  expect((await invocations()).filter((i) => i.name === "thread.open").map((i) => i.args)).toEqual([expect.objectContaining({ thread: SNOOZED.id, beside: "p-1", edge: "right" })]);
 });

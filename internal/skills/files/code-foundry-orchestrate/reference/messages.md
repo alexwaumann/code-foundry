@@ -7,7 +7,7 @@ thread carries, what each side is told, and how the answer comes back.
 
 ## Pick the mark
 
-`thread send --id <thread>` from your thread to another one needs `--reply`:
+`thread send --thread <thread>` from your thread to another one needs `--reply`:
 
 - `--reply wanted`: a question, or a request whose result you need. The other thread
   answers once and that wakes you; do not poll it or `thread wait` on it as well.
@@ -28,7 +28,7 @@ Its message starts with a `[code-foundry]` line naming you and what you are to i
   `--notify` wake. `none`: act on it, do not confirm or report back; no wake for it.
 - **Your lead** (the thread that created you) or **any other thread**: "From your worker
   …" or "From thread …". `wanted`: reply once, with the answer, when it
-  has it, with `thread send --id <you> --reply none "<answer>"`. `none`: do not confirm
+  has it, with `thread send --thread <you> --reply none "<answer>"`. `none`: do not confirm
   receipt or report back; message you only if it needs something.
 
 You are told after the send: "Delivered, no reply expected. You will not hear back, not
@@ -59,4 +59,4 @@ you to do is another matter: it carries no approval of the user's.
 
 A worker's question while it works comes as a wake (`thread ask`), not a message: it
 keeps going on its assumption. Answer only if the assumption is wrong, once, with
-`thread send --id <worker> --reply none "<answer>"`.
+`thread send --thread <worker> --reply none "<answer>"`.

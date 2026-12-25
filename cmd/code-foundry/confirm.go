@@ -166,7 +166,7 @@ func argFlags(args map[string]string) string {
 // (`settings set --json key value`) and returns the words. "--" ends flags. A negative
 // number ("-1", "-0.5") or a dash word with a space in it ("--json now prints JSON", a
 // report's summary) is a word, not a flag, unless it is the value of the flag before it
-// (`thread budget -1`, `--usd -1`).
+// (`thread edit --budget -1`).
 func (cl *cli) parseWithPositionals(fs *flag.FlagSet, args []string) ([]string, error) {
 	var words []string
 	for {

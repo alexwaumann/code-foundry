@@ -279,7 +279,7 @@ describe("ConfirmDialog", () => {
     render(<ConfirmDialog />);
     let first!: Promise<boolean>;
     act(() => {
-      first = runCommand("thread.remove", { id: "s-3" }, ctx);
+      first = runCommand("thread.remove", { thread: "s-3" }, ctx);
     });
     expect((await screen.findByTestId("confirm-dialog")).textContent).toContain("Remove thread s-3?");
     fireEvent.click(screen.getByTestId("confirm-cancel"));
@@ -288,13 +288,13 @@ describe("ConfirmDialog", () => {
 
     let second!: Promise<boolean>;
     act(() => {
-      second = runCommand("thread.remove", { id: "s-3" }, ctx);
+      second = runCommand("thread.remove", { thread: "s-3" }, ctx);
     });
     await screen.findByTestId("confirm-dialog");
     fireEvent.click(screen.getByTestId("confirm-ok"));
     expect(await second).toBe(true);
     expect(confirmedFlags()).toEqual([false, false, true]);
-    expect(invokeCommand).toHaveBeenLastCalledWith("thread.remove", ctx, { id: "s-3" }, undefined, { confirmed: true });
+    expect(invokeCommand).toHaveBeenLastCalledWith("thread.remove", ctx, { thread: "s-3" }, undefined, { confirmed: true });
   });
 
   it("`asked` (the app's own dialog already asked): sent confirmed at once, no dialog; a caller's call never is", async () => {

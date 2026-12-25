@@ -5,8 +5,8 @@
  *
  * The follow-up composer and controls. Every action is a thread.* registry command
  * invoked with the thread's context, like the new-thread composer's thread.new:
- * thread.send, thread.interrupt, thread.respond, thread.set-model,
- * thread.set-mode and thread.set-effort. The draft lives in the compose store under
+ * thread.send, thread.interrupt, thread.respond and thread.edit (model, permission,
+ * reasoning). The draft lives in the compose store under
  * `thread:<id>` (its text with the composer's tags as tokens, its images), so switching
  * threads keeps what was typed.
  */
@@ -21,7 +21,7 @@ import { appendToDraft, draftOfSent, sentAttachmentNames, type SentMessage } fro
 import { sentComposerText } from "@/lib/userMessage";
 import { sentDraftKey, threadDraftKey, type EmberFocusTarget } from "@/lib/threadDraft";
 import { readAttachmentFile } from "./attachments";
-import { invokeConfirmed, refreshCommands, runCommand, runCommandForResult, useCommandsStore, type CommandSource } from "./commands";
+import { invokeConfirmed, refreshCommands, runCommand, runCommandForResult, type CommandSource } from "./commands";
 import { addStagedAttachments, clearDraft, draftLifetime, findCitation, getDraft, isDraftEmpty, NOTHING_TO_SEND, putCitation, refusedAttachments, stageForSend, updateDraft, useComposeStore } from "./compose";
 import { getUiContext } from "./context";
 import { holdFailedNotice } from "./failedNotice";
@@ -32,27 +32,21 @@ import { setAnswering } from "./thread";
 
 export const THREAD_COMMANDS = {
   create: "thread.new",
-  newLike: "thread.new-like",
-  setWorkspace: "thread.workspace",
+  edit: "thread.edit",
   rename: "thread.rename",
-  regenerateName: "thread.regenerate-name",
   remove: "thread.remove",
   fork: "thread.fork",
   pin: "thread.pin",
   archive: "thread.archive",
   snooze: "thread.snooze",
-  unsnooze: "thread.unsnooze",
   markUnread: "thread.unread",
-  runIn: "thread.run-in",
+  move: "thread.move",
   send: "thread.send",
   compact: "thread.compact",
   interrupt: "thread.interrupt",
   cancelMessage: "thread.message.cancel",
   resendMessage: "thread.message.resend",
-  setModel: "thread.set-model",
-  setMode: "thread.set-mode",
   respond: "thread.respond",
-  setEffort: "thread.set-effort",
   stopShell: "thread.shell.stop",
 } as const;
 
@@ -61,24 +55,18 @@ export function threadContext(id: string) {
   return getUiContext({ kind: "thread", id });
 }
 
-/** The arg thread.rename takes the new name in: its first required string arg, else "name". */
-export function renameArgName(): string {
-  const spec = useCommandsStore.getState().commands.find((c) => c.name === THREAD_COMMANDS.rename);
-  return spec?.args.find((a) => a.required && a.type === "string")?.name ?? "name";
-}
-
 /** thread.rename, from the sidebar row's name editor: the new name is the result, so no success toast. */
 export function renameThread(id: string, name: string): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.rename, { [renameArgName()]: name }, threadContext(id), { inView: true });
+  return runCommand(THREAD_COMMANDS.rename, { name }, threadContext(id), { inView: true });
 }
 
 /**
- * thread.regenerate-name: the utility model titles the thread by its overall task,
+ * thread.rename --auto: the utility model titles the thread by its overall task,
  * replacing its name. The daemon answers once the model did; meanwhile the thread's
  * `naming` flag shows the name muted. A failure keeps the name and toasts.
  */
 export function regenerateThreadName(id: string, source: CommandSource = {}): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.regenerateName, { id }, threadContext(id), source);
+  return runCommand(THREAD_COMMANDS.rename, { thread: id, auto: "true" }, threadContext(id), source);
 }
 
 export function removeThread(id: string, source: CommandSource = {}): Promise<boolean> {
@@ -122,16 +110,16 @@ export function archiveThread(id: string, archived: boolean, source: CommandSour
  * in the future.
  */
 export function snoozeThread(id: string, untilMs: number, source: CommandSource = {}): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.snooze, { until: new Date(untilMs).toISOString() }, threadContext(id), source);
+  return runCommand(THREAD_COMMANDS.snooze, { at: new Date(untilMs).toISOString() }, threadContext(id), source);
 }
 
 /**
- * thread.unsnooze: a snoozed or saved thread is back with its tabs; a woken one's "snooze
- * ended" becomes idle at its prompt, where it is (the sidebar row's and the dock strip's
- * Clear). Never a toast from those: the row and the strip changing say it.
+ * thread.snooze --snoozed=false: a snoozed or saved thread is back with its tabs; a woken one's
+ * "snooze ended" becomes idle at its prompt, where it is (the sidebar row's and the dock
+ * strip's Clear). Never a toast from those: the row and the strip changing say it.
  */
 export function unsnoozeThread(id: string, source: CommandSource = {}): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.unsnooze, {}, threadContext(id), source);
+  return runCommand(THREAD_COMMANDS.snooze, { snoozed: "false" }, threadContext(id), source);
 }
 
 /**
@@ -150,9 +138,9 @@ export function saveThreadForLater(id: string, source: CommandSource = {}): Prom
   return runCommand(THREAD_COMMANDS.snooze, { save: "true" }, threadContext(id), source);
 }
 
-/** thread.run-in ("Run in…"): moves a workspace thread to the member in projectId. */
+/** thread.move ("Run in…"): moves a thread with projects to its checkout of projectId. */
 export function runThreadIn(id: string, projectId: string, source: CommandSource = {}): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.runIn, { project: projectId }, threadContext(id), source);
+  return runCommand(THREAD_COMMANDS.move, { project: projectId }, threadContext(id), source);
 }
 
 /** The compose store key of a thread's follow-up draft (lib/threadDraft.ts). */
@@ -201,7 +189,7 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
       cite,
     ).trim();
     if (!text && attachments.length === 0) throw new Error(NOTHING_TO_SEND);
-    const args: Record<string, string> = { id: threadId, text };
+    const args: Record<string, string> = { thread: threadId, text };
     if (attachments.length > 0) args.attachments = attachments.join("\n");
     // The composer's own text, so the message's bubble draws the same tags (only when it
     // has any: without tags it is the text itself).
@@ -249,7 +237,7 @@ export async function sendThreadDraft(threadId: string, emberFocus?: EmberFocusT
  */
 export async function resendThreadMessage(threadId: string, m: SentMessage, draftKey = threadDraftKey(threadId)): Promise<boolean> {
   const current = draftLifetime(draftKey);
-  const args: Record<string, string> = { id: threadId, text: m.text };
+  const args: Record<string, string> = { thread: threadId, text: m.text };
   if (m.attachments.length > 0) args.attachments = m.attachments.join("\n");
   if (m.composerText && m.composerText !== m.text) args["composer-text"] = m.composerText;
   const release = holdFailedNotice(threadId);
@@ -379,7 +367,7 @@ export async function cancelThreadMessage(threadId: string, itemId: string, m: S
   takingBack.add(itemId);
   try {
     const failure = { read: false };
-    const res = await runCommandForResult(THREAD_COMMANDS.cancelMessage, { id: threadId, message: itemId }, { ctx: threadContext(threadId), quiet: true, expected: (err) => (failure.read = alreadyRead(err)) });
+    const res = await runCommandForResult(THREAD_COMMANDS.cancelMessage, { thread: threadId, message: itemId }, { ctx: threadContext(threadId), quiet: true, expected: (err) => (failure.read = alreadyRead(err)) });
     if (!current()) return false;
     if (res === null) {
       if (failure.read) notify({ level: "info", title: "Claude already read your message", id: `read:${itemId}` });
@@ -415,7 +403,7 @@ export async function resendNotSentMessage(threadId: string, itemId: string): Pr
   if (takingBack.has(itemId)) return false;
   takingBack.add(itemId);
   try {
-    const res = await runCommandForResult(THREAD_COMMANDS.resendMessage, { id: threadId, message: itemId }, { ctx: threadContext(threadId), quiet: true });
+    const res = await runCommandForResult(THREAD_COMMANDS.resendMessage, { thread: threadId, message: itemId }, { ctx: threadContext(threadId), quiet: true });
     if (res === null) return false;
     const gone = goneAttachmentsOf(res.resultJson);
     if (gone.length > 0) notify({ level: "info", title: `Sent without ${gone.join(", ")}`, description: `No longer staged: attach ${gone.length > 1 ? "them" : "it"} again` });
@@ -431,7 +419,7 @@ export async function resendNotSentMessage(threadId: string, itemId: string): Pr
  * timeline's turn header says "Interrupted"; a failure still toasts.
  */
 export async function interruptThread(threadId: string): Promise<boolean> {
-  return (await runCommandForResult(THREAD_COMMANDS.interrupt, { id: threadId }, { ctx: threadContext(threadId), quiet: true })) !== null;
+  return (await runCommandForResult(THREAD_COMMANDS.interrupt, { thread: threadId }, { ctx: threadContext(threadId), quiet: true })) !== null;
 }
 
 /** Threads whose thread.compact is on its way: the chip and the card's row share this, so a second press sends nothing. */
@@ -444,7 +432,7 @@ export async function compactThread(threadId: string): Promise<boolean> {
   if (compacting.has(threadId)) return false;
   compacting.add(threadId);
   try {
-    return (await runCommandForResult(THREAD_COMMANDS.compact, { id: threadId }, { ctx: threadContext(threadId), quiet: true })) !== null;
+    return (await runCommandForResult(THREAD_COMMANDS.compact, { thread: threadId }, { ctx: threadContext(threadId), quiet: true })) !== null;
   } finally {
     compacting.delete(threadId);
   }
@@ -456,7 +444,7 @@ export async function compactThread(threadId: string): Promise<boolean> {
  */
 export async function stopShell(threadId: string, taskId: string): Promise<boolean> {
   const failure = { gone: false };
-  const res = await runCommandForResult(THREAD_COMMANDS.stopShell, { id: threadId, task: taskId }, { ctx: threadContext(threadId), quiet: true, expected: (err) => (failure.gone = isNotFound(err)) });
+  const res = await runCommandForResult(THREAD_COMMANDS.stopShell, { thread: threadId, task: taskId }, { ctx: threadContext(threadId), quiet: true, expected: (err) => (failure.gone = isNotFound(err)) });
   return res !== null || failure.gone;
 }
 
@@ -469,7 +457,7 @@ export async function stopShell(threadId: string, taskId: string): Promise<boole
  * Quiet otherwise: the timeline shows the outcome.
  */
 export async function respondThread(threadId: string, requestId: string, decision: PermissionDecision, opts: { answers?: Record<string, string>; message?: string } = {}): Promise<boolean> {
-  const args: Record<string, string> = { id: threadId, request: requestId, decision };
+  const args: Record<string, string> = { thread: threadId, request: requestId, decision };
   if (opts.answers) args.answer = JSON.stringify(opts.answers);
   if (opts.message?.trim()) args.message = opts.message.trim();
   setAnswering(threadId, requestId, true);
@@ -486,19 +474,19 @@ export async function respondThread(threadId: string, requestId: string, decisio
 }
 
 /**
- * Changes the effort (thread.set-effort): Claude restarts with it, at once when idle, else
+ * Changes the effort (thread.edit --effort): Claude restarts with it, at once when idle, else
  * after the running turn (Thread.effortPending says so meanwhile).
  */
 export async function setThreadEffort(threadId: string, effort: string): Promise<boolean> {
-  return (await runCommandForResult(THREAD_COMMANDS.setEffort, { id: threadId, effort }, { ctx: threadContext(threadId), quiet: true })) !== null;
+  return (await runCommandForResult(THREAD_COMMANDS.edit, { thread: threadId, effort }, { ctx: threadContext(threadId), quiet: true })) !== null;
 }
 
-/** Switches the model from the next request (thread.set-model). From the composer's picker, which shows it: no success toast. */
+/** Switches the model from the next request (thread.edit --model). From the composer's picker, which shows it: no success toast. */
 export function setThreadModel(threadId: string, model: string): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.setModel, { id: threadId, model }, threadContext(threadId), { inView: true });
+  return runCommand(THREAD_COMMANDS.edit, { thread: threadId, model }, threadContext(threadId), { inView: true });
 }
 
-/** Switches the permission mode (thread.set-mode); Claude's default cannot be chosen live. From the composer's picker, which shows it: no success toast. */
+/** Switches the permission mode (thread.edit --permission); Claude's default cannot be chosen live. From the composer's picker, which shows it: no success toast. */
 export function setThreadPermission(threadId: string, permission: ComposePermission): Promise<boolean> {
-  return runCommand(THREAD_COMMANDS.setMode, { id: threadId, permission }, threadContext(threadId), { inView: true });
+  return runCommand(THREAD_COMMANDS.edit, { thread: threadId, permission }, threadContext(threadId), { inView: true });
 }

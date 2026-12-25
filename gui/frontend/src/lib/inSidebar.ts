@@ -29,7 +29,7 @@ export function inSidebar(t: SidebarFields, byId: ThreadsById): boolean {
 /**
  * What a focusThread intent does: "select" the thread (switch the view to it), "skip" it
  * (the view stays), or "wait" for it (not in the thread list yet: the intent and the list
- * event travel separately; decide once it arrives). An explicit intent (thread.focus, a
+ * event travel separately; decide once it arrives). An explicit intent (thread.open --focus, an
  * open verb's --focus: the user or an agent asked for this thread) selects any
  * thread. A non-explicit one (a thread-starting verb's creation focus) selects only a
  * thread in the sidebar: a hidden child never takes the view. The daemon sends no creation

@@ -13,7 +13,8 @@ import (
 )
 
 // thread.restart asks only when the restart cuts something off: a turn (interrupted) or
-// background work (stopped). A thread whose Claude is not running is not restarted.
+// background work (stopped). A thread whose Claude is not running is not restarted. Run reads the
+// thread once more: after a failed setup it tries that again instead (TestThreadSetupCommands).
 func TestThreadRestart(t *testing.T) {
 	connected := v1.ThreadState_THREAD_STATE_CONNECTED
 	live := func(status v1.ThreadStatus, reason string) *v1.Thread {
@@ -35,23 +36,23 @@ func TestThreadRestart(t *testing.T) {
 	}{
 		{name: "an idle thread restarts without asking", ctx: command.Context{ActiveThreadID: "s5"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_IDLE, "at prompt"),
-			wantMsg: "restarting Claude for thread drv (s5); the conversation continues", wantReqs: []any{get, restart}},
-		{name: "a finished turn restarts without asking", args: map[string]string{"id": "s5"},
+			wantMsg: "restarting Claude for thread drv (s5); the conversation continues", wantReqs: []any{get, get, restart}},
+		{name: "a finished turn restarts without asking", args: map[string]string{"thread": "s5"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "finished"),
 			wantMsg: "restarting Claude for thread drv (s5); the conversation continues"},
-		{name: "a working thread asks", args: map[string]string{"id": "s5"},
+		{name: "a working thread asks", args: map[string]string{"thread": "s5"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_BUSY, "working"), wantAsk: interrupted, wantReqs: []any{get, get}},
-		{name: "a pending question asks", args: map[string]string{"id": "s5"},
+		{name: "a pending question asks", args: map[string]string{"thread": "s5"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "question: Which one?"), wantAsk: interrupted},
-		{name: "a starting thread asks", args: map[string]string{"id": "s5"},
+		{name: "a starting thread asks", args: map[string]string{"thread": "s5"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_STARTING}, wantAsk: interrupted},
-		{name: "background work asks", args: map[string]string{"id": "s5"},
+		{name: "background work asks", args: map[string]string{"thread": "s5"},
 			current: &v1.Thread{Name: "drv", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_IDLE, BackgroundAgentsRunning: 1},
 			wantAsk: "Restart Claude for drv? The conversation continues, but 1 background agent is running; restarting stops it."},
-		{name: "a working thread restarts once confirmed", args: map[string]string{"id": "s5"}, confirmed: true,
+		{name: "a working thread restarts once confirmed", args: map[string]string{"thread": "s5"}, confirmed: true,
 			current: live(v1.ThreadStatus_THREAD_STATUS_BUSY, "working"),
-			wantMsg: "restarting Claude for thread drv (s5); the conversation continues", wantReqs: []any{restart}},
-		{name: "a stopped thread is left as it is", args: map[string]string{"id": "s5"},
+			wantMsg: "restarting Claude for thread drv (s5); the conversation continues", wantReqs: []any{get, restart}},
+		{name: "a stopped thread is left as it is", args: map[string]string{"thread": "s5"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_DISCONNECTED},
 			wantMsg: "Claude is not running for thread drv (s5); its next message starts it with the current environment"},
 		{name: "unavailable in the GUI without a thread", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},

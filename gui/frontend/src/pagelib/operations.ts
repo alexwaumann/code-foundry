@@ -948,12 +948,12 @@ export interface CommandTypes {
     /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
     focus?: boolean;
   }, NavigationResult];
-  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.list, thread.get, thread.list. */
+  /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.list, thread.get, thread.list, thread.transcript. */
   "thread.archive": [{
     /** false: unarchive it. true if left out. */
     archived?: boolean;
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
-    id?: string;
+    thread?: string;
   }, ThreadBatch | null];
   /** Links an artifact to a thread, or takes it off. It links itself when the thread attaches, edits or opens it. Once it was taken off, only an edit or the user does that. The result waits for the page's watches of artifact.list. */
   "thread.artifact.link": [{
@@ -967,7 +967,7 @@ export interface CommandTypes {
   /** Opens a thread's tab, or shows the one it has. Changes no watch: the result does not wait. */
   "thread.open": [{
     /** The thread's id. A plugin's page in a thread's tab has it from its view. */
-    id: string;
+    thread: string;
     /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
     focus?: boolean;
   }, NavigationResult];
@@ -976,7 +976,7 @@ export interface CommandTypes {
     /** false: unpin it. true if left out. */
     pinned?: boolean;
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
-    id?: string;
+    thread?: string;
   }, null];
   /** Links the pull request to a thread that the user picks. The result waits for the page's watches of thread.get, thread.list. */
   "thread.pr.link": [{
@@ -986,12 +986,15 @@ export interface CommandTypes {
     /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
     pick?: boolean;
   }, null];
-  /** Renames the thread. The result waits for the page's watches of thread.get, thread.list. */
+  /** Renames the thread, or with auto names it again by its overall task. The result waits for the page's watches of thread.get, thread.list. */
   "thread.rename": [{
-    name: string;
+    /** The new name, which turns off automatic naming. Required without auto. */
+    name?: string;
+    /** Name it again by its overall task, from its first message and latest turns, instead. */
+    auto?: boolean;
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
-    id?: string;
-  }, null];
+    thread?: string;
+  }, ThreadSummary | null];
   /** Opens a web address in the user's browser, as a link in a thread does. Changes no watch: the result does not wait. */
   "url.open": [{
     /** An absolute http or https address without a user name or a password. Any other is invalid. */
@@ -4264,7 +4267,7 @@ export interface ThreadSummary {
   contextRereadUsd?: number;
   /** Claude Code's own id of the conversation. */
   claudeSessionId?: string;
-  /** 1, and one more each time thread.reseed started it over with an empty conversation. */
+  /** 1, and one more each time it started over with an empty conversation (Ember's thread does). */
   epoch?: number;
   /** It is started over once the running turn ends. */
   reseedPending?: boolean;

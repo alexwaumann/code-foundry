@@ -27,7 +27,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 	path := filepath.Join(t.TempDir(), settings.FileName)
 	file := `[keybindings]
 "view.bottom.toggle" = "cmd+j"
-"thread.previous" = "cmd+shift+["
+"thread.next --back" = "cmd+shift+["
 "pr.dashboard.open" = "cmd+shift+w"
 "view.panel.gone" = "cmd+y"
 "view.panel.toggle" = "cmd+shift+e"
@@ -37,7 +37,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 "help.open" = "cmd+alt+\\"
 "thread.rename" = "f2+cmd"
 "project.open" = "cmd+ctrl+1"
-"view.usage" = "cmd+shift+k"
+"usage.open" = "cmd+shift+k"
 `
 	if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
 		t.Fatal(err)
@@ -59,7 +59,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 		"view.panel.expand":  `unknown command "view.panel.expand"`,
 		"view.panel.new-tab": `unknown command "view.panel.new-tab"`,
 		"view.panel.split":   `unknown command "view.panel.split"`,
-		"thread.previous":    "cmd+shift+[ is already bound to tab.focus previous",
+		"thread.next --back": "cmd+shift+[ is already bound to tab.focus previous",
 		"pr.dashboard.open":  "cmd+shift+w is already bound to pane.close",
 		"view.panel.gone":    `unknown command "view.panel.gone"`,
 		"thread.rename":      "unknown key",
@@ -70,7 +70,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 			t.Errorf("%s: issue %q, want one containing %q (issues: %v)", name, got, want, issues)
 		}
 	}
-	for _, name := range []string{"help.open", "view.usage"} {
+	for _, name := range []string{"help.open", "usage.open"} {
 		if msg, ok := issues[name]; ok {
 			t.Errorf("%s: unexpected issue %q", name, msg)
 		}
@@ -95,12 +95,12 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 		"tab.focus previous": {"cmd+shift+["},
 		"pane.close":         {"cmd+shift+w"},
 		// Rejected overrides leave the command on its own default (none, since the shell).
-		"thread.previous":   nil,
-		"pr.dashboard.open": nil,
-		"project.open":      nil,
+		"thread.next --back": nil,
+		"pr.dashboard.open":  nil,
+		"project.open":       nil,
 		// A free retired chord may be bound again; an unrelated override applies.
 		"help.open":  {"cmd+alt+\\"},
-		"view.usage": {"cmd+shift+k"},
+		"usage.open": {"cmd+shift+k"},
 	} {
 		if got := chords(name); !slices.Equal(got, want) && (len(got) != 0 || len(want) != 0) {
 			t.Errorf("%s keybindings = %v, want %v", name, got, want)
@@ -112,7 +112,7 @@ func TestStaleKeybindingOverrides(t *testing.T) {
 // before (cmd+shift+n and cmd+shift+s free, cmd+shift+a reserved and refused): an override
 // that already names one keeps it, and the new default's command goes without that chord (its
 // value reads "none"), with no issue: nothing in the file is ignored. Nothing ends up on two
-// commands. thread.finished.next's cmd+shift+b came later by the same rule.
+// commands. Next Finished Thread's cmd+shift+b came later by the same rule.
 func TestPutAwayChordsKeepUserOverrides(t *testing.T) {
 	reg := command.NewRegistry()
 	if err := all.Register(reg, all.Deps{Emitter: &commandtest.Emitter{}}); err != nil {
@@ -121,7 +121,7 @@ func TestPutAwayChordsKeepUserOverrides(t *testing.T) {
 	path := filepath.Join(t.TempDir(), settings.FileName)
 	file := `[keybindings]
 "thread.new" = "cmd+shift+n"
-"view.usage" = "cmd+shift+a"
+"usage.open" = "cmd+shift+a"
 "thread.pin" = "cmd+shift+s"
 "thread.fork" = "cmd+shift+b"
 `
@@ -138,18 +138,20 @@ func TestPutAwayChordsKeepUserOverrides(t *testing.T) {
 	if is := st.Snapshot().Issues; len(is) != 0 {
 		t.Errorf("issues = %v, want none", is)
 	}
-	for _, name := range []string{"thread.needs.next", "thread.archive", "thread.snooze.default", "thread.finished.next"} {
+	for _, name := range []string{"thread.next waiting", "thread.archive", "thread.snooze --snoozed", "thread.next done"} {
 		if v := st.Snapshot().Values[settings.KeybindingKey(name)]; v != settings.KeybindingNone {
 			t.Errorf("%s value = %q, want none", name, v)
 		}
 	}
 	owners := map[string][]string{}
-	for _, l := range reg.List(command.Context{}, true) {
-		for _, k := range l.Command.Keybindings {
-			owners[k] = append(owners[k], l.Command.Name)
+	for _, c := range reg.Declared() {
+		for _, call := range c.Calls {
+			for _, k := range call.Keybindings {
+				owners[k] = append(owners[k], call.Call)
+			}
 		}
 	}
-	for chord, want := range map[string]string{"cmd+shift+n": "thread.new", "cmd+shift+a": "view.usage", "cmd+shift+s": "thread.pin", "cmd+shift+b": "thread.fork"} {
+	for chord, want := range map[string]string{"cmd+shift+n": "thread.new", "cmd+shift+a": "usage.open", "cmd+shift+s": "thread.pin", "cmd+shift+b": "thread.fork"} {
 		if got := owners[chord]; !slices.Equal(got, []string{want}) {
 			t.Errorf("%s runs %v, want only %s", chord, got, want)
 		}
@@ -163,13 +165,21 @@ func TestPutAwayChordsKeepUserOverrides(t *testing.T) {
 		t.Errorf("settings file =\n%s\nwant it untouched", b)
 	}
 	// Binding the yielded command to a chord of its own takes it back.
-	if _, err := st.Update(context.Background(), map[string]string{"keybindings.thread.needs.next": "cmd+alt+n"}); err != nil {
+	if _, err := st.Update(context.Background(), map[string]string{settings.KeybindingKey("thread.next waiting"): "cmd+alt+n"}); err != nil {
 		t.Fatal(err)
 	}
-	if c, _ := reg.Get("thread.needs.next"); !slices.Equal(c.Keybindings, []string{"cmd+alt+n"}) {
-		t.Errorf("thread.needs.next keybindings = %v after its own override", c.Keybindings)
+	owners = map[string][]string{}
+	for _, c := range reg.Declared() {
+		for _, call := range c.Calls {
+			for _, k := range call.Keybindings {
+				owners[k] = append(owners[k], call.Call)
+			}
+		}
 	}
-	if v := st.Snapshot().Values[settings.KeybindingKey("thread.needs.next")]; v != "cmd+alt+n" {
-		t.Errorf("thread.needs.next value = %q after its own override", v)
+	if got := owners["cmd+alt+n"]; !slices.Equal(got, []string{"thread.next waiting"}) {
+		t.Errorf("cmd+alt+n runs %v after the row's own override", got)
+	}
+	if v := st.Snapshot().Values[settings.KeybindingKey("thread.next waiting")]; v != "cmd+alt+n" {
+		t.Errorf("thread.next waiting value = %q after its own override", v)
 	}
 }

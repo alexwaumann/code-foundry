@@ -163,9 +163,11 @@ func TestKeyTablesAreCommandsNames(t *testing.T) {
 	}
 	// pr.open kept its name, and a key gives it a flag that it did not need before (keysGitHub).
 	kept := map[string]bool{"pr.open": true}
-	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub, "keys-app": keysApp, "keys-plugins": keysPlugins, "keys-projects": keysProjects, "keys-files": keysFiles} {
+	for step, table := range map[string]map[string]string{"keys-window": keysWindow, "keys-github": keysGitHub, "keys-app": keysApp, "keys-plugins": keysPlugins, "keys-projects": keysProjects, "keys-files": keysFiles, "keys-work": keysWork} {
 		for from, to := range table {
-			if _, ok := command.Renamed(from); !ok && !kept[from] {
+			// A command that became the window's own (view.thread-info -> thread.info) is gone for
+			// a thread or the CLI, and is still renamed for a key.
+			if command.WhyGone(from) == "" && !kept[from] {
 				t.Errorf("%s: %s is no name that internal/command renamed", step, from)
 			}
 			if !calls[to] {

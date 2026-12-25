@@ -157,7 +157,7 @@ export function threadRowModel(s: ThreadPlaceInput, projects: ProjectLookup, wor
 export type ThreadPlaces = Pick<ThreadView, "projectIds" | "workspaceId">;
 
 /**
- * Whether "New thread on this branch" (thread.new-like) is offered for a thread: it has a
+ * Whether "New thread on this branch" (thread.new --like) is offered for a thread: it has a
  * project or a workspace. The daemon's availability is the same rule
  * (internal/command canNewLike); the row and header menus and the palette follow it.
  */
@@ -166,7 +166,7 @@ export function canNewLike(t: ThreadPlaces | undefined): boolean {
 }
 
 /**
- * Whether "Run in…" (thread.run-in) is offered for a thread: two or more places to run
+ * Whether "Run in…" (thread.move) is offered for a thread: two or more places to run
  * among its projects and its workspace's folder. The daemon's availability is the same
  * rule (internal/command runElsewhere).
  */

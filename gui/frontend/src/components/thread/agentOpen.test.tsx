@@ -86,7 +86,7 @@ function showTimeline(items: ThreadItemView[], agents: AgentRunView[]) {
 
 beforeEach(() => {
   openAgentRun.mockClear();
-  useCommandsStore.setState({ commands: [cmd("thread.agent.open")] });
+  useCommandsStore.setState({ commands: [cmd("thread.open")] });
 });
 
 afterEach(cleanup);
@@ -118,7 +118,7 @@ describe("Open on Agent rows", () => {
     expect(open.closest("button.row")).toBeNull();
   });
 
-  it("nothing to open without a known run, or where thread.agent.open is not listed", () => {
+  it("nothing to open without a known run, or where thread.open is not listed", () => {
     showTimeline([user, call("toolu_a1")], []);
     expect(screen.queryByTestId("thread-agent-open")).toBeNull();
     cleanup();
@@ -158,7 +158,7 @@ describe("the strip's run names", () => {
     expect(openAgentRun).toHaveBeenCalledWith("s", "a2");
   });
 
-  it("are plain text where thread.agent.open is not listed", () => {
+  it("are plain text where thread.open is not listed", () => {
     useCommandsStore.setState({ commands: [] });
     useThreadsStore.setState({ byId: { s: thread }, order: ["s"] });
     setLog([], [run("a1", { description: "PR 1" }), run("a2", { description: "PR 2" })]);

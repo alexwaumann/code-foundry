@@ -197,7 +197,7 @@ func TestNextDaemonStopsWhatADeadOneLeft(t *testing.T) {
 	}
 	id, _, _ := strings.Cut(listed.Msg.GetMessage(), " ")
 	refused = make(chan error, 8) // what the dead daemon owed answers for
-	later(c, "thread.send", map[string]string{"id": id, "text": "Go on"})
+	later(c, "thread.send", map[string]string{"thread": id, "text": "Go on"})
 	if got := pids("claude", 2); slices.Contains(got[1:], was["claude"]) {
 		t.Errorf("Claudes %v: the first one again", got)
 	}

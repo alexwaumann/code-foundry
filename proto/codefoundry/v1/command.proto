@@ -166,8 +166,13 @@ message Command {
   // pages it shows, and Invoke refuses it from anybody else.
   bool internal = 12;
   // Further calls of the command with a title and a chord of their own. A command that has
-  // some is asked for no optional argument but those that a row's ask names.
+  // some is asked for no optional argument but those that a row's ask, or the command's own
+  // ask, names.
   repeated CommandRow rows = 13;
+  // The optional arguments that the user is asked for when a key or the palette runs the
+  // command itself, of a command with rows, as a row's ask is for the row: thread.rename asks
+  // for the name, which its row Regenerate Thread Name does without.
+  repeated string ask = 14;
 }
 
 message ListCommandsRequest {

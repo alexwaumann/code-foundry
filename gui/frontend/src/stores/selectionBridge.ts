@@ -124,7 +124,7 @@ export function planRoute(sel: Selection, s: LayoutState, opts: SelectOptions = 
       return {
         kind: "command",
         name: "thread.open",
-        args: { id: sel.id, focus: "true", ...(opts.preview ? { preview: "true" } : {}), ...(opts.from ? { from: opts.from } : {}) },
+        args: { thread: sel.id, focus: "true", ...(opts.preview ? { preview: "true" } : {}), ...(opts.from ? { from: opts.from } : {}) },
       };
     case "view": {
       if (sel.name === EMBER_VIEW) return emberThread ? planRoute({ kind: "thread", id: emberThread }, s, opts) : { kind: "none" };
@@ -244,7 +244,7 @@ export function startSelectionBridge(): () => void {
     if (s.currentSpaceId === prev.currentSpaceId && s.spaces === prev.spaces && s.panes === prev.panes && s.tabs === prev.tabs && s.loaded === prev.loaded) return;
     mirror();
   });
-  // A thread selected before the shell first drew (a sidebar click or a thread.focus before
+  // A thread selected before the shell first drew (a sidebar click or a thread.open --focus before
   // the layout arrived) opens now, as it would have; otherwise the selection follows the layout.
   const early = useUiStore.getState().selection;
   if (early.kind !== "thread" || !routeSelect(early, { focusPrompt: true })) mirror();

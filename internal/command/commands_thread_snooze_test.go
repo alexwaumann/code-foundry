@@ -25,6 +25,8 @@ func TestThreadSnooze(t *testing.T) {
 	far := time.Date(2099, time.January, 2, 15, 4, 0, 0, time.UTC)
 	farMsg := "snoozed thread drv (s5) until " + far.In(time.Local).Format("Mon Jan 2 2006 3:04 PM")
 	snoozeFar := command.SnoozeThreadParams{ID: "s5", Until: far}
+	now := time.Now() // the default snooze without a setting: tomorrow at 9:00 AM
+	tomorrow := time.Date(now.Year(), now.Month(), now.Day()+1, 9, 0, 0, 0, time.Local)
 
 	tests := []struct {
 		name       string
@@ -42,64 +44,64 @@ func TestThreadSnooze(t *testing.T) {
 		// second, for durations from now).
 		wantUntil time.Duration
 	}{
-		{name: "an idle thread snoozes without asking", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"until": "2099-01-02T15:04:00Z"},
+		{name: "an idle thread snoozes without asking", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"at": "2099-01-02T15:04:00Z"},
 			current: idle, wantMsg: farMsg, wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Until: far, ByThreadID: "s5"}}},
-		{name: "a duration is from now", args: map[string]string{"id": "s5", "until": "90m"},
+		{name: "a duration is from now", args: map[string]string{"thread": "s5", "at": "90m"},
 			current: idle, wantUntil: 90 * time.Minute},
-		{name: "a finished turn snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
+		{name: "a finished turn snoozes without asking", args: map[string]string{"thread": "s5", "at": "2099-01-02T15:04:00Z"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "finished"), wantMsg: farMsg},
-		{name: "a disconnected thread snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
+		{name: "a disconnected thread snoozes without asking", args: map[string]string{"thread": "s5", "at": "2099-01-02T15:04:00Z"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_DISCONNECTED, Status: v1.ThreadStatus_THREAD_STATUS_ERROR, StatusReason: "interrupted"},
 			wantMsg: farMsg},
 		// A snooze cuts nothing off: never a question.
-		{name: "a working thread snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"}, current: busy,
+		{name: "a working thread snoozes without asking", args: map[string]string{"thread": "s5", "at": "2099-01-02T15:04:00Z"}, current: busy,
 			wantMsg: farMsg, wantReqs: []any{snoozeFar}},
-		{name: "a starting thread snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
+		{name: "a starting thread snoozes without asking", args: map[string]string{"thread": "s5", "at": "2099-01-02T15:04:00Z"},
 			current: &v1.Thread{Name: "drv", State: v1.ThreadState_THREAD_STATE_STARTING}, wantMsg: farMsg, wantReqs: []any{snoozeFar}},
-		{name: "a pending permission snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
+		{name: "a pending permission snoozes without asking", args: map[string]string{"thread": "s5", "at": "2099-01-02T15:04:00Z"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "permission: Bash rm -rf x"), wantMsg: farMsg, wantReqs: []any{snoozeFar}},
-		{name: "a pending question snoozes without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
+		{name: "a pending question snoozes without asking", args: map[string]string{"thread": "s5", "at": "2099-01-02T15:04:00Z"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "question: Which one?"), wantMsg: farMsg, wantReqs: []any{snoozeFar}},
-		{name: "background agents snooze without asking", args: map[string]string{"id": "s5", "until": "2099-01-02T15:04:00Z"},
+		{name: "background agents snooze without asking", args: map[string]string{"thread": "s5", "at": "2099-01-02T15:04:00Z"},
 			current: &v1.Thread{Name: "drv", State: connected, Status: v1.ThreadStatus_THREAD_STATUS_IDLE, BackgroundAgentsRunning: 2, BackgroundShellsRunning: 1},
 			wantMsg: farMsg, wantReqs: []any{snoozeFar}},
-		{name: "save puts an idle thread away without asking", args: map[string]string{"id": "s5", "save": "true"},
+		{name: "save puts an idle thread away without asking", args: map[string]string{"thread": "s5", "save": "true"},
 			current: idle, wantMsg: "saved thread drv (s5) for later", wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Save: true}}},
-		{name: "save does not ask while Claude works", args: map[string]string{"id": "s5", "save": "true"}, current: busy,
+		{name: "save does not ask while Claude works", args: map[string]string{"thread": "s5", "save": "true"}, current: busy,
 			wantMsg: "saved thread drv (s5) for later", wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Save: true}}},
-		{name: "save does not ask while Claude waits on an answer", args: map[string]string{"id": "s5", "save": "true"},
+		{name: "save does not ask while Claude waits on an answer", args: map[string]string{"thread": "s5", "save": "true"},
 			current: live(v1.ThreadStatus_THREAD_STATUS_NEEDS_ATTENTION, "question: Which one?"),
 			wantMsg: "saved thread drv (s5) for later", wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Save: true}}},
-		{name: "save and until together", args: map[string]string{"id": "s5", "save": "true", "until": "1h"}, current: busy,
+		{name: "save and until together", args: map[string]string{"thread": "s5", "save": "true", "at": "1h"}, current: busy,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
-		{name: "nothing to snooze until", args: map[string]string{"id": "s5"}, current: busy,
+		{name: "no time is the default snooze", args: map[string]string{"thread": "s5"}, current: busy,
+			wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Until: tomorrow}}},
+		{name: "an unparsable until fails without asking", args: map[string]string{"thread": "s5", "at": "soon"}, current: busy,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
-		{name: "an unparsable until fails without asking", args: map[string]string{"id": "s5", "until": "soon"}, current: busy,
-			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
-		{name: "a past until fails without asking", args: map[string]string{"id": "s5", "until": "2001-01-01"}, current: busy,
+		{name: "a past until fails without asking", args: map[string]string{"thread": "s5", "at": "2001-01-01"}, current: busy,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
 		// Until an event.
-		{name: "until a pull request event", args: map[string]string{"id": "s5", "until-pr": "#812", "on": "merged"}, current: busy,
+		{name: "until a pull request event", args: map[string]string{"thread": "s5", "number": "812", "until": "merged"}, current: busy,
 			wantMsg:  "snoozed thread drv (s5) until merged on #812",
 			wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "merged"}}}},
-		{name: "until checks finish by default", args: map[string]string{"id": "s5", "until-pr": "acme/web#812"}, current: idle,
+		{name: "until checks finish by default", args: map[string]string{"thread": "s5", "repo": "acme/web", "number": "812"}, current: idle,
 			wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Event: &v1.SnoozeEvent{PullRequest: "acme/web#812"}}}},
-		{name: "a thread snoozing itself until an event", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"until-pr": "#812", "on": "checks-done"},
+		{name: "a thread snoozing itself until an event", ctx: command.Context{ActiveThreadID: "s5"}, args: map[string]string{"number": "812", "until": "checks-done"},
 			current: busy, wantReqs: []any{command.SnoozeThreadParams{ID: "s5", ByThreadID: "s5", Event: &v1.SnoozeEvent{PullRequest: "#812", Condition: "checks-done"}}}},
-		{name: "until a plugin's wake source", args: map[string]string{"id": "s5", "until-plugin": "hello/tick", "arg": "every=1h\nn=2"}, current: idle,
+		{name: "until a plugin's wake source", args: map[string]string{"thread": "s5", "plugin": "hello/tick", "arg": "every=1h\nn=2"}, current: idle,
 			wantReqs: []any{command.SnoozeThreadParams{ID: "s5", Event: &v1.SnoozeEvent{Plugin: "hello/tick", Args: map[string]string{"every": "1h", "n": "2"}}}}},
-		{name: "an event and a time", args: map[string]string{"id": "s5", "until-pr": "#1", "until": "1h"}, current: idle,
+		{name: "an event and a time", args: map[string]string{"thread": "s5", "number": "1", "at": "1h"}, current: idle,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
-		{name: "an event and save", args: map[string]string{"id": "s5", "until-plugin": "a/b", "save": "true"}, current: idle,
+		{name: "an event and save", args: map[string]string{"thread": "s5", "plugin": "a/b", "save": "true"}, current: idle,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
-		{name: "two events", args: map[string]string{"id": "s5", "until-plugin": "a/b", "until-pr": "#1"}, current: idle,
+		{name: "two events", args: map[string]string{"thread": "s5", "plugin": "a/b", "number": "1"}, current: idle,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
-		{name: "on without a pull request", args: map[string]string{"id": "s5", "on": "merged", "until": "1h"}, current: idle,
+		{name: "on without a pull request", args: map[string]string{"thread": "s5", "until": "merged", "at": "1h"}, current: idle,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
-		{name: "arg without a plugin", args: map[string]string{"id": "s5", "arg": "a=b", "until-pr": "#1"}, current: idle,
+		{name: "arg without a plugin", args: map[string]string{"thread": "s5", "arg": "a=b", "number": "1"}, current: idle,
 			wantErr: command.ErrInvalidArgs, wantReqs: []any{}},
-		{name: "missing a thread", args: map[string]string{"until": "1h"}, wantErr: command.ErrInvalidArgs},
-		{name: "an unknown thread fails in Run, not with a confirmation", args: map[string]string{"id": "s5", "until": "1h"},
+		{name: "missing a thread", args: map[string]string{"at": "1h"}, wantErr: command.ErrInvalidArgs},
+		{name: "an unknown thread fails in Run, not with a confirmation", args: map[string]string{"thread": "s5", "at": "1h"},
 			backendErr: connect.NewError(connect.CodeNotFound, errors.New("nope")), wantCode: connect.CodeNotFound},
 	}
 	for _, tt := range tests {
@@ -181,8 +183,8 @@ func TestThreadSnoozeEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "#812 Fix login\n  --until-pr acme/web#812 --on checks-done\n  --until-pr acme/web#812 --on merged\n" +
-		"Tick (Hello): --until-plugin hello/tick --arg a=b --arg every=10s"
+	want := "#812 Fix login\n  --repo acme/web --number 812 --until checks-done\n  --repo acme/web --number 812 --until merged\n" +
+		"Tick (Hello): --plugin hello/tick --arg a=b --arg every=10s"
 	if res.Message != want {
 		t.Errorf("message =\n%s\nwant\n%s", res.Message, want)
 	}

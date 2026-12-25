@@ -3,7 +3,7 @@ import { isUnread, needsBySpace, nextFinishedThread, unreadBySpace, type ShellLi
 
 /**
  * The unread set (a turn that finished unseen, a call that does not block) behind the space tabs'
- * mark and thread.finished.next. The rows are the list keys' reading of a thread (stores/context.ts):
+ * mark and thread.next done. The rows are the list keys' reading of a thread (stores/context.ts):
  * a thread whose transcript is gone has group "error" there, whatever status it kept.
  */
 const t = (id: string, o: Partial<ShellListThread> = {}): ShellListThread => ({

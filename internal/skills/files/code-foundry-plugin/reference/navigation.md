@@ -118,7 +118,7 @@ it, and open the tab or make the call as usual.
 ### Threads and terminals
 
 ```js
-helper.onclick = () => cfView.invoke("thread.open", { id })
+helper.onclick = () => cfView.invoke("thread.open", { thread: id })
 shell.onclick = () => cfView.invoke("terminal.new", { thread: id })
 ```
 

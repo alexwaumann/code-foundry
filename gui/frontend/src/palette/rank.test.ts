@@ -35,6 +35,14 @@ describe("rankCommands", () => {
     expect(rankCommands(commands, query)[0]?.name).toBe(want);
   });
 
+  it("matches no value that a row gives only as the choice it highlights when asked", () => {
+    const model: CommandView = { ...cmd("thread.edit", "Set Thread Model", "Thread"), call: "thread.edit --model claude-opus-5-5[1m]", given: { model: "claude-opus-5-5[1m]" }, asks: ["model"] };
+    const left: CommandView = { ...cmd("pane.focus", "Focus Pane Left", "Layout"), call: "pane.focus left", given: { direction: "left" }, asks: [] };
+    expect(rankCommands([model, left], "1")).toEqual([]);
+    expect(rankCommands([model, left], "--model")).toEqual([model]);
+    expect(rankCommands([model, left], "pane.focus left")).toEqual([left]);
+  });
+
   it("ranks bound panel commands above the unbound one", () => {
     expect(rankCommands(commands, "panel").map((c) => c.name)).toEqual(["view.panel.split", "view.panel.toggle", "view.panel.expand"]);
   });

@@ -73,7 +73,7 @@ test("Save as workspace: the name takes the keyboard as the menu closes", async 
   await expect(page.getByTestId("save-workspace-name")).toBeFocused();
 });
 
-// The like composer's read-only set, mode, banner, primary and thread.new-like, the title and row
+// The like composer's read-only set, mode, banner, primary and thread.new --like, the title and row
 // menus' items: ComposerProjectSet.test.tsx. Here Escape back to the thread and the palette's entry taking the prompt.
 test("New thread on this branch: Escape goes back to the thread; from the palette it takes the prompt", async ({ page }) => {
   const t = (await mockPost("set-thread?projects=repo-cf&name=Solo")) as ThreadSummary;

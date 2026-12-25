@@ -39,7 +39,7 @@ export interface CommandView {
   call?: string;
   /** The args a row gives. */
   given?: Record<string, string>;
-  /** Optional args the palette asks for; present on a command with rows, and on its rows: the rows say it, not the arg's type. */
+  /** Optional args the palette asks for; present on a command with rows (its own ask), and on its rows: they say it, not the arg's type. */
   asks?: string[];
   title: string;
   description: string;
@@ -159,7 +159,7 @@ export function toCommandViews(c: Command): CommandView[] {
   const own = toCommandView(c);
   if (c.rows.length === 0) return [own];
   return [
-    { ...own, asks: [] },
+    { ...own, asks: [...c.ask] },
     ...c.rows.map((r): CommandView => ({
       name: c.name,
       call: r.call,

@@ -14,65 +14,54 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// Several threads at once: thread.remove and thread.archive take ids, a comma-separated
-// list, besides id. Each entry resolves like any thread id (an IDList arg, resolve.go)
-// before anything runs, so a typo acts on none; then the backend call runs per thread,
-// past one that fails, and the result names the failures and exits 1. There are no
-// label or creator selectors on these destructive commands: a caller lists the ids
-// first (thread.reports, thread.list --json) and passes them.
+// Several threads at once: thread.remove, thread.archive, thread.snooze, thread.unread and
+// thread.space.move take --thread more than once, or a comma-separated list (threadsArg). Each
+// entry resolves like any thread id (an IDList arg, resolve.go) before anything runs, so a typo
+// acts on none; then the backend call runs per thread, past one that fails, and the result
+// names the failures and exits 1. There are no label or creator selectors on these destructive
+// commands: a caller lists the ids first (thread.reports, thread.list --json) and passes them.
 
-// threadIDsArg is the ids arg of thread.remove and thread.archive.
-var threadIDsArg = ArgSpec{Name: "ids", Type: String, ID: ThreadID, IDList: true, Repeatable: true,
-	Description: "Comma-separated thread ids (or suffixes), to act on several instead of id; exit 1 if one fails"}
-
-// optionalID is idArg for a command that also takes ids: not required, since ids
-// stands in for it. Run checks one of them is given (targetThreads).
-func optionalID(idArg ArgSpec) ArgSpec {
-	idArg.Required = false
-	return idArg
-}
-
-// hasThreadOrCLI is the availability of a command that takes ids: the GUI needs a
-// thread in view; a CLI caller (no active view) may name its threads with ids alone,
-// which When cannot see, so Run validates instead (like canStartThread).
+// hasThreadOrCLI is the availability of a command that a thread's id makes available only
+// once Run has it: the GUI needs a thread in view; a CLI caller may name it later, which When
+// cannot see, so Run validates instead (like canStartThread).
 func hasThreadOrCLI(c Context) bool { return hasThread(c) || c.ActiveView == "" }
 
-// targetThreads are the threads a command with ids acts on: ids' entries when given
-// (id is then ignored: in a thread it is only the context default, the caller's own
-// thread), else id alone. Neither is an *ArgError.
-func targetThreads(a Args) ([]string, error) {
-	if ids := splitList(a.String("ids")); len(ids) > 0 {
-		return ids, nil
+// targetThreads are the threads a call of such a command names, at least one. A page names
+// one: what may be done to several at once is the window's or the CLI's.
+func targetThreads(c Context, a Args) ([]string, error) {
+	ids := threadsOf(a)
+	switch {
+	case len(ids) == 0:
+		return nil, InvalidArg("thread", "name at least one thread")
+	case len(ids) > 1 && (c.Origin == OriginPage || c.Origin == OriginPlugin):
+		return nil, InvalidArg("thread", "a page names one thread")
 	}
-	if id := a.String("id"); id != "" {
-		return []string{id}, nil
-	}
-	return nil, InvalidArg("id", "missing required argument %q (or ids, for several threads)", "id")
+	return ids, nil
 }
 
 // notSelf refuses a CLI call of thread.remove or thread.archive (verb) whose thread is
 // only the context default: inside a thread that is the caller's own thread
 // ($CODE_FOUNDRY_THREAD), which an agent rarely means to archive or forget (an empty
-// "$CHILD" it meant to pass, or a forgotten --id). An explicit id, ids or
+// "$CHILD" it meant to pass, or a forgotten --thread). An explicit thread or
 // descendants-of, and every GUI call (whose context thread is the one in view), pass.
 func notSelf(c Context, a Args, verb string) error {
-	if c.ActiveView != "" || a.Given("id") || a.Has("ids") || a.String("descendants-of") != "" || !a.Has("id") {
+	if c.ActiveView != "" || a.Given("thread") || a.String("descendants-of") != "" || !a.Has("thread") {
 		return nil
 	}
-	id := a.String("id")
-	return InvalidArg("id", "not %s the thread this runs in (%s) without --id; pass --id %s to mean it", verb, id, id)
+	id := a.String("thread")
+	return InvalidArg("thread", "not %s the thread this runs in (%s) without --thread; pass --thread %s to mean it", verb, id, id)
 }
 
-// notSelfSend refuses a CLI thread.send from inside a thread with no --id: the context
+// notSelfSend refuses a CLI thread.send from inside a thread with no --thread: the context
 // default is the sender itself, and a message to itself arrives as if the user typed it
 // (no thread note, no reply mark), when the agent meant another thread. An explicit
-// --id <own id> and every GUI call pass.
+// --thread <own id> and every GUI call pass.
 func notSelfSend(c Context, a Args) error {
-	id := a.String("id")
-	if c.ActiveView != "" || a.Given("id") || id == "" || id != askingThread(c) {
+	id := a.String("thread")
+	if c.ActiveView != "" || a.Given("thread") || id == "" || id != askingThread(c) {
 		return nil
 	}
-	return InvalidArg("id", "not sending to the thread this runs in (%s) without --id; name the thread the message is for with --id", id)
+	return InvalidArg("thread", "not sending to the thread this runs in (%s) without --thread; name the thread the message is for with --thread", id)
 }
 
 // oneThread is the --json of a command that takes ids, given one thread, which it did.
@@ -141,8 +130,8 @@ const (
 // child threads below the removed ones, which go too (removedAlong), and how many of them are
 // still working, and the pages, documents and images that are deleted (deletedWith, nil for none).
 func removeConfirm(ctx context.Context, b ThreadBackend, deletedWith func([]string) []string, a Args) string {
-	ids, err := targetThreads(a)
-	if err != nil || len(ids) == 0 {
+	ids := threadsOf(a)
+	if len(ids) == 0 {
 		return ""
 	}
 	byID := map[string]*v1.Thread{}

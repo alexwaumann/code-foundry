@@ -67,7 +67,11 @@ function checkedArgs(name: string, json: string, thread?: string): Args {
     if (args.cwd && !String(args.cwd).startsWith("/")) throw pageReadRefused("cwd is an absolute path");
   } else if (name === "terminal.open") {
     if (!args.terminal) throw pageReadRefused("expected a terminal's id");
-  } else if ("id" in declared && !/^s-[^,\s]+$/.test(String(args.id))) throw pageReadRefused("supply an explicit thread id");
+  } else {
+    // A command takes the end of a thread's id for the whole (pageapi.ThreadOf: the Thread arg).
+    const key = Object.keys(declared).find((k) => declared[k]?.thread);
+    if (key !== undefined && !/^s-[^,\s]+$/.test(String(args[key]))) throw pageReadRefused("supply an explicit thread id");
+  }
   return args;
 }
 

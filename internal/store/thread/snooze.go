@@ -149,7 +149,7 @@ func clearSnoozeEnded(s *Thread, now time.Time) bool {
 
 // ClearSnoozeEnded turns a woken thread's "snooze ended" attention into idle at its
 // prompt, persisted and published, as a re-snooze or an archive does: the user saw the
-// wake and wants nothing more from it (thread.unsnooze). cleared is false, and
+// wake and wants nothing more from it (thread.snooze --snoozed=false). cleared is false, and
 // nothing changes, when the thread is not woken.
 func (m *Manager) ClearSnoozeEnded(ctx context.Context, id string) (_ Thread, cleared bool, _ error) {
 	before, err := m.Get(ctx, id)

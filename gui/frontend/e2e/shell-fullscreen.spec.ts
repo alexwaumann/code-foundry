@@ -156,7 +156,7 @@ test("the floating composer: a pill; ⌘L expands it; a send reaches the thread 
 
   await page.keyboard.type("Drop the added line and rerun the diff tests");
   await page.keyboard.press("Enter");
-  await expect.poll(async () => (await invocations()).find((i) => i.name === "thread.send")?.args).toMatchObject({ id: "s-1", text: "Drop the added line and rerun the diff tests" });
+  await expect.poll(async () => (await invocations()).find((i) => i.name === "thread.send")?.args).toMatchObject({ thread: "s-1", text: "Drop the added line and rerun the diff tests" });
   await expect(page.getByTestId("floating-composer-pill")).toBeVisible();
   await expect.poll(watches).toBe(0);
 });

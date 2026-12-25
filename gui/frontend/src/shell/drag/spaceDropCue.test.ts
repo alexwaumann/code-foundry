@@ -26,9 +26,9 @@ it("checks every target in the committed layout, including a whole group", () =>
   const moved = (name: string, args: Record<string, string>, rev = 5) => landed(s, { name, args: { space: "review", ...args } }, rev);
   expect(moved("tab.move", { tab: "t" })).toBe(true);
   expect(moved("pane.move", { pane: "p" })).toBe(true);
-  expect(moved("thread.space.move", { id: "a" })).toBe(true);
-  expect(moved("thread.space.move", { ids: "a,b" })).toBe(true);
-  expect(moved("thread.space.move", { ids: "a,b,c" })).toBe(false);
+  expect(moved("thread.space.move", { thread: "a" })).toBe(true);
+  expect(moved("thread.space.move", { thread: "a,b" })).toBe(true);
+  expect(moved("thread.space.move", { thread: "a,b,c" })).toBe(false);
   expect(moved("pane.move", { pane: "p" }, 6)).toBe(false);
   expect(moved("tab.move", { tab: "t" }, 0)).toBe(false);
   expect(moved("tab.move", { tab: "gone" })).toBe(false);

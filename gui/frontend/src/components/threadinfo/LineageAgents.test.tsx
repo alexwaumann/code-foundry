@@ -13,7 +13,7 @@ const { LineageGroup } = await import("./LineageGroup");
 
 /**
  * The thread info card's agent rows (LineageGroup) over the mock's "agents" s-r1
- * (mock/agents.ts): a click opens the run (thread.agent.open); the finished ones fold under
+ * (mock/agents.ts): a click opens the run (thread.open --agent); the finished ones fold under
  * Previous agents. What the run's view shows: src/components/thread/SubagentPane.test.tsx.
  */
 
@@ -70,10 +70,10 @@ describe("the card's agent rows", () => {
     render(<LineageGroup threadId="s-r1" />);
     expect(row("a0")).toBeNull();
     fireEvent.click(row("a2") as HTMLElement);
-    expect(invocationsOf("thread.agent.open").map((i) => i.args)).toEqual([{ id: "s-r1", run: "a2" }]);
+    expect(invocationsOf("thread.open").map((i) => i.args)).toEqual([{ thread: "s-r1", agent: "a2" }]);
     fireEvent.click(screen.getByTestId("ti-previous"));
     fireEvent.click(row("a0") as HTMLElement);
-    expect(invocationsOf("thread.agent.open").map((i) => i.args).at(-1)).toEqual({ id: "s-r1", run: "a0" });
+    expect(invocationsOf("thread.open").map((i) => i.args).at(-1)).toEqual({ thread: "s-r1", agent: "a0" });
   });
 });
 

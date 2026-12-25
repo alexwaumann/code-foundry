@@ -15,7 +15,9 @@ import { useViewsStore } from "@/stores/views";
 import { openNeedsPopup, resetNeeds, useNeedsStore } from "@/stores/needs";
 import { setShellMode } from "@/stores/shellView";
 import { EMBER_THREAD, putEmberThread, setEmberEnabled } from "@/test/emberBoard";
-import { chordFires, commandBindings, handleKeyDown, inPalette, installKeybindings, isGlobalChord, nextAttention, openRunInPicker, startCommandNamed } from "./bindings";
+import { chordFires, commandBindings, handleKeyDown, inPalette, installKeybindings, isGlobalChord, nextAttention, startCommandNamed } from "./bindings";
+import { openRunInPicker } from "@/stores/movePicker";
+import { MOVE_PICK, NEXT_BACK, NEXT_DONE, NEXT_WAITING, SEARCH_TEXT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
 
 const runCommandForResult = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
 // The re-list a chord on a stale list waits for: a test sets what it lists.
@@ -490,11 +492,11 @@ describe("handleKeyDown precedence", () => {
     expect(useUiStore.getState().renamingThreadId).toBe("s1");
   });
 
-  describe("cmd+shift+n (thread.needs.next) in the window shell: the popup of the next thread that needs the user", () => {
+  describe("cmd+shift+n (thread.next waiting) in the window shell: the popup of the next thread that needs the user", () => {
     beforeEach(() => {
       setShellMode("shell");
       resetNeeds();
-      useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.needs.next", keybindings: ["cmd+shift+n"] })] }));
+      useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.next", call: NEXT_WAITING, given: { among: "waiting" }, keybindings: ["cmd+shift+n"] })] }));
     });
     afterEach(() => {
       setShellMode("waiting");
@@ -586,7 +588,7 @@ describe("handleKeyDown precedence", () => {
     });
 
     it("a rebound chord moves it: cmd+shift+n then does nothing", () => {
-      useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "thread.needs.next" ? { ...c, keybindings: ["cmd+alt+j"] } : c)) }));
+      useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.call === NEXT_WAITING ? { ...c, keybindings: ["cmd+alt+j"] } : c)) }));
       useThreadsStore.setState({ byId: { a: thread("a", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 10 }) }, order: ["a"] });
       press(outside, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
       expect(useNeedsStore.getState().popup).toBeNull();
@@ -604,10 +606,10 @@ describe("handleKeyDown precedence", () => {
     });
   });
 
-  describe("cmd+shift+b (thread.finished.next) in the window shell: the unread thread that changed last", () => {
+  describe("cmd+shift+b (thread.next done) in the window shell: the unread thread that changed last", () => {
     beforeEach(() => {
       setShellMode("shell");
-      useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.finished.next", keybindings: ["cmd+shift+b"] })] }));
+      useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.next", call: NEXT_DONE, given: { among: "done" }, keybindings: ["cmd+shift+b"] })] }));
     });
     afterEach(() => {
       setShellMode("waiting");
@@ -626,7 +628,7 @@ describe("handleKeyDown precedence", () => {
       press(terminal, { key: "b", code: "KeyB", metaKey: true, shiftKey: true });
       // c finished last; b is a blocked ask (Needs you's).
       expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "c" });
-      expect(runCommandForResult).not.toHaveBeenCalledWith("thread.finished.next", expect.anything());
+      expect(runCommandForResult).not.toHaveBeenCalledWith("thread.next", expect.anything(), expect.anything());
       const expanded = useUiStore.getState().sidebarExpanded;
       press(outside, { key: "b", code: "KeyB", metaKey: true });
       expect(useUiStore.getState().sidebarExpanded).toBe(!expanded);
@@ -711,7 +713,7 @@ describe("handleKeyDown precedence", () => {
     // The same sidebar as cmd+1..9's: d, f, b, e, c, then under Working: a.
     beforeEach(() => {
       useCommandsStore.setState((s) => ({
-        commands: [...s.commands, cmd({ name: "thread.previous", keybindings: ["cmd+shift+["] }), cmd({ name: "thread.next", keybindings: ["cmd+shift+]"] })],
+        commands: [...s.commands, cmd({ name: "thread.next", call: NEXT_BACK, given: { back: "true" }, keybindings: ["cmd+shift+["] }), cmd({ name: "thread.next", keybindings: ["cmd+shift+]"] })],
       }));
       useThreadsStore.setState({
         byId: {
@@ -813,8 +815,8 @@ describe("handleKeyDown precedence", () => {
     expect(runCommandForResult).not.toHaveBeenCalled();
   });
 
-  it("search.open's cmd+shift+f leaves a text field (a find bar, a settings search) and opens the Find dialog", async () => {
-    useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "search.open", keybindings: ["cmd+shift+f"] })] }));
+  it("thread.goto --text's cmd+shift+f leaves a text field (a find bar, a settings search) and opens the Find dialog", async () => {
+    useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.goto", call: SEARCH_TEXT, given: { text: "true" }, keybindings: ["cmd+shift+f"] })] }));
     input.focus();
     const e = press(input, { key: "f", code: "KeyF", metaKey: true, shiftKey: true });
     expect(e.defaultPrevented).toBe(true);
@@ -920,7 +922,7 @@ describe("handleKeyDown precedence", () => {
           cmd({ name: "thread.archive", keybindings: ["cmd+shift+a"] }),
           cmd({ name: "settings.open", keybindings: ["cmd+,"] }),
           cmd({ name: "help.open", keybindings: ["cmd+/"] }),
-          cmd({ name: "thread.needs.next", keybindings: ["cmd+shift+n"] }),
+          cmd({ name: "thread.next", call: NEXT_WAITING, given: { among: "waiting" }, keybindings: ["cmd+shift+n"] }),
           cmd({ name: "dictation.toggle", keybindings: ["cmd+shift+d"] }),
         ],
       }));
@@ -1036,7 +1038,7 @@ describe("handleKeyDown precedence", () => {
   });
 });
 
-describe("Run in… presentation (thread.run-in)", () => {
+describe("Run in… presentation (thread.move --pick)", () => {
   beforeEach(() => {
     useUiStore.setState({ palette: { open: false, query: "", commandName: null, page: "commands", returnTo: "content" } });
   });
@@ -1129,7 +1131,7 @@ describe("inPalette", () => {
     expect(inPalette(cmd({ name: "git.push", available: false }))).toBe(false);
   });
 
-  it("thread.move.open only for a thread the move picker takes (not archived or moving)", () => {
+  it("thread.move --pick for a thread the move picker takes (not archived or moving)", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
     const home = { projectId: "", worktreePath: "/Users/me" };
     for (const [over, want] of [
@@ -1138,11 +1140,11 @@ describe("inPalette", () => {
       [{ pendingMove: { projectId: "web", workspaceId: "", worktreePath: "", branch: "" } }, false],
     ] as const) {
       useThreadsStore.setState({ byId: { s1: thread("s1", { ...home, ...over }) }, order: ["s1"] });
-      expect(inPalette(cmd({ name: "thread.move.open" }))).toBe(want);
+      expect(inPalette(cmd({ name: "thread.move", call: MOVE_PICK }))).toBe(want);
     }
   });
 
-  it("thread.unsnooze for a snoozed, saved or woken thread, thread.snooze for one not snoozed, whatever the list fetched before said", () => {
+  it("thread.snooze --snoozed=false for a snoozed, saved or woken thread, thread.snooze for one not snoozed, whatever the list fetched before said", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
     for (const [over, snooze, unsnooze] of [
       [{ snoozedUntilMs: 9 }, false, true],
@@ -1153,7 +1155,7 @@ describe("inPalette", () => {
     ] as const) {
       useThreadsStore.setState({ byId: { s1: thread("s1", over) }, order: ["s1"] });
       expect(inPalette(cmd({ name: "thread.snooze" }))).toBe(snooze);
-      expect(inPalette(cmd({ name: "thread.unsnooze" }))).toBe(unsnooze);
+      expect(inPalette(cmd({ name: "thread.snooze", call: UNSNOOZE }))).toBe(unsnooze);
     }
   });
 
@@ -1171,14 +1173,14 @@ describe("inPalette", () => {
     }
   });
 
-  it("thread.stop-waiting not in Ember's chat, whatever the list fetched before said", () => {
+  it("thread.unsubscribe --all --shells not in Ember's chat, whatever the list fetched before said", () => {
     useUiStore.setState({ selection: { kind: "thread", id: "s1" } });
     for (const [over, want] of [
       [{}, true],
       [{ resident: "ember" }, false],
     ] as const) {
       useThreadsStore.setState({ byId: { s1: thread("s1", over) }, order: ["s1"] });
-      expect(inPalette(cmd({ name: "thread.stop-waiting" }))).toBe(want);
+      expect(inPalette(cmd({ name: "thread.unsubscribe", call: STOP_WAITING }))).toBe(want);
     }
   });
 });

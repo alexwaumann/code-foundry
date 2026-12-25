@@ -270,7 +270,7 @@ describe("the permission prompt", () => {
     fireEvent.change(reason, { target: { value: "Use the staging branch instead" } });
     fireEvent.submit(reason.closest("form") as HTMLFormElement);
     await waitFor(() => {
-      expect(responds()).toEqual([{ id: "s-r1", request: "req-push", decision: "deny", message: "Use the staging branch instead" }]);
+      expect(responds()).toEqual([{ thread: "s-r1", request: "req-push", decision: "deny", message: "Use the staging branch instead" }]);
     });
     expect(screen.queryByTestId("thread-permission")).toBeNull();
   });
@@ -281,7 +281,7 @@ describe("the permission prompt", () => {
     mount(world("permission"));
     fireEvent.click(screen.getByTestId("thread-permission-allow"));
     expect(screen.queryByTestId("thread-permission")).toBeNull();
-    expect(responds()).toEqual([{ id: "s-r1", request: "req-push", decision: "allow" }]);
+    expect(responds()).toEqual([{ thread: "s-r1", request: "req-push", decision: "allow" }]);
     expect(refocus).toHaveBeenCalled();
     await act(async () => {
       release();
@@ -325,7 +325,7 @@ describe("request shortcuts", () => {
       fireEvent.keyDown(prompt(), { key: "Enter" });
     }
     await waitFor(() => {
-      expect(responds()).toEqual([{ id: "s-r1", request: "req-push", decision }]);
+      expect(responds()).toEqual([{ thread: "s-r1", request: "req-push", decision }]);
     });
   });
 
@@ -377,7 +377,7 @@ describe("parallel requests", () => {
     expect(reason()).toHaveProperty("value", "Check the edit");
     expect(document.activeElement).toBe(reason());
     fireEvent.keyDown(reason(), { key: "Enter", repeat: true });
-    expect(responds()).toEqual([{ id: "s-r1", request: "req-edit", decision: "deny", message: "Check the edit" }]);
+    expect(responds()).toEqual([{ thread: "s-r1", request: "req-edit", decision: "deny", message: "Check the edit" }]);
     act(() => { applyWatchBatch("s-r1", [{ kind: "pending", threadId: "s-r1", seq: 6, pending: w.pending.slice(1) }]); });
     expect(useThreadStore.getState().drafts["s-r1"]?.["req-edit"]).toBeUndefined();
     expect(reason()).toHaveProperty("value", "Check the branch");
@@ -408,15 +408,15 @@ describe("parallel requests", () => {
     fireEvent.click(screen.getByTestId("thread-permission-allow"));
     expect(screen.getAllByTestId("needs-stepper-dot")[1]).toHaveProperty("disabled", true);
     expect(screen.getByTestId("thread-prompts").getAttribute("data-count")).toBe("1");
-    expect(responds()).toEqual([{ id: "s-r1", request: "req-push", decision: "allow" }]);
+    expect(responds()).toEqual([{ thread: "s-r1", request: "req-push", decision: "allow" }]);
     // Then the older by its key, focused (the editor's digits are not a permission's).
     const older = screen.getByTestId("thread-permission");
     older.focus();
     fireEvent.keyDown(older, { key: "1" });
     await waitFor(() => {
       expect(responds()).toEqual([
-        { id: "s-r1", request: "req-push", decision: "allow" },
-        { id: "s-r1", request: "req-edit", decision: "allow" },
+        { thread: "s-r1", request: "req-push", decision: "allow" },
+        { thread: "s-r1", request: "req-edit", decision: "allow" },
       ]);
     });
     expect(screen.queryByTestId("thread-prompts")).toBeNull();
@@ -431,7 +431,7 @@ describe("a subagent's request", () => {
     fireEvent.click(screen.getByTestId("thread-permission-allow"));
     expect(screen.queryByTestId("thread-permission")).toBeNull();
     await waitFor(() => {
-      expect(responds()).toEqual([{ id: "s-r1", request: "req-sub", decision: "allow" }]);
+      expect(responds()).toEqual([{ thread: "s-r1", request: "req-sub", decision: "allow" }]);
     });
   });
 });
@@ -464,7 +464,7 @@ describe("the question prompt", () => {
       expect(responds()).toHaveLength(1);
     });
     const sent = responds()[0];
-    expect(sent).toMatchObject({ id: "s-r1", decision: "allow", request: "req-push-q" });
+    expect(sent).toMatchObject({ thread: "s-r1", decision: "allow", request: "req-push-q" });
     expect(JSON.parse(sent?.answer ?? "{}")).toEqual({
       "The branch was rebased onto main, so a plain push will be rejected. How should I push?": "Force with lease (Recommended)",
       "Should I also update the PR description?": "Only the title",
@@ -588,7 +588,7 @@ describe("a passed-up question", () => {
       expect(responds()).toHaveLength(1);
     });
     const sent = responds()[0];
-    expect(sent).toMatchObject({ id: "s-r1", decision: "allow", request: "pu-1" });
+    expect(sent).toMatchObject({ thread: "s-r1", decision: "allow", request: "pu-1" });
     expect(JSON.parse(sent?.answer ?? "{}")).toEqual({ [ASKED]: "The body too" });
   });
 
@@ -601,7 +601,7 @@ describe("a passed-up question", () => {
     await waitFor(() => {
       expect(responds()).toHaveLength(1);
     });
-    expect(responds()[0]).toMatchObject({ id: "s-r1", decision: "deny", request: "pu-1" });
+    expect(responds()[0]).toMatchObject({ thread: "s-r1", decision: "deny", request: "pu-1" });
   });
 
   it("the thread's own question keeps Claude's title and no line", () => {
@@ -655,7 +655,7 @@ describe("a passed-up permission prompt", () => {
     await waitFor(() => {
       expect(responds()).toHaveLength(1);
     });
-    expect(responds()[0]).toMatchObject({ id: "s-r1", request: "pu-9", decision });
+    expect(responds()[0]).toMatchObject({ thread: "s-r1", request: "pu-9", decision });
   });
 
   it("Deny with a reason goes the same way", async () => {
@@ -669,7 +669,7 @@ describe("a passed-up permission prompt", () => {
     await waitFor(() => {
       expect(responds()).toHaveLength(1);
     });
-    expect(responds()[0]).toMatchObject({ id: "s-r1", request: "pu-9", decision: "deny", message: "not before review" });
+    expect(responds()[0]).toMatchObject({ thread: "s-r1", request: "pu-9", decision: "deny", message: "not before review" });
   });
 
   it("the thread's own prompt has no line", () => {
@@ -711,7 +711,7 @@ describe("a request of the app's own", () => {
     await waitFor(() => {
       expect(responds()).toHaveLength(1);
     });
-    expect(responds()[0]).toMatchObject({ id: "s-r1", request: "rq-1", decision: "allow-session" });
+    expect(responds()[0]).toMatchObject({ thread: "s-r1", request: "rq-1", decision: "allow-session" });
   });
 
   it("without it: no 2, and its own words on the buttons, the yes as a warning", () => {

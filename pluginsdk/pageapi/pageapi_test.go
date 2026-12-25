@@ -54,7 +54,7 @@ func checkArgs(op Operation) error {
 	}
 	switch {
 	case op.Needs == LinkedThread:
-		if len(threads) != 1 || threads[0].Optional || threads[0].Name != "id" {
+		if len(threads) != 1 || threads[0].Optional || threads[0].Name != "thread" {
 			return fmt.Errorf("an operation on a thread embeds OnThread, not %+v", threads)
 		}
 	case len(threads) > 0 && op.Needs == InstalledPlugin:
@@ -197,11 +197,11 @@ func TestThreadArguments(t *testing.T) {
 		ok           bool
 		args, others []string
 	}{
-		{NewRead[must, None]("test", LinkedThread).Operation, true, []string{"note"}, []string{"note", "id"}},
+		{NewRead[must, None]("test", LinkedThread).Operation, true, []string{"note"}, []string{"note", "thread"}},
 		{NewRead[may, None]("test", AnyPage).Operation, true, []string{"number"}, []string{"number"}},
 		{NewRead[None, None]("test", LinkedThread).Operation, false, nil, nil},
 		{NewRead[may, None]("test", LinkedThread).Operation, false, nil, nil},
-		{NewRead[must, None]("test", AnyPage).Operation, true, []string{"note", "id"}, []string{"note", "id"}},
+		{NewRead[must, None]("test", AnyPage).Operation, true, []string{"note", "thread"}, []string{"note", "thread"}},
 		{NewRead[may, None]("test", InstalledPlugin).Operation, false, nil, nil},
 	} {
 		if err := checkArgs(tc.op); (err == nil) != tc.ok {
@@ -213,7 +213,7 @@ func TestThreadArguments(t *testing.T) {
 	}
 	args := must{Note: "n"}
 	*ThreadOf(&args) = "s-1"
-	if args.ID != "s-1" || ThreadOf(&None{}) != nil || ThreadOf(&PRListArgs{}) != nil {
+	if args.Thread != "s-1" || ThreadOf(&None{}) != nil || ThreadOf(&PRListArgs{}) != nil {
 		t.Errorf("%+v", args)
 	}
 	if _, ok := Lookup("test"); ok {
@@ -409,7 +409,7 @@ func TestLookup(t *testing.T) {
 		t.Error("plugin management is open to pages")
 	}
 	archive, _ := Lookup("thread.archive")
-	if got := Names(archive.OutsideArgs()); !slices.Equal(Names(archive.Args()), []string{"archived"}) || !slices.Equal(got, []string{"archived", "id"}) {
+	if got := Names(archive.OutsideArgs()); !slices.Equal(Names(archive.Args()), []string{"archived"}) || !slices.Equal(got, []string{"archived", "thread"}) {
 		t.Errorf("thread.archive takes %q outside a plugin, %v in one", got, archive.Args())
 	}
 	merge, _ := Lookup("pr.merge")

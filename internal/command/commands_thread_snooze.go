@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"reflect"
+	"slices"
 	"strings"
 	"time"
 
@@ -13,46 +14,58 @@ import (
 
 // threadSnooze is thread.snooze: snooze a thread until a time (unarchived and listed apart
 // until the daemon wakes it into needs-attention "snooze ended"; nothing else changes: its
-// process, its turn, its terminals and its pin stay as they are), or save it for later with
-// save (the same with no wake time); thread.unsnooze ends either. until is parsed here
-// (parseSnoozeUntil, the daemon's local zone) and the API gets an absolute time; the GUI
-// computes its presets itself. It never asks for confirmation: nothing is cut off. With ids
-// it acts on several threads (commands_thread_bulk.go): the sidebar's bulk menu and its
-// Snoozed header as a drop target.
-func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
+// process, its turn, its terminals and its pin stay as they are), save it for later with save
+// (the same with no wake time), or until an event; with snoozed=false end any of these
+// (unsnooze). at is parsed here (parseSnoozeUntil, the daemon's local zone) and the API gets an
+// absolute time; the GUI computes its presets itself. Given no time, save or event, at's default
+// is the user's default snooze (threads.default_snooze, which the daemon passes as at's default,
+// Overrides.ArgDefaults), which cmd+shift+s gives. It never asks for confirmation: nothing is
+// cut off. Given several threads it acts on each (commands_thread_bulk.go): the sidebar's bulk
+// menu and its Snoozed header as a drop target.
+func threadSnooze(b ThreadBackend, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.snooze",
 		JSON:  reflect.TypeFor[pageapi.ThreadBatch](),
 		Title: "Snooze Thread",
 		Description: "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin " +
-			"are left as they are; then it returns needing attention (\"snooze ended\"). " +
-			"Or until an event: until-pr with on ends it when the pull request's checks finish, it is reviewed, merged, …; " +
-			"until-plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). " +
+			"are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). " +
+			"Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; " +
+			"plugin with arg ends it when a plugin's wake source fires (thread snooze events lists both for a thread). " +
 			"An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. " +
 			"A thread may snooze itself. " +
-			"thread unsnooze ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. " +
-			"From a thread, unsnooze and pin work only on a thread it created.",
+			"snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. " +
+			"From a thread, unsnoozing and pinning work only on a thread it created.",
 		Category: "Thread",
+		Rows: []Row{
+			// The user's own put-away key.
+			{Args: map[string]string{"snoozed": "true"}, Title: "Snooze to Default", Keybindings: []string{"cmd+shift+s"}, KeybindingsYield: true},
+			{Args: map[string]string{"snoozed": "false"}, Title: "Unsnooze Thread", NoKeybinding: true},
+		},
 		Args: []ArgSpec{
-			positional(optionalID(idArg)),
-			threadIDsArg,
+			threadsArg(),
+			{Name: "snoozed", Type: Bool, Default: "true", Description: "false: end its snooze or save; it is back in the list with its tabs, and \"snooze ended\" clears from one that already woke"},
 			// The forms only here: the guide has no room for them twice.
-			{Name: "until", Type: String, Description: "When the thread wakes: " + SnoozeUntilHelp},
+			{Name: "at", Type: String, Default: SnoozeDefaultFallback, Description: "When the thread wakes: " + SnoozeUntilHelp +
+				"; default: your default snooze (the setting threads.default_snooze, save among its values)"},
 			{Name: "save", Type: Bool, Description: "Save it for later: it never wakes"},
-			{Name: "until-pr", Type: String, Description: "Snooze until an event on this pull request: owner/name#123, its URL, or #123 (one of the thread's)"},
-			{Name: "on", Type: Enum, Enum: snoozeConditions, Description: "With until-pr, the event: checks-done (default; whatever the result), " +
+			wakeRepoArg("snooze until an event on that pull request; number alone is one of the thread's"),
+			wakeNumberArg(),
+			{Name: "until", Type: Enum, Enum: snoozeConditions, EnumMiss: snoozeUntilMiss, Description: "With repo and number, the event: checks-done (default; whatever the result), " +
 				"checks-passed, checks-failed, review, comment, review-requested, head-pushed, merged or closed"},
-			{Name: "until-plugin", Type: String, Description: "Snooze until a plugin's wake source fires: <plugin>/<source>"},
-			{Name: "arg", Type: String, Repeatable: true, Description: "With until-plugin, a source arg as name=value; " +
+			{Name: "plugin", Type: String, Description: "Snooze until a plugin's wake source fires: <plugin>/<source>"},
+			{Name: "arg", Type: String, Repeatable: true, Description: "With plugin, a source arg as name=value; " +
 				"the rest default from the source and this thread (its id, pull request, project)"},
 			nextThreadArg,
 		},
 		When: hasThreadOrCLI,
 		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
 			now := time.Now()
-			ids, err := targetThreads(a)
+			ids, err := targetThreads(c, a)
 			if err != nil {
 				return Result{}, err
+			}
+			if !a.Bool("snoozed") {
+				return unsnoozeThreads(ctx, b, c, a, ids)
 			}
 			req, err := snoozeRequest(a, now)
 			if err != nil {
@@ -61,7 +74,7 @@ func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 			// The thread the window shows next (commands_thread_next.go).
 			next := a.String("next")
 			b := withNext(b, l, c, next)
-			if a.Has("ids") {
+			if len(ids) > 1 {
 				if next != "" {
 					ids = focusedLast(l, ids)
 				}
@@ -89,66 +102,102 @@ func threadSnooze(b ThreadBackend, idArg ArgSpec, l layoutstore.Store) Command {
 	}
 }
 
+// snoozeUntilMiss explains a time given as until, which was the time until 1.0.0 and is the
+// event now.
+func snoozeUntilMiss(v string) error {
+	if _, err := parseSnoozeUntil(v, time.Now(), time.Local); err == nil {
+		return InvalidArg("until", "until is the pull request's event (%s); give a time as --at %s", strings.Join(snoozeConditions, ", "), v)
+	}
+	return nil
+}
+
+// unsnoozeThreads is thread.snooze --snoozed=false, which takes nothing of a snooze.
+func unsnoozeThreads(ctx context.Context, b ThreadBackend, c Context, a Args, ids []string) (Result, error) {
+	for _, name := range []string{"at", "save", "repo", "number", "until", "plugin", "arg"} {
+		if a.Given(name) {
+			return Result{}, InvalidArg(name, "snoozed=false ends a snooze; it takes no %s", name)
+		}
+	}
+	if len(ids) > 1 {
+		return eachThread(ctx, ids, "unsnoozed", func(ctx context.Context, id string) error {
+			_, err := unsnooze(ctx, b, c, id)
+			return err
+		}), nil
+	}
+	msg, err := unsnooze(ctx, b, c, ids[0])
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Message: msg, JSON: oneThread(ids[0])}, nil
+}
+
 // snoozeConditions are thread.snooze's on values: thread.SnoozeConditions in the contract's
 // words.
 var snoozeConditions = []string{"checks-done", "checks-passed", "checks-failed", "review", "comment", "review-requested", "head-pushed", "merged", "closed"}
 
-// snoozeRequest is the request thread.snooze's args ask for: until parsed for now in the
-// local zone, or save, or an event (until-pr or until-plugin). Exactly one must be given.
+// snoozeRequest is the request thread.snooze's args ask for: at parsed for now in the local
+// zone, or save, or an event (a pull request or plugin). At most one may be given; none is at's
+// default, the user's default snooze, which may be save.
 func snoozeRequest(a Args, now time.Time) (SnoozeThreadParams, error) {
-	req := SnoozeThreadParams{ID: a.String("id")}
-	save, hasUntil := a.Bool("save"), a.Has("until")
+	req := SnoozeThreadParams{ID: a.String("thread")}
+	save, hasAt := a.Bool("save"), a.Given("at")
 	ev, err := snoozeEvent(a)
 	if err != nil {
 		return SnoozeThreadParams{}, err
 	}
 	if ev != nil {
-		if save || hasUntil {
-			return SnoozeThreadParams{}, InvalidArg("until-pr", "give one of until, save, until-pr or until-plugin")
+		if save || hasAt {
+			return SnoozeThreadParams{}, InvalidArg("at", "give one of at, save, a pull request (repo and number) or plugin")
 		}
 		req.Event = ev
 		return req, nil
 	}
+	at := a.String("at")
+	if !hasAt && !slices.Contains(SnoozeDefaults, at) {
+		at = SnoozeDefaultFallback // a setting that is no preset
+	}
 	switch {
-	case save && hasUntil:
-		return SnoozeThreadParams{}, InvalidArg("until", "give until or save, not both")
-	case save:
+	case save && hasAt:
+		return SnoozeThreadParams{}, InvalidArg("at", "give at or save, not both")
+	case save || !hasAt && at == SnoozeSave:
 		req.Save = true
 		return req, nil
-	case !hasUntil:
-		return SnoozeThreadParams{}, InvalidArg("until", "give until (%s), save, until-pr or until-plugin", SnoozeUntilHelp)
 	}
-	t, err := parseSnoozeUntil(a.String("until"), now, time.Local)
+	t, err := parseSnoozeUntil(at, now, time.Local)
 	if err != nil {
-		return SnoozeThreadParams{}, InvalidArg("until", "%v", err)
+		return SnoozeThreadParams{}, InvalidArg("at", "%v", err)
 	}
 	req.Until = t
 	return req, nil
 }
 
-// snoozeEvent is the event thread.snooze's until-pr (with on) or until-plugin (with arg)
-// ask for; nil when neither is given.
+// snoozeEvent is the event thread.snooze's pull request (repo and number, with until) or plugin
+// (with arg) ask for; nil when neither is given.
 func snoozeEvent(a Args) (*v1.SnoozeEvent, error) {
-	pr, plugin := strings.TrimSpace(a.String("until-pr")), strings.TrimSpace(a.String("until-plugin"))
+	pr, err := wakePR(a, true)
+	if err != nil {
+		return nil, err
+	}
+	plugin := strings.TrimSpace(a.String("plugin"))
 	args, err := parseWakeArgs(a.String("arg"))
 	switch {
 	case err != nil:
 		return nil, err
 	case pr != "" && plugin != "":
-		return nil, InvalidArg("until-plugin", "give until-pr or until-plugin, not both")
-	case a.Has("on") && pr == "":
-		return nil, InvalidArg("on", "on goes with until-pr")
+		return nil, InvalidArg("plugin", "give a pull request (repo and number) or plugin, not both")
+	case a.Has("until") && pr == "":
+		return nil, InvalidArg("until", "until goes with a pull request (repo and number); give a time as at")
 	case len(args) > 0 && plugin == "":
-		return nil, InvalidArg("arg", "arg goes with until-plugin")
+		return nil, InvalidArg("arg", "arg goes with plugin")
 	case pr != "":
-		return &v1.SnoozeEvent{PullRequest: pr, Condition: a.String("on")}, nil
+		return &v1.SnoozeEvent{PullRequest: pr, Condition: a.String("until")}, nil
 	case plugin != "":
 		return &v1.SnoozeEvent{Plugin: plugin, Args: args}, nil
 	}
 	return nil, nil
 }
 
-// snoozeThreads is thread.snooze given ids: each is snoozed until the same time or saved
+// snoozeThreads is thread.snooze given several threads: each is snoozed until the same time or saved
 // for later, as req says, past one that fails (eachThread).
 func snoozeThreads(ctx context.Context, b ThreadBackend, c Context, ids []string, req SnoozeThreadParams) Result {
 	verb, tail := "snoozed", " until the event"

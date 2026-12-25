@@ -69,7 +69,7 @@ What the app is for.
 | `thread.wait` ᴿ | thread, until, for, after | Wait for Thread. |  |
 | `thread.open` | thread, item, agent, preview, *place* | Open a thread's tab, at a message or at one of its subagents if asked. | `thread.focus`, `thread.agent.open` |
 | `thread.goto` | query, text, search | Let the user pick a thread by name, or with `text` by what was said. | `search.open` |
-| `thread.next` | among (list / waiting / finished), back | Go to the next thread: in the sidebar, waiting for the user, or finished and not seen. The daemon chooses. | `thread.previous`, `thread.needs.next`, `thread.finished.next` |
+| `thread.next` | among (list / waiting / done), back | Go to the next thread: in the sidebar, waiting for the user, or done and not seen. The window chooses, by its own sidebar. | `thread.previous`, `thread.needs.next`, `thread.finished.next` |
 | `thread.new` ⚿ | prompt, attachments, key, project, projects, workspace, like, no-project, created-by, notify-repeat, notify-group, *worker*, *checkout* | Start a thread. With `like`, where another one works. | `thread.new-like` |
 | `thread.fork` | thread, name, at, focus | Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. |  |
 | `thread.send` | **text**, thread, attachments, request, wait, for, notify, reply | Send a message to a thread, also while it works: Claude picks it up mid-turn. |  |
@@ -537,6 +537,9 @@ terminal asks only in a sandboxed thread. How it works is in [PLUGIN-VIEWS.md](P
 | `artifact.*`, `page.export`, a page in the browser | medium | |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |
 | Theme contrast is checked by the daemon | small | |
+| `thread.open` opens a thread at a message (`item`) | small | |
+| The daemon knows the sidebar's order, so that it chooses for `thread.next` and can say where it went | medium | |
+| The Usage page is a tab, so that `usage.open` takes a *place* | medium | |
 
 ## Still to try
 

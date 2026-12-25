@@ -270,13 +270,13 @@ describe("Edit", () => {
 });
 
 describe("Try again", () => {
-  it("runs thread.setup.retry on the thread", async () => {
+  it("runs thread.restart on the thread", async () => {
     expect(await retrySetup(ID)).toBe(true);
-    expect(invocationsOf("thread.setup.retry").map((i) => i.args)).toEqual([{ id: ID }]);
+    expect(invocationsOf("thread.restart").map((i) => i.args)).toEqual([{ thread: ID }]);
   });
 
   it("puts a refusal on the composer's error line", async () => {
-    daemon.handlers.set("thread.setup.retry", () => {
+    daemon.handlers.set("thread.restart", () => {
       throw refuse("thread kept nothing to try its setup again with", Code.FailedPrecondition);
     });
     expect(await retrySetup(ID)).toBe(false);
@@ -285,19 +285,19 @@ describe("Try again", () => {
 });
 
 describe("Cancel", () => {
-  it("runs thread.setup.cancel on the thread", async () => {
+  it("runs thread.interrupt on the thread", async () => {
     expect(await cancelSetup(ID)).toBe(true);
-    expect(invocationsOf("thread.setup.cancel").map((i) => i.args)).toEqual([{ id: ID }]);
+    expect(invocationsOf("thread.interrupt").map((i) => i.args)).toEqual([{ thread: ID }]);
   });
 
   it("says which worktree stayed", async () => {
-    daemon.handlers.set("thread.setup.cancel", () => ({ message: "", resultJson: JSON.stringify({ keptWorktrees: ["/w/a", "/w/b"] }) }));
+    daemon.handlers.set("thread.interrupt", () => ({ message: "", resultJson: JSON.stringify({ keptWorktrees: ["/w/a", "/w/b"] }) }));
     await cancelSetup(ID);
     expect(getDraft(threadDraftKey(ID)).notice).toBe("/w/a, /w/b stayed: they have work in them");
   });
 
   it("too late says so without alarm, and without the daemon's thread id", async () => {
-    daemon.handlers.set("thread.setup.cancel", () => {
+    daemon.handlers.set("thread.interrupt", () => {
       throw refuse("it was too late to cancel it, and Claude is starting", Code.FailedPrecondition);
     });
     expect(await cancelSetup(ID)).toBe(false);
