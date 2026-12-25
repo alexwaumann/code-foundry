@@ -32,9 +32,15 @@ function useLate(on: boolean, ms: number) {
 function Description({ detail, prTarget, actions, allowWrites, manage, links, now, login, writable, missing }: {
   login: string; writable: boolean; prTarget: PullRequestTarget; actions: Actions; allowWrites: boolean; missing?: Missing;
 } & MetadataProps) {
-  // This component is keyed by the source. Drop local values when the
-  // authoritative description changes, including a change to task order.
+  // Ticks not yet in the description; dropped when the description changes, which may also
+  // reorder its tasks. Not by a key on this component: that would draw the whole Overview
+  // again and lose the page's scroll.
   const [checked, setChecked] = useState(new Map<number, boolean>());
+  const [body, setBody] = useState(detail.body);
+  if (body !== detail.body) {
+    setBody(detail.body);
+    setChecked(new Map());
+  }
   const editable = allowWrites && detail.viewer.canUpdate && !actions.busy;
   const [hidden, hide] = useDraft("hideDescription", false);
   return <div className="overview">
@@ -211,7 +217,7 @@ export function Review({ prTarget, hosted }: { prTarget: PullRequestTarget; host
       {!login && !viewer.loading && <p className="alert warning">{viewer.error || viewer.data?.error || "Sign in to GitHub to post feedback."}</p>}
       {section === "activity" ? missing ? <Empty title="Activity not loaded" /> :
         <Discussion detail={d} now={now} timeline={timeline} links={links} /> :
-        <Description key={d.body} detail={d} prTarget={prTarget} actions={actions} allowWrites={complete} missing={missing} login={login} writable={writable} links={links} now={now}
+        <Description detail={d} prTarget={prTarget} actions={actions} allowWrites={complete} missing={missing} login={login} writable={writable} links={links} now={now}
           manage={access?.request && granted.reviewers && <ReviewerPicker key={login}
             detail={d} target={prTarget} login={login} writable={writable} actions={actions} />} />}
     </>}
