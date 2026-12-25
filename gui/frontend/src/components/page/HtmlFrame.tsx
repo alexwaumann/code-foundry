@@ -215,7 +215,7 @@ export function HtmlFrame({
   className?: string;
   style?: CSSProperties;
   onResize?: (height: number) => void;
-  /** The errors the page's bridge answered, for its strip (components/files/PageErrors.tsx). */
+  /** The errors the page's bridge answered, for its strip (components/page/PageErrors.tsx). */
   onPageErrors?: (errors: readonly PageError[]) => void;
   /** The page is from before the bridge's present version and has asked the app for anything, so it needs an update. */
   onOutdated?: (outdated: boolean) => void;

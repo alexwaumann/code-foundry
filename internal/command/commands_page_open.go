@@ -22,7 +22,7 @@ import (
 // (file.open's check and the same frame, reloaded on every edit), with params page=1 and the
 // title, which tell the GUI that the tab is the thread's page. The page is an artifact from then on,
 // which the thread links. The daemon also records the thread as the page's owner (PageShown), so
-// that the page keeps its bridge without a card in the log (components/files/usePageThread.ts). So
+// that the page keeps its bridge without a card in the log (components/page/usePageThread.ts). So
 // the file must be under home: file.open also shows the temp folders, as plain pages without
 // the bridge.
 

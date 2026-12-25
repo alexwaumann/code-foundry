@@ -16,7 +16,7 @@ import { pageFooterLead } from "./pageFooter";
 import { pageScrollKey } from "./pageScroll";
 import { usePreviewGrant } from "./previewGrant";
 import { usePageThread } from "./usePageThread";
-import { FileEmptyState, FileLoading } from "./states";
+import { FileEmptyState, FileLoading } from "@/components/files/states";
 
 /**
  * An HTML file rendered live: the daemon serves it, and everything under its scope (its

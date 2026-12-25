@@ -7,7 +7,7 @@ import { ArtifactView } from "./ArtifactView";
 import { HtmlFrame } from "./HtmlFrame";
 import { usePagePortAvailable } from "./pagePort";
 import type { usePreviewNavigation } from "./usePreviewNavigation";
-import { FileEmptyState } from "./states";
+import { FileEmptyState } from "@/components/files/states";
 
 type FrameProps = Omit<ComponentProps<typeof HtmlFrame>, "onNativeFailure" | "previewID" | "onFollow" | "updateDismissed" | "tabId">;
 

@@ -22,8 +22,8 @@ vi.mock("@/api/page", async (orig) => ({
 vi.mock("@/api/artifactActions", async (orig) => ({ ...(await orig<typeof import("@/api/artifactActions")>()), runArtifactAction: calls.action }));
 vi.mock("@/api/artifactResources", async (orig) => ({ ...(await orig<typeof import("@/api/artifactResources")>()), readArtifactResource: calls.read }));
 vi.mock("@/stores/gh", async (orig) => ({ ...(await orig<typeof import("@/stores/gh")>()), openUrl: calls.open }));
-vi.mock("@/components/files/previewGrant", async (orig) => ({
-  ...(await orig<typeof import("@/components/files/previewGrant")>()),
+vi.mock("@/components/page/previewGrant", async (orig) => ({
+  ...(await orig<typeof import("@/components/page/previewGrant")>()),
   usePreviewGrant: () => ({ preview: { url: `${PAGES}/preview/g1/board.html`, page: grant.page }, error: null, loading: false, retry: () => {} }),
 }));
 // The page's script took the focus, or a pointer rests over the hidden window: it counts as the user's.

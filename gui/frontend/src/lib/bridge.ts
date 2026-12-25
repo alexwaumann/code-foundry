@@ -28,7 +28,7 @@
  * - `{ type: "cf:read", id, name, args, select }` and `{ type: "cf:watch", id, name, args, select }`:
  *   a resource of pluginsdk/pageapi, args an object of JSON, select a list of paths or left
  *   out; `cf:cancel` ends a read, `{ type: "cf:unwatch", id }` a watch
- * (`cf:resize` and `cf:theme:ack` predate the bridge: components/files/previewGrant.ts.)
+ * (`cf:resize` and `cf:theme:ack` predate the bridge: components/page/previewGrant.ts.)
  *
  * Host → page:
  * - `{ type: "cf:ready", cf: 1, thread: { id, name } | null, theme, readOnly, verbs, actions, storage, refusal }`

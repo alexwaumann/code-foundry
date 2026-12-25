@@ -3,7 +3,7 @@ import { pagelibRoute } from "../mock/pagelib";
 
 /**
  * The Wails window's native page views, for a browser: the port the shell posts to
- * (src/components/files/pagePort.ts) with an iframe where the window has a WKWebView, so a
+ * (src/components/page/pagePort.ts) with an iframe where the window has a WKWebView, so a
  * plugin's page runs in the app as it does there. The relay inside each document does what
  * src/components/plugin/pageHost.js does. The app's SDK modules (cf-sdk:) come as files of
  * internal/pagelib/dist from an address that only this has.

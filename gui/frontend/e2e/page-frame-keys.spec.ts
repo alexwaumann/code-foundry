@@ -6,7 +6,7 @@ import { appPath, CF, invocations, mockPost, mockUrl, resetMock } from "./fixtur
  * frame focusing its pane, chords typed in the page reaching the keymap (the palette, cmd+w, full
  * screen and its Escape, a space switch from a thread's inline page), and a page's forged chords
  * changing nothing. Which messages the frame script sends is src/lib/cfFrameScript.test.ts; which
- * the app replays is src/keys/frameKeys.test.ts and src/components/files/HtmlFrame.keys.test.tsx.
+ * the app replays is src/keys/frameKeys.test.ts and src/components/page/HtmlFrame.keys.test.tsx.
  */
 
 type Tab = Record<string, unknown> & { id: string };

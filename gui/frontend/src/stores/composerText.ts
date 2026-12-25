@@ -1,6 +1,6 @@
 /**
  * Text for a thread's composer from elsewhere in the app, not sent: a page strip's "Ask
- * Claude" (components/files/PageErrors.tsx). It goes after what the draft already holds, and
+ * Claude" (components/page/PageErrors.tsx). It goes after what the draft already holds, and
  * the thread's prompt takes focus, so the user reads it, edits it and sends it themselves.
  * composer.stage from a page, a thread or the CLI is stores/composerStaged.ts.
  */

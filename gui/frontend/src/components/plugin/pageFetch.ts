@@ -3,7 +3,7 @@ import { cancelled, failed } from "@/api/pageFailure";
 import type { PageFailure } from "@/pagelib/result";
 import type { ProxyFetchCall } from "@/api/proxyFetch";
 import { BRIDGE_LIMITS } from "@/lib/bridge";
-import type { PageHandle } from "@/components/files/NativePage";
+import type { PageHandle } from "@/components/page/NativePage";
 
 const maxRunning = 8;
 

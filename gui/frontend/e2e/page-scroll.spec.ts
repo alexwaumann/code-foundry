@@ -6,7 +6,7 @@ import { CF, mockPost, openApp, openThreadChanges, resetMock, row } from "./fixt
  * reader left it. What only a real browser shows: the frame script reporting a wheel scroll,
  * and putting it back after the load once the page has drawn enough to reach it (a
  * ResizeObserver in WebKit). Which places keep what, and when the page or the user wins:
- * src/lib/cfFrameScript.test.ts, src/components/files/HtmlFrame.test.tsx.
+ * src/lib/cfFrameScript.test.ts, src/components/page/HtmlFrame.test.tsx.
  */
 
 // A page drawn after its load (its data came), tall enough to scroll.

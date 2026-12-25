@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SRC from "../../../../internal/preview/frame.js?raw";
-import { pageOpenUrl, pageUnsupported } from "@/components/files/previewGrant";
+import { pageOpenUrl, pageUnsupported } from "@/components/page/previewGrant";
 
 /*
  * The script the daemon writes into every document a page frame loads (internal/preview/

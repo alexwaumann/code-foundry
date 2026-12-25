@@ -1,8 +1,8 @@
 import { useEffect } from "react";
-import { ArtifactView } from "@/components/files/ArtifactView";
-import { HtmlFrame } from "@/components/files/HtmlFrame";
-import { usePreviewGrant } from "@/components/files/previewGrant";
-import { pageBridge } from "@/components/files/usePageThread";
+import { ArtifactView } from "@/components/page/ArtifactView";
+import { HtmlFrame } from "@/components/page/HtmlFrame";
+import { usePreviewGrant } from "@/components/page/previewGrant";
+import { pageBridge } from "@/components/page/usePageThread";
 import { dirPart, fileName } from "@/lib/filePath";
 import { usePageCheckStage, type PageCheckJob } from "./pageCheckRunner";
 

@@ -6,7 +6,7 @@ import { CF, invocations, mockPost, openApp, openThreadChanges, resetMock, row }
  * into the document sends a link to another site to the browser and leaves the frame where it
  * is, answers a dialog, and Refresh brings back a page that went elsewhere. The script's rules
  * are src/lib/cfFrameScript.test.ts and what the app does with its messages is
- * src/components/files/HtmlFrame.test.tsx.
+ * src/components/page/HtmlFrame.test.tsx.
  */
 
 const PAGE = `<!doctype html><html><head><title>links</title></head><body>
@@ -66,7 +66,7 @@ test("a page's links to other sites open in the browser, a dialog answers and is
   await expect(f.locator("#out")).toBeVisible();
 });
 
-// When the app covers a frame and what each note means: src/components/files/HtmlFrame.test.tsx.
+// When the app covers a frame and what each note means: src/components/page/HtmlFrame.test.tsx.
 test("a frame sent to another site is covered with Reload, which brings the page back", async ({ page, baseURL }) => {
   await mockPost(`fs/write?path=${encodeURIComponent(`${CF}/docs/plain.html`)}&text=${encodeURIComponent(PAGE)}`);
   await mockPost(`fs/write?path=${encodeURIComponent(`${CF}/docs/tall.html`)}&text=${encodeURIComponent('<!doctype html><p id="other">the other page</p>')}`);
