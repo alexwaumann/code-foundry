@@ -2,15 +2,9 @@ package api
 
 import (
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 
-	"connectrpc.com/connect"
-
-	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
@@ -26,12 +20,6 @@ func TestProjectBaseFromOrigin(t *testing.T) {
 	var on atomic.Bool
 	on.Store(true)
 	h := NewProject(fake, b).WithBaseFromOrigin(on.Load)
-	route := h.Route()
-	mux := http.NewServeMux()
-	mux.Handle(route.Path, route.Handler)
-	srv := httptest.NewServer(mux)
-	t.Cleanup(srv.Close)
-	c := codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
 	ctx := context.Background()
 	r, _ := fake.Register(ctx, "/code/proj")
 	fake.SetRefs(r.ID, project.Refs{Local: []string{"main"}, Remote: []string{"origin/main"}, DefaultRef: "main", DefaultBranch: "main"})
@@ -41,13 +29,6 @@ func TestProjectBaseFromOrigin(t *testing.T) {
 		name string
 	}{{true, "on"}, {false, "off"}} {
 		on.Store(tt.on)
-		res, err := c.ListRefs(ctx, connect.NewRequest(&v1.ListRefsRequest{ProjectId: r.ID}))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := res.Msg.GetDefaultRef(); got != "main" {
-			t.Errorf("on=%v: default ref = %q, want main", tt.on, got)
-		}
 		if _, err := h.CreateWorktree(ctx, command.CreateWorktreeParams{
 			ProjectID: r.ID, Branch: "b-" + tt.name, BaseRef: "main", Fetch: true,
 		}); err != nil {

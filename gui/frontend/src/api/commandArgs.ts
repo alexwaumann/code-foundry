@@ -284,6 +284,7 @@ export interface CommandArgNames {
   "workspace.new": "name" | "primary" | "projects" | "root";
   "workspace.remove": "reason" | "workspace";
   "workspace.rename": "name" | "workspace";
+  "worktree.cleanable": "project" | "select";
   "worktree.cleanup": "project";
   "worktree.delete": "delete-branch" | "force" | "worktree";
   "worktree.list": "cwd" | "project" | "select" | "thread" | "watch" | "worktree";

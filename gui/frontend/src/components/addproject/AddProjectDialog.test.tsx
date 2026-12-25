@@ -200,7 +200,7 @@ describe("the Add Project dialog", () => {
 });
 
 describe("the Local folder tab", () => {
-  it("Enter with nothing typed asks for a path; Tab completes; Enter adds over Register, and the new project opens", async () => {
+  it("Enter with nothing typed asks for a path; Tab completes; Enter adds with project.add, and the new project opens", async () => {
     await open();
     enter(localInput());
     await settle();
@@ -216,7 +216,7 @@ describe("the Local folder tab", () => {
     enter(localInput());
     await settle();
     expect(screen.queryByTestId("add-project-dialog")).toBeNull();
-    // ProjectService.Register, not a command, the trailing slash dropped.
+    // project.add with the path (registerProject), the trailing slash dropped, and no other command.
     expect(register()).toEqual(["register ~/src/new-app"]);
     expect(daemon.invocations.filter((i) => i.name.startsWith("project."))).toEqual([]);
     await expectRevealed("new-app");

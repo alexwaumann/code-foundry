@@ -4904,6 +4904,32 @@
       "internal": true
     },
     {
+      "name": "worktree.cleanable",
+      "title": "List Worktrees to Clean Up",
+      "description": "The checkouts that worktree.cleanup would remove now, as the app knows them before the fetch that worktree.cleanup runs first, each with why.",
+      "category": "Project",
+      "args": [
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The project's id, as project.list gives it.",
+          "positional": true,
+          "id": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "repo.get",
       "title": "Look Up Repository",
       "description": "One repository of GitHub, asked for now.",

@@ -21,7 +21,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
-func newGitHubProjectServer(t *testing.T, configured bool) (*ghtest.Store, *clonetest.Fake, codefoundryv1connect.ProjectServiceClient) {
+func newGitHubProjectServer(t *testing.T, configured bool) (*ghtest.Store, *clonetest.Fake, projectCalls) {
 	t.Helper()
 	b := bus.New()
 	finder, cloner := ghtest.New(b), clonetest.New("/home/me/.code-foundry/projects")
@@ -36,7 +36,7 @@ func newGitHubProjectServer(t *testing.T, configured bool) (*ghtest.Store, *clon
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return finder, cloner, codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
+	return finder, cloner, projectCalls{codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL), h}
 }
 
 func TestSearchAndLookupGitHub(t *testing.T) {

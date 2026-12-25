@@ -29,7 +29,7 @@ import (
 //   - projects.base_from_origin -> project.CreateWorktreeOptions.BaseFromOrigin, read
 //     at every new worktree by each caller (baseFromOrigin): the thread store (new
 //     and recreated worktrees), the workspace store (members), and ProjectService
-//     (CreateWorktree, and ListRefs' default ref).
+//     (CreateWorktree, and git.branch.list's default ref).
 //   - github.poll_interval_seconds and github.dashboards_enabled -> the gh store's
 //     Config func (stores.go), read before every poll.
 //   - update.channel -> update.Store.SetChannel on every change (applyUpdateChannel),

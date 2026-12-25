@@ -4176,6 +4176,27 @@
       ]
     },
     {
+      "name": "worktree.cleanable",
+      "doc": "The checkouts that worktree.cleanup would remove now, as the app knows them before the fetch that worktree.cleanup runs first, each with why.",
+      "watch": false,
+      "args": [
+        {
+          "name": "project",
+          "type": "string",
+          "doc": "The project's id, as project.list gives it."
+        }
+      ],
+      "paths": [
+        "projectId",
+        "items",
+        "items.path",
+        "items.branch",
+        "items.base",
+        "items.kind",
+        "items.reason"
+      ]
+    },
+    {
       "name": "worktree.list",
       "doc": "Checkouts with their Git status, their base, and the fetch, pull or push that the app runs in them or ran last. Of one project, one checkout, a thread's, or every project's. Reading starts no Git command, and a watch is woken only by what it selects.",
       "watch": true,
@@ -4445,6 +4466,7 @@
     "thread.commands.builtin": "thread.commands.builtin cannot be watched, only read",
     "thread.placement": "thread.placement cannot be watched, only read",
     "thread.request": "thread.request cannot be watched, only read",
-    "thread.search": "thread.search cannot be watched, only read"
+    "thread.search": "thread.search cannot be watched, only read",
+    "worktree.cleanable": "worktree.cleanable cannot be watched, only read"
   }
 }

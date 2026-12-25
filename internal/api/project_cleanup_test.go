@@ -24,11 +24,12 @@ func TestProjectCleanupWorktreesReportsRemovedOnly(t *testing.T) {
 	b := bus.New()
 	fake := projecttest.New(b)
 	mux := http.NewServeMux()
-	route := NewProject(fake, b).Route()
+	h := NewProject(fake, b)
+	route := h.Route()
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	c := codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
+	c := projectCalls{codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL), h}
 	ctx := context.Background()
 
 	reg, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"}))

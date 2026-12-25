@@ -57,9 +57,9 @@ export function displayVersion(v: string): string {
  * It is never newer than the build that has it (scripts/check-oldest-daemon.sh): that build would call
  * its own daemon too old.
  */
-// The first tip whose window reads the composer's skills and files and the paths a text names by
-// name (skill.list with app, file.infer with paths, file.viewable): an older daemon lacks them.
-export const OLDEST_DAEMON = "v0.30.0-tip.464";
+// The first tip whose window asks for the worktrees a clean-up would remove by name
+// (worktree.cleanable): an older daemon lacks it.
+export const OLDEST_DAEMON = "v0.30.0-tip.466";
 
 /** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
 export function daemonTooOld(version: string): boolean {

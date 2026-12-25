@@ -1,6 +1,6 @@
 /**
  * The daemon reads the new-thread composer makes, faked the way the mock answers them:
- * ListRefs (mock/world.ts listRefs over projectsWorld's projects), skill.list (every
+ * git.branch.list as listRefs gathers it (mock/world.ts listRefs over projectsWorld's projects), skill.list (every
  * checkout has deploy and review, the user has commit), file.match (nothing), and
  * StageAttachment (a path per staged file, recorded). Wire them in with vi.mock, spreading
  * over the real modules:
@@ -26,7 +26,7 @@ interface StagedFile {
 }
 
 export const composerDaemon = {
-  /** ListRefs per project id (mock/world.ts: local branches plus origin's, the default first). */
+  /** listRefs per project id (mock/world.ts: local branches plus origin's, the default first). */
   refs: new Map<string, RefsView>(),
   staged: [] as StagedFile[],
 };

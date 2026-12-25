@@ -636,7 +636,7 @@ function targetOfKey(key: string, layout: Pick<LayoutState, "spaces">): ComposeT
 /**
  * Checks the picks put back against what exists now, each once its list is in (not before: a
  * project not loaded yet is not a project removed). A pick that is gone goes back to its default;
- * a pick the user changed since is left alone. Branches are listed (ListRefs) only for a text whose
+ * a pick the user changed since is left alone. Branches are listed (git.branch.list) only for a text whose
  * Branch from or Work in branch was put back.
  */
 function settleRestored(): void {

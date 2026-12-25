@@ -83,6 +83,26 @@ func (noProjects) List(context.Context) ([]*v1.Project, error) {
 	return nil, errors.New("no projects")
 }
 
+func (noProjects) InspectFolder(context.Context, *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error) {
+	return nil, errNone
+}
+
+func (noProjects) CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error) {
+	return nil, errNone
+}
+
+func (noProjects) SearchGitHub(context.Context, *connect.Request[v1.SearchGitHubRequest]) (*connect.Response[v1.SearchGitHubResponse], error) {
+	return nil, errNone
+}
+
+func (noProjects) LookupGitHub(context.Context, *connect.Request[v1.LookupGitHubRequest]) (*connect.Response[v1.LookupGitHubResponse], error) {
+	return nil, errNone
+}
+
+func (noProjects) ListPublishOwners(context.Context, *connect.Request[v1.ListPublishOwnersRequest]) (*connect.Response[v1.ListPublishOwnersResponse], error) {
+	return nil, errNone
+}
+
 type noThreads struct {
 	codefoundryv1connect.UnimplementedThreadServiceHandler
 }

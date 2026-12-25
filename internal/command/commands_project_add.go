@@ -8,7 +8,6 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 )
 
 // CloneFunc clones a github.com repository named by ref (owner/repo or an
@@ -55,9 +54,17 @@ func (d AddProjectDialog) show(uctx Context, view string, params map[string]stri
 	return EmitTo(d.Emitter, showViewIntent(view, params)).CLIResult(uctx), true
 }
 
-// ProjectRegistrar registers a folder as a project (ProjectService.Register).
+// ProjectRegistrar registers a folder as a project (api.Project.Register).
 type ProjectRegistrar interface {
 	Register(context.Context, *connect.Request[v1.RegisterProjectRequest]) (*connect.Response[v1.RegisterProjectResponse], error)
+}
+
+// noRegistrar is project.add's registrar when the daemon gave none: a folder fails with
+// Unimplemented.
+type noRegistrar struct{}
+
+func (noRegistrar) Register(context.Context, *connect.Request[v1.RegisterProjectRequest]) (*connect.Response[v1.RegisterProjectResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("adding a folder is not configured"))
 }
 
 // RegisterProjectAdd registers project.add: the Add Project dialog, which the app presents itself,
@@ -67,7 +74,7 @@ type ProjectRegistrar interface {
 // Unimplemented; a nil clone does the same with a repository.
 func RegisterProjectAdd(r *Registry, projects ProjectRegistrar, clone CloneFunc, dialog AddProjectDialog) error {
 	if projects == nil {
-		projects = codefoundryv1connect.UnimplementedProjectServiceHandler{}
+		projects = noRegistrar{}
 	}
 	if clone == nil {
 		clone = func(context.Context, string, func(*v1.CloneProgress)) (*v1.Project, error) {

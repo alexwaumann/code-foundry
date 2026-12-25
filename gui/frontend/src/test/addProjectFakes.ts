@@ -1,7 +1,7 @@
 /**
  * The daemon's side of the Add Project and Publish dialogs for component tests, as the mock
  * daemon has it (mock/filesystem.ts, mock/clone.ts, mock/create.ts): the folder tree under
- * /Users/dev that path completion lists, ProjectService.Register and InspectFolder, the
+ * /Users/dev that path completion lists, project.add and project.inspect, the
  * GitHub repositories to look up, search and clone, and the owners to publish to. Wire it in
  * with vi.mock, spreading the fakes over the real modules (src/test/daemonFakes.ts shows how).
  * Nothing here imports a store or a mocked module.
@@ -72,7 +72,7 @@ export const fakeDaemon = {
   /** What the dialogs asked: "register <path>", "inspect <path>", "lookup o/n", "search q", "clone o/n", "owners". */
   calls: [] as string[],
   cloned: new Set<string>(),
-  /** Runs when Register or Clone adds a project (the test puts it in the projects store, as its event would). */
+  /** Runs when project.add or Clone adds a project (the test puts it in the projects store, as its event would). */
   onAdded: noop,
 };
 

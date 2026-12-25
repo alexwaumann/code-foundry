@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 29 | about 13 |
-| RPCs | 90 | about 33 |
+| RPCs | 83 | about 33 |
 
 ## The rule: one way in
 
@@ -69,7 +69,8 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    previews (111 to 99); prompt history, on `thread.search --role user` with `thread`, `noProject` and `full`, and the Needs
    card's ask, on `thread.request`, the window's own read for the lines of a terminal that a thread asks to read (99 to 97); the composer's skills and files, folder completion, the include suggestions and the paths a text
    names, whose chips ask once for a batch (`file.infer` with `paths`, and the internal `file.viewable`), and the write that
-   `file.write` had replaced (97 to 90).
+   `file.write` had replaced (97 to 90); adding a project, its folder's scan, the repositories on GitHub, the accounts to publish to, a
+   project's branches and the worktrees a clean-up would remove (`worktree.cleanable`) (90 to 83).
 4. **With the requests to the user:** the three ways in which a page acts become one.
 5. **With each built-in view:** its own RPCs go when the original does.
 

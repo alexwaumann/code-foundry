@@ -17727,6 +17727,41 @@
       ]
     },
     {
+      "name": "worktree.cleanable",
+      "title": "List Worktrees to Clean Up",
+      "kind": "read",
+      "category": "Project",
+      "internal": "window",
+      "description": "The checkouts that worktree.cleanup would remove now, as the app knows them before the fetch that worktree.cleanup runs first, each with why.",
+      "args": [
+        {
+          "name": "project",
+          "type": "string",
+          "description": "The project's id, as project.list gives it.",
+          "required": true,
+          "positional": true,
+          "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        }
+      ],
+      "result": [
+        "projectId",
+        "items",
+        "items.path",
+        "items.branch",
+        "items.base",
+        "items.kind",
+        "items.reason"
+      ]
+    },
+    {
       "name": "worktree.cleanup",
       "title": "Clean Up Merged Worktrees",
       "kind": "action",
@@ -17748,6 +17783,7 @@
         "removed",
         "removed.path",
         "removed.branch",
+        "removed.base",
         "removed.kind",
         "removed.reason"
       ]

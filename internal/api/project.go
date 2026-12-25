@@ -173,22 +173,6 @@ func (h *Project) CreateWorktree(ctx context.Context, p command.CreateWorktreePa
 	return worktreeToProto(w), nil
 }
 
-// ListRefs lists the refs a new branch can start from: local branches, then
-// remote-tracking refs, plus the branch names by recency and the default branch.
-// The default ref names the branch; CreateWorktree decides which copy per repository
-// (project.Refs.DefaultRef).
-func (h gitReads) ListRefs(ctx context.Context, req *connect.Request[v1.ListRefsRequest]) (*connect.Response[v1.ListRefsResponse], error) {
-	refs, err := h.git.ListRefs(ctx, req.Msg.GetProjectId())
-	if err != nil {
-		return nil, projectError(err)
-	}
-	all := make([]string, 0, len(refs.Local)+len(refs.Remote))
-	all = append(append(all, refs.Local...), refs.Remote...)
-	return connect.NewResponse(&v1.ListRefsResponse{
-		Refs: all, DefaultRef: refs.DefaultRef, Branches: refs.Branches, DefaultBranch: refs.DefaultBranch,
-	}), nil
-}
-
 // RemoveWorktree removes a worktree; without force one the cleanup hold names (a
 // thread on it, a running terminal, a workspace) is refused.
 func (h *Project) RemoveWorktree(ctx context.Context, p command.RemoveWorktreeParams) error {

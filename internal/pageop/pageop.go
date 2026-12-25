@@ -131,6 +131,12 @@ type Projects interface {
 	codefoundryv1connect.ProjectServiceHandler
 	Get(ctx context.Context, id string) (*v1.Project, error)
 	List(context.Context) ([]*v1.Project, error)
+	// The project's reads that are names alone: no RPC of ProjectService routes to them.
+	InspectFolder(context.Context, *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error)
+	CleanupWorktrees(context.Context, *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error)
+	SearchGitHub(context.Context, *connect.Request[v1.SearchGitHubRequest]) (*connect.Response[v1.SearchGitHubResponse], error)
+	LookupGitHub(context.Context, *connect.Request[v1.LookupGitHubRequest]) (*connect.Response[v1.LookupGitHubResponse], error)
+	ListPublishOwners(context.Context, *connect.Request[v1.ListPublishOwnersRequest]) (*connect.Response[v1.ListPublishOwnersResponse], error)
 }
 
 // ThreadReads reads what the thread store has of a thread and Threads has not (api.Thread).
