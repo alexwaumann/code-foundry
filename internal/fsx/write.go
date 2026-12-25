@@ -5,11 +5,15 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
+
+	"golang.org/x/sys/unix"
 )
 
 // File writes for the file viewer (FilesystemService.WriteFile) and for file.write, which may
@@ -95,6 +99,9 @@ type Writer struct {
 	// staged, when set, runs with the temp file complete and the target not yet touched:
 	// tests change the target there, as another process could.
 	staged func()
+	// resolved, when set, runs with the links resolved and the folder not yet open: tests swap
+	// a folder on the way there, as another process could.
+	resolved func()
 }
 
 // Write writes req.Contents atomically: a temp file in the target's directory, its group
@@ -110,7 +117,9 @@ type Writer struct {
 //
 // Symlinks are written through. The file they lead to, or a new file's directory, must be
 // under Root and clear of Protected, and neither it nor the path asked may be in a
-// repository's .git (inGitDir); with Anywhere, it must be clear of Own alone. That, a
+// repository's .git (inGitDir); with Anywhere, it must be clear of Own alone. The folder
+// is decided on once it is open, by where the system has it, and the write is made in that
+// folder, whatever its path leads to by then. That, a
 // directory or anything else that is not a regular file, contents over MaxWriteBytes,
 // Create with Force, Etag with either, Create or Force without the file's directory, and
 // Force on a symlink leading nowhere (replacing it would drop the link), a name too long or
@@ -137,6 +146,7 @@ func (w *Writer) Write(req WriteRequest) (WriteResult, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	t, err := w.locate(p, req.Path, req.Anywhere)
+	defer t.close()
 	if err == nil {
 		err = req.within(t, req.Path)
 	}
@@ -166,26 +176,26 @@ func (w *Writer) Write(req WriteRequest) (WriteResult, error) {
 	if regular {
 		like = t.info
 	}
-	tmp, written, err := w.stage(filepath.Dir(t.real), like, req.Contents)
+	tmp, written, err := w.stage(t, like, req.Contents)
 	if err != nil {
 		return WriteResult{}, w.failed(p, t.real, err)
 	}
 	// Gone already after a rename; after a link, this is what takes its second name away.
-	defer func() { _ = os.Remove(tmp) }()
+	defer func() { _ = t.dir.Remove(tmp) }()
 	if w.staged != nil {
 		w.staged()
 	}
 	if !regular {
-		switch err := os.Link(tmp, t.real); {
+		switch err := t.dir.Link(tmp, t.name); {
 		case errors.Is(err, fs.ErrExist):
-			return w.conflictNow(p, t.real)
+			return w.conflictNow(p, t)
 		case err != nil:
 			return WriteResult{}, w.failed(p, t.real, err)
 		}
 		return writeResult(p, written), nil
 	}
 	if !req.Force { // again, with the writing done: the file may have changed meanwhile
-		cur, err := lstat(t.real)
+		cur, err := t.lstat()
 		if err != nil {
 			return WriteResult{}, w.failed(p, t.real, err)
 		}
@@ -193,7 +203,7 @@ func (w *Writer) Write(req WriteRequest) (WriteResult, error) {
 			return conflict(p, cur), nil
 		}
 	}
-	if err := os.Rename(tmp, t.real); err != nil {
+	if err := t.dir.Rename(tmp, t.name); err != nil {
 		return WriteResult{}, w.failed(p, t.real, err)
 	}
 	return writeResult(p, written), nil
@@ -219,6 +229,7 @@ func (w *Writer) Lookup(req WriteRequest) (WriteResult, error) {
 		return WriteResult{}, err
 	}
 	t, err := w.locate(p, req.Path, req.Anywhere)
+	defer t.close()
 	if err == nil {
 		err = req.within(t, req.Path)
 	}
@@ -239,13 +250,14 @@ func (w *Writer) Lookup(req WriteRequest) (WriteResult, error) {
 	return WriteResult{Path: p, Size: t.info.Size(), ModifiedAt: t.info.ModTime().UnixMilli(), Etag: RevisionOf(t.info)}, nil
 }
 
-// within refuses a target outside req.Within. A target whose directory is missing is
-// refused for that, by the caller.
+// within refuses a target outside req.Within, which is spelled as the target is: where the
+// system has the folder. A target whose directory is missing is refused for that, by the
+// caller.
 func (r WriteRequest) within(t writeTarget, path string) error {
 	if r.Within == "" || t.noDir {
 		return nil
 	}
-	dir, err := evalSymlinks(r.Within)
+	dir, err := folderAt(r.Within)
 	if err != nil {
 		return fmt.Errorf("%w: %s cannot be read: %w", ErrInvalidArgument, r.Within, err)
 	}
@@ -266,52 +278,139 @@ func (r WriteRequest) matches(fi fs.FileInfo) bool {
 
 // writeTarget is where a write lands.
 type writeTarget struct {
-	// real is the path with its symlinks resolved. Nothing there, or a symlink leading
-	// nowhere: the last name as given, in its directory resolved.
+	// real is where the write lands: the folder where the system has it once open, and the
+	// last name. With symlinks, that is the name the last one leads to; a symlink leading
+	// nowhere keeps its own. A folder that does not exist leaves the path as asked.
 	real string
-	// info is what is at real (not followed), nil for nothing.
+	// name is real's last name, in dir.
+	name string
+	// dir is real's folder, open: what a write does there stays in the folder that was
+	// checked, whatever its path leads to by then. Nil with noDir.
+	dir *os.Root
+	// info is what dir holds at name (not followed), nil for nothing.
 	info fs.FileInfo
 	// noDir: real's directory does not exist.
 	noDir bool
 }
 
-// locate resolves p (asked as path) and checks it may be written: under Root, clear of
-// Protected and of .git, or anywhere clear of Own.
+// close closes t's folder, if it has one open.
+func (t writeTarget) close() {
+	if t.dir != nil {
+		_ = t.dir.Close()
+	}
+}
+
+// lstat is what t's folder holds at its name now, not followed: nil for nothing.
+func (t writeTarget) lstat() (fs.FileInfo, error) {
+	fi, err := t.dir.Lstat(t.name)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	return fi, err
+}
+
+// locate resolves p (asked as path), opens the folder it lands in and checks it may be
+// written there: under Root, clear of Protected and of .git, or anywhere clear of Own. A
+// folder on the way can be swapped for a link at any moment, so the check is of the folder
+// that is open, by where the system has it, and the write is made through it. The caller
+// closes the target, also after an error.
 func (w *Writer) locate(p, path string, anywhere bool) (writeTarget, error) {
-	var t writeTarget
-	var err error
-	t.real, err = evalSymlinks(p)
+	real, err := evalSymlinks(p)
 	if errors.Is(err, fs.ErrNotExist) {
 		var dir string
 		dir, err = evalSymlinks(filepath.Dir(p))
-		t.real = filepath.Join(dir, filepath.Base(p))
+		real = filepath.Join(dir, filepath.Base(p))
 		if errors.Is(err, fs.ErrNotExist) {
-			t.real, t.noDir, err = p, true, nil
+			return writeTarget{real: p, noDir: true}, w.refuses(p, p, path, anywhere)
 		}
+	}
+	var t writeTarget
+	switch {
+	case err != nil:
+		real = p
+	case w.resolved != nil:
+		w.resolved()
+		fallthrough
+	default:
+		t, err = openFolder(real)
 	}
 	switch {
 	case errors.Is(err, syscall.ENOTDIR):
 		return t, fmt.Errorf("%w: a parent of %s is not a directory", ErrInvalidArgument, path)
 	case err != nil:
-		return t, w.failed(p, p, err)
-	case anywhere && w.Own != nil && w.Own(t.real):
-		return t, fmt.Errorf("%w: %s is Code Foundry's own data, which nothing writes but the app", ErrInvalidArgument, path)
-	case anywhere:
-	case !Within(w.Root, t.real):
-		return t, fmt.Errorf("%w: %s is outside your home directory", ErrInvalidArgument, path)
-	case w.Protected != nil && w.Protected(t.real):
-		return t, fmt.Errorf("%w: %s is Code Foundry's own data, which cannot be edited", ErrInvalidArgument, path)
-	case inGitDir(p) || inGitDir(t.real):
-		return t, fmt.Errorf("%w: %s is Git's own data (.git), which cannot be edited", ErrInvalidArgument, path)
+		return t, w.failed(p, real, err)
 	}
-	if t.noDir {
-		return t, nil
+	if err := w.refuses(p, t.real, path, anywhere); err != nil || t.noDir {
+		return t, err
 	}
-	t.info, err = lstat(t.real)
+	t.info, err = t.lstat()
 	if err != nil {
 		return t, w.failed(p, t.real, err)
 	}
 	return t, nil
+}
+
+// openFolder opens the folder real is in, links on the way followed, and takes real anew from
+// where the system has that folder once it is open. A folder that is not there is noDir, with
+// real as it was.
+func openFolder(real string) (writeTarget, error) {
+	dir, name := filepath.Dir(real), filepath.Base(real)
+	if dir == real { // the root of the disk, which a write refuses as a directory
+		name = "."
+	}
+	fd, err := noEINTR(func() (int, error) { return unix.Open(dir, folderFlags, 0) })
+	if errors.Is(err, fs.ErrNotExist) {
+		return writeTarget{real: real, noDir: true}, nil
+	}
+	if err != nil {
+		return writeTarget{}, err
+	}
+	root, err := rootAt(fd)
+	if err != nil {
+		return writeTarget{}, err
+	}
+	t := writeTarget{name: name, dir: root}
+	f, err := root.Open(".")
+	if err != nil {
+		return t, err
+	}
+	at, err := openedPath(f, dir)
+	_ = f.Close()
+	t.real = filepath.Join(at, name)
+	return t, err
+}
+
+// folderAt is where the system has the folder at dir, its links resolved: where it is once
+// open, where the system says.
+func folderAt(dir string) (string, error) {
+	real, err := evalSymlinks(dir)
+	if err != nil {
+		return "", err
+	}
+	fd, err := noEINTR(func() (int, error) { return unix.Open(real, folderFlags, 0) })
+	if err != nil {
+		return "", err
+	}
+	f := os.NewFile(uintptr(fd), real)
+	defer func() { _ = f.Close() }()
+	return openedPath(f, real)
+}
+
+// refuses is the error for a write that may not land at real (p, asked as path): outside
+// Root, in Protected or .git, or with anywhere in Own alone. Nil when it may.
+func (w *Writer) refuses(p, real, path string, anywhere bool) error {
+	switch {
+	case anywhere && w.Own != nil && w.Own(real):
+		return fmt.Errorf("%w: %s is Code Foundry's own data, which nothing writes but the app", ErrInvalidArgument, path)
+	case anywhere:
+	case !Within(w.Root, real):
+		return fmt.Errorf("%w: %s is outside your home directory", ErrInvalidArgument, path)
+	case w.Protected != nil && w.Protected(real):
+		return fmt.Errorf("%w: %s is Code Foundry's own data, which cannot be edited", ErrInvalidArgument, path)
+	case inGitDir(p) || inGitDir(real):
+		return fmt.Errorf("%w: %s is Git's own data (.git), which cannot be edited", ErrInvalidArgument, path)
+	}
+	return nil
 }
 
 // RealPath is where p leads: its symlinks resolved, also for a file that is not there yet, which
@@ -340,20 +439,20 @@ func evalSymlinks(p string) (string, error) {
 	return real, err
 }
 
-// stage writes contents to a new temp file in dir and syncs it. It returns the file's
-// name and its info: the size and time are the written file's whatever happens to the
-// target's name afterwards. like is the file it will replace, nil for none. Group and
+// stage writes contents to a new temp file in t's folder and syncs it. It returns the
+// file's name there and its info: the size and time are the written file's whatever happens
+// to the target's name afterwards. like is the file it will replace, nil for none. Group and
 // permission bits go on first, so the file never holds contents with more access than the
 // one it replaces. Nothing is left behind on a failure.
-func (w *Writer) stage(dir string, like fs.FileInfo, contents []byte) (name string, info fs.FileInfo, err error) {
-	f, err := os.CreateTemp(dir, tempPattern) // 0600 until the Chmod
+func (w *Writer) stage(t writeTarget, like fs.FileInfo, contents []byte) (name string, info fs.FileInfo, err error) {
+	f, name, err := createTemp(t.dir) // 0600 until the Chmod
 	if err != nil {
 		return "", nil, err
 	}
 	defer func() {
 		if err != nil {
 			_ = f.Close()
-			_ = os.Remove(f.Name())
+			_ = t.dir.Remove(name)
 		}
 	}()
 	mode := newFileMode
@@ -364,7 +463,7 @@ func (w *Writer) stage(dir string, like fs.FileInfo, contents []byte) (name stri
 		return "", nil, err
 	}
 	if w.filling != nil {
-		w.filling(f.Name())
+		w.filling(filepath.Join(filepath.Dir(t.real), name))
 	}
 	if _, err = f.Write(contents); err != nil {
 		return "", nil, err
@@ -384,7 +483,21 @@ func (w *Writer) stage(dir string, like fs.FileInfo, contents []byte) (name stri
 	if err = f.Close(); err != nil {
 		return "", nil, err
 	}
-	return f.Name(), info, nil
+	return name, info, nil
+}
+
+// createTemp makes a file named by tempPattern in dir, 0600, as os.CreateTemp does: a name
+// that is taken, by a link too, is never opened.
+func createTemp(dir *os.Root) (*os.File, string, error) {
+	prefix, _, _ := strings.Cut(tempPattern, "*")
+	for try := 0; ; try++ {
+		name := prefix + strconv.FormatUint(uint64(rand.Uint32()), 10)
+		f, err := dir.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL|syscall.O_NOFOLLOW, newFileMode)
+		if errors.Is(err, fs.ErrExist) && try < 10000 {
+			continue
+		}
+		return f, name, err
+	}
 }
 
 // keepGroup gives f the group of like and returns mode to set on it. A new file takes its
@@ -413,15 +526,6 @@ func group(fi fs.FileInfo) (int, bool) {
 	return int(st.Gid), true
 }
 
-// lstat is os.Lstat with nothing there as a nil info.
-func lstat(p string) (fs.FileInfo, error) {
-	fi, err := os.Lstat(p)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	return fi, err
-}
-
 // conflict is the Conflict result for what is at p: fi, or nil for nothing.
 func conflict(p string, fi fs.FileInfo) WriteResult {
 	if fi == nil || fi.Mode()&fs.ModeSymlink != 0 {
@@ -430,11 +534,11 @@ func conflict(p string, fi fs.FileInfo) WriteResult {
 	return WriteResult{Path: p, Conflict: true, Size: fi.Size(), ModifiedAt: fi.ModTime().UnixMilli(), Etag: RevisionOf(fi)}
 }
 
-// conflictNow is the Conflict result for whatever real holds now.
-func (w *Writer) conflictNow(p, real string) (WriteResult, error) {
-	fi, err := lstat(real)
+// conflictNow is the Conflict result for whatever t's folder holds at its name now.
+func (w *Writer) conflictNow(p string, t writeTarget) (WriteResult, error) {
+	fi, err := t.lstat()
 	if err != nil {
-		return WriteResult{}, w.failed(p, real, err)
+		return WriteResult{}, w.failed(p, t.real, err)
 	}
 	return conflict(p, fi), nil
 }

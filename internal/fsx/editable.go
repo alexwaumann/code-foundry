@@ -31,6 +31,7 @@ func (w *Writer) Editable(baseDir, path string) (string, error) {
 		return "", err
 	}
 	t, err := w.locate(p, path, false)
+	defer t.close()
 	if err != nil {
 		return "", err
 	}

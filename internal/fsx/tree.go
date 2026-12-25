@@ -20,21 +20,28 @@ func OpenTree(top, dir string) (*os.Root, error) {
 	if err != nil {
 		return nil, fmt.Errorf("fsx: open %s: %w", dir, err)
 	}
+	return rootAt(fd)
+}
+
+// folderFlags open a folder, and fail rather than wait on a FIFO swapped in for it.
+const folderFlags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NONBLOCK | unix.O_CLOEXEC
+
+// rootAt is the folder open at fd as a Root, and closes fd. By descriptor: os.OpenRoot opens a
+// path with no O_NONBLOCK, which a FIFO swapped in for the folder would block forever, and it
+// follows links.
+func rootAt(fd int) (*os.Root, error) {
 	defer func() { _ = unix.Close(fd) }()
-	// By descriptor: os.OpenRoot opens a path with no O_NONBLOCK, which a FIFO swapped in at
-	// dir would block forever, and it follows links.
 	return os.OpenRoot(fmt.Sprintf("/dev/fd/%d", fd))
 }
 
 // openNoFollow opens the folder rel ("." or names joined by "/") below top.
 func openNoFollow(top, rel string) (int, error) {
-	const flags = unix.O_RDONLY | unix.O_DIRECTORY | unix.O_NONBLOCK | unix.O_CLOEXEC
-	fd, err := noEINTR(func() (int, error) { return unix.Open(top, flags, 0) })
+	fd, err := noEINTR(func() (int, error) { return unix.Open(top, folderFlags, 0) })
 	if err != nil || rel == "." {
 		return fd, err
 	}
 	for name := range strings.SplitSeq(rel, "/") {
-		next, err := noEINTR(func() (int, error) { return unix.Openat(fd, name, flags|unix.O_NOFOLLOW, 0) })
+		next, err := noEINTR(func() (int, error) { return unix.Openat(fd, name, folderFlags|unix.O_NOFOLLOW, 0) })
 		_ = unix.Close(fd)
 		if err != nil {
 			return -1, err
