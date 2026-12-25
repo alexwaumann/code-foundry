@@ -30,6 +30,24 @@ export function pagelibRoute(pathname: string): { type: string; body: Buffer } |
   return { type, body: Buffer.from(`export * ${from}${/\bas default\b/.test(body.toString()) ? `export { default } ${from}` : ""}`) };
 }
 
+// pagelib.ImportMap's paths, which a plugin's page may import.
+const pluginModules = new Set(["react.js", "react-dom.js", "react-dom-client.js", "jsx-runtime.js", "ui.js", "icons.js"]);
+// pagelib.pluginCanvas: the page view draws the theme's surface behind the document.
+const pluginCanvas = ":where(html) {\n  --cf-page-canvas: transparent;\n}\n";
+
+/**
+ * cf-sdk://v1/<rel> for a plugin's page, as pagelib.PluginAsset serves it: view.js, its chunks and
+ * fonts, the import map's modules, and ui.css after the theme's base (internal/theme/frame.css);
+ * undefined for anything else.
+ */
+export function pluginAssetRoute(rel: string): { type: string; body: Buffer } | undefined {
+  if (rel !== "ui.css" && rel !== "view.js" && !rel.startsWith("chunks/") && !rel.startsWith("fonts/") && !pluginModules.has(rel)) return undefined;
+  const file = pagelibRoute(`/cf/v1/${rel}`);
+  if (!file || rel !== "ui.css") return file;
+  const base = readFileSync(fileURLToPath(new URL("../../../internal/theme/frame.css", import.meta.url)));
+  return { type: file.type, body: Buffer.concat([base, Buffer.from(pluginCanvas), file.body]) };
+}
+
 /** The pages e2e/page-library.spec.ts shows (mock/pagelib/*.html), by file name. */
 export function pagelibPages(): Record<string, string> {
   const dir = new URL("./pagelib/", import.meta.url);

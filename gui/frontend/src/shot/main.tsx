@@ -18,6 +18,7 @@ import { inHost } from "@/api/host";
 import { listPlugins } from "@/api/plugin";
 import { reportPageCheckToHost, reportShotToHost, shotPageReady } from "@/api/shot";
 import { getPublishedTheme } from "@/api/ui";
+import { offerBrowserPageViews } from "@/components/page/pagePort";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { PageCheckReport } from "@/lib/pageCheck";
 import { setPageTheme } from "@/lib/pageTheme";
@@ -154,6 +155,7 @@ window.cfShot = (req) => {
   controller.start(req);
 };
 
+await offerBrowserPageViews();
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root");
 createRoot(root).render(

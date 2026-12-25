@@ -1,0 +1,165 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { installBrowserPageViews, type BrowserPageViews } from "./browserPageViews";
+import { pagePort } from "./pagePort";
+
+/**
+ * The shell's half of a page in a plain browser: what it believes of a frame. The relay's half,
+ * which needs a browser's trusted events and a frame's own world, is e2e/page-browser.spec.ts's.
+ */
+
+type Delivery = { id: string; packet: { type: string; json?: string; reason?: string; url?: string }; present: boolean; press: number };
+const heard: Delivery[] = [];
+const hear = (e: Event) => { heard.push((e as CustomEvent<Delivery>).detail); };
+const puts: { url: string; body: { document: string; files: unknown } }[] = [];
+
+beforeEach(() => {
+  heard.length = 0;
+  puts.length = 0;
+  vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+    if (init?.method === "PUT") puts.push({ url, body: JSON.parse(init.body as string) as { document: string; files: unknown } });
+    return Promise.resolve(new Response(null, { status: init?.method === "PUT" ? 201 : 204 }));
+  }));
+  delete (window as { webkit?: unknown }).webkit;
+  installBrowserPageViews();
+  window.addEventListener("cf-page-view", hear);
+});
+
+afterEach(() => {
+  window.removeEventListener("cf-page-view", hear);
+  for (const f of document.querySelectorAll("iframe")) f.remove();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+const views = () => pagePort() as BrowserPageViews;
+
+/** Mounts a document as NativePage does, and gives what the frame and its relay have. */
+async function mount(id = "d1", srcDoc = '<script src="cf-package://bundle/ui/app.js"></script>') {
+  views().postMessage({ type: "mount", id, srcDoc, name: "Page", assets: { "ui/app.js": { mime: "text/javascript", data: "" } }, scheme: "dark", background: "#000" });
+  await vi.waitFor(() => { expect(document.querySelector(`iframe[src*="${puts.at(-1)?.url.split("/").at(-1) ?? "-"}"]`)).not.toBeNull(); });
+  const frame = document.querySelector("iframe:last-of-type") as HTMLIFrameElement;
+  const put = puts.at(-1);
+  if (!put) throw new Error("no document was stored");
+  const secret = /data-secret="([0-9a-f]+)"/.exec(put.body.document)?.[1] ?? "";
+  const from = (data: unknown, source: unknown = frame.contentWindow) => { window.dispatchEvent(new MessageEvent("message", { data, source: source as Window })); };
+  const relay = (type: string, fields: object = {}) => { from({ ...fields, cfRelay: secret, type }); };
+  return { frame, put, secret, from, relay };
+}
+
+const message = (type: string, extra = "") => JSON.stringify({ type, extra });
+
+describe("a page's document in a browser", () => {
+  it("is served at an address of its own, sandboxed, without a referrer, with the app's library and its files at the dev server's", async () => {
+    const { frame, put } = await mount();
+    expect(views()).toMatchObject({ documentsOnly: true, documents: 1 });
+    expect(put.url).toMatch(/^\/__cf-pages\/[0-9a-f]{32}$/);
+    expect(frame.getAttribute("src")).toBe(`${put.url}/document`);
+    expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(frame.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(put.body.document).toContain(`src="${location.origin}${put.url}/files/ui/app.js"`);
+    expect(put.body.document).not.toContain("cf-package:");
+    expect(put.body.files).toEqual({ "ui/app.js": { mime: "text/javascript", data: "" } });
+  });
+
+  it("keeps the page's doctype first, so that it is not drawn in quirks mode", async () => {
+    const { put } = await mount("d1", "<!doctype html><p>hi</p>");
+    expect(put.body.document).toMatch(/^<!doctype html><script data-secret="[0-9a-f]{32}"[^>]*>[^]*<\/script><p>hi<\/p>$/);
+  });
+
+  it("hears only its relay: nothing the page posts itself, nor another frame", async () => {
+    const { relay, from, secret } = await mount();
+    const other = await mount("d2");
+    from({ cfRelay: "0".repeat(32), type: "ready" });
+    from({ type: "ready" });
+    other.from({ cfRelay: secret, type: "ready" });
+    expect(heard).toEqual([]);
+    relay("ready");
+    expect(heard.map((d) => [d.id, d.packet.type])).toEqual([["d1", "ready"]]);
+  });
+
+  it("acts for the user only after a press in it, while it has the keyboard, and for input two seconds", async () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const { frame, relay } = await mount();
+    const shown = (blocked: boolean) => { views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked, exclude: [] }); };
+    shown(false);
+    frame.focus();
+    relay("message", { json: message("cf:view:store") });
+    relay("input", { pointer: true });
+    relay("message", { json: message("cf:view:invoke") });
+    relay("message", { json: message("cf:view:store") });
+    vi.advanceTimersByTime(2001);
+    relay("message", { json: message("cf:view:invoke") });
+    relay("message", { json: message("cf:view:store") });
+    relay("input", { pointer: false });
+    relay("message", { json: message("cf:view:invoke") });
+    shown(true);
+    relay("message", { json: message("cf:view:store") });
+    relay("input", { pointer: true });
+    relay("message", { json: message("cf:view:invoke") });
+    const messages = heard.filter((d) => d.packet.type === "message");
+    expect(messages.map((d) => d.present)).toEqual([false, true, true, false, true, true, false, false]);
+    expect(messages[1]?.press).toBeGreaterThan(0);
+    expect(heard.filter((d) => d.packet.type === "enter")).toHaveLength(1);
+  });
+
+  it("is left by a press in the shell, and needs another in it", async () => {
+    const { frame, relay } = await mount();
+    views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked: false, exclude: [] });
+    frame.focus();
+    relay("input", { pointer: true });
+    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    relay("message", { json: message("cf:view:store") });
+    expect(heard.filter((d) => d.packet.type === "message").map((d) => d.present)).toEqual([false]);
+  });
+
+  it("takes the keyboard from its slot only right after Tab in the shell", async () => {
+    const { frame } = await mount();
+    views().postMessage({ type: "layout", id: "d1", x: 0, y: 0, w: 100, h: 100, blocked: false, exclude: [] });
+    views().postMessage({ type: "focus", id: "d1" });
+    expect(document.activeElement).not.toBe(frame);
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }));
+    views().postMessage({ type: "focus", id: "d1" });
+    expect(document.activeElement).toBe(frame);
+    expect(heard.map((d) => d.packet.type)).toEqual(["enter"]);
+  });
+
+  it("drops a message that is too long for its type, or is not one", async () => {
+    const { relay } = await mount();
+    relay("message", { json: message("cf:view:store", "x".repeat(16 * 1024)) });
+    relay("message", { json: "[1]" });
+    relay("message", { json: "{" });
+    relay("message", { json: message("cf:view:invoke", "x".repeat(16 * 1024)) });
+    expect(heard.map((d) => JSON.parse(d.packet.json ?? "{}") as { type: string }).map((m) => m.type)).toEqual(["cf:view:invoke"]);
+  });
+
+  it("tells of a missing file of its own package only, by the window's address", async () => {
+    const { relay, put } = await mount();
+    relay("missing", { url: `${location.origin}${put.url}/files/ui/gone.js` });
+    relay("missing", { url: "http://elsewhere.test/x.js" });
+    expect(heard.map((d) => d.packet)).toEqual([{ type: "missing", url: "cf-package://bundle/ui/gone.js" }]);
+  });
+
+  it("fails once the page leaves its document, as the window lets it load that one only", async () => {
+    const { frame } = await mount();
+    frame.dispatchEvent(new Event("load"));
+    expect(heard).toEqual([]);
+    frame.dispatchEvent(new Event("load"));
+    expect(heard.map((d) => d.packet)).toEqual([{ type: "failed", reason: "The page left its document" }]);
+    expect(frame.isConnected).toBe(false);
+  });
+
+  it("is under the shell while blocked, so the shell's layers are over it, and keeps the pixels of what floats over it", async () => {
+    const { frame } = await mount();
+    views().postMessage({ type: "layout", id: "d1", x: 10, y: 20, w: 300, h: 200, blocked: true, exclude: [] });
+    expect([frame.style.zIndex, frame.style.pointerEvents, frame.style.width]).toEqual(["-1", "none", "300px"]);
+    views().postMessage({ type: "layout", id: "d1", x: 10, y: 20, w: 300, h: 200, blocked: false, exclude: [{ x: 210, y: 170, w: 90, h: 40 }] });
+    expect([frame.style.zIndex, frame.style.pointerEvents]).toEqual(["2147483000", "auto"]);
+    expect(frame.style.clipPath).toContain("M200 150h90v40h-90Z");
+  });
+
+  it("is not drawn at an address: that stays in its own frame", async () => {
+    views().postMessage({ type: "mount", id: "a1", src: "http://127.0.0.1:1/x.html", sandbox: "allow-scripts" });
+    await vi.waitFor(() => { expect(heard.map((d) => d.packet.type)).toEqual(["failed"]); });
+    expect(puts).toEqual([]);
+  });
+});

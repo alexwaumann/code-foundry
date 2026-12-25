@@ -106,7 +106,9 @@ pids+=($!)
 wait_for "http://127.0.0.1:$vite_port/" "Vite"
 
 started=1
-url="http://127.0.0.1:$vite_port/?daemon=http%3A%2F%2F127.0.0.1%3A$daemon_port&token=$token"
+# pages: a plugin's page and an artifact draw in the browser, as in the window
+# (gui/frontend/src/components/page/browserPageViews.ts).
+url="http://127.0.0.1:$vite_port/?daemon=http%3A%2F%2F127.0.0.1%3A$daemon_port&token=$token&pages"
 {
   echo "DRIVE_MODE=$mode"
   echo "DRIVE_URL='$url'"

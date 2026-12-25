@@ -43,6 +43,10 @@ $P cli eval '() => window.__cfModule("/src/stores/ui.ts").then((m) => m.useUiSto
 - A React page (`/cf/v1/jsx.js`) imports each script from a `blob:` URL, which the origin allowlist
   blocks ("Importing a module script failed"). Once per `open`, before showing one:
   `$P cli run-code "async page => page.context().route(u => u.protocol === 'blob:', r => r.continue())"`.
+- A plugin's page (the built-in views too) and an artifact draw in an iframe over their tab, as in
+  the window: the drive's URL has `pages` (`src/components/page/browserPageViews.ts`). Reach one
+  with `$P cli run-code "async page => page.frameLocator('[data-testid=native-page]').…"`. A page
+  acts only after real input in it, as in the window: click in the frame, do not script it.
 - `window.__cfModule(path)` gives `src/stores/*.ts` and `src/api/*.ts` (dev builds only).
 - Mock mode: script state through the mock's `/__mock/*` endpoints (see `mock/server.ts`),
   e.g. `curl -X POST "http://127.0.0.1:$DRIVE_DAEMON_PORT/__mock/thread/status?id=s-1&status=attention"`
