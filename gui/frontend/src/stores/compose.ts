@@ -14,9 +14,9 @@
  * `citations` by id, the way a chip refers to its attachment: kept when the tag is
  * deleted (undo brings it back), gone with the draft.
  *
- * A PDF's page count and first-page thumbnail come from pdf.js (lib/pdf.ts, loaded on
- * the first PDF) a moment after it is added; the inline cap and the "reads it page by
- * page" notice apply then (settlePdf).
+ * A PDF's page count comes from pdf.js (lib/pdf.ts, loaded on the first PDF) a moment
+ * after it is added, and its first-page thumbnail after that; the inline cap and the
+ * "reads it page by page" notice apply once the count is in (settlePdf).
  *
  * Every attachment is staged (ThreadService.StageAttachment) as it is attached: a dropped or
  * picked path at once, a pasted or browser-picked file in the background (stageSoon; a PDF
@@ -799,12 +799,20 @@ export function refusedAttachments(key: string, err: unknown): string | null {
   return again.length > 0 ? `${again.map((a) => a.name).join(", ")}: no longer staged; send again to attach ${again.length > 1 ? "them" : "it"} anew` : "";
 }
 
-/** Counts a PDF's pages and renders its thumbnail (pdf.js, loaded on the first PDF: lib/pdf.ts). */
+/**
+ * Counts a PDF's pages, then renders its thumbnail (pdf.js, loaded on the first PDF: lib/pdf.ts).
+ * Resolves with the count in: the stage and the inline cap wait for it, not for the thumbnail,
+ * which waits for the page's fonts.
+ */
 async function summarizePdf(a: DraftAttachment): Promise<void> {
   if (!a.file) return;
   counting.add(a.id);
   try {
-    settlePdf(a.id, await pdfSummary(a.file, PDF_THUMB_WIDTH));
+    const { pages, thumb } = await pdfSummary(a.file, PDF_THUMB_WIDTH);
+    settlePdf(a.id, pages);
+    void thumb.then((url) => {
+      if (url) patchAttachment(a.id, { thumb: url });
+    });
   } catch {
     // Not a PDF pdf.js reads: no count and no thumbnail. The daemon still takes it (it
     // counts with pdfinfo, else estimates) and checks the inline cap on send.
@@ -814,19 +822,19 @@ async function summarizePdf(a: DraftAttachment): Promise<void> {
 }
 
 /**
- * A PDF's page count and thumbnail arrived. They go to the draft that holds the PDF now
+ * A PDF's page count arrived. It goes to the draft that holds the PDF now
  * (a draft can have moved to another target meanwhile; one that is gone ignores them).
  * A PDF short enough to go inline that takes the message over the inline cap is removed
  * again, chips and all, with a notice (while the draft is idle and the PDF not staged yet;
  * a send under way, or a failed one the user may retry, leaves it to the daemon); a longer
  * one gets the "reads it page by page" notice.
  */
-export function settlePdf(id: string, info: { pages: number; thumb: string | null }): void {
+export function settlePdf(id: string, pages: number): void {
   const at = findAttachment(id);
   if (!at) return;
   const { key, a } = at;
   const d = getDraft(key);
-  const settled: DraftAttachment = { ...a, pages: info.pages, thumb: info.thumb };
+  const settled: DraftAttachment = { ...a, pages };
   const others = d.attachments.filter((x) => x.id !== id);
   if (d.phase === "idle" && a.stagedPath === null && sentInline(inlineOf(settled), MAX_INLINE_PDF_PAGES) && draftInlineBytes(others) + a.size > MESSAGE_INLINE_MAX_BYTES) {
     revoke(a);
@@ -836,7 +844,7 @@ export function settlePdf(id: string, info: { pages: number; thumb: string | nul
   updateDraft(key, {
     attachments: d.attachments.map((x) => (x.id === id ? settled : x)),
     // A PDF staged by path had its count, and this notice, from the staged name already.
-    notice: a.pages === null && info.pages > MAX_INLINE_PDF_PAGES ? withNotice(d.notice, longPdfNotice(a.name, info.pages)) : d.notice,
+    notice: a.pages === null && pages > MAX_INLINE_PDF_PAGES ? withNotice(d.notice, longPdfNotice(a.name, pages)) : d.notice,
   });
 }
 

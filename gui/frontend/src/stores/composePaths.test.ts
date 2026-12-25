@@ -111,8 +111,8 @@ describe("addAttachmentPaths", () => {
     put("/a/long.pdf", "/h/att/l-30p.pdf", "application/pdf", 1000);
     const [a] = await addAttachmentPaths("k", ["/a/long.pdf"]);
     updateDraft("k", { notice: null });
-    settlePdf(a?.id ?? "", { pages: 30, thumb: "data:image/png;base64,x" });
-    expect(getDraft("k").attachments[0]?.thumb).toBe("data:image/png;base64,x");
+    settlePdf(a?.id ?? "", 30);
+    expect(getDraft("k").attachments.map((x) => x.pages)).toEqual([30]);
     expect(getDraft("k").notice).toBeNull();
   });
 

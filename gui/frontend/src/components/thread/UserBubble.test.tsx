@@ -11,7 +11,7 @@ const readAttachment = vi.hoisted(() =>
   vi.fn((path: string) => Promise.resolve(path.endsWith(".pdf") ? { data: new Uint8Array(1536), mimeType: "" } : { data: new Uint8Array([1]), mimeType: "image/png" })),
 );
 vi.mock("@/api/threads", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/api/threads")>()), readAttachment }));
-const pdfSummary = vi.hoisted(() => vi.fn<(file: Blob) => Promise<{ pages: number; thumb: string }>>(() => Promise.resolve({ pages: 2, thumb: "data:image/png;base64,AA==" })));
+const pdfSummary = vi.hoisted(() => vi.fn<(file: Blob) => Promise<{ pages: number; thumb: Promise<string> }>>(() => Promise.resolve({ pages: 2, thumb: Promise.resolve("data:image/png;base64,AA==") })));
 const loadPdf = vi.hoisted(() =>
   vi.fn<(file: Blob) => Promise<unknown>>(() => Promise.resolve({ pages: 2, pageSize: () => Promise.resolve({ width: 300, height: 200 }), renderPage: () => Promise.reject(new Error("no canvas")), destroy: () => undefined })),
 );
@@ -72,7 +72,7 @@ describe("UserBubble", () => {
   });
 
   it("the page count in a staged name wins over pdf.js's, also when pdf.js cannot read the file", async () => {
-    pdfSummary.mockImplementation((f: Blob) => (f.size === 1536 ? Promise.reject(new Error("unreadable")) : Promise.resolve({ pages: 2, thumb: "data:image/png;base64,AA==" })));
+    pdfSummary.mockImplementation((f: Blob) => (f.size === 1536 ? Promise.reject(new Error("unreadable")) : Promise.resolve({ pages: 2, thumb: Promise.resolve("data:image/png;base64,AA==") })));
     render(<UserBubble text="(projected)" composerText={`See ${chip("0", "long.pdf")}`} attachments={["/att/3c-7p.pdf", "/att/4d-~9p.pdf"]} createdAtMs={null} />);
     const pdf = await screen.findByRole("button", { name: "PDF long.pdf, 7 pages" });
     expect(pdf.getAttribute("data-pages")).toBe("7");
@@ -80,7 +80,7 @@ describe("UserBubble", () => {
     const tile = screen.getByRole("list", { name: "Attached files" }).querySelector('[data-testid="thread-attachment"]');
     await screen.findByRole("button", { name: "Preview 4d-~9p.pdf, PDF, 2 KB" });
     expect(tile?.hasAttribute("data-pages")).toBe(false);
-    pdfSummary.mockImplementation(() => Promise.resolve({ pages: 2, thumb: "data:image/png;base64,AA==" }));
+    pdfSummary.mockImplementation(() => Promise.resolve({ pages: 2, thumb: Promise.resolve("data:image/png;base64,AA==") }));
   });
 
   it("a PDF the daemon no longer has is a dashed chip that does not open", async () => {

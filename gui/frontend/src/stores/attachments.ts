@@ -152,7 +152,14 @@ export function loadPdfSummary(path: string): Promise<PdfSummary | null> {
       if (!files.has(path)) throw new Error(`attachment ${path} did not load`);
       return null;
     }
-    return pdfSummary(att.file, 128).catch(() => null);
+    // Both at once: a sent PDF's count is in its staged name (stagedPdfPages), so this one is
+    // only for a name without it, and waiting for the thumbnail costs the chip no count.
+    try {
+      const { pages, thumb } = await pdfSummary(att.file, 128);
+      return { pages, thumb: await thumb };
+    } catch {
+      return null;
+    }
   });
 }
 

@@ -35,7 +35,7 @@ describe("attachments", () => {
   it("a PDF's blob is application/pdf (the daemon's type, else the path's); its summary is worked out once", async () => {
     const { loadAttachment, loadPdfSummary } = await import("./attachments");
     readAttachment.mockResolvedValueOnce({ data: new Uint8Array([1]), mimeType: "application/pdf" }).mockResolvedValueOnce({ data: new Uint8Array([1]), mimeType: "" });
-    pdfSummary.mockResolvedValue({ pages: 3, thumb: null });
+    pdfSummary.mockResolvedValue({ pages: 3, thumb: Promise.resolve(null) });
     expect((await loadAttachment("/att/a.pdf"))?.file.type).toBe("application/pdf");
     expect((await loadAttachment("/att/b.pdf"))?.file.type).toBe("application/pdf");
     expect(await loadPdfSummary("/att/a.pdf")).toEqual({ pages: 3, thumb: null });

@@ -4,7 +4,7 @@ import type { ThreadView } from "@/api/threads";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 // A PDF's pages (pdf.js does not run in jsdom) and the daemon's staging, which names the file with them.
-vi.mock("@/lib/pdf", () => ({ pdfSummary: () => Promise.resolve({ pages: 3, thumb: "data:image/png;base64,AA==" }), loadPdf: () => Promise.reject(new Error("no pdf.js")) }));
+vi.mock("@/lib/pdf", () => ({ pdfSummary: () => Promise.resolve({ pages: 3, thumb: Promise.resolve("data:image/png;base64,AA==") }), loadPdf: () => Promise.reject(new Error("no pdf.js")) }));
 vi.mock("@/api/threads", async (orig) => ({ ...(await orig<typeof import("@/api/threads")>()), stageAttachment: (_f: unknown, pages: number | null) => Promise.resolve(`/att/0123-${String(pages)}p.pdf`) }));
 
 const { daemon, invocationsOf, refuse, resetDaemon } = await import("@/test/daemonFakes");
