@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/pack"
@@ -104,7 +105,8 @@ func (h *Plugin) RequestPageBackend(ctx context.Context, req *connect.Request[v1
 	return connect.NewResponse(&v1.RequestPageBackendResponse{DataJson: string(data)}), nil
 }
 
-// CallFrontend runs in the surface's own context.
+// CallFrontend runs in the surface's own context. The window relays its pages' calls with its own
+// credential, and only those are a view's on screen (FrontendCall.Window).
 func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallFrontendRequest]) (*connect.Response[v1.CallFrontendResponse], error) {
 	if err := h.needSurfaces(); err != nil {
 		return nil, err
@@ -114,6 +116,7 @@ func (h *Plugin) CallFrontend(ctx context.Context, req *connect.Request[v1.CallF
 		Instance: msg.Instance, Version: msg.Version, Binding: msg.Binding, Command: msg.Command,
 		ArgsJSON: msg.ArgsJson, Select: msg.Select, ReadOnly: msg.ReadOnly, Interactive: msg.Interactive,
 		ConfirmationID: msg.ConfirmationId, Approved: msg.Approved, Yes: msg.Yes, Prefetch: msg.Prefetch,
+		Window: capability.CallerFromContext(ctx).Window,
 	})
 	if err != nil {
 		return nil, pageCallError(err)

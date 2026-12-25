@@ -15,7 +15,7 @@ func ArtifactRead(name string, watch bool) bool {
 }
 
 func artifactRead(op pageapi.Operation, watch bool) bool {
-	return op.Kind == pageapi.Read && op.Needs != pageapi.InstalledPlugin && (op.Watch || !watch)
+	return op.Kind == pageapi.Read && !op.PluginPagesOnly() && (op.Watch || !watch)
 }
 
 // noArtifactResource is the refusal of name, which no page may read: also one that has another

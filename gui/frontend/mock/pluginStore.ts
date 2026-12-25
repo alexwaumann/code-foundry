@@ -48,6 +48,7 @@ import type { DeclaredArg, DeclaredCommand } from "./gen";
 import type { InvokeOut } from "./gitops";
 import { goJSON } from "./goJson";
 import { Hub } from "./hub";
+import { pageRefused } from "./fsRules";
 import { askingThread, confirmDigest as confirmDigestOf, goQuote, normalizePullRequestRef, type CallContext } from "./invoke";
 import { nowCalled, pageReadFailed } from "./pageReadFailed";
 import type { PageCaller } from "./pageResources";
@@ -289,6 +290,8 @@ export interface PluginDeps {
   fileOnDisk?: (path: string) => boolean;
   /** A text file of the mock disk, for a page plugin's document; null when it is not there. */
   diskText?: (path: string) => string | null;
+  /** fsx.RealPath on the mock disk: where a path's links lead. */
+  realOf?: (path: string) => string;
   /** The registered checkout that holds a path. */
   checkout: TargetDeps["checkout"];
   /** The thread store's FirePlugin: the subscriptions to the source whose args match woken; how many. */
@@ -1792,7 +1795,7 @@ export class MockPlugins {
       return had;
     }
     if (!create) throw notFound(`no surface instance ${q(key)} (watch it first)`);
-    const view = new SurfaceInstance(key, threadId);
+    const view = new SurfaceInstance(key, threadId, target?.context.path);
     const inst: Instance = { key, plugin: ref.plugin, surface: ref.surface, ref, view, watchers: 0, closed: false, grace: null, moved: new AbortController(), ...(target && { told: target.context }) };
     this.instances.set(key, inst);
     if (p.state === PluginState.RUNNING) this.openView(inst);
@@ -1825,9 +1828,13 @@ export class MockPlugins {
     });
   }
 
-  /** Manager.authorizePage: the page on screen that reads name; its `check` refuses another one in its place. Another model of a backend is not one. */
-  pageCaller(q: { instance: string; version: bigint; binding: string }, name?: string, readOnly = true): PageCaller {
-    const { extras, threadId } = this.instances.get(q.instance)?.view ?? {};
+  /**
+   * Manager.authorizePage: the page on screen that reads name; its `check` refuses another one in its place. Another model of a backend is not one.
+   * `window`: the window relays the call from its page (FrontendCall.Window), and only then is a File tab's file the page's.
+   */
+  pageCaller(q: { instance: string; version: bigint; binding: string }, name?: string, readOnly = true, window = false): PageCaller {
+    const inst = this.instances.get(q.instance);
+    const { extras, threadId } = inst?.view ?? {};
     const page = extras?.frontend ?? extras?.pageAssets;
     const check = () => {
       const view = this.instances.get(q.instance)?.view;
@@ -1835,7 +1842,11 @@ export class MockPlugins {
     };
     check();
     if (name !== undefined && !(readOnly ? page?.reads : page?.commands)?.includes(name)) throw pageReadFailed(`this page cannot run ${goQuote(name)}${nowCalled(name)}`);
-    return { path: "", view: q.instance, check, ...(threadId && { thread: threadId }) };
+    // Manager.viewFile: the file of a File tab, where its links lead, from the tab and never from
+    // the page; none that pages may not read.
+    const told = window ? inst?.told?.path ?? "" : "", real = told && (this.deps.realOf?.(told) ?? told);
+    const file = real && !pageRefused(real) ? real : "";
+    return { path: "", view: q.instance, check, ...(threadId && { thread: threadId }), ...(file && { file }) };
   }
 
   /** PluginService.PagePreferences: a mounted page's own values and what its surface shares. */

@@ -45,7 +45,7 @@ func unknownActions(p page) []string {
 		does := group(p.text, m, 2)
 		call := client + "." + does + `("` + name + `")`
 		op, ok := pageapi.Lookup(name)
-		ok = ok && op.Needs != pageapi.InstalledPlugin
+		ok = ok && !op.PluginPagesOnly()
 		if does == "run" && (client != "cf" || p.self || !ok) {
 			continue // no cf.run, or a verb
 		}

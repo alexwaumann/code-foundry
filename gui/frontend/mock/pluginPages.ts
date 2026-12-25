@@ -93,9 +93,10 @@ export function placeTarget(scope: string, target: string, threadId: string, dep
   return place(target.slice(cut + 1), threadId, deps);
 }
 
-/** What a page may read or do here: what needs a thread only if it has one. */
-export function operationsOf(threadId: string | undefined): { reads: string[]; commands: string[] } {
-  const named = (read: boolean) => [...pageOperations].flatMap(([name, op]) => ((op.kind === "read") === read && (!op.needs || (op.needs === "thread" && threadId)) ? [name] : []));
+/** What a page may read or do here (page_open.go offers): what needs a thread only if it has one, and what is about the file of a File tab only in one. */
+export function operationsOf(threadId: string | undefined, path?: string): { reads: string[]; commands: string[] } {
+  const here = (needs: string) => !needs || (needs === "thread" && !!threadId) || (needs === "file" && !!path);
+  const named = (read: boolean) => [...pageOperations].flatMap(([name, op]) => ((op.kind === "read") === read && here(op.needs) ? [name] : []));
   return { reads: named(true), commands: named(false) };
 }
 
@@ -108,7 +109,7 @@ export function pageView(dir: string, entry: string, context: PageContext, sessi
     const body = text(posix.join(dir, file));
     if (body !== null) files[file] = { mime: MIME[posix.extname(file)] ?? "text/plain", data: new TextEncoder().encode(body) };
   }
-  return { frontend: { entry, files, contextJson: JSON.stringify(context), ...operationsOf(context.threadId), packageSession: session } };
+  return { frontend: { entry, files, contextJson: JSON.stringify(context), ...operationsOf(context.threadId, context.path), packageSession: session } };
 }
 
 const MAX_PREFERENCES = 8 << 10;

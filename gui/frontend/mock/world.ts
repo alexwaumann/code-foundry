@@ -14,7 +14,7 @@ import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { titleFor } from "./call";
 import { DATA, daemonCommand, declaredCommand, RENAMED, type DeclaredCommand } from "./gen";
-import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, internalRefusal, mayRunInternal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
+import { checkRequired, confirmDigest, expandPath, fromUser, goQuote, missingContextArg, unnamedConfirm, unnamedQuestion, parseArgs, renderConfirm, resolveIds, shortIdHint, unnamed, fromWindow, viewFile, internalRefusal, mayRunInternal, ownArgs, sealed, type Answer, type CallContext, type IdKind } from "./invoke";
 import { areaCommands } from "./areas";
 import { readCommands } from "./areas/data";
 import { declaredSelection } from "./pageResults";
@@ -1259,6 +1259,7 @@ export class World {
     },
     fileOnDisk: (path) => (this.files?.textOf(path) ?? null) !== null,
     diskText: (path) => this.files?.textOf(path) ?? null,
+    realOf: (path) => this.files?.realOf(path) ?? path,
     checkout: (path) => {
       const all = [...this.projects.values()].flatMap((p) => p.worktrees.map((w) => ({ projectId: p.id, worktreePath: w.path })));
       return all.filter((w) => `${path}/`.startsWith(`${w.worktreePath}/`)).sort((a, b) => b.worktreePath.length - a.worktreePath.length)[0];
@@ -6679,7 +6680,7 @@ export class World {
     // A yes up front does not count for consent, nor from a caller that does not say who it is.
     if (answer === "yes" && (decl?.consent || isUnnamed)) answer = false;
     const confirmed = answer !== false;
-    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, answer, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
+    const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, answer, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal, ...(viewFile(ctx) && { viewFile: viewFile(ctx) }) };
     const values = args.values;
     const computed = new Set<string>(decl?.computed ?? []);
     // ConfirmError.Title is the command's own Title, not its DynamicTitle.

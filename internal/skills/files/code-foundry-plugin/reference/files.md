@@ -204,9 +204,53 @@ saveButton.onclick = async () => {
   says so on purpose.
 - A symlink is written through. The folder must be there.
 - A file with the user's unsaved text is written all the same, and `unsaved` is true: the
-  app's editor then says that the file changed, and keeps their text. Saving, or dropping,
-  that text ("file.write" without `text`, "file.edit", "file.discard") is the app window's alone.
+  app's editor then says that the file changed, and keeps their text. Only the window and
+  [a view of the file's own File tab](#editing-in-a-file-tab) save or drop that text.
 - Refused as `invalid`: Code Foundry's own data, except its checkouts and pages.
+
+## Editing in a File tab
+
+A view of the role "file" that edits its file hands what the user types to Code Foundry, as
+the app's own editor does. It is held in memory only, so a view that is unloaded or crashes,
+or that the user turns off, loses nothing: the tab's dot, the question before a close or a
+restart, and the app's own viewer have it. It is the user's, and often a secret, so these
+take only the file of the view's own tab, the path in its model. Any other is `invalid`.
+
+| Operation | Arguments | Data |
+| --- | --- | --- |
+| "file.unsaved" (a read) | `{ path, base? }` | `path`, `text`, `etag`, `base` (the etag of the file it was typed over). `not-found` when nothing is held. |
+| "file.edit" | `{ path, base?, text, etag }` | `path`, `etag` for the next one. |
+| "file.discard" | `{ path, base?, etag? }` | `path`, `discarded`. |
+
+"file.write" with neither `text` nor `contents` saves what was handed in, over the version it
+was typed over.
+
+```js
+// What the user typed before, if anything, else the file ("file.read" gives its etag).
+const before = await cfView.read("file.unsaved", { path })
+let etag = before.ok ? before.data.etag : fileEtag
+if (before.ok) editor.setText(before.data.text)
+
+editor.onChange = debounce(async (text) => {
+  const r = await cfView.invoke("file.edit", { path, text, etag })
+  if (r.ok) etag = r.data.etag
+  else if (r.code === "changed") showNewer(await cfView.read("file.unsaved", { path }))
+}, 300)
+saveKey.onclick = async () => {
+  const r = await cfView.invoke("file.write", { path })
+  if (r.ok) etag = r.data.etag
+  else if (r.code === "changed") showChanged(r.error)
+}
+discardButton.onclick = () => cfView.invoke("file.discard", { path, etag })
+```
+
+- Hand the text in a moment after typing stops: an action must follow the user's input
+  within 2 seconds. Each hand-in replaces the last. A call takes at most 392 KiB of JSON.
+- `etag` is that of the last hand-in, or of the file the text is typed over for the first.
+  `changed` means another tab or window of the file handed in newer text, which is kept:
+  show it, as the app's editor does.
+- A save that answers `changed` wrote nothing: the file changed on disk since. `error` has
+  its etag now, to pass to "file.write" with the save to write over it.
 
 ## Drawing code
 

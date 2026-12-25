@@ -1726,6 +1726,8 @@ declare module "@cf/view" {
       ];
       /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data. */
       "file.stat": [FileTarget, FileInfo];
+      /** What the user typed in the view's file and has not saved, which the app holds: the view's own hand-ins (file.edit), or another tab's or window's, also from before the view was opened. Not-found when there is none. Only a plugin's view of a File tab reads it, and only for that tab's file: everybody else learns from file.stat that there is some, and nothing more. */
+      "file.unsaved": [FileTarget, UnsavedText];
       /** A project's default branch and its branches, local ones and those of the remotes as of the app's last fetch: what the app's own picker for a side of a diff lists. Tags are not in it, and neither are commits, but a side may name them. While no branch moves, a watch starts no Git command. */
       "git.branch.list": [
           {
@@ -2292,6 +2294,32 @@ declare module "@cf/view" {
               side?: DiffSide;
           },
           NavigationResult
+      ];
+      /** Drops what the user typed in the view's file and did not save, as they asked. With etag, only while the text is still that one: another tab's newer text stays, and the error is changed. Only a plugin's view of a File tab does it, and only for that tab's file. The result waits for the page's watches of file.stat. */
+      "file.discard": [
+          {
+              /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+              path: string;
+              /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+              base?: string;
+              /** Only while the text is this one, the etag that file.edit gave: newer text from another tab stays. */
+              etag?: string;
+          },
+          FileDiscarded | null
+      ];
+      /** Hands the app what the user typed in the view's file and has not saved, the whole text. The app holds it in memory only, never on disk, until it is saved (file.write without text) or dropped (file.discard), or the app stops: the tab's dot, the question before the tab closes or the app restarts, and the app's own viewer, when the view is gone, all come from it. Only a plugin's view of a File tab hands it in, and only for that tab's file. Each hand-in answers with an etag for the next: one over an older etag is changed, as another tab or window handed in newer text; file.unsaved then has it. Hand it in at once after the user types, since a page acts only just after the user's input. The arguments may take 392 KiB as JSON. The result waits for the page's watches of file.stat. */
+      "file.edit": [
+          {
+              /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
+              path: string;
+              /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
+              base?: string;
+              /** The text, the whole file. Empty is an empty file. */
+              text: string;
+              /** What the text was typed over: the etag the last file.edit of this file gave, or file.unsaved's. For the first one the file's, from file.stat or file.read, and none for a file that is not there. */
+              etag?: string;
+          },
+          FileEdited | null
       ];
       /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. The result waits for the page's watches of artifact.list. */
       "file.open": [
@@ -4206,6 +4234,20 @@ declare module "@cf/view" {
       /** A checkout of one of the app's projects. */
       registered: boolean;
   }
+  /** FileDiscarded is file.discard's result. */
+  export interface FileDiscarded {
+      /** Absolute, where its symlinks lead. */
+      path: string;
+      /** False when the file had no unsaved text. */
+      discarded: boolean;
+  }
+  /** FileEdited is file.edit's result. */
+  export interface FileEdited {
+      /** Absolute, where its symlinks lead. */
+      path: string;
+      /** Stands for this text: give it to the next file.edit, file.discard or file.write of the file. */
+      etag: string;
+  }
   /** IgnoredFiles is file.ignored's result. */
   export interface IgnoredFiles {
       /** What the pattern includes first, then the best matches. */
@@ -4389,6 +4431,17 @@ declare module "@cf/view" {
   }
   /** MediaKind is the element or viewer a file that is not text alone needs. */
   export type MediaKind = "image" | "pdf" | "audio" | "video";
+  /** UnsavedText is file.unsaved's result. */
+  export interface UnsavedText {
+      /** Absolute, where its symlinks lead. */
+      path: string;
+      /** The text, the whole file. */
+      text: string;
+      /** Stands for this text: give it to the next file.edit, file.discard or file.write of the file. */
+      etag: string;
+      /** The etag of the file the text was typed over. Left out for a file that was not there. */
+      base?: string;
+  }
   /** FileWritten is file.write's result. */
   export interface FileWritten {
       /** Absolute, as asked. Symlinks are not followed. */

@@ -75,6 +75,11 @@ export type CallContext = UiContext & {
   blank?: ReadonlySet<string>;
   /** The call's ctx.Done: the caller went away (CommandService.Invoke's request ended). */
   signal?: AbortSignal;
+  /**
+   * Context.ViewFile: the file of the File tab whose plugin's view called, where its links lead.
+   * Only the plugin store sets it, from the tab (PageCaller.file); nothing on the wire has it.
+   */
+  viewFile?: string;
 };
 
 /** The abort signal of a call's request, when it came over CommandService.Invoke. */
@@ -149,6 +154,17 @@ export function unnamed(ctx: UiContext | undefined): boolean {
 /** Context.FromWindow: a window's own controls asked (the app's origin with a view). */
 export function fromWindow(ctx: UiContext | undefined): boolean {
   return (ctx?.origin ?? CallOrigin.UNSPECIFIED) === CallOrigin.UNSPECIFIED && Boolean(ctx?.activeView);
+}
+
+/** Context.ViewOf: a plugin's view of the File tab of real asked, the file where its links lead. */
+export function viewOf(ctx: UiContext | undefined, real: string): boolean {
+  const file = (ctx as Partial<CallContext> | undefined)?.viewFile ?? "";
+  return ctx?.origin === CallOrigin.PLUGIN && file !== "" && file === real;
+}
+
+/** Context.ViewFile of a Run's context: "" but for a plugin's view of a File tab. */
+export function viewFile(ctx: UiContext | undefined): string {
+  return (ctx as Partial<CallContext> | undefined)?.viewFile ?? "";
 }
 
 /** Context.ByUser of a Run's context: the window's own controls, or a CLI that no thread runs. */

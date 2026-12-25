@@ -177,7 +177,8 @@ func (e *env) openPage(surface, thread string) (plugin.FrontendCall, *watcher) {
 	}
 	var reads, writes []string
 	for _, op := range ops {
-		if op.Needs == pageapi.LinkedThread && surface == "overview" {
+		// Neither is a view of a File tab.
+		if op.Needs == pageapi.LinkedThread && surface == "overview" || op.Needs == pageapi.OwnFile {
 			continue
 		}
 		if op.Kind == pageapi.Read {

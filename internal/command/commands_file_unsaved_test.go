@@ -42,22 +42,26 @@ func (h writeHome) edit(t *testing.T, path, text, etag string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return res.JSON.(command.FileEdited).Etag
+	return res.JSON.(pageapi.FileEdited).Etag
 }
 
 // The unsaved text is the user's: only their window hands it in, reads it back, saves it and drops
-// it. Everybody else is refused with why, and nothing of it changes or comes out.
-func TestUnsavedTextIsTheWindowsAlone(t *testing.T) {
+// it, and a plugin's view of the file's own File tab (internal/store/plugin
+// TestAViewHoldsTheTextOfItsFile). Everybody else is refused with why, and nothing of it changes or
+// comes out.
+func TestOthersCannotTouchUnsavedText(t *testing.T) {
 	h := newWriteHome(t)
 	rows := filepath.Join(h.checkout, "rows.csv")
 	etag := h.edit(t, rows, "secret\n", h.etag(t, rows))
 	callers := map[string]command.Context{
-		"the CLI":                   writeCLI,
-		"a thread's model":          writeThread,
-		"Ember":                     command.Context{}.ByAgent("s-ember"),
-		"a page":                    writePage,
-		"a page through the window": {ActiveThreadID: "s-1", Window: true, Origin: command.OriginPage, ActiveView: "thread"},
-		"a plugin":                  {Window: true, Origin: command.OriginPlugin, ActiveView: "thread"},
+		"the CLI":                    writeCLI,
+		"a thread's model":           writeThread,
+		"Ember":                      command.Context{}.ByAgent("s-ember"),
+		"a page":                     writePage,
+		"a page through the window":  {ActiveThreadID: "s-1", Window: true, Origin: command.OriginPage, ActiveView: "thread"},
+		"a plugin":                   {Window: true, Origin: command.OriginPlugin, ActiveView: "thread"},
+		"a view of another file":     {Origin: command.OriginPlugin, ViewFile: filepath.Join(h.checkout, "other.csv")},
+		"a view that says it is one": {Origin: command.OriginPage, ViewFile: rows},
 	}
 	for who, ctx := range callers {
 		t.Run(who, func(t *testing.T) {
@@ -78,7 +82,7 @@ func TestUnsavedTextIsTheWindowsAlone(t *testing.T) {
 				if strings.Contains(err.Error(), "secret") || strings.Contains(res.Message, "secret") {
 					t.Fatalf("%s told %v", call.name, err)
 				}
-				if call.name != "file.unsaved" && !strings.Contains(err.Error(), "only the app's window") {
+				if call.name != "file.unsaved" && !strings.Contains(err.Error(), "only the app's window") && !strings.Contains(err.Error(), "only for the file of its own File tab") {
 					t.Errorf("%s: %v, want why", call.name, err)
 				}
 			}
@@ -219,7 +223,7 @@ func TestTwoTabsOfOneFile(t *testing.T) {
 	_, err = h.reg.Invoke(ctx, inWindow, "file.edit", map[string]string{"path": filepath.Join(h.checkout, "rows"), "text": "x", "etag": disk})
 	wantChanged(t, err)
 	res, err := h.reg.Invoke(ctx, inWindow, "file.discard", map[string]string{"path": filepath.Join(h.checkout, "rows"), "etag": b})
-	if err != nil || !res.JSON.(command.FileDiscarded).Discarded || h.unsaved.Has(rows) {
+	if err != nil || !res.JSON.(pageapi.FileDiscarded).Discarded || h.unsaved.Has(rows) {
 		t.Fatalf("discard = %+v, %v", res.JSON, err)
 	}
 }

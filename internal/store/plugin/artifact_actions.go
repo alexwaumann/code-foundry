@@ -15,7 +15,7 @@ func ArtifactAction(name string) bool {
 }
 
 func artifactAction(op pageapi.Operation) bool {
-	return (op.Kind == pageapi.Action || op.Kind == pageapi.Navigation) && op.Needs != pageapi.InstalledPlugin
+	return (op.Kind == pageapi.Action || op.Kind == pageapi.Navigation) && !op.PluginPagesOnly()
 }
 
 // ArtifactAction is an action or a navigation that a trusted HTML page asks for, by the same

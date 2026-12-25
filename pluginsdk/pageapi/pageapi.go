@@ -88,7 +88,16 @@ const (
 	// InstalledPlugin works on the plugin itself, so a trusted HTML file does not get it. The
 	// plugin store answers it, never a provider.
 	InstalledPlugin Needs = "plugin"
+	// OwnFile works on the file of the File tab that a plugin's view draws, and on no other: what
+	// the user typed there and did not save. The host knows the file from the tab, never from the
+	// page, and refuses a call that names another. A view of no file does not get it, and
+	// neither does a trusted HTML file, which has no tab of its own.
+	OwnFile Needs = "file"
 )
+
+// PluginPagesOnly reports that only a plugin's page may call the operation: one about the plugin
+// itself or about its tab's file. A trusted HTML file and a caller without a page do not get it.
+func (o Operation) PluginPagesOnly() bool { return o.Needs == InstalledPlugin || o.Needs == OwnFile }
 
 // None is the arguments or the result of an operation that has none.
 type None struct{}
@@ -235,7 +244,7 @@ func Operations() []Operation {
 // Prefetch reports that a page may ask for the value ahead of the read that needs it: the host
 // can tell whether the answer still holds when that read comes.
 func (o Operation) Prefetch() bool {
-	return o.Kind == Read && (o.Watch || o.Fixed) && o.Needs != InstalledPlugin
+	return o.Kind == Read && (o.Watch || o.Fixed) && !o.PluginPagesOnly()
 }
 
 // Args are the arguments a plugin's page gives, in the order they are declared. A Thread is

@@ -438,7 +438,7 @@ function unknownActions(p: Page): string[] {
     const name = (m[3] ?? "") + (m[4] ?? "");
     const call = `${client}.${does}("${name}")`;
     const found = pageOperations.get(name);
-    const op = found?.needs === "plugin" ? undefined : found;
+    const op = found?.pluginPagesOnly ? undefined : found;
     if (does === "run" && (client !== "cf" || p.self || !op)) continue;
     let wrong: string;
     if (does === "run") wrong = `${call} (${op?.kind === "read" ? "a read: use cf.read or cf.watch" : "an action: use cf.invoke, with its arguments in camelCase"})`;

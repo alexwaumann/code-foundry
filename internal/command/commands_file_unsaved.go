@@ -15,15 +15,13 @@ import (
 )
 
 // The text the user typed in the app's editor and has not saved is held by the daemon, in memory
-// only (internal/store/unsaved), so that it outlives the window. It is the user's: the window hands
-// it in (file.edit), reads it back (file.unsaved), saves it (file.write without text) and drops it
-// (file.discard). A thread, the CLI, a page and Ember are refused, since a half-typed text must not
-// land on disk because an agent asked, and is often a secret. Everybody may know that a file has
-// unsaved text (file.stat), and nothing else of it.
-//
-// A plugin's view that draws a file is to do what the window does, once views call actions with a
-// credential of their own (PLUGIN-ACTIONS.md, "Every public action can be called from a plugin's
-// view"): mayHoldText is where it is let in.
+// only (internal/store/unsaved), so that it outlives the window and the view it was typed in. It is
+// the user's: the window hands it in (file.edit), reads it back (file.unsaved), saves it
+// (file.write without text) and drops it (file.discard), and so does a plugin's view of a File
+// tab, for that tab's file alone (Context.ViewFile): the file view is to be a plugin's, and the
+// view is the editor then. A thread, the CLI, an HTML page, Ember and any other view are refused,
+// since a half-typed text must not land on disk because an agent asked, and is often a secret.
+// Everybody may know that a file has unsaved text (file.stat), and nothing else of it.
 
 // UnsavedTexts is the daemon's unsaved text (unsaved.Store).
 type UnsavedTexts interface {
@@ -36,24 +34,18 @@ type UnsavedTexts interface {
 }
 
 // mayHoldText reports whether the caller may hand in, read back, save or drop the user's unsaved
-// text: the user's window.
-func mayHoldText(uctx Context) bool { return uctx.FromWindow() }
+// text of the file whose links lead to real: the user's window, and a plugin's view of the file's
+// own File tab.
+func mayHoldText(uctx Context, real string) bool { return uctx.FromWindow() || uctx.ViewOf(real) }
 
-// notTheirs is the refusal of a caller who may not touch the user's unsaved text.
-func notTheirs(what string) error {
-	return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s what the user typed in the app's editor and did not save, which is theirs alone: only the app's window does", what))
-}
-
-// FileEdited is file.edit's JSON result.
-type FileEdited struct {
-	Path string `json:"path" doc:"Absolute, where its symlinks lead."`
-	Etag string `json:"etag" doc:"Stands for this text: give it to the next file.edit, file.discard or file.write of the file."`
-}
-
-// FileDiscarded is file.discard's JSON result.
-type FileDiscarded struct {
-	Path      string `json:"path" doc:"Absolute, where its symlinks lead."`
-	Discarded bool   `json:"discarded" doc:"False when the file had no unsaved text."`
+// notTheirs is the refusal of a caller who may not touch the user's unsaved text of p. A view
+// that names another file than its tab's has the wrong path, and hears which is its own.
+func notTheirs(uctx Context, what, p string) error {
+	const whose = "what the user typed in the app's editor and did not save, which is theirs alone"
+	if uctx.ViewOf(uctx.ViewFile) {
+		return InvalidArg("path", "%s %s: a view does it only for the file of its own File tab, %s, and not for %s", what, whose, tildePath(uctx.ViewFile), tildePath(p))
+	}
+	return connect.NewError(connect.CodePermissionDenied, fmt.Errorf("%s %s: only the app's window and a plugin's view of the file's own File tab do", what, whose))
 }
 
 // UnsavedFile is one file of file.unsaved: Text only for the file that was asked for.
@@ -81,16 +73,16 @@ func (d FileWriteDeps) unsavedCommands() []Command {
 		{
 			Name:  "file.edit",
 			Title: "Hand In Unsaved Text",
-			Description: fmt.Sprintf("The app's window hands Code Foundry what the user typed in its editor and has not saved, at most %s of a file and %s in all. "+
-				"It is held in memory only, until it is saved or dropped, or Code Foundry stops, and only the window reads it back: "+
+			Description: fmt.Sprintf("The app's window, or a plugin's view of a File tab for that tab's file, hands Code Foundry what the user typed in its editor and has not saved, at most %s of a file and %s in all. "+
+				"It is held in memory only, until it is saved or dropped, or Code Foundry stops, and only they read it back: "+
 				"anybody else is refused, and file.stat tells only that a file has unsaved text.", byteSize(unsaved.MaxText), byteSize(unsaved.MaxTotal)),
 			Category:     "View",
 			NoPalette:    true,
 			NoKeybinding: true,
 			NoIndex:      true,
-			JSON:         reflect.TypeFor[FileEdited](),
+			JSON:         reflect.TypeFor[pageapi.FileEdited](),
 			Args: append(target,
-				ArgSpec{Name: "text", Type: String, ShowSize: true, Description: "The text, the whole file"},
+				ArgSpec{Name: "text", Type: String, Required: true, AllowEmpty: true, ShowSize: true, Description: "The text, the whole file"},
 				ArgSpec{Name: "etag", Type: String, Description: "What the text was typed over: the etag the last file.edit of this file gave, or for the first one the file's (file.stat, file.read; none for a file that is not there)"},
 			),
 			Run: d.edit,
@@ -98,12 +90,12 @@ func (d FileWriteDeps) unsavedCommands() []Command {
 		{
 			Name:         "file.discard",
 			Title:        "Drop Unsaved Text",
-			Description:  "The app's window drops what the user typed in its editor and did not save, as they asked. Anybody else is refused.",
+			Description:  "The app's window, or a plugin's view of a File tab for that tab's file, drops what the user typed in its editor and did not save, as they asked. Anybody else is refused.",
 			Category:     "View",
 			NoPalette:    true,
 			NoKeybinding: true,
 			NoIndex:      true,
-			JSON:         reflect.TypeFor[FileDiscarded](),
+			JSON:         reflect.TypeFor[pageapi.FileDiscarded](),
 			Args: append(target,
 				ArgSpec{Name: "etag", Type: String, Description: "Only while the text is this one, the etag file.edit gave: newer text from another tab stays"},
 			),
@@ -129,17 +121,14 @@ func (d FileWriteDeps) unsavedCommands() []Command {
 }
 
 func (d FileWriteDeps) edit(_ context.Context, uctx Context, a Args) (Result, error) {
-	if !mayHoldText(uctx) {
-		return Result{}, notTheirs("file.edit holds")
+	p := a.Path("path")
+	real := fsx.RealPath(p)
+	if !mayHoldText(uctx, real) {
+		return Result{}, notTheirs(uctx, "file.edit holds", p)
 	}
 	if d.Unsaved == nil {
 		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("no unsaved text here"))
 	}
-	if !a.Given("text") && !a.Blank("text") {
-		return Result{}, InvalidArg("text", "needs the text, the whole file")
-	}
-	p := a.Path("path")
-	real := fsx.RealPath(p)
 	t, err := d.Unsaved.Edit(real, p, a.String("text"), strings.TrimSpace(a.String("etag")))
 	switch {
 	case errors.Is(err, unsaved.ErrBehind):
@@ -151,18 +140,18 @@ func (d FileWriteDeps) edit(_ context.Context, uctx Context, a Args) (Result, er
 	case err != nil:
 		return Result{}, err
 	}
-	return Result{Message: "holding the unsaved text of " + p, JSON: FileEdited{Path: t.Path, Etag: t.Etag}}, nil
+	return Result{Message: "holding the unsaved text of " + p, JSON: pageapi.FileEdited{Path: t.Path, Etag: t.Etag}}, nil
 }
 
 func (d FileWriteDeps) discard(_ context.Context, uctx Context, a Args) (Result, error) {
-	if !mayHoldText(uctx) {
-		return Result{}, notTheirs("file.discard drops")
+	p := a.Path("path")
+	real := fsx.RealPath(p)
+	if !mayHoldText(uctx, real) {
+		return Result{}, notTheirs(uctx, "file.discard drops", p)
 	}
 	if d.Unsaved == nil {
 		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("no unsaved text here"))
 	}
-	p := a.Path("path")
-	real := fsx.RealPath(p)
 	ok, err := d.Unsaved.Discard(real, strings.TrimSpace(a.String("etag")))
 	if errors.Is(err, unsaved.ErrBehind) {
 		return Result{}, Failed(&pageapi.Error{Code: pageapi.Changed, Err: fmt.Errorf("newer unsaved text of %s was handed in since, from another tab or window: nothing was dropped", p)})
@@ -174,7 +163,7 @@ func (d FileWriteDeps) discard(_ context.Context, uctx Context, a Args) (Result,
 	if !ok {
 		msg = p + " has no unsaved text"
 	}
-	return Result{Message: msg, JSON: FileDiscarded{Path: real, Discarded: ok}}, nil
+	return Result{Message: msg, JSON: pageapi.FileDiscarded{Path: real, Discarded: ok}}, nil
 }
 
 func (d FileWriteDeps) listUnsaved(_ context.Context, _ Context, a Args) (Result, error) {

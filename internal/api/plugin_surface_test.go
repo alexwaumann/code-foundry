@@ -17,6 +17,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
@@ -452,6 +453,32 @@ func TestCallFrontendConfirmation(t *testing.T) {
 	req.ConfirmationId = "twice"
 	if _, err := c.CallFrontend(t.Context(), connect.NewRequest(req)); err == nil || err.Error() != "failed_precondition: the question is no longer open" {
 		t.Errorf("a failed action: %v, want the sentence alone", err)
+	}
+}
+
+// Only the window relays its pages' calls, so only its call is of a view on screen, whose File
+// tab's file is the one it edits. The same call from a thread or a process on the socket is not
+// (FrontendCall.Window).
+func TestCallFrontendKnowsTheWindow(t *testing.T) {
+	h, surfaces, _ := newSurfaceServer(t)
+	var window []bool
+	surfaces.Call = func(_ context.Context, r plugin.FrontendCall) (plugin.FrontendResult, error) {
+		window = append(window, r.Window)
+		return plugin.FrontendResult{}, nil
+	}
+	req := connect.NewRequest(&v1.CallFrontendRequest{Instance: "viewer/file/file:/a", Binding: "bound", Version: 1,
+		Command: "file.unsaved", ArgsJson: `{"path":"/a"}`, ReadOnly: true})
+	for _, by := range []context.Context{
+		capability.WithCaller(t.Context(), capability.Caller{Window: true}),
+		capability.WithCaller(t.Context(), capability.Caller{Agent: true, Thread: "s-1"}),
+		t.Context(),
+	} {
+		if _, err := h.CallFrontend(by, req); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := []bool{true, false, false}; !slices.Equal(window, want) {
+		t.Errorf("the calls were the window's: %v, want %v", window, want)
 	}
 }
 

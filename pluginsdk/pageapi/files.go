@@ -14,11 +14,18 @@ import "time"
 var (
 	// FileStat is file.stat.
 	FileStat = watchForOpenPage[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.")
+	// FileUnsaved is file.unsaved.
+	FileUnsaved = read[FileTarget, UnsavedText]("file.unsaved", OwnFile, "What the user typed in the view's file and has not saved, which the app holds: the view's own hand-ins (file.edit), or another tab's or window's, also from before the view was opened. Not-found when there is none. Only a plugin's view of a File tab reads it, and only for that tab's file: everybody else learns from file.stat that there is some, and nothing more.")
 	// FileRead is file.read.
 	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses, except an image or a PDF that was sent to a thread: by the path that a message of thread.read has, it is read by offset, 1 MiB at most at once, and never changes.")
 
 	// FileWrite is file.write.
 	FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage, changes("file.stat", "worktree.list"), "Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64.")
+
+	// FileEdit is file.edit.
+	FileEdit = carryingAction[FileEditArgs, *FileEdited]("file.edit", OwnFile, changes("file.stat"), "Hands the app what the user typed in the view's file and has not saved, the whole text. The app holds it in memory only, never on disk, until it is saved (file.write without text) or dropped (file.discard), or the app stops: the tab's dot, the question before the tab closes or the app restarts, and the app's own viewer, when the view is gone, all come from it. Only a plugin's view of a File tab hands it in, and only for that tab's file. Each hand-in answers with an etag for the next: one over an older etag is changed, as another tab or window handed in newer text; file.unsaved then has it. Hand it in at once after the user types, since a page acts only just after the user's input. The arguments may take 392 KiB as JSON.")
+	// FileDiscard is file.discard.
+	FileDiscard = action[FileDiscardArgs, *FileDiscarded]("file.discard", OwnFile, changes("file.stat"), "Drops what the user typed in the view's file and did not save, as they asked. With etag, only while the text is still that one: another tab's newer text stays, and the error is changed. Only a plugin's view of a File tab does it, and only for that tab's file.")
 
 	// FileOpen is file.open.
 	FileOpen = navigation[FileOpenArgs, NavigationResult]("file.open", AnyPage, changes("artifact.list"), "Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path.")
@@ -85,7 +92,10 @@ type FilePart struct {
 	FileContents
 }
 
-// FileWriteArgs are file.write's. They have text or contents, one of the two.
+// FileWriteArgs are file.write's. They have text or contents, one of the two, but for a plugin's
+// view of a File tab that saves the text it handed in for that tab's file (file.edit): it gives
+// neither. That save replaces the file the text was typed over, and the error is changed when the
+// file changed since: etag, the file's now, then replaces it after all, and create makes it again.
 type FileWriteArgs struct {
 	FileTarget
 	Text     *string `json:"text,omitempty" doc:"What the file is to hold, as text, written as UTF-8. Empty makes an empty file."`
@@ -109,4 +119,37 @@ type FileOpenArgs struct {
 	Line    int  `json:"line,omitempty" min:"1" doc:"The line to go to, counted from 1."`
 	EndLine int  `json:"endLine,omitempty" min:"1" doc:"The last line of a range that begins at line. The app's own viewer marks the first alone."`
 	Edit    bool `json:"edit,omitempty" doc:"Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told."`
+}
+
+// FileEditArgs are file.edit's.
+type FileEditArgs struct {
+	FileTarget
+	Text string `json:"text" doc:"The text, the whole file. Empty is an empty file."`
+	Etag string `json:"etag,omitempty" doc:"What the text was typed over: the etag the last file.edit of this file gave, or file.unsaved's. For the first one the file's, from file.stat or file.read, and none for a file that is not there."`
+}
+
+// FileEdited is file.edit's result.
+type FileEdited struct {
+	Path string `json:"path" doc:"Absolute, where its symlinks lead."`
+	Etag string `json:"etag" doc:"Stands for this text: give it to the next file.edit, file.discard or file.write of the file."`
+}
+
+// FileDiscardArgs are file.discard's.
+type FileDiscardArgs struct {
+	FileTarget
+	Etag string `json:"etag,omitempty" doc:"Only while the text is this one, the etag that file.edit gave: newer text from another tab stays."`
+}
+
+// FileDiscarded is file.discard's result.
+type FileDiscarded struct {
+	Path      string `json:"path" doc:"Absolute, where its symlinks lead."`
+	Discarded bool   `json:"discarded" doc:"False when the file had no unsaved text."`
+}
+
+// UnsavedText is file.unsaved's result.
+type UnsavedText struct {
+	Path string `json:"path" doc:"Absolute, where its symlinks lead."`
+	Text string `json:"text" doc:"The text, the whole file."`
+	Etag string `json:"etag" doc:"Stands for this text: give it to the next file.edit, file.discard or file.write of the file."`
+	Base string `json:"base,omitempty" doc:"The etag of the file the text was typed over. Left out for a file that was not there."`
 }

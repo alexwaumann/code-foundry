@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
@@ -59,7 +60,7 @@ func (in *instance) closePageLocked() {
 func (in *instance) offered() (reads, commands []string) {
 	for _, op := range in.h.m.opts.Operations {
 		switch {
-		case !offers(op, in.pctx.ThreadID):
+		case !offers(op, in.pctx):
 		case op.Kind == pageapi.Read:
 			reads = append(reads, op.Name)
 		default:
@@ -69,7 +70,14 @@ func (in *instance) offered() (reads, commands []string) {
 	return reads, commands
 }
 
-// offers says whether a page with this linked thread, if any, may run op.
-func offers(op pageapi.Operation, thread string) bool {
-	return op.Needs != pageapi.LinkedThread || thread != ""
+// offers says whether a page told of at, its linked thread and the file of its File tab if any,
+// may run op.
+func offers(op pageapi.Operation, at pluginsdk.UiContext) bool {
+	switch op.Needs {
+	case pageapi.LinkedThread:
+		return at.ThreadID != ""
+	case pageapi.OwnFile:
+		return at.Path != ""
+	}
+	return true
 }

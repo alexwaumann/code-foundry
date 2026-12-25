@@ -277,8 +277,10 @@ export interface PageOperation {
   forOpenPage?: true;
   /** A page may ask for the value ahead of the read or watch that needs it. */
   prefetch?: true;
-  /** What the page must have: nothing more than trust, a thread to act on, or an installed plugin. */
-  needs: "" | "thread" | "plugin";
+  /** What the page must have: nothing more than trust, a thread to act on, an installed plugin, or a File tab whose file it acts on. */
+  needs: "" | "thread" | "plugin" | "file";
+  /** Only a plugin's page has it, and no HTML page: what needs the plugin, or the file of the view's own tab. */
+  pluginPagesOnly?: true;
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
@@ -298,6 +300,9 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 		}
 		if op.Prefetch() {
 			also += "prefetch: true, "
+		}
+		if op.PluginPagesOnly() {
+			also += "pluginPagesOnly: true, "
 		}
 		fmt.Fprintf(&b, "  [%s, {\n    kind: %s, watch: %t, %sneeds: %s, args: {", quote(op.Name), quote(string(op.Kind)), op.Watch, also, quote(string(op.Needs)))
 		fields := op.OutsideArgs()

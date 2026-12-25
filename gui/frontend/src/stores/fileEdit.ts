@@ -1129,6 +1129,28 @@ async function refreshHeld(): Promise<void> {
   useFileEditStore.setState({ held });
 }
 
+let following: Promise<void> | null = null;
+let followAgain = false;
+
+/**
+ * A plugin's view of a File tab handed in, saved or dropped the user's unsaved text, as the
+ * window's own editor does: the window learns what the daemon holds now, for the tab's dot, the
+ * question before a close or a restart, and the app's own viewer, which shows the text when the
+ * view goes. One read at a time, and one more for what came while it ran.
+ */
+export function heldChanged(): void {
+  if (following) {
+    followAgain = true;
+    return;
+  }
+  following = refreshHeld().finally(() => {
+    following = null;
+    if (!followAgain) return;
+    followAgain = false;
+    heldChanged();
+  });
+}
+
 /**
  * The daemon answers again. After a gap, what did not get there goes now; a new daemon (another
  * pid) holds nothing, so every unsaved text is handed in again, each over the version it was typed

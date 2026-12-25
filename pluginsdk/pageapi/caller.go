@@ -50,6 +50,8 @@ func (o Operation) CheckCaller(watch bool) error {
 		return Errorf(Invalid, "%s is not a resource: it does something and returns no data", o.Name)
 	case o.Needs == InstalledPlugin:
 		return Errorf(Invalid, "%s is only for an open page of a plugin: it is about the tab that the page is in", o.Name)
+	case o.Needs == OwnFile:
+		return Errorf(Invalid, "%s is only for a plugin's view of a File tab: it is about the file that the tab shows", o.Name)
 	case watch && !o.Watch:
 		return Errorf(Invalid, "%s cannot be watched, only read", o.Name)
 	}

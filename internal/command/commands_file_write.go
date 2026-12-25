@@ -74,7 +74,7 @@ func RegisterFileWrite(r *Registry, d FileWriteDeps) error {
 		Description: fmt.Sprintf("Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most %d MiB. "+
 			"A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. "+
 			"With --create, refused if anything is there. Asks nobody. Prints the path it wrote. "+
-			"Without text it saves what the user typed in the app's editor, which only the app's window does: cmd+S in a File tab.", MaxWriteBytes>>20),
+			"Without text it saves what the user typed in the app's editor and did not save: only the app's window does that (cmd+S in a File tab), and a plugin's view of the file's own File tab.", MaxWriteBytes>>20),
 		Category:    "View",
 		Keybindings: []string{"cmd+s"},
 		NoIndex:     true,
@@ -135,16 +135,19 @@ func (d FileWriteDeps) run(ctx context.Context, uctx Context, a Args) (Result, e
 	}, nil
 }
 
-// save is file.write without text: the window saves the unsaved text it handed in. It replaces
-// the file the text was typed over, unless --etag names the one that is there now (the user
-// said to overwrite it) or --create says that none is.
+// save is file.write without text: the window, or a plugin's view of the file's own File tab,
+// saves the unsaved text it handed in. It replaces the file the text was typed over, unless --etag
+// names the one that is there now (the user said to overwrite it) or --create says that none is.
 func (d FileWriteDeps) save(ctx context.Context, uctx Context, a Args) (Result, error) {
-	if !mayHoldText(uctx) || d.Unsaved == nil {
-		return Result{}, InvalidArg("text", "needs what the file is to hold: --text, or --contents in base64 for bytes. "+
-			"Without either it saves what the user typed in the app's editor and did not save, which is theirs alone: only the app's window does that")
-	}
 	p := a.Path("path")
 	real := fsx.RealPath(p)
+	if uctx.ViewFile != "" && !mayHoldText(uctx, real) {
+		return Result{}, notTheirs(uctx, "file.write without text saves", p)
+	}
+	if !mayHoldText(uctx, real) || d.Unsaved == nil {
+		return Result{}, InvalidArg("text", "needs what the file is to hold: --text, or --contents in base64 for bytes. "+
+			"Without either it saves what the user typed in the app's editor and did not save, which is theirs alone: only the app's window and a plugin's view of the file's own File tab do that")
+	}
 	tell := strings.TrimSpace(a.String("tell"))
 	if a.Bool("saved") {
 		return d.tellSaved(ctx, p, real, tell)

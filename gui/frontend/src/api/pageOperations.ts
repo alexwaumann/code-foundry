@@ -22,8 +22,10 @@ export interface PageOperation {
   forOpenPage?: true;
   /** A page may ask for the value ahead of the read or watch that needs it. */
   prefetch?: true;
-  /** What the page must have: nothing more than trust, a thread to act on, or an installed plugin. */
-  needs: "" | "thread" | "plugin";
+  /** What the page must have: nothing more than trust, a thread to act on, an installed plugin, or a File tab whose file it acts on. */
+  needs: "" | "thread" | "plugin" | "file";
+  /** Only a plugin's page has it, and no HTML page: what needs the plugin, or the file of the view's own tab. */
+  pluginPagesOnly?: true;
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
@@ -373,6 +375,25 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["file.discard", {
+    kind: "action", watch: false, pluginPagesOnly: true, needs: "file", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+      etag: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["file.stat"],
+  }],
+  ["file.edit", {
+    kind: "action", watch: false, pluginPagesOnly: true, needs: "file", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+      text: { type: "string", required: true },
+      etag: { type: "string", required: false },
+    },
+    argsLimit: 401408,
+    changes: ["file.stat"],
+  }],
   ["file.ignored", {
     kind: "read", watch: false, needs: "", args: {
       project: { type: "string", required: true },
@@ -444,6 +465,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   }],
   ["file.stat", {
     kind: "read", watch: true, forOpenPage: true, prefetch: true, needs: "", args: {
+      path: { type: "string", required: true },
+      base: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
+  ["file.unsaved", {
+    kind: "read", watch: false, pluginPagesOnly: true, needs: "file", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
     },
@@ -568,7 +596,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: [],
   }],
   ["plugin.open", {
-    kind: "navigation", watch: false, needs: "plugin", args: {
+    kind: "navigation", watch: false, pluginPagesOnly: true, needs: "plugin", args: {
       view: { type: "string", required: true },
       repo: { type: "string", required: false },
       number: { type: "number", required: false },

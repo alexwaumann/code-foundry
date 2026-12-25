@@ -94,7 +94,7 @@ func init() {
 	}
 	for _, n := range strings.Fields(`app.open app.restart app.update artifact.attach daemon.stop
 		dictation.model.download dictation.model.remove dictation.vocabulary.add dictation.vocabulary.remove
-		ember.open file.discard file.edit file.goto mcp.open mcp.reconnect memory.add memory.remove
+		ember.open file.goto mcp.open mcp.reconnect memory.add memory.remove
 		notification.dismiss notification.post notification.snooze notification.withdraw page.export page.open
 		plugin.act plugin.enable plugin.install plugin.new plugin.restart plugin.uninstall plugin.update
 		search.promote search.remove search.start search.stop settings.open settings.reset settings.set

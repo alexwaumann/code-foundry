@@ -218,9 +218,9 @@ func TestMenuRun(t *testing.T) {
 		code          pageapi.ErrorCode
 	}{
 		{name: "thread", command: "plugin.acme.ping", menu: pluginsdk.MenuThread, item: "s-none",
-			want: []string{"plugin.acme.ping thread=s-none in {ActiveTerminalID: ActiveThreadID:s-none ActiveProjectID:p-1 ActiveWorktreePath:/w/none ActiveView: ActiveWorkspaceID:w-1 ActivePullRequest: CallerThreadID: Window:false Agent:false Thread: Search: Origin:CALL_ORIGIN_PAGE}"}},
+			want: []string{"plugin.acme.ping thread=s-none in {ActiveTerminalID: ActiveThreadID:s-none ActiveProjectID:p-1 ActiveWorktreePath:/w/none ActiveView: ActiveWorkspaceID:w-1 ActivePullRequest: CallerThreadID: Window:false Agent:false Thread: Search: Origin:CALL_ORIGIN_PAGE ViewFile:}"}},
 		{name: "pull request", command: "plugin.gha.pr-rerun", menu: pluginsdk.MenuPR, item: "o/r#1", known: true,
-			want: []string{"plugin.gha.pr-rerun pr=o/r#1 in {ActiveTerminalID: ActiveThreadID: ActiveProjectID: ActiveWorktreePath: ActiveView: ActiveWorkspaceID: ActivePullRequest:o/r#1 CallerThreadID: Window:false Agent:false Thread: Search: Origin:CALL_ORIGIN_PAGE}"}},
+			want: []string{"plugin.gha.pr-rerun pr=o/r#1 in {ActiveTerminalID: ActiveThreadID: ActiveProjectID: ActiveWorktreePath: ActiveView: ActiveWorkspaceID: ActivePullRequest:o/r#1 CallerThreadID: Window:false Agent:false Thread: Search: Origin:CALL_ORIGIN_PAGE ViewFile:}"}},
 		{name: "condition does not hold", command: "plugin.gha.rerun-failed", menu: pluginsdk.MenuThread, item: "s-b", known: true, code: pageapi.NotFound},
 		{name: "not in the menu", command: "plugin.gha.logs", menu: pluginsdk.MenuThread, item: "s-a", known: true, code: pageapi.NotFound},
 		{name: "the other menu's", command: "plugin.gha.pr-rerun", menu: pluginsdk.MenuThread, item: "s-a", known: true, code: pageapi.NotFound},

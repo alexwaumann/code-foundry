@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -25,6 +26,11 @@ type FrontendCall struct {
 	Yes bool
 	// Prefetch is for a read that nobody needs yet (resourcePool.prefetch).
 	Prefetch bool
+	// Window is a call that the app's window relays from its page: only then is the page a view
+	// on screen, whose File tab's file is the one it edits (viewFile). plugin check and plugin act
+	// call a page's operations for whoever runs them, a thread too, and so the tab's file is
+	// none of theirs.
+	Window bool
 }
 
 // FrontendResult distinguishes an operation that ran from a pending confirmation, which is
@@ -43,6 +49,9 @@ type pageCaller struct {
 	name string
 	uctx pluginsdk.UiContext
 	op   pageapi.Operation
+	// file is that of the File tab that the page draws, where its links lead, for an action and a
+	// read on it (pageapi.OwnFile): viewFile.
+	file string
 }
 
 // authorizePage checks that the document is the one mounted and that a page may run
@@ -55,6 +64,11 @@ func (m *Manager) authorizePage(req FrontendCall) (pageCaller, error) {
 	}
 	if g.op, err = m.pageOperation(g, req.Command, req.ReadOnly); err != nil {
 		return pageCaller{}, err
+	}
+	// An action has it too: file.write without text saves the tab's file, and file.write is any
+	// page's. Only for the window's own pages: a call made for somebody else gets none.
+	if req.Window && (g.op.Needs == pageapi.OwnFile || g.op.Kind != pageapi.Read) {
+		g.file = m.viewFile(g.uctx.Path)
 	}
 	// The window limits prefetches, and they take nothing from the calls the page needs.
 	if !req.Prefetch {
@@ -90,7 +104,7 @@ func (m *Manager) callingPage(req FrontendCall) (pageCaller, error) {
 // pageOperation is the operation called name, if g's page may run it.
 func (m *Manager) pageOperation(g pageCaller, name string, readOnly bool) (pageapi.Operation, error) {
 	op, ok := m.operations[name]
-	if !ok || (op.Kind == pageapi.Read) != readOnly || !offers(op, g.uctx.ThreadID) {
+	if !ok || (op.Kind == pageapi.Read) != readOnly || !offers(op, g.uctx) {
 		return op, fmt.Errorf("%w: this page cannot run %q%s", ErrFailedPrecondition, name, NowCalled(name))
 	}
 	return op, nil
@@ -103,9 +117,24 @@ func (m *Manager) countPageCall(g pageCaller) error {
 	return nil
 }
 
+// viewFile is the file of the File tab that a view of path draws (the instance's, from the target
+// that the window gave for the tab), where its links lead now: what the view's operations on it
+// may touch (pageapi.OwnFile). "" for a view of no file, and for one that pages may not read now,
+// as when a link was moved to a key since the tab opened.
+func (m *Manager) viewFile(path string) string {
+	if path == "" {
+		return ""
+	}
+	real := fsx.RealPath(path)
+	if m.opts.FileRefused != nil && m.opts.FileRefused(real) {
+		return ""
+	}
+	return real
+}
+
 // call is req as its provider gets it.
 func (g pageCaller) call(req FrontendCall) pageCall {
-	return pageCall{args: req.ArgsJSON, fields: req.Select, plugin: g.in.plugin, thread: g.uctx.ThreadID}
+	return pageCall{args: req.ArgsJSON, fields: req.Select, plugin: g.in.plugin, thread: g.uctx.ThreadID, file: g.file}
 }
 
 // CallFrontend runs one operation on a mounted page.
@@ -170,6 +199,8 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 	}
 	by := a.caller(uctx)
 	by.name, by.window, by.yes = g.name, req.Interactive, req.Yes
+	// The tab's file, which the daemon knows and the page never says: only a view's own call has it.
+	by.context.ViewFile = g.file
 	act, err := m.action(spec, g.call(req), by)
 	if err != nil {
 		return FrontendResult{}, err

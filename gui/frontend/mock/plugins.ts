@@ -178,6 +178,8 @@ export class SurfaceInstance {
   constructor(
     readonly key: string,
     readonly threadId: string,
+    /** The file of a File tab's instance (UiContext.Path), whose operations its page has. */
+    readonly path = "",
   ) {}
 
   state(pluginState: PluginState): SurfaceUpdateInit {
@@ -195,7 +197,7 @@ export class SurfaceInstance {
     this.count = 0;
     this.openedAt = Date.now();
     this.pageErrors = [];
-    this.extras = { pageAssets: { ...b.files, ...operationsOf(this.threadId) }, preferencesId: `page:${this.key}` };
+    this.extras = { pageAssets: { ...b.files, ...operationsOf(this.threadId, this.path) }, preferencesId: `page:${this.key}` };
     this.render();
   }
 

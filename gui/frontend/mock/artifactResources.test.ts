@@ -54,8 +54,8 @@ function trustedPage() {
 const repo = "alexwaumann/code-foundry", number = 142, headSha = "5eb1d0a142000000000000000000000000000000";
 const withChecks = { repo, number: 145 };
 
-it("answers every read that a trusted page may call", () => {
-  const reads = [...pageOperations].filter(([, op]) => op.kind === "read" && op.needs !== "plugin").map(([name]) => name);
+it("answers every read that a page may call: a trusted one's, and a plugin's view's of its File tab", () => {
+  const reads = [...pageOperations].filter(([, op]) => op.kind === "read").map(([name]) => name);
   expect([...pageReads.keys()].sort()).toEqual(reads.sort());
 });
 
