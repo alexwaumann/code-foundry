@@ -59,6 +59,8 @@ export interface DeclaredCommand {
   bindConfirm?: string;
   /** Command.Consent: a yes up front leaves it asked. */
   consent?: boolean;
+  /** Command.SpeaksForUser: a thread's or a page's call asks the user with the confirm question, in every thread (mock/requests.ts forUser). */
+  speaksForUser?: boolean;
   /**
    * Command.Internal: only the app's window runs it (window, and question for the answer to one),
    * only the agent search it belongs to, only the user, or only Ember and the user.
@@ -67,7 +69,7 @@ export interface DeclaredCommand {
   noKeybinding?: boolean;
   keybindingsYield?: boolean;
   /** The funcs the Go Command sets, which follow state and so are the mock entry's to supply. */
-  computed?: ("when" | "whyUnavailable" | "title" | "confirm" | "confirmLabel" | "confirmIf" | "confirmBind" | "callDetail")[];
+  computed?: ("when" | "whyUnavailable" | "title" | "confirm" | "confirmLabel" | "confirmIf" | "confirmBind" | "callDetail" | "callersOwn")[];
   args?: Record<string, DeclaredArg>;
   /** The Go Rows with something beyond the listing, by their call (cmd/mockgen DeclaredRow). */
   rows?: Record<string, { noKeybinding?: boolean; keybindingsYield?: boolean; computed?: ("when" | "title")[] }>;

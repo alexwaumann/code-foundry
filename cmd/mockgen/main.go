@@ -337,6 +337,9 @@ type DeclaredCommand struct {
 	BindConfirm string `json:"bindConfirm,omitempty"`
 	// Consent: no yes up front answers it (Command.Consent).
 	Consent bool `json:"consent,omitempty"`
+	// SpeaksForUser: a thread's or a page's call asks the user with Confirm's question, in
+	// every thread (Command.SpeaksForUser).
+	SpeaksForUser bool `json:"speaksForUser,omitempty"`
 	// NoKeybinding and KeybindingsYield are the Command's fields of those names.
 	NoKeybinding     bool `json:"noKeybinding,omitempty"`
 	KeybindingsYield bool `json:"keybindingsYield,omitempty"`
@@ -344,7 +347,7 @@ type DeclaredCommand struct {
 	Internal string `json:"internal,omitempty"`
 	// Computed names the funcs the Command sets, which follow state: "when",
 	// "whyUnavailable", "title", "confirm", "confirmLabel", "confirmIf", "confirmBind",
-	// "callDetail".
+	// "callDetail", "callersOwn".
 	Computed []string               `json:"computed,omitempty"`
 	Args     map[string]DeclaredArg `json:"args,omitempty"`
 	// Rows are the Command's rows that have something to say, by their call.
@@ -411,12 +414,12 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 		c, _ := reg.Get(l.Name)
 		d := DeclaredCommand{
 			Confirm: c.Confirm, ConfirmLabel: c.ConfirmLabel, ConfirmTone: c.ConfirmTone, BindConfirm: c.BindConfirm, Consent: c.Consent,
-			NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield, Internal: internalNames[c.Internal],
+			SpeaksForUser: c.SpeaksForUser, NoKeybinding: c.NoKeybinding, KeybindingsYield: c.KeybindingsYield, Internal: internalNames[c.Internal],
 		}
 		for name, set := range map[string]bool{
 			"when": c.When != nil, "whyUnavailable": c.WhyUnavailable != nil, "title": c.DynamicTitle != nil,
 			"confirm": c.DynamicConfirm != nil, "confirmLabel": c.DynamicConfirmLabel != nil, "confirmIf": c.ConfirmIf != nil,
-			"confirmBind": c.ConfirmBind != nil, "callDetail": c.CallDetail != nil,
+			"confirmBind": c.ConfirmBind != nil, "callDetail": c.CallDetail != nil, "callersOwn": c.CallersOwn != nil,
 		} {
 			if set {
 				d.Computed = append(d.Computed, name)

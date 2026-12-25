@@ -6,7 +6,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { randomBytes } from "node:crypto";
-import { MockRequests, tildePath } from "./requests";
+import { heldCall, MockRequests, tildePath } from "./requests";
 import { operationResult } from "./pageResources";
 import { detectContentType } from "./sniff";
 import { ArgType, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
@@ -6629,24 +6629,37 @@ export class World {
     const confirmed = answer !== false;
     const call: CallContext = { ...(eff ?? create(UiContextSchema)), callerThreadId: caller, answer, unnamed: isUnnamed, fromUser: !fromRpc || fromUser(ctx, caller), given: args.given, blank: args.blank, signal };
     const values = args.values;
-    // Registry.ask: a sandboxed thread's call that gets past its sandbox waits for the user's yes.
-    if (entry.asks) {
-      const asked = this.requests.gate(name, entry.asks, call, values);
-      if (asked) return Promise.resolve(asked);
-    }
     const computed = new Set<string>(decl?.computed ?? []);
     // ConfirmError.Title is the command's own Title, not its DynamicTitle.
     const title = titleFor(daemonCommand(name)?.title ?? cmd.title, cmd.rows, args.given, values);
+    // Command.ConfirmIf: whether this call is asked at all, whoever makes it.
+    const confirmWanted = () => (computed.has("confirmIf") && cmd.confirmIf ? cmd.confirmIf(call, values) : true);
+    // Command.question: the daemon's template, with what it computes when asked from the entry.
+    const question = (confirm: string): ConfirmNeeded => {
+      let message = renderConfirm(confirm, cmd.args, args);
+      if (computed.has("confirm")) message = cmd.confirm?.(call, values) || message;
+      let label = decl?.confirmLabel ?? "";
+      if (computed.has("confirmLabel") && typeof cmd.confirmLabel === "function") label = cmd.confirmLabel(call, values) || label;
+      const bind: Record<string, string> = {};
+      if (decl?.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, message) : confirmDigest(message);
+      return new ConfirmNeeded(name, title, message, label, {}, decl?.confirmTone ?? "", bind);
+    };
+    if (decl?.speaksForUser && decl.confirm) {
+      // Registry.ask of what speaks for the user: a thread's call, or a page's, asks in every thread.
+      const confirm = decl.confirm;
+      if (confirmWanted() && !(computed.has("callersOwn") && cmd.callersOwn?.(call, values))) {
+        const asked = this.requests.forUser(name, call, values, () => question(confirm), heldCall(decl, values, args.given, args.blank));
+        if (asked) return Promise.resolve(asked);
+      }
+    } else if (entry.asks) {
+      // Registry.ask: a sandboxed thread's call that gets past its sandbox waits for the user's yes.
+      const asked = this.requests.gate(name, entry.asks, call, values);
+      if (asked) return Promise.resolve(asked);
+    }
     if (decl?.confirm) {
-      // Command.Confirm: the daemon's template, with what it computes when asked from the entry.
-      if (!confirmed && (computed.has("confirmIf") && cmd.confirmIf ? cmd.confirmIf(call, values) : true)) {
-        let message = renderConfirm(decl.confirm, cmd.args, args);
-        if (computed.has("confirm")) message = cmd.confirm?.(call, values) || message;
-        let label = decl.confirmLabel ?? "";
-        if (computed.has("confirmLabel") && typeof cmd.confirmLabel === "function") label = cmd.confirmLabel(call, values) || label;
-        const bind: Record<string, string> = {};
-        if (decl.bindConfirm) bind[decl.bindConfirm] = computed.has("confirmBind") && cmd.confirmBind ? cmd.confirmBind(call, values, message) : confirmDigest(message);
-        throw sealQuestion(new ConfirmNeeded(name, title, isUnnamed ? unnamedConfirm(name, cmd.args, decl, args, message) : message, label, {}, decl.confirmTone ?? "", bind), decl);
+      if (!confirmed && confirmWanted()) {
+        const q = question(decl.confirm);
+        throw sealQuestion(isUnnamed ? new ConfirmNeeded(name, title, unnamedConfirm(name, cmd.args, decl, args, q.message), q.confirmLabel, {}, q.tone, q.bind) : q, decl);
       }
     } else if (cmd.confirm && !confirmed && (cmd.confirmIf?.(call, values) ?? true)) {
       // No template: a plugin's command, or a question the daemon's own Run raises.

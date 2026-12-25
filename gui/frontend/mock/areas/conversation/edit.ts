@@ -4,6 +4,7 @@
  * fails puts back what the call changed before it, the last first, so a call applies all or none.
  */
 import { PermissionMode } from "../../../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { editThreadAsk } from "../../asksThread";
 import { verb, type CommandEntry } from "../../command";
 import { CommandError } from "../../errors";
 import type { World } from "../../world";
@@ -193,5 +194,5 @@ async function editThread(world: World, a: Record<string, string>): Promise<{ me
 }
 
 export function editCommands(world: World): CommandEntry[] {
-  return [verb("thread.edit", { when: hasThread, run: (_ctx, a) => editThread(world, a) })];
+  return [verb("thread.edit", { when: hasThread, asks: (ctx, a) => editThreadAsk(world, ctx, a), run: (_ctx, a) => editThread(world, a) })];
 }
