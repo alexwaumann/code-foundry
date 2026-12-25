@@ -1,13 +1,23 @@
 package main
 
 import (
+	"cmp"
+	"context"
+	"errors"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
+	"connectrpc.com/connect"
+
+	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
+	"github.com/alexwaumann/code-foundry/internal/client"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/internal/store/update"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // Only a first install into the default home's app directory touches the shell setup;
@@ -51,5 +61,34 @@ func TestReleaseToolsRunTheConfiguredGh(t *testing.T) {
 	}
 	if got := src.(*update.GhSource).Gh; got != gh || inst.Gh != gh {
 		t.Errorf("source runs %q, installer %q, want %q", got, inst.Gh, gh)
+	}
+}
+
+// failedDownloadWatch is a daemon whose app.status watch fails with code.
+type failedDownloadWatch struct {
+	codefoundryv1connect.UnimplementedCommandServiceHandler
+	code string
+}
+
+func (f failedDownloadWatch) Watch(_ context.Context, _ *connect.Request[v1.WatchCommandRequest], stream *connect.ServerStream[v1.WatchCommandResponse]) error {
+	return stream.Send(&v1.WatchCommandResponse{Error: "the updater is away", Code: f.code})
+}
+
+// A failed watch of the download keeps its code, as --watch does, so that --json names why.
+func TestFollowDownloadKeepsTheCode(t *testing.T) {
+	for _, code := range []string{"unavailable", ""} {
+		_, h := codefoundryv1connect.NewCommandServiceHandler(failedDownloadWatch{code: code})
+		srv := httptest.NewUnstartedServer(h)
+		srv.EnableHTTP2 = true
+		srv.StartTLS()
+		c := &client.Client{Command: codefoundryv1connect.NewCommandServiceClient(srv.Client(), srv.URL)}
+		cl, _, _ := newTestCLI()
+		_, err := cl.followDownload(t.Context(), c)
+		srv.Close()
+		var f *failure
+		want := pageapi.ErrorCode(cmp.Or(code, "failed"))
+		if !errors.As(err, &f) || f.code != want || f.msg != "watch the download: the updater is away" {
+			t.Errorf("code %q: %v, want a failure %s", code, err, want)
+		}
 	}
 }
