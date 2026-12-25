@@ -139,11 +139,19 @@ func TestFloorFoldedNames(t *testing.T) {
 		"d/home/daemon.token":   http.StatusNotFound,
 		"token":                 http.StatusNotFound,
 		"d/kelvin/daemon.token": http.StatusNotFound,
-		"worktree/index.html":   http.StatusOK,
+		"worktree/index.html":   http.StatusNotFound, // not guarded, but out of the tree
 	} {
 		if got := get(t, srv.URL+URL(grant, rel)); got != want {
 			t.Errorf("GET %s = %d, want %d", rel, got, want)
 		}
+	}
+	// The config home's checkout by its folded name is no guarded tree.
+	wt, err := g.Grant(h("cf-teſt/worktrees/app"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, srv.URL+URL(wt, "index.html")); got != http.StatusOK {
+		t.Errorf("GET the checkout's index.html = %d, want 200", got)
 	}
 }
 

@@ -158,6 +158,11 @@ func TestHandler(t *testing.T) {
 		// never told about: found by its markers.
 		"other-token.txt": filepath.Join(home, "cf-1", "daemon.token"),
 		"other":           filepath.Join(home, "cf-1"),
+		// Links that stay in the tree, as a checkout has them.
+		"logo.png": "../assets/logo.png",
+		"abs.js":   filepath.Join(proj, "docs", "app.js"),
+		"assets":   "../assets",
+		"hop.txt":  "up.txt",
 	} {
 		if err := os.Symlink(target, filepath.Join(proj, "docs", link)); err != nil {
 			t.Fatal(err)
@@ -165,6 +170,14 @@ func TestHandler(t *testing.T) {
 	}
 	g := NewGrants(NewFloor(home, paths.New(filepath.Join(home, ".code-foundry"))))
 	grant, _ := g.Grant(proj)
+	// A tree reached by a link, as a folder that moved leaves one, serves what is in it.
+	if err := os.Symlink(proj, filepath.Join(home, "proj-old")); err != nil {
+		t.Fatal(err)
+	}
+	moved, err := g.Grant(filepath.Join(home, "proj-old"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	one, err := g.GrantFile(filepath.Join(home, "report.html"))
 	if err != nil {
 		t.Fatal(err)
@@ -183,6 +196,9 @@ func TestHandler(t *testing.T) {
 		body        string
 	}{
 		{"page", "/preview/" + grant + "/docs/index.html", 200, "text/html; charset=utf-8", "<h1>hi</h1>"},
+		{"a tree by a link", "/preview/" + moved + "/docs/index.html", 200, "text/html; charset=utf-8", "<h1>hi</h1>"},
+		{"a tree by a link, a link inside it", "/preview/" + moved + "/docs/abs.js", 200, "text/javascript; charset=utf-8", "console.log(1)"},
+		{"a tree by a link, a link out", "/preview/" + moved + "/docs/up.txt", 404, "", ""},
 		{"script", "/preview/" + grant + "/docs/app.js", 200, "text/javascript; charset=utf-8", "console.log(1)"},
 		{"image", "/preview/" + grant + "/assets/logo.png", 200, "image/png", ""},
 		{"directory serves index", "/preview/" + grant + "/docs/", 200, "text/html; charset=utf-8", "<h1>hi</h1>"},
@@ -191,12 +207,16 @@ func TestHandler(t *testing.T) {
 		{"above the scope", "/preview/" + grant + "/../secret.txt", 404, "", ""},
 		{"encoded dot-dot", "/preview/" + grant + "/docs/%2e%2e/%2e%2e/secret.txt", 404, "", ""},
 		{"symlink out of home", "/preview/" + grant + "/docs/link.html", 404, "", ""},
-		{"symlink above the scope within home", "/preview/" + grant + "/docs/up.txt", 200, "text/plain; charset=utf-8", "no"},
+		{"symlink above the scope within home", "/preview/" + grant + "/docs/up.txt", 404, "", ""},
+		{"symlink inside the scope", "/preview/" + grant + "/docs/logo.png", 200, "image/png", ""},
+		{"absolute symlink inside the scope", "/preview/" + grant + "/docs/abs.js", 200, "text/javascript; charset=utf-8", "console.log(1)"},
+		{"linked folder inside the scope", "/preview/" + grant + "/docs/assets/logo.png", 200, "image/png", ""},
+		{"a link inside that leads out by a second link", "/preview/" + grant + "/docs/hop.txt", 404, "", ""},
 		{"symlink to the daemon token", "/preview/" + grant + "/docs/token.txt", 404, "", ""},
 		{"symlink into ~/.ssh", "/preview/" + grant + "/docs/ssh/id_rsa", 404, "", ""},
 		{"symlink to another home's token", "/preview/" + grant + "/docs/other-token.txt", 404, "", ""},
 		{"another home through a linked folder", "/preview/" + grant + "/docs/other/db.sqlite", 404, "", ""},
-		{"another home's checkout through a linked folder", "/preview/" + grant + "/docs/other/worktrees/app/index.html", 200, "text/html; charset=utf-8", "<p>wt</p>"},
+		{"another home's checkout through a linked folder out of the scope", "/preview/" + grant + "/docs/other/worktrees/app/index.html", 404, "", ""},
 		{"a home made after the grant", "/preview/" + grant + "/scratch-home/db.sqlite", 404, "", ""},
 		{"its marker", "/preview/" + grant + "/scratch-home/pages.port", 404, "", ""},
 		{"one-file grant serves its file", "/preview/" + one + "/report.html", 200, "text/html; charset=utf-8", "<p>report</p>"},
@@ -487,7 +507,8 @@ func TestHandlerHomeLinksIntoTemp(t *testing.T) {
 	f, at := tempFloor(t)
 	for p, s := range map[string]string{
 		"home/proj/index.html":     "<h1>proj</h1>",
-		"home/real.html":           "<h1>real</h1>",
+		"home/proj/real.html":      "<h1>real</h1>",
+		"home/out.html":            "<h1>out</h1>",
 		"private/tmp/foo/app.js":   "evil()",
 		"private/tmp/planted.html": "<h1>planted</h1>",
 	} {
@@ -498,7 +519,9 @@ func TestHandlerHomeLinksIntoTemp(t *testing.T) {
 		"home/proj/app.js":     "private/tmp/foo/app.js",
 		"home/proj/both":       "tmp/foo",
 		"home/proj/hop.html":   "private/tmp/hop.html",
-		"private/tmp/hop.html": "home/real.html",
+		"private/tmp/hop.html": "home/proj/real.html",
+		"home/proj/out.html":   "private/tmp/out.html",
+		"private/tmp/out.html": "home/out.html",
 	} {
 		if err := os.Symlink(at(target), at(link)); err != nil {
 			t.Fatal(err)
@@ -519,7 +542,8 @@ func TestHandlerHomeLinksIntoTemp(t *testing.T) {
 		{"a folder linked into temp", "build/app.js", 404, ""},
 		{"a folder linked through /tmp's spelling", "both/app.js", 404, ""},
 		{"a file linked into temp", "app.js", 404, ""},
-		{"a link back home by way of temp", "hop.html", 200, "<h1>real</h1>"},
+		{"a link back into the tree by way of temp", "hop.html", 200, "<h1>real</h1>"},
+		{"a link out of the tree by way of temp", "out.html", 404, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
