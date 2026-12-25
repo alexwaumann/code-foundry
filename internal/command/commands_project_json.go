@@ -36,10 +36,15 @@ func worktreeResult(ctx context.Context, r *Registry, msg, project, path string)
 
 // worktreeCleanupOf is res as worktree.cleanup prints it.
 func worktreeCleanupOf(res *v1.CleanupWorktreesResponse) pageapi.CleanedWorktrees {
-	out := pageapi.CleanedWorktrees{ProjectID: res.GetProjectId(), Removed: []pageapi.CleanedWorktree{}}
+	return pageapi.CleanedWorktrees{ProjectID: res.GetProjectId(), Removed: CleanedWorktrees(res)}
+}
+
+// CleanedWorktrees are the checkouts a cleanup removed, or a dry run would (worktree.cleanable).
+func CleanedWorktrees(res *v1.CleanupWorktreesResponse) []pageapi.CleanedWorktree {
+	out := []pageapi.CleanedWorktree{}
 	for _, rm := range res.GetRemoved() {
-		out.Removed = append(out.Removed, pageapi.CleanedWorktree{
-			Path: rm.GetWorktree().GetPath(), Branch: rm.GetWorktree().GetBranch(),
+		out = append(out, pageapi.CleanedWorktree{
+			Path: rm.GetWorktree().GetPath(), Branch: rm.GetWorktree().GetBranch(), Base: rm.GetWorktree().GetStatus().GetBaseRef(),
 			Kind: pageapi.CleanupKind(publicvalue.Of(rm.GetKind())), Reason: rm.GetReason(),
 		})
 	}

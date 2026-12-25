@@ -382,9 +382,8 @@ import {
 } from "./filesystem";
 import { TreeWindows, type TreeWindow } from "./treeWindow";
 import { listedAt, listedChildren, resetText, searchText, setMockText, setTextDelay } from "./textSearch";
-import { cloneRepo, lookupGitHub, resetClones, searchGitHub } from "./clone";
+import { cloneRepo, resetClones } from "./clone";
 import { ignoredPath, type MockIgnored, resetIgnored, setIncludeCap, setMockIgnored } from "./includeIgnored";
-import { listPublishOwners } from "./create";
 import { eventSnapshots } from "./eventSnapshots";
 import { ageMcp, keepMcpServers } from "./mcp";
 import { mockFetches, mockProxyFetch, resetFetches } from "./proxyFetch";
@@ -604,17 +603,8 @@ function routes(base: ConnectRouter): void {
 
   router.service(ProjectService, areaService(ProjectService, world, {
     // List, Get, Unregister, CreateWorktree, RemoveWorktree, DeleteBranch, Refresh, Delete
-    // and Publish: mock/areas/projects.ts.
-    // The Add Project dialog's Local folder tab and an existing clone destination.
-    register: (req) => guard(() => ({ project: world.projectMsg(world.registerFolder(req.path)) })),
-    inspectFolder: (req) => guard(() => world.inspectFolder(req.path)),
-    listRefs: (req) => guard(() => world.listRefs(req.projectId)),
-    cleanupWorktrees: (req) => guard(() => world.cleanupWorktreesMsg(req.project, req.path, req.dryRun)),
-    // The Add Project dialog's GitHub tab (mock/clone.ts).
-    searchGitHub: (req) => searchGitHub(req.query),
-    lookupGitHub: (req) => lookupGitHub(req.owner, req.name),
+    // and Publish: mock/areas/projects.ts. The Add Project dialog's GitHub tab (mock/clone.ts).
     clone: (req, ctx) => cloneRepo(world, req.owner, req.name, ctx.signal),
-    listPublishOwners: () => listPublishOwners(),
   }));
 
   router.service(FilesystemService, areaService(FilesystemService, world, {

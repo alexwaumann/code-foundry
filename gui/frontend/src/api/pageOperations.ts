@@ -1981,6 +1981,12 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["workspace.list"],
   }],
+  ["worktree.cleanable", {
+    kind: "read", watch: false, needs: "", args: {
+      project: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+  }],
   ["worktree.cleanup", {
     kind: "action", watch: false, takesMs: 600000, needs: "", args: {
       project: { type: "string", required: true },

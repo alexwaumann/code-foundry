@@ -6,7 +6,7 @@ import { layoutOf, pane, seedLayout, space, tab } from "@/test/shellLayout";
 const runs: { name: string; args: Record<string, string> }[] = [];
 const runLayoutCommand = vi.hoisted(() => vi.fn());
 vi.mock("./commands", async (orig) => ({ ...(await orig<typeof import("./commands")>()), runLayoutCommand }));
-// A project's branches (ListRefs), for the Branch from and Work in branch picks put back.
+// A project's branches (listRefs), for the Branch from and Work in branch picks put back.
 const listRefs = vi.hoisted(() => vi.fn());
 vi.mock("@/api/project", async (orig) => ({ ...(await orig<typeof import("@/api/project")>()), listRefs }));
 

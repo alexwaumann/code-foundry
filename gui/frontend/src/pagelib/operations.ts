@@ -728,6 +728,11 @@ export interface ReadTypes {
     /** Only this workspace, by its id. One that is not there is not-found. A watch of it is not woken by the others. */
     workspace?: string;
   }, WorkspaceListResult];
+  /** The checkouts that worktree.cleanup would remove now, as the app knows them before the fetch that worktree.cleanup runs first, each with why. */
+  "worktree.cleanable": [{
+    /** The project's id, as project.list gives it. */
+    project: string;
+  }, CleanableWorktrees];
   /** Checkouts with their Git status, their base, and the fetch, pull or push that the app runs in them or ran last. Of one project, one checkout, a thread's, or every project's. Reading starts no Git command, and a watch is woken only by what it selects. */
   "worktree.list": [{
     /** Only the checkouts of this project, by its id as project.list gives it. */
@@ -7151,17 +7156,19 @@ export interface WorkspaceListResult {
   items: WorkspaceSummary[];
 }
 
-/** CleanedWorktrees are the checkouts that worktree.cleanup removed. */
-export interface CleanedWorktrees {
+/** CleanableWorktrees are the checkouts that worktree.cleanup would remove. */
+export interface CleanableWorktrees {
   projectId: string;
   /** In the project's order. Those that stay are not listed. */
-  removed: CleanedWorktree[];
+  items: CleanedWorktree[];
 }
 
-/** CleanedWorktree is a checkout that a cleanup removed. */
+/** CleanedWorktree is a checkout that a cleanup removed, or would. */
 export interface CleanedWorktree {
   path: string;
   branch?: string;
+  /** The branch its work is in, such as origin/main. Left out when it is not known. */
+  base?: string;
   /** merged: its branch is in origin's default branch. squash-merged: a rebased or squash-merged copy of its changes is. no-commits: none since it was made. Left out for another reason, such as an archived thread's checkout. */
   kind?: CleanupKind;
   /** Why it could go, for people to read. */
@@ -7170,6 +7177,13 @@ export interface CleanedWorktree {
 
 /** CleanupKind is why a cleanup could remove a checkout. */
 export type CleanupKind = "merged" | "squash-merged" | "no-commits";
+
+/** CleanedWorktrees are the checkouts that worktree.cleanup removed. */
+export interface CleanedWorktrees {
+  projectId: string;
+  /** In the project's order. Those that stay are not listed. */
+  removed: CleanedWorktree[];
+}
 
 /**
  * WorktreeListResult is worktree.list's result. A project whose checkouts cannot be read yet is

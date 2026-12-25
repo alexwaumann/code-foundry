@@ -35,7 +35,7 @@ func TestProjectRemoveWorktreeHold(t *testing.T) {
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	c := codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
+	c := projectCalls{codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL), h}
 	ctx := context.Background()
 
 	reg, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"}))

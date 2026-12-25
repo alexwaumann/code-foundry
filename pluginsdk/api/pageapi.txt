@@ -441,7 +441,11 @@ Checks.Error string `json:"error,omitempty"`
 Checks.Items []Check `json:"items"`
 Checks.MayAppearUntil time.Time `json:"mayAppearUntil,omitzero"`
 Checks.More bool `json:"more"`
+type CleanableWorktrees struct
+CleanableWorktrees.Items []CleanedWorktree `json:"items"`
+CleanableWorktrees.ProjectID string `json:"projectId"`
 type CleanedWorktree struct
+CleanedWorktree.Base string `json:"base,omitempty"`
 CleanedWorktree.Branch string `json:"branch,omitempty"`
 CleanedWorktree.Kind CleanupKind `json:"kind,omitempty"`
 CleanedWorktree.Path string `json:"path"`
@@ -4068,6 +4072,8 @@ WorktreeBase.Ahead int32 `json:"ahead"`
 WorktreeBase.Behind int32 `json:"behind"`
 WorktreeBase.Landed bool `json:"landed"`
 WorktreeBase.Name string `json:"name"`
+type WorktreeCleanableArgs struct
+WorktreeCleanableArgs.Project string `json:"project"`
 type WorktreeCleanup struct
 WorktreeCleanup.Reason string `json:"reason,omitempty"`
 WorktreeCleanup.Removable bool `json:"removable"`
@@ -4347,6 +4353,7 @@ var WorkspaceList = watch[WorkspaceListArgs, WorkspaceListResult]("workspace.lis
 var WorkspaceNew = action[WorkspaceNewArgs, *WorkspaceSummary]("workspace.new", AnyPage)
 var WorkspaceRemove = action[WorkspaceRemoveArgs, None]("workspace.remove", AnyPage)
 var WorkspaceRename = action[WorkspaceRenameArgs, *WorkspaceSummary]("workspace.rename", AnyPage)
+var WorktreeCleanable = read[WorktreeCleanableArgs, CleanableWorktrees]("worktree.cleanable", AnyPage)
 var WorktreeCleanupOp = action[WorktreeCleanupArgs, *CleanedWorktrees]("worktree.cleanup", AnyPage)
 var WorktreeDelete = action[WorktreeDeleteArgs, None]("worktree.delete", AnyPage)
 var WorktreeList = watch[WorktreeListArgs, WorktreeListResult]("worktree.list", AnyPage)

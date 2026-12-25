@@ -3,7 +3,7 @@
  * the mock starts with (Opus 5.5 at medium, its model registry) and helpers for its
  * pickers. src/test/SelectedComposer.tsx renders the composer the selection shows.
  * Pair with src/test/daemonFakes.ts (thread.new and the other commands) and
- * src/test/composerFakes.ts (ListRefs, skill.list, StageAttachment).
+ * src/test/composerFakes.ts (listRefs, skill.list, StageAttachment).
  */
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { expect, vi } from "vitest";

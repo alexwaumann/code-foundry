@@ -4,27 +4,11 @@ package codefoundry.v1;
 
 import "google/protobuf/timestamp.proto";
 
-// ProjectService tracks registered projects (git repositories, or folders without git),
-// their worktrees, and git status.
+// ProjectService serves what a name cannot carry for projects: the comparisons a diff view
+// reads, and a clone's progress. The window reads and changes projects by name
+// (Command.Invoke): project.add, project.inspect, git.branch.list, repo.search, repo.get,
+// project.publish-owners, worktree.cleanup and its preview worktree.cleanable.
 service ProjectService {
-  // Register adds a project by path. A path inside a git repository registers that
-  // repository (its main worktree); any other existing directory registers as a
-  // project without git (Project.git false).
-  rpc Register(RegisterProjectRequest) returns (RegisterProjectResponse) {}
-  // InspectFolder says what Register would make of a folder before the Add Project
-  // dialog adds it: whether it is (or is inside) a git repository, and, when it is not,
-  // the git repositories directly inside it (immediate children with a .git directory or
-  // file; hidden and symlinked children are skipped), sorted by name. A folder of repos
-  // can be added as a rooted workspace instead (the workspace.new --root command).
-  // InvalidArgument for a path Register would refuse (outside home, not a directory).
-  rpc InspectFolder(InspectFolderRequest) returns (InspectFolderResponse) {}
-  // CleanupWorktrees removes worktrees whose work is already in the default branch:
-  // merged_clean (which includes "made by Code Foundry"), and no live thread, running
-  // terminal or workspace holds them. It
-  // refreshes the project's status first (a caller wanting fresh remote refs fetches
-  // before), re-evaluates, and removes with `git worktree remove` (never --force).
-  // Branches are never deleted. dry_run only evaluates the current snapshot.
-  rpc CleanupWorktrees(CleanupWorktreesRequest) returns (CleanupWorktreesResponse) {}
   // GetWorktreeDetail returns the files changed and commits on a worktree against its
   // base (status.base_ref, else the local default branch). It computes on first call
   // (or after 10 idle minutes) and serves the cached result otherwise. While a
@@ -56,17 +40,6 @@ service ProjectService {
   // one commit on screen: a message can be any size, so the list above carries none.
   // InvalidArgument for anything but a full sha.
   rpc GetCompareCommit(GetCompareCommitRequest) returns (GetCompareCommitResponse) {}
-  // ListRefs returns the refs a worktree can be based on: local branches and
-  // remote-tracking branches (origin/<name>), the branch names by recency, plus the
-  // default branch.
-  rpc ListRefs(ListRefsRequest) returns (ListRefsResponse) {}
-  // SearchGitHub searches github.com repositories with GitHub's search syntax and
-  // returns the first 20 matches, best match first. The Add Project dialog sends it on
-  // Enter, never per keystroke. InvalidArgument for an empty query.
-  rpc SearchGitHub(SearchGitHubRequest) returns (SearchGitHubResponse) {}
-  // LookupGitHub returns one github.com repository. NotFound when it does not exist or
-  // the viewer cannot see it.
-  rpc LookupGitHub(LookupGitHubRequest) returns (LookupGitHubResponse) {}
   // Clone runs `gh repo clone <owner>/<name> <config home>/projects/<owner>/<name> --
   // --progress` (the user's gh login and protocol apply), streams its output as
   // progress events, registers the clone and ends with a project event. AlreadyExists when
@@ -74,12 +47,6 @@ service ProjectService {
   // carry gh's last lines. Bounded at 15 minutes. Cancelling the stream kills the clone
   // and removes what it wrote.
   rpc Clone(CloneProjectRequest) returns (stream CloneProjectEvent) {}
-  // ListPublishOwners lists where the viewer can publish a repository: their own
-  // account (public and private) and every organization they belong to that lets them
-  // create repositories (GitHub's viewerCanCreateRepositories), with the visibilities
-  // the organization lets members create when GitHub says (it tells only org owners).
-  // Cached for 10 minutes in memory and on disk; allow_stale serves an older list.
-  rpc ListPublishOwners(ListPublishOwnersRequest) returns (ListPublishOwnersResponse) {}
 }
 
 message Project {
@@ -186,6 +153,10 @@ message GitStatus {
   string operation_branch = 17;
 }
 
+// RegisterProjectRequest is how project.add and workspace.new --root add a folder
+// (api.Project.Register), which no RPC serves. A path inside a git repository registers that
+// repository (its main worktree); any other existing directory registers as a project
+// without git (Project.git false).
 message RegisterProjectRequest {
   string path = 1;
 }
@@ -194,6 +165,9 @@ message RegisterProjectResponse {
   Project project = 1;
 }
 
+// InspectFolderRequest is project.inspect's (api.Project.InspectFolder), which no RPC
+// serves: what Register would make of a folder. InvalidArgument for a path Register would
+// refuse (outside home, not a directory).
 message InspectFolderRequest {
   // A folder under home; "~" expands like Register's path.
   string path = 1;
@@ -216,6 +190,10 @@ message ChildRepo {
   string name = 2;
 }
 
+// CleanupWorktreesRequest is worktree.cleanup's and worktree.cleanable's
+// (api.Project.CleanupWorktrees), which no RPC serves. It removes worktrees whose work is
+// already in the default branch and that nothing holds, after refreshing the project's
+// status; dry_run only evaluates the current snapshot. Branches are never deleted.
 message CleanupWorktreesRequest {
   // Project id or name (a name only when exactly one registered project has it).
   string project = 1;
@@ -274,26 +252,6 @@ message RemovedWorktree {
 // counts, so a client can ask the user whether to delete that work and retry with force.
 message UncommittedWork {
   repeated Worktree worktrees = 1;
-}
-
-message ListRefsRequest {
-  string project_id = 1;
-}
-
-message ListRefsResponse {
-  // Local branch names, then remote-tracking refs ("origin/main"), each sorted.
-  repeated string refs = 1;
-  // The default branch as a base: "<default branch>", or "origin/<default branch>"
-  // when only origin's copy exists. It names the branch, not which copy: what a new
-  // worktree starts from is decided per repository at creation
-  // (the base of worktree.new), so sending it is the same as sending none.
-  string default_ref = 2;
-  // Branch short names, local and origin's remote-tracking branches merged by name
-  // ("origin/" stripped, origin/HEAD skipped), the most recent commit first (a name's
-  // newer date of its two copies).
-  repeated string branches = 3;
-  // The default branch's short name ("main"); "" when unknown.
-  string default_branch = 4;
 }
 
 message ProjectEvent {
@@ -624,6 +582,8 @@ message GitHubRepository {
   bool clone_path_exists = 9;
 }
 
+// SearchGitHubRequest is repo.search's (api.Project.SearchGitHub), which no RPC serves:
+// the first 20 matches, best first. InvalidArgument for an empty query.
 message SearchGitHubRequest {
   string query = 1;
 }
@@ -634,6 +594,8 @@ message SearchGitHubResponse {
   int32 total = 2;
 }
 
+// LookupGitHubRequest is repo.get's (api.Project.LookupGitHub), which no RPC serves.
+// NotFound when the repository does not exist or the viewer cannot see it.
 message LookupGitHubRequest {
   string owner = 1;
   string name = 2;
@@ -664,6 +626,9 @@ message CloneProgress {
   bool transient = 2;
 }
 
+// ListPublishOwnersRequest is project.publish-owners' (api.Project.ListPublishOwners),
+// which no RPC serves. Cached for 10 minutes in memory and on disk; allow_stale serves an
+// older list.
 message ListPublishOwnersRequest {
   // Answer with the last fetched list however old it is, when there is one (the
   // publish picker shows it at once and asks again for a fresh one). Without it, a list

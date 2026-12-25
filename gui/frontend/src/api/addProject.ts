@@ -1,11 +1,14 @@
-import { Code, ConnectError } from "@connectrpc/connect";
-import { ProjectService, RepositoryVisibility, type GitHubRepository } from "@/gen/codefoundry/v1/project_pb";
+import { ProjectService } from "@/gen/codefoundry/v1/project_pb";
+import type { GitHubRepository } from "@/pagelib/operations";
+import { invokeCommand } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { pageFailure } from "./pageFailure";
 import { toProjectView, type ProjectView } from "./project";
+import { read, WINDOW } from "./reads";
 
 /**
- * The Add Project dialog's Local folder tab (ProjectService.Register) and GitHub tab
- * (ProjectService.SearchGitHub, LookupGitHub and Clone).
+ * The Add Project dialog's Local folder tab (project.add, project.inspect) and GitHub tab
+ * (repo.search, repo.get and ProjectService.Clone, which streams the clone's progress).
  */
 
 /** A project just added: what the dialog needs to say so and open it. */
@@ -15,22 +18,22 @@ export interface AddedProjectView {
 }
 
 /**
- * Adds a folder under home as a project (ProjectService.Register): a git repository adds
- * that repository, any other folder a project without git. The daemon expands "~" and
- * refuses paths outside home; errors are the daemon's ConnectError.
+ * Adds a folder under home as a project (project.add): a git repository adds that
+ * repository, any other folder a project without git. The daemon expands "~" and refuses
+ * paths outside home; errors are the daemon's ConnectError.
  */
 export async function registerProject(path: string, conn: DaemonConnection = daemon): Promise<AddedProjectView> {
-  const c = await conn.client(ProjectService);
-  const res = await c.register({ path });
-  if (!res.project) throw new Error("the daemon did not say which project it added");
-  return { id: res.project.id, name: res.project.name || res.project.id };
+  const res = await invokeCommand("project.add", WINDOW, { path }, conn);
+  const p = JSON.parse(res.resultJson || "{}") as { id?: string; name?: string };
+  if (!p.id) throw new Error("the daemon did not say which project it added");
+  return { id: p.id, name: p.name || p.id };
 }
 
-/** What Register would make of a folder (ProjectService.InspectFolder). */
+/** What project.add would make of a folder (project.inspect). */
 export interface FolderInfoView {
   /** Absolute, symlinks resolved. */
   path: string;
-  /** The folder is (inside) a git repository: Register adds that repository. */
+  /** The folder is (inside) a git repository: project.add adds that repository. */
   isRepo: boolean;
   /** When not a repository: the git repositories directly inside it, sorted by name. */
   childRepos: { path: string; name: string }[];
@@ -38,12 +41,11 @@ export interface FolderInfoView {
 
 /**
  * Asks the daemon what a folder is before it is added (the folder-of-repos scan).
- * Errors are the daemon's ConnectError (the same path rules as Register).
+ * Errors are the daemon's (the same path rules as project.add).
  */
 export async function inspectFolder(path: string, conn: DaemonConnection = daemon): Promise<FolderInfoView> {
-  const c = await conn.client(ProjectService);
-  const res = await c.inspectFolder({ path });
-  return { path: res.path, isRepo: res.isRepo, childRepos: res.childRepos.map((r) => ({ path: r.path, name: r.name })) };
+  const res = await read("project.inspect", { path }, { conn });
+  return { path: res.path, isRepo: res.git, childRepos: res.childRepos.map((r) => ({ path: r.path, name: r.name })) };
 }
 
 export type RepoVisibility = "public" | "private" | "internal" | "";
@@ -65,22 +67,15 @@ export interface GitHubRepoView {
   clonePathExists: boolean;
 }
 
-const visibilities: Record<RepositoryVisibility, RepoVisibility> = {
-  [RepositoryVisibility.UNSPECIFIED]: "",
-  [RepositoryVisibility.PUBLIC]: "public",
-  [RepositoryVisibility.PRIVATE]: "private",
-  [RepositoryVisibility.INTERNAL]: "internal",
-};
-
 export function toGitHubRepoView(r: GitHubRepository): GitHubRepoView {
   return {
     owner: r.owner,
     name: r.name,
     slug: `${r.owner}/${r.name}`,
-    description: r.description,
-    visibility: visibilities[r.visibility],
-    archived: r.isArchived,
-    fork: r.isFork,
+    description: r.description ?? "",
+    visibility: r.visibility ?? "",
+    archived: r.archived,
+    fork: r.fork,
     url: r.url,
     clonePath: r.clonePath,
     clonePathExists: r.clonePathExists,
@@ -89,19 +84,16 @@ export function toGitHubRepoView(r: GitHubRepository): GitHubRepoView {
 
 /** Searches github.com (first 20, best match first). */
 export async function searchGitHub(query: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<GitHubRepoView[]> {
-  const c = await conn.client(ProjectService);
-  const res = await c.searchGitHub({ query }, { signal });
-  return res.repositories.map(toGitHubRepoView);
+  const res = await read("repo.search", { query }, { conn, signal });
+  return res.items.map(toGitHubRepoView);
 }
 
 /** One github.com repository; null when it does not exist or the viewer cannot see it. */
 export async function lookupGitHub(owner: string, name: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<GitHubRepoView | null> {
-  const c = await conn.client(ProjectService);
   try {
-    const res = await c.lookupGitHub({ owner, name }, { signal });
-    return res.repository ? toGitHubRepoView(res.repository) : null;
+    return toGitHubRepoView(await read("repo.get", { repo: `${owner}/${name}` }, { conn, signal }));
   } catch (err) {
-    if (err instanceof ConnectError && err.code === Code.NotFound) return null;
+    if (pageFailure(err).code === "not-found") return null;
     throw err;
   }
 }

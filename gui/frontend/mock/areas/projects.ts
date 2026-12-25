@@ -8,7 +8,6 @@
  * ./projectRules.ts. Project, worktree and workspace state stays World's.
  */
 import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
-import { CleanupKindSchema } from "../../src/gen/codefoundry/v1/project_pb";
 import { cloneNow } from "../clone";
 import { verb, type CommandEntry } from "../command";
 import { createProject, deleteProject, publishProject } from "../create";
@@ -18,7 +17,7 @@ import type { InvokeOut } from "../gitops";
 import { callerThread } from "../invoke";
 import type { WorktreeListResult } from "../../src/pagelib/operations";
 import { formatCheckouts, formatWorktrees } from "./lifecycleWords";
-import { publicValue } from "../publicValue";
+import { cleanedWorktrees } from "../publicRecords";
 import { renameProjectIn } from "../projectRename";
 import { setIncludeIgnoredIn } from "../includeIgnored";
 import { ConfirmNeeded, mergedClean, type MockProject, type MockWorktree, type World } from "../world";
@@ -491,11 +490,7 @@ function projectCommands(world: World): CommandEntry[] {
         const res = world.cleanupWorktreesMsg(a.project ?? "", "", false);
         const names = res.removed.map((r) => r.worktree.branch || base(r.worktree.path ?? ""));
         const message = names.length === 0 ? "No merged worktrees to remove" : `Removed ${plural(names.length, "worktree")}: ${names.join(", ")}`;
-        const removed = res.removed.map((r) => ({
-          path: r.worktree.path ?? "", ...(r.worktree.branch ? { branch: r.worktree.branch } : {}),
-          ...(publicValue(CleanupKindSchema, r.kind) ? { kind: publicValue(CleanupKindSchema, r.kind) } : {}), reason: r.reason,
-        }));
-        return { message, resultJson: JSON.stringify({ projectId: res.projectId, removed }) };
+        return { message, resultJson: JSON.stringify({ projectId: res.projectId, removed: cleanedWorktrees(res) }) };
       },
     }),
     verb("project.add", {

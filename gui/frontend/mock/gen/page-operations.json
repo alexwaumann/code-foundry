@@ -597,6 +597,9 @@
     "workspace.rename": {
       "result": "WorkspaceSummary"
     },
+    "worktree.cleanable": {
+      "result": "CleanableWorktrees"
+    },
     "worktree.cleanup": {
       "result": "CleanedWorktrees"
     },
@@ -1697,6 +1700,18 @@
         }
       ]
     },
+    "CleanableWorktrees": {
+      "fields": [
+        {
+          "name": "projectId",
+          "type": "string"
+        },
+        {
+          "name": "items",
+          "type": "CleanedWorktree[]"
+        }
+      ]
+    },
     "CleanedWorktree": {
       "fields": [
         {
@@ -1705,6 +1720,11 @@
         },
         {
           "name": "branch",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "base",
           "type": "string",
           "optional": true
         },

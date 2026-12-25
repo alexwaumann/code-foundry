@@ -1,29 +1,19 @@
-import { PublishOwnerKind, ProjectService, RepositoryVisibility, type PublishOwner } from "@/gen/codefoundry/v1/project_pb";
-import type { PublishOwnerView, Visibility } from "@/lib/publish";
+import type { PublishOwner } from "@/pagelib/operations";
+import type { PublishOwnerView } from "@/lib/publish";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { read } from "./reads";
 
 /**
- * ProjectService.ListPublishOwners for the publish picker (the Add Project dialog's New tab
- * and the publish dialog). Creating and publishing go through project.new and
- * project.publish (stores/publish.ts).
+ * project.publish-owners for the publish picker (the Add Project dialog's New tab and the
+ * publish dialog). Creating and publishing go through project.new and project.publish
+ * (stores/publish.ts).
  */
 
-const visibilities: Partial<Record<RepositoryVisibility, Visibility>> = {
-  [RepositoryVisibility.PUBLIC]: "public",
-  [RepositoryVisibility.INTERNAL]: "internal",
-  [RepositoryVisibility.PRIVATE]: "private",
-};
+/** How old the daemon's list may be before it asks GitHub again (pageop project.publish-owners). */
+export const OWNERS_TTL_MS = 10 * 60 * 1000;
 
 export function toPublishOwnerView(o: PublishOwner): PublishOwnerView {
-  return {
-    login: o.login,
-    kind: o.kind === PublishOwnerKind.ORGANIZATION ? "org" : "user",
-    allowed: o.allowed.flatMap((v) => {
-      const vis = visibilities[v];
-      return vis ? [vis] : [];
-    }),
-    known: o.known,
-  };
+  return { login: o.login, kind: o.kind === "organization" ? "org" : "user", allowed: [...o.allowed], known: o.known };
 }
 
 export interface PublishOwnersResult {
@@ -39,7 +29,8 @@ export interface PublishOwnersResult {
  * older than its TTL is fetched again first.
  */
 export async function listPublishOwners(opts: { allowStale?: boolean } = {}, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<PublishOwnersResult> {
-  const c = await conn.client(ProjectService);
-  const res = await c.listPublishOwners({ allowStale: opts.allowStale ?? false }, { signal });
-  return { owners: res.owners.map(toPublishOwnerView), stale: res.stale };
+  const res = await read("project.publish-owners", { allowStale: opts.allowStale }, { conn, signal });
+  // Only a list taken however old it is can be stale.
+  const stale = !!opts.allowStale && (!res.fetchedAt || Date.now() - Date.parse(res.fetchedAt) > OWNERS_TTL_MS);
+  return { owners: res.items.map(toPublishOwnerView), stale };
 }

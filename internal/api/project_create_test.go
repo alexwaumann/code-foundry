@@ -22,7 +22,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
-func newCreateServer(t *testing.T, configured bool) (*newprojecttest.Fake, *ghtest.Store, *Project, codefoundryv1connect.ProjectServiceClient) {
+func newCreateServer(t *testing.T, configured bool) (*newprojecttest.Fake, *ghtest.Store, *Project, projectCalls) {
 	t.Helper()
 	b := bus.New()
 	newProjects, owners := newprojecttest.New("/home/me/.code-foundry/projects"), ghtest.New(b)
@@ -35,7 +35,7 @@ func newCreateServer(t *testing.T, configured bool) (*newprojecttest.Fake, *ghte
 	mux.Handle(route.Path, route.Handler)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
-	return newProjects, owners, h, codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
+	return newProjects, owners, h, projectCalls{codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL), h}
 }
 
 func TestCreateProject(t *testing.T) {

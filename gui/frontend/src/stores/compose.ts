@@ -4,7 +4,7 @@
  * and back keeps what was typed and attached. Kept in memory here; the window shell keeps the
  * drafts, threads' and spaces' texts across a restart (shell/composerDrafts.ts), with a record of
  * each staged attachment (attachmentRecords, restoreAttachments). Also caches each project's
- * branches (ProjectService.ListRefs) for the Work in and Branch from pickers.
+ * branches (git.branch.list) for the Work in and Branch from pickers.
  *
  * The draft's text is the prompt with inline tags as tokens (lib/prompt.ts: attachment
  * chips, skills, files); the attachments are the images and PDFs themselves (the tiles).
@@ -172,7 +172,7 @@ export interface Draft {
   citations: Readonly<Record<string, Citation>>;
 }
 
-/** A project's branches (ListRefs.branches, newest commit first) and default branch. */
+/** A project's branches (listRefs's branches, newest commit first) and default branch. */
 export interface RefsState {
   status: "loading" | "ready" | "error";
   branches: readonly string[];
@@ -1253,11 +1253,11 @@ export function composeSelection(target: ComposeTarget, place: ThreadPlace): Sel
   }
 }
 
-/** The ListRefs calls in flight, by project: a picker opened twice in a row asks once. */
+/** The listRefs calls in flight, by project: a picker opened twice in a row asks once. */
 const refsInFlight = new Map<string, Promise<void>>();
 
 /**
- * Loads a project's branches (ListRefs; on each opening of a picker that lists them, the
+ * Loads a project's branches (git.branch.list; on each opening of a picker that lists them, the
  * previous list showing meanwhile).
  */
 export function loadRefs(projectId: string): Promise<void> {

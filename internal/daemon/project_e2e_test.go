@@ -110,7 +110,6 @@ func TestProjectEndToEnd(t *testing.T) {
 	hc := &http.Client{Transport: bearer{token: ep.Token, next: &http.Transport{
 		Protocols: &protocols, DialContext: (&net.Dialer{}).DialContext,
 	}}}
-	c := codefoundryv1connect.NewProjectServiceClient(hc, ep.BaseURL)
 	commands := codefoundryv1connect.NewCommandServiceClient(hc, ep.BaseURL)
 
 	// The client's context is independent of the daemon's, so the shutdown check below
@@ -168,26 +167,30 @@ func TestProjectEndToEnd(t *testing.T) {
 	}
 	waitFor("initial snapshot", func(ev *v1.ProjectEvent) bool { return ev.GetSnapshot() != nil })
 
-	reg, err := c.Register(cctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: projectDir}))
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := reg.Msg.GetProject().GetId()
+	var added struct{ ID string }
+	invoke(&added, "project.add", map[string]string{"path": projectDir})
+	id := added.ID
 	waitFor("project_updated", func(ev *v1.ProjectEvent) bool { return ev.GetProjectUpdated().GetId() == id })
 
 	var list struct{ Items []struct{ ID, Path string } }
 	if invoke(&list, "project.list", nil); len(list.Items) != 1 || list.Items[0].ID != id || list.Items[0].Path != projectDir {
 		t.Fatalf("project.list = %v", list)
 	}
-	main := reg.Msg.GetProject().GetWorktrees()[0]
-	if main.GetPath() != projectDir || main.GetBranch() != "main" || main.GetStatus().GetUpstream() != "origin/main" {
-		t.Fatalf("main worktree = %v", main)
+	var checkouts struct {
+		Items []struct {
+			Path, Branch string
+			Main         bool
+		}
+	}
+	if invoke(&checkouts, "worktree.list", map[string]string{"project": id}); len(checkouts.Items) != 1 ||
+		checkouts.Items[0].Path != projectDir || checkouts.Items[0].Branch != "main" || !checkouts.Items[0].Main {
+		t.Fatalf("main worktree = %+v", checkouts)
 	}
 
 	// The home boundary: outside $HOME is refused; inside, completion marks the project.
-	if _, err := c.Register(cctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: home})); connect.CodeOf(err) != connect.CodeInvalidArgument ||
-		!strings.Contains(err.Error(), "is outside your home directory") {
-		t.Fatalf("Register outside home err = %v", err)
+	if _, err := commands.Invoke(cctx, connect.NewRequest(&v1.InvokeCommandRequest{Name: "project.add", Args: map[string]string{"path": home},
+		Confirmed: true, Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}})); err == nil || !strings.Contains(err.Error(), "is outside your home directory") {
+		t.Fatalf("project.add outside home err = %v", err)
 	}
 	var folders struct {
 		Completion string

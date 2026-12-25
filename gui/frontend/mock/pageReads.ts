@@ -39,7 +39,7 @@ import {
 import { fixturePng } from "./png";
 import { prGetRead, prListRead } from "./prGet";
 import { repoActivityOf, repositoryOf, reviewerCandidatesOf } from "./prRecords";
-import { workspaceRecord } from "./publicRecords";
+import { cleanedWorktrees, workspaceRecord } from "./publicRecords";
 import { publicJson, publicWord } from "./publicValue";
 import { attachmentPart, threadReads } from "./threadReads";
 import type { World } from "./world";
@@ -324,6 +324,15 @@ const reads: Record<string, Answer> = {
       items: owners.map((o) => ({ ...o, kind: publicWord(PublishOwnerKind[o.kind ?? 0] ?? ""), allowed: o.allowed?.map((v) => publicWord(RepositoryVisibility[v])) })),
       fetchedAt: timestampDate(fetchedAt).toISOString(),
     };
+  },
+  // The dry run that worktree.cleanup's question shows, as the app knows it before its fetch.
+  "worktree.cleanable": ({ world, args }) => {
+    const project = text(args.project);
+    if (!project) throw pageReadRefused("expected a project's id");
+    return asked(() => {
+      const res = world.cleanupWorktreesMsg(project, "", true);
+      return { projectId: res.projectId, items: cleanedWorktrees(res) };
+    });
   },
   "workspace.list": ({ world, args }) => {
     const id = text(args.workspace).trim(), workspace = id ? world.workspaces.get(id) : undefined;

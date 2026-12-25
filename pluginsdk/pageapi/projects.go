@@ -7,6 +7,8 @@ import "time"
 var (
 	// ProjectInspect is project.inspect.
 	ProjectInspect = read[ProjectInspectArgs, InspectedFolder]("project.inspect", AnyPage, "What adding a folder as a project would add: its Git repository, or the folder as it is. For the latter also the repositories directly in it, which the app offers to add as a workspace.")
+	// WorktreeCleanable is worktree.cleanable.
+	WorktreeCleanable = read[WorktreeCleanableArgs, CleanableWorktrees]("worktree.cleanable", AnyPage, "The checkouts that worktree.cleanup would remove now, as the app knows them before the fetch that worktree.cleanup runs first, each with why.")
 	// ProjectPublishOwners is project.publish-owners.
 	ProjectPublishOwners = read[PublishOwnersArgs, PublishOwners]("project.publish-owners", AnyPage, "The GitHub accounts in which the user can create a repository to publish a project to. It asks GitHub if the app's list is older than 10 minutes.")
 )
@@ -84,10 +86,22 @@ type CleanupKind string
 
 func (CleanupKind) Values() []string { return []string{"merged", "squash-merged", "no-commits"} }
 
-// CleanedWorktree is a checkout that a cleanup removed.
+// WorktreeCleanableArgs are worktree.cleanable's.
+type WorktreeCleanableArgs struct {
+	Project string `json:"project" doc:"The project's id, as project.list gives it."`
+}
+
+// CleanableWorktrees are the checkouts that worktree.cleanup would remove.
+type CleanableWorktrees struct {
+	ProjectID string            `json:"projectId"`
+	Items     []CleanedWorktree `json:"items" doc:"In the project's order. Those that stay are not listed."`
+}
+
+// CleanedWorktree is a checkout that a cleanup removed, or would.
 type CleanedWorktree struct {
 	Path   string      `json:"path"`
 	Branch string      `json:"branch,omitempty"`
+	Base   string      `json:"base,omitempty" doc:"The branch its work is in, such as origin/main. Left out when it is not known."`
 	Kind   CleanupKind `json:"kind,omitempty" doc:"merged: its branch is in origin's default branch. squash-merged: a rebased or squash-merged copy of its changes is. no-commits: none since it was made. Left out for another reason, such as an archived thread's checkout."`
 	Reason string      `json:"reason" doc:"Why it could go, for people to read."`
 }

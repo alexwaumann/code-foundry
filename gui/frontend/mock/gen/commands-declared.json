@@ -3220,6 +3220,16 @@
         }
       }
     },
+    "worktree.cleanable": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "project": {
+          "required": true,
+          "id": "project"
+        }
+      }
+    },
     "worktree.cleanup": {
       "confirm": "Fetch {project} and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept.",
       "confirmLabel": "Clean up",

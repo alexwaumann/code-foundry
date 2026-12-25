@@ -1,12 +1,8 @@
-import {
-  CleanupKind,
-  ProjectService,
-  type GitStatus,
-  type Project,
-  type ProjectEvent,
-  type Worktree,
-} from "@/gen/codefoundry/v1/project_pb";
+import type { GitStatus, Project, ProjectEvent, Worktree } from "@/gen/codefoundry/v1/project_pb";
+import type { GitRef } from "@/pagelib/operations";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { pageFailure } from "./pageFailure";
+import { read } from "./reads";
 import { ms } from "./timestamp";
 
 export interface GitStatusView {
@@ -191,18 +187,46 @@ export interface RefsView {
 }
 
 /**
- * Refs a new worktree can be based on (ProjectService.ListRefs).
+ * Refs a new worktree can be based on (git.branch.list, every page of up to 2000). `branches`
+ * is worked out here as the daemon's store has it: local and origin's merged by name, the newer
+ * commit of the two first, ties by name. Branches that move between pages start it again.
  */
 export async function listRefs(projectId: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<RefsView> {
-  const c = await conn.client(ProjectService);
-  const res = await c.listRefs({ projectId }, { signal });
-  return { refs: [...res.refs], defaultRef: res.defaultRef, branches: [...res.branches], defaultBranch: res.defaultBranch };
+  for (let tries = 1; ; tries++) {
+    try {
+      const items: GitRef[] = [];
+      let page = await read("git.branch.list", { project: projectId }, { conn, signal });
+      const { defaultRef = "", defaultBranch = "" } = page;
+      for (;;) {
+        items.push(...page.items);
+        if (!page.next) break;
+        page = await read("git.branch.list", { project: projectId, after: page.next }, { conn, signal });
+      }
+      return { refs: items.map((r) => r.name), defaultRef, branches: branchesByRecency(items), defaultBranch };
+    } catch (err) {
+      if (tries >= 3 || pageFailure(err).code !== "changed") throw err;
+    }
+  }
+}
+
+/** Branch short names, local and origin's merged, the most recent commit first (project.Refs.Branches). */
+export function branchesByRecency(items: readonly GitRef[]): string[] {
+  const newest = new Map<string, string>();
+  for (const r of items) {
+    const name = r.remote ? (r.name.startsWith("origin/") ? r.name.slice("origin/".length) : "") : r.name;
+    if (!name || name === "HEAD") continue;
+    const at = r.committedAt ?? "";
+    if ((newest.get(name) ?? "") <= at) newest.set(name, at);
+  }
+  return [...newest.entries()]
+    .sort(([a, at], [b, bt]) => (bt === at ? (a < b ? -1 : a > b ? 1 : 0) : bt < at ? -1 : 1))
+    .map(([name]) => name);
 }
 
 /** Why a cleanup removes a worktree, in a few words (the dialog's right column). */
 export type CleanupKindView = "merged" | "squash-merged" | "no commits" | "";
 
-/** A worktree worktree.cleanup would remove (ProjectService.CleanupWorktrees dry_run). */
+/** A worktree worktree.cleanup would remove (worktree.cleanable). */
 export interface CleanupRowView {
   path: string;
   /** Its branch, else its directory's name. */
@@ -212,32 +236,17 @@ export interface CleanupRowView {
   baseRef: string;
 }
 
-function toCleanupKind(k: CleanupKind): CleanupKindView {
-  switch (k) {
-    case CleanupKind.MERGED:
-      return "merged";
-    case CleanupKind.SQUASH_MERGED:
-      return "squash-merged";
-    case CleanupKind.NO_COMMITS:
-      return "no commits";
-    default:
-      return "";
-  }
-}
+const cleanupKinds: Record<string, CleanupKindView> = { merged: "merged", "squash-merged": "squash-merged", "no-commits": "no commits" };
 
 /**
- * What worktree.cleanup would remove now (ProjectService.CleanupWorktrees with
- * dry_run: the daemon's snapshot, before the fetch the command runs). `path` narrows it
- * to one worktree.
+ * What worktree.cleanup would remove now (worktree.cleanable: the daemon's snapshot, before
+ * the fetch the command runs).
  */
-export async function previewCleanup(project: string, path = "", conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CleanupRowView[]> {
-  const c = await conn.client(ProjectService);
-  const res = await c.cleanupWorktrees({ project, path, dryRun: true }, { signal });
-  return res.removed.map((r) => {
-    const w = r.worktree;
-    const p = w?.path ?? "";
-    return { path: p, branch: w?.branch || p.slice(p.lastIndexOf("/") + 1), kind: toCleanupKind(r.kind), baseRef: w?.status?.baseRef ?? "" };
-  });
+export async function previewCleanup(project: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<CleanupRowView[]> {
+  const res = await read("worktree.cleanable", { project }, { conn, signal });
+  return res.items.map((w) => ({
+    path: w.path, branch: w.branch || w.path.slice(w.path.lastIndexOf("/") + 1), kind: cleanupKinds[w.kind ?? ""] ?? "", baseRef: w.base ?? "",
+  }));
 }
 
 /** The branches (else directory names) a worktree.cleanup result removed, from its JSON. */

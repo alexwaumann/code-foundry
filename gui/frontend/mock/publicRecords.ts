@@ -4,12 +4,14 @@
  * reads and the areas' commands can use it.
  */
 import type { DescMessage, MessageInitShape } from "@bufbuild/protobuf";
+import { CleanupKindSchema } from "../src/gen/codefoundry/v1/project_pb";
 import { RemovedThreadSchema, SnoozeEventsResponseSchema, ThreadSchema } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadItemSchema } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionSchema } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { WorkspaceSchema } from "../src/gen/codefoundry/v1/workspace_pb";
 import { cleanAbs } from "./fsRules";
-import { publicJson } from "./publicValue";
+import { publicJson, publicValue } from "./publicValue";
+import type { World } from "./world";
 
 export type Json = Record<string, unknown>;
 
@@ -257,3 +259,13 @@ export function transcriptItem(init: MessageInitShape<typeof ThreadItemSchema>, 
   out.truncated = shorter;
   return out;
 }
+
+/** worktree.cleanup's and worktree.cleanable's items, from World.cleanupWorktreesMsg (command.CleanedWorktrees). */
+export const cleanedWorktrees = (res: ReturnType<World["cleanupWorktreesMsg"]>) =>
+  res.removed.map((r) => {
+    const kind = publicValue(CleanupKindSchema, r.kind), base = r.worktree.status?.baseRef ?? "";
+    return {
+      path: r.worktree.path ?? "", ...(r.worktree.branch ? { branch: r.worktree.branch } : {}), ...(base ? { base } : {}),
+      ...(kind ? { kind } : {}), reason: r.reason,
+    };
+  });

@@ -264,6 +264,17 @@ func (newProjects) ListPublishOwners(_ context.Context, q *connect.Request[v1.Li
 	}}), nil
 }
 
+// CleanupWorktrees is the store's dry run, the only one that a read may ask for.
+func (newProjects) CleanupWorktrees(_ context.Context, q *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error) {
+	if !q.Msg.GetDryRun() || q.Msg.GetProject() != "p1" {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("no such dry run"))
+	}
+	return connect.NewResponse(&v1.CleanupWorktreesResponse{ProjectId: "p1", Removed: []*v1.RemovedWorktree{{
+		Worktree: &v1.Worktree{Path: "/h/p1-wt", Branch: "cf/a", Status: &v1.GitStatus{BaseRef: "origin/main"}},
+		Kind:     v1.CleanupKind_CLEANUP_KIND_MERGED, Reason: "merged into origin/main",
+	}}}), nil
+}
+
 func TestReadsBeforeThereIsAProject(t *testing.T) {
 	d := deps()
 	d.Project = newProjects{}
@@ -274,6 +285,8 @@ func TestReadsBeforeThereIsAProject(t *testing.T) {
 		{"project.inspect", `{"path":"/etc"}`, `invalid: `},
 		{"project.publish-owners", `{}`, owners + `"1970-01-01T00:20:00Z"}`},
 		{"project.publish-owners", `{"allowStale":true}`, owners + `"1970-01-01T00:01:00Z"}`},
+		{"worktree.cleanable", `{"project":"p1"}`, `{"projectId":"p1","items":[{"path":"/h/p1-wt","branch":"cf/a","base":"origin/main","kind":"merged","reason":"merged into origin/main"}]}`},
+		{"worktree.cleanable", `{}`, `invalid: `},
 	} {
 		res := m.ReadArtifactResource(t.Context(), tc.op, tc.args)
 		if got := told(res); got != tc.want && (res.Err == nil || !strings.HasPrefix(got, tc.want)) {

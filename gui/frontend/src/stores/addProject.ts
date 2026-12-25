@@ -148,7 +148,7 @@ export function setAddProjectTab(tab: AddProjectTab): void {
 
 /**
  * Adds a folder as a project (the Local folder tab, and an existing clone destination)
- * over ProjectService.Register: resolves with the project's id and name. Errors reject with
+ * with project.add: resolves with the project's id and name. Errors reject with
  * the daemon's message; nothing is toasted (the dialog shows them in place). Commands
  * are refreshed afterwards so their When guards see the new project.
  */
@@ -168,7 +168,7 @@ function trimSlash(path: string): string {
  * The folder-of-repos scan: the folder when it is not a git repository but has git
  * repositories directly inside it, so the dialog offers to add it as a workspace; null
  * otherwise. Null too when the daemon cannot say (a path it refuses): the dialog then adds
- * the folder as before, and Register reports the error.
+ * the folder as before, and project.add reports the error.
  */
 export async function folderOfRepos(path: string): Promise<FolderInfoView | null> {
   try {

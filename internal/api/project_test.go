@@ -21,7 +21,38 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 )
 
-func newProjectServer(t *testing.T) (*projecttest.Fake, *Project, codefoundryv1connect.ProjectServiceClient) {
+// projectCalls is a ProjectService client with the project's reads that are names alone, which
+// no RPC serves: those it calls on the handler, as the commands do.
+type projectCalls struct {
+	codefoundryv1connect.ProjectServiceClient
+	h *Project
+}
+
+func (c projectCalls) Register(ctx context.Context, req *connect.Request[v1.RegisterProjectRequest]) (*connect.Response[v1.RegisterProjectResponse], error) {
+	return c.h.Register(ctx, req)
+}
+
+func (c projectCalls) InspectFolder(ctx context.Context, req *connect.Request[v1.InspectFolderRequest]) (*connect.Response[v1.InspectFolderResponse], error) {
+	return c.h.InspectFolder(ctx, req)
+}
+
+func (c projectCalls) CleanupWorktrees(ctx context.Context, req *connect.Request[v1.CleanupWorktreesRequest]) (*connect.Response[v1.CleanupWorktreesResponse], error) {
+	return c.h.CleanupWorktrees(ctx, req)
+}
+
+func (c projectCalls) SearchGitHub(ctx context.Context, req *connect.Request[v1.SearchGitHubRequest]) (*connect.Response[v1.SearchGitHubResponse], error) {
+	return c.h.SearchGitHub(ctx, req)
+}
+
+func (c projectCalls) LookupGitHub(ctx context.Context, req *connect.Request[v1.LookupGitHubRequest]) (*connect.Response[v1.LookupGitHubResponse], error) {
+	return c.h.LookupGitHub(ctx, req)
+}
+
+func (c projectCalls) ListPublishOwners(ctx context.Context, req *connect.Request[v1.ListPublishOwnersRequest]) (*connect.Response[v1.ListPublishOwnersResponse], error) {
+	return c.h.ListPublishOwners(ctx, req)
+}
+
+func newProjectServer(t *testing.T) (*projecttest.Fake, *Project, projectCalls) {
 	t.Helper()
 	b := bus.New()
 	fake := projecttest.New(b)
@@ -30,7 +61,7 @@ func newProjectServer(t *testing.T) (*projecttest.Fake, *Project, codefoundryv1c
 }
 
 // serveProjects serves h, and returns a client of it.
-func serveProjects(t *testing.T, h *Project) codefoundryv1connect.ProjectServiceClient {
+func serveProjects(t *testing.T, h *Project) projectCalls {
 	t.Helper()
 	route := h.Route()
 	mux := http.NewServeMux()
@@ -39,7 +70,7 @@ func serveProjects(t *testing.T, h *Project) codefoundryv1connect.ProjectService
 	srv.EnableHTTP2 = true
 	srv.StartTLS()
 	t.Cleanup(srv.Close)
-	return codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL)
+	return projectCalls{codefoundryv1connect.NewProjectServiceClient(srv.Client(), srv.URL), h}
 }
 
 func TestProjectUnaryAndErrorCodes(t *testing.T) {
@@ -271,44 +302,10 @@ func TestProjectEvents(t *testing.T) {
 	}
 }
 
-func TestProjectListRefsAndCreateFetch(t *testing.T) {
-	fake, h, c := newProjectServer(t)
+func TestProjectCreateFetch(t *testing.T) {
+	fake, h, _ := newProjectServer(t)
 	ctx := context.Background()
 	r, _ := fake.Register(ctx, "/code/proj")
-	fake.SetRefs(r.ID, project.Refs{
-		Local: []string{"cf/x", "main"}, Remote: []string{"origin/main", "upstream/dev"}, DefaultRef: "origin/main",
-		Branches: []string{"cf/x", "main"}, DefaultBranch: "main",
-	})
-
-	tests := []struct {
-		name        string
-		projectID   string
-		wantRefs    []string
-		wantDefault string
-		wantCode    connect.Code
-	}{
-		{"locals then remotes", r.ID, []string{"cf/x", "main", "origin/main", "upstream/dev"}, "origin/main", 0},
-		{"unknown project", "nope", nil, "", connect.CodeNotFound},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			res, err := c.ListRefs(ctx, connect.NewRequest(&v1.ListRefsRequest{ProjectId: tt.projectID}))
-			if tt.wantCode != 0 {
-				if got := connect.CodeOf(err); got != tt.wantCode {
-					t.Fatalf("code = %v, want %v", got, tt.wantCode)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			// The handler maps the store's fields as they are.
-			if !slices.Equal(res.Msg.GetRefs(), tt.wantRefs) || res.Msg.GetDefaultRef() != tt.wantDefault ||
-				!slices.Equal(res.Msg.GetBranches(), []string{"cf/x", "main"}) || res.Msg.GetDefaultBranch() != "main" {
-				t.Fatalf("ListRefs = %v", res.Msg)
-			}
-		})
-	}
 
 	for _, fetch := range []bool{true, false} {
 		if _, err := h.CreateWorktree(ctx, command.CreateWorktreeParams{
