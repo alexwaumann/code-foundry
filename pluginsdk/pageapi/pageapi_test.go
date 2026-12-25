@@ -290,6 +290,16 @@ func TestLimits(t *testing.T) {
 	if close, _ := Lookup("pr.close"); close.ArgsLimit() != SharedArgs {
 		t.Errorf("pr.close takes %d bytes", close.ArgsLimit())
 	}
+	// A file's contents take what the call carries, whatever JSON makes of them.
+	if FileWrite.ArgsLimit() != SentArgs || FileWrite.SentLimit() != SentArgs || slices.ContainsFunc(FileWrite.Args(), func(f Field) bool { return f.Max > 0 }) {
+		t.Errorf("file.write takes %d bytes, sent %d", FileWrite.ArgsLimit(), FileWrite.SentLimit())
+	}
+	// The relay and a page's bridge carry no more than that of any call.
+	for _, op := range Operations() {
+		if op.ArgsLimit() > SentArgs {
+			t.Errorf("%s takes %d bytes, more than a call carries", op.Name, op.ArgsLimit())
+		}
+	}
 	type inner struct {
 		Text string `json:"text" max:"5"`
 	}

@@ -195,8 +195,8 @@ saveButton.onclick = async () => {
 }
 ```
 
-- `text`, or `contents` in base64 for bytes: one of the two, at most 32,768 characters of
-  text or 24 KiB of bytes from a page. The CLI writes up to 1 MiB.
+- `text`, or `contents` in base64 for bytes: one of the two. A page sends at most 392 KiB of
+  JSON in one call: about that much plain text, or 290 KiB of bytes. The CLI writes up to 1 MiB.
 - A file that is there is replaced only with its `etag` from "file.stat" or "file.read", and
   only while it still has that one. Otherwise nothing is written and the code is `changed`:
   `error` has the etag the file has now. Read the file again before you pass it, or you write

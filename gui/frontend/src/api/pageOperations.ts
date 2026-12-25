@@ -375,8 +375,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     kind: "action", watch: false, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
-      text: { type: "string", required: false, max: 32768 },
-      contents: { type: "string", required: false, max: 32768 },
+      text: { type: "string", required: false },
+      contents: { type: "string", required: false },
       etag: { type: "string", required: false },
       create: { type: "boolean", required: false },
     },

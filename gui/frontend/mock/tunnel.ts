@@ -26,8 +26,12 @@ const PREFIX = "/stream/";
 const BAD_REQUEST = 1008;
 /** websocket.StatusTryAgainLater: a write failed. */
 const WRITE_FAILED = 1013;
-/** readLimit. */
+/** readLimit: each message but the request's body. */
 const READ_LIMIT = 64 << 10;
+/** bodyLimit: a trusted page's action carries its text, a file.write a file's. */
+const BODY_LIMIT = 512 << 10;
+/** websocket.StatusMessageTooBig, which a message past its limit closes the socket with. */
+const TOO_BIG = 1009;
 /** defaultFirstFrameTimeout. */
 const FIRST_FRAME_MS = 5000;
 /** defaultWindow. */
@@ -171,6 +175,10 @@ function replay(ws: WebSocket, port: number, path: string, origin: string, heade
   });
   // Past the body: a count moves the window; anything else is the client's close.
   ws.on("message", (data: RawData, binary: boolean) => {
+    if (tooBig(ws, data)) {
+      call.destroy();
+      return;
+    }
     const text = binary ? "" : (data as Buffer).toString();
     const n = /^-?\d+$/.test(text) ? Number(text) : NaN;
     if (!binary && Number.isSafeInteger(n) && n >= acked && n <= sent) {
@@ -187,9 +195,18 @@ function replay(ws: WebSocket, port: number, path: string, origin: string, heade
   call.end(body);
 }
 
+/** Closes the socket as the daemon's read limit does, for a message other than the body past READ_LIMIT. */
+function tooBig(ws: WebSocket, data: RawData): boolean {
+  const n = Array.isArray(data) ? data.reduce((sum, b) => sum + b.length, 0) : data instanceof ArrayBuffer ? data.byteLength : data.length;
+  if (n <= READ_LIMIT) return false;
+  ws.close(TOO_BIG, `read limited at ${String(READ_LIMIT + 1)} bytes`);
+  return true;
+}
+
 /** Serves the tunnel on `server`, which listens on `port` (the pages listener on `pagesPort()`). Returns what drops every open socket. */
 export function serveTunnel(server: Server, port: number, pagesPort: () => number): () => void {
-  const sockets = new WebSocketServer({ noServer: true, maxPayload: READ_LIMIT });
+  // The body's limit, and READ_LIMIT held to each other message by hand (tooBig).
+  const sockets = new WebSocketServer({ noServer: true, maxPayload: BODY_LIMIT });
   server.on("upgrade", (req, socket, head) => {
     // loopbackHost wraps the tunnel too: a Host that is not a loopback name with this port is 421.
     if (!allowedHost(req.headers.host, port)) {
@@ -213,6 +230,10 @@ export function serveTunnel(server: Server, port: number, pagesPort: () => numbe
         }, FIRST_FRAME_MS);
         // A text head, then a binary body, or the socket closes, as in the daemon's readRequest.
         ws.once("message", (first: RawData, firstBinary: boolean) => {
+          if (tooBig(ws, first)) {
+            clearTimeout(late);
+            return;
+          }
           let headers: Record<string, string>;
           try {
             if (firstBinary) throw new Error("a binary head");

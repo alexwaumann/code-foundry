@@ -205,8 +205,9 @@ Projects, their checkouts, and what is in them.
 | `file.write` | **path**, base, text or contents, etag, create, save-as | Write a file. Without text, save what is held. Refused if the file changed since. With `save-as`, the user picks the place in the Mac's save dialog. Asks nothing, wherever it is. | `file.export` |
 
 Built so far: `file.write` with `text` or `contents`. A file that is there is replaced only with its etag, and
-without one the error has the etag it has now. A page or a view writes at most 32,768 characters of text or 24 KiB of
-bytes at once, as much as the relay carries of the largest action; the CLI and threads 1 MiB. `file.edit`,
+without one the error has the etag it has now. A page or a view sends at most 392 KiB of JSON in one call, what the
+relay carries of any: about that much plain text, or 290 KiB of bytes in base64. Its text is held to the call as it
+is sent, not to the worst that JSON's escapes could make of it. The CLI and threads write 1 MiB. `file.edit`,
 `file.discard`, `file.write` without text, `save-as` and `file.stat`'s unsaved text are still to come.
 
 ### diff

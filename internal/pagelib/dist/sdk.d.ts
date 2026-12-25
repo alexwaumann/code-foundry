@@ -2177,16 +2177,16 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. The result waits for the page's watches of file.stat, worktree.list. */
+      /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64. The result waits for the page's watches of file.stat, worktree.list. */
       "file.write": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
               path: string;
               /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
               base?: string;
-              /** What the file is to hold, as text, written as UTF-8. Empty makes an empty file. At most 32768 characters. */
+              /** What the file is to hold, as text, written as UTF-8. Empty makes an empty file. */
               text?: string;
-              /** What the file is to hold, as bytes in base64, in place of text: 24 KiB at most. At most 32768 characters. */
+              /** What the file is to hold, as bytes in base64, in place of text. */
               contents?: string;
               /** The etag of the file that is there, from file.stat or file.read: it is replaced only while it has this one. Left out, a file that is there is not replaced. */
               etag?: string;

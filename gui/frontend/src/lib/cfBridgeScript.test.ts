@@ -1080,6 +1080,19 @@ describe("bridge.js: cf.invoke", () => {
     await expect(p).resolves.toEqual({ ok: false, code: "declined", error: "the user declined" });
   });
 
+  it("sends a page's Export of a CSV of 200 KiB whole, which the app takes, and refuses past what a call carries", async () => {
+    const h = load({ userActivation: { isActive: true } });
+    h.ready();
+    let csv = "";
+    for (let i = 0; csv.length < 200 * 1024; i++) csv += `${String(i)},"Café, Zürich","say ""hi"""\n`;
+    void h.cf.invoke("file.write", { path: "rows.csv", base: "/wt", text: csv });
+    await flush();
+    const [m] = h.sent("cf:invoke");
+    expect(m?.args).toEqual({ path: "rows.csv", base: "/wt", text: csv });
+    expect(parsePageMessage(m)).toMatchObject({ kind: "invoke", name: "file.write", args: { text: csv } });
+    await expect(h.cf.invoke("file.write", { path: "rows.csv", base: "/wt", text: "x".repeat(392 * 1024) })).resolves.toEqual({ ok: false, code: "invalid", error: "the arguments of file.write exceed 392 KiB" });
+  });
+
   it("needs a click, but lets the app say that a name is no action", async () => {
     const h = load();
     h.ready();

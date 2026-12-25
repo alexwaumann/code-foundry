@@ -70,7 +70,7 @@ test("cf:run reads and mutates in the thread's context; the daemon's errors come
 // real gesture through a frame is "the panel copy names the page…" below.
 
 // file.write's rules (where, replacing by etag, the cap) are the daemon's: internal/command/commands_file_write_test.go.
-test("a page's Export button writes into its thread's checkout from the click, and shows the path", async ({ page }) => {
+test("a page's Export button writes a CSV of 200 KiB into its thread's checkout from the click, and shows the path", async ({ page }) => {
   await openBridgeThread(page);
   await doc(page).locator("#export").click();
   await expect(doc(page).locator("#export-out")).toHaveText(`Saved to ${CF}/rows.csv`);
@@ -78,7 +78,10 @@ test("a page's Export button writes into its thread's checkout from the click, a
   const toast = page.locator("[data-sonner-toast]").filter({ hasText: "Saved rows.csv" });
   await expect(toast).toBeVisible();
   const saved = (await (await fetch(`${mockUrl}/__mock/fs/text?path=${encodeURIComponent(`${CF}/rows.csv`)}`)).json()) as { text: string | null };
-  expect(saved.text).toBe("id,name\ns-r1,Fix stale PR badge\n");
+  // Whole, through the frame's bridge and the relay (mock/bridge-page.html's rows).
+  let rows = "id,name\n";
+  for (let i = 0; rows.length < 200 * 1024; i++) rows += `s-${String(i)},"Fix stale PR badge, ""again"""\n`;
+  expect(saved.text).toBe(rows);
   expect((await invocations()).filter((i) => i.name === "file.write").map((i) => i.confirmed)).toEqual([false]);
 });
 

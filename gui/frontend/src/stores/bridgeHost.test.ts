@@ -989,6 +989,18 @@ describe("bridge host: cf.invoke", () => {
     expect(noticePageResult).toHaveBeenCalledTimes(1);
   });
 
+  it("hands the daemon a page's Export of a CSV of 200 KiB whole", async () => {
+    actions.run.mockImplementation(async (_doc: unknown, _action: unknown, signal: AbortSignal, end: (reply: object, signal: AbortSignal) => Promise<unknown>) => end({ asked: false, message: "", data: null }, signal));
+    let csv = "";
+    for (let i = 0; csv.length < 200 * 1024; i++) csv += `${String(i)},"Café, Zürich","say ""hi"""\n`;
+    const { h, posts } = host();
+    h.receive(invoke("a", "file.write", { path: "rows.csv", base: "/wt", text: csv }));
+    await vi.waitFor(() => {
+      expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(1);
+    });
+    expect(actions.run.mock.calls[0]?.[1]).toEqual({ command: "file.write", argsJson: JSON.stringify({ path: "rows.csv", base: "/wt", text: csv }), yes: false });
+  });
+
   it("needs the user in the frame, and says so of a name that is no action whether they are or not", () => {
     const { h, posts, errors, attention } = host();
     attention.present = false;

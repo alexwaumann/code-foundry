@@ -91,13 +91,18 @@ $("list").addEventListener("click", () => show($("list-out"), cf.read("thread.li
 $("notify").addEventListener("click", () => show($("notify-out"), cf.run("notification.post", { level: "info", title: "Hello from a page", body: "Sent through the bridge", toast: "true" })));
 $("archive").addEventListener("click", () => show($("archive-out"), cf.invoke("thread.archive", { thread: "s-1" })));
 // A page cannot download: its Export writes into the thread's checkout, as thread.list names it, and
-// shows where.
+// shows where. Its CSV is 200 KiB, as a long table's is, in one call.
+function rows() {
+  let out = "id,name\n";
+  for (let i = 0; out.length < 200 * 1024; i++) out += `s-${i},"Fix stale PR badge, ""again"""\n`;
+  return out;
+}
 $("export").addEventListener("click", () =>
   show(
     $("export-out"),
     as(
       cf.read("thread.list", { thread: [cf.thread.id] }).then((t) =>
-        t.ok ? cf.invoke("file.write", { path: "rows.csv", base: t.data.items[0].worktreePath, text: "id,name\ns-r1,Fix stale PR badge\n" }) : t,
+        t.ok ? cf.invoke("file.write", { path: "rows.csv", base: t.data.items[0].worktreePath, text: rows() }) : t,
       ),
       (r) => "Saved to " + r.data.path,
     ),
