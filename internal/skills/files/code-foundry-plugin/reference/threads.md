@@ -85,10 +85,9 @@ deletes it once the user agrees, and leaves a file in a checkout.
 `summary` is the request in one line, and `input`, `questions` and `plan` are the whole of it.
 One that a thread passed up for another has `passedUp`.
 
-To answer, run the command `thread.respond` with the request's `threadId` as `thread` and its
+To answer, call the action `thread.respond` with the request's `threadId` as `thread` and its
 `requestId` as `request`, and `decision` (`allow`, `allow-session`, `deny`) or a question's `answer`:
-nothing is assumed. From a click: `cf.run` in an HTML page, `Host.Invoke` in a backend.
-Without one, open the thread for the user ("thread.open").
+nothing is assumed. Without a click, open the thread for the user ("thread.open").
 
 ## A conversation
 
@@ -114,3 +113,31 @@ const older = await cfView.read("thread.read", { thread, limit: 30, before: late
   conversation, such as the last message, use `limit: 1` and `kinds: ["assistant-text"]`.
 - A subagent's items are left out. With its `id` of "thread.agents" as `agent` you get those.
   `agent` is that id everywhere: in "usage.get" and in a request a subagent makes.
+
+## Change a thread
+
+The app's own actions do it, by the names and arguments of its command line, in camelCase. Each
+of one thread takes it as `thread`; a plugin's page in a thread's tab may leave it out for that one.
+
+| Action | Does | Resolves with |
+| --- | --- | --- |
+| `thread.new`, `thread.fork` | Starts a thread, or one that goes on with this conversation. Its tab opens with `focus`. | The thread. |
+| `thread.send`, `thread.message.cancel` | Sends a message, also mid-turn; takes back one Claude has not read. | What was sent; the message. |
+| `thread.respond`, `thread.pass-up` | Answers a pending request; passes a worker's up to the user. | What is still pending; the request. |
+| `thread.interrupt`, `thread.restart`, `thread.compact` | Stops the turn; restarts Claude with the same conversation; sends /compact. | What stopped; the thread; the compaction. |
+| `thread.edit` | Model, reasoning, permissions, labels, budget, workspace. | The thread. |
+| `thread.move`, `thread.project.add`, `thread.project.remove`, `thread.space.move` | Another checkout or project; a project more or less; another space. | The thread; the space's revision. |
+| `thread.snooze`, `thread.unread` | Snoozes (`thread` is a list) until a time or an event; marks idle ones unread. | The threads. |
+| `thread.subscribe`, `thread.unsubscribe` | What wakes a thread, as "thread.subscriptions" has it. | The subscription; what was removed. |
+| `thread.report`, `thread.ask`, `thread.visual.add`, `thread.shell.stop` | What a thread does for itself: a report, a question to its creator, a visual, a stopped shell. | The thread; the visual. |
+| `thread.remove` | Forgets a thread, stopping Claude first. | The threads. |
+
+```js
+const t = await cfView.invoke("thread.new", { project, prompt: "Fix the flaky login test", focus: false })
+await cfView.invoke("thread.send", { thread: t.id, text: "Run it ten times first." })
+```
+
+A page in a thread's tab acts as that thread would with the command line, and is asked what it
+would be asked; a page of no thread as a new thread would. So `thread.new` and `thread.edit` ask
+first in the app's dialog for a looser permission mode than that, and `thread.remove` does unless
+the page's thread started the one it removes.

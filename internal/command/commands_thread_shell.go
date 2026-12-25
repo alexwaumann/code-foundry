@@ -21,6 +21,7 @@ type ShellBackend interface {
 func threadShellStopCmd(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.shell.stop",
+		Page:      &PageAction{Changes: []string{"thread.list"}},
 		JSON:      threadRecord,
 		NoIndex:   true,
 		NoPalette: true,

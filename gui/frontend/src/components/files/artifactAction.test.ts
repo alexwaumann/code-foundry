@@ -49,7 +49,7 @@ it("requires presence and routes only the host identity and an offered operation
   const { session, post, press } = open();
   press.mockReturnValueOnce(0);
   session.receive(request);
-  session.receive({ ...request, command: "thread.remove" });
+  session.receive({ ...request, command: "memory.add" });
   session.receive({ ...request, command: "__proto__" });
   session.receive({ ...request, version: 2 });
   expect(post).toHaveBeenCalledTimes(4);
@@ -58,13 +58,22 @@ it("requires presence and routes only the host identity and an offered operation
   session.receive({ ...request, documentId: "forged", approved: true });
   session.receive(request);
   await vi.waitFor(() => { expect(useConfirmStore.getState().pending).toMatchObject({ guarded: true, caller: question.caller, message: question.message }); });
-  expect(rpc.invokeArtifactAction).toHaveBeenCalledExactlyOnceWith({ ...doc, command, argsJson: JSON.stringify(args), yes: false }, expect.anything());
+  expect(rpc.invokeArtifactAction).toHaveBeenCalledExactlyOnceWith({ ...doc, command, argsJson: JSON.stringify(args), yes: false, threadId: "" }, expect.anything());
   expect(post).toHaveBeenCalledTimes(4);
   answerConfirm(true);
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(5); });
   expect(rpc.approveArtifactAction).toHaveBeenCalledExactlyOnceWith({ documentId: "d", path: "/a.html", confirmationId: "secret" }, expect.anything());
   expect(post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { ok: true, data: { number: 8 } } });
   expect(JSON.stringify(post.mock.calls)).not.toContain("secret");
+});
+
+it("runs an action in the thread the window says the page is of, never one the page names", async () => {
+  const post = vi.fn();
+  const session = new ArtifactResources(doc, { post, press: () => 1 } as unknown as PageHandle, vi.fn(), { thread: "s-1" });
+  rpc.invokeArtifactAction.mockImplementation(async function* () { yield await Promise.resolve(reply()); });
+  session.receive({ ...request, threadId: "s-2", thread: "s-2" });
+  await vi.waitFor(() => { expect(post).toHaveBeenCalled(); });
+  expect(rpc.invokeArtifactAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ command, threadId: "s-1" }), expect.anything());
 });
 
 it.each(["closed", "cancelled", "declined", "lost", "hidden"] as const)("withdraws a %s prompt and never retries a write", async reason => {
@@ -95,7 +104,7 @@ it("hands the page's yes to the daemon, and asks what the daemon asks all the sa
   rpc.invokeArtifactAction.mockReturnValueOnce((async function* () { yield await Promise.resolve(reply({ dataJson: '{"number":8}' })); })());
   session.receive({ ...request, yes: true });
   await vi.waitFor(() => { expect(post).toHaveBeenCalledTimes(2); });
-  expect(rpc.invokeArtifactAction).toHaveBeenCalledExactlyOnceWith({ ...doc, command, argsJson: JSON.stringify(args), yes: true }, expect.anything());
+  expect(rpc.invokeArtifactAction).toHaveBeenCalledExactlyOnceWith({ ...doc, command, argsJson: JSON.stringify(args), yes: true, threadId: "" }, expect.anything());
   expect(post.mock.lastCall?.[0]).toMatchObject({ id: 1, result: { ok: true, data: { number: 8 } } });
   expect(useConfirmStore.getState().pending).toBeNull();
 
@@ -107,7 +116,7 @@ it("hands the page's yes to the daemon, and asks what the daemon asks all the sa
 
 it("treats a lost result as an error without replaying the command", async () => {
   rpc.invokeArtifactAction.mockReturnValue({ [Symbol.asyncIterator]: () => ({ next: () => Promise.resolve({ done: true }) }) });
-  await expect(runArtifactAction(doc, { command, argsJson: "{}", yes: false }, new AbortController().signal, vi.fn())).rejects.toThrow("without a result");
+  await expect(runArtifactAction(doc, { command, argsJson: "{}", yes: false, threadId: "" }, new AbortController().signal, vi.fn())).rejects.toThrow("without a result");
   expect(rpc.invokeArtifactAction).toHaveBeenCalledOnce();
 });
 

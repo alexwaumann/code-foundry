@@ -16,7 +16,7 @@ it("gives a self-contained page no advice about /cf/", () => {
 });
 
 it.each([
-  ['cf.invoke("thread.send", {id, text})', 'cf.invoke("thread.send") (no such action; a verb goes through cf.run)'],
+  ['cf.invoke("memory.add", {text})', 'cf.invoke("memory.add") (no such action; a verb goes through cf.run)'],
   ['cf.invoke("thread.open", {thread: t.id, pane: "p-1"})', 'cf.invoke("thread.open") (does not take pane; it takes thread, item, focus)'],
   ['cf.run("thread.archive", {id})', 'cf.run("thread.archive") (an action: use cf.invoke, with its arguments in camelCase)'],
   ['cf.run("thread.list")', 'cf.run("thread.list") (a read: use cf.read or cf.watch)'],

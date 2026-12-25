@@ -428,7 +428,8 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 	return r.RegisterAll(needs(b,
 		Command{
 			Name:      "thread.send",
-			JSON:      reflect.TypeFor[ThreadSent](),
+			Page:      &PageAction{Changes: []string{"ember.request.messages", "ember.status", "mcp.list", "thread.list", "thread.read"}},
+			JSON:      reflect.TypeFor[pageapi.ThreadSent](),
 			NoPalette: true,
 			Title:     "Send to Thread",
 			Description: "Send a message to a thread, also while it works: Claude picks it up mid-turn. " +
@@ -503,14 +504,14 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 					sent += "; " + sendNext(ctx, b, uctx.CallerThreadID, id, n)
 				}
 				message := publicrecord.Item(item, true)
-				out := ThreadSent{Item: &message}
+				out := pageapi.ThreadSent{Item: &message}
 				if !a.Bool("wait") {
 					return Result{Message: sent, JSON: out}, nil
 				}
 				// Past the message's own item: the status of the turn before it (still
 				// "finished" until the new turn's busy is published) does not count.
 				res2, err := waitThread(ctx, b, id, "settled", item.GetId(), limit, sent+"; ", by)
-				if w, ok := res2.JSON.(ThreadWaited); ok {
+				if w, ok := res2.JSON.(pageapi.ThreadWaited); ok {
 					out.ThreadWaited = &w
 				}
 				res2.JSON = out
@@ -520,7 +521,8 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		threadCompact(b),
 		Command{
 			Name:      "thread.respond",
-			JSON:      reflect.TypeFor[ThreadResponded](),
+			Page:      &PageAction{Changes: []string{"thread.list", "thread.read"}},
+			JSON:      reflect.TypeFor[pageapi.ThreadResponded](),
 			NoPalette: true,
 			Title:     "Answer Thread Request",
 			Description: "Answer a thread's pending permission request (decision) or question (answer). " +
@@ -625,7 +627,7 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 						After: res.GetId(), Timeout: respondSettle,
 					})
 				}
-				out := ThreadResponded{Item: publicrecord.Item(res, true), Pending: []pageapi.PendingRequest{}}
+				out := pageapi.ThreadResponded{Item: publicrecord.Item(res, true), Pending: []pageapi.PendingRequest{}}
 				if after, err := b.ListItems(ctx, connect.NewRequest(&v1.ListThreadItemsRequest{ThreadId: id})); err == nil {
 					snap := after.Msg.GetSnapshot()
 					line += "; " + stillPending(snap.GetPending(), pending.GetRequestId())

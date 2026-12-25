@@ -29,6 +29,7 @@ type UnreadBackend interface {
 func threadUnread(b ThreadBackend) Command {
 	return Command{
 		Name: "thread.unread",
+		Page: &PageAction{Changes: []string{"thread.list"}},
 		JSON: reflect.TypeFor[pageapi.ThreadBatch](),
 		// The user's own attention: no agent needs it.
 		NoIndex: true,

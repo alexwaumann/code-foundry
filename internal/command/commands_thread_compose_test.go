@@ -10,6 +10,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.new --compose: the new thread's tab takes the place of the composer tab it was
@@ -45,7 +46,7 @@ func TestThreadNewFromAComposer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := res.JSON.(command.ThreadCreated).Thread.ID
+	id := res.JSON.(pageapi.ThreadCreated).Thread.ID
 	st := store.Snapshot().State
 	_, p, tb := st.FindTab(compose)
 	if tb != nil {
@@ -102,7 +103,7 @@ func TestThreadNewLikeFromAComposer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := res.JSON.(command.ThreadCreated).Thread.ID
+	id := res.JSON.(pageapi.ThreadCreated).Thread.ID
 	st := store.Snapshot().State
 	if _, p, tb := st.FindTab(compose); tb != nil {
 		t.Errorf("the composer tab is still open in %s", p.ID)
@@ -151,7 +152,7 @@ func TestThreadNewWhoseComposerClosedMeanwhile(t *testing.T) {
 	if len(res.Warnings) != 0 {
 		t.Errorf("warnings: %v", res.Warnings)
 	}
-	id := res.JSON.(command.ThreadCreated).Thread.ID
+	id := res.JSON.(pageapi.ThreadCreated).Thread.ID
 	if n := len(b.Requests()); n != 1 {
 		t.Fatalf("threads made: %d", n)
 	}

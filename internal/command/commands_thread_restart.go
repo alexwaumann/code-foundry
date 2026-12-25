@@ -6,6 +6,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.restart: restart a thread's Claude process with the same conversation, so it
@@ -50,7 +51,8 @@ func threadRestartConfirm(ctx context.Context, b ThreadBackend, a Args) string {
 func threadRestartCmd(b ThreadBackend) Command {
 	return Command{
 		Name:  "thread.restart",
-		JSON:  reflect.TypeFor[ThreadRestarted](),
+		Page:  &PageAction{Changes: []string{"thread.list", "thread.read"}},
+		JSON:  reflect.TypeFor[pageapi.ThreadRestarted](),
 		Title: "Restart Claude",
 		Description: "Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, " +
 			"such as a plugin's environment. A running turn is interrupted; background agents and shells stop. " +
@@ -82,7 +84,7 @@ func threadRestartCmd(b ThreadBackend) Command {
 					return Result{}, err
 				}
 				return Result{Message: "trying the setup of thread " + threadLabel(s) + " again; thread wait follows it",
-					JSON: ThreadRestarted{Thread: publicrecord.Thread(s), Setup: true}}, nil
+					JSON: pageapi.ThreadRestarted{Thread: publicrecord.Thread(s), Setup: true}}, nil
 			}
 			res, err := b.Restart(ctx, id)
 			if err != nil {
@@ -93,7 +95,7 @@ func threadRestartCmd(b ThreadBackend) Command {
 			if !res.Restarted {
 				msg = "Claude is not running for thread " + threadLabel(s) + "; its next message starts it with the current environment"
 			}
-			return Result{Message: msg, JSON: ThreadRestarted{Thread: publicrecord.Thread(s), Restarted: res.Restarted}}, nil
+			return Result{Message: msg, JSON: pageapi.ThreadRestarted{Thread: publicrecord.Thread(s), Restarted: res.Restarted}}, nil
 		},
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"reflect"
 
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.pass-up: a lead passes a worker's question or permission prompt up to the user
@@ -47,7 +48,8 @@ const PassUpRule = "A worker's question is yours to answer. Answer it when you k
 func threadPassUpCmd(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.pass-up",
-		JSON:      reflect.TypeFor[PassedUp](),
+		Page:      &PageAction{Changes: []string{"thread.list", "thread.read"}},
+		JSON:      reflect.TypeFor[pageapi.PassedUp](),
 		NoPalette: true,
 		Title:     "Pass a Request Up to the User",
 		Description: "Pass a worker's question or permission prompt up to the user without answering it: its pending request " +
@@ -77,7 +79,7 @@ func threadPassUpCmd(b ThreadBackend) Command {
 			} else {
 				msg += "It waits on the answer, which reaches it as if the user had answered it there; you are woken with the answer"
 			}
-			return Result{Message: msg, JSON: PassedUp{Thread: publicrecord.Thread(w), Question: res.Question, Item: publicrecord.Item(res.Item, true), Permission: res.Permission, ThreadAsk: res.ThreadAsk}}, nil
+			return Result{Message: msg, JSON: pageapi.PassedUp{Thread: publicrecord.Thread(w), Question: res.Question, Item: publicrecord.Item(res.Item, true), Permission: res.Permission, ThreadAsk: res.ThreadAsk}}, nil
 		},
 	}
 }

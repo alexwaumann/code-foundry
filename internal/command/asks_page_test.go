@@ -5,12 +5,15 @@ import (
 	"errors"
 	"testing"
 
+	"connectrpc.com/connect"
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/artifact"
 	"github.com/alexwaumann/code-foundry/internal/store/composer"
+	"github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -21,44 +24,61 @@ import (
 // (docs/PLUGIN-ACTIONS.md, "What asks first"). Each action that a page can call is called with
 // the same arguments by a sandboxed thread, with its --yes, and by a page, with its yes: what the
 // thread may not do, the page may not either, and what waits for the user's yes in the thread's
-// card asks the page in the app's dialog. Every such action has a call in pageCalls, so that a
-// new one is held to it too, and a call that both refuse shows nothing: it fails, unless the
-// action is in refusedByRule, or the gap is named in notCompared.
+// card asks the page in the app's dialog. The page is that thread's, in either of its modes, or
+// no thread's, which is held to a thread in the mode a new one gets. Every such action has a
+// call in pageCalls, so that a new one is held to it too, and a call that both refuse shows
+// nothing: it fails, unless the action is in refusedByRule, or the gap is named in notCompared.
 func TestAPageIsNoMoreThanAThread(t *testing.T) {
-	reg := pageCallRegistry(t, &userQueue{})
-	for _, op := range pageapi.Operations() {
-		if !plugin.ArtifactAction(op.Name) {
-			continue
-		}
-		if _, ok := reg.Get(op.Name); !ok {
-			continue // the page's own, which no command does (plugin.menu.run)
-		}
-		args, ok := pageCalls[op.Name]
-		if !ok {
-			t.Errorf("%s: a page can call it; add a call of it to pageCalls", op.Name)
-			continue
-		}
-		t.Run(op.Name, func(t *testing.T) {
-			thread := pageCallOutcome(t, byThread("s-1"), op.Name, args, command.Yes("thread"))
-			page := pageCallOutcome(t, command.Context{Window: true, Origin: command.OriginPage}, op.Name, args, command.Yes("page"))
-			var bad *command.ArgError
-			if errors.As(thread.err, &bad) {
-				t.Fatalf("pageCalls: the call is wrong: %v", thread.err)
-			}
-			if why, ok := notCompared[op.Name]; ok {
-				t.Skipf("not compared: %s", why)
-			}
-			if thread.rank == 0 && page.rank == 0 {
-				if _, ok := refusedByRule[op.Name]; !ok {
-					t.Errorf("both refuse it, so the call shows nothing: give pageCallRegistry what it needs (a page %s, a thread %s)", page, thread)
+	cases := []struct {
+		name string
+		// mode is the thread s-1's.
+		mode v1.PermissionMode
+		// thread is the page's, "" for none.
+		thread string
+	}{
+		{name: "the page of a supervised thread", mode: v1.PermissionMode_PERMISSION_MODE_SUPERVISED, thread: "s-1"},
+		{name: "the page of a thread in auto", mode: v1.PermissionMode_PERMISSION_MODE_AUTO, thread: "s-1"},
+		{name: "a page of no thread", mode: v1.PermissionMode_PERMISSION_MODE_UNSPECIFIED},
+	}
+	reg := pageCallRegistry(t, &userQueue{}, 0)
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			for _, op := range pageapi.Operations() {
+				if !plugin.ArtifactAction(op.Name) {
+					continue
 				}
-				return
-			}
-			if why, ok := refusedByRule[op.Name]; ok {
-				t.Errorf("refusedByRule says %q, but a thread %s and a page %s", why, thread, page)
-			}
-			if page.rank > thread.rank {
-				t.Errorf("a page %s, where a sandboxed thread %s", page, thread)
+				if _, ok := reg.Get(op.Name); !ok {
+					continue // the page's own, which no command does (plugin.menu.run)
+				}
+				args, ok := pageCalls[op.Name]
+				if !ok {
+					t.Errorf("%s: a page can call it; add a call of it to pageCalls", op.Name)
+					continue
+				}
+				t.Run(op.Name, func(t *testing.T) {
+					thread := pageCallOutcome(t, c.mode, byThread("s-1"), op.Name, args, command.Yes("thread"))
+					pageCtx := command.Context{Window: true, Origin: command.OriginPage, ActiveThreadID: c.thread}
+					page := pageCallOutcome(t, c.mode, pageCtx, op.Name, args, command.Yes("page"))
+					var bad *command.ArgError
+					if errors.As(thread.err, &bad) {
+						t.Fatalf("pageCalls: the call is wrong: %v", thread.err)
+					}
+					if why, ok := notCompared[op.Name]; ok {
+						t.Skipf("not compared: %s", why)
+					}
+					if thread.rank == 0 && page.rank == 0 {
+						if _, ok := refusedByRule[op.Name]; !ok {
+							t.Errorf("both refuse it, so the call shows nothing: give pageCallRegistry what it needs (a page %s, a thread %s)", page, thread)
+						}
+						return
+					}
+					if why, ok := refusedByRule[op.Name]; ok {
+						t.Errorf("refusedByRule says %q, but a thread %s and a page %s", why, thread, page)
+					}
+					if page.rank > thread.rank {
+						t.Errorf("a page %s, where a sandboxed thread %s", page, thread)
+					}
+				})
 			}
 		})
 	}
@@ -93,10 +113,10 @@ func (o outcome) String() string {
 	return "does it unasked"
 }
 
-func pageCallOutcome(t *testing.T, ctx command.Context, name string, args map[string]string, opts ...command.InvokeOption) outcome {
+func pageCallOutcome(t *testing.T, mode v1.PermissionMode, ctx command.Context, name string, args map[string]string, opts ...command.InvokeOption) outcome {
 	t.Helper()
 	q := &userQueue{}
-	_, err := pageCallRegistry(t, q).Invoke(t.Context(), ctx, name, args, opts...)
+	_, err := pageCallRegistry(t, q, mode).Invoke(t.Context(), ctx, name, args, opts...)
 	switch {
 	case asked(err) != nil, err == nil && q.take() != nil:
 		return outcome{rank: 1}
@@ -107,15 +127,24 @@ func pageCallOutcome(t *testing.T, ctx command.Context, name string, args map[st
 }
 
 // pageCallRegistry has every command, with the fakes that pageCalls name: projects r1 and r2, and
-// r3 without git; thread s-1 and s-2, which s-1 started; a terminal t-1 of s-1; action a1 of r1
-// and its run ar-1; artifact a-1 of s-2; workspace w-1; pull request o/r#1; file a.txt in s-1's
-// worktree.
-func pageCallRegistry(t *testing.T, q *userQueue) *command.Registry {
+// r3 without git; thread s-1, in mode, and s-2, which s-1 started; a terminal t-1 of s-1; action
+// a1 of r1 and its run ar-1; artifact a-1 of s-2; workspace w-1; pull request o/r#1; file a.txt in
+// s-1's worktree.
+func pageCallRegistry(t *testing.T, q *userQueue, mode v1.PermissionMode) *command.Registry {
 	t.Helper()
 	reg := newRegistry()
-	threads := &commandtest.Thread{Current: &v1.Thread{Id: "s-1", ProjectId: "r1", WorktreePath: actFeat}, Others: []*v1.Thread{
-		{Id: "s-1", ProjectId: "r1", WorktreePath: actFeat}, {Id: "s-2", ProjectId: "r1", WorktreePath: actFeat, CreatedBy: "s-1"},
-	}}
+	// s-2 is supervised, so that putting it in auto is looser than s-1's own then, and both are
+	// idle at their prompts.
+	supervised, idle := v1.PermissionMode_PERMISSION_MODE_SUPERVISED, v1.ThreadStatus_THREAD_STATUS_IDLE
+	s1 := &v1.Thread{Id: "s-1", ProjectId: "r1", WorktreePath: actFeat, PermissionMode: mode, Status: idle, StatusReason: "at prompt"}
+	threads := pageThreads{&commandtest.Thread{Current: s1, Others: []*v1.Thread{
+		s1, {Id: "s-2", ProjectId: "r1", WorktreePath: actFeat, CreatedBy: "s-1", PermissionMode: supervised, Status: idle, StatusReason: "at prompt"},
+	}}}
+	// A second space, Two, to move a thread to.
+	spaces := layouttest.New(nil)
+	if _, err := spaces.Apply(t.Context(), &core.NewSpace{Name: "Two"}, layout.ApplyOptions{}); err != nil {
+		t.Fatal(err)
+	}
 	app := proto.CloneOf(actionProjects[0])
 	app.GithubSlug = "o/r"
 	projects := &commandtest.Project{Projects: []*v1.Project{app, actionProjects[1],
@@ -124,7 +153,7 @@ func pageCallRegistry(t *testing.T, q *userQueue) *command.Registry {
 	if err := all.Register(reg, all.Deps{
 		Emitter:  &commandtest.Emitter{Delivered: 1, OpenWindows: 1},
 		Terminal: &commandtest.Terminal{Terminals: []*v1.Terminal{{Id: "t-1", Cwd: actFeat}}},
-		Project:  projects, Thread: threads, Attach: threads,
+		Project:  projects, Thread: threads, Attach: threads.Thread,
 		NotGit: func(c command.Context) bool { return c.ActiveProjectID == "r3" || c.ActiveWorktreePath == pageNotes },
 		Action: &commandtest.Action{
 			Actions: []*v1.Action{{Id: "a1", ProjectId: "r1", Name: "test", Command: "make test"}},
@@ -138,7 +167,7 @@ func pageCallRegistry(t *testing.T, q *userQueue) *command.Registry {
 			return "o/r"
 		}},
 		Gh: &commandtest.Gh{}, PullRequests: &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{Number: 1}}},
-		Layout: layouttest.New(nil),
+		Layout: spaces,
 		NewProjects: command.NewProjectDeps{Backend: &commandtest.NewProjects{},
 			Deletable: func(c command.Context) bool { return c.ActiveProjectID == "r2" }},
 		Workspace:  &pageWorkspaces{},
@@ -183,6 +212,38 @@ func (w pageWorkspaces) Rename(context.Context, string, string) (*v1.Workspace, 
 
 func (pageWorkspaces) Remove(context.Context, string) error { return nil }
 
+// pageThreads is commandtest.Thread with the rest of a conversation: s-2 waits for its
+// permission request r-1, and every call does what it is asked.
+type pageThreads struct{ *commandtest.Thread }
+
+func (pageThreads) item() *v1.ThreadItem { return &v1.ThreadItem{Id: "i-1"} }
+
+func (t pageThreads) Compact(context.Context, string) (*v1.ThreadItem, error) { return t.item(), nil }
+
+func (t pageThreads) Respond(context.Context, command.RespondThreadParams) (*v1.ThreadItem, error) {
+	return t.item(), nil
+}
+
+func (pageThreads) Wait(_ context.Context, p command.WaitThreadParams) (*command.WaitThreadResult, error) {
+	return &command.WaitThreadResult{Thread: &v1.Thread{Id: p.ID}}, nil
+}
+
+func (pageThreads) Interrupt(context.Context, string, string) error { return nil }
+
+func (t pageThreads) SetPermissionMode(_ context.Context, id string, mode v1.PermissionMode) (*v1.Thread, error) {
+	return &v1.Thread{Id: id, PermissionMode: mode}, nil
+}
+
+func (t pageThreads) CancelMessage(context.Context, string, string) (*v1.ThreadItem, error) {
+	return t.item(), nil
+}
+
+func (pageThreads) ListItems(context.Context, *connect.Request[v1.ListThreadItemsRequest]) (*connect.Response[v1.ListThreadItemsResponse], error) {
+	return connect.NewResponse(&v1.ListThreadItemsResponse{Snapshot: &v1.ThreadItemsSnapshot{
+		Pending: []*v1.ThreadPendingRequest{{RequestId: "r-1", ItemId: "i-1"}},
+	}}), nil
+}
+
 // pageWrites writes every file, as it was.
 type pageWrites struct{}
 
@@ -196,62 +257,85 @@ func (pageWrites) LookAnywhere(_ context.Context, path string) (command.FileWrit
 
 // pageCalls are a call of each action that a page can call, in the command's words.
 var pageCalls = map[string]map[string]string{
-	"action.add":           {"project": "r1", "name": "lint", "command": "make lint"},
-	"action.edit":          {"project": "r1", "action": "a1", "command": "make test -v"},
-	"action.remove":        {"project": "r1", "action": "a1"},
-	"action.run":           {"action": "a1", "worktree": actFeat, "mode": "background"},
-	"action.stop":          {"run": "ar-1"},
-	"artifact.delete":      {"artifact": "a-1"},
-	"artifact.edit":        {"artifact": "a-1", "title": "Notes"},
-	"artifact.open":        {"artifact": "a-1"},
-	"artifact.save":        {"artifact": "a-1"},
-	"composer.open":        {"project": "r1", "text": "look"},
-	"composer.stage":       {"thread": "s-2", "text": "look"},
-	"diff.open":            {"worktree": actFeat},
-	"file.open":            {"path": actFeat + "/a.txt"},
-	"file.open-in":         {"path": actFeat + "/a.txt", "base": actFeat},
-	"file.write":           {"path": actFeat + "/a.txt", "text": "one"},
-	"git.branch.delete":    {"project": "r1", "branch": "old", "force": "true"},
-	"git.fetch":            {"project": "r1"},
-	"git.init":             {"project": "r3"},
-	"git.pull":             {"worktree": actFeat},
-	"git.push":             {"worktree": actFeat},
-	"pr.auto-merge":        {"repo": "o/r", "number": "1", "method": "squash"},
-	"pr.checkbox":          {"repo": "o/r", "number": "1", "index": "0", "checked": "true"},
-	"pr.close":             {"repo": "o/r", "number": "1"},
-	"pr.comment":           {"repo": "o/r", "number": "1", "body": "ok"},
-	"pr.create":            {"worktree": actFeat, "title": "Side"},
-	"pr.dashboard.open":    {},
-	"pr.draft":             {"repo": "o/r", "number": "1"},
-	"pr.merge":             {"repo": "o/r", "number": "1", "method": "squash", "head": "0123456789abcdef0123456789abcdef01234567"},
-	"pr.open":              {"repo": "o/r", "number": "1"},
-	"pr.request-review":    {"repo": "o/r", "number": "1", "login": "someone"},
-	"pr.revert":            {"repo": "o/r", "number": "1"},
-	"pr.review":            {"repo": "o/r", "number": "1", "verdict": "comment", "body": "ok", "head": "0123456789abcdef0123456789abcdef01234567"},
-	"pr.task":              {"repo": "o/r", "number": "1", "kind": "explain"},
-	"project.add":          {"path": "/cf-test/src/other"},
-	"project.delete":       {"project": "r2"},
-	"project.edit":         {"project": "r1", "include-ignored": ".env"},
-	"project.new":          {"name": "fresh"},
-	"project.open":         {"project": "r1"},
-	"project.publish":      {"project": "r2", "owner": "o", "name": "lib", "visibility": "private"},
-	"project.remove":       {"project": "r2"},
-	"project.rename":       {"project": "r1", "name": "App"},
-	"terminal.new":         {"cwd": actFeat, "run": "make release"},
-	"terminal.open":        {"terminal": "t-1"},
-	"thread.archive":       {"thread": "s-2"},
-	"thread.artifact.link": {"thread": "s-2", "artifact": "a-1"},
-	"thread.open":          {"thread": "s-2"},
-	"thread.pin":           {"thread": "s-2"},
-	"thread.pr.link":       {"thread": "s-2", "repo": "o/r", "number": "1"},
-	"thread.rename":        {"thread": "s-2", "name": "Two"},
-	"usage.open":           {},
-	"url.open":             {"url": "https://example.com"},
-	"workspace.edit":       {"workspace": "w-1", "remove-project": "r1"},
-	"workspace.new":        {"name": "Both", "projects": "r1\nr2"},
-	"workspace.remove":     {"workspace": "w-1"},
-	"workspace.rename":     {"workspace": "w-1", "name": "All"},
-	"worktree.cleanup":     {"project": "r1"},
-	"worktree.delete":      {"worktree": actFeat, "force": "true"},
-	"worktree.new":         {"project": "r1", "branch": "side"},
+	"action.add":            {"project": "r1", "name": "lint", "command": "make lint"},
+	"action.edit":           {"project": "r1", "action": "a1", "command": "make test -v"},
+	"action.remove":         {"project": "r1", "action": "a1"},
+	"action.run":            {"action": "a1", "worktree": actFeat, "mode": "background"},
+	"action.stop":           {"run": "ar-1"},
+	"artifact.delete":       {"artifact": "a-1"},
+	"artifact.edit":         {"artifact": "a-1", "title": "Notes"},
+	"artifact.open":         {"artifact": "a-1"},
+	"artifact.save":         {"artifact": "a-1"},
+	"composer.open":         {"project": "r1", "text": "look"},
+	"composer.stage":        {"thread": "s-2", "text": "look"},
+	"diff.open":             {"worktree": actFeat},
+	"file.open":             {"path": actFeat + "/a.txt"},
+	"file.open-in":          {"path": actFeat + "/a.txt", "base": actFeat},
+	"file.write":            {"path": actFeat + "/a.txt", "text": "one"},
+	"git.branch.delete":     {"project": "r1", "branch": "old", "force": "true"},
+	"git.fetch":             {"project": "r1"},
+	"git.init":              {"project": "r3"},
+	"git.pull":              {"worktree": actFeat},
+	"git.push":              {"worktree": actFeat},
+	"pr.auto-merge":         {"repo": "o/r", "number": "1", "method": "squash"},
+	"pr.checkbox":           {"repo": "o/r", "number": "1", "index": "0", "checked": "true"},
+	"pr.close":              {"repo": "o/r", "number": "1"},
+	"pr.comment":            {"repo": "o/r", "number": "1", "body": "ok"},
+	"pr.create":             {"worktree": actFeat, "title": "Side"},
+	"pr.dashboard.open":     {},
+	"pr.draft":              {"repo": "o/r", "number": "1"},
+	"pr.merge":              {"repo": "o/r", "number": "1", "method": "squash", "head": "0123456789abcdef0123456789abcdef01234567"},
+	"pr.open":               {"repo": "o/r", "number": "1"},
+	"pr.request-review":     {"repo": "o/r", "number": "1", "login": "someone"},
+	"pr.revert":             {"repo": "o/r", "number": "1"},
+	"pr.review":             {"repo": "o/r", "number": "1", "verdict": "comment", "body": "ok", "head": "0123456789abcdef0123456789abcdef01234567"},
+	"pr.task":               {"repo": "o/r", "number": "1", "kind": "explain"},
+	"project.add":           {"path": "/cf-test/src/other"},
+	"project.delete":        {"project": "r2"},
+	"project.edit":          {"project": "r1", "include-ignored": ".env"},
+	"project.new":           {"name": "fresh"},
+	"project.open":          {"project": "r1"},
+	"project.publish":       {"project": "r2", "owner": "o", "name": "lib", "visibility": "private"},
+	"project.remove":        {"project": "r2"},
+	"project.rename":        {"project": "r1", "name": "App"},
+	"terminal.new":          {"cwd": actFeat, "run": "make release"},
+	"terminal.open":         {"terminal": "t-1"},
+	"thread.archive":        {"thread": "s-2"},
+	"thread.artifact.link":  {"thread": "s-2", "artifact": "a-1"},
+	"thread.open":           {"thread": "s-2"},
+	"thread.pin":            {"thread": "s-2"},
+	"thread.pr.link":        {"thread": "s-2", "repo": "o/r", "number": "1"},
+	"thread.rename":         {"thread": "s-2", "name": "Two"},
+	"usage.open":            {},
+	"thread.ask":            {"thread": "s-2", "question": "Which?", "assuming": "Red"},
+	"thread.compact":        {"thread": "s-2"},
+	"thread.edit":           {"thread": "s-2", "permission": "auto"},
+	"thread.fork":           {"thread": "s-2", "name": "Fork"},
+	"thread.interrupt":      {"thread": "s-2"},
+	"thread.message.cancel": {"thread": "s-2", "message": "m-1"},
+	"thread.move":           {"thread": "s-2", "project": "r2"},
+	"thread.new":            {"project": "r1", "prompt": "Hello", "permission": "auto"},
+	"thread.pass-up":        {"thread": "s-2"},
+	"thread.project.add":    {"thread": "s-2", "project": "r2"},
+	"thread.project.remove": {"thread": "s-2", "project": "r2"},
+	"thread.remove":         {"thread": "s-2"},
+	"thread.report":         {"thread": "s-2", "status": "done", "summary": "ok"},
+	"thread.respond":        {"thread": "s-2", "decision": "allow"},
+	"thread.restart":        {"thread": "s-2"},
+	"thread.send":           {"thread": "s-2", "text": "Go on"},
+	"thread.shell.stop":     {"thread": "s-2", "task": "b-1"},
+	"thread.snooze":         {"thread": "s-2", "at": "2099-01-01T00:00:00Z"},
+	"thread.space.move":     {"thread": "s-2", "space": "Two"},
+	"thread.subscribe":      {"thread": "s-2", "at": "2099-01-01T00:00:00Z"},
+	"thread.unread":         {"thread": "s-2"},
+	"thread.unsubscribe":    {"thread": "s-2", "all": "true"},
+	"thread.visual.add":     {"thread": "s-2", "html": "<b>hi</b>"},
+	"url.open":              {"url": "https://example.com"},
+	"workspace.edit":        {"workspace": "w-1", "remove-project": "r1"},
+	"workspace.new":         {"name": "Both", "projects": "r1\nr2"},
+	"workspace.remove":      {"workspace": "w-1"},
+	"workspace.rename":      {"workspace": "w-1", "name": "All"},
+	"worktree.cleanup":      {"project": "r1"},
+	"worktree.delete":       {"worktree": actFeat, "force": "true"},
+	"worktree.new":          {"project": "r1", "branch": "side"},
 }

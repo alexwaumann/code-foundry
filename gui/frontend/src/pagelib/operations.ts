@@ -1141,6 +1141,134 @@ export interface CommandTypes {
     /** false takes it off the thread. The threads above keep theirs. */
     linked?: boolean;
   }, ThreadArtifactLinked | null];
+  /** Ask the thread that created this one something and keep working: it gets a wake at once and answers with thread send. assuming says what you do until then. The answer arrives as a message: at your next tool call, or as a new turn once yours has ended. Never wait for it with sleep, a timer or polling: with nothing left to do, end your turn. To stop until you have the answer, use your question tool instead. The result waits for the page's watches of thread.read. */
+  "thread.ask": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** What you need to know, in at most 4000 characters */
+    question: string;
+    /** What you do until an answer comes, in at most 4000 characters */
+    assuming: string;
+  }, ThreadSummary | null];
+  /** Send /compact to a thread; a stopped one starts with it. Refused mid-turn. The result waits for the page's watches of mcp.list, notification.list, thread.list, thread.read. */
+  "thread.compact": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+  }, TranscriptItem | null];
+  /** Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  "thread.edit": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** Model: a claude-* id with the 1M context suffix; quote it in the shell ('claude-opus-5-5[1m]') */
+    model?: Model;
+    /** Reasoning: low, medium, high, xhigh */
+    effort?: Effort;
+    /** supervised, accept-edits, or auto */
+    permission?: PermissionMode;
+    /** Spending limit in USD at Claude API rates, e.g. 5.00; 0 removes it. Reaching it while Claude works interrupts Claude and the thread needs attention ("budget reached"); a budget above the cost re-arms it */
+    budget?: string;
+    /** Labels to add (a-z, 0-9, -, _, . and /; up to 40 characters each), comma-separated or repeated */
+    addLabel?: string[];
+    /** Labels to remove, before those added */
+    removeLabel?: string[];
+    /** Workspace id or name for the thread to reference (its instructions and skills), or none. Its projects stay */
+    workspace?: string;
+  }, ThreadSummary | null];
+  /** Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn. The result waits for the page's watches of thread.list. */
+  "thread.fork": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** Name for the fork */
+    name?: string;
+    /** A finished turn to fork from: its turn end's item id, or its #ordinal (a "turn end" line of thread read). The fork's conversation and timeline end with that turn; later turns, and items placed after it, are left out (default: the whole conversation) */
+    at?: string;
+    /** Select the new thread in every window (focus=false: no window moves). Never for a thread another thread created (created-by): thread open focus shows one on request */
+    focus?: boolean;
+  }, ThreadSummary | null];
+  /** Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made (worktrees with work in them stay). Once Claude is starting, that is its turn. The result waits for the page's watches of thread.list, thread.read. */
+  "thread.interrupt": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+  }, ThreadInterrupted | null];
+  /** Take back a message you sent that Claude has not read: one still queued (sent while Claude worked) leaves Claude's queue and Claude never sees it; a not sent one (Claude stopped first, or an interrupt held it) just goes. It leaves the conversation; its text is printed (the app puts it back in the composer). Refused when Claude already read it, or for a message another thread sent or a wake. The result waits for the page's watches of thread.read. */
+  "thread.message.cancel": [{
+    /** The message: #N as thread read prints it, or its item id */
+    message: string;
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+  }, TranscriptItem | null];
+  /** Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running). The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  "thread.move": [{
+    /** Project or workspace; for a thread with a project, one of its projects (id or name) */
+    project?: string;
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** Workspace id or name (a thread without a project); project is then where it runs (workspace: its folder) */
+    workspace?: string;
+    /** An existing checkout to run in; for a thread with a project, one of its checkout paths */
+    worktree?: string;
+    /** New worktree, branch named from the conversation; =false: the project's folder (default: threads.default_worktree) */
+    newWorktree?: boolean;
+    /** As thread new's */
+    base?: string;
+    /** As thread new's */
+    branch?: string;
+  }, ThreadSummary | null];
+  /** Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. Inside a thread it copies that thread's projects, branch and mode. With no-project it belongs to no project and runs in your home directory. The result waits for the page's watches of thread.list. */
+  "thread.new": [{
+    /** Project id or name it runs in (with projects or like: one of them) */
+    project?: string;
+    /** Worktree path (with workspace: a member worktree) */
+    worktree?: string;
+    /** Workspace id or name: its projects (unless projects) and instructions; project workspace runs it in its folder (a project named workspace wins) */
+    workspace?: string;
+    /** Projects it works in (project:base with new-worktree); it runs in the first unless project */
+    projects?: string[];
+    /** Thread to copy projects, branch, mode and checkouts from */
+    like?: string;
+    /** With like, or in a thread: a new branch, new worktrees */
+    newBranch?: boolean;
+    /** Model: a claude-* id with the 1M context suffix; quote it in the shell ('claude-opus-5-5[1m]') (default: settings threads.default_model) */
+    model?: Model;
+    /** Reasoning level (default: settings threads.default_effort) */
+    effort?: Effort;
+    /** supervised (asks before edits and commands, not read-only ones or thread report/ask/list/read, project list), accept-edits (edits allowed) or auto */
+    permission?: PermissionMode;
+    /** New worktrees on a new branch (named from the prompt by projects.branch_naming, e.g. feat/add-filter, else cf/<thread id>); =false: each project's own checkout */
+    newWorktree?: boolean;
+    /** Ref the new worktree branches from (default: the default branch; a branch name means origin's copy, fetched, unless the local one is ahead or base-from-origin is no); needs new-worktree; ignored when branch exists */
+    base?: string;
+    /** Override settings projects.base_from_origin for this worktree (default: the setting). yes: the default branch, or a base that is a branch name, is origin's copy, fetched first, unless the local one is ahead. no: the local branch, or base exactly as typed (an unpushed local branch works), and new branches are not fetched from origin; checking out a branch only origin has still fetches it. */
+    baseFromOrigin?: BaseFromOrigin;
+    /** The new worktree's branch: an existing one is checked out; a new one with a / is used as given, else it is the slug the naming mode wraps (feat/<slug>, <prefix>/<slug>); needs new-worktree */
+    branch?: string;
+    /** Thread name (default: generated from the first message) */
+    name?: string;
+    /** The first message */
+    prompt?: string;
+    /** An image or PDF to send */
+    attachments?: string[];
+    /** Start the thread without a project, in your home directory (no placement or worktree flags with it) */
+    noProject?: boolean;
+    /** Id of the thread whose agent creates this one, noted at the top of the new thread (default: the thread this command runs in, $CODE_FOUNDRY_THREAD; pass an empty value to opt out) */
+    createdBy?: string;
+    /** What the thread is for, in at most 500 characters (shown with the creator's note) */
+    brief?: string;
+    /** Comma-separated labels (lowercase letters, digits, -, _, . and /) */
+    labels?: string[];
+    /** Spending limit in USD at Claude API rates, e.g. 5.00: Claude is interrupted when the thread's cost reaches it */
+    budget?: string;
+    /** With created-by: wake the creator with a message when the new thread settles, until a wake says it finished (a prompt, a question or an error does not end it); the creator's next thread.send to it subscribes again */
+    notify?: boolean;
+    /** With notify: keep waking the creator each time the thread settles, until it is archived */
+    notifyRepeat?: boolean;
+    /** Like notify, but one wake for the group: its threads' wakes wait until all of them settled, and come at once for a failure, a prompt or a question */
+    notifyGroup?: string;
+    /** Select the new thread in every window (focus=false: no window moves). Never for a thread another thread created (created-by): thread open focus shows one on request */
+    focus?: boolean;
+    /** An idempotency key (at most 128 characters): repeating thread.new with a key its creator used in the last 24 hours prints the thread made then and starts nothing (json: reused is true) */
+    key?: string;
+  }, ThreadCreated | null];
   /** Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's one thread pane; under tabs (the default) it opens as a tab as above. Changes no watch: the result does not wait. */
   "thread.open": [{
     /** The thread (or a unique suffix of 4+ characters); a plugin's page in a thread's tab has its id from its view */
@@ -1150,6 +1278,13 @@ export interface CommandTypes {
     /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
     focus?: boolean;
   }, NavigationResult];
+  /** Pass a worker's question or permission prompt up to the user without answering it: its pending request (its question tool's prompt or its permission prompt), else its thread ask you have not answered. The user sees it as yours; their answer goes straight to the worker, and you are woken with it. The app passes a permission prompt up itself when you end a turn you were told of it in without answering. A worker's question is yours to answer. Answer it when you know the answer or can infer what the user wants. Pass it up (thread pass-up) only for a product decision you are genuinely unsure of; then keep working. A permission prompt: approve or deny it yourself; if your answer is refused, or the call is not yours to make, pass it up. The result waits for the page's watches of thread.list, thread.read. */
+  "thread.pass-up": [{
+    /** The worker whose request goes up (or a unique suffix of 4+ characters) */
+    thread: string;
+    /** Its pending request's id (default: its oldest pending question or permission prompt, else its thread ask) */
+    request?: string;
+  }, PassedUp | null];
   /** Pins the thread in the sidebar, or unpins it. The result waits for the page's watches of thread.list. */
   "thread.pin": [{
     /** false: unpin it. true if left out. */
@@ -1165,6 +1300,25 @@ export interface CommandTypes {
     /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
     pick?: boolean;
   }, null];
+  /** Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  "thread.project.add": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** Project id or name */
+    project: string;
+  }, ThreadSummary | null];
+  /** Remove a project (not the cwd's) from a thread; its checkout stays. As add, it leaves its workspace. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  "thread.project.remove": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** Project id or name */
+    project: string;
+  }, ThreadSummary | null];
+  /** Forget a thread, stopping Claude first if it runs. The result waits for the page's watches of command.list, mcp.list, thread.agents, thread.list, thread.read, thread.subscriptions, usage.get, worktree.list. */
+  "thread.remove": [{
+    /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
+    thread: string[];
+  }, ThreadBatch | null];
   /** Renames the thread, or with auto names it again by its overall task. The result waits for the page's watches of thread.list. */
   "thread.rename": [{
     /** The new name, which turns off automatic naming. Required without auto. */
@@ -1174,6 +1328,153 @@ export interface CommandTypes {
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, ThreadSummary | null];
+  /** Record how a thread's task went: done, blocked, failed or progress, a summary and optional JSON data. A new report replaces the previous one; the thread's creator reads it with thread list report. The result waits for the page's watches of thread.list. */
+  "thread.report": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** done, blocked, failed or progress */
+    status: ThreadReportArgsStatus;
+    /** What happened, in at most 1000 characters (a longer one is cut) */
+    summary?: string;
+    /** A JSON object of results, at most 16 KiB */
+    data?: string;
+  }, ThreadSummary | null];
+  /** Answer a thread's pending permission request (decision) or question (answer). Told too little, it answers nothing and lists what is pending. Prints what is still pending. The result waits for the page's watches of thread.list, thread.read. */
+  "thread.respond": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** allow, allow-session (allow and keep Claude's suggested rule for the session), or deny (required without answer) */
+    decision?: ThreadRespondDecision;
+    /** Request id (required while several are pending) */
+    request?: string;
+    /** A question's answer: an option label (one question) or {"question": "label", ...} */
+    answer?: string;
+    /** With deny: the reason Claude sees */
+    message?: string;
+    /** With deny: also stop the turn */
+    interrupt?: boolean;
+  }, ThreadResponded | null];
+  /** Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh. After a setup failed or was canceled, run the setup again, in the background: from the step that failed, or from the start after a cancel. The result waits for the page's watches of thread.list, thread.read. */
+  "thread.restart": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+  }, ThreadRestarted | null];
+  /** Send a message to a thread, also while it works: Claude picks it up mid-turn. A thread whose Claude is not running starts with it. During a setup it waits behind the first prompt; after a failed or canceled setup it tries the setup again. From a thread: a snoozed thread gets it and stays snoozed; an archived thread it did not create refuses it (read it, or ask the user). From a thread to another thread, reply is required: wanted when you need its answer (you are woken when it answers; do not poll), none for an instruction, a hand-off or information (it does not confirm or report back, and you do not hear back). The result waits for the page's watches of ember.request.messages, ember.status, mcp.list, thread.list, thread.read. */
+  "thread.send": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** The message */
+    text: string;
+    /** An image or PDF to send */
+    attachments?: string[];
+    /** Then wait like thread.wait until Claude has answered it and the thread settled */
+    wait?: boolean;
+    /** With wait: how long to wait at most, as thread.wait's for */
+    for?: string;
+    /** When your thread's notify subscription to the thread ended with its finish, subscribe it again, so the answer wakes it (=false: no; never with wait, which waits instead, or reply none) */
+    notify?: boolean;
+    /** Required from a thread to another thread: wanted (a question, or a request whose result you need: it answers once and that wakes you) or none (an instruction, a hand-off or information: it does not confirm or report back). wait implies wanted. The user's own messages take none */
+    reply?: ReplyMark;
+  }, ThreadSent | null];
+  /** Stop one of a thread's own background shells (a Bash call run in the background, a Monitor): its process group gets SIGTERM, then SIGKILL 3 seconds later. A note in the conversation records it; Claude sees the shell end. The result waits for the page's watches of thread.list. */
+  "thread.shell.stop": [{
+    /** The shell's task id (thread list <thread> lists them) */
+    task: string;
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+  }, ThreadSummary | null];
+  /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. The result waits for the page's watches of thread.list. */
+  "thread.snooze": [{
+    /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
+    thread: string[];
+    /** false: end its snooze or save; it is back in the list with its tabs, and "snooze ended" clears from one that already woke */
+    snoozed?: boolean;
+    /** When the thread wakes: a duration (1h, 3h, 90m, 1h30m), tomorrow, next-week, a weekday (mon..sun), a date (2026-10-20, 9:00 AM), a local date and time (2026-10-20 14:00) or RFC 3339; default: your default snooze (the setting threads.default_snooze, save among its values) */
+    at?: string;
+    /** Save it for later: it never wakes */
+    save?: boolean;
+    /** The pull request's repository, owner/name, with number: snooze until an event on that pull request; number alone is one of the thread's */
+    repo?: string;
+    /** The pull request's number, with repo */
+    number?: number;
+    /** With repo and number, the event: checks-done (default; whatever the result), checks-passed, checks-failed, review, comment, review-requested, head-pushed, merged or closed */
+    until?: ThreadSnoozeUntil;
+    /** Snooze until a plugin's wake source fires: <plugin>/<source> */
+    plugin?: string;
+    /** With plugin, a source arg as name=value; the rest default from the source and this thread (its id, pull request, project) */
+    arg?: string[];
+  }, ThreadBatch | null];
+  /** Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces. The result waits for the page's watches of thread.list. */
+  "thread.space.move": [{
+    /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
+    thread: string[];
+    /** The space (an id, a unique id suffix, or its name) */
+    space: string;
+  }, SpaceMoveResult | null];
+  /** Wake a thread with a message when another thread settles, an action run finishes, a pull request's checks finish, a plugin wake fires (plugin list <plugin>), or at a time or every interval (at, every). Fires on each change into the condition, and at once when already met; once by default, every time with repeat. Refuses a wake that cannot fire; warns when it may not. The result waits for the page's watches of thread.subscriptions. */
+  "thread.subscribe": [{
+    /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
+    thread?: string;
+    /** Target thread id (or a unique suffix of 4+ characters) */
+    target?: string;
+    /** Target action run id (r-…; see action runs) (or a unique suffix of 4+ characters) */
+    run?: string;
+    /** The pull request's repository, owner/name, with number: wake on that pull request */
+    repo?: string;
+    /** The pull request's number, with repo */
+    number?: number;
+    /** Target wake source, <plugin>/<source> (code-foundry plugin list <plugin> lists them) */
+    plugin?: string;
+    /** A wake source's arg as name=value; args with a context default to this thread's (its id, pull request, project) */
+    arg?: string[];
+    /** A timer: wake once at this time, RFC 3339 (2026-10-20T09:00:00-05:00) or a duration from now (30m, 2h) */
+    at?: string;
+    /** A timer: wake every interval (at least 1m: 30m, 2h) until unsubscribed; repeat is implied */
+    every?: string;
+    /** Default: settled for a thread, finished for a run, checks-done for a pull request */
+    until?: ThreadSubscribeUntil;
+    /** Wake on every change into the condition, not once */
+    repeat?: boolean;
+    /** Why: what to do when it fires (one line, at most 200 characters); the wake carries it and thread subscriptions lists it. Subscribing again with a note replaces it */
+    note?: string;
+  }, Subscribed | null];
+  /** Mark an idle thread unread: it shows Done again, as after a turn you have not seen, until you open or focus it, or a message or a new turn clears it. Only for a thread idle at its prompt (not working, asking, in error, archived, snoozed or saved). The result waits for the page's watches of thread.list. */
+  "thread.unread": [{
+    /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
+    thread: string[];
+  }, ThreadBatch | null];
+  /** Remove wake subscriptions by id (several separated by spaces or commas: every one must exist, or none is removed; exit 1 if a removal fails), or every subscription of a thread (default: the thread this runs in) to a target, or with all everything that would wake it; all with shells also stops its background shells. Child threads keep working, subagents run to their end. The result waits for the page's watches of thread.subscriptions. */
+  "thread.unsubscribe": [{
+    /** Subscription id (sub-…), or several separated by spaces or commas (or a unique suffix of 4+ characters) */
+    subscription?: string[];
+    /** With a target or all: the subscribed thread (default: the active one; in a thread, your own) (or a unique suffix of 4+ characters) */
+    thread?: string;
+    /** Remove the subscriptions to this thread (or a unique suffix of 4+ characters) */
+    target?: string;
+    /** Remove the subscriptions to this action run (or a unique suffix of 4+ characters) */
+    run?: string;
+    /** The pull request's repository, owner/name, with number: remove the subscriptions to that pull request */
+    repo?: string;
+    /** The pull request's number, with repo */
+    number?: number;
+    /** Remove the subscriptions to this wake source, <plugin>/<source> (whatever their args) */
+    plugin?: string;
+    /** Remove every timer (at, every) of the thread */
+    timers?: boolean;
+    /** Remove everything that would wake the thread: its subscriptions of every kind, and the wakes on their way or held for it */
+    all?: boolean;
+    /** With all: also stop the thread's background shells (it asks first, naming them) */
+    shells?: boolean;
+  }, UnsubscribeResult | null];
+  /** Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md. The result waits for the page's watches of thread.read. */
+  "thread.visual.add": [{
+    /** HTML fragment, up to 256 KiB */
+    html: string;
+    /** Accessible label */
+    title?: string;
+    /** Default: yours */
+    thread?: string;
+  }, VisualResult | null];
   /** Opens a web address in the user's browser, as a link in a thread does. Changes no watch: the result does not wait. */
   "url.open": [{
     /** An absolute http or https address without a user name or a password. Any other is invalid. */
@@ -1243,7 +1544,7 @@ export interface CommandTypes {
     /** Ref to branch from (default: the default branch; a branch name means origin's copy, fetched, unless the local branch is ahead of it; the local branch with base-from-origin no or projects.base_from_origin off) */
     base?: string;
     /** Override settings projects.base_from_origin for this worktree (default: the setting). yes: the default branch, or a base that is a branch name, is origin's copy, fetched first, unless the local one is ahead. no: the local branch, or base exactly as typed (an unpushed local branch works), and new branches are not fetched from origin; checking out a branch only origin has still fetches it. */
-    baseFromOrigin?: WorktreeNewBaseFromOrigin;
+    baseFromOrigin?: BaseFromOrigin;
   }, Worktree | null];
 }
 
@@ -4678,86 +4979,6 @@ export interface ThreadArtifactLinked {
   artifact: Artifact;
 }
 
-/** BuiltinCommands is thread.commands.builtin's result. */
-export interface BuiltinCommands {
-  items: SlashCommand[];
-  /** The Claude Code they are of. */
-  claudeCodeVersion?: string;
-}
-
-/** SlashCommand is a command that Claude Code takes as a message. */
-export interface SlashCommand {
-  /** Without the slash. */
-  name: string;
-  description?: string;
-  argumentHint?: string;
-  aliases: string[];
-  /** Claude Code's own, not a skill or command of the user, a project or a plugin. */
-  builtin?: boolean;
-}
-
-/** ThreadFilter narrows thread.list. A thread has to match all that is given. */
-export interface ThreadFilter {
-  /** Only the threads with these ids. Archived ones, removed ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise. One that the app does not know is an error. */
-  thread?: string[];
-  /** Every thread: the archived ones, the removed ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them. */
-  all?: boolean;
-  /** Archived threads are left out otherwise. */
-  archived?: Inclusion;
-  /** The threads removed in the last 24 hours, after the others, the latest first. They are left out otherwise. Those from before the app last started are forgotten. */
-  removed?: Inclusion;
-  /** Only threads whose last report has this status, none for those without one. any: every thread, as without it. */
-  report?: ReportFilter;
-  /** true: only those that are snoozed or saved for later. false: only the others. */
-  snoozed?: boolean;
-  /** true: only the pinned ones. false: only the others. */
-  pinned?: boolean;
-  status?: ThreadStatus;
-  state?: ThreadState;
-  /** An id, a name or an absolute path inside it. */
-  project?: string;
-  /** An id or a name. */
-  workspace?: string;
-  /** Only the threads that have all of these. */
-  labels?: string[];
-  /** true: only those the app's sidebar can list, so not one that another thread made, for as long as that other thread is there. false: only the others. */
-  sidebar?: boolean;
-  /** true: only those that need the user (needs is there). false: only the others. */
-  needs?: boolean;
-  /** Only those that the thread with this id made. user: only those that no thread made. */
-  createdBy?: string;
-  /** Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them. */
-  descendantsOf?: string;
-  /** Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. */
-  plugin?: string;
-  /** The app's own agents, such as Ember, are left out otherwise. */
-  resident?: Inclusion;
-  /** At most this many, the most recently active. 50 if left out. */
-  limit?: number;
-}
-
-/**
- * Inclusion asks a list for what it leaves out when it is not asked. include: those too. only:
- * those and no others.
- */
-export type Inclusion = "include" | "only";
-
-/** ReportFilter is the report that thread.list asks for: a status of one, none, or any. */
-export type ReportFilter = "done" | "blocked" | "failed" | "progress" | "finished" | "none" | "any";
-
-/** ThreadListResult is thread.list's result. */
-export interface ThreadListResult {
-  items: ThreadSummary[];
-  /** There are more than the limit let in. */
-  more: boolean;
-  /** How many there are without the limit. */
-  total: number;
-  /** With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf. */
-  depths: number[];
-  /** What the threads of items wait for the user to answer: permissions, questions and plans, the oldest first. The command thread.respond answers one. */
-  pending: PendingRequest[];
-}
-
 /**
  * ThreadSummary is everything the app knows about a thread but for what was said in it, which
  * is thread.read, and lists that grow with its work: thread.agents and usage.get. A field
@@ -5052,138 +5273,22 @@ export interface BackgroundShell {
  */
 export type DisconnectReason = "idle" | "closed" | "exited" | "crashed" | "daemon-stopped" | "daemon-restarted" | "spawn-failed" | "setup-failed" | "setup-cancelled" | "reseed";
 
-/** PendingRequest is something a thread waits for the user to answer, as thread.list has it. */
-export interface PendingRequest {
-  threadId: string;
-  threadName?: string;
-  /** Where it is in thread.read. */
-  itemId: string;
-  createdAt?: string;
-  /** It in one line, such as Write hello.txt or the question. */
-  summary: string;
-  /** What an answer names it by. */
-  requestId: string;
-  kind: ThreadRequestKind;
-  /** The tool that would run. */
-  tool: string;
-  /** Its call in thread.read. */
-  toolUseId?: string;
-  /** What to call the tool. */
-  displayName?: string;
-  title?: string;
+/** BuiltinCommands is thread.commands.builtin's result. */
+export interface BuiltinCommands {
+  items: SlashCommand[];
+  /** The Claude Code they are of. */
+  claudeCodeVersion?: string;
+}
+
+/** SlashCommand is a command that Claude Code takes as a message. */
+export interface SlashCommand {
+  /** Without the slash. */
+  name: string;
   description?: string;
-  /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.read with item has all of it. */
-  input?: string;
-  inputTruncated?: boolean;
-  /** The path it may not touch without being asked for. */
-  blockedPath?: string;
-  /** Why it has to be asked for. */
-  decisionReason?: string;
-  /** The user can also allow it for the rest of the conversation. */
-  allowForSession?: boolean;
-  /** What a question asks. All of them are to be answered. Empty for a permission and a plan. */
-  questions: ThreadQuestion[];
-  /** The plan to approve, in Markdown. */
-  plan?: string;
-  /** The subagent that asks: its id in thread.agents. */
-  agentId?: string;
-  /** Another thread asks, and this one passed it on to the user. */
-  passedUp?: PassedUpRequest;
-  /** The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well. */
-  app?: AppRequest;
-}
-
-/** ThreadRequestKind is what a thread asks for. */
-export type ThreadRequestKind = "permission" | "question" | "plan";
-
-/** ThreadQuestion is one question with the answers it offers. The user may also write one. */
-export interface ThreadQuestion {
-  /** What an answer names it by. */
-  question: string;
-  /** It in a word or two. */
-  header?: string;
-  options: QuestionOption[];
-  /** More than one option can be chosen. */
-  multiSelect?: boolean;
-}
-
-/** QuestionOption is an answer that a question offers. */
-export interface QuestionOption {
-  label: string;
-  description?: string;
-}
-
-/** PassedUpRequest says whose request it is that a thread passed on to the user. */
-export interface PassedUpRequest {
-  threadId: string;
-  /** What that thread was called then. */
-  name?: string;
-  /** It asked the thread that made it, and goes on meanwhile. */
-  threadAsk?: boolean;
-  /** What it takes for granted until it is answered. */
-  assuming?: string;
-  /** The app passed it on, since the thread that made it did not answer. */
-  byApp?: boolean;
-}
-
-/** AppRequest is what a request of the app itself has beside a tool's. */
-export interface AppRequest {
-  /** What the thread called, such as terminal.new. */
-  action: string;
-  /** It in one line. */
-  summary: string;
-  /** What comes of a yes. */
-  note?: string;
-  /** The words on the button for a yes. */
-  allowLabel: string;
-  /** The words on the button for a no. */
-  denyLabel: string;
-  /** The yes is drawn as a warning. */
-  danger?: boolean;
-  /** The user can also allow the same thing for the rest of the thread. */
-  inThread?: boolean;
-}
-
-/** PlacementReport is thread.placement's result. */
-export interface PlacementReport {
-  /** The branch of the new worktrees. */
-  branch?: string;
-  /** The app names it from the first message. */
-  branchNamedAtCreate?: boolean;
-  projects: PlacedInProject[];
-}
-
-/** PlacedInProject is where a new thread would work in one project. */
-export interface PlacedInProject {
-  projectId: string;
-  projectName: string;
-  /** new: a worktree is made. share: it works in a checkout that is there. folder: the project has no Git, so it works in its folder. refused: message says why not. */
-  outcome: PlacementOutcome;
-  path?: string;
-  branch?: string;
-  message?: string;
-}
-
-/** PlacementOutcome is where a new thread would work. */
-export type PlacementOutcome = "new" | "share" | "folder" | "refused";
-
-/** TranscriptItemKind is what an item of a conversation is. */
-export type TranscriptItemKind = "user-message" | "assistant-text" | "thinking" | "tool-call" | "permission" | "question" | "turn-end" | "error" | "compaction" | "command-output" | "note" | "artifact" | "visual" | "theme";
-
-/**
- * TranscriptPage is thread.read's result. It is read both ways, so it has before and
- * after where a list read one way has more and next.
- */
-export interface TranscriptPage {
-  items: TranscriptItem[];
-  /** There are items before these: give it as before to read them. Left out when there are none, and on a page without items. */
-  before?: string;
-  /** There are items after these: give it as after to read them. Left out when there are none, and on a page without items. */
-  after?: string;
-  /** Where these end: give it as after later, for what the thread said since. A text that was still being written comes again then, whole. Left out when there is nothing to read after. */
-  mark?: string;
-  /** Another one whenever the page is. Only compare it with an earlier one. */
-  etag: string;
+  argumentHint?: string;
+  aliases: string[];
+  /** Claude Code's own, not a skill or command of the user, a project or a plugin. */
+  builtin?: boolean;
 }
 
 /**
@@ -5219,6 +5324,9 @@ export interface TranscriptItem {
   visual?: TranscriptVisual;
   theme?: TranscriptTheme;
 }
+
+/** TranscriptItemKind is what an item of a conversation is. */
+export type TranscriptItemKind = "user-message" | "assistant-text" | "thinking" | "tool-call" | "permission" | "question" | "turn-end" | "error" | "compaction" | "command-output" | "note" | "artifact" | "visual" | "theme";
 
 /** TranscriptMessage is what a message to Claude has beside its text. */
 export interface TranscriptMessage {
@@ -5318,6 +5426,57 @@ export interface TranscriptRequest {
   message?: string;
   /** Empty until a question is answered, and for a permission. */
   answers: QuestionAnswer[];
+}
+
+/** ThreadRequestKind is what a thread asks for. */
+export type ThreadRequestKind = "permission" | "question" | "plan";
+
+/** ThreadQuestion is one question with the answers it offers. The user may also write one. */
+export interface ThreadQuestion {
+  /** What an answer names it by. */
+  question: string;
+  /** It in a word or two. */
+  header?: string;
+  options: QuestionOption[];
+  /** More than one option can be chosen. */
+  multiSelect?: boolean;
+}
+
+/** QuestionOption is an answer that a question offers. */
+export interface QuestionOption {
+  label: string;
+  description?: string;
+}
+
+/** PassedUpRequest says whose request it is that a thread passed on to the user. */
+export interface PassedUpRequest {
+  threadId: string;
+  /** What that thread was called then. */
+  name?: string;
+  /** It asked the thread that made it, and goes on meanwhile. */
+  threadAsk?: boolean;
+  /** What it takes for granted until it is answered. */
+  assuming?: string;
+  /** The app passed it on, since the thread that made it did not answer. */
+  byApp?: boolean;
+}
+
+/** AppRequest is what a request of the app itself has beside a tool's. */
+export interface AppRequest {
+  /** What the thread called, such as terminal.new. */
+  action: string;
+  /** It in one line. */
+  summary: string;
+  /** What comes of a yes. */
+  note?: string;
+  /** The words on the button for a yes. */
+  allowLabel: string;
+  /** The words on the button for a no. */
+  denyLabel: string;
+  /** The yes is drawn as a warning. */
+  danger?: boolean;
+  /** The user can also allow the same thing for the rest of the thread. */
+  inThread?: boolean;
 }
 
 /** ThreadRequestState is what became of a permission or a question. */
@@ -5426,6 +5585,209 @@ export interface TranscriptTheme {
   previousGone?: boolean;
 }
 
+/** Model is the --model of thread.edit and thread.new. */
+export type Model = "claude-opus-5-5[1m]" | "claude-sonnet-5-5[1m]" | "claude-haiku-5-5[1m]";
+
+/** Effort is the --effort of thread.edit and thread.new. */
+export type Effort = "low" | "medium" | "high" | "xhigh";
+
+/** ThreadInterrupted is thread.interrupt's result. */
+export interface ThreadInterrupted {
+  /** turn: Claude's turn was interrupted. setup: the thread's setup was canceled, and what it made removed. */
+  stopped: string;
+  /** Worktrees the canceled setup made that stayed for the work in them. */
+  keptWorktrees: string[];
+}
+
+/** ThreadFilter narrows thread.list. A thread has to match all that is given. */
+export interface ThreadFilter {
+  /** Only the threads with these ids. Archived ones, removed ones, the app's own agents and those a plugin keeps for itself are then among them, which the list leaves out otherwise. One that the app does not know is an error. */
+  thread?: string[];
+  /** Every thread: the archived ones, the removed ones, the app's own agents and those plugins keep for themselves too. The other arguments still choose among them. */
+  all?: boolean;
+  /** Archived threads are left out otherwise. */
+  archived?: Inclusion;
+  /** The threads removed in the last 24 hours, after the others, the latest first. They are left out otherwise. Those from before the app last started are forgotten. */
+  removed?: Inclusion;
+  /** Only threads whose last report has this status, none for those without one. any: every thread, as without it. */
+  report?: ReportFilter;
+  /** true: only those that are snoozed or saved for later. false: only the others. */
+  snoozed?: boolean;
+  /** true: only the pinned ones. false: only the others. */
+  pinned?: boolean;
+  status?: ThreadStatus;
+  state?: ThreadState;
+  /** An id, a name or an absolute path inside it. */
+  project?: string;
+  /** An id or a name. */
+  workspace?: string;
+  /** Only the threads that have all of these. */
+  labels?: string[];
+  /** true: only those the app's sidebar can list, so not one that another thread made, for as long as that other thread is there. false: only the others. */
+  sidebar?: boolean;
+  /** true: only those that need the user (needs is there). false: only the others. */
+  needs?: boolean;
+  /** Only those that the thread with this id made. user: only those that no thread made. */
+  createdBy?: string;
+  /** Only the thread with this id and those below it: the ones it made, the ones these made, and so on. They then come as a tree, each before those it made, with depths beside them. */
+  descendantsOf?: string;
+  /** Only the threads that the plugin of this name keeps for itself, or those of every plugin for *. */
+  plugin?: string;
+  /** The app's own agents, such as Ember, are left out otherwise. */
+  resident?: Inclusion;
+  /** At most this many, the most recently active. 50 if left out. */
+  limit?: number;
+}
+
+/**
+ * Inclusion asks a list for what it leaves out when it is not asked. include: those too. only:
+ * those and no others.
+ */
+export type Inclusion = "include" | "only";
+
+/** ReportFilter is the report that thread.list asks for: a status of one, none, or any. */
+export type ReportFilter = "done" | "blocked" | "failed" | "progress" | "finished" | "none" | "any";
+
+/** ThreadListResult is thread.list's result. */
+export interface ThreadListResult {
+  items: ThreadSummary[];
+  /** There are more than the limit let in. */
+  more: boolean;
+  /** How many there are without the limit. */
+  total: number;
+  /** With descendantsOf: how far below that thread each of items is, in the same order. 0 is the thread itself. Empty without descendantsOf. */
+  depths: number[];
+  /** What the threads of items wait for the user to answer: permissions, questions and plans, the oldest first. The command thread.respond answers one. */
+  pending: PendingRequest[];
+}
+
+/** PendingRequest is something a thread waits for the user to answer, as thread.list has it. */
+export interface PendingRequest {
+  threadId: string;
+  threadName?: string;
+  /** Where it is in thread.read. */
+  itemId: string;
+  createdAt?: string;
+  /** It in one line, such as Write hello.txt or the question. */
+  summary: string;
+  /** What an answer names it by. */
+  requestId: string;
+  kind: ThreadRequestKind;
+  /** The tool that would run. */
+  tool: string;
+  /** Its call in thread.read. */
+  toolUseId?: string;
+  /** What to call the tool. */
+  displayName?: string;
+  title?: string;
+  description?: string;
+  /** What the tool would be given, as the text of a JSON object. It is cut where inputTruncated says so, and thread.read with item has all of it. */
+  input?: string;
+  inputTruncated?: boolean;
+  /** The path it may not touch without being asked for. */
+  blockedPath?: string;
+  /** Why it has to be asked for. */
+  decisionReason?: string;
+  /** The user can also allow it for the rest of the conversation. */
+  allowForSession?: boolean;
+  /** What a question asks. All of them are to be answered. Empty for a permission and a plan. */
+  questions: ThreadQuestion[];
+  /** The plan to approve, in Markdown. */
+  plan?: string;
+  /** The subagent that asks: its id in thread.agents. */
+  agentId?: string;
+  /** Another thread asks, and this one passed it on to the user. */
+  passedUp?: PassedUpRequest;
+  /** The app asks, not Claude: the thread asked it for something that the user has to allow first. Only the user answers it, and the thread's turn goes on meanwhile. request.list has it as well. */
+  app?: AppRequest;
+}
+
+/** BaseFromOrigin is the --base-from-origin of thread.new and worktree.new. */
+export type BaseFromOrigin = "yes" | "no";
+
+/** ThreadCreated is thread.new's result. */
+export interface ThreadCreated {
+  thread: ThreadSummary;
+  /** The thread was made earlier with the same key, and nothing new started. */
+  reused: boolean;
+}
+
+/** PassedUp is thread.pass-up's result. */
+export interface PassedUp {
+  /** The worker whose request went up. */
+  thread: ThreadSummary;
+  /** Its first question's text. */
+  question: string;
+  /** The request on the lead that the user answers. */
+  item: TranscriptItem;
+  /** It was the worker's permission prompt. */
+  permission: boolean;
+  /** It was the worker's thread ask, and the worker goes on working. */
+  threadAsk: boolean;
+}
+
+/** PlacementReport is thread.placement's result. */
+export interface PlacementReport {
+  /** The branch of the new worktrees. */
+  branch?: string;
+  /** The app names it from the first message. */
+  branchNamedAtCreate?: boolean;
+  projects: PlacedInProject[];
+}
+
+/** PlacedInProject is where a new thread would work in one project. */
+export interface PlacedInProject {
+  projectId: string;
+  projectName: string;
+  /** new: a worktree is made. share: it works in a checkout that is there. folder: the project has no Git, so it works in its folder. refused: message says why not. */
+  outcome: PlacementOutcome;
+  path?: string;
+  branch?: string;
+  message?: string;
+}
+
+/** PlacementOutcome is where a new thread would work. */
+export type PlacementOutcome = "new" | "share" | "folder" | "refused";
+
+/**
+ * TranscriptPage is thread.read's result. It is read both ways, so it has before and
+ * after where a list read one way has more and next.
+ */
+export interface TranscriptPage {
+  items: TranscriptItem[];
+  /** There are items before these: give it as before to read them. Left out when there are none, and on a page without items. */
+  before?: string;
+  /** There are items after these: give it as after to read them. Left out when there are none, and on a page without items. */
+  after?: string;
+  /** Where these end: give it as after later, for what the thread said since. A text that was still being written comes again then, whole. Left out when there is nothing to read after. */
+  mark?: string;
+  /** Another one whenever the page is. Only compare it with an earlier one. */
+  etag: string;
+}
+
+/** ThreadReportArgsStatus is the --status of thread.report. */
+export type ThreadReportArgsStatus = "done" | "blocked" | "failed" | "progress";
+
+/** ThreadRespondDecision is the --decision of thread.respond. */
+export type ThreadRespondDecision = "allow" | "allow-session" | "deny";
+
+/** ThreadResponded is thread.respond's result. */
+export interface ThreadResponded {
+  /** The request with its answer, as thread.read gives it with item. */
+  item: TranscriptItem;
+  /** What the thread still waits for you to answer, as pending of thread.list gives it, the oldest first. */
+  pending: PendingRequest[];
+}
+
+/** ThreadRestarted is thread.restart's result. */
+export interface ThreadRestarted {
+  thread: ThreadSummary;
+  /** Claude was running and was restarted. false: it was not running, and nothing changed. */
+  restarted: boolean;
+  /** The thread's setup had failed or was canceled, and runs again in the background instead: from the step that failed, or from the start after a cancel. */
+  setup: boolean;
+}
+
 /** SearchRole is whose messages thread.search lists. */
 export type SearchRole = "user";
 
@@ -5526,9 +5888,71 @@ export interface SentPrompt {
   createdAt?: string;
 }
 
-/** ThreadSubscriptionList is thread.subscriptions's result. */
-export interface ThreadSubscriptionList {
-  items: ThreadSubscription[];
+/**
+ * ThreadSent is thread.send's result: the message and, with wait, how the wait ended in the
+ * same fields as thread.wait's.
+ */
+export interface ThreadSent {
+  /** The message, as thread.read gives it with item. Left out only when the daemon restarted during the wait. */
+  item?: TranscriptItem;
+  /** The thread as it was when the wait ended. */
+  thread?: ThreadSummary;
+  /** Why the wait ended. When a worker asked, what it was for has not come true: answer, then wait again. */
+  ended?: WaitEnd;
+  /** The question that ended the wait. */
+  asked?: AskedByWorker;
+  /** What the thread waits for you to answer with thread.respond, as pending of thread.list gives it, the oldest first. */
+  pending?: PendingRequest[];
+  /** What the thread said last, when it is idle. It is cut at 16 Ki characters. */
+  lastMessage?: string;
+}
+
+/** WaitEnd is why a wait for a thread ended without an error. */
+export type WaitEnd = "reached" | "asked";
+
+/** AskedByWorker is a thread.ask of a thread that the caller created. */
+export interface AskedByWorker {
+  /** The thread that asked. It goes on working. */
+  threadId: string;
+  threadName?: string;
+  question: string;
+  /** What it goes on assuming until it is told otherwise. */
+  assuming: string;
+}
+
+/** ThreadSnoozeUntil is the --until of thread.snooze. */
+export type ThreadSnoozeUntil = "checks-done" | "checks-passed" | "checks-failed" | "review" | "comment" | "review-requested" | "head-pushed" | "merged" | "closed";
+
+/**
+ * SpaceMoveResult is thread.space.move's result: the threads moved and those that failed
+ * (ThreadBatch), and the layout's revision after the last move.
+ */
+export interface SpaceMoveResult {
+  /** The threads it was done to. */
+  done: string[];
+  /** Those it could not be done to, with why. */
+  failed: ThreadFailure[];
+  /** Those of done that a thread asked of itself in a turn: they are archived when the turn ends. */
+  deferred: string[];
+  /** The layout's revision after the last move. */
+  revision: number;
+  /** A move changed the layout. */
+  changed: boolean;
+}
+
+/** ThreadSubscribeUntil is the --until of thread.subscribe. */
+export type ThreadSubscribeUntil = "settled" | "idle" | "attention" | "error" | "disconnected" | "finished" | "checks-done" | "checks-failed" | "checks-passed" | "review" | "comment" | "review-requested" | "head-pushed" | "merged" | "closed" | "changed";
+
+/** Subscribed is thread.subscribe's result. */
+export interface Subscribed {
+  /** For a one-shot that fired at once, as it was when it fired: it is no longer listed. */
+  subscription: ThreadSubscription;
+  /** The target already met the condition, and the wake went at once. */
+  fired: boolean;
+  /** The same subscription was there: it is given, with repeat as asked, and nothing fired. */
+  existed: boolean;
+  /** Why it may not fire, a line each. */
+  warnings: string[];
 }
 
 /** ThreadSubscription is something that wakes a thread. */
@@ -5551,6 +5975,36 @@ export interface ThreadSubscription {
   createdAt?: string;
   firedCount: number;
   lastFiredAt?: string;
+}
+
+/** ThreadSubscriptionList is thread.subscriptions's result. */
+export interface ThreadSubscriptionList {
+  items: ThreadSubscription[];
+}
+
+/**
+ * UnsubscribeResult is thread.unsubscribe's result: the subscriptions removed and the ids
+ * whose removal failed, with why.
+ */
+export interface UnsubscribeResult {
+  removed: ThreadSubscription[];
+  /** Only when several ids were given: those that could not be removed. */
+  failed: SubscriptionFailure[];
+  /** With shells: the background shells it is stopping. */
+  stoppedShells: BackgroundShell[];
+}
+
+/** SubscriptionFailure is one id thread.unsubscribe could not remove. */
+export interface SubscriptionFailure {
+  id: string;
+  error: string;
+}
+
+/** VisualResult is thread.visual.add's result. */
+export interface VisualResult {
+  threadId: string;
+  /** The visual's item in the thread's conversation. */
+  itemId: string;
 }
 
 /** UsageReport is usage.get's result. */
@@ -5782,6 +6236,3 @@ export interface ThreadWorkspace {
   /** Files with instructions that the thread does not follow, since those of dir count. */
   strays: string[];
 }
-
-/** WorktreeNewBaseFromOrigin is the --base-from-origin of worktree.new. */
-export type WorktreeNewBaseFromOrigin = "yes" | "no";

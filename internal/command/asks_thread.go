@@ -47,20 +47,21 @@ func callerMode(ctx context.Context, b ThreadBackend, c Context) v1.PermissionMo
 }
 
 // looserAsk is the question before a call that leaves a thread in mode, nil when mode is not
-// looser than the caller's own. what starts the title ("Start a thread"); the call is held whole.
+// looser than the caller's own. A caller of no thread, such as a page that no thread has, is held
+// to the mode that a new thread gets: auto, since no setting changes it, so nothing asks it yet.
+// what starts the title ("Start a thread"); the call is held whole.
 func looserAsk(ctx context.Context, b ThreadBackend, c Context, a Args, mode v1.PermissionMode, command, what, allow string) *request.Ask {
-	if c.CallerThreadID == "" {
-		return nil // a page of no thread; an agent of none is refused what asks
+	own, who := orAuto(v1.PermissionMode_PERMISSION_MODE_UNSPECIFIED), "A new thread is in "
+	if c.CallerThreadID != "" {
+		own, who = callerMode(ctx, b, c), "This thread is in "
+		if c.Origin == OriginPage {
+			who = "The thread of this page is in "
+		}
 	}
-	own := callerMode(ctx, b, c)
 	if orAuto(mode) <= own { // the modes go from the strictest up
 		return nil
 	}
 	in, to := permissionWords[own], permissionWords[orAuto(mode)]
-	who := "This thread is in "
-	if c.Origin == OriginPage {
-		who = "The thread of this page is in "
-	}
 	call := heldCall(a)
 	call["permission"] = threadPermissionName(orAuto(mode))
 	return &request.Ask{

@@ -283,12 +283,12 @@ func TestPluginMenuRunArgs(t *testing.T) {
 		`{"command":"thread.archive","thread":"s-a"}`, `{"command":"plugin.hello.send","thread":"s-gone"}`,
 		`{"command":"plugin.hello.send"}`, `{"command":"plugin.hello.send","thread":"s-a","repo":"o/r","number":1}`,
 	} {
-		if _, err := m.ArtifactAction("plugin.menu.run", raw, "a file", false); err == nil {
+		if _, err := m.ArtifactAction("plugin.menu.run", raw, "a file", "", false); err == nil {
 			t.Errorf("%s: no error", raw)
 		}
 	}
 	for _, raw := range []string{`{"command":"plugin.hello.send","thread":"s-a"}`, `{"command":"plugin.hello.greet-pr","repo":"O/R","number":7}`} {
-		if _, err := m.ArtifactAction("plugin.menu.run", raw, "a file", false); err != nil {
+		if _, err := m.ArtifactAction("plugin.menu.run", raw, "a file", "", false); err != nil {
 			t.Errorf("%s: %v", raw, err)
 		}
 	}

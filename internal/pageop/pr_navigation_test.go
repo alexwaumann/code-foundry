@@ -11,7 +11,7 @@ import (
 // goes asks where a trusted file's navigation leads.
 func goes(t *testing.T, m *plugin.Manager, name, args string) (plugin.ActionResult, error) {
 	t.Helper()
-	a, err := m.ArtifactAction(name, args, "a file", false)
+	a, err := m.ArtifactAction(name, args, "a file", "", false)
 	if err != nil {
 		return plugin.ActionResult{}, err
 	}

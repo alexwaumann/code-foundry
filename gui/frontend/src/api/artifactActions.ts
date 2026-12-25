@@ -11,8 +11,9 @@ export const artifactActions: readonly string[] = [...pageOperations]
 
 type End<R> = (reply: PageReply, signal: AbortSignal, answer: { agree: () => Promise<PageReply>; withdraw: () => void }) => Promise<R>;
 
-/** `yes`: the page's own to the question the command asks first. */
-interface ArtifactAction { command: string; argsJson: string; yes: boolean }
+/** `yes`: the page's own to the question the command asks first. `threadId`: the thread the
+ * page belongs to, from the window and never from the page, "" for none. */
+interface ArtifactAction { command: string; argsJson: string; yes: boolean; threadId: string }
 
 /** One action of a trusted HTML file, which `end` ends in this window. Never use the
  * reconnecting subscription transport for writes. */

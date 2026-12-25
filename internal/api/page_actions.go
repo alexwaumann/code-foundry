@@ -21,11 +21,16 @@ import (
 // ArtifactActor has the actions and the navigations of a trusted HTML file, the same as a
 // plugin's page has.
 type ArtifactActor interface {
-	ArtifactAction(name, args, caller string, yes bool) (*plugin.PageAction, error)
+	ArtifactAction(name, args, caller, thread string, yes bool) (*plugin.PageAction, error)
 }
 
-func (h *Page) WithArtifactActions(a ArtifactActor) *Page {
-	h.actions.actor = a
+// LiveThread reports whether a thread is there and not archived: one a page may act for.
+type LiveThread func(ctx context.Context, id string) bool
+
+// WithArtifactActions has a's actions run for the pages, each in the thread that the window
+// says it acts for while live says it is one.
+func (h *Page) WithArtifactActions(a ArtifactActor, live LiveThread) *Page {
+	h.actions.actor, h.actions.live = a, live
 	return h
 }
 
@@ -35,6 +40,7 @@ func (h *Page) WithArtifactActions(a ArtifactActor) *Page {
 // page ends its open question, and not an action that has begun.
 type artifactActions struct {
 	actor  ArtifactActor
+	live   LiveThread
 	mu     sync.Mutex
 	active map[string]map[string]*artifactAction
 }
@@ -82,6 +88,15 @@ func (a *artifactActions) question(slot *artifactAction) string {
 	return slot.id
 }
 
+// thread is the one a page acts for: id, unless the daemon does not know it or it is archived or
+// removed, which a page of it is not refused for: it acts for no thread then.
+func (a *artifactActions) thread(ctx context.Context, id string) string {
+	if id == "" || a.live == nil || !a.live(ctx, id) {
+		return ""
+	}
+	return id
+}
+
 func (slot *artifactAction) wait(ctx context.Context) error {
 	select {
 	case <-ctx.Done():
@@ -121,7 +136,7 @@ func (h *Page) InvokeArtifactAction(ctx context.Context, req *connect.Request[v1
 	if h.actions.actor == nil {
 		return connect.NewError(connect.CodeUnimplemented, nil)
 	}
-	action, err := h.actions.actor.ArtifactAction(q.Command, q.ArgsJson, fmt.Sprintf("Page %q", filepath.Base(doc.Path)), q.Yes)
+	action, err := h.actions.actor.ArtifactAction(q.Command, q.ArgsJson, fmt.Sprintf("Page %q", filepath.Base(doc.Path)), h.actions.thread(ctx, q.ThreadId), q.Yes)
 	if err != nil {
 		return pageCallError(err)
 	}

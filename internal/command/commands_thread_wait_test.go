@@ -12,6 +12,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/store/thread"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func TestThreadWait(t *testing.T) {
@@ -238,8 +239,8 @@ func TestThreadWait(t *testing.T) {
 			if a.res.Message != tt.wantMsg {
 				t.Errorf("message = %q, want %q", a.res.Message, tt.wantMsg)
 			}
-			w, ok := a.res.JSON.(command.ThreadWaited)
-			if !ok || w.Thread.ID != "s1" || w.Ended != command.WaitReached || w.Pending == nil {
+			w, ok := a.res.JSON.(pageapi.ThreadWaited)
+			if !ok || w.Thread.ID != "s1" || w.Ended != pageapi.WaitReached || w.Pending == nil {
 				t.Errorf("JSON = %#v, want the thread and how the wait ended", a.res.JSON)
 			}
 			// The text and the JSON name the same requests.
@@ -312,10 +313,10 @@ func TestThreadWaitAfterMessage(t *testing.T) {
 				t.Fatalf("answer %q, %v", a.res.Message, a.err)
 			}
 			got := a.res.JSON
-			if sent, ok := got.(command.ThreadSent); ok && sent.Item != nil && sent.ThreadWaited != nil {
+			if sent, ok := got.(pageapi.ThreadSent); ok && sent.Item != nil && sent.ThreadWaited != nil {
 				got = *sent.ThreadWaited
 			}
-			if w, ok := got.(command.ThreadWaited); !ok || w.Thread.ID != "s1" || w.Ended != command.WaitReached || w.Asked != nil {
+			if w, ok := got.(pageapi.ThreadWaited); !ok || w.Thread.ID != "s1" || w.Ended != pageapi.WaitReached || w.Asked != nil {
 				t.Errorf("JSON = %#v, want the thread and how the wait ended", a.res.JSON)
 			}
 		})

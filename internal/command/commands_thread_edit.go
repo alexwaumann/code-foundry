@@ -38,6 +38,7 @@ var editRows = []Row{
 func threadEditCmd(b ThreadBackend) Command {
 	return Command{
 		Name:  "thread.edit",
+		Page:  &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
 		JSON:  threadRecord,
 		Title: "Edit Thread",
 		Description: "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends " +
@@ -52,7 +53,7 @@ func threadEditCmd(b ThreadBackend) Command {
 			{Name: "model", Type: Enum, Enum: ThreadModels, Description: threadModelHelp},
 			{Name: "effort", Type: Enum, Enum: ThreadEfforts, Description: "Reasoning: " + strings.Join(ThreadEfforts, ", ")},
 			{Name: "permission", Type: Enum, Enum: ThreadPermissions, Description: "supervised, accept-edits, or auto"},
-			{Name: "budget", Type: String, Description: "Spending limit in USD at Claude API rates, e.g. 5 or 0.25; 0 removes it. " +
+			{Name: "budget", Type: String, Description: "Spending limit in USD at Claude API rates, e.g. 5.00; 0 removes it. " +
 				"Reaching it while Claude works interrupts Claude and the thread needs attention (\"budget reached\"); a budget above the cost re-arms it"},
 			{Name: "add-label", Type: String, Repeatable: true, Description: "Labels to add (a-z, 0-9, -, _, . and /; up to 40 characters each), comma-separated or repeated"},
 			{Name: "remove-label", Type: String, Repeatable: true, Description: "Labels to remove, before those added"},

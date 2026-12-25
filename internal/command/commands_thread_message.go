@@ -41,6 +41,7 @@ var messageArg = ArgSpec{Name: "message", Type: String, Required: true, Position
 func threadMessageCancel(b ThreadBackend) Command {
 	return Command{
 		Name:      "thread.message.cancel",
+		Page:      &PageAction{Changes: []string{"thread.read"}},
 		JSON:      reflect.TypeFor[pageapi.TranscriptItem](),
 		NoPalette: true, // a message's own control: its bubble's Cancel
 		// The user's own messages only: an agent's are another thread's (SentBy), so no

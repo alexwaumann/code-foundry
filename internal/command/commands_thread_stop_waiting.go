@@ -10,6 +10,7 @@ import (
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // thread.unsubscribe --all --shells: the waiting strip's Stop waiting. It removes the thread's wakes and stops its background shells. It asks first only when
@@ -135,6 +136,6 @@ func stopWaiting(ctx context.Context, b ThreadBackend, a Args, stopping func(con
 	if err != nil {
 		return Result{}, err
 	}
-	return Result{Message: StopWaitingMessage(res), JSON: UnsubscribeResult{Removed: publicrecord.Subscriptions(res.Removed),
-		Failed: []SubscriptionFailure{}, StoppedShells: publicrecord.Shells(res.StoppedShells)}}, nil
+	return Result{Message: StopWaitingMessage(res), JSON: pageapi.UnsubscribeResult{Removed: publicrecord.Subscriptions(res.Removed),
+		Failed: []pageapi.SubscriptionFailure{}, StoppedShells: publicrecord.Shells(res.StoppedShells)}}, nil
 }

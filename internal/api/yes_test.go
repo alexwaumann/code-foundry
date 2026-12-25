@@ -82,7 +82,7 @@ func TestArtifactActionWithYes(t *testing.T) {
 	if err := reg.Register(revertCommand(&ran)); err != nil {
 		t.Fatal(err)
 	}
-	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg))
+	h := NewPage(e.store, e.root, nil).WithArtifactActions(actionsOver(t, reg), nil)
 	srv := httptest.NewServer(h.Route().Handler)
 	t.Cleanup(srv.Close)
 	client := codefoundryv1connect.NewPageServiceClient(srv.Client(), srv.URL)

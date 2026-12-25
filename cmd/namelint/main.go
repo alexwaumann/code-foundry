@@ -28,6 +28,7 @@ var kept = map[string]string{
 	"internal/command/renamed.go":                                         "the table itself",
 	"internal/command/all/testdata/":                                      "the names of 0.x",
 	"gui/frontend/mock/gen/renamed.json":                                  "generated from the table",
+	"gui/frontend/mock/gen/command-catalog.json":                          "generated: its texts are the commands', checked where they are written, and a result's fields (thread.checkouts) are no commands",
 	"docs/PLUGIN-ACTIONS.md":                                              "the list says what each new name replaces",
 	"docs/PLUGIN-INTERNAL.md":                                             "the list says what each new name replaces",
 	"docs/PLUGIN-VIEWS.md":                                                "the decisions that led to the new names",

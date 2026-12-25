@@ -56,6 +56,7 @@ func threadWorkspaceOf(ctx context.Context, b ThreadBackend, id string) string {
 func threadProjectAdd(b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.project.add",
+		Page:        &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
 		JSON:        threadRecord,
 		NoPalette:   true,
 		Title:       "Add Project to Thread",
@@ -84,6 +85,7 @@ func threadProjectAdd(b ThreadBackend) Command {
 func threadProjectRemove(b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.project.remove",
+		Page:        &PageAction{Changes: []string{"thread.list", "thread.read", "worktree.list"}},
 		JSON:        threadRecord,
 		NoPalette:   true,
 		Title:       "Remove Project from Thread",

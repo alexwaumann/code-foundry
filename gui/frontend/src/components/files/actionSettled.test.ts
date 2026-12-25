@@ -10,7 +10,7 @@ vi.mock("@/api/pageWatches", async () => (await import("@/test/pageWatchFakes"))
 vi.mock("@/api/artifactActions", async orig => ({ ...(await orig<typeof import("@/api/artifactActions")>()), runArtifactAction: run }));
 vi.mock("@/api/command", async orig => ({
   ...(await orig<typeof import("@/api/command")>()), invokeCommand: run,
-  listCommands: () => Promise.resolve(["thread.snooze", "layout.get"].map(name => ({ name, title: name, description: "", category: "", args: [], keybindings: [], available: true, readOnly: name === "layout.get" }))),
+  listCommands: () => Promise.resolve(["memory.add", "layout.get"].map(name => ({ name, title: name, description: "", category: "", args: [], keybindings: [], available: true, readOnly: name === "layout.get" }))),
 }));
 
 /** What a page was posted, in order: the values of its watch, or how its action ended. */
@@ -42,7 +42,7 @@ const kinds: Record<string, () => Page> = {
     return {
       posts,
       watch: () => { host.receive({ cf: 1, type: "cf:watch", id: "w", name: "pr.list", args: {} }); },
-      act: () => { host.receive({ cf: 1, type: "cf:run", id: "r", verb: "thread.snooze", args: {} }); },
+      act: () => { host.receive({ cf: 1, type: "cf:run", id: "r", verb: "memory.add", args: {} }); },
       cancel: () => { host.receive({ cf: 1, type: "cf:cancel", id: "r" }); },
     };
   },

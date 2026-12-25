@@ -940,9 +940,56 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["artifact.list"],
   }],
+  ["thread.ask", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      question: { type: "string", required: true },
+      assuming: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["thread.read"],
+  }],
   ["thread.commands.builtin", {
     kind: "read", watch: false, needs: "", args: {},
     argsLimit: 8192,
+  }],
+  ["thread.compact", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+    },
+    argsLimit: 8192,
+    changes: ["mcp.list", "notification.list", "thread.list", "thread.read"],
+  }],
+  ["thread.edit", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      model: { type: "string", required: false, values: ["claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"] },
+      effort: { type: "string", required: false, values: ["low", "medium", "high", "xhigh"] },
+      permission: { type: "string", required: false, values: ["supervised", "accept-edits", "auto"] },
+      budget: { type: "string", required: false },
+      addLabel: { type: "strings", required: false },
+      removeLabel: { type: "strings", required: false },
+      workspace: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list", "thread.read", "worktree.list"],
+  }],
+  ["thread.fork", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      name: { type: "string", required: false },
+      at: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list"],
+  }],
+  ["thread.interrupt", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list", "thread.read"],
   }],
   ["thread.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -968,6 +1015,59 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["thread.message.cancel", {
+    kind: "action", watch: false, needs: "", args: {
+      message: { type: "string", required: true },
+      thread: { type: "string", required: false, thread: true },
+    },
+    argsLimit: 8192,
+    changes: ["thread.read"],
+  }],
+  ["thread.move", {
+    kind: "action", watch: false, needs: "", args: {
+      project: { type: "string", required: false },
+      thread: { type: "string", required: false, thread: true },
+      workspace: { type: "string", required: false },
+      worktree: { type: "string", required: false },
+      newWorktree: { type: "boolean", required: false },
+      base: { type: "string", required: false },
+      branch: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list", "thread.read", "worktree.list"],
+  }],
+  ["thread.new", {
+    kind: "action", watch: false, needs: "", args: {
+      project: { type: "string", required: false },
+      worktree: { type: "string", required: false },
+      workspace: { type: "string", required: false },
+      projects: { type: "strings", required: false },
+      like: { type: "string", required: false },
+      newBranch: { type: "boolean", required: false },
+      model: { type: "string", required: false, values: ["claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"] },
+      effort: { type: "string", required: false, values: ["low", "medium", "high", "xhigh"] },
+      permission: { type: "string", required: false, values: ["supervised", "accept-edits", "auto"] },
+      newWorktree: { type: "boolean", required: false },
+      base: { type: "string", required: false },
+      baseFromOrigin: { type: "string", required: false, values: ["yes", "no"] },
+      branch: { type: "string", required: false },
+      name: { type: "string", required: false },
+      prompt: { type: "string", required: false },
+      attachments: { type: "strings", required: false },
+      noProject: { type: "boolean", required: false },
+      createdBy: { type: "string", required: false },
+      brief: { type: "string", required: false },
+      labels: { type: "strings", required: false },
+      budget: { type: "string", required: false },
+      notify: { type: "boolean", required: false },
+      notifyRepeat: { type: "boolean", required: false },
+      notifyGroup: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+      key: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list"],
+  }],
   ["thread.open", {
     kind: "navigation", watch: false, needs: "", args: {
       thread: { type: "string", required: true },
@@ -976,6 +1076,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
     changes: [],
+  }],
+  ["thread.pass-up", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: true },
+      request: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list", "thread.read"],
   }],
   ["thread.pin", {
     kind: "action", watch: false, needs: "thread", args: {
@@ -1002,6 +1110,22 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["pr.get", "thread.list"],
   }],
+  ["thread.project.add", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      project: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list", "thread.read", "worktree.list"],
+  }],
+  ["thread.project.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      project: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list", "thread.read", "worktree.list"],
+  }],
   ["thread.read", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       thread: { type: "string", required: false, thread: true },
@@ -1015,6 +1139,13 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["thread.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "strings", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["command.list", "mcp.list", "thread.agents", "thread.list", "thread.read", "thread.subscriptions", "usage.get", "worktree.list"],
+  }],
   ["thread.rename", {
     kind: "action", watch: false, needs: "thread", args: {
       name: { type: "string", required: false },
@@ -1023,6 +1154,35 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
     changes: ["thread.list"],
+  }],
+  ["thread.report", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      status: { type: "string", required: true, values: ["done", "blocked", "failed", "progress"] },
+      summary: { type: "string", required: false },
+      data: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list"],
+  }],
+  ["thread.respond", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      decision: { type: "string", required: false, values: ["allow", "allow-session", "deny"] },
+      request: { type: "string", required: false },
+      answer: { type: "string", required: false },
+      message: { type: "string", required: false },
+      interrupt: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list", "thread.read"],
+  }],
+  ["thread.restart", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list", "thread.read"],
   }],
   ["thread.search", {
     kind: "read", watch: false, needs: "", args: {
@@ -1037,11 +1197,105 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["thread.send", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      text: { type: "string", required: true },
+      attachments: { type: "strings", required: false },
+      wait: { type: "boolean", required: false },
+      for: { type: "string", required: false },
+      notify: { type: "boolean", required: false },
+      reply: { type: "string", required: false, values: ["wanted", "none"] },
+    },
+    argsLimit: 8192,
+    changes: ["ember.request.messages", "ember.status", "mcp.list", "thread.list", "thread.read"],
+  }],
+  ["thread.shell.stop", {
+    kind: "action", watch: false, needs: "", args: {
+      task: { type: "string", required: true },
+      thread: { type: "string", required: false, thread: true },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list"],
+  }],
+  ["thread.snooze", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "strings", required: true },
+      snoozed: { type: "boolean", required: false },
+      at: { type: "string", required: false },
+      save: { type: "boolean", required: false },
+      repo: { type: "string", required: false },
+      number: { type: "number", required: false },
+      until: { type: "string", required: false, values: ["checks-done", "checks-passed", "checks-failed", "review", "comment", "review-requested", "head-pushed", "merged", "closed"] },
+      plugin: { type: "string", required: false },
+      arg: { type: "strings", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list"],
+  }],
+  ["thread.space.move", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "strings", required: true },
+      space: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list"],
+  }],
+  ["thread.subscribe", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "string", required: false, thread: true },
+      target: { type: "string", required: false },
+      run: { type: "string", required: false },
+      repo: { type: "string", required: false },
+      number: { type: "number", required: false },
+      plugin: { type: "string", required: false },
+      arg: { type: "strings", required: false },
+      at: { type: "string", required: false },
+      every: { type: "string", required: false },
+      until: { type: "string", required: false, values: ["settled", "idle", "attention", "error", "disconnected", "finished", "checks-done", "checks-failed", "checks-passed", "review", "comment", "review-requested", "head-pushed", "merged", "closed", "changed"] },
+      repeat: { type: "boolean", required: false },
+      note: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.subscriptions"],
+  }],
   ["thread.subscriptions", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       thread: { type: "string", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["thread.unread", {
+    kind: "action", watch: false, needs: "", args: {
+      thread: { type: "strings", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["thread.list"],
+  }],
+  ["thread.unsubscribe", {
+    kind: "action", watch: false, needs: "", args: {
+      subscription: { type: "strings", required: false },
+      thread: { type: "string", required: false },
+      target: { type: "string", required: false },
+      run: { type: "string", required: false },
+      repo: { type: "string", required: false },
+      number: { type: "number", required: false },
+      plugin: { type: "string", required: false },
+      timers: { type: "boolean", required: false },
+      all: { type: "boolean", required: false },
+      shells: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.subscriptions"],
+  }],
+  ["thread.visual.add", {
+    kind: "action", watch: false, needs: "", args: {
+      html: { type: "string", required: true },
+      title: { type: "string", required: false },
+      thread: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["thread.read"],
   }],
   ["url.open", {
     kind: "action", watch: false, needs: "", args: {
