@@ -193,6 +193,24 @@ type RevertOutcome struct {
 	Number int32 `json:"number" min:"1"`
 }
 
+// PullRequestCreated is pr.create's result: the push and the pull request as a git operation, whose
+// url is the pull request's.
+type PullRequestCreated struct {
+	GitOp
+	ThreadLink *PullRequestThreadLink `json:"threadLink,omitempty" doc:"What linking the pull request to the thread it is for did. Left out when no thread asked."`
+}
+
+// PullRequestThreadLink is what linking a pull request that an action opened to the thread it is
+// for did, as thread.pr.link links one.
+type PullRequestThreadLink struct {
+	ThreadID string `json:"threadId"`
+	Linked   bool   `json:"linked" doc:"False when the thread had the pull request already, or the link failed."`
+	Repo     string `json:"repo,omitempty" doc:"owner/name"`
+	Number   int32  `json:"number,omitempty"`
+	URL      string `json:"url"`
+	Error    string `json:"error,omitempty" doc:"Why the link failed. The pull request is open all the same."`
+}
+
 // NavigationResult says which tab a navigation ended in.
 type NavigationResult struct {
 	Existing bool `json:"existing" doc:"The tab was already open."`

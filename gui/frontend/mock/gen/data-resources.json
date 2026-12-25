@@ -3985,6 +3985,8 @@
     "pr.checkbox": "pr.checkbox is not a resource: it does something and returns no data",
     "pr.close": "pr.close is not a resource: it does something and returns no data",
     "pr.comment": "pr.comment is not a resource: it does something and returns no data",
+    "pr.create": "pr.create is not a resource: it does something and returns no data",
+    "pr.dashboard.open": "pr.dashboard.open is not a resource: it does something and returns no data",
     "pr.draft": "pr.draft is not a resource: it does something and returns no data",
     "pr.merge": "pr.merge is not a resource: it does something and returns no data",
     "pr.open": "pr.open is not a resource: it does something and returns no data",

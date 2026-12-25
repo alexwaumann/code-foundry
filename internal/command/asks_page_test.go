@@ -130,8 +130,14 @@ func pageCallRegistry(t *testing.T, q *userQueue) *command.Registry {
 			Actions: []*v1.Action{{Id: "a1", ProjectId: "r1", Name: "test", Command: "make test"}},
 			Runs:    []*v1.ActionRun{{Id: "ar-1", ActionId: "a1", ProjectId: "r1", WorktreePath: actFeat, ThreadId: "s-1"}},
 		},
-		GitOps: command.GitOpsDeps{Backend: &commandtest.GitOps{}},
-		Gh:     &commandtest.Gh{}, PullRequests: &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{Number: 1}}},
+		// r1 is o/r on GitHub, for pr.create.
+		GitOps: command.GitOpsDeps{Backend: &commandtest.GitOps{}, GitHubSlug: func(c command.Context) string {
+			if c.ActiveProjectID == "r3" || c.ActiveWorktreePath == pageNotes {
+				return ""
+			}
+			return "o/r"
+		}},
+		Gh: &commandtest.Gh{}, PullRequests: &commandtest.PullRequestChecks{Res: &command.GetPullRequestResult{PullRequest: &v1.PullRequest{Number: 1}}},
 		Layout: layouttest.New(nil),
 		NewProjects: command.NewProjectDeps{Backend: &commandtest.NewProjects{},
 			Deletable: func(c command.Context) bool { return c.ActiveProjectID == "r2" }},
@@ -214,6 +220,8 @@ var pageCalls = map[string]map[string]string{
 	"pr.checkbox":          {"repo": "o/r", "number": "1", "index": "0", "checked": "true"},
 	"pr.close":             {"repo": "o/r", "number": "1"},
 	"pr.comment":           {"repo": "o/r", "number": "1", "body": "ok"},
+	"pr.create":            {"worktree": actFeat, "title": "Side"},
+	"pr.dashboard.open":    {},
 	"pr.draft":             {"repo": "o/r", "number": "1"},
 	"pr.merge":             {"repo": "o/r", "number": "1", "method": "squash", "head": "0123456789abcdef0123456789abcdef01234567"},
 	"pr.open":              {"repo": "o/r", "number": "1"},

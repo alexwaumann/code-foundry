@@ -1459,6 +1459,13 @@ PRCloseArgs.Closed *bool `json:"closed,omitempty"`
 type PRCommentArgs struct
 PRCommentArgs embeds PullRequestTarget
 PRCommentArgs.Body string `json:"body" max:"65536"`
+type PRCreateArgs struct
+PRCreateArgs.Base string `json:"base,omitempty"`
+PRCreateArgs.Body string `json:"body,omitempty"`
+PRCreateArgs.Draft *bool `json:"draft,omitempty"`
+PRCreateArgs.Title string `json:"title,omitempty"`
+PRCreateArgs.Worktree string `json:"worktree"`
+type PRDashboardOpenArgs struct
 type PRDraftArgs struct
 PRDraftArgs embeds PullRequestTarget
 PRDraftArgs.Draft *bool `json:"draft,omitempty"`
@@ -1927,6 +1934,9 @@ type PullRequestCommits struct
 PullRequestCommits.Items []Commit `json:"items"`
 PullRequestCommits.More bool `json:"more"`
 PullRequestCommits.Total int32 `json:"total"`
+type PullRequestCreated struct
+PullRequestCreated embeds GitOp
+PullRequestCreated.ThreadLink *PullRequestThreadLink `json:"threadLink,omitempty"`
 type PullRequestDetail struct
 PullRequestDetail.Body string `json:"body"`
 PullRequestDetail.ClosedAt time.Time `json:"closedAt,omitzero"`
@@ -2038,6 +2048,13 @@ PullRequestTaskKind has "conversations"
 PullRequestTaskKind has "conflicts"
 PullRequestTaskKind has "behind"
 func (PullRequestTaskKind) Values() []string
+type PullRequestThreadLink struct
+PullRequestThreadLink.Error string `json:"error,omitempty"`
+PullRequestThreadLink.Linked bool `json:"linked"`
+PullRequestThreadLink.Number int32 `json:"number,omitempty"`
+PullRequestThreadLink.Repo string `json:"repo,omitempty"`
+PullRequestThreadLink.ThreadID string `json:"threadId"`
+PullRequestThreadLink.URL string `json:"url"`
 type PullRequests struct
 PullRequests.Items []PullRequest `json:"items"`
 PullRequests.More bool `json:"more"`
@@ -3398,6 +3415,8 @@ var PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage)
 var PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage)
 var PRClose = action[PRCloseArgs, None]("pr.close", AnyPage)
 var PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage)
+var PRCreate = action[PRCreateArgs, *PullRequestCreated]("pr.create", AnyPage)
+var PRDashboardOpen = navigation[PRDashboardOpenArgs, NavigationResult]("pr.dashboard.open", AnyPage)
 var PRDraft = action[PRDraftArgs, None]("pr.draft", AnyPage)
 var PRGet = watch[PRGetArgs, PullRequestDetail]("pr.get", AnyPage)
 var PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage)

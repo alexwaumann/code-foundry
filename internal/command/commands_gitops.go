@@ -342,8 +342,10 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 			}),
 		},
 		Command{
-			Name:        "pr.create",
-			JSON:        reflect.TypeFor[PullRequestCreated](),
+			Name: "pr.create",
+			// It links the pull request to the thread it is for (pr.get's of its branch, and its work).
+			Page:        &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "pr.get", "pr.list", "thread.list", "worktree.list"}},
+			JSON:        reflect.TypeFor[pageapi.PullRequestCreated](),
 			Title:       "Create Pull Request",
 			Description: "Push the branch under its own name and open a GitHub pull request for it (gh pr create); refused, with nothing pushed, on the default or the base branch. The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.",
 			Category:    "Pull Request",
@@ -365,7 +367,7 @@ func RegisterGitOps(r *Registry, d GitOpsDeps) error {
 				}
 				line, link := linkCallerPR(ctx, d.Link, uctx, res.GetUrl())
 				if op, ok := r.JSON.(pageapi.GitOp); ok {
-					r.JSON = PullRequestCreated{GitOp: op, ThreadLink: link}
+					r.JSON = pageapi.PullRequestCreated{GitOp: op, ThreadLink: link}
 				}
 				return withThreadLink(r, line, link), nil
 			}),

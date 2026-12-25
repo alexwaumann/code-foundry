@@ -63,8 +63,6 @@ const (
 	withThreads = "comes with the thread actions"
 	withWindow  = "comes with the window actions"
 	withRest    = "comes with the rest of the actions"
-	// Names that other work in progress changes.
-	withPullRequest = "comes with the work on the pull request views"
 )
 
 // notForViews are the public actions that no page can call, each with its reason. Those with
@@ -86,10 +84,6 @@ var notForViews = map[string]string{
 	"view.forward":         windowKey,
 	"terminal.cycle":       windowKey,
 	"composer.history":     windowKey,
-
-	"pr.create":         withPullRequest,
-	"pr.dashboard.open": withPullRequest,
-	"pr.goto":           withPullRequest,
 }
 
 func init() {
@@ -101,7 +95,7 @@ func init() {
 	}
 	for _, n := range strings.Fields(`pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize
 		space.focus space.move space.new space.remove space.rename tab.close tab.focus tab.move tab.rename tab.reopen
-		help.open`) {
+		help.open pr.goto`) {
 		notForViews[n] = withWindow
 	}
 	for _, n := range strings.Fields(`app.open app.restart app.update artifact.attach daemon.stop

@@ -191,13 +191,8 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			// No default chord; bindable in settings. The CLI's report is usage.get.
 			Args: usageOpenArgs(),
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-				res, err := d.showPageTab(ctx, uctx, a, tabUsage, nil)
-				if tab, ok := res.JSON.(PageTabResult); ok {
-					// The page operation's result (pageapi.UsageOpen), as thread.open's.
-					res.JSON = pageapi.NavigationResult{Existing: tab.Existing, Focused: wantsFocus(uctx, a)}
-					res.panel = &PanelResult{Windows: tab.Windows, Tab: tab.Tab, Pane: tab.Pane, Space: tab.Space, Existing: tab.Existing}
-				}
-				return res, err
+				// The page operation's result (pageapi.UsageOpen), as thread.open's.
+				return asNavigation(uctx, a)(d.showPageTab(ctx, uctx, a, tabUsage, nil))
 			},
 		},
 		d.prDashboardCommand(),
@@ -271,4 +266,16 @@ func usageOpenArgs() []ArgSpec {
 		}
 	}
 	return args
+}
+
+// asNavigation gives a page tab's result as a page's navigation has it (pageapi.NavigationResult),
+// and the tab it shows to the window that asked.
+func asNavigation(uctx Context, a Args) func(Result, error) (Result, error) {
+	return func(res Result, err error) (Result, error) {
+		if tab, ok := res.JSON.(PageTabResult); ok {
+			res.JSON = pageapi.NavigationResult{Existing: tab.Existing, Focused: wantsFocus(uctx, a)}
+			res.panel = &PanelResult{Windows: tab.Windows, Tab: tab.Tab, Pane: tab.Pane, Space: tab.Space, Existing: tab.Existing}
+		}
+		return res, err
+	}
 }

@@ -8,6 +8,8 @@ import (
 	"log/slog"
 
 	"connectrpc.com/connect"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // A pull request a command opens (pr.create, which also answers with the branch's open
@@ -16,24 +18,11 @@ import (
 // Context.ActiveThreadID: the thread whose CLI ran the command, unless that named another or
 // none (--context-thread=), or the thread selected in the app. No thread, no link.
 
-// ThreadLink is what linking an opened pull request to the calling thread did, in
-// pr.create's --json as "threadLink".
-type ThreadLink struct {
-	ThreadID string `json:"threadId"`
-	// Linked is false when the thread had the pull request already (or the link failed).
-	Linked bool   `json:"linked"`
-	Repo   string `json:"repo,omitempty"`
-	Number int32  `json:"number,omitempty"`
-	URL    string `json:"url"`
-	// Error is why the link failed. The pull request exists all the same.
-	Error string `json:"error,omitempty"`
-}
-
 // linkCallerPR links the pull request at url to the thread that uctx is about with b. It returns
 // the line the command's message gets ("" and nil when there is no thread, no URL or no
 // backend) and the link for its JSON. A failed link is logged and reported in the line,
 // never returned: the pull request is open either way.
-func linkCallerPR(ctx context.Context, b PullRequestLinkBackend, uctx Context, url string) (string, *ThreadLink) {
+func linkCallerPR(ctx context.Context, b PullRequestLinkBackend, uctx Context, url string) (string, *pageapi.PullRequestThreadLink) {
 	id := uctx.ActiveThreadID
 	if b == nil || id == "" || url == "" {
 		return "", nil
@@ -45,10 +34,10 @@ func linkCallerPR(ctx context.Context, b PullRequestLinkBackend, uctx Context, u
 		if ce := (*connect.Error)(nil); errors.As(err, &ce) {
 			msg = ce.Message()
 		}
-		return fmt.Sprintf("could not link %s to thread %s: %s", url, id, msg), &ThreadLink{ThreadID: id, URL: url, Error: msg}
+		return fmt.Sprintf("could not link %s to thread %s: %s", url, id, msg), &pageapi.PullRequestThreadLink{ThreadID: id, URL: url, Error: msg}
 	}
 	l, th := res.Link, res.Thread
-	link := &ThreadLink{ThreadID: cmp.Or(th.GetId(), id), Linked: res.Linked, Repo: l.GetSlug(), Number: l.GetNumber(), URL: cmp.Or(l.GetUrl(), url)}
+	link := &pageapi.PullRequestThreadLink{ThreadID: cmp.Or(th.GetId(), id), Linked: res.Linked, Repo: l.GetSlug(), Number: l.GetNumber(), URL: cmp.Or(l.GetUrl(), url)}
 	if !link.Linked {
 		return fmt.Sprintf("thread %s already has %s#%d linked", threadLabel(th), l.GetSlug(), l.GetNumber()), link
 	}
@@ -56,7 +45,7 @@ func linkCallerPR(ctx context.Context, b PullRequestLinkBackend, uctx Context, u
 }
 
 // withThreadLink adds the link line to a command's message, after a newline.
-func withThreadLink(r Result, line string, link *ThreadLink) Result {
+func withThreadLink(r Result, line string, link *pageapi.PullRequestThreadLink) Result {
 	if link != nil {
 		r.Message += "\n" + line
 	}

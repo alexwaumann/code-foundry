@@ -546,7 +546,7 @@ refused, a yes carries out only what the card named, and the card names all that
 
 | Change | Size | Needed for |
 | --- | --- | --- |
-| Every public action can be called from a plugin's view. Projects, workspaces, worktrees, Git and actions can; threads, the window and the rest follow | medium | the projects view |
+| Every public action can be called from a plugin's view. Projects, workspaces, worktrees, Git, actions and pull requests can; threads, the window and the rest follow | medium | the projects view |
 | A fetch, pull or push can be cancelled (`git.cancel`), and a clone is an operation that `worktree.list` follows. The app cannot cancel one either | small | can come after 1.0.0 |
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is on hold | large | plugins |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |

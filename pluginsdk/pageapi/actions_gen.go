@@ -26,6 +26,10 @@ var (
 	GitPull = action[GitPullArgs, *GitOp]("git.pull", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "worktree.list"), "Pull the upstream branch, fast-forward only unless rebase. A conflicting rebase is aborted.")
 	// GitPush is git.push.
 	GitPush = action[GitPushArgs, *GitOp]("git.push", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "worktree.list"), "Push the current branch; a branch without upstream is pushed to origin and tracks it.")
+	// PRCreate is pr.create.
+	PRCreate = action[PRCreateArgs, *PullRequestCreated]("pr.create", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "pr.get", "pr.list", "thread.list", "worktree.list"), "Push the branch under its own name and open a GitHub pull request for it (gh pr create); refused, with nothing pushed, on the default or the base branch. The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.")
+	// PRDashboardOpen is pr.dashboard.open.
+	PRDashboardOpen = navigation[PRDashboardOpenArgs, NavigationResult]("pr.dashboard.open", AnyPage, changes(), "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.")
 	// ProjectAdd is project.add.
 	ProjectAdd = action[ProjectAddArgs, *ProjectSummary]("project.add", AnyPage, changes("pr.get", "pr.list", "project.list", "worktree.list"), "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app.")
 	// ProjectDelete is project.delete.
@@ -130,6 +134,19 @@ type GitPullArgs struct {
 type GitPushArgs struct {
 	Worktree       string `json:"worktree" doc:"Worktree path (CLI default: the working directory)"`
 	ForceWithLease *bool  `json:"forceWithLease,omitempty" doc:"Overwrite the remote branch if it is where we last saw it"`
+}
+
+// PRCreateArgs are the arguments of pr.create.
+type PRCreateArgs struct {
+	Worktree string `json:"worktree" doc:"Worktree path (CLI default: the working directory)"`
+	Title    string `json:"title,omitempty" doc:"Title (default: the last commit's subject)"`
+	Body     string `json:"body,omitempty" doc:"Description (Markdown)"`
+	Draft    *bool  `json:"draft,omitempty" doc:"Open as a draft"`
+	Base     string `json:"base,omitempty" doc:"Base branch (default: the repository's default branch)"`
+}
+
+// PRDashboardOpenArgs are the arguments of pr.dashboard.open.
+type PRDashboardOpenArgs struct {
 }
 
 // ProjectAddArgs are the arguments of project.add.
