@@ -44,6 +44,7 @@ import { cloneExists } from "./clone";
 import { folderInfo, HOME, projectFolder } from "./filesystem";
 import { Hub } from "./hub";
 import { MockClients } from "./clients";
+import { SidebarOrders } from "./sidebarOrders";
 import { EventHub } from "./eventHub";
 import { EmitResult } from "./emit";
 import { contextWindow, MockSettings } from "./settings";
@@ -1494,6 +1495,8 @@ export class World {
   readonly clients = new MockClients((from, to) => {
     if (to.attended && !from.attended) this.logs.attendedRose();
   });
+  /** Each window's sidebar order, which thread.next goes by (internal/sidebar); one of a window that went is dropped at its next use. */
+  readonly sidebarOrders = new SidebarOrders(() => this.clients.front());
   /** ThreadService.StageAttachment uploads, by returned path. */
   attachments = new Map<string, { name: string; mimeType: string; size: number; pages: number }>();
   /** The bytes of files staged as bytes, which ReadAttachment serves back (one staged by path reads as the scripted PNG). */
@@ -1539,6 +1542,7 @@ export class World {
 
   reset(): void {
     this.emberLive = false;
+    this.sidebarOrders.reset();
     this.pages.reset();
     this.artifacts.reset();
     for (const t of this.terms.values()) t.attach.publish("end");

@@ -46,6 +46,7 @@ import { startFileEditGuards } from "@/stores/fileEditGuards";
 import { startArchiveCleanup } from "@/stores/archiveCleanup";
 import { startEmberResetSync } from "@/stores/emberReset";
 import { startNextThread } from "@/stores/nextThread";
+import { startSidebarReport } from "@/stores/sidebarReport";
 import { startPutAwayUndo } from "@/stores/putAwayUndo";
 import { startWelcomeSync } from "@/stores/welcome";
 import { startArrivals } from "@/stores/arrivals";
@@ -87,6 +88,8 @@ function startApp(): () => void {
     startEmberResetSync(),
     startPutAwayUndo(),
     startNextThread(),
+    // The sidebar's order for the daemon, which chooses thread.next by it.
+    startSidebarReport(),
     startFileEditGuards(),
     // The unsaved text of File tabs, which the daemon holds: handed in again after it restarts.
     startUnsavedSync(),

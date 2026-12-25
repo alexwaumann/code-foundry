@@ -10552,7 +10552,7 @@
       "title": "Next Thread",
       "kind": "action",
       "category": "View",
-      "description": "Go to the next thread: the one below in the sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen.",
+      "description": "Go to the next thread in the window in front: the one below in its sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen. It goes by the order the window draws, and refuses when no window is open.",
       "args": [
         {
           "name": "among",
@@ -10569,6 +10569,12 @@
           "name": "back",
           "type": "bool",
           "description": "With list: the thread above instead",
+          "values": []
+        },
+        {
+          "name": "focus",
+          "type": "bool",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
           "values": []
         }
       ],

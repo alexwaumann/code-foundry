@@ -33,7 +33,7 @@ var (
 		"plugin.act --asked", "plugin.enable --consent-digest", "plugin.install --consent-digest",
 		"tab.close --next", "terminal.quick --height", "thread.archive --next",
 		"thread.new --background-setup", "thread.new --compose", "thread.new --composer-prompt", "thread.new --draft-json",
-		"thread.open --from", "thread.remove --next", "thread.send --composer-text",
+		"thread.next --window", "thread.open --from", "thread.remove --next", "thread.send --composer-text",
 		"thread.snooze --next", "thread.unsubscribe --shown-digest",
 	}
 )

@@ -252,18 +252,20 @@ describe("notify", () => {
 });
 
 describe("showView from the daemon", () => {
-  it("settings opens the sheet, thread.next selects the next thread and closes it, help opens the overlay", async () => {
+  it("settings opens the sheet, needs.popup opens and closes the popup the daemon chose, help opens the overlay", async () => {
     const { startViewSync, useViewsStore } = await import("./views");
-    const full = (id: string) => ({ ...thread(id), name: id, status: "idle", statusReason: "", pinned: false, archivedAtMs: null, snoozedUntilMs: null, createdBy: "", createdAtMs: 1, lastActivityAtMs: null }) as unknown as ThreadView;
-    useThreadsStore.setState({ byId: { s1: full("s1"), s2: full("s2") }, order: ["s1", "s2"] });
+    const { useNeedsStore } = await import("./needs");
     useViewsStore.setState({ settingsOpen: false, usageOpen: false, themesOpen: false, helpOpen: false });
+    useNeedsStore.setState({ popup: null });
     const stop = startViewSync();
     try {
       applyIntent({ kind: "showView", name: "settings" });
       expect(useViewsStore.getState().settingsOpen).toBe(true);
-      applyIntent({ kind: "showView", name: "thread.next" });
-      expect(useUiStore.getState().selection.kind).toBe("thread");
-      expect(useViewsStore.getState().settingsOpen).toBe(false);
+      applyIntent({ kind: "showView", name: "needs.popup", params: { thread: "s2", seq: "1" } });
+      expect(useNeedsStore.getState().popup).toBe("s2");
+      // No thread: the popup closes (Ember's chat opened in its place).
+      applyIntent({ kind: "showView", name: "needs.popup", params: { seq: "2" } });
+      expect(useNeedsStore.getState().popup).toBeNull();
       applyIntent({ kind: "showView", name: "help" });
       expect(useViewsStore.getState().helpOpen).toBe(true);
     } finally {

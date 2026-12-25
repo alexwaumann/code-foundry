@@ -13,7 +13,10 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/capability"
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/presence"
+	"github.com/alexwaumann/code-foundry/internal/sidebar"
 	"github.com/alexwaumann/code-foundry/internal/theme"
 )
 
@@ -180,5 +183,37 @@ func TestUIPublishThemeReport(t *testing.T) {
 	}
 	if _, ok := reports.Get("c"); ok {
 		t.Error("kept a report of a refused batch")
+	}
+}
+
+// Only the window's credential reports its sidebar, and only for a window with a stream.
+func TestUIPublishSidebarOrder(t *testing.T) {
+	clients := NewClients(nil)
+	clients.Join("w1", presence.Client{Visible: true, Focused: true})
+	orders := sidebar.New(clients)
+	h := NewUI(bus.New(), theme.NewLive(), theme.NewReports()).WithSidebar(orders)
+	window := capability.WithCaller(context.Background(), capability.Caller{Window: true})
+	tests := []struct {
+		name string
+		ctx  context.Context
+		id   string
+		want connect.Code // 0: ok
+	}{
+		{"the window", window, "w1", 0},
+		{"a window with no stream", window, "w2", connect.CodeNotFound},
+		{"a thread's credential", capability.WithCaller(context.Background(), capability.Caller{Agent: true, Thread: "s-1"}), "w1", connect.CodePermissionDenied},
+		{"no credential: the user's own CLI", context.Background(), "w1", connect.CodePermissionDenied},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := h.PublishSidebarOrder(tt.ctx, connect.NewRequest(&v1.PublishSidebarOrderRequest{ClientId: tt.id, List: []string{"s-1"}}))
+			if connect.CodeOf(err) != tt.want && (tt.want != 0 || err != nil) {
+				t.Errorf("code %v (%v), want %v", connect.CodeOf(err), err, tt.want)
+			}
+		})
+	}
+	g, err := orders.Next("", sidebar.List, false, func() (sidebar.Where, error) { return sidebar.Where{}, nil }, func(sidebar.Go) error { return nil })
+	if err != nil || g.Thread != "s-1" {
+		t.Errorf("the report kept: %+v, %v", g, err)
 	}
 }

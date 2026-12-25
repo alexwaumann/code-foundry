@@ -14,6 +14,11 @@ vi.mock("@/shell/terminalActions", async (orig) => ({
   newTerminalTab: host.newTerminal,
 }));
 const notify = vi.hoisted(() => vi.fn());
+const runCommandForResult = vi.hoisted(() => vi.fn(() => Promise.resolve(null)));
+vi.mock("@/stores/commands", async (orig) => ({
+  ...(await orig<typeof import("@/stores/commands")>()),
+  runCommandForResult,
+}));
 vi.mock("@/lib/notify", () => ({ notify, notifyProgress: vi.fn(), dismissNotice: vi.fn() }));
 const menu = vi.hoisted(() => ({ fn: null as ((name: string) => void) | null }));
 vi.mock("@/api/app", async (orig) => ({
@@ -73,9 +78,11 @@ describe("runMenuCommand", () => {
 
   it("runs the Needs you jump, a registry command, by its name", () => {
     useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.next", call: "thread.next waiting", given: { among: "waiting" }, title: "Next Thread Needing You", keybindings: ["cmd+shift+n"] })] }));
-    // Before the window's first draw, with none waiting, it says so.
+    // The daemon chooses (internal/sidebar), as for its key.
+    runCommandForResult.mockClear();
     runMenuCommand("thread.next waiting");
-    expect(notify).toHaveBeenCalledWith({ level: "info", title: "No threads need attention" });
+    expect(runCommandForResult).toHaveBeenCalledWith("thread.next", { among: "waiting" }, expect.anything());
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it.each([

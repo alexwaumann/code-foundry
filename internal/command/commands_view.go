@@ -26,15 +26,6 @@ const ViewBack = "back"
 // window at the end of its history ignores it.
 const ViewForward = "forward"
 
-// ViewThreadPrevious is the ShowView name that selects the thread above the current one in
-// the window's sidebar order, wrapping at the top. An action on per-window GUI state like
-// ViewBack; from a page it selects the last row.
-const ViewThreadPrevious = "thread.next.back"
-
-// ViewThreadNext is the ShowView name that selects the thread below the current one in the
-// window's sidebar order, wrapping at the bottom; from a page it selects the first row.
-const ViewThreadNext = "thread.next"
-
 // hasWorktreeThreadContext is diff.open's availability: a thread is active and
 // it sits in a registered worktree (the GUI passes the placement as ActiveProjectID and
 // ActiveWorktreePath; the CLI with --context-thread plus --context-project and
@@ -155,8 +146,7 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 //   - the pages: usage.open, settings.open and help.open, which move every window
 //     (UiIntent.ShowView, showPage), and pr.dashboard.open and project.open, a tab of the
 //     layout (showPageTab);
-//   - actions on each window's state (ShowView): view.back, view.forward and thread.next
-//     (commands_view_thread_next.go);
+//   - actions on each window's state (ShowView): view.back and view.forward;
 //   - the item verbs (commands_view_items.go): file.open, diff.open and
 //     pr.open (commands_pr_open.go), each a tab of the layout (commands_view_open.go) (mcp.open lives
 //     with its domain);
@@ -168,7 +158,8 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 //   - composer.history (commands_view_composer.go), the Previous prompts picker, and
 //     composer.stage (commands_composer_stage.go), text in a thread's composer;
 //   - thread.info (commands_thread_info.go), the thread info card's toggle;
-//   - thread.next (commands_view_thread_next.go) and thread.goto (commands_view_thread_goto.go);
+//   - thread.goto (commands_view_thread_goto.go); thread.next registers itself
+//     (commands_view_thread_next.go, RegisterThreadNext);
 //   - file.goto (commands_view_file_find.go), the file finder over the thread on screen, also
 //     in its Text mode (--text). cmd+S is file.write's (commands_file_write.go).
 //
@@ -264,7 +255,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 		},
 	}
 	cmds = append(append(cmds, d.itemCommands()...), d.pageOpenCommand(), d.artifactOpenCommand())
-	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadNextCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.threadGotoCommand(), d.prGotoCommand())
+	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.threadGotoCommand(), d.prGotoCommand())
 	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.findCommand()), d.pageFindCommands()...)...)
 }
 

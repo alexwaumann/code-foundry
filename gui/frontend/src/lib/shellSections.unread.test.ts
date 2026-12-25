@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnread, needsBySpace, nextFinishedThread, unreadBySpace, type ShellListThread } from "./shellSections";
+import { isUnread, needsBySpace, unreadBySpace, type ShellListThread } from "./shellSections";
 
 /**
  * The unread set (a turn that finished unseen, a call that does not block) behind the space tabs'
@@ -49,19 +49,5 @@ describe("unreadBySpace", () => {
     expect(unreadBySpace(threads)).toEqual({ A: 1, B: 2 });
     // The blocked asks are the count's, never the mark's.
     expect(needsBySpace(threads)).toEqual({ B: 1, C: 1 });
-  });
-});
-
-describe("nextFinishedThread", () => {
-  it.each<[string, string[], string | null, string | null]>([
-    ["the newest unread thread", ["c", "b", "a"], null, "c"],
-    ["the newest even when another thread is focused", ["c", "b", "a"], "x", "c"],
-    ["the next one when the newest is the focused thread", ["c", "b", "a"], "c", "b"],
-    ["the newest when an older one is focused", ["c", "b", "a"], "b", "c"],
-    ["the focused one when it is the only one", ["c"], "c", "c"],
-    ["nothing when none is unread", [], null, null],
-    ["nothing when none is unread, a thread focused", [], "c", null],
-  ])("%s", (_name, unread, focused, want) => {
-    expect(nextFinishedThread(unread, focused)).toBe(want);
   });
 });

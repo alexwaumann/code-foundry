@@ -150,6 +150,9 @@ type Deps struct {
 	// Unimplemented. file.open, diff.open, mcp.open, pr.open, pr.dashboard.open, project.open and
 	// terminal.open also open their tabs in it; nil: the classic window's intent alone.
 	Layout layoutstore.Store
+	// Sidebar is the windows' sidebar orders, which thread.next goes by. Nil: it refuses, as
+	// with no window open.
+	Sidebar command.SidebarOrders
 	// Pages backs page owner, consent and permission commands; nil registers them failing with
 	// Unimplemented. PageShown records a page that page.open showed (ViewDeps.PageShown).
 	Pages     command.PageBackend
@@ -244,6 +247,7 @@ func Register(r *command.Registry, d Deps) error {
 		command.RegisterMemory(r, command.MemoryDeps{Memory: d.Memory, Threads: d.Thread, Emitter: d.Emitter}),
 		command.RegisterNotification(r, command.NotificationDeps{Store: d.Notification, Layout: d.Layout, Emitter: d.Emitter}),
 		command.RegisterLayout(r, command.LayoutDeps{Layout: d.Layout, Thread: d.Thread, Settings: d.Settings, Emitter: d.Emitter}),
+		command.RegisterThreadNext(r, command.ThreadNextDeps{Orders: d.Sidebar, Layout: d.Layout, Thread: d.Thread, Emitter: d.Emitter}),
 	)
 	// Last: a read with a command of its own above keeps that one.
 	return errors.Join(err, command.RegisterReads(r))

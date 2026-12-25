@@ -10,7 +10,7 @@ import (
 // thread.next's Next Finished Thread row is the user's own
 // key, beside Next Thread Needing You: on cmd+shift+b (a user's override already on it keeps
 // it), under View, and never on cmd+b (the sidebar's reserved toggle), which stays reserved.
-func TestFinishedNextCommand(t *testing.T) {
+func TestThreadNextDoneRow(t *testing.T) {
 	f := newFixture(t)
 	c, ok := f.reg.Get("thread.next")
 	if !ok {

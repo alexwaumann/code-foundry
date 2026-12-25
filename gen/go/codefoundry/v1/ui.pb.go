@@ -75,7 +75,7 @@ func (x UiIntent_Notify_Level) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use UiIntent_Notify_Level.Descriptor instead.
 func (UiIntent_Notify_Level) EnumDescriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 8, 0}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 8, 0}
 }
 
 // ThemeContrastIssue is one pair of resolved slots that falls short (the GUI's
@@ -382,6 +382,156 @@ func (*PublishThemeReportResponse) Descriptor() ([]byte, []int) {
 	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{4}
 }
 
+// PublishSidebarOrderRequest is one window's sidebar, as thread ids in the order drawn.
+type PublishSidebarOrderRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The window's stream (WatchEventsRequest.client_id).
+	ClientId string `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	// The thread rows top to bottom, as if Working, Snoozed and Archived were open; on the
+	// collapsed rail, only those of Needs you and Active. A row under a collapsed Needs you or
+	// Active is left out.
+	List []string `protobuf:"bytes,2,rep,name=list,proto3" json:"list,omitempty"`
+	// The ones of list under a collapsed Working, Snoozed or Archived: shown only while the
+	// thread is the one open.
+	Folded []string `protobuf:"bytes,3,rep,name=folded,proto3" json:"folded,omitempty"`
+	// The round of the threads waiting on the user: Ember's first while it waits, then Needs you
+	// in its order.
+	Waiting []string `protobuf:"bytes,4,rep,name=waiting,proto3" json:"waiting,omitempty"`
+	// Ember's thread when it heads waiting, else "": it opens where the others open their Needs
+	// you popup.
+	Ember string `protobuf:"bytes,5,opt,name=ember,proto3" json:"ember,omitempty"`
+	// The unread threads, the most recent status change first.
+	Done []string `protobuf:"bytes,6,rep,name=done,proto3" json:"done,omitempty"`
+	// The thread whose Needs you popup is open, "" for none.
+	Popup string `protobuf:"bytes,7,opt,name=popup,proto3" json:"popup,omitempty"`
+	// The last ShowView needs.popup the window carried out (its seq param), 0 for none.
+	PopupSeq      int64 `protobuf:"varint,8,opt,name=popup_seq,json=popupSeq,proto3" json:"popup_seq,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishSidebarOrderRequest) Reset() {
+	*x = PublishSidebarOrderRequest{}
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishSidebarOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishSidebarOrderRequest) ProtoMessage() {}
+
+func (x *PublishSidebarOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishSidebarOrderRequest.ProtoReflect.Descriptor instead.
+func (*PublishSidebarOrderRequest) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *PublishSidebarOrderRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
+func (x *PublishSidebarOrderRequest) GetList() []string {
+	if x != nil {
+		return x.List
+	}
+	return nil
+}
+
+func (x *PublishSidebarOrderRequest) GetFolded() []string {
+	if x != nil {
+		return x.Folded
+	}
+	return nil
+}
+
+func (x *PublishSidebarOrderRequest) GetWaiting() []string {
+	if x != nil {
+		return x.Waiting
+	}
+	return nil
+}
+
+func (x *PublishSidebarOrderRequest) GetEmber() string {
+	if x != nil {
+		return x.Ember
+	}
+	return ""
+}
+
+func (x *PublishSidebarOrderRequest) GetDone() []string {
+	if x != nil {
+		return x.Done
+	}
+	return nil
+}
+
+func (x *PublishSidebarOrderRequest) GetPopup() string {
+	if x != nil {
+		return x.Popup
+	}
+	return ""
+}
+
+func (x *PublishSidebarOrderRequest) GetPopupSeq() int64 {
+	if x != nil {
+		return x.PopupSeq
+	}
+	return 0
+}
+
+type PublishSidebarOrderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishSidebarOrderResponse) Reset() {
+	*x = PublishSidebarOrderResponse{}
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishSidebarOrderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishSidebarOrderResponse) ProtoMessage() {}
+
+func (x *PublishSidebarOrderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishSidebarOrderResponse.ProtoReflect.Descriptor instead.
+func (*PublishSidebarOrderResponse) Descriptor() ([]byte, []int) {
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{6}
+}
+
 type WatchShotsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -390,7 +540,7 @@ type WatchShotsRequest struct {
 
 func (x *WatchShotsRequest) Reset() {
 	*x = WatchShotsRequest{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -402,7 +552,7 @@ func (x *WatchShotsRequest) String() string {
 func (*WatchShotsRequest) ProtoMessage() {}
 
 func (x *WatchShotsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[5]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -415,7 +565,7 @@ func (x *WatchShotsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchShotsRequest.ProtoReflect.Descriptor instead.
 func (*WatchShotsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{5}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{7}
 }
 
 // ShotRequest asks the app's host to draw a plugin surface in a hidden window of the
@@ -440,7 +590,7 @@ type ShotRequest struct {
 
 func (x *ShotRequest) Reset() {
 	*x = ShotRequest{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -452,7 +602,7 @@ func (x *ShotRequest) String() string {
 func (*ShotRequest) ProtoMessage() {}
 
 func (x *ShotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[6]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -465,7 +615,7 @@ func (x *ShotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShotRequest.ProtoReflect.Descriptor instead.
 func (*ShotRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{6}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ShotRequest) GetId() string {
@@ -541,7 +691,7 @@ type PageShot struct {
 
 func (x *PageShot) Reset() {
 	*x = PageShot{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +703,7 @@ func (x *PageShot) String() string {
 func (*PageShot) ProtoMessage() {}
 
 func (x *PageShot) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[7]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,7 +716,7 @@ func (x *PageShot) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PageShot.ProtoReflect.Descriptor instead.
 func (*PageShot) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{7}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *PageShot) GetPath() string {
@@ -617,7 +767,7 @@ type PublishShotRequest struct {
 
 func (x *PublishShotRequest) Reset() {
 	*x = PublishShotRequest{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -629,7 +779,7 @@ func (x *PublishShotRequest) String() string {
 func (*PublishShotRequest) ProtoMessage() {}
 
 func (x *PublishShotRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[8]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -642,7 +792,7 @@ func (x *PublishShotRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishShotRequest.ProtoReflect.Descriptor instead.
 func (*PublishShotRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{8}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *PublishShotRequest) GetId() string {
@@ -695,7 +845,7 @@ type PublishShotResponse struct {
 
 func (x *PublishShotResponse) Reset() {
 	*x = PublishShotResponse{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +857,7 @@ func (x *PublishShotResponse) String() string {
 func (*PublishShotResponse) ProtoMessage() {}
 
 func (x *PublishShotResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[9]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,7 +870,7 @@ func (x *PublishShotResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishShotResponse.ProtoReflect.Descriptor instead.
 func (*PublishShotResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{9}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{11}
 }
 
 type PublishThemeRequest struct {
@@ -738,7 +888,7 @@ type PublishThemeRequest struct {
 
 func (x *PublishThemeRequest) Reset() {
 	*x = PublishThemeRequest{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -750,7 +900,7 @@ func (x *PublishThemeRequest) String() string {
 func (*PublishThemeRequest) ProtoMessage() {}
 
 func (x *PublishThemeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[10]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -763,7 +913,7 @@ func (x *PublishThemeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishThemeRequest.ProtoReflect.Descriptor instead.
 func (*PublishThemeRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{10}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *PublishThemeRequest) GetId() string {
@@ -795,7 +945,7 @@ type PublishThemeResponse struct {
 
 func (x *PublishThemeResponse) Reset() {
 	*x = PublishThemeResponse{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -807,7 +957,7 @@ func (x *PublishThemeResponse) String() string {
 func (*PublishThemeResponse) ProtoMessage() {}
 
 func (x *PublishThemeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[11]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -820,7 +970,7 @@ func (x *PublishThemeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishThemeResponse.ProtoReflect.Descriptor instead.
 func (*PublishThemeResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{11}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{13}
 }
 
 type GetThemeRequest struct {
@@ -831,7 +981,7 @@ type GetThemeRequest struct {
 
 func (x *GetThemeRequest) Reset() {
 	*x = GetThemeRequest{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -843,7 +993,7 @@ func (x *GetThemeRequest) String() string {
 func (*GetThemeRequest) ProtoMessage() {}
 
 func (x *GetThemeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[12]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -856,7 +1006,7 @@ func (x *GetThemeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetThemeRequest.ProtoReflect.Descriptor instead.
 func (*GetThemeRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{12}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{14}
 }
 
 // GetThemeResponse is the theme PublishThemeRequest last carried.
@@ -873,7 +1023,7 @@ type GetThemeResponse struct {
 
 func (x *GetThemeResponse) Reset() {
 	*x = GetThemeResponse{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -885,7 +1035,7 @@ func (x *GetThemeResponse) String() string {
 func (*GetThemeResponse) ProtoMessage() {}
 
 func (x *GetThemeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[13]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -898,7 +1048,7 @@ func (x *GetThemeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetThemeResponse.ProtoReflect.Descriptor instead.
 func (*GetThemeResponse) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{13}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetThemeResponse) GetId() string {
@@ -937,7 +1087,7 @@ type WatchIntentsRequest struct {
 
 func (x *WatchIntentsRequest) Reset() {
 	*x = WatchIntentsRequest{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -949,7 +1099,7 @@ func (x *WatchIntentsRequest) String() string {
 func (*WatchIntentsRequest) ProtoMessage() {}
 
 func (x *WatchIntentsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[14]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -962,7 +1112,7 @@ func (x *WatchIntentsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchIntentsRequest.ProtoReflect.Descriptor instead.
 func (*WatchIntentsRequest) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{14}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{16}
 }
 
 type UiIntent struct {
@@ -985,7 +1135,7 @@ type UiIntent struct {
 
 func (x *UiIntent) Reset() {
 	*x = UiIntent{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -997,7 +1147,7 @@ func (x *UiIntent) String() string {
 func (*UiIntent) ProtoMessage() {}
 
 func (x *UiIntent) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[15]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1010,7 +1160,7 @@ func (x *UiIntent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent.ProtoReflect.Descriptor instead.
 func (*UiIntent) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UiIntent) GetIntent() isUiIntent_Intent {
@@ -1174,7 +1324,7 @@ type UiIntent_StageComposer struct {
 
 func (x *UiIntent_StageComposer) Reset() {
 	*x = UiIntent_StageComposer{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1186,7 +1336,7 @@ func (x *UiIntent_StageComposer) String() string {
 func (*UiIntent_StageComposer) ProtoMessage() {}
 
 func (x *UiIntent_StageComposer) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[18]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1199,7 +1349,7 @@ func (x *UiIntent_StageComposer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent_StageComposer.ProtoReflect.Descriptor instead.
 func (*UiIntent_StageComposer) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 0}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 0}
 }
 
 func (x *UiIntent_StageComposer) GetThreadId() string {
@@ -1233,7 +1383,7 @@ type UiIntent_InvokeCommand struct {
 
 func (x *UiIntent_InvokeCommand) Reset() {
 	*x = UiIntent_InvokeCommand{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1245,7 +1395,7 @@ func (x *UiIntent_InvokeCommand) String() string {
 func (*UiIntent_InvokeCommand) ProtoMessage() {}
 
 func (x *UiIntent_InvokeCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[19]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1258,7 +1408,7 @@ func (x *UiIntent_InvokeCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent_InvokeCommand.ProtoReflect.Descriptor instead.
 func (*UiIntent_InvokeCommand) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 1}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 1}
 }
 
 func (x *UiIntent_InvokeCommand) GetName() string {
@@ -1304,7 +1454,7 @@ type UiIntent_ShowAgentRun struct {
 
 func (x *UiIntent_ShowAgentRun) Reset() {
 	*x = UiIntent_ShowAgentRun{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1316,7 +1466,7 @@ func (x *UiIntent_ShowAgentRun) String() string {
 func (*UiIntent_ShowAgentRun) ProtoMessage() {}
 
 func (x *UiIntent_ShowAgentRun) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[20]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1329,7 +1479,7 @@ func (x *UiIntent_ShowAgentRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent_ShowAgentRun.ProtoReflect.Descriptor instead.
 func (*UiIntent_ShowAgentRun) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 2}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 2}
 }
 
 func (x *UiIntent_ShowAgentRun) GetThreadId() string {
@@ -1363,7 +1513,7 @@ type UiIntent_ShowView struct {
 
 func (x *UiIntent_ShowView) Reset() {
 	*x = UiIntent_ShowView{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1375,7 +1525,7 @@ func (x *UiIntent_ShowView) String() string {
 func (*UiIntent_ShowView) ProtoMessage() {}
 
 func (x *UiIntent_ShowView) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[21]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1388,7 +1538,7 @@ func (x *UiIntent_ShowView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent_ShowView.ProtoReflect.Descriptor instead.
 func (*UiIntent_ShowView) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 3}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 3}
 }
 
 func (x *UiIntent_ShowView) GetName() string {
@@ -1418,7 +1568,7 @@ type UiIntent_FocusThread struct {
 
 func (x *UiIntent_FocusThread) Reset() {
 	*x = UiIntent_FocusThread{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1430,7 +1580,7 @@ func (x *UiIntent_FocusThread) String() string {
 func (*UiIntent_FocusThread) ProtoMessage() {}
 
 func (x *UiIntent_FocusThread) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[22]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1443,7 +1593,7 @@ func (x *UiIntent_FocusThread) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent_FocusThread.ProtoReflect.Descriptor instead.
 func (*UiIntent_FocusThread) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 4}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 4}
 }
 
 func (x *UiIntent_FocusThread) GetThreadId() string {
@@ -1469,7 +1619,7 @@ type UiIntent_FocusTerminal struct {
 
 func (x *UiIntent_FocusTerminal) Reset() {
 	*x = UiIntent_FocusTerminal{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1481,7 +1631,7 @@ func (x *UiIntent_FocusTerminal) String() string {
 func (*UiIntent_FocusTerminal) ProtoMessage() {}
 
 func (x *UiIntent_FocusTerminal) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[23]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1494,7 +1644,7 @@ func (x *UiIntent_FocusTerminal) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent_FocusTerminal.ProtoReflect.Descriptor instead.
 func (*UiIntent_FocusTerminal) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 5}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 5}
 }
 
 func (x *UiIntent_FocusTerminal) GetTerminalId() string {
@@ -1514,7 +1664,7 @@ type UiIntent_FocusProject struct {
 
 func (x *UiIntent_FocusProject) Reset() {
 	*x = UiIntent_FocusProject{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1526,7 +1676,7 @@ func (x *UiIntent_FocusProject) String() string {
 func (*UiIntent_FocusProject) ProtoMessage() {}
 
 func (x *UiIntent_FocusProject) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[24]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1539,7 +1689,7 @@ func (x *UiIntent_FocusProject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent_FocusProject.ProtoReflect.Descriptor instead.
 func (*UiIntent_FocusProject) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 6}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 6}
 }
 
 func (x *UiIntent_FocusProject) GetProjectId() string {
@@ -1566,7 +1716,7 @@ type UiIntent_OpenPalette struct {
 
 func (x *UiIntent_OpenPalette) Reset() {
 	*x = UiIntent_OpenPalette{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1578,7 +1728,7 @@ func (x *UiIntent_OpenPalette) String() string {
 func (*UiIntent_OpenPalette) ProtoMessage() {}
 
 func (x *UiIntent_OpenPalette) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[25]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1591,7 +1741,7 @@ func (x *UiIntent_OpenPalette) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent_OpenPalette.ProtoReflect.Descriptor instead.
 func (*UiIntent_OpenPalette) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 7}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 7}
 }
 
 func (x *UiIntent_OpenPalette) GetQuery() string {
@@ -1625,7 +1775,7 @@ type UiIntent_Notify struct {
 
 func (x *UiIntent_Notify) Reset() {
 	*x = UiIntent_Notify{}
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1637,7 +1787,7 @@ func (x *UiIntent_Notify) String() string {
 func (*UiIntent_Notify) ProtoMessage() {}
 
 func (x *UiIntent_Notify) ProtoReflect() protoreflect.Message {
-	mi := &file_codefoundry_v1_ui_proto_msgTypes[26]
+	mi := &file_codefoundry_v1_ui_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1650,7 +1800,7 @@ func (x *UiIntent_Notify) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UiIntent_Notify.ProtoReflect.Descriptor instead.
 func (*UiIntent_Notify) Descriptor() ([]byte, []int) {
-	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{15, 8}
+	return file_codefoundry_v1_ui_proto_rawDescGZIP(), []int{17, 8}
 }
 
 func (x *UiIntent_Notify) GetLevel() UiIntent_Notify_Level {
@@ -1732,7 +1882,17 @@ const file_codefoundry_v1_ui_proto_rawDesc = "" +
 	"\x05stale\x18\x04 \x03(\v2\x1d.codefoundry.v1.ThemeStalePinR\x05stale\"R\n" +
 	"\x19PublishThemeReportRequest\x125\n" +
 	"\areports\x18\x01 \x03(\v2\x1b.codefoundry.v1.ThemeReportR\areports\"\x1c\n" +
-	"\x1aPublishThemeReportResponse\"\x13\n" +
+	"\x1aPublishThemeReportResponse\"\xdc\x01\n" +
+	"\x1aPublishSidebarOrderRequest\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x12\n" +
+	"\x04list\x18\x02 \x03(\tR\x04list\x12\x16\n" +
+	"\x06folded\x18\x03 \x03(\tR\x06folded\x12\x18\n" +
+	"\awaiting\x18\x04 \x03(\tR\awaiting\x12\x14\n" +
+	"\x05ember\x18\x05 \x01(\tR\x05ember\x12\x12\n" +
+	"\x04done\x18\x06 \x03(\tR\x04done\x12\x14\n" +
+	"\x05popup\x18\a \x01(\tR\x05popup\x12\x1b\n" +
+	"\tpopup_seq\x18\b \x01(\x03R\bpopupSeq\"\x1d\n" +
+	"\x1bPublishSidebarOrderResponse\"\x13\n" +
 	"\x11WatchShotsRequest\"\xfc\x01\n" +
 	"\vShotRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12,\n" +
@@ -1836,12 +1996,13 @@ const file_codefoundry_v1_ui_proto_rawDesc = "" +
 	"\rLEVEL_WARNING\x10\x02\x12\x0f\n" +
 	"\vLEVEL_ERROR\x10\x03\x12\x11\n" +
 	"\rLEVEL_SUCCESS\x10\x04B\b\n" +
-	"\x06intentJ\x04\b\a\x10\bR\x10play_alert_sound2\xa7\x04\n" +
+	"\x06intentJ\x04\b\a\x10\bR\x10play_alert_sound2\x99\x05\n" +
 	"\tUiService\x12Q\n" +
 	"\fWatchIntents\x12#.codefoundry.v1.WatchIntentsRequest\x1a\x18.codefoundry.v1.UiIntent\"\x000\x01\x12[\n" +
 	"\fPublishTheme\x12#.codefoundry.v1.PublishThemeRequest\x1a$.codefoundry.v1.PublishThemeResponse\"\x00\x12O\n" +
 	"\bGetTheme\x12\x1f.codefoundry.v1.GetThemeRequest\x1a .codefoundry.v1.GetThemeResponse\"\x00\x12m\n" +
-	"\x12PublishThemeReport\x12).codefoundry.v1.PublishThemeReportRequest\x1a*.codefoundry.v1.PublishThemeReportResponse\"\x00\x12P\n" +
+	"\x12PublishThemeReport\x12).codefoundry.v1.PublishThemeReportRequest\x1a*.codefoundry.v1.PublishThemeReportResponse\"\x00\x12p\n" +
+	"\x13PublishSidebarOrder\x12*.codefoundry.v1.PublishSidebarOrderRequest\x1a+.codefoundry.v1.PublishSidebarOrderResponse\"\x00\x12P\n" +
 	"\n" +
 	"WatchShots\x12!.codefoundry.v1.WatchShotsRequest\x1a\x1b.codefoundry.v1.ShotRequest\"\x000\x01\x12X\n" +
 	"\vPublishShot\x12\".codefoundry.v1.PublishShotRequest\x1a#.codefoundry.v1.PublishShotResponse\"\x00B\xbf\x01\n" +
@@ -1860,80 +2021,84 @@ func file_codefoundry_v1_ui_proto_rawDescGZIP() []byte {
 }
 
 var file_codefoundry_v1_ui_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_codefoundry_v1_ui_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_codefoundry_v1_ui_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
 var file_codefoundry_v1_ui_proto_goTypes = []any{
-	(UiIntent_Notify_Level)(0),         // 0: codefoundry.v1.UiIntent.Notify.Level
-	(*ThemeContrastIssue)(nil),         // 1: codefoundry.v1.ThemeContrastIssue
-	(*ThemeStalePin)(nil),              // 2: codefoundry.v1.ThemeStalePin
-	(*ThemeReport)(nil),                // 3: codefoundry.v1.ThemeReport
-	(*PublishThemeReportRequest)(nil),  // 4: codefoundry.v1.PublishThemeReportRequest
-	(*PublishThemeReportResponse)(nil), // 5: codefoundry.v1.PublishThemeReportResponse
-	(*WatchShotsRequest)(nil),          // 6: codefoundry.v1.WatchShotsRequest
-	(*ShotRequest)(nil),                // 7: codefoundry.v1.ShotRequest
-	(*PageShot)(nil),                   // 8: codefoundry.v1.PageShot
-	(*PublishShotRequest)(nil),         // 9: codefoundry.v1.PublishShotRequest
-	(*PublishShotResponse)(nil),        // 10: codefoundry.v1.PublishShotResponse
-	(*PublishThemeRequest)(nil),        // 11: codefoundry.v1.PublishThemeRequest
-	(*PublishThemeResponse)(nil),       // 12: codefoundry.v1.PublishThemeResponse
-	(*GetThemeRequest)(nil),            // 13: codefoundry.v1.GetThemeRequest
-	(*GetThemeResponse)(nil),           // 14: codefoundry.v1.GetThemeResponse
-	(*WatchIntentsRequest)(nil),        // 15: codefoundry.v1.WatchIntentsRequest
-	(*UiIntent)(nil),                   // 16: codefoundry.v1.UiIntent
-	nil,                                // 17: codefoundry.v1.PublishThemeRequest.VarsEntry
-	nil,                                // 18: codefoundry.v1.GetThemeResponse.VarsEntry
-	(*UiIntent_StageComposer)(nil),     // 19: codefoundry.v1.UiIntent.StageComposer
-	(*UiIntent_InvokeCommand)(nil),     // 20: codefoundry.v1.UiIntent.InvokeCommand
-	(*UiIntent_ShowAgentRun)(nil),      // 21: codefoundry.v1.UiIntent.ShowAgentRun
-	(*UiIntent_ShowView)(nil),          // 22: codefoundry.v1.UiIntent.ShowView
-	(*UiIntent_FocusThread)(nil),       // 23: codefoundry.v1.UiIntent.FocusThread
-	(*UiIntent_FocusTerminal)(nil),     // 24: codefoundry.v1.UiIntent.FocusTerminal
-	(*UiIntent_FocusProject)(nil),      // 25: codefoundry.v1.UiIntent.FocusProject
-	(*UiIntent_OpenPalette)(nil),       // 26: codefoundry.v1.UiIntent.OpenPalette
-	(*UiIntent_Notify)(nil),            // 27: codefoundry.v1.UiIntent.Notify
-	nil,                                // 28: codefoundry.v1.UiIntent.InvokeCommand.ArgsEntry
-	nil,                                // 29: codefoundry.v1.UiIntent.ShowView.ParamsEntry
-	(*SurfaceRef)(nil),                 // 30: codefoundry.v1.SurfaceRef
-	(*PageCheckReport)(nil),            // 31: codefoundry.v1.PageCheckReport
-	(*SurfaceMetrics)(nil),             // 32: codefoundry.v1.SurfaceMetrics
-	(*UiContext)(nil),                  // 33: codefoundry.v1.UiContext
+	(UiIntent_Notify_Level)(0),          // 0: codefoundry.v1.UiIntent.Notify.Level
+	(*ThemeContrastIssue)(nil),          // 1: codefoundry.v1.ThemeContrastIssue
+	(*ThemeStalePin)(nil),               // 2: codefoundry.v1.ThemeStalePin
+	(*ThemeReport)(nil),                 // 3: codefoundry.v1.ThemeReport
+	(*PublishThemeReportRequest)(nil),   // 4: codefoundry.v1.PublishThemeReportRequest
+	(*PublishThemeReportResponse)(nil),  // 5: codefoundry.v1.PublishThemeReportResponse
+	(*PublishSidebarOrderRequest)(nil),  // 6: codefoundry.v1.PublishSidebarOrderRequest
+	(*PublishSidebarOrderResponse)(nil), // 7: codefoundry.v1.PublishSidebarOrderResponse
+	(*WatchShotsRequest)(nil),           // 8: codefoundry.v1.WatchShotsRequest
+	(*ShotRequest)(nil),                 // 9: codefoundry.v1.ShotRequest
+	(*PageShot)(nil),                    // 10: codefoundry.v1.PageShot
+	(*PublishShotRequest)(nil),          // 11: codefoundry.v1.PublishShotRequest
+	(*PublishShotResponse)(nil),         // 12: codefoundry.v1.PublishShotResponse
+	(*PublishThemeRequest)(nil),         // 13: codefoundry.v1.PublishThemeRequest
+	(*PublishThemeResponse)(nil),        // 14: codefoundry.v1.PublishThemeResponse
+	(*GetThemeRequest)(nil),             // 15: codefoundry.v1.GetThemeRequest
+	(*GetThemeResponse)(nil),            // 16: codefoundry.v1.GetThemeResponse
+	(*WatchIntentsRequest)(nil),         // 17: codefoundry.v1.WatchIntentsRequest
+	(*UiIntent)(nil),                    // 18: codefoundry.v1.UiIntent
+	nil,                                 // 19: codefoundry.v1.PublishThemeRequest.VarsEntry
+	nil,                                 // 20: codefoundry.v1.GetThemeResponse.VarsEntry
+	(*UiIntent_StageComposer)(nil),      // 21: codefoundry.v1.UiIntent.StageComposer
+	(*UiIntent_InvokeCommand)(nil),      // 22: codefoundry.v1.UiIntent.InvokeCommand
+	(*UiIntent_ShowAgentRun)(nil),       // 23: codefoundry.v1.UiIntent.ShowAgentRun
+	(*UiIntent_ShowView)(nil),           // 24: codefoundry.v1.UiIntent.ShowView
+	(*UiIntent_FocusThread)(nil),        // 25: codefoundry.v1.UiIntent.FocusThread
+	(*UiIntent_FocusTerminal)(nil),      // 26: codefoundry.v1.UiIntent.FocusTerminal
+	(*UiIntent_FocusProject)(nil),       // 27: codefoundry.v1.UiIntent.FocusProject
+	(*UiIntent_OpenPalette)(nil),        // 28: codefoundry.v1.UiIntent.OpenPalette
+	(*UiIntent_Notify)(nil),             // 29: codefoundry.v1.UiIntent.Notify
+	nil,                                 // 30: codefoundry.v1.UiIntent.InvokeCommand.ArgsEntry
+	nil,                                 // 31: codefoundry.v1.UiIntent.ShowView.ParamsEntry
+	(*SurfaceRef)(nil),                  // 32: codefoundry.v1.SurfaceRef
+	(*PageCheckReport)(nil),             // 33: codefoundry.v1.PageCheckReport
+	(*SurfaceMetrics)(nil),              // 34: codefoundry.v1.SurfaceMetrics
+	(*UiContext)(nil),                   // 35: codefoundry.v1.UiContext
 }
 var file_codefoundry_v1_ui_proto_depIdxs = []int32{
 	1,  // 0: codefoundry.v1.ThemeReport.issues:type_name -> codefoundry.v1.ThemeContrastIssue
 	2,  // 1: codefoundry.v1.ThemeReport.stale:type_name -> codefoundry.v1.ThemeStalePin
 	3,  // 2: codefoundry.v1.PublishThemeReportRequest.reports:type_name -> codefoundry.v1.ThemeReport
-	30, // 3: codefoundry.v1.ShotRequest.ref:type_name -> codefoundry.v1.SurfaceRef
-	8,  // 4: codefoundry.v1.ShotRequest.page:type_name -> codefoundry.v1.PageShot
-	31, // 5: codefoundry.v1.PublishShotRequest.page_report:type_name -> codefoundry.v1.PageCheckReport
-	32, // 6: codefoundry.v1.PublishShotRequest.metrics:type_name -> codefoundry.v1.SurfaceMetrics
-	17, // 7: codefoundry.v1.PublishThemeRequest.vars:type_name -> codefoundry.v1.PublishThemeRequest.VarsEntry
-	18, // 8: codefoundry.v1.GetThemeResponse.vars:type_name -> codefoundry.v1.GetThemeResponse.VarsEntry
-	24, // 9: codefoundry.v1.UiIntent.focus_terminal:type_name -> codefoundry.v1.UiIntent.FocusTerminal
-	25, // 10: codefoundry.v1.UiIntent.focus_project:type_name -> codefoundry.v1.UiIntent.FocusProject
-	26, // 11: codefoundry.v1.UiIntent.open_palette:type_name -> codefoundry.v1.UiIntent.OpenPalette
-	27, // 12: codefoundry.v1.UiIntent.notify:type_name -> codefoundry.v1.UiIntent.Notify
-	23, // 13: codefoundry.v1.UiIntent.focus_thread:type_name -> codefoundry.v1.UiIntent.FocusThread
-	22, // 14: codefoundry.v1.UiIntent.show_view:type_name -> codefoundry.v1.UiIntent.ShowView
-	21, // 15: codefoundry.v1.UiIntent.show_agent_run:type_name -> codefoundry.v1.UiIntent.ShowAgentRun
-	20, // 16: codefoundry.v1.UiIntent.invoke_command:type_name -> codefoundry.v1.UiIntent.InvokeCommand
-	19, // 17: codefoundry.v1.UiIntent.stage_composer:type_name -> codefoundry.v1.UiIntent.StageComposer
-	28, // 18: codefoundry.v1.UiIntent.InvokeCommand.args:type_name -> codefoundry.v1.UiIntent.InvokeCommand.ArgsEntry
-	33, // 19: codefoundry.v1.UiIntent.InvokeCommand.context:type_name -> codefoundry.v1.UiContext
-	29, // 20: codefoundry.v1.UiIntent.ShowView.params:type_name -> codefoundry.v1.UiIntent.ShowView.ParamsEntry
+	32, // 3: codefoundry.v1.ShotRequest.ref:type_name -> codefoundry.v1.SurfaceRef
+	10, // 4: codefoundry.v1.ShotRequest.page:type_name -> codefoundry.v1.PageShot
+	33, // 5: codefoundry.v1.PublishShotRequest.page_report:type_name -> codefoundry.v1.PageCheckReport
+	34, // 6: codefoundry.v1.PublishShotRequest.metrics:type_name -> codefoundry.v1.SurfaceMetrics
+	19, // 7: codefoundry.v1.PublishThemeRequest.vars:type_name -> codefoundry.v1.PublishThemeRequest.VarsEntry
+	20, // 8: codefoundry.v1.GetThemeResponse.vars:type_name -> codefoundry.v1.GetThemeResponse.VarsEntry
+	26, // 9: codefoundry.v1.UiIntent.focus_terminal:type_name -> codefoundry.v1.UiIntent.FocusTerminal
+	27, // 10: codefoundry.v1.UiIntent.focus_project:type_name -> codefoundry.v1.UiIntent.FocusProject
+	28, // 11: codefoundry.v1.UiIntent.open_palette:type_name -> codefoundry.v1.UiIntent.OpenPalette
+	29, // 12: codefoundry.v1.UiIntent.notify:type_name -> codefoundry.v1.UiIntent.Notify
+	25, // 13: codefoundry.v1.UiIntent.focus_thread:type_name -> codefoundry.v1.UiIntent.FocusThread
+	24, // 14: codefoundry.v1.UiIntent.show_view:type_name -> codefoundry.v1.UiIntent.ShowView
+	23, // 15: codefoundry.v1.UiIntent.show_agent_run:type_name -> codefoundry.v1.UiIntent.ShowAgentRun
+	22, // 16: codefoundry.v1.UiIntent.invoke_command:type_name -> codefoundry.v1.UiIntent.InvokeCommand
+	21, // 17: codefoundry.v1.UiIntent.stage_composer:type_name -> codefoundry.v1.UiIntent.StageComposer
+	30, // 18: codefoundry.v1.UiIntent.InvokeCommand.args:type_name -> codefoundry.v1.UiIntent.InvokeCommand.ArgsEntry
+	35, // 19: codefoundry.v1.UiIntent.InvokeCommand.context:type_name -> codefoundry.v1.UiContext
+	31, // 20: codefoundry.v1.UiIntent.ShowView.params:type_name -> codefoundry.v1.UiIntent.ShowView.ParamsEntry
 	0,  // 21: codefoundry.v1.UiIntent.Notify.level:type_name -> codefoundry.v1.UiIntent.Notify.Level
-	15, // 22: codefoundry.v1.UiService.WatchIntents:input_type -> codefoundry.v1.WatchIntentsRequest
-	11, // 23: codefoundry.v1.UiService.PublishTheme:input_type -> codefoundry.v1.PublishThemeRequest
-	13, // 24: codefoundry.v1.UiService.GetTheme:input_type -> codefoundry.v1.GetThemeRequest
+	17, // 22: codefoundry.v1.UiService.WatchIntents:input_type -> codefoundry.v1.WatchIntentsRequest
+	13, // 23: codefoundry.v1.UiService.PublishTheme:input_type -> codefoundry.v1.PublishThemeRequest
+	15, // 24: codefoundry.v1.UiService.GetTheme:input_type -> codefoundry.v1.GetThemeRequest
 	4,  // 25: codefoundry.v1.UiService.PublishThemeReport:input_type -> codefoundry.v1.PublishThemeReportRequest
-	6,  // 26: codefoundry.v1.UiService.WatchShots:input_type -> codefoundry.v1.WatchShotsRequest
-	9,  // 27: codefoundry.v1.UiService.PublishShot:input_type -> codefoundry.v1.PublishShotRequest
-	16, // 28: codefoundry.v1.UiService.WatchIntents:output_type -> codefoundry.v1.UiIntent
-	12, // 29: codefoundry.v1.UiService.PublishTheme:output_type -> codefoundry.v1.PublishThemeResponse
-	14, // 30: codefoundry.v1.UiService.GetTheme:output_type -> codefoundry.v1.GetThemeResponse
-	5,  // 31: codefoundry.v1.UiService.PublishThemeReport:output_type -> codefoundry.v1.PublishThemeReportResponse
-	7,  // 32: codefoundry.v1.UiService.WatchShots:output_type -> codefoundry.v1.ShotRequest
-	10, // 33: codefoundry.v1.UiService.PublishShot:output_type -> codefoundry.v1.PublishShotResponse
-	28, // [28:34] is the sub-list for method output_type
-	22, // [22:28] is the sub-list for method input_type
+	6,  // 26: codefoundry.v1.UiService.PublishSidebarOrder:input_type -> codefoundry.v1.PublishSidebarOrderRequest
+	8,  // 27: codefoundry.v1.UiService.WatchShots:input_type -> codefoundry.v1.WatchShotsRequest
+	11, // 28: codefoundry.v1.UiService.PublishShot:input_type -> codefoundry.v1.PublishShotRequest
+	18, // 29: codefoundry.v1.UiService.WatchIntents:output_type -> codefoundry.v1.UiIntent
+	14, // 30: codefoundry.v1.UiService.PublishTheme:output_type -> codefoundry.v1.PublishThemeResponse
+	16, // 31: codefoundry.v1.UiService.GetTheme:output_type -> codefoundry.v1.GetThemeResponse
+	5,  // 32: codefoundry.v1.UiService.PublishThemeReport:output_type -> codefoundry.v1.PublishThemeReportResponse
+	7,  // 33: codefoundry.v1.UiService.PublishSidebarOrder:output_type -> codefoundry.v1.PublishSidebarOrderResponse
+	9,  // 34: codefoundry.v1.UiService.WatchShots:output_type -> codefoundry.v1.ShotRequest
+	12, // 35: codefoundry.v1.UiService.PublishShot:output_type -> codefoundry.v1.PublishShotResponse
+	29, // [29:36] is the sub-list for method output_type
+	22, // [22:29] is the sub-list for method input_type
 	22, // [22:22] is the sub-list for extension type_name
 	22, // [22:22] is the sub-list for extension extendee
 	0,  // [0:22] is the sub-list for field type_name
@@ -1947,7 +2112,7 @@ func file_codefoundry_v1_ui_proto_init() {
 	file_codefoundry_v1_command_proto_init()
 	file_codefoundry_v1_page_proto_init()
 	file_codefoundry_v1_plugin_proto_init()
-	file_codefoundry_v1_ui_proto_msgTypes[15].OneofWrappers = []any{
+	file_codefoundry_v1_ui_proto_msgTypes[17].OneofWrappers = []any{
 		(*UiIntent_FocusTerminal_)(nil),
 		(*UiIntent_FocusProject_)(nil),
 		(*UiIntent_OpenPalette_)(nil),
@@ -1964,7 +2129,7 @@ func file_codefoundry_v1_ui_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_codefoundry_v1_ui_proto_rawDesc), len(file_codefoundry_v1_ui_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   29,
+			NumMessages:   31,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -259,3 +259,25 @@ func TestEventsClientStateWithoutRegistry(t *testing.T) {
 		t.Errorf("err = %v, want NotFound", err)
 	}
 }
+
+// Front puts the window the user is at first: focused and visible, then visible, then the one
+// focused last; a window that goes leaves it.
+func TestClientsFront(t *testing.T) {
+	c := NewClients(nil)
+	leaveA := c.Join("a", presence.Client{Visible: true, Focused: true})
+	c.Join("b", presence.Client{})
+	c.Join("c", presence.Client{Visible: true})
+	if got := c.Front(); !slices.Equal(got, []string{"a", "c", "b"}) {
+		t.Errorf("Front = %v, want a c b", got)
+	}
+	c.SetState("a", presence.Client{})
+	c.SetState("b", presence.Client{Focused: true})
+	c.SetState("b", presence.Client{})
+	if got := c.Front(); !slices.Equal(got, []string{"c", "b", "a"}) {
+		t.Errorf("after b was focused last: %v, want c b a", got)
+	}
+	leaveA()
+	if got := c.Front(); !slices.Equal(got, []string{"c", "b"}) {
+		t.Errorf("after a went: %v", got)
+	}
+}

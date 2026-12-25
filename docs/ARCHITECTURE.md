@@ -251,6 +251,10 @@ or something linked to one, such as its diff.
 - The frontend and the mock have a copy of the geometry and of the identity rules, because a drag
   has to show the result before the daemon knows of it. The same JSON cases in
   `internal/layout/testdata` test all of them.
+- The sidebar's order is the window's, which reports it in thread ids whenever it changes
+  (`PublishSidebarOrder`, from the window's own credential only). `thread.next` chooses by that
+  report and goes from the focused tab of the daemon's layout (`internal/sidebar`), so that what
+  the window shows and where the key goes cannot differ, and quick presses each go one on.
 
 ### Artifacts
 

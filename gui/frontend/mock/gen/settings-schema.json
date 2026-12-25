@@ -2743,7 +2743,7 @@
     {
       "key": "keybindings.thread.next",
       "title": "Next Thread",
-      "description": "Go to the next thread: the one below in the sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen.",
+      "description": "Go to the next thread in the window in front: the one below in its sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen. It goes by the order the window draws, and refuses when no window is open.",
       "group": "keybindings",
       "type": "SETTING_TYPE_KEYBINDING",
       "placeholder": "thread.next",

@@ -37,8 +37,10 @@ function presenceOf(all: ClientState[]): Presence {
 export class MockClients {
   /** Every change of the clients, a window's count or state (Clients.OnChange): app.status follows it. */
   readonly changes = new Hub<null>();
-  private readonly byId = new Map<string, { state: ClientState }>();
-  private readonly anon = new Set<{ state: ClientState }>();
+  private readonly byId = new Map<string, { state: ClientState; focusedAt: number }>();
+  /** The times a window became focused, for front. */
+  private focused = 0;
+  private readonly anon = new Set<{ state: ClientState; focusedAt: number }>();
   private current: Presence = { kind: "none", attended: false };
   private readonly subs = new Set<(from: Presence, to: Presence) => void>();
 
@@ -61,6 +63,17 @@ export class MockClients {
     return id !== "" && (this.byId.get(id)?.state.visible ?? false);
   }
 
+  /**
+   * Front: the ids of the windows with a stream, the one the user is at first (focused and
+   * visible, then visible, then the rest), each rank by when it was last focused.
+   */
+  front(): string[] {
+    const rank = (c: ClientState) => (c.visible && c.focused ? 2 : c.visible ? 1 : 0);
+    return [...this.byId.entries()]
+      .sort(([a, ga], [b, gb]) => rank(gb.state) - rank(ga.state) || gb.focusedAt - ga.focusedAt || (a < b ? -1 : a > b ? 1 : 0))
+      .map(([id]) => id);
+  }
+
   /** Subscribe: fn runs after each change of the presence, in order. */
   subscribe(fn: (from: Presence, to: Presence) => void): () => void {
     this.subs.add(fn);
@@ -71,7 +84,7 @@ export class MockClients {
 
   /** Join: a GUI stream; a second one with the same id replaces the first. Returns its leave. */
   join(id: string, state: ClientState): () => void {
-    const g = { state: { ...state } };
+    const g = { state: { ...state }, focusedAt: state.focused ? ++this.focused : 0 };
     this.change(() => {
       if (id === "") this.anon.add(g);
       else this.byId.set(id, g);
@@ -90,6 +103,7 @@ export class MockClients {
     this.change(() => {
       const g = id === "" ? undefined : this.byId.get(id);
       if (g) {
+        if (state.focused && !g.state.focused) g.focusedAt = ++this.focused;
         g.state = { ...state };
         ok = true;
       }

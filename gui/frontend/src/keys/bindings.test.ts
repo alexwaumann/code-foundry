@@ -12,10 +12,9 @@ import { useShellSidebarStore } from "@/stores/shellSidebar";
 import { useThreadsStore } from "@/stores/threads";
 import { HOME, takePaletteRestore, useUiStore } from "@/stores/ui";
 import { useViewsStore } from "@/stores/views";
-import { openNeedsPopup, resetNeeds, useNeedsStore } from "@/stores/needs";
+import { resetNeeds, useNeedsStore } from "@/stores/needs";
 import { setShellMode } from "@/stores/shellView";
-import { EMBER_THREAD, putEmberThread, setEmberEnabled } from "@/test/emberBoard";
-import { chordFires, commandBindings, handleKeyDown, inPalette, installKeybindings, isGlobalChord, nextAttention, startCommandNamed } from "./bindings";
+import { chordFires, commandBindings, handleKeyDown, inPalette, installKeybindings, isGlobalChord, startCommandNamed } from "./bindings";
 import { openRunInPicker } from "@/stores/movePicker";
 import { MOVE_PICK, NEXT_BACK, NEXT_DONE, NEXT_WAITING, SEARCH_TEXT, STOP_WAITING, UNSNOOZE } from "@/api/rowCalls";
 
@@ -492,154 +491,73 @@ describe("handleKeyDown precedence", () => {
     expect(useUiStore.getState().renamingThreadId).toBe("s1");
   });
 
-  describe("cmd+shift+n (thread.next waiting) in the window shell: the popup of the next thread that needs the user", () => {
+  describe("thread.next's keys go to the daemon, which chooses by the order this window reports (stores/sidebarReport.ts)", () => {
     beforeEach(() => {
       setShellMode("shell");
-      resetNeeds();
-      useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.next", call: NEXT_WAITING, given: { among: "waiting" }, keybindings: ["cmd+shift+n"] })] }));
+      runCommandForResult.mockClear();
+      useCommandsStore.setState((s) => ({
+        commands: [
+          ...s.commands,
+          cmd({ name: "thread.next", call: NEXT_WAITING, given: { among: "waiting" }, keybindings: ["cmd+shift+n"] }),
+          cmd({ name: "thread.next", call: NEXT_DONE, given: { among: "done" }, keybindings: ["cmd+shift+b"] }),
+          cmd({ name: "thread.next", call: NEXT_BACK, given: { back: "true" }, keybindings: ["cmd+shift+["] }),
+          cmd({ name: "thread.next", keybindings: ["cmd+shift+]"] }),
+        ],
+      }));
+      useUiStore.setState({ selection: HOME });
     });
     afterEach(() => {
       setShellMode("waiting");
-      resetNeeds();
     });
+    const sent = () => runCommandForResult.mock.calls.flatMap((c: unknown[]) => (c[0] === "thread.next" ? [c[1]] : []));
+    const waiting = (target: Element) => press(target, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
+    const done = (target: Element) => press(target, { key: "b", code: "KeyB", metaKey: true, shiftKey: true });
+    const down = (target: Element) => press(target, { key: "}", code: "BracketRight", metaKey: true, shiftKey: true });
+    const up = (target: Element) => press(target, { key: "{", code: "BracketLeft", metaKey: true, shiftKey: true });
 
-    it("opens the popups in the Needs you order (most recent ask first), wrapping, and selects nothing", () => {
-      useThreadsStore.setState({
-        byId: {
-          a: thread("a", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 10 }),
-          b: thread("b"),
-          c: thread("c", { status: "attention", statusReason: "question: Which?", statusChangedAtMs: 20 }),
-          d: thread("d", { status: "attention", statusReason: "finished", statusChangedAtMs: 30 }),
-        },
-        order: ["a", "b", "c", "d"],
-      });
-      const before = useUiStore.getState().selection;
-      const jump = () => press(terminal, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
-      const seen: (string | null)[] = [];
-      for (let i = 0; i < 3; i++) {
-        jump();
-        seen.push(useNeedsStore.getState().popup);
-      }
-      // d finished a turn: Active's, not Needs you's.
-      expect(seen).toEqual(["c", "a", "c"]);
-      expect(useUiStore.getState().selection).toEqual(before);
-    });
-
-    it("from a popup opened on a line's request, goes on to the next thread's oldest", () => {
-      useThreadsStore.setState({
-        byId: {
-          a: thread("a", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 10 }),
-          c: thread("c", { status: "attention", statusReason: "question: Which?", statusChangedAtMs: 20 }),
-        },
-        order: ["a", "c"],
-      });
-      openNeedsPopup("c", "sidebar:c#req-2", "req-2");
-      press(terminal, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
-      expect(useNeedsStore.getState()).toMatchObject({ popup: "a", popupRequest: null });
-    });
-
-    it("goes to Ember's chat first while Ember waits on the user, then the popups, and back to Ember", () => {
-      setEmberEnabled(true);
-      // A finished turn is Ember's "reply not seen yet": it counts for Ember (stores/ember.ts emberAttentionId).
-      putEmberThread({ status: "attention", statusReason: "finished" }, [
-        thread("a", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 10 }),
-        thread("c", { status: "attention", statusReason: "question: Which?", statusChangedAtMs: 20 }),
-      ]);
-      const jump = () => press(terminal, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
-      jump();
-      expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: EMBER_THREAD });
+    it("each key is its row's call, and the window selects nothing itself", () => {
+      expect([waiting(terminal), done(terminal), down(terminal), up(outside)].map((e) => e.defaultPrevented)).toEqual([true, true, true, true]);
+      expect(sent()).toEqual([{ among: "waiting" }, { among: "done" }, {}, { back: "true" }]);
+      expect(useUiStore.getState().selection).toEqual(HOME);
       expect(useNeedsStore.getState().popup).toBeNull();
-      jump();
-      expect(useNeedsStore.getState().popup).toBe("c");
-      jump();
-      expect(useNeedsStore.getState().popup).toBe("a");
-      jump();
-      // Back to Ember: the popup closes and its chat is selected.
-      expect(useNeedsStore.getState().popup).toBeNull();
-      expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: EMBER_THREAD });
-      setEmberEnabled(false);
-      jump();
-      expect(useNeedsStore.getState().popup).toBe("c");
     });
 
-    it("before the window's first draw it asks for the popup all the same", () => {
-      setShellMode("waiting");
-      useThreadsStore.setState({ byId: { a: thread("a", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 10 }) }, order: ["a"] });
-      press(terminal, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
-      expect(useNeedsStore.getState().popup).toBe("a");
+    it("three presses at once are three calls: the daemon goes one thread on for each", () => {
+      down(outside);
+      down(outside);
+      down(outside);
+      expect(sent()).toEqual([{}, {}, {}]);
     });
 
-    it("goes on from a focused text field (the popup's reason field), and not while the palette is open", () => {
-      useThreadsStore.setState({
-        byId: {
-          a: thread("a", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 10 }),
-          c: thread("c", { status: "attention", statusReason: "question: Which?", statusChangedAtMs: 20 }),
-        },
-        order: ["a", "c"],
-      });
-      press(input, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
-      expect(useNeedsStore.getState().popup).toBe("c");
-      press(input, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
-      expect(useNeedsStore.getState().popup).toBe("a");
+    it("waiting goes on from a focused text field (the popup's reason field), and not while the palette is open", () => {
+      waiting(input);
+      expect(sent()).toEqual([{ among: "waiting" }]);
       useUiStore.getState().openPalette();
-      press(outside, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
-      expect(useNeedsStore.getState().popup).toBe("a");
+      waiting(outside);
+      done(outside);
+      expect(sent()).toEqual([{ among: "waiting" }]);
       useUiStore.getState().closePalette();
     });
 
     it("a rebound chord moves it: cmd+shift+n then does nothing", () => {
       useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.call === NEXT_WAITING ? { ...c, keybindings: ["cmd+alt+j"] } : c)) }));
-      useThreadsStore.setState({ byId: { a: thread("a", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 10 }) }, order: ["a"] });
-      press(outside, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
-      expect(useNeedsStore.getState().popup).toBeNull();
+      waiting(outside);
+      expect(sent()).toEqual([]);
       press(outside, { key: "j", code: "KeyJ", metaKey: true, altKey: true });
-      expect(useNeedsStore.getState().popup).toBe("a");
+      expect(sent()).toEqual([{ among: "waiting" }]);
     });
 
-    it("does nothing visible when no thread needs the user", () => {
-      useThreadsStore.setState({ byId: { b: thread("b") }, order: ["b"] });
-      const before = useUiStore.getState().selection;
-      press(terminal, { key: "n", code: "KeyN", metaKey: true, shiftKey: true });
-      expect(useNeedsStore.getState().popup).toBeNull();
-      expect(useUiStore.getState().selection).toEqual(before);
-      expect(nextAttention()).toBe(false);
-    });
-  });
-
-  describe("cmd+shift+b (thread.next done) in the window shell: the unread thread that changed last", () => {
-    beforeEach(() => {
-      setShellMode("shell");
-      useCommandsStore.setState((s) => ({ commands: [...s.commands, cmd({ name: "thread.next", call: NEXT_DONE, given: { among: "done" }, keybindings: ["cmd+shift+b"] })] }));
-    });
-    afterEach(() => {
-      setShellMode("waiting");
-    });
-
-    it("opens it here, from a thread's prompt too, with no round trip; cmd+b still toggles the sidebar", () => {
-      useThreadsStore.setState({
-        byId: {
-          a: thread("a", { status: "attention", statusReason: "finished", statusChangedAtMs: 10 }),
-          b: thread("b", { status: "attention", statusReason: "permission: Bash ls", statusChangedAtMs: 30 }),
-          c: thread("c", { status: "attention", statusReason: "finished", statusChangedAtMs: 20 }),
-        },
-        order: ["a", "b", "c"],
-      });
-      runCommandForResult.mockClear();
-      press(terminal, { key: "b", code: "KeyB", metaKey: true, shiftKey: true });
-      // c finished last; b is a blocked ask (Needs you's).
-      expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "c" });
-      expect(runCommandForResult).not.toHaveBeenCalledWith("thread.next", expect.anything(), expect.anything());
+    it("cmd+b still toggles the sidebar beside cmd+shift+b", () => {
       const expanded = useUiStore.getState().sidebarExpanded;
       press(outside, { key: "b", code: "KeyB", metaKey: true });
       expect(useUiStore.getState().sidebarExpanded).toBe(!expanded);
-      expect(useUiStore.getState().selection).toEqual({ kind: "thread", id: "c" });
+      expect(sent()).toEqual([]);
+      useUiStore.setState({ sidebarExpanded: expanded });
     });
 
-    it("does nothing when no thread is unread", () => {
-      useThreadsStore.setState({ byId: { b: thread("b", { status: "attention", statusReason: "question: Which?" }) }, order: ["b"] });
-      const before = useUiStore.getState().selection;
-      press(outside, { key: "b", code: "KeyB", metaKey: true, shiftKey: true });
-      expect(useUiStore.getState().selection).toEqual(before);
+    it("a plain text field keeps the list's chords (only back and forward leave one)", () => {
+      expect(down(input).defaultPrevented).toBe(false);
+      expect(sent()).toEqual([]);
     });
   });
 
@@ -707,85 +625,6 @@ describe("handleKeyDown precedence", () => {
       });
     });
 
-  });
-
-  describe("cmd+shift+[ / cmd+shift+] step through the sidebar order", () => {
-    // The same sidebar as cmd+1..9's: d, f, b, e, c, then under Working: a.
-    beforeEach(() => {
-      useCommandsStore.setState((s) => ({
-        commands: [...s.commands, cmd({ name: "thread.next", call: NEXT_BACK, given: { back: "true" }, keybindings: ["cmd+shift+["] }), cmd({ name: "thread.next", keybindings: ["cmd+shift+]"] })],
-      }));
-      useThreadsStore.setState({
-        byId: {
-          a: thread("a", { status: "busy" }),
-          b: thread("b", { state: "disconnected", status: "error", statusReason: "interrupted" }),
-          c: thread("c"),
-          d: thread("d", { status: "attention", statusReason: "question: Which?" }),
-          e: thread("e", { status: "attention", statusReason: "finished" }),
-          f: thread("f", { status: "busy", pinned: true }),
-        },
-        order: ["a", "b", "c", "d", "e", "f"],
-      });
-      useUiStore.setState({ selection: HOME });
-    });
-    const step = (by: 1 | -1, target: Element = outside) => {
-      const e = by === 1 ? press(target, { key: "}", code: "BracketRight", metaKey: true, shiftKey: true }) : press(target, { key: "{", code: "BracketLeft", metaKey: true, shiftKey: true });
-      expect(e.defaultPrevented).toBe(true);
-      const sel = useUiStore.getState().selection;
-      return sel.kind === "thread" ? sel.id : sel.kind;
-    };
-
-    it("next from HOME selects the first row, then walks down and wraps", () => {
-      expect([1, 2, 3, 4, 5, 6, 7].map(() => step(1))).toEqual(["d", "f", "b", "e", "c", "a", "d"]);
-      expect(runCommandForResult).not.toHaveBeenCalled();
-    });
-
-    it("previous from HOME selects the last row, then walks up and wraps", () => {
-      expect([1, 2, 3, 4, 5, 6, 7].map(() => step(-1))).toEqual(["a", "c", "e", "b", "f", "d", "a"]);
-    });
-
-    it("rows of a collapsed section do not count; a thread in one starts like a page", () => {
-      useUiStore.setState({ workingCollapsed: true, selection: { kind: "thread", id: "c" } });
-      expect(step(1)).toBe("d");
-      expect(step(-1)).toBe("c");
-      useUiStore.setState({ selection: { kind: "thread", id: "a" } });
-      expect(step(-1)).toBe("c");
-    });
-
-    it("a hidden thread selected starts from its creator's row, and is never a stop", () => {
-      useThreadsStore.setState((s) => ({ byId: { ...s.byId, g: thread("g", { createdBy: "d" }) }, order: [...s.order, "g"] }));
-      useUiStore.setState({ selection: { kind: "thread", id: "g" } });
-      expect(step(1)).toBe("f");
-      expect(step(-1)).toBe("d");
-      expect(step(1)).toBe("f");
-    });
-
-    it("on the rail: its icons, every Needs you and Active one, and no Working row", () => {
-      useShellSidebarStore.setState({ activeCollapsed: true });
-      useUiStore.setState({ sidebarExpanded: false });
-      try {
-        expect([1, 2, 3, 4, 5, 6].map(() => step(1))).toEqual(["d", "f", "b", "e", "c", "d"]);
-      } finally {
-        useShellSidebarStore.setState({ activeCollapsed: false });
-        useUiStore.setState({ sidebarExpanded: true });
-      }
-    });
-
-    it("does nothing with no rows", () => {
-      useThreadsStore.setState({ byId: {}, order: [] });
-      expect(step(1)).toBe("compose");
-      expect(step(-1)).toBe("compose");
-    });
-
-    it("works from a focused shell", () => {
-      expect(step(1, terminal)).toBe("d");
-      expect(step(1, terminal)).toBe("f");
-    });
-
-    it("a plain text field keeps them (only back and forward leave one)", () => {
-      expect(press(input, { key: "}", code: "BracketRight", metaKey: true, shiftKey: true }).defaultPrevented).toBe(false);
-      expect(useUiStore.getState().selection).toEqual(HOME);
-    });
   });
 
   it("text fields consume command chords", () => {

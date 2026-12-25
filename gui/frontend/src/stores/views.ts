@@ -11,9 +11,8 @@ import { create } from "zustand";
 import { useUiStore } from "./ui";
 import { parsePluginView, showPluginView } from "./pluginPanel";
 import { leaveSubagent } from "./subagentView";
-import { jumpToNeighbour } from "./threadNeighbours";
-import { openNextNeedsPopup } from "./needs";
-import { openNextFinished } from "./finishedNext";
+import { closeNeedsPopup, openNeedsPopup } from "./needs";
+import { carriedOutPopup } from "./sidebarReport";
 import { presentPromptHistory } from "./historyComposers";
 import { presentFileFinder } from "./fileFinder";
 import { presentSearch } from "./threadSearch";
@@ -153,22 +152,15 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
       // view.forward: the selection after this one, after going back.
       historyCommand(1);
       return true;
-    case "thread.next.back":
-      // thread.next --back: the thread above the current one in the sidebar, wrapping.
-      jumpToNeighbour(-1);
+    case "needs.popup": {
+      // thread.next waiting: the daemon chose the thread whose Needs you popup opens (none: the
+      // one open closes, as Ember's chat opened); seq goes back in this window's next report.
+      const thread = params?.thread ?? "";
+      if (thread) openNeedsPopup(thread);
+      else closeNeedsPopup();
+      carriedOutPopup(Number(params?.seq ?? 0));
       return true;
-    case "thread.next":
-      // thread.next: the thread below the current one in the sidebar, wrapping.
-      jumpToNeighbour(1);
-      return true;
-    case "needs.next":
-      // thread.next waiting: the Needs you popup of the next thread that waits (nothing when none does).
-      openNextNeedsPopup();
-      return true;
-    case "finished.next":
-      // thread.next done: the unread thread that changed last, in any space (nothing when none is).
-      openNextFinished();
-      return true;
+    }
     case "pane.fullscreen":
       // pane.fullscreen: the shell window's full screen pane (shell/fullscreen.ts); the classic window has none.
       return !shellDrawn() || presentFullscreen(params);

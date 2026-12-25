@@ -34,6 +34,7 @@ import { goG, identify, layoutChange, layoutRpcError, panes, type Node, type Op,
 import { Layout, lastOpen, spaceOf, type Edge } from "../layoutcore/model";
 import { openedTab } from "../layoutcore/opened";
 import type { World } from "../world";
+import { NO_WINDOW, type Among, type Where } from "../sidebarOrders";
 import type { AreaCommands } from "./area";
 import { gitHubRefusal, gitOpResult, openBranchPullRequest, openUrlOp } from "./projectGitOps";
 import * as B from "./lifecycleBackend";
@@ -126,6 +127,19 @@ function onlyFocus(ctx: Ctx, a: Args, name: string): void {
 /** implicit: the user's focus is no default for a call from inside a thread. */
 function implicit(ctx: Ctx, arg: string, noun: string): void {
   if (!callerIsUser(ctx)) invalid(`from inside a thread, name the ${noun} (--${arg}): the user's focused ${noun} is not yours to act on; \`code-foundry layout get\` lists the ids`);
+}
+
+/** ThreadNextDeps.anchor: a thread's row in the sidebar, its own or its nearest listed creator's; "" for none. */
+function sidebarAnchor(world: World, id: string): string {
+  const seen = new Set<string>();
+  for (let cur = id; cur !== "" && !seen.has(cur); ) {
+    seen.add(cur);
+    const t = world.threads.get(cur);
+    if (!t) return "";
+    if (!t.createdBy || !world.threads.has(t.createdBy)) return cur;
+    cur = t.createdBy;
+  }
+  return "";
 }
 
 function findSpace(st: State, id: string): Space | undefined {
@@ -1757,14 +1771,38 @@ function viewCommands(world: World): CommandEntry[] {
     }),
     show("view.back", "back"),
     show("view.forward", "forward"),
-    // thread.next (commands_view_thread_next.go): the sidebar's next (back: the one above), or among waiting or done.
+    // thread.next (commands_view_thread_next.go): the daemon chooses by the order the window
+    // reports (mock/sidebarOrders.ts), from where the layout has the user, and takes them there.
     verb("thread.next", {
       run: (ctx, a) => {
-        const among = a.among ?? "";
+        const among = (a.among || "list") as Among;
         const back = a.back === "true";
-        if (back && among !== "" && among !== "list") invalid(`back goes with the sidebar's list, not ${among}`);
-        const view = back ? "thread.next.back" : among === "waiting" ? "needs.next" : among === "done" ? "finished.next" : "thread.next";
-        return world.emitTo(showView(view)).cliResult(ctx);
+        if (back && among !== "list") invalid(`back goes with the sidebar's list, not ${among}`);
+        onlyFocus(ctx, a, "thread.next");
+        let rev = 0;
+        const where = (): Where => {
+          const st = world.layout.state();
+          const sp = findSpace(st, st.current_space);
+          const pane = sp ? panes(sp.root).find((p) => p.id === sp.focus) : undefined;
+          const thread = (pane?.tabs ?? []).find((t) => t.id === pane?.active)?.thread ?? "";
+          return { thread, anchor: sidebarAnchor(world, thread) };
+        };
+        const g = world.sidebarOrders.next(a.window ?? "", among, back, where, (g) => {
+          if (g.popup) {
+            world.emitTo(showView("needs.popup", { thread: g.thread, seq: String(g.popupSeq) }));
+            return;
+          }
+          const t = world.threads.get(g.thread);
+          const op: Op = { op: "open_thread", thread: g.thread, focus: true };
+          if (t && t.archivedAt !== null) op.archived = true;
+          if (t && (t.snoozedUntil !== null || t.savedAt !== null)) op.snoozed = true;
+          rev = apply(world, op, false).rev;
+          if (g.popupSeq) world.emitTo(showView("needs.popup", { thread: "", seq: String(g.popupSeq) }));
+        });
+        if (!g) precondition(`${NO_WINDOW}${a.window ? ": this window has not drawn it yet" : ""}: open the app first (code-foundry app open)`);
+        const json = JSON.stringify({ ...(g.thread ? { thread: g.thread } : {}), ...(g.popup ? { popup: true } : {}), ...(rev ? { revision: rev } : {}) });
+        const msg = ctx?.activeView ? "" : !g.thread ? "no thread to go to" : g.popup ? `opened the Needs you popup of thread ${g.thread}` : `went to thread ${g.thread}`;
+        return Promise.resolve({ message: msg, resultJson: json, ...(rev ? { layoutRevision: BigInt(rev) } : {}) });
       },
     }),
     // thread.goto (commands_view_thread_goto.go): the Go to Thread page, or with text the Find dialog.

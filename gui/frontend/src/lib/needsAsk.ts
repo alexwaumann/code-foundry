@@ -3,7 +3,6 @@
  * next thread for cmd+shift+a, and when a short pane draws the ask as one line above the composer.
  */
 import type { ThreadItemView, ThreadPendingView, ThreadRequestView } from "@/api/thread";
-import { nextAfter } from "@/lib/tree";
 import { parseObject, relPath, str } from "@/lib/toolSummary";
 import { isNothingNew } from "@/lib/workerRuns";
 
@@ -55,17 +54,6 @@ export function contextLine(items: readonly ThreadItemView[], askOrdinal: number
     if (!best || it.ordinal > best.ordinal) best = { ordinal: it.ordinal, text: it.text };
   }
   return best ? lastLine(best.text) : "";
-}
-
-/**
- * Where cmd+shift+a goes: the Needs you list's next after `from` (the popup's thread, else the
- * focused one), wrapping; the first when `from` is not in the list. `ember` is Ember's thread
- * while it waits on the user ("" otherwise, stores/ember.ts emberAttentionId): its row sits above
- * the list in the sidebar, so it comes first in the round. null when nothing waits.
- */
-export function nextNeedsThread(needs: readonly string[], from: string | null, ember = ""): string | null {
-  const round = ember ? [ember, ...needs.filter((id) => id !== ember)] : needs;
-  return nextAfter(round, from !== null && round.includes(from) ? from : null, () => true);
 }
 
 /** The least of a pane's body the conversation keeps beside the full ask and the composer. */

@@ -157,6 +157,20 @@ export function currentClientId(): string {
 }
 let reports: Promise<void> = Promise.resolve();
 
+const joinedHooks = new Set<(clientId: string) => void>();
+
+/**
+ * Calls fn with the client id each time a window's events stream has joined the daemon: what
+ * the daemon keeps per window (its sidebar's order) starts again with a new stream. Returns the
+ * removal.
+ */
+export function onStreamJoined(fn: (clientId: string) => void): () => void {
+  joinedHooks.add(fn);
+  return () => {
+    joinedHooks.delete(fn);
+  };
+}
+
 /** A fresh client id per stream (getRandomValues works outside secure contexts too). */
 function newClientId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -230,6 +244,7 @@ export async function* watchEvents(
         // The daemon has registered the stream: catch up on a change made while it opened.
         first = false;
         void reportClientState();
+        for (const fn of joinedHooks) fn(me.id);
       }
       const isHeartbeat = ev.event.case === "heartbeat";
       opts?.onEnvelope?.({ seq: ev.seq, epoch: ev.epoch, isHeartbeat });

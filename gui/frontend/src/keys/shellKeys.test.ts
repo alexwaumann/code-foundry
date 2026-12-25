@@ -54,6 +54,9 @@ function chordsOf(cell: string): string[] {
 
 const VIEW = "(view action)";
 
+/** The table's verbs that the daemon chooses for (internal/sidebar): the key runs the command itself. */
+const DAEMON_CHOOSES: ReadonlySet<string> = new Set(["thread.next waiting"]);
+
 /** The verbs of each row, as internal/command TestShellKeyTable has them. */
 const WANT: Readonly<Record<string, readonly string[]>> = {
   "cmd+n": ["thread.new"],
@@ -124,7 +127,7 @@ describe("the spec's key table in the window's keymap", () => {
         continue;
       }
       expect(bound.get(chord)?.call, chord).toBe(verb);
-      expect(hasShellPresenter(verb), verb).toBe(true);
+      expect(hasShellPresenter(verb), verb).toBe(!DAEMON_CHOOSES.has(verb));
     }
   });
 
