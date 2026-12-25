@@ -1,6 +1,8 @@
 import { expect, it } from "bun:test";
+import type { PullRequest } from "@cf/view";
 import type { Standing, Written } from "../src/data";
-import { detailState, missingText } from "../src/detail";
+import { detailState, missingText, seedDetail } from "../src/detail";
+import { readiness } from "../src/readiness";
 
 const standing = { pullRequest: { title: "Ship" }, commit: { sha: "abc", commits: { total: 1, more: false } } } as unknown as Standing;
 const written = { body: "Description", commit: { commits: { items: [{ sha: "abc" }] } } } as unknown as Written;
@@ -30,4 +32,28 @@ it.each([
 it("says why the texts are missing", () => {
   expect(missingText(tooLarge)).toContain("too large");
   expect(missingText({ error: "boom" })).toContain("boom");
+});
+
+/** A row as the lists have it: asked of "me" by name, approved by "kim" before the last push. */
+const row = {
+  repo: "org/repo", number: 7, url: "", revision: 1, partial: false, title: "Fix", state: "open", draft: false,
+  author: { login: "aria" }, crossRepository: false, head: { branch: "topic", sha: "new" }, base: { branch: "main" },
+  checks: { state: "success", total: 3, passed: 3, failed: 0, pending: 0, skipped: 0 },
+  review: { decision: "review-required", requested: { items: [{ kind: "user", login: "me" }], more: false },
+    latest: { items: [{ author: { login: "kim" }, state: "approved", commitSha: "old" }], more: false } },
+  mergeable: "mergeable", mergeStatus: "blocked", needs: [{ kind: "review", reason: "requested" }],
+  additions: 1, deletions: 2, changedFiles: 1, commentCount: 0, reviewCount: 1,
+} as PullRequest;
+
+it("seeds the readiness rows from the row, granting nothing and saying no verdict", () => {
+  const seed = seedDetail(row);
+  expect(seed.viewer).toEqual({ canUpdate: false, canClose: false, canReopen: false });
+  expect(seed.merging).toMatchObject({ methods: [], unknown: true });
+  expect(seed.reviewers.items).toEqual([
+    { kind: "user", login: "me", requested: true, stale: false },
+    { kind: "user", login: "kim", state: "approved", requested: false, stale: true },
+  ]);
+  const { rows } = readiness(seed, "me");
+  expect(rows.map(r => r.text)).toEqual(["3 checks passed", "Review required", "No conflicts with main"]);
+  expect(rows.find(r => r.requested)?.task).toBe("review");
 });

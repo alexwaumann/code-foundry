@@ -1,8 +1,8 @@
 import { expect, it } from "bun:test";
 import type { Check, PullRequestDetail } from "@cf/view";
-import { checksBadge, columns } from "../src/columns";
+import { checksBadge, columns, rowText } from "../src/columns";
 import { countScale } from "../src/dashboard";
-import { groups } from "../src/model";
+import { groups, type Row } from "../src/model";
 import { checkSummary } from "../src/readiness";
 
 it("keeps the review reason and title aligned when less important columns drop out", () => {
@@ -48,4 +48,16 @@ it("separates workflow approvals, running checks and aggregate-only failures", (
   expect(checkSummary(detail)).toMatchObject({ text: "1 check running", detail: "1 passed", approvals: 1 });
   commit.checks.failed = 1;
   expect(checkSummary(detail)).toMatchObject({ text: "1 check failing", failure: true });
+});
+
+it("finds a row that is not drawn by the words its cells show", () => {
+  const now = Date.parse("2026-12-25T12:00:00Z");
+  const row = {
+    pr: { repo: "org/atlas", number: 12, title: "Restore focus", draft: true, partial: false, author: { login: "Me" },
+      checks: { total: 2, passed: 1, failed: 1, pending: 0, skipped: 0 }, commentCount: 2, reviewCount: 1,
+      additions: 1200, deletions: 3, updatedAt: "2026-12-25T10:00:00Z" },
+    reason: "Approved", status: { label: "Checks failing", tone: "error", rank: 0 },
+  } as unknown as Row;
+  expect(rowText(columns("reviewed", 1152), row, "me", now)).toBe("atlas #12 you DRAFT Restore focus You approved 1/2 failing +1,200 −3 2h");
+  expect(rowText(columns("authored", 1152), { ...row, pr: { ...row.pr, partial: true } }, "me", now)).toBe("atlas #12 DRAFT Restore focus CI failing 1/2 failing 2h");
 });

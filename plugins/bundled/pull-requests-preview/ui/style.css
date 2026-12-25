@@ -39,6 +39,8 @@ strong { font-weight: 550 }
 .notice .icon { padding: 2px; min-height: 0 }
 .empty { padding: 68px 12px; display: grid; justify-items: center; gap: 7px; text-align: center; overflow-wrap: anywhere }
 .empty svg { width: 23px; height: 23px; color: var(--cf-icon-muted); margin-bottom: 4px }
+.empty p { max-width: 36em }
+.empty.page { min-height: 100vh; align-content: center; padding-block: 0 }
 /* Dashboard. The same column measurements apply to headings and rows
    even when a section is longer than the virtual window. */
 .queue-title {
@@ -77,6 +79,13 @@ strong { font-weight: 550 }
 .queue-groups button:enabled:hover { background: var(--cf-control-hover) }
 .queue-groups button[aria-pressed=true] { border-color: var(--cf-focus); box-shadow: 0 0 0 1px var(--cf-focus) }
 .queue-groups:has([aria-pressed=true]) [aria-pressed=false]:not(:hover) { opacity: .58 }
+/* Before the first answer, the original's skeleton: two charts, five cards, a heading and four rows. */
+.board.loading { display: grid; gap: 12px }
+.board.loading .charts, .board.loading .queue-groups { margin-bottom: 12px }
+.board.loading .charts > * { height: 144px; border-radius: 8px }
+.board.loading .queue-groups > * { height: 80px; border-radius: 8px }
+.board.loading .heading { height: 16px; width: 192px }
+.board.loading .row { height: 36px }
 .filters { margin-bottom: 16px; gap: 8px }
 .search { flex: 1 1 155px; background: var(--cf-input); color: var(--cf-icon-muted) }
 .search input { color: var(--cf-text); flex: 1; min-width: 40px; outline: none }
@@ -194,7 +203,7 @@ select { max-width: 38%; text-overflow: ellipsis }
 .check-link svg, .permalink { opacity: 0 }
 .check-link:is(:focus-visible,:hover) svg, .comment:is(:focus-within,:hover) .permalink { opacity: 1 }
 .check .push { flex: none; max-width: 42%; text-align: right }
-.files, .timeline { padding-inline: 16px }
+.timeline { padding-inline: 16px }
 .timeline { padding-top: 12px }
 .disclosure { display: flex; align-items: center; gap: 6px; text-align: left; min-height: 28px; font-weight: 500; font-size: 14px; color: var(--cf-text-muted) }
 button.disclosure:hover, .sort:hover { color: var(--cf-text) }
@@ -253,20 +262,15 @@ button.commit { width: 100%; text-align: left }
   .spin { animation: turn 1s linear infinite }
   @keyframes turn { to { transform: rotate(360deg) } }
 }
-.file-tools { gap: 6px; margin-block: 12px }
-.file-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; width: 100%; text-align: left; overflow-wrap: anywhere }
-.file-row { border-bottom: 1px solid var(--cf-divider) }
-.file-row:hover { background: var(--cf-control-hover) }
-.file-row .changes { margin-left: auto }
-.file-path { min-width: 0 }
-.file-path .muted { display: block; font-size: 12px }
-.file-status { width: 66px; flex: none; font-size: 12px; color: var(--cf-text-muted) }
-.file-status.added { color: var(--cf-success-text) }
-.file-status.deleted { color: var(--cf-error-text) }
-.file-status.renamed { color: var(--cf-link) }
-/* An open file's diff scrolls in its own box, which is as tall as the page below the bar with the tabs. */
-.one-file { --bar: 45px; display: flex; flex-direction: column; height: calc(100dvh - var(--bar)); scroll-margin-top: var(--bar) }
-.file-diff { flex: 1; min-height: 0; margin-inline: -16px; border-top: 1px solid var(--cf-divider); outline: none }
+/* Before the detail: bars where its parts will be, under the row's header when the app has the row. */
+.loading-detail { display: grid; gap: 12px; padding: 16px }
+.seed-requirements { padding: 12px 16px 0 }
+.seed-requirements + .loading-detail { padding-top: 4px }
+.menu-pending { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--cf-text-muted); opacity: .4 }
+.menu-pending svg { width: 16px; height: 16px }
+.empty .retry { margin-top: 8px }
+.updating { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.updating + .diff { flex: none }
 @media (max-width: 679px) {
   .overview { display: flex; flex-direction: column }
   .metadata { flex-flow: row wrap; align-items: center; border: none; gap: 8px 20px; padding: 12px 16px 0 }
@@ -280,9 +284,6 @@ button.commit { width: 100%; text-align: left }
   .requirement { flex-wrap: wrap; row-gap: 6px }
   .condition { flex-basis: calc(100% - 24px) }
   .requirement > .control, .check-actions { margin-left: 24px; flex-direction: row }
-  .file-row { gap: 6px }
-  .file-status { width: 54px }
-  .file-tools .search { flex-basis: 100% }
 }
 @media (max-height: 480px) {
   .review-header { padding-block: 2px 6px }

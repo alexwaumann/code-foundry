@@ -74,5 +74,13 @@ export function useDetail(target) {
  * a thread that links the pull request does not send the rest again.
  */
 export function useWork(target) {
-    return useResource("pr.get", target, { select: ["work"] }).data?.work;
+    return useResource("pr.get", target, workRead).data?.work;
 }
+/**
+ * The pull request's row, which the app has from its lists or the last read: what the tab shows
+ * while the rest is on its way. The same read as useWork, which brings the row along.
+ */
+export function useRow(target) {
+    return useResource("pr.get", target, workRead).data?.pullRequest;
+}
+const workRead = { select: ["pullRequest", "work"] };

@@ -1,11 +1,10 @@
 import { Ban, Check, CircleCheck, CircleDashed, CircleDot, CircleX, Clock, Eye, GitCompareArrows, GitPullRequest, GitPullRequestDraft,
   MessageCircle, RotateCw, TriangleAlert, UserX } from "@cf/icons";
 import { Changes, PullIcon, Time } from "./common.js";
-import { checksBadge, columns } from "./columns.js";
+import { checksBadge, reasonText, type Layout } from "./columns.js";
 import { key, sections, statusLabel, type Row, type Section } from "./model.js";
 
-type Layout = ReturnType<typeof columns>;
-const headings = { ...sections, authored: "Your open pull requests", projects: "Everything else open in your projects", merged: "Merged in the last 7 days" };
+export const headings = { ...sections, authored: "Your open pull requests", projects: "Everything else open in your projects", merged: "Merged in the last 7 days" };
 export function TableHeading({ section, count, subtitle, layout }: {
   section: Section; count: number; subtitle: string; layout: Layout;
 }) {
@@ -30,11 +29,12 @@ function Status({ status: { label, tone } }: { status: Row["status"] }) {
 }
 
 function Reason({ reason }: { reason?: string }) {
-  if (reason === "New commits" || reason === "Dismissed") return <span className="warning"><RotateCw />{reason}</span>;
-  if (reason === "Approved") return <span className="success"><Check />You approved</span>;
-  if (reason === "Changes requested") return <span className="error"><TriangleAlert />Changes requested</span>;
-  if (reason === "Commented") return <span className="muted"><MessageCircle />You commented</span>;
-  return <span><Eye />{reason}</span>;
+  const text = reasonText(reason);
+  if (reason === "New commits" || reason === "Dismissed") return <span className="warning"><RotateCw />{text}</span>;
+  if (reason === "Approved") return <span className="success"><Check />{text}</span>;
+  if (reason === "Changes requested") return <span className="error"><TriangleAlert />{text}</span>;
+  if (reason === "Commented") return <span className="muted"><MessageCircle />{text}</span>;
+  return <span><Eye />{text}</span>;
 }
 
 export function Cells({ layout, row, viewer, now }: { layout: Layout; row: Row; viewer?: string; now: number }) {
