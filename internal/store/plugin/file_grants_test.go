@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
@@ -26,8 +27,9 @@ import (
 // shownFiles is what the user showed in which tab, as internal/store/filegrant tells the manager:
 // a file of the reader's File view, until it is taken back.
 type shownFiles struct {
-	mu    sync.Mutex
-	shown map[string]string // tab → the file, where its links lead
+	mu      sync.Mutex
+	shown   map[string]string // tab → the file, where its links lead
+	watched map[string]int    // tab → its views on screen (Watch)
 }
 
 func (s *shownFiles) show(tab, file string) {
@@ -50,6 +52,23 @@ func (s *shownFiles) Grant(tab, kind, path string) fsx.Grant {
 		return nil
 	}
 	return shownFile{s: s, tab: tab, file: file}
+}
+
+func (s *shownFiles) Watch(tab string) func() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.watched[tab]++
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		s.watched[tab]--
+	}
+}
+
+func (s *shownFiles) onScreen(tab string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.watched[tab]
 }
 
 // Showable is every file but those called never.env.
@@ -99,7 +118,7 @@ func newGrantEnv(t *testing.T) *grantEnv {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g := &grantEnv{shown: &shownFiles{shown: map[string]string{}},
+	g := &grantEnv{shown: &shownFiles{shown: map[string]string{}, watched: map[string]int{}},
 		secret: filepath.Join(dir, "secret.env"), never: filepath.Join(dir, "never.env"),
 		other: filepath.Join(dir, "other.env"), link: filepath.Join(dir, "link.md")}
 	for _, f := range []string{g.secret, g.never, g.other} {
@@ -303,5 +322,47 @@ func TestAShownFileIsItsTabsAlone(t *testing.T) {
 	}
 	if _, _, err := e.m.WatchSurface(t.Context(), fileRef(e.secret, "t-1")); !errors.Is(err, plugin.ErrNotShown) {
 		t.Errorf("the view after the grant ended: %v", err)
+	}
+}
+
+// A view whose file is no longer shown in its tab is refused at once (Manager.ReattachTab): its
+// stream ends with ErrNotShown, and the window draws the Show button. The views of other tabs go on.
+func TestALapsedTabIsAskedAgain(t *testing.T) {
+	e := newGrantEnv(t)
+	e.shown.show("t-1", e.secret)
+	lapsed := e.watchRef(fileRef(e.secret, "t-1"))
+	e.next(lapsed)
+	plain := filepath.Join(filepath.Dir(e.secret), "notes.md")
+	if err := os.WriteFile(plain, []byte("notes\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	other := e.watchRef(fileRef(plain, "t-2"))
+	e.next(other)
+
+	if n := e.shown.onScreen("t-1"); n != 1 {
+		t.Fatalf("the File tab's view is on screen %d times", n)
+	}
+	e.shown.end("t-1")
+	e.m.ReattachTab("t-1")
+	u := lapsed.until("the refusal", func(u plugin.SurfaceUpdate) bool { return u.Err != nil })
+	if !errors.Is(u.Err, plugin.ErrNotShown) {
+		t.Fatalf("the stream ended with %v", u.Err)
+	}
+	if _, ok := <-lapsed.ch; ok {
+		t.Error("the stream goes on after its refusal")
+	}
+	select {
+	case u, ok := <-other.ch:
+		if !ok || u.Err != nil {
+			t.Errorf("the view of another tab ended: %v", u.Err)
+		}
+	default:
+	}
+	// Its view is off screen once its stream ended, and the other's once the window lets it go.
+	other.cancel()
+	for deadline := time.Now().Add(5 * time.Second); e.shown.onScreen("t-1") != 0 || e.shown.onScreen("t-2") != 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("on screen: t-1 %d, t-2 %d", e.shown.onScreen("t-1"), e.shown.onScreen("t-2"))
+		}
 	}
 }
