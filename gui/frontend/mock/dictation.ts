@@ -1,7 +1,8 @@
 /**
  * Mock dictation: DictationService and the dictation.* commands, with no engine and no
  * microphone. Enabled is the dictation.enabled setting; the rest is scripted. A session
- * plays levels every 50 ms and the script's phrases (default two, 1 s apart); Stop with
+ * plays levels every 50 ms and the script's phrases (default two, 1 s apart), counted from
+ * when its Session stream first opens; Stop with
  * flush plays the flush phrase first when the script has one. Download fills in over about
  * 1.5 s and turns dictation on.
  *
@@ -135,9 +136,11 @@ interface MockSession {
   ended: DictationEndReason | null;
   /** Set between Stop with flush and the session's end (DictationSession.stopping). */
   stopping: boolean;
+  /** The script has begun to play (at the first Session stream). */
+  playing: boolean;
 }
 
-const newSession = (clientId: string): MockSession => ({ id: `dict-${randomBytes(8).toString("hex")}`, clientId, startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false });
+const newSession = (clientId: string): MockSession => ({ id: `dict-${randomBytes(8).toString("hex")}`, clientId, startedAt: new Date(), hub: new Hub<SessionEventInit>(), timers: [], ended: null, stopping: false, playing: false });
 
 export class MockDictation {
   private downloaded = false;
@@ -352,13 +355,19 @@ export class MockDictation {
       }
       s.startedAt = new Date();
     }
-    this.play(s);
     this.publish();
     return s.id;
   }
 
-  /** Levels every 50 ms, the script's phrases `gapMs` apart, and silence's end when scripted. */
+  /**
+   * Levels every 50 ms, the script's phrases `gapMs` apart, and silence's end when scripted.
+   * The script is what the user says, which they say once the mic listens: played from Start,
+   * a short gap's phrase went out before a page that heard Start late was listening, and the
+   * session's Hub, like the daemon's bus, keeps nothing for a later subscriber.
+   */
   private play(s: MockSession): void {
+    if (s.playing) return;
+    s.playing = true;
     let t = 0;
     const level = setInterval(() => {
       t += 1;
@@ -418,6 +427,8 @@ export class MockDictation {
       return;
     }
     yield { event: { case: "heartbeat", value: {} } };
+    // Its timers publish later, by which time the loop below has subscribed.
+    this.play(s);
     for await (const ev of s.hub.subscribe(signal)) {
       yield ev;
       if (ev.event?.case === "ended") return;
