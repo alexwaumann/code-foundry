@@ -9349,7 +9349,7 @@
     {
       "name": "worktree.list",
       "title": "List Worktrees",
-      "description": "List checkouts with their branch, Git status, base and the fetch, pull or push the app runs there: a thread's (its projects, CLAUDE.md and workspace folder; from a thread's CLI its own, --thread= for all), a project's, one (--worktree), or every project's.",
+      "description": "List checkouts with their branch, Git status, base and the fetch, pull or push the app runs there: a thread's (its projects, CLAUDE.md and workspace folder; from a thread's CLI its own, --thread= for all), a project's, one (--worktree), or every project's. --project or --worktree lists that one's whatever thread asks; with --thread too, only what that thread has there.",
       "category": "Worktree",
       "args": [
         {
@@ -9366,9 +9366,13 @@
         {
           "name": "thread",
           "type": "ARG_TYPE_STRING",
-          "description": "Only the checkouts this thread works in (default from a thread's CLI: its own) (or a unique suffix of 4+ characters)",
+          "description": "Only the checkouts this thread works in (default from a thread's CLI, without --project or --worktree: its own) (or a unique suffix of 4+ characters)",
           "defaultToThreadEnv": true,
-          "id": true
+          "id": true,
+          "threadEnvUnless": [
+            "project",
+            "worktree"
+          ]
         },
         {
           "name": "cwd",

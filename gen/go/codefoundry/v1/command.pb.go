@@ -297,9 +297,13 @@ type ArgSpec struct {
 	Rest bool `protobuf:"varint,14,opt,name=rest,proto3" json:"rest,omitempty"`
 	// Only the app's window sets the arg (its composer's text): List has it for no other
 	// caller, and Invoke refuses it from one.
-	Internal      bool `protobuf:"varint,15,opt,name=internal,proto3" json:"internal,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Internal bool `protobuf:"varint,15,opt,name=internal,proto3" json:"internal,omitempty"`
+	// With default_to_thread_env: the args that narrow the call by themselves. When one of
+	// them is given, the CLI (and a page's bridge) sends no thread (worktree.list's thread
+	// gives way to project and worktree); an explicit value still goes with them.
+	ThreadEnvUnless []string `protobuf:"bytes,16,rep,name=thread_env_unless,json=threadEnvUnless,proto3" json:"thread_env_unless,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ArgSpec) Reset() {
@@ -435,6 +439,13 @@ func (x *ArgSpec) GetInternal() bool {
 		return x.Internal
 	}
 	return false
+}
+
+func (x *ArgSpec) GetThreadEnvUnless() []string {
+	if x != nil {
+		return x.ThreadEnvUnless
+	}
+	return nil
 }
 
 // CommandRow is one more call of a command that a key, a palette row or a menu makes: the
@@ -1272,7 +1283,7 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x06origin\x18\b \x01(\x0e2\x1a.codefoundry.v1.CallOriginR\x06origin\x12\x1b\n" +
 	"\tpage_path\x18\t \x01(\tR\bpagePath\x12.\n" +
 	"\x13active_pull_request\x18\n" +
-	" \x01(\tR\x11activePullRequestJ\x04\b\a\x10\bR\x17active_session_rendered\"\xf0\x03\n" +
+	" \x01(\tR\x11activePullRequestJ\x04\b\a\x10\bR\x17active_session_rendered\"\x9c\x04\n" +
 	"\aArgSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12+\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x17.codefoundry.v1.ArgTypeR\x04type\x12\x1a\n" +
@@ -1294,7 +1305,8 @@ const file_codefoundry_v1_command_proto_rawDesc = "" +
 	"\x02id\x18\f \x01(\bR\x02id\x12#\n" +
 	"\rcontext_bound\x18\r \x01(\bR\fcontextBound\x12\x12\n" +
 	"\x04rest\x18\x0e \x01(\bR\x04rest\x12\x1a\n" +
-	"\binternal\x18\x0f \x01(\bR\binternal\"\xd8\x02\n" +
+	"\binternal\x18\x0f \x01(\bR\binternal\x12*\n" +
+	"\x11thread_env_unless\x18\x10 \x03(\tR\x0fthreadEnvUnless\"\xd8\x02\n" +
 	"\n" +
 	"CommandRow\x12\x12\n" +
 	"\x04call\x18\x01 \x01(\tR\x04call\x128\n" +

@@ -48,14 +48,15 @@ func worktreeList(r *Registry) Command {
 		Title:     "List Worktrees",
 		Description: "List checkouts with their branch, Git status, base and the fetch, pull or push the app runs there: " +
 			"a thread's (its projects, CLAUDE.md and workspace folder; from a thread's CLI its own, --thread= for all), " +
-			"a project's, one (--worktree), or every project's.",
+			"a project's, one (--worktree), or every project's. --project or --worktree lists that one's whatever thread asks; " +
+			"with --thread too, only what that thread has there.",
 		Category:     "Worktree",
 		NoKeybinding: true,
 		Args: []ArgSpec{
 			{Name: "project", Type: String, ID: ProjectID, Description: "Only this project's checkouts: " + ProjectRefHelp},
 			{Name: "worktree", Type: Path, Description: "Only this checkout"},
-			{Name: "thread", Type: String, DefaultToThreadEnv: true, ID: ThreadID,
-				Description: "Only the checkouts this thread works in (default from a thread's CLI: its own)" + IDHelp},
+			{Name: "thread", Type: String, DefaultToThreadEnv: true, ThreadEnvUnless: []string{"project", "worktree"}, ID: ThreadID,
+				Description: "Only the checkouts this thread works in (default from a thread's CLI, without --project or --worktree: its own)" + IDHelp},
 			{Name: "cwd", Type: Path, DefaultToCwd: true, CLIOnly: true, Description: "A path in one of them, marked current"},
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {

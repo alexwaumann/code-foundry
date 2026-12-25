@@ -84,6 +84,11 @@ type ArgSpec struct {
 	// Context it never reads the caller's active thread: the GUI's active thread is
 	// the one the user is viewing.
 	DefaultToThreadEnv bool
+	// ThreadEnvUnless names the args that narrow the call by themselves: when one of them is
+	// given, DefaultToThreadEnv sends no thread, so that `worktree list --project X` inside a
+	// thread lists X's checkouts and not those the thread has in X. An explicit value still
+	// goes with them.
+	ThreadEnvUnless []string
 	// FileOrStdin makes the CLI read the value from a file when it is @<path>, or from
 	// stdin when it is - (String args only). Its Description says so with FileInput.
 	FileOrStdin bool
@@ -160,6 +165,8 @@ func (s ArgSpec) validate() error {
 		return errors.New("only a path or project arg can default to the working directory")
 	case s.DefaultToThreadEnv && (s.Type != String || s.Context != NoContext || s.Default != ""):
 		return errors.New("only a string arg without a context or default can default to $CODE_FOUNDRY_THREAD")
+	case len(s.ThreadEnvUnless) > 0 && !s.DefaultToThreadEnv:
+		return errors.New("ThreadEnvUnless is for an arg that defaults to $CODE_FOUNDRY_THREAD")
 	case s.AllowEmpty && (s.Type != String || !s.Required || s.Context != NoContext):
 		return errors.New("only a required string arg without a context can allow an empty value")
 	case s.ShowSize && s.Type != String:

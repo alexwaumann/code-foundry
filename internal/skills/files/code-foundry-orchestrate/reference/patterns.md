@@ -141,7 +141,8 @@ A thread can work in several projects at once (a product's repos), often with a 
 that holds their shared instructions and skills. `code-foundry worktree list` lists
 yours: one row per project with its checkout, the branch checked out there now and
 `CLAUDE.md`, then the workspace. The checkouts are the thread's: one you `git switch` to
-another branch stays yours, marked `(moved from <branch>)`.
+another branch stays yours, marked `(moved from <branch>)`. With `--project <id>` or
+`--worktree <path>` it lists that project's or that checkout, whether or not you work there.
 
 ```
 code-foundry worktree list

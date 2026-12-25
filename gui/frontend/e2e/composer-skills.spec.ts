@@ -55,6 +55,19 @@ async function expectAnchored(page: Page, before: { composer: Box; row: Box }): 
   expect(pop.y + pop.height).toBeLessThanOrEqual(page.viewportSize()?.height ?? 0);
 }
 
+/**
+ * Types "/<name>" and inserts that skill with Enter once its row is the highlighted one. The
+ * project's and the user's skills come with the project's list, after Claude Code's own
+ * commands: Enter before it picks among those (/code-review answers to "review"), or closes a
+ * card with no match.
+ */
+async function insertSkill(page: Page, name: string, description: string): Promise<void> {
+  await page.keyboard.type(`/${name}`);
+  await expect(rows(page).nth(0)).toContainText(description);
+  await expect(rows(page).nth(0)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+}
+
 const DEPLOY = "[/deploy](cf-skill://repo-cf/deploy)";
 const COMMIT = "[/commit](cf-skill://~/commit)";
 
@@ -157,8 +170,7 @@ test("Escape leaves the text; no matches says so once, then closes; Tab and a cl
 test("tags are atoms: Backspace removes one whole, undo restores it, a pasted token becomes a tag", async ({ page }) => {
   await openApp(page);
   await composeProject(page);
-  await page.keyboard.type("/review");
-  await page.keyboard.press("Enter");
+  await insertSkill(page, "review", "Review the diff against the base branch.");
   await expect(value(page)).toHaveAttribute("data-value", "[/review](cf-skill://repo-cf/review) ");
   await page.waitForTimeout(600); // a separate undo step (ProseMirror groups edits within 500 ms)
   await page.keyboard.press("Backspace"); // the space
@@ -180,10 +192,8 @@ test("tags are atoms: Backspace removes one whole, undo restores it, a pasted to
 test("hovering a skill tag says what it is", async ({ page }) => {
   await openApp(page);
   await composeProject(page);
-  await page.keyboard.type("/deploy");
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("/commit");
-  await page.keyboard.press("Enter");
+  await insertSkill(page, "deploy", "Ship the current branch to staging.");
+  await insertSkill(page, "commit", "Write a commit message and commit.");
   await expect(tags(page)).toHaveText(["/deploy", "/commit"]);
   const tip = page.getByTestId("prompt-tag-tooltip");
   await tags(page).nth(0).hover();

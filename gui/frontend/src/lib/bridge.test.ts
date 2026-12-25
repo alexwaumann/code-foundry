@@ -92,6 +92,8 @@ describe("fillPageArgs", () => {
   const cases: { name: string; args: Record<string, string>; specs: ArgSpecView[]; place?: typeof place; want: Record<string, string> }[] = [
     { name: "the thread for an arg that defaults to it", args: { prompt: "hi" }, specs: [spec("created-by", { defaultToThreadEnv: true }), spec("prompt")], want: { prompt: "hi", "created-by": "t-1" } },
     { name: "a page's own value wins", args: { "created-by": "t-2" }, specs: [spec("created-by", { defaultToThreadEnv: true })], want: { "created-by": "t-2" } },
+    { name: "no thread when the page narrowed the call itself", args: { project: "p-2" }, specs: [spec("project"), spec("thread", { defaultToThreadEnv: true, threadEnvUnless: ["project", "worktree"] })], want: { project: "p-2" } },
+    { name: "the thread when nothing narrows it", args: {}, specs: [spec("project"), spec("thread", { defaultToThreadEnv: true, threadEnvUnless: ["project", "worktree"] })], want: { thread: "t-1" } },
     { name: "an explicit empty value stays (the CLI's --flag=)", args: { "created-by": "" }, specs: [spec("created-by", { defaultToThreadEnv: true })], want: { "created-by": "" } },
     { name: "the thread's checkout for an arg that defaults to the cwd", args: {}, specs: [spec("cwd", { type: "path", defaultToCwd: true })], want: { cwd: "/wt/app" } },
     { name: "the cwd the page passed", args: { here: "/elsewhere" }, specs: [spec("here", { type: "path", defaultToCwd: true })], want: { here: "/elsewhere" } },

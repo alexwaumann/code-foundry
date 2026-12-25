@@ -20,8 +20,9 @@ import (
 )
 
 // fakeArgCommands serves a thread.new with a created-by that defaults to the thread
-// env and a thread.report whose data may come from a file or stdin, and records the
-// args of each Invoke.
+// env, a worktree.list whose thread gives way to a project or a worktree, and a
+// thread.report whose data may come from a file or stdin, and records the args of each
+// Invoke.
 type fakeArgCommands struct {
 	codefoundryv1connect.UnimplementedCommandServiceHandler
 
@@ -34,6 +35,11 @@ func (f *fakeArgCommands) List(context.Context, *connect.Request[v1.ListCommands
 		{Name: "thread.new", Title: "New Thread", Category: "Thread", Available: true, Args: []*v1.ArgSpec{
 			{Name: "prompt", Type: v1.ArgType_ARG_TYPE_STRING, FileOrStdin: true},
 			{Name: "created-by", Type: v1.ArgType_ARG_TYPE_STRING, DefaultToThreadEnv: true},
+		}},
+		{Name: "worktree.list", Title: "List Worktrees", Category: "Worktree", Available: true, Args: []*v1.ArgSpec{
+			{Name: "project", Type: v1.ArgType_ARG_TYPE_STRING, Id: true},
+			{Name: "worktree", Type: v1.ArgType_ARG_TYPE_PATH},
+			{Name: "thread", Type: v1.ArgType_ARG_TYPE_STRING, Id: true, DefaultToThreadEnv: true, ThreadEnvUnless: []string{"project", "worktree"}},
 		}},
 		{Name: "thread.send", Title: "Send to Thread", Category: "Thread", Available: true, Args: []*v1.ArgSpec{
 			{Name: "id", Type: v1.ArgType_ARG_TYPE_STRING, Required: true},
@@ -95,6 +101,15 @@ func TestCLIThreadEnvDefaultAndArgSources(t *testing.T) {
 			want: map[string]string{"created-by": ""}},
 		{name: "outside a thread nothing is sent", env: map[string]string{}, args: []string{"thread", "new"},
 			want: map[string]string{}},
+		// Who names a project or a checkout asks about that one, not about what the thread has there.
+		{name: "a thread's own checkouts", env: inThread, args: []string{"worktree", "list"},
+			want: map[string]string{"thread": "s-parent"}},
+		{name: "a project's checkouts from inside a thread", env: inThread, args: []string{"worktree", "list", "--project", "p-other"},
+			want: map[string]string{"project": "p-other"}},
+		{name: "one checkout from inside a thread", env: inThread, args: []string{"worktree", "list", "--worktree", dir},
+			want: map[string]string{"worktree": dir}},
+		{name: "a thread named with a project means both", env: inThread, args: []string{"worktree", "list", "--project", "p-other", "--thread", "s-other"},
+			want: map[string]string{"project": "p-other", "thread": "s-other"}},
 		{name: "data as given", args: []string{"thread", "report", "done", "--data", `{"n":2}`},
 			want: map[string]string{"status": "done", "data": `{"n":2}`}},
 		{name: "data from a file relative to the cwd", args: []string{"thread", "report", "done", "--data", "@r.json"},
