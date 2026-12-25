@@ -63,7 +63,7 @@ func (d ViewDeps) runPageOpen(ctx context.Context, uctx Context, a Args) (Result
 		if err != nil {
 			return nil, err
 		}
-		_, _, err = d.Artifacts.Attach(ctx, id, openedBy(uctx), artifact.Attachment{Files: []string{a.Path("path")}})
+		_, _, err = artifactsFor(ctx, d.Artifacts).Attach(ctx, id, openedBy(uctx), artifact.Attachment{Files: []string{a.Path("path")}})
 		if err != nil {
 			return nil, artifactErr(err)
 		}
@@ -160,6 +160,9 @@ func (d ViewDeps) pageInBrowser(ctx context.Context, uctx Context, a Args, threa
 	if d.PageInBrowser == nil {
 		return Result{}, connect.NewError(connect.CodeUnimplemented, errors.New("no browser here"))
 	}
+	if err := keptFiles(ctx, d.Artifacts, []string{path}); err != nil {
+		return Result{}, artifactErr(err)
+	}
 	url, err := d.PageInBrowser(ctx, path)
 	if err != nil {
 		var ce *connect.Error
@@ -169,7 +172,7 @@ func (d ViewDeps) pageInBrowser(ctx context.Context, uctx Context, a Args, threa
 		return Result{}, err
 	}
 	if thread != "" {
-		if _, _, err := d.Artifacts.Attach(ctx, thread, openedBy(uctx), artifact.Attachment{Files: []string{path}}); err != nil {
+		if _, _, err := artifactsFor(ctx, d.Artifacts).Attach(ctx, thread, openedBy(uctx), artifact.Attachment{Files: []string{path}}); err != nil {
 			return Result{}, fmt.Errorf("opened, but not linked to the thread: %w", artifactErr(err))
 		}
 	}

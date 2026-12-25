@@ -83,13 +83,30 @@ func (d ViewDeps) runAttach(ctx context.Context, _ Context, a Args) (Result, err
 			return Result{}, err
 		}
 	}
+	// What the caller may not know of is no artifact to it: the attach goes through the threads'
+	// store, so the rule is checked here (artifacts_kept.go).
+	k, kept := artifactsFor(ctx, d.Artifacts).(keptArtifacts)
+	if kept {
+		if err := k.checkFiles(files); err != nil {
+			return Result{}, artifactErr(err)
+		}
+		if id := a.String("artifact"); id != "" {
+			if err := k.check(id); err != nil {
+				return Result{}, artifactErr(err)
+			}
+		}
+	}
 	res, err := d.Attach.AttachArtifact(ctx, AttachArtifactParams{
 		ThreadID: id, Files: files, ArtifactID: a.String("artifact"), Title: a.String("title"), Description: a.String("description"), Icon: a.String("icon"), Again: a.Bool("again"),
 	})
 	if err != nil {
 		return Result{}, err
 	}
-	out := ArtifactAttached{ThreadID: id, Artifact: publicrecord.Artifact(res.Artifact), ItemID: res.ItemID, Reused: res.Reused, Warnings: []string{}}
+	rec := res.Artifact
+	if kept {
+		rec = k.Shown(rec, k.who)
+	}
+	out := ArtifactAttached{ThreadID: id, Artifact: publicrecord.Artifact(rec), ItemID: res.ItemID, Reused: res.Reused, Warnings: []string{}}
 	msg := fmt.Sprintf("attached %s to thread %s: artifact %s", strings.Join(files, ", "), name, res.Artifact.ID)
 	if out.Reused {
 		msg = fmt.Sprintf("updated the card that thread %s has of artifact %s (%s): it opens the artifact as it is now, so an edit needs no other card", name, res.Artifact.ID, strings.Join(files, ", "))

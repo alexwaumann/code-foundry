@@ -44,7 +44,7 @@ func (d ViewDeps) artifactOpenCommand() Command {
 var artifactArg = ArgSpec{Name: "artifact", Type: String, Required: true, Positional: true, ID: ArtifactID, Description: "The artifact's id (a-…)" + IDHelp}
 
 func (d ViewDeps) runArtifactOpen(ctx context.Context, uctx Context, a Args) (Result, error) {
-	rec, err := d.Artifacts.Get(a.String("artifact"))
+	rec, err := artifactsFor(ctx, d.Artifacts).Get(a.String("artifact"))
 	if err != nil {
 		return Result{}, artifactErr(err)
 	}

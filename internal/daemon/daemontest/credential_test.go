@@ -40,6 +40,15 @@ func TestAThreadsCredential(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.command(t, true, "ember.memory.add", map[string]any{"text": "Likes tables", "kind": "personal"})
+	talk := d.Root + "/talk.md" // what Ember made in its chat, which only its thread links
+	if err := os.WriteFile(talk, []byte("# What we said\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	attached, err := d.runAs(t, ember, "artifact.attach", map[string]any{"path": talk})
+	if err != nil {
+		t.Fatal(err)
+	}
+	embers := at(t, attached, "artifact.id")
 	start := func(name string) string {
 		return at(t, d.command(t, true, "thread.new", map[string]any{"project": project, "prompt": "Hello", "name": name}), "thread.id")
 	}
@@ -80,6 +89,13 @@ func TestAThreadsCredential(t *testing.T) {
 		{"ember.archive.read", "is the user's alone", map[string]any{"id": "x"}},
 		{"file.read", "is in Ember's chat", map[string]any{"path": attachment}},
 		{"request.list", "is Ember's chat", map[string]any{"thread": ember}},
+		{"artifact.open", "no artifact", map[string]any{"artifact": embers}},
+		{"artifact.edit", "no artifact", map[string]any{"artifact": embers, "title": "Seen"}},
+		{"artifact.save", "no artifact", map[string]any{"artifact": embers}},
+		{"artifact.delete", "no artifact", map[string]any{"artifact": embers}},
+		{"thread.artifact.link", "no artifact", map[string]any{"artifact": embers, "thread": worker}},
+		{"artifact.list", "no artifact", map[string]any{"artifact": embers}},
+		{"artifact.attach", "no file at", map[string]any{"path": talk, "thread": worker}},
 		{"file.read", "keys and Code Foundry's own data may not be read", map[string]any{"path": key}},
 		{"file.stat", "keys and Code Foundry's own data may not be read", map[string]any{"path": key}},
 	}
@@ -95,6 +111,9 @@ func TestAThreadsCredential(t *testing.T) {
 			}
 			if _, err := run(t, as, claim, "thread.list", nil); err != nil {
 				t.Errorf("thread.list: %v", err)
+			}
+			if res, err := run(t, as, claim, "artifact.list", nil); err != nil || strings.Contains(res, embers) {
+				t.Errorf("artifact.list: %q, %v, want it without Ember's", res, err)
 			}
 		})
 	}
@@ -192,6 +211,30 @@ func TestAThreadsCredential(t *testing.T) {
 			if _, err := run(t, d.as(t, ember), claim, "ember.archive.list", nil); err == nil || !strings.Contains(err.Error(), "is the user's alone") {
 				t.Errorf("ember.archive.list: %v, want it refused", err)
 			}
+		}
+	})
+
+	// Ember's artifact is Ember's and the user's until Ember gives it to a worker: then the worker
+	// has it, and is not told that Ember links it.
+	t.Run("Ember's artifacts", func(t *testing.T) {
+		for who, list := range map[string]func() (string, error){
+			"the user": func() (string, error) { return d.run(t, true, "artifact.list", nil) },
+			"Ember":    func() (string, error) { return d.runAs(t, ember, "artifact.list", nil) },
+			"a page":   func() (string, error) { return d.run(t, false, "artifact.list", nil) },
+		} {
+			if res, err := list(); err != nil || strings.Contains(res, embers) != (who != "a page") {
+				t.Errorf("artifact.list by %s: %q, %v", who, res, err)
+			}
+		}
+		if _, err := d.runAs(t, ember, "thread.artifact.link", map[string]any{"artifact": embers, "thread": worker}); err != nil {
+			t.Fatalf("Ember gives it to the worker: %v", err)
+		}
+		res, err := d.runAs(t, worker, "artifact.list", map[string]any{"artifact": embers})
+		if err != nil || !strings.Contains(res, worker) || strings.Contains(res, ember) {
+			t.Errorf("artifact.list by the worker: %q, %v, want it linked by the worker alone", res, err)
+		}
+		if _, err := d.runAs(t, worker, "artifact.open", map[string]any{"artifact": embers}); err != nil {
+			t.Errorf("artifact.open by the worker: %v", err)
 		}
 	})
 

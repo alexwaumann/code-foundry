@@ -7,9 +7,11 @@ import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { ArtifactKind } from "../../src/gen/codefoundry/v1/thread_pb";
 import type { artifactReads } from "../artifactReads";
 import { artifactRecord, kindOf, titleOf, type MockArtifact, type Restored } from "../artifacts";
+import { artifactsKeptFor } from "../artifactsKept";
 import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { MockFiles } from "../files";
+import { askerOf } from "../emberChatKept";
 import { askingThread, blankArg, byteSize, callerIsUser, confirmedIn, givenArg } from "../invoke";
 import { nextCheckLine, pageWarnings, WARN_NOT_LINKED, WARN_SHOWN_BEFORE } from "../pageChecks";
 import { readFor } from "../readRegistry";
@@ -37,10 +39,22 @@ function warningsOf(files: MockFiles | null, path: string): string[] {
   }
 }
 
-function attach(world: World, a: Args) {
+/** shownTo: the record as the caller of ctx sees it. */
+const shownTo = (world: World, ctx: Ctx, rec: MockArtifact) => artifactRecord(artifactsKeptFor(world, ctx)?.shown(rec) ?? rec);
+
+/** checked: the artifact of the id, refused as none to a caller that may not know of it. */
+function checked(world: World, ctx: Ctx, id: string): MockArtifact {
+  artifactsKeptFor(world, ctx)?.check(id);
+  return world.artifacts.get(id);
+}
+
+function attach(world: World, ctx: Ctx, a: Args) {
   const id = a.thread ?? "";
   if (!id) throw new CommandError("invalid", "needs a thread to attach it to (--thread, or run it inside a thread)");
   const t = world.thread(id), name = t.name || id, files = (a.path ?? "").split("\n"), first = files[0] ?? "", again = a.again === "true";
+  const kept = artifactsKeptFor(world, ctx);
+  kept?.checkFiles(files);
+  if (a.artifact) kept?.check(a.artifact);
   const kind = kindOf(files);
   if (kind === "page") world.pages.refuseSelfContained(t.worktreePath, first);
   const { artifact, linked } = world.artifacts.attach(id, "attach", { id: a.artifact ?? "", files, title: a.title ?? "", description: a.description ?? "", icon: a.icon ?? "" });
@@ -56,7 +70,7 @@ function attach(world: World, a: Args) {
   // What follows is about the card, and no check of the file.
   if (card.earlier && !again) warnings.push(WARN_SHOWN_BEFORE.replace("%s", card.earlier));
   if (!linked) warnings.push(WARN_NOT_LINKED);
-  const json = { threadId: id, artifact: artifactRecord(artifact), itemId: card.item.id ?? "", ...(card.reused ? { reused: true } : {}), warnings };
+  const json = { threadId: id, artifact: shownTo(world, ctx, artifact), itemId: card.item.id ?? "", ...(card.reused ? { reused: true } : {}), warnings };
   return Promise.resolve({ message, resultJson: JSON.stringify(json), warnings });
 }
 
@@ -66,13 +80,13 @@ async function list(world: World, ctx: Ctx, a: Args) {
     ...a, ...(a.limit ? { limit: Number(a.limit) } : {}), ...(a.saved !== undefined ? { saved: a.saved === "true" } : {}),
     ...(own && !a.artifact && !a.thread && !a.project && a.saved === undefined && !blankArg(ctx, "thread") ? { thread: own } : {}),
   };
-  const page = (await readFor(world, "artifact.list", args)) as ReturnType<(typeof artifactReads)["artifact.list"]>;
+  const page = (await readFor(world, "artifact.list", args, "", askerOf(ctx))) as ReturnType<(typeof artifactReads)["artifact.list"]>;
   const rows = page.items.map((r) => [
     r.id, r.kind + (r.saved ? ", saved" : ""), r.title, (r.files[0] ?? "") + (r.files.length > 1 ? ` and ${String(r.files.length - 1)} more` : ""), r.threads.map((t) => t.threadId).join(" "),
   ]);
   let message = rows.length === 0 ? "no artifacts" : table(rows) + (page.next ? `\nmore: --after ${page.next}` : "");
   const one = page.items.length === 1 && a.artifact ? world.artifacts.get(page.items[0]?.id ?? "") : undefined;
-  if (one) message += versionLines(one.current ?? 0, artifactRecord(one).versions);
+  if (one) message += versionLines(one.current ?? 0, shownTo(world, ctx, one).versions);
   return { message, resultJson: JSON.stringify(page) };
 }
 
@@ -96,7 +110,8 @@ function keptVersion(world: World, rec: MockArtifact, n: number): MockArtifact {
 
 function open(world: World, ctx: Ctx, a: Args) {
   const versioned = a.version !== undefined;
-  const rec = versioned ? keptVersion(world, world.artifacts.get(a.artifact ?? ""), Number(a.version)) : world.artifacts.get(a.artifact ?? "");
+  const found = checked(world, ctx, a.artifact ?? "");
+  const rec = versioned ? keptVersion(world, found, Number(a.version)) : found;
   const t = ctx?.activeThreadId ? world.thread(ctx.activeThreadId) : undefined;
   const file = rec.files[0] ?? "", base = t?.worktreePath || file.slice(0, file.lastIndexOf("/"));
   const params: Record<string, string> = { project: t?.projectId ?? "", base };
@@ -133,10 +148,11 @@ function edit(world: World, ctx: Ctx, a: Args) {
     throw new CommandError("invalid", "nothing to change: give a title, a description, an icon or a version");
   }
   const id = a.artifact ?? "";
+  checked(world, ctx, id);
   const restored = version === undefined ? undefined : world.artifacts.restore(id, version);
   const rec = Object.values(texts).some((v) => v !== undefined) ? world.artifacts.describe(id, texts) : world.artifacts.get(id);
   const message = restored ? restoredLines(rec, restored) : `changed artifact ${rec.id}: ${titleOf(rec)}`;
-  return Promise.resolve({ message, resultJson: JSON.stringify(artifactRecord(rec)) });
+  return Promise.resolve({ message, resultJson: JSON.stringify(shownTo(world, ctx, rec)) });
 }
 
 /** restoredLines: what artifact.edit --version did. */
@@ -149,14 +165,16 @@ function restoredLines(rec: MockArtifact, r: Restored): string {
 }
 
 /** savedArtifact: by its id, or the one the file at --path is (made one when saving). */
-function savedArtifact(world: World, a: Args, adopt: boolean): MockArtifact | undefined {
+function savedArtifact(world: World, ctx: Ctx, a: Args, adopt: boolean): MockArtifact | undefined {
   const id = a.artifact ?? "", path = a.path ?? "";
   if (id && path) throw new CommandError("invalid", "give the artifact or --path, not both");
-  if (id) return world.artifacts.get(id);
+  if (id) return checked(world, ctx, id);
   if (!path) throw new CommandError("invalid", "give the artifact (its id), or --path to its file");
+  artifactsKeptFor(world, ctx)?.checkFiles([path]);
   return adopt ? world.artifacts.adopt(path) : world.artifacts.find(path)[0];
 }
 
+/** Of the record whole (the world's), not of what the caller is shown of it. */
 const goesWhenUnsaved = (rec: MockArtifact) => !!rec.saved && rec.links.length === 0;
 
 /** deletingWhat: after "deleted", what else goes, and in a sentence of its own what stays. */
@@ -172,23 +190,23 @@ function deletingWhat(world: World, id: string): [what: string, left: string] {
 }
 
 function saveVerb(world: World) {
-  const tryFind = (a: Args) => {
-    try { return savedArtifact(world, a, false); } catch { return undefined; }
+  const tryFind = (ctx: Ctx, a: Args) => {
+    try { return savedArtifact(world, ctx, a, false); } catch { return undefined; }
   };
   return verb("artifact.save", {
-    confirmIf: (_ctx, a) => {
-      const rec = tryFind(a);
+    confirmIf: (ctx, a) => {
+      const rec = tryFind(ctx, a);
       return !!rec && a.saved === "false" && goesWhenUnsaved(rec);
     },
-    confirm: (_ctx, a) => {
-      const rec = tryFind(a);
+    confirm: (ctx, a) => {
+      const rec = tryFind(ctx, a);
       if (!rec) return "";
       const [what, left] = deletingWhat(world, rec.id);
       return `Take ${titleOf(rec)} out of the library? No thread links it, so it is deleted${what}.${left}`;
     },
     run: (ctx, a) => {
       const saved = a.saved !== "false";
-      let rec = savedArtifact(world, a, saved);
+      let rec = savedArtifact(world, ctx, a, saved);
       if (!rec) throw new CommandError("invalid", `no artifact has the file ${a.path ?? ""}`);
       if (!saved && goesWhenUnsaved(rec) && !confirmedIn(ctx)) {
         throw new CommandError("invalid", `no thread links artifact ${rec.id} now, so taking it out deletes it: ask again`);
@@ -196,51 +214,58 @@ function saveVerb(world: World) {
       rec = world.artifacts.saveArtifact(rec.id, saved);
       const message = saved ? `saved artifact ${rec.id}: ${titleOf(rec)}, at version ${String(rec.current ?? 0)}`
         : rec.links.length === 0 ? `took artifact ${rec.id} out of the library and deleted it: no thread linked it`
+        : artifactsKeptFor(world, ctx)?.kept(rec) ? `took artifact ${rec.id} out of the library: it is not listed for you any more`
         : `took artifact ${rec.id} out of the library: it goes with the last thread that links it`;
-      return Promise.resolve({ message, resultJson: JSON.stringify(artifactRecord(rec)) });
+      return Promise.resolve({ message, resultJson: JSON.stringify(shownTo(world, ctx, rec)) });
     },
   });
 }
 
 function deleteVerb(world: World) {
   return verb("artifact.delete", {
-    confirm: (_ctx, a) => {
+    confirm: (ctx, a) => {
       try {
-        const rec = world.artifacts.get(a.artifact ?? "");
+        const rec = checked(world, ctx, a.artifact ?? "");
         const [what, left] = deletingWhat(world, rec.id);
         return `Delete ${titleOf(rec)}${what}?${left}`;
       } catch { return ""; }
     },
-    run: (_ctx, a) => {
-      const id = a.artifact ?? "", d = world.artifacts.deleteArtifact(id);
+    run: (ctx, a) => {
+      const id = a.artifact ?? "";
+      checked(world, ctx, id);
+      const d = world.artifacts.deleteArtifact(id);
       const message = `deleted artifact ${id}` + (d.left.length > 0 ? `\nleft where they are: ${d.left.join(", ")}` : "");
       return Promise.resolve({ message, resultJson: JSON.stringify({ deleted: d.files, left: d.left, versions: d.versions }) });
     },
   });
 }
 
-function link(world: World, a: Args) {
+function link(world: World, ctx: Ctx, a: Args) {
   if (!a.thread) throw new CommandError("invalid", "needs a thread (--thread, or run it inside a thread)");
   const t = world.thread(a.thread), linked = a.linked !== "false", name = t.name || t.id;
+  checked(world, ctx, a.artifact ?? "");
   const { artifact, changed } = world.artifacts.link(a.artifact ?? "", t.id, "manual", linked);
   const message = linked
     ? changed ? `linked artifact ${artifact.id} to thread ${name}` : `artifact ${artifact.id} is linked to thread ${name} already`
     : changed ? `took artifact ${artifact.id} off thread ${name}` : `artifact ${artifact.id} is not linked to thread ${name}`;
-  return Promise.resolve({ message, resultJson: JSON.stringify({ threadId: t.id, changed, artifact: artifactRecord(artifact) }) });
+  return Promise.resolve({ message, resultJson: JSON.stringify({ threadId: t.id, changed, artifact: shownTo(world, ctx, artifact) }) });
 }
 
 export const commands: AreaCommands = (world): CommandEntry[] => {
-  world.ids.listers.artifact ??= () => world.artifacts.ids();
+  world.ids.listers.artifact ??= (ctx) => {
+    const kept = artifactsKeptFor(world, ctx);
+    return world.artifacts.ids().filter((id) => !kept?.kept(world.artifacts.get(id)));
+  };
   // The CLI outside a thread too, so it reaches "needs a thread" (and works there with --thread).
   const hasThreadOrCLI = (c: Ctx) => !c?.activeView || Boolean(c.activeThreadId);
   return [
-    verb("artifact.attach", { when: hasThreadOrCLI, run: (_ctx, a) => attach(world, a) }),
+    verb("artifact.attach", { when: hasThreadOrCLI, run: (ctx, a) => attach(world, ctx, a) }),
     verb("artifact.list", { run: (ctx, a) => list(world, ctx, a) }),
     verb("artifact.open", { run: (ctx, a) => open(world, ctx, a) }),
     verb("artifact.edit", { run: (ctx, a) => edit(world, ctx, a) }),
     saveVerb(world),
     deleteVerb(world),
-    verb("thread.artifact.link", { when: hasThreadOrCLI, run: (_ctx, a) => link(world, a) }),
+    verb("thread.artifact.link", { when: hasThreadOrCLI, run: (ctx, a) => link(world, ctx, a) }),
     // thread.visual.add (commands_view_visual.go).
     verb("thread.visual.add", {
       when: hasThreadOrCLI,

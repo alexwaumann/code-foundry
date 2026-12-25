@@ -6531,7 +6531,8 @@ export class World {
    * values through, as a registry without its lister does. Areas add theirs.
    */
   readonly ids: {
-    listers: Partial<Record<IdKind, () => string[]>>;
+    /** A lister may take who asks, for ids that some callers may not know of (artifactsKept.ts). */
+    listers: Partial<Record<IdKind, (ctx?: UiContext) => string[]>>;
     fallbacks: Partial<Record<IdKind, () => string[]>>;
     refs: Partial<Record<IdKind, (ref: string) => string>>;
   } = {
@@ -6615,7 +6616,7 @@ export class World {
     const parsed = parseArgs(name, cmd.args, decl, ownArgs(name, decl, raw, window), ctx);
     const args = parsed.args;
     const eff = resolveIds(name, cmd.args, decl, args, parsed.eff, {
-      list: (kind) => this.ids.listers[kind]?.(),
+      list: (kind) => this.ids.listers[kind]?.(ctx),
       fallback: (kind) => this.ids.fallbacks[kind]?.(),
       ref: (kind) => this.ids.refs[kind],
     });

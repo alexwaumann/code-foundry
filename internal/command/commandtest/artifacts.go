@@ -18,6 +18,9 @@ type Artifacts struct {
 	Recs []*artifact.Artifact
 	Did  []string
 	Err  error
+	// Residents are the threads that are resident ones (Ember's chat), for the rule of its
+	// artifacts (artifact.Private).
+	Residents []string
 }
 
 var _ command.ArtifactBackend = (*Artifacts)(nil)
@@ -37,6 +40,18 @@ func (s *Artifacts) find(id string) (*artifact.Artifact, error) {
 	}
 	return nil, fmt.Errorf("%w: no artifact %s", artifact.ErrNotFound, id)
 }
+
+// KeptFrom is the rule of Ember's artifacts with Residents.
+func (s *Artifacts) KeptFrom(a *artifact.Artifact, who artifact.Who) bool {
+	return artifact.KeptFrom(a, who, s.resident)
+}
+
+// Shown is the rule of Ember's artifacts with Residents.
+func (s *Artifacts) Shown(a *artifact.Artifact, who artifact.Who) *artifact.Artifact {
+	return artifact.Shown(a, who, s.resident)
+}
+
+func (s *Artifacts) resident(id string) bool { return slices.Contains(s.Residents, id) }
 
 // Get is a record.
 func (s *Artifacts) Get(id string) (*artifact.Artifact, error) {
