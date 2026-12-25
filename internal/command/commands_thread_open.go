@@ -127,7 +127,10 @@ func (l layout) threadCommands() []Command {
 				"pane on the left), which closes as tab.close closes it, its linked tabs switching with it; it opens in a pane of its " +
 				"own only with --beside, --outer, or --pane naming a pane without a thread (a new pane on that pane's left). " +
 				"Under single every open replaces the space's one thread pane, and --beside and --size are refused. Under tabs (the default) it opens as a tab as above. " +
-				"--item then scrolls its conversation to that message, its row at the top, in each window that shows the thread, or when the thread next shows there.",
+				"--item then scrolls its conversation to that message, its row at the top, in each window that shows the thread, or when the thread next shows there; " +
+				"--agent shows one of its subagent runs in its place. Neither moves what the user is reading unless the user is taken there (--focus, or their own " +
+				"call): a thread on screen then stays where it is, and the answer says so; one that is not keeps the message for when it next shows (--agent: when " +
+				"the user next selects it).",
 			Args: []ArgSpec{
 				layoutThreadArg(true),
 				notForPages(paneIDArg("pane", "The pane its tab opens in (a pane of the thread's space)")),
@@ -227,6 +230,9 @@ func (l layout) threadCommands() []Command {
 				}
 				focus := wantsFocus(uctx, a)
 				op.Focus = focus
+				// A thread the user has on screen keeps their place in it unless they are taken
+				// there: read before the open, which may put it on screen.
+				reading := !focus && l.onScreen(id)
 				c, err := l.apply(ctx, op, !focus)
 				if err != nil {
 					return Result{}, err
@@ -260,13 +266,28 @@ func (l layout) threadCommands() []Command {
 				}
 				// After the tab's own commit: a window then has the thread's tab when the scroll
 				// comes, and one that does not show it does it once it does.
-				if item != "" && l.emitter != nil {
+				switch {
+				case item == "" || l.emitter == nil:
+				case reading:
+					msg += notMoved("item " + item)
+				default:
 					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowThreadItem_{ShowThreadItem: &v1.UiIntent_ShowThreadItem{ThreadId: id, ItemId: item}}})
 					msg += "; at item " + item
+					if !focus {
+						msg += " once the thread shows"
+					}
 				}
-				if run != nil && l.emitter != nil {
-					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowAgentRun_{ShowAgentRun: &v1.UiIntent_ShowAgentRun{ThreadId: id, RunId: run.GetId()}}})
-					msg += "; showing subagent run " + run.GetId()
+				switch {
+				case run == nil || l.emitter == nil:
+				case reading:
+					msg += notMoved("subagent run " + run.GetId())
+				default:
+					l.emitter.Emit(&v1.UiIntent{Intent: &v1.UiIntent_ShowAgentRun_{ShowAgentRun: &v1.UiIntent_ShowAgentRun{ThreadId: id, RunId: run.GetId(), WhenSelected: !focus}}})
+					if focus {
+						msg += "; showing subagent run " + run.GetId()
+					} else {
+						msg += "; subagent run " + run.GetId() + " shows when the user next selects the thread"
+					}
 				}
 				res := layoutResult(uctx, c, msg)
 				res.JSON = pageapi.NavigationResult{Existing: c.Result.Existing, Focused: focus}
@@ -333,6 +354,13 @@ func (l layout) moveThreadsToSpace(ctx context.Context, uctx Context, ids []stri
 	out, _ := res.JSON.(pageapi.ThreadBatch)
 	res.JSON = SpaceMoveResult{ThreadBatch: out, Revision: int64(last.Rev), Changed: last.Changed}
 	return res, nil
+}
+
+// notMoved is thread.open's word for what it did not show (an item, a subagent run): the user
+// has the thread on screen and the call does not take them there, so their place stays.
+func notMoved(what string) string {
+	return "; " + what + " not shown: the user has the thread on screen and this call does not take them there, so " +
+		"their place in it stays (--focus takes them there: give it when they asked for that)"
 }
 
 // agentRun is the subagent run of thread id that thread.open --agent names: its id, or its start.

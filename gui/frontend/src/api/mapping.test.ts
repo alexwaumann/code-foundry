@@ -98,7 +98,8 @@ describe("ui intent mapping", () => {
         unlessShowing: "themes",
       },
     ],
-    [{ case: "showAgentRun" as const, value: { threadId: "s1", runId: "a1" } }, { kind: "showAgentRun", threadId: "s1", runId: "a1" }],
+    [{ case: "showAgentRun" as const, value: { threadId: "s1", runId: "a1" } }, { kind: "showAgentRun", threadId: "s1", runId: "a1", whenSelected: false }],
+    [{ case: "showAgentRun" as const, value: { threadId: "s1", runId: "a1", whenSelected: true } }, { kind: "showAgentRun", threadId: "s1", runId: "a1", whenSelected: true }],
     [{ case: "showThreadItem" as const, value: { threadId: "s1", itemId: "i1" } }, { kind: "showThreadItem", threadId: "s1", itemId: "i1" }],
     [{ case: "stageComposer" as const, value: { threadId: "s1" } }, { kind: "stageComposer", threadId: "s1" }],
   ])("maps %#", (intent, want) => {

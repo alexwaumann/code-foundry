@@ -1328,7 +1328,8 @@ func (*UiIntent_ShowThreadItem_) isUiIntent_Intent() {}
 // ShowThreadItem scrolls a thread's conversation to one of its items, its row at the top
 // (thread.open --item, after the thread's tab). A window whose thread is not on screen, or
 // whose log does not have the item yet, does it once both hold; a later one for the thread
-// replaces it.
+// replaces it. The daemon sends none for a thread on screen when the user is not taken there:
+// what they are reading stays where it is.
 type UiIntent_ShowThreadItem struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
@@ -1513,7 +1514,11 @@ type UiIntent_ShowAgentRun struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	ThreadId string                 `protobuf:"bytes,1,opt,name=thread_id,json=threadId,proto3" json:"thread_id,omitempty"`
 	// The run's id (ThreadAgentRun.id, Claude's agent id).
-	RunId         string `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	RunId string `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	// The user is not taken to the thread (a thread's or a page's open without focus), and no
+	// window shows it: the window selects nothing, and shows the run when the user next
+	// selects the thread there (a later one replaces it).
+	WhenSelected  bool `protobuf:"varint,3,opt,name=when_selected,json=whenSelected,proto3" json:"when_selected,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1560,6 +1565,13 @@ func (x *UiIntent_ShowAgentRun) GetRunId() string {
 		return x.RunId
 	}
 	return ""
+}
+
+func (x *UiIntent_ShowAgentRun) GetWhenSelected() bool {
+	if x != nil {
+		return x.WhenSelected
+	}
+	return false
 }
 
 // ShowView opens a named GUI view: "help", "settings", "usage". "settings.<page
@@ -2001,7 +2013,7 @@ const file_codefoundry_v1_ui_proto_rawDesc = "" +
 	"\tVarsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x15\n" +
-	"\x13WatchIntentsRequest\"\x8f\x10\n" +
+	"\x13WatchIntentsRequest\"\xb4\x10\n" +
 	"\bUiIntent\x12O\n" +
 	"\x0efocus_terminal\x18\x01 \x01(\v2&.codefoundry.v1.UiIntent.FocusTerminalH\x00R\rfocusTerminal\x12L\n" +
 	"\rfocus_project\x18\x02 \x01(\v2%.codefoundry.v1.UiIntent.FocusProjectH\x00R\ffocusProject\x12I\n" +
@@ -2026,10 +2038,11 @@ const file_codefoundry_v1_ui_proto_rawDesc = "" +
 	"\x06caller\x18\x04 \x01(\tR\x06caller\x1a7\n" +
 	"\tArgsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1aB\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1ag\n" +
 	"\fShowAgentRun\x12\x1b\n" +
 	"\tthread_id\x18\x01 \x01(\tR\bthreadId\x12\x15\n" +
-	"\x06run_id\x18\x02 \x01(\tR\x05runId\x1a\xb1\x01\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12#\n" +
+	"\rwhen_selected\x18\x03 \x01(\bR\fwhenSelected\x1a\xb1\x01\n" +
 	"\bShowView\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12E\n" +
 	"\x06params\x18\x03 \x03(\v2-.codefoundry.v1.UiIntent.ShowView.ParamsEntryR\x06params\x1a9\n" +

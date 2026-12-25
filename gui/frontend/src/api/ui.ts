@@ -131,8 +131,11 @@ export type UiIntentView =
    * phase).
    */
   | { kind: "showView"; name: string; params?: Record<string, string> }
-  /** thread.open --agent: select the thread and show one of its own subagent runs read-only. */
-  | { kind: "showAgentRun"; threadId: string; runId: string }
+  /**
+   * thread.open --agent: select the thread and show one of its own subagent runs read-only;
+   * `whenSelected`, the user is not taken there: select nothing, and show it when the thread is next selected.
+   */
+  | { kind: "showAgentRun"; threadId: string; runId: string; whenSelected: boolean }
   /** thread.open --item: the thread's conversation scrolled to one of its items, where the thread shows. */
   | { kind: "showThreadItem"; threadId: string; itemId: string }
   /** composer.stage: the daemon holds something for the thread's composer, for a window that shows it to take. */
@@ -180,7 +183,7 @@ export function toUiIntentView(i: UiIntent): UiIntentView | null {
       return { kind: "showView", name, ...(Object.keys(params).length > 0 ? { params: { ...params } } : {}) };
     }
     case "showAgentRun":
-      return { kind: "showAgentRun", threadId: e.value.threadId, runId: e.value.runId };
+      return { kind: "showAgentRun", threadId: e.value.threadId, runId: e.value.runId, whenSelected: e.value.whenSelected };
     case "showThreadItem":
       return { kind: "showThreadItem", threadId: e.value.threadId, itemId: e.value.itemId };
     case "stageComposer":

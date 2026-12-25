@@ -7,7 +7,8 @@
  *
  * Opened through thread.open --agent (stores/subagentActions.ts: the Agent rows' Open, the
  * strip's names, the thread info card's agent rows; the daemon answers with UiIntent.ShowAgentRun,
- * which reaches every window like the CLI's), left through thread.agent.up (Escape, the
+ * which reaches every window like the CLI's; one that does not take the user there waits, as
+ * `later`, for the thread's next selection), left through thread.agent.up (Escape, the
  * crumb, the composer's Back; this window's own, presented locally
  * like view.panel.toggle, the CLI's through ShowView "agent.up").
  *
@@ -29,11 +30,13 @@ export interface SubagentViewing {
 
 interface SubagentViewState {
   viewing: SubagentViewing | null;
+  /** A run to show when its thread is next selected: a thread's or a page's open that did not take the user there. */
+  later: SubagentViewing | null;
   /** Incremented when a run opens, so the view takes the keyboard (Escape goes back up). */
   focusSeq: number;
 }
 
-export const useSubagentViewStore = create<SubagentViewState>()(() => ({ viewing: null, focusSeq: 0 }));
+export const useSubagentViewStore = create<SubagentViewState>()(() => ({ viewing: null, later: null, focusSeq: 0 }));
 
 /** What this window shows, read imperatively (the command context, Escape). */
 export function getViewing(): SubagentViewing | null {
@@ -96,6 +99,20 @@ export function showAgentRun(threadId: string, runId: string): boolean {
 }
 
 /**
+ * Keeps a run of a thread for when the user next selects the thread in this window
+ * (UiIntent.ShowAgentRun when_selected): the user was not taken there, so nothing is
+ * selected now. A window that has the thread selected already shows it now, in place.
+ */
+export function showAgentRunWhenSelected(threadId: string, runId: string): void {
+  const sel = useUiStore.getState().selection;
+  if (sel.kind === "thread" && sel.id === threadId) {
+    showAgentRun(threadId, runId);
+    return;
+  }
+  useSubagentViewStore.setState({ later: { threadId, runId } });
+}
+
+/**
  * thread.agent.up in this window: back to the parent thread, its prompt taking the
  * keyboard. False when no subagent shows.
  */
@@ -106,11 +123,17 @@ export function leaveSubagent(): boolean {
   return true;
 }
 
-// Switching threads (or to a page) drops the view: it belongs to its thread.
+// Switching threads (or to a page) drops the view: it belongs to its thread. Selecting the
+// thread of a run kept for later shows that run.
 useUiStore.subscribe((s, prev) => {
   if (s.selection === prev.selection) return;
   const v = getViewing();
   if (v && (s.selection.kind !== "thread" || s.selection.id !== v.threadId)) useSubagentViewStore.setState({ viewing: null });
+  const later = useSubagentViewStore.getState().later;
+  if (later && s.selection.kind === "thread" && s.selection.id === later.threadId) {
+    useSubagentViewStore.setState({ later: null });
+    showAgentRun(later.threadId, later.runId);
+  }
 });
 
 // The run leaving the thread's list (once the list is there) drops the view, as does a

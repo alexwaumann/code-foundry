@@ -58,12 +58,21 @@ export interface LayoutVerbsWorld {
   emit?(intent: UiIntentInit): void;
   /** Stages composer.open's --attachments (one a line), read as the caller (ctx) may read them: their staged paths. */
   stageAttachments?(files: string, ctx: UiContext | undefined): string[];
+  /** Whether a window shows thread id now (PresenceDeps.Viewed): thread.open leaves it where the user reads it without focus. Absent: none is. */
+  viewed?(id: string): boolean;
+  /** The id of the workspace ref names, its id or its name (findWorkspace): throws as the daemon does for none. Absent: ref is the id. */
+  workspaceId?(ref: string): string;
 }
 
 /** How long composer.open's text may be, in characters (the daemon's composerStageMost). */
 const COMPOSER_TEXT_MOST = 16384;
 /** How many files composer.open takes (stageAttachmentsMost): as many as a message. */
 const COMPOSER_FILES_MOST = 10;
+
+/** notMoved (commands_thread_open.go): what thread.open did not show, the user having the thread on screen. */
+function notMoved(what: string): string {
+  return `; ${what} not shown: the user has the thread on screen and this call does not take them there, so their place in it stays (--focus takes them there: give it when they asked for that)`;
+}
 
 function refuse(message: string, kind: "invalid" | "unavailable" | "notfound" = "invalid"): never {
   throw new CommandError(kind, message);
@@ -180,6 +189,8 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         if (hasIndex && !a.pane) refuse("--index goes with --pane");
         if (a.size && !beside && !outer) refuse("--size is that of a new pane: it goes with --beside or --outer");
         const focus = wantsFocus(c, a);
+        // A thread the user has on screen keeps their place unless they are taken there (before the open).
+        const reading = !focus && (world.viewed?.(id) ?? false);
         const op: Op = { op: "open_thread", thread: id, focus };
         if (a.pane) op.pane = resolvePane(st, a.pane).pane.id;
         if (hasIndex) op.index = Number(a.index);
@@ -219,13 +230,19 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         // For a thread or the CLI that gives --focus: every window shows the thread (FocusThread, explicit).
         if (givenArg(c, "focus") && focus && !fromWindow(c)) world.emit?.({ intent: { case: "focusThread", value: { threadId: id, explicit: true } } });
         let message = out.message;
-        if (item) {
-          world.emit?.({ intent: { case: "showThreadItem", value: { threadId: id, itemId: item } } });
-          message += `; at item ${item}`;
+        if (item && world.emit) {
+          if (reading) message += notMoved(`item ${item}`);
+          else {
+            world.emit({ intent: { case: "showThreadItem", value: { threadId: id, itemId: item } } });
+            message += `; at item ${item}${focus ? "" : " once the thread shows"}`;
+          }
         }
-        if (agentRun) {
-          world.emit?.({ intent: { case: "showAgentRun", value: { threadId: id, runId: agentRun } } });
-          message += `; showing subagent run ${agentRun}`;
+        if (agentRun && world.emit) {
+          if (reading) message += notMoved(`subagent run ${agentRun}`);
+          else {
+            world.emit({ intent: { case: "showAgentRun", value: { threadId: id, runId: agentRun, whenSelected: !focus } } });
+            message += focus ? `; showing subagent run ${agentRun}` : `; subagent run ${agentRun} shows when the user next selects the thread`;
+          }
         }
         // pageapi.NavigationResult, which the page operation of the name gives too.
         const { existing = false } = JSON.parse(out.resultJson) as { existing?: boolean };
@@ -294,6 +311,8 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         for (const k of ["project", "workspace", "like"]) if (a[k]) params[k] = a[k];
         const noProject = a["no-project"] === "true";
         if (noProject && Object.keys(params).length > 0) refuse("a thread in no project has no --project, --workspace or --like");
+        // The composer's params hold ids: a name is the workspace's (project and like resolve as id args).
+        if (params.workspace && world.workspaceId) params.workspace = world.workspaceId(params.workspace);
         const text = a.text ?? "";
         const chars = Array.from(text).length; // runes, as the daemon counts them
         if (chars > COMPOSER_TEXT_MOST) refuse(`is ${String(chars)} characters, more than ${String(COMPOSER_TEXT_MOST)}`);

@@ -36,6 +36,7 @@ import { prDetailCall } from "./prDetail";
 import { prTaskCommand, type PrTaskDeps } from "./prTask";
 import { findAgentRun } from "./areas/conversation/agents";
 import { sendMessage, sendNext } from "./areas/conversation/messages";
+import { findWorkspace } from "./areas/projectWorkspaces";
 import { deliverRestartWakes, firePlugin, pluginWakesGone, pullRequestChanged, runFinished, stopWakes, subscribe } from "./areas/conversation/subscriptions";
 import { ListThreadItemsRequestSchema, ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionCondition, ThreadSubscriptionTarget } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
@@ -6486,6 +6487,8 @@ export class World {
         threadInfoDefault: () => this.settings.value("layout.thread_info") !== "false",
         agentRun: (id, ref) => findAgentRun(this.logs.agentsOf(id), id, ref).id ?? "",
         threadItem: (id, ref) => listItems(this, create(ListThreadItemsRequestSchema, { threadId: id, query: { item: ref } })).page?.items[0]?.id ?? "",
+        viewed: (id) => this.logs.viewed(id),
+        workspaceId: (ref) => findWorkspace(this, ref).id,
         emit: (intent) => {
           this.emit(intent);
         },

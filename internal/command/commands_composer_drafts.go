@@ -54,8 +54,8 @@ func (l layout) composerCommands() []Command {
 				notForPages(edgeArg("edge", "With --beside: the side it goes on (default: right)")),
 				notForPages(edgeArg("outer", "In a new pane on this edge of the whole pane area")),
 				notForPages(sizeArg),
-				{Name: "project", Type: String, Description: "The project the thread starts in"},
-				{Name: "workspace", Type: String, Description: "The workspace the thread starts in"},
+				{Name: "project", Type: String, ID: ProjectID, Description: "The project the thread starts in: its id, its name, or a path inside it"},
+				{Name: "workspace", Type: String, Description: "The workspace the thread starts in: its id or its name"},
 				{Name: "like", Type: String, ID: ThreadID, Description: "A thread the new one starts like" + IDHelp},
 				{Name: "no-project", Type: Bool, Description: "The thread starts in no project, in your home folder"},
 				{Name: "text", Type: String, FileOrStdin: true, Description: "Text in the composer, not sent: a draft the user reads, edits and sends" + FileInput},
@@ -77,6 +77,15 @@ func (l layout) composerCommands() []Command {
 				}
 				if a.Bool("no-project") && len(params) > 0 {
 					return Result{}, InvalidArg("no-project", "a thread in no project has no --project, --workspace or --like")
+				}
+				// The composer's params hold ids: a name is the workspace's (project and like
+				// resolve as their IDKind's).
+				if ws := params["workspace"]; ws != "" && l.workspaces != nil {
+					w, err := findWorkspace(ctx, l.workspaces, ws)
+					if err != nil {
+						return Result{}, err
+					}
+					params["workspace"] = w.GetId()
 				}
 				text := a.String("text")
 				if n := utf8.RuneCountInString(text); n > composerStageMost {

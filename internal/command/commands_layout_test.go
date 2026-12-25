@@ -616,6 +616,48 @@ func TestComposerOpenText(t *testing.T) {
 	}
 }
 
+// workspaceList is a WorkspaceLister of fixed workspaces.
+type workspaceList []*v1.Workspace
+
+func (w workspaceList) List(context.Context) ([]*v1.Workspace, error) { return w, nil }
+
+// composer.open names a project and a workspace as other verbs do, by id or name, and keeps
+// their ids: the composer reads its params as ids.
+func TestComposerOpenNames(t *testing.T) {
+	reg, store := newRegistry(), layouttest.New(nil)
+	ws := workspaceList{{Id: "ws-1", Name: "Login"}}
+	if err := command.RegisterLayout(reg, command.LayoutDeps{Layout: store, Thread: &commandtest.Thread{}, Workspaces: ws}); err != nil {
+		t.Fatal(err)
+	}
+	reg.SetRefResolver(command.ProjectID, func(_ context.Context, _, ref string) (string, error) {
+		if ref == "web" || ref == "pj-1" {
+			return "pj-1", nil
+		}
+		return "", connect.NewError(connect.CodeNotFound, fmt.Errorf("no project %s", ref))
+	})
+	store.Put(seeded())
+	params := func(args map[string]string) map[string]string {
+		t.Helper()
+		res, err := reg.Invoke(context.Background(), fromApp, "composer.open", args)
+		if err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		_, _, tb := store.Snapshot().State.FindTab(res.LayoutTab)
+		return tb.Params
+	}
+	if p := params(map[string]string{"project": "web"}); p["project"] != "pj-1" {
+		t.Errorf("--project web: params %v", p)
+	}
+	if p := params(map[string]string{"workspace": "login"}); p["workspace"] != "ws-1" {
+		t.Errorf("--workspace login: params %v", p)
+	}
+	for _, args := range []map[string]string{{"project": "nope"}, {"workspace": "nope"}} {
+		if _, err := reg.Invoke(context.Background(), fromApp, "composer.open", args); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("%v: %v, want not found", args, err)
+		}
+	}
+}
+
 // tab.rename gives a terminal tab a name of its own and --auto (or an empty name) gives it back
 // its automatic one. A thread's tab renames the thread. Other kinds take no name; the two flags
 // together are refused; from inside a thread the tab must be named.

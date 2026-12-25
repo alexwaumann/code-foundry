@@ -47,14 +47,27 @@ type LayoutDeps struct {
 	// Emitter shows a subagent run (thread.open --agent) and a thread that a thread or the CLI
 	// brings to the user (thread.open --focus). Nil: neither is sent.
 	Emitter Emitter
+	// Viewed reports whether a window shows a thread now (PresenceDeps.Viewed): thread.open
+	// does not move what the user is reading without --focus. Nil: no thread is on screen.
+	Viewed func(threadID string) bool
+	// Workspaces finds the workspace composer.open --workspace names. Nil: the value is taken
+	// as an id.
+	Workspaces WorkspaceLister
 }
 
 // layout is what every layout command runs against.
 type layout struct {
-	store    layoutstore.Store
-	thread   ThreadBackend
-	settings SettingsBackend
-	emitter  Emitter
+	store      layoutstore.Store
+	thread     ThreadBackend
+	settings   SettingsBackend
+	emitter    Emitter
+	viewed     func(threadID string) bool
+	workspaces WorkspaceLister
+}
+
+// onScreen reports whether a window shows thread id now.
+func (l layout) onScreen(id string) bool {
+	return l.viewed != nil && l.viewed(id)
 }
 
 var errNoLayout = connect.NewError(connect.CodeUnimplemented, errors.New("this daemon keeps no layout"))
@@ -320,7 +333,7 @@ func (l layout) resolveSpace(_ context.Context, arg, ref string) (string, error)
 // thread.open, thread.space.move, composer.open and composer.draft.*, and the tab, pane, split,
 // space and draft id kinds they take.
 func RegisterLayout(r *Registry, d LayoutDeps) error {
-	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings, emitter: d.Emitter}
+	l := layout{store: d.Layout, thread: d.Thread, settings: d.Settings, emitter: d.Emitter, viewed: d.Viewed, workspaces: d.Workspaces}
 	r.SetIDLister(TabID, l.ids(func(st *core.State, add func(string)) {
 		eachNode(st, func(n *core.Node) {
 			for _, tb := range n.Tabs {

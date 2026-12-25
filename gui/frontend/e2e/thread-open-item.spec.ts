@@ -106,6 +106,24 @@ test("from another thread, the tab opens where the user is not, and shows the me
   await expect.poll(() => rowGap(page, first.id)).toBe(TOP_ROOM);
 });
 
+test("from another thread, the thread the user is reading stays where it is; with --focus it goes to the message", async ({ page }) => {
+  await openApp(page);
+  await showThread(page);
+  const [first] = await fifthTurn();
+  if (!first) throw new Error("no first message");
+  const before = await topRow(page);
+
+  const res = await invokeAs("s-1", "thread.open", { thread: "s-r1", item: first.id });
+  expect(res.ok).toBe(true);
+  expect(res.message).toContain(`item ${first.id} not shown`);
+  expect(res.message).toContain("--focus");
+  // The window was sent nothing (the message says so): the list is where it was.
+  expect(await topRow(page)).toEqual(before);
+
+  expect((await invokeAs("s-1", "thread.open", { thread: "s-r1", item: first.id, focus: "true" })).ok).toBe(true);
+  await expect.poll(() => rowGap(page, first.id)).toBe(TOP_ROOM);
+});
+
 test("an item the thread does not have is refused, and the list stays where it was", async ({ page }) => {
   await openApp(page);
   await showThread(page);

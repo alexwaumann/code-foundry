@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { commandsCurrent, infoCardOff, invocations, mockPost, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs } from "./fixtures";
+import { commandsCurrent, infoCardOff, invocations, invokeAs, mockPost, openApp, resetMock, row, threadPrompt, threadsOpenAsTabs } from "./fixtures";
 
 /**
  * The subagent view, drawn as a thread, over the mock's scripted thread s-r1 "Agents panel" in its
@@ -98,6 +98,25 @@ test("a running subagent opens read-only from the card above a folded turn", asy
   expect((await invocations()).filter((i) => i.name === "thread.open" && i.args.agent).map((i) => i.args)).toEqual([{ thread: "s-r1", agent: "a1" }]);
   await expect(page.getByTestId("subagent-composer")).toBeVisible();
   await expect(page.getByTestId("thread-composer")).toHaveCount(0);
+});
+
+test("from another thread, a run waits for the user to select its thread; on the thread they read, it shows nothing", async ({ page }) => {
+  await mockPost("thread?state=agents");
+  await openApp(page);
+  await row(page, "s:s-1").click();
+  const later = await invokeAs("s-1", "thread.open", { thread: "s-r1", agent: "a1" });
+  expect(later.message).toContain("shows when the user next selects the thread");
+  await expect(row(page, "s:s-1")).toHaveAttribute("aria-selected", "true");
+  await row(page, "s:s-r1").click();
+  await expectViewing(page, "a1", "PR 1: daemon task frames");
+
+  await commandsCurrent(page); // Escape goes up once the view's own commands are listed
+  await page.keyboard.press("Escape");
+  await expectParent(page);
+  const reading = await invokeAs("s-1", "thread.open", { thread: "s-r1", agent: "a2" });
+  expect(reading.message).toContain("subagent run a2 not shown");
+  expect(reading.message).toContain("--focus");
+  await expect(view(page)).toHaveCount(0);
 });
 
 test("nothing jumps between a thread and its subagent: the composer card and the card keep their place", async ({ page }) => {
