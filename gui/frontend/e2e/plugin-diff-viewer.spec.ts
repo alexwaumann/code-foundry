@@ -16,7 +16,7 @@ import { openPrBesidePage, PR_PANE } from "./shell-pages";
 const surface = (id: string, scope: string, provides: string) => ({ id, title: "Changes", scope, provides, entry: "ui/index.html" });
 const MANIFEST = JSON.stringify({
   name: "side-viewer", displayName: "Side Viewer", version: "0.1.0", protocol: 2,
-  surfaces: [surface("diff", "worktree", "diff"), surface("pr-diff", "pr", "pr-diff")],
+  surfaces: [surface("diff", "worktree", "diff")],
 });
 const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><button id="file">Next file</button>
 <p id="heard"></p><p id="files"></p><pre id="text"></pre><p id="failed"></p><script>
@@ -77,7 +77,7 @@ async function run(name: string, args: Record<string, string>): Promise<void> {
 test.beforeEach(async () => {
   await resetMock();
   disk = await devPlugin("/Users/dev/src/side-viewer", { "ui/index.html": PAGE, "plugin.json": MANIFEST });
-  await mockPost("settings/external?plugins.diff_view=plugin.side-viewer.diff&plugins.pull_request_diff_view=plugin.side-viewer.pr-diff");
+  await mockPost("settings/external?plugins.diff_view=plugin.side-viewer.diff");
 });
 
 test("one document shows every comparison of a checkout, and what it set is there after a reload", async ({ page }) => {
@@ -165,7 +165,7 @@ test("a thread's words are in the app's band above the page, and stay while the 
   await expect(viewer(page).locator("#now")).not.toContainText("without");
 });
 
-test("a pull request's Diff button opens the chosen viewer", async ({ page }) => {
+test("a pull request's Diff button opens the viewer chosen for the Diff tabs", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 600 });
   await nativePages(page);
   await openPrBesidePage(page, 142, 760);

@@ -31,7 +31,7 @@ const W = "/src/web.wt/feat";
 const KEY = "thread:s-1";
 const target = (o: Partial<DiffTarget> = {}): DiffTarget => ({ project: "web", worktree: W, base: DEFAULT_BASE, head: DEFAULT_HEAD, file: "", oldPath: "", own: true, ...o });
 const surface = (id: string, provides: string, scope: string) => ({ id, title: "Changes", kind: `plugin.reader.${id}`, provides, scope, when: "", icon: "", showCommand: "" });
-const reader = { name: "reader", displayName: "Reader", enabled: true, state: "running", needsConsent: false, surfaces: [surface("diff", "diff", "worktree"), surface("pr-diff", "pr-diff", "pr")] } as unknown as PluginView;
+const reader = { name: "reader", displayName: "Reader", enabled: true, state: "running", needsConsent: false, surfaces: [surface("diff", "diff", "worktree")] } as unknown as PluginView;
 
 const messages: Record<string, unknown>[] = [];
 const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);
@@ -93,7 +93,7 @@ beforeEach(() => {
   const project: ProjectView = { id: "web", path: "/src/web", name: "web", defaultBranch: "main", githubSlug: "o/web", remotes: ["origin"], git: true, worktrees: [{ projectId: "web", path: W, branch: "feat/sidebar", head: "abc", detached: false, isMain: false, status }] };
   useProjectsStore.setState({ byId: { web: project }, order: ["web"] });
   useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
-  choose({ "plugins.diff_view": "plugin.reader.diff", "plugins.pull_request_diff_view": "plugin.reader.pr-diff" });
+  choose({ "plugins.diff_view": "plugin.reader.diff" });
 });
 afterEach(async () => {
   cleanup();
@@ -296,12 +296,12 @@ describe("a Diff tab", () => {
 });
 
 describe("a pull request's diff tab", () => {
-  const P = "reader/pr-diff/pr:o/web#7";
+  const P = "reader/diff/pr:o/web#7";
 
-  it("has one page for the pull request, and the file as its location", async () => {
+  it("is the diff view's page, with one page for the pull request and the file as its location", async () => {
     const tab = prDiffTab({ slug: "O/web", number: 7, file: "a.ts", seq: 3 });
     await show(tab);
-    expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ surface: "pr-diff", target: "pr:o/web#7", context: { activeThreadId: "s-1" } }]);
+    expect(surfaces.streams.map((s) => s.ref)).toMatchObject([{ surface: "diff", target: "pr:o/web#7", context: { activeThreadId: "s-1" } }]);
     await live(P);
     expect(screen.queryByTestId("pr-diff")).toBeNull();
     expect(locations()).toEqual([{ path: "a.ts", seq: 3 }]);
@@ -315,7 +315,7 @@ describe("a pull request's diff tab", () => {
   });
 
   it("is the app's own without a plugin", async () => {
-    choose({ "plugins.diff_view": "plugin.reader.diff" });
+    choose({ "plugins.diff_view": "" });
     await show(prDiffTab({ slug: "o/web", number: 7 }));
     expect(screen.getByTestId("pr-diff")).toBeTruthy();
     expect(surfaces.streams).toHaveLength(0);

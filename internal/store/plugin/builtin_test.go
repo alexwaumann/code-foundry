@@ -159,7 +159,7 @@ func TestCheckBuiltIns(t *testing.T) {
 		"no surface":    {viewsCatalog(t), map[string]plugin.BuiltIn{"pr": {Package: "views", Surface: "list"}}, `no surface "list"`},
 		"another view":  {viewsCatalog(t), map[string]plugin.BuiltIn{"pr": {Package: "views", Surface: "board"}}, `has to provide "pr"`},
 		"no such view":  {viewsCatalog(t), map[string]plugin.BuiltIn{"inbox": {Package: "views", Surface: "detail"}}, `no view is called "inbox"`},
-		"another kind":  {viewsCatalog(t), map[string]plugin.BuiltIn{"pr-diff": {Package: "views", Surface: "detail"}}, `has to provide "pr-diff"`},
+		"another kind":  {viewsCatalog(t), map[string]plugin.BuiltIn{"diff": {Package: "views", Surface: "detail"}}, `has to provide "diff"`},
 		"the app's map": {viewsCatalog(t), plugin.BuiltIns(), ""},
 	} {
 		t.Run(name, func(t *testing.T) {

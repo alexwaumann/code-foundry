@@ -56,7 +56,7 @@ import { predicateIssues } from "./pluginPredicate";
 import { loadManifest, readManifest, type PluginSource, type UpdateNeed } from "./pluginSource";
 import { newer } from "./pluginValidate";
 import { ACME_REGISTRY, FIXTURE_REGISTRY, MockRegistry, sourceLabel, type Entry, type PluginEventInit } from "./pluginRegistry";
-import { frontendOnly, PagePreferences, pageView, placeTarget, type PageContext, type TargetDeps } from "./pluginPages";
+import { frontendOnly, PagePreferences, pageView, placeTarget, targetKinds, type PageContext, type TargetDeps } from "./pluginPages";
 import {
   consentText,
   devFolder,
@@ -1802,7 +1802,7 @@ export class MockPlugins {
     if (!p.enabled) throw precondition(`plugin ${ref.plugin} is disabled`);
     // tabThread (target.go): a pull request surface that draws none of the app's views is told of no thread.
     const thread = s.scope === "pr" && !s.provides ? "" : (this.env(ref.context).thread?.id ?? "");
-    const target = ref.target ? placeTarget(s.scope || "thread", ref.target, thread, this.deps) : undefined;
+    const target = ref.target ? placeTarget(s.scope || "thread", targetKinds({ scope: s.scope || "thread", provides: s.provides }), ref.target, thread, this.deps) : undefined;
     const { scope, why, threadId } = target ? { scope: target.scope, why: "", threadId: target.context.threadId ?? "" } : this.scopeOf(s, ref.context);
     if (why) throw precondition(`${ref.plugin} ${ref.surface} is not available here: ${why}`);
     const a = this.evalWhen(s.when ?? "", ref.context);

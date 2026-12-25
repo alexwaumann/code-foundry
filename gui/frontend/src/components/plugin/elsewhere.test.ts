@@ -10,7 +10,7 @@ describe("where a built-in's thing opens elsewhere", () => {
   it.each([
     ["prs", "", "Open on GitHub", "https://github.com/pulls"],
     ["pr", "pr:owner/repo#42", "Open on GitHub", "https://github.com/owner/repo/pull/42"],
-    ["pr-diff", "pr:owner/repo#42", "Open on GitHub", "https://github.com/owner/repo/pull/42/files"],
+    ["diff", "pr:owner/repo#42", "Open on GitHub", "https://github.com/owner/repo/pull/42/files"],
   ] as const)("%s %s", (view, target, label, url) => {
     const e = elsewhereOf(view, target);
     expect(e?.label).toBe(label);

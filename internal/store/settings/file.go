@@ -107,11 +107,14 @@ func decode(data []byte) (map[string]string, error) {
 // projects.worktree_dir went when the app took over where worktrees go (always
 // <config home>/worktrees/<owner>/<repo>/<branch>). threads.show_created_threads went
 // when a thread another thread created was never in the sidebar any more.
-// appearance.panel_keep_open went with the side panel.
+// appearance.panel_keep_open went with the side panel. plugins.pull_request_diff_view went
+// when the diff of a pull request became the diff view's, chosen in plugins.diff_view: a
+// surface it named drew only that, and is no choice for both.
 var retiredKeys = []string{
 	GroupProjects + ".worktree_dir",
 	GroupThreads + ".show_created_threads",
 	GroupAppearance + ".panel_keep_open",
+	GroupPlugins + ".pull_request_diff_view",
 }
 
 // movedKeys are settings that took a new key: old key -> new key. A file that still sets

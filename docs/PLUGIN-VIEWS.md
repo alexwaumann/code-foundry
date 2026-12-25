@@ -74,7 +74,8 @@ plugin draws is a view of its own, with no kind.
 
 - A kind can be added at any time without breaking a plugin, so five is enough to start. Artifacts are core: they hold what
   the user keeps, and decide what is trusted.
-- `pr-diff` goes into `diff`. Both draw changed files, and only where they come from differs.
+- `pr-diff` went into `diff`: one surface takes a checkout or a pull request as its target. Both draw changed files,
+  and only where they come from differs.
 - A `file` view can say which files it is for, such as `*.md`. The built-in opens the others.
 
 **No contract (settled).** The action defines what can be asked. A view uses what it wants of it. The built-ins support

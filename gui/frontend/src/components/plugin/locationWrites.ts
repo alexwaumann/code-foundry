@@ -11,7 +11,7 @@ export type LocationWrite = (change: unknown) => string | undefined;
  * at a time and those made meanwhile go after it as one, so a page that sets its location with every
  * move of a pointer does not line them up at the daemon.
  */
-export function locationWrites(view: keyof typeof viewRoles, tabId: string, keep: ((change: LocationChange) => void) | undefined): LocationWrite {
+export function locationWrites(view: keyof typeof viewRoles, target: string | undefined, tabId: string, keep: ((change: LocationChange) => void) | undefined): LocationWrite {
   let next: LocationChange | undefined;
   let sending = false;
   function send(change: LocationChange) {
@@ -25,7 +25,7 @@ export function locationWrites(view: keyof typeof viewRoles, tabId: string, keep
     });
   }
   return (asked) => {
-    const change = checkedChange(view, asked, { ...changeableNow(findTab("current", tabId)?.params ?? {}), ...next });
+    const change = checkedChange(view, target, asked, { ...changeableNow(findTab("current", tabId)?.params ?? {}), ...next });
     if (typeof change === "string") return change;
     if (sending) next = joinedChanges(next ?? {}, change);
     else send(change);

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -12,6 +13,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/gh"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
+	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
 // A target names what a UI 2 surface is to show, whatever is selected: "<scope>:<value>". The
@@ -53,11 +55,20 @@ func (m *Manager) tabThread(spec pluginsdk.SurfaceSpec, uctx command.Context) st
 	return t.ID
 }
 
+// targetKinds are the scopes of the targets a surface takes: its own, and those of the other
+// scopes of the view it draws, such as a pull request's diff for a checkout's.
+func targetKinds(spec pluginsdk.SurfaceSpec) []pageapi.PluginScope {
+	if role, ok := hostkit.ViewRoleNamed(spec.Provides); ok && slices.Contains(role.Scopes, spec.Scope) {
+		return role.Scopes
+	}
+	return []pageapi.PluginScope{spec.Scope}
+}
+
 // target is a surface's target, resolved with uctx: the instance's scope id and its context.
 func (m *Manager) target(spec pluginsdk.SurfaceSpec, target string, uctx command.Context) (string, pluginsdk.UiContext, error) {
 	word, value, ok := strings.Cut(target, ":")
 	kind := pageapi.PluginScope(word)
-	if !ok || spec.Scope != kind {
+	if !ok || !slices.Contains(targetKinds(spec), kind) {
 		return "", pluginsdk.UiContext{}, fmt.Errorf("%w: target does not match %s surface", ErrInvalidArgument, spec.Scope)
 	}
 	t, ok := targetScopes[kind]

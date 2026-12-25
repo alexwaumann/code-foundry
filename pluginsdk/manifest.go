@@ -453,9 +453,13 @@ func (m Manifest) validate() error {
 		}
 		if s.Provides != "" {
 			if role, ok := hostkit.ViewRoleNamed(s.Provides); !ok {
-				bad(f+".provides", "unknown view %q", s.Provides)
-			} else if s.Scope != role.Scope || s.When != "" {
-				bad(f+".provides", "%q needs scope %q and no when clause", s.Provides, role.Scope)
+				if instead, retired := retiredViews[s.Provides]; retired {
+					bad(f+".provides", "%q is no more: %s", s.Provides, instead)
+				} else {
+					bad(f+".provides", "unknown view %q", s.Provides)
+				}
+			} else if !slices.Contains(role.Scopes, s.Scope) || s.When != "" {
+				bad(f+".provides", "%q needs %s and no when clause", s.Provides, scopeChoice(role.Scopes))
 			}
 		}
 		// Only the app's File tabs have a file to give: a file surface has no tab of its own.
@@ -597,3 +601,17 @@ type enum interface {
 
 // known says whether v is one of its type's values.
 func known[T enum](v T) bool { return slices.Contains(v.Values(), string(v)) }
+
+// retiredViews are the roles that went (hostkit.ViewRoles), each with what a manifest says now.
+var retiredViews = map[string]string{
+	"pr-diff": `provide "diff", whose one surface draws the diff of a checkout and of a pull request, by its target`,
+}
+
+// scopeChoice is `scope "a"` or `scope "a" or "b"`.
+func scopeChoice(scopes []pageapi.PluginScope) string {
+	quoted := make([]string, len(scopes))
+	for i, s := range scopes {
+		quoted[i] = fmt.Sprintf("%q", s)
+	}
+	return "scope " + strings.Join(quoted, " or ")
+}

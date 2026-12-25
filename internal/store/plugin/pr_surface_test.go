@@ -1,6 +1,8 @@
 package plugin_test
 
 import (
+	"context"
+	"strings"
 	"testing"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
@@ -9,13 +11,14 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 )
 
-// A page that draws one of the app's views of a pull request is told its tab's thread.
+// A page that draws one of the app's views of a pull request is told its tab's thread. The diff
+// view's surface is a checkout's, and draws a pull request's diff too.
 func TestPullRequestViewThread(t *testing.T) {
 	const target = "pr:acme/web#7"
 	pr := pluginsdk.UiContext{Repo: "acme/web", Number: 7}
 	with := func(thread string) pluginsdk.UiContext { c := pr; c.ThreadID = thread; return c }
 	e := newReaderEnv(t, nil)
-	for _, surface := range []string{"pr", "pr-diff"} {
+	for _, surface := range []string{"pr", "diff"} {
 		alone := "reader/" + surface + "/" + target
 		seen := map[string]string{}
 		for _, tt := range []struct {
@@ -63,7 +66,7 @@ func TestPullRequestViewKeepsItsPreferences(t *testing.T) {
 
 func TestPullRequestViewFollowsItsThread(t *testing.T) {
 	e := newReaderEnv(t, nil)
-	w := e.watchTarget("pr-diff", "pr:acme/web#7", "s-1")
+	w := e.watchTarget("diff", "pr:acme/web#7", "s-1")
 	e.next(w)
 	plain := e.watchTarget("review", "pr:acme/web#7", "s-1")
 	e.next(plain)
@@ -72,7 +75,7 @@ func TestPullRequestViewFollowsItsThread(t *testing.T) {
 	e.facts.mu.Unlock()
 	e.m.ContextsChanged()
 	next, model := e.next(w)
-	if want := (pluginsdk.UiContext{Repo: "acme/web", Number: 7}); model != want || next.Instance != "reader/pr-diff/pr:acme/web#7" {
+	if want := (pluginsdk.UiContext{Repo: "acme/web", Number: 7}); model != want || next.Instance != "reader/diff/pr:acme/web#7" {
 		t.Fatalf("its thread is gone: %s %+v", next.Instance, model)
 	}
 }
@@ -89,5 +92,27 @@ func TestPullRequestTabOfItsOwn(t *testing.T) {
 	}
 	if _, _, tab := store.Snapshot().State.FindTab(opened.Tab); tab == nil || tab.Params["scope"] != "pr:acme/web#7" || tab.Thread != "s-1" {
 		t.Fatalf("%+v", tab)
+	}
+}
+
+// A surface takes the targets of its own scope, and one that draws the diff view those of a pull
+// request too: a pull request's surface takes no checkout, and no other surface a pull request.
+func TestTargetKinds(t *testing.T) {
+	e := newReaderEnv(t, nil)
+	for _, tt := range []struct {
+		surface, target string
+		ok              bool
+	}{
+		{"diff", "pr:acme/web#7", true},
+		{"pr", "worktree:/nowhere", false},
+		{"review", "worktree:/nowhere", false},
+		{"board", "pr:acme/web#7", false},
+	} {
+		ctx, cancel := context.WithCancel(t.Context())
+		_, _, err := e.m.WatchSurface(ctx, plugin.SurfaceRef{Plugin: "reader", Surface: tt.surface, Target: tt.target})
+		cancel()
+		if (err == nil) != tt.ok || (err != nil && !strings.Contains(err.Error(), "target does not match")) {
+			t.Errorf("%s with %s: %v", tt.surface, tt.target, err)
+		}
 	}
 }

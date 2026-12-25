@@ -80,6 +80,8 @@ func TestDecodeRetiredKeys(t *testing.T) {
 			want: map[string]string{"threads.auto_name": "false"}, retired: "threads.show_created_threads"},
 		{name: "appearance.panel_keep_open is dropped", in: "[appearance]\nfont_size = 14\npanel_keep_open = true\n",
 			want: map[string]string{"appearance.font_size": "14"}, retired: "appearance.panel_keep_open"},
+		{name: "plugins.pull_request_diff_view is dropped", in: "[plugins]\ndiff_view = \"plugin.reader.diff\"\npull_request_diff_view = \"plugin.reader.pr-diff\"\n",
+			want: map[string]string{"plugins.diff_view": "plugin.reader.diff"}, retired: "plugins.pull_request_diff_view"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

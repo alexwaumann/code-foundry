@@ -468,7 +468,7 @@ declare module "@cf/view" {
       /** "head", the newer version, or "base". Given with `line`. */
       side?: "base" | "head";
   }
-  /** What a page with the role "pr-diff" shows of its pull request. */
+  /** What a page with the role "diff" shows of a pull request, its target. */
   export type PullRequestDiffLocation = Pick<DiffLocation, "path" | "seq" | "line" | "endLine" | "side">;
   /** What a page can set of its location (setLocation). Null is what a new tab has. Which members a
    * view has is its role's. */
@@ -498,8 +498,8 @@ declare module "@cf/view" {
       model: Model;
       /**
        * Which part of the target the app's tab shows, for a page that draws one with a role. "file":
-       * a ViewLocation, the line the file was opened at, or null without one. "diff": a DiffLocation.
-       * "pr-diff": a PullRequestDiffLocation. It changes while `instance` stays, and the
+       * a ViewLocation, the line the file was opened at, or null without one. "diff": a DiffLocation
+       * of a checkout, a PullRequestDiffLocation of a pull request. It changes while `instance` stays, and the
        * same object comes back until it does. A page behind another tab hears of the last change once
        * it is in view again, when its reads run. Left out where there is no such tab: in a tab of the
        * plugin's own, and for a page that the CLI draws.
@@ -779,7 +779,7 @@ declare module "@cf/view" {
       rememberDraft(change: Record<string, unknown> | null, instance?: string): Promise<PageResult<null>>;
       /**
        * Set what the app's tab shows, for a page that draws one with a role: on "diff" the two sides
-       * and the file, on "pr-diff" the file. It is kept with the tab, across restarts, so a
+       * and the file of a checkout, the file of a pull request. It is kept with the tab, across restarts, so a
        * page opens again where the user left it. Only the members named change. The page gets the
        * change back as another `location`, once the tab has it. One that the app does not take changes
        * nothing and is an error of the page, in the plugin's log. A page in a tab behind others sets

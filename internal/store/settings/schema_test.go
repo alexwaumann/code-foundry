@@ -473,7 +473,7 @@ func TestBranchPrefix(t *testing.T) {
 // The settings a page, a plugin or a thread may not change. A new one that names a program,
 // a command or where code comes from belongs here.
 func TestUserOnlyFields(t *testing.T) {
-	want := []string{"plugins.pull_requests_view", "plugins.pull_request_view", "plugins.file_view", "plugins.diff_view", "plugins.pull_request_diff_view", KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
+	want := []string{"plugins.pull_requests_view", "plugins.pull_request_view", "plugins.file_view", "plugins.diff_view", KeyBackgroundTabs, KeyPausedBackground, KeyUpdateChannel, KeyEmberAutonomy, KeyEmberInterruptions}
 	var got []string
 	for _, f := range staticFields {
 		if f.UserOnly {
@@ -568,7 +568,7 @@ func TestSnoozeEventsField(t *testing.T) {
 func TestDefaultPluginViews(t *testing.T) {
 	keys := map[string]string{
 		hostkit.ViewPRs: "plugins.pull_requests_view", hostkit.ViewPR: "plugins.pull_request_view", hostkit.ViewFile: "plugins.file_view",
-		hostkit.ViewDiff: "plugins.diff_view", hostkit.ViewPRDiff: "plugins.pull_request_diff_view",
+		hostkit.ViewDiff: "plugins.diff_view",
 	}
 	if len(keys) != len(hostkit.ViewRoles()) {
 		t.Errorf("%d roles, and %d keys here", len(hostkit.ViewRoles()), len(keys))

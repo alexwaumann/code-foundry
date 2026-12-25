@@ -339,6 +339,11 @@ export interface DecodedManifest {
   skills?: string;
 }
 
+/** manifest.go retiredViews: the roles that went, each with what a manifest says now. */
+const RETIRED_VIEWS: Partial<Record<string, string>> = {
+  "pr-diff": 'provide "diff", whose one surface draws the diff of a checkout and of a pull request, by its target',
+};
+
 /** hostkit.ValidName: the one rule for a name of the protocol. */
 export const validName = (name: string) => name.length <= 64 && /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name);
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -605,9 +610,10 @@ export function validateManifest(m: DecodedManifest): string[] {
     if (!s.title || runes(s.title) > MAX_TITLE) bad(`${f}.title`, `required, at most ${String(MAX_TITLE)} characters`);
     if (s.icon && !ICON.test(s.icon)) bad(`${f}.icon`, `${goQuote(s.icon)} is not a lucide icon name`);
     if (s.provides) {
-      const role = (viewRoles as Record<string, { scope: string } | undefined>)[s.provides];
-      if (!role) bad(`${f}.provides`, `unknown view ${goQuote(s.provides)}`);
-      else if (s.scope !== role.scope || s.when) bad(`${f}.provides`, `${goQuote(s.provides)} needs scope ${goQuote(role.scope)} and no when clause`);
+      const role = (viewRoles as Record<string, { scopes: readonly string[] } | undefined>)[s.provides];
+      const instead = RETIRED_VIEWS[s.provides];
+      if (!role) bad(`${f}.provides`, instead ? `${goQuote(s.provides)} is no more: ${instead}` : `unknown view ${goQuote(s.provides)}`);
+      else if (!role.scopes.includes(s.scope ?? "") || s.when) bad(`${f}.provides`, `${goQuote(s.provides)} needs scope ${role.scopes.map(goQuote).join(" or ")} and no when clause`);
     }
     if (s.scope === "file" && s.provides !== "file") bad(`${f}.scope`, 'file is the scope of a surface with provides "file"');
     if (s.scope && !["global", "thread", "project", "worktree", "pr", "item", "file"].includes(s.scope)) bad(`${f}.scope`, `unknown scope ${goQuote(s.scope)}`);

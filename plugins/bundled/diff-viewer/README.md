@@ -5,8 +5,8 @@ checkout, and the diff of a pull request. It uses only the public page SDK, as a
 The app supplies Git's answers, the theme, React, icons and the diff view. You can run the
 packaged UI without a build step.
 
-Enable the plugin in Settings → Plugins, then choose it under **Default views**, for the diff of
-a checkout, of a pull request, or both. Right-click a Diff tab and choose **Switch to Original**
+Enable the plugin in Settings → Plugins, then choose it under **Default views** as the Diff
+viewer: one choice for the diff of a checkout and of a pull request. Right-click a Diff tab and choose **Switch to Original**
 for the app's own viewer.
 
 **A checkout's changes.** Any two of the working tree, what is staged, the merge base, a branch, a
@@ -25,8 +25,8 @@ lines in the composer of the tab's thread and sends nothing. A tab without a thr
 patch it finds in what GitHub's patch has.
 
 The app keeps the two sides, the file and the commit that you are at with the tab, also when you
-change viewers. The layout and line wrap are kept for all
-tabs of a kind. A pull request's tab is named after the file it shows, with `cfView.setTitle`.
+change viewers. The layout and line wrap are kept for all Diff tabs, of a checkout and of a pull
+request alike. The app names the tabs.
 
 ## Make it yours
 
@@ -34,7 +34,8 @@ Choose **Create editable copy** in the plugin menu. The new folder contains Type
 running JavaScript, styling and the public SDK declarations. The copy starts off. Turn it on
 in Settings.
 
-- `src/checkout.tsx` and `src/pullRequest.tsx` are the two tabs. Each gets its files from the SDK,
+- `src/app.tsx` tells a checkout from a pull request by what the page is of, and
+  `src/checkout.tsx` and `src/pullRequest.tsx` draw each. Each gets its files from the SDK,
   from `useComparison` and from `usePullRequestDiff`, and hands them to the parts below.
 - Edit `src/fileList.tsx` for the list of files, `src/fileView.tsx` for what is said and can be done
   about one of them, and `src/compareBar.tsx` for how the two sides are chosen.

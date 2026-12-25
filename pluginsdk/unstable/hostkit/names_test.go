@@ -8,7 +8,7 @@ import (
 func TestViewRoles(t *testing.T) {
 	names, settings := map[string]bool{}, map[string]bool{}
 	for _, r := range ViewRoles() {
-		if r.Name == "" || r.Scope == "" || r.Setting == "" || r.Title == "" || r.Description == "" || names[r.Name] || settings[r.Setting] {
+		if r.Name == "" || len(r.Scopes) == 0 || r.Setting == "" || r.Title == "" || r.Description == "" || names[r.Name] || settings[r.Setting] {
 			t.Errorf("incomplete or declared twice: %+v", r)
 		}
 		names[r.Name], settings[r.Setting] = true, true
