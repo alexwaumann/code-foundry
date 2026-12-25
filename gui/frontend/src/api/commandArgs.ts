@@ -79,7 +79,7 @@ export interface CommandArgNames {
   "file.open": "base" | "edit" | "end-line" | "focus" | "images" | "line" | "note" | "pane" | "path" | "thread" | "title";
   "file.open-in": "app" | "base" | "line" | "path" | "settings" | "workspace";
   "file.unsaved": "base" | "path";
-  "file.write": "base" | "contents" | "create" | "etag" | "path" | "text";
+  "file.write": "base" | "contents" | "create" | "etag" | "path" | "saved" | "tell" | "text";
   "git.branch.delete": "branch" | "force" | "project" | "remote";
   "git.fetch": "project" | "worktree";
   "git.init": "project";

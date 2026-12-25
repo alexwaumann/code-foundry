@@ -6,7 +6,8 @@ import { applyLayoutOp } from "@/api/layout";
 import { answerAlternate, answerConfirm, useConfirmStore } from "./confirm";
 import { discardDraft, editorDetached, fileEditKey, noteDraft, noteEditor, observeRead, reloadDraft, saveFile, startEdit, useFileEditStore } from "./fileEdit";
 import { openFileInPanel } from "./filePanel";
-import { canTell, confirmCloseFile, dismissAsk, fileFacts, presentFileSave, saveAndTell, savedMessage } from "./fileRequest";
+import { canTell, confirmCloseFile, dismissAsk, fileFacts, presentFileSave, saveAndTell } from "./fileRequest";
+import { getUiContext } from "./context";
 import { findTab, shownTab, tabPlace, targetOf, type Tab } from "@/shell/host";
 import { fakeLayoutState, layoutSettled, resetFakeLayout, threadSeed } from "@/test/fakeLayout";
 import { useThreadsStore } from "./threads";
@@ -25,28 +26,28 @@ vi.mock("@/lib/codeEditor", () => ({
   },
 }));
 
-// What happened, in order: the two calls this store is about.
+// What happened, in order: the write, and the daemon telling the thread (file.write --tell).
 const calls = vi.hoisted(() => [] as string[]);
 const api = vi.hoisted(() => ({ write: vi.fn(), read: vi.fn(), send: vi.fn() }));
 vi.mock("@/api/files", async (orig) => ({
   ...(await orig<typeof import("@/api/files")>()),
   readFile: api.read,
 }));
-// The daemon holds the unsaved text, and saves it through the writes the tests answer.
+// The daemon holds the unsaved text, saves it through the writes the tests answer, and tells the
+// thread that asked as the tests answer.
 vi.mock("@/api/unsaved", async (orig) =>
-  (await import("@/test/fakeUnsaved")).fakeUnsavedApi(await orig(), (...args) => {
-    calls.push("write");
-    return api.write(...args) as Promise<FileWriteView>;
-  }),
+  (await import("@/test/fakeUnsaved")).fakeUnsavedApi(
+    await orig(),
+    (...args) => {
+      calls.push("write");
+      return api.write(...args) as Promise<FileWriteView>;
+    },
+    (thread, ask) => {
+      calls.push("send");
+      return api.send({ thread, ask }) as Promise<unknown>;
+    },
+  ),
 );
-vi.mock("./commands", async (orig) => ({
-  ...(await orig<typeof import("./commands")>()),
-  invokeConfirmed: (name: string, args: Record<string, string>) => {
-    calls.push(`send ${name}`);
-    return api.send(args) as Promise<unknown>;
-  },
-  refreshCommands: () => Promise.resolve(),
-}));
 
 const SECRET = "API_KEY=sk-live-4242\n";
 const ENV = "/w/.env";
@@ -122,7 +123,7 @@ describe("a request as the daemon writes it (file.open --edit)", () => {
     noteDraft(KEY, SECRET);
     api.write.mockResolvedValue(written());
     await expect(saveAndTell(KEY)).resolves.toBe("saved");
-    expect(sentArgs()).toEqual([{ thread: "s-2", text: "I saved .env. Continue without reading its values." }]);
+    expect(sentArgs()).toEqual([{ thread: "s-2", ask: "d4e5f6a1b2c3" }]);
     // The request is over: every param the daemon wrote for it goes, focus with them.
     const after = (await tab()).params;
     for (const k of ["edit", "asker", "askId", "note", "focus"]) expect(after[k]).toBeUndefined();
@@ -131,32 +132,35 @@ describe("a request as the daemon writes it (file.open --edit)", () => {
 });
 
 describe("Save and tell", () => {
-  it("writes, then sends one ordinary message, and the request is over", async () => {
+  it("writes, then the daemon tells the thread, and the request is over", async () => {
     await asked(SECRET);
     api.write.mockResolvedValue(written());
     await expect(saveAndTell(KEY)).resolves.toBe("saved");
-    expect(calls).toEqual(["write", "send thread.send"]);
-    expect(sentArgs()).toEqual([{ thread: "s-1", text: "I saved .env. Continue without reading its values." }]);
+    expect(calls).toEqual(["write", "send"]);
+    expect(sentArgs()).toEqual([{ thread: "s-1", ask: "ask-1" }]);
     expect((await tab()).params.asker).toBeUndefined();
     expect((await tab()).params.note).toBeUndefined();
     expect((await tab()).params.edit).toBeUndefined();
     expect(edit()?.dirty).toBe(false);
   });
 
-  it("the message holds nothing from the file: no contents, no size, no line text", async () => {
-    await asked(SECRET);
-    api.write.mockResolvedValue(written());
-    await saveAndTell(KEY);
-    const sent = JSON.stringify(sentArgs());
-    for (const leak of ["API_KEY", "sk-live", "4242", String(SECRET.length)]) expect(sent).not.toContain(leak);
-  });
+  // What the thread is told, and that it holds nothing from the file, is the daemon's
+  // (internal/command commands_file_ask_test.go).
 
-  it.each([
-    ["a project's file by its path in the checkout", "/w/config/.env", "repo", "/w", "I saved config/.env. Continue without reading its values."],
-    ["a file outside the checkout under home", "/Users/me/.aws/credentials", "repo", "/w", "I saved ~/.aws/credentials. Continue without reading its values."],
-    ["a thread without a project", "/Users/me/.aws/credentials", "", "/Users/me", "I saved ~/.aws/credentials. Continue without reading its values."],
-  ])("names %s", (_name, path, project, base, want) => {
-    expect(savedMessage(path, project, base)).toBe(want);
+  it("a save from another tab or window lets this band tell of it", async () => {
+    await asked();
+    api.write.mockResolvedValue(written());
+    // The daemon records another window's save on this request.
+    const { handInText, saveText } = await import("@/api/unsaved");
+    await handInText(getUiContext(), ENV, SECRET, view().etag);
+    await saveText(getUiContext(), ENV, {});
+    expect((await tab()).params.askSaved).toBe(`${String(SECRET.length)}:200`);
+    // This tab follows the disk to that version: telling writes nothing more.
+    observeRead(KEY, view({ text: SECRET, size: SECRET.length, modifiedAtMs: 200 }));
+    await expect(saveAndTell(KEY)).resolves.toBe("saved");
+    expect(calls).toEqual(["write", "send"]);
+    expect(sentArgs()).toEqual([{ thread: "s-1", ask: "ask-1" }]);
+    expect((await tab()).params.asker).toBeUndefined();
   });
 
   it("a conflict sends nothing, and the request stands", async () => {
@@ -191,7 +195,7 @@ describe("Save and tell", () => {
   it("a removed thread's name reaches the band cleaned and cut", async () => {
     await asked(SECRET);
     api.write.mockResolvedValue(written());
-    api.send.mockResolvedValue({ message: `thread Sess\u202eion${"x".repeat(400)} (s-1) was removed\nno report`, resultJson: "", exitCode: 1 });
+    api.send.mockRejectedValue(new Error(`thread Sess\u202eion${"x".repeat(400)} (s-1) was removed`));
     await saveAndTell(KEY);
     const failure = edit()?.failure ?? "";
     expect(failure).toContain("thread Session");
@@ -208,10 +212,10 @@ describe("Save and tell", () => {
     expect(edit()?.failure).toContain("Saved, but the thread was not told");
   });
 
-  it("a removed thread answers with a failing result, not an error: that is a failure too", async () => {
+  it("a removed thread: the daemon's line says so", async () => {
     await asked(SECRET);
     api.write.mockResolvedValue(written());
-    api.send.mockResolvedValue({ message: "thread Set up billing (s-1) was removed at 2026-11-04 22:44:22\nno report\ncost: $0.07", resultJson: "", exitCode: 1 });
+    api.send.mockRejectedValue(new Error("thread Set up billing (s-1) was removed at 2026-11-04 22:44:22"));
     await expect(saveAndTell(KEY)).resolves.toBe("untold");
     expect(edit()?.failure).toBe('Saved, but Thread "Set up billing" was not told: thread Set up billing (s-1) was removed at 2026-11-04 22:44:22');
   });
@@ -221,7 +225,7 @@ describe("Save and tell", () => {
     api.write.mockResolvedValue(written());
     await Promise.all([saveAndTell(KEY), saveAndTell(KEY)]);
     await saveAndTell(KEY);
-    expect(calls).toEqual(["write", "send thread.send"]);
+    expect(calls).toEqual(["write", "send"]);
   });
 
   it("after row two's Save only tells: a write landed for this request", async () => {
@@ -231,7 +235,7 @@ describe("Save and tell", () => {
     expect(calls).toEqual(["write"]);
     expect((await tab()).params.asker).toBe("s-1");
     await saveAndTell(KEY);
-    expect(calls).toEqual(["write", "send thread.send"]);
+    expect(calls).toEqual(["write", "send"]);
   });
 
   it("after Overwrite too", async () => {
@@ -436,7 +440,7 @@ describe("a request's life", () => {
     });
     answerConfirm(true);
     await expect(closing).resolves.toBe(true);
-    expect(calls).toEqual(["write", "send thread.send"]);
+    expect(calls).toEqual(["write", "send"]);
   });
 
   it("the close dialog's Discard sends nothing", async () => {
@@ -478,7 +482,7 @@ describe("cmd+S", () => {
     api.write.mockResolvedValue(written());
     presentFileSave();
     await vi.waitFor(() => {
-      expect(calls).toEqual(["write", "send thread.send"]);
+      expect(calls).toEqual(["write", "send"]);
     });
     calls.length = 0;
     const s = edit();
@@ -511,7 +515,7 @@ describe("a new file", () => {
     await fresh(SECRET);
     api.write.mockResolvedValue(written());
     await saveAndTell(KEY);
-    expect(calls).toEqual(["write", "send thread.send"]);
+    expect(calls).toEqual(["write", "send"]);
     expect(api.write).toHaveBeenCalledWith("", ENV, SECRET, expect.anything(), { create: true });
     expect(edit()).toMatchObject({ creating: false, dirty: false });
   });

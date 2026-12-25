@@ -8629,6 +8629,18 @@
           "name": "create",
           "type": "ARG_TYPE_BOOL",
           "description": "Make a new file: refused if anything is at the path"
+        },
+        {
+          "name": "tell",
+          "type": "ARG_TYPE_STRING",
+          "description": "Without text: the request to edit the file (file.open --edit) whose thread to tell that it was saved, once the save stood; the request then ends",
+          "internal": true
+        },
+        {
+          "name": "saved",
+          "type": "ARG_TYPE_BOOL",
+          "description": "With tell: write nothing, as the user saved the file already since the request, and tell only while the file is still what that save left",
+          "internal": true
         }
       ],
       "keybindings": [

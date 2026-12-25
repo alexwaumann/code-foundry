@@ -94,7 +94,9 @@ restart, and a thread's request to edit all come from that. So a view needs to s
 
 **Built:** the window hands its text in with `file.edit` a moment after typing stops, and at once before a save, a close,
 a hidden window or a restart; `file.write` without text saves it, and `file.discard` drops it. A plugin's view does the
-same once views call actions with a credential of their own.
+same once views call actions with a credential of their own. A save marks every request to edit that file
+(`file.open --edit`) as saved, in any window, and on the user's Save and tell the daemon tells the thread that asked,
+with no contents: so the band works whichever window saved.
 
 **Settled:** a view may read a protected file (`~/.npmrc`, `~/.ssh/config`) that the user opened in it, and no other. "The
 user opened it" means that the call came from the window's own controls, with the window's own credential: a click on a
@@ -319,8 +321,8 @@ Each gap is closed before the view that needs it, or its rules are copied into e
 | Whether it can merge, and why not | The window. The daemon checks open, draft and method | `pr.get` says it, and `pr.merge` holds to the same rule | the pull request views |
 | Which thread gets a task | The window. Without a thread, the CLI always starts a new one | The daemon chooses, for every caller | the pull request views |
 | A diff is read in two ways | `git.compare` for a checkout, `pr.diff` for a pull request | `diff.get` and `diff.file` for both | the diff view |
-| Unsaved text | Only the window has it. A restart that an agent asks for warns nobody | The daemon holds it in memory, and asks before it is lost | the file view |
-| A thread's request to edit a file | The window tells the thread that it was saved | The daemon does | the file view |
+| Unsaved text | Closed: the daemon holds it in memory, and asks before it is lost | The daemon holds it in memory, and asks before it is lost | the file view |
+| A thread's request to edit a file | Closed: the daemon tells the thread that it was saved | The daemon does | the file view |
 | Projects, worktrees and Git from a plugin's view | Not possible | Every public action is | the projects view |
 | Pointing at something | `composer.stage` takes text, and only for a thread on screen | Quotes with their file and lines, and images, for any thread | 1.0.0 |
 | A plugin's question to the user | Needs a window, may be asked twice, and the plugin never hears the answer | `dialog.show`: one question, one answer | 1.0.0 |

@@ -28,12 +28,13 @@
  * and raises a conflict instead; a clean one starts over on the new version.
  */
 import { create } from "zustand";
-import { blankFile, canEdit, readFile, versionStamp, type FileReadView } from "@/api/files";
+import { blankFile, canEdit, readFile, type FileReadView } from "@/api/files";
 import { errorMessage, isUnreachable } from "@/api/stream";
 import { dropText, handInText, isChanged, listUnsaved, readText, saveText, type UnsavedFile } from "@/api/unsaved";
 import { draftText, forgetDraft, loadCodeEditor, type EditorHandle, type EditorPlace } from "@/lib/codeEditor";
 import { deepActiveElement } from "@/lib/keyTarget";
-import { findTab, setTabParams, shownTab, tabPlace, targetOf } from "@/shell/host";
+import { afterRev } from "@/shell/commands";
+import { shownTab, tabPlace, targetOf } from "@/shell/host";
 import { fileOfTab, fileTab } from "@/surfaces/fileTarget";
 import { getUiContext } from "./context";
 import { useHealthStore } from "./health";
@@ -812,11 +813,6 @@ export function noteEditFailure(key: string, failure: string): void {
   patch(key, { failure });
 }
 
-/** The request standing on a session's tab, by its id (surfaces/fileTarget.ts FileAsk). */
-function askIdOf(s: FileEdit): string | undefined {
-  return findTab(s.panelKey, s.tabId)?.params.askId;
-}
-
 export type SaveOutcome = "saved" | "conflict" | "failed" | "skipped";
 
 /** The library keeps so many dormant drafts (EditStateManager's LRU) that the oldest went. */
@@ -828,8 +824,13 @@ const DRAFT_LOST = "The unsaved edits here are gone: only the 100 most recent ta
  * holds over the version it was typed over (Overwrite: over what is there now). Works whether or
  * not the tab is on screen. The returned etag becomes the baseline, so the read that follows sees
  * nothing new. Whatever goes wrong, the draft stays. The tab keeps editing.
+ *
+ * The daemon records the save on the file's requests to edit it (askSaved), wherever they show.
+ * `tell` is one of them, which it answers once the save stood: it ends the request and tells
+ * its thread, and `untold` hears why when that thread was not told. The save resolves once the
+ * layout shows what it did to the requests.
  */
-export async function saveFile(key: string, opts: { force?: boolean } = {}): Promise<SaveOutcome> {
+export async function saveFile(key: string, opts: { force?: boolean; tell?: string; untold?: (why: string) => void } = {}): Promise<SaveOutcome> {
   const s = session(key);
   if (!s?.view || s.busy || !(s.dirty || opts.force === true)) return "skipped";
   const text = textOf(s);
@@ -839,7 +840,6 @@ export async function saveFile(key: string, opts: { force?: boolean } = {}): Pro
   }
   const { view } = s;
   const force = opts.force === true;
-  const ask = askIdOf(s);
   clock += 1;
   patch(key, { busy: true, failure: null, readsFrom: clock });
   // The answer is about this document: the session may have let it go meanwhile (a clean tab left the screen).
@@ -853,10 +853,10 @@ export async function saveFile(key: string, opts: { force?: boolean } = {}): Pro
   const ctx = getUiContext();
   let how: { etag?: string; create?: boolean } = {};
   // Whether a refusal came while the text was handed in (another tab is ahead) or from the save itself.
-  const step = { handing: true };
+  const step = { handing: true, layout: 0 };
   try {
     // In turn, and the session settled in the same turn: a hand-in of what was typed meanwhile goes after, over the saved version.
-    return await inTurn(h, async (): Promise<SaveOutcome> => {
+    const out = await inTurn(h, async (): Promise<SaveOutcome> => {
       if (text !== h.sent) {
         h.etag = await handInText(ctx, s.path, text, h.etag ?? view.etag);
         h.sent = text;
@@ -864,13 +864,14 @@ export async function saveFile(key: string, opts: { force?: boolean } = {}): Pro
       step.handing = false;
       // Overwrite: over the version the band told of, or making the file again where nothing was.
       if (force) how = s.onDisk === "" ? { create: true } : { etag: s.onDisk };
-      const r = await saveText(ctx, s.path, how);
+      const r = await saveText(ctx, s.path, opts.tell ? { ...how, tell: opts.tell } : how);
       h.etag = null;
       h.sent = null;
       markHeld(heldFile(s), r.unsaved);
+      if (r.untold !== undefined) opts.untold?.(r.untold);
+      step.layout = r.layoutRevision ?? 0;
       clock += 1;
       const saved = { ...view, text, size: r.size, etag: r.etag, modifiedAtMs: Date.now(), notFound: false };
-      if (ask !== undefined && askIdOf(s) === ask) setTabParams(s.panelKey, s.tabId, (params) => ({ ...params, askSaved: versionStamp(saved) }));
       const now = current();
       if (!now) {
         patchOf(key, s.sid, { busy: false, readsFrom: clock });
@@ -882,6 +883,9 @@ export async function saveFile(key: string, opts: { force?: boolean } = {}): Pro
       if (dirty) handInSoon(key);
       return "saved";
     });
+    // Outside the turn, so that a hand-in of what is typed meanwhile does not wait on it.
+    if (step.layout > 0) await afterRev(step.layout);
+    return out;
   } catch (err) {
     if (!current()) {
       patchOf(key, s.sid, { busy: false });

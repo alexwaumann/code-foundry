@@ -214,7 +214,9 @@ The daemon holds the unsaved text: one per file, by where its links lead, in mem
 thread, the CLI, a page and Ember are refused them with the reason. Everybody learns from `file.stat` that there is
 unsaved text, and nothing else of it, and `file.read` gives what is on disk. Each `file.edit` answers with an etag for
 the next: a hand-in over an older one is refused, so that two tabs of the same file lose nothing. A write by a thread
-goes ahead, and the tab then says the file changed. Still to come: `save-as`, and a plugin's view handing in text.
+goes ahead, and the tab then says the file changed. A save marks the file's requests to edit (`file.open --edit`) as
+saved, and on the user's Save and tell the daemon tells the thread that asked; that too is the window's. Still to come:
+`save-as`, and a plugin's view handing in text.
 
 ### diff
 

@@ -468,7 +468,7 @@ every replacement, and the copies would differ, as they do already.
 | --- | --- |
 | The pull request views | what a pull request needs from the user; whether it can be merged and why not; which thread gets a task about it |
 | The diff view | one way to read a diff, for a checkout and for a pull request |
-| The file view | telling a thread that the file it asked the user to edit was saved (the daemon holds the unsaved text, and the questions before a restart or a stop come from it) |
+| The file view | nothing more: the daemon holds the unsaved text, the questions before a restart or a stop come from it, and it tells a thread that the file it asked the user to edit was saved |
 | The projects view | the actions for projects, worktrees and Git, open to a plugin's view |
 | 1.0.0 | pointing: quotes with their file and lines, and images, for any thread. A plugin's question to the user, asked once and answered once. Which threads need the user. Whether the Mac is online |
 | No date | checking a theme's contrast; drawing a page or a view for a check without a window |

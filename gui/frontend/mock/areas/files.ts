@@ -26,6 +26,7 @@ import { suggestIncludeIgnored } from "../includeIgnored";
 import { blankArg, byteSize, byUser, callSignal, confirmedIn, fromWindow, givenArg, goQuote, callerUnnamed } from "../invoke";
 import { probe } from "../pageFiles";
 import { MAX_TEXT, MAX_TOTAL } from "../unsaved";
+import { answerAsks, fileAsks } from "../fileAsks";
 import { formatPageCheck, pageCheckFailed, type CheckedPage } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
@@ -243,11 +244,15 @@ function saveUnsaved(world: World, ctx: UiContext | undefined, a: Record<string,
   }
   const files = disk(world);
   const path = a.path ?? "", real = files.realOf(path);
+  const tell = (a.tell ?? "").trim();
+  if (a.saved === "true") return Promise.resolve(tellSaved(world, files, path, real, tell));
   const t = files.unsaved.get(real);
   if (!t) throw new CommandError("unavailable", `${path} has no unsaved text: it was saved or dropped since, or Code Foundry restarted. Nothing was written`, true, { why: "changed" });
   let etag = (a.etag ?? "").trim(), create = a.create === "true";
   if (etag && create) throw new CommandError("invalid", "an etag names the file that is there, and create says that none is: pass one of the two");
   if (!etag && !create) [etag, create] = [t.base, t.base === ""];
+  // Looked at before the write: a request that comes while it runs is not answered by it.
+  const asks = fileAsks(world, files, real);
   let out: ReturnType<MockFiles["writeFile"]>;
   try {
     out = files.writeFile({ baseDir: "", path, contents: new TextEncoder().encode(t.text), size: 0n, modifiedAt: 0n, force: false, create, etag, anywhere: true });
@@ -258,10 +263,28 @@ function saveUnsaved(world: World, ctx: UiContext | undefined, a: Record<string,
   if (out.conflict) throw new CommandError("unavailable", saveConflict(create, at, out), true, { why: "changed" });
   const size = Number(out.size ?? 0n);
   const held = files.unsaved.saved(real, t.etag, out.etag ?? "");
-  return Promise.resolve({
+  const res = {
     message: `saved ${at} (${byteSize(size)})${held ? "; newer unsaved text came in meanwhile, and is held" : ""}`,
     resultJson: JSON.stringify({ path: at, etag: out.etag ?? "", size, created: create, unsaved: held }),
-  });
+  };
+  return Promise.resolve(answerAsks(world, res, asks, tell, out.etag ?? ""));
+}
+
+/** tellSaved: file.write --saved writes nothing, and tells the request's thread while the file is still what the user's save left. */
+function tellSaved(world: World, files: MockFiles, path: string, real: string, tell: string) {
+  if (!tell) throw new CommandError("invalid", "goes with tell, the request whose thread is told");
+  const asks = fileAsks(world, files, real);
+  const saved = asks.find((k) => k.id === tell)?.saved ?? "";
+  let now: ReturnType<MockFiles["lookupWrite"]>;
+  try {
+    now = files.lookupWrite("", path);
+  } catch (err) {
+    throw exportError(err);
+  }
+  const etag = now.notFound ? "" : (files.readFile("", path, 0n).etag ?? "");
+  if (!saved || !etag || etag !== saved) throw new CommandError("unavailable", `${path} is not as the user's save left it, so nothing was told`, true, { why: "changed" });
+  const res = { message: `${now.path} is saved (${byteSize(now.size)})`, resultJson: JSON.stringify({ path: now.path, etag, size: now.size, created: false, unsaved: false }) };
+  return answerAsks(world, res, asks, tell, etag);
 }
 
 /** file.write: anywhere but Code Foundry's own data, a file that is there only by its etag; asks nobody. */
