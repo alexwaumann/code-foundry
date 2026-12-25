@@ -33,16 +33,9 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// PluginServiceListProcedure is the fully-qualified name of the PluginService's List RPC.
-	PluginServiceListProcedure = "/codefoundry.v1.PluginService/List"
-	// PluginServiceLogsProcedure is the fully-qualified name of the PluginService's Logs RPC.
-	PluginServiceLogsProcedure = "/codefoundry.v1.PluginService/Logs"
 	// PluginServiceFollowLogsProcedure is the fully-qualified name of the PluginService's FollowLogs
 	// RPC.
 	PluginServiceFollowLogsProcedure = "/codefoundry.v1.PluginService/FollowLogs"
-	// PluginServiceListSecretsProcedure is the fully-qualified name of the PluginService's ListSecrets
-	// RPC.
-	PluginServiceListSecretsProcedure = "/codefoundry.v1.PluginService/ListSecrets"
 	// PluginServiceWatchSurfaceProcedure is the fully-qualified name of the PluginService's
 	// WatchSurface RPC.
 	PluginServiceWatchSurfaceProcedure = "/codefoundry.v1.PluginService/WatchSurface"
@@ -70,16 +63,9 @@ const (
 	// PluginServiceReportPageErrorsProcedure is the fully-qualified name of the PluginService's
 	// ReportPageErrors RPC.
 	PluginServiceReportPageErrorsProcedure = "/codefoundry.v1.PluginService/ReportPageErrors"
-	// PluginServiceActProcedure is the fully-qualified name of the PluginService's Act RPC.
-	PluginServiceActProcedure = "/codefoundry.v1.PluginService/Act"
 	// PluginServiceShotSurfaceProcedure is the fully-qualified name of the PluginService's ShotSurface
 	// RPC.
 	PluginServiceShotSurfaceProcedure = "/codefoundry.v1.PluginService/ShotSurface"
-	// PluginServiceEnvironmentProcedure is the fully-qualified name of the PluginService's Environment
-	// RPC.
-	PluginServiceEnvironmentProcedure = "/codefoundry.v1.PluginService/Environment"
-	// PluginServiceBrowseProcedure is the fully-qualified name of the PluginService's Browse RPC.
-	PluginServiceBrowseProcedure = "/codefoundry.v1.PluginService/Browse"
 	// PluginServicePageCredentialProcedure is the fully-qualified name of the PluginService's
 	// PageCredential RPC.
 	PluginServicePageCredentialProcedure = "/codefoundry.v1.PluginService/PageCredential"
@@ -90,15 +76,8 @@ const (
 
 // PluginServiceClient is a client for the codefoundry.v1.PluginService service.
 type PluginServiceClient interface {
-	// List returns every plugin found, by name.
-	List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
-	// Logs returns the tail of a plugin's log (stderr, its log notifications and the
-	// daemon's own lines about it) and the log file's path.
-	Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error)
 	// FollowLogs sends the tail, then every new line until the client goes away.
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest]) (*connect.ServerStreamForClient[v1.PluginLogLine], error)
-	// ListSecrets returns the names of a plugin's stored secrets (never their values).
-	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
 	// WatchSurface holds one surface instance open: the first watcher opens it in the
 	// plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
 	// It sends the instance's state first, then its current view (a cached one paints at
@@ -133,9 +112,6 @@ type PluginServiceClient interface {
 	// The app tells what went wrong in a page that it shows, for the plugin's log and
 	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
 	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
-	// Act forwards one of the page's actions to the plugin as surface/act and returns once
-	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
-	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
 	// ShotSurface is a PNG of a surface instance as the app draws it (plugin check
 	// --shot). The daemon hands the request to the app's host, which holds
 	// UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
@@ -143,14 +119,6 @@ type PluginServiceClient interface {
 	// draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
 	// first, InvalidArgument for a size out of bounds.
 	ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error)
-	// Environment returns what plugins contribute to new Claude threads
-	// (session/setEnvironment): one plugin's, or every one with a contribution when name is
-	// empty, as applied (validated, conflicts resolved in name order) with the issues found.
-	Environment(context.Context, *connect.Request[v1.PluginEnvironmentRequest]) (*connect.Response[v1.PluginEnvironmentResponse], error)
-	// Browse lists the plugins of every registry in the plugins.registries setting, merged
-	// by name (the first registry listing a name wins), each with what is installed of it,
-	// and every registry's state. Indexes come from the cache (1 h) unless refresh.
-	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
 	// PageCredential checks one key or saves a value from the native editor.
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 	// ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
@@ -170,28 +138,10 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 	baseURL = strings.TrimRight(baseURL, "/")
 	pluginServiceMethods := v1.File_codefoundry_v1_plugin_proto.Services().ByName("PluginService").Methods()
 	return &pluginServiceClient{
-		list: connect.NewClient[v1.ListPluginsRequest, v1.ListPluginsResponse](
-			httpClient,
-			baseURL+PluginServiceListProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("List")),
-			connect.WithClientOptions(opts...),
-		),
-		logs: connect.NewClient[v1.PluginLogsRequest, v1.PluginLogsResponse](
-			httpClient,
-			baseURL+PluginServiceLogsProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Logs")),
-			connect.WithClientOptions(opts...),
-		),
 		followLogs: connect.NewClient[v1.FollowPluginLogsRequest, v1.PluginLogLine](
 			httpClient,
 			baseURL+PluginServiceFollowLogsProcedure,
 			connect.WithSchema(pluginServiceMethods.ByName("FollowLogs")),
-			connect.WithClientOptions(opts...),
-		),
-		listSecrets: connect.NewClient[v1.ListPluginSecretsRequest, v1.ListPluginSecretsResponse](
-			httpClient,
-			baseURL+PluginServiceListSecretsProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("ListSecrets")),
 			connect.WithClientOptions(opts...),
 		),
 		watchSurface: connect.NewClient[v1.WatchSurfaceRequest, v1.SurfaceUpdate](
@@ -248,28 +198,10 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(pluginServiceMethods.ByName("ReportPageErrors")),
 			connect.WithClientOptions(opts...),
 		),
-		act: connect.NewClient[v1.SurfaceActRequest, v1.SurfaceActResponse](
-			httpClient,
-			baseURL+PluginServiceActProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Act")),
-			connect.WithClientOptions(opts...),
-		),
 		shotSurface: connect.NewClient[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse](
 			httpClient,
 			baseURL+PluginServiceShotSurfaceProcedure,
 			connect.WithSchema(pluginServiceMethods.ByName("ShotSurface")),
-			connect.WithClientOptions(opts...),
-		),
-		environment: connect.NewClient[v1.PluginEnvironmentRequest, v1.PluginEnvironmentResponse](
-			httpClient,
-			baseURL+PluginServiceEnvironmentProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Environment")),
-			connect.WithClientOptions(opts...),
-		),
-		browse: connect.NewClient[v1.BrowsePluginsRequest, v1.BrowsePluginsResponse](
-			httpClient,
-			baseURL+PluginServiceBrowseProcedure,
-			connect.WithSchema(pluginServiceMethods.ByName("Browse")),
 			connect.WithClientOptions(opts...),
 		),
 		pageCredential: connect.NewClient[v1.PageCredentialRequest, v1.PageCredentialResponse](
@@ -289,10 +221,7 @@ func NewPluginServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // pluginServiceClient implements PluginServiceClient.
 type pluginServiceClient struct {
-	list                   *connect.Client[v1.ListPluginsRequest, v1.ListPluginsResponse]
-	logs                   *connect.Client[v1.PluginLogsRequest, v1.PluginLogsResponse]
 	followLogs             *connect.Client[v1.FollowPluginLogsRequest, v1.PluginLogLine]
-	listSecrets            *connect.Client[v1.ListPluginSecretsRequest, v1.ListPluginSecretsResponse]
 	watchSurface           *connect.Client[v1.WatchSurfaceRequest, v1.SurfaceUpdate]
 	requestPageBackend     *connect.Client[v1.RequestPageBackendRequest, v1.RequestPageBackendResponse]
 	callFrontend           *connect.Client[v1.CallFrontendRequest, v1.CallFrontendResponse]
@@ -302,32 +231,14 @@ type pluginServiceClient struct {
 	settlePageWatches      *connect.Client[v1.SettlePageWatchesRequest, v1.SettlePageWatchesResponse]
 	pagePreferences        *connect.Client[v1.PagePreferencesRequest, v1.PagePreferencesResponse]
 	reportPageErrors       *connect.Client[v1.ReportPageErrorsRequest, v1.ReportPageErrorsResponse]
-	act                    *connect.Client[v1.SurfaceActRequest, v1.SurfaceActResponse]
 	shotSurface            *connect.Client[v1.ShotSurfaceRequest, v1.ShotSurfaceResponse]
-	environment            *connect.Client[v1.PluginEnvironmentRequest, v1.PluginEnvironmentResponse]
-	browse                 *connect.Client[v1.BrowsePluginsRequest, v1.BrowsePluginsResponse]
 	pageCredential         *connect.Client[v1.PageCredentialRequest, v1.PageCredentialResponse]
 	proxyFetch             *connect.Client[v1.PluginProxyFetchRequest, v1.PluginProxyFetchResponse]
-}
-
-// List calls codefoundry.v1.PluginService.List.
-func (c *pluginServiceClient) List(ctx context.Context, req *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error) {
-	return c.list.CallUnary(ctx, req)
-}
-
-// Logs calls codefoundry.v1.PluginService.Logs.
-func (c *pluginServiceClient) Logs(ctx context.Context, req *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error) {
-	return c.logs.CallUnary(ctx, req)
 }
 
 // FollowLogs calls codefoundry.v1.PluginService.FollowLogs.
 func (c *pluginServiceClient) FollowLogs(ctx context.Context, req *connect.Request[v1.FollowPluginLogsRequest]) (*connect.ServerStreamForClient[v1.PluginLogLine], error) {
 	return c.followLogs.CallServerStream(ctx, req)
-}
-
-// ListSecrets calls codefoundry.v1.PluginService.ListSecrets.
-func (c *pluginServiceClient) ListSecrets(ctx context.Context, req *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error) {
-	return c.listSecrets.CallUnary(ctx, req)
 }
 
 // WatchSurface calls codefoundry.v1.PluginService.WatchSurface.
@@ -375,24 +286,9 @@ func (c *pluginServiceClient) ReportPageErrors(ctx context.Context, req *connect
 	return c.reportPageErrors.CallUnary(ctx, req)
 }
 
-// Act calls codefoundry.v1.PluginService.Act.
-func (c *pluginServiceClient) Act(ctx context.Context, req *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error) {
-	return c.act.CallUnary(ctx, req)
-}
-
 // ShotSurface calls codefoundry.v1.PluginService.ShotSurface.
 func (c *pluginServiceClient) ShotSurface(ctx context.Context, req *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error) {
 	return c.shotSurface.CallUnary(ctx, req)
-}
-
-// Environment calls codefoundry.v1.PluginService.Environment.
-func (c *pluginServiceClient) Environment(ctx context.Context, req *connect.Request[v1.PluginEnvironmentRequest]) (*connect.Response[v1.PluginEnvironmentResponse], error) {
-	return c.environment.CallUnary(ctx, req)
-}
-
-// Browse calls codefoundry.v1.PluginService.Browse.
-func (c *pluginServiceClient) Browse(ctx context.Context, req *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error) {
-	return c.browse.CallUnary(ctx, req)
 }
 
 // PageCredential calls codefoundry.v1.PluginService.PageCredential.
@@ -407,15 +303,8 @@ func (c *pluginServiceClient) ProxyFetch(ctx context.Context, req *connect.Reque
 
 // PluginServiceHandler is an implementation of the codefoundry.v1.PluginService service.
 type PluginServiceHandler interface {
-	// List returns every plugin found, by name.
-	List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error)
-	// Logs returns the tail of a plugin's log (stderr, its log notifications and the
-	// daemon's own lines about it) and the log file's path.
-	Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error)
 	// FollowLogs sends the tail, then every new line until the client goes away.
 	FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest], *connect.ServerStream[v1.PluginLogLine]) error
-	// ListSecrets returns the names of a plugin's stored secrets (never their values).
-	ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error)
 	// WatchSurface holds one surface instance open: the first watcher opens it in the
 	// plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
 	// It sends the instance's state first, then its current view (a cached one paints at
@@ -450,9 +339,6 @@ type PluginServiceHandler interface {
 	// The app tells what went wrong in a page that it shows, for the plugin's log and
 	// SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
 	ReportPageErrors(context.Context, *connect.Request[v1.ReportPageErrorsRequest]) (*connect.Response[v1.ReportPageErrorsResponse], error)
-	// Act forwards one of the page's actions to the plugin as surface/act and returns once
-	// the plugin has answered; its error is the plugin's message (the GUI toasts it).
-	Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error)
 	// ShotSurface is a PNG of a surface instance as the app draws it (plugin check
 	// --shot). The daemon hands the request to the app's host, which holds
 	// UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
@@ -460,14 +346,6 @@ type PluginServiceHandler interface {
 	// draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
 	// first, InvalidArgument for a size out of bounds.
 	ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error)
-	// Environment returns what plugins contribute to new Claude threads
-	// (session/setEnvironment): one plugin's, or every one with a contribution when name is
-	// empty, as applied (validated, conflicts resolved in name order) with the issues found.
-	Environment(context.Context, *connect.Request[v1.PluginEnvironmentRequest]) (*connect.Response[v1.PluginEnvironmentResponse], error)
-	// Browse lists the plugins of every registry in the plugins.registries setting, merged
-	// by name (the first registry listing a name wins), each with what is installed of it,
-	// and every registry's state. Indexes come from the cache (1 h) unless refresh.
-	Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error)
 	// PageCredential checks one key or saves a value from the native editor.
 	PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error)
 	// ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
@@ -483,28 +361,10 @@ type PluginServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	pluginServiceMethods := v1.File_codefoundry_v1_plugin_proto.Services().ByName("PluginService").Methods()
-	pluginServiceListHandler := connect.NewUnaryHandler(
-		PluginServiceListProcedure,
-		svc.List,
-		connect.WithSchema(pluginServiceMethods.ByName("List")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceLogsHandler := connect.NewUnaryHandler(
-		PluginServiceLogsProcedure,
-		svc.Logs,
-		connect.WithSchema(pluginServiceMethods.ByName("Logs")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServiceFollowLogsHandler := connect.NewServerStreamHandler(
 		PluginServiceFollowLogsProcedure,
 		svc.FollowLogs,
 		connect.WithSchema(pluginServiceMethods.ByName("FollowLogs")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceListSecretsHandler := connect.NewUnaryHandler(
-		PluginServiceListSecretsProcedure,
-		svc.ListSecrets,
-		connect.WithSchema(pluginServiceMethods.ByName("ListSecrets")),
 		connect.WithHandlerOptions(opts...),
 	)
 	pluginServiceWatchSurfaceHandler := connect.NewServerStreamHandler(
@@ -561,28 +421,10 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(pluginServiceMethods.ByName("ReportPageErrors")),
 		connect.WithHandlerOptions(opts...),
 	)
-	pluginServiceActHandler := connect.NewUnaryHandler(
-		PluginServiceActProcedure,
-		svc.Act,
-		connect.WithSchema(pluginServiceMethods.ByName("Act")),
-		connect.WithHandlerOptions(opts...),
-	)
 	pluginServiceShotSurfaceHandler := connect.NewUnaryHandler(
 		PluginServiceShotSurfaceProcedure,
 		svc.ShotSurface,
 		connect.WithSchema(pluginServiceMethods.ByName("ShotSurface")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceEnvironmentHandler := connect.NewUnaryHandler(
-		PluginServiceEnvironmentProcedure,
-		svc.Environment,
-		connect.WithSchema(pluginServiceMethods.ByName("Environment")),
-		connect.WithHandlerOptions(opts...),
-	)
-	pluginServiceBrowseHandler := connect.NewUnaryHandler(
-		PluginServiceBrowseProcedure,
-		svc.Browse,
-		connect.WithSchema(pluginServiceMethods.ByName("Browse")),
 		connect.WithHandlerOptions(opts...),
 	)
 	pluginServicePageCredentialHandler := connect.NewUnaryHandler(
@@ -599,14 +441,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 	)
 	return "/codefoundry.v1.PluginService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
-		case PluginServiceListProcedure:
-			pluginServiceListHandler.ServeHTTP(w, r)
-		case PluginServiceLogsProcedure:
-			pluginServiceLogsHandler.ServeHTTP(w, r)
 		case PluginServiceFollowLogsProcedure:
 			pluginServiceFollowLogsHandler.ServeHTTP(w, r)
-		case PluginServiceListSecretsProcedure:
-			pluginServiceListSecretsHandler.ServeHTTP(w, r)
 		case PluginServiceWatchSurfaceProcedure:
 			pluginServiceWatchSurfaceHandler.ServeHTTP(w, r)
 		case PluginServiceRequestPageBackendProcedure:
@@ -625,14 +461,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 			pluginServicePagePreferencesHandler.ServeHTTP(w, r)
 		case PluginServiceReportPageErrorsProcedure:
 			pluginServiceReportPageErrorsHandler.ServeHTTP(w, r)
-		case PluginServiceActProcedure:
-			pluginServiceActHandler.ServeHTTP(w, r)
 		case PluginServiceShotSurfaceProcedure:
 			pluginServiceShotSurfaceHandler.ServeHTTP(w, r)
-		case PluginServiceEnvironmentProcedure:
-			pluginServiceEnvironmentHandler.ServeHTTP(w, r)
-		case PluginServiceBrowseProcedure:
-			pluginServiceBrowseHandler.ServeHTTP(w, r)
 		case PluginServicePageCredentialProcedure:
 			pluginServicePageCredentialHandler.ServeHTTP(w, r)
 		case PluginServiceProxyFetchProcedure:
@@ -646,20 +476,8 @@ func NewPluginServiceHandler(svc PluginServiceHandler, opts ...connect.HandlerOp
 // UnimplementedPluginServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedPluginServiceHandler struct{}
 
-func (UnimplementedPluginServiceHandler) List(context.Context, *connect.Request[v1.ListPluginsRequest]) (*connect.Response[v1.ListPluginsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.List is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Logs(context.Context, *connect.Request[v1.PluginLogsRequest]) (*connect.Response[v1.PluginLogsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Logs is not implemented"))
-}
-
 func (UnimplementedPluginServiceHandler) FollowLogs(context.Context, *connect.Request[v1.FollowPluginLogsRequest], *connect.ServerStream[v1.PluginLogLine]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.FollowLogs is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) ListSecrets(context.Context, *connect.Request[v1.ListPluginSecretsRequest]) (*connect.Response[v1.ListPluginSecretsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ListSecrets is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) WatchSurface(context.Context, *connect.Request[v1.WatchSurfaceRequest], *connect.ServerStream[v1.SurfaceUpdate]) error {
@@ -698,20 +516,8 @@ func (UnimplementedPluginServiceHandler) ReportPageErrors(context.Context, *conn
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ReportPageErrors is not implemented"))
 }
 
-func (UnimplementedPluginServiceHandler) Act(context.Context, *connect.Request[v1.SurfaceActRequest]) (*connect.Response[v1.SurfaceActResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Act is not implemented"))
-}
-
 func (UnimplementedPluginServiceHandler) ShotSurface(context.Context, *connect.Request[v1.ShotSurfaceRequest]) (*connect.Response[v1.ShotSurfaceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.ShotSurface is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Environment(context.Context, *connect.Request[v1.PluginEnvironmentRequest]) (*connect.Response[v1.PluginEnvironmentResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Environment is not implemented"))
-}
-
-func (UnimplementedPluginServiceHandler) Browse(context.Context, *connect.Request[v1.BrowsePluginsRequest]) (*connect.Response[v1.BrowsePluginsResponse], error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("codefoundry.v1.PluginService.Browse is not implemented"))
 }
 
 func (UnimplementedPluginServiceHandler) PageCredential(context.Context, *connect.Request[v1.PageCredentialRequest]) (*connect.Response[v1.PageCredentialResponse], error) {

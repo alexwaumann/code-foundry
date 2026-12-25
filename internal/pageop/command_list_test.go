@@ -84,7 +84,7 @@ func TestCommandListMenu(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := deps()
 		store := plugintest.New(d.Bus)
-		d.Plugins = func() pageop.Plugins { return pageop.Plugins{PluginServiceHandler: api.NewPlugin(store), Store: store} }
+		d.Plugins = func() pageop.Plugins { return pageop.Plugins{PluginService: api.NewPlugin(store), Store: store} }
 		threads := d.Threads.ThreadStore.(*threadtest.Fake)
 		threads.Put(thread.Thread{ID: "s-a"})
 		m := manager(t, d)

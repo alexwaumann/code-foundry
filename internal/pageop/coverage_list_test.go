@@ -46,11 +46,9 @@ var covered = map[string][]string{
 	"rpc Thread.ReadAttachment":          {"file.read"},
 	"rpc Thread.WatchThread":             {"thread.read", "thread.agents", "mcp.list", "thread.subscriptions"},
 	"rpc Terminal.Attach":                {"terminal.text", "terminal.list"}, // the escape codes are for an emulator: these say what they show
-	"rpc Plugin.Browse":                  {"plugin.search"},
-	"rpc Plugin.Environment":             {"plugin.list"},
 	"rpc Plugin.FollowLogs":              {"plugin.logs"},
-	"rpc Plugin.List":                    {"plugin.list"},
-	"rpc Plugin.Logs":                    {"plugin.logs"},
+	"verb plugin.list":                   {"plugin.list"},
+	"verb plugin.logs":                   {"plugin.logs"},
 
 	"topic action.Event":                 {"action.list", "action.runs"},
 	"topic artifact.Changed":             {"artifact.list"},
@@ -431,8 +429,7 @@ var records = map[string]record{
 // private is what stays out for good.
 var private = map[reason]map[string]string{
 	secret: {
-		"rpc Plugin.ListSecrets":   "the plugins' keys in the Keychain. A plugin has its own from the SDK",
-		"verb plugin.secrets.list": "as Plugin.ListSecrets",
+		"verb plugin.secrets.list": "the plugins' keys in the Keychain. A plugin has its own from the SDK",
 		"verb file.unsaved":        "what the user typed in the app's editor and did not save, theirs alone and often a key. file.stat tells that a file has some",
 	},
 	spoken: {
@@ -487,8 +484,6 @@ var same = map[string]string{
 	"verb ember.request.list":  "rpc Ember.WatchBoard",
 	"verb ember.request.get":   "rpc Ember.WatchBoard",
 	"verb ember.task.list":     "rpc Ember.WatchBoard",
-	"verb plugin.list":         "rpc Plugin.List",
-	"verb plugin.logs":         "rpc Plugin.Logs",
 }
 
 // changes are the rpcs that do something rather than tell something.
@@ -498,7 +493,7 @@ var changes = []string{
 	"rpc Event.SetClientState",
 	"rpc Layout.Apply",
 	"rpc Page.ApproveArtifactAction", "rpc Page.ArtifactCredential", "rpc Page.InvokeArtifactAction", "rpc Page.SetPageStorage",
-	"rpc Plugin.Act", "rpc Plugin.CallFrontend", "rpc Plugin.PageCredential", "rpc Plugin.ReportPageErrors", "rpc Plugin.RequestPageBackend",
+	"rpc Plugin.CallFrontend", "rpc Plugin.PageCredential", "rpc Plugin.ReportPageErrors", "rpc Plugin.RequestPageBackend",
 	"rpc Project.Clone",
 	"rpc Terminal.Resize", "rpc Terminal.Write",
 	"rpc Thread.StageAttachment",

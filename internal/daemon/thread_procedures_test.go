@@ -99,8 +99,8 @@ func TestThreadRefusalReachesTheClient(t *testing.T) {
 	defer srv.Close()
 	hc := &http.Client{Transport: bearer{caps.ThreadToken("s-1")}}
 	const words = "a thread's credential does not open this procedure (%s): run a command instead"
-	_, err := codefoundryv1connect.NewPluginServiceClient(hc, srv.URL).ListSecrets(t.Context(), connect.NewRequest(&v1.ListPluginSecretsRequest{Name: "hello"}))
-	if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), strings.Replace(words, "%s", "PluginService/ListSecrets", 1)) {
+	_, err := codefoundryv1connect.NewPluginServiceClient(hc, srv.URL).ReportPageErrors(t.Context(), connect.NewRequest(&v1.ReportPageErrorsRequest{}))
+	if connect.CodeOf(err) != connect.CodePermissionDenied || !strings.Contains(err.Error(), strings.Replace(words, "%s", "PluginService/ReportPageErrors", 1)) {
 		t.Errorf("a call: %v", err)
 	}
 	s, err := codefoundryv1connect.NewUiServiceClient(hc, srv.URL).WatchIntents(t.Context(), connect.NewRequest(&v1.WatchIntentsRequest{}))

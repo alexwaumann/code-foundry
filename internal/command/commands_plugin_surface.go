@@ -270,6 +270,7 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend, lay layoutstore.
 				ArgSpec{Name: "invoke", Type: String, Description: "Run one of the actions of the app listed as commands by plugin check --model and print its result. A question it has goes to the app's window, unless --yes answers it."},
 				pageArgsArg, pageVersionArg,
 				ArgSpec{Name: "asked", Type: String, Internal: ForQuestion, Description: "What the user said yes to: a call that is no longer that runs nothing"},
+				ArgSpec{Name: "instance", Type: String, Internal: ForWindow, Description: "The open instance whose page the window shows: the action goes to it as it is, with --version, and the call returns once the plugin has answered"},
 				settleArg("500ms", "before printing the view"),
 				ArgSpec{Name: "quiet", Type: Bool, Description: "Print only what happened, not the view after it"},
 			),
@@ -279,6 +280,9 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend, lay layoutstore.
 			ConfirmLabel: "Run",
 			ConfirmIf:    func(context.Context, Context, Args) bool { return false },
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
+				if a.Has("instance") {
+					return actOnInstance(ctx, b, uctx, a)
+				}
 				if a.Has("invoke") || a.Has("request") || a.Has("args") {
 					if _, err := settleOf(a); err != nil {
 						return Result{}, err
@@ -289,6 +293,24 @@ func RegisterPluginSurface(r *Registry, b PluginSurfaceBackend, lay layoutstore.
 			},
 		},
 	)...)
+}
+
+// actOnInstance is a click in a page that the window shows: the instance is open, the user
+// clicked, and the window shows the views that follow, so nothing opens, asks or settles. The
+// context is the panel's, so that the plugin learns which thread a click came from.
+func actOnInstance(ctx context.Context, b PluginSurfaceBackend, uctx Context, a Args) (Result, error) {
+	key := a.String("action")
+	if key == "" {
+		return Result{}, InvalidArg("action", "name the action")
+	}
+	res, err := b.Act(ctx, connect.NewRequest(&v1.SurfaceActRequest{
+		Instance: a.String("instance"), Version: uint64(max(a.Int("version"), 0)), Action: key, Context: UiContextToProto(uctx),
+	}))
+	if err != nil {
+		return Result{}, err
+	}
+	return Result{Message: fmt.Sprintf("acted on %s (view version %d)", key, res.Msg.GetVersion()),
+		JSON: PluginSurface{Instance: a.String("instance"), Phase: "live", PageErrors: []SurfacePageError{}, Version: res.Msg.GetVersion(), Acted: key}}, nil
 }
 
 // shotSizeOK refuses a --width or --height out of bounds (both have defaults) before

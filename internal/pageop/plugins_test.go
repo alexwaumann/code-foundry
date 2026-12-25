@@ -23,7 +23,7 @@ func withPlugins(t *testing.T) (*plugin.Manager, *plugintest.Fake) {
 	t.Helper()
 	d := deps()
 	store := plugintest.New(d.Bus)
-	d.Plugins = func() pageop.Plugins { return pageop.Plugins{PluginServiceHandler: api.NewPlugin(store), Store: store} }
+	d.Plugins = func() pageop.Plugins { return pageop.Plugins{PluginService: api.NewPlugin(store), Store: store} }
 	return manager(t, d), store
 }
 

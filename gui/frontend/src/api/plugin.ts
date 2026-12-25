@@ -3,7 +3,13 @@
  * plugin source), a surface's updates (PluginService.WatchSurface), acts, logs and the
  * session environment. The only file that uses the generated plugin types.
  */
-import type { PluginDetails } from "@/pagelib/operations";
+import type {
+  PluginDetails,
+  PluginEnvironment as EnvironmentRecord,
+  PluginLogLine as LogLineRecord,
+  PluginOffer,
+  PluginRegistry as RegistryRecord,
+} from "@/pagelib/operations";
 import type { PageResult } from "@/pagelib/result";
 import { base64Encode } from "@bufbuild/protobuf/wire";
 import { ConnectError } from "@connectrpc/connect";
@@ -22,16 +28,15 @@ import {
   type PluginIndexEntry,
   type PluginInstallProgress,
   type PluginRegistry,
-  type PluginEnvironment,
   type PluginEvent,
-  type PluginLogLine,
   type PluginSecret,
   type SurfaceUpdate,
   type SurfaceView,
   type FrontendPage,
   type PageAssets,
 } from "@/gen/codefoundry/v1/plugin_pb";
-import { toUiContext, type UiContextView } from "./command";
+import { invokeCommand, toUiContext, type UiContextView } from "./command";
+import { read, WINDOW } from "./reads";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { HEARTBEAT, type Heartbeat } from "./stream";
 import { callMs, pageOperations } from "./pageOperations";
@@ -217,6 +222,50 @@ export function toPluginView(p: Plugin): PluginView {
   };
 }
 
+/** An RFC 3339 time of a record as epoch milliseconds; null when it is left out. */
+const at = (t: string | undefined): number | null => (t ? Date.parse(t) : null);
+
+/** A plugin as plugin.list's record has it: the same view as the event stream's. */
+export function fromPluginRecord(p: PluginDetails): PluginView {
+  return {
+    backgroundTabs: p.backgroundTabs ?? false,
+    builtIn: p.builtIn ?? false,
+    name: p.name,
+    displayName: p.displayName || p.name,
+    version: p.version ?? "",
+    description: p.description ?? "",
+    state: p.state,
+    needsUpdate: p.needsUpdate ?? null,
+    enabled: p.enabled,
+    dev: p.dev ?? false,
+    devPath: p.devPath ?? "",
+    dir: p.dir ?? "",
+    lastError: p.error ?? "",
+    issues: [...p.issues],
+    consentedAtMs: at(p.consentedAt),
+    needsConsent: p.needsConsent,
+    consentText: p.consentText ?? "",
+    pid: p.pid ?? 0,
+    startedAtMs: at(p.startedAt),
+    nextRestartAtMs: at(p.nextRestartAt),
+    restarts: p.restarts,
+    commands: p.commands.map((c) => ({ name: c.name, title: c.title, description: c.description ?? "" })),
+    surfaces: p.surfaces.map((s) => ({
+      id: s.id, provides: s.provides ?? "", builtInFor: s.builtInFor || undefined, title: s.title, icon: s.icon ?? "", scope: s.scope, when: s.when ?? "", showCommand: s.showCommand, kind: s.kind,
+    })),
+    logPath: p.logPath,
+    install: p.install
+      ? { kind: p.install.kind, source: p.install.source, version: p.install.version, sha256: p.install.sha256 ?? "", installedAtMs: at(p.install.installedAt) }
+      : null,
+    updateAvailable: p.updateAvailable,
+    updateVersion: p.updateVersion ?? "",
+    updateRegistry: p.updateRegistry ?? "",
+    heldUpdate: p.heldUpdate ? { version: p.heldUpdate.version, minHostVersion: p.heldUpdate.minHostVersion ?? "", hostVersion: p.heldUpdate.hostVersion } : null,
+    wakes: p.wakes.map((w) => ({ name: w.name, title: w.title })),
+    skills: p.skills.map((k) => ({ name: k.name, description: k.description, enabled: k.enabled })),
+  };
+}
+
 /** One item of the plugin source (EventService) or PluginService.Watch. */
 export type PluginEventView =
   | { kind: "snapshot"; plugins: PluginView[] }
@@ -258,28 +307,22 @@ export interface PluginLogLineView {
   text: string;
 }
 
-function toLogLine(l: PluginLogLine): PluginLogLineView {
-  return { seq: Number(l.seq), timeMs: ms(l.time), source: l.source, level: l.level, text: l.text };
-}
-
 /** Where the daemon keeps plugins: the packages, and the parent of each plugin's data dir (<dataDir>/<name>). */
 export interface PluginDirsView {
   pluginsDir: string;
   dataDir: string;
 }
 
-/** The daemon's plugin directories (PluginService.List; "" from a daemon that does not say). */
+/** The daemon's plugin directories (plugin.list's, without the plugins). */
 export async function pluginDirs(signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<PluginDirsView> {
-  const c = await conn.client(PluginService);
-  const res = await c.list({}, { signal });
+  const res = await read("plugin.list", {}, { conn, signal, select: ["pluginsDir", "dataDir"] });
   return { pluginsDir: res.pluginsDir, dataDir: res.dataDir };
 }
 
-/** Every installed plugin with its manifest's surfaces (PluginService.List), for a window without the event stream. */
+/** Every installed plugin with its manifest's surfaces (plugin.list), for a window without the event stream. */
 export async function listPlugins(signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<PluginView[]> {
-  const c = await conn.client(PluginService);
-  const res = await c.list({}, { signal });
-  return res.plugins.map(toPluginView);
+  const res = await read("plugin.list", {}, { conn, signal });
+  return res.items.map(fromPluginRecord);
 }
 
 /** A secret a plugin keeps in the Keychain: its name and when it was set; never its value. */
@@ -293,18 +336,28 @@ export function toSecretView(s: PluginSecret): PluginSecretView {
   return { key: s.key, updatedAtMs: ms(s.updatedAt), ...(s.serviceOrigin && { serviceOrigin: s.serviceOrigin }) };
 }
 
-/** A plugin's secrets, names only (PluginService.ListSecrets), sorted by name. */
-export async function listPluginSecrets(name: string, signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<PluginSecretView[]> {
-  const c = await conn.client(PluginService);
-  const res = await c.listSecrets({ name }, { signal });
-  return res.secrets.map(toSecretView).sort((a, b) => a.key.localeCompare(b.key));
+/** plugin.secrets.list's JSON (internal/command PluginSecretList). */
+interface SecretList {
+  items: { key: string; updatedAt?: string; serviceOrigin?: string }[];
 }
 
-/** The tail of a plugin's log and the log file's path. */
+/** A plugin's secrets, names only (plugin.secrets.list), sorted by name. */
+export async function listPluginSecrets(name: string, signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<PluginSecretView[]> {
+  const res = await invokeCommand("plugin.secrets.list", WINDOW, { plugin: name }, conn, { signal });
+  const { items } = JSON.parse(res.resultJson) as SecretList;
+  return items
+    .map((s) => ({ key: s.key, updatedAtMs: at(s.updatedAt), ...(s.serviceOrigin && { serviceOrigin: s.serviceOrigin }) }))
+    .sort((a, b) => a.key.localeCompare(b.key));
+}
+
+function fromLogLine(l: LogLineRecord): PluginLogLineView {
+  return { seq: l.seq, timeMs: at(l.createdAt), source: l.source, level: l.level ?? "", text: l.text };
+}
+
+/** The tail of a plugin's log (plugin.logs) and the log file's path. */
 export async function pluginLogs(name: string, lines = 200, signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<{ lines: PluginLogLineView[]; path: string }> {
-  const c = await conn.client(PluginService);
-  const res = await c.logs({ name, lines }, { signal });
-  return { lines: res.lines.map(toLogLine), path: res.path };
+  const res = await read("plugin.logs", { plugin: name, limit: lines }, { conn, signal });
+  return { lines: res.items.map(fromLogLine), path: res.path };
 }
 
 /** What one plugin adds to new Claude threads, as applied. */
@@ -320,23 +373,22 @@ export interface PluginEnvironmentView {
   updatedAtMs: number | null;
 }
 
-function toEnvironment(e: PluginEnvironment): PluginEnvironmentView {
+function fromEnvironment(e: EnvironmentRecord): PluginEnvironmentView {
   return {
     plugin: e.plugin,
-    env: e.env.map((v) => v.key),
+    env: [...e.variables],
     pathPrepend: [...e.pathPrepend],
     addDirs: [...e.addDirs],
-    scope: e.scope ? { projects: [...e.scope.projects], noProject: e.scope.noProject } : null,
+    scope: e.scope ? { projects: [...e.scope.projects], noProject: e.scope.noProject ?? false } : null,
     issues: [...e.issues],
-    updatedAtMs: ms(e.updatedAt),
+    updatedAtMs: at(e.updatedAt),
   };
 }
 
-/** Every plugin's contribution to new threads (PluginService.Environment, all plugins). */
+/** Every plugin's contribution to new threads, as plugin.list gives it to who selects it. */
 export async function pluginEnvironments(signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<PluginEnvironmentView[]> {
-  const c = await conn.client(PluginService);
-  const res = await c.environment({ name: "" }, { signal });
-  return res.environments.map(toEnvironment);
+  const res = await read("plugin.list", {}, { conn, signal, select: ["items.environment"] });
+  return res.items.flatMap((p) => (p.environment ? [fromEnvironment(p.environment)] : []));
 }
 
 // ---------------------------------------------------------------------------------------
@@ -542,6 +594,9 @@ export async function* watchSurface(ref: SurfaceRefView, signal: AbortSignal, co
 }
 
 export interface ActRequestView {
+  /** The plugin and the view whose page it is. */
+  plugin: string;
+  surface: string;
   instance: string;
   /** The page version acted on. */
   version: number;
@@ -551,16 +606,14 @@ export interface ActRequestView {
   context?: UiContextView;
 }
 
-/** Runs one of the page's actions; rejects with the plugin's message. */
+/**
+ * Runs one of the page's actions on the instance on screen (plugin.act --instance, the window's
+ * own), with the panel's context; rejects with the plugin's message.
+ */
 export async function actOnSurface(req: ActRequestView, conn: DaemonConnection = daemon): Promise<number> {
-  const c = await conn.client(PluginService);
-  const res = await c.act({
-    instance: req.instance,
-    version: BigInt(req.version),
-    action: req.action,
-    ...(req.context ? { context: toUiContext(req.context) } : {}),
-  });
-  return Number(res.version);
+  const args = { plugin: req.plugin, view: req.surface, action: req.action, instance: req.instance, version: String(req.version) };
+  const res = await invokeCommand("plugin.act", req.context ?? WINDOW, args, conn);
+  return (JSON.parse(res.resultJson) as { version: number }).version;
 }
 
 // ---------------------------------------------------------------------------------------
@@ -692,10 +745,32 @@ export function toBrowse(r: BrowsePluginsResponse): BrowseView {
   return { entries: r.entries.map(toIndexEntry), registries: r.registries.map(toRegistry), platform: r.platform };
 }
 
-/** PluginService.Browse: from each registry's cache (1 h) unless refresh. */
+function fromOffer(e: PluginOffer): IndexEntryView {
+  return {
+    name: e.name,
+    displayName: e.displayName || e.name,
+    description: e.description ?? "",
+    repo: e.repo ?? "",
+    version: e.version,
+    registry: e.registry,
+    bundled: e.bundled ?? false,
+    available: e.available,
+    installedVersion: e.installedVersion ?? null,
+    relation: e.relation,
+    installedFrom: e.installedFrom ?? "",
+    needsUpdate: e.needsUpdate ?? null,
+    needsHost: e.needsHost ? { version: e.needsHost.version, minHostVersion: e.needsHost.minHostVersion ?? "", hostVersion: e.needsHost.hostVersion } : null,
+  };
+}
+
+function fromRegistry(r: RegistryRecord): RegistryView {
+  return { url: r.url, fetchedAtMs: at(r.fetchedAt), cached: r.cached ?? false, error: r.error ?? "", plugins: r.plugins, issues: [...r.issues] };
+}
+
+/** Every registry's plugins (plugin.search): from each registry's cache (1 h) unless refresh. */
 export async function browsePlugins(refresh = false, signal?: AbortSignal, conn: DaemonConnection = daemon): Promise<BrowseView> {
-  const c = await conn.client(PluginService);
-  return toBrowse(await c.browse({ refresh }, { signal }));
+  const res = await read("plugin.search", refresh ? { fresh: true } : {}, { conn, signal });
+  return { entries: res.entries.map(fromOffer), registries: res.registries.map(fromRegistry), platform: res.platform };
 }
 
 /** What plugin.install's result JSON (command.InstallPluginResult) says of the plugin now. */

@@ -291,6 +291,17 @@ async function pluginPage(world: World, ctx: UiContext | undefined, a: Record<st
   return done({ ...said, model: { ...model, reads: operations(may?.reads), commands: operations(may?.commands) } });
 }
 
+/** plugin.act --instance (actOnInstance): the window's click in a page it shows, at once, with the panel's context. */
+async function actOnInstance(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
+  const key = a.action ?? "";
+  if (key === "") throw new CommandError("invalid", "name the action");
+  const acted = await world.plugins.act(create(SurfaceActRequestSchema, { instance: a.instance ?? "", version: BigInt(Math.max(int(a, "version"), 0)), action: key, ...(ctx && { context: ctx }) }));
+  return {
+    message: `acted on ${key} (view version ${acted.toString()})`,
+    resultJson: JSON.stringify({ instance: a.instance ?? "", phase: "live", pageErrors: [], version: Number(acted), acted: key }),
+  };
+}
+
 async function pluginAct(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
   const name = a.plugin ?? "";
   const surface = a.view ?? "";
@@ -448,6 +459,7 @@ export const commands: AreaCommands = (world) => {
     verb("plugin.act", {
       confirmIf: () => false,
       run: (ctx, a) => {
+        if (a.instance !== undefined) return actOnInstance(world, ctx, a);
         if (a.request !== undefined || a.invoke !== undefined || a.args !== undefined) return pluginPage(world, ctx, a);
         return pluginAct(world, ctx, a);
       },
@@ -572,11 +584,7 @@ function installConsent(world: World, ref: string, force: boolean): string {
 export const pluginService: AreaService<typeof PluginService> = (world) => {
   const plugins = world.plugins, act = pluginPageActions(world);
   return {
-    list: (req) => ({ plugins: plugins.list(req.context ?? "none"), ...plugins.dirs() }),
-    logs: (req) => plugins.logs(req.name, req.lines),
     followLogs: (req, ctx) => plugins.followLogs(req.name, req.lines, ctx.signal),
-    listSecrets: (req) => ({ secrets: plugins.listSecrets(req.name) }),
-    act: async (req) => ({ version: await plugins.act(req) }),
     requestPageBackend: async (req) => ({ dataJson: await plugins.requestPageBackend(req) }),
     shotSurface: (req, ctx) => plugins.shot(world.shots, { ...(req.ref ? { ref: req.ref } : {}), instance: req.instance, minVersion: req.minVersion, width: req.width, height: req.height }, ctx.signal),
     callFrontend: async (req, ctx) => {
@@ -598,8 +606,6 @@ export const pluginService: AreaService<typeof PluginService> = (world) => {
     settlePageWatches: (req) => settlePageWatches(world, req),
     pagePreferences: (req) => plugins.pagePreferences(req),
     reportPageErrors: (req) => (plugins.reportPageErrors(req), {}),
-    environment: (req) => ({ environments: plugins.environment(req.name) }),
-    browse: (req) => plugins.registry.browse(req.refresh),
     // A page fetches through its mounted document, and no mock plugin has one.
     proxyFetch: () => {
       throw new ConnectError("the page changed before this action reached it; try again", Code.FailedPrecondition);

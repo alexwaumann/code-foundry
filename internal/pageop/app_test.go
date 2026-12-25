@@ -14,7 +14,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
-	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/netpath"
 	"github.com/alexwaumann/code-foundry/internal/netpath/netpathtest"
@@ -148,8 +147,9 @@ func TestSkillSearchFilters(t *testing.T) {
 	}
 }
 
+// filledPlugin answers what the reads of TestSameFields ask: not the logs.
 type filledPlugin struct {
-	codefoundryv1connect.UnimplementedPluginServiceHandler
+	pageop.PluginService
 	*filled
 }
 
@@ -197,7 +197,7 @@ func filledDeps(f *filled) pageop.Deps {
 	d.Settings, d.Update, d.Notification = filledSettings{filled: f}, filledUpdate{filled: f}, filledNotification{filled: f}
 	d.Skill, d.Health, d.Thread = filledSkill{filled: f}, filledHealth{filled: f}, countedThread{filled: f}
 	d.Plugins = func() pageop.Plugins {
-		return pageop.Plugins{PluginServiceHandler: filledPlugin{filled: f}, Store: plugintest.New(d.Bus)}
+		return pageop.Plugins{PluginService: filledPlugin{filled: f}, Store: plugintest.New(d.Bus)}
 	}
 	return d
 }

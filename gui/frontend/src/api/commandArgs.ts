@@ -136,7 +136,7 @@ export interface CommandArgNames {
   "pane.fullscreen": "focus" | "on" | "pane";
   "pane.move": "beside" | "direction" | "edge" | "focus" | "index" | "into" | "outer" | "pane" | "size" | "space" | "to";
   "pane.resize": "pane" | "size";
-  "plugin.act": "action" | "args" | "asked" | "file" | "invoke" | "item" | "number" | "plugin" | "project" | "quiet" | "repo" | "request" | "settle" | "thread" | "version" | "view" | "worktree";
+  "plugin.act": "action" | "args" | "asked" | "file" | "instance" | "invoke" | "item" | "number" | "plugin" | "project" | "quiet" | "repo" | "request" | "settle" | "thread" | "version" | "view" | "worktree";
   "plugin.check": "args" | "design" | "file" | "height" | "item" | "model" | "number" | "plugin" | "project" | "read" | "repo" | "select" | "settle" | "shot" | "thread" | "version" | "view" | "watch" | "width" | "worktree";
   "plugin.enable": "consent-digest" | "enabled" | "plugin" | "reason";
   "plugin.install": "build" | "consent-digest" | "enable" | "follow" | "force" | "fresh" | "reason" | "ref" | "watch";

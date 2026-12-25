@@ -7363,6 +7363,7 @@
         "entries.bundled",
         "entries.available",
         "entries.relation",
+        "entries.installedVersion",
         "entries.updateAvailable",
         "entries.installedFrom",
         "entries.minHostVersion",

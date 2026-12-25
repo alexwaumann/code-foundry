@@ -1384,6 +1384,9 @@
         "asked": {
           "internal": "question"
         },
+        "instance": {
+          "internal": "window"
+        },
         "plugin": {
           "required": true
         },

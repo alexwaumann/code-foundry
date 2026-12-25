@@ -263,22 +263,23 @@ type PluginCatalog struct {
 
 // PluginOffer is a plugin that can be installed.
 type PluginOffer struct {
-	Name            string           `json:"name" doc:"plugin.list has the installed one of this name."`
-	DisplayName     string           `json:"displayName"`
-	Description     string           `json:"description,omitempty"`
-	Repo            string           `json:"repo,omitempty" doc:"owner/name on GitHub."`
-	Version         string           `json:"version"`
-	Protocol        int32            `json:"protocol"`
-	Registry        string           `json:"registry" doc:"The address of the registry, or the app's name for one that comes with it."`
-	Bundled         bool             `json:"bundled,omitempty" doc:"It comes with the app."`
-	Available       bool             `json:"available" doc:"There is a build for this Mac."`
-	Relation        PluginRelation   `json:"relation" doc:"other-source: one of this name is installed from somewhere else."`
-	UpdateAvailable bool             `json:"updateAvailable,omitempty"`
-	InstalledFrom   string           `json:"installedFrom,omitempty" doc:"Where, if relation is other-source."`
-	MinHostVersion  string           `json:"minHostVersion,omitempty"`
-	NeedsHost       *PluginHostNeed  `json:"needsHost,omitempty" doc:"This Code Foundry is too old for it."`
-	NeedsUpdate     PluginUpdateNeed `json:"needsUpdate,omitempty" doc:"Why it cannot be installed here: plugin if it was made for an older Code Foundry, app if it needs a newer one."`
-	Artifacts       []PluginArtifact `json:"artifacts" doc:"Its builds."`
+	Name             string           `json:"name" doc:"plugin.list has the installed one of this name."`
+	DisplayName      string           `json:"displayName"`
+	Description      string           `json:"description,omitempty"`
+	Repo             string           `json:"repo,omitempty" doc:"owner/name on GitHub."`
+	Version          string           `json:"version"`
+	Protocol         int32            `json:"protocol"`
+	Registry         string           `json:"registry" doc:"The address of the registry, or the app's name for one that comes with it."`
+	Bundled          bool             `json:"bundled,omitempty" doc:"It comes with the app."`
+	Available        bool             `json:"available" doc:"There is a build for this Mac."`
+	Relation         PluginRelation   `json:"relation" doc:"other-source: one of this name is installed from somewhere else."`
+	InstalledVersion string           `json:"installedVersion,omitempty" doc:"Of the installed one of this name. Left out when none is."`
+	UpdateAvailable  bool             `json:"updateAvailable,omitempty"`
+	InstalledFrom    string           `json:"installedFrom,omitempty" doc:"Where, if relation is other-source."`
+	MinHostVersion   string           `json:"minHostVersion,omitempty"`
+	NeedsHost        *PluginHostNeed  `json:"needsHost,omitempty" doc:"This Code Foundry is too old for it."`
+	NeedsUpdate      PluginUpdateNeed `json:"needsUpdate,omitempty" doc:"Why it cannot be installed here: plugin if it was made for an older Code Foundry, app if it needs a newer one."`
+	Artifacts        []PluginArtifact `json:"artifacts" doc:"Its builds."`
 }
 
 // PluginArtifact is a build of a plugin.

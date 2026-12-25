@@ -14,15 +14,8 @@ import "google/protobuf/timestamp.proto";
 // manifest commands are registry commands named plugin.<name>.<command>. See
 // docs/sketches/plugins/.
 service PluginService {
-  // List returns every plugin found, by name.
-  rpc List(ListPluginsRequest) returns (ListPluginsResponse) {}
-  // Logs returns the tail of a plugin's log (stderr, its log notifications and the
-  // daemon's own lines about it) and the log file's path.
-  rpc Logs(PluginLogsRequest) returns (PluginLogsResponse) {}
   // FollowLogs sends the tail, then every new line until the client goes away.
   rpc FollowLogs(FollowPluginLogsRequest) returns (stream PluginLogLine) {}
-  // ListSecrets returns the names of a plugin's stored secrets (never their values).
-  rpc ListSecrets(ListPluginSecretsRequest) returns (ListPluginSecretsResponse) {}
   // WatchSurface holds one surface instance open: the first watcher opens it in the
   // plugin (surface/open), the last one leaving hides it and, after a grace, closes it.
   // It sends the instance's state first, then its current view (a cached one paints at
@@ -57,9 +50,6 @@ service PluginService {
   // The app tells what went wrong in a page that it shows, for the plugin's log and
   // SurfaceState.page_errors. Each call replaces the list, and a new document empties it.
   rpc ReportPageErrors(ReportPageErrorsRequest) returns (ReportPageErrorsResponse) {}
-  // Act forwards one of the page's actions to the plugin as surface/act and returns once
-  // the plugin has answered; its error is the plugin's message (the GUI toasts it).
-  rpc Act(SurfaceActRequest) returns (SurfaceActResponse) {}
   // ShotSurface is a PNG of a surface instance as the app draws it (plugin check
   // --shot). The daemon hands the request to the app's host, which holds
   // UiService.WatchShots, and waits up to 15 s for its PublishShot; it never writes a file
@@ -67,14 +57,6 @@ service PluginService {
   // draw it, DeadlineExceeded when it did not answer in time, Unavailable when it closed
   // first, InvalidArgument for a size out of bounds.
   rpc ShotSurface(ShotSurfaceRequest) returns (ShotSurfaceResponse) {}
-  // Environment returns what plugins contribute to new Claude threads
-  // (session/setEnvironment): one plugin's, or every one with a contribution when name is
-  // empty, as applied (validated, conflicts resolved in name order) with the issues found.
-  rpc Environment(PluginEnvironmentRequest) returns (PluginEnvironmentResponse) {}
-  // Browse lists the plugins of every registry in the plugins.registries setting, merged
-  // by name (the first registry listing a name wins), each with what is installed of it,
-  // and every registry's state. Indexes come from the cache (1 h) unless refresh.
-  rpc Browse(BrowsePluginsRequest) returns (BrowsePluginsResponse) {}
   // PageCredential checks one key or saves a value from the native editor.
   rpc PageCredential(PageCredentialRequest) returns (PageCredentialResponse) {}
   // ProxyFetch is PageService.ProxyFetch for a mounted plugin page (the page SDK's
@@ -289,6 +271,7 @@ message PluginWakeArg {
   string context = 7;
 }
 
+// Every plugin found, by name (api.Plugin.List), which no RPC serves: plugin.list reads it.
 message ListPluginsRequest {
   // Fills each surface's available and unavailable_reason for this context.
   UiContext context = 1;
@@ -302,6 +285,8 @@ message ListPluginsResponse {
   string data_dir = 3;
 }
 
+// The tail of a plugin's log (stderr, its log notifications and the daemon's own lines about it)
+// and the log file's path (api.Plugin.Logs), which no RPC serves: plugin.logs reads it.
 message PluginLogsRequest {
   string name = 1;
   // How many lines (0: all kept in memory, the last 1000).
@@ -339,6 +324,8 @@ message PluginSecret {
   string service_origin = 3;
 }
 
+// The names of a plugin's stored secrets, never their values (api.Plugin.ListSecrets), which no
+// RPC serves: plugin.secrets.list reads it.
 message ListPluginSecretsRequest {
   string name = 1;
 }
@@ -703,6 +690,9 @@ message WatchSurfaceRequest {
   SurfaceRef ref = 1;
 }
 
+// One of a page's actions forwarded to the plugin as surface/act, answered once the plugin has
+// (api.Plugin.Act), which no RPC serves: plugin.act runs it, and the window's plugin.act --instance
+// on the instance it shows. Its error is the plugin's message.
 message SurfaceActRequest {
   // The instance key; or ref.
   string instance = 1;
@@ -751,6 +741,9 @@ message ShotSurfaceResponse {
   SurfaceMetrics metrics = 5;
 }
 
+// What plugins contribute to new Claude threads (session/setEnvironment): one plugin's, or every
+// one with a contribution when name is empty, as applied (validated, conflicts resolved in name
+// order) with the issues found (api.Plugin.Environment), which no RPC serves: plugin.list reads it.
 message PluginEnvironmentRequest {
   // A plugin's name; empty for every plugin with a contribution.
   string name = 1;
@@ -910,6 +903,10 @@ message PluginIndexEntry {
   PluginUpdateNeed needs_update = 19;
 }
 
+// The plugins of every registry in the plugins.registries setting, merged by name (the first
+// registry listing a name wins), each with what is installed of it, and every registry's state.
+// Indexes come from the cache (1 h) unless refresh (api.Plugin.Browse), which no RPC serves:
+// plugin.search reads it.
 message BrowsePluginsRequest {
   // Read every registry again instead of its cached index.
   bool refresh = 1;

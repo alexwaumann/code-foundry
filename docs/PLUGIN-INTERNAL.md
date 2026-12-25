@@ -7,8 +7,8 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | | Today | Target |
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
-| Internal arguments | 29 | about 13 |
-| RPCs | 70 | about 41 |
+| Internal arguments | 30 | about 13 |
+| RPCs | 64 | about 43, since `Plugin.FollowLogs` and `Plugin.ShotSurface` stay (45 if a file's contents and a patch keep theirs) |
 
 ## The rule: one way in
 
@@ -26,6 +26,7 @@ one window or mounted page. An internal name is a normal name that others are re
 | Terminals | `Terminal.Attach`, `Terminal.Write`, `Terminal.Resize` |
 | Files and projects | `Filesystem.SearchText`, `Project.Clone`; raw bytes and a page's grant: `Filesystem.ReadFile`, `Filesystem.PreviewFile`, `Filesystem.StreamFile` |
 | Pages and views | `Page.Open`, `Page.Backend`, `Page.Store`, `Page.Fetch`, `Page.Credential`, `Page.Report`, `Plugin.PrefetchResource` (a read ahead for a page in a tab about to open) |
+| The CLI's plugin tools | `Plugin.FollowLogs` (a stream of single lines, where a followed `plugin.logs` sends the newest lines again on each change), `Plugin.ShotSurface` (a PNG of a view, from the app's host) |
 | Dictation | `Watch`, `Session`, `Audio`, `Start`, `Stop`; `Report`, for what the host and the window know of the microphone, the hold key, the inputs and where a hold goes |
 | Mac host | `Ui.PublishTheme`, `Ui.GetTheme`, `Ui.WatchIntents` (what only the host can do, such as a window to open); `Ui.WatchShots` and `Ui.PublishShot` until pages are drawn without a window |
 
@@ -77,7 +78,10 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    (`layout.window`, which has what `layout.get` leaves out) (79 to 75); the Default branch cells, on `project.list`, the
    pull requests of the branches on screen, one batch a frame on the internal `pr.branches`, the thread card's worktree, on
    the internal `worktree.detail` that keeps the store's cached answer (`diff.get` computes it again on every read), and why
-   a command is not there, which `command.list` by name now says (75 to 70).
+   a command is not there, which `command.list` by name now says (75 to 70); the Plugins page's lists, logs, registries,
+   environments and secrets, on `plugin.list`, `plugin.logs`, `plugin.search` (which now says the installed version) and
+   `plugin.secrets.list` (which now says the origin a secret may go to), and a click in a plugin's page, on `plugin.act`
+   with the window's own `instance` (70 to 64).
 4. **With the requests to the user:** the three ways in which a page acts become one.
 5. **With each built-in view:** its own RPCs go when the original does.
 

@@ -384,7 +384,7 @@ func Run(ctx context.Context, opts Options) (retErr error) {
 		opts.Reads(plugins)
 	}
 	pluginAPI := api.NewPlugin(plugins).WithSurfaces(plugins).WithFetch(pageFetch).WithShots(shots).WithDirs(p.Plugins(), p.PluginData())
-	pluginReads = pageop.Plugins{PluginServiceHandler: pluginAPI, Store: plugins}
+	pluginReads = pageop.Plugins{PluginService: pluginAPI, Store: plugins}
 	// Every claude spawn gets the plugins' session environments (plugin_hooks.go), and
 	// so does every new shell, without the add-dirs (plugin_env.go).
 	st.thread.SetSpawnExtras(pluginSpawnExtras(plugins))
