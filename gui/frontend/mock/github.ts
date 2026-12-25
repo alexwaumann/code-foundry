@@ -1,5 +1,5 @@
 /**
- * Mock GhService dashboards/activity/branch PRs and ProjectService.GetWorktreeDetail data
+ * Mock GhService dashboards/activity/branch PRs and worktree.detail data
  * (Phase 3a). Deterministic, relative to the time the world was reset. Paths match
  * world.ts's projects.
  */
@@ -790,11 +790,11 @@ export class GhWorld {
   }
 
   /**
-   * ProjectService.GetWorktreeDetail (project/detail.go): only a registered worktree of the
+   * worktree.detail (project/detail.go): only a registered worktree of the
    * project (NotFound otherwise), in a project with git (FailedPrecondition otherwise).
    */
   getWorktreeDetail(projectId: string, path: string): DetailInit {
-    this.count("GetWorktreeDetail");
+    this.count("worktree.detail");
     const clean = cleanPath(path); // filepath.Clean
     const project = this.lookup.projects().find((p) => p.id === projectId);
     const wt = project?.worktrees.find((w) => w.path === clean);

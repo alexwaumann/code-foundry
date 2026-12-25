@@ -3,19 +3,17 @@ package api
 import (
 	"context"
 
-	"connectrpc.com/connect"
-
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 )
 
-// GetWorktreeDetail returns a worktree's files against its base.
-func (h gitReads) GetWorktreeDetail(ctx context.Context, req *connect.Request[v1.GetWorktreeDetailRequest]) (*connect.Response[v1.GetWorktreeDetailResponse], error) {
-	d, err := h.git.WorktreeDetail(ctx, req.Msg.GetProjectId(), req.Msg.GetPath())
+// WorktreeDetail returns a worktree's files against its base (worktree.detail).
+func (h gitReads) WorktreeDetail(ctx context.Context, projectID, path string) (*v1.WorktreeDetail, error) {
+	d, err := h.git.WorktreeDetail(ctx, projectID, path)
 	if err != nil {
 		return nil, projectError(err)
 	}
-	return connect.NewResponse(&v1.GetWorktreeDetailResponse{Detail: worktreeDetailToProto(d)}), nil
+	return worktreeDetailToProto(d), nil
 }
 
 func worktreeDetailToProto(d project.WorktreeDetail) *v1.WorktreeDetail {

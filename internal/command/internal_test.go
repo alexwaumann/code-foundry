@@ -30,7 +30,7 @@ var (
 		"search.record", "search.report", "search.seen", "terminal.cycle", "terminal.detach-companion", "theme.report",
 		"thread.agent.up", "thread.commands.builtin", "thread.diff", "thread.find", "thread.find.next", "thread.find.previous", "thread.info",
 		"thread.message.resend", "thread.placement", "thread.request", "thread.setup.discard", "thread.snooze-options", "view.back", "view.find", "view.forward",
-		"worktree.cleanable",
+		"worktree.cleanable", "worktree.detail",
 	}
 	internalArgs = []string{
 		"app.restart --asked-unsaved", "daemon.stop --asked-unsaved",

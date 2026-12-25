@@ -59,7 +59,7 @@ var readOnly = []string{
 	"layout.window",
 	// The window's own reads (windowReads).
 	"backdrop.list", "backdrop.read", "ember.task.version", "ember.task.version.file", "file.directories", "file.ignored", "file.infer", "file.viewable",
-	"project.inspect", "project.publish-owners", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement", "thread.request", "worktree.cleanable",
+	"project.inspect", "project.publish-owners", "repo.get", "repo.search", "thread.commands.builtin", "thread.placement", "thread.request", "worktree.cleanable", "worktree.detail",
 }
 
 // Every registered command is classified on purpose: the read-only ones are exactly the

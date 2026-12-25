@@ -17874,6 +17874,31 @@
       "result": []
     },
     {
+      "name": "worktree.detail",
+      "title": "Show a Worktree's Changes",
+      "kind": "read",
+      "category": "Project",
+      "internal": "window",
+      "description": "The files changed on a worktree against its base, with their lines, as the app keeps them while a window shows them.",
+      "args": [
+        {
+          "name": "project",
+          "type": "string",
+          "description": "Project id, name, or a path inside it",
+          "required": true,
+          "values": []
+        },
+        {
+          "name": "worktree",
+          "type": "string",
+          "description": "The worktree's path",
+          "required": true,
+          "values": []
+        }
+      ],
+      "result": []
+    },
+    {
       "name": "worktree.list",
       "title": "List Worktrees",
       "kind": "read",

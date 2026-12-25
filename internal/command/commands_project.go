@@ -98,6 +98,9 @@ type ProjectBackend interface {
 	SetIncludeIgnored(ctx context.Context, id string, patterns []string) (*v1.Project, error)
 	// Refresh reads a project's Git status again now (git.fetch --project).
 	Refresh(ctx context.Context, id string) error
+	// WorktreeDetail is a worktree's changed files against its base, kept fresh while asked for
+	// (worktree.detail).
+	WorktreeDetail(ctx context.Context, projectID, path string) (*v1.WorktreeDetail, error)
 }
 
 func hasProject(c Context) bool { return c.ActiveProjectID != "" }
@@ -303,5 +306,6 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 		branchDeleteCommand(r, b, notGit),
 		renameCommand(r, b, projectArg),
 		editCommand(r, b, projectArg),
+		worktreeDetailCommand(b, projectArg),
 	)...)
 }

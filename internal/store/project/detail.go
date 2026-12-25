@@ -20,7 +20,7 @@ import (
 
 // Detail limits.
 const (
-	// DetailWatch is how long after a GetWorktreeDetail call status refreshes also
+	// DetailWatch is how long after a WorktreeDetail call (worktree.detail) status refreshes also
 	// recompute the detail.
 	DetailWatch = 10 * time.Minute
 	// DetailFilesMax caps WorktreeDetail.Files.

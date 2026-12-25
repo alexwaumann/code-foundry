@@ -184,6 +184,15 @@ type Project struct {
 
 var _ command.ProjectBackend = (*Project)(nil)
 
+// WorktreeDetail records the call and answers a detail with no changed files.
+func (f *Project) WorktreeDetail(_ context.Context, projectID, path string) (*v1.WorktreeDetail, error) {
+	f.record(&v1.WorktreeDetailRef{ProjectId: projectID, Path: path})
+	if f.Err != nil {
+		return nil, f.Err
+	}
+	return &v1.WorktreeDetail{ProjectId: projectID, Path: path}, nil
+}
+
 // Register records the request and returns a project named after the path.
 func (f *Project) Register(_ context.Context, r *connect.Request[v1.RegisterProjectRequest]) (*connect.Response[v1.RegisterProjectResponse], error) {
 	f.record(r.Msg)

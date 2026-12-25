@@ -5165,6 +5165,31 @@
       "internal": true
     },
     {
+      "name": "worktree.detail",
+      "title": "Show a Worktree's Changes",
+      "description": "The files changed on a worktree against its base, with their lines, as the app keeps them while a window shows them.",
+      "category": "Project",
+      "args": [
+        {
+          "name": "project",
+          "type": "ARG_TYPE_STRING",
+          "description": "Project id, name, or a path inside it (default: the active project)",
+          "id": true,
+          "contextBound": true
+        },
+        {
+          "name": "worktree",
+          "type": "ARG_TYPE_STRING",
+          "required": true,
+          "description": "The worktree's path"
+        }
+      ],
+      "readOnly": true,
+      "noPalette": true,
+      "noIndex": true,
+      "internal": true
+    },
+    {
       "name": "pr.auto-merge",
       "title": "Auto-merge Pull Request",
       "description": "Turn on GitHub's auto-merge for an open pull request (--method: it merges by itself once its required checks and reviews pass; the repository must allow auto-merge), or turn it off (--on=false).",

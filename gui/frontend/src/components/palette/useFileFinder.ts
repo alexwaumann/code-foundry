@@ -67,7 +67,7 @@ export function useFinderScopeName(threadId: string, names: Readonly<Record<stri
 const NO_FILES: readonly FileChangeView[] = [];
 
 /**
- * The changes of the git checkouts (ProjectService.GetWorktreeDetail, the Changes tab's
+ * The changes of the git checkouts (worktree.detail, the Changes tab's
  * resource), watched while the finder is open, in checkout order. A checkout whose detail
  * has not arrived counts as unchanged.
  */

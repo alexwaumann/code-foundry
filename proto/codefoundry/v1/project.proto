@@ -9,12 +9,6 @@ import "google/protobuf/timestamp.proto";
 // (Command.Invoke): project.add, project.inspect, git.branch.list, repo.search, repo.get,
 // project.publish-owners, worktree.cleanup and its preview worktree.cleanable.
 service ProjectService {
-  // GetWorktreeDetail returns the files changed and commits on a worktree against its
-  // base (status.base_ref, else the local default branch). It computes on first call
-  // (or after 10 idle minutes) and serves the cached result otherwise. While a
-  // worktree has been asked about in the last 10 minutes, every status refresh of it
-  // recomputes the detail and announces changes as worktree_detail_updated.
-  rpc GetWorktreeDetail(GetWorktreeDetailRequest) returns (GetWorktreeDetailResponse) {}
   // CompareWorktree lists what differs between two sources of one checkout: the merge
   // base, the working tree, the index or any commit a ref names, either way round. Only
   // the file list and its line counts: GetWorktreeCompareFile reads one file's two sides
@@ -264,7 +258,7 @@ message ProjectEvent {
     WorktreeRef worktree_removed = 4;
     // Replaces everything.
     ProjectSnapshot snapshot = 5;
-    // A worktree's detail changed; re-read it with GetWorktreeDetail.
+    // A worktree's detail changed; re-read it with worktree.detail.
     WorktreeDetailRef worktree_detail_updated = 6;
     // Files changed in a live worktree. Never part of a snapshot.
     WorktreeFilesChanged worktree_files_changed = 7;
@@ -315,15 +309,6 @@ message WorktreeDetailRef {
   google.protobuf.Timestamp computed_at = 3;
 }
 
-message GetWorktreeDetailRequest {
-  string project_id = 1;
-  string path = 2;
-}
-
-message GetWorktreeDetailResponse {
-  WorktreeDetail detail = 1;
-}
-
 // One side of a file diff.
 message FileVersion {
   // The file exists on this side (a deleted file's new side and an added file's old
@@ -344,9 +329,9 @@ message FileVersion {
 // A comparison's side.
 enum DiffSourceKind {
   // A request's base: MERGE_BASE; its head: WORKING_TREE. Unset, CompareWorktree is what
-  // GetWorktreeDetail lists.
+  // worktree.detail lists.
   DIFF_SOURCE_KIND_UNSPECIFIED = 0;
-  // Where HEAD left the checkout's base ref: the merge base GetWorktreeDetail uses. With
+  // Where HEAD left the checkout's base ref: the merge base worktree.detail uses. With
   // no base, or none in common, HEAD; on an unborn branch, the empty tree.
   DIFF_SOURCE_KIND_MERGE_BASE = 1;
   // The files on disk, untracked ones included.
@@ -379,7 +364,7 @@ message ResolvedDiffSource {
 
 message CompareWorktreeRequest {
   string project_id = 1;
-  // The worktree, as GetWorktreeDetail takes it. A thread with several checkouts is
+  // The worktree, as worktree.detail takes it. A thread with several checkouts is
   // several worktrees: one call each (worktree.list --thread lists them).
   string path = 2;
   DiffSource base = 3;
@@ -504,7 +489,7 @@ message GetCompareCommitResponse {
   string error = 2;
 }
 
-// A worktree compared with its base.
+// A worktree compared with its base, as the internal command worktree.detail gives it.
 message WorktreeDetail {
   string project_id = 1;
   string path = 2;

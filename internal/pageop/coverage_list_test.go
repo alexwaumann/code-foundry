@@ -42,7 +42,6 @@ var covered = map[string][]string{
 	"rpc Project.GetCompareCommit":       {"git.log"},
 	"rpc Project.GetWorktreeCompareFile": {"diff.file"},
 	"rpc Project.ListCompareCommits":     {"git.log"},
-	"rpc Project.GetWorktreeDetail":      {"diff.get"}, // the branch's files with their lines are a comparison
 	"rpc Dictation.Watch":                {"dictation.status"},
 	"rpc Ember.GetVersionFile":           {"ember.task.version.file"},
 	"rpc Ember.WatchBoard":               {"ember.task.list", "ember.request.list", "ember.followup.list", "ember.status"},
@@ -120,6 +119,7 @@ var covered = map[string][]string{
 	"verb terminal.list":             {"terminal.list"},
 	"verb layout.get":                {"layout.get"},
 	"verb layout.window":             {"layout.get"},
+	"verb worktree.detail":           {"diff.get"}, // the branch's files with their lines are a comparison
 	"verb workspace.list":            {"workspace.list"},
 	"verb action.list":               {"action.list", "action.runs"},
 	"verb action.runs":               {"action.list", "action.runs"},

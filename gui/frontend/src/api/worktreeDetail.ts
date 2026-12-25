@@ -1,5 +1,8 @@
-import { ProjectService, type WorktreeDetail } from "@/gen/codefoundry/v1/project_pb";
+import { fromJsonString } from "@bufbuild/protobuf";
+import { WorktreeDetailSchema, type WorktreeDetail } from "@/gen/codefoundry/v1/project_pb";
+import { invokeCommand } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { WINDOW } from "./reads";
 import { ms } from "./timestamp";
 
 /** One changed path. `status` is a git letter (A M D R C T U) or "?" for untracked. */
@@ -13,7 +16,7 @@ export interface FileChangeView {
   uncommitted: boolean;
 }
 
-/** ProjectService.GetWorktreeDetail: a worktree against its base. */
+/** worktree.detail: a worktree against its base. */
 export interface WorktreeDetailView {
   projectId: string;
   path: string;
@@ -49,8 +52,6 @@ export function toWorktreeDetailView(d: WorktreeDetail): WorktreeDetailView {
 }
 
 export async function getWorktreeDetail(projectId: string, path: string, conn: DaemonConnection = daemon, signal?: AbortSignal): Promise<WorktreeDetailView> {
-  const c = await conn.client(ProjectService);
-  const r = await c.getWorktreeDetail({ projectId, path }, { signal });
-  if (!r.detail) throw new Error("GetWorktreeDetail returned no detail");
-  return toWorktreeDetailView(r.detail);
+  const r = await invokeCommand("worktree.detail", WINDOW, { project: projectId, worktree: path }, conn, { signal });
+  return toWorktreeDetailView(fromJsonString(WorktreeDetailSchema, r.resultJson, { ignoreUnknownFields: true }));
 }

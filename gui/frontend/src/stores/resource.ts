@@ -42,7 +42,7 @@ interface ResourceOptions {
  * watches the key it shows, events invalidate keys, and only watched keys are fetched.
  * One fetch per key at a time; an invalidation during a fetch schedules one more.
  * `keepAliveMs` re-fetches watched keys periodically (renews daemon-side watches that
- * lapse without calls, e.g. GetBranchPullRequests and GetWorktreeDetail).
+ * lapse without calls, e.g. GetBranchPullRequests and worktree.detail).
  * `abortOnRelease` aborts a key's fetch when its last watcher lets go (a search the user
  * typed past); the entry keeps its data and stops loading.
  * `maxIdle` drops the entries watched longest ago beyond that many nobody watches.

@@ -231,7 +231,7 @@ func TestGhRepoActivityAndBranch(t *testing.T) {
 	}
 }
 
-func TestProjectGetWorktreeDetail(t *testing.T) {
+func TestProjectWorktreeDetail(t *testing.T) {
 	fake, _, c := newProjectServer(t)
 	ctx := context.Background()
 	reg, err := c.Register(ctx, connect.NewRequest(&v1.RegisterProjectRequest{Path: "/code/proj"}))
@@ -245,17 +245,16 @@ func TestProjectGetWorktreeDetail(t *testing.T) {
 		Files: []project.FileChange{{Path: "b", OldPath: "a", Status: "R", Added: 1, Deleted: 2, Uncommitted: true},
 			{Path: "d/notes.md", Status: "?", Added: 3, Uncommitted: true}},
 	})
-	res, err := c.GetWorktreeDetail(ctx, connect.NewRequest(&v1.GetWorktreeDetailRequest{ProjectId: id, Path: "/code/proj"}))
+	d, err := c.h.WorktreeDetail(ctx, id, "/code/proj")
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := res.Msg.GetDetail()
 	if d.GetBaseRef() != "origin/main" || len(d.GetFiles()) != 2 ||
 		d.GetFiles()[0].GetOldPath() != "a" || d.GetFiles()[1].GetStatus() != "?" || d.GetFiles()[1].GetAdded() != 3 ||
 		!d.GetComputedAt().AsTime().Equal(at) {
 		t.Errorf("detail = %v", d)
 	}
-	if _, err := c.GetWorktreeDetail(ctx, connect.NewRequest(&v1.GetWorktreeDetailRequest{ProjectId: id, Path: "/nope"})); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := c.h.WorktreeDetail(ctx, id, "/nope"); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Errorf("unknown worktree err = %v", err)
 	}
 }

@@ -20,7 +20,8 @@ import {
 import { LinkedPullRequestSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { publicJson } from "../publicValue";
 import { threadRecord } from "../publicRecords";
-import type { ProjectService } from "../../src/gen/codefoundry/v1/project_pb";
+import { WorktreeDetailSchema } from "../../src/gen/codefoundry/v1/project_pb";
+import { create, toJsonString } from "@bufbuild/protobuf";
 import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { verb } from "../command";
 import { CommandError } from "../errors";
@@ -73,6 +74,13 @@ const wait = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : P
 export const commands: AreaCommands = (world) => {
   const d = world.gh.prDetails;
   return [
+    // commands_worktree_detail.go: the store's cached detail (project/detail.go), only of a registered worktree in a project with git.
+    verb("worktree.detail", {
+      run: (_c, a) => {
+        const detail = prDetailCall(() => world.gh.getWorktreeDetail(a.project ?? "", a.worktree ?? ""));
+        return Promise.resolve({ message: "", resultJson: toJsonString(WorktreeDetailSchema, create(WorktreeDetailSchema, detail)) });
+      },
+    }),
     verb("pr.merge", {
       confirmIf: (ctx, a) => !headRefused(ctx, a),
       confirm: (_ctx, a) => (argsOk(a) ? d.mergeConfirm(a.repo ?? "", Number(a.number), a.method ?? "", a["delete-branch"] === "true", a.head ?? "") : ""),
@@ -227,8 +235,3 @@ export const ghService: AreaService<typeof GhService> = (world) => {
     getPullRequestFile: (req) => gh.prDiffs.file(req.repoSlug, req.ref, req.path),
   };
 };
-
-/** ProjectService.GetWorktreeDetail (project/detail.go): only a registered worktree, in a project with git. */
-export const projectService: AreaService<typeof ProjectService> = (world) => ({
-  getWorktreeDetail: (req) => prDetailCall(() => ({ detail: world.gh.getWorktreeDetail(req.projectId, req.path) })),
-});

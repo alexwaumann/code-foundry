@@ -290,6 +290,7 @@ export interface CommandArgNames {
   "worktree.cleanable": "project" | "select";
   "worktree.cleanup": "project";
   "worktree.delete": "delete-branch" | "force" | "worktree";
+  "worktree.detail": "project" | "worktree";
   "worktree.list": "cwd" | "project" | "select" | "thread" | "watch" | "worktree";
   "worktree.new": "base" | "base-from-origin" | "branch" | "project";
 }

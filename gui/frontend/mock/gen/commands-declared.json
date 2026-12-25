@@ -3283,6 +3283,20 @@
         }
       }
     },
+    "worktree.detail": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "project": {
+          "context": "project",
+          "required": true,
+          "id": "project"
+        },
+        "worktree": {
+          "required": true
+        }
+      }
+    },
     "worktree.list": {
       "noKeybinding": true,
       "args": {

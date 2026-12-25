@@ -236,7 +236,7 @@
  *   POST /__mock/gh/many-prs?count=150        (every list of the Pull Requests page that many long)
  *   POST /__mock/gh/project-merged-capped[?shown=3&total=64]   (the dashboard's project-wide
  *        merged list shows its first `shown` of `total`: "Showing 3 of 64")
- *   GET  /__mock/gh/calls                         (GhService/GetWorktreeDetail call counts;
+ *   GET  /__mock/gh/calls                         (GhService and worktree.detail call counts;
  *        "ListReviewerCandidates query" counts the searches)
  *   POST /__mock/gitops/fail?command=git.push   (that kind of git operation's next run finishes FAILED;
  *        also git.fetch, git.pull, pr.create, pr.open (--browser, the branch's), file.open-in, url.open)
