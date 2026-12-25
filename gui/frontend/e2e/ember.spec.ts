@@ -309,12 +309,16 @@ test("the board's tree line runs under the dots, and a narrow panel cuts the rep
   await expect(lead.getByTestId("ember-worker")).toHaveCount(4);
   const geometry = await lead.evaluate((card) => {
     const mid = (el: Element | null) => (el ? el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2 : NaN);
+    // The middle of an elbow's line: its left border.
+    const line = (el: Element | null) => (el ? el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).borderLeftWidth) / 2 : NaN);
     const rows = [...card.querySelectorAll('[data-testid="ember-worker"]')];
     return {
-      // The level 0 line under the card's icon; level 1 under the lead's dot.
+      // The level 0 line under the card's icon; level 1 under the lead's dot. The lines sit on
+      // whole pixels, so level 0's is half a pixel left of the icon's middle (BoardSurface railX);
+      // a working icon spins, and the box of it turned can be off by a few thousandths of a pixel.
       icon: mid(card.querySelector("[data-icon]")),
       lead: mid(rows[0]?.querySelector("[data-dot]") ?? null),
-      elbows: rows.map((r) => mid(r.querySelector("[data-elbow]")) - (r.querySelector("[data-elbow]")?.getBoundingClientRect().width ?? 0) / 2),
+      elbows: rows.map((r) => line(r.querySelector("[data-elbow]"))),
       cut: rows.map((r) => {
         const name = r.querySelector<HTMLElement>('[data-testid="ember-worker-title"]');
         const meta = r.querySelector<HTMLElement>('[data-testid="ember-worker-meta"]');

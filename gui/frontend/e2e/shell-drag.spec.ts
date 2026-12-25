@@ -53,8 +53,15 @@ function outline(n: Node | null): string {
   return `${n.dir}(${n.kids.map(outline).join(" ")})`;
 }
 
-async function expectStored(want: string): Promise<void> {
+/**
+ * The stored layout is `want`, and the page has drawn it: a pane that moved shows in its new
+ * place only once the layout stream brings it, which can be after the store answers.
+ */
+async function expectStored(page: Page, want: string): Promise<void> {
   await expect.poll(async () => outline(await storedRoot())).toBe(want);
+  const { rev } = (await (await fetch(`${mockUrl}/__mock/layout`)).json()) as { rev: number };
+  await expect.poll(() => page.evaluate(`__cfModule("/src/stores/layout.ts").then((m) => Number(m.useLayoutStore.getState().rev))`)).toBeGreaterThanOrEqual(rev);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
 async function openShell(page: Page): Promise<void> {
@@ -62,6 +69,10 @@ async function openShell(page: Page): Promise<void> {
   await page.setViewportSize({ width: 1800, height: 1000 });
   await page.goto(`${appPath}&shell=1`);
   await expect(page.getByTestId("shell-grid")).toBeVisible();
+  // The daemon finds room for a new pane by the grid's size, which the window sends once it holds
+  // still (shell/viewport.ts): until then a drop on an edge is judged at the mock's default size.
+  const grid = await page.getByTestId("shell-grid").boundingBox();
+  await expect.poll(async () => ((await (await fetch(`${mockUrl}/__mock/layout`)).json()) as { viewport: { width: number } | null }).viewport?.width ?? 0).toBeCloseTo(grid?.width ?? NaN, 0);
 }
 
 const paneEl = (page: Page, id: string) => page.locator(`[data-testid="shell-pane"][data-pane-id="${id}"]`);
@@ -159,7 +170,7 @@ test("a tab reorders in its own strip, with the insertion bar where it will go",
   // The lifted tab stays in its slot, dimmed.
   await expect(tabEl(page, "t-s-1")).toHaveAttribute("data-dragging", "true");
   await drop(page);
-  await expectStored("row([t-s-3,t-s-1] col([t-diff-s-1] [t-prs]))");
+  await expectStored(page, "row([t-s-3,t-s-1] col([t-diff-s-1] [t-prs]))");
   await expect(paneEl(page, "p-1").getByTestId("shell-tab").nth(1)).toHaveAttribute("data-tab-id", "t-s-1");
   await expectTiled(page);
 });
@@ -173,7 +184,7 @@ test("an inactive tab drags into another pane's strip, at the place the bar show
   await expect(page.getByTestId("shell-drop-bar")).toBeVisible();
   await expect(preview(page)).toHaveCount(0);
   await drop(page);
-  await expectStored("row([t-s-1] col([t-diff-s-1] [t-s-3,t-prs]))");
+  await expectStored(page, "row([t-s-1] col([t-diff-s-1] [t-s-3,t-prs]))");
   await expect(tabEl(page, "t-s-3")).toHaveAttribute("data-active", "true");
   expect((await moves()).map((m) => m.args)).toEqual([{ tab: "t-s-3", pane: "p-3", index: "0" }]);
   await expectTiled(page);
@@ -189,7 +200,7 @@ test("a tab dropped on a pane's edge splits it, into the rectangle the preview s
   const shown = await previewBox(page);
   await drop(page);
   // p-3 had only the Pull Requests tab: it goes, and the tab is a new pane right of p-1.
-  await expectStored("row([t-s-1,t-s-3] [t-prs] [t-diff-s-1])");
+  await expectStored(page, "row([t-s-1,t-s-3] [t-prs] [t-diff-s-1])");
   await expect(paneEl(page, "p-3")).toHaveCount(0);
   const landed = await boxOf(page, '[data-testid="shell-pane"]:has([data-tab-id="t-prs"])');
   expectSameBox(landed, shown);
@@ -203,7 +214,7 @@ test("after a drop, the keyboard is in the pane that took the tab, not on the pa
   await tabEl(page, "t-diff-s-1").getByRole("tab").focus();
   await lift(page, centre(await tabBox(page, "t-diff-s-1")), { x: p1.x + p1.w - 30, y: p1.y + p1.h / 2 });
   await drop(page);
-  await expectStored("row([t-s-1,t-s-3] [t-diff-s-1] [t-prs])");
+  await expectStored(page, "row([t-s-1,t-s-3] [t-diff-s-1] [t-prs])");
   const into = await page.locator('[data-testid="shell-pane"]:has([data-tab-id="t-diff-s-1"])').getAttribute("data-pane-id");
   await expect.poll(() => keyboardPane(page)).toBe(into);
 });
@@ -218,7 +229,7 @@ test("a whole pane drags by its strip onto another pane's edge", async ({ page }
   await expect(paneEl(page, "p-2")).toHaveAttribute("data-dragging", "true");
   const shown = await previewBox(page);
   await drop(page);
-  await expectStored("row(col([t-s-1,t-s-3] [t-diff-s-1]) [t-prs])");
+  await expectStored(page, "row(col([t-s-1,t-s-3] [t-diff-s-1]) [t-prs])");
   expectSameBox(await paneBox(page, "p-2"), shown);
   expect((await moves()).map((m) => [m.name, m.args])).toEqual([["pane.move", { pane: "p-2", beside: "p-1", edge: "bottom" }]]);
   await expectTiled(page);
@@ -231,7 +242,7 @@ test("a whole pane dropped on another pane's strip merges into it", async ({ pag
   await lift(page, await stripGrip(page, "p-2"), { x: t.x + t.w + 20, y: t.y + t.h / 2 });
   await expect(page.getByTestId("shell-drop-bar")).toBeVisible();
   await drop(page);
-  await expectStored("row([t-s-1,t-s-3,t-diff-s-1] [t-prs])");
+  await expectStored(page, "row([t-s-1,t-s-3,t-diff-s-1] [t-prs])");
   await expect(paneEl(page, "p-2")).toHaveCount(0);
   await expect(tabEl(page, "t-diff-s-1")).toHaveAttribute("data-active", "true");
   await expectTiled(page);
@@ -249,7 +260,7 @@ test("a tab and a pane dropped on the grid's outer edge take a full-height colum
   expect(column.x).toBeCloseTo(grid.x, 0);
   expect(column.h).toBeCloseTo(grid.h, 0);
   await drop(page);
-  await expectStored("row([t-s-3] [t-s-1] col([t-diff-s-1] [t-prs]))");
+  await expectStored(page, "row([t-s-3] [t-s-1] col([t-diff-s-1] [t-prs]))");
   // A thread's size: half the row.
   expect((await rootSizes())[0]).toBeCloseTo(0.5, 6);
   const landed = await boxOf(page, '[data-testid="shell-pane"]:has([data-tab-id="t-s-3"])');
@@ -262,7 +273,7 @@ test("a tab and a pane dropped on the grid's outer edge take a full-height colum
   await expect(preview(page)).toContainText("Full-width row");
   const rowBox = await previewBox(page);
   await drop(page);
-  await expectStored("col(row([t-s-3] [t-s-1] [t-prs]) [t-diff-s-1])");
+  await expectStored(page, "col(row([t-s-3] [t-s-1] [t-prs]) [t-diff-s-1])");
   // A diff's size, not half: 0.45 of the column, under its 480px floor, which it does not take
   // here as the rest would keep less than 480px.
   expect(await rootSizes()).toEqual([expect.closeTo(0.55, 6), expect.closeTo(0.45, 6)]);
@@ -282,7 +293,7 @@ test("Escape cancels a drag: nothing moves and nothing is sent", async ({ page }
   await expect(page.getByTestId("shell-drag-ghost")).toHaveCount(0);
   await expect(page.getByTestId("shell-drag-shield")).toHaveCount(0);
   await page.mouse.up();
-  await expectStored("row([t-s-1,t-s-3] col([t-diff-s-1] [t-prs]))");
+  await expectStored(page, "row([t-s-1,t-s-3] col([t-diff-s-1] [t-prs]))");
   expect(await moves()).toEqual([]);
   await expectTiled(page);
 });
@@ -300,7 +311,7 @@ test("a drag over an iframe's body keeps tracking the pointer", async ({ page })
   await page.mouse.move(f.x + f.w - 20, f.y + f.h / 2, { steps: 6 });
   await expect(preview(page)).toHaveAttribute("data-kind", "edge");
   await drop(page);
-  await expectStored("row([t-s-1] [t-html] [t-s-3])");
+  await expectStored(page, "row([t-s-1] [t-html] [t-s-3])");
   await expectTiled(page);
 });
 
@@ -318,7 +329,7 @@ test("a drag over a terminal's body keeps tracking the pointer", async ({ page }
   await page.mouse.move(t.x + t.w - 20, t.y + t.h / 2, { steps: 6 });
   await expect(preview(page)).toHaveAttribute("data-kind", "edge");
   await drop(page);
-  await expectStored("row([t-s-1] [t-term] [t-s-3])");
+  await expectStored(page, "row([t-s-1] [t-term] [t-s-3])");
   await expectTiled(page);
   // The terminal neither lost its stream nor took the keyboard.
   await expect(host).toHaveAttribute("data-attach-phase", "live");
@@ -334,7 +345,7 @@ test("a terminal tab drags like any tab; a press in its name field or its contex
   const s1 = await tabBox(page, "t-s-1");
   await lift(page, centre(await tabBox(page, "t-top")), { x: s1.x + s1.w + 30, y: s1.y + s1.h / 2 });
   await drop(page);
-  await expectStored("row([t-s-1,t-top] [t-term])");
+  await expectStored(page, "row([t-s-1,t-top] [t-term])");
   const sent = (await moves()).length;
 
   // A right press, moved, opens the menu and drags nothing. It moves away from the menu (which
@@ -360,5 +371,5 @@ test("a terminal tab drags like any tab; a press in its name field or its contex
   await page.keyboard.press("Escape");
   await expect(field).toHaveCount(0);
   expect((await moves()).length).toBe(sent);
-  await expectStored("row([t-s-1,t-top] [t-term])");
+  await expectStored(page, "row([t-s-1,t-top] [t-term])");
 });

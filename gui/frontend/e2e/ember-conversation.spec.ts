@@ -38,6 +38,8 @@ test("a started task's live line scrolls to the card its delivering reply brough
   await mockPost("ember/deliver?task=t-1a2b3c4d");
   const more = card.getByRole("button", { name: "Show more" });
   await expect(more).toBeVisible();
+  // The saved capture is read on its own and makes the card taller when it arrives: measure after it.
+  await expect.poll(() => card.getByRole("img", { name: /^Preview v/ }).evaluate((img) => (img as HTMLImageElement).naturalHeight)).toBeGreaterThan(0);
   const folded = await card.evaluate((el) => el.clientHeight);
   await more.click();
   await expect.poll(() => card.evaluate((el) => el.clientHeight)).toBeGreaterThan(folded);
