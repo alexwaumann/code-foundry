@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // tabClose is tab.close: tabs by their ids, a thread's tab with its linked ones, or every other
@@ -17,7 +18,7 @@ func (l layout) tabClose() Command {
 	tabs.IDList, tabs.Repeatable = true, true
 	return Command{
 		Name: "tab.close", Title: "Close Tab", Category: layoutCategory,
-		JSON: layoutJSON,
+		JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get", "terminal.list"}},
 		Description: "Close tabs (default: the focused one), a thread's tab (--thread), or every other tab of a tab's pane " +
 			"(--others). The focus returns to what had it before. Closing a thread's tab puts its linked tabs away with it: " +
 			"they are remembered and come back when it opens again, and the thread itself is not archived. Several tabs with a " +
@@ -143,7 +144,7 @@ func (l layout) closeTabs(ctx context.Context, uctx Context, a Args) (Result, er
 		said = append(said, last.Message)
 	}
 	if len(said) > 1 {
-		res := last.JSON.(LayoutResult)
+		res := last.JSON.(pageapi.LayoutChange)
 		res.Changed = changed
 		last.JSON, last.Message = res, strings.Join(said, "\n")
 	}

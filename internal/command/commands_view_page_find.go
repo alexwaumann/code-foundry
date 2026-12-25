@@ -23,6 +23,7 @@ func (d ViewDeps) pageFindCommands() []Command {
 	cmd := func(name, title, desc, chord string) Command {
 		return Command{
 			Name:        name,
+			Internal:    ForWindow,
 			JSON:        emitJSON,
 			Title:       title,
 			Description: desc,

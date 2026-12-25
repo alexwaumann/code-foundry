@@ -6,8 +6,9 @@ package daemontest
 type reason string
 
 const (
-	// windows: it changes what the app's windows show, or where the user is in them. That is no
-	// data of a service.
+	// windows: it changes what the app's windows show, or where the user is in them, which is no
+	// data of a service. What layout.get gives of it, the window story's actions and those of the
+	// others that open a tab hold the page to.
 	windows reason = "windows"
 	// outside: it opens, plays or makes something that the app does not keep.
 	outside reason = "outside"
@@ -28,9 +29,8 @@ var nothing = map[reason]string{
 		composer.history composer.open composer.stage composer.take
 		file.goto
 		mcp.open page.find page.find.next page.find.previous
-		pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize
+		pane.fullscreen
 		plugin.open pr.dashboard.open pr.goto
-		space.focus space.move space.new space.rename tab.close tab.focus tab.move tab.reopen
 		terminal.cycle terminal.open
 		thread.agent.up thread.diff thread.find thread.find.next thread.find.previous
 		thread.goto thread.info thread.next thread.open

@@ -13,6 +13,7 @@ import (
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/sidebar"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // ViewNeedsPopup is the ShowView name that opens the Needs you popup of the thread its
@@ -40,16 +41,6 @@ type ThreadNextDeps struct {
 	Emitter Emitter
 }
 
-// ThreadNextResult is where thread.next went. It names that thread alone: the sidebar it chose
-// from holds threads that its caller may not be shown.
-type ThreadNextResult struct {
-	Thread string `json:"thread,omitempty" doc:"The thread it went to; left out when there was none to go to."`
-	Popup  bool   `json:"popup,omitempty" doc:"Its Needs you popup opened, and the focus stayed where it was."`
-	// Revision is the layout's after the open, which the window waits for before it hands the
-	// thread's prompt the keyboard.
-	Revision int64 `json:"revision,omitempty" doc:"The layout's revision once the thread is open in it."`
-}
-
 // RegisterThreadNext registers thread.next.
 func RegisterThreadNext(r *Registry, d ThreadNextDeps) error {
 	return r.Register(d.command())
@@ -62,7 +53,8 @@ func RegisterThreadNext(r *Registry, d ThreadNextDeps) error {
 func (d ThreadNextDeps) command() Command {
 	return Command{
 		Name:        "thread.next",
-		JSON:        reflect.TypeFor[ThreadNextResult](),
+		JSON:        reflect.TypeFor[pageapi.NextThread](),
+		Page:        &PageAction{Changes: []string{"layout.get"}},
 		Title:       "Next Thread",
 		Description: "Go to the next thread in the window in front: the one below in its sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen. It goes by the order the window draws, and refuses when no window is open.",
 		Category:    "View",
@@ -79,7 +71,7 @@ func (d ThreadNextDeps) command() Command {
 			{Name: "among", Type: Enum, Enum: []string{"list", "waiting", "done"}, Positional: true,
 				Description: "list: the sidebar (default); waiting: threads waiting on you; done: threads whose turn ended and you have not seen"},
 			{Name: "back", Type: Bool, Description: "With list: the thread above instead"},
-			focusArg,
+			windowFocusArg,
 			{Name: "window", Type: String, Internal: ForWindow, Description: "The window whose sidebar it goes by (its events stream's client id); default: the one in front"},
 			{Name: "dismissed", Type: String, Internal: ForWindow, Description: "How many Needs you popups the user had closed in the window when it pressed; it goes back with the popup"},
 		},
@@ -114,8 +106,8 @@ func (d ThreadNextDeps) run(ctx context.Context, uctx Context, a Args) (Result, 
 	case err != nil:
 		return Result{}, err
 	}
-	out := ThreadNextResult{Thread: g.Thread, Popup: g.Popup, Revision: int64(commit.Rev)}
-	res := Result{JSON: out, LayoutRevision: out.Revision}
+	out := pageapi.NextThread{Thread: g.Thread, Popup: g.Popup, Revision: int(commit.Rev)}
+	res := Result{JSON: out, LayoutRevision: int64(out.Revision)}
 	if uctx.ActiveView == "" {
 		switch {
 		case g.Thread == "":

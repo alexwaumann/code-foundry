@@ -344,6 +344,7 @@ export const appSources: Readonly<Record<string, readonly EventSource[]>> = {
   "plugin.search": [EventSource.PLUGIN],
   // The plugins' commands; a menu's also follow a thread's facts, its project's and its branch's pull requests, and what the plugins say.
   "command.list": [EventSource.PLUGIN, EventSource.THREAD, EventSource.PROJECT, EventSource.GH],
+  "layout.get": [EventSource.LAYOUT],
 };
 
 /** What changes one of them and is no event of the app's stream. */

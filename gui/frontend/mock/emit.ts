@@ -4,7 +4,7 @@
  * run returns `.result()` (the ui.* commands, thread.open --focus: the message always) or
  * `.cliResult(ctx)` (the view.* commands: the message only to the CLI, since the GUI
  * toasts a non-empty one and there the change on screen is the feedback). Both carry the
- * JSON `{"windows":N,"receivers":M}`, as the resolved InvokeOut a command's run returns.
+ * JSON `{"windows":N}` (pageapi.Shown), as the resolved InvokeOut a command's run returns.
  */
 import type { UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import type { InvokeOut } from "./gitops";
@@ -16,8 +16,6 @@ export class EmitResult {
   constructor(
     /** The app windows connected when the intent went out (GUI EventService streams). */
     readonly windows: number,
-    /** The streams that received it: WatchIntents streams, the events hub's one subscription, plugins. Not a window count. */
-    readonly receivers: number,
   ) {}
 
   /** Message: "windows=N", or NO_WINDOW_MESSAGE with none. */
@@ -30,9 +28,9 @@ export class EmitResult {
     return this.windows === 0 ? "no app window is open" : `windows=${String(this.windows)}`;
   }
 
-  /** The JSON result (encoding/json of EmitResult). */
+  /** The JSON result (pageapi.Shown). */
   json(): string {
-    return JSON.stringify({ windows: this.windows, receivers: this.receivers });
+    return JSON.stringify({ windows: this.windows });
   }
 
   /** Result: the message and the JSON. */

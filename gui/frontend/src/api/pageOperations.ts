@@ -158,7 +158,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["artifact.list"],
+    changes: ["artifact.list", "layout.get"],
   }],
   ["artifact.save", {
     kind: "action", watch: false, needs: "", args: {
@@ -203,7 +203,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       focus: { type: "boolean", required: false },
     },
     argsLimit: 106496,
-    changes: [],
+    changes: ["layout.get"],
   }],
   ["composer.stage", {
     kind: "action", watch: false, needs: "", args: {
@@ -263,7 +263,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       side: { type: "string", required: false, values: ["base", "head"] },
     },
     argsLimit: 8192,
-    changes: [],
+    changes: ["layout.get"],
   }],
   ["ember.archive.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {},
@@ -394,6 +394,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 401408,
     changes: ["file.stat"],
   }],
+  ["file.goto", {
+    kind: "action", watch: false, needs: "", args: {
+      query: { type: "string", required: false },
+      text: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: [],
+  }],
   ["file.ignored", {
     kind: "read", watch: false, needs: "", args: {
       project: { type: "string", required: true },
@@ -428,7 +436,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       edit: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["artifact.list"],
+    changes: ["artifact.list", "layout.get"],
   }],
   ["file.open-in", {
     kind: "action", watch: false, needs: "", args: {
@@ -552,6 +560,21 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["diff.file", "diff.get", "git.branch.list", "worktree.list"],
   }],
+  ["help.open", {
+    kind: "action", watch: false, needs: "", args: {
+      page: { type: "string", required: false, values: ["guide", "shortcuts"] },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: [],
+  }],
+  ["layout.get", {
+    kind: "read", watch: true, prefetch: true, needs: "", args: {
+      space: { type: "string", required: false },
+      thread: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+  }],
   ["mcp.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       thread: { type: "string", required: true },
@@ -569,6 +592,63 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       after: { type: "string", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["pane.close", {
+    kind: "action", watch: false, needs: "", args: {
+      pane: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get", "terminal.list"],
+  }],
+  ["pane.collapse", {
+    kind: "action", watch: false, needs: "", args: {
+      pane: { type: "string", required: false },
+      on: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
+  ["pane.focus", {
+    kind: "action", watch: false, needs: "", args: {
+      pane: { type: "string", required: false },
+      direction: { type: "string", required: false, values: ["left", "down", "up", "right"] },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
+  ["pane.fullscreen", {
+    kind: "action", watch: false, needs: "", args: {
+      pane: { type: "string", required: false },
+      on: { type: "boolean", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: [],
+  }],
+  ["pane.move", {
+    kind: "action", watch: false, needs: "", args: {
+      pane: { type: "string", required: false },
+      direction: { type: "string", required: false, values: ["left", "down", "up", "right"] },
+      beside: { type: "string", required: false },
+      edge: { type: "string", required: false, values: ["left", "right", "top", "bottom"] },
+      into: { type: "string", required: false },
+      index: { type: "number", required: false },
+      outer: { type: "string", required: false, values: ["left", "right", "top", "bottom"] },
+      space: { type: "string", required: false },
+      size: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get", "thread.list"],
+  }],
+  ["pane.resize", {
+    kind: "action", watch: false, needs: "", args: {
+      pane: { type: "string", required: true },
+      size: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
   }],
   ["plugin.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -603,7 +683,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       item: { type: "string", required: false },
     },
     argsLimit: 8192,
-    changes: [],
+    changes: ["layout.get"],
   }],
   ["plugin.search", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -666,7 +746,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
   ["pr.dashboard.open", {
     kind: "navigation", watch: false, needs: "", args: {},
     argsLimit: 8192,
-    changes: [],
+    changes: ["layout.get"],
   }],
   ["pr.draft", {
     kind: "action", watch: false, needs: "", args: {
@@ -684,6 +764,11 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       fresh: { type: "boolean", required: false },
     },
     argsLimit: 8192,
+  }],
+  ["pr.goto", {
+    kind: "action", watch: false, needs: "", args: {},
+    argsLimit: 8192,
+    changes: [],
   }],
   ["pr.image", {
     kind: "read", watch: false, needs: "", args: {
@@ -821,7 +906,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       worktree: { type: "string", required: false },
     },
     argsLimit: 8192,
-    changes: [],
+    changes: ["layout.get"],
   }],
   ["project.publish", {
     kind: "action", watch: false, needs: "", args: {
@@ -905,6 +990,99 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
   }],
+  ["space.focus", {
+    kind: "action", watch: false, needs: "", args: {
+      space: { type: "string", required: false },
+      index: { type: "number", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
+  ["space.move", {
+    kind: "action", watch: false, needs: "", args: {
+      space: { type: "string", required: true },
+      index: { type: "number", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
+  ["space.new", {
+    kind: "action", watch: false, needs: "", args: {
+      name: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
+  ["space.remove", {
+    kind: "action", watch: false, needs: "", args: {
+      space: { type: "string", required: false },
+      to: { type: "string", required: false },
+      archive: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get", "thread.list"],
+  }],
+  ["space.rename", {
+    kind: "action", watch: false, needs: "", args: {
+      space: { type: "string", required: false },
+      name: { type: "string", required: true },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
+  ["tab.close", {
+    kind: "action", watch: false, needs: "", args: {
+      tab: { type: "strings", required: false },
+      thread: { type: "string", required: false },
+      others: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get", "terminal.list"],
+  }],
+  ["tab.focus", {
+    kind: "action", watch: false, needs: "", args: {
+      tab: { type: "string", required: false },
+      step: { type: "string", required: false, values: ["next", "previous"] },
+      pane: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
+  ["tab.move", {
+    kind: "action", watch: false, needs: "", args: {
+      tab: { type: "string", required: false },
+      space: { type: "string", required: false },
+      pane: { type: "string", required: false },
+      index: { type: "number", required: false },
+      beside: { type: "string", required: false },
+      edge: { type: "string", required: false, values: ["left", "right", "top", "bottom"] },
+      outer: { type: "string", required: false, values: ["left", "right", "top", "bottom"] },
+      size: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
+  ["tab.rename", {
+    kind: "action", watch: false, needs: "", args: {
+      tab: { type: "string", required: false },
+      name: { type: "string", required: false },
+      auto: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get", "thread.list"],
+  }],
+  ["tab.reopen", {
+    kind: "action", watch: false, needs: "", args: {
+      space: { type: "string", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get", "terminal.list"],
+  }],
   ["terminal.list", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
       terminal: { type: "string", required: false },
@@ -924,7 +1102,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: ["terminal.list", "terminal.text"],
+    changes: ["layout.get", "terminal.list", "terminal.text"],
   }],
   ["terminal.open", {
     kind: "navigation", watch: false, needs: "", args: {
@@ -932,7 +1110,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: [],
+    changes: ["layout.get"],
   }],
   ["terminal.text", {
     kind: "read", watch: true, prefetch: true, needs: "", args: {
@@ -961,7 +1139,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["pr.get", "terminal.list", "thread.list", "thread.read"],
+    changes: ["layout.get", "pr.get", "terminal.list", "thread.list", "thread.read"],
   }],
   ["thread.artifact.link", {
     kind: "action", watch: false, needs: "", args: {
@@ -990,7 +1168,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
-    changes: ["mcp.list", "notification.list", "thread.list", "thread.read"],
+    changes: ["layout.get", "mcp.list", "notification.list", "thread.list", "thread.read"],
   }],
   ["thread.edit", {
     kind: "action", watch: false, needs: "", args: {
@@ -1015,6 +1193,15 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     },
     argsLimit: 8192,
     changes: ["thread.list"],
+  }],
+  ["thread.goto", {
+    kind: "action", watch: false, needs: "", args: {
+      query: { type: "string", required: false },
+      text: { type: "boolean", required: false },
+      search: { type: "string", required: false },
+    },
+    argsLimit: 8192,
+    changes: [],
   }],
   ["thread.interrupt", {
     kind: "action", watch: false, needs: "", args: {
@@ -1100,6 +1287,15 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
     changes: ["thread.list"],
   }],
+  ["thread.next", {
+    kind: "action", watch: false, needs: "", args: {
+      among: { type: "string", required: false, values: ["list", "waiting", "done"] },
+      back: { type: "boolean", required: false },
+      focus: { type: "boolean", required: false },
+    },
+    argsLimit: 8192,
+    changes: ["layout.get"],
+  }],
   ["thread.open", {
     kind: "navigation", watch: false, needs: "", args: {
       thread: { type: "string", required: true },
@@ -1107,7 +1303,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: [],
+    changes: ["layout.get"],
   }],
   ["thread.pass-up", {
     kind: "action", watch: false, needs: "", args: {
@@ -1263,7 +1459,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       arg: { type: "strings", required: false },
     },
     argsLimit: 8192,
-    changes: ["thread.list"],
+    changes: ["layout.get", "thread.list"],
   }],
   ["thread.space.move", {
     kind: "action", watch: false, needs: "", args: {
@@ -1271,7 +1467,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       space: { type: "string", required: true },
     },
     argsLimit: 8192,
-    changes: ["thread.list"],
+    changes: ["layout.get", "thread.list"],
   }],
   ["thread.subscribe", {
     kind: "action", watch: false, needs: "", args: {
@@ -1351,7 +1547,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
       focus: { type: "boolean", required: false },
     },
     argsLimit: 8192,
-    changes: [],
+    changes: ["layout.get"],
   }],
   ["workspace.edit", {
     kind: "action", watch: false, needs: "", args: {

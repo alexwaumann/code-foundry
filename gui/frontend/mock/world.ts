@@ -4225,10 +4225,10 @@ export class World {
     return this.intents.publish(intent) + (this.uiEventWatchers > 0 ? 1 : 0);
   }
 
-  /** command.EmitTo: sends the intent and reports the app windows and the receivers (mock/emit.ts). */
+  /** command.EmitTo: sends the intent and reports the app windows (mock/emit.ts). */
   emitTo(intent: UiIntentInit): EmitResult {
-    const receivers = this.emit(intent);
-    return new EmitResult(this.clients.windows(), receivers);
+    this.emit(intent);
+    return new EmitResult(this.clients.windows());
   }
 
   /** thread.newID: s- and six random bytes in hex, fixed until createThread takes it. */

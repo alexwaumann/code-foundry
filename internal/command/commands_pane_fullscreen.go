@@ -15,6 +15,7 @@ func (d ViewDeps) paneFullscreenCommand() Command {
 	return Command{
 		Name:  "pane.fullscreen",
 		JSON:  emitJSON,
+		Page:  &PageAction{},
 		Title: "Toggle Full Screen Pane",
 		Description: "Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. " +
 			"Window state: the stored layout does not change. Default: the focused pane, toggled.",
@@ -22,7 +23,7 @@ func (d ViewDeps) paneFullscreenCommand() Command {
 		Args: []ArgSpec{
 			paneIDArg("pane", "The pane to show full screen (default: the focused one)"),
 			{Name: "on", Type: Bool, Description: "Turn full screen on (true) or off (false); default: the opposite of now"},
-			focusArg,
+			windowFocusArg,
 		},
 		Keybindings: []string{"cmd+shift+enter"},
 		// The user's view: a model arranges panes with pane.move and pane.resize.

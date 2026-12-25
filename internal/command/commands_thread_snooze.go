@@ -25,7 +25,7 @@ import (
 func threadSnooze(b ThreadBackend, l layoutstore.Store) Command {
 	return Command{
 		Name:  "thread.snooze",
-		Page:  &PageAction{Changes: []string{"thread.list"}},
+		Page:  &PageAction{Changes: []string{"layout.get", "thread.list"}},
 		JSON:  reflect.TypeFor[pageapi.ThreadBatch](),
 		Title: "Snooze Thread",
 		Description: "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin " +

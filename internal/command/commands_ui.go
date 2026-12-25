@@ -6,30 +6,28 @@ import (
 	"reflect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// EmitResult is the JSON result of every command that sends the app windows an intent
-// (the view.* commands, thread.open, theme.open, ...).
+// EmitResult is what came of an intent sent to the app windows (the view.* commands,
+// thread.open, theme.open, ...). Its JSON is pageapi.ShownInWindows.
 type EmitResult struct {
 	// Windows is the number of app windows connected when the intent went out: the ones
 	// it can show something in. 0: nobody saw anything.
-	Windows int `json:"windows"`
-	// Receivers is how many streams received the intent: windows, but also CLI events
-	// streams (several of them share one subscription) and plugins. Not a window count.
-	Receivers int `json:"receivers"`
+	Windows int
 }
 
 // emitJSON is the --json of the verbs that send the app windows an intent.
-var emitJSON = reflect.TypeFor[EmitResult]()
+var emitJSON = reflect.TypeFor[pageapi.ShownInWindows]()
 
 // NoWindowMessage is what a command that shows something in the app says when no app
 // window is open (exit 0: there was nothing wrong with the call).
 const NoWindowMessage = "no app window is open: nothing was shown"
 
-// EmitTo sends intent through e and reports the windows and receivers.
+// EmitTo sends intent through e and reports the windows.
 func EmitTo(e Emitter, intent *v1.UiIntent) EmitResult {
-	n := e.Emit(intent)
-	return EmitResult{Windows: e.Windows(), Receivers: n}
+	e.Emit(intent)
+	return EmitResult{Windows: e.Windows()}
 }
 
 // Message is the text result: "windows=N", or NoWindowMessage with none.
@@ -50,14 +48,17 @@ func (r EmitResult) windows() string {
 }
 
 // Result is r as a command result with its Message.
-func (r EmitResult) Result() Result { return Result{Message: r.Message(), JSON: r} }
+func (r EmitResult) Result() Result { return Result{Message: r.Message(), JSON: r.shown()} }
+
+// shown is r as its JSON.
+func (r EmitResult) shown() pageapi.ShownInWindows { return pageapi.ShownInWindows{Windows: r.Windows} }
 
 // CLIResult is r as a command result, with its Message only from the CLI (ActiveView
 // empty): the GUI toasts non-empty messages, and there the change on screen is the
 // feedback.
 func (r EmitResult) CLIResult(uctx Context) Result {
 	if uctx.ActiveView != "" {
-		return Result{JSON: r}
+		return Result{JSON: r.shown()}
 	}
 	return r.Result()
 }

@@ -27,7 +27,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `cf.run` of an operation: `cf.run("pr.merge", {"repo-slug", "head-sha", …})`, `cf.run("thread.list")` | `cf.invoke("pr.merge", {repo, number, method, head})`, `cf.read("thread.list")`: `cf.run` answers `invalid` and names the call; arguments are in camelCase |
 | `cf.run("thread.open")`, `cf.run("terminal.open")`, `cf.run("terminal.new")` without `focus` | `cf.invoke` of the same with `focus: false`: without it the user is taken there |
 | `cf.run("thread.new")`'s thread; a bare list from `thread.reports` | `{thread, reused}`; `{items}` |
-| `cf.run("space.list")`, `cf.run("tab.list")` | `cf.run("layout.get")`: `spaces`, each with its panes and their tabs in `root` |
+| `cf.run("space.list")`, `cf.run("tab.list")` | `cf.read("layout.get")`: `spaces`, each with its panes and their tabs in `root` |
 | Another command that has a new name | The refusal of the old one says the new call |
 | `cf.fetch` resolved `{status, ok, …}` and rejected with no answer | `{ok: true, data: {status, statusText, url, headers, text(), json()}}` for every answer: `ok` is that there was one, and the HTTP status is in `data` (`status`) (a 404 is `ok: true`). No answer: `{ok: false, code, error}` |
 | `result.asked`, `result.exitCode`, `result.reason`, `result.revoked` | Gone: `code` says why a call failed (`errors-and-limits.md`); `declined` is the user's no, `cancelled` the page's own, `timeout` no answer |
@@ -114,7 +114,7 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `ember.task`, `thread.snooze-events` | `ember.task.list` with its `task`; what a thread can be snoozed until is the app's own |
 | The reads `thread.get`, `thread.pending`, `thread.removed` and `thread.reports`; `thread.transcript` and `thread.item`; `thread.usage`; `thread.prompts`, and their `id` | `thread.list`: `thread` for the threads you name, `pending`, `removed` and `report`. `thread.read`, with `item` for one whole. `usage.get`. `thread.search` with `role: "user"`. The thread is `thread` |
 | The reads `thread.commands` and `thread.snooze.events` | Nothing: only the app has a use for them |
-| `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.list` (its `theme`), `memory.list` and `ember.task.list` (its `task`); `cf.run` of `layout.get`. Ember's requests are for the user and Ember alone |
+| `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.list` (its `theme`), `memory.list` and `ember.task.list` (its `task`); `cf.read` of `layout.get`. Ember's requests are for the user and Ember alone |
 | `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `usage.get`, `thread.placement`, `plugin.list`, `file.apps`, `skill.search`, `settings.get` |
 | `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.read`, of `thread.list` and `terminal.list` with a `plugin` |
 | `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of a project list of `pr.list` |

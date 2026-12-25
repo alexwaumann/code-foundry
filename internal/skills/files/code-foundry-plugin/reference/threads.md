@@ -121,7 +121,7 @@ of one thread takes it as `thread`; a plugin's page in a thread's tab may leave 
 
 | Action | Does | Resolves with |
 | --- | --- | --- |
-| `thread.new`, `thread.fork` | Starts a thread, or one that goes on with this conversation. Its tab opens with `focus`. | The thread. |
+| `thread.new`, `thread.fork` | Starts a thread, or one that goes on with this conversation. Its tab opens with `focus`. | `{ thread, reused }`: the thread, and whether one with the same `key` was there already; the fork. |
 | `thread.send`, `thread.message.cancel` | Sends a message, also mid-turn; takes back one Claude has not read. | What was sent; the message. |
 | `thread.respond`, `thread.pass-up` | Answers a pending request; passes a worker's up to the user. | What is still pending; the request. |
 | `thread.interrupt`, `thread.restart`, `thread.compact` | Stops the turn; restarts Claude with the same conversation; sends /compact. | What stopped; the thread; the compaction. |
@@ -134,7 +134,7 @@ of one thread takes it as `thread`; a plugin's page in a thread's tab may leave 
 
 ```js
 const t = await cfView.invoke("thread.new", { project, prompt: "Fix the flaky login test", focus: false })
-await cfView.invoke("thread.send", { thread: t.id, text: "Run it ten times first." })
+if (t.ok) await cfView.invoke("thread.send", { thread: t.data.thread.id, text: "Run it ten times first." })
 ```
 
 A page in a thread's tab acts as that thread would with the command line, and is asked what it

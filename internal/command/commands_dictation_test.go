@@ -307,7 +307,7 @@ func TestDictationRecentCommands(t *testing.T) {
 				if got := e.Intents(); len(got) != 1 || got[0].GetShowView().GetName() != name || len(got[0].GetShowView().GetParams()) != 0 {
 					t.Errorf("intents %v", got)
 				}
-				if res.JSON != (command.EmitResult{Windows: 1, Receivers: 1}) {
+				if res.JSON != (pageapi.ShownInWindows{Windows: 1}) {
 					t.Errorf("result %+v", res)
 				}
 			})

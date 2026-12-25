@@ -2546,7 +2546,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         }
       ],
       "noPalette": true,
@@ -2642,7 +2642,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         }
       ],
       "noPalette": true,
@@ -2785,7 +2785,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         }
       ],
       "noPalette": true,
@@ -2938,7 +2938,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         }
       ],
       "noPalette": true,
@@ -2996,7 +2996,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         }
       ]
     },
@@ -3333,7 +3333,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         }
       ],
       "keybindings": [
@@ -3382,10 +3382,22 @@
           "type": "ARG_TYPE_STRING",
           "description": "Only this thread's tab and its linked tabs (or a unique suffix of 4+ characters)",
           "id": true
+        },
+        {
+          "name": "select",
+          "type": "ARG_TYPE_STRING",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true
+        },
+        {
+          "name": "watch",
+          "type": "ARG_TYPE_BOOL",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}"
         }
       ],
       "readOnly": true,
-      "noPalette": true
+      "noPalette": true,
+      "watch": true
     },
     {
       "name": "composer.draft.start",
@@ -3435,7 +3447,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         }
       ]
     },
@@ -7020,7 +7032,8 @@
       "keybindings": [
         "cmd+shift+j"
       ],
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "terminal.detach-companion",
@@ -9185,7 +9198,8 @@
       "category": "View",
       "keybindings": [
         "cmd+["
-      ]
+      ],
+      "internal": true
     },
     {
       "name": "file.discard",
@@ -9330,7 +9344,8 @@
       "category": "View",
       "keybindings": [
         "cmd+g"
-      ]
+      ],
+      "internal": true
     },
     {
       "name": "page.find.next",
@@ -9340,7 +9355,8 @@
       "keybindings": [
         "cmd+g"
       ],
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "thread.find.previous",
@@ -9349,7 +9365,8 @@
       "category": "View",
       "keybindings": [
         "cmd+shift+g"
-      ]
+      ],
+      "internal": true
     },
     {
       "name": "page.find.previous",
@@ -9359,7 +9376,8 @@
       "keybindings": [
         "cmd+shift+g"
       ],
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "page.find",
@@ -9369,7 +9387,8 @@
       "keybindings": [
         "cmd+f"
       ],
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "thread.find",
@@ -9378,7 +9397,8 @@
       "category": "View",
       "keybindings": [
         "cmd+f"
-      ]
+      ],
+      "internal": true
     },
     {
       "name": "view.forward",
@@ -9387,7 +9407,8 @@
       "category": "View",
       "keybindings": [
         "cmd+]"
-      ]
+      ],
+      "internal": true
     },
     {
       "name": "file.goto",
@@ -9524,7 +9545,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there"
+          "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         }
       ],
       "keybindings": [
@@ -9569,7 +9590,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         },
         {
           "name": "window",
@@ -9843,7 +9864,8 @@
       "title": "Previous Prompts",
       "description": "Show the prompts you sent, to put one back in the composer: above the focused composer, else in the command palette.",
       "category": "View",
-      "noIndex": true
+      "noIndex": true,
+      "internal": true
     },
     {
       "name": "composer.stage",
@@ -10179,7 +10201,7 @@
         {
           "name": "focus",
           "type": "ARG_TYPE_BOOL",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there"
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"
         }
       ],
       "keybindings": [

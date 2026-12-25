@@ -14,7 +14,7 @@ import (
 func threadCompact(b ThreadBackend) Command {
 	return Command{
 		Name:        "thread.compact",
-		Page:        &PageAction{Changes: []string{"mcp.list", "notification.list", "thread.list", "thread.read"}},
+		Page:        &PageAction{Changes: []string{"layout.get", "mcp.list", "notification.list", "thread.list", "thread.read"}},
 		JSON:        reflect.TypeFor[pageapi.TranscriptItem](),
 		Title:       "Compact Thread",
 		Description: "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.",

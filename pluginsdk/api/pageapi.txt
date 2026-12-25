@@ -638,6 +638,12 @@ Differences.RefusedFiles int `json:"refusedFiles"`
 Differences.SkippedNames int `json:"skippedNames"`
 Differences.Totals CompareTotals `json:"totals"`
 Differences.UnmatchedPaths []string `json:"unmatchedPaths"`
+type Direction string
+Direction has "left"
+Direction has "down"
+Direction has "up"
+Direction has "right"
+func (Direction) Values() []string
 type DirectoriesArgs struct
 DirectoriesArgs.Prefix string `json:"prefix"`
 type DirectoryMatch struct
@@ -1029,6 +1035,9 @@ FileEditArgs.Text string `json:"text"`
 type FileEdited struct
 FileEdited.Etag string `json:"etag"`
 FileEdited.Path string `json:"path"`
+type FileGotoArgs struct
+FileGotoArgs.Query string `json:"query,omitempty"`
+FileGotoArgs.Text *bool `json:"text,omitempty"`
 type FileIgnoredArgs struct
 FileIgnoredArgs.Limit int `json:"limit,omitempty" min:"1"`
 FileIgnoredArgs.Project string `json:"project"`
@@ -1220,6 +1229,13 @@ type GitRef struct
 GitRef.CommittedAt time.Time `json:"committedAt,omitzero"`
 GitRef.Name string `json:"name"`
 GitRef.Remote bool `json:"remote"`
+type HelpOpenArgs struct
+HelpOpenArgs.Focus *bool `json:"focus,omitempty"`
+HelpOpenArgs.Page HelpOpenPage `json:"page,omitempty"`
+type HelpOpenPage string
+HelpOpenPage has "guide"
+HelpOpenPage has "shortcuts"
+func (HelpOpenPage) Values() []string
 type IgnoredFile struct
 IgnoredFile.Dir bool `json:"dir"`
 IgnoredFile.FileCount int `json:"fileCount"`
@@ -1275,6 +1291,65 @@ InstalledSkillState has "installed"
 InstalledSkillState has "local"
 InstalledSkillState has "missing"
 func (InstalledSkillState) Values() []string
+type Layout struct
+Layout.CurrentSpaceID string `json:"currentSpaceId"`
+Layout.DefaultSpaceID string `json:"defaultSpaceId"`
+Layout.Height float64 `json:"height"`
+Layout.Revision int `json:"revision"`
+Layout.Spaces []LayoutSpace `json:"spaces"`
+Layout.Threads []LayoutThread `json:"threads"`
+Layout.Width float64 `json:"width"`
+type LayoutChange struct
+LayoutChange.Changed bool `json:"changed"`
+LayoutChange.Collapsed bool `json:"collapsed,omitempty"`
+LayoutChange.DraftID string `json:"draftId,omitempty"`
+LayoutChange.Existing bool `json:"existing,omitempty"`
+LayoutChange.NextThreadID string `json:"nextThreadId,omitempty"`
+LayoutChange.PaneID string `json:"paneId,omitempty"`
+LayoutChange.Revision int `json:"revision"`
+LayoutChange.SpaceID string `json:"spaceId,omitempty"`
+LayoutChange.TabID string `json:"tabId,omitempty"`
+type LayoutDraft struct
+LayoutDraft.ID string `json:"id"`
+LayoutDraft.Label string `json:"label,omitempty"`
+type LayoutGetArgs struct
+LayoutGetArgs.Space string `json:"space,omitempty"`
+LayoutGetArgs.Thread string `json:"thread,omitempty"`
+type LayoutNode struct
+LayoutNode.Children []LayoutNode `json:"children"`
+LayoutNode.Collapsed bool `json:"collapsed,omitempty"`
+LayoutNode.Direction SplitDirection `json:"direction,omitempty"`
+LayoutNode.ID string `json:"id"`
+LayoutNode.Kind LayoutNodeKind `json:"kind"`
+LayoutNode.Sizes []float64 `json:"sizes"`
+LayoutNode.Tabs []LayoutTab `json:"tabs"`
+type LayoutNodeKind string
+LayoutNodeKind has "pane"
+LayoutNodeKind has "split"
+func (LayoutNodeKind) Values() []string
+type LayoutSpace struct
+LayoutSpace.Drafts []LayoutDraft `json:"drafts"`
+LayoutSpace.FocusedPaneID string `json:"focusedPaneId,omitempty"`
+LayoutSpace.ID string `json:"id"`
+LayoutSpace.Name string `json:"name"`
+LayoutSpace.Root *LayoutNode `json:"root,omitempty"`
+type LayoutTab struct
+LayoutTab.Active bool `json:"active"`
+LayoutTab.DraftID string `json:"draftId,omitempty"`
+LayoutTab.ID string `json:"id"`
+LayoutTab.Kind string `json:"kind"`
+LayoutTab.Name string `json:"name,omitempty"`
+LayoutTab.PaneID string `json:"paneId"`
+LayoutTab.Preview bool `json:"preview,omitempty"`
+LayoutTab.SpaceID string `json:"spaceId"`
+LayoutTab.TerminalID string `json:"terminalId,omitempty"`
+LayoutTab.ThreadID string `json:"threadId,omitempty"`
+LayoutTab.Title string `json:"title,omitempty"`
+type LayoutThread struct
+LayoutThread.ID string `json:"id"`
+LayoutThread.QuickOpen bool `json:"quickOpen,omitempty"`
+LayoutThread.Snoozed bool `json:"snoozed,omitempty"`
+LayoutThread.SpaceID string `json:"spaceId"`
 type LinkedPullRequest struct
 LinkedPullRequest embeds PullRequestTarget
 LinkedPullRequest.LinkedAt time.Time `json:"linkedAt,omitzero"`
@@ -1422,6 +1497,10 @@ type NetworkState string
 NetworkState has "online"
 NetworkState has "offline"
 func (NetworkState) Values() []string
+type NextThread struct
+NextThread.Popup bool `json:"popup,omitempty"`
+NextThread.Revision int `json:"revision,omitempty"`
+NextThread.Thread string `json:"thread,omitempty"`
 type None struct
 type Notification struct
 Notification.Actions []NotificationAction `json:"actions"`
@@ -1513,6 +1592,7 @@ PRGetArgs.Fresh bool `json:"fresh,omitempty"`
 PRGetArgs.Number *int32 `json:"number,omitempty" min:"1"`
 PRGetArgs.Repo string `json:"repo,omitempty"`
 PRGetArgs.Thread Thread `json:"thread,omitempty"`
+type PRGotoArgs struct
 type PRImageArgs struct
 PRImageArgs embeds PullRequestTarget
 PRImageArgs.URL string `json:"url"`
@@ -1553,6 +1633,39 @@ type PRTaskArgs struct
 PRTaskArgs embeds PullRequestTarget
 PRTaskArgs.Kind PullRequestTaskKind `json:"kind"`
 PRTaskArgs.Pick *bool `json:"pick,omitempty"`
+type PaneCloseArgs struct
+PaneCloseArgs.Pane string `json:"pane,omitempty"`
+type PaneCollapseArgs struct
+PaneCollapseArgs.On *bool `json:"on,omitempty"`
+PaneCollapseArgs.Pane string `json:"pane,omitempty"`
+type PaneFocusArgs struct
+PaneFocusArgs.Direction Direction `json:"direction,omitempty"`
+PaneFocusArgs.Focus *bool `json:"focus,omitempty"`
+PaneFocusArgs.Pane string `json:"pane,omitempty"`
+type PaneFullscreenArgs struct
+PaneFullscreenArgs.Focus *bool `json:"focus,omitempty"`
+PaneFullscreenArgs.On *bool `json:"on,omitempty"`
+PaneFullscreenArgs.Pane string `json:"pane,omitempty"`
+type PaneMoveArgs struct
+PaneMoveArgs.Beside string `json:"beside,omitempty"`
+PaneMoveArgs.Direction Direction `json:"direction,omitempty"`
+PaneMoveArgs.Edge PaneMoveEdge `json:"edge,omitempty"`
+PaneMoveArgs.Focus *bool `json:"focus,omitempty"`
+PaneMoveArgs.Index *int `json:"index,omitempty"`
+PaneMoveArgs.Into string `json:"into,omitempty"`
+PaneMoveArgs.Outer PaneMoveEdge `json:"outer,omitempty"`
+PaneMoveArgs.Pane string `json:"pane,omitempty"`
+PaneMoveArgs.Size string `json:"size,omitempty"`
+PaneMoveArgs.Space string `json:"space,omitempty"`
+type PaneMoveEdge string
+PaneMoveEdge has "left"
+PaneMoveEdge has "right"
+PaneMoveEdge has "top"
+PaneMoveEdge has "bottom"
+func (PaneMoveEdge) Values() []string
+type PaneResizeArgs struct
+PaneResizeArgs.Pane string `json:"pane"`
+PaneResizeArgs.Size string `json:"size"`
 type PassedUp struct
 PassedUp.Item TranscriptItem `json:"item"`
 PassedUp.Permission bool `json:"permission"`
@@ -2381,6 +2494,8 @@ Settings.Path string `json:"path"`
 Settings.RestartPending []string `json:"restartPending"`
 type SettingsArgs struct
 SettingsArgs.Keys []string `json:"keys,omitempty"`
+type ShownInWindows struct
+ShownInWindows.Windows int `json:"windows"`
 type SkillEntry struct
 SkillEntry.By string `json:"by,omitempty"`
 SkillEntry.DeclaredVersion string `json:"declaredVersion,omitempty"`
@@ -2469,10 +2584,31 @@ type SnoozePullRequest struct
 SnoozePullRequest.Conditions []ThreadSubscriptionCondition `json:"conditions"`
 SnoozePullRequest.Target WaitTarget `json:"target"`
 SnoozePullRequest.Title string `json:"title"`
+type SpaceFocusArgs struct
+SpaceFocusArgs.Focus *bool `json:"focus,omitempty"`
+SpaceFocusArgs.Index *int `json:"index,omitempty"`
+SpaceFocusArgs.Space string `json:"space,omitempty"`
+type SpaceMoveArgs struct
+SpaceMoveArgs.Index int `json:"index"`
+SpaceMoveArgs.Space string `json:"space"`
 type SpaceMoveResult struct
 SpaceMoveResult embeds ThreadBatch
 SpaceMoveResult.Changed bool `json:"changed"`
 SpaceMoveResult.Revision int `json:"revision"`
+type SpaceNewArgs struct
+SpaceNewArgs.Focus *bool `json:"focus,omitempty"`
+SpaceNewArgs.Name string `json:"name,omitempty"`
+type SpaceRemoveArgs struct
+SpaceRemoveArgs.Archive *bool `json:"archive,omitempty"`
+SpaceRemoveArgs.Space string `json:"space,omitempty"`
+SpaceRemoveArgs.To string `json:"to,omitempty"`
+type SpaceRenameArgs struct
+SpaceRenameArgs.Name string `json:"name"`
+SpaceRenameArgs.Space string `json:"space,omitempty"`
+type SplitDirection string
+SplitDirection has "row"
+SplitDirection has "column"
+func (SplitDirection) Values() []string
 type Subscribed struct
 Subscribed.Existed bool `json:"existed"`
 Subscribed.Fired bool `json:"fired"`
@@ -2481,6 +2617,36 @@ Subscribed.Warnings []string `json:"warnings"`
 type SubscriptionFailure struct
 SubscriptionFailure.Error string `json:"error"`
 SubscriptionFailure.ID string `json:"id"`
+type TabCloseArgs struct
+TabCloseArgs.Others *bool `json:"others,omitempty"`
+TabCloseArgs.Tab []string `json:"tab,omitempty"`
+TabCloseArgs.Thread string `"json:\"thread,omitempty\" doc:\"Close this thread's tab (`active`: the active thread's, or your own) (or a unique suffix of 4+ characters)\""`
+type TabFocusArgs struct
+TabFocusArgs.Focus *bool `json:"focus,omitempty"`
+TabFocusArgs.Pane string `json:"pane,omitempty"`
+TabFocusArgs.Step TabFocusStep `json:"step,omitempty"`
+TabFocusArgs.Tab string `json:"tab,omitempty"`
+type TabFocusStep string
+TabFocusStep has "next"
+TabFocusStep has "previous"
+func (TabFocusStep) Values() []string
+type TabMoveArgs struct
+TabMoveArgs.Beside string `json:"beside,omitempty"`
+TabMoveArgs.Edge PaneMoveEdge `json:"edge,omitempty"`
+TabMoveArgs.Focus *bool `json:"focus,omitempty"`
+TabMoveArgs.Index *int `json:"index,omitempty"`
+TabMoveArgs.Outer PaneMoveEdge `json:"outer,omitempty"`
+TabMoveArgs.Pane string `json:"pane,omitempty"`
+TabMoveArgs.Size string `json:"size,omitempty"`
+TabMoveArgs.Space string `json:"space,omitempty"`
+TabMoveArgs.Tab string `json:"tab,omitempty"`
+type TabRenameArgs struct
+TabRenameArgs.Auto *bool `json:"auto,omitempty"`
+TabRenameArgs.Name string `json:"name,omitempty"`
+TabRenameArgs.Tab string `json:"tab,omitempty"`
+type TabReopenArgs struct
+TabReopenArgs.Focus *bool `json:"focus,omitempty"`
+TabReopenArgs.Space string `json:"space,omitempty"`
 type Terminal struct
 Terminal.ActionID string `json:"actionId,omitempty"`
 Terminal.ActionRunID string `json:"actionRunId,omitempty"`
@@ -2752,6 +2918,10 @@ ThreadForkArgs.At string `json:"at,omitempty"`
 ThreadForkArgs.Focus *bool `json:"focus,omitempty"`
 ThreadForkArgs.Name string `json:"name,omitempty"`
 ThreadForkArgs.Thread Thread `json:"thread"`
+type ThreadGotoArgs struct
+ThreadGotoArgs.Query string `json:"query,omitempty"`
+ThreadGotoArgs.Search string `json:"search,omitempty"`
+ThreadGotoArgs.Text *bool `json:"text,omitempty"`
 type ThreadHit struct
 ThreadHit.CreatedAt time.Time `json:"createdAt,omitzero"`
 ThreadHit.ItemID string `json:"itemId"`
@@ -2860,6 +3030,15 @@ ThreadNewArgs.Projects []string `json:"projects,omitempty"`
 ThreadNewArgs.Prompt string `json:"prompt,omitempty"`
 ThreadNewArgs.Workspace string `json:"workspace,omitempty"`
 ThreadNewArgs.Worktree string `json:"worktree,omitempty"`
+type ThreadNextAmong string
+ThreadNextAmong has "list"
+ThreadNextAmong has "waiting"
+ThreadNextAmong has "done"
+func (ThreadNextAmong) Values() []string
+type ThreadNextArgs struct
+ThreadNextArgs.Among ThreadNextAmong `json:"among,omitempty"`
+ThreadNextArgs.Back *bool `json:"back,omitempty"`
+ThreadNextArgs.Focus *bool `json:"focus,omitempty"`
 type ThreadOpenArgs struct
 ThreadOpenArgs.Focus *bool `json:"focus,omitempty"`
 ThreadOpenArgs.Item string `json:"item,omitempty"`
@@ -3664,6 +3843,7 @@ var FileApps = read[FileAppsArgs, FileAppsResult]("file.apps", AnyPage)
 var FileDirectories = read[DirectoriesArgs, DirectoryMatches]("file.directories", AnyPage)
 var FileDiscard = action[FileDiscardArgs, *FileDiscarded]("file.discard", OwnFile)
 var FileEdit = carryingAction[FileEditArgs, *FileEdited]("file.edit", OwnFile)
+var FileGoto = action[FileGotoArgs, *ShownInWindows]("file.goto", AnyPage)
 var FileIgnored = read[FileIgnoredArgs, IgnoredFiles]("file.ignored", AnyPage)
 var FileInfer = read[FileInferArgs, InferredFiles]("file.infer", AnyPage)
 var FileOpen = navigation[FileOpenArgs, NavigationResult]("file.open", AnyPage)
@@ -3679,6 +3859,8 @@ var GitInit = action[GitInitArgs, *ProjectSummary]("git.init", AnyPage)
 var GitLog = readFixed[GitLogArgs, GitHistory]("git.log", AnyPage)
 var GitPull = action[GitPullArgs, *GitOp]("git.pull", AnyPage)
 var GitPush = action[GitPushArgs, *GitOp]("git.push", AnyPage)
+var HelpOpen = action[HelpOpenArgs, *ShownInWindows]("help.open", AnyPage)
+var LayoutGet = watch[LayoutGetArgs, Layout]("layout.get", AnyPage)
 var MCPList = watch[MCPListArgs, ThreadMCPStatus]("mcp.list", AnyPage)
 var MatchFiles = read[FileMatchArgs, FileMatches]("file.match", AnyPage)
 var MatchText = read[FileMatchTextArgs, TextMatches]("file.search", AnyPage)
@@ -3692,6 +3874,7 @@ var PRCreate = action[PRCreateArgs, *PullRequestCreated]("pr.create", AnyPage)
 var PRDashboardOpen = navigation[PRDashboardOpenArgs, NavigationResult]("pr.dashboard.open", AnyPage)
 var PRDraft = action[PRDraftArgs, None]("pr.draft", AnyPage)
 var PRGet = watch[PRGetArgs, PullRequestDetail]("pr.get", AnyPage)
+var PRGoto = action[PRGotoArgs, *ShownInWindows]("pr.goto", AnyPage)
 var PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage)
 var PRList = watch[PRListArgs, PullRequestList]("pr.list", AnyPage)
 var PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage)
@@ -3701,6 +3884,12 @@ var PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage)
 var PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage)
 var PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage)
 var PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage)
+var PaneClose = action[PaneCloseArgs, *LayoutChange]("pane.close", AnyPage)
+var PaneCollapse = action[PaneCollapseArgs, *LayoutChange]("pane.collapse", AnyPage)
+var PaneFocus = action[PaneFocusArgs, *LayoutChange]("pane.focus", AnyPage)
+var PaneFullscreen = action[PaneFullscreenArgs, *ShownInWindows]("pane.fullscreen", AnyPage)
+var PaneMove = action[PaneMoveArgs, *LayoutChange]("pane.move", AnyPage)
+var PaneResize = action[PaneResizeArgs, *LayoutChange]("pane.resize", AnyPage)
 var PluginList = watch[PluginListArgs, Plugins]("plugin.list", AnyPage)
 var PluginLogs = watch[PluginLogsArgs, PluginLog]("plugin.logs", AnyPage)
 var PluginMenuRun = action[PluginMenuRunArgs, None]("plugin.menu.run", AnyPage)
@@ -3724,6 +3913,16 @@ var SearchList = watch[SearchListArgs, SearchHistory]("search.list", AnyPage)
 var SettingsGet = watch[SettingsArgs, Settings]("settings.get", AnyPage)
 var SkillList = watch[SkillListArgs, SkillListResult]("skill.list", AnyPage)
 var SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage)
+var SpaceFocus = action[SpaceFocusArgs, *LayoutChange]("space.focus", AnyPage)
+var SpaceMove = action[SpaceMoveArgs, *LayoutChange]("space.move", AnyPage)
+var SpaceNew = action[SpaceNewArgs, *LayoutChange]("space.new", AnyPage)
+var SpaceRemove = action[SpaceRemoveArgs, *LayoutChange]("space.remove", AnyPage)
+var SpaceRename = action[SpaceRenameArgs, *LayoutChange]("space.rename", AnyPage)
+var TabClose = action[TabCloseArgs, *LayoutChange]("tab.close", AnyPage)
+var TabFocus = action[TabFocusArgs, *LayoutChange]("tab.focus", AnyPage)
+var TabMove = action[TabMoveArgs, *LayoutChange]("tab.move", AnyPage)
+var TabRename = action[TabRenameArgs, *LayoutChange]("tab.rename", AnyPage)
+var TabReopen = action[TabReopenArgs, *LayoutChange]("tab.reopen", AnyPage)
 var TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage)
 var TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage)
 var TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage)
@@ -3737,11 +3936,13 @@ var ThreadBuiltinCommands = read[None, BuiltinCommands]("thread.commands.builtin
 var ThreadCompact = action[ThreadCompactArgs, *TranscriptItem]("thread.compact", AnyPage)
 var ThreadEdit = action[ThreadEditArgs, *ThreadSummary]("thread.edit", AnyPage)
 var ThreadFork = action[ThreadForkArgs, *ThreadSummary]("thread.fork", AnyPage)
+var ThreadGoto = action[ThreadGotoArgs, *ShownInWindows]("thread.goto", AnyPage)
 var ThreadInterrupt = action[ThreadInterruptArgs, *ThreadInterrupted]("thread.interrupt", AnyPage)
 var ThreadList = watch[ThreadFilter, ThreadListResult]("thread.list", AnyPage)
 var ThreadMessageCancel = action[ThreadMessageCancelArgs, *TranscriptItem]("thread.message.cancel", AnyPage)
 var ThreadMoveOp = action[ThreadMoveArgs, *ThreadSummary]("thread.move", AnyPage)
 var ThreadNew = action[ThreadNewArgs, *ThreadCreated]("thread.new", AnyPage)
+var ThreadNext = action[ThreadNextArgs, *NextThread]("thread.next", AnyPage)
 var ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage)
 var ThreadPRLink = navigation[ThreadPRLinkArgs, None]("thread.pr.link", AnyPage)
 var ThreadPassUp = action[ThreadPassUpArgs, *PassedUp]("thread.pass-up", AnyPage)

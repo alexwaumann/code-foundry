@@ -16,7 +16,7 @@ var (
 	ThreadArtifactLink = action[ThreadArtifactLinkArgs, *ThreadArtifactLinked]("thread.artifact.link", AnyPage, changes("artifact.list"), "Links an artifact to a thread, or takes it off. It links itself when the thread attaches, edits or opens it. Once it was taken off, only an edit or the user does that.")
 
 	// ArtifactOpen is artifact.open.
-	ArtifactOpen = navigation[ArtifactOpenArgs, NavigationResult]("artifact.open", AnyPage, changes("artifact.list"), "Opens an artifact in a tab, or shows the tab it has. The thread whose tab the page is in links it.")
+	ArtifactOpen = navigation[ArtifactOpenArgs, NavigationResult]("artifact.open", AnyPage, changes("artifact.list", "layout.get"), "Opens an artifact in a tab, or shows the tab it has. The thread whose tab the page is in links it.")
 )
 
 // ArtifactListArgs are artifact.list's. An artifact has to match all that is given.

@@ -28,7 +28,7 @@ var (
 	FileDiscard = action[FileDiscardArgs, *FileDiscarded]("file.discard", OwnFile, changes("file.stat"), "Drops what the user typed in the view's file and did not save, as they asked. With etag, only while the text is still that one: another tab's newer text stays, and the error is changed. Only a plugin's view of a File tab does it, and only for that tab's file.")
 
 	// FileOpen is file.open.
-	FileOpen = navigation[FileOpenArgs, NavigationResult]("file.open", AnyPage, changes("artifact.list"), "Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path.")
+	FileOpen = navigation[FileOpenArgs, NavigationResult]("file.open", AnyPage, changes("artifact.list", "layout.get"), "Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path.")
 )
 
 // FileTarget names a file or a folder.

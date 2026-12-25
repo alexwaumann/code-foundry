@@ -232,7 +232,7 @@ func paneActive(st *core.State, pane string) string {
 }
 
 // terminal.cycle walks the ring: the thread, its terminal tabs in layout order, the thread;
-// from a view it starts at the first terminal. From inside a thread it needs --focus.
+// from a view it starts at the first terminal. It is the window's own key: a thread has no use.
 func TestTerminalCycle(t *testing.T) {
 	f := newTermLayoutFixture(t)
 	var terms []string
@@ -251,7 +251,7 @@ func TestTerminalCycle(t *testing.T) {
 	}
 	want := []string{terms[0], terms[1], "t-a", terms[0]}
 	for i, w := range want {
-		if _, err := f.run(t, fromCLI, "terminal.cycle", nil); err != nil {
+		if _, err := f.run(t, fromApp, "terminal.cycle", nil); err != nil {
 			t.Fatal(err)
 		}
 		if got := f.focusedTab(); got != w {
@@ -261,13 +261,13 @@ func TestTerminalCycle(t *testing.T) {
 	if _, err := f.store.Apply(context.Background(), &core.FocusTab{Tab: "t-diff"}, layoutApply()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.run(t, fromCLI, "terminal.cycle", nil); err != nil || f.focusedTab() != terms[0] {
+	if _, err := f.run(t, fromApp, "terminal.cycle", nil); err != nil || f.focusedTab() != terms[0] {
 		t.Errorf("from the diff: %v, focused %s", err, f.focusedTab())
 	}
 	if _, err := f.run(t, fromThread, "terminal.cycle", map[string]string{"tab": "t-a"}); err == nil {
-		t.Error("terminal.cycle from a thread without --focus")
+		t.Error("terminal.cycle from a thread")
 	}
-	if _, err := f.run(t, fromCLI, "terminal.cycle", map[string]string{"tab": "t-prs"}); err == nil {
+	if _, err := f.run(t, fromApp, "terminal.cycle", map[string]string{"tab": "t-prs"}); err == nil {
 		t.Error("terminal.cycle from a tab of no thread")
 	}
 }

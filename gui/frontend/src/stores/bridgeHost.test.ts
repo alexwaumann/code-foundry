@@ -54,7 +54,7 @@ type PageBridge = import("./bridgeHost").PageBridge;
 
 const cmd = (name: string, over: Partial<CommandView> = {}): CommandView => ({ name, title: name, description: "", category: "Thread", args: [], keybindings: [], available: true, ...over });
 const commands = [
-  cmd("layout.get", { readOnly: true }),
+  cmd("page.check", { readOnly: true }),
   cmd("thread.wait", { readOnly: true }),
   // An operation's command, which a page calls with cf.invoke.
   cmd("file.write"),
@@ -155,10 +155,10 @@ describe("bridge host", () => {
     await vi.waitFor(() => {
       expect(posts).toHaveLength(1);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["layout.get", "thread.wait"] });
+    expect(posts[0]).toMatchObject({ type: "cf:ready", cf: 1, thread: { id: "t-1", name: "Fix stale badge" }, readOnly: ["page.check", "thread.wait"] });
     // Every command's name, so the page knows a misspelt one from one that needs a click: an
     // operation's is cf.invoke's.
-    expect(posts[0]?.verbs).toEqual(["layout.get", "memory.remove", "notification.post", "task.start", "thread.wait", "workspace.members"]);
+    expect(posts[0]?.verbs).toEqual(["memory.remove", "notification.post", "page.check", "task.start", "thread.wait", "workspace.members"]);
     expect(listCommands).toHaveBeenCalledWith({ activeTerminalId: "", activeThreadId: "t-1", activeProjectId: "", activeWorktreePath: "", activeView: "", activeWorkspaceId: "", origin: "page", pagePath: PAGE }, { includeUnavailable: true });
   });
 
@@ -273,23 +273,23 @@ describe("bridge host", () => {
     attention.present = false;
     h.receive(run("a", "notification.post"));
     h.receive(run("b", "nope.nope"));
-    h.receive(run("c", "layout.get"));
+    h.receive(run("c", "page.check"));
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result").map((p) => [p.id, okOf(p)])).toEqual(expect.arrayContaining([["a", false], ["b", false], ["c", true]]));
     });
     expect(posts.find((p) => p.id === "a")).toMatchObject({ result: { ok: false, code: "gesture", error: expect.stringContaining("within 5 s of a click") as unknown } });
     // A name that is no command says so, and the strip shows it: no click would help.
     expect(posts.find((p) => p.id === "b")).toMatchObject({ result: { ok: false, code: "invalid", error: expect.stringContaining('unknown command "nope.nope"') as unknown } });
-    expect(invokeCommand.mock.calls.map((c) => c[0] as string)).toEqual(["layout.get"]);
+    expect(invokeCommand.mock.calls.map((c) => c[0] as string)).toEqual(["page.check"]);
     expect(errors).toEqual([expect.objectContaining({ call: "nope.nope", code: "invalid" })]);
   });
 
   it("runs no operation of the app, and names the call that does it", async () => {
-    listCommands.mockResolvedValue([cmd("layout.get", { readOnly: true }), cmd("thread.archive"), cmd("thread.list", { readOnly: true }), cmd("memory.add")]);
+    listCommands.mockResolvedValue([cmd("page.check", { readOnly: true }), cmd("thread.archive"), cmd("thread.list", { readOnly: true }), cmd("memory.add")]);
     const { h, posts } = host();
     h.receive(hello);
     // The page itself must not hold one back for its click: the host's answer says more.
-    await vi.waitFor(() => { expect(posts[0]).toMatchObject({ type: "cf:ready", readOnly: ["layout.get"], verbs: ["layout.get", "memory.add"] }); });
+    await vi.waitFor(() => { expect(posts[0]).toMatchObject({ type: "cf:ready", readOnly: ["page.check"], verbs: ["memory.add", "page.check"] }); });
     for (const [verb, call] of [
       ["thread.archive", 'cf.invoke("thread.archive", …)'],
       ["thread.open", 'cf.invoke("thread.open", …)'],
@@ -702,7 +702,7 @@ describe("bridge host", () => {
       await vi.waitFor(() => { expect(posts.filter((p) => p.type === "cf:ready").at(-1)).toMatchObject({ storage: { draft: '"hi"' } }); });
       return;
     }
-    h.receive(run("late", "layout.get"));
+    h.receive(run("late", "page.check"));
     expect(posts).toHaveLength(before);
     expect(invokeCommand).not.toHaveBeenCalled();
   });
@@ -842,11 +842,11 @@ describe("bridge host", () => {
     let answer!: (v: unknown) => void;
     invokeCommand.mockImplementationOnce(() => new Promise((r) => (answer = r)));
     const { h, posts } = host();
-    h.receive(run("r", "layout.get"));
+    h.receive(run("r", "page.check"));
     await vi.waitFor(() => {
       expect(invokeCommand).toHaveBeenCalledTimes(1);
     });
-    h.receive(run("r", "layout.get"));
+    h.receive(run("r", "page.check"));
     await vi.waitFor(() => {
       expect(posts).toEqual([{ type: "cf:result", id: "r", result: { ok: false, code: "invalid", error: "a call with id r is already running" } }]);
     });
@@ -855,7 +855,7 @@ describe("bridge host", () => {
       expect(posts).toHaveLength(2);
     });
     invokeCommand.mockResolvedValueOnce({ message: "two", resultJson: "" });
-    h.receive(run("r", "layout.get"));
+    h.receive(run("r", "page.check"));
     await vi.waitFor(() => {
       expect(posts.at(-1)).toMatchObject({ id: "r", result: { ok: true, message: "two" } });
     });
@@ -1066,7 +1066,7 @@ describe("bridge host: a page written for an earlier bridge", () => {
   it.each<[string, object]>([
     ["reads", { type: "cf:read", id: "a", name: "pr.list", args: {} }],
     ["watches", { type: "cf:watch", id: "a", name: "pr.list", args: {} }],
-    ["runs a command", { type: "cf:run", id: "a", verb: "layout.get", args: {} }],
+    ["runs a command", { type: "cf:run", id: "a", verb: "page.check", args: {} }],
     ["fetches", { type: "cf:fetch", id: "a", url: "https://a.example/" }],
     ["looks for what is gone", { type: "cf:gone", member: "cf.on" }],
     ["makes a call that its script refuses", { type: "cf:refused", call: "cf.read", code: "invalid", message: "no" }],
@@ -1084,7 +1084,7 @@ describe("bridge host: a page written for an earlier bridge", () => {
     actions.run.mockResolvedValue({ ok: true, data: null });
     const { h, posts, errors, answer } = old();
     const ask = (n: number) => {
-      h.receive(run(`read${String(n)}`, "layout.get"));
+      h.receive(run(`read${String(n)}`, "page.check"));
       h.receive(run(`run${String(n)}`, "notification.post"));
       h.receive({ cf: 1, type: "cf:invoke", id: `invoke${String(n)}`, name: "pr.close", args: {} });
     };
@@ -1136,7 +1136,7 @@ describe("bridge host: a page no thread owns", () => {
     await vi.waitFor(() => {
       expect(posts).toHaveLength(1);
     });
-    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, readOnly: ["layout.get", "thread.wait"], storage: { n: "3" }, refusal: "" });
+    expect(posts[0]).toMatchObject({ type: "cf:ready", thread: null, readOnly: ["page.check", "thread.wait"], storage: { n: "3" }, refusal: "" });
     // The commands are listed with no thread in the context, as the CLI outside one.
     expect(listCommands).toHaveBeenCalledWith(expect.objectContaining({ activeThreadId: "", origin: "page" }), { includeUnavailable: true });
   });
@@ -1191,19 +1191,19 @@ describe("bridge host: a page no thread owns", () => {
   it("a verb that needs the caller's thread says the page has none", async () => {
     invokeCommand.mockRejectedValue(new ConnectError('missing --id (default: the active thread; there is none)', Code.InvalidArgument));
     const { h, posts } = host("");
-    h.receive(run("r", "layout.get"));
+    h.receive(run("r", "page.check"));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "r", result: expect.objectContaining({ ok: false }) as unknown }));
     });
     const res = posts.find((p) => p.id === "r") as { result: { code: string; error: string } };
     expect(res.result.code).toBe("unavailable");
-    expect(res.result.error).toMatch(/^this page has no thread .*layout\.get needs one unless its args name the thread: .*missing --id/);
+    expect(res.result.error).toMatch(/^this page has no thread .*page\.check needs one unless its args name the thread: .*missing --id/);
   });
 
   it("an untrusted page gets a ready that says why, and every call refused with it, unreported", async () => {
     const { h, posts, errors } = host(REFUSED);
     h.receive(hello);
-    h.receive(runYes("r", "layout.get"));
+    h.receive(runYes("r", "page.check"));
     h.receive({ cf: 1, type: "cf:store", id: "w", key: "k", value: "1" });
     h.receive({ cf: 1, type: "cf:fetch", id: "f", url: "https://a.example/" });
     await vi.waitFor(() => {
@@ -1234,13 +1234,13 @@ describe("bridge host: the page's access changed elsewhere", () => {
   it("a run names the page it comes from, whichever thread it acts for, so the daemon can refuse it", async () => {
     invokeCommand.mockResolvedValue({ message: "", resultJson: "" });
     const alone = host("");
-    alone.h.receive(run("r", "layout.get"));
+    alone.h.receive(run("r", "page.check"));
     await vi.waitFor(() => {
-      expect(invokeCommand).toHaveBeenCalledWith("layout.get", expect.objectContaining({ activeThreadId: "", origin: "page", pagePath: PAGE }), {}, ...signalled);
+      expect(invokeCommand).toHaveBeenCalledWith("page.check", expect.objectContaining({ activeThreadId: "", origin: "page", pagePath: PAGE }), {}, ...signalled);
     });
     invokeCommand.mockClear();
     const owned = host("t-1");
-    owned.h.receive(run("r", "layout.get"));
+    owned.h.receive(run("r", "page.check"));
     await vi.waitFor(() => {
       expect(invokeCommand).toHaveBeenCalled();
     });
@@ -1250,8 +1250,8 @@ describe("bridge host: the page's access changed elsewhere", () => {
   it("a run the daemon refuses for the page's trust says so, quietly, and asks for the grant once", async () => {
     invokeCommand.mockRejectedValue(refusedByDaemon());
     const { h, posts, errors, stale } = host("");
-    h.receive(run("a", "layout.get"));
-    h.receive(run("b", "layout.get"));
+    h.receive(run("a", "page.check"));
+    h.receive(run("b", "page.check"));
     await vi.waitFor(() => {
       expect(posts.filter((p) => p.type === "cf:result")).toHaveLength(2);
     });
@@ -1263,7 +1263,7 @@ describe("bridge host: the page's access changed elsewhere", () => {
   it("another refusal is the command's own: no grant read", async () => {
     invokeCommand.mockRejectedValue(new ConnectError("a page cannot answer for itself", Code.PermissionDenied));
     const { h, posts, stale } = host("");
-    h.receive(run("a", "layout.get"));
+    h.receive(run("a", "page.check"));
     await vi.waitFor(() => {
       expect(posts).toContainEqual(expect.objectContaining({ type: "cf:result", id: "a", result: expect.objectContaining({ ok: false }) as unknown }));
     });
@@ -1409,7 +1409,7 @@ describe("a check's copy", () => {
     await vi.waitFor(() => {
       expect(c.posts.some((p) => p.type === "cf:ready")).toBe(true);
     });
-    c.h.receive(run("r1", "layout.get"));
+    c.h.receive(run("r1", "page.check"));
     c.h.receive(run("r2", "notification.post"));
     await vi.waitFor(() => {
       expect(c.errors).toEqual([expect.objectContaining({ call: "notification.post", code: "gesture" })]);
@@ -1436,11 +1436,11 @@ describe("a check's copy", () => {
   it("never asks: what needs a yes is declined at once", async () => {
     invokeCommand.mockRejectedValueOnce(archiveConfirm);
     const c = checked(true);
-    c.h.receive(run("a", "layout.get"));
+    c.h.receive(run("a", "page.check"));
     await vi.waitFor(() => {
       expect(c.posts.at(-1)).toMatchObject({ id: "a", result: { ok: false, code: "declined" } });
     });
     expect(useConfirmStore.getState().pending).toBeNull();
-    expect(c.errors).toEqual([expect.objectContaining({ call: "layout.get", code: "declined" })]);
+    expect(c.errors).toEqual([expect.objectContaining({ call: "page.check", code: "declined" })]);
   });
 });

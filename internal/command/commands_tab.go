@@ -9,6 +9,7 @@ import (
 	"connectrpc.com/connect"
 
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func tabIDArg(desc string) ArgSpec {
@@ -20,7 +21,7 @@ func (l layout) tabCommands() []Command {
 	return []Command{
 		{
 			Name: "tab.focus", Title: "Focus Tab", Category: layoutCategory,
-			JSON: layoutJSON,
+			JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get"}},
 			Description: "Make a tab active in its pane and give it the focus (switching to its space): the tab, or the next or the " +
 				"previous one of a pane, going round its strip. From inside a thread without --focus it only becomes active in " +
 				"its pane, unless that pane has the user's focus.",
@@ -28,7 +29,7 @@ func (l layout) tabCommands() []Command {
 				positional(tabIDArg("The tab")),
 				positional(ArgSpec{Name: "step", Type: Enum, Enum: []string{"next", "previous"}, Description: "The tab after the active one of a pane, or the one before it"}),
 				paneIDArg("pane", "With next or previous: the pane (default: the focused one; from inside a thread, required)"),
-				focusArg,
+				windowFocusArg,
 			},
 			NoPalette: true, NoKeybinding: true,
 			Rows: []Row{
@@ -45,7 +46,7 @@ func (l layout) tabCommands() []Command {
 		},
 		{
 			Name: "tab.move", Title: "Move Tab", Category: layoutCategory,
-			JSON: layoutJSON,
+			JSON: layoutJSON, Page: &PageAction{Changes: []string{"layout.get"}},
 			Description: "Move a tab (default: the focused one): into a pane's strip (--pane, at --index from 0), into a new pane " +
 				"beside a pane or a tab (--beside with --edge; --edge alone splits it off its own pane), onto an edge of the " +
 				"whole pane area (--outer), or to another space's focused pane (--space). A thread's own tab does not change " +
@@ -55,7 +56,7 @@ func (l layout) tabCommands() []Command {
 					positional(tabIDArg("The tab to move (default: the focused one; from inside a thread, required)")),
 					spaceArg("To this space: its focused pane, or with --outer its pane area"),
 				},
-				placeArgs(),
+				windowPlaceArgs(),
 			),
 			NoPalette: true, NoKeybinding: true,
 			Rows: []Row{{
@@ -67,7 +68,7 @@ func (l layout) tabCommands() []Command {
 		l.tabClose(),
 		l.reopenCommand(),
 		{
-			Name: "tab.rename", Title: "Rename Tab", Category: layoutCategory,
+			Name: "tab.rename", Title: "Rename Tab", Category: layoutCategory, Page: &PageAction{Changes: []string{"layout.get", "thread.list"}},
 			JSON: layoutJSON,
 			Description: "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, " +
 				"inline in the sidebar); a terminal's tab takes a name of its own, kept until --auto gives it back its automatic " +
@@ -167,7 +168,7 @@ func (l layout) renameTab(ctx context.Context, uctx Context, a Args, name string
 		res, err := l.renameThread(ctx, tb.Thread, name, auto)
 		if err == nil {
 			// The layout stays as it is, and the tab shows the thread's new name.
-			res.JSON = LayoutResult{Revision: int64(snap.Rev), Changed: true, TabID: tb.ID}
+			res.JSON = pageapi.LayoutChange{Revision: int(snap.Rev), Changed: true, TabID: tb.ID}
 		}
 		return res, err
 	}

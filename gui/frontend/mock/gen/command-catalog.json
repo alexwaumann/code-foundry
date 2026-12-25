@@ -1358,6 +1358,7 @@
       "title": "Previous Prompts",
       "kind": "action",
       "category": "View",
+      "internal": "window",
       "description": "Show the prompts you sent, to put one back in the composer: above the focused composer, else in the command palette.",
       "args": [],
       "result": []
@@ -3756,7 +3757,9 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "windows"
+      ]
     },
     {
       "name": "file.ignored",
@@ -4702,17 +4705,20 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there",
+          "description": "Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "windows"
+      ]
     },
     {
       "name": "layout.get",
       "title": "Show Layout",
       "kind": "read",
       "category": "Layout",
+      "watch": true,
       "description": "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, each tab's kind and thread, the active tab of each pane (*) and the focused pane. With --thread, only that thread's tab and its linked tabs, and where they are. --json prints the whole layout.",
       "args": [
         {
@@ -4726,9 +4732,61 @@
           "type": "string",
           "description": "Only this thread's tab and its linked tabs (or a unique suffix of 4+ characters)",
           "values": []
+        },
+        {
+          "name": "select",
+          "type": "string",
+          "description": "Only these fields of --json, printed as JSON: dotted paths separated by commas, such as items.id,items.name. A path goes through a list, and one to an object takes it whole",
+          "repeatable": true,
+          "values": [],
+          "commandLine": true
+        },
+        {
+          "name": "watch",
+          "type": "bool",
+          "description": "Print it as a line of JSON now and on each change, until interrupted. With --json a line is {\"data\":…} or {\"error\":…,\"code\":…}",
+          "values": [],
+          "commandLine": true
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "width",
+        "height",
+        "currentSpaceId",
+        "defaultSpaceId",
+        "spaces",
+        "spaces.id",
+        "spaces.name",
+        "spaces.root",
+        "spaces.root.id",
+        "spaces.root.kind",
+        "spaces.root.direction",
+        "spaces.root.sizes",
+        "spaces.root.children",
+        "spaces.root.tabs",
+        "spaces.root.tabs.id",
+        "spaces.root.tabs.spaceId",
+        "spaces.root.tabs.paneId",
+        "spaces.root.tabs.kind",
+        "spaces.root.tabs.threadId",
+        "spaces.root.tabs.terminalId",
+        "spaces.root.tabs.draftId",
+        "spaces.root.tabs.title",
+        "spaces.root.tabs.name",
+        "spaces.root.tabs.active",
+        "spaces.root.tabs.preview",
+        "spaces.root.collapsed",
+        "spaces.focusedPaneId",
+        "spaces.drafts",
+        "spaces.drafts.id",
+        "spaces.drafts.label",
+        "threads",
+        "threads.id",
+        "threads.spaceId",
+        "threads.quickOpen",
+        "threads.snoozed"
+      ]
     },
     {
       "name": "mcp.list",
@@ -5351,6 +5409,7 @@
       "title": "Find in Page",
       "kind": "action",
       "category": "View",
+      "internal": "window",
       "description": "Find in the page on screen: a plugin's or an HTML page. Searches the text it shows; case-sensitive once the query has a capital letter.",
       "args": [],
       "result": []
@@ -5360,6 +5419,7 @@
       "title": "Find Next in Page",
       "kind": "action",
       "category": "View",
+      "internal": "window",
       "description": "Next match in the page. Opens the page's find bar when it is closed.",
       "args": [],
       "result": []
@@ -5369,6 +5429,7 @@
       "title": "Find Previous in Page",
       "kind": "action",
       "category": "View",
+      "internal": "window",
       "description": "Previous match in the page. Opens the page's find bar when it is closed.",
       "args": [],
       "result": []
@@ -5565,7 +5626,17 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "pane.collapse",
@@ -5588,7 +5659,17 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "pane.focus",
@@ -5619,11 +5700,21 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "pane.fullscreen",
@@ -5647,11 +5738,13 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "windows"
+      ]
     },
     {
       "name": "pane.move",
@@ -5734,11 +5827,21 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "pane.resize",
@@ -5764,7 +5867,17 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "plugin.act",
@@ -7232,7 +7345,9 @@
       "category": "View",
       "description": "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first.",
       "args": [],
-      "result": []
+      "result": [
+        "windows"
+      ]
     },
     {
       "name": "pr.image",
@@ -9378,11 +9493,21 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "space.move",
@@ -9407,7 +9532,17 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "space.new",
@@ -9425,11 +9560,21 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "space.remove",
@@ -9459,7 +9604,17 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "space.rename",
@@ -9484,7 +9639,17 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "tab.close",
@@ -9515,7 +9680,17 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "tab.focus",
@@ -9550,11 +9725,21 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "tab.move",
@@ -9625,11 +9810,21 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "tab.rename",
@@ -9659,7 +9854,17 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "tab.reopen",
@@ -9677,17 +9882,28 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "revision",
+        "changed",
+        "spaceId",
+        "paneId",
+        "tabId",
+        "existing",
+        "collapsed",
+        "draftId",
+        "nextThreadId"
+      ]
     },
     {
       "name": "terminal.cycle",
       "title": "Cycle Thread Terminals",
       "kind": "action",
       "category": "Terminal",
+      "internal": "window",
       "description": "Focus the next step of a thread's ring: its tab, then each of its terminal tabs in layout order, then its tab again. From another surface of the thread it goes to the first terminal. Acts on the focused tab (--tab: that one); it only moves the user's focus.",
       "args": [
         {
@@ -11192,6 +11408,7 @@
       "title": "Find in Thread",
       "kind": "action",
       "category": "View",
+      "internal": "window",
       "description": "Find text in the thread's conversation: your messages, Claude's text and answered questions (case-sensitive once the query has a capital letter).",
       "args": [],
       "result": []
@@ -11201,6 +11418,7 @@
       "title": "Find Next",
       "kind": "action",
       "category": "View",
+      "internal": "window",
       "description": "Go to the next match of the thread's find bar (opens the bar when it is closed).",
       "args": [],
       "result": []
@@ -11210,6 +11428,7 @@
       "title": "Find Previous",
       "kind": "action",
       "category": "View",
+      "internal": "window",
       "description": "Go to the previous match of the thread's find bar (opens the bar when it is closed).",
       "args": [],
       "result": []
@@ -11420,7 +11639,9 @@
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "windows"
+      ]
     },
     {
       "name": "thread.info",
@@ -12573,11 +12794,15 @@
         {
           "name": "focus",
           "type": "bool",
-          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there",
+          "description": "Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false",
           "values": []
         }
       ],
-      "result": []
+      "result": [
+        "thread",
+        "popup",
+        "revision"
+      ]
     },
     {
       "name": "thread.open",
@@ -15830,6 +16055,7 @@
       "title": "Back",
       "kind": "action",
       "category": "View",
+      "internal": "window",
       "description": "Go back to what was focused before: a tab, a pane, a space.",
       "args": [],
       "result": []
@@ -15871,6 +16097,7 @@
       "title": "Forward",
       "kind": "action",
       "category": "View",
+      "internal": "window",
       "description": "Go forward again to what was focused before going back.",
       "args": [],
       "result": []

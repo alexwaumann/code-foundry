@@ -27,6 +27,7 @@ func canFindFiles(c Context) bool {
 func (d ViewDeps) fileGotoCommand() Command {
 	return Command{
 		Name:        "file.goto",
+		Page:        &PageAction{AfterClick: true},
 		JSON:        emitJSON,
 		Title:       "Go to File…",
 		Description: "Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with --text, by what is in it, at the line.",

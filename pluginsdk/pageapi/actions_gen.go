@@ -16,6 +16,8 @@ var (
 	ActionRunOp = action[ActionRunArgs, *ActionRunOutcome]("action.run", AnyPage, changes("action.list", "action.runs", "terminal.list"), "Run an action for a thread (thread; default: the active one): an action of any of its projects, in its checkout of that project; else for a worktree (worktree; default: the active one), else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); mode says where instead. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane (pane: in that pane); it stays after the run ends. wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails.")
 	// ActionStop is action.stop.
 	ActionStop = action[ActionStopArgs, *ActionRunOutcome]("action.stop", AnyPage, changes("action.list", "action.output", "action.runs"), "Stop a running action run: a background run gets SIGTERM, then SIGKILL after a few seconds; a terminal run's terminal is killed. A finished run is left as it is. `code-foundry action output <run> --watch` waits for the end.")
+	// FileGoto is file.goto.
+	FileGoto = action[FileGotoArgs, *ShownInWindows]("file.goto", AnyPage, changes(), "Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with text, by what is in it, at the line.")
 	// GitBranchDelete is git.branch.delete.
 	GitBranchDelete = action[GitBranchDeleteArgs, *DeletedBranch]("git.branch.delete", AnyPage, changes("diff.file", "diff.get", "git.branch.list"), "Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them.")
 	// GitFetch is git.fetch.
@@ -26,10 +28,26 @@ var (
 	GitPull = action[GitPullArgs, *GitOp]("git.pull", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "worktree.list"), "Pull the upstream branch, fast-forward only unless rebase. A conflicting rebase is aborted.")
 	// GitPush is git.push.
 	GitPush = action[GitPushArgs, *GitOp]("git.push", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "worktree.list"), "Push the current branch; a branch without upstream is pushed to origin and tracks it.")
+	// HelpOpen is help.open.
+	HelpOpen = action[HelpOpenArgs, *ShownInWindows]("help.open", AnyPage, changes(), "Show how the app works, or its keyboard shortcuts, in every app window.")
+	// PaneClose is pane.close.
+	PaneClose = action[PaneCloseArgs, *LayoutChange]("pane.close", AnyPage, changes("layout.get", "terminal.list"), "Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen).")
+	// PaneCollapse is pane.collapse.
+	PaneCollapse = action[PaneCollapseArgs, *LayoutChange]("pane.collapse", AnyPage, changes("layout.get"), "Collapse a pane to a rail, giving its room to the panes beside it, or open it again (default: the focused pane, toggled). The choice is kept with the pane until it is opened: a click on one of its rail's icons, this verb again, or giving one of its tabs the focus. The last open pane of a space cannot be collapsed.")
+	// PaneFocus is pane.focus.
+	PaneFocus = action[PaneFocusArgs, *LayoutChange]("pane.focus", AnyPage, changes("layout.get"), "Give a pane the focus (its active tab takes the keyboard): the pane, or with a direction its neighbour there (of several, the one focused last).")
+	// PaneFullscreen is pane.fullscreen.
+	PaneFullscreen = action[PaneFullscreenArgs, *ShownInWindows]("pane.fullscreen", AnyPage, changes(), "Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. Window state: the stored layout does not change. Default: the focused pane, toggled.")
+	// PaneMove is pane.move.
+	PaneMove = action[PaneMoveArgs, *LayoutChange]("pane.move", AnyPage, changes("layout.get", "thread.list"), "Move a whole pane: trade places with its neighbour in a direction, beside another pane (beside with edge), into another pane's strip (into, its tabs join at index), onto an edge of the whole pane area (outer), or to another space (space). A pane moved to another space goes whole: each thread whose tab it holds moves there too, with its linked tabs (as thread.space.move).")
+	// PaneResize is pane.resize.
+	PaneResize = action[PaneResizeArgs, *LayoutChange]("pane.resize", AnyPage, changes("layout.get"), "Give a pane a share of the split it is in, e.g. `pane resize p-3k2j7a9d 0.6`; the panes beside it share the rest as they did. Or set the share of each child of a split, e.g. `pane resize s-9f4m2c7x 0.5,0.3,0.2` (layout.get has the ids and the shares).")
 	// PRCreate is pr.create.
 	PRCreate = action[PRCreateArgs, *PullRequestCreated]("pr.create", AnyPage, changes("diff.file", "diff.get", "git.branch.list", "pr.get", "pr.list", "thread.list", "worktree.list"), "Push the branch under its own name and open a GitHub pull request for it (gh pr create); refused, with nothing pushed, on the default or the base branch. The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link.")
 	// PRDashboardOpen is pr.dashboard.open.
-	PRDashboardOpen = navigation[PRDashboardOpenArgs, NavigationResult]("pr.dashboard.open", AnyPage, changes(), "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.")
+	PRDashboardOpen = navigation[PRDashboardOpenArgs, NavigationResult]("pr.dashboard.open", AnyPage, changes("layout.get"), "Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository.")
+	// PRGoto is pr.goto.
+	PRGoto = action[PRGotoArgs, *ShownInWindows]("pr.goto", AnyPage, changes(), "Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first.")
 	// ProjectAdd is project.add.
 	ProjectAdd = action[ProjectAddArgs, *ProjectSummary]("project.add", AnyPage, changes("pr.get", "pr.list", "project.list", "worktree.list"), "Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app.")
 	// ProjectDelete is project.delete.
@@ -39,21 +57,43 @@ var (
 	// ProjectNew is project.new.
 	ProjectNew = action[ProjectNewArgs, *ProjectSummary]("project.new", AnyPage, changes("project.list", "worktree.list"), "Start an empty project in ~/.code-foundry/projects/<name>: `git init` on the default branch (init.defaultBranch, else main) and an empty initial commit. Refuses when that folder exists.")
 	// ProjectOpen is project.open.
-	ProjectOpen = navigation[ProjectOpenArgs, NavigationResult]("project.open", AnyPage, changes(), "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; project or workspace opens that one's page, and worktree with project picks the worktree's row there.")
+	ProjectOpen = navigation[ProjectOpenArgs, NavigationResult]("project.open", AnyPage, changes("layout.get"), "Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; project or workspace opens that one's page, and worktree with project picks the worktree's row there.")
 	// ProjectPublish is project.publish.
 	ProjectPublish = action[ProjectPublishArgs, *ProjectSummary]("project.publish", AnyPage, changes("pr.get", "project.list", "worktree.list"), "Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user.")
 	// ProjectRemove is project.remove.
 	ProjectRemove = action[ProjectRemoveArgs, None]("project.remove", AnyPage, changes("action.list", "action.output", "action.runs", "diff.file", "diff.get", "git.branch.list", "pr.get", "project.list", "worktree.list"), "Stop tracking a project. The worktrees Code Foundry made for it that no thread uses and that are clean are removed (never a branch); nothing else on disk is touched.")
 	// ProjectRename is project.rename.
 	ProjectRename = action[ProjectRenameArgs, *ProjectSummary]("project.rename", AnyPage, changes("project.list"), "Rename a project. Only its name in Code Foundry changes: the folder, worktrees and branches stay. Names are unique among projects, whatever their case, and may not contain / or ,.")
+	// SpaceFocus is space.focus.
+	SpaceFocus = action[SpaceFocusArgs, *LayoutChange]("space.focus", AnyPage, changes("layout.get"), "Show another space: by its id or name, or by its place in the top bar (index, from 1).")
+	// SpaceMove is space.move.
+	SpaceMove = action[SpaceMoveArgs, *LayoutChange]("space.move", AnyPage, changes("layout.get"), "Move a space to another place in the top bar (index, from 1).")
+	// SpaceNew is space.new.
+	SpaceNew = action[SpaceNewArgs, *LayoutChange]("space.new", AnyPage, changes("layout.get"), "Make a new, empty space after the others. Without a name it is called \"Space <n>\".")
+	// SpaceRemove is space.remove.
+	SpaceRemove = action[SpaceRemoveArgs, *LayoutChange]("space.remove", AnyPage, changes("layout.get", "thread.list"), "Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed.")
+	// SpaceRename is space.rename.
+	SpaceRename = action[SpaceRenameArgs, *LayoutChange]("space.rename", AnyPage, changes("layout.get"), "Rename a space (default: the current one).")
+	// TabClose is tab.close.
+	TabClose = action[TabCloseArgs, *LayoutChange]("tab.close", AnyPage, changes("layout.get", "terminal.list"), "Close tabs (default: the focused one), a thread's tab (thread), or every other tab of a tab's pane (others). The focus returns to what had it before. Closing a thread's tab puts its linked tabs away with it: they are remembered and come back when it opens again, and the thread itself is not archived. Several tabs with a terminal among them end its shell, so that asks first. Closed by the user (the app, or the CLI outside a thread), tabs go in their space's reopen history (tab.reopen), those of others as one entry.")
+	// TabFocus is tab.focus.
+	TabFocus = action[TabFocusArgs, *LayoutChange]("tab.focus", AnyPage, changes("layout.get"), "Make a tab active in its pane and give it the focus (switching to its space): the tab, or the next or the previous one of a pane, going round its strip. From inside a thread without focus it only becomes active in its pane, unless that pane has the user's focus.")
+	// TabMove is tab.move.
+	TabMove = action[TabMoveArgs, *LayoutChange]("tab.move", AnyPage, changes("layout.get"), "Move a tab (default: the focused one): into a pane's strip (pane, at index from 0), into a new pane beside a pane or a tab (beside with edge; edge alone splits it off its own pane), onto an edge of the whole pane area (outer), or to another space's focused pane (space). A thread's own tab does not change space: move the thread (thread.space.move).")
+	// TabRename is tab.rename.
+	TabRename = action[TabRenameArgs, *LayoutChange]("tab.rename", AnyPage, changes("layout.get", "thread.list"), "Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until auto gives it back its automatic name. Other tabs are named by what they show.")
+	// TabReopen is tab.reopen.
+	TabReopen = action[TabReopenArgs, *LayoutChange]("tab.reopen", AnyPage, changes("layout.get", "terminal.list"), "Reopen the most recently closed tab or pane of a space (default: the current one), as the user closed it (the app's closes and the CLI's outside a thread are recorded, at most 20 per space). A tab goes back into its pane at its place, a pane beside the panes it sat beside; a thread's tab opens the thread with its remembered tabs; a terminal's starts a fresh shell where the old one started. What can no longer come back (a thread archived, a file gone) is skipped and dropped; what is open again is focused.")
 	// ThreadAsk is thread.ask.
 	ThreadAsk = action[ThreadAskArgs, *ThreadSummary]("thread.ask", AnyPage, changes("thread.read"), "Ask the thread that created this one something and keep working: it gets a wake at once and answers with thread send. assuming says what you do until then. The answer arrives as a message: at your next tool call, or as a new turn once yours has ended. Never wait for it with sleep, a timer or polling: with nothing left to do, end your turn. To stop until you have the answer, use your question tool instead.")
 	// ThreadCompact is thread.compact.
-	ThreadCompact = action[ThreadCompactArgs, *TranscriptItem]("thread.compact", AnyPage, changes("mcp.list", "notification.list", "thread.list", "thread.read"), "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.")
+	ThreadCompact = action[ThreadCompactArgs, *TranscriptItem]("thread.compact", AnyPage, changes("layout.get", "mcp.list", "notification.list", "thread.list", "thread.read"), "Send /compact to a thread; a stopped one starts with it. Refused mid-turn.")
 	// ThreadEdit is thread.edit.
 	ThreadEdit = action[ThreadEditArgs, *ThreadSummary]("thread.edit", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none.")
 	// ThreadFork is thread.fork.
 	ThreadFork = action[ThreadForkArgs, *ThreadSummary]("thread.fork", AnyPage, changes("thread.list"), "Start a new thread that continues this thread's conversation, all of it or, with at, up to and including one finished turn. The fork works in this thread's checkouts as they are now: files are never rewound to that turn.")
+	// ThreadGoto is thread.goto.
+	ThreadGoto = action[ThreadGotoArgs, *ShownInWindows]("thread.goto", AnyPage, changes(), "Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match.")
 	// ThreadInterrupt is thread.interrupt.
 	ThreadInterrupt = action[ThreadInterruptArgs, *ThreadInterrupted]("thread.interrupt", AnyPage, changes("thread.list", "thread.read"), "Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made (worktrees with work in them stay). Once Claude is starting, that is its turn.")
 	// ThreadMessageCancel is thread.message.cancel.
@@ -62,8 +102,10 @@ var (
 	ThreadMoveOp = action[ThreadMoveArgs, *ThreadSummary]("thread.move", AnyPage, changes("thread.list", "thread.read", "worktree.list"), "Move a thread without a project into a project or workspace, placed as thread new places one; it is renamed from its conversation. A thread with a project moves to another of its checkouts (worktree list) once it is idle at its prompt (at once when Claude is not running).")
 	// ThreadNew is thread.new.
 	ThreadNew = action[ThreadNewArgs, *ThreadCreated]("thread.new", AnyPage, changes("thread.list"), "Start Claude Code in a worktree (default: the active worktree, else the active project's main worktree, else where the thread this runs in runs), or in a new worktree. Inside a thread it copies that thread's projects, branch and mode. With no-project it belongs to no project and runs in your home directory.")
+	// ThreadNext is thread.next.
+	ThreadNext = action[ThreadNextArgs, *NextThread]("thread.next", AnyPage, changes("layout.get"), "Go to the next thread in the window in front: the one below in its sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen. It goes by the order the window draws, and refuses when no window is open.")
 	// ThreadOpen is thread.open.
-	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes(), "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's one thread pane; under tabs (the default) it opens as a tab as above.")
+	ThreadOpen = navigation[ThreadOpenArgs, NavigationResult]("thread.open", AnyPage, changes("layout.get"), "Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's one thread pane; under tabs (the default) it opens as a tab as above.")
 	// ThreadPassUp is thread.pass-up.
 	ThreadPassUp = action[ThreadPassUpArgs, *PassedUp]("thread.pass-up", AnyPage, changes("thread.list", "thread.read"), "Pass a worker's question or permission prompt up to the user without answering it: its pending request (its question tool's prompt or its permission prompt), else its thread ask you have not answered. The user sees it as yours; their answer goes straight to the worker, and you are woken with it. The app passes a permission prompt up itself when you end a turn you were told of it in without answering. A worker's question is yours to answer. Answer it when you know the answer or can infer what the user wants. Pass it up (thread pass-up) only for a product decision you are genuinely unsure of; then keep working. A permission prompt: approve or deny it yourself; if your answer is refused, or the call is not yours to make, pass it up.")
 	// ThreadProjectAdd is thread.project.add.
@@ -83,9 +125,9 @@ var (
 	// ThreadShellStop is thread.shell.stop.
 	ThreadShellStop = action[ThreadShellStopArgs, *ThreadSummary]("thread.shell.stop", AnyPage, changes("thread.list"), "Stop one of a thread's own background shells (a Bash call run in the background, a Monitor): its process group gets SIGTERM, then SIGKILL 3 seconds later. A note in the conversation records it; Claude sees the shell end.")
 	// ThreadSnooze is thread.snooze.
-	ThreadSnooze = action[ThreadSnoozeArgs, *ThreadBatch]("thread.snooze", AnyPage, changes("thread.list"), "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.")
+	ThreadSnooze = action[ThreadSnoozeArgs, *ThreadBatch]("thread.snooze", AnyPage, changes("layout.get", "thread.list"), "Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention (\"snooze ended\"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created.")
 	// ThreadSpaceMove is thread.space.move.
-	ThreadSpaceMove = action[ThreadSpaceMoveArgs, *SpaceMoveResult]("thread.space.move", AnyPage, changes("thread.list"), "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces.")
+	ThreadSpaceMove = action[ThreadSpaceMoveArgs, *SpaceMoveResult]("thread.space.move", AnyPage, changes("layout.get", "thread.list"), "Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces.")
 	// ThreadSubscribe is thread.subscribe.
 	ThreadSubscribe = action[ThreadSubscribeArgs, *Subscribed]("thread.subscribe", AnyPage, changes("thread.subscriptions"), "Wake a thread with a message when another thread settles, an action run finishes, a pull request's checks finish, a plugin wake fires (plugin list <plugin>), or at a time or every interval (at, every). Fires on each change into the condition, and at once when already met; once by default, every time with repeat. Refuses a wake that cannot fire; warns when it may not.")
 	// ThreadUnread is thread.unread.
@@ -95,7 +137,7 @@ var (
 	// ThreadVisualAdd is thread.visual.add.
 	ThreadVisualAdd = action[ThreadVisualAddArgs, *VisualResult]("thread.visual.add", AnyPage, changes("thread.read"), "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.")
 	// UsageOpen is usage.open.
-	UsageOpen = navigation[UsageOpenArgs, NavigationResult]("usage.open", AnyPage, changes(), "Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
+	UsageOpen = navigation[UsageOpenArgs, NavigationResult]("usage.open", AnyPage, changes("layout.get"), "Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers.")
 	// WorkspaceEdit is workspace.edit.
 	WorkspaceEdit = action[WorkspaceEditArgs, *WorkspaceSummary]("workspace.edit", AnyPage, changes("workspace.list"), "Change what is in a workspace: add a project, take one out (threads keep their projects), set where new threads start (a project, or workspace: its folder; a project named workspace wins over the keyword), or point a workspace with a root at the folder it moved to (its links are made again). Nothing on disk changes but the links. The parts run in that order and stop at the first refusal.")
 	// WorkspaceNew is workspace.new.
@@ -155,6 +197,12 @@ type ActionStopArgs struct {
 	Run string `json:"run" doc:"Run id (r-...) (or a unique suffix of 4+ characters)"`
 }
 
+// FileGotoArgs are the arguments of file.goto.
+type FileGotoArgs struct {
+	Query string `json:"query,omitempty" doc:"What the finder starts with"`
+	Text  *bool  `json:"text,omitempty" doc:"Search the text of the files, not their names"`
+}
+
 // GitBranchDeleteArgs are the arguments of git.branch.delete.
 type GitBranchDeleteArgs struct {
 	Branch  string `json:"branch" doc:"Branch name"`
@@ -186,6 +234,72 @@ type GitPushArgs struct {
 	ForceWithLease *bool  `json:"forceWithLease,omitempty" doc:"Overwrite the remote branch if it is where we last saw it"`
 }
 
+// HelpOpenPage is the --page of help.open.
+type HelpOpenPage string
+
+func (HelpOpenPage) Values() []string { return []string{"guide", "shortcuts"} }
+
+// HelpOpenArgs are the arguments of help.open.
+type HelpOpenArgs struct {
+	Page  HelpOpenPage `json:"page,omitempty" doc:"The page to open it on (default: the guide)"`
+	Focus *bool        `json:"focus,omitempty" doc:"Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// PaneCloseArgs are the arguments of pane.close.
+type PaneCloseArgs struct {
+	Pane string `json:"pane,omitempty" doc:"The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
+}
+
+// PaneCollapseArgs are the arguments of pane.collapse.
+type PaneCollapseArgs struct {
+	Pane string `json:"pane,omitempty" doc:"The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
+	On   *bool  `json:"on,omitempty" doc:"Collapse it (true) or open it again (false); default: the opposite of now"`
+}
+
+// Direction is the --direction of pane.focus and pane.move.
+type Direction string
+
+func (Direction) Values() []string { return []string{"left", "down", "up", "right"} }
+
+// PaneFocusArgs are the arguments of pane.focus.
+type PaneFocusArgs struct {
+	Pane      string    `json:"pane,omitempty" doc:"The pane; with a direction, the one to look from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
+	Direction Direction `json:"direction,omitempty" doc:"Its neighbour on this side"`
+	Focus     *bool     `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// PaneFullscreenArgs are the arguments of pane.fullscreen.
+type PaneFullscreenArgs struct {
+	Pane  string `json:"pane,omitempty" doc:"The pane to show full screen (default: the focused one) (or a unique suffix of 4+ characters)"`
+	On    *bool  `json:"on,omitempty" doc:"Turn full screen on (true) or off (false); default: the opposite of now"`
+	Focus *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// PaneMoveEdge is the --edge of pane.move.
+type PaneMoveEdge string
+
+func (PaneMoveEdge) Values() []string { return []string{"left", "right", "top", "bottom"} }
+
+// PaneMoveArgs are the arguments of pane.move.
+type PaneMoveArgs struct {
+	Pane      string       `json:"pane,omitempty" doc:"The pane to move (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
+	Direction Direction    `json:"direction,omitempty" doc:"Trade places with its neighbour on this side: each takes the other's place and size"`
+	Beside    string       `json:"beside,omitempty" doc:"Put it beside this pane, or beside the pane of this tab or thread (or a unique suffix of 4+ characters)"`
+	Edge      PaneMoveEdge `json:"edge,omitempty" doc:"With beside: the side it goes on (default: right)"`
+	Into      string       `json:"into,omitempty" doc:"Merge its tabs into this pane's strip (or a unique suffix of 4+ characters)"`
+	Index     *int         `json:"index,omitempty" doc:"With into: where its tabs join the strip, from 0 (default: the end)"`
+	Outer     PaneMoveEdge `json:"outer,omitempty" doc:"Put it on this edge of the whole pane area"`
+	Space     string       `json:"space,omitempty" doc:"Move it to this space (an id, a unique id suffix, or its name)"`
+	Size      string       `json:"size,omitempty" doc:"The share of the room the new pane takes, between 0 and 1 (default: half)"`
+	Focus     *bool        `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// PaneResizeArgs are the arguments of pane.resize.
+type PaneResizeArgs struct {
+	Pane string `json:"pane" doc:"The pane, or a split (or a unique suffix of 4+ characters)"`
+	Size string `json:"size" doc:"A pane's share of its split, between 0 and 1; a split's: one share per child, comma separated, which are scaled to sum to 1"`
+}
+
 // PRCreateArgs are the arguments of pr.create.
 type PRCreateArgs struct {
 	Worktree string `json:"worktree" doc:"Worktree path (CLI default: the working directory)"`
@@ -197,6 +311,10 @@ type PRCreateArgs struct {
 
 // PRDashboardOpenArgs are the arguments of pr.dashboard.open.
 type PRDashboardOpenArgs struct {
+}
+
+// PRGotoArgs are the arguments of pr.goto.
+type PRGotoArgs struct {
 }
 
 // ProjectAddArgs are the arguments of project.add.
@@ -247,6 +365,84 @@ type ProjectRenameArgs struct {
 	Name    string `json:"name" doc:"New name"`
 }
 
+// SpaceFocusArgs are the arguments of space.focus.
+type SpaceFocusArgs struct {
+	Space string `json:"space,omitempty" doc:"The space (an id, a unique id suffix, or its name)"`
+	Index *int   `json:"index,omitempty" doc:"The space's place in the top bar, from 1"`
+	Focus *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// SpaceMoveArgs are the arguments of space.move.
+type SpaceMoveArgs struct {
+	Space string `json:"space" doc:"The space (an id, a unique id suffix, or its name)"`
+	Index int    `json:"index" doc:"Its new place, from 1"`
+}
+
+// SpaceNewArgs are the arguments of space.new.
+type SpaceNewArgs struct {
+	Name  string `json:"name,omitempty" doc:"Its name"`
+	Focus *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// SpaceRemoveArgs are the arguments of space.remove.
+type SpaceRemoveArgs struct {
+	Space   string `json:"space,omitempty" doc:"The space (an id, a unique id suffix, or its name; default: the current one; from inside a thread, required)"`
+	To      string `json:"to,omitempty" doc:"The space its threads move to (default: the one on its left)"`
+	Archive *bool  `json:"archive,omitempty" doc:"Archive its threads instead of moving them"`
+}
+
+// SpaceRenameArgs are the arguments of space.rename.
+type SpaceRenameArgs struct {
+	Space string `json:"space,omitempty" doc:"The space to rename (default: the current one; from inside a thread, required) (an id, a unique id suffix, or its name)"`
+	Name  string `json:"name" doc:"The new name"`
+}
+
+// TabCloseArgs are the arguments of tab.close.
+type TabCloseArgs struct {
+	Tab    []string `json:"tab,omitempty" doc:"The tabs (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
+	Thread string   "json:\"thread,omitempty\" doc:\"Close this thread's tab (`active`: the active thread's, or your own) (or a unique suffix of 4+ characters)\""
+	Others *bool    `json:"others,omitempty" doc:"Close the other tabs of the tab's pane, and keep the tab"`
+}
+
+// TabFocusStep is the --step of tab.focus.
+type TabFocusStep string
+
+func (TabFocusStep) Values() []string { return []string{"next", "previous"} }
+
+// TabFocusArgs are the arguments of tab.focus.
+type TabFocusArgs struct {
+	Tab   string       `json:"tab,omitempty" doc:"The tab (or a unique suffix of 4+ characters)"`
+	Step  TabFocusStep `json:"step,omitempty" doc:"The tab after the active one of a pane, or the one before it"`
+	Pane  string       `json:"pane,omitempty" doc:"With next or previous: the pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
+	Focus *bool        `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// TabMoveArgs are the arguments of tab.move.
+type TabMoveArgs struct {
+	Tab    string       `json:"tab,omitempty" doc:"The tab to move (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
+	Space  string       `json:"space,omitempty" doc:"To this space: its focused pane, or with outer its pane area (an id, a unique id suffix, or its name)"`
+	Pane   string       `json:"pane,omitempty" doc:"Into this pane's strip (or a unique suffix of 4+ characters)"`
+	Index  *int         `json:"index,omitempty" doc:"With pane: its place in the strip, from 0 (default: the end)"`
+	Beside string       `json:"beside,omitempty" doc:"Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters)"`
+	Edge   PaneMoveEdge `json:"edge,omitempty" doc:"With beside: the side it goes on (default: right)"`
+	Outer  PaneMoveEdge `json:"outer,omitempty" doc:"Into a new pane on this edge of the whole pane area"`
+	Size   string       `json:"size,omitempty" doc:"The share of the room the new pane takes, between 0 and 1 (default: half)"`
+	Focus  *bool        `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
+// TabRenameArgs are the arguments of tab.rename.
+type TabRenameArgs struct {
+	Tab  string `json:"tab,omitempty" doc:"The tab (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters)"`
+	Name string `json:"name,omitempty" doc:"The name; for a terminal, empty or auto goes back to the automatic name"`
+	Auto *bool  `json:"auto,omitempty" doc:"Go back to the automatic name: a thread's is generated again, a terminal's is what runs in it"`
+}
+
+// TabReopenArgs are the arguments of tab.reopen.
+type TabReopenArgs struct {
+	Space string `json:"space,omitempty" doc:"The space (default: the current one; from inside a thread, required) (an id, a unique id suffix, or its name)"`
+	Focus *bool  `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
+}
+
 // ThreadAskArgs are the arguments of thread.ask.
 type ThreadAskArgs struct {
 	Thread   Thread `json:"thread" doc:"The thread. A plugin's page has one from its tab and leaves this out; any other page names it."`
@@ -289,6 +485,13 @@ type ThreadForkArgs struct {
 	Name   string `json:"name,omitempty" doc:"Name for the fork"`
 	At     string `json:"at,omitempty" doc:"A finished turn to fork from: its turn end's item id, or its #ordinal (a \"turn end\" line of thread read). The fork's conversation and timeline end with that turn; later turns, and items placed after it, are left out (default: the whole conversation)"`
 	Focus  *bool  `json:"focus,omitempty" doc:"Select the new thread in every window (focus=false: no window moves). Never for a thread another thread created (created-by): thread open focus shows one on request"`
+}
+
+// ThreadGotoArgs are the arguments of thread.goto.
+type ThreadGotoArgs struct {
+	Query  string `json:"query,omitempty" doc:"What to start with in the search field"`
+	Text   *bool  `json:"text,omitempty" doc:"Search what was said in the threads, not their names"`
+	Search string `json:"search,omitempty" doc:"With text: an agent search to open on (q-…; search.list lists them)"`
 }
 
 // ThreadInterruptArgs are the arguments of thread.interrupt.
@@ -346,6 +549,18 @@ type ThreadNewArgs struct {
 	NotifyGroup    string         `json:"notifyGroup,omitempty" doc:"Like notify, but one wake for the group: its threads' wakes wait until all of them settled, and come at once for a failure, a prompt or a question"`
 	Focus          *bool          `json:"focus,omitempty" doc:"Select the new thread in every window (focus=false: no window moves). Never for a thread another thread created (created-by): thread open focus shows one on request"`
 	Key            string         `json:"key,omitempty" doc:"An idempotency key (at most 128 characters): repeating thread.new with a key its creator used in the last 24 hours prints the thread made then and starts nothing (json: reused is true)"`
+}
+
+// ThreadNextAmong is the --among of thread.next.
+type ThreadNextAmong string
+
+func (ThreadNextAmong) Values() []string { return []string{"list", "waiting", "done"} }
+
+// ThreadNextArgs are the arguments of thread.next.
+type ThreadNextArgs struct {
+	Among ThreadNextAmong `json:"among,omitempty" doc:"list: the sidebar (default); waiting: threads waiting on you; done: threads whose turn ended and you have not seen"`
+	Back  *bool           `json:"back,omitempty" doc:"With list: the thread above instead"`
+	Focus *bool           `json:"focus,omitempty" doc:"Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false"`
 }
 
 // ThreadOpenArgs are the arguments of thread.open.

@@ -305,6 +305,13 @@ func (g *gen) command(c command.Command) {
 		fmt.Fprintf(&g.provide, "\t\tplugin.ToOwnTab(pageapi.%s, nil),\n", v)
 	case c.Page.NewTab:
 		fmt.Fprintf(&g.provide, "\t\tplugin.InNewTab(pageapi.%s, nil),\n", v)
+	case c.Page.AfterClick:
+		if hasFocus(c) {
+			g.fail("%s: it has a focus argument, which leaves the user where they are: it needs no AfterClick", c.Name)
+		}
+		fmt.Fprintf(&g.provide, "\t\tplugin.AfterClick(pageapi.%s, nil),\n", v)
+	case hasFocus(c):
+		fmt.Fprintf(&g.provide, "\t\tplugin.MovesFocus(pageapi.%s, nil),\n", v)
 	default:
 		fmt.Fprintf(&g.provide, "\t\tplugin.ByCommand(pageapi.%s, nil, nil),\n", v)
 	}
@@ -316,6 +323,13 @@ func (g *gen) command(c command.Command) {
 		fields.WriteString(g.field(c, v, a))
 	}
 	fmt.Fprintf(&g.types, "// %s are the arguments of %s.\ntype %s struct {\n%s}\n\n", args, c.Name, args, fields.String())
+}
+
+// hasFocus reports whether a page gives c's focus argument: whether it moves the user's focus.
+func hasFocus(c command.Command) bool {
+	return slices.ContainsFunc(c.Args, func(a command.ArgSpec) bool {
+		return a.Name == "focus" && !a.CLIOnly && a.Internal == command.Public
+	})
 }
 
 // field is the line of a's member of the arguments of c, whose declaration is v.

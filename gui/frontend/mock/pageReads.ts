@@ -24,6 +24,7 @@ import { listPublishOwners } from "./create";
 import { asked, diffFile, diffGet } from "./gitCompare";
 import { detectMime } from "./files";
 import { gitBranchList, gitLog } from "./gitLog";
+import { layoutView, resolveSpaceRef } from "./areas/layout";
 import { worktreeList } from "./worktreeList";
 import { patchFiles } from "./patchFiles";
 import { goQuote } from "./invoke";
@@ -276,6 +277,19 @@ const reads: Record<string, Answer> = {
   "action.runs": ({ world, args }) => actionRuns(world, args),
   "action.output": ({ world, args }) => actionOutput(world, args as unknown as ReadTypes["action.output"][0]),
   "terminal.list": ({ world, args }) => terminalList(world, args),
+  // As layout.get's command gives it, with a space by its name or the end of its id.
+  "layout.get": ({ world, args }) => {
+    const space = text(args.space).trim(), thread = text(args.thread).trim();
+    const spaceId = () => {
+      try {
+        return space ? resolveSpaceRef(world.layout.state(), space) : "";
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        throw msg.includes("no space") ? pageReadFailed(msg, "not-found") : pageReadRefused(msg);
+      }
+    };
+    return layoutView(world, undefined, { space: spaceId(), thread }).view;
+  },
   "terminal.text": ({ world, args }) => terminalText(world, args as unknown as ReadTypes["terminal.text"][0]),
   "file.apps": () => fileApps(),
 

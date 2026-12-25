@@ -1347,9 +1347,9 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
+  export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.log" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
+  export type PrefetchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "command.list" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.log" | "layout.get" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.list" | "thread.read" | "thread.subscriptions" | "usage.get" | "workspace.list" | "worktree.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
       /** The actions of one project or of all, each with the last time it ran, or with action the one. The runs of now are in action.runs. */
@@ -1763,6 +1763,16 @@ declare module "@cf/view" {
               limit?: number;
           },
           GitHistory
+      ];
+      /** The spaces, their panes as a tree of splits with the tabs in them, and what is focused: what the app's window shows, as the daemon lays it out. With thread, only that thread's tab and its linked ones, and where they are. A watch is woken by a change of the layout, not by the window's size alone. */
+      "layout.get": [
+          {
+              /** Only this space: its id, a unique end of it, or its name. */
+              space?: string;
+              /** Only this thread's tab and its linked tabs, by the thread's id. */
+              thread?: string;
+          },
+          Layout
       ];
       /** The MCP servers of a thread and their tools, as they were last checked. How a server is set up is not in it. */
       "mcp.list": [
@@ -2210,7 +2220,7 @@ declare module "@cf/view" {
           },
           Artifact | null
       ];
-      /** Opens an artifact in a tab, or shows the tab it has. The thread whose tab the page is in links it. The result waits for the page's watches of artifact.list. */
+      /** Opens an artifact in a tab, or shows the tab it has. The thread whose tab the page is in links it. The result waits for the page's watches of artifact.list, layout.get. */
       "artifact.open": [
           {
               /** The artifact's id. */
@@ -2234,7 +2244,7 @@ declare module "@cf/view" {
           },
           Artifact | null
       ];
-      /** Opens a new thread's composer in a tab, or shows the space's empty one, with text and files in it for the user to read, change and send. Nothing is sent. Without project, workspace, like or noProject the composer starts from what it did. Changes no watch: the result does not wait. */
+      /** Opens a new thread's composer in a tab, or shows the space's empty one, with text and files in it for the user to read, change and send. Nothing is sent. Without project, workspace, like or noProject the composer starts from what it did. The result waits for the page's watches of layout.get. */
       "composer.open": [
           {
               /** The project the thread starts in: its id or its name, as project.list gives them. */
@@ -2268,7 +2278,7 @@ declare module "@cf/view" {
           },
           ComposerStaged | null
       ];
-      /** Opens a checkout's diff or a pull request's in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. Changes no watch: the result does not wait. */
+      /** Opens a checkout's diff or a pull request's in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. The result waits for the page's watches of layout.get. */
       "diff.open": [
           {
               /** The project's id of the checkout, as project.list gives it. */
@@ -2321,7 +2331,17 @@ declare module "@cf/view" {
           },
           FileEdited | null
       ];
-      /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. The result waits for the page's watches of artifact.list. */
+      /** Let the user find a file in the thread's checkouts by name and open it as a tab beside the thread (⌘⏎ puts it in the prompt as an @ file instead); with text, by what is in it, at the line. Changes no watch: the result does not wait. */
+      "file.goto": [
+          {
+              /** What the finder starts with */
+              query?: string;
+              /** Search the text of the files, not their names */
+              text?: boolean;
+          },
+          ShownInWindows | null
+      ];
+      /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. The result waits for the page's watches of artifact.list, layout.get. */
       "file.open": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -2421,6 +2441,94 @@ declare module "@cf/view" {
           },
           GitOp | null
       ];
+      /** Show how the app works, or its keyboard shortcuts, in every app window. Changes no watch: the result does not wait. */
+      "help.open": [
+          {
+              /** The page to open it on (default: the guide) */
+              page?: HelpOpenPage;
+              /** Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          ShownInWindows | null
+      ];
+      /** Close a pane and its tabs (default: the focused pane). Each thread in it closes as tab.close closes it: its linked tabs are remembered and come back when it opens again. Closed by the user, the pane goes in its space's reopen history (tab.reopen). The result waits for the page's watches of layout.get, terminal.list. */
+      "pane.close": [
+          {
+              /** The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
+              pane?: string;
+          },
+          LayoutChange | null
+      ];
+      /** Collapse a pane to a rail, giving its room to the panes beside it, or open it again (default: the focused pane, toggled). The choice is kept with the pane until it is opened: a click on one of its rail's icons, this verb again, or giving one of its tabs the focus. The last open pane of a space cannot be collapsed. The result waits for the page's watches of layout.get. */
+      "pane.collapse": [
+          {
+              /** The pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
+              pane?: string;
+              /** Collapse it (true) or open it again (false); default: the opposite of now */
+              on?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Give a pane the focus (its active tab takes the keyboard): the pane, or with a direction its neighbour there (of several, the one focused last). The result waits for the page's watches of layout.get. */
+      "pane.focus": [
+          {
+              /** The pane; with a direction, the one to look from (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
+              pane?: string;
+              /** Its neighbour on this side */
+              direction?: Direction;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Show one pane over the whole pane area of the window, the top bar and the sidebar staying, or every pane again. Window state: the stored layout does not change. Default: the focused pane, toggled. Changes no watch: the result does not wait. */
+      "pane.fullscreen": [
+          {
+              /** The pane to show full screen (default: the focused one) (or a unique suffix of 4+ characters) */
+              pane?: string;
+              /** Turn full screen on (true) or off (false); default: the opposite of now */
+              on?: boolean;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          ShownInWindows | null
+      ];
+      /** Move a whole pane: trade places with its neighbour in a direction, beside another pane (beside with edge), into another pane's strip (into, its tabs join at index), onto an edge of the whole pane area (outer), or to another space (space). A pane moved to another space goes whole: each thread whose tab it holds moves there too, with its linked tabs (as thread.space.move). The result waits for the page's watches of layout.get, thread.list. */
+      "pane.move": [
+          {
+              /** The pane to move (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
+              pane?: string;
+              /** Trade places with its neighbour on this side: each takes the other's place and size */
+              direction?: Direction;
+              /** Put it beside this pane, or beside the pane of this tab or thread (or a unique suffix of 4+ characters) */
+              beside?: string;
+              /** With beside: the side it goes on (default: right) */
+              edge?: PaneMoveEdge;
+              /** Merge its tabs into this pane's strip (or a unique suffix of 4+ characters) */
+              into?: string;
+              /** With into: where its tabs join the strip, from 0 (default: the end) */
+              index?: number;
+              /** Put it on this edge of the whole pane area */
+              outer?: PaneMoveEdge;
+              /** Move it to this space (an id, a unique id suffix, or its name) */
+              space?: string;
+              /** The share of the room the new pane takes, between 0 and 1 (default: half) */
+              size?: string;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Give a pane a share of the split it is in, e.g. `pane resize p-3k2j7a9d 0.6`; the panes beside it share the rest as they did. Or set the share of each child of a split, e.g. `pane resize s-9f4m2c7x 0.5,0.3,0.2` (layout.get has the ids and the shares). The result waits for the page's watches of layout.get. */
+      "pane.resize": [
+          {
+              /** The pane, or a split (or a unique suffix of 4+ characters) */
+              pane: string;
+              /** A pane's share of its split, between 0 and 1; a split's: one share per child, comma separated, which are scaled to sum to 1 */
+              size: string;
+          },
+          LayoutChange | null
+      ];
       /** Run one of the commands that command.list with menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when the menu does not offer it there now, and asks the user what the command asks. The message is the command's. Changes no watch: the result does not wait. */
       "plugin.menu.run": [
           {
@@ -2434,7 +2542,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Opens another view of this plugin, for an item or a pull request if it has that scope. Changes no watch: the result does not wait. */
+      /** Opens another view of this plugin, for an item or a pull request if it has that scope. The result waits for the page's watches of layout.get. */
       "plugin.open": [
           {
               view: string;
@@ -2510,7 +2618,7 @@ declare module "@cf/view" {
           },
           PullRequestCreated | null
       ];
-      /** Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository. Changes no watch: the result does not wait. */
+      /** Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository. The result waits for the page's watches of layout.get. */
       "pr.dashboard.open": [Record<string, never>, NavigationResult];
       /** Turns the pull request into a draft, or with draft: false marks it ready for review. The result waits for the page's watches of pr.get, pr.list. */
       "pr.draft": [
@@ -2523,6 +2631,8 @@ declare module "@cf/view" {
           },
           null
       ];
+      /** Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. Changes no watch: the result does not wait. */
+      "pr.goto": [Record<string, never>, ShownInWindows | null];
       /** Merges the pull request if its head is still the commit shown. The result waits for the page's watches of pr.get, pr.list, project.list. */
       "pr.merge": [
           {
@@ -2615,7 +2725,7 @@ declare module "@cf/view" {
           },
           ProjectSummary | null
       ];
-      /** Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; project or workspace opens that one's page, and worktree with project picks the worktree's row there. Changes no watch: the result does not wait. */
+      /** Show the Projects page, its tab in the current space: each project's worktrees and each workspace's members, with their git state and actions; project or workspace opens that one's page, and worktree with project picks the worktree's row there. The result waits for the page's watches of layout.get. */
       "project.open": [
           {
               /** Open this project's page: Project id, name, or a path inside it */
@@ -2659,7 +2769,133 @@ declare module "@cf/view" {
           },
           ProjectSummary | null
       ];
-      /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page. The result waits for the page's watches of terminal.list, terminal.text. */
+      /** Show another space: by its id or name, or by its place in the top bar (index, from 1). The result waits for the page's watches of layout.get. */
+      "space.focus": [
+          {
+              /** The space (an id, a unique id suffix, or its name) */
+              space?: string;
+              /** The space's place in the top bar, from 1 */
+              index?: number;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Move a space to another place in the top bar (index, from 1). The result waits for the page's watches of layout.get. */
+      "space.move": [
+          {
+              /** The space (an id, a unique id suffix, or its name) */
+              space: string;
+              /** Its new place, from 1 */
+              index: number;
+          },
+          LayoutChange | null
+      ];
+      /** Make a new, empty space after the others. Without a name it is called "Space <n>". The result waits for the page's watches of layout.get. */
+      "space.new": [
+          {
+              /** Its name */
+              name?: string;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Remove a space (default: the current one): its tabs and panes close, and its threads move to another space (to; default the space on its left) or, with archive, are all archived. The last space cannot be removed. The result waits for the page's watches of layout.get, thread.list. */
+      "space.remove": [
+          {
+              /** The space (an id, a unique id suffix, or its name; default: the current one; from inside a thread, required) */
+              space?: string;
+              /** The space its threads move to (default: the one on its left) */
+              to?: string;
+              /** Archive its threads instead of moving them */
+              archive?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Rename a space (default: the current one). The result waits for the page's watches of layout.get. */
+      "space.rename": [
+          {
+              /** The space to rename (default: the current one; from inside a thread, required) (an id, a unique id suffix, or its name) */
+              space?: string;
+              /** The new name */
+              name: string;
+          },
+          LayoutChange | null
+      ];
+      /** Close tabs (default: the focused one), a thread's tab (thread), or every other tab of a tab's pane (others). The focus returns to what had it before. Closing a thread's tab puts its linked tabs away with it: they are remembered and come back when it opens again, and the thread itself is not archived. Several tabs with a terminal among them end its shell, so that asks first. Closed by the user (the app, or the CLI outside a thread), tabs go in their space's reopen history (tab.reopen), those of others as one entry. The result waits for the page's watches of layout.get, terminal.list. */
+      "tab.close": [
+          {
+              /** The tabs (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
+              tab?: string[];
+              /** Close this thread's tab (`active`: the active thread's, or your own) (or a unique suffix of 4+ characters) */
+              thread?: string;
+              /** Close the other tabs of the tab's pane, and keep the tab */
+              others?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Make a tab active in its pane and give it the focus (switching to its space): the tab, or the next or the previous one of a pane, going round its strip. From inside a thread without focus it only becomes active in its pane, unless that pane has the user's focus. The result waits for the page's watches of layout.get. */
+      "tab.focus": [
+          {
+              /** The tab (or a unique suffix of 4+ characters) */
+              tab?: string;
+              /** The tab after the active one of a pane, or the one before it */
+              step?: TabFocusStep;
+              /** With next or previous: the pane (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
+              pane?: string;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Move a tab (default: the focused one): into a pane's strip (pane, at index from 0), into a new pane beside a pane or a tab (beside with edge; edge alone splits it off its own pane), onto an edge of the whole pane area (outer), or to another space's focused pane (space). A thread's own tab does not change space: move the thread (thread.space.move). The result waits for the page's watches of layout.get. */
+      "tab.move": [
+          {
+              /** The tab to move (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
+              tab?: string;
+              /** To this space: its focused pane, or with outer its pane area (an id, a unique id suffix, or its name) */
+              space?: string;
+              /** Into this pane's strip (or a unique suffix of 4+ characters) */
+              pane?: string;
+              /** With pane: its place in the strip, from 0 (default: the end) */
+              index?: number;
+              /** Into a new pane beside this pane, or beside the pane of this tab or of this thread's tab (or a unique suffix of 4+ characters) */
+              beside?: string;
+              /** With beside: the side it goes on (default: right) */
+              edge?: PaneMoveEdge;
+              /** Into a new pane on this edge of the whole pane area */
+              outer?: PaneMoveEdge;
+              /** The share of the room the new pane takes, between 0 and 1 (default: half) */
+              size?: string;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Rename a tab (default: the focused tab). A thread's tab renames the thread (as thread.rename; in the app, inline in the sidebar); a terminal's tab takes a name of its own, kept until auto gives it back its automatic name. Other tabs are named by what they show. The result waits for the page's watches of layout.get, thread.list. */
+      "tab.rename": [
+          {
+              /** The tab (default: the focused one; from inside a thread, required) (or a unique suffix of 4+ characters) */
+              tab?: string;
+              /** The name; for a terminal, empty or auto goes back to the automatic name */
+              name?: string;
+              /** Go back to the automatic name: a thread's is generated again, a terminal's is what runs in it */
+              auto?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Reopen the most recently closed tab or pane of a space (default: the current one), as the user closed it (the app's closes and the CLI's outside a thread are recorded, at most 20 per space). A tab goes back into its pane at its place, a pane beside the panes it sat beside; a thread's tab opens the thread with its remembered tabs; a terminal's starts a fresh shell where the old one started. What can no longer come back (a thread archived, a file gone) is skipped and dropped; what is open again is focused. The result waits for the page's watches of layout.get, terminal.list. */
+      "tab.reopen": [
+          {
+              /** The space (default: the current one; from inside a thread, required) (an id, a unique id suffix, or its name) */
+              space?: string;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          LayoutChange | null
+      ];
+      /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page. The result waits for the page's watches of layout.get, terminal.list, terminal.text. */
       "terminal.new": [
           {
               /** A plugin's page only: its own name for the shell, 1 to 64 letters, digits, dots, underscores or hyphens. The page's thread owns the shell, or nobody on a page of no thread. Nothing else is given with it. */
@@ -2677,7 +2913,7 @@ declare module "@cf/view" {
           },
           Terminal | null
       ];
-      /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. Changes no watch: the result does not wait. */
+      /** Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread. The result waits for the page's watches of layout.get. */
       "terminal.open": [
           {
               /** The terminal's id, as terminal.list gives it. */
@@ -2687,7 +2923,7 @@ declare module "@cf/view" {
           },
           NavigationResult
       ];
-      /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of pr.get, terminal.list, thread.list, thread.read. */
+      /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of layout.get, pr.get, terminal.list, thread.list, thread.read. */
       "thread.archive": [
           {
               /** false: unarchive it. true if left out. */
@@ -2721,7 +2957,7 @@ declare module "@cf/view" {
           },
           ThreadSummary | null
       ];
-      /** Send /compact to a thread; a stopped one starts with it. Refused mid-turn. The result waits for the page's watches of mcp.list, notification.list, thread.list, thread.read. */
+      /** Send /compact to a thread; a stopped one starts with it. Refused mid-turn. The result waits for the page's watches of layout.get, mcp.list, notification.list, thread.list, thread.read. */
       "thread.compact": [
           {
               /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
@@ -2764,6 +3000,18 @@ declare module "@cf/view" {
               focus?: boolean;
           },
           ThreadSummary | null
+      ];
+      /** Let the user pick a thread: by name, project or linked pull request number (every thread that is not archived, the current space's first, snoozed ones last), or with text by what was said, across every thread (archived ones too), with a preview; Enter opens the message in its thread with the find bar on the match. Changes no watch: the result does not wait. */
+      "thread.goto": [
+          {
+              /** What to start with in the search field */
+              query?: string;
+              /** Search what was said in the threads, not their names */
+              text?: boolean;
+              /** With text: an agent search to open on (q-…; search.list lists them) */
+              search?: string;
+          },
+          ShownInWindows | null
       ];
       /** Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made (worktrees with work in them stay). Once Claude is starting, that is its turn. The result waits for the page's watches of thread.list, thread.read. */
       "thread.interrupt": [
@@ -2861,7 +3109,19 @@ declare module "@cf/view" {
           },
           ThreadCreated | null
       ];
-      /** Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's one thread pane; under tabs (the default) it opens as a tab as above. Changes no watch: the result does not wait. */
+      /** Go to the next thread in the window in front: the one below in its sidebar (back: above), or with among waiting the next waiting on you (its Needs you popup), with among done the one whose turn ended most recently and you have not seen. It goes by the order the window draws, and refuses when no window is open. The result waits for the page's watches of layout.get. */
+      "thread.next": [
+          {
+              /** list: the sidebar (default); waiting: threads waiting on you; done: threads whose turn ended and you have not seen */
+              among?: ThreadNextAmong;
+              /** With list: the thread above instead */
+              back?: boolean;
+              /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
+              focus?: boolean;
+          },
+          NextThread | null
+      ];
+      /** Open a thread's tab, or focus it when it is open: in the thread's space, in the focused pane when it has a thread open, else in the nearest pane that has one, else in the focused pane (setting layout.smart_placement), in place of the space's composer when that is all the space shows. An archived thread lives in no space: it opens in the current space. The linked tabs it had open when it closed come back (a snoozed thread's when it wakes). The setting layout.threads_open_as changes where it opens: under panes a pane shows one thread, and the thread replaces the one in the focused thread pane (else the pane focused last that shows a thread; else it opens in a new pane on the left), which closes as tab.close closes it, its linked tabs switching with it; under single every open replaces the space's one thread pane; under tabs (the default) it opens as a tab as above. The result waits for the page's watches of layout.get. */
       "thread.open": [
           {
               /** The thread (or a unique suffix of 4+ characters); a plugin's page in a thread's tab has its id from its view */
@@ -3014,7 +3274,7 @@ declare module "@cf/view" {
           },
           ThreadSummary | null
       ];
-      /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. The result waits for the page's watches of thread.list. */
+      /** Snooze a thread until a time: it is listed apart and its tabs close, while Claude, its terminals and its pin are left as they are; then it returns needing attention ("snooze ended"). With no time, until your default snooze (Settings). Or until an event: repo and number with until end it when the pull request's checks finish, it is reviewed, merged, …; plugin with arg ends it when a plugin's wake source fires. An event that already happened is refused; one that can no longer happen (the pull request closed) ends the snooze too. A thread may snooze itself. snoozed=false ends it, as do pinning, archiving and the user's message; another thread's message is delivered and leaves it snoozed. From a thread, unsnoozing and pinning work only on a thread it created. The result waits for the page's watches of layout.get, thread.list. */
       "thread.snooze": [
           {
               /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
@@ -3038,7 +3298,7 @@ declare module "@cf/view" {
           },
           ThreadBatch | null
       ];
-      /** Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces. The result waits for the page's watches of thread.list. */
+      /** Move a thread to another space with its linked tabs in its space. An open thread's tab opens in that space's focused pane; nothing switches spaces. The result waits for the page's watches of layout.get, thread.list. */
       "thread.space.move": [
           {
               /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
@@ -3132,7 +3392,7 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers. Changes no watch: the result does not wait. */
+      /** Show the Usage page, its tab in the current space: the tokens used and what they cost, per day and per model, over every thread; usage.get has the numbers. The result waits for the page's watches of layout.get. */
       "usage.open": [
           {
               /** Show it even when no window shows the thread this runs in: every window moves there; only when the user asked to be taken there. A page takes the user there only when they clicked in it, and not with false */
@@ -4248,6 +4508,15 @@ declare module "@cf/view" {
       /** Stands for this text: give it to the next file.edit, file.discard or file.write of the file. */
       etag: string;
   }
+  /**
+   * ShownInWindows is the result of an action that shows the user something over what the app's window
+   * shows, such as a switcher or the help, or that changes only how the window draws it: whether a
+   * window was there to show it.
+   */
+  export interface ShownInWindows {
+      /** How many of the app's windows showed it. 0: none was open, and nothing was shown. */
+      windows: number;
+  }
   /** IgnoredFiles is file.ignored's result. */
   export interface IgnoredFiles {
       /** What the pattern includes first, then the best matches. */
@@ -4600,6 +4869,92 @@ declare module "@cf/view" {
       /** The account on GitHub. Left out for a commit of a checkout, and when the email is that of no account. */
       login?: string;
   }
+  /** HelpOpenPage is the --page of help.open. */
+  export type HelpOpenPage = "guide" | "shortcuts";
+  /**
+   * Layout is layout.get's result: the spaces at a revision and the pane area the daemon lays them
+   * out in.
+   */
+  export interface Layout {
+      /** Goes up with each change. An action's result names the one that has its change. */
+      revision: number;
+      /** Of the pane area, in the window's points. */
+      width: number;
+      height: number;
+      /** The space that the window shows. */
+      currentSpaceId: string;
+      /** The space that threads with no space of their own live in. */
+      defaultSpaceId: string;
+      spaces: LayoutSpace[];
+      /** The threads that the layout knows, and the space each lives in. */
+      threads: LayoutThread[];
+  }
+  /** LayoutSpace is a space: its panes as a tree of splits. */
+  export interface LayoutSpace {
+      id: string;
+      name: string;
+      /** Its panes, as a tree of splits. Left out when it has none. */
+      root?: LayoutNode;
+      /** The pane with the focus. */
+      focusedPaneId?: string;
+      /** Its composer drafts, newest first, whether a tab shows one or not. Their text is not in the layout. */
+      drafts: LayoutDraft[];
+  }
+  /** LayoutNode is a pane, with its tabs, or a split, with its children. */
+  export interface LayoutNode {
+      id: string;
+      kind: LayoutNodeKind;
+      /** A split's. */
+      direction?: SplitDirection;
+      /** A split's: the share of each child, adding up to 1. */
+      sizes: number[];
+      /** A split's. */
+      children: LayoutNode[];
+      /** A pane's, in the order of its strip. */
+      tabs: LayoutTab[];
+      /** A pane that is folded to its strip. */
+      collapsed?: boolean;
+  }
+  /** LayoutNodeKind tells a pane from a split. */
+  export type LayoutNodeKind = "pane" | "split";
+  /** SplitDirection is how a split lays its children out. */
+  export type SplitDirection = "row" | "column";
+  /** LayoutTab is a tab. */
+  export interface LayoutTab {
+      id: string;
+      spaceId: string;
+      paneId: string;
+      /** What it shows, such as thread, terminal, file, diff or plugin. */
+      kind: string;
+      /** The thread it shows, or that it is linked to. */
+      threadId?: string;
+      /** A terminal tab's terminal. */
+      terminalId?: string;
+      /** A composer tab's draft. Left out for the space's empty composer. */
+      draftId?: string;
+      /** What it shows, as its strip has it. */
+      title?: string;
+      /** The name the user gave it. */
+      name?: string;
+      /** It is its pane's active tab. */
+      active: boolean;
+      /** It is a preview, which the next one opened in its place replaces. */
+      preview?: boolean;
+  }
+  /** LayoutDraft is a composer draft that a space lists. */
+  export interface LayoutDraft {
+      id: string;
+      /** What the user named it. */
+      label?: string;
+  }
+  /** LayoutThread is where the layout keeps a thread. */
+  export interface LayoutThread {
+      id: string;
+      spaceId: string;
+      /** Its quick terminal is open. */
+      quickOpen?: boolean;
+      snoozed?: boolean;
+  }
   /** ThreadMCPStatus is mcp.list's result. */
   export interface ThreadMCPStatus {
       /** False for a thread whose Claude has not told its servers yet, so that no server is known. */
@@ -4754,6 +5109,31 @@ declare module "@cf/view" {
       /** Give it as after for the page that follows. Left out on the last page. */
       next?: string;
   }
+  /** LayoutChange is what an action that changes the layout did. */
+  export interface LayoutChange {
+      /** The layout's revision once the change is in it. layout.get has it from this one on. */
+      revision: number;
+      /** Whether anything changed: false when it was so already. */
+      changed: boolean;
+      /** The space that the change was in. */
+      spaceId?: string;
+      /** The pane that the change made, or moved or opened something into. */
+      paneId?: string;
+      /** The tab that the change opened, moved or focused. */
+      tabId?: string;
+      /** The tab asked for was open already, and was used. */
+      existing?: boolean;
+      /** The pane came back or opened folded, since there was no room to open it. */
+      collapsed?: boolean;
+      /** The composer draft that the change started, opened or ended. */
+      draftId?: string;
+      /** The thread whose tab took the place of the thread tab that closed. */
+      nextThreadId?: string;
+  }
+  /** Direction is the --direction of pane.focus and pane.move. */
+  export type Direction = "left" | "down" | "up" | "right";
+  /** PaneMoveEdge is the --edge of pane.move. */
+  export type PaneMoveEdge = "left" | "right" | "top" | "bottom";
   /** Plugins is plugin.list's result. */
   export interface Plugins {
       /** By name. */
@@ -6096,6 +6476,8 @@ declare module "@cf/view" {
       /** What was left out of it, and why. */
       issues: string[];
   }
+  /** TabFocusStep is the --step of tab.focus. */
+  export type TabFocusStep = "next" | "previous";
   /** TerminalListResult is terminal.list's result. */
   export interface TerminalListResult {
       items: Terminal[];
@@ -7041,6 +7423,20 @@ declare module "@cf/view" {
       thread: ThreadSummary;
       /** The thread was made earlier with the same key, and nothing new started. */
       reused: boolean;
+  }
+  /** ThreadNextAmong is the --among of thread.next. */
+  export type ThreadNextAmong = "list" | "waiting" | "done";
+  /**
+   * NextThread is where thread.next went. It names that thread alone: the sidebar it chose from
+   * holds threads that the caller may not be shown.
+   */
+  export interface NextThread {
+      /** The thread it went to. Left out when there was none to go to. */
+      thread?: string;
+      /** Its Needs you popup opened, and the focus stayed where it was. */
+      popup?: boolean;
+      /** The layout's revision once the thread is open in it. */
+      revision?: number;
   }
   /** PassedUp is thread.pass-up's result. */
   export interface PassedUp {

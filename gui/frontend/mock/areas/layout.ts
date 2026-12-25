@@ -19,7 +19,7 @@
 import { artifactsKeptFor } from "../artifactsKept";
 import { create, toJsonString } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import type { UiContext } from "../../src/gen/codefoundry/v1/command_pb";
+import { CallOrigin, type UiContext } from "../../src/gen/codefoundry/v1/command_pb";
 import { ThreadSchema } from "../../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { CompareWorktreeResponseSchema, DiffSourceKind, DiffSourceSchema, type CompareWorktreeResponse, type DiffSource } from "../../src/gen/codefoundry/v1/project_pb";
 import { EMPTY_TREE } from "../gitCompare";
@@ -125,9 +125,11 @@ function wantsFocus(ctx: Ctx, a: Args): boolean {
   return a.focus !== undefined ? a.focus === "true" : callerIsUser(ctx);
 }
 
-/** onlyFocus: a verb that only moves the focus is refused from inside a thread without --focus. */
+/** onlyFocus: a verb that only moves the focus is refused from inside a thread, or a page, without --focus. */
 function onlyFocus(ctx: Ctx, a: Args, name: string): void {
-  if (!wantsFocus(ctx, a)) precondition(`${name} only moves the user's focus; from inside a thread pass --focus, and only when the user asked to be taken there`);
+  if (wantsFocus(ctx, a)) return;
+  if (fromPage(ctx)) precondition(`${name} only moves the user's focus: a page does that only just after a click in it, and not with focus false`);
+  precondition(`${name} only moves the user's focus; from inside a thread pass --focus, and only when the user asked to be taken there`);
 }
 
 /** implicit: the user's focus is no default for a call from inside a thread. */
@@ -312,6 +314,11 @@ function windowsOf(world: World): number {
   return world.clients.windows();
 }
 
+/** Origin page or plugin. */
+function fromPage(ctx: Ctx): boolean {
+  return ctx?.origin === CallOrigin.PAGE || ctx?.origin === CallOrigin.PLUGIN;
+}
+
 /** refusePage: a thread's CLI call while no window shows that thread needs --focus. */
 function refusePage(world: World, ctx: Ctx, a: Args): void {
   const fromThread = !ctx?.activeView && callerThread(ctx) !== "";
@@ -438,41 +445,50 @@ function withTabsOf(sp: Space, thread: string): Space {
   return { ...sp, root: sp.root ? only(sp.root) : sp.root };
 }
 
-function readCommands(world: World): CommandEntry[] {
+/**
+ * layout.get's outline and its JSON (pageapi.Layout), as the caller may read them; space is an
+ * id, as the registry resolves it. A page's read gives the JSON (pageReads.ts).
+ */
+export function layoutView(world: World, ctx: Ctx, a: { space?: string; thread?: string }): { lines: string[]; view: Record<string, unknown> } {
   const L = world.layout;
+  const st = layoutFor(ctx, L.state());
+  const vp = L.viewport;
+  const only = a.space ?? "";
+  const thread = a.thread ?? "";
+  const spaces = st.spaces
+    .filter((sp) => !only || sp.id === only)
+    .map((sp) => (thread ? withTabsOf(sp, thread) : sp))
+    .filter((sp) => !thread || panes(sp.root).some((p) => (p.tabs ?? []).length > 0));
+  const threads = Object.fromEntries(Object.entries(st.threads ?? {}).filter(([id, ts]) => (!only || ts.space === only) && (!thread || id === thread)));
+  const names = threadNames(world);
+  const lines = [`rev ${String(L.rev)}, laid out in ${goG(vp.width)}x${goG(vp.height)}`];
+  if (L.newer.length > 0) lines.push(`a newer build wrote the stored layout (${L.newer.join("; ")}): this is what this build understands of it, and no change is saved`);
+  for (const sp of spaces) {
+    lines.push(`space ${sp.id} ${goQuote(sp.name)}${sp.id === st.current_space ? " (current)" : ""}${sp.id === st.default_space ? " (default: threads with no space live here)" : ""}`);
+    if (!sp.root) lines.push("  (no panes)");
+    writeNode(lines, sp, sp.root, 1, names);
+  }
+  if (thread && spaces.length === 0) lines.push(`thread ${thread} has no tab open`);
+  writeThreads(lines, threads, st.default_space, names);
+  const view = {
+    revision: L.rev, width: vp.width, height: vp.height, currentSpaceId: st.current_space, defaultSpaceId: st.default_space,
+    spaces: spaces.map((sp) => ({
+      id: sp.id, name: sp.name, ...(sp.root ? { root: layoutNode(sp.id, sp.root) } : {}), ...(sp.focus ? { focusedPaneId: sp.focus } : {}),
+      drafts: (sp.drafts ?? []).map((d) => ({ id: d.id, ...(d.label ? { label: d.label } : {}) })),
+    })),
+    threads: Object.keys(threads).sort().map((id) => {
+      const ts = threads[id];
+      return { id, spaceId: ts?.space ?? "", ...(ts?.quick?.open ? { quickOpen: true } : {}), ...(ts?.snoozed ? { snoozed: true } : {}) };
+    }),
+  };
+  return { lines, view };
+}
+
+function readCommands(world: World): CommandEntry[] {
   return [
     verb("layout.get", {
       run: (ctx, a) => {
-        const st = layoutFor(ctx, L.state());
-        const vp = L.viewport;
-        const only = a.space ?? "";
-        const thread = a.thread ?? "";
-        const spaces = st.spaces
-          .filter((sp) => !only || sp.id === only)
-          .map((sp) => (thread ? withTabsOf(sp, thread) : sp))
-          .filter((sp) => !thread || panes(sp.root).some((p) => (p.tabs ?? []).length > 0));
-        const threads = Object.fromEntries(Object.entries(st.threads ?? {}).filter(([id, ts]) => (!only || ts.space === only) && (!thread || id === thread)));
-        const names = threadNames(world);
-        const lines = [`rev ${String(L.rev)}, laid out in ${goG(vp.width)}x${goG(vp.height)}`];
-        if (L.newer.length > 0) lines.push(`a newer build wrote the stored layout (${L.newer.join("; ")}): this is what this build understands of it, and no change is saved`);
-        for (const sp of spaces) {
-          lines.push(`space ${sp.id} ${goQuote(sp.name)}${sp.id === st.current_space ? " (current)" : ""}${sp.id === st.default_space ? " (default: threads with no space live here)" : ""}`);
-          if (!sp.root) lines.push("  (no panes)");
-          writeNode(lines, sp, sp.root, 1, names);
-        }
-        if (thread && spaces.length === 0) lines.push(`thread ${thread} has no tab open`);
-        writeThreads(lines, threads, st.default_space, names);
-        const view = {
-          revision: L.rev, width: vp.width, height: vp.height, currentSpaceId: st.current_space, defaultSpaceId: st.default_space,
-          spaces: spaces.map((sp) => ({
-            id: sp.id, name: sp.name, ...(sp.root ? { root: layoutNode(sp.id, sp.root) } : {}), ...(sp.focus ? { focusedPaneId: sp.focus } : {}),
-            drafts: (sp.drafts ?? []).map((d) => ({ id: d.id, ...(d.label ? { label: d.label } : {}) })),
-          })),
-          threads: Object.keys(threads).sort().map((id) => {
-            const ts = threads[id];
-            return { id, spaceId: ts?.space ?? "", ...(ts?.quick?.open ? { quickOpen: true } : {}), ...(ts?.snoozed ? { snoozed: true } : {}) };
-          }),
-        };
+        const { lines, view } = layoutView(world, ctx, a);
         return out(lines.join("\n"), JSON.stringify(view));
       },
     }),
@@ -1781,8 +1797,10 @@ function pageTabJson(windows: number, c: Commit): string {
 
 function viewCommands(world: World): CommandEntry[] {
   const show = (name: string, view: string, extra: Partial<Parameters<typeof verb>[1]> = {}) => verb(name, { ...extra, run: (ctx) => world.emitTo(showView(view)).cliResult(ctx) });
-  // showPage: a page every window moves to, refused from a thread no window shows.
+  // showPage: a page every window moves to, refused from a thread no window shows, and from a
+  // page that no click gave focus.
   const showPage = (ctx: Ctx, a: Args, view: string, params?: Record<string, string>) => {
+    if (fromPage(ctx) && a.focus !== "true") precondition("it takes over every window: a page shows it only just after a click in it");
     refusePage(world, ctx, a);
     return world.emitTo(showView(view, params)).cliResult(ctx);
   };

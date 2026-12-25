@@ -14,6 +14,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // The window shell's layout as commands (docs/ARCHITECTURE.md): spaces, panes, tabs and a
@@ -129,6 +130,10 @@ func navFocus(a ArgSpec) ArgSpec {
 	return a
 }
 
+// windowFocusArg is focusArg for a window verb that a page calls: a page takes the user there
+// only after a click in it (plugin.MovesFocus).
+var windowFocusArg = navFocus(focusArg)
+
 // focusArg is the --focus flag of every layout verb that can move the user's focus.
 var focusArg = ArgSpec{
 	Name: "focus", Type: Bool,
@@ -146,10 +151,14 @@ func wantsFocus(uctx Context, a Args) bool {
 }
 
 // onlyFocus refuses a verb that does nothing but move the focus from inside a thread
-// without --focus.
+// without --focus, and from a page without a click (plugin.MovesFocus).
 func onlyFocus(uctx Context, a Args, verb string) error {
 	if wantsFocus(uctx, a) {
 		return nil
+	}
+	if uctx.Origin == OriginPage || uctx.Origin == OriginPlugin {
+		return connect.NewError(connect.CodeFailedPrecondition,
+			fmt.Errorf("%s only moves the user's focus: a page does that only just after a click in it, and not with focus false", verb))
 	}
 	return connect.NewError(connect.CodeFailedPrecondition,
 		fmt.Errorf("%s only moves the user's focus; from inside a thread pass --focus, and only when the user asked to be taken there", verb))
@@ -241,23 +250,8 @@ func tabByID(st *core.State, id string) (*core.Space, *core.Node, *core.Tab, err
 	return sp, p, tb, nil
 }
 
-// LayoutResult is what a verb that changes the layout prints with --json.
-type LayoutResult struct {
-	Revision int64  `json:"revision" doc:"The layout's revision once the change is in it. The app's window shows the change from this one on."`
-	Changed  bool   `json:"changed" doc:"Whether anything changed: false when it was so already."`
-	SpaceID  string `json:"spaceId,omitempty" doc:"The space that the change was in."`
-	PaneID   string `json:"paneId,omitempty" doc:"The pane that the change made, or moved or opened something into."`
-	TabID    string `json:"tabId,omitempty" doc:"The tab that the change opened, moved or focused."`
-	Existing bool   `json:"existing,omitempty" doc:"The tab asked for was open already, and was used."`
-	// Collapsed is a pane that came back, or a new one, folded for want of room.
-	Collapsed bool   `json:"collapsed,omitempty" doc:"The pane came back or opened folded, since there was no room to open it."`
-	DraftID   string `json:"draftId,omitempty" doc:"The composer draft that the change started, opened or ended."`
-	// NextThreadID is the thread whose tab took the place of the one that closed.
-	NextThreadID string `json:"nextThreadId,omitempty" doc:"The thread whose tab took the place of the thread tab that closed."`
-}
-
 // layoutJSON is the --json of the verbs that change the layout.
-var layoutJSON = reflect.TypeFor[LayoutResult]()
+var layoutJSON = reflect.TypeFor[pageapi.LayoutChange]()
 
 // layoutResult is a commit's result, with msg for the CLI only (the app shows the change).
 func layoutResult(uctx Context, c layoutstore.Commit, msg string) Result {
@@ -272,9 +266,9 @@ func layoutResult(uctx Context, c layoutstore.Commit, msg string) Result {
 }
 
 // layoutChange is what a commit says of itself to a script.
-func layoutChange(c layoutstore.Commit) LayoutResult {
-	return LayoutResult{
-		Revision: int64(c.Rev), Changed: c.Changed, SpaceID: c.Result.Space, PaneID: c.Result.Pane, TabID: c.Result.Tab,
+func layoutChange(c layoutstore.Commit) pageapi.LayoutChange {
+	return pageapi.LayoutChange{
+		Revision: int(c.Rev), Changed: c.Changed, SpaceID: c.Result.Space, PaneID: c.Result.Pane, TabID: c.Result.Tab,
 		Existing: c.Result.Existing, Collapsed: c.Result.Collapsed, DraftID: c.Result.Draft, NextThreadID: c.Result.Next,
 	}
 }
@@ -400,7 +394,7 @@ func RegisterLayout(r *Registry, d LayoutDeps) error {
 func (l layout) getCommand() Command {
 	return Command{
 		Name: "layout.get", Title: "Show Layout", Category: layoutCategory,
-		JSON: reflect.TypeFor[LayoutView](),
+		JSON: reflect.TypeFor[pageapi.Layout](),
 		Description: "Print the layout: each space, its pane tree as an indented outline with split, pane and tab ids, " +
 			"each tab's kind and thread, the active tab of each pane (*) and the focused pane. With --thread, only that " +
 			"thread's tab and its linked tabs, and where they are. --json prints the whole layout.",
@@ -413,96 +407,8 @@ func (l layout) getCommand() Command {
 	}
 }
 
-// LayoutView is layout.get's JSON: the spaces at a revision and the pane area the daemon lays
-// them out in.
-type LayoutView struct {
-	Revision int64   `json:"revision"`
-	Width    float64 `json:"width" doc:"Of the pane area, in the window's points."`
-	Height   float64 `json:"height"`
-	// CurrentSpaceID is the space the window shows.
-	CurrentSpaceID string `json:"currentSpaceId"`
-	// DefaultSpaceID is where a thread with no space of its own lives.
-	DefaultSpaceID string        `json:"defaultSpaceId" doc:"The space that threads with no space of their own live in."`
-	Spaces         []LayoutSpace `json:"spaces"`
-	// Threads are the threads that the layout knows, in which space each lives.
-	Threads []LayoutThread `json:"threads" doc:"The threads that the layout knows, and the space each lives in."`
-}
-
-// LayoutSpace is a space: its panes as a tree of splits.
-type LayoutSpace struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	// Root is its tree of panes, left out for a space without one.
-	Root *LayoutNode `json:"root,omitempty" doc:"Its panes, as a tree of splits. Left out when it has none."`
-	// FocusedPaneID is the pane with the focus.
-	FocusedPaneID string `json:"focusedPaneId,omitempty"`
-	// Drafts are the composer drafts it lists, newest first, whether or not a tab shows one.
-	Drafts []LayoutDraft `json:"drafts" doc:"Its composer drafts, newest first, whether a tab shows one or not. Their text is not in the layout."`
-}
-
-// LayoutDraft is a composer draft that a space lists.
-type LayoutDraft struct {
-	ID    string `json:"id"`
-	Label string `json:"label,omitempty" doc:"What the user named it."`
-}
-
-// LayoutNodeKind tells a pane from a split.
-type LayoutNodeKind string
-
-// Values are the kinds of a node.
-func (LayoutNodeKind) Values() []string {
-	return []string{string(core.NodePane), string(core.NodeSplit)}
-}
-
-// SplitDirection is how a split lays its children out.
-type SplitDirection string
-
-// Values are the directions: a row is left to right, a column top to bottom.
-func (SplitDirection) Values() []string { return []string{"row", "column"} }
-
-// LayoutNode is a pane, with its tabs, or a split, with its children.
-type LayoutNode struct {
-	ID   string         `json:"id"`
-	Kind LayoutNodeKind `json:"kind"`
-	// Direction is a split's.
-	Direction SplitDirection `json:"direction,omitempty" doc:"A split's."`
-	// Sizes are a split's children's shares, one each.
-	Sizes    []float64    `json:"sizes" doc:"A split's: the share of each child, adding up to 1."`
-	Children []LayoutNode `json:"children" doc:"A split's."`
-	Tabs     []TabSummary `json:"tabs" doc:"A pane's, in the order of its strip."`
-	// Collapsed is a pane folded to its strip.
-	Collapsed bool `json:"collapsed,omitempty" doc:"A pane that is folded to its strip."`
-}
-
-// LayoutThread is where the layout keeps a thread.
-type LayoutThread struct {
-	ID      string `json:"id"`
-	SpaceID string `json:"spaceId"`
-	// QuickOpen: its quick terminal is open.
-	QuickOpen bool `json:"quickOpen,omitempty" doc:"Its quick terminal is open."`
-	Snoozed   bool `json:"snoozed,omitempty"`
-}
-
-// TabSummary is a tab.
-type TabSummary struct {
-	ID      string `json:"id"`
-	SpaceID string `json:"spaceId"`
-	PaneID  string `json:"paneId"`
-	// Kind is what it shows: a thread, a terminal, a file, a plugin's page and so on.
-	Kind     string `json:"kind" doc:"What it shows, such as thread, terminal, file, diff or plugin."`
-	ThreadID string `json:"threadId,omitempty" doc:"The thread it shows, or that it is linked to."`
-	// TerminalID is a terminal tab's.
-	TerminalID string `json:"terminalId,omitempty" doc:"A terminal tab's terminal."`
-	DraftID    string `json:"draftId,omitempty" doc:"A composer tab's draft. Left out for the space's empty composer."`
-	Title      string `json:"title,omitempty" doc:"What it shows, as its strip has it."`
-	// Name is the name the user gave it.
-	Name    string `json:"name,omitempty" doc:"The name the user gave it."`
-	Active  bool   `json:"active" doc:"It is its pane's active tab."`
-	Preview bool   `json:"preview,omitempty" doc:"It is a preview, which the next one opened in its place replaces."`
-}
-
-func tabSummary(space string, p *core.Node, tb *core.Tab) TabSummary {
-	out := TabSummary{ID: tb.ID, SpaceID: space, PaneID: p.ID, Kind: tb.Kind, ThreadID: tb.Thread, Title: tb.Title, Name: tb.Name, Active: p.Active == tb.ID, Preview: tb.Preview}
+func tabSummary(space string, p *core.Node, tb *core.Tab) pageapi.LayoutTab {
+	out := pageapi.LayoutTab{ID: tb.ID, SpaceID: space, PaneID: p.ID, Kind: tb.Kind, ThreadID: tb.Thread, Title: tb.Title, Name: tb.Name, Active: p.Active == tb.ID, Preview: tb.Preview}
 	if tb.Kind == "terminal" {
 		out.TerminalID = tb.Params[core.TerminalParam]
 	}
@@ -513,11 +419,11 @@ func tabSummary(space string, p *core.Node, tb *core.Tab) TabSummary {
 }
 
 // layoutNode is n as LayoutNode, nil for none.
-func layoutNode(space string, n *core.Node) *LayoutNode {
+func layoutNode(space string, n *core.Node) *pageapi.LayoutNode {
 	if n == nil {
 		return nil
 	}
-	out := &LayoutNode{ID: n.ID, Kind: LayoutNodeKind(n.T), Sizes: []float64{}, Children: []LayoutNode{}, Tabs: []TabSummary{}}
+	out := &pageapi.LayoutNode{ID: n.ID, Kind: pageapi.LayoutNodeKind(n.T), Sizes: []float64{}, Children: []pageapi.LayoutNode{}, Tabs: []pageapi.LayoutTab{}}
 	if !n.IsPane() {
 		out.Direction = "row"
 		if n.Dir == core.Col {
@@ -545,8 +451,8 @@ func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) 
 	}
 	st := layoutFor(uctx, snap.State) // command_lines.go
 	vp := l.store.Viewport()
-	view := LayoutView{Revision: int64(snap.Rev), Width: vp.Width, Height: vp.Height, CurrentSpaceID: st.CurrentSpace, DefaultSpaceID: st.DefaultSpace,
-		Spaces: []LayoutSpace{}, Threads: []LayoutThread{}}
+	view := pageapi.Layout{Revision: int(snap.Rev), Width: vp.Width, Height: vp.Height, CurrentSpaceID: st.CurrentSpace, DefaultSpaceID: st.DefaultSpace,
+		Spaces: []pageapi.LayoutSpace{}, Threads: []pageapi.LayoutThread{}}
 	only, thread := a.String("space"), a.String("thread")
 	var spaces []*core.Space
 	for _, sp := range st.Spaces {
@@ -558,9 +464,9 @@ func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) 
 		}
 		if thread == "" || slices.ContainsFunc(core.Panes(sp.Root), func(p *core.Node) bool { return len(p.Tabs) > 0 }) {
 			spaces = append(spaces, sp)
-			space := LayoutSpace{ID: sp.ID, Name: sp.Name, Root: layoutNode(sp.ID, sp.Root), FocusedPaneID: sp.Focus, Drafts: []LayoutDraft{}}
+			space := pageapi.LayoutSpace{ID: sp.ID, Name: sp.Name, Root: layoutNode(sp.ID, sp.Root), FocusedPaneID: sp.Focus, Drafts: []pageapi.LayoutDraft{}}
 			for _, d := range sp.Drafts {
-				space.Drafts = append(space.Drafts, LayoutDraft{ID: d.ID, Label: d.Label})
+				space.Drafts = append(space.Drafts, pageapi.LayoutDraft{ID: d.ID, Label: d.Label})
 			}
 			view.Spaces = append(view.Spaces, space)
 		}
@@ -574,7 +480,7 @@ func (l layout) show(ctx context.Context, uctx Context, a Args) (Result, error) 
 	})
 	for _, id := range slices.Sorted(maps.Keys(threads)) {
 		ts := threads[id]
-		view.Threads = append(view.Threads, LayoutThread{ID: id, SpaceID: ts.Space, QuickOpen: ts.Quick != nil && ts.Quick.Open, Snoozed: ts.Snoozed})
+		view.Threads = append(view.Threads, pageapi.LayoutThread{ID: id, SpaceID: ts.Space, QuickOpen: ts.Quick != nil && ts.Quick.Open, Snoozed: ts.Snoozed})
 	}
 	names := l.threadNames(ctx)
 	var b strings.Builder

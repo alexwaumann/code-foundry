@@ -12,6 +12,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // closedIDs are the first tab of each entry of a space's reopen history, newest first.
@@ -107,7 +108,7 @@ func TestReopenRoundTrip(t *testing.T) {
 	f.must(t, fromApp, "tab.close", map[string]string{"tab": "t-prs"})
 	res := f.must(t, fromApp, "tab.reopen", nil)
 	b, _ := json.Marshal(res.JSON)
-	var lr command.LayoutResult
+	var lr pageapi.LayoutChange
 	if err := json.Unmarshal(b, &lr); err != nil || lr.TabID != "t-prs" || lr.PaneID != "p-left" || !lr.Changed {
 		t.Errorf("result %s (%v)", b, err)
 	}

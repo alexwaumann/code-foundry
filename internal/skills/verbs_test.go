@@ -441,7 +441,7 @@ func TestResolveChecker(t *testing.T) {
 		{"bad verb in a child's prompt", "```\ncode-foundry thread new --prompt \"Last: code-foundry thread reprot done\"\n```\n", []string{`no verb "thread reprot done"`}},
 		{"bad verb in a heredoc", "```\ncode-foundry thread new --prompt - <<'EOF'\nThen code-foundry thread reprot done.\nEOF\n```\n", []string{`no verb "thread reprot"`}},
 		{"bad bare verb", "Use `thread subscrib --every 1h`.", []string{`no verb "thread subscrib"`}},
-		{"bad dotted verb", "Use `view.panel.fil <path>`.", []string{`no verb "view.panel.fil"`}},
+		{"bad dotted verb", "Use `pane.focs <pane>`.", []string{`no verb "pane.focs"`}},
 		{"bad cf.run", `cf.run("thread.sned", {})`, []string{`no verb "thread sned"`}},
 		{"bad h.Invoke", "```go\nh.Invoke(ctx, pluginsdk.InvokeParams{\n\tCommand: \"thread.sned\"})\n```\n", []string{`no verb "thread sned"`}},
 		{"bad help target", "`code-foundry help thread nwe`", []string{`no verb "thread nwe"`}},
