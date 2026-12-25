@@ -142,7 +142,8 @@ test("rename inline: double-click commits via thread.rename, cmd+r from the prom
   await input.fill("Resize race, take two");
   await page.keyboard.press("Enter");
   await expect(row(page, "s:s-3").getByTestId("thread-name")).toHaveText("Resize race, take two");
-  const last = (await invocations()).at(-1);
+  // The window's reads are invocations too (file.apps for the editor menu), so the rename is found by its name.
+  const last = (await invocations()).filter((i) => i.name === "thread.rename").at(-1);
   expect(last).toMatchObject({ name: "thread.rename", args: { name: "Resize race, take two" } });
   expect(last?.context?.activeThreadId).toBe("s-3");
 
@@ -150,12 +151,13 @@ test("rename inline: double-click commits via thread.rename, cmd+r from the prom
   // s-1's prompt, not s-3's, which had the keyboard back after its rename and is on screen until the pane switches.
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-1");
   await expect(page.getByTestId("thread-composer").getByTestId("composer-input")).toBeFocused();
-  const before = (await invocations()).length;
+  const renames = async () => (await invocations()).filter((i) => i.name === "thread.rename").length;
+  const before = await renames();
   await page.keyboard.press("Meta+r");
   await expect(row(page, "s:s-1").getByTestId("rename-input")).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("rename-input")).toHaveCount(0);
-  expect((await invocations()).length).toBe(before);
+  expect(await renames()).toBe(before);
 });
 
 // Regenerate name from the row menu (thread.rename --auto's args and context, the old name muted
