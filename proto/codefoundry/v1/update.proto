@@ -5,7 +5,7 @@ package codefoundry.v1;
 import "google/protobuf/timestamp.proto";
 
 // The in-app updater. The daemon checks the latest GitHub release of the build's release
-// repository through the user's authenticated `gh` (30s after start, then every 24h) and runs
+// repository through the user's authenticated `gh` (30s after start, then every hour) and runs
 // the installer embedded in the binary in two steps. `app.update` fetches, verifies and stages
 // the release beside the app directory without changing the install, so a window reopened
 // meanwhile still matches its daemon (GUI and daemon have no cross-version compatibility).

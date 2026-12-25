@@ -190,7 +190,7 @@ describe("a daemon that is too old for the window", () => {
     expect(useUpdateStore.getState().dialogOpen).toBe(false);
   });
 
-  it.each(["v0.29.0", "v0.30.0-tip.3", "dev", "mock"])("leaves %s alone", async (version) => {
+  it.each(["v0.30.0-tip.434", "v0.30.0", "dev", "mock"])("leaves %s alone", async (version) => {
     seen(version);
     await Promise.resolve();
     expect(useUpdateStore.getState()).toMatchObject({ oldDaemon: false, dialogOpen: false });
