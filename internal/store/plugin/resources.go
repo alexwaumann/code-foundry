@@ -260,7 +260,7 @@ func (m *Manager) watchResource(ctx context.Context, op string, call pageCall, o
 
 func (m *Manager) watchable(op string, call pageCall) (pageRead, error) {
 	if !m.operations[op].Watch {
-		return pageRead{}, fmt.Errorf("%w: %q is not a readable resource", ErrFailedPrecondition, op)
+		return pageRead{}, fmt.Errorf("%w: %q is not a readable resource%s", ErrFailedPrecondition, op, NowCalled(op))
 	}
 	return m.resource(op, call)
 }
@@ -281,7 +281,7 @@ func (m *Manager) prefetchResource(ctx context.Context, op string, call pageCall
 func (m *Manager) resource(op string, call pageCall) (pageRead, error) {
 	p, ok := m.providers[op]
 	if !ok || p.op.Kind != pageapi.Read {
-		return pageRead{}, fmt.Errorf("%w: %s is unavailable", ErrFailedPrecondition, op)
+		return pageRead{}, fmt.Errorf("%w: %s is unavailable%s", ErrFailedPrecondition, op, NowCalled(op))
 	}
 	if p.guard != nil && !call.pageless {
 		// A page's or a plugin's own read: the command line's went through checkCaller.

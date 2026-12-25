@@ -39,6 +39,9 @@ var kept = map[string]string{
 	"internal/command/asks_earlier_test.go":                               "the requests that an earlier version stored",
 	"internal/store/request/earlier_test.go":                              "what the user allowed under the names of an earlier version",
 	"internal/store/plugin/earlier_names_test.go":                         "what a plugin of an earlier version reads",
+	"internal/api/earlier_names_test.go":                                  "what a page of an earlier version reads",
+	"internal/command/earlier_names_test.go":                              "what a script of an earlier version reads",
+	"gui/frontend/mock/areas/earlierNames.test.ts":                        "what a page of an earlier version reads",
 	"internal/skills/files/code-foundry-pages/reference/earlier-pages.md": "what an earlier page called, beside the call of now",
 	"cmd/namelint/":                                                       "the lint's own examples",
 }

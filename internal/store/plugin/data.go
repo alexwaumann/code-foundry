@@ -102,7 +102,7 @@ func (c DataCall) call() pageCall {
 func (m *Manager) checkCaller(name string, by command.Asker, watch bool) error {
 	op, ok := m.operations[name]
 	if !ok {
-		return fmt.Errorf("%w: there is no resource %q%s", ErrInvalidArgument, name, nowCalled(name))
+		return fmt.Errorf("%w: there is no resource %q%s", ErrInvalidArgument, name, NowCalled(name))
 	}
 	if err := op.CheckCaller(watch); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalidArgument, err)
@@ -119,9 +119,10 @@ func (m *Manager) checkCaller(name string, by command.Asker, watch bool) error {
 	return nil
 }
 
-// nowCalled is what a name from before 1.0.0 is called now, after a semicolon, for a page or a
-// plugin built for an earlier version: "" for any other name.
-func nowCalled(name string) string {
+// NowCalled is what a name from before 1.0.0 is called now, after a semicolon, for a page or a
+// plugin built for an earlier version: "" for any other name. Every refusal of a name that is
+// no read says it, so that an old read answers as an old command does (command.WhyGone).
+func NowCalled(name string) string {
 	if why := command.WhyGone(name); why != "" {
 		return "; " + why
 	}

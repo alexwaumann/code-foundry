@@ -18,7 +18,11 @@ func artifactRead(op pageapi.Operation, watch bool) bool {
 	return op.Kind == pageapi.Read && op.Needs != pageapi.InstalledPlugin && (op.Watch || !watch)
 }
 
-var errNoArtifactResource = fmt.Errorf("%w: unavailable artifact resource", ErrInvalidArgument)
+// noArtifactResource is the refusal of name, which no page may read: also one that has another
+// name now, which the refusal says.
+func noArtifactResource(name string) error {
+	return fmt.Errorf("%w: unavailable artifact resource%s", ErrInvalidArgument, NowCalled(name))
+}
 
 // ReadArtifactResource uses the same argument checks, size limits and
 // providers as plugin reads. The caller owns the revocable context, which says
@@ -26,7 +30,7 @@ var errNoArtifactResource = fmt.Errorf("%w: unavailable artifact resource", ErrI
 // the whole value.
 func (m *Manager) ReadArtifactResource(ctx context.Context, name, args string, fields ...string) ResourceSnapshot {
 	if !artifactRead(m.operations[name], false) {
-		return ResourceSnapshot{Err: errNoArtifactResource}
+		return ResourceSnapshot{Err: noArtifactResource(name)}
 	}
 	return m.readResource(ctx, name, pageCall{args: args, fields: fields, readers: pageOwners(ctx)})
 }

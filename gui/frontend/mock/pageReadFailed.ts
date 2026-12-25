@@ -2,6 +2,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { PageCallFailureSchema } from "../src/gen/codefoundry/v1/plugin_pb";
 import type { PageErrorCode } from "../src/pagelib/operations";
 import { CommandError } from "./errors";
+import { RENAMED } from "./gen";
 
 /** A failed call of a page as the daemon answers it (internal/api pageCallError): the sentence for the
  * page, and the code as a detail. Refused arguments are InvalidArgument and end a watch. */
@@ -9,6 +10,8 @@ export const pageReadFailed = (text: string, code: PageErrorCode = "failed") =>
   new ConnectError(text, Code.FailedPrecondition, undefined, [{ desc: PageCallFailureSchema, value: { code } }]);
 export const pageReadRefused = (text: string) =>
   new ConnectError(text, Code.InvalidArgument, undefined, [{ desc: PageCallFailureSchema, value: { code: "invalid" } }]);
+/** plugin.NowCalled: what a refusal of name adds when name is one from before 1.0.0, so that an old read answers as an old command does. */
+export const nowCalled = (name: string) => (RENAMED[name] ? `; ${RENAMED[name]}` : "");
 /** What is over a size limit (internal/api tooLarge). */
 export const tooLarge = (text: string) =>
   new ConnectError(text, Code.ResourceExhausted, undefined, [{ desc: PageCallFailureSchema, value: { code: "too-large" } }]);

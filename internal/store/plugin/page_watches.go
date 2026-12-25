@@ -85,7 +85,7 @@ func (m *Manager) WatchArtifactResources(ctx context.Context, session string) (*
 	owners := pageOwners(ctx)
 	return m.resources.page(ctx, session, resourceOwner{}, func(w PageWatch) (pageRead, error) {
 		if !artifactRead(m.operations[w.Resource], true) {
-			return pageRead{}, errNoArtifactResource
+			return pageRead{}, noArtifactResource(w.Resource)
 		}
 		return m.watchable(w.Resource, pageCall{args: w.ArgsJSON, fields: w.Select, readers: owners})
 	})

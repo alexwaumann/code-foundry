@@ -15,7 +15,7 @@ const (
 )
 
 func notPrefetched(op string) error {
-	return fmt.Errorf("%w: %s cannot be prefetched", ErrInvalidArgument, op)
+	return fmt.Errorf("%w: %s cannot be prefetched%s", ErrInvalidArgument, op, NowCalled(op))
 }
 
 // prefetched is a listener of a read's feed on behalf of the next page that asks for the

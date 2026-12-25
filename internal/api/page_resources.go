@@ -27,7 +27,7 @@ func (h *Page) WithResources(provider ArtifactResources) *Page {
 func (h *Page) beginResource(ctx context.Context, q *v1.ArtifactResourceQuery, watch bool) (page.ArtifactDocument, context.Context, func(), error) {
 	doc := page.ArtifactDocument{Path: q.GetPath(), ArtifactID: q.GetArtifactId(), DocumentID: q.GetDocumentId()}
 	if !plugin.ArtifactRead(q.GetResource(), watch) {
-		return doc, nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unavailable artifact resource"))
+		return doc, nil, nil, connect.NewError(connect.CodeInvalidArgument, errors.New("unavailable artifact resource"+plugin.NowCalled(q.GetResource())))
 	}
 	if h.resources == nil {
 		return doc, nil, nil, connect.NewError(connect.CodeUnimplemented, nil)

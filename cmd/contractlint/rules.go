@@ -125,7 +125,7 @@ var rules = []rule{
 	{name: "read-show", check: func(c contract, r report) {
 		for _, v := range c.commands {
 			if thing, show := strings.CutSuffix(v.name, ".show"); show && v.read {
-				r(v.decl, "%s only reads; name it %s.get, since what shows takes somebody somewhere", v.name, thing)
+				r(v.decl, "%s only reads; name it %s.list, with the thing for one of them, since what shows takes somebody somewhere", v.name, thing)
 			}
 		}
 	}},

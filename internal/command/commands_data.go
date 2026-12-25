@@ -104,6 +104,9 @@ func RegisterData(r *Registry, b DataBackend) error {
 				if name := a.String("resource"); name != "" {
 					op, err := pageapi.Resource(name, false)
 					if err != nil {
+						if why := WhyGone(name); why != "" {
+							return Result{}, InvalidArg("resource", "%v; %s", err, why)
+						}
 						return Result{}, InvalidArg("resource", "%v", err)
 					}
 					ops = []pageapi.Operation{op}
