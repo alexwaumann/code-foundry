@@ -31,7 +31,7 @@ func (h *Thread) Create(ctx context.Context, p command.CreateThreadParams) (*com
 		ProjectID: p.ProjectID, WorktreePath: p.WorktreePath, Model: p.Model, Effort: p.Effort,
 		Name: p.Name, InitialPrompt: p.InitialPrompt, ComposerPrompt: p.ComposerPrompt, PermissionMode: thread.PermissionMode(p.PermissionMode),
 		Attachments: p.Attachments, WorkspaceID: p.WorkspaceID, NoProject: p.NoProject,
-		CreatedBy: p.CreatedBy, Brief: p.Brief, Labels: p.Labels, BudgetUSD: p.BudgetUSD, Notify: p.Notify || p.NotifyGroup != "", NotifyGroup: p.NotifyGroup,
+		CreatedBy: p.CreatedBy, StartedBy: p.StartedBy, Brief: p.Brief, Labels: p.Labels, BudgetUSD: p.BudgetUSD, Notify: p.Notify || p.NotifyGroup != "", NotifyGroup: p.NotifyGroup,
 		NotifyRepeat:   p.NotifyRepeat,
 		ModelDefaulted: p.ModelDefaulted, EffortDefaulted: p.EffortDefaulted,
 		ProjectIDs: p.ProjectIDs, Like: p.LikeThreadID, NewBranch: p.NewBranch, CheckoutMode: p.CheckoutMode,
@@ -60,11 +60,11 @@ func (h *Thread) Create(ctx context.Context, p command.CreateThreadParams) (*com
 }
 
 // Fork continues a thread's conversation in a new thread.
-func (h *Thread) Fork(ctx context.Context, id, name, at string) (*v1.Thread, error) {
+func (h *Thread) Fork(ctx context.Context, id, name, at, startedBy string) (*v1.Thread, error) {
 	if err := h.keepChat(ctx, id); err != nil {
 		return nil, err // a copy of the conversation
 	}
-	s, err := h.store.Fork(ctx, id, thread.ForkOptions{Name: name, At: at})
+	s, err := h.store.Fork(ctx, id, thread.ForkOptions{Name: name, At: at, StartedBy: startedBy})
 	if err != nil {
 		return nil, threadError(err)
 	}

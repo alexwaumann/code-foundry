@@ -189,6 +189,10 @@ type CreateThreadParams struct {
 	// sets it. The daemon writes a "Created by <name> · brief: <brief>" note as the new
 	// thread's first item.
 	CreatedBy string
+	// StartedBy is the thread whose own call this is, whatever CreatedBy says: its credential's,
+	// or that of the page that it shows. A sandboxed one's thread is sandboxed too. "" for the
+	// user, a plugin, and a page of no thread.
+	StartedBy string
 	// Thread.brief: trimmed, at most 500 characters (INVALID_ARGUMENT otherwise).
 	Brief string
 	// Thread.labels: each validated (lowercased first), then deduplicated and sorted.
@@ -326,7 +330,8 @@ type ThreadBackend interface {
 	// The lifecycle (commands_thread_lifecycle.go and the thread.pin, thread.archive,
 	// thread.snooze and thread.move files).
 	Create(context.Context, CreateThreadParams) (*CreateThreadResult, error)
-	Fork(ctx context.Context, id, name, at string) (*v1.Thread, error)
+	// Fork's startedBy is CreateThreadParams.StartedBy.
+	Fork(ctx context.Context, id, name, at, startedBy string) (*v1.Thread, error)
 	List(context.Context, *connect.Request[v1.ListThreadsRequest]) (*connect.Response[v1.ListThreadsResponse], error)
 	Get(ctx context.Context, id string, withDetail bool) (*v1.Thread, error)
 	Rename(ctx context.Context, id, name string) (*v1.Thread, error)

@@ -382,6 +382,10 @@ type Thread struct {
 	// Persisted; set once at Create. Copy on write.
 	SpawnEnv     []string
 	SpawnAddDirs []string
+	// Sandboxed: a sandboxed thread started it (CreateOptions.StartedBy), so its Claude starts in
+	// a sandbox whatever the settings of its project say (private.go), and so do the threads that
+	// it starts. Persisted; set once at Create.
+	Sandboxed bool
 	// PluginEnvStale: the spawn extras (plugins' session environment) for the thread's
 	// scope changed since its running process started (envstale.go); PluginEnvChange
 	// says what, by source name and variable names, never values. Cleared by a spawn, a
@@ -584,6 +588,11 @@ type CreateOptions struct {
 	// Owner makes the thread someone else's than the user's ("plugin:<name>"; owner.go):
 	// hidden from the user's lists. Exclusive with CreatedBy.
 	Owner string
+	// StartedBy is the thread whose own call starts this one (its credential, or the page that
+	// it shows), whatever CreatedBy says: a sandboxed one's thread is Sandboxed.
+	StartedBy string
+	// Sandboxed is Thread.Sandboxed from the start, for a setup that runs again.
+	Sandboxed bool
 	// Cwd, with NoProject, is where claude runs instead of Options.Home: an existing
 	// directory inside it (owner.go).
 	Cwd string
@@ -671,6 +680,9 @@ type ForkOptions struct {
 	// with; empty forks the whole conversation. The files are not rewound: a fork works
 	// in the parent's checkouts as they are.
 	At string
+	// StartedBy is CreateOptions.StartedBy: the fork of a sandboxed thread, or one that a
+	// sandboxed thread starts, is Sandboxed.
+	StartedBy string
 }
 
 // Store is the thread store API. *Manager implements it; threadtest.Fake is an

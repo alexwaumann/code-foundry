@@ -28,6 +28,10 @@ import (
 // (sandbox.filesystem.allowRead), so a command does not read one made later either. A thread
 // that is not sandboxed gets none of them: what it does is the harness's to judge.
 //
+// A thread that a sandboxed thread started (Thread.Sandboxed) is sandboxed whatever the settings
+// of its project say: its settings turn the sandbox on. They come after the project's and the
+// user's, so these cannot turn it off; managed settings come after them, and can.
+//
 // A thread's Claude says whether it is sandboxed once it runs (sandbox.go). A spawn takes what
 // the thread's last Claude said, else what the last one in its project said, else what the last
 // one anywhere said, else that it is, as Claude takes a missing answer. The answers by project
@@ -42,6 +46,7 @@ type claudeSettings struct {
 		Deny []string `json:"deny,omitempty"`
 	} `json:"permissions"`
 	Sandbox struct {
+		Enabled    bool `json:"enabled,omitempty"`
 		Filesystem struct {
 			DenyRead  []string `json:"denyRead,omitempty"`
 			AllowRead []string `json:"allowRead,omitempty"`
@@ -57,6 +62,7 @@ func (m *Manager) privateSettings(s Thread, own []string) string {
 		return ""
 	}
 	var c claudeSettings
+	c.Sandbox.Enabled = s.Sandboxed
 	denyTo := func(tool, p string) {
 		for _, p := range ruleSpellings(p) {
 			if r := tool + "(/" + p + ")"; !slices.Contains(c.Permissions.Deny, r) {
@@ -92,7 +98,7 @@ func (m *Manager) privateSettings(s Thread, own []string) string {
 		deny(filepath.Join(home, "**"))
 		deny(filepath.Join(m.opts.Paths.projectDir(home), "**"))
 	}
-	if len(c.Permissions.Deny) == 0 && len(c.Sandbox.Filesystem.DenyRead) == 0 {
+	if len(c.Permissions.Deny) == 0 && len(c.Sandbox.Filesystem.DenyRead) == 0 && !c.Sandbox.Enabled {
 		return ""
 	}
 	b, _ := json.Marshal(c) // strings only: never fails
@@ -156,6 +162,9 @@ func (m *Manager) residentHomes(id string) []string {
 
 // spawnsSandboxed is whether s's next Claude is sandboxed, as far as is known before it says.
 func (m *Manager) spawnsSandboxed(s Thread) bool {
+	if s.Sandboxed {
+		return true
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if rec, ok := m.recs[s.ID]; ok && rec.sandboxSaid {

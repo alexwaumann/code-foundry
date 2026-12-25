@@ -856,7 +856,7 @@ func (m *Manager) Create(ctx context.Context, o CreateOptions) (Thread, error) {
 		ID: id, Name: name, Model: o.Model, Effort: o.Effort, PermissionMode: o.PermissionMode, State: StateStarting,
 		CreatedBy: creatorID, CreatedByName: creatorName, Brief: brief, Labels: labels, BudgetUSD: o.BudgetUSD,
 		Owner: owner, SpawnEnv: slices.Clone(o.Env), SpawnAddDirs: slices.Clone(o.AddDirs), Epoch: 1,
-		SystemPromptAppend: appendPrompt.prompt,
+		SystemPromptAppend: appendPrompt.prompt, Sandboxed: o.Sandboxed || o.StartedBy != "" && m.Sandboxed(o.StartedBy),
 	}
 	if o.Cwd != "" && !o.NoProject {
 		return Thread{}, fmt.Errorf("%w: cwd is for a thread without a project (a project's thread runs in its worktree)", ErrInvalidArgument)
@@ -1067,6 +1067,7 @@ func (m *Manager) Fork(ctx context.Context, id string, o ForkOptions) (Thread, e
 		State: StateStarting, CreatedAt: now, LastActivityAt: now, ParentID: parent.ID, Epoch: 1,
 		// The fork resumes the parent's conversation, system prompt and all (memory.go).
 		MemoryHash: parent.MemoryHash,
+		Sandboxed:  parent.Sandboxed || o.StartedBy != "" && m.Sandboxed(o.StartedBy),
 	}
 	m.mu.Lock()
 	// The fork's transcript starts with the copied history, so its first user

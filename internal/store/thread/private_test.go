@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -170,6 +171,93 @@ func TestKeptPatterns(t *testing.T) {
 	} {
 		if got := keptPatterns(tc.k, tc.own); !slices.Equal(got, tc.want) {
 			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+}
+
+// A thread that a sandboxed thread starts is sandboxed whatever its project's Claude said: its
+// settings turn the sandbox on, and so do those of the threads that it starts, after a restart
+// too. What its own Claude says is not its project's. One that a thread out of the sandbox, or
+// the user, starts goes by its project as before.
+func TestStartedBySandboxedThread(t *testing.T) {
+	t.Parallel()
+	file := filepath.Join(t.TempDir(), "sandbox-said.json")
+	opts := func(o *Options) { o.Private, o.SandboxSaid = []string{"/x/daemon.token"}, file }
+	e := newEnv(t, opts)
+	lead, free := e.stopped("lead"), e.stopped("free")
+	e.m.noteSandbox(lead.ID, true)
+	e.m.noteSandbox(free.ID, false) // the last word in the project: out of the sandbox
+	enabled := func(s Thread) bool {
+		t.Helper()
+		var c claudeSettings
+		if v := e.m.privateSettings(s, nil); v == "" {
+			return false
+		} else if err := json.Unmarshal([]byte(v), &c); err != nil {
+			t.Fatalf("settings %q: %v", v, err)
+		}
+		return c.Sandbox.Enabled
+	}
+
+	child := e.connected(CreateOptions{Name: "child", StartedBy: lead.ID})
+	if v := argOf(e.spec(child.ID).Argv, "--settings"); !child.Sandboxed || !strings.Contains(v, `"enabled":true`) {
+		t.Errorf("a sandboxed thread's child: sandboxed %v, --settings %q", child.Sandboxed, v)
+	}
+	e.m.noteSandbox(child.ID, true)
+	if k := loadSandboxSaid(file, e.m.log); k.Projects[child.ProjectID] || k.Last == nil || *k.Last {
+		t.Errorf("the child's word was kept as its project's: %+v", k)
+	}
+	grandchild := e.create(CreateOptions{Name: "grandchild", StartedBy: child.ID})
+	if !grandchild.Sandboxed || !enabled(grandchild) {
+		t.Errorf("its child: sandboxed %v", grandchild.Sandboxed)
+	}
+	for _, by := range []string{free.ID, ""} {
+		if s := e.create(CreateOptions{Name: "by " + by, StartedBy: by}); s.Sandboxed || enabled(s) {
+			t.Errorf("started by %q: sandboxed", by)
+		}
+	}
+
+	e.restart(opts)
+	if got, err := e.m.Get(e.ctx(), grandchild.ID); err != nil || !got.Sandboxed || !enabled(got) {
+		t.Errorf("after a restart: %+v, %v", got.Sandboxed, err)
+	}
+}
+
+// The fork of a sandboxed thread's child is sandboxed, and so is one that a sandboxed thread
+// makes of a thread out of the sandbox; the user's fork of that one is not.
+func TestForkStartedBySandboxedThread(t *testing.T) {
+	t.Parallel()
+	e := newEnv(t, func(o *Options) { o.Private = []string{"/x/daemon.token"} })
+	lead := e.stopped("lead")
+	forkable := func(o CreateOptions) Thread {
+		t.Helper()
+		s := e.connected(o)
+		cid := argOf(e.spec(s.ID).Argv, "--session-id")
+		e.writeTranscript(cid, userLine("hi"))
+		e.waitFor(s.ID, "discovered", func(s Thread) bool { return s.ClaudeSessionID == cid })
+		if err := e.m.Close(e.ctx(), s.ID); err != nil {
+			t.Fatal(err)
+		}
+		return e.waitFor(s.ID, "stopped", func(s Thread) bool { return s.State == StateDisconnected })
+	}
+	child, free := forkable(CreateOptions{Name: "child", StartedBy: lead.ID}), forkable(CreateOptions{Name: "free"})
+	e.m.noteSandbox(lead.ID, true)
+	e.m.noteSandbox(free.ID, false)
+	for _, tc := range []struct {
+		name   string
+		of, by string
+		want   bool
+	}{
+		{"the user's of the child", child.ID, "", true},
+		{"a sandboxed thread's of one out of it", free.ID, lead.ID, true},
+		{"its own", free.ID, free.ID, false},
+		{"the user's of one out of it", free.ID, "", false},
+	} {
+		f, err := e.m.Fork(e.ctx(), tc.of, ForkOptions{StartedBy: tc.by})
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		if f.Sandboxed != tc.want {
+			t.Errorf("%s: sandboxed %v, want %v", tc.name, f.Sandboxed, tc.want)
 		}
 	}
 }

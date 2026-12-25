@@ -28,7 +28,7 @@ func checkPRTaskNoClone(a Args, task prTask) error {
 
 // startPRTaskNoProject starts the review thread with no project (in the home directory),
 // focused unless focus is false, and links it as a review.
-func (d PullRequestThreadDeps) startPRTaskNoProject(ctx context.Context, a Args, s string, n int, task prTask, detail *v1.PullRequestDetail) (Result, error) {
+func (d PullRequestThreadDeps) startPRTaskNoProject(ctx context.Context, uctx Context, a Args, s string, n int, task prTask, detail *v1.PullRequestDetail) (Result, error) {
 	prompt := task.prompt(detail, PRTaskOptions{NoCheckout: true})
 	if err := checkPRPromptSize(n, prompt); err != nil {
 		return Result{}, err
@@ -38,6 +38,7 @@ func (d PullRequestThreadDeps) startPRTaskNoProject(ctx context.Context, a Args,
 		ModelDefaulted:  a.String("model") != "" && !a.Given("model"),
 		EffortDefaulted: a.String("effort") != "" && !a.Given("effort"),
 		InitialPrompt:   prompt,
+		StartedBy:       callersThread(uctx),
 	})
 	if err != nil {
 		return Result{}, wrapStep("start thread", err)

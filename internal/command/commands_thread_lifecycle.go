@@ -224,7 +224,7 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					ComposerPrompt: a.String("composer-prompt"), PermissionMode: threadPermissionModes[a.String("permission")],
 					WorkspaceID: ws, NoProject: a.Bool("no-project"),
 					ProjectIDs: projects, LikeThreadID: a.String("like"), NewBranch: a.Bool("new-branch"),
-					CreatedBy: a.String("created-by"), Brief: a.String("brief"), Labels: splitList(a.String("labels")),
+					CreatedBy: a.String("created-by"), StartedBy: callersThread(c), Brief: a.String("brief"), Labels: splitList(a.String("labels")),
 					Notify: a.Bool("notify") || a.String("notify-group") != "", NotifyGroup: a.String("notify-group"), RequestID: a.String("key"),
 					NotifyRepeat:    a.Bool("notify-repeat"),
 					BackgroundSetup: a.Bool("background-setup"), DraftJSON: a.String("draft-json"),
@@ -364,8 +364,8 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 					"The fork's conversation and timeline end with that turn; later turns, and items placed after it, are left out (default: the whole conversation)",
 			}, createdFocusArg},
 			When: hasThread,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				s, err := b.Fork(ctx, a.String("thread"), a.String("name"), a.String("at"))
+			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+				s, err := b.Fork(ctx, a.String("thread"), a.String("name"), a.String("at"), callersThread(c))
 				if err != nil {
 					return Result{}, err
 				}
@@ -442,4 +442,13 @@ func RegisterThreadLifecycle(r *Registry, b ThreadBackend, e Emitter, opts ...Th
 // directory).
 func canNewLike(c Context) bool {
 	return hasThread(c) && (c.ActiveView == "" || c.ActiveProjectID != "" || c.ActiveWorkspaceID != "")
+}
+
+// callersThread is the thread whose own call c is: an agent's, or a page's that the thread shows.
+// The user's window and terminal, and a plugin, are no thread's.
+func callersThread(c Context) string {
+	if c.Agent || c.Origin == OriginPage {
+		return c.CallerThreadID
+	}
+	return ""
 }

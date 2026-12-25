@@ -174,7 +174,7 @@ type ForkThread struct {
 }
 
 // Fork returns thread "s2" with ParentId set.
-func (s *Thread) Fork(_ context.Context, id, name, at string) (*v1.Thread, error) {
+func (s *Thread) Fork(_ context.Context, id, name, at, _ string) (*v1.Thread, error) {
 	if err := s.do(ForkThread{id, name, at}); err != nil {
 		return nil, err
 	}

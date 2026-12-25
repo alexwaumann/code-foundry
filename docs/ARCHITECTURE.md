@@ -105,6 +105,10 @@ origin and streams would use them up. The pages listener serves files and no API
   `paths.ThreadKept`): its permission rules reach its file tools, and its sandbox, which takes
   them, what a command reads and writes. Whether it is
   sandboxed is what Claude said last, kept across restarts, as Claude says it only once it runs.
+  A thread that a sandboxed thread starts or forks (`thread.new`, `thread.fork`, `pr.task`, by its
+  credential or its page) is sandboxed whatever its project's settings say: its settings turn the
+  sandbox on (`Thread.Sandboxed`), and so do those of the threads it starts. Managed settings still
+  come after them.
 - A thread uses loopback because a sandbox can keep it from the socket.
 - A plugin runs as the user once it is on, and so does a watched plugin's build and a Claude Code
   plugin's hooks. So a sandboxed thread's install, enable or link of one asks too, and the yes is
