@@ -52,7 +52,9 @@ export interface LayoutVerbsWorld {
   threadInfoDefault?(): boolean;
   /** The id of thread id's subagent run that ref names (thread.open --agent): throws as the daemon refuses one. */
   agentRun?(id: string, ref: string): string;
-  /** Emits a UiIntent to every window: FocusThread (thread.open --focus from a thread or the CLI) and ShowAgentRun. */
+  /** The id of thread id's item that ref names, its id or ordinal (thread.open --item): throws as the daemon refuses one. */
+  threadItem?(id: string, ref: string): string;
+  /** Emits a UiIntent to every window: FocusThread (thread.open --focus from a thread or the CLI), ShowAgentRun and ShowThreadItem. */
   emit?(intent: UiIntentInit): void;
   /** Stages composer.open's --attachments (one a line), read as the caller (ctx) may read them: their staged paths. */
   stageAttachments?(files: string, ctx: UiContext | undefined): string[];
@@ -163,6 +165,8 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         const id = a.thread ?? "";
         if (!id) refuse("name a thread");
         world.lookupThread(id);
+        if (a.item && a.agent) refuse("--item is a message of the thread and --agent one of its subagent runs: give one");
+        const item = a.item ? (world.threadItem?.(id, a.item) ?? "") : "";
         const agentRun = a.agent ? (world.agentRun?.(id, a.agent) ?? "") : "";
         const st = L.state();
         const preview = a.preview === "true";
@@ -215,6 +219,10 @@ function verbs(world: LayoutVerbsWorld): Entry[] {
         // For a thread or the CLI that gives --focus: every window shows the thread (FocusThread, explicit).
         if (givenArg(c, "focus") && focus && !fromWindow(c)) world.emit?.({ intent: { case: "focusThread", value: { threadId: id, explicit: true } } });
         let message = out.message;
+        if (item) {
+          world.emit?.({ intent: { case: "showThreadItem", value: { threadId: id, itemId: item } } });
+          message += `; at item ${item}`;
+        }
         if (agentRun) {
           world.emit?.({ intent: { case: "showAgentRun", value: { threadId: id, runId: agentRun } } });
           message += `; showing subagent run ${agentRun}`;

@@ -229,6 +229,8 @@ export interface TimelineHandle {
   unfold?: ((itemId: string) => boolean) | undefined;
   /** The rows' keys, top to bottom (the find bar's match map places its ticks by them). */
   rowKeys(): readonly string[];
+  /** The key of the row that shows an item, its own or the one it is drawn in (lib/threadTimeline rowHolding); undefined when none does. Unset: the row keyed by the item's id. */
+  rowOf?: ((itemId: string) => string | undefined) | undefined;
   /** A row's top as an offset in the list (measured, else estimated); undefined for no such row. */
   rowStart(index: number): number | undefined;
   /** The index of the row at the list's top edge. */

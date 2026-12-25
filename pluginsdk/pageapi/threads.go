@@ -106,6 +106,7 @@ type ThreadRenameArgs struct {
 // ThreadOpenArgs are thread.open's.
 type ThreadOpenArgs struct {
 	Thread string `json:"thread" doc:"The thread's id. A plugin's page in a thread's tab has it from its view."`
+	Item   string `json:"item,omitempty" doc:"Then show this message, scrolled to the top of the conversation: its id or its ordinal (#12), as thread.read gives them."`
 	Focus  *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
 }
 

@@ -18,6 +18,7 @@ import { areaCommands } from "./areas";
 import { readCommands } from "./areas/data";
 import { declaredSelection } from "./pageResults";
 import { threadTotal } from "./threadReads";
+import { listItems } from "./search";
 // The user's own reads, for the commands that print them.
 import "./pageOwnReads";
 import { asDaemonDeclares, listOrder, verb, type CmdDef, type CommandEntry, type RowDef } from "./command";
@@ -35,7 +36,7 @@ import { prTaskCommand, type PrTaskDeps } from "./prTask";
 import { findAgentRun } from "./areas/conversation/agents";
 import { sendMessage, sendNext } from "./areas/conversation/messages";
 import { deliverRestartWakes, firePlugin, pluginWakesGone, pullRequestChanged, runFinished, stopWakes, subscribe } from "./areas/conversation/subscriptions";
-import { ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
+import { ListThreadItemsRequestSchema, ReplyMark } from "../src/gen/codefoundry/v1/thread_pb";
 import { ThreadSubscriptionCondition, ThreadSubscriptionTarget } from "../src/gen/codefoundry/v1/thread_subscriptions_pb";
 import { GhWorld, ghEvent } from "./github";
 import { GITHUB_SOURCE, githubCardsFixture, planGitHubNotifications, type GhNotifyInput, type ReviewThread } from "./ghNotifications";
@@ -6482,6 +6483,7 @@ export class World {
         },
         threadInfoDefault: () => this.settings.value("layout.thread_info") !== "false",
         agentRun: (id, ref) => findAgentRun(this.logs.agentsOf(id), id, ref).id ?? "",
+        threadItem: (id, ref) => listItems(this, create(ListThreadItemsRequestSchema, { threadId: id, query: { item: ref } })).page?.items[0]?.id ?? "",
         emit: (intent) => {
           this.emit(intent);
         },

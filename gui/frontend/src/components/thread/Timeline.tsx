@@ -2,7 +2,7 @@ import { type ReactNode, type SyntheticEvent, useCallback, useEffect, useLayoutE
 import { flushSync } from "react-dom";
 import { observeElementOffset, useVirtualizer, type VirtualItem } from "@tanstack/react-virtual";
 import { ArrowDown } from "lucide-react";
-import { buildRows, buildTurns, decodeTimelineKey, foldingTurn, rowTurns, type TimelineRow } from "@/lib/threadTimeline";
+import { buildRows, buildTurns, decodeTimelineKey, foldingTurn, rowHolding, rowTurns, type TimelineRow } from "@/lib/threadTimeline";
 import { deferTurnFolds, foldDeferredTurns, getThreadItems, setTurnFolded, structOf, useDeferredTurns, useSetupShown, useThreadLoaded, useTimelineKeys, useTurnFolds, watchTurnEnds } from "@/stores/thread";
 import { setupRowPhase } from "@/lib/threadSetup";
 import { registerTimeline } from "@/stores/cite";
@@ -192,6 +192,7 @@ export function Timeline({
         turnOf={turnOf}
         place={threadId}
         unfold={unfold}
+        holding={rowHolding}
         inset={inset}
         overlay={rail ? overlay : undefined}
         bridge={bridge}
@@ -235,6 +236,11 @@ function StickTrack({ v, stick, inset }: { v: { getTotalSize(): number; measurem
   );
 }
 
+/** The row keyed by the item's id: a TimelineList's rows that are each one item (Ember's chat). */
+function ownRow<R extends ListRow>(rows: readonly R[], itemId: string): R | undefined {
+  return rows.find((r) => r.key === itemId);
+}
+
 /** A row of a TimelineList: its stable key and its type (the estimate's and the turn spacing's). */
 export interface ListRow {
   key: string;
@@ -274,6 +280,7 @@ export function TimelineList<R extends ListRow>({
   place,
   citable = turns,
   unfold,
+  holding = ownRow,
   turnOf,
   inset = 40,
   overlay,
@@ -295,6 +302,8 @@ export function TimelineList<R extends ListRow>({
   citable?: boolean;
   /** Opens what folds the item away (Ember's work row, a thread's folded turn), for the cite layer and the find bar; false when nothing hides it. */
   unfold?: (rows: readonly R[], itemId: string) => boolean;
+  /** The row that shows an item (TimelineHandle.rowOf): its own, else one it is drawn in. Unset: the row keyed by its id. */
+  holding?: (rows: readonly R[], itemId: string) => R | undefined;
   /**
    * Each row's turn, by index ("" for none; lib/threadTimeline rowTurns): the row carries it
    * as `data-turn`, and the pointer over it or the keyboard focus in it makes that turn
@@ -470,11 +479,13 @@ export function TimelineList<R extends ListRow>({
   // own timeline (its rows are the turns) or Ember's chat, not a subagent's.
   const rowsRef = useRef(rows);
   const unfoldRef = useRef(unfold);
+  const holdingRef = useRef(holding);
   const insetRef = useRef(bottomInset);
   useLayoutEffect(() => {
     rowsRef.current = rows;
     insetRef.current = bottomInset;
     unfoldRef.current = unfold;
+    holdingRef.current = holding;
   });
   /**
    * Scrolls to the place the list was left at; false when no place is being put back. With
@@ -538,6 +549,7 @@ export function TimelineList<R extends ListRow>({
       },
       unfold: unfoldRef.current ? (itemId) => unfoldRef.current?.(rowsRef.current, itemId) ?? false : undefined,
       rowKeys: () => rowsRef.current.map((r) => r.key),
+      rowOf: (itemId) => holdingRef.current(rowsRef.current, itemId)?.key,
       rowStart: (index) => measurements(v)[index]?.start,
       topRow: () => v.getVirtualItemForOffset(el.scrollTop)?.index ?? 0,
     });

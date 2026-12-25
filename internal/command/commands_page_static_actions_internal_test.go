@@ -16,7 +16,7 @@ func TestUnknownActions(t *testing.T) {
 		{"actions with their arguments", bridged + `cf.invoke("thread.archive", {thread: t.id, archived: true}); cf.invoke('pr.merge', {repo, number, method: "squash", head: pr.head.sha}, {yes: true})`, nil},
 		{"a verb of cf.run", bridged + `cf.invoke("thread.send", {id, text, reply: "none"})`, []string{`cf.invoke("thread.send") (no such action; a verb goes through cf.run)`}},
 		{"twice", bridged + `cf.invoke("thread.send", {id}); cf.invoke("thread.send", {id, text})`, []string{`cf.invoke("thread.send") (no such action; a verb goes through cf.run)`}},
-		{"a flag of the verb of that name", bridged + `cf.invoke("thread.open", {thread: t.id, pane: "p-1"})`, []string{`cf.invoke("thread.open") (does not take pane; it takes thread, focus)`}},
+		{"a flag of the verb of that name", bridged + `cf.invoke("thread.open", {thread: t.id, pane: "p-1"})`, []string{`cf.invoke("thread.open") (does not take pane; it takes thread, item, focus)`}},
 		{"an operation with cf.run", bridged + `cf.run("thread.archive", {id}); cf.run("thread.list").then(show); cf.run("thread.snooze", {id}); app.run("thread.list")`, []string{
 			`cf.run("thread.archive") (an action: use cf.invoke, with its arguments in camelCase)`, `cf.run("thread.list") (a read: use cf.read or cf.watch)`}},
 		{"a flag's own spelling", bridged + "cf.invoke(\n  \"pr.merge\",\n  { repo, number, method: 'merge', \"head-sha\": sha })", []string{`cf.invoke("pr.merge") (does not take head-sha; it takes repo, number, method, head, deleteBranch)`}},
@@ -26,7 +26,7 @@ func TestUnknownActions(t *testing.T) {
 		{"a name or arguments that are not written out", bridged + `cf.invoke(name, {focus: 1}); cf.invoke("thread." + verb, {focus: 1}); cf.invoke("thread.open", args)`, nil},
 		{"no arguments, and a call that does not close", bridged + `cf.invoke("pr.revert"); cf.invoke("thread.open", {focus: true`, nil},
 		{"cfView in a self-contained page, which has no cf.run", self + `cfView.invoke("thread.snooze", {id})`, []string{`cfView.invoke("thread.snooze") (no such action)`}},
-		{"the SDK's view", self + `import { view } from "@cf/view"; view.invoke("thread.open", {thread, pane})`, []string{`view.invoke("thread.open") (does not take pane; it takes thread, focus)`}},
+		{"the SDK's view", self + `import { view } from "@cf/view"; view.invoke("thread.open", {thread, pane})`, []string{`view.invoke("thread.open") (does not take pane; it takes thread, item, focus)`}},
 		{"a view of the page's own", bridged + `view.invoke("save", {name})`, nil},
 	} {
 		if got := unknownActions(pageOf(tc.page)); !slices.Equal(got, tc.want) {

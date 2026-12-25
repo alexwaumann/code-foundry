@@ -2632,6 +2632,7 @@ ThreadNeed has "other"
 func (ThreadNeed) Values() []string
 type ThreadOpenArgs struct
 ThreadOpenArgs.Focus *bool `json:"focus,omitempty"`
+ThreadOpenArgs.Item string `json:"item,omitempty"`
 ThreadOpenArgs.Thread string `json:"thread"`
 type ThreadPRLinkArgs struct
 ThreadPRLinkArgs embeds PullRequestTarget

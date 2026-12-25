@@ -201,6 +201,17 @@ message UiIntent {
     ShowAgentRun show_agent_run = 8;
     InvokeCommand invoke_command = 9;
     StageComposer stage_composer = 10;
+    ShowThreadItem show_thread_item = 11;
+  }
+
+  // ShowThreadItem scrolls a thread's conversation to one of its items, its row at the top
+  // (thread.open --item, after the thread's tab). A window whose thread is not on screen, or
+  // whose log does not have the item yet, does it once both hold; a later one for the thread
+  // replaces it.
+  message ShowThreadItem {
+    string thread_id = 1;
+    // The item's id (ThreadItem.id).
+    string item_id = 2;
   }
 
   // StageComposer says that a thread's composer holds what composer.stage put there: a window

@@ -551,7 +551,6 @@ refused, a yes carries out only what the card named, and the card names all that
 | One queue of requests to the user, for ⚿ and `dialog.show`, answered in the app or in the user's own terminal. Done for ⚿: a call that waits for the user's yes is in `request.list`, on a card in the app and in `request.answer` (#1444 to #1489). `dialog.show` is on hold | large | plugins |
 | Drawing pages and plugin views without a window, for `page.check` and `plugin.check` | large | can come after 1.0.0 |
 | Theme contrast is checked by the daemon. The check needs every slot's colour, which the window's theme model derives, so the daemon needs that model first; until then the window's report is what the daemon knows | large | no date |
-| `thread.open` opens a thread at a message (`item`) | small | |
 
 ## Still to try
 

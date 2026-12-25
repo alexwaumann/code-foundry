@@ -133,6 +133,8 @@ export type UiIntentView =
   | { kind: "showView"; name: string; params?: Record<string, string> }
   /** thread.open --agent: select the thread and show one of its own subagent runs read-only. */
   | { kind: "showAgentRun"; threadId: string; runId: string }
+  /** thread.open --item: the thread's conversation scrolled to one of its items, where the thread shows. */
+  | { kind: "showThreadItem"; threadId: string; itemId: string }
   /** composer.stage: the daemon holds something for the thread's composer, for a window that shows it to take. */
   | { kind: "stageComposer"; threadId: string }
   /**
@@ -179,6 +181,8 @@ export function toUiIntentView(i: UiIntent): UiIntentView | null {
     }
     case "showAgentRun":
       return { kind: "showAgentRun", threadId: e.value.threadId, runId: e.value.runId };
+    case "showThreadItem":
+      return { kind: "showThreadItem", threadId: e.value.threadId, itemId: e.value.itemId };
     case "stageComposer":
       return { kind: "stageComposer", threadId: e.value.threadId };
     case "invokeCommand": {

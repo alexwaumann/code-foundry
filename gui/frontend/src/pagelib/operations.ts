@@ -976,6 +976,8 @@ export interface CommandTypes {
   "thread.open": [{
     /** The thread's id. A plugin's page in a thread's tab has it from its view. */
     thread: string;
+    /** Then show this message, scrolled to the top of the conversation: its id or its ordinal (#12), as thread.read gives them. */
+    item?: string;
     /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
     focus?: boolean;
   }, NavigationResult];

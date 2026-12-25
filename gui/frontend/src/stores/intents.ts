@@ -7,6 +7,7 @@ import { getUiContext } from "./context";
 import { notifyLinkAction, showingPage } from "./notifyLinks";
 import { usePluginsStore } from "./plugins";
 import { showAgentRun } from "./subagentView";
+import { showThreadItem } from "./itemReveal";
 import { useThreadsStore } from "./threads";
 import { useUiStore } from "./ui";
 import { showView } from "./views";
@@ -123,6 +124,10 @@ export function applyIntent(intent: UiIntentView): void {
       // thread.open --agent: the thread selected, one of its runs shown read-only.
       clearPendingFocus();
       showAgentRun(intent.threadId, intent.runId);
+      break;
+    case "showThreadItem":
+      // thread.open --item: after the thread's tab, its conversation at that item where it shows.
+      showThreadItem(intent.threadId, intent.itemId);
       break;
     case "stageComposer":
       // composer.stage: the thread holds something, which a composer of it takes now or when it mounts.
