@@ -579,7 +579,6 @@ export function toThreadSetupView(s: ThreadSetup | undefined): ThreadSetupView |
   };
 }
 
-/** A thread's needs and needsAnswer as the view has them: absent when it needs nothing. */
 /** A record's needs and needs_answer as a view has them: both left out when it needs nothing. Ember's board reads its threads' the same way. */
 export function needsOf(s: { needs: string; needsAnswer: boolean }): Pick<ThreadView, "needs" | "needsAnswer"> {
   const needs = needOf(s.needs);
