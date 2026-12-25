@@ -395,6 +395,8 @@ type PageAction struct {
 	step actionStep
 	by   actionCaller
 	log  *slog.Logger
+	// limit bounds one run (Manager.callLimit). The user's answer to a question has its own time.
+	limit time.Duration
 }
 
 // ActionResult is what an action did, or the question to ask the user first.
@@ -432,20 +434,17 @@ func (m *Manager) action(op pageapi.Operation, call pageCall, by actionCaller) (
 	}); err != nil {
 		return nil, err
 	}
-	a.by, a.log = by, log
+	a.by, a.log, a.limit = by, log, m.callLimit(op)
 	return a, nil
 }
 
 // Key is the same for two calls that would do the same.
 func (a *PageAction) Key() string { return a.key.op + " " + a.key.args }
 
-// maxActionTime bounds one run of an action. The user's answer has its own time.
-const maxActionTime = 15 * time.Second
-
 // Run does the action. If it has a question for the user, it has done nothing and returns
 // that, and the question's Yes does it.
 func (a *PageAction) Run(ctx context.Context) (ActionResult, error) {
-	ctx, cancel := context.WithTimeout(ctx, maxActionTime)
+	ctx, cancel := context.WithTimeout(ctx, a.limit)
 	defer cancel()
 	var out stepResult
 	err := guard(a.log, func() (err error) {

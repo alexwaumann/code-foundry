@@ -137,16 +137,15 @@ func (g pageCaller) call(req FrontendCall) pageCall {
 	return pageCall{args: req.ArgsJSON, fields: req.Select, plugin: g.in.plugin, thread: g.uctx.ThreadID, file: g.file}
 }
 
-// pageCallLimit is how long a page's call may take, unless it waits for the user.
-const pageCallLimit = 15 * time.Second
-
-// callLimit is how long a page's call of op may take: one that waits for the user's answer in a
-// dialog of the Mac's has that wait as well, and the command's own end of it comes first.
-func callLimit(op pageapi.Operation) time.Duration {
+// callLimit is how long a page's call of op may take, the relay's and the run of its action
+// alike (PageAction.Run), so that the two cannot differ: Options.CallTime, and for one that
+// waits for the user's answer in a dialog of the Mac's that wait as well, so that the command's
+// own end of it comes first.
+func (m *Manager) callLimit(op pageapi.Operation) time.Duration {
 	if op.WaitsForUser() {
-		return pageapi.UserWait + pageCallLimit
+		return pageapi.UserWait + m.opts.CallTime
 	}
-	return pageCallLimit
+	return m.opts.CallTime
 }
 
 // CallFrontend runs one operation on a mounted page.
@@ -170,7 +169,7 @@ func (m *Manager) CallFrontend(ctx context.Context, req FrontendCall) (FrontendR
 		return FrontendResult{}, err
 	}
 	in, pg, a, uctx, spec := g.in, g.page, g.actor, g.uctx, g.op
-	ctx, cancel := context.WithTimeout(ctx, callLimit(spec))
+	ctx, cancel := context.WithTimeout(ctx, m.callLimit(spec))
 	defer cancel()
 	select {
 	case <-pg.done:
