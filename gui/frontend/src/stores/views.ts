@@ -11,7 +11,7 @@ import { create } from "zustand";
 import { useUiStore } from "./ui";
 import { parsePluginView, showPluginView } from "./pluginPanel";
 import { leaveSubagent } from "./subagentView";
-import { closeNeedsPopup, openNeedsPopup } from "./needs";
+import { closeNeedsPopup, openNeedsPopup, popupDismissals } from "./needs";
 import { carriedOutPopup } from "./sidebarReport";
 import { presentPromptHistory } from "./historyComposers";
 import { presentFileFinder } from "./fileFinder";
@@ -155,9 +155,12 @@ export function showView(name: string, params?: Readonly<Record<string, string>>
     case "needs.popup": {
       // thread.next waiting: the daemon chose the thread whose Needs you popup opens (none: the
       // one open closes, as Ember's chat opened); seq goes back in this window's next report.
+      // A popup this window pressed for stays shut when the user closed one since (an Escape
+      // right after the key): dismissed is how many were closed at the press.
       const thread = params?.thread ?? "";
-      if (thread) openNeedsPopup(thread);
-      else closeNeedsPopup();
+      const closedSince = params?.dismissed !== undefined && Number(params.dismissed) !== popupDismissals();
+      if (thread && !closedSince) openNeedsPopup(thread);
+      else if (!thread) closeNeedsPopup();
       carriedOutPopup(Number(params?.seq ?? 0));
       return true;
     }

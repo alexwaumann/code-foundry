@@ -9171,6 +9171,12 @@
           "type": "ARG_TYPE_STRING",
           "description": "The window whose sidebar it goes by (its events stream's client id); default: the one in front",
           "internal": true
+        },
+        {
+          "name": "dismissed",
+          "type": "ARG_TYPE_STRING",
+          "description": "How many Needs you popups the user had closed in the window when it pressed; it goes back with the popup",
+          "internal": true
         }
       ],
       "rows": [

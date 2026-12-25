@@ -124,6 +124,17 @@ func TestThreadNextWaitingOpensAPopup(t *testing.T) {
 	if sv.GetName() != command.ViewNeedsPopup || sv.GetParams()["thread"] != "s-wait00000006" || sv.GetParams()["seq"] != "1" {
 		t.Errorf("intent %v", sv)
 	}
+	if _, ok := sv.GetParams()["dismissed"]; ok {
+		t.Errorf("a press without dismissed sent %v", sv.GetParams())
+	}
+	// The window's own press says how many popups the user had closed; it goes back with the
+	// popup, so that one closed since keeps it shut there.
+	if _, err := f.next(t, fromWindow, map[string]string{"among": "waiting", "dismissed": "3"}); err != nil {
+		t.Fatal(err)
+	}
+	if sent := f.emit.Intents(); len(sent) != 2 || sent[1].GetShowView().GetParams()["dismissed"] != "3" || sent[1].GetShowView().GetParams()["seq"] != "2" {
+		t.Errorf("intents %v, want the second with dismissed 3 and seq 2", sent)
+	}
 }
 
 // With no window it refuses; a thread is held to the rules on the user's focus; back goes with

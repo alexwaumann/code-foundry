@@ -17,7 +17,7 @@ import { registerCommandGuard } from "./commandGuards";
 import { amendCommands, watchCommands } from "./commands";
 import { getEmberAttentionId, useEmberStore } from "./ember";
 import { useLayoutStore } from "./layout";
-import { useNeedsStore } from "./needs";
+import { popupDismissals, useNeedsStore } from "./needs";
 import { focusedTab } from "./selectionBridge";
 import { getNeedsIds, getShellListOptions, getShellListThreads, getUnreadIds } from "./shellList";
 import { useShellSidebarStore } from "./shellSidebar";
@@ -131,10 +131,11 @@ export function startSidebarReport(pub: typeof publishSidebarOrder = publishSide
       markSidebarChanged();
     }),
     registerCommandGuard("thread.next", sidebarReportSettled),
-    // The window's own press goes by this window's sidebar, not the one in front.
+    // The window's own press goes by this window's sidebar, not the one in front, and says how
+    // many popups the user had closed (stores/needs.ts popupDismissals).
     amendCommands((name) => {
       const id = currentClientId();
-      return name === "thread.next" && id ? { window: id } : null;
+      return name === "thread.next" && id ? { window: id, dismissed: String(popupDismissals()) } : null;
     }),
     // The thread it went to takes the keyboard in its prompt, as a click on its row does, once
     // the layout shows it, unless another press moved on meanwhile.

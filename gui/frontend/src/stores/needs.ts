@@ -63,6 +63,24 @@ export function closeNeedsPopup(): void {
   if (useNeedsStore.getState().popup !== null) useNeedsStore.setState({ popup: null });
 }
 
+/** How many popups the user closed in this window (dismissNeedsPopup). */
+let dismissals = 0;
+
+/** The user closed the popup (Escape, ×, a click outside, Back): it closes, and a popup that a press made before asked for stays shut (popupDismissals). */
+export function dismissNeedsPopup(): void {
+  dismissals++;
+  closeNeedsPopup();
+}
+
+/**
+ * How many popups the user has closed in this window. The window's own thread.next sends it,
+ * and the daemon's needs.popup brings it back: one closed since the press opens none, so an
+ * Escape right after cmd+shift+n stays (stores/views.ts).
+ */
+export function popupDismissals(): number {
+  return dismissals;
+}
+
 /** The pointer entered an anchor again: its card may open. */
 export function rehoverNeedsAnchor(anchor: string): void {
   if (useNeedsStore.getState().dismissed === anchor) useNeedsStore.setState({ dismissed: null });

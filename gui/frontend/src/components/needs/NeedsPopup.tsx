@@ -11,7 +11,7 @@ import { useRequestSteps } from "@/components/thread/useRequestSteps";
 import { ThreadContext } from "@/components/thread/context";
 import { useThreadPlace } from "@/components/thread/useThreadPlace";
 import { useKeyboardReturn } from "@/shell/keyboardReturn";
-import { closeNeedsPopup, goToNeedsThread, useNeedsStore } from "@/stores/needs";
+import { closeNeedsPopup, dismissNeedsPopup, goToNeedsThread, useNeedsStore } from "@/stores/needs";
 import { startThreadWatch, useThreadPending, useThreadStore, useThreadWatch } from "@/stores/thread";
 import { useThreadsStore } from "@/stores/threads";
 import "@/components/thread/thread.css";
@@ -24,7 +24,7 @@ export function NeedsPopup() {
     <Dialog
       open={open}
       onOpenChange={(o) => {
-        if (!o) closeNeedsPopup();
+        if (!o) dismissNeedsPopup();
       }}
     >
       {open && <PopupContent key={threadId} threadId={threadId} />}
@@ -191,7 +191,7 @@ function PopupContent({ threadId }: { threadId: string }) {
       {hasAsk ? (
         <ThreadContext.Provider value={ctx}>
           {!ready && error && <p role="alert" className="px-4 pt-2 text-body-sm text-cf-error-text">{error}</p>}
-          <RequestPanel steps={steps} back={closeNeedsPopup} left={toggle} right={go} />
+          <RequestPanel steps={steps} back={dismissNeedsPopup} left={toggle} right={go} />
           {recent && <RecentMessages threadId={threadId} />}
         </ThreadContext.Provider>
       ) : (

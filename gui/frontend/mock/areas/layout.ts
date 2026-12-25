@@ -1800,7 +1800,7 @@ function viewCommands(world: World): CommandEntry[] {
         };
         const g = world.sidebarOrders.next(a.window ?? "", among, back, where, (g) => {
           if (g.popup) {
-            world.emitTo(showView("needs.popup", { thread: g.thread, seq: String(g.popupSeq) }));
+            world.emitTo(showView("needs.popup", { thread: g.thread, seq: String(g.popupSeq), ...(a.dismissed !== undefined ? { dismissed: a.dismissed } : {}) }));
             return;
           }
           const t = world.threads.get(g.thread);
