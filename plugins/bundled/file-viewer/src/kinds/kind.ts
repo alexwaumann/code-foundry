@@ -20,6 +20,8 @@ export interface BodyProps {
   /** The address did not load. Asks for another, once for each version of the file. */
   onBroken: () => void;
   onSource: () => void;
+  /** Reads the file again from the start: another watch, another address. */
+  onRetry: () => void;
   /** Says in the tab what went wrong, such as with a link. "" takes it away. */
   onProblem: (text: string) => void;
   /** What Copy contents copies in this look, made when it is pressed: a table in the order shown.

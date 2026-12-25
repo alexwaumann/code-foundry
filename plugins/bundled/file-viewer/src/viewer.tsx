@@ -25,14 +25,14 @@ export function Viewer(props: { model: ViewContext; path: string; location: View
 function Watched({ model, path, location, onRetry }: { model: ViewContext; path: string; location: ViewLocation | null; onRetry: () => void }) {
   const { data: file, error } = useResource("file.stat", { path });
   if (!file) return error ? <CannotRead detail={error} onRetry={onRetry} /> : null;
-  return <Shown model={model} path={path} location={location} file={file} error={error ?? ""} />;
+  return <Shown model={model} path={path} location={location} file={file} error={error ?? ""} onRetry={onRetry} />;
 }
 
 function CannotRead({ detail, onRetry }: { detail: string; onRetry: () => void }) {
   return <State icon={TriangleAlert} title="Cannot read the file" detail={detail}><Button size="sm" variant="outline" onClick={onRetry}>Retry</Button></State>;
 }
 
-function Shown({ model, path, location, file, error }: { model: ViewContext; path: string; location: ViewLocation | null; file: FileInfo; error: string }) {
+function Shown({ model, path, location, file, error, onRetry }: { model: ViewContext; path: string; location: ViewLocation | null; file: FileInfo; error: string; onRetry: () => void }) {
   const now = useNow();
   const named = useMemo(() => kindOf(file), [file]);
   const [wrap, setWrap] = useSharedPreference("wrap", false);
@@ -87,11 +87,11 @@ function Shown({ model, path, location, file, error }: { model: ViewContext; pat
     if (file.dir) return <State icon={Folder} title="This is a folder" detail={path} />;
     if (needs === "address" ? !address.data : !read) {
       const failed = text.error || address.error;
-      return failed ? <CannotRead detail={failed} onRetry={needs === "address" ? address.onError : text.reload} /> : null;
+      return failed ? <CannotRead detail={failed} onRetry={needs === "address" ? onRetry : text.reload} /> : null;
     }
     if (read?.binary) return <State icon={FileX} title={`Binary file · ${formatSize(file.size)}`} detail={path} />;
     if (!source) return <kind.Body key={refreshes} file={file} content={content} wrap={wrap}
-      onDetails={onDetails} onBroken={address.onError} onSource={onSource} onProblem={setProblem} onCopy={onCopy} />;
+      onDetails={onDetails} onBroken={address.onError} onSource={onSource} onRetry={onRetry} onProblem={setProblem} onCopy={onCopy} />;
     return <Code className="code" onSelect={setSelected} onTop={onTop} name={path} text={read!.text} wrap={wrap} {...(kind?.language && { language: kind.language })}
       marked={location && { start: location.line, end: location.endLine ?? location.line }} {...(location && { reveal: location.seq })} />;
   }

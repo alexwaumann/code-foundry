@@ -14,7 +14,7 @@ Right-click a File tab and choose **Switch to Original** for the app's own viewe
 | Mermaid | `.mmd`, `.mermaid` | The diagram, with its type and a flowchart's nodes, or source. One that cannot be drawn shows the parser's message |
 | Images | what the app knows as an image | Fitted to the tab. An SVG also as source |
 | PDF | `.pdf` | Its pages, drawn as you reach them |
-| Video and audio | what the app knows as such | The system's player |
+| Video and audio | what the app knows as such | Its own player: speed, volume and mute shared by every tab, the keys while it has the keyboard, full screen where the frame allows it, and a clear state for a format WebKit cannot play |
 | Logs | `.log` | The last 1 MiB, each line's time, level and fields in columns, with terminal colours. Show one level's lines alone. Stays at the end while you are there, and comes back where you left it |
 | Terminal output | `.out`, `.ansi`, and a `.txt` or a file without an extension that has terminal colours in it | As a log, with nothing in its text read as more |
 | Tables | `.csv`, `.tsv` | A grid, or source. A column's name sorts by it. Copy contents copies the rows in the order shown, separated by tabs. Cells beyond the header get a column of their own |

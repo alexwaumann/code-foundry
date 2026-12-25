@@ -307,6 +307,8 @@ export interface PluginDeps {
   diskText?: (path: string) => string | null;
   /** fsx.RealPath on the mock disk: where a path's links lead. */
   realOf?: (path: string) => string;
+  /** PageLinks.hold: the addresses a page's file.stat has work until the returned function is called. */
+  holdPage?: (view: string) => () => void;
   /** The registered checkout that holds a path. */
   checkout: TargetDeps["checkout"];
   /** The files that the user showed to a File tab's view. */
@@ -529,6 +531,8 @@ export class MockPlugins {
   /** The home the plugin directories are under (PluginService.List's plugins_dir and data_dir). */
   home = MOCK_HOME;
 
+  private readonly pageHolds = new Map<string, { key: string; release: () => void }>();
+
   constructor(private readonly deps: PluginDeps) {
     this.reset();
   }
@@ -536,6 +540,7 @@ export class MockPlugins {
   reset(): void {
     // The seeded hello is running from here: its watch has the first total.
     this.helloThreads = this.deps.threadTotal();
+    for (const k of this.instances.keys()) this.letGoOfPage(k);
     for (const i of this.instances.values()) {
       i.view.close();
       if (i.grace) clearTimeout(i.grace);
@@ -1715,6 +1720,7 @@ export class MockPlugins {
       this.plugins.delete(name);
       for (const [k, i] of this.instances) {
         if (i.plugin !== name) continue;
+        this.letGoOfPage(k);
         i.view.close();
         if (i.grace) clearTimeout(i.grace);
         this.instances.delete(k);
@@ -1877,7 +1883,26 @@ export class MockPlugins {
     // the page; none that pages may not read, unless the user showed it there.
     const real = window && told ? (this.deps.realOf?.(told) ?? told) : "";
     const file = real && (!pageRefused(real) || grant?.covers(real)) ? real : "";
-    return { path: "", view: q.instance, check, ...(threadId && { thread: threadId }), ...(file && { file }), ...(grant && { grant }) };
+    return { path: "", view: this.openPage(q.instance), check, ...(threadId && { thread: threadId }), ...(file && { file }), ...(grant && { grant }) };
+  }
+
+  /**
+   * The page of an instance as long as its version is on screen (frontend_call.go WithOpenPage):
+   * what a page's file.stat gives its addresses by. Another version lets go of the last one's;
+   * one whose instance closes keeps them until the plugin goes, which only the mock allows.
+   */
+  private openPage(instance: string): string {
+    const key = `plugin:${instance}:${String(this.instances.get(instance)?.view.version ?? 0)}`;
+    const held = this.pageHolds.get(instance);
+    if (held?.key === key) return key;
+    held?.release();
+    this.pageHolds.set(instance, { key, release: this.deps.holdPage?.(key) ?? (() => undefined) });
+    return key;
+  }
+
+  private letGoOfPage(instance: string): void {
+    this.pageHolds.get(instance)?.release();
+    this.pageHolds.delete(instance);
   }
 
   /** PluginService.PagePreferences: a mounted page's own values and what its surface shares. */
