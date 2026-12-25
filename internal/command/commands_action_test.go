@@ -13,6 +13,7 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	core "github.com/alexwaumann/code-foundry/internal/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -153,22 +154,38 @@ func TestActionRunWait(t *testing.T) {
 	}
 }
 
-// A caller that goes away while action.run --wait waits stops the background run it
-// started; a terminal run, on screen, stays.
+// A caller that goes away while action.run --wait waits (Ctrl-C, a closed page) stops the
+// background run it started; a terminal run, on screen, stays. A wait that runs out of time,
+// as a page's does after an hour, ends, and the run goes on, which the caller is told.
 func TestActionRunWaitInterrupted(t *testing.T) {
 	for _, tt := range []struct {
 		name     string
 		mode     string
+		deadline bool
 		wantStop bool
-	}{{"background", "background", true}, {"terminal", "terminal", false}} {
+	}{
+		{"background, the caller leaves", "background", false, true},
+		{"terminal, the caller leaves", "terminal", false, false},
+		{"background, the wait runs out", "background", true, false},
+		{"terminal, the wait runs out", "terminal", true, false},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
 			act := &commandtest.Action{WaitBlocks: true}
 			reg := actionRegistry(t, act, nil)
 			ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 			defer cancel()
+			if !tt.deadline {
+				ctx, cancel = context.WithCancel(context.Background())
+				defer cancel()
+				time.AfterFunc(50*time.Millisecond, cancel)
+			}
 			_, err := reg.Invoke(ctx, command.Context{ActiveThreadID: "s1"}, "action.run", map[string]string{"action": "test", "wait": "true", "mode": tt.mode})
-			if !errors.Is(err, context.DeadlineExceeded) {
-				t.Fatalf("err = %v, want the deadline", err)
+			var left *detached.Error
+			switch {
+			case tt.deadline && (!errors.As(err, &left) || left.Follow != "action.runs"):
+				t.Fatalf("err = %v, want one that says the run goes on, and where to follow it", err)
+			case !tt.deadline && !errors.Is(err, context.Canceled):
+				t.Fatalf("err = %v, want the caller's cancellation", err)
 			}
 			var stops []commandtest.StopActionRun
 			for _, m := range act.Requests() {

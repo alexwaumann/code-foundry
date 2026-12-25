@@ -149,7 +149,7 @@ The host supplies the linked thread. A page cannot set the linked thread ID or p
 `{ ok: false, code, error }`, never a rejection, and are the same in an HTML page's `window.cf`
 (the code-foundry-pages skill). `code` is one list for all of them
 ([the codes](reads.md#why-a-read-failed)): `declined` is the user's no, `cancelled` the page's own,
-`timeout` no answer, `failed` anything else.
+`timeout` no answer, `running` goes on by itself, `failed` anything else.
 On a mounted page, `view.invoke(name, args)` waits for the user to answer a confirmation
 in that window and for the action to finish.
 A confirmation times out after 90 seconds. `{ signal }` as the third

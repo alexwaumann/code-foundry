@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -16,8 +17,12 @@ import (
 // branchDeleteCommand is git.branch.delete.
 func branchDeleteCommand(r *Registry, b ProjectBackend, notGit NotGitFunc) Command {
 	return Command{
-		Name:      "git.branch.delete",
-		Page:      &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list"}},
+		Name: "git.branch.delete",
+		Page: &PageAction{
+			Changes: []string{"diff.file", "diff.get", "git.branch.list"},
+			// Origin's branch is fetched, the pull requests on it are moved, and it is deleted there.
+			Takes: 5 * time.Minute,
+		},
 		JSON:      reflect.TypeFor[pageapi.DeletedBranch](),
 		NoPalette: true,
 		Title:     "Delete Branch",

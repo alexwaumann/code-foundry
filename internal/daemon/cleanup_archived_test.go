@@ -81,6 +81,7 @@ func TestArchiveCleanup(t *testing.T) {
 			}
 			c.ctx, c.cancel = context.WithCancel(context.Background())
 			c.archived(archived)
+			c.wg.Wait() // its end: stop would have it begin no removal
 			c.stop()
 			removed := pf.removed()
 			if !slices.Equal(removed, tt.wantRemoved) {

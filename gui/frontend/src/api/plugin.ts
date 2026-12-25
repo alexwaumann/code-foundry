@@ -32,7 +32,7 @@ import {
 import { toUiContext, type UiContextView } from "./command";
 import { daemon, type DaemonConnection } from "./endpoint";
 import { HEARTBEAT, type Heartbeat } from "./stream";
-import { pageOperations, userWaitMs } from "./pageOperations";
+import { callMs, pageOperations } from "./pageOperations";
 import { ms } from "./timestamp";
 
 /** Text, pill and notice colour. "" is neutral. */
@@ -427,20 +427,24 @@ export function pageReply({ message, dataJson, exitCode, asked, confirmation }: 
   };
 }
 
+/** How long the daemon's own answer at an action's limit may take to come back: the window waits that long past it. */
+const answerMs = 5000;
+
 /**
- * How long the window waits for a page's call of command: usualMs, and for one that waits for the
- * user's answer in a dialog of the Mac's (the save dialog of file.write with saveAs) that wait as
- * well, which the daemon ends first.
+ * How long the window waits for a page's call of command: usualMs, and for an action that takes
+ * longer than callMs (takesMs), such as a clone or the save dialog's answer, as much longer, with
+ * time for the daemon's answer at its limit, which says whether what it started goes on.
  */
 export function pageCallMs(command: string, usualMs: number): number {
-  return pageOperations.get(command)?.waitsForUser ? userWaitMs + usualMs : usualMs;
+  const takesMs = pageOperations.get(command)?.takesMs;
+  return takesMs ? usualMs + takesMs - callMs + answerMs : usualMs;
 }
 
 export async function callFrontend(req: FrontendCall, signal: AbortSignal, answer?: { confirmationId: string; approved: boolean }) {
   const c = await daemon.client(PluginService);
   return pageReply(await c.callFrontend({
     ...req, version: BigInt(req.version), interactive: !req.readOnly, ...answer,
-  }, { signal, timeoutMs: pageCallMs(req.command, 15000) }));
+  }, { signal, timeoutMs: pageCallMs(req.command, callMs) }));
 }
 
 /** A page's own values and what all pages of its surface share, as JSON ("" for none). With

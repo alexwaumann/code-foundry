@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
@@ -39,13 +40,13 @@ const (
 	// see live edits, so the live backstop poll runs every 5 min (and IdlePollInterval
 	// aligns with IdleFetchInterval at 15 min).
 	DefaultPollInterval = 5 * time.Minute
-	// fetchTimeout bounds one `git fetch`; worktreeTimeout bounds worktree add/remove,
+	// fetchTimeout bounds one `git fetch`; WorktreeTimeout bounds worktree add/remove,
 	// which may check out or delete a large tree.
 	fetchTimeout    = 2 * time.Minute
-	worktreeTimeout = 5 * time.Minute
-	// startFetchTimeout bounds CreateWorktree's fetch of its start point: the user is
-	// waiting, and a stale start point is better than a long hang.
-	startFetchTimeout = 20 * time.Second
+	WorktreeTimeout = 5 * time.Minute
+	// StartFetchTimeout bounds CreateWorktree's fetch of its start point, and DeleteBranch's of
+	// origin's branch: the user is waiting, and a stale start point is better than a long hang.
+	StartFetchTimeout = 20 * time.Second
 )
 
 // Options configures Start.
@@ -875,7 +876,7 @@ func (g *Git) CreateWorktree(ctx context.Context, opts CreateWorktreeOptions) (W
 		path = filepath.Clean(opts.Path)
 	}
 
-	ctx, cancel := context.WithTimeout(ctx, worktreeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, WorktreeTimeout)
 	defer cancel()
 	g.dropStaleWorktrees(ctx, m, path, opts.Branch)
 	if err := requireFree(path); err != nil {
@@ -1152,7 +1153,7 @@ func refspecWrites(spec, ref string) bool {
 // fetchStartPoint fetches ref's branch from its remote when ref is a remote-tracking
 // ref ("<remote>/<branch>" for a configured remote), so a new branch starts at the
 // remote's current tip. Anything else (a local branch, a sha, a tag) is left alone.
-// The fetch is bounded by startFetchTimeout. A failure is logged and ignored: the
+// The fetch is bounded by StartFetchTimeout. A failure is logged and ignored: the
 // worktree is then created from the existing, possibly stale, ref.
 func (g *Git) fetchStartPoint(ctx context.Context, m *projectMeta, ref string, opts CreateWorktreeOptions) {
 	remotes, err := g.remoteNames(ctx, m)
@@ -1210,9 +1211,9 @@ func (g *Git) remoteNames(ctx context.Context, m *projectMeta) ([]string, error)
 	return strings.Fields(string(out)), nil
 }
 
-// fetchRemoteBranch is FetchBranch in m's repository, bounded by startFetchTimeout.
+// fetchRemoteBranch is FetchBranch in m's repository, bounded by StartFetchTimeout.
 func (g *Git) fetchRemoteBranch(ctx context.Context, m *projectMeta, remote, branch string) error {
-	ctx, cancel := context.WithTimeout(ctx, startFetchTimeout)
+	ctx, cancel := context.WithTimeout(ctx, StartFetchTimeout)
 	defer cancel()
 	return g.FetchBranch(ctx, m.Path, remote, branch)
 }
@@ -1296,8 +1297,17 @@ func (g *Git) RemoveWorktree(ctx context.Context, opts RemoveWorktreeOptions) er
 	if f := g.removing.Load(); f != nil {
 		(*f)(path)
 	}
-	ctx, cancel := context.WithTimeout(ctx, worktreeTimeout)
-	defer cancel()
+	// git deletes the checkout's files, which takes a while for many of them, and only then forgets
+	// it: one stopped halfway leaves a checkout with half its files that a second remove without
+	// force refuses for its changes. So a caller who leaves (a closed page, an interrupted CLI)
+	// does not stop it: it goes on to its end.
+	return detached.Do(ctx, WorktreeTimeout, "Removing "+path, "worktree.list", func(ctx context.Context) error {
+		return g.removeWorktree(ctx, m, wt, path, opts)
+	})
+}
+
+// removeWorktree is RemoveWorktree once its checks passed.
+func (g *Git) removeWorktree(ctx context.Context, m *projectMeta, wt Worktree, path string, opts RemoveWorktreeOptions) error {
 	args := []string{"worktree", "remove"}
 	if opts.Force {
 		args = append(args, "--force")

@@ -30,7 +30,7 @@ func (g *Git) AbandonWorktree(ctx context.Context, opts AbandonWorktreeOptions) 
 	if !InsideRoot(opts.Path, g.wtRoot) {
 		return fmt.Errorf("%w: worktree path %s is outside %s", ErrInvalidArgument, opts.Path, g.wtRoot)
 	}
-	ctx, cancel := context.WithTimeout(ctx, worktreeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, WorktreeTimeout)
 	defer cancel()
 	if err := g.undoAdd(ctx, m, opts); err != nil {
 		return err

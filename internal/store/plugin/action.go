@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/alexwaumann/code-foundry/internal/command"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -242,10 +243,15 @@ func namedCommandStep(m *Manager, c namedCommand, args map[string]string, agreed
 // CommandErrorCode is why a command failed, for a page and for --json: the code the command
 // gave its failure, if it gave one (pageapi.Error), else what kind of failure it is.
 func CommandErrorCode(err error) pageapi.ErrorCode {
-	var coded *pageapi.Error
+	var (
+		coded *pageapi.Error
+		left  *detached.Error
+	)
 	switch {
 	case errors.As(err, &coded):
 		return coded.Code
+	case errors.As(err, &left): // before its context's error, which it wraps
+		return pageapi.Running
 	case errors.Is(err, command.ErrInvalidArgs):
 		return pageapi.Invalid
 	case errors.Is(err, command.ErrUnavailable):

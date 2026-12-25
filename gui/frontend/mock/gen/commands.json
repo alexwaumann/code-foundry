@@ -340,7 +340,7 @@
         {
           "name": "wait",
           "type": "ARG_TYPE_BOOL",
-          "description": "Wait for the run to finish; print its output (background) and exit with its code. Interrupting the wait stops a background run"
+          "description": "Wait for the run to finish; print its output (background) and exit with its code. Interrupting the wait stops a background run; one that runs out of time (a page's, after an hour) leaves it going"
         },
         {
           "name": "here",

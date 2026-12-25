@@ -209,7 +209,7 @@
         }
         // The host bounds the prompt separately from each RPC. It gives up a call after 15 s, and
         // has the result of an act or a request wait for the watches after that (PageWatches.settled).
-        const ms = type === "invoke" || type === "credential" || type === "dictate" ? limits.invokeMs : type === "request" || type === "act" ? 17500 : limits.readMs;
+        const ms = type === "invoke" ? common.invokeMs(command) : type === "credential" || type === "dictate" ? limits.invokeMs : type === "request" || type === "act" ? 17500 : limits.readMs;
         timer = type === "dialog" ? undefined : setTimeout(() => { stop(common.timedOut(command, ms)); }, ms);
         calls.set(id, waiting);
         try {

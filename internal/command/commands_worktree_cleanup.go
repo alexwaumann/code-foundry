@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -63,8 +64,12 @@ func RegisterProjectCleanup(r *Registry, d ProjectCleanupDeps) error {
 		return res.Msg, nil
 	}
 	return r.RegisterAll(needs(projectB, needs(ops, Command{
-		Name:  "worktree.cleanup",
-		Page:  &PageAction{Changes: []string{"worktree.list"}},
+		Name: "worktree.cleanup",
+		Page: &PageAction{
+			Changes: []string{"worktree.list"},
+			// A fetch, then each checkout as worktree.delete.
+			Takes: 10 * time.Minute,
+		},
 		JSON:  reflect.TypeFor[pageapi.CleanedWorktrees](),
 		Title: "Clean Up Merged Worktrees",
 		Description: "Fetch, then remove the project's worktrees whose work is in origin/<default>: " +

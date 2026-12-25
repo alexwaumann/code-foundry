@@ -399,6 +399,14 @@ func TestCleanupRealProject(t *testing.T) {
 	}
 	check("dry run, abandoned", abandoned, map[string]string{wt["fresh"]: AbandonedReason}, map[string]string{})
 
+	// A caller who has left begins no removal.
+	gone, leave := context.WithCancel(ctx)
+	_, err = Cleanup(gone, h.store, CleanupOptions{ProjectID: r.ID, Removing: told,
+		Hold: func(w Worktree) string { leave(); return hold(w) }})
+	if !errors.Is(err, context.Canceled) || len(removing) != 0 {
+		t.Fatalf("a cleanup whose caller left: %v, and it began to remove %v", err, removing)
+	}
+
 	res, err := Cleanup(ctx, h.store, CleanupOptions{ProjectID: r.ID, Hold: hold, Removing: told})
 	if err != nil {
 		t.Fatal(err)

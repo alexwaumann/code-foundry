@@ -138,12 +138,11 @@ func (g pageCaller) call(req FrontendCall) pageCall {
 }
 
 // callLimit is how long a page's call of op may take, the relay's and the run of its action
-// alike (PageAction.Run), so that the two cannot differ: Options.CallTime, and for one that
-// waits for the user's answer in a dialog of the Mac's that wait as well, so that the command's
-// own end of it comes first.
+// alike (PageAction.Run), so that the two cannot differ: Options.CallTime, or what the operation
+// declares that it takes, so that the command's own limits end it first.
 func (m *Manager) callLimit(op pageapi.Operation) time.Duration {
-	if op.WaitsForUser() {
-		return pageapi.UserWait + m.opts.CallTime
+	if t := op.Takes(); t > 0 {
+		return t
 	}
 	return m.opts.CallTime
 }

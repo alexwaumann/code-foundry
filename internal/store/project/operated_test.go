@@ -3,6 +3,7 @@ package project_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/db/dbtest"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/pageop/pageoptest"
 	"github.com/alexwaumann/code-foundry/internal/store/gitops"
@@ -36,9 +38,10 @@ type app struct {
 	bus                         *bus.Bus
 	gone                        func() // runs once git has deleted a branch on origin
 	removed                     func() // runs once git has removed a worktree
+	pushesTo                    func() // runs once git has told where origin is
 }
 
-// Run is project.Runner, for a test that sets gone or removed.
+// Run is project.Runner, for a test that sets gone, removed or pushesTo.
 func (a *app) Run(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	out, err := project.ExecRunner{}.Run(ctx, dir, args...)
 	if slices.Contains(args, "--delete") && a.gone != nil {
@@ -46,6 +49,9 @@ func (a *app) Run(ctx context.Context, dir string, args ...string) ([]byte, erro
 	}
 	if len(args) > 1 && args[0] == "worktree" && args[1] == "remove" && a.removed != nil {
 		a.removed()
+	}
+	if len(args) > 1 && args[0] == "remote" && args[1] == "get-url" && a.pushesTo != nil {
+		a.pushesTo()
 	}
 	return out, err
 }
@@ -389,7 +395,8 @@ func TestDeletedBranchIsShown(t *testing.T) {
 	}
 	refs("after a refusal", has(`"origin/theirs"`))
 
-	// The caller may leave: what is left to read is read all the same.
+	// The caller may leave once GitHub was changed: the rest goes on, and what is left to read
+	// is read all the same.
 	a.git(a.elsewhere, "push", "-q", "origin", "main:feat")
 	a.git(a.main, "fetch", "-q")
 	a.reread()
@@ -397,10 +404,44 @@ func TestDeletedBranchIsShown(t *testing.T) {
 	ctx, leave := context.WithCancel(t.Context())
 	a.gone = leave
 	_, err = a.projects.DeleteBranch(ctx, project.DeleteBranchOptions{ProjectID: a.id, Branch: "feat", Remote: true, Force: true})
-	if err != nil {
-		t.Fatal(err)
+	if left := (*detached.Error)(nil); err != nil && !errors.As(err, &left) {
+		t.Fatalf("its caller left as origin's branch went, and was told %v", err)
 	}
 	twin("after its caller left", has(`"gone":true`))
+
+	// One whose caller left once every check had passed, before anything was deleted, deletes it
+	// all the same, and shows what it deleted.
+	a.git(a.elsewhere, "push", "-q", "origin", "main:feat")
+	a.git(a.main, "fetch", "-q")
+	a.reread()
+	twin("with the branch back again", has(`"gone":false`))
+	ctx, leave = context.WithCancel(t.Context())
+	a.gone, a.pushesTo = nil, leave
+	_, err = a.projects.DeleteBranch(ctx, project.DeleteBranchOptions{ProjectID: a.id, Branch: "feat", Remote: true, Force: true})
+	if left := (*detached.Error)(nil); err != nil && !errors.As(err, &left) {
+		t.Fatalf("its caller left before origin's branch went, and was told %v", err)
+	}
+	twin("after its caller left first", has(`"gone":true`))
+}
+
+// A caller who leaves while git removes a worktree stops nothing: git ends its work, the
+// branch goes with it, and whoever watches the branches hears of it.
+func TestWorktreeRemovalGoesOnWithoutItsCaller(t *testing.T) {
+	a := newApp(t, func(a *app) project.Runner { return a })
+	a.begin()
+	refs := a.watch("git.branch.list", map[string]string{})
+	refs("before", has(`"name":"feat"`))
+	ctx, leave := context.WithCancel(t.Context())
+	a.removed = leave
+
+	err := a.projects.RemoveWorktree(ctx, project.RemoveWorktreeOptions{ProjectID: a.id, Path: a.feat, DeleteBranch: true, Force: true})
+	if left := (*detached.Error)(nil); err != nil && !errors.As(err, &left) {
+		t.Fatalf("its caller left as git removed the worktree, and was told %v", err)
+	}
+	refs("after its caller left", lacks(`"name":"feat"`))
+	if _, err := os.Stat(a.feat); !os.IsNotExist(err) {
+		t.Errorf("the worktree's folder: %v", err)
+	}
 }
 
 // A branch that goes with its worktree is a ref that moved for every other checkout. Whoever

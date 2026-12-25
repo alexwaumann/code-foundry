@@ -2,11 +2,38 @@ package bridge
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
+
+// The page's clock gives each long action the time that the daemon gives it: the script starts
+// with them, in milliseconds, before calls.js reads them.
+func TestScriptCarriesWhatActionsTake(t *testing.T) {
+	head, _, ok := strings.Cut(string(Script()), ";\n")
+	object, found := strings.CutPrefix(head, "window.__cfTakes = ")
+	if !ok || !found {
+		t.Fatalf("the script starts %.80q, want window.__cfTakes", head)
+	}
+	var got map[string]int64
+	if err := json.Unmarshal([]byte(object), &got); err != nil {
+		t.Fatalf("window.__cfTakes: %v", err)
+	}
+	want := map[string]int64{}
+	for _, op := range pageapi.Operations() {
+		if t := op.Takes(); t > 0 {
+			want[op.Name] = t.Milliseconds()
+		}
+	}
+	if len(want) == 0 || !reflect.DeepEqual(got, want) {
+		t.Errorf("window.__cfTakes = %v, want %v", got, want)
+	}
+}
 
 func TestLoads(t *testing.T) {
 	for document, want := range map[string]Loaded{

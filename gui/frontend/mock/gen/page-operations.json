@@ -11400,6 +11400,7 @@
   "keepsValue": [
     "unavailable",
     "timeout",
+    "running",
     "cancelled",
     "declined",
     "confirmation-required",

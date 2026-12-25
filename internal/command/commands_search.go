@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -87,8 +88,13 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 	}
 	return r.RegisterAll(needs(b,
 		Command{
-			Name:      "search.start",
-			Page:      &PageAction{Changes: []string{"search.list"}},
+			Name: "search.start",
+			Page: &PageAction{
+				Changes: []string{"search.list"},
+				// A search lives up to its start (30 s), the question's send (30 s) and its 2
+				// minutes; a wait outlasts that.
+				Takes: 4 * time.Minute,
+			},
 			JSON:      searchEntryJSON,
 			NoPalette: true,
 			Title:     "Agent Search",
@@ -110,6 +116,10 @@ func RegisterSearch(r *Registry, d SearchDeps) error {
 					return entryResult(ctx, c, e)
 				}
 				done, err := d.Wait(ctx, e.GetId())
+				if err != nil && ctx.Err() != nil {
+					// The search runs apart from its caller: it goes on.
+					return Result{}, detached.Left(ctx, "The search "+e.GetId(), "search.list")
+				}
 				if err != nil {
 					return Result{}, err
 				}

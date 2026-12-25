@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 )
 
 // mergeWorld is the fake GitHub for merges: #1 open, #2 draft, #3 merged, #4 open from
@@ -468,8 +469,9 @@ func TestMergePullRequestCallerLeaves(t *testing.T) {
 	}()
 	<-started
 	cancel()
-	if err := <-done; !errors.Is(err, context.Canceled) {
-		t.Fatalf("err = %v, want context.Canceled", err)
+	// The merge keeps its place, and the caller is told that it goes on.
+	if err, left := <-done, (*detached.Error)(nil); !errors.Is(err, context.Canceled) || !errors.As(err, &left) || left.Follow != "pr.get or pr.list" {
+		t.Fatalf("err = %v, want the caller's cancellation, and that the merge goes on", err)
 	}
 	close(release)
 	// The worker runs one job at a time: this one ends after the merge's.

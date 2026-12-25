@@ -3,6 +3,7 @@ package command
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	layoutstore "github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -330,8 +332,12 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 			},
 		},
 		Command{
-			Name:      "action.run",
-			Page:      &PageAction{Changes: []string{"action.list", "action.runs", "terminal.list"}, NewTab: true},
+			Name: "action.run",
+			Page: &PageAction{
+				Changes: []string{"action.list", "action.runs", "terminal.list"}, NewTab: true,
+				// With wait, a page waits for the run an hour at most; the run goes on past that.
+				Takes: time.Hour,
+			},
 			JSON:      actionRunJSON,
 			NoPalette: true,
 			Title:     "Run Action",
@@ -348,7 +354,7 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				{Name: "worktree", Type: Path, Context: ContextWorktree, Description: "Without a thread: the registered worktree it runs in"},
 				modeArg,
 				{Name: "wait", Type: Bool, Description: "Wait for the run to finish; print its output (background) and exit with its code. " +
-					"Interrupting the wait stops a background run"},
+					"Interrupting the wait stops a background run; one that runs out of time (a page's, after an hour) leaves it going"},
 				{Name: "here", Type: Path, DefaultToCwd: true, CLIOnly: true, Description: "Where the CLI runs: without a thread or worktree, " +
 					"the registered worktree containing it owns the run (CLI default: the working directory)"},
 				notForPages(terminalPaneArg),
@@ -392,10 +398,16 @@ func RegisterAction(r *Registry, d ActionDeps) error {
 				}
 				if a.Bool("wait") {
 					out, ended, err := waitRun(ctx, d, run.GetId())
-					if err != nil && ctx.Err() != nil && run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND {
-						// The caller went away (Ctrl-C, a timed-out tool call): the background
-						// run it started for itself would go on unseen, so it stops too. A
-						// terminal run stays: it is on screen and closes with its tab.
+					switch {
+					case err == nil || ctx.Err() == nil:
+					case errors.Is(ctx.Err(), context.DeadlineExceeded):
+						// The caller's wait had a limit (a page's call has Page.Takes): it ends,
+						// and the run goes on, which the caller is told.
+						return Result{}, detached.Left(ctx, run.GetActionName()+" (run "+run.GetId()+")", "action.runs")
+					case run.GetMode() == v1.ActionRunMode_ACTION_RUN_MODE_BACKGROUND:
+						// The caller went away (Ctrl-C, a closed page): the background run it
+						// started for itself would go on unseen, so it stops too. A terminal run
+						// stays: it is on screen and closes with its tab.
 						stopAbandoned(ctx, d, run.GetId())
 					}
 					if err != nil {

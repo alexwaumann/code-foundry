@@ -103,7 +103,7 @@ func formatFolderSkills(found []pageapi.CheckoutSkill) string {
 func skillEnableCommand(d SkillDeps, nameArg, kindArg ArgSpec) Command {
 	return Command{
 		Name:      "skill.enable",
-		Page:      &PageAction{Changes: []string{"plugin.list", "plugin.logs", "skill.list", "skill.search"}},
+		Page:      &PageAction{Changes: []string{"plugin.list", "plugin.logs", "skill.list", "skill.search"}, Takes: skillWork},
 		JSON:      skillChangeJSON,
 		NoPalette: true,
 		Title:     "Enable Skill",

@@ -7,6 +7,7 @@ export type PageErrorCode =
   | "changed"
   | "unavailable"
   | "timeout"
+  | "running"
   | "too-large"
   | "too-many"
   | "cancelled"
@@ -759,7 +760,7 @@ export interface CommandTypes {
     /** Project: id, name, or a path inside it (default: the thread's, the worktree's, or the working directory's) */
     project?: string;
   }, null];
-  /** Run an action for a thread (thread; default: the active one): an action of any of its projects, in its checkout of that project; else for a worktree (worktree; default: the active one), else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); mode says where instead. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane (pane: in that pane); it stays after the run ends. wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails. The result waits for the page's watches of action.list, action.runs, terminal.list. */
+  /** Run an action for a thread (thread; default: the active one): an action of any of its projects, in its checkout of that project; else for a worktree (worktree; default: the active one), else the registered worktree containing the working directory. It runs where the action says (a terminal, or the background); mode says where instead. A terminal run gets a tab in the window: linked to the thread and placed beside it, or, for a worktree, in the focused pane (pane: in that pane); it stays after the run ends. wait waits for it to finish, prints a background run's output, and exits with the action's exit code, or with 125 when code-foundry itself fails. A call may take up to an hour. The result waits for the page's watches of action.list, action.runs, terminal.list. */
   "action.run": [{
     /** Action name (ignoring case) or id */
     action: string;
@@ -769,7 +770,7 @@ export interface CommandTypes {
     worktree?: string;
     /** Where it runs: terminal (a tab in the window) or background (its output captured) */
     mode?: ActionRunMode;
-    /** Wait for the run to finish; print its output (background) and exit with its code. Interrupting the wait stops a background run */
+    /** Wait for the run to finish; print its output (background) and exit with its code. Interrupting the wait stops a background run; one that runs out of time (a page's, after an hour) leaves it going */
     wait?: boolean;
     /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there */
     focus?: boolean;
@@ -936,7 +937,7 @@ export interface CommandTypes {
     /** The bundle id of the editor to open it with, as file.apps gives it, or com.apple.finder to show it in Finder. No other app is opened. Without one it is the editor that the user has set. */
     app?: string;
   }, null];
-  /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. With saveAs the user picks the place in the Mac's save dialog, which asks them before it replaces a file, and the call waits for them: up to 10 minutes. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64. The result waits for the page's watches of file.stat, worktree.list. */
+  /** Writes a file, anywhere the user can but in Code Foundry's own data, and asks nobody. A file that is there is replaced only with its etag from file.stat or file.read, and only while it still has that etag. Otherwise the error is changed and nothing is written: its message has the etag the file has now. With create, the error is changed when anything is there. A symlink is written through, and the folder must be there. With saveAs the user picks the place in the Mac's save dialog, which asks them before it replaces a file, and the call waits for them: up to 10 minutes. The arguments may take 392 KiB as JSON: about that much plain text, or 290 KiB of bytes in base64. A call may take up to 10 minutes and 15 s. The result waits for the page's watches of file.stat, worktree.list. */
   "file.write": [{
     /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
     path: string;
@@ -953,7 +954,7 @@ export interface CommandTypes {
     /** Let the user pick the place in the Mac's save dialog, in the window in front. The dialog opens in path's folder with its name filled in, and asks the user before it replaces a file, so give no etag and no create. With text or contents only. Refused with no window open, and in a browser, which has no such dialog. */
     saveAs?: boolean;
   }, FileWritten | null];
-  /** Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them. The result waits for the page's watches of diff.file, diff.get, git.branch.list. */
+  /** Delete a branch no worktree has checked out (its worktree removed); remote: origin's too. Without force the branch, and origin's copy, must be merged into the default branch (or landed there squash- or rebase-merged); otherwise nothing is deleted and the error counts the unmerged commits. Open pull requests based on origin's branch move to the default branch first; if one cannot, nothing is deleted. With force GitHub closes them. A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list. */
   "git.branch.delete": [{
     /** Branch name */
     branch: string;
@@ -964,7 +965,7 @@ export interface CommandTypes {
     /** Also delete the branch on origin */
     remote?: boolean;
   }, DeletedBranch | null];
-  /** Fetch from the remote and prune deleted branches (`git fetch --prune`). With project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git). The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  /** Fetch from the remote and prune deleted branches (`git fetch --prune`). With project: in its main checkout if it has a remote, then read the status of all its checkouts again (also of a project without a remote or without git). A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
   "git.fetch": [{
     /** Worktree path (CLI default: the working directory) */
     worktree?: string;
@@ -976,14 +977,14 @@ export interface CommandTypes {
     /** Project id, name, or a path inside it */
     project: string;
   }, ProjectSummary | null];
-  /** Pull the upstream branch, fast-forward only unless rebase. A conflicting rebase is aborted. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  /** Pull the upstream branch, fast-forward only unless rebase. A conflicting rebase is aborted. A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
   "git.pull": [{
     /** Worktree path (CLI default: the working directory) */
     worktree: string;
     /** Rebase local commits onto the upstream instead of requiring a fast-forward */
     rebase?: boolean;
   }, GitOp | null];
-  /** Push the current branch; a branch without upstream is pushed to origin and tracks it. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  /** Push the current branch; a branch without upstream is pushed to origin and tracks it. A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
   "git.push": [{
     /** Worktree path (CLI default: the working directory) */
     worktree: string;
@@ -1004,7 +1005,7 @@ export interface CommandTypes {
     /** Take the user's focus there. Default: yes from the app and from the CLI outside a thread; from inside a thread, only with this flag, and only when the user asked to be taken there */
     focus?: boolean;
   }, NavigationResult];
-  /** Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. It picks up a login made with /mcp in an interactive claude (a terminal tab). The result waits for the page's watches of mcp.list. */
+  /** Reconnect one of a thread's MCP servers (starting Claude if it is not running), then check them again. It picks up a login made with /mcp in an interactive claude (a terminal tab). A call may take up to 2 minutes. The result waits for the page's watches of mcp.list. */
   "mcp.reconnect": [{
     /** The server's name as mcp list prints it */
     server: string;
@@ -1123,7 +1124,7 @@ export interface CommandTypes {
     /** A pane's share of its split, between 0 and 1; a split's: one share per child, comma separated, which are scaled to sum to 1 */
     size: string;
   }, LayoutChange | null];
-  /** Run one of the commands that command.list with menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when the menu does not offer it there now, and asks the user what the command asks. The message is the command's. Changes no watch: the result does not wait. */
+  /** Run one of the commands that command.list with menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when the menu does not offer it there now, and asks the user what the command asks. The message is the command's. A call may take up to 10 minutes and 15 s. Changes no watch: the result does not wait. */
   "plugin.menu.run": [{
     /** Its whole name, as command.list gives it: plugin.<plugin>.<command>. */
     command: string;
@@ -1140,7 +1141,7 @@ export interface CommandTypes {
     number?: number;
     item?: string;
   }, NavigationResult];
-  /** Merges the pull request once its requirements are met, or stops waiting with on: false. The result waits for the page's watches of pr.get, pr.list. */
+  /** Merges the pull request once its requirements are met, or stops waiting with on: false. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list. */
   "pr.auto-merge": [{
     /** owner/name */
     repo: string;
@@ -1151,7 +1152,7 @@ export interface CommandTypes {
     /** Needed to turn it on: as pr.merge's. */
     head?: string;
   }, null];
-  /** Ticks or clears a task in the description. The result waits for the page's watches of pr.get, pr.list. */
+  /** Ticks or clears a task in the description. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list. */
   "pr.checkbox": [{
     /** owner/name */
     repo: string;
@@ -1162,7 +1163,7 @@ export interface CommandTypes {
     text?: string;
     checked: boolean;
   }, null];
-  /** Closes the pull request, or with closed: false opens it again. The result waits for the page's watches of pr.get, pr.list. */
+  /** Closes the pull request, or with closed: false opens it again. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list. */
   "pr.close": [{
     /** owner/name */
     repo: string;
@@ -1170,7 +1171,7 @@ export interface CommandTypes {
     /** false: open it again. true if left out. */
     closed?: boolean;
   }, null];
-  /** Comments on the pull request. The result waits for the page's watches of pr.get, pr.list. */
+  /** Comments on the pull request. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list. */
   "pr.comment": [{
     /** owner/name */
     repo: string;
@@ -1178,7 +1179,7 @@ export interface CommandTypes {
     /** Markdown. At most 65536 characters. */
     body: string;
   }, null];
-  /** Push the branch under its own name and open a GitHub pull request for it (gh pr create); refused, with nothing pushed, on the default or the base branch. The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link. The result waits for the page's watches of diff.file, diff.get, git.branch.list, pr.get, pr.list, thread.list, worktree.list. */
+  /** Push the branch under its own name and open a GitHub pull request for it (gh pr create); refused, with nothing pushed, on the default or the base branch. The pull request (or the branch's open one) is linked to the thread that ran it, as thread.pr.link. A call may take up to 5 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list, pr.get, pr.list, thread.list, worktree.list. */
   "pr.create": [{
     /** Worktree path (CLI default: the working directory) */
     worktree: string;
@@ -1193,7 +1194,7 @@ export interface CommandTypes {
   }, PullRequestCreated | null];
   /** Show the Pull Requests page, its tab in the current space: pull requests that need your review, your open ones with what each needs, and recent merges, in every repository. The result waits for the page's watches of layout.get. */
   "pr.dashboard.open": [Record<string, never>, NavigationResult];
-  /** Turns the pull request into a draft, or with draft: false marks it ready for review. The result waits for the page's watches of pr.get, pr.list. */
+  /** Turns the pull request into a draft, or with draft: false marks it ready for review. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list. */
   "pr.draft": [{
     /** owner/name */
     repo: string;
@@ -1203,7 +1204,7 @@ export interface CommandTypes {
   }, null];
   /** Jump to a pull request by number or title: every pull request the app knows, in every repository, open ones first. Changes no watch: the result does not wait. */
   "pr.goto": [Record<string, never>, ShownInWindows | null];
-  /** Merges the pull request if its head is still the commit shown. The result waits for the page's watches of pr.get, pr.list, project.list. */
+  /** Merges the pull request if its head is still the commit shown. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list, project.list. */
   "pr.merge": [{
     /** owner/name */
     repo: string;
@@ -1215,7 +1216,7 @@ export interface CommandTypes {
   }, MergeOutcome | null];
   /** Opens the pull request in a tab. Changes no watch: the result does not wait. */
   "pr.open": [PullRequestTarget, NavigationResult];
-  /** Asks somebody for a review, or takes the request back. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
+  /** Asks somebody for a review, or takes the request back. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
   "pr.request-review": [{
     /** owner/name */
     repo: string;
@@ -1225,9 +1226,9 @@ export interface CommandTypes {
     /** false: take the request back. true if left out. */
     requested?: boolean;
   }, null];
-  /** Opens a pull request that reverts a merged one. The result waits for the page's watches of pr.list. */
+  /** Opens a pull request that reverts a merged one. A call may take up to 2 minutes. The result waits for the page's watches of pr.list. */
   "pr.revert": [PullRequestTarget, RevertOutcome | null];
-  /** Submits a review. Only an approval may leave the body out. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
+  /** Submits a review. Only an approval may leave the body out. A call may take up to 2 minutes. The result waits for the page's watches of pr.get, pr.list, pr.reviewers. */
   "pr.review": [{
     /** owner/name */
     repo: string;
@@ -1247,7 +1248,7 @@ export interface CommandTypes {
     /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
     pick?: boolean;
   }, null];
-  /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
+  /** Add a project: start a new one, add a folder on this Mac, or clone a repository from GitHub. With a folder it adds it; with repo it clones a github.com repository with `gh repo clone` into ~/.code-foundry/projects/<owner>/<repo> and adds it (refused when that folder exists). With neither it opens the Add Project dialog in the app. A call may take up to 16 minutes. The result waits for the page's watches of pr.get, pr.list, project.list, worktree.list. */
   "project.add": [{
     /** Project folder to add without the dialog (a git repository or any folder under home) */
     path?: string;
@@ -1280,7 +1281,7 @@ export interface CommandTypes {
     /** With project: pick this worktree's row on the project's page */
     worktree?: string;
   }, NavigationResult];
-  /** Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user. The result waits for the page's watches of pr.get, project.list, worktree.list. */
+  /** Create a GitHub repository for a git project without an origin remote and push it, with `gh repo create <owner>/<name> --source <project> --remote origin --push`. Organizations may refuse some visibilities; gh's error is shown as is. Without an owner and a visibility the app's publish dialog asks the user. A call may take up to 6 minutes. The result waits for the page's watches of pr.get, project.list, worktree.list. */
   "project.publish": [{
     /** Project id, name, or a path inside it (CLI default: the working directory's project) */
     project: string;
@@ -1315,7 +1316,7 @@ export interface CommandTypes {
     /** Every search of the history */
     all?: boolean;
   }, SearchesRemoved | null];
-  /** Ask a question about your earlier threads in your own words: a hidden run on the utility model searches them and reports the messages that answer it, each verified by a quote, with a short answer. Runs up to 2 minutes; `search promote` continues it as a thread. The result waits for the page's watches of search.list. */
+  /** Ask a question about your earlier threads in your own words: a hidden run on the utility model searches them and reports the messages that answer it, each verified by a quote, with a short answer. Runs up to 2 minutes; `search promote` continues it as a thread. A call may take up to 4 minutes. The result waits for the page's watches of search.list. */
   "search.start": [{
     /** The question */
     question: string;
@@ -1348,7 +1349,7 @@ export interface CommandTypes {
     /** New value (bool: true/false; list: its items with commas between them, "" for an empty list; keybinding: a chord such as "cmd+shift+n", or "none"). A value with a line break is the only one */
     value: string[];
   }, Settings | null];
-  /** Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills; enabled=false disables it (claude plugin disable), or moves a skill out of ~/.claude/skills into Code Foundry's disabled skills. With plugin, give one of that Code Foundry plugin's skills back to every thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. Threads that are running keep it until they restart. New threads pick this up at once. The result waits for the page's watches of plugin.list, plugin.logs, skill.list, skill.search. */
+  /** Enable an installed marketplace plugin (claude plugin enable), or move a disabled skill back into ~/.claude/skills; enabled=false disables it (claude plugin disable), or moves a skill out of ~/.claude/skills into Code Foundry's disabled skills. With plugin, give one of that Code Foundry plugin's skills back to every thread, or take it from them, running ones too, while the plugin stays on; the choice outlives updates. Threads that are running keep it until they restart. New threads pick this up at once. A call may take up to 10 minutes. The result waits for the page's watches of plugin.list, plugin.logs, skill.list, skill.search. */
   "skill.enable": [{
     /** The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin */
     skill: string;
@@ -1359,7 +1360,7 @@ export interface CommandTypes {
     /** plugin or skill, when a plugin and a skill share the name */
     kind?: SkillKind;
   }, SkillChange | null];
-  /** Install a marketplace plugin (claude plugin install <name>@<marketplace>) or copy a skill into ~/.claude/skills/<name>. A skill whose name is taken by a directory Code Foundry did not install is refused. New threads pick it up at once. The result waits for the page's watches of skill.list, skill.search. */
+  /** Install a marketplace plugin (claude plugin install <name>@<marketplace>) or copy a skill into ~/.claude/skills/<name>. A skill whose name is taken by a directory Code Foundry did not install is refused. New threads pick it up at once. A call may take up to 10 minutes. The result waits for the page's watches of skill.list, skill.search. */
   "skill.install": [{
     /** The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin */
     skill: string;
@@ -1371,14 +1372,14 @@ export interface CommandTypes {
     /** The skill's name */
     skill: string;
   }, Terminal | null];
-  /** Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill, one that Code Foundry did not install, is the user's own folder, which it leaves alone. Threads that are running keep it until they restart. New threads pick this up at once. The result waits for the page's watches of skill.list, skill.search. */
+  /** Uninstall a marketplace plugin (claude plugin uninstall) or delete a skill Code Foundry installed (from ~/.claude/skills or the disabled skills) and its record. A local skill, one that Code Foundry did not install, is the user's own folder, which it leaves alone. Threads that are running keep it until they restart. New threads pick this up at once. A call may take up to 10 minutes. The result waits for the page's watches of skill.list, skill.search. */
   "skill.uninstall": [{
     /** The plugin or skill's name (skill.search lists them); <name>@<marketplace> names a plugin */
     skill: string;
     /** plugin or skill, when a plugin and a skill share the name */
     kind?: SkillKind;
   }, SkillChange | null];
-  /** Update a plugin (claude plugin update) or a skill (copied again from its marketplace when that has a newer commit; a disabled skill updates where it is), or every plugin and skill with an update; check only lists them. A skill's setup counts as done only while its setup script is unchanged. The result waits for the page's watches of skill.list, skill.search. */
+  /** Update a plugin (claude plugin update) or a skill (copied again from its marketplace when that has a newer commit; a disabled skill updates where it is), or every plugin and skill with an update; check only lists them. A skill's setup counts as done only while its setup script is unchanged. A call may take up to 10 minutes. The result waits for the page's watches of skill.list, skill.search. */
   "skill.update": [{
     /** The plugin or skill (default: every one with an update) */
     skill?: string;
@@ -1567,12 +1568,12 @@ export interface CommandTypes {
     /** What you do until an answer comes, in at most 4000 characters */
     assuming: string;
   }, ThreadSummary | null];
-  /** Send /compact to a thread; a stopped one starts with it. Refused mid-turn. The result waits for the page's watches of layout.get, mcp.list, notification.list, thread.list, thread.read. */
+  /** Send /compact to a thread; a stopped one starts with it. Refused mid-turn. A call may take up to a minute. The result waits for the page's watches of layout.get, mcp.list, notification.list, thread.list, thread.read. */
   "thread.compact": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, TranscriptItem | null];
-  /** Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  /** Change what a thread runs with. Model and permissions apply at once; reasoning once the turn ends (Claude restarts, the conversation continues); the workspace from the thread's next start; labels and the budget at once. Several in one call apply all or none. A call may take up to a minute. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
   "thread.edit": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
@@ -1611,7 +1612,7 @@ export interface CommandTypes {
     /** With text: an agent search to open on (q-…; search.list lists them) */
     search?: string;
   }, ShownInWindows | null];
-  /** Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made (worktrees with work in them stay). Once Claude is starting, that is its turn. The result waits for the page's watches of thread.list, thread.read. */
+  /** Stop a thread's running turn; pending requests are withdrawn. During its setup, cancel the setup and remove what it made (worktrees with work in them stay). Once Claude is starting, that is its turn. A call may take up to a minute. The result waits for the page's watches of thread.list, thread.read. */
   "thread.interrupt": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
@@ -1735,7 +1736,7 @@ export interface CommandTypes {
     /** The user picks the thread. A page cannot choose one itself, so only true, which is also what is left out. */
     pick?: boolean;
   }, null];
-  /** Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
+  /** Add a project to a thread (in worktree mode a worktree on its branch). It leaves its workspace; Claude restarts when idle. A call may take up to 6 minutes. The result waits for the page's watches of thread.list, thread.read, worktree.list. */
   "thread.project.add": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
@@ -1754,7 +1755,7 @@ export interface CommandTypes {
     /** The threads, one or several (default: the active one; in a thread, your own); exit 1 if one fails (or a unique suffix of 4+ characters) */
     thread: string[];
   }, ThreadBatch | null];
-  /** Renames the thread, or with auto names it again by its overall task. The result waits for the page's watches of thread.list. */
+  /** Renames the thread, or with auto names it again by its overall task. A call may take up to a minute. The result waits for the page's watches of thread.list. */
   "thread.rename": [{
     /** The new name, which turns off automatic naming. Required without auto. */
     name?: string;
@@ -1774,7 +1775,7 @@ export interface CommandTypes {
     /** A JSON object of results, at most 16 KiB */
     data?: string;
   }, ThreadSummary | null];
-  /** Answer a thread's pending permission request (decision) or question (answer). Told too little, it answers nothing and lists what is pending. Prints what is still pending. The result waits for the page's watches of thread.list, thread.read. */
+  /** Answer a thread's pending permission request (decision) or question (answer). Told too little, it answers nothing and lists what is pending. Prints what is still pending. A call may take up to a minute. The result waits for the page's watches of thread.list, thread.read. */
   "thread.respond": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
@@ -1789,12 +1790,12 @@ export interface CommandTypes {
     /** With deny: also stop the turn */
     interrupt?: boolean;
   }, ThreadResponded | null];
-  /** Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh. After a setup failed or was canceled, run the setup again, in the background: from the step that failed, or from the start after a cancel. The result waits for the page's watches of thread.list, thread.read. */
+  /** Restart a thread's Claude process with the same conversation, so it picks up what changed outside it, such as a plugin's environment. A running turn is interrupted; background agents and shells stop. A thread whose Claude is not running is left as it is: its next message starts Claude afresh. After a setup failed or was canceled, run the setup again, in the background: from the step that failed, or from the start after a cancel. A call may take up to a minute. The result waits for the page's watches of thread.list, thread.read. */
   "thread.restart": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
   }, ThreadRestarted | null];
-  /** Send a message to a thread, also while it works: Claude picks it up mid-turn. A thread whose Claude is not running starts with it. During a setup it waits behind the first prompt; after a failed or canceled setup it tries the setup again. From a thread: a snoozed thread gets it and stays snoozed; an archived thread it did not create refuses it (read it, or ask the user). From a thread to another thread, reply is required: wanted when you need its answer (you are woken when it answers; do not poll), none for an instruction, a hand-off or information (it does not confirm or report back, and you do not hear back). The result waits for the page's watches of ember.request.messages, ember.status, mcp.list, thread.list, thread.read. */
+  /** Send a message to a thread, also while it works: Claude picks it up mid-turn. A thread whose Claude is not running starts with it. During a setup it waits behind the first prompt; after a failed or canceled setup it tries the setup again. From a thread: a snoozed thread gets it and stays snoozed; an archived thread it did not create refuses it (read it, or ask the user). From a thread to another thread, reply is required: wanted when you need its answer (you are woken when it answers; do not poll), none for an instruction, a hand-off or information (it does not confirm or report back, and you do not hear back). A call may take up to a minute. The result waits for the page's watches of ember.request.messages, ember.status, mcp.list, thread.list, thread.read. */
   "thread.send": [{
     /** The thread. A plugin's page has one from its tab and leaves this out; any other page names it. */
     thread?: string;
@@ -1956,12 +1957,12 @@ export interface CommandTypes {
     /** New name */
     name: string;
   }, WorkspaceSummary | null];
-  /** Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete. The result waits for the page's watches of worktree.list. */
+  /** Fetch, then remove the project's worktrees whose work is in origin/<default>: made by Code Foundry (not by hand), clean, merged (or a rebased/squashed copy), not new and empty (10 min), no thread (archived aside) with it as its cwd or a checkout of its projects, and no terminal in it. Without yes: lists what goes. Reports only what it removed. Branches are kept. A worktree with uncommitted work is never cleaned up: remove it with worktree.delete. A call may take up to 10 minutes. The result waits for the page's watches of worktree.list. */
   "worktree.cleanup": [{
     /** Project id, name, or a path inside it */
     project: string;
   }, CleanedWorktrees | null];
-  /** Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; yes does not answer that question (the command fails as without it), force does. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  /** Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; an unmerged one is kept and the command says so). Refused while a thread is on it, a terminal is open in it or a workspace has it; force removes it anyway and deletes an unmerged branch. With uncommitted changes it asks again, naming them, before deleting them; yes does not answer that question (the command fails as without it), force does. A call may take up to 6 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
   "worktree.delete": [{
     /** Worktree path */
     worktree: string;
@@ -1970,7 +1971,7 @@ export interface CommandTypes {
     /** Remove even with uncommitted changes, deleting them (without it: asked), or while a thread, terminal or workspace uses it; with deleteBranch, delete an unmerged branch too */
     force?: boolean;
   }, null];
-  /** Create a worktree for a branch, creating the branch from base when it does not exist. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
+  /** Create a worktree for a branch, creating the branch from base when it does not exist. A call may take up to 6 minutes. The result waits for the page's watches of diff.file, diff.get, git.branch.list, worktree.list. */
   "worktree.new": [{
     /** Branch to check out */
     branch: string;

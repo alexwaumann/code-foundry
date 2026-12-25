@@ -1,5 +1,7 @@
 package command
 
+import "time"
+
 // PageAction is what a page's call of a command needs beyond the command itself (Command.Page).
 // cmd/pageactiongen writes the action's declaration in pluginsdk/pageapi from it: each argument
 // that is not CLIOnly or internal, with its type, its values and its description, the command's
@@ -22,4 +24,9 @@ type PageAction struct {
 	// just after a click in it does it (plugin.AfterClick). A command with a focus argument
 	// needs no mark: a page gives it as the click and its own focus say (plugin.MovesFocus).
 	AfterClick bool
+	// Takes is how long a page's call may take where the command's own limits come to more than
+	// pageapi.CallTime: what its work is given, such as a clone's or a push's, with its wait for a
+	// turn (pageapi.Operation.Takes). Zero is CallTime. internal/pageop's TestEveryActionSaysHowLongItTakes
+	// holds every action to it.
+	Takes time.Duration
 }

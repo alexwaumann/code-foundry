@@ -1,5 +1,11 @@
 package pageapi
 
+import "time"
+
+// gitHubWrite is how long a change of a pull request takes (Takes): the app makes them one at a
+// time, in the order they were asked for, and each of its requests to GitHub may take 30 s.
+const gitHubWrite = 2 * time.Minute
+
 // The pull requests of GitHub, as the user sees them.
 var (
 	// PRList is pr.list.
@@ -12,23 +18,23 @@ var (
 	PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage, "A GitHub-hosted raster image from the current pull request.")
 
 	// PRDraft is pr.draft.
-	PRDraft = action[PRDraftArgs, None]("pr.draft", AnyPage, changes("pr.get", "pr.list"), "Turns the pull request into a draft, or with draft: false marks it ready for review.")
+	PRDraft = action[PRDraftArgs, None]("pr.draft", AnyPage, changes("pr.get", "pr.list"), "Turns the pull request into a draft, or with draft: false marks it ready for review.", takes(gitHubWrite))
 	// PRClose is pr.close.
-	PRClose = action[PRCloseArgs, None]("pr.close", AnyPage, changes("pr.get", "pr.list"), "Closes the pull request, or with closed: false opens it again.")
+	PRClose = action[PRCloseArgs, None]("pr.close", AnyPage, changes("pr.get", "pr.list"), "Closes the pull request, or with closed: false opens it again.", takes(gitHubWrite))
 	// PRRevert is pr.revert.
-	PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage, changes("pr.list"), "Opens a pull request that reverts a merged one.")
+	PRRevert = action[PullRequestTarget, *RevertOutcome]("pr.revert", AnyPage, changes("pr.list"), "Opens a pull request that reverts a merged one.", takes(gitHubWrite))
 	// PRMerge is pr.merge.
-	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, changes("pr.get", "pr.list", "project.list"), "Merges the pull request if its head is still the commit shown.")
+	PRMerge = action[PRMergeArgs, *MergeOutcome]("pr.merge", AnyPage, changes("pr.get", "pr.list", "project.list"), "Merges the pull request if its head is still the commit shown.", takes(gitHubWrite))
 	// PRAutoMerge is pr.auto-merge.
-	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, changes("pr.get", "pr.list"), "Merges the pull request once its requirements are met, or stops waiting with on: false.")
+	PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage, changes("pr.get", "pr.list"), "Merges the pull request once its requirements are met, or stops waiting with on: false.", takes(gitHubWrite))
 	// PRReview is pr.review.
-	PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage, changes("pr.get", "pr.list", "pr.reviewers"), "Submits a review. Only an approval may leave the body out.")
+	PRReview = action[PRReviewArgs, *ReviewOutcome]("pr.review", AnyPage, changes("pr.get", "pr.list", "pr.reviewers"), "Submits a review. Only an approval may leave the body out.", takes(gitHubWrite))
 	// PRRequestReview is pr.request-review.
-	PRRequestReview = action[PRRequestReviewArgs, None]("pr.request-review", AnyPage, changes("pr.get", "pr.list", "pr.reviewers"), "Asks somebody for a review, or takes the request back.")
+	PRRequestReview = action[PRRequestReviewArgs, None]("pr.request-review", AnyPage, changes("pr.get", "pr.list", "pr.reviewers"), "Asks somebody for a review, or takes the request back.", takes(gitHubWrite))
 	// PRComment is pr.comment.
-	PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage, changes("pr.get", "pr.list"), "Comments on the pull request.")
+	PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage, changes("pr.get", "pr.list"), "Comments on the pull request.", takes(gitHubWrite))
 	// PRCheckbox is pr.checkbox.
-	PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage, changes("pr.get", "pr.list"), "Ticks or clears a task in the description.")
+	PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage, changes("pr.get", "pr.list"), "Ticks or clears a task in the description.", takes(gitHubWrite))
 
 	// PROpen is pr.open.
 	PROpen = navigation[PullRequestTarget, NavigationResult]("pr.open", AnyPage, changes(), "Opens the pull request in a tab.")

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -208,8 +209,12 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			},
 		},
 		Command{
-			Name:        "worktree.new",
-			Page:        &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
+			Name: "worktree.new",
+			Page: &PageAction{
+				Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"},
+				// A fetch and git worktree add get 5 minutes.
+				Takes: 6 * time.Minute,
+			},
 			JSON:        worktreeJSON,
 			Title:       "New Worktree",
 			Description: "Create a worktree for a branch, creating the branch from base when it does not exist.",
@@ -244,8 +249,12 @@ func RegisterProject(r *Registry, b ProjectBackend, notGit NotGitFunc) error {
 			},
 		},
 		Command{
-			Name:  "worktree.delete",
-			Page:  &PageAction{Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"}},
+			Name: "worktree.delete",
+			Page: &PageAction{
+				Changes: []string{"diff.file", "diff.get", "git.branch.list", "worktree.list"},
+				// git worktree remove gets 5 minutes, for a checkout of many files.
+				Takes: 6 * time.Minute,
+			},
 			JSON:  NoJSON,
 			Title: "Remove Worktree",
 			Description: "Delete a worktree's folder, optionally deleting its branch (only when merged into the default branch; " +

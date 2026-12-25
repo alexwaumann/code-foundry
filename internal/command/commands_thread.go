@@ -427,8 +427,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 	}
 	return r.RegisterAll(needs(b,
 		Command{
-			Name:      "thread.send",
-			Page:      &PageAction{Changes: []string{"ember.request.messages", "ember.status", "mcp.list", "thread.list", "thread.read"}},
+			Name: "thread.send",
+			Page: &PageAction{
+				Changes: []string{"ember.request.messages", "ember.status", "mcp.list", "thread.list", "thread.read"},
+				// A stopped thread's Claude starts first, and gets 15 s for that.
+				Takes: time.Minute,
+			},
 			JSON:      reflect.TypeFor[pageapi.ThreadSent](),
 			NoPalette: true,
 			Title:     "Send to Thread",
@@ -520,8 +524,12 @@ func RegisterThread(r *Registry, b ThreadBackend) error {
 		},
 		threadCompact(b),
 		Command{
-			Name:      "thread.respond",
-			Page:      &PageAction{Changes: []string{"thread.list", "thread.read"}},
+			Name: "thread.respond",
+			Page: &PageAction{
+				Changes: []string{"thread.list", "thread.read"},
+				// Claude gets 10 s to give back each message queued behind the turn, and 30 s to take the answer.
+				Takes: time.Minute,
+			},
 			JSON:      reflect.TypeFor[pageapi.ThreadResponded](),
 			NoPalette: true,
 			Title:     "Answer Thread Request",

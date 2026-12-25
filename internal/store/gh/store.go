@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/slowread"
 )
 
@@ -567,6 +568,10 @@ func (s *Store) submit(ctx context.Context, j *job) jobResult {
 		return r
 	case <-ctx.Done():
 		s.abandon(j, ch)
+		if !j.read {
+			// It keeps its place (abandon), and the caller is told so.
+			return jobResult{err: detached.Left(ctx, "The change on GitHub", "pr.get or pr.list")}
+		}
 		return jobResult{err: ctx.Err()}
 	}
 }

@@ -26,6 +26,11 @@ when they differ, or **new** when nothing does it today.
 8. **Everybody can call every public action.** Some wait for the user's yes when a thread or a page asks (⚿). What
    decides trust or guards secrets is the user's alone, and nobody can ask for it.
 9. **Left out if in doubt.** A name can be added after 1.0.0, and not taken away.
+10. **A long action says how long it takes.** A page's call has 15 s, and an action whose work is given longer
+    declares that (`Takes` on its command's `Page`), so that the window and the page wait that long too
+    (`internal/pageop`'s takes table holds every action to it). Work that goes on after its caller left answers
+    `running` and names the read that shows how it ends; what would stay half done, such as a publish, finishes
+    without its caller.
 
 ## Shared arguments
 

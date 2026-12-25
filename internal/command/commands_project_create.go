@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"time"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
@@ -104,7 +105,11 @@ func RegisterNewProjects(r *Registry, d NewProjectDeps) error {
 		Command{
 			Name: "project.publish",
 			// pr.get: whether a project has its GitHub repository decides if a new thread clones it (work).
-			Page:  &PageAction{Changes: []string{"pr.get", "project.list", "worktree.list"}},
+			Page: &PageAction{
+				Changes: []string{"pr.get", "project.list", "worktree.list"},
+				// gh repo create gets 5 minutes, then the project is read again.
+				Takes: 6 * time.Minute,
+			},
 			JSON:  projectJSON,
 			Title: "Publish to GitHub",
 			Description: "Create a GitHub repository for a git project without an origin remote and push it, with " +

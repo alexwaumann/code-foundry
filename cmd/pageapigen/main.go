@@ -108,7 +108,7 @@ func types(ops []pageapi.Operation, docs map[string]string) string {
 		if op.Prefetch() {
 			fmt.Fprintf(&prefetches, "\n  | %s", quote(op.Name))
 		}
-		fmt.Fprintf(out, "  /** %s%s */\n  %s: [%s, %s];\n", op.Doc, waitsFor(op), quote(op.Name), w.args(op), w.ref(op.Result()))
+		fmt.Fprintf(out, "  /** %s%s%s */\n  %s: [%s, %s];\n", op.Doc, takesLong(op), waitsFor(op), quote(op.Name), w.args(op), w.ref(op.Result()))
 	}
 	var b strings.Builder
 	b.WriteString(header)
@@ -124,6 +124,34 @@ func types(ops []pageapi.Operation, docs map[string]string) string {
 		b.WriteString("\n" + w.named[name])
 	}
 	return b.String()
+}
+
+// takesLong tells an author how long a call of an action may take, where that is longer than
+// the usual seconds.
+func takesLong(op pageapi.Operation) string {
+	t := op.Takes()
+	if t == 0 {
+		return ""
+	}
+	return " A call may take up to " + spoken(t) + "."
+}
+
+// spoken is d as a sentence says it: "an hour", "5 minutes", "10 minutes and 15 s".
+func spoken(d time.Duration) string {
+	var parts []string
+	for _, u := range []struct {
+		d          time.Duration
+		one, other string
+	}{{time.Hour, "an hour", " hours"}, {time.Minute, "a minute", " minutes"}, {time.Second, "1 s", " s"}} {
+		switch n := d / u.d; {
+		case n == 1:
+			parts = append(parts, u.one)
+		case n > 1:
+			parts = append(parts, strconv.FormatInt(int64(n), 10)+u.other)
+		}
+		d %= u.d
+	}
+	return strings.Join(parts, " and ")
 }
 
 // waitsFor tells an author which watches the result of an action or a navigation waits for.
@@ -281,8 +309,8 @@ export interface PageOperation {
   needs: "" | "thread" | "plugin" | "file";
   /** Only a plugin's page has it, and no HTML page: what needs the plugin, or the file of the view's own tab. */
   pluginPagesOnly?: true;
-  /** A call may wait for the user's answer in a dialog of the Mac's, such as the place they pick in the save dialog: up to userWaitMs. */
-  waitsForUser?: true;
+  /** How long a call of the action may take, where that is longer than callMs: the most that its own work is given, such as a clone's, with its wait for a turn. */
+  takesMs?: number;
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
@@ -292,7 +320,10 @@ export interface PageOperation {
 
 export const sharedArgs = ` + strconv.Itoa(pageapi.SharedArgs) + `;
 
-/** The longest that an operation which waitsForUser waits for the user. */
+/** How long the daemon gives a page's call of an action or a navigation, unless the operation takes longer (takesMs). */
+export const callMs = ` + strconv.FormatInt(pageapi.CallTime.Milliseconds(), 10) + `;
+
+/** The longest that an operation waits for the user's answer in a dialog of the Mac's, such as the place they pick in the save dialog. */
 export const userWaitMs = ` + strconv.FormatInt(pageapi.UserWait.Milliseconds(), 10) + `;
 
 /** Every operation a page can call. The daemon checks a call against the same declarations. */
@@ -309,8 +340,8 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
 		if op.PluginPagesOnly() {
 			also += "pluginPagesOnly: true, "
 		}
-		if op.WaitsForUser() {
-			also += "waitsForUser: true, "
+		if t := op.Takes(); t > 0 {
+			also += "takesMs: " + strconv.FormatInt(t.Milliseconds(), 10) + ", "
 		}
 		fmt.Fprintf(&b, "  [%s, {\n    kind: %s, watch: %t, %sneeds: %s, args: {", quote(op.Name), quote(string(op.Kind)), op.Watch, also, quote(string(op.Needs)))
 		fields := op.OutsideArgs()

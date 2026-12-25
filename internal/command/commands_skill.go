@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"connectrpc.com/connect"
 
@@ -18,6 +19,11 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/termlabel"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
+
+// skillWork is how long a page waits for a change in the marketplace: a `claude plugin` call, then
+// the re-read's two (its marketplaces and its plugins), each held to skill.DefaultClaudeTimeout.
+// A page that leaves first stops the call as Ctrl-C would; a skill's copy is staged and renamed.
+const skillWork = 3*skill.DefaultClaudeTimeout + time.Minute
 
 // skill.*: the Skills marketplace. List says what is installed, or what a checkout's .claude
 // folder offers; search searches the marketplaces Claude Code has; install, enable, update and
@@ -125,7 +131,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 		},
 		Command{
 			Name:      "skill.install",
-			Page:      &PageAction{Changes: []string{"skill.list", "skill.search"}},
+			Page:      &PageAction{Changes: []string{"skill.list", "skill.search"}, Takes: skillWork},
 			JSON:      skillChangeJSON,
 			NoPalette: true,
 			Title:     "Install Skill",
@@ -156,7 +162,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 		skillEnableCommand(d, nameArg, kindArg),
 		Command{
 			Name:  "skill.update",
-			Page:  &PageAction{Changes: []string{"skill.list", "skill.search"}},
+			Page:  &PageAction{Changes: []string{"skill.list", "skill.search"}, Takes: skillWork},
 			JSON:  reflect.TypeFor[pageapi.SkillChangeList](),
 			Title: "Update Skills",
 			Description: "Update a plugin (claude plugin update) or a skill (copied again from its marketplace when that has a newer " +
@@ -215,7 +221,7 @@ func RegisterSkill(r *Registry, d SkillDeps) error {
 		},
 		Command{
 			Name:      "skill.uninstall",
-			Page:      &PageAction{Changes: []string{"skill.list", "skill.search"}},
+			Page:      &PageAction{Changes: []string{"skill.list", "skill.search"}, Takes: skillWork},
 			JSON:      skillChangeJSON,
 			NoPalette: true,
 			Title:     "Uninstall Skill",

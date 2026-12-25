@@ -25,6 +25,10 @@ const (
 	// Timeout: there was no answer in time. A watch tries again by itself. What an action
 	// started may still happen.
 	Timeout ErrorCode = "timeout"
+	// Running: the call ended before what the action started, which goes on to its end by
+	// itself, such as a push or a merge. The message names the read that shows how it ends. Do
+	// not call it again to make sure.
+	Running ErrorCode = "running"
 	// TooLarge: the result is over the host's limit, or over that of the service behind it.
 	TooLarge ErrorCode = "too-large"
 	// TooMany: the page, the plugin's backend or the thread at the command line already has as
@@ -49,7 +53,7 @@ const (
 
 // ErrorCodes are all the codes there are in this version.
 func ErrorCodes() []ErrorCode {
-	return []ErrorCode{Invalid, NotFound, Changed, Unavailable, Timeout, TooLarge, TooMany, Cancelled, Declined, ConfirmationRequired, Gesture, Untrusted, Failed}
+	return []ErrorCode{Invalid, NotFound, Changed, Unavailable, Timeout, Running, TooLarge, TooMany, Cancelled, Declined, ConfirmationRequired, Gesture, Untrusted, Failed}
 }
 
 // KeepsValue reports what a watch that fails with c still shows: the last value that was read,

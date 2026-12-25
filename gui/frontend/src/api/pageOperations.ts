@@ -26,8 +26,8 @@ export interface PageOperation {
   needs: "" | "thread" | "plugin" | "file";
   /** Only a plugin's page has it, and no HTML page: what needs the plugin, or the file of the view's own tab. */
   pluginPagesOnly?: true;
-  /** A call may wait for the user's answer in a dialog of the Mac's, such as the place they pick in the save dialog: up to userWaitMs. */
-  waitsForUser?: true;
+  /** How long a call of the action may take, where that is longer than callMs: the most that its own work is given, such as a clone's, with its wait for a turn. */
+  takesMs?: number;
   args: Readonly<Record<string, PageArg>>;
   /** The most bytes the arguments may have as JSON: sharedArgs, and room for each text with a max. */
   argsLimit: number;
@@ -37,7 +37,10 @@ export interface PageOperation {
 
 export const sharedArgs = 8192;
 
-/** The longest that an operation which waitsForUser waits for the user. */
+/** How long the daemon gives a page's call of an action or a navigation, unless the operation takes longer (takesMs). */
+export const callMs = 15000;
+
+/** The longest that an operation waits for the user's answer in a dialog of the Mac's, such as the place they pick in the save dialog. */
 export const userWaitMs = 600000;
 
 /** Every operation a page can call. The daemon checks a call against the same declarations. */
@@ -94,7 +97,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["action.list"],
   }],
   ["action.run", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 3600000, needs: "", args: {
       action: { type: "string", required: true },
       thread: { type: "string", required: false },
       worktree: { type: "string", required: false },
@@ -517,7 +520,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["file.write", {
-    kind: "action", watch: false, waitsForUser: true, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       path: { type: "string", required: true },
       base: { type: "string", required: false },
       text: { type: "string", required: false },
@@ -530,7 +533,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["file.stat", "worktree.list"],
   }],
   ["git.branch.delete", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 300000, needs: "", args: {
       branch: { type: "string", required: true },
       project: { type: "string", required: true },
       force: { type: "boolean", required: false },
@@ -550,7 +553,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["git.fetch", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 300000, needs: "", args: {
       worktree: { type: "string", required: false },
       project: { type: "string", required: false },
     },
@@ -577,7 +580,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["git.pull", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 300000, needs: "", args: {
       worktree: { type: "string", required: true },
       rebase: { type: "boolean", required: false },
     },
@@ -585,7 +588,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["diff.file", "diff.get", "git.branch.list", "worktree.list"],
   }],
   ["git.push", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 300000, needs: "", args: {
       worktree: { type: "string", required: true },
       forceWithLease: { type: "boolean", required: false },
     },
@@ -622,7 +625,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["layout.get"],
   }],
   ["mcp.reconnect", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       server: { type: "string", required: true },
       thread: { type: "string", required: false, thread: true },
     },
@@ -767,7 +770,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["plugin.menu.run", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 615000, needs: "", args: {
       command: { type: "string", required: true },
       thread: { type: "string", required: false },
       repo: { type: "string", required: false },
@@ -794,7 +797,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["pr.auto-merge", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       on: { type: "boolean", required: false },
@@ -805,7 +808,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.get", "pr.list"],
   }],
   ["pr.checkbox", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       index: { type: "number", required: true, min: 0 },
@@ -816,7 +819,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.get", "pr.list"],
   }],
   ["pr.close", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       closed: { type: "boolean", required: false },
@@ -825,7 +828,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.get", "pr.list"],
   }],
   ["pr.comment", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       body: { type: "string", required: true, max: 65536 },
@@ -834,7 +837,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.get", "pr.list"],
   }],
   ["pr.create", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 300000, needs: "", args: {
       worktree: { type: "string", required: true },
       title: { type: "string", required: false },
       body: { type: "string", required: false },
@@ -850,7 +853,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["layout.get"],
   }],
   ["pr.draft", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       draft: { type: "boolean", required: false },
@@ -892,7 +895,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 9728,
   }],
   ["pr.merge", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       method: { type: "string", required: true, values: ["merge", "squash", "rebase"] },
@@ -911,7 +914,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: [],
   }],
   ["pr.request-review", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       login: { type: "string", required: true },
@@ -922,7 +925,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.get", "pr.list", "pr.reviewers"],
   }],
   ["pr.revert", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
     },
@@ -930,7 +933,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.list"],
   }],
   ["pr.review", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 120000, needs: "", args: {
       repo: { type: "string", required: true },
       number: { type: "number", required: true, min: 1 },
       verdict: { type: "string", required: true, values: ["approve", "comment", "request-changes"] },
@@ -959,7 +962,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.get", "thread.list", "mcp.list", "thread.read"],
   }],
   ["project.add", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 960000, needs: "", args: {
       path: { type: "string", required: false },
       repo: { type: "string", required: false },
     },
@@ -1010,7 +1013,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["layout.get"],
   }],
   ["project.publish", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 360000, needs: "", args: {
       project: { type: "string", required: true },
       owner: { type: "string", required: false },
       name: { type: "string", required: false },
@@ -1082,7 +1085,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["search.list"],
   }],
   ["search.start", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 240000, needs: "", args: {
       question: { type: "string", required: true },
       wait: { type: "boolean", required: false },
     },
@@ -1127,7 +1130,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["dictation.status", "ember.status", "settings.get", "theme.list"],
   }],
   ["skill.enable", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 600000, needs: "", args: {
       skill: { type: "string", required: true },
       plugin: { type: "string", required: false },
       enabled: { type: "boolean", required: false },
@@ -1137,7 +1140,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["plugin.list", "plugin.logs", "skill.list", "skill.search"],
   }],
   ["skill.install", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 600000, needs: "", args: {
       skill: { type: "string", required: true },
       kind: { type: "string", required: false, values: ["plugin", "skill"] },
     },
@@ -1171,7 +1174,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["layout.get", "skill.list", "skill.search", "terminal.list"],
   }],
   ["skill.uninstall", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 600000, needs: "", args: {
       skill: { type: "string", required: true },
       kind: { type: "string", required: false, values: ["plugin", "skill"] },
     },
@@ -1179,7 +1182,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["skill.list", "skill.search"],
   }],
   ["skill.update", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 600000, needs: "", args: {
       skill: { type: "string", required: false },
       kind: { type: "string", required: false, values: ["plugin", "skill"] },
       check: { type: "boolean", required: false },
@@ -1402,14 +1405,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["thread.compact", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 60000, needs: "", args: {
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
     changes: ["layout.get", "mcp.list", "notification.list", "thread.list", "thread.read"],
   }],
   ["thread.edit", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 60000, needs: "", args: {
       thread: { type: "string", required: false, thread: true },
       model: { type: "string", required: false, values: ["claude-opus-5-5[1m]", "claude-sonnet-5-5[1m]", "claude-haiku-5-5[1m]"] },
       effort: { type: "string", required: false, values: ["low", "medium", "high", "xhigh"] },
@@ -1442,7 +1445,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: [],
   }],
   ["thread.interrupt", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 60000, needs: "", args: {
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
@@ -1577,7 +1580,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["pr.get", "thread.list"],
   }],
   ["thread.project.add", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 360000, needs: "", args: {
       thread: { type: "string", required: false, thread: true },
       project: { type: "string", required: true },
     },
@@ -1613,7 +1616,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["command.list", "mcp.list", "thread.agents", "thread.list", "thread.read", "thread.subscriptions", "usage.get", "worktree.list"],
   }],
   ["thread.rename", {
-    kind: "action", watch: false, needs: "thread", args: {
+    kind: "action", watch: false, takesMs: 60000, needs: "thread", args: {
       name: { type: "string", required: false },
       auto: { type: "boolean", required: false },
       thread: { type: "string", required: false, thread: true },
@@ -1632,7 +1635,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["thread.list"],
   }],
   ["thread.respond", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 60000, needs: "", args: {
       thread: { type: "string", required: false, thread: true },
       decision: { type: "string", required: false, values: ["allow", "allow-session", "deny"] },
       request: { type: "string", required: false },
@@ -1644,7 +1647,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["thread.list", "thread.read"],
   }],
   ["thread.restart", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 60000, needs: "", args: {
       thread: { type: "string", required: false, thread: true },
     },
     argsLimit: 8192,
@@ -1664,7 +1667,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["thread.send", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 60000, needs: "", args: {
       thread: { type: "string", required: false, thread: true },
       text: { type: "string", required: true },
       attachments: { type: "strings", required: false },
@@ -1830,14 +1833,14 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     changes: ["workspace.list"],
   }],
   ["worktree.cleanup", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 600000, needs: "", args: {
       project: { type: "string", required: true },
     },
     argsLimit: 8192,
     changes: ["worktree.list"],
   }],
   ["worktree.delete", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 360000, needs: "", args: {
       worktree: { type: "string", required: true },
       deleteBranch: { type: "boolean", required: false },
       force: { type: "boolean", required: false },
@@ -1854,7 +1857,7 @@ export const pageOperations: ReadonlyMap<string, PageOperation> = new Map<string
     argsLimit: 8192,
   }],
   ["worktree.new", {
-    kind: "action", watch: false, needs: "", args: {
+    kind: "action", watch: false, takesMs: 360000, needs: "", args: {
       branch: { type: "string", required: true },
       project: { type: "string", required: true },
       base: { type: "string", required: false },

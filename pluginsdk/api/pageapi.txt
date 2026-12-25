@@ -60,6 +60,7 @@ const RequestPermission ThreadRequestKind = "permission"
 const RequestPlan ThreadRequestKind = "plan"
 const RequestQuestion ThreadRequestKind = "question"
 const RequestRunning RequestState = "running"
+const Running ErrorCode = "running"
 const TerminalOther TerminalKind = "other"
 const Timeout ErrorCode = "timeout"
 const TooLarge ErrorCode = "too-large"
@@ -4169,6 +4170,7 @@ var WorktreeNew = action[WorktreeNewArgs, *Worktree]("worktree.new", AnyPage)
 # Outside the promise: only the app uses these.
 Action
 AnyPage
+CallTime
 Enum
 ErrorCode.Retried
 Field

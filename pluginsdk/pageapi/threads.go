@@ -5,6 +5,11 @@ import (
 	"time"
 )
 
+// threadProcess is how long an action takes that waits for a thread's Claude, or for the model
+// that names a thread (Takes): a start waits 15 s for Claude's first answer, a request to it 10
+// s, a message 30 s, and a name 20 s.
+const threadProcess = time.Minute
+
 // Threads, projects and workspaces.
 var (
 	// ThreadList is thread.list.
@@ -15,7 +20,7 @@ var (
 	WorkspaceList = watch[WorkspaceListArgs, WorkspaceListResult]("workspace.list", AnyPage, "The user's workspaces: projects that threads work in together.")
 
 	// ThreadRename is thread.rename.
-	ThreadRename = action[ThreadRenameArgs, *ThreadSummary]("thread.rename", LinkedThread, changes("thread.list"), "Renames the thread, or with auto names it again by its overall task.")
+	ThreadRename = action[ThreadRenameArgs, *ThreadSummary]("thread.rename", LinkedThread, changes("thread.list"), "Renames the thread, or with auto names it again by its overall task.", takes(threadProcess))
 	// ThreadPin is thread.pin.
 	ThreadPin = action[ThreadPinArgs, None]("thread.pin", LinkedThread, changes("thread.list"), "Pins the thread in the sidebar, or unpins it.")
 	// ThreadArchive is thread.archive.

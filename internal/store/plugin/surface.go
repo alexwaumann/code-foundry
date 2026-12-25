@@ -14,6 +14,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/pluginsdk"
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"github.com/alexwaumann/code-foundry/pluginsdk/unstable/hostkit"
 )
 
@@ -37,7 +38,7 @@ const (
 	DefaultActTimeout       = 10 * time.Second
 	DefaultFloodQuiet       = time.Minute
 	// DefaultCallTime is how long a page's call may take (Options.CallTime).
-	DefaultCallTime = 15 * time.Second
+	DefaultCallTime = pageapi.CallTime
 )
 
 const (

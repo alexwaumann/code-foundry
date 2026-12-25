@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/alexwaumann/code-foundry/internal/bus"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/store/operation"
 )
 
@@ -211,8 +212,9 @@ func TestCallerLeavesWhileQueued(t *testing.T) {
 	cancel()
 	select {
 	case err := <-errc:
-		if !errors.Is(err, context.Canceled) {
-			t.Fatalf("err = %v, want the caller's cancellation", err)
+		// The fetch keeps its place, and the caller is told that it goes on.
+		if left := (*detached.Error)(nil); !errors.Is(err, context.Canceled) || !errors.As(err, &left) || left.What != queued.Op.Title || left.Follow != "worktree.list" {
+			t.Fatalf("err = %v, want the caller's cancellation, and that %s goes on", err, queued.Op.Title)
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("Fetch did not return after the caller cancelled")

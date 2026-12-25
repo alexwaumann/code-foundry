@@ -326,7 +326,7 @@
     var msg = { type: "cf:invoke", id: "", name: name, args: call.args };
     if (options.yes === true) msg.yes = true;
     return atApp(msg, {
-      label: name, timeout: limits.invokeMs, signal: options.signal, acts: true,
+      label: name, timeout: calls.invokeMs(name), signal: options.signal, acts: true,
       refusal: function () { return !gesture && known(readyMsg.actions, name) ? needsGesture(name) : null; },
     });
   }

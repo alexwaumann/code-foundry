@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/repolock"
 )
 
@@ -36,6 +37,10 @@ type ExecutorOptions struct {
 	// Timeouts bound each kind of operation, from start to finish. Every kind submitted
 	// needs one.
 	Timeouts map[Kind]time.Duration
+	// Follow is the read of a page that shows how an operation ends, for a caller of Submit that
+	// stops waiting while it goes on (detached.Error). Empty: that caller gets its context's
+	// error.
+	Follow string
 }
 
 // Executor runs one store's operations on its own workers.
@@ -114,7 +119,10 @@ func (e *Executor) Submit(ctx context.Context, r Request) (Op, error) {
 	case op := <-done:
 		return op, nil
 	case <-ctx.Done():
-		return Op{}, ctx.Err()
+		if e.opts.Follow == "" {
+			return Op{}, ctx.Err()
+		}
+		return Op{}, detached.Left(ctx, r.Op.Title, e.opts.Follow)
 	}
 }
 

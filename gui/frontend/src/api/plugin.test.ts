@@ -3,7 +3,8 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { describe, expect, it } from "vitest";
 import { PluginEventSchema, PluginSchema, PluginSecretSchema, PluginState, SurfacePhase, SurfaceUpdateSchema } from "@/gen/codefoundry/v1/plugin_pb";
 import { HEARTBEAT } from "./stream";
-import { toPluginEventView, toPluginView, toSecretView, toSurfaceUpdateView, type PluginPage } from "./plugin";
+import { callMs } from "./pageOperations";
+import { pageCallMs, toPluginEventView, toPluginView, toSecretView, toSurfaceUpdateView, type PluginPage } from "./plugin";
 
 describe("mapping", () => {
   const plugin = create(PluginSchema, {
@@ -101,5 +102,17 @@ describe("secrets", () => {
   it("maps a secret to its name and when it was set, never more", () => {
     expect(toSecretView(create(PluginSecretSchema, { key: "token", updatedAt: timestampFromMs(1_700_000_000_000) }))).toEqual({ key: "token", updatedAtMs: 1_700_000_000_000 });
     expect(toSecretView(create(PluginSecretSchema, { key: "word" }))).toEqual({ key: "word", updatedAtMs: null });
+  });
+});
+
+describe("pageCallMs", () => {
+  // The window waits for the daemon's answer past the daemon's own limit of the call, which for a
+  // long action is what it takes: the daemon then says whether its work goes on.
+  it("gives an action that takes longer as much more time, and the answer's", () => {
+    expect(pageCallMs("tab.close", callMs)).toBe(callMs);
+    expect(pageCallMs("pr.close", callMs)).toBe(120_000 + 5_000);
+    // An HTML page's call also waits for its question at the window.
+    expect(pageCallMs("tab.close", 123_000)).toBe(123_000);
+    expect(pageCallMs("project.add", 123_000)).toBe(123_000 + 960_000 - callMs + 5_000);
   });
 });

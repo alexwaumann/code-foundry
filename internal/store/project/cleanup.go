@@ -282,12 +282,19 @@ func Cleanup(ctx context.Context, s CleanupStore, opts CleanupOptions) (CleanupR
 			continue
 		}
 		if !opts.DryRun {
+			if err := ctx.Err(); err != nil {
+				// The caller left: a removal begins only while it waits, since one that has begun
+				// goes on to its end (RemoveWorktree).
+				return res, fmt.Errorf("the cleanup stopped: %w", err)
+			}
 			if opts.Removing != nil {
 				opts.Removing(ctx, w)
 			}
 			if err := s.RemoveWorktree(ctx, RemoveWorktreeOptions{ProjectID: r.ID, Path: w.Path}); err != nil {
 				if ctx.Err() != nil {
-					return res, ctx.Err()
+					// The caller left: a removal that had begun goes on to its end
+					// (RemoveWorktree), and the rest stay.
+					return res, fmt.Errorf("the cleanup stopped: %w", err)
 				}
 				res.Skipped = append(res.Skipped, CleanupItem{Worktree: w, Reason: err.Error()})
 				continue

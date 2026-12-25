@@ -10,6 +10,7 @@ import (
 
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
+	"github.com/alexwaumann/code-foundry/internal/detached"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
@@ -191,6 +192,28 @@ func TestActionLimits(t *testing.T) {
 			if (want == "") != (err == nil) || err != nil && (!errors.Is(err, plugin.ErrInvalidArgument) || !strings.Contains(err.Error(), want)) {
 				t.Errorf("%s %.40s: %v, want %q", name, raw, err, want)
 			}
+		}
+	}
+}
+
+// A page is told how a call ended: one whose work goes on without it is running, so that it does
+// not offer to run it again as it would after a timeout.
+func TestCommandErrorCodeOfWorkThatGoesOn(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 0)
+	defer cancel()
+	<-ctx.Done()
+	left := detached.Left(ctx, "Publishing it", "project.list")
+	for _, tt := range []struct {
+		err  error
+		want pageapi.ErrorCode
+	}{
+		{fmt.Errorf("git push: %w", context.DeadlineExceeded), pageapi.Timeout},
+		{left, pageapi.Running},
+		{fmt.Errorf("publish: %w", left), pageapi.Running},
+		{fmt.Errorf("publish: %w", &pageapi.Error{Code: pageapi.Changed, Err: left}), pageapi.Changed},
+	} {
+		if got := plugin.CommandErrorCode(tt.err); got != tt.want {
+			t.Errorf("CommandErrorCode(%v) = %s, want %s", tt.err, got, tt.want)
 		}
 	}
 }
