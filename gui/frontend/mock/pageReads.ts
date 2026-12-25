@@ -37,7 +37,7 @@ import {
   terminalList, terminalText,
 } from "./pageServices";
 import { fixturePng } from "./png";
-import { prGetRead, prListRead } from "./prGet";
+import { partOf as prGetPart, prGetRead, prListRead } from "./prGet";
 import { repoActivityOf, repositoryOf, reviewerCandidatesOf } from "./prRecords";
 import { cleanedWorktrees, workspaceRecord } from "./publicRecords";
 import { publicJson, publicWord } from "./publicValue";
@@ -346,6 +346,13 @@ const reads: Record<string, Answer> = {
 };
 
 export const pageReads: ReadonlyMap<string, Answer> = new Map(Object.entries(reads));
+
+/**
+ * The reads whose parts cost apart, by the part that a selection needs: each part is a value and
+ * a watch of its own (internal/store/plugin provider.go Parted), so a page's row of a pull request
+ * does not wait for the rest. The daemon parts more reads; these are the ones whose mock reads apart.
+ */
+export const pageParts: ReadonlyMap<string, (select?: readonly string[]) => string> = new Map([["pr.get", prGetPart]]);
 
 const IMAGE_HOSTS = new Set([
   "avatars.githubusercontent.com", "user-images.githubusercontent.com", "private-user-images.githubusercontent.com",

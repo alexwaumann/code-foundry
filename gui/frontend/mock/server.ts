@@ -244,7 +244,7 @@
  *        as GitHub refusing the refresh; also pr.task (the fork refusal; ask and explain
  *        as GitHub failing the read), pr.merge as a moved head, and pr.review as unconfirmed)
  *   POST /__mock/gh/pr-delay?ms=800          (pr.task, pr.merge, pr.revert, pr.review take 800ms)
- *   POST /__mock/gh/pr-detail-delay?ms=1500  (GetPullRequestDetail takes 1500ms, as with nothing cached; 0: at once)
+ *   POST /__mock/gh/pr-detail-delay?ms=1500  (GetPullRequestDetail and pr.get's whole read take 1500ms, as with nothing cached; 0: at once)
  *   POST /__mock/gh/pr-comment?repo=o/r&number=145&body=…   (a new comment on a PR detail;
  *        pull_request_detail_updated). PR detail fixtures: mock/prDetail.ts (#145 open,
  *        #138 merged, #131 closed, #140 read-only, #142 mergeable, #146 from a fork, #147 open

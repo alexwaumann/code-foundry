@@ -61,7 +61,7 @@ export function threadPullRequest(world: World, id: string): [string, number] | 
 }
 
 /** prGet.Part: the row, the checks, work, or "" for the whole. */
-function partOf(select: readonly string[] | undefined): "row" | "checks" | "work" | "" {
+export function partOf(select: readonly string[] | undefined): "row" | "checks" | "work" | "" {
   if (!select?.length) return "";
   let checks = false, work = false;
   for (const f of select) {
@@ -152,10 +152,15 @@ export function prGetRead({ world, args, thread, select, followed, by }: PageRea
   // With a pull request named, the thread is the one that asks; an agent's own is never a place.
   const work = (row: { repo: unknown; head: { sha: unknown } }) => workOf(world, repo, text(row.repo), number, text(row.head.sha), named ? (thread ?? "") : "", by?.thread ?? "");
   if (part === "") {
-    const stored = message(PullRequestDetailSchema, prDetailCall(() => d.get(repo, number, false)));
-    const whole = detailOf(stored, message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))));
-    const out = { ...whole, work: work(whole.pullRequest) };
-    return failed ? { ...out, error: failed } : out;
+    const read = () => {
+      const stored = message(PullRequestDetailSchema, prDetailCall(() => d.get(repo, number, false)));
+      const whole = detailOf(stored, message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))));
+      const out = { ...whole, work: work(whole.pullRequest) };
+      return failed ? { ...out, error: failed } : out;
+    };
+    // The whole is the store's detail, which waits on GitHub as GetPullRequestDetail does (pr-detail-delay);
+    // the row, the checks and work are there at once.
+    return d.readDelayMs > 0 ? d.delayed(read) : read();
   }
   const row = pullRequestOf(message(PullRequestSchema, prDetailCall(() => world.gh.getPullRequestSummary(repo, number))));
   if (part === "row") return { pullRequest: row, commit: { sha: row.head.sha, current: true } };
