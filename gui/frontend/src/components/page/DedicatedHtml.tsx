@@ -31,7 +31,7 @@ export function DedicatedHtml(props: DedicatedProps) {
  * standalone development browser lacks a native window by design. */
 function PageDocument({ access, cacheTabId, navigation, ...given }: DedicatedProps) {
   const props = { ...given, updateDismissed: access?.updateDismissed };
-  const available = usePagePortAvailable();
+  const available = usePagePortAvailable(access?.artifactSdk ? "documents" : "addresses");
   const [failed, setFailed] = useState(false);
   if (!available && !inWails() && !access?.artifactSdk) return <HtmlFrame {...props} tabId={cacheTabId} />;
   if (failed || !available) {

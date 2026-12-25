@@ -1,0 +1,242 @@
+import relay from "./browserPageRelay.js?raw";
+import type { Port } from "./pagePort";
+
+/**
+ * The window's page views (gui/pageview_darwin.m) for a plain browser, in development builds only
+ * (main.tsx): `make drive` and a developer's browser, where a plugin's page and an artifact
+ * would otherwise show their details. NativePage posts to it as to the window; each document is an
+ * iframe placed over its slot, and the dev server serves its files (scripts/pageViewServer.ts).
+ *
+ * A page has what it has in the window and no more:
+ * - Its frame is sandboxed to scripts alone, so its origin is opaque, as is a WKWebView's of its own.
+ * - Its document is at an address of its own, and its frame sends no referrer: the shell's address
+ *   carries the daemon's token in a browser.
+ * - Its calls reach the daemon as in the window, through NativePage and the shell's own checks.
+ * - Its relay (browserPageRelay.js) shares the page's world, so the shell takes from it only what
+ *   carries the document's secret, and the relay counts as input only events that the browser made.
+ * - It is acted for as by the window: after a press in it, while it has the keyboard and nothing
+ *   blocks it, and an action within two seconds of input in it. Its slot gives it the keyboard
+ *   only right after Tab in the shell.
+ * Only documents: a page at an address (an HTML file, a verified preview) stays in HtmlFrame's
+ * frame, as in any browser, since its relay would be in another origin's document.
+ */
+
+const PREFIX = "/__cf-pages/";
+/** The input that a page's action may come within (pageview_darwin.m). */
+const GESTURE_MS = 2000;
+/** The message types that need input, and how long a message may be (pageHost.js). */
+const INPUT = new Set(["cf:view:act", "cf:view:invoke", "cf:view:request", "cf:view:credential", "cf:view:dictate", "cf:view:dialog", "cf:chord"]);
+function messageLimit(type: string): number {
+  if (type === "cf:view:dialog" || type === "cf:view:invoke") return 400 * 1024;
+  if (type === "cf:view:draft") return 808 * 1024;
+  if (type === "cf:view:fetch") return 8 * 1024 * 1024;
+  return 16 * 1024;
+}
+
+type Assets = Record<string, { mime: string; data: string }>;
+type Packet = { type: string; id: string; srcDoc?: string; assets?: Assets; name?: string; scheme?: string; background?: string; data?: unknown; blocked?: boolean; x?: number; y?: number; w?: number; h?: number; exclude?: { x: number; y: number; w: number; h: number }[] };
+type Doc = {
+  id: string;
+  key: string;
+  secret: string;
+  frame: HTMLIFrameElement;
+  /** When the browser last saw input in it, -Infinity while it may take none. */
+  input: number;
+  /** A press last went to it (pageview_darwin.m's `entered`). */
+  entered: boolean;
+  blocked: boolean;
+  shown: boolean;
+  loads: number;
+  closed: boolean;
+};
+
+const hex = (bytes: number) => Array.from(crypto.getRandomValues(new Uint8Array(bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+export type BrowserPageViews = Port & {
+  /** NativePage's documents only, not a page at an address. */
+  documentsOnly: true;
+  /** How many documents the shell has asked for. */
+  documents: number;
+};
+
+export function installBrowserPageViews(): void {
+  const w = window as { webkit?: { messageHandlers?: Record<string, unknown> } };
+  if (w.webkit?.messageHandlers?.pageViews) return;
+  const origin = location.origin;
+  const docs = new Map<string, Doc>();
+  const tell = (doc: Doc, packet: Record<string, unknown>, present = false) => {
+    const press = present && doc.input > 0 ? doc.input : 0;
+    window.dispatchEvent(new CustomEvent("cf-page-view", { detail: { id: doc.id, packet, present, press } }));
+  };
+  const fail = (doc: Doc, reason: string) => {
+    close(doc);
+    tell(doc, { type: "failed", reason });
+  };
+  const close = (doc: Doc) => {
+    if (doc.closed) return;
+    doc.closed = true;
+    doc.frame.remove();
+    docs.delete(doc.id);
+    void fetch(`${PREFIX}${doc.key}`, { method: "DELETE", referrerPolicy: "no-referrer" }).catch(() => undefined);
+  };
+
+  const mount = (p: Packet) => {
+    const old = docs.get(p.id);
+    if (old) close(old);
+    const doc: Doc = { id: p.id, key: hex(16), secret: hex(16), frame: document.createElement("iframe"), input: -Infinity, entered: false, blocked: true, shown: false, loads: 0, closed: false };
+    docs.set(p.id, doc);
+    port.documents++;
+    if (p.srcDoc === undefined) {
+      queueMicrotask(() => { fail(doc, "A browser draws a page's document only, not a page at an address"); });
+      return;
+    }
+    const { frame } = doc;
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.setAttribute("referrerpolicy", "no-referrer");
+    frame.dataset.testid = "native-page";
+    frame.setAttribute("aria-label", p.name ?? "");
+    frame.style.cssText = "position:fixed;border:0;left:0;top:0;width:0px;height:0px";
+    theme(doc, p);
+    frame.addEventListener("load", () => {
+      // The window lets a page load only its own document (allowInitialLoad).
+      if (++doc.loads > 1) fail(doc, "The page left its document");
+    });
+    const files = `${origin}${PREFIX}${doc.key}/files/`;
+    const source = p.srcDoc
+      .replaceAll("cf-sdk://v1/", `${origin}${PREFIX}sdk/v1/`)
+      .replaceAll("cf-package://bundle/", files)
+      .replaceAll("cf-package:", "http:");
+    // The relay runs first, after the doctype: before it, the document would be drawn in quirks mode.
+    const [doctype = ""] = /^\s*<!doctype[^>]*>/i.exec(source) ?? [];
+    const document_ = `${doctype}<script data-secret="${doc.secret}" data-shell="${origin}">${relay}</script>${source.slice(doctype.length)}`;
+    void fetch(`${PREFIX}${doc.key}`, { method: "PUT", referrerPolicy: "no-referrer", body: JSON.stringify({ document: document_, files: p.assets ?? {} }) }).then((res) => {
+      if (doc.closed) return;
+      if (!res.ok) throw new Error(`the dev server answered ${String(res.status)}`);
+      frame.src = `${PREFIX}${doc.key}/document`;
+      document.documentElement.append(frame);
+    }).catch((err: unknown) => { if (!doc.closed) fail(doc, `The page could not be served: ${err instanceof Error ? err.message : String(err)}`); });
+  };
+
+  const theme = (doc: Doc, p: Packet) => {
+    if (p.scheme) doc.frame.style.colorScheme = p.scheme;
+    if (p.background) doc.frame.style.background = p.background;
+  };
+
+  const layout = (doc: Doc, p: Packet) => {
+    const { x = 0, y = 0, w = 0, h = 0 } = p;
+    doc.blocked = !!p.blocked;
+    doc.shown = w > 0 && h > 0;
+    if (doc.blocked) doc.input = -Infinity;
+    // The window keeps the page under the shell, which draws its menus and dialogs over it. A frame
+    // takes input only on top, so it goes under the shell (through the hole the shell leaves for
+    // it, nativePage.css) while it may take none.
+    Object.assign(doc.frame.style, {
+      left: `${String(x)}px`, top: `${String(y)}px`, width: `${String(w)}px`, height: `${String(h)}px`,
+      zIndex: doc.blocked ? "-1" : "2147483000",
+      pointerEvents: doc.blocked ? "none" : "auto",
+      // What floats over the page (a toast) keeps its pixels, as the window excludes them.
+      clipPath: p.exclude?.length ? `path(evenodd, "M0 0H${String(w)}V${String(h)}H0Z ${p.exclude.map((r) => `M${String(r.x - x)} ${String(r.y - y)}h${String(r.w)}v${String(r.h)}h${String(-r.w)}Z`).join(" ")}")` : "",
+    });
+  };
+
+  const deliver = (doc: Doc, packet: Record<string, unknown>) => { doc.frame.contentWindow?.postMessage(packet, "*"); };
+
+  const postMessage = (packet: Record<string, unknown>) => {
+    const p = packet as Packet;
+    if (p.type === "mount") {
+      mount(p);
+      return;
+    }
+    const doc = docs.get(p.id);
+    if (!doc) return;
+    switch (p.type) {
+      case "layout":
+        layout(doc, p);
+        break;
+      case "theme":
+        theme(doc, p);
+        deliver(doc, { cfHost: "theme", scheme: p.scheme });
+        break;
+      case "post":
+        deliver(doc, { cfHost: "post", data: p.data });
+        break;
+      case "focus":
+        // Its slot in the shell took the focus. Only Tab brings the keyboard into the page that way:
+        // the shell also parks its focus there for the page (NativePage's keys.hold).
+        if (doc.blocked || !doc.shown || performance.now() - tab.at > 250) break;
+        tab.at = -Infinity;
+        enter(doc);
+        doc.frame.focus();
+        deliver(doc, { cfHost: "focus", backwards: tab.backwards });
+        break;
+      case "return":
+        // From the shell's own document, as the window does it: the page's focus is where it was.
+        doc.frame.focus();
+        break;
+      case "shell":
+        if (document.activeElement === doc.frame) doc.frame.blur();
+        break;
+      case "close":
+        close(doc);
+        break;
+      // "evict" frees a hidden page's process in the window; a browser keeps the frame.
+    }
+  };
+
+  /** Whether the page has the keyboard and may be acted for, as the window asks before any packet. */
+  const present = (doc: Doc) => doc.entered && doc.shown && !doc.blocked && document.hasFocus() && document.activeElement === doc.frame;
+  const enter = (doc: Doc) => {
+    for (const other of docs.values()) other.entered = other === doc;
+    tell(doc, { type: "enter" });
+  };
+  // The shell's own presses and Tab, which the window sees as it routes them. No page can make an
+  // event in the shell's document.
+  const tab = { at: -Infinity, backwards: false };
+  document.addEventListener("pointerdown", () => {
+    tab.at = -Infinity;
+    for (const doc of docs.values()) doc.entered = false;
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    tab.at = e.key === "Tab" ? performance.now() : -Infinity;
+    tab.backwards = e.shiftKey;
+  }, true);
+
+  window.addEventListener("message", (e: MessageEvent<{ cfRelay?: unknown; type?: unknown; json?: unknown; url?: unknown; pointer?: unknown } | null>) => {
+    const doc = [...docs.values()].find((d) => d.frame.contentWindow === e.source);
+    // Whatever else a page posts to the shell is no word of the window's.
+    if (!doc || e.data?.cfRelay !== doc.secret || typeof e.data.type !== "string") return;
+    const now = performance.now();
+    switch (e.data.type) {
+      case "input":
+        if (doc.blocked || !doc.shown) break;
+        if (e.data.pointer === true) {
+          doc.input = now;
+          enter(doc);
+        } else if (document.activeElement === doc.frame) doc.input = now;
+        break;
+      case "ready":
+      case "load":
+      case "leave":
+        tell(doc, { type: e.data.type });
+        break;
+      case "missing": {
+        const files = `${origin}${PREFIX}${doc.key}/files/`;
+        if (typeof e.data.url === "string" && e.data.url.startsWith(files)) tell(doc, { type: "missing", url: `cf-package://bundle/${e.data.url.slice(files.length)}` });
+        break;
+      }
+      case "message": {
+        const json = e.data.json;
+        if (typeof json !== "string") break;
+        let type: unknown;
+        try { type = (JSON.parse(json) as { type?: unknown } | null)?.type; } catch { break; }
+        if (typeof type !== "string" || json.length > messageLimit(type)) break;
+        tell(doc, { type: "message", json, origin: "null" }, present(doc) && (!INPUT.has(type) || now - doc.input < GESTURE_MS));
+        break;
+      }
+    }
+  });
+
+  const port: BrowserPageViews = { postMessage, documentsOnly: true, documents: 0 };
+  w.webkit = { ...w.webkit, messageHandlers: { ...w.webkit?.messageHandlers, pageViews: port } };
+  window.dispatchEvent(new Event("cf-page-available"));
+}

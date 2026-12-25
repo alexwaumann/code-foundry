@@ -4,6 +4,7 @@ import { defineConfig, searchForWorkspaceRoot } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import wails from "@wailsio/runtime/plugins/vite";
+import { pageViewServer } from "./scripts/pageViewServer.ts";
 
 export default defineConfig({
   server: {
@@ -37,7 +38,8 @@ export default defineConfig({
   resolve: {
     alias: { "@": path.resolve(import.meta.dirname, "./src") },
   },
-  plugins: [react(), tailwindcss(), wails("./bindings")],
+  // pageViewServer: the dev server's half of a plugin's page in a plain browser; a build has none.
+  plugins: [react(), tailwindcss(), wails("./bindings"), pageViewServer()],
   build: {
     // The dictation overlay's panel loads its own small page, not the app (gui/overlay.go);
     // so does a plugin surface's shot (src/shot/main.tsx).
@@ -45,7 +47,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["src/**/*.test.{ts,tsx}", "themes/**/*.test.ts", "mock/**/*.test.ts"],
+    include: ["src/**/*.test.{ts,tsx}", "themes/**/*.test.ts", "mock/**/*.test.ts", "scripts/**/*.test.ts"],
     setupFiles: ["src/test/setup.ts"],
     // The guard for a hang, as go test's -timeout is for Go: only a hang reaches it. The
     // slowest working test takes 0.7 s, and 15 times that on a starved machine. A test does

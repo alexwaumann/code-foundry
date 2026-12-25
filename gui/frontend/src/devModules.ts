@@ -16,5 +16,7 @@ export function devModule(path: string): Promise<unknown> {
 declare global {
   interface Window {
     __cfModule?: (path: string) => Promise<unknown>;
+    /** Set before the app loads, for a page's document in a plain browser (main.tsx). */
+    __cfBrowserPages?: boolean;
   }
 }
