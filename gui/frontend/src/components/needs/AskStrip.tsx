@@ -14,7 +14,11 @@ function useAskText(threadId: string, p: ThreadPendingView): string {
   // A worker's question passed up: the summary says which thread it came from ("From <worker>: …").
   if (p.fromThreadId) return p.summary;
   if (item?.kind === "question") return questionsOf(item.request.inputJson)[0]?.question || p.summary;
-  if (item?.kind === "permission") return askTarget(item.request, cwd)?.text.split("\n")[0] || p.summary;
+  if (item?.kind === "permission") {
+    // Text that is not a command (a new thread's prompt) is not what the ask is about: its summary is.
+    const target = askTarget(item.request, cwd);
+    return (target?.kind === "text" ? "" : target?.text.split("\n")[0]) || p.summary;
+  }
   return p.summary;
 }
 

@@ -2549,6 +2549,7 @@
         "items.title",
         "items.summary",
         "items.command",
+        "items.text",
         "items.reason",
         "items.note",
         "items.inThread",

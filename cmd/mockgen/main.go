@@ -325,7 +325,7 @@ type DeclaredCommand struct {
 	Internal string `json:"internal,omitempty"`
 	// Computed names the funcs the Command sets, which follow state: "when",
 	// "whyUnavailable", "title", "confirm", "confirmLabel", "confirmIf", "confirmBind",
-	// "callDetail", "callersOwn".
+	// "callDetail", "callersOwn", "cardQuestion".
 	Computed []string               `json:"computed,omitempty"`
 	Args     map[string]DeclaredArg `json:"args,omitempty"`
 	// Rows are the Command's rows that have something to say, by their call.
@@ -398,6 +398,7 @@ func declared(reg *command.Registry, listed []command.Listed) (Declared, error) 
 			"when": c.When != nil, "whyUnavailable": c.WhyUnavailable != nil, "title": c.DynamicTitle != nil,
 			"confirm": c.DynamicConfirm != nil, "confirmLabel": c.DynamicConfirmLabel != nil, "confirmIf": c.ConfirmIf != nil,
 			"confirmBind": c.ConfirmBind != nil, "callDetail": c.CallDetail != nil, "callersOwn": c.CallersOwn != nil,
+			"cardQuestion": c.CardQuestion != nil,
 		} {
 			if set {
 				d.Computed = append(d.Computed, name)

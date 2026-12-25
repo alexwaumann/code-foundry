@@ -57,7 +57,7 @@ import { trimSpace } from "./goStrings";
 import { newBranchName, validRef } from "./areas/lifecycleBackend";
 import { ENTER_ALT, prompt, RESET, topFrame } from "./screens";
 import { tidyAfterMs, tidyCard, tidyPlan } from "./autoTidy";
-import { CommandError } from "./errors";
+import { AskedAgain, askedAgain, CommandError } from "./errors";
 import { cleanName, cleanRoot, dropMember, isKeyword, memberRef, nameFree, noProject, noWorktree, notGitRepository, originPathOf, parseGitHubSlug, resolveProject, resolveWorkspace, systemFolder } from "./areas/projectRules";
 
 /** threads.default_snooze's values (internal/command SnoozeDefaults). */
@@ -1370,6 +1370,7 @@ export class World {
       this.restartDaemon();
     },
     (unless) => (this.files ? unsavedNote(this.files.unsaved.list(), unless, tildePath) : ""),
+    () => this.files?.unsaved.list() ?? [],
   );
 
   /** The daemon's command.RestartCostOf over the threads (ActiveThread: archiveInterrupts). */
@@ -6653,7 +6654,8 @@ export class World {
       // Registry.ask of what speaks for the user: a thread's call, or a page's, asks in every thread.
       const confirm = decl.confirm;
       if (confirmWanted() && !(computed.has("callersOwn") && cmd.callersOwn?.(call, values))) {
-        const asked = this.requests.forUser(name, call, values, () => question(confirm), heldCall(decl, values, args.given, args.blank));
+        const card = computed.has("cardQuestion") && cmd.cardQuestion ? () => cmd.cardQuestion?.(call, values) ?? ["", ""] : undefined;
+        const asked = this.requests.forUser(name, call, values, () => question(confirm), heldCall(decl, values, args.given, args.blank), card);
         if (asked) return Promise.resolve(asked);
       }
     } else if (entry.asks) {
@@ -6678,6 +6680,12 @@ export class World {
     // shortIDHint: a NotFound after an id too short to be a suffix says so.
     const hinted = (err: unknown): unknown => {
       if (err instanceof ConfirmNeeded && err.command === name) return sealQuestion(err, decl);
+      // askAgain: what the yes answered is out of date; the question is put again, with its fresh words.
+      if (err instanceof AskedAgain && decl?.confirm) {
+        const q = sealQuestion(question(decl.confirm), decl);
+        askedAgain.add(q);
+        return q;
+      }
       const hint = err instanceof CommandError && err.kind === "notfound" ? shortIdHint(cmd.args, decl, args) : "";
       return hint && err instanceof CommandError ? new CommandError("notfound", err.message + hint) : err;
     };

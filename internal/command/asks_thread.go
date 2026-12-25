@@ -121,7 +121,7 @@ func newThreadAsk(b ThreadBackend, projectName func(context.Context) func(string
 		if ask == nil {
 			return nil, nil
 		}
-		if err := shownArgs(a, "prompt", "name", "brief", "labels", "branch", "base", "notify-group", attachmentsArg.Name); err != nil {
+		if err := shownArgs(a, "prompt", "name", "brief", "labels", "branch", "base", "projects", "notify-group", attachmentsArg.Name); err != nil {
 			return nil, err
 		}
 		where, err := newThreadPlace(ctx, b, projectName(ctx), c, a)
@@ -154,9 +154,19 @@ func newThreadPlace(ctx context.Context, b ThreadBackend, name func(string) stri
 	case a.String("project") != "" || a.String("projects") != "":
 		var names []string
 		for _, ref := range append([]string{a.String("project")}, projectRefs(a.String("projects"))...) {
-			ref, _, _ = strings.Cut(ref, ":")
-			if ref != "" && !slices.Contains(names, name(ref)) {
-				names = append(names, name(ref))
+			ref, base, _ := strings.Cut(ref, ":")
+			if ref == "" {
+				continue
+			}
+			n := name(ref)
+			if n == ref {
+				n = tildePath(ref) // a path, or a project the registry does not name
+			}
+			if base != "" {
+				n += " (from " + base + ")"
+			}
+			if !slices.Contains(names, n) {
+				names = append(names, n)
 			}
 		}
 		where = "in " + andList(names)

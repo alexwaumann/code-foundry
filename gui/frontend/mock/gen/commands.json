@@ -411,6 +411,12 @@
           "description": "Only the window: it closes and opens again, and threads go on. A downloaded update waits"
         },
         {
+          "name": "asked-unsaved",
+          "type": "ARG_TYPE_STRING",
+          "description": "The files whose unsaved text the user was told is lost: another one by the yes asks again",
+          "internal": true
+        },
+        {
           "name": "reason",
           "type": "ARG_TYPE_STRING",
           "description": "Why, in a sentence: the user reads it when a thread's call has to wait for their yes"
@@ -771,6 +777,12 @@
       "description": "Stop the daemon and leave it off: no client starts it by itself, the app's window neither, until `code-foundry daemon start` or the window's Start. Threads keep their history; a turn or background work running is cut off.",
       "category": "Daemon",
       "args": [
+        {
+          "name": "asked-unsaved",
+          "type": "ARG_TYPE_STRING",
+          "description": "The files whose unsaved text the user was told is lost: another one by the yes asks again",
+          "internal": true
+        },
         {
           "name": "reason",
           "type": "ARG_TYPE_STRING",

@@ -17,7 +17,7 @@ import { randomBytes } from "node:crypto";
 import { CallOrigin, UiContextSchema, type UiContext } from "../src/gen/codefoundry/v1/command_pb";
 import { ThreadStatus } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
 import { ThreadRequestState } from "../src/gen/codefoundry/v1/thread_pb";
-import { CommandError } from "./errors";
+import { askedAgain, CommandError } from "./errors";
 import { HOME } from "./filesystem";
 import { Hub } from "./hub";
 import { declaredCommand, type DeclaredCommand } from "./gen";
@@ -32,6 +32,8 @@ export interface MockAsk {
   summary: string;
   /** The command line in the box; "" when it is about something else. */
   command: string;
+  /** What the user reads in the box that is not a command line (a new thread's prompt), drawn as it is. */
+  text?: string;
   note: string;
   allow: string;
   deny: string;
@@ -59,6 +61,8 @@ interface Req extends MockAsk {
   terminalId: string;
   createdAt: Date;
   startedAt: Date | null;
+  /** The question as it would be put now, for a call whose yes found it out of date (AskAgain). */
+  again?: () => MockAsk;
 }
 
 /** request.MaxWaiting. */
@@ -209,18 +213,27 @@ export class MockRequests {
    * the app's dialog, which only the user's yes answers, and not the page's yes up front. undefined
    * when the call goes on: the user's own, an installed plugin's, or a page's that the user agreed to.
    */
-  forUser(name: string, call: CallContext, values: Record<string, string>, question: () => ConfirmNeeded, held: Record<string, string>): { message: string; resultJson: string } | undefined {
+  forUser(name: string, call: CallContext, values: Record<string, string>, question: () => ConfirmNeeded, held: Record<string, string>, card?: () => [string, string]): { message: string; resultJson: string } | undefined {
     const thread = askingThread(call);
     const page = !thread && call.origin === CallOrigin.PAGE;
     if (!thread && !page || page && call.answer === true) return undefined;
-    const q = question();
-    if (page) throw this.world.confirmNeeded(name, q.title, q.message, q.confirmLabel, q.bind);
-    const [title, note] = splitQuestion(q.message);
-    const a: MockAsk = {
-      title, summary: title.replace(/\?$/, ""), command: "", note, allow: q.confirmLabel || "Allow", deny: DENY_LABEL, danger: q.tone === "", inThread: false,
-      call: { command: name, args: { ...held, ...q.bind } },
+    if (page) {
+      const q = question();
+      throw this.world.confirmNeeded(name, q.title, q.message, q.confirmLabel, q.bind);
+    }
+    // userAsk: the card's own title and note (Command.CardQuestion), else the user's question split.
+    const asked = (): MockAsk => {
+      const q = question();
+      const own = card?.();
+      const [title, note] = own?.[0] ? own : splitQuestion(q.message);
+      return {
+        title, summary: title.replace(/\?$/, ""), command: "", note, allow: q.confirmLabel || "Allow", deny: DENY_LABEL, danger: q.tone === "", inThread: false,
+        call: { command: name, args: { ...held, ...q.bind } },
+      };
     };
-    return askedResult(this.ask(thread, name, reasonOf(values.reason ?? ""), a));
+    const r = this.ask(thread, name, reasonOf(values.reason ?? ""), asked());
+    r.again = asked;
+    return askedResult(r);
   }
 
   /**
@@ -258,7 +271,8 @@ export class MockRequests {
 
   /** pageQuestion: the app's own dialog for a page's call. */
   private question(name: string, a: MockAsk): Error {
-    const message = a.command ? `${a.command}\n\n${a.note}`.trim() : a.note;
+    const box = a.command || a.text || "";
+    const message = box ? `${box}\n\n${a.note}`.trim() : a.note;
     return this.world.confirmNeeded(name, a.title, message, a.allow, a.call?.args ?? {});
   }
 
@@ -292,20 +306,59 @@ export class MockRequests {
     return host;
   }
 
-  /** writeAppAsk: the item on the thread, and on the thread that shows it with the worker's name. */
-  private open(r: Req): void {
-    const value = {
+  /** AppAsk.request: the item of r as the thread shows it. */
+  private itemOf(r: Req) {
+    return {
       requestId: r.id, toolName: "code-foundry", displayName: "Code Foundry", title: r.title, description: r.reason, state: ThreadRequestState.PENDING,
-      inputJson: r.command ? JSON.stringify({ command: r.command }) : "",
+      inputJson: r.command ? JSON.stringify({ command: r.command }) : r.text ? JSON.stringify({ text: r.text }) : "",
       app: { action: r.action, summary: r.summary, note: r.note, allowLabel: r.allow, denyLabel: r.deny, danger: r.danger ?? false, inThread: r.inThread, ...(r.terminal && { terminal: r.terminal }) },
     };
+  }
+
+  /** The line of r on the thread that shows it for its worker. */
+  private hostedOf(r: Req) {
+    const name = this.world.threads.get(r.thread)?.name ?? r.thread;
+    return {
+      value: { ...this.itemOf(r), requestId: r.id + HOSTED, passedUp: { fromThreadId: r.thread, fromName: name, byApp: true } },
+      pending: { requestId: r.id + HOSTED, toolName: "code-foundry", summary: `${name} asks: ${r.summary}`, fromThreadId: r.thread },
+    };
+  }
+
+  /** writeAppAsk: the item on the thread, and on the thread that shows it with the worker's name. */
+  private open(r: Req): void {
+    const value = this.itemOf(r);
     this.world.logs.addAppAsk(r.thread, value, { requestId: r.id, toolName: "code-foundry", summary: r.summary });
     if (r.host !== r.thread) {
-      const name = this.world.threads.get(r.thread)?.name ?? r.thread;
-      this.world.logs.addAppAsk(r.host, { ...value, requestId: r.id + HOSTED, passedUp: { fromThreadId: r.thread, fromName: name, byApp: true } },
-        { requestId: r.id + HOSTED, toolName: "code-foundry", summary: `${name} asks: ${r.summary}`, fromThreadId: r.thread });
+      const h = this.hostedOf(r);
+      this.world.logs.addAppAsk(r.host, h.value, h.pending);
     }
     this.show(r.thread, r.host);
+  }
+
+  /**
+   * carry.go reask: what the yes answered is out of date (AskAgain). r waits again with the
+   * question as it is now, in its place on the thread and on the one that shows it; the thread is
+   * not told.
+   */
+  private reask(r: Req, a: MockAsk): void {
+    if (this.recs.get(r.id) !== r) return;
+    Object.assign(r, { title: a.title, summary: a.summary, command: a.command, text: a.text, note: a.note, allow: a.allow, deny: a.deny, danger: a.danger, call: a.call });
+    r.state = "pending";
+    r.startedAt = null;
+    // ReaskAppAsk: the host is worked out again; a host that is another now shows it afresh.
+    const host = this.hostOf(r.thread);
+    if (!this.world.logs.reopenAppAsk(r.thread, r.id, this.itemOf(r), { requestId: r.id, toolName: "code-foundry", summary: r.summary })) {
+      this.recs.delete(r.id);
+      this.changes.publish(r.thread);
+      return;
+    }
+    if (host !== r.thread) {
+      const h = this.hostedOf(r);
+      if (host !== r.host || !this.world.logs.reopenAppAsk(host, r.id + HOSTED, h.value, h.pending)) this.world.logs.addAppAsk(host, h.value, h.pending);
+    }
+    r.host = host;
+    this.show(r.thread, r.host);
+    this.changes.publish(r.thread);
   }
 
   /** The statuses of thread and host after a change (waiting.go shownLocked, Waiting.User). */
@@ -401,6 +454,11 @@ export class MockRequests {
         const msg = (typeof out === "string" ? out : out.message).trim();
         this.end(r, "done", `Done: ${short(r.summary)}`, `The user allowed it (request ${r.id}), and it is done.${msg ? `\n${quoted(msg)}` : ""}`);
       } catch (err) {
+        // askAgain: the question is out of date by the yes; it is put again (CarryOut's AskAgain).
+        if (r.again && err instanceof Error && askedAgain.has(err)) {
+          this.reask(r, r.again());
+          return;
+        }
         this.end(r, "failed", `The user allowed it, but it failed: ${short(r.summary)}`, `Request ${r.id}: ${(err as Error).message.trim()}\n\nIt is not tried again by itself.`);
       }
     })();
@@ -469,14 +527,14 @@ export class MockRequests {
   record(r: Req): Record<string, unknown> {
     return {
       id: r.id, threadId: r.thread, action: r.action, state: r.state, title: r.title, summary: r.summary,
-      ...(r.command ? { command: r.command } : {}), ...(r.reason ? { reason: r.reason } : {}), ...(r.note ? { note: r.note } : {}),
+      ...(r.command ? { command: r.command } : {}), ...(r.text ? { text: r.text } : {}), ...(r.reason ? { reason: r.reason } : {}), ...(r.note ? { note: r.note } : {}),
       ...(r.inThread ? { inThread: true } : {}), ...(r.terminalId ? { terminalId: r.terminalId } : {}), createdAt: r.createdAt.toISOString(),
     };
   }
 }
 
 /** asks_user.go splitQuestion: a question's first sentence, which the card has for its title, and the rest. */
-function splitQuestion(msg: string): [string, string] {
+export function splitQuestion(msg: string): [string, string] {
   const i = msg.indexOf("? ");
   return i < 0 ? [msg, ""] : [msg.slice(0, i + 1), msg.slice(i + 2).trim()];
 }

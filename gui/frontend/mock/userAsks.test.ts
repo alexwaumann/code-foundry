@@ -3,6 +3,7 @@ import { create } from "@bufbuild/protobuf";
 import { expect, it, vi } from "vitest";
 import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
 import { PermissionMode } from "../src/gen/codefoundry/v1/thread_lifecycle_pb";
+import { tildePath } from "./requests";
 import { ConfirmNeeded, World } from "./world";
 
 /** Thread `thread`'s own CLI calls `name`, with its --yes when yes. */
@@ -59,7 +60,7 @@ it("holds a sandboxed thread's change of a setting that names a program whole, a
   expect((await call(world, "s-3", "settings.set", { key: "gitops.editor_command\nappearance.theme", value: "code -w\ndark" })).message).toMatch(/^This waits/);
   expect(world.settings.values()["gitops.editor_command"]).toBe("");
   const [r] = world.requests.list("s-3");
-  expect(r).toMatchObject({ title: "Change these settings?", summary: "Set gitops.editor_command and 1 more", command: "gitops.editor_command = code -w\nappearance.theme = dark", allow: "Change settings",
+  expect(r).toMatchObject({ title: "Change these settings?", summary: "Set gitops.editor_command and 1 more", command: "", text: "gitops.editor_command = code -w\nappearance.theme = dark", allow: "Change settings",
     note: "Editor command: Open in Editor runs it, outside the sandbox." });
   await allow(world, "s-3");
   expect(world.settings.values()).toMatchObject({ "gitops.editor_command": "code -w", "appearance.theme": "dark" });
@@ -80,8 +81,9 @@ it("asks before a sandboxed thread starts a thread in a looser mode than its own
   expect((await call(world, "s-3", "thread.new", { prompt: "go on" })).message).toMatch(/^This waits/);
   expect(world.threads.size).toBe(before);
   const [r] = world.requests.list("s-3");
-  expect(r).toMatchObject({ title: "Start a thread in Auto?", allow: "Start thread", call: { command: "thread.new", args: { prompt: "go on", permission: "auto" } },
-    note: "This thread is in Supervised, which asks before edits and commands. In Auto, Claude decides what runs and what asks." });
+  // The card shows what the thread would be told, and where it runs.
+  expect(r).toMatchObject({ title: "Start a thread in Auto?", allow: "Start thread", text: "go on", call: { command: "thread.new", args: { prompt: "go on", permission: "auto" } },
+    note: `This thread is in Supervised, which asks before edits and commands. In Auto, Claude decides what runs and what asks. It runs where this thread runs, in ${tildePath(t.worktreePath)}.` });
   await allow(world, "s-3");
   expect(world.threads.size).toBe(before + 1);
   // The same mode asks nothing.

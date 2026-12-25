@@ -736,6 +736,18 @@ describe("a request of the app's own", () => {
     expect(screen.getByTestId("thread-session-scope").textContent).toContain("follow it");
   });
 
+  it("text that is not a command, as it is: the whole prompt of a thread it would start, no prompt sign, its line count", () => {
+    const told = "Fix the flaky resize test.\nRun it ten times.\nThen open a pull request.\nSay what raced.";
+    mount(appAsk({ title: "Start a thread in Auto?", inputJson: JSON.stringify({ text: told }),
+      app: { ...APP, action: "thread.new", note: "It runs in code-foundry, in a new worktree on a new branch.", allowLabel: "Start thread", inThread: false } }));
+    const box = prompt().querySelector(".cmdbox");
+    expect(box?.getAttribute("data-kind")).toBe("text");
+    expect(box?.textContent).toBe(told);
+    expect(box?.querySelector("[class^=sh-]")).toBeNull();
+    expect(prompt().textContent).toContain("Code Foundry · 4 lines");
+    expect(screen.getByTestId("thread-request-note").textContent).toBe("It runs in code-foundry, in a new worktree on a new branch.");
+  });
+
   it("a worker's, on its lead: the worker asks, and nobody passed it up", () => {
     useThreadsStore.setState((s) => ({ byId: { ...s.byId, "s-w": thread("s-w", { name: "Builder", createdBy: "s-r1" }) } }));
     mount(appAsk({ passedUp: { threadId: "s-w", name: "Builder", threadAsk: false, assuming: "", byApp: true } }));

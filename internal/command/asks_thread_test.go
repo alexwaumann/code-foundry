@@ -167,6 +167,8 @@ func TestLooserModeCardShowsAll(t *testing.T) {
 				"Its name: builder.", "Labels: ci, fix.", "Budget: $5.", "It wakes the thread that starts it when it settles."}},
 		{"a new worktree of a project", map[string]string{"prompt": "go", "project": "r1", "new-worktree": "true", "branch": "fix/x", "base": "main"},
 			"go", []string{"It runs in r1, in a new worktree on the branch fix/x from main."}},
+		{"projects, each from its base", map[string]string{"prompt": "go", "projects": "r1:main\nr1:dev", "new-worktree": "true"},
+			"go", []string{"It runs in r1 (from main) and r1 (from dev), in a new worktree on a new branch."}},
 		{"no project", map[string]string{"prompt": "go", "no-project": "true"}, "go", []string{"It runs in your home folder, with no project."}},
 		{"like another thread", map[string]string{"prompt": "go", "like": "s-auto", "new-branch": "true"},
 			"go", []string{"It runs where the thread try runs, in /w with its projects, in a new worktree on a new branch."}},

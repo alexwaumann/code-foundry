@@ -27,6 +27,7 @@ type UserRequest struct {
 	Title      string       `json:"title" doc:"The question, as the user reads it."`
 	Summary    string       `json:"summary" doc:"It in one line."`
 	Command    string       `json:"command,omitempty" doc:"The command line that would run. It can hold a secret that the thread wrote there."`
+	Text       string       `json:"text,omitempty" doc:"What the user reads that is not a command line, such as the prompt of a thread that it would start. It can hold a secret that the thread wrote there."`
 	Reason     string       `json:"reason,omitempty" doc:"What the thread says it is for."`
 	Note       string       `json:"note,omitempty" doc:"What comes of a yes."`
 	InThread   bool         `json:"inThread,omitempty" doc:"The user can also allow it for the rest of the thread."`

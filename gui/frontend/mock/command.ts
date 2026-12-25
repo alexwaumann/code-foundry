@@ -98,6 +98,8 @@ export interface CmdDef {
   callDetail?: (ctx: UiContext | undefined, args: Record<string, string>) => string;
   /** Command.CallersOwn: a thread's or a page's call that is its own business, which speaks for the user and yet asks no more than the user's own. */
   callersOwn?: (ctx: UiContext | undefined, args: Record<string, string>) => boolean;
+  /** Command.CardQuestion: a thread's card's own title and note, where they are not the user's question's ("" title: the question's). */
+  cardQuestion?: (ctx: UiContext | undefined, args: Record<string, string>) => [title: string, note: string];
   /** Like the daemon's Command.read_only: it changes nothing (a page's bridge runs it without a click). */
   readOnly?: boolean;
   /** Like the daemon's Command.no_palette: the palette does not list it. */
@@ -195,7 +197,7 @@ export interface CommandEntry {
 }
 
 /** What an entry for a daemon command still has to say: the rest is the daemon's declaration. */
-export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm" | "confirmIf" | "confirmLabel" | "confirmBind" | "callDetail" | "callersOwn"> {
+export interface VerbBehaviour extends Pick<CmdDef, "whyUnavailable" | "confirm" | "confirmIf" | "confirmLabel" | "confirmBind" | "callDetail" | "callersOwn" | "cardQuestion"> {
   /** ArgSpec.EnumFunc and EnumMiss, by arg: the choices and the refusal the daemon computes when asked. */
   enums?: Record<string, { values?: () => string[]; miss?: (value: string) => string }>;
   /** Command.When: unset, always available. */

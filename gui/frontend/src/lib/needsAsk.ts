@@ -7,14 +7,24 @@ import { nextAfter } from "@/lib/tree";
 import { parseObject, relPath, str } from "@/lib/toolSummary";
 import { isNothingNew } from "@/lib/workerRuns";
 
-/** What a permission asks to touch: a command, a file or page, or the tool's input as JSON. */
-export type AskTarget = { kind: "command"; text: string } | { kind: "path"; text: string } | { kind: "input"; text: string } | null;
+/**
+ * What a permission asks to touch: a command, a file or page, the tool's input as JSON, or text of
+ * the app's that is not a command (the prompt of a thread it would start, a setting's new value).
+ */
+export type AskTarget =
+  | { kind: "command"; text: string }
+  | { kind: "path"; text: string }
+  | { kind: "text"; text: string }
+  | { kind: "input"; text: string }
+  | null;
 
 /** The permission's target, as today's card shows it (components/thread/PendingPrompt.tsx), whole. */
 export function askTarget(r: Pick<ThreadRequestView, "inputJson">, cwd: string): AskTarget {
   const input = parseObject(r.inputJson);
   const command = str(input, "command");
   if (command) return { kind: "command", text: command };
+  const text = str(input, "text");
+  if (text) return { kind: "text", text };
   const path = str(input, "file_path") || str(input, "notebook_path");
   if (path) return { kind: "path", text: relPath(path, cwd) };
   const url = str(input, "url");

@@ -11,8 +11,12 @@ import { openRowThread, threadPaneOf } from "./shell-threads";
  * request on its lead, the rows after a yes and a no, and a request to read the user's terminal
  * (sketch r2) with its confirm step, and before: what a thread out of the sandbox gets, the text
  * without a card, as every thread did until reads asked. Then the cards for what speaks for the
- * user (FOR_USER) and for what runs new code or an old command line (CLOSE_GAPS).
+ * user (FOR_USER) and for what runs new code or an old command line (CLOSE_GAPS), with a remove of
+ * more threads than the user's own question lists and a new thread's prompt under Needs you.
  */
+
+/** A new thread's first message, longer than the hover card shows. */
+const PROMPT = "Fix the flaky resize test in e2e/shell-resize.spec.ts.\nRun it ten times before you say it is fixed.\nSay what raced, and fix that rather than a timeout.\nThen open a pull request.";
 
 const RUN = "brew install jq";
 const REASON = "to read the JSON that the build prints";
@@ -44,6 +48,12 @@ const INSTALLS = [
   { name: "skill", command: "skill.install", args: { skill: "dbt-model" }, reason: "to scaffold the model the right way", title: "Install the skill dbt-model?" },
 ] as const;
 
+/** Unsaved text in a File tab, which a restart or a stop loses. */
+const UNSAVED = `unsaved?path=${encodeURIComponent("/Users/dev/src/code-foundry/internal/daemon/daemon.go")}&text=draft`;
+
+/** A new thread's call that names where it runs, its model and a file. */
+const NEW_THREAD = { prompt: PROMPT, "new-worktree": "true", model: "claude-sonnet-5-5[1m]", effort: "high", attachments: "/Users/dev/Desktop/resize-glitch.png" };
+
 /**
  * What asks for the user (internal/command asks_user.go, asks_settings.go, asks_thread.go): what
  * removes or stops something of theirs, in every thread; a setting that names a program; a looser
@@ -51,12 +61,14 @@ const INSTALLS = [
  */
 const FOR_USER = [
   { name: "remove-thread", setup: ["sandbox?thread=s-3&on=false"], command: "thread.remove", args: { thread: "s-4" }, reason: "the flaky test is fixed on main", title: "Remove thread Investigate flaky e2e?" },
-  { name: "restart", setup: [], command: "app.restart", args: {}, reason: "to load the plugin I just built", title: "Restart Code Foundry anyway?" },
+  { name: "restart", setup: [UNSAVED], command: "app.restart", args: {}, reason: "to load the plugin I just built", title: "Restart Code Foundry" },
+  { name: "stop", setup: [UNSAVED], command: "daemon.stop", args: {}, reason: "to free the port for the old build", title: "Stop the daemon" },
   { name: "setting", setup: [], command: "settings.set", args: { key: "gitops.editor_command", value: "code --wait" }, reason: "so that Open in Editor opens VS Code", title: "Change the editor command?" },
   { name: "settings", setup: [], command: "settings.set", args: { key: "gitops.editor_command\nappearance.theme", value: "zed --wait\nlight" }, reason: "to match the editor you use", title: "Change these settings?" },
   { name: "setting-reset", setup: ["settings/external?gitops.editor_command=subl%20-w"], command: "settings.reset", args: { key: "gitops.editor_command" }, reason: "to open files where you open them yourself", title: "Reset the editor command?" },
-  { name: "thread-new", setup: [], command: "thread.new", args: { prompt: "Fix the flaky resize test" }, reason: "a worker for the test while I go on", title: "Start a thread in Auto?", supervised: true },
-  { name: "thread-mode", setup: [], command: "thread.edit", args: { thread: "s-3", permission: "accept-edits" }, reason: "so that edits stop asking you", title: "Put this thread in Accept Edits?", supervised: true },
+  { name: "thread-new", setup: [], command: "thread.new", args: NEW_THREAD, reason: "a worker for the test while I go on", title: "Start a thread in Auto?", supervised: true },
+  { name: "thread-mode", setup: [], command: "thread.edit", args: { thread: "s-3", permission: "accept-edits", model: "claude-sonnet-5-5[1m]", effort: "high" }, reason: "so that edits stop asking you", title: "Put this thread in Accept Edits?", supervised: true },
+  { name: "workspace-edit", setup: ["workspace?name=login&projects=repo-cf,repo-gp"], command: "workspace.edit", args: { workspace: "login", "remove-project": "repo-gp", primary: "repo-cf" }, reason: "the login flow no longer needs the gateway", title: "Remove" },
 ] as const;
 
 /**
@@ -143,6 +155,24 @@ for (const scheme of ["dark", "light"] as const) {
         await shot(page, c.name);
       });
     }
+
+    test("a request for the user: remove more threads than a question lists", async ({ page }) => {
+      const ids = (await mockPost("threads?project=repo-cf&count=12&status=idle&prefix=Spike")) as string[];
+      await call("s-3", "thread.remove", { thread: ids.join(",") }, "the spikes are done");
+      await openApp(page);
+      await openRowThread(page, "s-3");
+      await expect(threadPaneOf(page, "s-3").getByTestId("thread-permission")).toContainText("Remove 12 threads?");
+      await shot(page, "remove-threads");
+    });
+
+    test("a new thread's prompt under Needs you", async ({ page }) => {
+      await call("s-3", "thread.edit", { thread: "s-3", permission: "supervised" }, "to be asked before edits");
+      await call("s-3", "thread.new", NEW_THREAD, "a worker for the test while I go on");
+      await openApp(page);
+      await page.locator('[data-row-key="s:s-3"]').getByTestId("row-line-1").hover();
+      await expect(page.getByTestId("needs-card")).toContainText("Start a thread in Auto?");
+      await shot(page, "thread-new-needs");
+    });
 
     for (const c of CLOSE_GAPS) {
       test(`a request that closes a gap: ${c.name.replaceAll("-", " ")}`, async ({ page }) => {

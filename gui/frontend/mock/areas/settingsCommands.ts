@@ -157,10 +157,10 @@ function setSettingsAsk(world: World, ctx: UiContext | undefined, a: Record<stri
   const note = settingsNote(asking, all.length > 1);
   const one = all.length === 1 ? all[0] : undefined;
   if (one) {
-    return { title: `Change the ${lowerFirst(one.f.title)}?`, summary: `Set ${one.f.key}`, command: typed(one.f.type, one.value), note, allow: "Change setting", deny: DENY_LABEL, inThread: false, call };
+    return { title: `Change the ${lowerFirst(one.f.title)}?`, summary: `Set ${one.f.key}`, command: "", text: typed(one.f.type, one.value), note, allow: "Change setting", deny: DENY_LABEL, inThread: false, call };
   }
   return {
-    title: "Change these settings?", summary: `Set ${keys[0] ?? ""} and ${String(all.length - 1)} more`, command: all.map((c) => `${c.f.key} = ${typed(c.f.type, c.value)}`).join("\n"),
+    title: "Change these settings?", summary: `Set ${keys[0] ?? ""} and ${String(all.length - 1)} more`, command: "", text: all.map((c) => `${c.f.key} = ${typed(c.f.type, c.value)}`).join("\n"),
     note, allow: "Change settings", deny: DENY_LABEL, inThread: false, call,
   };
 }

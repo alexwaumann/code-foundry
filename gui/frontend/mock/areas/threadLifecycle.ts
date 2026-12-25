@@ -75,6 +75,7 @@ import {
   type ThreadsResult,
 } from "./lifecycleWords";
 import { trimSpace } from "../goStrings";
+import { splitQuestion } from "../requests";
 
 type Args = Record<string, string>;
 type Ctx = UiContext | undefined;
@@ -569,8 +570,8 @@ function archiveConfirm(w: World, c: Ctx, a: Args): string {
   return archiveTarget(a) ? archiveOneConfirm(w, c, s) : "";
 }
 
-/** removeConfirm. */
-function removeConfirm(w: World, c: Ctx, a: Args): string {
+/** removeConfirm. whole names every thread and file, for a card, which lists only some of them otherwise. */
+function removeConfirm(w: World, c: Ctx, a: Args, whole = false): string {
   let ids: string[];
   try {
     ids = targetThreads(c, a);
@@ -581,30 +582,34 @@ function removeConfirm(w: World, c: Ctx, a: Args): string {
     const t = w.threads.get(id);
     return t !== undefined && t.createdWorktree && t.branch !== "";
   });
-  const names = ids.map((id) => {
+  const nameOf = (id: string) => {
     const t = w.threads.get(id);
     return t ? t.name || t.id : id;
-  });
+  };
+  const list = whole ? (items: readonly string[]) => items.join(", ") : listSome;
+  const names = ids.map(nameOf);
   let ask: string;
   if (ids.length === 1) {
     ask = `Remove thread ${names[0] ?? ""}? ${REMOVE_ONE_WHAT}`;
     if (made) ask += " Its clean worktrees are removed; branches stay.";
   } else {
-    ask = `Remove ${String(ids.length)} threads? ${REMOVE_MANY_WHAT}: ${listSome(names)}.`;
+    ask = `Remove ${String(ids.length)} threads? ${REMOVE_MANY_WHAT}: ${list(names)}.`;
     if (made) ask += " Their clean worktrees are removed; branches stay.";
   }
   const seen = new Set(ids);
-  let hidden = 0;
+  const along: string[] = [];
   let working = 0;
   for (const id of ids) {
     for (const k of w.archiveCascade(id)) {
       if (seen.has(k.id)) continue;
       seen.add(k.id);
-      hidden++;
+      along.push(nameOf(k.id));
       if (midTurn(msg(w, k)) !== "") working++;
     }
   }
-  return [ask, deletedFilesText(w.artifacts.deletedWith([...seen])), removedAlongText(hidden, working)].filter(Boolean).join(" ");
+  let alongText = removedAlongText(along.length, working);
+  if (whole && alongText) alongText = alongText.replace(" removed too.", ` removed too: ${list(along)}.`);
+  return [ask, deletedFilesText(w.artifacts.deletedWith([...seen]), list), alongText].filter(Boolean).join(" ");
 }
 
 /** threadRestartConfirm. */
@@ -893,6 +898,8 @@ export const commands: AreaCommands = (w) => {
         return notSelf(c, a, "removing") === undefined;
       },
       confirm: (c, a) => removeConfirm(w, c, a),
+      // The card names every thread that goes, which the user's question names some of.
+      cardQuestion: (c, a) => splitQuestion(removeConfirm(w, c, a, true)),
       // A thread that started it, or started one above it, cleans up after its own work.
       callersOwn: (c, a) => {
         const caller = callerThread(c);

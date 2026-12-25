@@ -191,6 +191,8 @@
  *   POST /__mock/text?project=repo-cf&path=src/a.ts&text=…   (files' contents for text search: path=
  *                                                 then its text=, repeated; reset forgets them)
  *   POST /__mock/text/delay?ms=300               (each SearchText message waits this long; reset: 0)
+ *   POST /__mock/unsaved?path=/Users/dev/src/a.ts&text=…   (the user typed text into that file and has not
+ *                                                 saved it, as a File tab's file.edit hands it in; reset forgets it)
  *   POST /__mock/skills/delay?ms=2000            (each ListSkills waits this long: the "/" card waits; reset: 0)
  *   Include patterns (files.include_ignored, project.edit --include-ignored, SuggestIncludeIgnored,
  *        FileMatch.ignored): mock/includeIgnored.ts (every git project has its IGNORED entries; one
@@ -1835,6 +1837,13 @@ function control(req: IncomingMessage, res: ServerResponse, path: string, q: URL
       }
       setMockIgnored(project, entries);
       json(res, 200, { project, entries });
+      break;
+    }
+    case "POST /__mock/unsaved": {
+      const path = q.get("path") ?? "";
+      const t = path.startsWith("/") ? mockFiles.unsaved.edit(mockFiles.realOf(path), path, q.get("text") ?? "", mockFiles.unsaved.get(mockFiles.realOf(path))?.etag ?? "") : "invalid";
+      if (typeof t === "string") json(res, 400, { error: `not held: ${t}` });
+      else json(res, 200, { path: t.path, etag: t.etag });
       break;
     }
     case "POST /__mock/text": {

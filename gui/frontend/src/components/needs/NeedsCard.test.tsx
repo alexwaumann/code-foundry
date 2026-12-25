@@ -159,6 +159,21 @@ describe("the hover card's contents", () => {
     expect(screen.queryByTestId("needs-card-allow")).toBeNull();
   });
 
+  it("text of the app's that is not a command: its start as it is, and how much more there is", () => {
+    const pending: ThreadPendingView = { requestId: "rq-1", itemId: "perm-1", question: false, toolName: "code-foundry", summary: "Start a thread in Auto" };
+    waiting("s-1", pending, []);
+    const item = permItem({ requestId: "rq-1", toolName: "code-foundry", displayName: "Code Foundry", title: "Start a thread in Auto?", description: "",
+      inputJson: JSON.stringify({ text: "Fix the flaky test.\nRun it ten times.\nOpen a pull request.\nSay what raced.\nThen stop." }),
+      app: { action: "thread.new", summary: "Start a thread in Auto", note: "It runs in code-foundry.", allowLabel: "Start thread", denyLabel: "Deny", danger: false, inThread: false } });
+    useThreadStore.setState({
+      logs: { "s-1": { seq: 1, byId: { [item.id]: item }, order: [item.id], pending: [pending], mcp: null, commands: [], agents: [] } },
+      synced: { "s-1": true },
+    });
+    render(<NeedsCardBody threadId="s-1" anchor="sidebar:s-1" />);
+    expect(screen.getByTestId("needs-card-target").getAttribute("data-kind")).toBe("text");
+    expect(screen.getByTestId("needs-card-target").textContent).toBe("Fix the flaky test.\nRun it ten times.\nOpen a pull request.… 2 more lines");
+  });
+
   it("a question: the question and its options as text, never an answer control; it offers the popup and the thread", async () => {
     waiting("s-2", ASK, [questionItem({ requestId: "req-q", inputJson: JSON.stringify(QUESTION) })]);
     render(<NeedsCardBody threadId="s-2" anchor="sidebar:s-2" />);
