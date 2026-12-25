@@ -27,6 +27,17 @@ type CatalogQuery struct {
 // owners are who alone may call a command that is internal, in the words of command.list.
 var owners = map[Internal]pageapi.CommandOwner{ForWindow: "window", ForUser: "user", ForEmber: "ember", ForSearch: "search"}
 
+// Refusal is what a caller hears who may not call the command name, which command.list marks as
+// owner's alone; "" for one that anybody may call.
+func Refusal(owner pageapi.CommandOwner, name string) string {
+	for i, o := range owners {
+		if o == owner {
+			return i.refusal(name)
+		}
+	}
+	return ""
+}
+
 // Catalog is the commands as command.list gives them, whoever asks: the read keeps from a page
 // and a plugin what they may not call. An internal one is listed with All, or by its name.
 func (r *Registry) Catalog(q CatalogQuery) ([]pageapi.Command, error) {
@@ -57,6 +68,10 @@ func (r *Registry) Catalog(q CatalogQuery) ([]pageapi.Command, error) {
 	if q.Name != "" && len(out) == 0 {
 		if _, ok := r.Get(q.Name); ok {
 			return nil, pageapi.Errorf(pageapi.Invalid, "%s is not one of the %ss", q.Name, q.Kind)
+		}
+		// A plugin's that does not run says what it needs, as Invoke does: the name is right.
+		if why := r.WhyAbsent(q.Name); why != "" {
+			return nil, pageapi.Errorf(pageapi.Unavailable, "%s", why)
 		}
 		if why := WhyGone(q.Name); why != "" {
 			return nil, pageapi.Errorf(pageapi.Invalid, "there is no command %q; %s", q.Name, why)

@@ -17,7 +17,7 @@ var (
 
 // CommandListArgs are command.list's.
 type CommandListArgs struct {
-	Command string      `json:"command,omitempty" doc:"Only this one, in full. One that there is not, or that the caller may not call, is an error."`
+	Command string      `json:"command,omitempty" doc:"Only this one, in full. One that there is not, or that the caller may not call, is an error: unavailable, with what to do, for one of a plugin that is installed but does not run."`
 	Kind    CommandKind `json:"kind,omitempty" doc:"Only actions, or only reads."`
 	Menu    PluginMenu  `json:"menu,omitempty" doc:"Only what this menu offers: the plugins' commands for its thread, or for its pull request."`
 	Thread  string      `json:"thread,omitempty" doc:"With menu thread: the thread's id."`

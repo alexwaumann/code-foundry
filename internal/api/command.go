@@ -69,15 +69,6 @@ func DeclaredCommands(reg *command.Registry) *v1.ListCommandsResponse {
 	return out
 }
 
-// Missing says why a command that List does not have is not there, "" when nothing knows.
-func (h *Command) Missing(_ context.Context, req *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error) {
-	if why := h.reg.WhyAbsent(req.Msg.GetName()); why != "" {
-		return connect.NewResponse(&v1.MissingCommandResponse{Reason: why}), nil
-	}
-	why := command.WhyGone(req.Msg.GetName())
-	return connect.NewResponse(&v1.MissingCommandResponse{Reason: why, Renamed: why != ""}), nil
-}
-
 // Invoke runs a command.
 // A request made with a scoped token (agent search's run) may invoke only what its scope
 // allows (capability.Scope.AllowCommand); anything else is PermissionDenied.

@@ -53,6 +53,9 @@ function catalog(world: World, { command: name = "", kind, all }: CommandListArg
     .map((c) => (name ? c : listed(c)));
   if (name && out.length === 0) {
     if (registered(world).some((c) => c.name === name)) throw pageReadRefused(`${name} is not one of the ${kind ?? ""}s`);
+    // Registry.WhyAbsent: a plugin's that does not run says what it needs, as Invoke does.
+    const why = world.plugins.whyAbsent(name);
+    if (why) throw pageReadFailed(why, "unavailable");
     throw pageReadRefused(`there is no command ${goQuote(name)}${RENAMED[name] ? `; ${RENAMED[name]}` : ""}`);
   }
   return out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));

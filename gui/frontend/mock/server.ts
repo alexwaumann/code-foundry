@@ -322,8 +322,6 @@
  *   POST /__mock/ember?enabled=true&live=true     (the same, Ember added on a turn with a message queued: mock/emberChat.ts scriptEmberLive)
  *   POST /__mock/ember/deliver?task=t-…[&text=…]  (its worker's wake and Ember's reply naming the task: its card arrives there)
  */
-import { declaredCommand, RENAMED } from "./gen";
-import { internalRefusal } from "./invoke";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { Code, ConnectError, cors as connectCors, type ConnectRouter } from "@connectrpc/connect";
 import { compressionGzip, connectNodeAdapter } from "@connectrpc/connect-node";
@@ -627,12 +625,6 @@ function routes(base: ConnectRouter): void {
 
   router.service(CommandService, areaService(CommandService, world, {
     list: (req) => ({ commands: world.listCommands(req.context, req.includeUnavailable) }),
-    // Registry.WhyAbsent: a name the list has (a registered command) is not absent. Then command.WhyGone.
-    missing: (req) => {
-      const reason = internalRefusal(req.name, declaredCommand(req.name)) ?? (world.listCommands(undefined, true).some((c) => c.name === req.name) ? "" : world.plugins.whyAbsent(req.name));
-      const renamed = reason ? "" : (RENAMED[req.name] ?? "");
-      return { reason: reason || renamed, renamed: renamed !== "" };
-    },
     watch: (req, ctx) => tracked("CommandService/Watch", watchCommand(world, req, ctx.signal, rpcError)),
     // Git operations resolve when the fake op finishes (mock/gitops.ts), like the daemon.
     invoke: async (req, ctx) => {

@@ -8,7 +8,7 @@ so it can change at any time, also after 1.0.0. The names that stay are listed i
 | --- | --- | --- |
 | Internal names | 86 planned (22 commands are marked internal today) | 67 |
 | Internal arguments | 29 | about 13 |
-| RPCs | 75 | about 41 |
+| RPCs | 70 | about 41 |
 
 ## The rule: one way in
 
@@ -74,7 +74,10 @@ What goes: about 132 that only the daemon itself calls, which become plain Go me
    what corrections teach it (`dictation.learn`), with what the host and the window report in one `Dictation.Report` (84, with
    `Plugin.PrefetchResource` that stays, to 79); the pane area's size and the sidebar's order, now parts of
    `Event.SetClientState`, the window's theme reports (`theme.report`) and its whole layout after a gap in the layout's events
-   (`layout.window`, which has what `layout.get` leaves out) (79 to 75).
+   (`layout.window`, which has what `layout.get` leaves out) (79 to 75); the Default branch cells, on `project.list`, the
+   pull requests of the branches on screen, one batch a frame on the internal `pr.branches`, the thread card's worktree, on
+   the internal `worktree.detail` that keeps the store's cached answer (`diff.get` computes it again on every read), and why
+   a command is not there, which `command.list` by name now says (75 to 70).
 4. **With the requests to the user:** the three ways in which a page acts become one.
 5. **With each built-in view:** its own RPCs go when the original does.
 

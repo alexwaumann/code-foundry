@@ -10,7 +10,9 @@ import {
   type Command,
   type UiContext,
 } from "@/gen/codefoundry/v1/command_pb";
+import type { PageFailure } from "@/pagelib/result";
 import { daemon, type DaemonConnection } from "./endpoint";
+import { pageFailure } from "./pageFailure";
 
 export type ArgTypeView = "string" | "bool" | "int" | "enum" | "path";
 
@@ -237,21 +239,20 @@ export async function listCommands(
   return res.commands.flatMap(toCommandViews);
 }
 
-/** Why a name is no command: `renamed`, the command has another name now, and `why` is the new call. */
-export interface MissingCommandView {
-  why: string;
-  renamed: boolean;
-}
-
 /**
- * Why the daemon has no command called name (CommandService.Missing): what a plugin that is
- * installed but does not run needs, with what to do; or what the name is called now. `why` is
- * "" when the daemon knows nothing of it.
+ * What the daemon says of a name that is not among the commands of ctx, as the read command.list by
+ * name answers it: unavailable, with what to do, for a command of a plugin that does not run;
+ * invalid, in its words, for a name it does not know, such as one from before 1.0.0, whose words
+ * give the call to make now. null when it did not answer, or the name is a command after all.
  */
-export async function missingCommand(name: string, conn: DaemonConnection = daemon): Promise<MissingCommandView> {
-  const c = await conn.client(CommandService);
-  const res = await c.missing({ name });
-  return { why: res.reason, renamed: res.renamed };
+export async function whyNoCommand(name: string, ctx: UiContextView, conn: DaemonConnection = daemon, opts: { signal?: AbortSignal } = {}): Promise<PageFailure<never> | null> {
+  try {
+    await invokeCommand("command.list", ctx, { command: name }, conn, opts);
+    return null;
+  } catch (err) {
+    const f = pageFailure(err);
+    return f.code === "unavailable" || f.code === "invalid" ? f : null;
+  }
 }
 
 export async function invokeCommand(

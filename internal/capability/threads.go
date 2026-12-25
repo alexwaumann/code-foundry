@@ -23,9 +23,8 @@ var threadProcedures = map[string]bool{
 	v1connect.HealthServicePingProcedure: true,
 
 	// Every verb. The registry decides what a thread may run (command.Context).
-	v1connect.CommandServiceListProcedure:    true,
-	v1connect.CommandServiceMissingProcedure: true,
-	v1connect.CommandServiceInvokeProcedure:  true,
+	v1connect.CommandServiceListProcedure:   true,
+	v1connect.CommandServiceInvokeProcedure: true,
 	// A command's --watch: the read of its name, refused what Invoke refuses the command, and
 	// what the read keeps from the thread of the token.
 	v1connect.CommandServiceWatchProcedure: true,

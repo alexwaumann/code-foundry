@@ -57,9 +57,9 @@ export function displayVersion(v: string): string {
  * It is never newer than the build that has it (scripts/check-oldest-daemon.sh): that build would call
  * its own daemon too old.
  */
-// The first tip whose window reports its pane area and sidebar order with Event.SetClientState and
-// reads layout.window and theme.report: an older daemon lacks all three.
-export const OLDEST_DAEMON = "v0.30.0-tip.471";
+// The first tip whose window reads a thread card's worktree with worktree.detail and the pull
+// requests of its branches with pr.branches: an older daemon lacks both.
+export const OLDEST_DAEMON = "v0.30.0-tip.476";
 
 /** Whether a daemon of this version is older than OLDEST_DAEMON. One built locally ("dev") never is. */
 export function daemonTooOld(version: string): boolean {

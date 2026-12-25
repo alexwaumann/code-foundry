@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // absences knows of every name that starts with "plugin.off.".
@@ -16,8 +18,8 @@ func (absences) WhyAbsent(name string) string {
 	return ""
 }
 
-// Invoke asks the registry's Absences only about a name that is not registered, and answers
-// what they know as ErrUnavailable, in their words.
+// Invoke and command.list by name ask the registry's Absences only about a name that is not
+// registered, and answer what they know as unavailable, in their words.
 func TestInvokeAbsent(t *testing.T) {
 	r := NewRegistry()
 	if err := r.Register(valid(func(c *Command) { c.Name = "plugin.off.registered" })); err != nil {
@@ -54,6 +56,20 @@ func TestInvokeAbsent(t *testing.T) {
 				}
 			case err != nil:
 				t.Errorf("invoke: %v", err)
+			}
+			_, err = r.Catalog(CatalogQuery{Name: tt.run})
+			var pe *pageapi.Error
+			switch {
+			case tt.unknown:
+				if !errors.As(err, &pe) || pe.Code != pageapi.Invalid {
+					t.Errorf("command.list: %v, want invalid", err)
+				}
+			case tt.says != "":
+				if !errors.As(err, &pe) || pe.Code != pageapi.Unavailable || err.Error() != tt.says {
+					t.Errorf("command.list: %v, want unavailable", err)
+				}
+			case err != nil:
+				t.Errorf("command.list: %v", err)
 			}
 		})
 	}

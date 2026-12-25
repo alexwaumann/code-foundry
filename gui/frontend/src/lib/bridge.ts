@@ -409,8 +409,10 @@ export function needsGesture(call: string): PageFailure<never> {
 }
 
 /** The refusal of a name that is no command, whatever the gesture: the page's author guessed or misspelt it. */
-export function unknownVerb(verb: string): PageFailure<never> {
-  return failed("invalid", `unknown command ${JSON.stringify(verb)}: cf.readOnly lists the reads, and code-foundry help the rest`);
+export function unknownVerb(verb: string, said?: string): PageFailure<never> {
+  const where = "cf.readOnly lists the reads, and code-foundry help the rest";
+  // The daemon's words, when it said why: one from before 1.0.0 has another name now.
+  return failed("invalid", said ? `${said} (${where})` : `unknown command ${JSON.stringify(verb)}: ${where}`);
 }
 
 /**

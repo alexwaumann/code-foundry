@@ -296,7 +296,7 @@
           "name": "command",
           "type": "string",
           "optional": true,
-          "doc": "Only this one, in full. One that there is not, or that the caller may not call, is an error."
+          "doc": "Only this one, in full. One that there is not, or that the caller may not call, is an error: unavailable, with what to do, for one of a plugin that is installed but does not run."
         },
         {
           "name": "kind",
