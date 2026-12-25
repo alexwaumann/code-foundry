@@ -60,7 +60,7 @@ test("a page reads and acts in the thread's context; the daemon's errors come ba
   expect(notify?.context).toMatchObject({ activeThreadId: "s-r1", activeView: "", activeProjectId: "", activeWorktreePath: "" });
   expect(notify?.args).toEqual({ level: "info", title: "Hello from a page", body: "Sent through the bridge", toast: "true" });
   await doc(page).locator("#missing").click();
-  await expect(doc(page).locator("#error-out")).toHaveText(/^invalid: unknown command "no\.such\.verb"/);
+  await expect(doc(page).locator("#error-out")).toHaveText(/^invalid: there is no command "no\.such\.verb"/);
   await doc(page).locator("#invalid").click();
   await expect(doc(page).locator("#error-out")).toHaveText(/^invalid: .*title/);
 });
