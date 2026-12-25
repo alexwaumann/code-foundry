@@ -73,8 +73,8 @@ export async function infoCardOff(): Promise<void> {
   await mockPost("settings/external?layout.thread_info=false");
 }
 
-export async function mockPost(pathAndQuery: string): Promise<unknown> {
-  const res = await fetch(`${mockUrl}/__mock/${pathAndQuery}`, { method: "POST" });
+export async function mockPost(pathAndQuery: string, body?: string): Promise<unknown> {
+  const res = await fetch(`${mockUrl}/__mock/${pathAndQuery}`, { method: "POST", ...(body !== undefined && { body }) });
   expect(res.ok, `${pathAndQuery}: ${String(res.status)}`).toBe(true);
   return res.json();
 }

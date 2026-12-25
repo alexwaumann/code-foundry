@@ -3,7 +3,7 @@
   "displayName": "File Viewer",
   "version": "0.1.0",
   "protocol": 2,
-  "description": "Shows code, Markdown, images, PDFs, video, audio, logs, tables and JSON in the app's File tabs. A starting point for a viewer of your own.",
+  "description": "Shows code, Markdown, diagrams, images, PDFs, video, audio, logs, tables, JSON and patches in the app's File tabs. A starting point for a viewer of your own.",
   "surfaces": [
     { "id": "file", "title": "File", "icon": "file-text", "entry": "ui/index.html", "scope": "file", "provides": "file" }
   ]

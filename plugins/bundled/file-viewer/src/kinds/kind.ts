@@ -22,6 +22,15 @@ export interface BodyProps {
   onSource: () => void;
   /** Says in the tab what went wrong, such as with a link. "" takes it away. */
   onProblem: (text: string) => void;
+  /** What Copy contents copies in this look, made when it is pressed: a table in the order shown.
+   * Null, and when the body goes, the file's text. */
+  onCopy: (copy: (() => string) | null) => void;
+}
+
+/** What the header's second row draws for a look beside its switch, such as a log's levels. */
+export interface ControlsProps {
+  file: FileInfo;
+  content: Content;
 }
 
 /** One way to show a file. Add a file beside this one and name it in index.ts. */
@@ -39,6 +48,16 @@ export interface Kind {
   keepsLook?: boolean;
   /** The body breaks long lines when the reader wants it. */
   wraps?: boolean;
+  /** What the header says of the file in this look in place of its lines: "12 rows · 3 columns". */
+  meta?: (content: Content, file: FileInfo) => string;
+  /** Takes a text file that no kind shows by its name, by what is in it, such as terminal output.
+   * It is read as text, so give it `read: "text"`. Keep it to one quick look at the text. */
+  sniff?: (text: string, file: FileInfo) => boolean;
+  /** Its own controls in the header. They and the body keep what they share in `useDraft` or
+   * `useSharedPreference`. */
+  Controls?: ComponentType<ControlsProps>;
+  /** The controls take a row of their own under the switch, as a log's levels do. */
+  controlsBelow?: boolean;
   /** The body fills the tab and scrolls inside. Others make the page as long as they are, and the
    * app then keeps the reader's place. */
   fills?: boolean;

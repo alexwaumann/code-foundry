@@ -12,6 +12,8 @@ header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: 
 .path strong { flex: none; max-width: 100%; font-weight: 500 }
 .path span, .details { color: var(--cf-text-muted) }
 .details { flex: 1; white-space: nowrap; font-variant-numeric: tabular-nums }
+/* A look's controls that have nothing to show, such as the levels of a log that says none. */
+header .row:empty { display: none }
 
 .code { flex: 1; min-height: 0 }
 .comment { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 12px; border-top: 1px solid var(--cf-divider) }
@@ -37,6 +39,20 @@ header { position: sticky; top: 0; left: 0; z-index: 2; flex: none; box-sizing: 
 /* The rows of a long list take no width of their own, so its longest line does. */
 .widest { height: 0; overflow: hidden; visibility: hidden }
 .log.wraps code { white-space: pre-wrap; overflow-wrap: anywhere }
+/* A .log's line: its time and level in columns of their own, and its fields dimmed. */
+.log-row { display: flex; column-gap: 10px; padding: 0 12px; font-family: var(--t-mono) }
+:is(.log, .widest) .log-row code { flex: 1; min-width: 0; padding: 0 }
+.log-time { flex: none; color: var(--cf-text-muted) }
+.log-level { flex: none; width: 5ch; font-weight: 600 }
+.log-key { color: var(--cf-text-muted) }
+.log-value { color: var(--cf-text-secondary) }
+.log-row[data-level="trace"] .log-level, .log-row[data-level="debug"] .log-level { color: var(--cf-text-muted) }
+.log-row[data-level="info"] .log-level { color: var(--cf-info-text) }
+.log-row[data-level="warn"] { background: var(--cf-warning-surface) }
+.log-row[data-level="warn"] .log-level { color: var(--cf-warning-text) }
+.log-row:is([data-level="error"], [data-level="fatal"]) { background: var(--cf-error-surface) }
+.log-row:is([data-level="error"], [data-level="fatal"]) .log-level { color: var(--cf-error-text) }
+.count { margin-left: 4px; opacity: 0.7; font-variant-numeric: tabular-nums }
 
 /* The row numbers' column, which stays: what is under it is not in view. */
 html:has(.grid-table) { scroll-padding-left: 48px }
@@ -47,8 +63,32 @@ html:has(.grid-table) { scroll-padding-left: 48px }
 .grid-head span { font-weight: 500 }
 .grid-row { display: grid; border-bottom: 1px solid var(--cf-divider) }
 .grid-row > span { padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid var(--cf-divider) }
-/* It stays while the other columns go under it. */
-.grid-row > .number { position: sticky; left: 0; background: var(--cf-surface); -webkit-user-select: none; color: var(--cf-text-muted); text-align: right; font-variant-numeric: tabular-nums }
+.grid-row > .numeric { text-align: right; font-variant-numeric: tabular-nums }
+.grid-row > .across { grid-column: 2 / -1 }
+.grid-row .empty { color: var(--cf-text-muted) }
+.grid-row[data-flagged] { background: var(--cf-error-surface) }
+/* A name sorts by its column: up, down, then the file's order. */
+.grid-head .grid-row > span:not(.number) { padding: 0 }
+.grid-head button { display: flex; align-items: center; gap: 4px; width: 100%; height: 100%; padding: 4px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left }
+.grid-head button.numeric { flex-direction: row-reverse }
+.grid-head button:hover { background: var(--cf-control-hover) }
+.grid-head button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis }
+.grid-head .unnamed { color: var(--cf-text-muted); font-weight: 400 }
+.grid-head button svg { flex: none; width: 12px; height: 12px; color: var(--cf-text-muted); opacity: 0 }
+.grid-head button:is(:hover, :focus-visible) svg, .grid-head button svg[data-sorted] { opacity: 1 }
+.grid-head button svg[data-sorted] { color: var(--cf-text) }
+.grid-record > [role="button"] { cursor: default }
+.grid-record > [aria-expanded="true"] .grid-row { background: var(--cf-control-hover) }
+.grid-opened { position: sticky; left: 0; width: 100vw; box-sizing: border-box; border-bottom: 1px solid var(--cf-divider); border-left: 2px solid var(--cf-accent); background: var(--cf-surface-sunken) }
+.json-true { color: var(--cf-success-text) }
+.json-false { color: var(--cf-error-text) }
+.json-invalid { display: inline-flex; align-items: center; gap: 6px; color: var(--cf-text-secondary) }
+.json-invalid svg { flex: none; width: 12px; height: 12px; color: var(--cf-error-text) }
+.json-error { padding: 8px 12px }
+.json-error p { margin: 0 0 4px; color: var(--cf-error-text) }
+.json-error pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--cf-text-secondary) }
+/* It stays while the other columns go under it, also a hidden sort arrow, which opacity lifts. */
+.grid-row > .number { position: sticky; left: 0; z-index: 1; background: var(--cf-surface); -webkit-user-select: none; color: var(--cf-text-muted); text-align: right; font-variant-numeric: tabular-nums }
 
 .json, .json ul { margin: 0; padding: 0; list-style: none }
 .json { padding: 12px }
