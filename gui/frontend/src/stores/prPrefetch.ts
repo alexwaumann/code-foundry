@@ -3,7 +3,7 @@ import { pageFailure } from "@/api/pageFailure";
 import { prefetchResource } from "@/api/plugin";
 import { threadOfTarget, type TabTarget } from "@/shell/host";
 import { pullRequestDetailResource, usePollStore } from "./gh";
-import { chosenSurface } from "./pluginViews";
+import { getViewChoice, pageSurface } from "./pluginViews";
 import { afterDwell, prefetchBackedOff, resetPrefetch as resetLimits, startPrefetch } from "./prefetch";
 
 /**
@@ -64,14 +64,15 @@ async function readForPage({ argsJson, thread }: { argsJson: string; thread: str
 
 /**
  * Reads key's detail into this window's resource, which the app's own view of the tab reads. With
- * `opens`, where a click opens its tab, and a plugin drawing pull request tabs, the daemon also
- * reads it ahead for that plugin's page, which reads the daemon's and not this window's.
+ * `opens`, where a click opens its tab, and a plugin's page drawing pull request tabs (the one chosen,
+ * or the view's built-in), the daemon also reads it ahead for that page, which reads the daemon's and
+ * not this window's.
  */
 function prefetch(key: string, opens?: TabTarget): void {
   if (prefetchHeld()) return;
   const entry = pullRequestDetailResource.store.getState().entries[key];
   const own = !entry?.data && !entry?.loading;
-  const page = opens !== undefined && chosenSurface("pr") ? pageRead(key, opens) : null;
+  const page = opens !== undefined && pageSurface(getViewChoice("pr")) ? pageRead(key, opens) : null;
   if (!own && !page) return;
   startPrefetch(DETAIL, page ? `${key} ${page.thread}` : key, async () => {
     await Promise.all([own && readOwn(key), page && readForPage(page)]);

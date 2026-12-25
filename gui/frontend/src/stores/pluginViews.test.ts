@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { PluginView } from "@/api/plugin";
-import { applyPluginEvent, type PluginsState } from "./plugins";
-import { builtInSurface, providersForView, viewChoice } from "./pluginViews";
+import { viewRoles } from "@/api/viewRoles";
+import { applyPluginEvent, usePluginsStore, type PluginsState } from "./plugins";
+import { builtInSurface, getViewChoice, pageSurface, providersForView, viewChoice } from "./pluginViews";
+import { useSettingsStore } from "./settings";
 
 /** A view chooses between a replacement and its built-in by what the plugins say; the built-in
  * is whatever surface the daemon marks as one (the app's map). */
@@ -44,5 +46,24 @@ describe("a view's choice", () => {
   it("only a plugin the daemon says is built in has a built-in surface, and it is no replacement", () => {
     expect(builtInSurface(state({ ...views, builtIn: false }), "pr")).toBeNull();
     expect(providersForView(state(views, hello), "pr").map((p) => p.name)).toEqual(["hello"]);
+  });
+});
+
+describe("what draws a view, for code outside React", () => {
+  const set = (kind: string, ...plugins: PluginView[]) => {
+    usePluginsStore.setState(state(...plugins));
+    useSettingsStore.setState({ snapshot: { values: { [viewRoles.pr.setting]: kind } } as never });
+  };
+
+  it("is the page of the chosen plugin, else of the built-in, else none for the original", () => {
+    set("plugin.hello.review", views, hello);
+    expect(pageSurface(getViewChoice("pr"))?.kind).toBe("plugin.hello.review");
+    set("plugin.hello.review", views, { ...hello, enabled: false });
+    expect(getViewChoice("pr")).toMatchObject({ chosen: null, standIn: "plugin.hello.review" });
+    expect(pageSurface(getViewChoice("pr"))?.kind).toBe("plugin.views.detail");
+    set("", views);
+    expect(pageSurface(getViewChoice("pr"))?.kind).toBe("plugin.views.detail");
+    set("", hello);
+    expect(pageSurface(getViewChoice("pr"))).toBeNull();
   });
 });

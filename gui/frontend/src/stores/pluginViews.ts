@@ -2,7 +2,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { PluginView } from "@/api/plugin";
 import { viewRoles } from "@/api/viewRoles";
 import { surfaceManifestOf, usePluginsStore, type PluginsState, type SurfaceManifest } from "./plugins";
-import { usePluginSurfacesStore } from "./pluginSurfaces";
+import { usePluginSurfacesStore, type PluginSurfacesState } from "./pluginSurfaces";
 import { useSettingValue, useSettingsStore } from "./settings";
 
 /** A view of the app that a plugin's surface can draw. The roles are declared in
@@ -73,8 +73,13 @@ export function viewChoice(state: PluginsState, view: ProvidedView, kind: string
   return { chosen, builtIn, standIn: builtIn && choice && !chosen ? choice : "" };
 }
 
+/** A page of the chosen surface is open (selectedProvider's `onScreen`). */
+function onScreen(s: PluginSurfacesState, choice: string | undefined): boolean {
+  return Object.values(s.watches).some((w) => (w.away || w.phase === "live") && `plugin.${w.plugin}.${w.surface}` === choice);
+}
+
 function useOnScreen(choice: string | undefined): boolean {
-  return usePluginSurfacesStore((s) => Object.values(s.watches).some((w) => (w.away || w.phase === "live") && `plugin.${w.plugin}.${w.surface}` === choice));
+  return usePluginSurfacesStore((s) => onScreen(s, choice));
 }
 
 /** The surface chosen in Settings for a view, while its plugin can draw it. */
@@ -92,7 +97,14 @@ export function useViewChoice(view: ProvidedView): ViewChoice {
   return { chosen, builtIn, standIn };
 }
 
-/** useChosenSurface for code outside React: the surface that draws `view` now, null for the app's own. */
-export function chosenSurface(view: ProvidedView): SurfaceManifest | null {
-  return selectedProvider(usePluginsStore.getState(), view, useSettingsStore.getState().snapshot?.values[viewRoles[view].setting]);
+/** useViewChoice for code outside React. */
+export function getViewChoice(view: ProvidedView): ViewChoice {
+  const choice = useSettingsStore.getState().snapshot?.values[viewRoles[view].setting];
+  return viewChoice(usePluginsStore.getState(), view, choice, onScreen(usePluginSurfacesStore.getState(), choice));
+}
+
+/** The surface whose page draws a view: the one chosen, else the view's built-in; null while the
+ * app's original draws it. */
+export function pageSurface(choice: ViewChoice): SurfaceManifest | null {
+  return choice.chosen ?? choice.builtIn;
 }
