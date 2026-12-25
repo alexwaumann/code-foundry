@@ -19,7 +19,7 @@ pages, tabs, buttons, Settings labels; never skill or command names.
 
 ## Which skill or command
 
-| The user wants | Read (your Skill tool, or the SKILL.md `--group skills` lists; `reference/` is next to this file) or run |
+| The user wants | Read (your Skill tool, or `../<skill>/SKILL.md`; `reference/` is next to this file) or run |
 |---|---|
 | How to do something, a setting or keybinding | the code-foundry-help skill |
 | A standing preference ("always open PRs as drafts") | `code-foundry memory add <text>` (not child threads); for a set of projects, one repo or a skill: `reference/scopes.md` |
@@ -29,7 +29,7 @@ pages, tabs, buttons, Settings labels; never skill or command names.
 | This thread's checkouts, subagents, child threads, MCP servers, linked PRs | `worktree list`; `thread agents`; `thread list --created-by $CODE_FOUNDRY_THREAD`; `mcp list` (your session's start list goes stale); that `--json`'s `linkedPullRequests`, `thread pr link o/r <n>` adds one |
 | To see a file, a change, a PR or a set of images | `file.open <path>`, `diff.open [<path>…]` (`--base`, `--head`: any two sides; `--title`, `--note`, `--hide`: its `--help`), `pr.open <n> [--repo o/r]`, `mcp.open`, `file.open --images`: a tab beside you, never the user's focus; `--focus` only when asked to be taken there |
 | A secret value, or a change to a file you cannot read (`.env`, `~/.aws/credentials`) | Never ask for it in chat or read the file: `file.open <path> --edit --line N --note "<what goes where>"` (a missing file is made on save), then end your turn. Once saved, go on without reading it |
-| A chart, diagram or comparison helps | Proactively pipe HTML to `thread.visual.add --html -` (`daemon.capabilities --group rendering`): a snapshot each time |
+| A chart, diagram or comparison helps | Proactively pipe HTML to `thread.visual.add --html -` (`reference/rendering.md`): a snapshot each time |
 | Something to keep: a form, board, to-do list, document or images | `artifact.attach <path>` shows a card (`.html`, `.md`, images): an artifact. HTML: the code-foundry-pages skill first, in `$CODE_FOUNDRY_PAGES`, with `/cf/v1/theme.css` and `/cf/v1/bridge.js`. It links itself to threads that attach, edit or open it: `artifact.list`; go back: `artifact.edit --version` |
 | What's running or going on, their work | This app's threads, actions and terminals, never the Mac's processes: `code-foundry thread list`, `action runs`, `terminal list`; a board of it: the code-foundry-pages skill |
 | The app's colours: a theme, "sidebar quieter", "less contrast", the accent | `reference/making-a-theme.md`, before you change anything |
@@ -38,7 +38,7 @@ pages, tabs, buttons, Settings labels; never skill or command names.
 | Something from an earlier thread | `code-foundry thread search <words>` (`--children include`: threads' threads), then `thread read <thread> --after <#N-3>` |
 | Parallel work, several branches or PRs, anything about other threads | the code-foundry-orchestrate skill |
 | To build, debug or publish a plugin | the code-foundry-plugin skill |
-| To find a verb, or what exists here | `reference/commands.md` lists every verb; `code-foundry daemon.capabilities`, then `--group <name>` (build, commands, pages, panel, rendering, skills, plugins, settings, memory, presence) reads this app; `data list`: data as JSON |
+| To find a verb, or what exists here | `reference/commands.md` lists every verb; `code-foundry command list` every action and read (`<name>`: one in full; `--kind read`: those with `--json`, `--select` and `--watch`); `app.status`, `plugin list` |
 | A first run ("I just installed", "welcome tutorial", no projects yet) | the code-foundry-pages skill's reference/welcome.md |
 | How something works inside the app | the code-foundry-help skill's `reference/reading-the-source.md` |
 

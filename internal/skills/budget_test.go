@@ -142,7 +142,7 @@ func TestBudgets(t *testing.T) {
 
 // Every skill has a row: a new one must say what it may cost.
 func TestEverySkillHasABudget(t *testing.T) {
-	shipped, err := skills.Shipped("/x")
+	files, err := skills.Render(skills.Sources{Version: "v1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,9 +150,9 @@ func TestEverySkillHasABudget(t *testing.T) {
 	for _, s := range skillBudgets {
 		has[s.skill] = true
 	}
-	for _, s := range shipped {
-		if !has[s.Name] {
-			t.Errorf("%s has no row in skillBudgets", s.Name)
+	for p := range files {
+		if name, ok := strings.CutSuffix(p, "/SKILL.md"); ok && !has[name] {
+			t.Errorf("%s has no row in skillBudgets", name)
 		}
 	}
 }

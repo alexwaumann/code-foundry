@@ -38,6 +38,7 @@ import {
   type SurfaceActRequest,
   type SurfaceRef,
 } from "../src/gen/codefoundry/v1/plugin_pb";
+import type { Command } from "../src/pagelib/operations";
 import { formatCall } from "./call";
 import type { ArgDef, CommandEntry } from "./command";
 import type { EmitResult } from "./emit";
@@ -67,8 +68,6 @@ import {
   wakeSubscribeLine,
   type Manifest,
   type ManifestSurface,
-  type PluginMenuCommandJSON,
-  type PluginMenuGroupJSON,
 } from "./pluginManifests";
 import { backendOf, HELLO_TERMINAL, HELLO_THREAD, SurfaceInstance, type PageHost, type SurfaceUpdateInit } from "./plugins";
 import { threadsWords, type InstallInit, type SurfaceInit, type UpdateInit } from "./pluginFormat";
@@ -2186,25 +2185,23 @@ export class MockPlugins {
   /**
    * Manager.Menu: what a thread's menu (item: its id) or a pull request's (owner/name#123)
    * offers of the enabled plugins' commands, by plugin (display name order), each in the
-   * manifest's order: those that list the menu and whose when clause holds for the item.
+   * manifest's order: those that list the menu and whose when clause holds for the item, or
+   * is not known yet (unavailable says why).
    */
-  menu(menu: "thread" | "pr", item: string): PluginMenuGroupJSON[] {
+  menu(menu: "thread" | "pr", item: string): Command[] {
     const ctx = create(UiContextSchema, menu === "pr" ? { activePullRequest: item } : { activeThreadId: item });
-    const want = menu === "pr" ? "pr" : "thread";
-    const out: PluginMenuGroupJSON[] = [];
-    for (const p of this.plugins.values()) {
-      if (!p.enabled || p.loadErr) continue;
-      const commands: PluginMenuCommandJSON[] = [];
-      for (const c of p.manifest.commands) {
-        const arg = c.args?.find((x) => x.context === want);
-        if (!arg || !(c.menus ?? []).includes(menu)) continue;
-        const a = this.evalWhen(c.when ?? "", ctx);
-        if (!a.ok && !a.unknown) continue;
-        commands.push({ name: `plugin.${p.name}.${c.name}`, title: c.title, confirm: (c.confirm ?? "") !== "", arg: arg.name, available: a.ok, ...(a.ok ? {} : { reason: a.reason }) });
-      }
-      if (commands.length > 0) out.push({ plugin: p.name, displayName: displayName(p.manifest), commands });
-    }
-    return out.sort((x, y) => x.displayName.toLowerCase().localeCompare(y.displayName.toLowerCase()) || x.plugin.localeCompare(y.plugin));
+    const plugins = [...this.plugins.values()].filter((p) => p.enabled && !p.loadErr).sort((x, y) =>
+      displayName(x.manifest).toLowerCase().localeCompare(displayName(y.manifest).toLowerCase()) || x.name.localeCompare(y.name));
+    return plugins.flatMap((p) => p.manifest.commands.flatMap((c): Command[] => {
+      const arg = c.args?.find((x) => x.context === menu);
+      if (!arg || !(c.menus ?? []).includes(menu)) return [];
+      const a = this.evalWhen(c.when ?? "", ctx);
+      if (!a.ok && !a.unknown) return [];
+      return [{
+        name: `plugin.${p.name}.${c.name}`, title: c.title, kind: "action", category: displayName(p.manifest), args: [], result: [],
+        ...((c.confirm ?? "") !== "" && { confirm: true }), plugin: p.name, arg: arg.name, ...(!a.ok && { unavailable: a.reason || "not known yet" }),
+      }];
+    }));
   }
 
   /** runCommand: refused while the plugin is not running; else what the plugin answers. */

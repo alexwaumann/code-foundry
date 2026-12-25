@@ -59,7 +59,7 @@ test("plugins that arrive while the pointer is on an item of the menu do not mov
   await openRowThread(page, "s-1");
   // Every answer is held, and let go together: a development build asks twice (StrictMode opens
   // the menu, closes it and opens it again), and the first answer must wait as well.
-  const isMenu = (r: { postData(): string | null }) => (r.postData() ?? "").includes("plugin.menu");
+  const isMenu = (r: { postData(): string | null }) => (r.postData() ?? "").includes("command.list");
   let sent = 0;
   let finished = 0;
   page.on("request", (r) => {

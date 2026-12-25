@@ -460,7 +460,7 @@ func TestResolveChecker(t *testing.T) {
 		{"positionals", `` + "`code-foundry thread report done \"it's done\" --data '{\"a\": 1}'`", nil},
 		{"pipe to another tool", "`code-foundry thread list --json | jq --raw-output .`", nil},
 		{"local verbs", "`code-foundry events --json --source thread-list`, `code-foundry guide action`, `code-foundry help thread new`", nil},
-		{"a local word that is a domain", "`code-foundry daemon.capabilities --group panel`, `code-foundry daemon stop`", nil},
+		{"a local word that is a domain", "`code-foundry command.list --kind read`, `code-foundry daemon stop`", nil},
 		// False positives the audit met.
 		{"prose naming a skill", "Read the code-foundry skill, then code-foundry-help.", nil},
 		{"wake message", "```\n[code-foundry wake] Thread s-1 settled\n```\n", nil},

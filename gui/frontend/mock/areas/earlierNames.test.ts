@@ -19,7 +19,6 @@ it("says the call of now for a read by its earlier name", async () => {
     if (typeof out === "string") throw new Error(out);
     return out;
   };
-  const was = 'there is no resource "plugin.get"; `plugin.get` is now `plugin.list <plugin>`';
-  expect(await failure(run("data.read", { resource: "plugin.get" }))).toEqual({ text: was, code: "invalid" });
-  expect((await failure(run("data.list", { resource: "plugin.get", paths: "true" }))).text).toContain(was);
+  const was = 'there is no command "plugin.get"; `plugin.get` is now `plugin.list <plugin>`';
+  expect(await failure(run("command.list", { command: "plugin.get" }))).toEqual({ text: was, code: "invalid" });
 });

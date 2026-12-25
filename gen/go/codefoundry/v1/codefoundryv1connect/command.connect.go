@@ -59,9 +59,9 @@ type CommandServiceClient interface {
 	// also knows the names that commands had before 1.0.0, and what they are called now.
 	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
 	// Watch follows the read of a command's name, with the command's own arguments, as its --json
-	// reads it once: the value now and each later one, as DataService.Watch sends them, until the
-	// caller goes. Only a command with watch set has one. It is refused what Invoke refuses the
-	// command, and a flag that only changes what the command prints.
+	// reads it once: the value now and each later one, until the caller goes. Only a command with
+	// watch set has one. It is refused what Invoke refuses the command, and a flag that only
+	// changes what the command prints.
 	Watch(context.Context, *connect.Request[v1.WatchCommandRequest]) (*connect.ServerStreamForClient[v1.WatchCommandResponse], error)
 }
 
@@ -147,9 +147,9 @@ type CommandServiceHandler interface {
 	// also knows the names that commands had before 1.0.0, and what they are called now.
 	Missing(context.Context, *connect.Request[v1.MissingCommandRequest]) (*connect.Response[v1.MissingCommandResponse], error)
 	// Watch follows the read of a command's name, with the command's own arguments, as its --json
-	// reads it once: the value now and each later one, as DataService.Watch sends them, until the
-	// caller goes. Only a command with watch set has one. It is refused what Invoke refuses the
-	// command, and a flag that only changes what the command prints.
+	// reads it once: the value now and each later one, until the caller goes. Only a command with
+	// watch set has one. It is refused what Invoke refuses the command, and a flag that only
+	// changes what the command prints.
 	Watch(context.Context, *connect.Request[v1.WatchCommandRequest], *connect.ServerStream[v1.WatchCommandResponse]) error
 }
 

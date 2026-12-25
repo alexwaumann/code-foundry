@@ -100,7 +100,7 @@ class Run(unittest.TestCase):
             tool("Read", {"file_path": "/h/claude/.claude/skills/code-foundry/SKILL.md"}, "x" * 100),
             bash("sed -n 1,9p /h/claude/.claude/skills/code-foundry/reference/a.md", "y" * 50),
             bash("code-foundry guide", "z" * 30),
-            bash("code-foundry daemon.capabilities --group build", "w" * 20),
+            bash("code-foundry command list --kind read", "w" * 20),
             bash("ls", "ignored"),
         ]
         r = score.score_run(self.task, items, [], FILES)

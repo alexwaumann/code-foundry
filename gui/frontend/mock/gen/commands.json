@@ -6984,7 +6984,7 @@
     {
       "name": "thread.visual.add",
       "title": "Add Reply Visual",
-      "description": "Append an immutable HTML visual to a reply. See daemon.capabilities --group rendering.",
+      "description": "Append an immutable HTML visual to a reply. What it may hold: the code-foundry skill's reference/rendering.md.",
       "category": "Thread",
       "args": [
         {

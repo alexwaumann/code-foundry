@@ -1,5 +1,5 @@
 /**
- * The daemon's own process (internal/command/commands_app.go, commands_capabilities.go): this
+ * The daemon's own process (internal/command/commands_app.go): this
  * daemon instance's pid, build, uptime and home, and daemon.start.
  */
 import { verb, type CommandEntry } from "./command";

@@ -356,9 +356,9 @@ Examples: `thread.pr`, `project.repo == "acme/api"`, `!thread || thread.status =
 `gh-actions.failing` (a fact the plugin sets per thread), `"status" in pr.checks.provider
 && pr.checks.url =~ /jenkins\.acme\.com/`.
 
-What a menu offers an item, as the GUI asks for it: `code-foundry plugin menu --thread <id>`
-or `--repo owner/name --number 123` (`--json`: the groups by display name, each command with
-its arg and whether it is available yet).
+What a menu offers an item, as the GUI asks for it: `code-foundry command list --menu thread
+--thread <id>` or `--menu pr --repo owner/name --number 123` (`--json`: by plugin, each command
+with its arg and, while it cannot run yet, why).
 
 Check availability from the CLI: `code-foundry commands --context-thread <id>` (the
 AVAILABLE column: yes or no), `code-foundry plugin list --context-thread <id>`

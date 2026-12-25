@@ -71,13 +71,13 @@ it("gives Ember's thread and the user what another thread does not get", async (
   const { world } = fixture();
   world.settings.update({ "ember.enabled": "true" });
   const other = [...world.threads.keys()].find((id) => id !== EMBER_THREAD) ?? "";
-  const read = (resource: string, thread: string) => Promise.resolve(world.invoke("data.read", create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: thread }), { resource }))
+  const read = (resource: string, thread: string) => Promise.resolve().then(async () => world.invoke(resource, create(UiContextSchema, { origin: CallOrigin.CLI, activeThreadId: thread }), {}, false, true))
     .then(() => "read", (err: unknown) => ConnectError.from(err).rawMessage);
   const asked = ["ember.task.list", "ember.memory.list", "ember.archive.list"];
   const who = async (thread: string) => Promise.all(asked.map((r) => read(r, thread)));
   expect(await who("")).toEqual(["read", "read", "read"]);
-  expect(await who(EMBER_THREAD)).toEqual(["read", "read", "only the user can read this at the command line, not a thread"]);
-  expect((await who(other))[1]).toBe("only the user and Ember can read this at the command line, not another thread");
+  expect(await who(EMBER_THREAD)).toEqual(["read", "read", "ember.archive.list is the user's alone: only they run it, in the app or in a terminal of theirs"]);
+  expect((await who(other))[1]).toBe("ember.memory.list is Ember's own: only Ember and the user run it; send Ember a message instead");
 });
 
 it("watches the board, the searches and dictation", async () => {

@@ -6,7 +6,7 @@ What the user tells Ember and the app's agents, and what came of it. How to read
 select is in `reads.md`. The daemon has all of this whether or not the app shows it, so a watch
 is right with no window open too. Nothing here changes anything.
 
-"Watch" says whether it can be watched. `code-foundry data list <name> --paths` has every field.
+"Watch" says whether it can be watched. `code-foundry command list <name>` names every field.
 
 ## Ember
 

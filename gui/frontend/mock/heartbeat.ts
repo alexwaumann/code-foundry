@@ -28,7 +28,6 @@ function beats(event: () => unknown): Record<string, () => unknown> {
     "codefoundry.v1.TerminalService/attach": oneof("event"),
     "codefoundry.v1.EmberService/watchBoard": field,
     "codefoundry.v1.PluginService/watchSurface": oneof("update"),
-    "codefoundry.v1.DataService/watch": field,
     "codefoundry.v1.PluginService/watchFrontendResources": field,
     "codefoundry.v1.DictationService/watch": field,
     "codefoundry.v1.DictationService/watchVocabulary": field,

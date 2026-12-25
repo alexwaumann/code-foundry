@@ -15,6 +15,7 @@ import { GetRepoActivityResponseSchema, ListReviewerCandidatesResponseSchema, Pu
 import { GitHubRepositorySchema, ProjectSchema, PublishOwnerKind, RepositoryVisibility, SearchGitHubResponseSchema } from "../src/gen/codefoundry/v1/project_pb";
 import type { HastNode } from "../src/lib/inlineHtml";
 import type { ReadTypes } from "../src/pagelib/operations";
+import type { ChatAsker } from "./emberChatKept";
 import { lookupGitHub, searchGitHub } from "./clone";
 import { appReads } from "./appReads";
 import { artifactReads } from "./artifactReads";
@@ -54,6 +55,8 @@ export interface PageRead {
   select?: readonly string[];
   /** A watch's read: it gets what the polls bring, and fresh asks nothing (plugin.Followed). */
   followed?: boolean;
+  /** Who asks (command.Asker), for a read that keeps from a page what it may not call (plugin.CallerGuard). */
+  by?: ChatAsker;
 }
 export type Answer = (read: PageRead) => unknown;
 

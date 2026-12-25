@@ -429,12 +429,12 @@ export function runsAsOperation(name: string): PageFailure<never> | null {
 /** Where each kind of name is listed, for whoever wrote the page: no command lists the actions. */
 export const LISTED = {
   action: "the reference of the code-foundry-plugin skill lists the actions",
-  read: "code-foundry data.list lists the reads",
+  read: "code-foundry command.list --kind read lists the reads",
 } as const;
 
 /** The same for cf.invoke. */
 export function unknownAction(name: string): PageFailure<never> {
-  return failed("invalid", `unknown action ${JSON.stringify(name)}: ${LISTED.action}, and cf.run runs the other commands (code-foundry daemon.capabilities --group commands)`);
+  return failed("invalid", `unknown action ${JSON.stringify(name)}: ${LISTED.action}, and cf.run runs the other commands (code-foundry command.list)`);
 }
 
 /** The refusal of `yes` among a command's args, where the CLI's `--yes` would be. */

@@ -196,8 +196,8 @@ worker's thread (they do not see it) or say a worker waits "in its own thread".
   <task id> --state cancelled --outcome "<why>"`; its worktree goes at the next clean up.
 - **Merge.** "Merge it" on GitHub (PROJECTS.md says) is its pull request (its
   worker opens it), never a push to the default branch: `code-foundry pr merge
-  <repo> <n> --method merge --head <sha> --yes`; sha: `data read pr.get --args
-  '{"repo":…,"number":…}' --select commit.sha`. Elsewhere its worker brings in the
+  <repo> <n> --method merge --head <sha> --yes`; sha: `code-foundry pr get <repo>
+  <n> --json --select commit.sha`. Elsewhere its worker brings in the
   default branch, rebuilds, `git push origin HEAD:<default>` (not forced). Then
   outcome, archive, clean up.
 

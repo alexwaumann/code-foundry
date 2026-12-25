@@ -24,7 +24,7 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import { folderInfo, HOME } from "../filesystem";
 import type { InvokeOut } from "../gitops";
-import { answerIn, byUser, callerUnnamed, confirmDigest, normalizePullRequestRef } from "../invoke";
+import { answerIn, byUser, callerUnnamed, confirmDigest } from "../invoke";
 import { pageResource } from "../pageResources";
 import { pageOperations } from "../../src/api/pageOperations";
 import { publicValue } from "../publicValue";
@@ -34,7 +34,6 @@ import {
   enabledMessage,
   formatBrowse,
   formatPluginLog,
-  formatPluginMenu,
   formatPlugins,
   formatSurface,
   formatUpdates,
@@ -48,7 +47,6 @@ import {
   uninstallConfirm,
   type SurfaceInit,
 } from "../pluginFormat";
-import type { PluginMenuGroupJSON } from "../pluginManifests";
 import { devPluginAsk, enablePluginAsk, folderPath, installPluginAsk, installRefused, runsFolder, updatePluginAsk } from "../pluginAsks";
 import type { MockPage } from "../plugins";
 import { SHOT, takeoverOf } from "../pluginStore";
@@ -421,29 +419,6 @@ export const commands: AreaCommands = (world) => {
         secretsAccess(ctx);
         plugins.deleteSecret(a.plugin ?? "", a.key ?? "");
         return `deleted secret ${a.key ?? ""} of plugin ${a.plugin ?? ""}`;
-      },
-    }),
-    verb("plugin.menu", {
-      // commands_plugin_menu.go: a thread's menu (--thread) or a pull request's (--repo, --number), as the read plugin.menu.
-      run: async (_ctx, a) => {
-        const thread = (a.thread ?? "").trim();
-        const repo = (a.repo ?? "").trim();
-        const hasNumber = a.number !== undefined && a.number !== "";
-        let args: Record<string, unknown> = { thread };
-        if (thread && (repo || hasNumber)) throw new CommandError("invalid", "give --thread, or --repo with --number, not both");
-        if (!thread) {
-          if (!repo && !hasNumber) throw new CommandError("invalid", "give --thread, or --repo with --number");
-          if (!repo || Number(a.number) < 1) throw new CommandError("invalid", "a pull request is --repo owner/name with --number, a positive number");
-          let item: string;
-          try {
-            item = normalizePullRequestRef(`${repo}#${a.number ?? ""}`);
-          } catch (err) {
-            throw new CommandError("invalid", (err as Error).message);
-          }
-          args = { repo: item.slice(0, item.lastIndexOf("#")), number: Number(a.number) };
-        }
-        const list = await world.operationResult("plugin.menu", args) as { items: PluginMenuGroupJSON[] };
-        return out(formatPluginMenu(list.items), list);
       },
     }),
     verb("plugin.new", {

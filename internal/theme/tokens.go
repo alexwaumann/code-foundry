@@ -4,7 +4,7 @@ import "slices"
 
 // PageTokens are the CSS custom properties that a page may rely on: the contract of
 // /cf/v1/theme.css, and of the same names in a plugin's page. docs/THEMES.md ("Names a page can
-// rely on") lists them, daemon.capabilities prints them, and tests hold both to this list, and
+// rely on") lists them, the code-foundry skill's reference/rendering.md prints them, and tests hold both to this list, and
 // what the bundled plugins, the examples and the skills use to it.
 //
 // The stylesheet has more: the other slots (the app's own chrome, sidebar and messages, the

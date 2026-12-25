@@ -3,8 +3,8 @@ import { parsePluginMenu, pluginMenuArgs, pluginMenuKey } from "./pluginMenu";
 
 describe("pluginMenuArgs", () => {
   it.each([
-    [{ kind: "thread", id: "s-1" } as const, { thread: "s-1" }],
-    [{ kind: "pr", ref: "octo/repo#12" } as const, { repo: "octo/repo", number: "12" }],
+    [{ kind: "thread", id: "s-1" } as const, { menu: "thread", thread: "s-1" }],
+    [{ kind: "pr", ref: "octo/repo#12" } as const, { menu: "pr", repo: "octo/repo", number: "12" }],
   ])("%o → %o", (t, want) => {
     expect(pluginMenuArgs(t)).toEqual(want);
   });
@@ -21,18 +21,26 @@ describe("parsePluginMenu", () => {
     ["a bare list", "[]", []],
     ["null (no plugin)", "null", []],
     [
-      "a group with its title and display name missing falls back to the names",
-      JSON.stringify({ items: [{ plugin: "p", commands: [{ name: "plugin.p.a", arg: "thread" }] }] }),
+      "a command with its title and category missing falls back to the names",
+      JSON.stringify({ items: [{ name: "plugin.p.a", plugin: "p", arg: "thread" }] }),
       [{ plugin: "p", displayName: "p", commands: [{ name: "plugin.p.a", title: "plugin.p.a", confirm: false, arg: "thread", available: true }] }],
     ],
     [
       "a command without its arg is left out, and its group with it",
-      JSON.stringify({ items: [{ plugin: "p", displayName: "P", commands: [{ name: "plugin.p.a", title: "A" }] }] }),
+      JSON.stringify({ items: [{ name: "plugin.p.a", title: "A", plugin: "p", category: "P" }] }),
       [],
     ],
     [
-      "confirm and available as given",
-      JSON.stringify({ items: [{ plugin: "p", displayName: "P", commands: [{ name: "plugin.p.a", title: "A", confirm: true, arg: "pr", available: false, reason: "checks" }] }] }),
+      "one plugin's commands in a row are one group",
+      JSON.stringify({ items: [{ name: "plugin.p.a", plugin: "p", category: "P", arg: "thread" }, { name: "plugin.p.b", plugin: "p", category: "P", arg: "thread" }, { name: "plugin.q.a", plugin: "q", category: "Q", arg: "thread" }] }),
+      [
+        { plugin: "p", displayName: "P", commands: ["a", "b"].map((c) => ({ name: `plugin.p.${c}`, title: `plugin.p.${c}`, confirm: false, arg: "thread", available: true })) },
+        { plugin: "q", displayName: "Q", commands: [{ name: "plugin.q.a", title: "plugin.q.a", confirm: false, arg: "thread", available: true }] },
+      ],
+    ],
+    [
+      "confirm and unavailable as given",
+      JSON.stringify({ items: [{ name: "plugin.p.a", title: "A", kind: "action", category: "P", confirm: true, plugin: "p", arg: "pr", unavailable: "checks" }] }),
       [{ plugin: "p", displayName: "P", commands: [{ name: "plugin.p.a", title: "A", confirm: true, arg: "pr", available: false }] }],
     ],
   ])("%s", (_, json, want) => {

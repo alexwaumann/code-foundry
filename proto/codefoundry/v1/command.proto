@@ -21,9 +21,9 @@ service CommandService {
   // also knows the names that commands had before 1.0.0, and what they are called now.
   rpc Missing(MissingCommandRequest) returns (MissingCommandResponse) {}
   // Watch follows the read of a command's name, with the command's own arguments, as its --json
-  // reads it once: the value now and each later one, as DataService.Watch sends them, until the
-  // caller goes. Only a command with watch set has one. It is refused what Invoke refuses the
-  // command, and a flag that only changes what the command prints.
+  // reads it once: the value now and each later one, until the caller goes. Only a command with
+  // watch set has one. It is refused what Invoke refuses the command, and a flag that only
+  // changes what the command prints.
   rpc Watch(WatchCommandRequest) returns (stream WatchCommandResponse) {}
 }
 
@@ -167,7 +167,7 @@ message Command {
   // the palette can only take as typed text. The CLI, pages and chords still have it.
   bool no_palette = 10;
   // The agents' command index leaves it out: a control of the GUI or the user's own, with
-  // no use to a model. The CLI, --help and daemon.capabilities still have it.
+  // no use to a model. The CLI, --help and command.list still have it.
   bool no_index = 11;
   // The command is the app's own: List has it for the window alone, which keeps it from the
   // pages it shows, and Invoke refuses it from anybody else.
@@ -225,7 +225,7 @@ message WatchCommandRequest {
   map<string, string> args = 3;
 }
 
-// What a command's --watch sends, as DataService.Watch does.
+// What a command's --watch sends.
 message WatchCommandResponse {
   // The value, the read's result as the command's --json gives it. With error it is the last
   // one that was read, if that still stands.

@@ -358,7 +358,7 @@ export type Command = Message<"codefoundry.v1.Command"> & {
 
   /**
    * The agents' command index leaves it out: a control of the GUI or the user's own, with
-   * no use to a model. The CLI, --help and daemon.capabilities still have it.
+   * no use to a model. The CLI, --help and command.list still have it.
    *
    * @generated from field: bool no_index = 11;
    */
@@ -562,7 +562,7 @@ export const WatchCommandRequestSchema: GenMessage<WatchCommandRequest> = /*@__P
   messageDesc(file_codefoundry_v1_command, 9);
 
 /**
- * What a command's --watch sends, as DataService.Watch does.
+ * What a command's --watch sends.
  *
  * @generated from message codefoundry.v1.WatchCommandResponse
  */
@@ -912,9 +912,9 @@ export const CommandService: GenService<{
   },
   /**
    * Watch follows the read of a command's name, with the command's own arguments, as its --json
-   * reads it once: the value now and each later one, as DataService.Watch sends them, until the
-   * caller goes. Only a command with watch set has one. It is refused what Invoke refuses the
-   * command, and a flag that only changes what the command prints.
+   * reads it once: the value now and each later one, until the caller goes. Only a command with
+   * watch set has one. It is refused what Invoke refuses the command, and a flag that only
+   * changes what the command prints.
    *
    * @generated from rpc codefoundry.v1.CommandService.Watch
    */

@@ -22,13 +22,12 @@ async function ask(id: string, run: string, reason = REASON): Promise<void> {
   await mockPost(`request?thread=${id}&command=terminal.new&run=${encodeURIComponent(run)}&reason=${encodeURIComponent(reason)}`);
 }
 
-/** The user's shell where a release failed, and thread `id`'s own CLI reads it (data.read terminal.text). */
+/** The user's shell where a release failed, and thread `id`'s own CLI reads it (terminal.text). */
 async function askToRead(id: string): Promise<void> {
   const res = await fetch(`${mockUrl}/__mock/terminal/print?id=t-s1-shell`, { method: "POST", body: "make release\r\ngo build ./...\r\nrelease: tag v1.0.0 already exists\r\n" });
   expect(res.ok).toBe(true);
   await mockPost("terminal/facts?id=t-s1-shell&lastCommand=make%20release");
-  const args = encodeURIComponent(JSON.stringify({ id: "t-s1-shell" }));
-  await mockPost(`request?thread=${id}&command=data.read&resource=terminal.text&args=${args}&reason=${encodeURIComponent("To see why the release you started has failed.")}`);
+  await call(id, "terminal.text", { terminal: "t-s1-shell" }, "To see why the release you started has failed.");
 }
 
 /** Thread `id`'s own CLI calls `command` with `args` (POST /__mock/request; arg.thread for its thread arg). */

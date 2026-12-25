@@ -49,8 +49,8 @@ Imports (`/cf/v1/jsx.js` maps them; no other bare name resolves):
 - `dark:` follows the app's scheme. Paint with the cf colours (`bg-cf-surface-raised`,
   `text-cf-text-muted`, `border-cf-border`, `text-cf-success-text`), never `bg-white` or a
   hex: the user's theme decides, dark or light. The variables a page can rely on are listed in the
-  code-foundry-help skill's `reference/themes.md` ("Names a page can rely on") and by `code-foundry
-  daemon capabilities --group rendering`; the others in the stylesheet are internal and can change.
+  code-foundry-help skill's `reference/themes.md` ("Names a page can rely on") and the
+  code-foundry skill's `reference/rendering.md`; the others in the stylesheet are internal and can change.
 
 ## The bridge in React
 

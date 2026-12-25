@@ -34,6 +34,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/model"
+	"github.com/alexwaumann/code-foundry/internal/publicrecord"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/settings"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
@@ -97,6 +98,10 @@ func run(ctx context.Context, out, argsFile string) error {
 	}
 	rules := SettingsRules{Chords: command.Syntax(), FieldChecks: checks, SnoozePullRequestEvents: settings.SnoozePullRequestEvents, FileLists: settings.FileLists()}
 	data := dataResources()
+	catalog, err := commandCatalog(reg)
+	if err != nil {
+		return err
+	}
 	return errors.Join(
 		os.WriteFile(argsFile, []byte(commandArgs(listed)), 0o644),
 		write(filepath.Join(out, "commands.json"), cmds),
@@ -105,10 +110,29 @@ func run(ctx context.Context, out, argsFile string) error {
 		writeJSON(filepath.Join(out, "settings-rules.json"), rules),
 		writeJSON(filepath.Join(out, "models.json"), models()),
 		writeJSON(filepath.Join(out, "data-resources.json"), data),
+		writeJSON(filepath.Join(out, "command-catalog.json"), catalog),
 		writeJSON(filepath.Join(out, "plugin-facts.json"), plugin.HostFactNames()),
 		writeJSON(filepath.Join(out, "renamed.json"), renamed()),
 		writeJSON(filepath.Join(out, "plugin-names.json"), pluginNames{hostkit.NameRule, hostkit.ReservedNames(), hostkit.ReservedArgNames()}),
 	)
+}
+
+// commandCatalog is each of the daemon's own commands as command.list gives it by its name, in
+// full and encoded as a page reads it. The mock lists them from it, and the plugins' from what
+// they register (mock/commandList.ts).
+func commandCatalog(reg *command.Registry) (json.RawMessage, error) {
+	all, err := reg.Catalog(command.CatalogQuery{All: true})
+	if err != nil {
+		return nil, err
+	}
+	for i, c := range all {
+		one, err := reg.Catalog(command.CatalogQuery{Name: c.Name})
+		if err != nil {
+			return nil, err
+		}
+		all[i] = one[0]
+	}
+	return publicrecord.Encode(pageapi.Commands{Items: all}, "command.list")
 }
 
 // renamed is what the daemon says of each name from before 1.0.0 (command.WhyGone).

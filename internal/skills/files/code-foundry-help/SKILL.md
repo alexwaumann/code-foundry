@@ -77,8 +77,8 @@ the code-foundry-pages skill's reference/welcome.md.
 ## Showing things in the app
 
 - A "show me" is asking: open it as a tab beside you (`file.open <path>`,
-  `diff.open [<path>…]`, `pr.open <number> [--repo o/r]`, `mcp.open`; every surface, a
-  plugin's too: `code-foundry daemon.capabilities --group panel`); `--focus` only when they ask
+  `diff.open [<path>…]`, `pr.open <number> [--repo o/r]`, `mcp.open`; a plugin's views:
+  `code-foundry plugin list`); `--focus` only when they ask
   to be taken there. A secret goes in by `file.open --edit`.
 - For charts and explanations, pipe HTML to `thread.visual.add --html -`. For a page to keep, use the
   code-foundry-pages skill (`artifact.attach`, with `/cf/v1/theme.css` and `/cf/v1/bridge.js`).

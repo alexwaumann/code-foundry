@@ -26,7 +26,7 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `await cf.run(verb, args)` resolved `{text, json, exitCode}` and rejected with `e.code`, `e.message` | `{ok: true, data, message}`: `data` was `json`, `message` was `text`. `{ok: false, code, error}` in place of a rejection, also for a verb that ends with an error (`failed`, its `--json` as `data`) |
 | `cf.run` of an operation: `cf.run("pr.merge", {"repo-slug", "head-sha", …})`, `cf.run("thread.list")` | `cf.invoke("pr.merge", {repo, number, method, head})`, `cf.read("thread.list")`: `cf.run` answers `invalid` and names the call; arguments are in camelCase |
 | `cf.run("thread.open")`, `cf.run("terminal.open")`, `cf.run("terminal.new")` without `focus` | `cf.invoke` of the same with `focus: false`: without it the user is taken there |
-| `cf.run("thread.new")`'s thread; a bare list from `thread.reports` or `data.list` | `{thread, reused}`; `{items}` |
+| `cf.run("thread.new")`'s thread; a bare list from `thread.reports` | `{thread, reused}`; `{items}` |
 | `cf.run("space.list")`, `cf.run("tab.list")` | `cf.run("layout.get")`: `spaces`, each with its panes and their tabs in `root` |
 | Another command that has a new name | The refusal of the old one says the new call |
 | `cf.fetch` resolved `{status, ok, …}` and rejected with no answer | `{ok: true, data: {status, statusText, url, headers, text(), json()}}` for every answer: `ok` is that there was one, and the HTTP status is in `data` (`status`) (a 404 is `ok: true`). No answer: `{ok: false, code, error}` |
@@ -89,7 +89,7 @@ the `operations` of `worktree.list`, a project's `git_status` is `worktree.list`
 as above. `event` and `snapshot` are gone: a watch gives the whole value each time. A plugin's
 program watches the same resources with `pluginsdk.Watch`.
 
-All fields: `code-foundry data list <resource> --paths`.
+All fields: `code-foundry command list <read>`.
 
 ## A page that has the new results, and still calls something gone
 

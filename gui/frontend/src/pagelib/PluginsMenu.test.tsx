@@ -1,9 +1,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PluginMenuGroup } from "./operations";
+import type { Command } from "./operations";
 
-/** What the read plugin.menu gives, by its arguments as JSON; nothing for others. */
-const offered = new Map<string, { items: PluginMenuGroup[] }>();
+/** What the read command.list gives, by its arguments as JSON; nothing for others. */
+const offered = new Map<string, { items: Command[] }>();
 const reads: unknown[] = [];
 const invoke = vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve({ ok: true, data: null, message: "Hello, o/r#7!" }));
 
@@ -19,21 +19,17 @@ const { PluginsMenu } = await import("./PluginsMenu");
 const { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } = await import("@/components/ui/dropdown-menu");
 const { ContextMenu, ContextMenuContent, ContextMenuTrigger } = await import("@/components/ui/context-menu");
 
-const groups: PluginMenuGroup[] = [
-  { plugin: "tw", displayName: "Test Watcher", commands: [
-    { name: "plugin.tw.run", title: "Run Tests Now", confirm: false, arg: "pr", available: true },
-    { name: "plugin.tw.stop", title: "Stop Watching", confirm: true, arg: "pr", available: true },
-  ] },
-  { plugin: "gha", displayName: "GitHub Actions", commands: [
-    { name: "plugin.gha.rerun", title: "Rerun Failed Jobs", confirm: false, arg: "pr", available: false, reason: "checks not known yet" },
-  ] },
+const items: Command[] = [
+  { name: "plugin.tw.run", title: "Run Tests Now", kind: "action", category: "Test Watcher", args: [], result: [], plugin: "tw", arg: "pr" },
+  { name: "plugin.tw.stop", title: "Stop Watching", kind: "action", category: "Test Watcher", args: [], result: [], confirm: true, plugin: "tw", arg: "pr" },
+  { name: "plugin.gha.rerun", title: "Rerun Failed Jobs", kind: "action", category: "GitHub Actions", args: [], result: [], plugin: "gha", arg: "pr", unavailable: "checks not known yet" },
 ];
 
 beforeEach(() => {
   offered.clear();
   reads.length = 0;
   invoke.mockClear();
-  offered.set(JSON.stringify({ repo: "o/r", number: 7 }), { items: groups });
+  offered.set(JSON.stringify({ menu: "pr", repo: "o/r", number: 7 }), { items });
 });
 
 afterEach(cleanup);
@@ -75,8 +71,8 @@ describe("PluginsMenu", () => {
     dropdown({ target: { thread: "s-1" } });
     cleanup();
     dropdown({ target: { repo: "o/r", number: 7 } });
-    expect(reads).toContainEqual(["plugin.menu", { thread: "s-1" }]);
-    expect(reads).toContainEqual(["plugin.menu", { repo: "o/r", number: 7 }]);
+    expect(reads).toContainEqual(["command.list", { menu: "thread", thread: "s-1" }]);
+    expect(reads).toContainEqual(["command.list", { menu: "pr", repo: "o/r", number: 7 }]);
   });
 
   it("is Plugins ▸ with a group per plugin: its name, its actions in order, … for one that asks first", async () => {

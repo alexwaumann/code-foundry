@@ -6,7 +6,7 @@ import type { ThreadView } from "@/api/threads";
 // thread offers that pull request's or thread's plugin commands, near the top, before the closes.
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 
-const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
+const { daemon, invocationsOf, menuItems, resetDaemon } = await import("@/test/daemonFakes");
 const { TabContextMenu } = await import("./PaneTabStrip");
 const { layoutOf, pane, row, seedLayout, space, tab } = await import("@/test/shellLayout");
 const { resetLayout, useLayoutStore } = await import("@/stores/layout");
@@ -53,9 +53,9 @@ beforeEach(async () => {
   useProjectsStore.setState({ byId: { web: PROJECT } as never, order: ["web"] });
   usePluginsStore.setState({ byName: { hello: { name: "hello", displayName: "Hello", surfaces: [surface("demo", "thread"), surface("board", "global")] } } as never, order: ["hello"], loaded: true });
   useUiStore.setState({ selection: { kind: "thread", id: "s-1" } as never });
-  daemon.handlers.set("plugin.menu", (inv) => ({
+  daemon.handlers.set("command.list", (inv) => ({
     message: "",
-    resultJson: JSON.stringify({ items: inv.args.repo === "o/r" && inv.args.number === "7" ? PR_GROUPS : inv.args.thread === "s-1" ? THREAD_GROUPS : [] }),
+    resultJson: JSON.stringify({ items: menuItems(inv.args.repo === "o/r" && inv.args.number === "7" ? PR_GROUPS : inv.args.thread === "s-1" ? THREAD_GROUPS : []) }),
   }));
   await seedLayout(
     layoutOf([
@@ -117,7 +117,7 @@ describe("Plugins ▸ in a tab's right-click menu", () => {
   ])("%s: first, then a separator, then the menu it had; the pull request's commands", async (_name, id) => {
     const menu = openMenu(id);
     await waitFor(() => within(menu).getByTestId("tab-menu-plugins"));
-    expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ repo: "o/r", number: "7" });
+    expect(invocationsOf("command.list").at(-1)?.args).toEqual({ menu: "pr", repo: "o/r", number: "7" });
     const items = entries(menu);
     expect(items.slice(0, 2)).toEqual(["Plugins", "—"]);
     expect(items.slice(-2)).toEqual(["Close⌘W", "Close others"]);
@@ -137,7 +137,7 @@ describe("Plugins ▸ in a tab's right-click menu", () => {
   it("a thread page linked to a thread offers that thread's, … for one that asks first", async () => {
     const menu = openMenu("t-demo");
     const sub = await openSub(menu);
-    expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ thread: "s-1" });
+    expect(invocationsOf("command.list").at(-1)?.args).toEqual({ menu: "thread", thread: "s-1" });
     expect(entries(sub)).toEqual(["[Hello]", "Mark Thread…"]);
     expect(entries(menu).slice(0, 2)).toEqual(["Plugins", "—"]);
   });
@@ -150,11 +150,11 @@ describe("Plugins ▸ in a tab's right-click menu", () => {
     const menu = openMenu(id);
     if (asks) {
       await waitFor(() => {
-        expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ repo: "o/r", number: "8" });
+        expect(invocationsOf("command.list").at(-1)?.args).toEqual({ menu: "pr", repo: "o/r", number: "8" });
       });
       await Promise.resolve();
     } else {
-      expect(invocationsOf("plugin.menu")).toHaveLength(0);
+      expect(invocationsOf("command.list")).toHaveLength(0);
     }
     expect(within(menu).queryByTestId("tab-menu-plugins")).toBeNull();
     expect(entries(menu)[0]).not.toBe("—");
@@ -163,7 +163,7 @@ describe("Plugins ▸ in a tab's right-click menu", () => {
   it("a thread's own tab keeps its thread menu's one Plugins ▸", async () => {
     const menu = openMenu("t-th");
     await waitFor(() => {
-      expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ thread: "s-1" });
+      expect(invocationsOf("command.list").at(-1)?.args).toEqual({ menu: "thread", thread: "s-1" });
     });
     await waitFor(() => {
       expect(entries(menu).filter((e) => e === "Plugins")).toHaveLength(1);

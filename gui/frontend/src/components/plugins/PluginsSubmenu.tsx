@@ -6,7 +6,7 @@ import { openPluginMenu, runPluginMenuCommand, usePluginMenu } from "@/stores/pl
 /**
  * Plugins ▸ in a thread's menus (after Move to space) and a pull request's ⋯ menu (after Link
  * to thread): the plugin commands the daemon offers for this thread or pull request
- * (plugin.menu), one group per plugin by display name, its name as the group's label, then
+ * (command.list with a menu), one group per plugin by display name, its name as the group's label, then
  * its commands in the manifest's order, a separator between groups. An item is the command's
  * title, with "…" when it asks first; picking one runs it for the menu's item
  * (runPluginMenuCommand). Asks again each time the menu opens; with nothing offered there is no

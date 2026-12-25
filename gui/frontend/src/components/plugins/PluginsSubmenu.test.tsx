@@ -4,7 +4,7 @@ import type { ThreadView } from "@/api/threads";
 
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 
-const { daemon, invocationsOf, resetDaemon } = await import("@/test/daemonFakes");
+const { daemon, invocationsOf, menuItems, resetDaemon } = await import("@/test/daemonFakes");
 const { ContextMenu, ContextMenuTrigger } = await import("@/components/ui/context-menu");
 const { ShellRowMenu } = await import("@/components/sidebar/shell/ShellRowMenus");
 const { ThreadHeader } = await import("@/components/thread/ThreadHeader");
@@ -37,7 +37,7 @@ const thread = (id: string, name: string) =>
 
 const PROJECT = { id: "web", name: "web", git: true, githubSlug: "", remotes: [], worktrees: [{ path: "/src/web", branch: "main", head: "a", isMain: true }] };
 
-/** What plugin.menu offers s-2 (s-1 is offered nothing): two plugins, given out of name order. */
+/** What command.list --menu thread offers s-2 (s-1 is offered nothing): two plugins, given out of name order. */
 const S2_GROUPS = [
   {
     plugin: "tw",
@@ -59,7 +59,7 @@ beforeEach(async () => {
   useThreadsStore.setState({ byId: Object.fromEntries(all.map((t) => [t.id, t])), order: all.map((t) => t.id) });
   useProjectsStore.setState({ byId: { web: PROJECT } as never, order: ["web"] });
   useUiStore.setState({ selection: { kind: "thread", id: "s-1" } });
-  daemon.handlers.set("plugin.menu", (inv) => ({ message: "", resultJson: JSON.stringify({ items: inv.args.thread === "s-2" ? S2_GROUPS : [] }) }));
+  daemon.handlers.set("command.list", (inv) => ({ message: "", resultJson: JSON.stringify({ items: inv.args.thread === "s-2" ? menuItems(S2_GROUPS) : [] }) }));
 });
 
 afterEach(() => {
@@ -94,7 +94,7 @@ describe("Plugins ▸ in a thread's menus", () => {
   it("the row's menu, for a thread that is not the focused one: after Move to space, one group per plugin by name, its commands in order, … for one that asks first", async () => {
     const menu = openRowMenu("s-2");
     const trigger = await waitFor(() => within(menu).getByTestId("row-menu-plugins"));
-    expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ thread: "s-2" });
+    expect(invocationsOf("command.list").at(-1)?.args).toEqual({ menu: "thread", thread: "s-2" });
     const items = entries(menu).filter((e) => e !== "—" && !e.startsWith("["));
     expect(items.indexOf("Plugins")).toBe(items.indexOf("Move to space") + 1);
     const sub = await openSub(trigger, "row-menu-plugins-commands");
@@ -117,7 +117,7 @@ describe("Plugins ▸ in a thread's menus", () => {
   it("no Plugins item where no plugin offers the thread a command", async () => {
     const menu = openRowMenu("s-1");
     await waitFor(() => {
-      expect(invocationsOf("plugin.menu").at(-1)?.args).toEqual({ thread: "s-1" });
+      expect(invocationsOf("command.list").at(-1)?.args).toEqual({ menu: "thread", thread: "s-1" });
     });
     await Promise.resolve();
     expect(within(menu).queryByTestId("row-menu-plugins")).toBeNull();

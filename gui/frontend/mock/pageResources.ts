@@ -56,7 +56,7 @@ async function wholeValue(world: World, { path, view, check, thread, by = { outs
   let failure: unknown;
   try {
     keepRead(world, by, resource, args);
-    value = dropChat(world, by, resource, await answer({ world, args, path, view, thread, signal, select, followed }));
+    value = dropChat(world, by, resource, await answer({ world, args, path, view, thread, signal, select, followed, by }));
   } catch (err) { failure = pageReadError(err); }
   // A page that may not read any more hears neither the value nor what went wrong.
   signal.throwIfAborted();
