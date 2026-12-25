@@ -202,6 +202,9 @@ func TestMergePullRequest(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			g, w, s, _, events := mergeWorld(t, unlisted)
+			// The first poll says who the viewer is, and with that what a cached pull request needs of
+			// them, which is announced: before the merge, or it counts as an event of the merge.
+			firstPollDone(t, s)
 			if tt.setup != nil {
 				tt.setup(g, w, s)
 			}

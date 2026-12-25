@@ -734,6 +734,55 @@ func TestReviewersAfterARequest(t *testing.T) {
 	}
 }
 
+// A read that waits in the queue behind a review request has what that leaves, and so has the one
+// after it: neither asks GitHub.
+func TestReviewersReadBehindARequest(t *testing.T) {
+	ctx := t.Context()
+	w := newWriteWorld(t)
+	w.g.detail.assignable = []ReviewerCandidate{{ID: "U_lee", Login: "lee", Name: "Lee"}}
+	read := func() string {
+		got, err := w.s.ReviewerCandidates(ctx, "o/r", 2, "")
+		if err != nil {
+			t.Error(err)
+		}
+		var out []string
+		for _, c := range got.Candidates {
+			out = append(out, c.Login)
+		}
+		return strings.Join(out, " ")
+	}
+	read()
+	from := w.w.count("ReviewerCandidates")
+	writing, write := make(chan struct{}), make(chan struct{})
+	w.w.setAnswer(func(string, string) error {
+		close(writing)
+		<-write
+		return nil
+	})
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		if _, err := w.s.SetReviewRequest(ctx, "o/r", 2, ReviewRequest{Login: "lee", Requested: true}); err != nil {
+			t.Error(err)
+		}
+	})
+	<-writing
+	var behind string
+	wg.Go(func() { behind = read() })
+	waitFor(t, "the read to queue", func() bool {
+		w.s.mu.Lock()
+		defer w.s.mu.Unlock()
+		return len(w.s.queue) == 1
+	})
+	close(write)
+	wg.Wait()
+	if after := read(); behind != "lee octocat" || after != behind {
+		t.Errorf("the read behind the request: %q, the next one: %q; want lee octocat", behind, after)
+	}
+	if n := w.w.count("ReviewerCandidates") - from; n != 0 {
+		t.Errorf("GitHub was asked %d times, want 0", n)
+	}
+}
+
 // A review answers the request for it, so what is pending after it needs no request either, as
 // long as GitHub counts as many. A request needs none also when the list itself is out of date.
 func TestReviewersAfterAReview(t *testing.T) {
