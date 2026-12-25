@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
-	"slices"
 	"strings"
 	"sync"
 	"text/tabwriter"
@@ -54,7 +53,7 @@ type TerminalDeps struct {
 	Project  ProjectLister
 	Thread   ThreadBackend
 	// IsShell reports whether terminal id is a shell terminal.new started or an action
-	// run (termlabel.IsPanel). It gates terminal.close, which refuses other terminals
+	// run (termlabel.IsPanel). It gates terminal.remove, which refuses other terminals
 	// (those without labels) anyway. Nil: any terminal (the
 	// refusal then comes from Close).
 	IsShell func(id string) bool
@@ -68,7 +67,7 @@ type TerminalDeps struct {
 	// block lands in the editor whole. Nil, or an error: the keys are typed one by one.
 	BracketedPaste func(ctx context.Context, id string) (bool, error)
 	// AtPrompt reports whether terminal id's shell is in its PTY's foreground now, at its
-	// prompt with no job running (terminal.Store.AtPrompt). terminal.new --quick --run types
+	// prompt with no job running (terminal.Store.AtPrompt). terminal.quick --run types
 	// into a running quick terminal only then; otherwise, and when it fails (the
 	// foreground cannot be read), a new terminal linked to the thread runs the command
 	// instead. Nil: not checked, the command is typed into the quick terminal.
@@ -89,6 +88,12 @@ const DefaultRunWait = 5 * time.Second
 
 func hasTerminal(c Context) bool { return c.ActiveTerminalID != "" }
 
+// activeShell is whether the terminal with the keyboard is a shell of the app's: what Reset
+// Terminal and Run Last Command Again act on.
+func activeShell(d TerminalDeps) func(Context) bool {
+	return func(c Context) bool { return hasTerminal(c) && (d.IsShell == nil || d.IsShell(c.ActiveTerminalID)) }
+}
+
 // canStartShell is terminal.new's availability: a thread or a worktree to own the shell
 // (the GUI passes the selected one), or the CLI (ActiveView is empty only there), which
 // sends its working directory as --here and is refused outside every registered project.
@@ -101,132 +106,32 @@ func canStartShell(c Context) bool {
 // "<path> is not inside a registered project" (InvalidArgument).
 const notInProject = "is not inside a registered project"
 
-// RegisterTerminal registers terminal.new, terminal.list, terminal.close, terminal.kill,
-// terminal.remove, and the shell window's terminal.new-free, terminal.reset and
-// terminal.rerun (commands_terminal_shell.go), and terminal.quick and terminal.cycle
+// RegisterTerminal registers terminal.new, terminal.list, terminal.remove and terminal.send
+// (commands_terminal_shell.go), and terminal.quick and terminal.cycle
 // (commands_terminal_quick.go).
 func RegisterTerminal(r *Registry, d TerminalDeps) error {
-	idArg := ArgSpec{Name: "id", Type: String, Required: true, Context: ContextTerminal, ID: TerminalID, Description: "Terminal id" + IDHelp}
 	r.SetIDLister(TerminalID, terminalIDs(d.Terminal))
-	// quick serializes finding and starting a thread's quick terminal (terminal.new
-	// --quick, terminal.reset of one), so a thread never gets two.
+	// quick serializes finding and starting a thread's quick terminal (terminal.quick, terminal.new
+	// --replace of one), so a thread never gets two.
 	quick := &sync.Mutex{}
 	return r.RegisterAll(needs(d.Terminal, append([]Command{
+		newTerminalCommand(r, d, quick),
 		Command{
-			Name:  "terminal.new",
-			JSON:  terminalJSON,
-			Title: "New Terminal",
-			Description: "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, " +
-				"else to the registered worktree containing --cwd (from the CLI: the working directory). " +
-				"It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. " +
-				"With --run, a command line is typed into it once it has printed its prompt (the shell stays open). " +
-				"With --quick it is the thread's quick terminal: a thread has one, and when it is running that one is returned instead; " +
-				"with --run as well, the command is typed into it only while its shell is at its prompt: when a command is still running in it " +
-				"(or that cannot be read), a new terminal of the thread runs it instead, and that one is returned.",
-			Category:    "Terminal",
-			Keybindings: []string{"cmd+t"},
-			Args: []ArgSpec{
-				{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "The thread it belongs to (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one)" + IDHelp},
-				{Name: "cwd", Type: Path, Description: "Working directory; without a thread or worktree context, its registered worktree owns the shell"},
-				notForPages(ArgSpec{Name: "argv", Type: String, Description: `Command line, split like a shell would (e.g. "claude --model opus")`}),
-				{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return; " +
-					"the shell stays open after it. A multi-line value is pasted whole where the shell supports bracketed paste, else typed line by line"},
-				{Name: "here", Type: Path, DefaultToCwd: true, CLIOnly: true, Description: "Where the CLI runs: without a thread, worktree or --cwd, " +
-					"the registered worktree containing it owns the shell, which starts there (CLI default: the working directory)"},
-				notForPages(ArgSpec{Name: "quick", Type: Bool, Description: "The thread's quick terminal (needs a thread): one per thread; " +
-					"when it is running it is returned, and --run types into it when its shell is at its prompt (busy: a new terminal of the thread runs it)"}),
-				notForPages(terminalPaneArg),
-				focusArg,
-			},
-			When: canStartShell,
-			WhyUnavailable: func(Context) string {
-				return "a terminal belongs to a thread or a worktree: select one, or from the CLI run inside a registered project (or pass --cwd)"
-			},
-			Asks: newTerminalAsk(d, false),
-			Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-				argv, err := a.Words("argv")
-				if err != nil {
-					return Result{}, err
-				}
-				if len(argv) == 0 {
-					argv = defaultShell()
-				}
-				run, err := runInput(a.String("run"))
-				if err != nil {
-					return Result{}, err
-				}
-				quickShell := a.Bool("quick")
-				busy := ""
-				if quickShell {
-					if c.ActiveThreadID == "" {
-						return Result{}, InvalidArg("quick", "the quick terminal belongs to a thread: run it with a thread (--context-thread)")
-					}
-					quick.Lock()
-					defer quick.Unlock()
-					running, err := quickTerminal(ctx, d.Terminal, c.ActiveThreadID)
-					if err != nil {
-						return Result{}, err
-					}
-					switch {
-					case running != nil && run != "" && !atPrompt(ctx, d, running.GetId()):
-						// Busy: never typed into a command that is running; a new shell of the thread runs it.
-						quickShell = false
-						busy = "thread " + c.ActiveThreadID + "'s quick terminal " + running.GetId() + " is busy; "
-					case running != nil:
-						msg := "thread " + c.ActiveThreadID + "'s quick terminal is " + running.GetId()
-						if run != "" {
-							if err := typeRun(ctx, d, running.GetId(), run); err != nil {
-								return Result{}, err
-							}
-							msg += "; ran the command in it"
-						}
-						return terminalResult(ctx, r, msg, running.GetId())
-					}
-				}
-				owner, err := shellOwner(ctx, d.Project, d.Thread, c, a.Path("cwd"), a.Path("here"),
-					"terminal.new needs a thread, a worktree, or --cwd inside a registered project")
-				if err != nil {
-					return Result{}, err
-				}
-				labels := termlabel.Shell(owner.thread, owner.project, owner.worktree)
-				if quickShell {
-					labels = termlabel.QuickShell(owner.thread, owner.project, owner.worktree)
-				}
-				t, err := d.Terminal.Create(ctx, CreateTerminalParams{
-					Argv: argv, Cwd: owner.cwd, Labels: labels,
-				})
-				if err != nil {
-					return Result{}, err
-				}
-				msg := busy + "created terminal " + t.GetId()
-				if quickShell {
-					msg = "created thread " + owner.thread + "'s quick terminal " + t.GetId()
-				} else {
-					tab, err := openTerminalTab(ctx, d.Layout, c, owner.thread, t.GetId(), a.String("pane"), wantsFocus(c, a))
-					if err != nil {
-						return Result{}, err
-					}
-					msg += tab
-				}
-				if run != "" {
-					if err := typeRun(ctx, d, t.GetId(), run); err != nil {
-						return Result{}, err
-					}
-					msg += " and ran the command in it"
-				}
-				return terminalResult(ctx, r, msg, t.GetId())
-			},
-		},
-		Command{
-			Name:         "terminal.list",
-			JSON:         reflect.TypeFor[pageapi.TerminalListResult](),
-			NoPalette:    true,
-			ReadOnly:     true,
-			Title:        "List Terminals",
-			Description:  "List every terminal with its state, working directory now, what runs in it, and labels (who it belongs to).",
+			Name:      "terminal.list",
+			JSON:      reflect.TypeFor[pageapi.TerminalListResult](),
+			NoPalette: true,
+			ReadOnly:  true,
+			Title:     "List Terminals",
+			Description: "List every terminal with its state, working directory now, what runs in it, and labels (who it belongs to); " +
+				"with a terminal, that one.",
 			Category:     "Terminal",
 			NoKeybinding: true,
-			Args:         []ArgSpec{{Name: "plugin", Type: String, Description: "Only the terminals this plugin owns"}},
+			Args: []ArgSpec{
+				{Name: "terminal", Type: String, Positional: true, ID: TerminalID, Description: "Only this terminal" + IDHelp},
+				{Name: "key", Type: String, Description: "A plugin's own key for a terminal it opened: only that plugin's page reads by it"},
+				{Name: "thread", Type: String, ID: ThreadID, Description: "Only the terminals of this thread" + IDHelp},
+				{Name: "plugin", Type: String, Description: "Only the terminals this plugin owns"},
+			},
 			Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
 				// One read, which the text shows and --json is. It has no command lines (what runs
 				// in a terminal), so the text says only whether something runs.
@@ -248,73 +153,171 @@ func RegisterTerminal(r *Registry, d TerminalDeps) error {
 				return Result{Message: strings.TrimRight(sb.String(), "\n"), JSON: list}, nil
 			},
 		},
-		Command{
-			Name:        "terminal.close",
-			JSON:        NoJSON,
-			Title:       "Close Terminal",
-			Description: "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period) and remove it once it has exited.",
-			Category:    "Terminal",
-			Args:        []ArgSpec{positional(idArg)},
-			// Only shells and action runs: an unlabelled terminal is ended with
-			// terminal.kill and terminal.remove. Close refuses it too.
-			When: func(c Context) bool {
-				return hasTerminal(c) && (d.IsShell == nil || d.IsShell(c.ActiveTerminalID))
-			},
-			WhyUnavailable: func(c Context) string {
-				if !hasTerminal(c) {
-					return ""
-				}
-				if ids, err := terminalIDs(d.Terminal)(context.Background()); err == nil && !slices.Contains(ids, c.ActiveTerminalID) {
-					return "no terminal " + c.ActiveTerminalID
-				}
-				return "terminal " + c.ActiveTerminalID + " is not a shell; use terminal.kill"
-			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				id := a.String("id")
-				if err := d.Terminal.Close(ctx, id); err != nil {
+		removeTerminalCommand(d),
+		sendTerminalCommand(d),
+	}, terminalLayoutCommands(d, quick)...)...)...)
+}
+
+// terminalArg is the terminal a verb acts on: the active one in the app.
+func terminalArg(required bool) ArgSpec {
+	return ArgSpec{Name: "terminal", Type: String, Required: required, Positional: true, Context: ContextTerminal, ID: TerminalID, Description: "Terminal id" + IDHelp}
+}
+
+// newTerminalCommand is terminal.new: a shell of a thread or a worktree, of nobody (--no-thread),
+// or in place of another one (--replace). A plugin's page opens one of its own by a key, which
+// the plugin store answers (internal/store/plugin companion.go); the command refuses it.
+func newTerminalCommand(r *Registry, d TerminalDeps, quick *sync.Mutex) Command {
+	return Command{
+		Name:  "terminal.new",
+		JSON:  terminalJSON,
+		Title: "New Terminal",
+		Description: "Start a shell (or argv) that belongs to the active thread (--thread: that one), else to the active worktree, " +
+			"else to the registered worktree containing --cwd (from the CLI: the working directory). " +
+			"It starts in --cwd, else in the CLI's working directory when that chose the owner, else in the thread's or worktree's directory. " +
+			"With --no-thread it belongs to nothing and starts in the home folder: it ends when it exits or is closed, never because a thread or project goes. " +
+			"With --replace it takes the place of a shell: a fresh one in its owner's folder (the thread's checkout, the worktree, or the home folder), " +
+			"with the old one's labels (a quick terminal stays the thread's quick terminal) and replaces=<old id>, so a tab showing the old one follows it; the old one is closed. " +
+			"With --run, a command line is typed into it once it has printed its prompt (the shell stays open).",
+		Category:    "Terminal",
+		Keybindings: []string{"cmd+t"},
+		Rows: []Row{{
+			Args: map[string]string{"no-thread": "true"}, Title: "New Terminal in Home Folder",
+			// No key of its own: cmd+t opens one where no thread is in context (the app's presenter),
+			// and cmd+shift+t reopens a closed tab.
+		}, {
+			Args: map[string]string{"replace": activeWord}, Title: "Reset Terminal", When: activeShell(d),
+			Description: "Close the shell with the keyboard and start a fresh one in its place, in its owner's folder.",
+		}},
+		Args: []ArgSpec{
+			{Name: "key", Type: String, Description: "A plugin's own key for its terminal: only the plugin's page opens one by it, and gets the one it opened before"},
+			{Name: "thread", Type: String, Context: ContextThread, ID: ThreadID, Description: "The thread it belongs to (default: the thread this runs in, $CODE_FOUNDRY_THREAD; in the app: the active one)" + IDHelp},
+			{Name: "no-thread", Type: Bool, Description: "A shell of nobody, in the home folder"},
+			{Name: "cwd", Type: Path, Description: "Working directory; without a thread or worktree context, its registered worktree owns the shell"},
+			notForPages(ArgSpec{Name: "argv", Type: String, Description: `Command line, split like a shell would (e.g. "claude --model opus")`}),
+			{Name: "run", Type: String, Description: "A command line typed into the new shell once it has printed its prompt, then Return; " +
+				"the shell stays open after it. A multi-line value is pasted whole where the shell supports bracketed paste, else typed line by line"},
+			notForPages(ArgSpec{Name: "replace", Type: String, ID: TerminalID, Description: "The shell it takes the place of" + IDHelp}),
+			{Name: "here", Type: Path, DefaultToCwd: true, CLIOnly: true, Description: "Where the CLI runs: without a thread, worktree or --cwd, " +
+				"the registered worktree containing it owns the shell, which starts there (CLI default: the working directory)"},
+			notForPages(terminalPaneArg),
+			focusArg,
+		},
+		// Its rows need no thread (--no-thread) or are a shell's (--replace): only the call
+		// without arguments needs a thread or a worktree to own the shell.
+		CallWhen: canStartShell,
+		CallDetail: func(ctx context.Context, _ Context, a Args) (string, error) {
+			if a.String("replace") == "" {
+				return "", nil
+			}
+			return resetDetail(ctx, d.Terminal, a.String("replace"))
+		},
+		Asks: newTerminalAsk(d),
+		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
+			if a.String("key") != "" {
+				return Result{}, InvalidArg("key", "a key names a plugin's own terminal: only that plugin's page opens one by it")
+			}
+			argv, err := a.Words("argv")
+			if err != nil {
+				return Result{}, err
+			}
+			run, err := runInput(a.String("run"))
+			if err != nil {
+				return Result{}, err
+			}
+			if old := a.String("replace"); old != "" {
+				return replaceShell(ctx, r, d, quick, a, old, argv, run)
+			}
+			if len(argv) == 0 {
+				argv = defaultShell()
+			}
+			if a.Bool("no-thread") {
+				return freeShell(ctx, r, d, c, a, argv, run)
+			}
+			owner, err := shellOwner(ctx, d.Project, d.Thread, c, a.Path("cwd"), a.Path("here"),
+				"terminal.new needs a thread, a worktree, or --cwd inside a registered project")
+			if err != nil {
+				return Result{}, err
+			}
+			t, err := d.Terminal.Create(ctx, CreateTerminalParams{
+				Argv: argv, Cwd: owner.cwd, Labels: termlabel.Shell(owner.thread, owner.project, owner.worktree),
+			})
+			if err != nil {
+				return Result{}, err
+			}
+			msg := "created terminal " + t.GetId()
+			tab, err := openTerminalTab(ctx, d.Layout, c, owner.thread, t.GetId(), a.String("pane"), wantsFocus(c, a))
+			if err != nil {
+				return Result{}, err
+			}
+			msg += tab
+			if run != "" {
+				if err := typeRun(ctx, d, t.GetId(), run); err != nil {
 					return Result{}, err
 				}
-				return Result{Message: "closed terminal " + id}, nil
-			},
+				msg += " and ran the command in it"
+			}
+			return terminalResult(ctx, r, msg, t.GetId())
 		},
-		Command{
-			Name:         "terminal.kill",
-			JSON:         NoJSON,
-			Title:        "Kill Terminal",
-			Description:  "Terminate the terminal's process (SIGHUP, then SIGKILL after a grace period).",
-			Category:     "Terminal",
-			Args:         []ArgSpec{positional(idArg)},
-			When:         hasTerminal,
-			Confirm:      "Kill terminal {id}? Its process is terminated.",
-			ConfirmLabel: "Kill",
-			DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
-				return "Kill terminal " + killTerminalName(ctx, d.Terminal, a.String("id")) + "? Its process is terminated."
-			},
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				id := a.String("id")
-				if err := d.Terminal.Kill(ctx, id); err != nil {
-					return Result{}, err
-				}
-				return Result{Message: "killed terminal " + id}, nil
-			},
+	}
+}
+
+// removeTerminalCommand is terminal.remove: a terminal goes, its process ended first if it runs.
+// A shell or an action's run is closed as its tab's close does (SIGHUP, then SIGKILL); any other
+// terminal that still runs is killed, which asks first, as Kill Terminal did.
+func removeTerminalCommand(d TerminalDeps) Command {
+	return Command{
+		Name:  "terminal.remove",
+		JSON:  NoJSON,
+		Title: "Close Terminal",
+		Description: "Remove a terminal, ending its process first if it runs (SIGHUP, then SIGKILL after a grace period). " +
+			"A terminal that is neither a shell nor an action's run asks first while it runs.",
+		Category: "Terminal",
+		Args:     []ArgSpec{terminalArg(true)},
+		When:     hasTerminal,
+		Confirm:  "Kill terminal {terminal}? Its process is terminated.",
+		ConfirmIf: func(ctx context.Context, _ Context, a Args) bool {
+			t, err := findTerminal(ctx, d.Terminal, a.String("terminal"))
+			return err == nil && t.GetState() != v1.TerminalState_TERMINAL_STATE_EXITED && !closable(d, t)
 		},
-		Command{
-			Name:        "terminal.remove",
-			JSON:        NoJSON,
-			Title:       "Remove Terminal",
-			Description: "Forget an exited terminal.",
-			Category:    "Terminal",
-			Args:        []ArgSpec{positional(idArg)},
-			When:        hasTerminal,
-			Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
-				id := a.String("id")
+		DynamicConfirm: func(ctx context.Context, _ Context, a Args) string {
+			return "Kill terminal " + killTerminalName(ctx, d.Terminal, a.String("terminal")) + "? Its process is terminated."
+		},
+		ConfirmLabel: "Kill",
+		Run: func(ctx context.Context, _ Context, a Args) (Result, error) {
+			id := a.String("terminal")
+			t, err := findTerminal(ctx, d.Terminal, id)
+			if err != nil {
+				return Result{}, err
+			}
+			switch {
+			case t.GetState() == v1.TerminalState_TERMINAL_STATE_EXITED:
 				if err := d.Terminal.Remove(ctx, id); err != nil {
 					return Result{}, err
 				}
 				return Result{Message: "removed terminal " + id}, nil
-			},
+			case closable(d, t):
+				if err := d.Terminal.Close(ctx, id); err != nil {
+					return Result{}, err
+				}
+				return Result{Message: "closed terminal " + id}, nil
+			}
+			if err := d.Terminal.Kill(ctx, id); err != nil {
+				return Result{}, err
+			}
+			if err := d.Terminal.Remove(ctx, id); err != nil && connect.CodeOf(err) != connect.CodeNotFound {
+				return Result{}, fmt.Errorf("killed terminal %s, but could not remove it: %w", id, err)
+			}
+			return Result{Message: "killed and removed terminal " + id}, nil
 		},
-	}, append(shellWindowTerminalCommands(r, d, idArg, quick), terminalLayoutCommands(d, quick)...)...)...)...)
+	}
+}
+
+// closable is whether terminal t ends as a tab's close ends it: a shell or an action's run.
+func closable(d TerminalDeps, t *v1.Terminal) bool {
+	if d.IsShell != nil {
+		return d.IsShell(t.GetId())
+	}
+	return termlabel.IsPanel(t.GetLabels())
 }
 
 // atPrompt is whether running quick terminal id may be typed into: its shell is at its
@@ -325,7 +328,7 @@ func atPrompt(ctx context.Context, d TerminalDeps, id string) bool {
 	}
 	at, err := d.AtPrompt(ctx, id)
 	if err != nil {
-		slog.WarnContext(ctx, "terminal.new --quick --run: could not read the quick terminal's foreground job, running in a new terminal", "terminal", id, "err", err)
+		slog.WarnContext(ctx, "terminal.quick --run: could not read the quick terminal's foreground job, running in a new terminal", "terminal", id, "err", err)
 		return false
 	}
 	return at
@@ -520,7 +523,7 @@ func defaultShell() []string {
 	return []string{sh, "-l"}
 }
 
-// killTerminalName is how terminal.kill's question names terminal id: its title label (a
+// killTerminalName is how terminal.remove's question names terminal id: its title label (a
 // plugin's), its action's name, or the job running in it, quoted; else the id (unknown,
 // idle with none of those, or the list failed). The tab's manual name is the GUI's only.
 func killTerminalName(ctx context.Context, b TerminalBackend, id string) string {

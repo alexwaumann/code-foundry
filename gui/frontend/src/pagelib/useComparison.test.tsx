@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ComparedFile, DiffSource, FileChange } from "./operations";
+import type { ComparedFile, FileChange } from "./operations";
 import { loadSDK } from "./testSDK";
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] }); });
@@ -8,11 +8,11 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 const snap = {
   instance: "diff/1", version: 1, model: {}, state: null, draft: null,
-  reads: ["git.changes", "git.compare", "git.file"], commands: [], actions: [], requests: [], theme: {},
+  reads: ["diff.get", "diff.file"], commands: [], actions: [], requests: [], theme: {},
 };
 const target = { project: "p", worktree: "/w" };
 interface Entry { base: string | null; head: string | null; status?: FileChange; oldPath?: string; binary?: boolean }
-interface Ask { command: string; after?: string; path: string; source: DiffSource; etag: string }
+interface Ask { command: string; after?: string; path: string; side: string; etag: string }
 
 /** A page over a checkout whose files a test writes. Answers come `ms` after the question. */
 async function openPage(files: Record<string, Entry>, pageSize = 100) {
@@ -39,8 +39,8 @@ async function openPage(files: Record<string, Entry>, pageSize = 100) {
     const all = Object.entries(files).map(([path, { base, head, status = "modified", oldPath, binary = false }]): ComparedFile => ({ path, ...(oldPath && { oldPath }), status, added: 1, deleted: 1, binary, submodule: false, baseEtag: at(base), headEtag: at(head) }));
     return { ok: true, data: { base: { kind: "merge-base" }, head: { kind: "working-tree" }, items: all.slice(from, from + pageSize), more: from + pageSize < all.length, ...(from + pageSize < all.length && { next: `${String(from + pageSize)}:${String(revision)}` }), totals: { files: all.length, added: all.length, deleted: all.length }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [] } };
   };
-  const file = ({ path, source, etag: wanted }: Ask) => {
-    const side = source.kind === "working-tree" ? "head" : "base";
+  const file = ({ path, side: asked, etag: wanted }: Ask) => {
+    const side = asked === "working" ? "head" : "base";
     const entry = Object.entries(files).find(([name, { oldPath }]) => (side === "base" ? oldPath ?? name : name) === path)?.[1];
     const text = entry?.[side] ?? null;
     if (at(text) !== wanted) return { ok: false, error: "The file is another one by now.", code: "changed" };
@@ -60,7 +60,7 @@ async function openPage(files: Record<string, Entry>, pageSize = 100) {
     }
     asked.push({ ...args, command });
     setTimeout(() => {
-      const result = page.fail ? { ok: false, ...page.fail } : command === "git.compare" ? compare(args) : file(args);
+      const result = page.fail ? { ok: false, ...page.fail } : command === "diff.get" ? compare(args) : file(args);
       sdk.deliver("response", { id, result: result.ok ? { asked: false, exitCode: 0, message: "", ...result } : result });
     }, page.ms);
   });
@@ -78,7 +78,7 @@ describe("useComparison", () => {
     expect(result.current).toMatchObject({ loading: true });
     await pass(20);
     expect(result.current).toMatchObject({ loading: false, data: { more: false, totals: { files: 5 } } });
-    expect(page.count("git.file")).toBe(0);
+    expect(page.count("diff.file")).toBe(0);
     expect(result.current.data?.items[0]).not.toHaveProperty("base");
     expect(result.current.data?.items.map(({ load }) => load !== undefined)).toEqual([true, true, true, true, false]);
     const { items: files = [] } = result.current.data ?? {};
@@ -87,7 +87,7 @@ describe("useComparison", () => {
     await pass(20);
     expect(result.current.data?.items).toMatchObject([{ base: "1", head: "2" }, { base: null, head: "cut", truncated: true }, { base: "caf�", head: null }, { base: "x", head: "y" }, {}]);
     expect(result.current.data?.items.some(({ load }) => load)).toBe(false);
-    expect(page.asked.filter(({ command }) => command === "git.file").map(({ path, source }) => `${source.kind} ${path}`)).toEqual(["merge-base a.ts", "working-tree a.ts", "working-tree new.ts", "merge-base b.ts", "merge-base from.ts", "working-tree to.ts"]);
+    expect(page.asked.filter(({ command }) => command === "diff.file").map(({ path, side }) => `${side} ${path}`)).toEqual(["merge-base a.ts", "working a.ts", "working new.ts", "merge-base b.ts", "merge-base from.ts", "working to.ts"]);
   });
 
   it("compares again after a change, keeps what did not change, and shows a file's last sides until the new one is read", async () => {
@@ -99,7 +99,7 @@ describe("useComparison", () => {
     const before = result.current.data;
     page.change({});
     await pass(300);
-    expect(page.count("git.compare")).toBe(2);
+    expect(page.count("diff.get")).toBe(2);
     expect(result.current.data).toBe(before);
     page.change({ "a.ts": { base: "1", head: "3" } });
     await pass(300);
@@ -107,13 +107,13 @@ describe("useComparison", () => {
     expect(b).toBe(before?.items[1]);
     expect(a).toMatchObject({ base: "1", head: "2" });
     expect(a?.load).toBeDefined();
-    const reads = page.count("git.file");
+    const reads = page.count("diff.file");
     a?.load?.();
     await pass(20);
     expect(result.current.data?.items[0]).toMatchObject({ base: "1", head: "3" });
     expect(result.current.data?.items[0]?.load).toBeUndefined();
     // The other side is still the same.
-    expect(page.count("git.file")).toBe(reads + 1);
+    expect(page.count("diff.file")).toBe(reads + 1);
   });
 
   it("compares at the pace of the repository while it changes all the time", async () => {
@@ -121,14 +121,14 @@ describe("useComparison", () => {
     page.ms = 400;
     compare(page);
     await pass(500);
-    expect(page.count("git.compare")).toBe(1);
+    expect(page.count("diff.get")).toBe(1);
     for (let i = 0; i < 60; i++) {
       page.change({});
       await pass(100);
     }
     // 400 ms of reading, then 1000 of rest.
-    expect(page.count("git.compare")).toBeGreaterThanOrEqual(4);
-    expect(page.count("git.compare")).toBeLessThanOrEqual(6);
+    expect(page.count("diff.get")).toBeGreaterThanOrEqual(4);
+    expect(page.count("diff.get")).toBeLessThanOrEqual(6);
   });
 
   it("shows a long list as it comes, and a later one in place of it once it is whole", async () => {
@@ -191,7 +191,7 @@ describe("useComparison", () => {
     expect(result.current.data?.items[0]).toMatchObject({ base: "1", head: "3" });
     expect(result.current.error ?? result.current.data?.items[0]?.error).toBeUndefined();
     // The first, the one that waited, and one for the change that came while it did.
-    expect(page.count("git.compare")).toBe(3);
+    expect(page.count("diff.get")).toBe(3);
   });
 
   it("tells a failure as one, never as no changes, and keeps what was", async () => {

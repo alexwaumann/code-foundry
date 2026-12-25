@@ -28,6 +28,8 @@ import { probe } from "../pageFiles";
 import { formatPageCheck, pageCheckFailed, type CheckedPage } from "../pageChecks";
 import type { World } from "../world";
 import type { AreaCommands, AreaService } from "./area";
+import { editorTable, gitOpResult, openEditorOp, revealOp } from "./projectGitOps";
+import { findWorkspace } from "./projectWorkspaces";
 
 /** The mock's disk (mock/files.ts), which mock/server.ts hands the world. */
 function disk(world: World): MockFiles {
@@ -36,7 +38,10 @@ function disk(world: World): MockFiles {
 }
 
 /** EmitTo(ShowView name).CLIResult (mock/emit.ts). */
-const showView = (world: World, ctx: UiContext | undefined, name: string) => world.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx);
+const showView = (world: World, ctx: UiContext | undefined, name: string, params?: Record<string, string>) =>
+  world.emitTo({ intent: { case: "showView", value: { name, ...(params && { params }) } } }).cliResult(ctx);
+/** internal/command canFindInTerminal: a terminal with the keyboard; the CLI always. */
+const canFindInTerminal = (c: UiContext | undefined) => !c?.activeView || Boolean(c.activeTerminalId);
 
 /** canFindFiles: a thread view with a project or workspace; the CLI always. */
 const canFindFiles = (c: UiContext | undefined) => !c?.activeView || (c.activeView === "thread" && Boolean(c.activeThreadId) && Boolean(c.activeProjectId || c.activeWorkspaceId));
@@ -384,10 +389,55 @@ function pageExportCommand(world: World): CommandEntry {
   });
 }
 
+/** commands_file_open_in.go: a file or folder in an editor, or in Finder. A workspace's folder and the settings file are the app's own: Finder shows them without an op. */
+function fileOpenIn(world: World): CommandEntry {
+  return verb("file.open-in", {
+    when: (c) => !!c?.activeWorktreePath || !!c?.activeWorkspaceId || !c?.activeView || c.activeView === "projects",
+    whyUnavailable: () => "no worktree or workspace is active",
+    run: async (ctx, a) => {
+      const app = (a.app ?? "").trim();
+      const line = Number(a.line ?? "0");
+      if (line < 0) throw new CommandError("invalid", `invalid argument "line": line ${String(line)} is negative`);
+      let dir = a.base ?? "", path = a.path ?? "", own = false;
+      if (a.settings === "true") {
+        if (givenArg(ctx, "path") || givenArg(ctx, "workspace")) throw new CommandError("invalid", `invalid argument "settings": the settings file is the path: give no other`);
+        path = world.settings.snapshot().path ?? "";
+        dir = path.slice(0, path.lastIndexOf("/"));
+        own = true;
+      } else if ((a.workspace ?? "").trim() || (!dir && ctx?.activeWorkspaceId)) {
+        dir = world.workspaceDirOf(findWorkspace(world, (a.workspace ?? "").trim() || (ctx?.activeWorkspaceId ?? "")));
+        own = true;
+      }
+      if (!dir) throw new CommandError("invalid", `invalid argument "base": name what to open: a path, --base, or --workspace`);
+      if (app === FINDER && own) return { message: `revealed ${path || dir}`, resultJson: "" };
+      const out = gitOpResult(await (app === FINDER ? revealOp(world, dir, path) : openEditorOp(world, dir, path, line, app)));
+      return { message: out.message, resultJson: "" };
+    },
+  });
+}
+
+const FINDER = "com.apple.finder";
+
 export const commands: AreaCommands = (world) => [
-  verb("file.find", { when: canFindFiles, whyUnavailable: whyNoFind, run: (ctx) => showView(world, ctx, "file.find") }),
-  verb("file.find.text", { when: canFindFiles, whyUnavailable: whyNoFind, run: (ctx) => showView(world, ctx, "file.find.text") }),
-  ...["file.search", "file.search.next", "file.search.previous"].map((name) => verb(name, { when: canSearchFile, whyUnavailable: () => "no thread is on screen", run: (ctx) => showView(world, ctx, name) })),
+  verb("file.goto", {
+    when: canFindFiles,
+    whyUnavailable: whyNoFind,
+    run: (ctx, a) => showView(world, ctx, "file.goto", a.query || a.text === "true" ? { query: a.query ?? "", ...(a.text === "true" && { text: "true" }) } : undefined),
+  }),
+  // commands_view_find.go: the window's find bars, of a terminal or a File tab.
+  verb("view.find", {
+    rows: Object.fromEntries(
+      (["terminal", "file"] as const).flatMap((at) => ["", " next", " previous"].map((to) => [`view.find ${at}${to}`, { when: at === "terminal" ? canFindInTerminal : canSearchFile }])),
+    ),
+    run: (ctx, a) => showView(world, ctx, "view.find", { in: a.in ?? "", ...(a.to && { to: a.to }) }),
+  }),
+  fileOpenIn(world),
+  verb("file.apps", {
+    run: async () => {
+      const list = (await world.operationResult("file.apps")) as { items: { name: string; bundleId: string; path: string }[] };
+      return { message: editorTable(list.items), resultJson: JSON.stringify(list) };
+    },
+  }),
   ...["page.find", "page.find.next", "page.find.previous"].map((name) => verb(name, { run: (ctx) => showView(world, ctx, name) })),
   // Listed for the chord; the window presents it, and anything that invokes it is refused.
   verb("file.save", {

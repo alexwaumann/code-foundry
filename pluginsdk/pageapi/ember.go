@@ -434,7 +434,7 @@ type EmberVersionArgs struct {
 type EmberVersionFiles struct {
 	Base         ResolvedSource `json:"base"`
 	Head         ResolvedSource `json:"head"`
-	Items        []ComparedFile `json:"items" doc:"The files, as git.compare lists them, without revisions to give to git.file: ember.task.version.file has the contents."`
+	Items        []ComparedFile `json:"items" doc:"The files, as diff.get lists them, without revisions to give to diff.file: ember.task.version.file has the contents."`
 	More         bool           `json:"more" doc:"More files differed than were saved. totals counts them too."`
 	Totals       CompareTotals  `json:"totals"`
 	SkippedNames int            `json:"skippedNames" doc:"Files whose names are not valid UTF-8."`

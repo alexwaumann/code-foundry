@@ -37,7 +37,7 @@ export interface Refusal {
 const refused = (why: string): Refusal => ({ refused: why });
 const isRefusal = (v: unknown): v is Refusal => typeof v === "object" && v !== null && "refused" in v;
 
-/** The diff param naming the thread that framed the tab (view.open.diff): a tab of that thread's own, not the checkout's. */
+/** The diff param naming the thread that framed the tab (diff.open): a tab of that thread's own, not the checkout's. */
 export const DIFF_ASKER_PARAM = "thread";
 
 function need(t: IdentityTab, ...names: string[]): string[] | Refusal {

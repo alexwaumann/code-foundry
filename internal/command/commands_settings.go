@@ -112,12 +112,11 @@ const (
 	ViewSettings = "settings"
 )
 
-// SettingsDeps are what the settings.* commands need. Reveal may be nil (RevealInFinder);
-// Layout, for the question a switch of layout.threads_open_as asks, may be nil (no layout:
-// nothing to ask).
+// SettingsDeps are what the settings.* commands need. Layout, for the question a switch of
+// layout.threads_open_as asks, may be nil (no layout: nothing to ask). file.open-in --settings
+// shows the file in Finder.
 type SettingsDeps struct {
 	Settings SettingsBackend
-	Reveal   RevealFunc
 	Layout   layoutstore.Store
 	// Settle waits, after settings.set wrote values (key -> what it is now), for what follows
 	// from them to be there, such as Ember's thread after ember.enabled (EmberSettle), so that a
@@ -125,12 +124,9 @@ type SettingsDeps struct {
 	Settle func(ctx context.Context, values map[string]string)
 }
 
-// RegisterSettings registers settings.get, settings.set, settings.reset and settings.reveal.
+// RegisterSettings registers settings.get, settings.set and settings.reset.
 func RegisterSettings(r *Registry, d SettingsDeps) error {
-	b, reveal := d.Settings, d.Reveal
-	if reveal == nil {
-		reveal = RevealInFinder
-	}
+	b := d.Settings
 	const keyHelp = `Setting key, e.g. "appearance.font_size", or "keybindings.tab.close" and "keybindings.pane.focus left" for the chord of a command`
 	keyArg := ArgSpec{Name: "key", Type: String, Required: true, Positional: true, Description: keyHelp}
 	// field looks a key up in the schema so typos are reported as such.
@@ -331,24 +327,6 @@ func RegisterSettings(r *Registry, d SettingsDeps) error {
 				}
 				v := res.Msg.GetSettings().GetValues()[key]
 				return settingResult(ctx, r, fmt.Sprintf("%s = %s (default)%s", key, settingvalue.Public(f.GetType(), v), restartNote(f)), []string{key}, settingsWarnings(res.Msg.GetSettings(), ""))
-			},
-		},
-		Command{
-			Name:        "settings.reveal",
-			JSON:        reflect.TypeFor[OpenedFolder](),
-			Title:       "Open Settings File in Finder",
-			Description: "Show the settings file in Finder.",
-			Category:    "Settings",
-			Run: func(ctx context.Context, _ Context, _ Args) (Result, error) {
-				res, err := b.Get(ctx)
-				if err != nil {
-					return Result{}, err
-				}
-				p := res.GetPath()
-				if err := reveal(ctx, p); err != nil {
-					return Result{}, err
-				}
-				return Result{Message: "revealed " + p, JSON: OpenedFolder{Path: p}}, nil
 			},
 		},
 	)...)

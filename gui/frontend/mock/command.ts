@@ -116,7 +116,8 @@ export function asDaemonDeclares(cmd: CmdDef): CmdDef {
   const ownRow = new Map(cmd.rows?.map((r) => [r.call, r]));
   return {
     ...cmd,
-    title: titleFollowsState(d.name) ? cmd.title : d.title,
+    // A computed title that says nothing leaves the declared one, as registry.go List does.
+    title: titleFollowsState(d.name) ? cmd.title || d.title : d.title,
     description: d.description,
     category: d.category,
     keybindings: [...d.keybindings],

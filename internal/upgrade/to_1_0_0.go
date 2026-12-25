@@ -56,6 +56,11 @@ var to100 = []Step{
 		Does: "Keys you changed for the project, workspace and worktree commands follow them to their new names",
 		Run:  renameKeys(keysProjects),
 	},
+	{
+		To: "1.0.0", Name: "keys-files",
+		Does: "Keys you changed for the commands of files, diffs, actions and terminals follow them to their new names",
+		Run:  renameKeys(keysFiles),
+	},
 }
 
 // keysWindow are the commands of the area "Window" (space, pane, tab, layout, help, url) that
@@ -152,6 +157,32 @@ var keysProjects = map[string]string{
 	"project.worktree.remove":  "worktree.delete",
 	"view.projects":            "project.open",
 	"workspace.set-root":       "workspace.edit active",
+}
+
+// keysFiles are the commands of the area "Code" (file, diff, action, terminal) that 1.0.0 renamed
+// and a key could run, as keysWindow is for the window's. terminal.close, terminal.kill and
+// terminal.remove ran on the terminal with the keyboard, and so does terminal.remove now; so
+// did terminal.rerun, and terminal.send does. Those that a key could not run, since they need
+// a value that no key gives (view.open.*, workspace.open.editor's app, action.wait's run), are
+// left out.
+var keysFiles = map[string]string{
+	"file.find":              "file.goto",
+	"file.find.text":         "file.goto --text",
+	"file.search":            "view.find file",
+	"file.search.next":       "view.find file next",
+	"file.search.previous":   "view.find file previous",
+	"settings.reveal":        "file.open-in --app com.apple.finder --settings",
+	"terminal.close":         "terminal.remove",
+	"terminal.find":          "view.find terminal",
+	"terminal.find.next":     "view.find terminal next",
+	"terminal.find.previous": "view.find terminal previous",
+	"terminal.kill":          "terminal.remove",
+	"terminal.new-free":      "terminal.new --no-thread",
+	"terminal.rerun":         "terminal.send",
+	"terminal.reset":         "terminal.new --replace active",
+	"workspace.reveal":       "file.open-in --app com.apple.finder",
+	"worktree.open.editor":   "file.open-in",
+	"worktree.reveal":        "file.open-in --app com.apple.finder",
 }
 
 // defaultModel takes the default model of new threads out of a settings file that still has an

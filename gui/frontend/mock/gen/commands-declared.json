@@ -31,24 +31,17 @@
         }
       }
     },
-    "action.last": {
-      "noKeybinding": true,
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "project": {
-          "context": "project"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
     "action.list": {
       "noKeybinding": true
+    },
+    "action.output": {
+      "noKeybinding": true,
+      "args": {
+        "run": {
+          "required": true,
+          "id": "run"
+        }
+      }
     },
     "action.remove": {
       "computed": [
@@ -73,22 +66,31 @@
       "args": {
         "action": {
           "required": true
+        },
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        },
+        "worktree": {
+          "context": "worktree"
         }
       }
     },
     "action.runs": {
-      "noKeybinding": true
-    },
-    "action.stop": {
       "noKeybinding": true,
       "args": {
         "run": {
-          "required": true,
           "id": "run"
+        },
+        "thread": {
+          "id": "thread"
         }
       }
     },
-    "action.wait": {
+    "action.stop": {
       "noKeybinding": true,
       "args": {
         "run": {
@@ -395,8 +397,20 @@
         }
       }
     },
-    "editor.list": {
-      "noKeybinding": true
+    "diff.open": {
+      "noKeybinding": true,
+      "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
     },
     "ember.archive.list": {
       "noKeybinding": true,
@@ -649,6 +663,9 @@
         }
       }
     },
+    "file.apps": {
+      "noKeybinding": true
+    },
     "file.export": {
       "confirm": "Replace {path}?",
       "confirmLabel": "Replace",
@@ -680,38 +697,48 @@
         }
       }
     },
-    "file.find": {
+    "file.goto": {
       "computed": [
         "when",
         "whyUnavailable"
       ]
     },
-    "file.find.text": {
+    "file.open": {
+      "noKeybinding": true,
       "computed": [
+        "when"
+      ],
+      "args": {
+        "pane": {
+          "id": "pane"
+        },
+        "thread": {
+          "context": "thread",
+          "id": "thread"
+        }
+      }
+    },
+    "file.open-in": {
+      "computed": [
+        "title",
         "when",
         "whyUnavailable"
-      ]
+      ],
+      "args": {
+        "base": {
+          "context": "worktree"
+        }
+      },
+      "rows": {
+        "file.open-in --app com.apple.finder": {
+          "computed": [
+            "title"
+          ]
+        }
+      }
     },
     "file.save": {
       "internal": "window"
-    },
-    "file.search": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ]
-    },
-    "file.search.next": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ]
-    },
-    "file.search.previous": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ]
     },
     "git.branch.delete": {
       "confirm": "Delete branch {branch} of project {project}?",
@@ -1720,7 +1747,6 @@
         }
       }
     },
-    "settings.reveal": {},
     "settings.set": {
       "confirm": "Switch how threads open?",
       "confirmLabel": "Switch",
@@ -1904,19 +1930,6 @@
         }
       }
     },
-    "terminal.close": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "id": {
-          "context": "terminal",
-          "required": true,
-          "id": "terminal"
-        }
-      }
-    },
     "terminal.cycle": {
       "args": {
         "tab": {
@@ -1936,79 +1949,59 @@
         }
       }
     },
-    "terminal.find": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ]
-    },
-    "terminal.find.next": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ]
-    },
-    "terminal.find.previous": {
-      "computed": [
-        "when",
-        "whyUnavailable"
-      ]
-    },
-    "terminal.kill": {
-      "confirm": "Kill terminal {id}? Its process is terminated.",
-      "confirmLabel": "Kill",
-      "computed": [
-        "confirm",
-        "when"
-      ],
+    "terminal.list": {
+      "noKeybinding": true,
       "args": {
-        "id": {
-          "context": "terminal",
-          "required": true,
+        "terminal": {
           "id": "terminal"
+        },
+        "thread": {
+          "id": "thread"
         }
       }
     },
-    "terminal.list": {
-      "noKeybinding": true
-    },
     "terminal.new": {
       "computed": [
-        "when",
-        "whyUnavailable"
+        "callDetail"
       ],
       "args": {
         "pane": {
           "id": "pane"
         },
+        "replace": {
+          "id": "terminal"
+        },
         "thread": {
           "context": "thread",
           "id": "thread"
         }
-      }
-    },
-    "terminal.new-free": {
-      "args": {
-        "pane": {
-          "id": "pane"
+      },
+      "rows": {
+        "terminal.new --replace active": {
+          "computed": [
+            "when"
+          ]
         }
       }
     },
     "terminal.open": {
       "noKeybinding": true,
       "args": {
-        "id": {
+        "pane": {
+          "id": "pane"
+        },
+        "terminal": {
           "context": "terminal",
           "required": true,
           "id": "terminal"
-        },
-        "pane": {
-          "id": "pane"
         }
       }
     },
     "terminal.quick": {
       "args": {
+        "height": {
+          "internal": "window"
+        },
         "thread": {
           "context": "thread",
           "id": "thread"
@@ -2016,38 +2009,28 @@
       }
     },
     "terminal.remove": {
+      "confirm": "Kill terminal {terminal}? Its process is terminated.",
+      "confirmLabel": "Kill",
       "computed": [
+        "confirm",
+        "confirmIf",
         "when"
       ],
       "args": {
-        "id": {
+        "terminal": {
           "context": "terminal",
           "required": true,
           "id": "terminal"
         }
       }
     },
-    "terminal.rerun": {
+    "terminal.send": {
       "computed": [
         "when",
         "whyUnavailable"
       ],
       "args": {
-        "id": {
-          "context": "terminal",
-          "required": true,
-          "id": "terminal"
-        }
-      }
-    },
-    "terminal.reset": {
-      "computed": [
-        "callDetail",
-        "when",
-        "whyUnavailable"
-      ],
-      "args": {
-        "id": {
+        "terminal": {
           "context": "terminal",
           "required": true,
           "id": "terminal"
@@ -3049,61 +3032,48 @@
       }
     },
     "view.back": {},
+    "view.find": {
+      "noKeybinding": true,
+      "internal": "window",
+      "args": {
+        "in": {
+          "required": true
+        }
+      },
+      "rows": {
+        "view.find file": {
+          "computed": [
+            "when"
+          ]
+        },
+        "view.find file next": {
+          "computed": [
+            "when"
+          ]
+        },
+        "view.find file previous": {
+          "computed": [
+            "when"
+          ]
+        },
+        "view.find terminal": {
+          "computed": [
+            "when"
+          ]
+        },
+        "view.find terminal next": {
+          "computed": [
+            "when"
+          ]
+        },
+        "view.find terminal previous": {
+          "computed": [
+            "when"
+          ]
+        }
+      }
+    },
     "view.forward": {},
-    "view.open.diff": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
-    "view.open.file": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "pane": {
-          "id": "pane"
-        },
-        "path": {
-          "required": true
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        }
-      }
-    },
-    "view.open.gallery": {
-      "noKeybinding": true,
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "images": {
-          "required": true
-        },
-        "pane": {
-          "id": "pane"
-        },
-        "thread": {
-          "context": "thread",
-          "id": "thread"
-        },
-        "title": {
-          "required": true
-        }
-      }
-    },
     "view.thread-diff": {
       "args": {
         "tab": {
@@ -3149,16 +3119,6 @@
       "noKeybinding": true
     },
     "workspace.new": {},
-    "workspace.open.editor": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "app": {
-          "required": true
-        }
-      }
-    },
     "workspace.remove": {
       "confirm": "Remove workspace {workspace}? Its instructions and skills are deleted too (a workspace with a root keeps the root's).",
       "confirmLabel": "Remove",
@@ -3177,11 +3137,6 @@
           "required": true
         }
       }
-    },
-    "workspace.reveal": {
-      "computed": [
-        "when"
-      ]
     },
     "worktree.cleanup": {
       "confirm": "Fetch {project} and remove the worktrees Code Foundry made whose work is already in the default branch? Branches are kept.",
@@ -3238,28 +3193,6 @@
           "context": "project",
           "required": true,
           "id": "project"
-        }
-      }
-    },
-    "worktree.open.editor": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "worktree": {
-          "context": "worktree",
-          "required": true
-        }
-      }
-    },
-    "worktree.reveal": {
-      "computed": [
-        "when"
-      ],
-      "args": {
-        "worktree": {
-          "context": "worktree",
-          "required": true
         }
       }
     }

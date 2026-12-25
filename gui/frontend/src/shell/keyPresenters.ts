@@ -169,7 +169,7 @@ export const SHELL_PRESENTERS: Readonly<Record<string, () => void>> = {
     stepTab(1);
   },
   "terminal.new": () => void newTerminalTab(),
-  "terminal.new-free": () => void newFreeTerminalTab(),
+  "terminal.new --no-thread": () => void newFreeTerminalTab(),
   "terminal.quick": () => void quickKey(),
   "terminal.cycle": () => void cycleTerminals(),
   "tab.rename": renameFocusedTab,

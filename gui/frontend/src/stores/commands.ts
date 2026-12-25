@@ -175,11 +175,7 @@ export async function invokeConfirmed(
 const SHOWS_ITSELF: ReadonlySet<string> = new Set([
   "terminal.new",
   "thread.interrupt",
-  "worktree.reveal",
-  "workspace.reveal",
-  "settings.reveal",
-  "worktree.open.editor",
-  "workspace.open.editor",
+  "file.open-in",
   "url.open",
 ]);
 export const showsItself = (command: string): boolean => SHOWS_ITSELF.has(command);

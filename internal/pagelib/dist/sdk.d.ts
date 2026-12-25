@@ -410,8 +410,8 @@ declare module "@cf/view" {
       /** On a file scope, the file's absolute path. `projectId` and `worktreePath` are then those of
        * the checkout that holds it, and `threadId` is the thread its tab belongs to. */
       path?: string;
-      /** On a file scope, the file's path in `worktreePath` as Git has it, which "git.file" and
-       * "git.compare" take. `path` need not start with `worktreePath`: it can lead through a symlink. */
+      /** On a file scope, the file's path in `worktreePath` as Git has it, which "diff.file" and
+       * "diff.get" take. `path` need not start with `worktreePath`: it can lead through a symlink. */
       pathInWorktree?: string;
       threadId?: string;
       projectId?: string;
@@ -439,7 +439,7 @@ declare module "@cf/view" {
   }
   /** What a page with the role "diff" shows of its checkout. */
   export interface DiffLocation {
-      /** The two sides, as "git.compare" takes them. */
+      /** The two sides, as the Diff view keeps them; "diff.get" takes them as words. */
       base: DiffSource;
       head: DiffSource;
       /** The file to show, as the comparison's files have it. Left out when none was picked. */
@@ -449,7 +449,7 @@ declare module "@cf/view" {
       /** The commit that the two sides are, if the user chose one. Left out for any other sides, also
        * when one of them happens to name a commit. */
       commit?: DiffCommit;
-      /** List only these files and folders: `paths` of "git.compare". Left out for all of them. */
+      /** List only these files and folders: `paths` of "diff.get". Left out for all of them. */
       paths?: readonly string[];
       /** What to leave out: "compare", the choice of the two sides, and "files", the list. The app's
        * band above the page says who asked for it, and has the way to bring them back. Ignore a value
@@ -467,7 +467,7 @@ declare module "@cf/view" {
   export interface LocationChange {
       base?: DiffSource | null;
       head?: DiffSource | null;
-      /** One that the view's own read takes: "git.file", or "pr.file" for a pull request. */
+      /** One that the view's own read takes: "diff.file", of a checkout or a pull request. */
       path?: string | null;
       /** A path without it has none. It needs a path, here or already in the tab. */
       oldPath?: string | null;
@@ -1014,7 +1014,7 @@ declare module "@cf/view" {
   }
   /** A file as the app's viewer draws it. The highlighter loads with the first one, a language with its first file. */
   export function Code(props: CodeProps): import("react").JSX.Element;
-  /** "base" is how the file was and "head" how it is, as in "git.compare". */
+  /** "base" is how the file was and "head" how it is, as in "diff.get". */
   export type LineSide = "base" | "head";
   /** Lines of a file on one side, counted from 1, both ends included. */
   export interface DiffLines {
@@ -1043,7 +1043,7 @@ declare module "@cf/view" {
    * One file of a diff. Its contents are the two sides or a patch. Without either it is drawn as
    * loading, and `load` is called once it comes into view.
    *
-   * A file that "git.compare" gives is one, with `base` and `head` still to come, and those that
+   * A file that "diff.get" gives is one, with `base` and `head` still to come, and those that
    * `useComparison` and `usePullRequestDiff` give are complete.
    */
   export interface DiffFile {
@@ -1125,8 +1125,12 @@ declare module "@cf/view" {
   });
   /** A diff as the app draws it, of one file or many. The highlighter loads with the first one, a language with its first file. */
   export function Diff(props: DiffProps): import("react").JSX.Element;
-  /** What to compare: the arguments of "git.compare". */
-  export interface ComparisonTarget extends CheckoutTarget {
+  /** What to compare: a checkout's, for "diff.get". */
+  export interface ComparisonTarget {
+      /** The project's id, as "project.list" gives it. */
+      project: string;
+      /** The checkout's path, as "worktree.list" gives it. */
+      worktree: string;
       /** The old side. {kind: "merge-base"} if left out. */
       base?: DiffSource;
       /** The new side. {kind: "working-tree"} if left out. */
@@ -1136,8 +1140,8 @@ declare module "@cf/view" {
   }
   /** A file that differs, with its contents once `Diff` has shown it. */
   export type ComparisonFile = ComparedFile & DiffFile;
-  export interface CheckoutComparison extends Omit<GitComparison, "items" | "next"> {
-      /** The files, in the order of "git.compare", each ready for `Diff`. One that did not change is the same object as before. */
+  export interface CheckoutComparison extends Omit<Differences, "items" | "next" | "patch"> {
+      /** The files, in the order of "diff.get", each ready for `Diff`. One that did not change is the same object as before. */
       items: ComparisonFile[];
       /** A long list comes in parts, and the files after these are still being read. */
       more: boolean;
@@ -1169,7 +1173,7 @@ declare module "@cf/view" {
   export interface PullRequestDiffTarget extends PullRequestRevision {
       baseSha?: string;
   }
-  /** One immutable patch, read in bounded parts. Reject on a changed head, base or content. The error has the `code` of "pr.diff" if there is one. */
+  /** One immutable patch, read in bounded parts. Reject on a changed head, base or content. The error has the `code` of "diff.get" if there is one. */
   function readPullRequestDiff({ repo, number, headSha, baseSha }: PullRequestDiffTarget, { signal }?: CallOptions): Promise<{
       text: string;
       headSha: string;
@@ -1177,7 +1181,7 @@ declare module "@cf/view" {
       truncated: boolean;
   }>;
   /** A file from the head repository. Check `exists`, `binary` and `truncated` before expanding context. */
-  function readPullRequestFile(target: PullRequestRevision & {
+  function readPullRequestFile({ repo, number, headSha, path }: PullRequestRevision & {
       path: string;
   }, { signal }?: CallOptions): Promise<{
       exists: boolean;
@@ -1201,7 +1205,7 @@ declare module "@cf/view" {
       /** While the head changes on the same base, the last patch stays until a replacement is ready. */
       data?: PullRequestDiff;
       error?: string;
-      /** That of "pr.diff". "too-large": GitHub writes no patch of it, and will not when it is asked again. */
+      /** That of "diff.get". "too-large": GitHub writes no patch of it, and will not when it is asked again. */
       code?: PageErrorCode;
       /** Reads it again now. */
       reload: () => void;
@@ -1321,38 +1325,26 @@ declare module "@cf/view" {
   /** Why a call of a page failed, the same list for every call. Treat one you do not know as "failed": a later app may have more. */
   export type PageErrorCode = "invalid" | "not-found" | "changed" | "unavailable" | "timeout" | "too-large" | "too-many" | "cancelled" | "declined" | "confirmation-required" | "gesture" | "untrusted" | "failed";
   /** The reads a page can also watch. */
-  export type WatchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.changes" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.list" | "worktree.list";
+  export type WatchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.list" | "worktree.list";
   /** What a page may ask for ahead of the read or watch that needs it. */
-  export type PrefetchName = "action.get" | "action.last" | "action.list" | "action.run.get" | "action.run.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.changes" | "git.log" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.diff" | "pr.file" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.get" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.list" | "worktree.list";
+  export type PrefetchName = "action.list" | "action.output" | "action.runs" | "app.status" | "artifact.list" | "backdrop.list" | "backdrop.read" | "daemon.capabilities" | "dictation.status" | "dictation.vocabulary.list" | "diff.file" | "diff.get" | "ember.archive.list" | "ember.followup.list" | "ember.memory.list" | "ember.request.list" | "ember.request.messages" | "ember.status" | "ember.task.list" | "ember.task.versions" | "file.stat" | "git.branch.list" | "git.log" | "mcp.list" | "memory.list" | "notification.list" | "plugin.list" | "plugin.logs" | "plugin.menu" | "plugin.search" | "pr.get" | "pr.list" | "pr.reviewers" | "project.list" | "request.list" | "search.list" | "settings.get" | "skill.list" | "skill.search" | "terminal.list" | "terminal.text" | "theme.list" | "thread.agents" | "thread.commands" | "thread.get" | "thread.list" | "thread.pending" | "thread.removed" | "thread.subscriptions" | "thread.transcript" | "thread.usage" | "workspace.list" | "worktree.list";
   /** Every read: what it takes, and its result. */
   export interface ReadTypes {
-      /** One action. */
-      "action.get": [ActionTarget, ProjectAction];
-      /** The action that a thread's card in the app offers to run again: the last one the user ran in the thread, or else in its project, or else the project's first. */
-      "action.last": [
-          {
-              /** The project's id, as project.list gives it. */
-              project: string;
-              /** The thread whose card it is, by its id. Without one, only the project counts. */
-              thread?: string;
-          },
-          OfferedAction
-      ];
-      /** The actions of one project or of all, each with the last time it ran. The runs of now are in action.runs. */
+      /** The actions of one project or of all, each with the last time it ran, or with action the one. The runs of now are in action.runs. */
       "action.list": [
           {
               /** The project's id, as project.list gives it. Every project's if left out. */
               project?: string;
+              /** Only this action, by its id. One that is not there is not-found. */
+              action?: string;
           },
           ActionListResult
       ];
-      /** One run of an action. Watch it to hear when it ends. */
-      "action.run.get": [ActionRunTarget, ActionRun];
-      /** What a run in the background printed: whole lines from the end, or further back with before. A watch has them as it prints, at most about ten times a second. A run in a terminal is invalid here: read terminal.text with its terminalId. */
-      "action.run.output": [
+      /** What a run in the background printed: whole lines from the end, or further back with before. A watch has them as it prints, at most about ten times a second, and ends with the run's exit code. A run in a terminal is invalid here: read terminal.text with its terminalId. */
+      "action.output": [
           {
               /** The run's id, as action.runs gives it. */
-              id: string;
+              run: string;
               /** At most this many bytes. 16384 if left out, 65536 at most. */
               limit?: number;
               /** before of a part: what was printed before it. Without it you get the newest. */
@@ -1360,11 +1352,17 @@ declare module "@cf/view" {
           },
           ActionRunText
       ];
-      /** The runs of one project's actions or of all, newest first, those that ended too. The app forgets them when it restarts, and keeps the newest 50 of a project. What one printed is in action.run.output. */
+      /** The runs of one project's actions or of all, newest first, those that ended too, or with run the one. The app forgets them when it restarts, and keeps the newest 50 of a project. What one printed is in action.output. */
       "action.runs": [
           {
               /** The project's id, as project.list gives it. Every project's if left out. */
               project?: string;
+              /** Only the runs that belong to this thread, by its id. */
+              thread?: string;
+              /** Only the runs in this checkout, by its path. */
+              worktree?: string;
+              /** Only this run, by its id. One that is not there is not-found. */
+              run?: string;
           },
           ActionRunsResult
       ];
@@ -1399,34 +1397,51 @@ declare module "@cf/view" {
           },
           BackdropPart
       ];
-      /** Whether the task's companion terminal is open. */
-      "companion.status": [
-          {
-              task: string;
-          },
-          CompanionState
-      ];
       /** What Code Foundry can do: its commands, the pages and panels they open, what it draws of a reply, and the skills every thread gets. It is long, so select a part. What plugins add is in plugin.list, installed skills in skill.list, and settings in settings.get. */
       "daemon.capabilities": [Record<string, never>, Capabilities];
       /** Whether dictation can be used, and whether the user dictates now. What they say is in no read. While the model is downloaded model.download moves often: select what you show. */
       "dictation.status": [Record<string, never>, DictationSummary];
       /** The words dictation knows, and what each is misheard as: the names and terms the user, or a correction, taught it. */
       "dictation.vocabulary.list": [Record<string, never>, DictationVocabulary];
-      /** The icon of one of them, or of Finder. An editor whose icon cannot be read is not-found. */
-      "editor.icon": [
+      /** One side of one file of a checkout, or of a pull request at its head commit: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error. */
+      "diff.file": [
           {
-              /** Its bundle id, as editor.list gives it, or com.apple.finder. */
-              app: string;
+              /** The project's id of the checkout, as project.list gives it. */
+              project?: string;
+              /** The checkout's path, as worktree.list gives it, with project. Or a pull request: */
+              worktree?: string;
+              /** owner/name, with number, of a pull request. */
+              repo?: string;
+              number?: number;
+              /** The side to read, as diff.get takes base and head: for a comparison that is its base or head. To pin a commit, give its SHA. Of a pull request only its head commit, by its full SHA. */
+              side: string;
+              /** Relative to the checkout or the repository. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side. */
+              path: string;
+              /** Of a checkout: only read the side as it was at this etag, baseEtag or headEtag of diff.get. If the side has another one by now, the error is changed: compare again. */
+              etag?: string;
           },
-          AppIcon
+          GitFileVersion
       ];
-      /** The editors installed on this Mac, which editor.open can open a file or a folder in. */
-      "editor.list": [
+      /** The files that differ between two sides of a checkout, with their counts, or the patch of a pull request at one head commit. Of a checkout, a watch is woken whenever the result could be another one: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved; while nothing changes it starts no Git command, and one that selects etag alone compares nothing: follow that to read the list again at your own pace. A pull request's commits never change. The contents come from diff.file. */
+      "diff.get": [
           {
-              /** Looks again, for one that was installed since the app last looked. Only when the user asks for it. */
-              refresh?: boolean;
+              /** The project's id of the checkout, as project.list gives it. */
+              project?: string;
+              /** The checkout's path, as worktree.list gives it, with project. Or a pull request: */
+              worktree?: string;
+              /** owner/name, with number, of a pull request. */
+              repo?: string;
+              number?: number;
+              /** The old side: working (the files on disk, with the untracked ones), staged (the index), merge-base (where the checkout's branch left the base branch, worktree.list's status.base; HEAD if no base branch is known), empty (no files at all, for the first commit of a repository), or anything else Git names a commit by: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. merge-base if left out. Of a pull request: the full SHA of its base commit, commit.baseSha of pr.get, for the patch of exactly those two commits. */
+              base?: string;
+              /** The new side, as base takes it. working if left out: without both the comparison is everything the branch changed, committed or not. Of a pull request: the full SHA of its head commit, which it needs. */
+              head?: string;
+              /** Of a checkout: only these files and folders, relative to it. They are names, not patterns. One that file.read refuses is invalid. */
+              paths?: string[];
+              /** next of the page before, with the same other arguments. If the result is another one by now, the error is changed: start again without it. */
+              after?: string;
           },
-          EditorListResult
+          Differences
       ];
       /** Ember's chats from before it was reset, newest first. */
       "ember.archive.list": [Record<string, never>, EmberArchiveListResult];
@@ -1570,6 +1585,14 @@ declare module "@cf/view" {
           },
           EmberVersionListResult
       ];
+      /** The editors installed on this Mac, which file.open-in can open a file or a folder in, and Finder last, with their icons. */
+      "file.apps": [
+          {
+              /** Looks again, for one that was installed since the app last looked. Only when the user asks for it. */
+              refresh?: boolean;
+          },
+          FileAppsResult
+      ];
       /** The folders that complete a path as the user types it, in the home folder only. One that does not exist or cannot be listed has none. */
       "file.directories": [
           {
@@ -1616,23 +1639,7 @@ declare module "@cf/view" {
           },
           FileMatches
       ];
-      /** The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on. */
-      "file.match.text": [
-          {
-              /** As for file.match. The files of the first one come first. */
-              checkouts: string[];
-              /** One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter. */
-              query: string;
-              matchCase?: boolean;
-              wholeWord?: boolean;
-              /** query is a regular expression in the syntax of ripgrep, without look-around and back-references. */
-              regex?: boolean;
-              /** At most this many lines, up to 2000. 500 if left out. */
-              limit?: number;
-          },
-          TextMatches
-      ];
-      /** The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses. */
+      /** The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses, except an image or a PDF that was sent to a thread: by the path that a message of thread.transcript has, it is read by offset, 1 MiB at most at once, and never changes. */
       "file.read": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -1651,6 +1658,22 @@ declare module "@cf/view" {
               after?: string;
           },
           FilePart
+      ];
+      /** The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on. */
+      "file.search": [
+          {
+              /** As for file.match. The files of the first one come first. */
+              checkouts: string[];
+              /** One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter. */
+              query: string;
+              matchCase?: boolean;
+              wholeWord?: boolean;
+              /** query is a regular expression in the syntax of ripgrep, without look-around and back-references. */
+              regex?: boolean;
+              /** At most this many lines, up to 2000. 500 if left out. */
+              limit?: number;
+          },
+          TextMatches
       ];
       /** What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data. */
       "file.stat": [FileTarget, FileInfo];
@@ -1672,43 +1695,7 @@ declare module "@cf/view" {
           },
           ProjectRefs
       ];
-      /** The files of one checkout with changes that are not committed, and an etag that moves whenever a comparison in it could have another result: a file was saved, something was staged, committed or checked out, or a branch, a tag or the base branch moved. Watch it and run git.compare again. While nothing changes it starts no Git command. */
-      "git.changes": [CheckoutTarget, CheckoutChanges];
-      /** The files that differ between two sides of a checkout, with their counts. Either side is the merge base, the files on disk, the index, or any branch, tag or commit. The contents come from git.file. */
-      "git.compare": [
-          {
-              /** The project's id, as project.list gives it. */
-              project: string;
-              /** The checkout's path, as worktree.list gives it. */
-              worktree: string;
-              /** The old side. {kind: "merge-base"} if left out. */
-              base?: DiffSource;
-              /** The new side. {kind: "working-tree"} if left out. Without both the comparison is everything the branch changed, committed or not. */
-              head?: DiffSource;
-              /** Only these files and folders, relative to the checkout. They are names, not patterns. One that file.read refuses is invalid. */
-              paths?: string[];
-              /** next of the page before, with the same other arguments. If the comparison has another result by now, the error is changed: start again without it. */
-              after?: string;
-          },
-          GitComparison
-      ];
-      /** One side of one file of a checkout: up to 1 MiB of its contents. A side without the file is a result with exists false, not an error. */
-      "git.file": [
-          {
-              /** The project's id, as project.list gives it. */
-              project: string;
-              /** The checkout's path, as worktree.list gives it. */
-              worktree: string;
-              /** The side to read. For a comparison that is its base or head argument. To pin a commit, give {kind: "ref", ref: commit}. */
-              source: DiffSource;
-              /** Relative to the checkout. Never inside .git, and a file on disk never outside the checkout, also not through a symlink. What file.read refuses is invalid, on every side. */
-              path: string;
-              /** Only read the side as it was at this etag, baseEtag or headEtag of git.compare. If the side has another one by now, the error is changed: compare again. */
-              etag?: string;
-          },
-          GitFileVersion
-      ];
-      /** The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a git.compare they are the commits of that comparison. With commit, that one commit with its whole message: a commit never changes, so ask once. */
+      /** The commits that one side of a checkout has and the other does not, newest first, 500 at a time. With the sides of a diff.get they are the commits of that comparison. With commit, that one commit with its whole message: a commit never changes, so ask once. */
       "git.log": [
           {
               /** The checkout's project, by its id. Left out, the one that has the checkout. */
@@ -1719,7 +1706,7 @@ declare module "@cf/view" {
               base?: DiffSource;
               /** The side whose commits are listed. {kind: "working-tree"} if left out. The files on disk and the index both stand for HEAD, as a base too: what is not committed is no commit and is not listed. */
               head?: DiffSource;
-              /** Only this commit, by its full SHA as git.log, git.compare or worktree.list gives it, with its whole message (body). Not with base, head, after or limit. */
+              /** Only this commit, by its full SHA as git.log, diff.get or worktree.list gives it, with its whole message (body). Not with base, head, after or limit. */
               commit?: string;
               /** next of the page before, with the same other arguments. If a side is at another commit by now, the error is changed: start again without it. */
               after?: string;
@@ -1792,36 +1779,6 @@ declare module "@cf/view" {
               fresh?: boolean;
           },
           PluginCatalog
-      ];
-      /** One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits. */
-      "pr.diff": [
-          {
-              /** owner/name */
-              repo: string;
-              number: number;
-              /** The full commit. */
-              headSha: string;
-              /** The full base commit, commit.baseSha of pr.get. The same head has another patch when its base moves, so without it the host keeps no prefetched patch. */
-              baseSha?: string;
-              /** The byte to begin at: the next of the part before. It needs that part's etag. */
-              offset?: number;
-              /** The etag of the part before, with offset. If the patch is another one by now, the error is changed: start again without the two. */
-              etag?: string;
-          },
-          DiffPart
-      ];
-      /** One file of the head repository at a pull request's head commit. */
-      "pr.file": [
-          {
-              /** owner/name */
-              repo: string;
-              number: number;
-              /** The full commit. */
-              headSha: string;
-              /** Relative to the repository. */
-              path: string;
-          },
-          PullRequestFile
       ];
       /** One pull request with its reviews, conversations, commits and checks: the one named, or else that of a thread. pullRequest is the pull request now, as pr.list has it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again. What is read is what is selected: pullRequest alone costs no request for a pull request that the app knows, pullRequest with commit.sha, commit.current, commit.checks, fetchedAt and error asks GitHub only for the checks, and anything else for all of it. */
       "pr.get": [
@@ -1970,11 +1927,15 @@ declare module "@cf/view" {
           },
           SkillSearchResult
       ];
-      /** One terminal. */
-      "terminal.get": [TerminalTarget, Terminal];
-      /** The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret. */
+      /** The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret. With terminal, that one: an unknown one is an error. With key, the shell that the plugin's page opened by it, or none: that is read, not followed. */
       "terminal.list": [
           {
+              /** Only this terminal, by its id. */
+              terminal?: string;
+              /** A plugin's page: only the shell that it opened with terminal.new by this key, if that is open. Read once, not followed. */
+              key?: string;
+              /** Only the terminals of this thread. */
+              thread?: string;
               /** Only the terminals that this plugin owns. */
               plugin?: string;
           },
@@ -1984,7 +1945,7 @@ declare module "@cf/view" {
       "terminal.text": [
           {
               /** The terminal's id, as terminal.list gives it. */
-              id: string;
+              terminal: string;
               /** The newest rows, this many. As many as its screen has if left out, and never more than 5000, or fewer in a very wide terminal. */
               rows?: number;
               /** before of a part: the rows before it. Without it you get the newest. */
@@ -2009,16 +1970,6 @@ declare module "@cf/view" {
               id: string;
           },
           ThreadAgentList
-      ];
-      /** An image or a PDF that was sent to a thread, in parts of 1 MiB. */
-      "thread.attachment": [
-          {
-              /** As a message of thread.transcript has it. */
-              path: string;
-              /** The byte to begin at: the next of the part before. */
-              offset?: number;
-          },
-          AttachmentPart
       ];
       /** The slash commands of a thread, as its Claude last gave them. There are none before its first start. */
       "thread.commands": [
@@ -2221,27 +2172,6 @@ declare module "@cf/view" {
           },
           Artifact | null
       ];
-      /** Lets go of the task's companion terminal and keeps it open. The result waits for the page's watches of terminal.get, terminal.list. */
-      "companion.detach": [
-          {
-              task: string;
-          },
-          null
-      ];
-      /** Focuses the task's companion terminal if it is open. Changes no watch: the result does not wait. */
-      "companion.focus": [
-          {
-              task: string;
-          },
-          null
-      ];
-      /** Opens the task's companion terminal, or focuses it. The result waits for the page's watches of terminal.get, terminal.list. */
-      "companion.open": [
-          {
-              task: string;
-          },
-          null
-      ];
       /** Puts text in a thread's composer for the user to read, change and send. It goes on a new line after what they have typed, and is never sent. Only a thread that is on screen takes it, an archived one too. For any other, staged is false and nothing has changed. A thread that is gone is an error. Changes no watch: the result does not wait. */
       "composer.stage": [
           {
@@ -2252,37 +2182,26 @@ declare module "@cf/view" {
           },
           ComposerStaged | null
       ];
-      /** Opens a checkout's diff in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. Changes no watch: the result does not wait. */
-      "diff.show": [
+      /** Opens a checkout's diff or a pull request's in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A side or a file you leave out stays as the open tab has it. Changes no watch: the result does not wait. */
+      "diff.open": [
           {
-              /** The project's id, as project.list gives it. */
-              project: string;
-              /** The checkout's path, as worktree.list gives it. */
-              worktree: string;
-              /** The old side, as git.compare takes it. A tab that opens has {kind: "merge-base"} if left out. */
-              base?: DiffSource;
-              /** The new side. A tab that opens has {kind: "working-tree"} if left out. */
-              head?: DiffSource;
-              /** The file to show, as git.file takes it. The whole comparison stays listed, and a file that is not in it is no error. */
-              path?: string;
+              /** The project's id of the checkout, as project.list gives it. */
+              project?: string;
+              /** The checkout's path, as worktree.list gives it, with project. Or a pull request: */
+              worktree?: string;
+              /** owner/name, with number, of a pull request. */
+              repo?: string;
+              number?: number;
+              /** The old side of a checkout's diff, as diff.get takes it. A tab that opens has merge-base if left out. */
+              base?: string;
+              /** The new side. A tab that opens has working if left out. */
+              head?: string;
+              /** The file to show, relative to the checkout or the repository: one. The whole comparison stays listed, and a file that is not in it is no error. */
+              path?: string[];
           },
           NavigationResult
       ];
-      /** Opens a file or a folder in the user's editor, or in another that is installed, as the app's own Open in does. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
-      "editor.open": [
-          {
-              /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
-              path: string;
-              /** The folder a relative path starts from, such as a checkout's: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. Any other path ignores it. */
-              base?: string;
-              /** The line to go to, counted from 1, if the editor takes one. Nothing for a folder, and nothing with app. */
-              line?: number;
-              /** The bundle id of the editor to open it with, as editor.list gives it. No other app is opened. Without one it is the editor that the user has set. */
-              app?: string;
-          },
-          null
-      ];
-      /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. Changes no watch: the result does not wait. */
+      /** Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path. The result waits for the page's watches of artifact.list. */
       "file.open": [
           {
               /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. */
@@ -2296,10 +2215,22 @@ declare module "@cf/view" {
               /** Open it in the app's own editor, at the line. A file that the editor does not take, such as a binary one or one in a temp folder, opens in the viewer, and the page is not told. */
               edit?: boolean;
           },
+          NavigationResult
+      ];
+      /** Opens a file or a folder in the user's editor, or in another that is installed, as the app's own Open in does; with app com.apple.finder, shows it in Finder, selected in the folder that it is in, and never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
+      "file.open-in": [
+          {
+              /** Absolute, or relative to base. A path that is ~ or begins with ~/ is in the home folder. Any other ~ is a plain character. Left out, base itself. */
+              path?: string;
+              /** The folder a relative path starts from, such as a checkout's, and what opens without a path: absolute, or with ~ as in path. A relative path needs it, since a page has no folder of its own. */
+              base?: string;
+              /** The line to go to, counted from 1, if the editor takes one. Nothing for a folder, and nothing with app. */
+              line?: number;
+              /** The bundle id of the editor to open it with, as file.apps gives it, or com.apple.finder to show it in Finder. No other app is opened. Without one it is the editor that the user has set. */
+              app?: string;
+          },
           null
       ];
-      /** Shows a file or a folder in Finder, selected in the folder that it is in. Never opens or runs it. Nothing at the path is not-found. What file.stat refuses is invalid, and so is a file in a temp folder. Changes no watch: the result does not wait. */
-      "file.reveal": [FileTarget, null];
       /** Run one of the commands that plugin.menu offers for a thread or a pull request, as the app's menu does: with that thread or pull request in its argument and as its context. It is refused when plugin.menu does not offer it there now, and asks the user what the command asks. The message is the command's. Changes no watch: the result does not wait. */
       "plugin.menu.run": [
           {
@@ -2373,16 +2304,6 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Opens the pull request's diff in a tab, at a file. Changes no watch: the result does not wait. */
-      "pr.diff.show": [
-          {
-              /** owner/name */
-              repo: string;
-              number: number;
-              path?: string;
-          },
-          NavigationResult
-      ];
       /** Turns the pull request into a draft, or with draft: false marks it ready for review. The result waits for the page's watches of pr.get, pr.list. */
       "pr.draft": [
           {
@@ -2450,11 +2371,15 @@ declare module "@cf/view" {
           },
           null
       ];
-      /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. The result waits for the page's watches of terminal.get, terminal.list. */
+      /** Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page. The result waits for the page's watches of terminal.list, terminal.text. */
       "terminal.new": [
           {
+              /** A plugin's page only: its own name for the shell, 1 to 64 letters, digits, dots, underscores or hyphens. The page's thread owns the shell, or nobody on a page of no thread. Nothing else is given with it. */
+              key?: string;
               /** The id of the thread that it belongs to. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one, or a cwd. */
               thread?: string;
+              /** It belongs to nobody and starts in the home folder. */
+              noThread?: boolean;
               /** The folder it starts in, an absolute path. The thread's checkout if left out. Without a thread it has to be in a checkout of one of the user's projects. */
               cwd?: string;
               /** A command line that is typed into the shell once it has printed its prompt, then Return. The shell stays open after it. Only an HTML page may give it. A plugin runs a command with its own program. */
@@ -2468,13 +2393,13 @@ declare module "@cf/view" {
       "terminal.open": [
           {
               /** The terminal's id, as terminal.list gives it. */
-              id: string;
+              terminal: string;
               /** false: open its tab and leave the user where they are. If left out, they are taken there if they clicked. */
               focus?: boolean;
           },
           NavigationResult
       ];
-      /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.get, terminal.list, thread.get, thread.list. */
+      /** Archives the thread, or unarchives it. Archiving a thread that works ends its turn, but for one that archives itself, which is archived when its turn ends and is among deferred. The result waits for the page's watches of terminal.list, thread.get, thread.list. */
       "thread.archive": [
           {
               /** false: unarchive it. true if left out. */
@@ -2545,10 +2470,10 @@ declare module "@cf/view" {
           null
       ];
   }
-  /** ActionTarget names one action. */
-  export interface ActionTarget {
-      /** The action's id, as action.list gives it. */
-      id: string;
+  /** ActionListResult is action.list's result. */
+  export interface ActionListResult {
+      /** By project, then in the order the user gave them. */
+      items: ProjectAction[];
   }
   /** ProjectAction is an action: a command line that the user defined for a project. */
   export interface ProjectAction {
@@ -2558,8 +2483,8 @@ declare module "@cf/view" {
       /** A script for the user's shell, of one line or more. */
       command: string;
       icon: ActionIcon;
-      /** It runs in a terminal, and otherwise in the background. */
-      inTerminal: boolean;
+      /** Where it runs. */
+      mode: ActionRunMode;
       /** It runs when a new thread gets a worktree of its own. */
       onWorktreeCreate: boolean;
       /** Its place among the project's actions, from 0. */
@@ -2571,9 +2496,11 @@ declare module "@cf/view" {
   }
   /** ActionIcon is the icon the app shows an action with. */
   export type ActionIcon = "play" | "test" | "lint" | "configure" | "build" | "debug";
+  /** ActionRunMode is where an action runs. */
+  export type ActionRunMode = "terminal" | "background";
   /** ActionRunRecord is what the app remembers of a run when it has restarted. */
   export interface ActionRunRecord {
-      /** action.run.get has the run if it was started since the app was. */
+      /** action.runs has the run if it was started since the app was. */
       runId: string;
       actionId: string;
       projectId: string;
@@ -2583,29 +2510,24 @@ declare module "@cf/view" {
       trigger: ActionRunTrigger;
       startedAt?: string;
   }
-  /** ActionRunMode is where an action runs. */
-  export type ActionRunMode = "terminal" | "background";
   /** ActionRunTrigger is what started a run. */
   export type ActionRunTrigger = "user" | "worktree-create";
-  /** OfferedAction is action.last's result. */
-  export interface OfferedAction {
-      /** Why it is this one. thread: the user ran it last in the thread. project: nobody ran one there, and the user ran it last in the project. first: the user ran none yet. none: the project has no action. */
-      source: OfferedActionSource;
-      action?: ProjectAction;
-      /** The run that it was chosen for, with source thread or project. The action's own lastRun can be a later one, in another thread. */
-      lastRun?: ActionRunRecord;
+  /** ActionRunText is action.output's result. */
+  export interface ActionRunText {
+      /** stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. It can be "". */
+      text: string;
+      /** Where text begins, in bytes since the run started. */
+      start: number;
+      /** Where it ends. It moves with everything that the run prints. */
+      end: number;
+      /** The app has output before this: give it as before to read it. Left out when it has none, which is also when start is not 0 and the output before it is gone: the last 64 KiB are kept. */
+      before?: number;
+      /** Once the run has ended, as action.runs has it. */
+      exitCode?: number;
   }
-  /** OfferedActionSource is why action.last chose its action. */
-  export type OfferedActionSource = "none" | "thread" | "project" | "first";
-  /** ActionListResult is action.list's result. */
-  export interface ActionListResult {
-      /** By project, then in the order the user gave them. */
-      items: ProjectAction[];
-  }
-  /** ActionRunTarget names one run. */
-  export interface ActionRunTarget {
-      /** The run's id, as action.runs gives it. */
-      id: string;
+  /** ActionRunsResult is action.runs's result. */
+  export interface ActionRunsResult {
+      items: ActionRun[];
   }
   /** ActionRun is one run of an action. */
   export interface ActionRun {
@@ -2634,21 +2556,6 @@ declare module "@cf/view" {
   }
   /** ActionRunState is whether a run goes on, or how it ended. */
   export type ActionRunState = "running" | "done" | "failed";
-  /** ActionRunText is action.run.output's result. */
-  export interface ActionRunText {
-      /** stdout and stderr together, as printed, with the escape codes for colors if the command writes them to a file. It can be "". */
-      text: string;
-      /** Where text begins, in bytes since the run started. */
-      start: number;
-      /** Where it ends. It moves with everything that the run prints. */
-      end: number;
-      /** The app has output before this: give it as before to read it. Left out when it has none, which is also when start is not 0 and the output before it is gone: the last 64 KiB are kept. */
-      before?: number;
-  }
-  /** ActionRunsResult is action.runs's result. */
-  export interface ActionRunsResult {
-      items: ActionRun[];
-  }
   /** AppStatus is app.status's result. */
   export interface AppStatus {
       /** dev for a build from source. */
@@ -2832,13 +2739,6 @@ declare module "@cf/view" {
       /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
       contents?: string;
   }
-  /** CompanionState is companion.status's result. */
-  export interface CompanionState {
-      state: CompanionPlace;
-      retained: boolean;
-  }
-  /** CompanionPlace is where a companion terminal is. */
-  export type CompanionPlace = "missing" | "open" | "hidden";
   /** ComposerStaged is composer.stage's result. */
   export interface ComposerStaged {
       /** The text is in the composer. False when no window of the app shows the thread. */
@@ -2936,34 +2836,116 @@ declare module "@cf/view" {
       /** It came from a correction the user made to dictated text, not by hand. */
       learned?: boolean;
   }
-  /** DiffSource is one side of a comparison. */
-  export interface DiffSource {
-      /** merge-base: where the checkout's branch left the base branch, worktree.list's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
+  /**
+   * GitFileVersion is diff.file's result: up to 1 MiB of one side of the file, and nothing of it
+   * when the side does not have it. Of a symlink the text is its target, and of a repository in
+   * the checkout the commit that it is at.
+   */
+  export interface GitFileVersion {
+      /** False when the side does not have the file. */
+      exists: boolean;
+      /** Of this side of the file, also when it does not exist. Of a pull request, the head commit. */
+      etag: string;
+      /** The whole file's, in bytes. */
+      size: number;
+      binary: boolean;
+      /** The path is a repository inside the checkout, and text says which commit it is at. */
+      submodule: boolean;
+      /** Only the beginning of the file is here. Of a file over 32 MiB it can be nothing. */
+      truncated: boolean;
+      /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
+      mime?: string;
+      /** The file, or the part, as text, cut between characters. Empty for an empty file. */
+      text?: string;
+      /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
+      contents?: string;
+  }
+  /**
+   * Differences is diff.get's result: a page of what differs, with what is the same on every page. Of a
+   * checkout it lists the files, and of a pull request it has a part of the patch.
+   */
+  export interface Differences {
+      base: ResolvedSource;
+      head: ResolvedSource;
+      /** The files of a checkout, those with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page. None of a pull request, whose files are in patch. */
+      items: ComparedFile[];
+      /** More follows on another page. */
+      more: boolean;
+      /** Give it to diff.get as after for what follows. Left out on the last page. */
+      next?: string;
+      /** Of all pages of a checkout. Zero for a pull request. */
+      totals: CompareTotals;
+      /** Files that differ and are in neither items nor totals, since their names are not valid UTF-8. */
+      skippedNames: number;
+      /** Files that differ and are in neither items nor totals, since file.read refuses them too: keys, and Code Foundry's own data. */
+      refusedFiles: number;
+      /** Those of paths where nothing differs. */
+      unmatchedPaths: string[];
+      /** Of a checkout, another one whenever a comparison in it could have another result; of a pull request, the one patch that patch is a part of. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was. */
+      etag: string;
+      /** Of a pull request: a part of its patch, as GitHub writes it, from the byte that after names. Left out for a checkout. */
+      patch?: Patch;
+  }
+  /** ResolvedSource is a side as the comparison found it. */
+  export interface ResolvedSource {
       kind: DiffSourceKind;
-      /** With the kind ref, and only then: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. A range or a path in a commit is invalid. */
+      /** The ref as it was given. For merge-base the base branch, such as origin/main: left out when none is known, and commit is then HEAD. */
       ref?: string;
+      /** The full SHA. Left out for no files, and by diff.get also for the files on disk and the index. git.log gives HEAD's for those two, if there is a commit yet. */
+      commit?: string;
   }
   /** DiffSourceKind is where a side's files come from. */
   export type DiffSourceKind = "merge-base" | "working-tree" | "index" | "ref" | "empty";
-  /** AppIcon is editor.icon's result. */
-  export interface AppIcon {
-      /** image/png. */
-      mime: string;
-      /** Base64 bytes, 64 by 64 pixels. */
-      contents: string;
-  }
-  /** EditorListResult is editor.list's result. */
-  export interface EditorListResult {
-      items: EditorApp[];
-  }
-  /** EditorApp is an installed editor. */
-  export interface EditorApp {
-      /** Such as VS Code. */
-      name: string;
-      /** What macOS knows it by, such as com.microsoft.VSCode. */
-      bundleId: string;
-      /** Where the app is. */
+  /** ComparedFile is a file that differs. */
+  export interface ComparedFile {
+      /** Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /. */
       path: string;
+      /** Its path on the base side, if it was renamed or copied. */
+      oldPath?: string;
+      status: FileChange;
+      /** Lines. 0 for a binary file. */
+      added: number;
+      deleted: number;
+      binary: boolean;
+      /** A repository inside the checkout. Its text is the commit it is at. */
+      submodule: boolean;
+      /** Git's mode of the base side, if the head side has another one: 100644 is a file, 100755 an executable one, 120000 a symlink, 160000 a repository. Left out with headMode if the mode did not change, or if one side does not have the file. */
+      baseMode?: string;
+      /** The same of the head side. */
+      headMode?: string;
+      /** Give it to diff.file as etag, with the base as side and oldPath, or path without one. It stays the same until that side of this file changes. */
+      baseEtag: string;
+      /** The same for the head side and path. */
+      headEtag: string;
+  }
+  /** FileChange is how a file differs. */
+  export type FileChange = "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "conflicted" | "untracked";
+  /** CompareTotals counts a whole comparison. */
+  export interface CompareTotals {
+      files: number;
+      /** Lines. */
+      added: number;
+      /** Lines. */
+      deleted: number;
+  }
+  /**
+   * Patch is a part of a pull request's patch, up to 1 MiB. The patch is in text, cut between
+   * characters, so that the parts put together are the patch. A part that is not valid UTF-8, or
+   * too long as text, has its bytes in contents.
+   */
+  export interface Patch {
+      /** The whole patch's, in bytes. */
+      size: number;
+      /** The byte that this part begins at. */
+      offset: number;
+      /** GitHub's patch was too long to be sent whole, so files at its end are missing. */
+      truncated: boolean;
+      /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
+      mime?: string;
+      /** The file, or the part, as text, cut between characters. Empty for an empty file. */
+      text?: string;
+      /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
+      contents?: string;
   }
   /** EmberArchiveListResult is ember.archive.list's result. */
   export interface EmberArchiveListResult {
@@ -3330,7 +3312,7 @@ declare module "@cf/view" {
   export interface EmberVersionFiles {
       base: ResolvedSource;
       head: ResolvedSource;
-      /** The files, as git.compare lists them, without revisions to give to git.file: ember.task.version.file has the contents. */
+      /** The files, as diff.get lists them, without revisions to give to diff.file: ember.task.version.file has the contents. */
       items: ComparedFile[];
       /** More files differed than were saved. totals counts them too. */
       more: boolean;
@@ -3342,76 +3324,12 @@ declare module "@cf/view" {
       /** Why the files could not be compared when the result was saved. */
       error?: string;
   }
-  /** ResolvedSource is a side as the comparison found it. */
-  export interface ResolvedSource {
-      kind: DiffSourceKind;
-      /** The ref as it was given. For merge-base the base branch, such as origin/main: left out when none is known, and commit is then HEAD. */
-      ref?: string;
-      /** The full SHA. Left out for no files, and by git.compare also for the files on disk and the index. git.log gives HEAD's for those two, if there is a commit yet. */
-      commit?: string;
-  }
-  /** ComparedFile is a file that differs. */
-  export interface ComparedFile {
-      /** Relative to the checkout, on the head side. A repository inside the checkout that is not added ends in /. */
-      path: string;
-      /** Its path on the base side, if it was renamed or copied. */
-      oldPath?: string;
-      status: FileChange;
-      /** Lines. 0 for a binary file. */
-      added: number;
-      deleted: number;
-      binary: boolean;
-      /** A repository inside the checkout. Its text is the commit it is at. */
-      submodule: boolean;
-      /** Git's mode of the base side, if the head side has another one: 100644 is a file, 100755 an executable one, 120000 a symlink, 160000 a repository. Left out with headMode if the mode did not change, or if one side does not have the file. */
-      baseMode?: string;
-      /** The same of the head side. */
-      headMode?: string;
-      /** Give it to git.file as etag, with the base source and oldPath, or path without one. It stays the same until that side of this file changes. */
-      baseEtag: string;
-      /** The same for the head source and path. */
-      headEtag: string;
-  }
-  /** FileChange is how a file differs. */
-  export type FileChange = "added" | "modified" | "deleted" | "renamed" | "copied" | "type-changed" | "conflicted" | "untracked";
-  /** CompareTotals counts a whole comparison. */
-  export interface CompareTotals {
-      files: number;
-      /** Lines. */
-      added: number;
-      /** Lines. */
-      deleted: number;
-  }
   /** EmberVersionFile is ember.task.version.file's result. */
   export interface EmberVersionFile {
       base: GitFileVersion;
       head: GitFileVersion;
       /** Why the file could not be read when the result was saved. */
       error?: string;
-  }
-  /**
-   * GitFileVersion is git.file's result: up to 1 MiB of one side of the file, and nothing of it
-   * when the side does not have it. Of a symlink the text is its target, and of a repository in
-   * the checkout the commit that it is at.
-   */
-  export interface GitFileVersion {
-      /** False when the side does not have the file. */
-      exists: boolean;
-      /** Of this side of the file, also when it does not exist. */
-      etag: string;
-      /** The whole file's, in bytes. */
-      size: number;
-      binary: boolean;
-      /** The path is a repository inside the checkout, and text says which commit it is at. */
-      submodule: boolean;
-      /** Only the beginning of the file is here. Of a file over 32 MiB it can be nothing. */
-      truncated: boolean;
-      /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
-      mime?: string;
-      /** The file, or the part, as text, cut between characters. Empty for an empty file. */
-      text?: string;
-      /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
-      contents?: string;
   }
   /** EmberVersionListResult is ember.task.versions's result. */
   export interface EmberVersionListResult {
@@ -3429,6 +3347,28 @@ declare module "@cf/view" {
       branch?: string;
       /** Why there are no files, or not all of them. */
       warning?: string;
+  }
+  /** FileAppsResult is file.apps' result. */
+  export interface FileAppsResult {
+      items: EditorApp[];
+  }
+  /** EditorApp is an installed editor, or Finder. */
+  export interface EditorApp {
+      /** Such as VS Code. */
+      name: string;
+      /** What macOS knows it by, such as com.microsoft.VSCode, and com.apple.finder for Finder. */
+      bundleId: string;
+      /** Where the app is. */
+      path: string;
+      /** Left out where it cannot be read. */
+      icon?: AppIcon;
+  }
+  /** AppIcon is the icon of an app. */
+  export interface AppIcon {
+      /** image/png. */
+      mime: string;
+      /** Base64 bytes, 64 by 64 pixels. */
+      contents: string;
   }
   /** DirectoryMatches is file.directories's result. */
   export interface DirectoryMatches {
@@ -3521,7 +3461,28 @@ declare module "@cf/view" {
       /** The same for the project's name. */
       projectPositions: number[];
   }
-  /** TextMatches is file.match.text's result. */
+  /** FilePart is file.read's result. */
+  export interface FilePart {
+      /** The file's when the read began. */
+      etag: string;
+      /** The whole file's, in bytes. What is added to a file after the read began is not in the part, also with tail: read on from size without an etag to follow a log. */
+      size: number;
+      /** The byte the part begins at. */
+      offset: number;
+      /** The byte to go on at. Left out when the part ends the file. */
+      next?: number;
+      /** Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it. */
+      mark: string;
+      /** The file is not text, by its type or a zero byte near its start. Its parts have contents. */
+      binary: boolean;
+      /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
+      mime?: string;
+      /** The file, or the part, as text, cut between characters. Empty for an empty file. */
+      text?: string;
+      /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
+      contents?: string;
+  }
+  /** TextMatches is file.search's result. */
   export interface TextMatches {
       /** The files, by checkout, then by path. Binary files are not looked at. */
       items: TextFileMatch[];
@@ -3571,27 +3532,6 @@ declare module "@cf/view" {
       start: number;
       /** The first character after it. A regular expression can match nothing at all, and then it is start. */
       end: number;
-  }
-  /** FilePart is file.read's result. */
-  export interface FilePart {
-      /** The file's when the read began. */
-      etag: string;
-      /** The whole file's, in bytes. What is added to a file after the read began is not in the part, also with tail: read on from size without an etag to follow a log. */
-      size: number;
-      /** The byte the part begins at. */
-      offset: number;
-      /** The byte to go on at. Left out when the part ends the file. */
-      next?: number;
-      /** Stands for the bytes up to the end of this part: its own, and for a part read with after also those before it, 1 MiB at most. Give it as after to a later read. Change nothing in it. */
-      mark: string;
-      /** The file is not text, by its type or a zero byte near its start. Its parts have contents. */
-      binary: boolean;
-      /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
-      mime?: string;
-      /** The file, or the part, as text, cut between characters. Empty for an empty file. */
-      text?: string;
-      /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
-      contents?: string;
   }
   /** FileTarget names a file or a folder. */
   export interface FileTarget {
@@ -3666,55 +3606,12 @@ declare module "@cf/view" {
       /** When its last commit was made, to show the most recent first. Each commit moves it: leave it out of select if you only need the names. */
       committedAt?: string;
   }
-  /** CheckoutTarget names one checkout of a project. */
-  export interface CheckoutTarget {
-      /** The project's id, as project.list gives it. */
-      project: string;
-      /** The checkout's path, as worktree.list gives it. */
-      worktree: string;
-  }
-  /** CheckoutChanges is git.changes's result. */
-  export interface CheckoutChanges {
-      /** The files that differ from HEAD on disk or in the index, with the untracked ones, by path. Up to 2000. Without those that file.read refuses, and those whose names are not valid UTF-8. */
-      items: ChangedFile[];
-      /** There are more files. git.compare has all. */
-      more: boolean;
-      /** Why the last read of the checkout failed. The rest is then from the read before. */
-      error?: string;
-      /** When that read before was, if there is an error. Otherwise this is kept up to date and has no time, so a watch is not woken only because it was checked again. */
-      readAt?: string;
-      /** Another one whenever a comparison could have another result. Only compare it with an earlier one: what is in it may change. Some changes move it and leave your comparison as it was. */
-      etag: string;
-  }
-  /** ChangedFile is a file with changes that are not committed. */
-  export interface ChangedFile {
-      /** Relative to the checkout. A repository inside the checkout that is not added ends in /. */
-      path: string;
-      /** Its path in HEAD, if it was renamed or copied. */
-      oldPath?: string;
-      status: FileChange;
-  }
-  /**
-   * GitComparison is git.compare's result: a page of the files, with what is the same on every
-   * page.
-   */
-  export interface GitComparison {
-      base: ResolvedSource;
-      head: ResolvedSource;
-      /** The files, those with conflicts first, then all the others, each by path, as the app lists them. Up to 2000 on a page. */
-      items: ComparedFile[];
-      /** More files follow on another page. */
-      more: boolean;
-      /** Give it to git.compare as after for the files that follow. Left out on the last page. */
-      next?: string;
-      /** Of all pages. */
-      totals: CompareTotals;
-      /** Files that differ and are in neither files nor totals, since their names are not valid UTF-8. */
-      skippedNames: number;
-      /** Files that differ and are in neither files nor totals, since file.read refuses them too: keys, and Code Foundry's own data. */
-      refusedFiles: number;
-      /** Those of paths where nothing differs. */
-      unmatchedPaths: string[];
+  /** DiffSource is one side of a comparison. */
+  export interface DiffSource {
+      /** merge-base: where the checkout's branch left the base branch, worktree.list's status.base. HEAD if no base branch is known. working-tree: the files on disk, with the untracked ones. index: what is staged. ref: the commit that ref names. empty: no files at all, for the first commit of a repository. */
+      kind: DiffSourceKind;
+      /** With the kind ref, and only then: a branch, a tag, a remote's branch such as origin/main, a commit's SHA or HEAD, also followed by ~2 or ^. A range or a path in a commit is invalid. */
+      ref?: string;
   }
   /** GitHistory is git.log's result: a page of the commits, with what is the same on every page. */
   export interface GitHistory {
@@ -4220,47 +4117,6 @@ declare module "@cf/view" {
   }
   /** MergeMethod is how to merge. */
   export type MergeMethod = "merge" | "squash" | "rebase";
-  /**
-   * DiffPart is pr.diff's result: a part of a patch, up to 1 MiB. The patch is in text, cut between
-   * characters, so that the parts put together are the patch. A part that is not valid UTF-8, or
-   * too long as text, has its bytes in contents.
-   */
-  export interface DiffPart {
-      /** Names the one patch that this is a part of. The next part takes it. */
-      etag: string;
-      headSha: string;
-      baseSha: string;
-      /** GitHub's patch was too long to be sent whole, so files at its end are missing. */
-      truncated: boolean;
-      /** The whole patch's, in bytes. */
-      size: number;
-      /** The offset of the next part. Left out in the last one. */
-      next?: number;
-      /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
-      mime?: string;
-      /** The file, or the part, as text, cut between characters. Empty for an empty file. */
-      text?: string;
-      /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
-      contents?: string;
-  }
-  /**
-   * PullRequestFile is pr.file's result: up to 1 MiB of the file, and nothing of it when the
-   * commit does not have it.
-   */
-  export interface PullRequestFile {
-      /** False when the commit has no file at the path. */
-      exists: boolean;
-      /** The file is not text. Its bytes are in contents. */
-      binary: boolean;
-      /** Only the beginning of the file is here. */
-      truncated: boolean;
-      /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
-      mime?: string;
-      /** The file, or the part, as text, cut between characters. Empty for an empty file. */
-      text?: string;
-      /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
-      contents?: string;
-  }
   /**
    * PullRequestDetail is pr.get's result: the pull request as it is now, what was read of one
    * commit of it, and what belongs to neither.
@@ -5197,10 +5053,9 @@ declare module "@cf/view" {
       /** What was left out of it, and why. */
       issues: string[];
   }
-  /** TerminalTarget names one terminal. */
-  export interface TerminalTarget {
-      /** The terminal's id, as terminal.list gives it. */
-      id: string;
+  /** TerminalListResult is terminal.list's result. */
+  export interface TerminalListResult {
+      items: Terminal[];
   }
   /** Terminal is a terminal and what it belongs to. */
   export interface Terminal {
@@ -5236,7 +5091,7 @@ declare module "@cf/view" {
       /** That checkout, or the folder of a thread without a project. */
       worktreePath?: string;
       actionId?: string;
-      /** The run that it shows, for action.run.get. */
+      /** The run that it shows, for action.runs. */
       actionRunId?: string;
       /** The name of the plugin that has it. */
       plugin?: string;
@@ -5257,10 +5112,6 @@ declare module "@cf/view" {
       name: string;
       /** Can be "". */
       value: string;
-  }
-  /** TerminalListResult is terminal.list's result. */
-  export interface TerminalListResult {
-      items: Terminal[];
   }
   /** TerminalRows is terminal.text's result. */
   export interface TerminalRows {
@@ -5465,22 +5316,6 @@ declare module "@cf/view" {
       /** false: the thread linked it already, or did not. */
       changed: boolean;
       artifact: Artifact;
-  }
-  /**
-   * AttachmentPart is thread.attachment's result: a part of the file, always in contents. Decode
-   * each part by itself and put the bytes together. An attachment never changes, so it has no etag.
-   */
-  export interface AttachmentPart {
-      /** Of the whole file, in bytes. */
-      size: number;
-      /** The offset of the next part. Left out in the last one. */
-      next?: number;
-      /** What the file is, by its name, else by its first bytes. Left out when neither tells. */
-      mime?: string;
-      /** The file, or the part, as text, cut between characters. Empty for an empty file. */
-      text?: string;
-      /** The bytes in base64, in place of text: for a file that is no text, and for text that is not valid UTF-8. */
-      contents?: string;
   }
   /** SlashCommandList is thread.commands's result. */
   export interface SlashCommandList {
@@ -5810,7 +5645,7 @@ declare module "@cf/view" {
   export interface TranscriptMessage {
       /** wake: something that the thread waited for woke it. */
       origin: MessageOrigin;
-      /** Images and PDFs, as paths that thread.attachment takes. */
+      /** Images and PDFs, as paths that file.read takes. */
       attachments: string[];
       /** The text as the composer had it, with its tags. */
       composerText?: string;

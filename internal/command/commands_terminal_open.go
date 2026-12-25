@@ -44,12 +44,12 @@ func (o uiOptions) openTerminalCommand(r *Registry, e Emitter) Command {
 		NoKeybinding: true,
 		JSON:         reflect.TypeFor[pageapi.NavigationResult](),
 		Args: []ArgSpec{
-			{Name: "id", Type: String, Required: true, Context: ContextTerminal, ID: TerminalID, Description: "Terminal id" + IDHelp},
+			{Name: "terminal", Type: String, Required: true, Positional: true, Context: ContextTerminal, ID: TerminalID, Description: "Terminal id" + IDHelp},
 			notForPages(paneIDArg("pane", "A terminal with no tab opens it in this pane (the pane's + menu); an open tab is shown where it is")),
 			focusArg,
 		},
 		Run: func(ctx context.Context, uctx Context, a Args) (Result, error) {
-			id, focus := a.String("id"), wantsFocus(uctx, a)
+			id, focus := a.String("terminal"), wantsFocus(uctx, a)
 			if err := r.known(ctx, TerminalID, id); err != nil {
 				return Result{}, err
 			}

@@ -8,7 +8,7 @@ import { useTerminalCwdHint } from "@/shell/terminalTab";
 /**
  * The quiet hint a terminal shows once its shell has left its thread's directory: "· thread is
  * in <dir> · Reset". Reset starts a fresh shell in the thread's directory under the same tab or
- * quick slot (terminal.reset); nothing resets by itself. It draws nothing while the shell is
+ * quick slot (terminal.new --replace); nothing resets by itself. It draws nothing while the shell is
  * where its thread is, and for a terminal of no thread.
  *
  * The quick terminal's header draws it right-aligned; its directory shortens first, so Reset

@@ -3,6 +3,7 @@
  * thread.new, thread.send) invoked with explicit args and the page's context, so the palette and the
  * CLI reach the same code; opening the instructions file is a File tab (GUI state, like a path chip).
  */
+import { FINDER_BUNDLE_ID } from "@/api/gitops";
 import { create } from "zustand";
 import type { UiContextView } from "@/api/command";
 import type { WorkspaceView } from "@/api/workspace";
@@ -60,14 +61,14 @@ export function removeWorkspace(workspaceId: string, source: CommandSource = {})
   return runCommand("workspace.remove", { workspace: name }, workspaceContext(workspaceId), source);
 }
 
-/** workspace.reveal: its root, else its own folder, in Finder. */
+/** file.open-in --workspace: its root, else its own folder, in Finder. */
 export function revealWorkspace(workspaceId: string): Promise<boolean> {
-  return runCommand("workspace.reveal", { workspace: workspaceId }, workspaceContext(workspaceId));
+  return runCommand("file.open-in", { workspace: workspaceId, app: FINDER_BUNDLE_ID }, workspaceContext(workspaceId));
 }
 
-/** workspace.open.editor: its root, else its own folder, in an installed editor app (its bundle id). */
+/** file.open-in --workspace: its root, else its own folder, in an installed editor app (its bundle id). */
 export function openWorkspaceInEditor(workspaceId: string, app: string): Promise<boolean> {
-  return runCommand("workspace.open.editor", { workspace: workspaceId, app }, workspaceContext(workspaceId));
+  return runCommand("file.open-in", { workspace: workspaceId, app }, workspaceContext(workspaceId));
 }
 
 /**

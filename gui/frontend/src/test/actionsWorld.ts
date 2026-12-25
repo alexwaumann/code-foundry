@@ -76,10 +76,10 @@ export function actionRun(id: string, a: ActionView, owner: RunOwner, terminalId
 }
 
 /**
- * The daemon's action.run, terminal.kill and terminal.close: a run starts a terminal in its
- * owner's worktree (`worktreeOf` maps a thread to it) and answers with the run; a kill exits
- * it with 129 (SIGHUP), or `killCode`; a close removes it. Returns the ids of the runs'
- * terminals in order.
+ * The daemon's action.run, action.stop and terminal.remove: a run starts a terminal in its
+ * owner's worktree (`worktreeOf` maps a thread to it) and answers with the run; a stop kills
+ * its terminal, which exits with 129 (SIGHUP), or `killCode`; a remove takes it away. Returns
+ * the ids of the runs' terminals in order.
  */
 export function fakeActionCommands(worktreeOf: (threadId: string) => { projectId: string; worktree: string }, o: { killCode?: number; killExits?: boolean } = {}): string[] {
   const started: string[] = [];
@@ -98,12 +98,13 @@ export function fakeActionCommands(worktreeOf: (threadId: string) => { projectId
     started.push(terminalId);
     return { message: "", resultJson: JSON.stringify({ id: runId, terminalId }) };
   });
-  daemon.handlers.set("terminal.kill", (inv) => {
-    if (o.killExits !== false) terminalExited(inv.args.id ?? "", o.killCode ?? 129);
+  daemon.handlers.set("action.stop", (inv) => {
+    const terminal = useActionsStore.getState().runs[inv.args.run ?? ""]?.terminalId ?? "";
+    if (o.killExits !== false) terminalExited(terminal, o.killCode ?? 129);
     return { message: "", resultJson: "" };
   });
-  daemon.handlers.set("terminal.close", (inv) => {
-    terminalRemoved(inv.args.id ?? "");
+  daemon.handlers.set("terminal.remove", (inv) => {
+    terminalRemoved(inv.args.terminal ?? "");
     return { message: "", resultJson: "" };
   });
   return started;

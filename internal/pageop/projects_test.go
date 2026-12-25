@@ -18,12 +18,10 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/pageop"
 	"github.com/alexwaumann/code-foundry/internal/store/action"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
-	"github.com/alexwaumann/code-foundry/internal/store/plugin/plugintest"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/internal/store/project/projecttest"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace"
 	"github.com/alexwaumann/code-foundry/internal/store/workspace/workspacetest"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 // watched follows one resource in a synctest bubble.
@@ -224,23 +222,14 @@ func TestGitBranchListIsReadWhenOneMoved(t *testing.T) {
 	})
 }
 
-// git.changes says why its files may be old, and why there are none.
-func TestGitChangesOfACheckoutThatCannotBeRead(t *testing.T) {
+// diff.get says why it cannot compare a checkout whose status was never read.
+func TestDiffGetOfACheckoutThatCannotBeRead(t *testing.T) {
 	d, git := oneCheckout(t)
-	m := manager(t, d)
-	git.SetUncommitted("p", "/p", project.FileChange{Path: "a", Status: "M"})
 	git.Set("p", project.GitStatus{State: project.GitCurrent, Checkouts: []project.Checkout{
 		{Path: "/p", State: project.GitStale, Error: "git status: exit 128", ReadAt: time.Unix(60, 0)},
 	}})
-	res := m.ReadArtifactResource(t.Context(), "git.changes", with(""))
-	if got, want := told(res), `{"items":[{"path":"a","status":"modified"}],"more":false,"error":"git status: exit 128","readAt":"1970-01-01T00:01:00Z","etag":"0"}`; got != want {
-		t.Errorf("got  %s\nwant %s", got, want)
-	}
-	if err := plugintest.CheckResult(pageapi.GitChanges.Operation, res.Data, false); err != nil {
-		t.Error(err)
-	}
 	d.Git = neverRead{git}
-	if got, want := told(manager(t, d).ReadArtifactResource(t.Context(), "git.changes", with(""))), "unavailable: the checkout's status could not be read: git status: exit 128"; got != want {
+	if got, want := told(manager(t, d).ReadArtifactResource(t.Context(), "diff.get", with(""))), "unavailable: the checkout's status could not be read: git status: exit 128"; got != want {
 		t.Errorf("never read: %q, want %q", got, want)
 	}
 }

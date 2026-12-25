@@ -3,6 +3,7 @@
  * command invoked with an explicit context or args (the palette, CLI and keybindings
  * reach the same code), or a selection change.
  */
+import { FINDER_BUNDLE_ID } from "@/api/gitops";
 import { startCommandNamed } from "@/keys/bindings";
 import { openAddProject } from "./addProject";
 import { newTerminalInContext } from "@/shell/terminalActions";
@@ -56,10 +57,10 @@ export async function cleanupMergedWorktrees(projectId: string, source: CommandS
   return true;
 }
 
-/** worktree.reveal on the project's main checkout (a folder without git: the folder). */
+/** file.open-in Finder on the project's main checkout (a folder without git: the folder). */
 export function revealProject(projectId: string): Promise<boolean> {
   const main = mainWorktreePath(useProjectsStore.getState(), projectId);
-  return runCommand("worktree.reveal", { worktree: main }, worktreeContext(projectId, main));
+  return runCommand("file.open-in", { base: main, app: FINDER_BUNDLE_ID }, worktreeContext(projectId, main));
 }
 
 /** project.remove (confirmed). */

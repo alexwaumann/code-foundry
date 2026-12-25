@@ -42,7 +42,7 @@ func (answering) List(context.Context, *connect.Request[v1.ListCommandsRequest])
 	return connect.NewResponse(&v1.ListCommandsResponse{Commands: []*v1.Command{
 		{Name: "x.do", Available: true, RequiresConfirmation: true, Args: []*v1.ArgSpec{text, {Name: "id", Type: str, Id: true}}},
 		{Name: "action.run", Available: true, Args: []*v1.ArgSpec{text, {Name: "wait", Type: yesno}}},
-		{Name: "action.wait", Available: true, Args: []*v1.ArgSpec{text}},
+		{Name: "action.output", Available: true, Args: []*v1.ArgSpec{text, {Name: "watch", Type: yesno}}},
 	}}), nil
 }
 
@@ -121,9 +121,9 @@ func TestFailures(t *testing.T) {
 
 		{"a program's 1", "action run t --wait", ran(1), 1, exited},
 		{"a program's 2", "action run t --wait", ran(2), 2, exited},
-		{"a program's 124", "action wait r-1", ran(124), 124, exited},
-		{"the run is unknown", "action wait r-1", plain(connect.CodeNotFound, "no run"), 125, `{"error":"no run","code":"not-found"}`},
-		{"a wait's bad flag", "action wait r-1 --nope", answering{}, 125, `{"error":"flag provided but not defined: -nope","code":"invalid"}`},
+		{"a program's 124", "action output r-1 --watch", ran(124), 124, exited},
+		{"the run is unknown", "action output r-1 --watch", plain(connect.CodeNotFound, "no run"), 125, `{"error":"no run","code":"not-found"}`},
+		{"a wait's bad flag", "action output r-1 --watch --nope", answering{}, 125, `{"error":"flag provided but not defined: -nope","code":"invalid"}`},
 		{"a wait for what asks first", "action run t --wait", answering{err: detailed(connect.CodeFailedPrecondition, "asks", asks)}, 125,
 			`{"error":"Do it?\nRe-run with --yes to confirm.","code":"confirmation-required"}`},
 		{"a run that is not waited for", "action run t", plain(connect.CodeInvalidArgument, "no action t"), 2, `{"error":"no action t","code":"invalid"}`},
@@ -158,7 +158,7 @@ func TestFailures(t *testing.T) {
 
 // Without a daemon there is no command yet whose flags could say what is asked for.
 func TestFailuresWithoutADaemon(t *testing.T) {
-	for args, want := range map[string]int{"thread list": 1, "action wait r-1": 125, "action.run t --wait": 125, "action run t": 1} {
+	for args, want := range map[string]int{"thread list": 1, "action output r-1 --watch": 125, "action output r-1": 1, "action.run t --wait": 125, "action run t": 1} {
 		cl, stdout, stderr := newTestCLI()
 		cl.connect = func(context.Context) (*client.Client, error) { return nil, errors.New("daemon cannot start: boom") }
 		code := cl.run(t.Context(), append(strings.Fields(args), "--json"))

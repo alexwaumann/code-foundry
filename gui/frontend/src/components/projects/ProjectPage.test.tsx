@@ -259,13 +259,13 @@ describe("a project's page", () => {
 
     fireEvent.click(screen.getByTestId("details-reveal"));
     await settle();
-    expect(lastInvocation("worktree.reveal")).toMatchObject({ args: { worktree: CF }, context: { activeProjectId: "repo-cf", activeWorktreePath: CF } });
+    expect(lastInvocation("file.open-in")).toMatchObject({ args: { base: CF, app: "com.apple.finder" }, context: { activeProjectId: "repo-cf", activeWorktreePath: CF } });
     expect(screen.getByTestId("details-reveal").textContent).toBe("Open in Finder");
 
     let menu = openDropdown(screen.getByTestId("details-open-in-more"), "details-open-in-menu");
     expect(menuEntries(menu, true)).toEqual(["Finder", "Visual Studio Code", "—", "Terminal"]);
     await pick(menu, "details-open-editor");
-    expect(lastInvocation("worktree.open.editor")?.args).toEqual({ worktree: CF, app: "com.microsoft.VSCode" });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ base: CF, app: "com.microsoft.VSCode" });
     menu = openDropdown(screen.getByTestId("details-open-in-more"), "details-open-in-menu");
     await pick(menu, "details-open-terminal");
     expect(lastInvocation("terminal.new")?.context).toMatchObject({ activeProjectId: "repo-cf", activeWorktreePath: CF });

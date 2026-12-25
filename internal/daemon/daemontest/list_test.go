@@ -23,25 +23,24 @@ const (
 // nothing are the actions that change no public data.
 var nothing = map[reason]string{
 	windows: `
-		companion.focus ember.open help.open
+		diff.open ember.open help.open
 		composer.draft.clear composer.draft.discard composer.draft.label composer.draft.open composer.draft.start
 		composer.history composer.new composer.stage
-		file.find file.find.text file.search file.search.next file.search.previous
+		file.goto
 		mcp.open page.find page.find.next page.find.previous
 		pane.close pane.collapse pane.focus pane.fullscreen pane.move pane.resize
 		plugin.open pr.dashboard.open pr.goto search.open
 		space.focus space.move space.new space.rename tab.close tab.focus tab.move tab.reopen
-		terminal.cycle terminal.find terminal.find.next terminal.find.previous terminal.open
+		terminal.cycle terminal.open
 		thread.agent.open thread.agent.up thread.find thread.find.next thread.find.previous thread.finished.next
 		thread.focus thread.goto thread.info thread.move.open thread.needs.next thread.next thread.open thread.previous
 		project.open
 		thread.space.move
 		app.open palette.open
-		view.back view.forward view.open.diff view.open.gallery
+		view.back view.find view.forward
 		settings.open view.thread-diff view.thread-info view.usage`,
 	outside: `
-		editor.open file.reveal pr.open settings.reveal url.open
-		workspace.open.editor workspace.reveal worktree.open.editor worktree.reveal`,
+		file.open-in pr.open url.open`,
 	ends: `app.restart daemon.start daemon.stop`,
 	private: `
 		page.trust page.update.dismiss plugin.act plugin.secrets.delete plugin.check`,
@@ -52,14 +51,14 @@ var nothing = map[reason]string{
 var elsewhere = []covered{
 	{"app.update", "a release on GitHub",
 		"app.status", "internal/store/update.TestCheckDownloadInstallRelaunch internal/pageop.TestAppWatches"},
-	{"companion.open companion.detach terminal.detach-companion", "a tab of an installed plugin",
-		"terminal.get terminal.list", "internal/daemon.TestCompanionLifecycle internal/command.TestDetachCompanion"},
+	{"terminal.detach-companion", "a tab of an installed plugin",
+		"terminal.list", "internal/daemon.TestCompanionLifecycle internal/command.TestDetachCompanion"},
 	{"dictation.allow dictation.hold-key dictation.model.download dictation.model.remove dictation.paste-last dictation.recent.open dictation.toggle", "a microphone and a model of some hundred megabytes",
 		"dictation.status", "internal/pageop.TestDictationWatch"},
 	{"dictation.vocabulary.add dictation.vocabulary.remove", "dictation turned on, which starts its engine",
 		"dictation.vocabulary.list", "internal/pageop.TestDictationVocabularyWatch"},
 	{"file.save", "a File tab, whose window saves the file",
-		"file.stat git.changes worktree.list", "internal/store/project.TestWrittenFileIsShown"},
+		"diff.get file.stat worktree.list", "internal/store/project.TestWrittenFileIsShown"},
 	{"plugin.search plugin.update", "a plugin registry",
 		"plugin.list plugin.search", "internal/store/plugin.TestRegistryInstallUpdateUninstall"},
 	{"thread.shell.stop", "a process that Claude has left running",

@@ -410,7 +410,7 @@ describe("a project row's context menu", () => {
     renderIndex();
     await settle();
     await pick(openRowMenu(projectRow("repo-cf"), "project-row-menu"), "project-menu-reveal");
-    expect(lastInvocation("worktree.reveal")?.args).toEqual({ worktree: CF });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ base: CF, app: "com.apple.finder" });
     expect(page().getAttribute("data-page")).toBe("index");
 
     await pick(openRowMenu(projectRow("repo-cf"), "project-row-menu"), "project-menu-new-terminal");

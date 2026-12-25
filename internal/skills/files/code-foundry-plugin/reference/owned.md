@@ -11,7 +11,7 @@ thread or terminal view. The page does it with the page operations "thread.open"
 
 ```js
 helper.onclick = () => cfView.invoke("thread.open", { id: model.helperThread })
-shell.onclick = () => cfView.invoke("terminal.open", { id: model.shellTerminal })
+shell.onclick = () => cfView.invoke("terminal.open", { terminal: model.shellTerminal })
 ```
 
 Each opens the tab, or shows the one that is open (`existing` in the result), and takes the
@@ -22,7 +22,7 @@ names, in the context of the tab that asked (`act.Context`), so that the tab ope
 ```go
 _, err := s.h.Invoke(ctx, pluginsdk.InvokeParams{
 	Command: "terminal.open",
-	Args:    map[string]string{"id": s.terminalID, "focus": "true"},
+	Args:    map[string]string{"terminal": s.terminalID, "focus": "true"},
 	Context: act.Context,
 })
 ```

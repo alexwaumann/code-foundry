@@ -42,7 +42,7 @@ const buttonOf = (el: HTMLElement, id: string) => {
 };
 const opened = () => invocationsOf("url.open").map((i) => i.args.url);
 /** The terminals a click asked the daemon to show (terminal.open). */
-const shown = () => invocationsOf("terminal.open").map((i) => i.args.id);
+const shown = () => invocationsOf("terminal.open").map((i) => i.args.terminal);
 const setRun = (id: string, o: { running?: boolean; ports?: number[] }) => {
   act(() => {
     useActionsStore.setState((s) => {
@@ -223,7 +223,7 @@ describe("the row's buttons", () => {
     expect(opened()).toEqual([]);
   });
 
-  it("■ on a terminal run kills its terminal; the row leaves when the run ends and the tab stays", async () => {
+  it("■ on a terminal run stops it, which kills its terminal; the row leaves when the run ends and the tab stays", async () => {
     const { parent, devRun, devTerminal } = seedChildServer();
     await renderGroup(parent);
     fireEvent.click(row(5173));
@@ -231,12 +231,12 @@ describe("the row's buttons", () => {
     fireEvent.click(stop);
     fireEvent.click(stop);
     await waitFor(() => {
-      expect(invocationsOf("terminal.kill").map((i) => [i.args.id, i.confirmed])).toEqual([[devTerminal, true]]);
+      expect(invocationsOf("action.stop").map((i) => i.args.run)).toEqual([devRun]);
     });
     terminalExited(devTerminal, 129);
     setRun(devRun, { running: false, ports: [] });
     expect(rows().map((r) => r.dataset.run)).not.toContain(devRun);
-    expect(invocationsOf("terminal.close")).toEqual([]);
+    expect(invocationsOf("terminal.remove")).toEqual([]);
   });
 
   it("■ on a background run runs action.stop, once", async () => {

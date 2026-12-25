@@ -9,7 +9,7 @@ import type { ReadOptions } from "./view";
 export class Cancelled extends Error {}
 
 /** Reads, and throws a Failure for what could not be read. */
-export async function ask<K extends "file.read" | "file.url" | "git.compare" | "git.file">(name: K, args: ReadTypes[K][0], signal: AbortSignal): Promise<ReadTypes[K][1]> {
+export async function ask<K extends "file.read" | "file.url" | "diff.get" | "diff.file">(name: K, args: ReadTypes[K][0], signal: AbortSignal): Promise<ReadTypes[K][1]> {
   const result = await (client.read as (name: K, args: ReadTypes[K][0], options: ReadOptions) => ReturnType<typeof client.read<K>>)(name, args, { signal });
   if (!result.ok && result.code === "cancelled") throw new Cancelled();
   if (!result.ok) throw new Failure(result.error, result.code);

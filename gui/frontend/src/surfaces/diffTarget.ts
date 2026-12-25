@@ -43,7 +43,7 @@ export interface DiffTarget {
   file: string;
   /** A rename's source of that file; "" otherwise. */
   oldPath: string;
-  /** The number of the last opening at a file (view.open.diff, diff.show); absent before one. Only a page that draws the tab reads it. */
+  /** The number of the last opening at a file (diff.open); absent before one. Only a page that draws the tab reads it. */
   seq?: number;
   /** The thread's own checkout: its title needs no project name to tell it from the others. */
   own: boolean;
@@ -67,7 +67,7 @@ export interface DiffTarget {
   commitsOpen?: boolean;
 }
 
-/** The parts of the tab a thread can hide (view.open.diff --hide). */
+/** The parts of the tab a thread can hide (diff.open --hide). */
 export type DiffPart = "compare" | "files";
 
 const PARTS: readonly string[] = ["compare", "files"] satisfies DiffPart[];

@@ -3,7 +3,7 @@ import { CF, mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures"
 import { keyboardPane, paneWith } from "./shell-surfaces";
 
 /**
- * The finder's Text mode (file.find.text, cmd+shift+P) for what only the whole app shows: the
+ * The finder's Text mode (file.goto --text, cmd+shift+P) for what only the whole app shows: the
  * chord through the keymap from a thread's prompt, the dialog widening on Tab, the preview
  * scrolled to the selected match painted solid with the Custom Highlight API inside
  * @pierre/diffs' shadow root, and Enter landing in the File tab at the line with the find bar

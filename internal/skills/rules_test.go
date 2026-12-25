@@ -55,12 +55,12 @@ var rules = []rule{
 	{file: entryFile, description: true,
 		says: []string{"version", "model", "effort", "usage", "cost", "worktree", "file", "diff", "html", "chart", "theme", "preference", "remember", `\bprs?\b`}},
 	{file: entryFile, says: []string{
-		`never .{0,30}skill or command names`, "memory add", `thread usage`, `view\.open\.file`, `view\.open\.diff`, `pr\.open`,
+		`never .{0,30}skill or command names`, "memory add", `thread usage`, `file\.open`, `diff\.open`, `pr\.open`,
 		`pr\.create`, `project\.publish`, "--focus", `\.html`, `threads\.default_worktree`, "/model"}},
 	{file: helpFile, says: []string{
 		// A "show me" is a tab beside the thread (it was "your own side panel"),
 		// with no presence check and no notification.
-		`a tab beside you`, "--focus", `view\.open\.file`, `view\.open\.diff`, `pr\.open`, `no notification\.post --toast`, `app\.status --json`,
+		`a tab beside you`, "--focus", `file\.open`, `diff\.open`, `pr\.open`, `no notification\.post --toast`, `app\.status --json`,
 		`daemon\.capabilities --group panel`, "no window shows",
 		// Settings by the names the user sees, and nothing run before they say yes.
 		"settings page label", "user says yes"}},
@@ -85,8 +85,8 @@ var rules = []rule{
 	// localStorage does not outlive the app.
 	{file: pagesFile, says: []string{`cf\.storage\(`, `localstorage.{0,40}cleared`}},
 	// A model told the user to paste a key into the file by hand.
-	{file: entryFile, says: []string{`never ask for it in chat`, `view\.open\.file.{0,60}--edit`}},
-	{file: helpFile, says: []string{`view\.open\.file --edit`}},
+	{file: entryFile, says: []string{`never ask for it in chat`, `file\.open.{0,60}--edit`}},
+	{file: helpFile, says: []string{`file\.open --edit`}},
 	// Unthemed pages in the repo, and hand-posted cf:resize.
 	{file: entryFile, says: []string{"code-foundry-pages skill first", `artifact\.attach`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},
 	{file: helpFile, says: []string{"code-foundry-pages skill", `artifact\.attach`, `/cf/v1/theme\.css`, `/cf/v1/bridge\.js`, `view\.visual`}},

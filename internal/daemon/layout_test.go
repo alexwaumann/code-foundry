@@ -575,7 +575,7 @@ func TestLayoutGlueTerminalGoneAndReset(t *testing.T) {
 	}
 	e.eventually("its tab closes", func() bool { _, _, tb := e.state().FindTab(goneTab); return tb == nil })
 
-	// The new shell first, then the old one goes (terminal.reset's order).
+	// The new shell first, then the old one goes (terminal.new --replace's order).
 	l := termlabel.Shell("th-a", "pj", glueWT)
 	l[termlabel.Replaces] = reset1
 	n1, err := e.terms.Create(e.ctx, terminal.Spec{Argv: []string{"zsh"}, Labels: l})

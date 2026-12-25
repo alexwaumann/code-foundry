@@ -29,9 +29,9 @@ func TestListCommandsReadOnce(t *testing.T) {
 		}, func(n int) any {
 			return pageapi.WorkspaceListResult{Items: []pageapi.WorkspaceSummary{{ID: "w-1", Name: fmt.Sprintf("answer%d", n), ProjectIDs: []string{}, Skills: []string{}, ManagedDir: "/m"}}}
 		}, "answer1 (w-1): 0 projects, folder /m"},
-		{"editor.list", "editor.list", nil, func(r *command.Registry) error { return command.RegisterGitOps(r, command.GitOpsDeps{}) },
+		{"file.apps", "file.apps", nil, func(r *command.Registry) error { return command.RegisterFileOpenIn(r, command.FileOpenInDeps{}) },
 			func(n int) any {
-				return pageapi.EditorListResult{Items: []pageapi.EditorApp{{Name: fmt.Sprintf("answer%d", n), BundleID: "com.x", Path: "/Applications/X.app"}}}
+				return pageapi.FileAppsResult{Items: []pageapi.EditorApp{{Name: fmt.Sprintf("answer%d", n), BundleID: "com.x", Path: "/Applications/X.app"}}}
 			}, "answer1  com.x"},
 		{"plugin.list", "plugin.list", map[string]string{"plugin": "p"}, func(r *command.Registry) error { return command.RegisterPlugin(r, &commandtest.Plugin{}) },
 			func(n int) any {

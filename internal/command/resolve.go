@@ -192,9 +192,10 @@ func (r *Registry) resolveRef(ctx context.Context, kind IDKind, arg, ref string,
 }
 
 // activeWord is the word for the thread on screen, or the one that asks, as the value of an
-// arg that holds a thread's id: for a row or a key, which cannot know the id, of a command that
-// means something else when the arg is left out (`tab.close --thread active`). It is the active
-// project's for an arg that holds a project's id (`project.edit active --include-ignored`).
+// arg that holds a thread's id, and for the terminal with the keyboard in one that holds a
+// terminal's: for a row or a key, which cannot know the id, of a command that means something
+// else when the arg is left out (`tab.close --thread active`, `terminal.new --replace active`).
+// It is the active project's for an arg that holds a project's id (`project.edit active --include-ignored`).
 const activeWord = "active"
 
 // activeThread is raw with each activeWord replaced by the id it stands for in uctx.
@@ -210,6 +211,11 @@ func activeThread(specs []ArgSpec, uctx Context, raw map[string]string) (map[str
 			id, noun = uctx.ActiveThreadID, "thread"
 		case ProjectID:
 			id, noun = uctx.ActiveProjectID, "project"
+		case TerminalID:
+			id = uctx.ActiveTerminalID
+			if id == "" {
+				return nil, InvalidArg(s.Name, "no terminal has the keyboard: name one")
+			}
 		default:
 			continue
 		}

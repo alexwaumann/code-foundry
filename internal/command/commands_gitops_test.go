@@ -12,7 +12,6 @@ import (
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
-	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func newGitOpsRegistry(t *testing.T) (*command.Registry, *commandtest.GitOps) {
@@ -63,9 +62,6 @@ func TestGitOpsAvailability(t *testing.T) {
 		{"git.fetch", wt, true},
 		{"git.pull", wt, true},
 		{"git.push", wt, true},
-		{"worktree.open.editor", wt, true},
-		{"worktree.reveal", command.Context{}, false},
-		{"worktree.reveal", wt, true},
 		{"pr.create", wt, false}, // no GitHub slug
 		{"pr.create", gh, true},
 		{"url.open", command.Context{}, true},
@@ -75,15 +71,11 @@ func TestGitOpsAvailability(t *testing.T) {
 		{"git.pull", local, false},
 		{"git.push", local, false},
 		{"pr.create", local, false},
-		{"worktree.open.editor", local, true},
-		{"worktree.reveal", local, true},
 		{"url.open", local, true},
 		// A project without git: only the folder actions.
 		{"git.fetch", plain, true}, // its project is read again
 		{"git.pull", plain, false},
 		{"pr.create", plain, false},
-		{"worktree.open.editor", plain, true},
-		{"worktree.reveal", plain, true},
 		// A subdirectory, as the CLI sends from its working directory, is its worktree.
 		{"pr.create", command.Context{ActiveWorktreePath: "/gh/cmd/x"}, true},
 		{"git.push", command.Context{ActiveWorktreePath: "/gh/cmd/x"}, true},
@@ -93,7 +85,6 @@ func TestGitOpsAvailability(t *testing.T) {
 		// mistake (TestGitOpsRefusesADirectoryOutsideProjects).
 		{"git.push", command.Context{ActiveWorktreePath: "/elsewhere"}, true},
 		{"pr.create", command.Context{ActiveWorktreePath: "/elsewhere/sub"}, true},
-		{"worktree.reveal", command.Context{ActiveWorktreePath: "/elsewhere"}, true},
 	}
 	for _, tt := range tests {
 		c, ok := reg.Get(tt.cmd)
@@ -212,15 +203,6 @@ func TestGitOpsCommands(t *testing.T) {
 		{name: "pr.create without slug", cmd: "pr.create", ctx: wt, wantErr: command.ErrUnavailable},
 		{name: "pr.create from a subdirectory", cmd: "pr.create", args: map[string]string{"worktree": "/gh/cmd/x"},
 			wantReq: command.CreatePullRequestParams{WorktreePath: "/gh/cmd/x"}},
-		{name: "open editor", cmd: "worktree.open.editor", ctx: wt, wantReq: command.OpenEditorParams{WorktreePath: "/wt"}},
-		{name: "reveal", cmd: "worktree.reveal", ctx: wt, wantReq: commandtest.Reveal{WorktreePath: "/wt"}},
-		{name: "open editor file at line", cmd: "worktree.open.editor", ctx: wt, args: map[string]string{"file": "/wt/a.go", "line": "12"},
-			wantReq: command.OpenEditorParams{WorktreePath: "/wt", File: "/wt/a.go", Line: 12}},
-		{name: "open editor with an app", cmd: "worktree.open.editor", ctx: wt, args: map[string]string{"app": " dev.zed.Zed "},
-			wantReq: command.OpenEditorParams{WorktreePath: "/wt", App: "dev.zed.Zed"}},
-		{name: "open editor negative line", cmd: "worktree.open.editor", ctx: wt, args: map[string]string{"file": "/wt/a.go", "line": "-1"}, wantErr: command.ErrInvalidArgs},
-		{name: "reveal file", cmd: "worktree.reveal", ctx: wt, args: map[string]string{"file": "~/notes.md"},
-			wantReq: commandtest.Reveal{WorktreePath: "/wt", File: "/Users/me/notes.md"}},
 		{name: "open url", cmd: "url.open", args: map[string]string{"url": "https://x.test/a"}, wantReq: commandtest.OpenUrl{URL: "https://x.test/a"}},
 		{name: "open url missing", cmd: "url.open", wantErr: command.ErrInvalidArgs},
 	}
@@ -250,7 +232,7 @@ func TestGitOpsCommands(t *testing.T) {
 // calling thread's worktree.
 func TestGitOpsWorktreeDefaultsToCwd(t *testing.T) {
 	reg, _ := newGitOpsRegistry(t)
-	for _, name := range []string{"git.fetch", "git.pull", "git.push", "pr.create", "worktree.open.editor", "worktree.reveal"} {
+	for _, name := range []string{"git.fetch", "git.pull", "git.push", "pr.create"} {
 		t.Run(name, func(t *testing.T) {
 			c, ok := reg.Get(name)
 			if !ok {
@@ -314,11 +296,11 @@ func TestGitOpsResults(t *testing.T) {
 }
 
 // Default chords: fetch, pull and push have none (their chords were freed for thread
-// search; the palette and the CLI still run them), and the editor keeps its own.
+// search; the palette and the CLI still run them).
 func TestGitOpsKeybindings(t *testing.T) {
 	reg, _ := newGitOpsRegistry(t)
 	for name, want := range map[string][]string{
-		"git.fetch": nil, "git.pull": nil, "git.push": nil, "worktree.open.editor": {"cmd+shift+o"},
+		"git.fetch": nil, "git.pull": nil, "git.push": nil,
 	} {
 		c, ok := reg.Get(name)
 		if !ok {
@@ -327,30 +309,6 @@ func TestGitOpsKeybindings(t *testing.T) {
 		if !slices.Equal(c.Keybindings, want) {
 			t.Errorf("%s keybindings = %v, want %v", name, c.Keybindings, want)
 		}
-	}
-}
-
-// editor.list prints the read of that name, which looks for the apps again when asked.
-func TestEditorList(t *testing.T) {
-	reg, _ := newGitOpsRegistry(t)
-	data := commandtest.WithData(reg).Answer("editor.list", pageapi.EditorListResult{Items: []pageapi.EditorApp{{Name: "Zed", BundleID: "dev.zed.Zed", Path: "/Applications/Zed.app"}}})
-	res, err := reg.Invoke(context.Background(), command.Context{}, "editor.list", map[string]string{"refresh": "true"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(res.Message, "BUNDLE ID") || !strings.Contains(res.Message, "dev.zed.Zed") {
-		t.Errorf("message = %q", res.Message)
-	}
-	data.Answer("editor.list", pageapi.EditorListResult{Items: []pageapi.EditorApp{}})
-	if res, _ := reg.Invoke(context.Background(), command.Context{}, "editor.list", nil); !strings.Contains(res.Message, "no known editor app") {
-		t.Errorf("empty message = %q", res.Message)
-	}
-	var asked []string
-	for _, q := range data.Asked() {
-		asked = append(asked, q.ArgsJSON)
-	}
-	if want := []string{`{"refresh":true}`, `{}`}; !slices.Equal(asked, want) {
-		t.Errorf("read with %v, want %v", asked, want)
 	}
 }
 

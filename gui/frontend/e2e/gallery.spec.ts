@@ -15,7 +15,7 @@ const position = (page: Page) => page.getByTestId("gallery-position");
 
 const shots = (n: number) => Array.from({ length: n }, (_, i) => ({ path: `${CF}/docs/shots/shot-${String(i + 1)}.png`, caption: `Shot ${String(i + 1)}` }));
 
-/** view.open.gallery as the CLI inside thread s-1 runs it, with s-1 on screen. */
+/** file.open --images as the CLI inside thread s-1 runs it, with s-1 on screen. */
 async function show(page: Page, images: { path: string; caption?: string }[]): Promise<void> {
   await row(page, "s:s-1").click();
   await threadTabOpen("s-1");
@@ -24,7 +24,7 @@ async function show(page: Page, images: { path: string; caption?: string }[]): P
 
 /** The same call with the keyboard left where it is. */
 async function reopen(page: Page, images: { path: string; caption?: string }[]): Promise<void> {
-  expect((await invokeAs("s-1", "view.open.gallery", { title: "Shots", images: JSON.stringify(images) })).ok).toBe(true);
+  expect((await invokeAs("s-1", "file.open", { title: "Shots", images: JSON.stringify(images) })).ok).toBe(true);
   await expect(tiles(page).first()).toBeVisible();
 }
 

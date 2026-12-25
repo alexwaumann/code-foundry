@@ -342,7 +342,7 @@ func TestWatchedCheckoutIsFollowed(t *testing.T) {
 		list := watch("worktree.list", `{"project":"p"}`)
 		defer list()
 		want("the list", 0)
-		one, other, files := watch("worktree.list", checkout), watch("worktree.list", checkout), watch("git.changes", checkout)
+		one, other, files := watch("worktree.list", checkout), watch("worktree.list", checkout), watch("diff.get", checkout)
 		want("all", 2)
 		one()
 		files()

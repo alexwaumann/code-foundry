@@ -398,7 +398,7 @@ type EditorApp struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Display name: "VS Code", "Cursor", "GoLand", "Xcode".
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	// CFBundleIdentifier: what `worktree open editor --app` takes.
+	// CFBundleIdentifier: what `file open-in --app` takes.
 	BundleId string `protobuf:"bytes,2,opt,name=bundle_id,json=bundleId,proto3" json:"bundle_id,omitempty"`
 	// The .app found.
 	Path          string `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`

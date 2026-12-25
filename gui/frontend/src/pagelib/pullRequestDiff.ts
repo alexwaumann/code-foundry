@@ -20,29 +20,31 @@ export interface PullRequestDiffTarget extends PullRequestRevision {
 
 const sameCommit = (a = "", b = "") => a.toLowerCase() === b.toLowerCase();
 
-/** One immutable patch, read in bounded parts. Reject on a changed head, base or content. The error has the `code` of "pr.diff" if there is one. */
+/** One immutable patch, read in bounded parts. Reject on a changed head, base or content. The error has the `code` of "diff.get" if there is one. */
 export async function readPullRequestDiff({ repo, number, headSha, baseSha }: PullRequestDiffTarget, { signal }: CallOptions = {}) {
   const decoder = new TextDecoder();
   let text = "";
-  let next: { offset: number; etag: string } | undefined;
+  let after: string | undefined;
+  let etag: string | undefined;
   for (;;) {
     signal?.throwIfAborted();
-    const result = await client.read("pr.diff", { repo, number, headSha, ...(baseSha && { baseSha }), ...next }, { signal });
+    const result = await client.read("diff.get", { repo, number, head: headSha, ...(baseSha && { base: baseSha }), ...(after && { after }) }, { signal });
     if (!result.ok) throw new Failure(result.error, result.code);
-    const data = result.data;
-    if (!data.etag || (next && next.etag !== data.etag) || !sameCommit(data.headSha, headSha) || (baseSha && !sameCommit(data.baseSha, baseSha))) {
+    const { patch, next, head, base, etag: of } = result.data;
+    if (!patch || !of || (etag && etag !== of) || !sameCommit(head.commit, headSha) || (baseSha && !sameCommit(base.commit, baseSha))) {
       throw new Failure("Diff changed while reading. Try again.", "changed");
     }
+    etag = of;
     // Each part begins at a character: one of bytes, where its text was not valid, decodes alone.
-    text += data.text ?? decoder.decode(bytes(data.contents ?? ""));
-    if (!data.next) return { text, headSha: data.headSha, baseSha: data.baseSha, truncated: data.truncated };
-    next = { offset: data.next, etag: data.etag };
+    text += patch.text ?? decoder.decode(bytes(patch.contents ?? ""));
+    if (!next) return { text, headSha: head.commit ?? headSha, baseSha: base.commit ?? "", truncated: patch.truncated };
+    after = next;
   }
 }
 
 /** A file from the head repository. Check `exists`, `binary` and `truncated` before expanding context. */
-export async function readPullRequestFile(target: PullRequestRevision & { path: string }, { signal }: CallOptions = {}) {
-  const result = await client.read("pr.file", target, { signal });
+export async function readPullRequestFile({ repo, number, headSha, path }: PullRequestRevision & { path: string }, { signal }: CallOptions = {}) {
+  const result = await client.read("diff.file", { repo, number, side: headSha, path }, { signal });
   if (!result.ok) throw new Failure(result.error, result.code);
   const { exists, binary, truncated, text, contents } = result.data;
   return { exists, binary, truncated, text: binary ? "" : text ?? new TextDecoder().decode(bytes(contents ?? "")) };
@@ -65,7 +67,7 @@ export interface PullRequestDiffState {
   /** While the head changes on the same base, the last patch stays until a replacement is ready. */
   data?: PullRequestDiff;
   error?: string;
-  /** That of "pr.diff". "too-large": GitHub writes no patch of it, and will not when it is asked again. */
+  /** That of "diff.get". "too-large": GitHub writes no patch of it, and will not when it is asked again. */
   code?: PageErrorCode;
   /** Reads it again now. */
   reload: () => void;

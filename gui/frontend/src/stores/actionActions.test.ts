@@ -112,8 +112,9 @@ describe("runs", () => {
     await expect(rerunAction("t-1")).resolves.toBe("t-9");
   });
 
-  it("stopActionRun marks the terminal stopping before the kill returns", async () => {
+  it("stopActionRun marks the terminal stopping before the stop returns", async () => {
     useActionStopsStore.setState({ byId: {} });
+    useTerminalsStore.setState({ byId: { "t-2": { id: "t-2", state: "running", labels: { kind: "action", "action.run": "r-2" } } as never }, order: ["t-2"] });
     let release = () => {};
     invokeCommand.mockImplementationOnce(
       () =>
@@ -130,9 +131,9 @@ describe("runs", () => {
     expect(useActionStopsStore.getState().byId).toHaveProperty("t-2");
   });
 
-  it("a kill that fails on a running terminal goes back to Running (and toasts)", async () => {
+  it("a stop that fails on a running terminal goes back to Running (and toasts)", async () => {
     useActionStopsStore.setState({ byId: {} });
-    useTerminalsStore.setState({ byId: { "t-3": { id: "t-3", state: "running", labels: { kind: "action" } } as never }, order: ["t-3"] });
+    useTerminalsStore.setState({ byId: { "t-3": { id: "t-3", state: "running", labels: { kind: "action", "action.run": "r-3" } } as never }, order: ["t-3"] });
     invokeCommand.mockImplementationOnce(() => Promise.reject(new Error("boom")));
     await stopActionRun("t-3");
     expect(useActionStopsStore.getState().byId).not.toHaveProperty("t-3");

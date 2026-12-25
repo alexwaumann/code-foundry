@@ -121,7 +121,7 @@ it("finds files but those that a page may not read", async () => {
   const contents = new TextEncoder().encode("// resize\n");
   world.files?.writeFile({ baseDir: root, path: "src/resize.ts", contents, modifiedAt: 0n, size: 0n, force: false, create: true });
   expect((await read("file.match", { checkouts, query: "resize", filesOnly: true })).items.map((m) => m.path).sort()).toEqual(["docs/resize.md", "src/resize.ts"]);
-  const one = await read("file.match.text", { checkouts, query: "resize", limit: 1 });
+  const one = await read("file.search", { checkouts, query: "resize", limit: 1 });
   expect(one).toMatchObject({ more: true, caseSensitive: false, items: [{ path: "docs/resize.md", lines: { items: [{ line: 1 }], more: false, total: 1 } }] });
   expect(await read("file.infer", { checkouts, path: "resize.ts" })).toEqual({ items: [{ projectId: "repo-cf", checkout: root, path: "src/resize.ts", ignored: false }], more: false });
   expect((await read("skill.list", { worktree: checkouts, user: true })).folders.map((s) => s.checkout)).toContain(root);
@@ -134,7 +134,7 @@ it("finds files but those that a page may not read", async () => {
   setMockFiles("home", [".ssh/id_resize", "notes/resize.md"]);
   const home = { checkouts: [HOME], query: "resize" };
   expect((await read("file.match", { ...home, filesOnly: true })).items.map((m) => m.path)).toEqual(["notes/resize.md"]);
-  expect((await read("file.match.text", home)).items.map((f) => f.path)).toEqual(["notes/resize.md"]);
+  expect((await read("file.search", home)).items.map((f) => f.path)).toEqual(["notes/resize.md"]);
   expect((await failure("file.directories", { prefix: "~/.ssh/" }))[0]).toBe("invalid");
   expect((await read("file.directories", { prefix: "~/" })).items.length).toBeGreaterThan(0);
   expect(await failure("file.match", { checkouts: ["/nowhere"] })).toEqual(["not-found", "no project has a checkout at /nowhere"]);

@@ -1,6 +1,6 @@
 /**
  * What the shell window's terminal keys and controls run: each is a command (terminal.new,
- * terminal.new-free, terminal.quick, terminal.cycle, terminal.reset, terminal.rerun,
+ * with --no-thread or --replace too, terminal.quick, terminal.cycle, terminal.send, terminal.remove,
  * tab.rename), invoked quietly with the window's context; the window then moves the keyboard to
  * where the command put the focus.
  */
@@ -9,7 +9,7 @@ import { notify } from "@/lib/notify";
 import { isNotFound } from "@/api/errors";
 import { errorMessage } from "@/api/stream";
 import type { UiContextView } from "@/api/command";
-import { isQuickTerminalResult, terminalIdFromResult } from "@/api/terminal";
+import { quickRunTerminal, terminalIdFromResult } from "@/api/terminal";
 import { PROJECT_LABEL, THREAD_LABEL, WORKTREE_LABEL } from "@/lib/termlabel";
 import { activeTerminalId, getUiContext, worktreeContext } from "@/stores/context";
 import { invokeConfirmed, refreshCommands, runCommandForResult, useCommandsStore } from "@/stores/commands";
@@ -113,7 +113,7 @@ export function followFocusTerminal(id: string): void {
  * (terminal.open), and the keyboard goes into it. False when the daemon refused.
  */
 export async function showTerminal(id: string): Promise<boolean> {
-  const res = await runCommandForResult("terminal.open", { id }, { quiet: true });
+  const res = await runCommandForResult("terminal.open", { terminal: id }, { quiet: true });
   if (!res) return false;
   await focusTerminalTab(id);
   return true;
@@ -131,16 +131,16 @@ export async function newTerminalInContext(ctx: UiContextView, cwd?: string): Pr
 }
 
 /**
- * Closes terminal `id` (terminal.close, no confirmation: a Rerun's old run); its tab goes when the
+ * Closes terminal `id` (terminal.remove, no confirmation: a Rerun's old run); its tab goes when the
  * daemon removes it. One already gone (reaped meanwhile: NotFound, or unknown to the daemon) is
  * not an error; any other failure toasts.
  */
 export async function closeTerminal(id: string): Promise<void> {
   try {
-    await invokeConfirmed("terminal.close", { id }, terminalCtx(id));
+    await invokeConfirmed("terminal.remove", { terminal: id }, terminalCtx(id));
   } catch (err) {
     if (isNotFound(err) || !(id in useTerminalsStore.getState().byId)) return;
-    const title = useCommandsStore.getState().commands.find((c) => c.name === "terminal.close")?.title ?? "Close Terminal";
+    const title = useCommandsStore.getState().commands.find((c) => c.name === "terminal.remove")?.title ?? "Close Terminal";
     notify({ level: "error", title: `${title} failed`, description: errorMessage(err) });
   } finally {
     void refreshCommands();
@@ -182,7 +182,7 @@ export async function newTerminalTab(opts: { thread?: string; pane?: string } = 
 
 /** A terminal tab linked to nothing, in the home directory (cmd+t with no thread, the palette); the "+" menu's Terminal, in its `pane`. */
 export async function newFreeTerminalTab(pane = ""): Promise<void> {
-  const res = await runCommandForResult("terminal.new-free", pane ? { pane } : {}, { quiet: true });
+  const res = await runCommandForResult("terminal.new", { "no-thread": "true", ...(pane && { pane }) }, { quiet: true });
   await intoNewTerminal(res?.resultJson);
 }
 
@@ -191,14 +191,14 @@ export async function newFreeTerminalTab(pane = ""): Promise<void> {
  * in `pane` (the "+" menu): terminal.open --pane. The keyboard follows it.
  */
 export async function openTerminalIn(id: string, pane: string): Promise<void> {
-  const res = await runCommandForResult("terminal.open", { id, pane }, { quiet: true });
+  const res = await runCommandForResult("terminal.open", { terminal: id, pane }, { quiet: true });
   if (!res) return;
   const tab = await whenTerminalTab(id);
   if (tab) requestPaneFocus(tab.paneId);
 }
 
 /**
- * A code block's Run: the thread's quick terminal types the command (terminal.new --quick --run;
+ * A code block's Run: the thread's quick terminal types the command (terminal.quick --run;
  * started when the thread has none), then opens with the keyboard in it (terminal.quick, as cmd+j
  * does). When a command is still running there, or the daemon cannot tell, it never types into it:
  * a new terminal tab linked to the thread runs the command instead and the keyboard goes there.
@@ -206,10 +206,15 @@ export async function openTerminalIn(id: string, pane: string): Promise<void> {
  * TerminalDeps.AtPrompt), so two clicks cannot both see it idle.
  */
 export async function runInQuickTerminal(threadId: string, command: string): Promise<void> {
-  const res = await runCommandForResult("terminal.new", { quick: "true", run: command }, { ctx: getUiContext({ kind: "thread", id: threadId }), quiet: true });
-  if (!res) return;
-  if (!isQuickTerminalResult(res.resultJson)) {
-    await intoNewTerminal(res.resultJson);
+  const terminals = useTerminalsStore.getState();
+  const before = quickTerminalOf(terminals.byId, terminals.order, threadId)?.id;
+  const res = await runCommandForResult("terminal.quick", { thread: threadId, run: command }, { ctx: getUiContext({ kind: "thread", id: threadId }), quiet: true });
+  // The terminal that ran it; none when the daemon refused.
+  const ran = quickRunTerminal(res?.resultJson ?? "");
+  if (!ran) return;
+  // Another terminal than the quick one that was running: that one was busy, and a new tab ran it.
+  if (before && ran !== before) {
+    await focusTerminalTab(ran);
     return;
   }
   // Asked first: the terminal mounts once the commit arrives, and takes the keyboard then.
@@ -335,7 +340,7 @@ function terminalCtx(id: string) {
  */
 export async function resetTerminal(id: string): Promise<void> {
   const labels = useTerminalsStore.getState().byId[id]?.labels;
-  const res = await runCommandForResult("terminal.reset", { id }, { ctx: terminalCtx(id), quiet: true });
+  const res = await runCommandForResult("terminal.new", { replace: id }, { ctx: terminalCtx(id), quiet: true });
   const next = terminalIdFromResult(res?.resultJson ?? "");
   if (!next) return;
   if (labels?.slot === "quick" && labels.thread) focusQuick(labels.thread);
@@ -349,8 +354,8 @@ export async function resetTerminal(id: string): Promise<void> {
  */
 export async function runAgain(tab: Pick<TabEntry, "id" | "params">, command: string): Promise<void> {
   const id = terminalOfTab(tab);
-  const res = await runCommandForResult("terminal.rerun", { id, command }, { ctx: terminalCtx(id), quiet: true });
-  // The rerun waits for the shell's prompt: a Reset meanwhile put a new shell under the tab, which
+  const res = await runCommandForResult("terminal.send", { terminal: id, run: command }, { ctx: terminalCtx(id), quiet: true });
+  // terminal.send waits for the shell's prompt: a Reset meanwhile put a new shell under the tab, which
   // never ran the line, so it keeps its "Run again".
   const now = useLayoutStore.getState().tabs[tab.id];
   if (!res || !now || terminalOfTab(now) !== id) return;
@@ -365,7 +370,7 @@ export async function runAgain(tab: Pick<TabEntry, "id" | "params">, command: st
  * A Reset while the rerun waited put a new shell there that never ran it: the line stays.
  */
 export async function runQuickAgain(threadId: string, terminalId: string, command: string): Promise<void> {
-  const res = await runCommandForResult("terminal.rerun", { id: terminalId, command }, { ctx: terminalCtx(terminalId), quiet: true });
+  const res = await runCommandForResult("terminal.send", { terminal: terminalId, run: command }, { ctx: terminalCtx(terminalId), quiet: true });
   if (!res) return;
   const now = quickTerminalOf(useTerminalsStore.getState().byId, useTerminalsStore.getState().order, threadId);
   if (now?.id !== terminalId) return;

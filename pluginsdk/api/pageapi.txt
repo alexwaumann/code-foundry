@@ -26,6 +26,7 @@ const FileModified FileChange = "modified"
 const FileRenamed FileChange = "renamed"
 const FileTypeChanged FileChange = "type-changed"
 const FileUntracked FileChange = "untracked"
+const Finder = "com.apple.finder"
 const Gesture ErrorCode = "gesture"
 const GitOpDone GitOpState = "done"
 const GitOpFailed GitOpState = "failed"
@@ -85,15 +86,17 @@ ActionIcon has "configure"
 ActionIcon has "build"
 ActionIcon has "debug"
 func (ActionIcon) Values() []string
-type ActionLastArgs struct
-ActionLastArgs.Project string `json:"project"`
-ActionLastArgs.Thread string `json:"thread,omitempty"`
 type ActionListArgs struct
+ActionListArgs.Action string `json:"action,omitempty"`
 ActionListArgs.Project string `json:"project,omitempty"`
 type ActionListResult struct
 ActionListResult.Items []ProjectAction `json:"items"`
 type ActionOp[A, R any] struct
 ActionOp embeds Operation
+type ActionOutputArgs struct
+ActionOutputArgs.Before int `json:"before,omitempty" min:"1"`
+ActionOutputArgs.Limit int `json:"limit,omitempty" min:"1"`
+ActionOutputArgs.Run string `json:"run"`
 type ActionRun struct
 ActionRun.ActionID string `json:"actionId"`
 ActionRun.ActionName string `json:"actionName"`
@@ -114,10 +117,6 @@ type ActionRunMode string
 ActionRunMode has "terminal"
 ActionRunMode has "background"
 func (ActionRunMode) Values() []string
-type ActionRunOutputArgs struct
-ActionRunOutputArgs embeds ActionRunTarget
-ActionRunOutputArgs.Before int `json:"before,omitempty" min:"1"`
-ActionRunOutputArgs.Limit int `json:"limit,omitempty" min:"1"`
 type ActionRunRecord struct
 ActionRunRecord.ActionID string `json:"actionId"`
 ActionRunRecord.Mode ActionRunMode `json:"mode"`
@@ -131,21 +130,23 @@ ActionRunState has "running"
 ActionRunState has "done"
 ActionRunState has "failed"
 func (ActionRunState) Values() []string
-type ActionRunTarget struct
-ActionRunTarget.ID string `json:"id"`
 type ActionRunText struct
 ActionRunText.Before int `json:"before,omitempty"`
 ActionRunText.End int `json:"end"`
+ActionRunText.ExitCode *int `json:"exitCode,omitempty"`
 ActionRunText.Start int `json:"start"`
 ActionRunText.Text string `json:"text"`
 type ActionRunTrigger string
 ActionRunTrigger has "user"
 ActionRunTrigger has "worktree-create"
 func (ActionRunTrigger) Values() []string
+type ActionRunsArgs struct
+ActionRunsArgs.Project string `json:"project,omitempty"`
+ActionRunsArgs.Run string `json:"run,omitempty"`
+ActionRunsArgs.Thread string `json:"thread,omitempty"`
+ActionRunsArgs.Worktree string `json:"worktree,omitempty"`
 type ActionRunsResult struct
 ActionRunsResult.Items []ActionRun `json:"items"`
-type ActionTarget struct
-ActionTarget.ID string `json:"id"`
 type ActivityStats struct
 ActivityStats.CommitsSource CommitsSource `json:"commitsSource,omitempty"`
 ActivityStats.Error string `json:"error,omitempty"`
@@ -262,10 +263,6 @@ ArtifactVersion.CreatedAt time.Time `json:"createdAt,omitzero"`
 ArtifactVersion.Number int32 `json:"number"`
 ArtifactVersion.Size int `json:"size"`
 ArtifactVersion.ThreadID string `json:"threadId,omitempty"`
-type AttachmentPart struct
-AttachmentPart embeds FileContents
-AttachmentPart.Next int32 `json:"next,omitempty"`
-AttachmentPart.Size int32 `json:"size"`
 type AutoMerge struct
 AutoMerge.Allowed bool `json:"allowed"`
 AutoMerge.Enabled bool `json:"enabled"`
@@ -315,10 +312,6 @@ type CapabilityView struct
 CapabilityView.Command string `json:"command"`
 CapabilityView.Description string `json:"description"`
 CapabilityView.Name string `json:"name"`
-type ChangedFile struct
-ChangedFile.OldPath string `json:"oldPath,omitempty"`
-ChangedFile.Path string `json:"path"`
-ChangedFile.Status FileChange `json:"status"`
 type Check struct
 Check.App string `json:"app,omitempty"`
 Check.CheckRunID int `json:"checkRunId,omitempty"`
@@ -366,12 +359,6 @@ CheckStatus has "waiting"
 CheckStatus has "pending"
 CheckStatus has "requested"
 func (CheckStatus) Values() []string
-type CheckoutChanges struct
-CheckoutChanges.Error string `json:"error,omitempty"`
-CheckoutChanges.Etag string `json:"etag"`
-CheckoutChanges.Items []ChangedFile `json:"items"`
-CheckoutChanges.More bool `json:"more"`
-CheckoutChanges.ReadAt time.Time `json:"readAt,omitzero"`
 type CheckoutCommit struct
 CheckoutCommit embeds Commit
 CheckoutCommit.Body string `json:"body,omitempty"`
@@ -420,16 +407,6 @@ type CompactionTrigger string
 CompactionTrigger has "manual"
 CompactionTrigger has "auto"
 func (CompactionTrigger) Values() []string
-type CompanionArgs struct
-CompanionArgs.Task string `json:"task"`
-type CompanionPlace string
-CompanionPlace has "missing"
-CompanionPlace has "open"
-CompanionPlace has "hidden"
-func (CompanionPlace) Values() []string
-type CompanionState struct
-CompanionState.Retained bool `json:"retained"`
-CompanionState.State CompanionPlace `json:"state"`
 type CompareTotals struct
 CompareTotals.Added int `json:"added"`
 CompareTotals.Deleted int `json:"deleted"`
@@ -495,20 +472,23 @@ DictationTerm.Misheard []string `json:"misheard"`
 DictationTerm.Term string `json:"term"`
 type DictationVocabulary struct
 DictationVocabulary.Items []DictationTerm `json:"items"`
-type DiffPart struct
-DiffPart embeds FileContents
-DiffPart.BaseSHA string `json:"baseSha"`
-DiffPart.Etag string `json:"etag"`
-DiffPart.HeadSHA string `json:"headSha"`
-DiffPart.Next int `json:"next,omitempty"`
-DiffPart.Size int `json:"size"`
-DiffPart.Truncated bool `json:"truncated"`
-type DiffShowArgs struct
-DiffShowArgs embeds CheckoutTarget
-DiffShowArgs.Base *DiffSource `json:"base,omitempty"`
-DiffShowArgs.Head *DiffSource `json:"head,omitempty"`
-DiffShowArgs.Path string `json:"path,omitempty"`
-DiffShowArgs.Thread Thread `json:"thread,omitempty"`
+type DiffFileArgs struct
+DiffFileArgs embeds DiffTarget
+DiffFileArgs.Etag string `json:"etag,omitempty"`
+DiffFileArgs.Path string `json:"path"`
+DiffFileArgs.Side string `json:"side"`
+type DiffGetArgs struct
+DiffGetArgs embeds DiffTarget
+DiffGetArgs.After string `json:"after,omitempty"`
+DiffGetArgs.Base string `json:"base,omitempty"`
+DiffGetArgs.Head string `json:"head,omitempty"`
+DiffGetArgs.Paths []string `json:"paths,omitempty"`
+type DiffOpenArgs struct
+DiffOpenArgs embeds DiffTarget
+DiffOpenArgs.Base string `json:"base,omitempty"`
+DiffOpenArgs.Head string `json:"head,omitempty"`
+DiffOpenArgs.Path []string `json:"path,omitempty"`
+DiffOpenArgs.Thread Thread `json:"thread,omitempty"`
 type DiffSide string
 DiffSide has "base"
 DiffSide has "head"
@@ -523,6 +503,23 @@ DiffSourceKind has "index"
 DiffSourceKind has "ref"
 DiffSourceKind has "empty"
 func (DiffSourceKind) Values() []string
+type DiffTarget struct
+DiffTarget.Number int32 `json:"number,omitempty" min:"1"`
+DiffTarget.Project string `json:"project,omitempty"`
+DiffTarget.Repo string `json:"repo,omitempty"`
+DiffTarget.Worktree string `json:"worktree,omitempty"`
+type Differences struct
+Differences.Base ResolvedSource `json:"base"`
+Differences.Etag string `json:"etag"`
+Differences.Head ResolvedSource `json:"head"`
+Differences.Items []ComparedFile `json:"items"`
+Differences.More bool `json:"more"`
+Differences.Next string `json:"next,omitempty"`
+Differences.Patch *Patch `json:"patch,omitempty"`
+Differences.RefusedFiles int `json:"refusedFiles"`
+Differences.SkippedNames int `json:"skippedNames"`
+Differences.Totals CompareTotals `json:"totals"`
+Differences.UnmatchedPaths []string `json:"unmatchedPaths"`
 type DirectoriesArgs struct
 DirectoriesArgs.Prefix string `json:"prefix"`
 type DirectoryMatch struct
@@ -548,18 +545,9 @@ DisconnectReason has "reseed"
 func (DisconnectReason) Values() []string
 type EditorApp struct
 EditorApp.BundleID string `json:"bundleId"`
+EditorApp.Icon *AppIcon `json:"icon,omitempty"`
 EditorApp.Name string `json:"name"`
 EditorApp.Path string `json:"path"`
-type EditorIconArgs struct
-EditorIconArgs.App string `json:"app"`
-type EditorListArgs struct
-EditorListArgs.Refresh bool `json:"refresh,omitempty"`
-type EditorListResult struct
-EditorListResult.Items []EditorApp `json:"items"`
-type EditorOpenArgs struct
-EditorOpenArgs embeds FileTarget
-EditorOpenArgs.App string `json:"app,omitempty"`
-EditorOpenArgs.Line int `json:"line,omitempty" min:"1"`
 type EmberArchive struct
 EmberArchive.ArchivedAt time.Time `json:"archivedAt,omitzero"`
 EmberArchive.ID string `json:"id"`
@@ -887,6 +875,10 @@ FileAddress.Etag string `json:"etag"`
 FileAddress.MIME string `json:"mime"`
 FileAddress.Size int `json:"size"`
 FileAddress.URL string `json:"url"`
+type FileAppsArgs struct
+FileAppsArgs.Refresh bool `json:"refresh,omitempty"`
+type FileAppsResult struct
+FileAppsResult.Items []EditorApp `json:"items"`
 type FileChange string
 FileChange has "added"
 FileChange has "modified"
@@ -951,6 +943,11 @@ FileOpenArgs embeds FileTarget
 FileOpenArgs.Edit bool `json:"edit,omitempty"`
 FileOpenArgs.EndLine int `json:"endLine,omitempty" min:"1"`
 FileOpenArgs.Line int `json:"line,omitempty" min:"1"`
+type FileOpenInArgs struct
+FileOpenInArgs.App string `json:"app,omitempty"`
+FileOpenInArgs.Base string `json:"base,omitempty"`
+FileOpenInArgs.Line int `json:"line,omitempty" min:"1"`
+FileOpenInArgs.Path string `json:"path,omitempty"`
 type FilePart struct
 FilePart embeds FileContents
 FilePart.Binary bool `json:"binary"`
@@ -978,27 +975,6 @@ GitBranchListArgs.Branch string `json:"branch,omitempty"`
 GitBranchListArgs.Limit int `json:"limit,omitempty"`
 GitBranchListArgs.Project string `json:"project"`
 GitBranchListArgs.Query string `json:"query,omitempty"`
-type GitCompareArgs struct
-GitCompareArgs embeds CheckoutTarget
-GitCompareArgs.After string `json:"after,omitempty"`
-GitCompareArgs.Base *DiffSource `json:"base,omitempty"`
-GitCompareArgs.Head *DiffSource `json:"head,omitempty"`
-GitCompareArgs.Paths []string `json:"paths,omitempty"`
-type GitComparison struct
-GitComparison.Base ResolvedSource `json:"base"`
-GitComparison.Head ResolvedSource `json:"head"`
-GitComparison.Items []ComparedFile `json:"items"`
-GitComparison.More bool `json:"more"`
-GitComparison.Next string `json:"next,omitempty"`
-GitComparison.RefusedFiles int `json:"refusedFiles"`
-GitComparison.SkippedNames int `json:"skippedNames"`
-GitComparison.Totals CompareTotals `json:"totals"`
-GitComparison.UnmatchedPaths []string `json:"unmatchedPaths"`
-type GitFileArgs struct
-GitFileArgs embeds CheckoutTarget
-GitFileArgs.Etag string `json:"etag,omitempty"`
-GitFileArgs.Path string `json:"path"`
-GitFileArgs.Source DiffSource `json:"source"`
 type GitFileVersion struct
 GitFileVersion embeds FileContents
 GitFileVersion.Binary bool `json:"binary"`
@@ -1317,16 +1293,6 @@ Notifications.Closed *ClosedNotifications `json:"closed,omitempty"`
 Notifications.Items []Notification `json:"items"`
 Notifications.TimeSensitive int32 `json:"timeSensitive"`
 Notifications.Unseen int32 `json:"unseen"`
-type OfferedAction struct
-OfferedAction.Action *ProjectAction `json:"action,omitempty"`
-OfferedAction.LastRun *ActionRunRecord `json:"lastRun,omitempty"`
-OfferedAction.Source OfferedActionSource `json:"source"`
-type OfferedActionSource string
-OfferedActionSource has "none"
-OfferedActionSource has "thread"
-OfferedActionSource has "project"
-OfferedActionSource has "first"
-func (OfferedActionSource) Values() []string
 type OnThread struct
 OnThread.ID Thread `json:"id"`
 type PRAutoMergeArgs struct
@@ -1345,20 +1311,9 @@ PRCloseArgs.Closed *bool `json:"closed,omitempty"`
 type PRCommentArgs struct
 PRCommentArgs embeds PullRequestTarget
 PRCommentArgs.Body string `json:"body" max:"65536"`
-type PRDiffArgs struct
-PRDiffArgs embeds PullRequestRevision
-PRDiffArgs.BaseSHA string `json:"baseSha,omitempty"`
-PRDiffArgs.Etag string `json:"etag,omitempty"`
-PRDiffArgs.Offset int `json:"offset,omitempty" min:"0"`
-type PRDiffShowArgs struct
-PRDiffShowArgs embeds PullRequestTarget
-PRDiffShowArgs.Path string `json:"path,omitempty"`
 type PRDraftArgs struct
 PRDraftArgs embeds PullRequestTarget
 PRDraftArgs.Draft *bool `json:"draft,omitempty"`
-type PRFileArgs struct
-PRFileArgs embeds PullRequestRevision
-PRFileArgs.Path string `json:"path"`
 type PRGetArgs struct
 PRGetArgs.Fresh bool `json:"fresh,omitempty"`
 PRGetArgs.Number *int32 `json:"number,omitempty" min:"1"`
@@ -1410,6 +1365,11 @@ PassedUpRequest.ByApp bool `json:"byApp,omitempty"`
 PassedUpRequest.Name string `json:"name,omitempty"`
 PassedUpRequest.ThreadAsk bool `json:"threadAsk,omitempty"`
 PassedUpRequest.ThreadID string `json:"threadId"`
+type Patch struct
+Patch embeds FileContents
+Patch.Offset int `json:"offset"`
+Patch.Size int `json:"size"`
+Patch.Truncated bool `json:"truncated"`
 type PendingRequest struct
 PendingRequest embeds ThreadRequest
 PendingRequest.CreatedAt time.Time `json:"createdAt,omitzero"`
@@ -1696,8 +1656,8 @@ ProjectAction.Command string `json:"command"`
 ProjectAction.CreatedAt time.Time `json:"createdAt,omitzero"`
 ProjectAction.ID string `json:"id"`
 ProjectAction.Icon ActionIcon `json:"icon"`
-ProjectAction.InTerminal bool `json:"inTerminal"`
 ProjectAction.LastRun *ActionRunRecord `json:"lastRun,omitempty"`
+ProjectAction.Mode ActionRunMode `json:"mode"`
 ProjectAction.Name string `json:"name"`
 ProjectAction.OnWorktreeCreate bool `json:"onWorktreeCreate"`
 ProjectAction.Position int `json:"position"`
@@ -1827,11 +1787,6 @@ PullRequestDetail.Refreshing bool `json:"refreshing"`
 PullRequestDetail.ReviewThreads PullRequestReviewThreads `json:"reviewThreads"`
 PullRequestDetail.Reviewers PullRequestReviewers `json:"reviewers"`
 PullRequestDetail.Viewer ViewerScope `json:"viewer"`
-type PullRequestFile struct
-PullRequestFile embeds FileContents
-PullRequestFile.Binary bool `json:"binary"`
-PullRequestFile.Exists bool `json:"exists"`
-PullRequestFile.Truncated bool `json:"truncated"`
 type PullRequestHead struct
 PullRequestHead.Branch string `json:"branch,omitempty"`
 PullRequestHead.Repo string `json:"repo,omitempty"`
@@ -1881,9 +1836,6 @@ type PullRequestReviews struct
 PullRequestReviews.Decision ReviewDecision `json:"decision,omitempty"`
 PullRequestReviews.Latest Reviews `json:"latest"`
 PullRequestReviews.Requested Reviewers `json:"requested"`
-type PullRequestRevision struct
-PullRequestRevision embeds PullRequestTarget
-PullRequestRevision.HeadSHA string `json:"headSha"`
 type PullRequestState string
 PullRequestState has "open"
 PullRequestState has "closed"
@@ -2306,17 +2258,22 @@ type TerminalLabel struct
 TerminalLabel.Name string `json:"name"`
 TerminalLabel.Value string `json:"value"`
 type TerminalListArgs struct
+TerminalListArgs.Key string `json:"key,omitempty"`
 TerminalListArgs.Plugin string `json:"plugin,omitempty"`
+TerminalListArgs.Terminal string `json:"terminal,omitempty"`
+TerminalListArgs.Thread string `json:"thread,omitempty"`
 type TerminalListResult struct
 TerminalListResult.Items []Terminal `json:"items"`
 type TerminalNewArgs struct
 TerminalNewArgs.Cwd string `json:"cwd,omitempty"`
 TerminalNewArgs.Focus *bool `json:"focus,omitempty"`
+TerminalNewArgs.Key string `json:"key,omitempty"`
+TerminalNewArgs.NoThread bool `json:"noThread,omitempty"`
 TerminalNewArgs.Run string `json:"run,omitempty"`
 TerminalNewArgs.Thread string `json:"thread,omitempty"`
 type TerminalOpenArgs struct
 TerminalOpenArgs.Focus *bool `json:"focus,omitempty"`
-TerminalOpenArgs.ID string `json:"id"`
+TerminalOpenArgs.Terminal string `json:"terminal"`
 type TerminalRows struct
 TerminalRows.Before int `json:"before,omitempty"`
 TerminalRows.End int `json:"end"`
@@ -2328,7 +2285,7 @@ TerminalState has "running"
 TerminalState has "exited"
 func (TerminalState) Values() []string
 type TerminalTarget struct
-TerminalTarget.ID string `json:"id"`
+TerminalTarget.Terminal string `json:"terminal"`
 type TerminalTextArgs struct
 TerminalTextArgs embeds TerminalTarget
 TerminalTextArgs.Before int `json:"before,omitempty" min:"1"`
@@ -2476,9 +2433,6 @@ type ThreadArtifactLinked struct
 ThreadArtifactLinked.Artifact Artifact `json:"artifact"`
 ThreadArtifactLinked.Changed bool `json:"changed"`
 ThreadArtifactLinked.ThreadID string `json:"threadId"`
-type ThreadAttachmentArgs struct
-ThreadAttachmentArgs.Offset int32 `json:"offset,omitempty" min:"0"`
-ThreadAttachmentArgs.Path string `json:"path"`
 type ThreadBackground struct
 ThreadBackground.AgentCount int32 `json:"agentCount"`
 ThreadBackground.ShellCount int32 `json:"shellCount"`
@@ -3134,12 +3088,9 @@ WorktreeUpstream.Name string `json:"name"`
 func CodeOf(err error) ErrorCode
 func ErrorCodes() []ErrorCode
 func Errorf(code ErrorCode, format string, args ...any) error
-var ActionGet = watch[ActionTarget, ProjectAction]("action.get", AnyPage)
-var ActionLast = watch[ActionLastArgs, OfferedAction]("action.last", AnyPage)
 var ActionList = watch[ActionListArgs, ActionListResult]("action.list", AnyPage)
-var ActionRunGet = watch[ActionRunTarget, ActionRun]("action.run.get", AnyPage)
-var ActionRunOutput = watch[ActionRunOutputArgs, ActionRunText]("action.run.output", AnyPage)
-var ActionRuns = watch[ActionListArgs, ActionRunsResult]("action.runs", AnyPage)
+var ActionOutput = watch[ActionOutputArgs, ActionRunText]("action.output", AnyPage)
+var ActionRuns = watch[ActionRunsArgs, ActionRunsResult]("action.runs", AnyPage)
 var AppStatusRead = watch[None, AppStatus]("app.status", AnyPage)
 var ArtifactDelete = action[ArtifactDeleteArgs, *ArtifactDeleted]("artifact.delete", AnyPage)
 var ArtifactEdit = action[ArtifactEditArgs, *Artifact]("artifact.edit", AnyPage)
@@ -3148,15 +3099,13 @@ var ArtifactOpen = navigation[ArtifactOpenArgs, NavigationResult]("artifact.open
 var ArtifactSave = action[ArtifactSaveArgs, *Artifact]("artifact.save", AnyPage)
 var BackdropList = watch[None, Backdrops]("backdrop.list", AnyPage)
 var BackdropRead = readFixed[BackdropReadArgs, BackdropPart]("backdrop.read", AnyPage)
-var CompanionStatus = read[CompanionArgs, CompanionState]("companion.status", InstalledPlugin)
 var ComposerStage = action[ComposerStageArgs, *ComposerStaged]("composer.stage", AnyPage)
 var DaemonCapabilities = watch[None, Capabilities]("daemon.capabilities", AnyPage)
 var DictationStatus = watch[None, DictationSummary]("dictation.status", AnyPage)
 var DictationVocabularyList = watch[None, DictationVocabulary]("dictation.vocabulary.list", AnyPage)
-var DiffShow = navigation[DiffShowArgs, NavigationResult]("diff.show", AnyPage)
-var EditorIcon = read[EditorIconArgs, AppIcon]("editor.icon", AnyPage)
-var EditorList = read[EditorListArgs, EditorListResult]("editor.list", AnyPage)
-var EditorOpen = action[EditorOpenArgs, None]("editor.open", AnyPage)
+var DiffFile = readFixed[DiffFileArgs, GitFileVersion]("diff.file", AnyPage)
+var DiffGet = watch[DiffGetArgs, Differences]("diff.get", AnyPage)
+var DiffOpen = navigation[DiffOpenArgs, NavigationResult]("diff.open", AnyPage)
 var EmberArchiveList = watch[None, EmberArchiveListResult]("ember.archive.list", AnyPage)
 var EmberArchiveRead = read[EmberArchiveArgs, EmberArchivePage]("ember.archive.read", AnyPage)
 var EmberFollowUpList = watch[EmberFollowUpListArgs, EmberFollowUpListResult]("ember.followup.list", AnyPage)
@@ -3169,32 +3118,27 @@ var EmberTaskList = watch[EmberTaskListArgs, EmberTaskListResult]("ember.task.li
 var EmberTaskVersion = read[EmberVersionArgs, EmberVersionFiles]("ember.task.version", AnyPage)
 var EmberTaskVersionFile = read[EmberVersionFileArgs, EmberVersionFile]("ember.task.version.file", AnyPage)
 var EmberTaskVersions = watch[EmberTaskArgs, EmberVersionListResult]("ember.task.versions", AnyPage)
+var FileApps = read[FileAppsArgs, FileAppsResult]("file.apps", AnyPage)
 var FileDirectories = read[DirectoriesArgs, DirectoryMatches]("file.directories", AnyPage)
 var FileIgnored = read[FileIgnoredArgs, IgnoredFiles]("file.ignored", AnyPage)
 var FileInfer = read[FileInferArgs, InferredFiles]("file.infer", AnyPage)
-var FileOpen = navigation[FileOpenArgs, None]("file.open", AnyPage)
+var FileOpen = navigation[FileOpenArgs, NavigationResult]("file.open", AnyPage)
+var FileOpenIn = action[FileOpenInArgs, None]("file.open-in", AnyPage)
 var FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage)
-var FileReveal = action[FileTarget, None]("file.reveal", AnyPage)
 var FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage)
 var FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage)
 var GitBranchList = watch[GitBranchListArgs, ProjectRefs]("git.branch.list", AnyPage)
-var GitChanges = watch[CheckoutTarget, CheckoutChanges]("git.changes", AnyPage)
-var GitCompare = read[GitCompareArgs, GitComparison]("git.compare", AnyPage)
-var GitFile = read[GitFileArgs, GitFileVersion]("git.file", AnyPage)
 var GitLog = readFixed[GitLogArgs, GitHistory]("git.log", AnyPage)
 var MCPList = watch[MCPListArgs, ThreadMCPStatus]("mcp.list", AnyPage)
 var MatchFiles = read[FileMatchArgs, FileMatches]("file.match", AnyPage)
-var MatchText = read[FileMatchTextArgs, TextMatches]("file.match.text", AnyPage)
+var MatchText = read[FileMatchTextArgs, TextMatches]("file.search", AnyPage)
 var MemoryList = watch[None, AppMemory]("memory.list", AnyPage)
 var NotificationList = watch[NotificationListArgs, Notifications]("notification.list", AnyPage)
 var PRAutoMerge = action[PRAutoMergeArgs, None]("pr.auto-merge", AnyPage)
 var PRCheckbox = action[PRCheckboxArgs, None]("pr.checkbox", AnyPage)
 var PRClose = action[PRCloseArgs, None]("pr.close", AnyPage)
 var PRComment = action[PRCommentArgs, None]("pr.comment", AnyPage)
-var PRDiff = readFixed[PRDiffArgs, DiffPart]("pr.diff", AnyPage)
-var PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage)
 var PRDraft = action[PRDraftArgs, None]("pr.draft", AnyPage)
-var PRFile = readFixed[PRFileArgs, PullRequestFile]("pr.file", AnyPage)
 var PRGet = watch[PRGetArgs, PullRequestDetail]("pr.get", AnyPage)
 var PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage)
 var PRList = watch[PRListArgs, PullRequestList]("pr.list", AnyPage)
@@ -3221,7 +3165,6 @@ var SearchList = watch[SearchListArgs, SearchHistory]("search.list", AnyPage)
 var SettingsGet = watch[SettingsArgs, Settings]("settings.get", AnyPage)
 var SkillList = watch[SkillListArgs, SkillListResult]("skill.list", AnyPage)
 var SkillSearch = watch[SkillSearchArgs, SkillSearchResult]("skill.search", AnyPage)
-var TerminalGet = watch[TerminalTarget, Terminal]("terminal.get", AnyPage)
 var TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage)
 var TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage)
 var TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage)
@@ -3230,7 +3173,6 @@ var ThemeList = watch[ThemeListArgs, Themes]("theme.list", AnyPage)
 var ThreadAgents = watch[ThreadIDArgs, ThreadAgentList]("thread.agents", AnyPage)
 var ThreadArchive = action[ThreadArchiveArgs, *ThreadBatch]("thread.archive", LinkedThread)
 var ThreadArtifactLink = action[ThreadArtifactLinkArgs, *ThreadArtifactLinked]("thread.artifact.link", AnyPage)
-var ThreadAttachment = read[ThreadAttachmentArgs, AttachmentPart]("thread.attachment", AnyPage)
 var ThreadBuiltinCommands = read[None, BuiltinCommands]("thread.commands.builtin", AnyPage)
 var ThreadCommands = watch[ThreadIDArgs, SlashCommandList]("thread.commands", AnyPage)
 var ThreadGet = watch[ThreadGetArgs, ThreadSummary]("thread.get", AnyPage)

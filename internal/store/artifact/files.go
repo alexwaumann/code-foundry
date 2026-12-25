@@ -42,7 +42,7 @@ func KindOf(paths []string) (Kind, error) {
 		case strings.HasPrefix(fsx.DetectMIME(p, nil), "image/"):
 			kinds[i] = Images
 		default:
-			return "", fmt.Errorf("%w: %s is no page (.html), document (.md) or image: view.open.file shows any other file in a tab", ErrInvalidArgument, p)
+			return "", fmt.Errorf("%w: %s is no page (.html), document (.md) or image: file.open shows any other file in a tab", ErrInvalidArgument, p)
 		}
 	}
 	if len(paths) > 1 && slices.ContainsFunc(kinds, func(k Kind) bool { return k != Images }) {

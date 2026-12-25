@@ -1,17 +1,17 @@
 /**
- * The page reads of project actions, terminals and editors, over the mock's world, and the Git
- * operations that worktree.list has in a checkout: internal/pageop action_list.go, action_runs.go,
- * terminals.go, worktree_list.go and editors.go.
+ * The page reads of project actions, terminals and the apps that open files, over the mock's world,
+ * and the Git operations that worktree.list has in a checkout: internal/pageop action_list.go,
+ * action_runs.go, terminals.go, worktree_list.go and editors.go.
  */
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, type Timestamp } from "@bufbuild/protobuf/wkt";
 import {
-  ActionIcon, ActionPickSource, ActionRunMode, ActionRunRecordSchema, ActionRunSchema, ActionRunState, ActionRunTrigger, ActionSchema,
+  ActionIcon, ActionRunMode, ActionRunRecordSchema, ActionRunSchema, ActionRunState, ActionRunTrigger, ActionSchema,
 } from "../src/gen/codefoundry/v1/action_pb";
 import { GitOpKind, GitOpState, type GitOp as GitOpMessage } from "../src/gen/codefoundry/v1/gitops_pb";
 import { TerminalSchema, TerminalState } from "../src/gen/codefoundry/v1/terminal_pb";
 import type {
-  ActionRun, ActionRunRecord, ActionRunText, EditorListResult, GitOp, OfferedAction, ProjectAction, ReadTypes, Terminal, TerminalRows,
+  ActionRun, ActionRunRecord, ActionRunText, FileAppsResult, GitOp, ProjectAction, ReadTypes, Terminal, TerminalRows,
 } from "../src/pagelib/operations";
 import { EDITOR_APPS } from "./gitops";
 import { goQuote } from "./invoke";
@@ -54,26 +54,20 @@ function actions(world: World, projectId: string): ProjectAction[] {
     const last = lastRuns.find((r) => r.actionId === a.id);
     return {
       id: a.id, projectId: a.projectId, name: a.name, command: a.command, icon: word(ActionIcon[a.icon]) as ProjectAction["icon"],
-      inTerminal: a.inTerminal, onWorktreeCreate: a.onWorktreeCreate, position: a.position, createdAt: iso(a.createdAt), updatedAt: iso(a.updatedAt),
+      mode: a.inTerminal ? "terminal" : "background", onWorktreeCreate: a.onWorktreeCreate, position: a.position, createdAt: iso(a.createdAt), updatedAt: iso(a.updatedAt),
       ...(last && { lastRun: record(last) }),
     };
   });
 }
 
-export const actionList = (world: World, a: Args<"action.list">) => ({ items: actions(world, knownProject(world, a.project)) });
-
-export function actionGet(world: World, { id }: Args<"action.get">): ProjectAction {
-  const found = actions(world, "").find((a) => a.id === needId(id, "an action's"));
-  if (!found) throw pageReadFailed(`no action with the id ${goQuote(id)}`, "not-found");
-  return found;
-}
-
-export function actionLast(world: World, a: Args<"action.last">): OfferedAction {
-  const projectId = knownProject(world, needId(a.project, "a project's"));
-  const pick = world.actions.lastRun(projectId, a.thread ?? "");
-  if (!pick.source || !pick.action) return { source: "none" };
-  const action = actions(world, projectId).find((x) => x.id === pick.action?.id);
-  return { source: word(ActionPickSource[pick.source]) as OfferedAction["source"], ...(action && { action }), ...(pick.last && { lastRun: record(pick.last) }) };
+export function actionList(world: World, a: Args<"action.list">) {
+  let project = knownProject(world, a.project);
+  if (a.action) {
+    const found = actions(world, "").find((x) => x.id === a.action);
+    if (!found || (a.project && found.projectId !== a.project)) throw pageReadFailed(`no action with the id ${goQuote(a.action)}`, "not-found");
+    project = found.projectId;
+  }
+  return { items: actions(world, project).filter((x) => !a.action || x.id === a.action) };
 }
 
 /** How a run goes or went (pageop.runState). */
@@ -90,17 +84,17 @@ function run(init: RunInit): ActionRun {
   };
 }
 
-export const actionRuns = (world: World, a: Args<"action.runs">) => ({ items: world.actions.list(knownProject(world, a.project)).runs.map(run) });
-
-export function actionRunGet(world: World, { id }: Args<"action.run.get">): ActionRun {
-  const found = world.actions.list("").runs.find((r) => r.id === needId(id, "a run's"));
-  if (!found) throw pageReadFailed(`no run with the id ${goQuote(id)}`, "not-found");
-  return run(found);
+export function actionRuns(world: World, a: Args<"action.runs">) {
+  const project = knownProject(world, a.project);
+  const items = world.actions.list(project).runs
+    .filter((r) => (!a.thread || r.threadId === a.thread) && (!a.worktree || r.worktreePath === a.worktree) && (!a.run || r.id === a.run)).map(run);
+  if (a.run && !items.length) throw pageReadFailed(`no run with the id ${goQuote(a.run)}`, "not-found");
+  return { items };
 }
 
-export function actionRunOutput(world: World, a: Args<"action.run.output">): ActionRunText {
-  const out = world.actions.printed(needId(a.id, "a run's"));
-  if (!out) throw pageReadFailed(`not found: no run ${goQuote(a.id)} (code-foundry action runs)`, "not-found");
+export function actionOutput(world: World, a: Args<"action.output">): ActionRunText {
+  const out = world.actions.printed(needId(a.run, "a run's"));
+  if (!out) throw pageReadFailed(`not found: no run ${goQuote(a.run)} (code-foundry action runs)`, "not-found");
   if (out.terminalId) throw pageReadRefused(`the run prints to its terminal: read terminal.text with the id ${goQuote(out.terminalId)}`);
   const kept = Buffer.from(out.text), limit = limited(a.limit, 16 << 10, 64 << 10);
   const first = out.total - kept.length, end = a.before ? Math.max(Math.min(a.before, out.total), first) : out.total;
@@ -114,7 +108,8 @@ export function actionRunOutput(world: World, a: Args<"action.run.output">): Act
   const line = cut ? part.indexOf(10) + 1 : 0;
   if (line < part.length) part = part.subarray(line);
   const start = end - part.length;
-  return { text: part.toString(), start, end, ...(start > first && { before: start }) };
+  const ended = world.actions.list("").runs.find((r) => r.id === a.run && r.state === ActionRunState.EXITED);
+  return { text: part.toString(), start, end, ...(start > first && { before: start }), ...(ended && { exitCode: ended.exitCode ?? 0 }) };
 }
 
 // ---- Terminals ------------------------------------------------------------------
@@ -138,8 +133,14 @@ function terminal(init: MessageInitShape<typeof TerminalSchema>): Terminal {
   };
 }
 
-export const terminalList = (world: World, args: ReadTypes["terminal.list"][0]) =>
-  ({ items: world.terminalList().map(terminal).filter((t) => !args.plugin || t.plugin === args.plugin) });
+export function terminalList(world: World, args: Args<"terminal.list">) {
+  if (args.key) throw pageReadRefused("key names a plugin page's own shell: only that page reads it, and once, not followed");
+  if (args.terminal) {
+    const t = terminal(world.terminalMsg(term(world, args.terminal)));
+    return { items: (!args.plugin || t.plugin === args.plugin) && (!args.thread || t.threadId === args.thread) ? [t] : [] };
+  }
+  return { items: world.terminalList().map(terminal).filter((t) => (!args.plugin || t.plugin === args.plugin) && (!args.thread || t.threadId === args.thread)) };
+}
 
 function term(world: World, id: string) {
   const t = world.terms.get(needId(id, "a terminal's"));
@@ -147,10 +148,8 @@ function term(world: World, id: string) {
   return t;
 }
 
-export const terminalGet = (world: World, a: Args<"terminal.get">) => terminal(world.terminalMsg(term(world, a.id)));
-
 export function terminalText(world: World, a: Args<"terminal.text">): TerminalRows {
-  const t = term(world, a.id);
+  const t = term(world, a.terminal);
   const rows = terminalRows(world.terminalOutput(t), t.cols);
   const total = Math.max(rows.length, t.rows), end = Math.min(a.before ?? total, total), start = Math.max(end - Math.min(a.rows ?? t.rows, 5000), 0);
   const shown = rows.slice(start, end);
@@ -192,12 +191,8 @@ export function gitOp(o: GitOpMessage): GitOp {
   };
 }
 
-// ---- Editors --------------------------------------------------------------------
+// ---- Apps that open files ----------------------------------------------------------
 
-export const editorList = (): EditorListResult => ({ items: EDITOR_APPS });
-
-/** The mock has no app's artwork (GitOpsService.ListAppIcons). */
-export function editorIcon({ app: bundleId }: Args<"editor.icon">): never {
-  needId(bundleId, "an app's bundle");
-  throw pageReadFailed(`no icon for ${goQuote(bundleId)}: it is not an editor that the app found, or its icon cannot be read`, "not-found");
-}
+/** The mock has no app's artwork (GitOpsService.ListAppIcons), so no item has an icon. */
+export const fileApps = (): FileAppsResult =>
+  ({ items: [...EDITOR_APPS, { name: "Finder", bundleId: "com.apple.finder", path: "/System/Library/CoreServices/Finder.app" }] });

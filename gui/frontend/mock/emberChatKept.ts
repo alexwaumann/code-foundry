@@ -52,7 +52,7 @@ export function keepRead(world: World, by: ChatAsker, resource: string, args: Re
   const chat = keptFromChat(world, by);
   if (chat && BY_ID.has(resource) && args.id === chat) throw pageReadRefused(chatRefusal(chat));
   if (chat && resource === "request.list" && args.thread === chat) throw pageReadRefused(chatRefusal(chat));
-  if (chat && resource === "thread.attachment" && typeof args.path === "string" && attachedIn(world, chat, args.path)) {
+  if (chat && resource === "file.read" && typeof args.path === "string" && attachedIn(world, chat, args.path)) {
     throw pageReadRefused(`attachment ${baseName(args.path)} is in Ember's chat, which is for the user and Ember alone`);
   }
 }

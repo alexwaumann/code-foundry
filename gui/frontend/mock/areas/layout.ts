@@ -12,7 +12,7 @@
  * CLI only: the app shows the change.
  *
  * thread.open, thread.info, thread.space.move and composer.* stay in
- * mock/layoutVerbs.ts with the thread verbs. The item verbs (view.open.file, diff, pr, page,
+ * mock/layoutVerbs.ts with the thread verbs. The item verbs (file.open, diff, pr, page,
  * gallery; commands_view_items.go, commands_view_diff*.go, commands_view_panel_*.go) check
  * their item over the mock's disk (mock/files.ts) as the daemon checks it over its own.
  */
@@ -1301,7 +1301,7 @@ function newAskId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** editCheck: view.open.file --edit's check, the tab could edit and save the file, or make it. */
+/** editCheck: file.open --edit's check, the tab could edit and save the file, or make it. */
 function editCheck(world: World, ctx: Ctx, thread: string, a: Args, asker: string): Record<string, string> {
   const line = fileLine(ctx, a);
   const note = plainNote(a.note ?? "");
@@ -1338,7 +1338,7 @@ function askerOf(ctx: Ctx, id: string): string {
   return !ctx?.activeView && caller ? caller : id;
 }
 
-// --- view.open.diff (commands_view_diff.go, commands_view_diff_pick.go) ---
+// --- diff.open (commands_view_diff.go, commands_view_diff_pick.go) ---
 
 const DIFF_HIDES = ["compare", "files"];
 const DIFF_NAMED = new Map<string, DiffSourceKind>([
@@ -1586,10 +1586,17 @@ function itemCommands(world: World): CommandEntry[] {
         return Promise.resolve({ ...res, message, ...(warnings.length > 0 ? { warnings } : {}) });
       },
     });
+  // file.open: a File tab, or with --images a Gallery tab (runFileOpen).
   const file = (name: string) =>
     verb(name, {
       when: hasThread,
       run: (ctx, a) => {
+        if (givenArg(ctx, "images")) {
+          for (const arg of ["path", "line", "end-line", "edit", "note"]) if (givenArg(ctx, arg)) invalid("a file or --images, not both");
+          return gallery(ctx, a);
+        }
+        if (givenArg(ctx, "title")) invalid("only with --images: it names the Gallery tab");
+        if (!a.path) invalid("needs a file to open, or --images");
         const id = a.thread ?? "";
         if (!id) invalid(NEEDS_THREAD);
         const asker = askerOf(ctx, id);
@@ -1599,15 +1606,17 @@ function itemCommands(world: World): CommandEntry[] {
           if (givenArg(ctx, "note")) invalid("only with --edit: it tells the user what to put in the file");
           return readCheck(world, ctx, t, a).params;
         });
-        world.artifacts.opened(id, a.path ?? "", callerIsUser(ctx) ? "user" : "open");
+        world.artifacts.opened(id, a.path, callerIsUser(ctx) ? "user" : "open");
         if (edit && windowsOf(world) > 0 && res.message) res.message += EDIT_NEXT;
         return Promise.resolve(res);
       },
     });
+  // diff.open: a checkout's Diff tab, or with --repo and --number a pull request's (runDiffOpen).
   const diff = (name: string) =>
     verb(name, {
       when: (c) => (Boolean(c?.activeThreadId) && Boolean(c?.activeProjectId) && Boolean(c?.activeWorktreePath)) || (!c?.activeView && Boolean(c?.activeThreadId)),
       run: (ctx, a) => {
+        if (a.repo || givenArg(ctx, "number")) return Promise.resolve(pullRequestDiff(ctx, a));
         const id = a.thread ?? "";
         if (!id) invalid(NEEDS_THREAD);
         const asker = askerOf(ctx, id);
@@ -1620,22 +1629,35 @@ function itemCommands(world: World): CommandEntry[] {
         return Promise.resolve({ ...res, ...(warnings.length > 0 ? { warnings } : {}) });
       },
     });
-  const gallery = (name: string) =>
-    verb(name, {
-      when: hasThread,
-      run: (ctx, a) => {
-        const id = a.thread ?? "";
-        if (!id) invalid(NEEDS_THREAD);
-        let warnings: string[] = [];
-        const res = showTab(world, ctx, a, id, "gallery", (t) => {
-          const g = galleryCheck(world, t, a);
-          warnings = g.warnings;
-          return g.params;
-        });
-        return Promise.resolve({ ...res, ...(warnings.length > 0 ? { warnings } : {}) });
-      },
+  // runPRDiff: its diff tab, at the file of --path, beside the thread or in a tab of no thread.
+  const pullRequestDiff = (ctx: Ctx, a: Args) => {
+    for (const arg of ["worktree", "project", "base", "head", "scope", "title", "note", "hide"]) {
+      if (givenArg(ctx, arg)) invalid(`a pull request's diff is all of it: --${arg} is for a checkout's`);
+    }
+    const slug = repoSlugArg(a, a.repo !== undefined);
+    if (!slug || !(Number(a.number ?? "0") > 0)) invalid("a pull request is --repo owner/name and --number");
+    const params: Record<string, string> = { slug, number: String(Number(a.number)) };
+    const path = a.path ?? "";
+    if (path) {
+      if (path.includes("\n") || path.startsWith("/") || path === ".." || path.startsWith("../")) invalid("one file, relative to the repository");
+      Object.assign(params, { path, seq: String(Date.now()) });
+    }
+    const { message, result } = openItem(world, ctx, a, a.thread ?? "", "prdiff", params);
+    return out(message, navigationJson(result));
+  };
+  // file.open --images: a Gallery tab (runPanelGallery).
+  const gallery = (ctx: Ctx, a: Args) => {
+    const id = a.thread ?? "";
+    if (!id) invalid(NEEDS_THREAD);
+    let warnings: string[] = [];
+    const res = showTab(world, ctx, a, id, "gallery", (t) => {
+      const g = galleryCheck(world, t, a);
+      warnings = g.warnings;
+      return g.params;
     });
-  return [file("view.open.file"), diff("view.open.diff"), pr("pr.open"), page("page.open"), gallery("view.open.gallery")];
+    return Promise.resolve({ ...res, ...(warnings.length > 0 ? { warnings } : {}) });
+  };
+  return [file("file.open"), diff("diff.open"), pr("pr.open"), page("page.open")];
 }
 
 /** page.open --browser: the page at its URL on the pages listener, which the mock opens in no browser. */

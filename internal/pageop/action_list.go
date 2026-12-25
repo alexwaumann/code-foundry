@@ -12,11 +12,9 @@ import (
 
 func init() {
 	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ActionList, actionList{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ActionGet, actionGet{d}) })
-	provide(func(d Deps) plugin.Provider { return plugin.Watched(pageapi.ActionLast, actionLast{d}) })
 }
 
-// actionList is a project's actions, or all of them.
+// actionList is a project's actions, or all of them, or one.
 type actionList struct{ Deps }
 
 func (actionList) Normalize(*pageapi.ActionListArgs) error { return nil }
@@ -25,74 +23,33 @@ func (p actionList) Read(ctx context.Context, a pageapi.ActionListArgs) (out pag
 	if err := p.knownProject(a.Project); err != nil {
 		return out, err
 	}
-	out.Items, err = p.actions(ctx, a.Project, func(action.Action) bool { return true })
+	project := a.Project
+	if a.Action != "" {
+		act, ok := p.Actions.Snapshot().Action(a.Action)
+		if !ok || a.Project != "" && act.ProjectID != a.Project {
+			return out, pageapi.Errorf(pageapi.NotFound, "no action with the id %q", a.Action)
+		}
+		project = act.ProjectID
+	}
+	out.Items, err = p.actions(ctx, project, func(o action.Action) bool { return a.Action == "" || o.ID == a.Action })
 	return out, err
 }
 
 func (p actionList) Changes(a pageapi.ActionListArgs) []plugin.Change {
-	return append(p.projectGone(a.Project), plugin.On(p.Bus, func(e action.Event) bool { return changesActions(e, a.Project) }))
-}
-
-// actionGet is one action.
-type actionGet struct{ Deps }
-
-func (actionGet) Normalize(a *pageapi.ActionTarget) error { return wantID(a.ID, "an action's") }
-
-func (p actionGet) Read(ctx context.Context, a pageapi.ActionTarget) (pageapi.ProjectAction, error) {
-	act, ok := p.Actions.Snapshot().Action(a.ID)
-	if ok {
-		out, err := p.actions(ctx, act.ProjectID, func(o action.Action) bool { return o.ID == a.ID })
-		if err != nil || len(out) == 1 {
-			return append(out, pageapi.ProjectAction{})[0], err
+	return append(p.projectGone(a.Project), plugin.On(p.Bus, func(e action.Event) bool {
+		if a.Action == "" {
+			return changesActions(e, a.Project)
 		}
-	}
-	return pageapi.ProjectAction{}, pageapi.Errorf(pageapi.NotFound, "no action with the id %q", a.ID)
-}
-
-func (p actionGet) Changes(a pageapi.ActionTarget) []plugin.Change {
-	return []plugin.Change{plugin.On(p.Bus, func(e action.Event) bool {
 		switch e := e.(type) {
 		case action.Updated:
-			return e.Action.ID == a.ID
+			return e.Action.ID == a.Action
 		case action.Removed:
-			return e.ID == a.ID
+			return e.ID == a.Action
 		case action.RunUpdated:
-			return e.Run.ActionID == a.ID
+			return e.Run.ActionID == a.Action
 		}
 		return false
-	})}
-}
-
-// actionLast is the action that a thread's card offers.
-type actionLast struct{ Deps }
-
-func (actionLast) Normalize(a *pageapi.ActionLastArgs) error {
-	return wantID(a.Project, "a project's")
-}
-
-func (p actionLast) Read(ctx context.Context, a pageapi.ActionLastArgs) (pageapi.OfferedAction, error) {
-	out := pageapi.OfferedAction{}
-	if err := p.knownProject(a.Project); err != nil {
-		return out, err
-	}
-	records, err := p.Actions.RunRecords(ctx, a.Project)
-	if err != nil {
-		return out, actionError(err)
-	}
-	pick := action.PickAction(p.Actions.Snapshot().ForProject(a.Project), records, a.Thread)
-	out.Source = pageapi.OfferedActionSource(pick.Source.String())
-	if pick.Source != action.PickNone {
-		act := projectAction(pick.Action, action.LatestByAction(records))
-		out.Action = &act
-	}
-	if pick.Last.RunID != "" {
-		out.LastRun = runRecord(pick.Last)
-	}
-	return out, nil
-}
-
-func (p actionLast) Changes(a pageapi.ActionLastArgs) []plugin.Change {
-	return append(p.projectGone(a.Project), plugin.On(p.Bus, func(e action.Event) bool { return changesActions(e, a.Project) }))
+	}))
 }
 
 // changesActions reports whether e can change a project's actions or when they last ran, or
@@ -128,13 +85,21 @@ func (d Deps) actions(ctx context.Context, projectID string, want func(action.Ac
 func projectAction(a action.Action, latest map[string]action.RunRecord) pageapi.ProjectAction {
 	out := pageapi.ProjectAction{
 		ID: a.ID, ProjectID: a.ProjectID, Name: a.Name, Command: a.Command, Icon: pageapi.ActionIcon(a.Icon),
-		InTerminal: a.InTerminal, OnWorktreeCreate: a.OnWorktreeCreate, Position: a.Position,
+		Mode: actionMode(a.InTerminal), OnWorktreeCreate: a.OnWorktreeCreate, Position: a.Position,
 		CreatedAt: utc(a.CreatedAt), UpdatedAt: utc(a.UpdatedAt),
 	}
 	if r, ok := latest[a.ID]; ok {
 		out.LastRun = runRecord(r)
 	}
 	return out
+}
+
+// actionMode is where an action runs.
+func actionMode(inTerminal bool) pageapi.ActionRunMode {
+	if inTerminal {
+		return "terminal"
+	}
+	return "background"
 }
 
 func runRecord(r action.RunRecord) *pageapi.ActionRunRecord {

@@ -65,7 +65,7 @@ test("cmd+k reaches the app from a focused terminal tab", async ({ page }) => {
 test("cmd+k reaches the app from a focused shell, and the palette lists for that shell", async ({ page }) => {
   await s1ShellTab(page);
   await page.keyboard.press("Meta+k");
-  await expect(page.getByTestId("palette").locator('[data-command="terminal.kill"]')).toBeVisible();
+  await expect(page.getByTestId("palette").locator('[data-command="terminal.remove"]')).toBeVisible();
 });
 
 test("invoking a command sends the current context: a thread's", async ({ page }) => {
@@ -76,7 +76,7 @@ test("invoking a command sends the current context: a thread's", async ({ page }
   await page.keyboard.press("Meta+k");
   await page.keyboard.type("open settings file");
   await page.keyboard.press("Enter");
-  await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("settings.reveal");
+  await expect.poll(async () => (await invocations()).at(-1)?.name).toBe("file.open-in");
   expect((await invocations()).at(-1)?.context).toEqual({
     activeTerminalId: "",
     activeThreadId: "s-1",
@@ -92,15 +92,12 @@ test("invoking a command sends the current context", async ({ page }) => {
   // The keyboard in s-1's shell's tab: the shell is the active terminal, the thread its owner.
   await s1ShellTab(page);
   await page.keyboard.press("Meta+k");
-  await page.keyboard.type("kill term");
+  await page.keyboard.type("close term");
   await page.keyboard.press("Enter");
-  // terminal.kill requires confirmation; the confirm button has focus.
-  await expect(page.getByTestId("confirm-dialog")).toContainText("Kill terminal t-s1-shell?");
-  await page.keyboard.press("Enter");
-  // A shell that exits is removed: its tab goes.
+  // terminal.remove closes a shell without asking: its tab goes.
   await expect(terminalTabs(page)).toHaveCount(0);
   const last = (await invocations()).at(-1);
-  expect(last?.name).toBe("terminal.kill");
+  expect(last?.name).toBe("terminal.remove");
   expect(last?.context).toMatchObject({ activeTerminalId: "t-s1-shell", activeThreadId: "s-1", activeProjectId: "repo-cf", activeWorktreePath: CF });
 });
 
@@ -113,7 +110,7 @@ test("terminal.open: a worktree's shell opens in a pane of its own, a thread's j
   await row(page, "s:s-1").click();
   await expect(page.getByTestId("thread-pane")).toHaveAttribute("data-thread-id", "s-1");
   // A worktree's shell (no thread): a new pane beside the thread's, shown.
-  expect((await invokeAs("", "terminal.open", { id: "t-top" })).ok).toBe(true);
+  expect((await invokeAs("", "terminal.open", { terminal: "t-top" })).ok).toBe(true);
   const top = page.locator('[data-testid="shell-pane"]').filter({ has: page.locator('[data-testid="shell-tab"][data-kind="terminal"][data-active]') });
   await expect(top.getByTestId("shell-terminal-host")).toHaveAttribute("data-terminal-id", "t-top");
   await expect(top.getByTestId("shell-terminal-host")).toHaveAttribute("data-attach-phase", "live");
@@ -121,7 +118,7 @@ test("terminal.open: a worktree's shell opens in a pane of its own, a thread's j
   await expect(page.getByTestId("shell-pane")).toHaveCount(2);
   const shellPane = (await paneShowing(page, "terminal").getAttribute("data-pane-id")) ?? "";
   // A thread's shell: linked to it; with no room for a third pane it joins the shell's, which keeps the focus.
-  expect((await invokeAs("", "terminal.open", { id: "t-s1-shell" })).ok).toBe(true);
+  expect((await invokeAs("", "terminal.open", { terminal: "t-s1-shell" })).ok).toBe(true);
   const own = page.locator('[data-testid="shell-pane"][data-focused]');
   await expect(own.locator('[data-testid="shell-tab"][data-kind="terminal"][data-active]')).toHaveCount(1);
   await expect(own.getByTestId("shell-terminal-host")).toHaveAttribute("data-terminal-id", "t-s1-shell");
@@ -134,7 +131,7 @@ test("FocusTerminal intent: the shell's tab takes the keyboard", async ({ page }
   await openApp(page);
   await row(page, "s:s-1").click();
   await expect(threadPrompt(page)).toBeFocused();
-  expect((await invokeAs("", "terminal.open", { id: "t-s1-shell" })).ok).toBe(true);
+  expect((await invokeAs("", "terminal.open", { terminal: "t-s1-shell" })).ok).toBe(true);
   await expect(tabHost(page)).toHaveAttribute("data-attach-phase", "live");
   await expect.poll(() => keyboardIn(page, "shell-terminal-host")).toBe(true);
 });

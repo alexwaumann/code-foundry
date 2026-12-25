@@ -32,7 +32,7 @@ function Thread() {
       h('div', null, h(Clock3), lastActive(thread))),
     h('div', { className: 'actions' },
       page.commands.includes('thread.open') && h(Button, { size: 'sm', onClick: () => open(view.invoke('thread.open', { id: thread.id })), disabled: pending }, h(MessageSquare), 'Open thread'),
-      page.commands.includes('companion.open') && h(Button, { size: 'sm', variant: 'outline', onClick: () => open(view.invoke('companion.open', { task: 'review' })), disabled: pending }, h(Terminal), 'Open terminal')),
+      page.commands.includes('terminal.new') && h(Button, { size: 'sm', variant: 'outline', onClick: () => open(view.invoke('terminal.new', { key: 'review' })), disabled: pending }, h(Terminal), 'Open terminal')),
     error && h('p', { role: 'alert' }, error))
 }
 

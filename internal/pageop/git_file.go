@@ -16,7 +16,6 @@ import (
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.GitFile, gitFile{d}) })
 }
 
 // contentsBytes is what a file's contents may take in a result, of the 2 MiB a page may be
@@ -26,7 +25,7 @@ const contentsBytes = plugin.MaxReadBytes - 8<<10
 // gitFile is one side of one file.
 type gitFile struct{ Deps }
 
-func (gitFile) Normalize(a *pageapi.GitFileArgs) error {
+func (gitFile) Normalize(a *gitFileArgs) error {
 	if err := checkTarget(a.CheckoutTarget); err != nil {
 		return err
 	}
@@ -37,7 +36,7 @@ func (gitFile) Normalize(a *pageapi.GitFileArgs) error {
 	return err
 }
 
-func (p gitFile) Read(ctx context.Context, a pageapi.GitFileArgs) (pageapi.GitFileVersion, error) {
+func (p gitFile) Read(ctx context.Context, a gitFileArgs) (pageapi.GitFileVersion, error) {
 	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
 		return pageapi.GitFileVersion{}, err
 	}

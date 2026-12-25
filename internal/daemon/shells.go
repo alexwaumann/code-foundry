@@ -45,7 +45,7 @@ type shellReaperOptions struct {
 // nothing shows them. Other terminals (unlabelled ones) are never touched.
 //
 //   - A shell is removed as soon as it exits. An action terminal is not: it stays
-//     EXITED so the user can read its output, and the GUI closes it (terminal.close).
+//     EXITED so the user can read its output, and the GUI closes it (terminal.remove).
 //     The sweep leaves exited action terminals alone too.
 //   - Its worktree is removed (project.WorktreeRemoved, from worktree.delete, a
 //     workspace removal, or `git worktree remove` outside the app): killed and removed,
@@ -58,7 +58,7 @@ type shellReaperOptions struct {
 //   - Every SweepEvery, and once at start, each of the above is re-checked from the
 //     current state, for events the bus dropped.
 //
-// A free shell (termlabel.IsFree: terminal.new-free, in the home directory) has no owner
+// A free shell (termlabel.IsFree: terminal.new --no-thread, in the home directory) has no owner
 // to lose: only its exit removes it here. Its tab ending it is the window's business.
 type shellReaper struct {
 	opts   shellReaperOptions

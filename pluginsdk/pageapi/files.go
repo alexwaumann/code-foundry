@@ -14,12 +14,12 @@ var (
 	// FileStat is file.stat.
 	FileStat = watch[FileTarget, FileInfo]("file.stat", AnyPage, "What is at a path: a file, a folder or nothing. A watch tells when it is edited, replaced, removed or made, within about a second, and never has the contents. Anything else there, such as a pipe or a device, is invalid, and so is a path no page may read: keys and tokens in the home folder and Code Foundry's own data.")
 	// FileRead is file.read.
-	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
+	FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage, "The contents of a file, or a part of it. The parts from next to next, until there is none, are the file byte for byte. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses, except an image or a PDF that was sent to a thread: by the path that a message of thread.transcript has, it is read by offset, 1 MiB at most at once, and never changes.")
 	// FileURL is file.url.
 	FileURL = readWhileOpen[FileTarget, FileAddress]("file.url", AnyPage, "An address to show or load a file by, such as an image, a video or a PDF. It works for this page only and until it closes, also for parts of the file (Range), and for fetch. It serves what is at the path when it is used: watch file.stat and ask again when the etag is another one. Nothing at the path is not-found. A folder, a pipe and a device are invalid, and so is what file.stat refuses.")
 
 	// FileOpen is file.open.
-	FileOpen = navigation[FileOpenArgs, None]("file.open", AnyPage, changes(), "Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path.")
+	FileOpen = navigation[FileOpenArgs, NavigationResult]("file.open", AnyPage, changes("artifact.list"), "Opens a file in a tab of the app, in the viewer that the user has chosen, or shows its tab if it is open. A thread that opens an HTML page links it as an artifact. Nothing at the path is not-found, and a folder is invalid. A file that no page may read opens too: the user sees it, and the page is not told whether there is anything at that path.")
 )
 
 // FileTarget names a file or a folder.
@@ -60,7 +60,7 @@ type FileReadArgs struct {
 }
 
 // FileContents is the contents of a file, or a part of them, as every read that gives them has
-// them: file.read, git.file and backdrop.read. Text is in text, and anything else is in contents
+// them: file.read, diff.file and backdrop.read. Text is in text, and anything else is in contents
 // as base64 with its mime. A result has one of the two, never both. Beside them a result has
 // the file's size, its etag where it can change, and truncated where only its beginning is
 // given; one that is read in parts has next.

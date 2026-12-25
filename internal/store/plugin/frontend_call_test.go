@@ -87,13 +87,26 @@ func testFrontendCalls(t *testing.T, backend bool) {
 	call(detail, false, "thread.pin", `{"pinned":false}`, denied)
 }
 
-type companionSink chan plugin.CompanionRequest
+// listedTerminal reads terminal.list as the one terminal that it names.
+type listedTerminal struct{}
 
-func (r companionSink) Companion(_ context.Context, p plugin.CompanionRequest) (pageapi.CompanionState, error) {
-	r <- p
-	return pageapi.CompanionState{State: "open", Retained: true}, nil
+func (listedTerminal) Normalize(*pageapi.TerminalListArgs) error { return nil }
+
+func (listedTerminal) Read(_ context.Context, a pageapi.TerminalListArgs) (pageapi.TerminalListResult, error) {
+	return pageapi.TerminalListResult{Items: []pageapi.Terminal{{ID: a.Terminal, State: "running", Kind: "shell", Labels: []pageapi.TerminalLabel{}}}}, nil
 }
 
+func (listedTerminal) Changes(pageapi.TerminalListArgs) []plugin.Change { return nil }
+
+type companionSink chan plugin.CompanionRequest
+
+func (r companionSink) Companion(_ context.Context, p plugin.CompanionRequest) (string, error) {
+	r <- p
+	return "t-1", nil
+}
+
+// A page's own shell, by a key of its own: terminal.new {key} opens it, terminal.list {key}
+// reads it, and nothing else may be given with the key.
 func TestFrontendCompanions(t *testing.T) { onBothPages(t, testFrontendCompanions) }
 
 func testFrontendCompanions(t *testing.T, backend bool) {
@@ -101,42 +114,44 @@ func testFrontendCompanions(t *testing.T, backend bool) {
 	e := newEnv(t, func(o *plugin.Options) {
 		o.Companions = record
 		o.Facts = &fakeFacts{threads: map[string]plugin.ThreadFacts{"s-1": {ID: "s-1"}}}
+		o.Providers = append(o.Providers, plugin.Watched(pageapi.TerminalList, listedTerminal{}))
 	})
 	e.backend = backend
 	board, detail, w, call := e.frontendCalls()
-	const task = `{"task":"review.42"}`
+	const key = `{"key":"review.42"}`
 	denied := plugin.ErrFailedPrecondition
-	call(board, true, "companion.open", task, denied)
-	call(board, false, "companion.status", task, denied)
+	call(board, true, "terminal.new", key, denied)
+	call(board, false, "terminal.list", key, denied)
 	stale := detail
 	stale.Binding = board.Binding
-	call(stale, false, "companion.open", task, denied)
-	for _, raw := range []string{`{}`, `{"task":42}`, `{"task":"./x"}`, `{"task":"review","id":"t-1"}`, `{"task":"review","cwd":"/tmp"}`, `{"task":"review","argv":["x"]}`, `{"task":"` + strings.Repeat("a", 65) + `"}`} {
-		call(board, false, "companion.open", raw, plugin.ErrInvalidArgument)
+	call(stale, false, "terminal.new", key, denied)
+	for _, raw := range []string{`{"key":"./x"}`, `{"key":"review","terminal":"t-1"}`, `{"key":"review","cwd":"/tmp"}`, `{"key":"review","argv":["x"]}`, `{"key":"` + strings.Repeat("a", 65) + `"}`} {
+		call(board, false, "terminal.new", raw, plugin.ErrInvalidArgument)
 	}
 	if len(record) != 0 {
 		t.Fatal("refused request reached terminal host")
 	}
-	if r := call(board, false, "companion.open", task, nil); len(r.JSON) != 0 {
-		t.Fatal("open returned terminal data")
+	if r := call(board, false, "terminal.new", key, nil); !strings.Contains(string(r.JSON), `"id":"t-1"`) {
+		t.Fatalf("terminal.new gave %s, want the terminal", r.JSON)
 	}
-	if r := call(board, true, "companion.status", task, nil); string(r.JSON) != `{"state":"open","retained":true}` {
-		t.Fatal(string(r.JSON))
+	if r := call(board, true, "terminal.list", key, nil); !strings.Contains(string(r.JSON), `"items":[{"id":"t-1"`) {
+		t.Fatalf("terminal.list gave %s, want the terminal", r.JSON)
 	}
-	call(detail, false, "companion.open", task, nil)
-	call(detail, false, "companion.open", `{"task":"review.43"}`, nil)
+	call(detail, false, "terminal.new", key, nil)
+	call(detail, false, "terminal.new", `{"key":"review.43"}`, nil)
 	if len(record) != 4 {
 		t.Fatalf("want four calls, got %d", len(record))
 	}
 	got := []plugin.CompanionRequest{<-record, <-record, <-record, <-record}
 	if got[0].ThreadID != "" || got[0].Instance != board.Instance || got[2].ThreadID != "s-1" || got[2].Instance != detail.Instance ||
-		got[0].Link == "" || got[0].Link != got[1].Link || got[2].Link == got[0].Link || got[2].Link == got[3].Link {
-		t.Fatalf("links must be stable per task and surface: %+v", got)
+		got[0].Link == "" || got[0].Link != got[1].Link || got[2].Link == got[0].Link || got[2].Link == got[3].Link ||
+		!got[0].Open || got[1].Open {
+		t.Fatalf("links must be stable per key and surface, open only by terminal.new: %+v", got)
 	}
 	w.cancel()
 	for range w.ch {
 	}
-	call(detail, false, "companion.open", task, denied)
+	call(detail, false, "terminal.new", key, denied)
 }
 
 type frontendCaller func(plugin.FrontendCall, bool, string, string, error) plugin.FrontendResult

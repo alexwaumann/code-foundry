@@ -18,7 +18,7 @@
  *
  * Limits (BRIDGE_LIMITS): BRIDGE_LIMITS.runs runs in flight per document, a run
  * id unique among them; past that a call is refused `too-many`. A page that gives up on a run (`cf:cancel`) aborts its Invoke, so a
- * daemon-side wait (thread.wait, action.wait) ends with it.
+ * daemon-side wait (thread.wait, action.output --watch) ends with it.
  *
  * A verb that is not read-only runs only while the user is in the frame
  * (BridgeFrame.userPresent), whatever the page's script checked: past that it answers

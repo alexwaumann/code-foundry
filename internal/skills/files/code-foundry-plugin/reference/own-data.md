@@ -21,7 +21,7 @@ Ember is the user's resident agent, with a board of tasks and a thread to work o
 | "ember.followup.list" | `{ state?, project?, title?, day?, from?, to?, zone?, … }` | yes | `followUps` that Ember does at a set time, in `zone`, and `proposals` that wait for the user. |
 | "ember.memory.list" | `{}` | yes | `items`: what Ember remembers. |
 | "ember.task.versions" | `{ id }` | yes | `items`: the results saved when the task was completed. |
-| "ember.task.version" | `{ id, version }` | no | `items`: the files that differ in one, as "git.compare" lists them; `more` if more differed than were saved. |
+| "ember.task.version" | `{ id, version }` | no | `items`: the files that differ in one, as "diff.get" lists them; `more` if more differed than were saved. |
 | "ember.task.version.file" | `{ id, version, path }` | no | `base` and `head` of one file. |
 | "ember.recall" | `{ query?, from?, to?, limit?, after? }` or `{ around }` | no | `items`: messages, replies, tasks and reports that have all words of the query; `more`, and `next` to give as `after`. |
 | "ember.archive.list" | `{}` | yes | `items`: chats from before a reset. |

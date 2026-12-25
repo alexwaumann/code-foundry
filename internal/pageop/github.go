@@ -34,7 +34,7 @@ func normalizeTarget(t *pageapi.PullRequestTarget) error {
 	return nil
 }
 
-func normalizeRevision(r *pageapi.PullRequestRevision) error {
+func normalizeRevision(r *prRevision) error {
 	if err := normalizeTarget(&r.PullRequestTarget); err != nil {
 		return err
 	}
@@ -52,7 +52,7 @@ func (d Deps) pullRequest(ctx context.Context, t pageapi.PullRequestTarget) (*v1
 }
 
 // pullRequestAt is the pull request if its head is still the commit the page names.
-func (d Deps) pullRequestAt(ctx context.Context, r pageapi.PullRequestRevision) (*v1.PullRequest, error) {
+func (d Deps) pullRequestAt(ctx context.Context, r prRevision) (*v1.PullRequest, error) {
 	res, err := d.pullRequest(ctx, r.PullRequestTarget)
 	if err != nil {
 		return nil, err

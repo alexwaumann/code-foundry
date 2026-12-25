@@ -53,7 +53,7 @@ func checkPage(home string, pages []string, path string) error {
 	path = filepath.Clean(path)
 	outside := func(how string) error {
 		return fmt.Errorf("%w: %s %s your home directory, and a page must be under it: write it to your "+
-			"folder of artifacts ($%s) or elsewhere under home, or show it without the bridge in a tab with view.open.file",
+			"folder of artifacts ($%s) or elsewhere under home, or show it without the bridge in a tab with file.open",
 			ErrInvalidArgument, path, how, paths.EnvPages)
 	}
 	roots := spellings(home)

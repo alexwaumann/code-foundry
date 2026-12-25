@@ -78,16 +78,14 @@ func TestAvailability(t *testing.T) {
 		{"terminal.new", command.Context{}, true}, // the CLI (no view): owner from --cwd
 		{"terminal.new", command.Context{Window: true, ActiveView: "pullrequests"}, false},
 		{"terminal.new", command.Context{ActiveThreadID: "s1"}, true},
-		{"terminal.close", command.Context{}, false},
-		{"terminal.close", command.Context{ActiveTerminalID: "t1"}, true},
-		{"terminal.kill", command.Context{}, false},
-		{"terminal.kill", command.Context{ActiveTerminalID: "t1"}, true},
+		{"terminal.remove", command.Context{}, false},
 		{"terminal.remove", command.Context{ActiveTerminalID: "t1"}, true},
-		{"terminal.find", command.Context{}, true}, // the CLI (no view): windows decide
-		{"terminal.find", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s1"}, false},
-		{"terminal.find", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s1", ActiveTerminalID: "t1"}, true},
-		{"terminal.find.next", command.Context{Window: true, ActiveView: "projects", ActiveTerminalID: "t1"}, true},
-		{"terminal.find.previous", command.Context{Window: true, ActiveView: "projects"}, false},
+		{"view.find terminal", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s1"}, false},
+		{"view.find terminal", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s1", ActiveTerminalID: "t1"}, true},
+		{"view.find terminal next", command.Context{Window: true, ActiveView: "projects", ActiveTerminalID: "t1"}, true},
+		{"view.find terminal previous", command.Context{Window: true, ActiveView: "projects"}, false},
+		{"view.find file", command.Context{Window: true, ActiveView: "thread", ActiveThreadID: "s1"}, true},
+		{"view.find file next", command.Context{Window: true, ActiveView: "projects", ActiveTerminalID: "t1"}, false},
 		{"page.find", command.Context{}, true},
 		{"page.find", command.Context{Window: true, ActiveView: "prs"}, true}, // a page is in any view: the window knows
 		{"project.add", command.Context{}, true},
@@ -113,8 +111,8 @@ func TestAvailability(t *testing.T) {
 		{"git.fetch", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
 		{"git.push", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, false},
 		{"pr.create", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, false},
-		{"worktree.reveal", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
-		{"worktree.open.editor", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
+		{"file.open-in", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
+		{"file.open-in --app com.apple.finder", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
 		{"thread.new", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
 		// The composer may target no project at all (thread.new --no-project).
 		{"thread.new", command.Context{Window: true, ActiveView: "compose"}, true},
@@ -122,8 +120,7 @@ func TestAvailability(t *testing.T) {
 		{"terminal.new", command.Context{ActiveProjectID: "plain", ActiveWorktreePath: "/plain"}, true},
 	}
 	for _, tt := range tests {
-		c, _ := f.reg.Get(tt.cmd)
-		if got := c.Available(tt.ctx); got != tt.want {
+		if got := callAvailable(t, f.reg, tt.cmd, tt.ctx); got != tt.want {
 			t.Errorf("%s available in %+v = %v, want %v", tt.cmd, tt.ctx, got, tt.want)
 		}
 	}
@@ -132,7 +129,6 @@ func TestAvailability(t *testing.T) {
 func TestBuiltinCommands(t *testing.T) {
 	t.Setenv("HOME", "/Users/me")
 	t.Setenv("SHELL", "/bin/fish")
-	notFound := connect.NewError(connect.CodeNotFound, errors.New("no such terminal"))
 	tests := []struct {
 		name      string
 		cmd       string
@@ -168,15 +164,10 @@ func TestBuiltinCommands(t *testing.T) {
 			wantReq: &v1.UiIntent{Intent: &v1.UiIntent_FocusTerminal_{FocusTerminal: &v1.UiIntent_FocusTerminal{TerminalId: "t9"}}}},
 		{name: "terminal.open needs an id", cmd: "terminal.open", wantErr: command.ErrInvalidArgs},
 		// A short id passes resolution through; it is not delivered as if it named one.
-		{name: "terminal.open of no terminal", cmd: "terminal.open", args: map[string]string{"id": "x"}, wantCode: connect.CodeNotFound},
+		{name: "terminal.open of no terminal", cmd: "terminal.open", args: map[string]string{"terminal": "x"}, wantCode: connect.CodeNotFound},
 		// terminal.new's owners and defaults: commands_terminal_test.go.
 		{name: "terminal.new relative cwd", cmd: "terminal.new", args: map[string]string{"cwd": "rel"}, wantErr: command.ErrInvalidArgs},
-		{name: "terminal.kill", cmd: "terminal.kill", args: map[string]string{"id": "t3"}, wantMsg: "killed terminal t3",
-			wantReq: commandtest.KillTerminal{ID: "t3"}},
-		{name: "terminal.kill backend error passes through", cmd: "terminal.kill", args: map[string]string{"id": "t3"},
-			backendEr: notFound, wantErr: notFound},
-		{name: "terminal.remove from context", cmd: "terminal.remove", ctx: command.Context{ActiveTerminalID: "t4"},
-			wantMsg: "removed terminal t4", wantReq: commandtest.RemoveTerminal{ID: "t4"}},
+		// terminal.remove: commands_terminal_test.go.
 		{name: "project.add with a folder registers it", cmd: "project.add", args: map[string]string{"path": "~/src/app"},
 			wantMsg: "registered repo (r1)", wantJSON: `"id":"r1"`,
 			wantReq: &v1.RegisterProjectRequest{Path: "/Users/me/src/app"}},
@@ -291,4 +282,19 @@ func TestEncodeJSON(t *testing.T) {
 			t.Errorf("%s: got %s, %v; want %s", tt.name, got, err, tt.want)
 		}
 	}
+}
+
+// callAvailable is whether call, a command or one of its rows ("view.find terminal"), is
+// available in uctx.
+func callAvailable(t *testing.T, reg *command.Registry, call string, uctx command.Context) bool {
+	t.Helper()
+	for _, l := range reg.List(uctx, true) {
+		for _, c := range l.Calls {
+			if c.Call == call {
+				return c.Available
+			}
+		}
+	}
+	t.Fatalf("no call %q in %+v", call, uctx)
+	return false
 }

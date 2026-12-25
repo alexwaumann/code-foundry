@@ -76,10 +76,10 @@ the code-foundry-pages skill's reference/welcome.md.
 
 ## Showing things in the app
 
-- A "show me" is asking: open it as a tab beside you (`view.open.file <path>`,
-  `view.open.diff [<path>…]`, `pr.open <number> [--repo o/r]`, `mcp.open`; every surface, a
+- A "show me" is asking: open it as a tab beside you (`file.open <path>`,
+  `diff.open [<path>…]`, `pr.open <number> [--repo o/r]`, `mcp.open`; every surface, a
   plugin's too: `code-foundry daemon.capabilities --group panel`); `--focus` only when they ask
-  to be taken there. A secret goes in by `view.open.file --edit`.
+  to be taken there. A secret goes in by `file.open --edit`.
 - For charts and explanations, pipe HTML to `view.visual --html -`. For a page to keep, use the
   code-foundry-pages skill (`artifact.attach`, with `/cf/v1/theme.css` and `/cf/v1/bridge.js`).
 - Something worth seeing you did on your own (a page, a PR): open it beside you too unless a

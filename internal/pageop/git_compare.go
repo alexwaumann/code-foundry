@@ -9,13 +9,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/alexwaumann/code-foundry/internal/store/plugin"
 	"github.com/alexwaumann/code-foundry/internal/store/project"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
 func init() {
-	provide(func(d Deps) plugin.Provider { return plugin.OneShot(pageapi.GitCompare, &gitCompare{Deps: d}) })
 }
 
 const (
@@ -39,10 +37,10 @@ type gitCompare struct {
 type comparison struct {
 	args  string // what was asked for, without after
 	id    string // of args and everything in it
-	whole pageapi.GitComparison
+	whole pageapi.Differences
 }
 
-func (*gitCompare) Normalize(a *pageapi.GitCompareArgs) error {
+func (*gitCompare) Normalize(a *compareArgs) error {
 	if err := checkTarget(a.CheckoutTarget); err != nil {
 		return err
 	}
@@ -94,12 +92,12 @@ func source(s pageapi.DiffSource) (project.DiffSource, error) {
 	return project.DiffSource{Kind: project.SourceMergeBase}, nil
 }
 
-func (p *gitCompare) Read(ctx context.Context, a pageapi.GitCompareArgs) (pageapi.GitComparison, error) {
+func (p *gitCompare) Read(ctx context.Context, a compareArgs) (pageapi.Differences, error) {
 	after := a.After
 	a.After = ""
 	args, err := json.Marshal(a)
 	if err != nil {
-		return pageapi.GitComparison{}, err
+		return pageapi.Differences{}, err
 	}
 	from, id, _ := cutCursor(after)
 	if after != "" {
@@ -108,33 +106,33 @@ func (p *gitCompare) Read(ctx context.Context, a pageapi.GitCompareArgs) (pageap
 		}
 	}
 	if _, err := p.findCheckout(a.CheckoutTarget); err != nil {
-		return pageapi.GitComparison{}, err
+		return pageapi.Differences{}, err
 	}
 	// Not an empty result: that would say whether the private file it names differs.
 	check := p.Files.CheckEach()
 	for _, path := range a.Paths {
 		if err := check(filepath.Join(a.Worktree, path)); err != nil {
-			return pageapi.GitComparison{}, fileError(err)
+			return pageapi.Differences{}, fileError(err)
 		}
 	}
 	const doing = "comparing this checkout"
 	// With the revision, so that who asks after a change does not get a comparison that
-	// began before it. A change the store has not heard of yet moves git.changes later.
+	// began before it. A change the store has not heard of yet moves the etag of diff.get later.
 	rev, err := p.Git.CheckoutRevision(ctx, a.Project, a.Worktree)
 	if err != nil {
-		return pageapi.GitComparison{}, compareError(ctx, err, doing)
+		return pageapi.Differences{}, compareError(ctx, err, doing)
 	}
 	c, err := p.running.do(ctx, rev+string(args), func(ctx context.Context) (comparison, error) { return p.compare(ctx, a, string(args)) })
 	if err != nil {
-		return pageapi.GitComparison{}, compareError(ctx, err, doing)
+		return pageapi.Differences{}, compareError(ctx, err, doing)
 	}
 	if after != "" && c.id != id {
-		return pageapi.GitComparison{}, pageapi.Errorf(pageapi.Changed, "the comparison has changed since its first page")
+		return pageapi.Differences{}, pageapi.Errorf(pageapi.Changed, "the comparison has changed since its first page")
 	}
 	return p.page(c, from)
 }
 
-func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args string) (comparison, error) {
+func (p *gitCompare) compare(ctx context.Context, a compareArgs, args string) (comparison, error) {
 	base, err := source(*a.Base)
 	if err != nil {
 		return comparison{}, err
@@ -152,7 +150,7 @@ func (p *gitCompare) compare(ctx context.Context, a pageapi.GitCompareArgs, args
 	if c.MergeBase == "" {
 		baseRef = ""
 	}
-	whole := pageapi.GitComparison{
+	whole := pageapi.Differences{
 		Base: resolved(*a.Base, c.Base, baseRef), Head: resolved(*a.Head, c.Head, baseRef),
 		Items:        comparedFiles(c.Files),
 		Totals:       pageapi.CompareTotals{Files: c.TotalFiles, Added: c.TotalAdded, Deleted: c.TotalDeleted},
@@ -236,15 +234,15 @@ func sideRevision(rev string) string {
 }
 
 // page is the part of c that begins at from. The rest is kept for who asks next.
-func (p *gitCompare) page(c comparison, from int) (pageapi.GitComparison, error) {
+func (p *gitCompare) page(c comparison, from int) (pageapi.Differences, error) {
 	if from > len(c.whole.Items) {
-		return pageapi.GitComparison{}, errCursor
+		return pageapi.Differences{}, errCursor
 	}
 	out := c.whole
 	rest := out.Items[from:]
 	n, err := pageSize(rest, comparePageFiles)
 	if err != nil {
-		return pageapi.GitComparison{}, err
+		return pageapi.Differences{}, err
 	}
 	out.Items = rest[:n:n]
 	if out.More = n < len(rest); out.More {

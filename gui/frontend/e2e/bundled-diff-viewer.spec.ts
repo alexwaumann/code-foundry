@@ -16,15 +16,14 @@ const sha = "a".repeat(40);
 function answers(changed: readonly { path: string; base: string; head: string }[], revision = 2): Served["answers"] {
   const version = (text: string, revision: number) => ({ exists: true, etag: String(revision), size: text.length, binary: false, submodule: false, truncated: false, text });
   return {
-    "git.changes": { items: [], more: false, etag: String(revision) },
     "worktree.list": { items: [{ head: sha, status: { base: { name: "origin/main" } } }] },
     "git.log": { base: { kind: "merge-base" }, head: { kind: "working-tree" }, items: [], more: false, total: 0 },
-    "git.compare": {
+    "diff.get": {
       base: { kind: "merge-base", ref: "origin/main", commit: sha }, head: { kind: "working-tree" },
       items: changed.map(({ path }) => ({ path, status: "modified", added: 1, deleted: 1, binary: false, submodule: false, baseEtag: "1", headEtag: String(revision) })), more: false,
-      totals: { files: changed.length, added: changed.length, deleted: changed.length }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [],
+      totals: { files: changed.length, added: changed.length, deleted: changed.length }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [], etag: String(revision),
     },
-    ...Object.fromEntries(changed.flatMap(({ path, base, head }) => [[`git.file ${path} 1`, version(base, 1)], [`git.file ${path} ${String(revision)}`, version(head, revision)]])),
+    ...Object.fromEntries(changed.flatMap(({ path, base, head }) => [[`diff.file ${path} 1`, version(base, 1)], [`diff.file ${path} ${String(revision)}`, version(head, revision)]])),
   };
 }
 
@@ -161,8 +160,12 @@ test("a pull request opens at a file, shows more of it around a change, and list
         pullRequest: { number: 7, title: "Seven", head: { sha: "c".repeat(40), branch: "seven" }, base: { branch: "main" }, state: "open", author: { login: "o" }, url: "https://github.com/o/r/pull/7" },
         reviewers: { items: [], more: false }, viewer: { canUpdate: false, canClose: false, canReopen: false },
       },
-      "pr.diff": { headSha: sha, baseSha: "b".repeat(40), etag: "1", text: patch, size: patch.length, truncated: false },
-      "pr.file": { exists: true, text: textOf(code.map((text, i) => (i === 39 ? "changed();" : text))), truncated: false, binary: false },
+      "diff.get": {
+        base: { kind: "ref", commit: "b".repeat(40) }, head: { kind: "ref", ref: sha, commit: sha }, items: [], more: false,
+        totals: { files: 0, added: 0, deleted: 0 }, skippedNames: 0, refusedFiles: 0, unmatchedPaths: [], etag: "1",
+        patch: { text: patch, size: patch.length, offset: 0, truncated: false, mime: "text/x-diff" },
+      },
+      "diff.file": { exists: true, text: textOf(code.map((text, i) => (i === 39 ? "changed();" : text))), truncated: false, binary: false },
     },
   });
   await expect(title(page)).toHaveText("a.ts");

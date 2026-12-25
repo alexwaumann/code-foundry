@@ -596,8 +596,7 @@ func byName(ops map[string]pageapi.Operation, providers []Provider) (map[string]
 	return out, nil
 }
 
-// ownProviders answer what is about the plugin that calls and not about one of its processes
-// (pageCompanion).
+// ownProviders answer what is about the plugin that calls and not about one of its processes.
 var ownProviders = []Provider{openSurface()}
 
 // CheckProviders reports a declared operation that none of these providers answers, or
@@ -619,7 +618,7 @@ func checkProviders(ops []pageapi.Operation, providers []Provider) error {
 		case provided:
 		case op.Needs != pageapi.InstalledPlugin:
 			return fmt.Errorf("%s has no provider", op.Name)
-		case !isCompanion(op.Name):
+		default:
 			return fmt.Errorf("%s is about the plugin that calls, and the store does not answer it", op.Name)
 		}
 	}

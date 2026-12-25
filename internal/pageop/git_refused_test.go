@@ -70,7 +70,7 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 	d.Git = store
 	r.m, r.store, r.id = manager(t, d), store, p.ID
 
-	sides := []string{`{"kind":"working-tree"}`, `{"kind":"index"}`, `{"kind":"ref","ref":"HEAD"}`, `{"kind":"merge-base"}`, `{"kind":"empty"}`}
+	sides := []string{`"working"`, `"staged"`, `"HEAD"`, `"merge-base"`, `"empty"`}
 	for _, file := range []string{".ssh/config", ".SSH/config", ".netrc", ".aws/credentials", ".code-foundry/daemon.token", ".ssh/none", "hard", "link", "dir/config"} {
 		path := filepath.Join(home, file)
 		want := told(r.m.ReadArtifactResource(t.Context(), "file.read", `{"path":"`+path+`"}`))
@@ -78,16 +78,16 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 			t.Fatalf("file.read of %s: %s", file, want)
 		}
 		for _, side := range sides {
-			if got := r.ask(t, "git.file", `,"path":"`+file+`","source":`+side); got != want {
+			if got := r.ask(t, "diff.file", `,"path":"`+file+`","side":`+side); got != want {
 				t.Errorf("%s of %s: %s, want %s", file, side, got, want)
 			}
 		}
-		if got := r.ask(t, "git.compare", `,"paths":["notes.txt","`+file+`"]`); got != want {
+		if got := r.ask(t, "diff.get", `,"paths":["notes.txt","`+file+`"]`); got != want {
 			t.Errorf("comparing only %s: %s, want %s", file, got, want)
 		}
 	}
 	for _, side := range sides[:4] {
-		if got := r.ask(t, "git.file", `,"path":".zshrc","source":`+side); !strings.Contains(got, `"text":"plain `) {
+		if got := r.ask(t, "diff.file", `,"path":".zshrc","side":`+side); !strings.Contains(got, `"text":"plain `) {
 			t.Errorf(".zshrc of %s: %s", side, got)
 		}
 	}
@@ -102,8 +102,8 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 		{sides[1], sides[0], ".zshrc notes.txt", 7, 3},
 		{sides[4], sides[2], ".zshrc", 3, 1},
 	} {
-		got := r.ask(t, "git.compare", `,"base":`+tc.base+`,"head":`+tc.head)
-		var v pageapi.GitComparison
+		got := r.ask(t, "diff.get", `,"base":`+tc.base+`,"head":`+tc.head)
+		var v pageapi.Differences
 		if err := json.Unmarshal([]byte(got), &v); err != nil {
 			t.Fatalf("%s: %v", got, err)
 		}
@@ -120,10 +120,7 @@ func TestGitReadsRefuseWhatFileReadDoes(t *testing.T) {
 			}
 		}
 	}
-	if got := r.ask(t, "git.changes", ""); !strings.Contains(got, `"items":[{"path":".zshrc","status":"modified"},{"path":"notes.txt","status":"untracked"}],`) {
-		t.Errorf("git.changes: %s", got)
-	}
-	if got := r.ask(t, "git.compare", `,"paths":["."]`); !strings.Contains(got, `"refusedFiles":`) {
+	if got := r.ask(t, "diff.get", `,"paths":["."]`); !strings.Contains(got, `"refusedFiles":`) {
 		t.Errorf("the whole checkout by its name: %s", got)
 	}
 }

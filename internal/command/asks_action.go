@@ -1,6 +1,7 @@
 package command
 
 import (
+	"cmp"
 	"context"
 	"strconv"
 
@@ -33,7 +34,7 @@ func addActionAsk(d ActionDeps) func(context.Context, Context, Args) (*request.A
 			Note: note, Allow: "Add action", Deny: denyLabel,
 			Call: &request.Call{Command: "action.add", Args: map[string]string{
 				"name": name, "command": line, "icon": a.String("icon"), "project": projectID,
-				"in-terminal": strconv.FormatBool(a.Bool("in-terminal")), "on-worktree-create": strconv.FormatBool(a.Bool("on-worktree-create")),
+				"mode": cmp.Or(a.String("mode"), "terminal"), "on-worktree-create": strconv.FormatBool(a.Bool("on-worktree-create")),
 			}},
 		}, nil
 	}
@@ -68,8 +69,8 @@ func editActionAsk(d ActionDeps) func(context.Context, Context, Args) (*request.
 		if a.Has("position") {
 			args["position"] = strconv.Itoa(a.Int("position"))
 		}
-		if a.Has("in-terminal") {
-			args["in-terminal"] = strconv.FormatBool(a.Bool("in-terminal"))
+		if a.Has("mode") {
+			args["mode"] = a.String("mode")
 		}
 		if a.Has("on-worktree-create") {
 			args["on-worktree-create"] = strconv.FormatBool(a.Bool("on-worktree-create"))

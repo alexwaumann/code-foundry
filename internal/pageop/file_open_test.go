@@ -84,7 +84,7 @@ func TestFileOpen(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tabs.tabs = nil
 			res, _, err := p.does("file.open", tc.args)
-			if err != nil || res.Data != nil || res.Message != "" || res.Question != nil || len(tabs.tabs) != 1 {
+			if err != nil || string(res.Data) != `{"existing":false,"focused":true}` || res.Message != "" || res.Question != nil || len(tabs.tabs) != 1 {
 				t.Fatalf("%+v %v, opened %v", res, err, tabs.tabs)
 			}
 			tb := tabs.tabs[0]

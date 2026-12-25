@@ -58,8 +58,8 @@ vi.mock("@/api/files", async (orig) => ({ ...(await orig<typeof import("@/api/fi
 vi.mock("@/api/worktreeDetail", async (orig) => ({ ...(await orig<typeof import("@/api/worktreeDetail")>()), ...(await import("@/test/daemonFakes")).detailFakes }));
 vi.mock("@/api/command", async (orig) => ({ ...(await orig<typeof import("@/api/command")>()), ...(await import("@/test/daemonFakes")).commandFakes }));
 
-const FILE_FIND: CommandView = { name: "file.find", title: "Go to File…", description: "", category: "View", args: [], keybindings: ["cmd+p"], available: true };
-const FILE_FIND_TEXT: CommandView = { name: "file.find.text", title: "Search in Files…", description: "", category: "View", args: [], keybindings: ["cmd+shift+p"], available: true };
+const FILE_FIND: CommandView = { name: "file.goto", title: "Go to File…", description: "", category: "View", args: [], keybindings: ["cmd+p"], available: true };
+const FILE_FIND_TEXT: CommandView = { name: "file.goto", call: "file.goto --text", given: { text: "true" }, title: "Search in Files…", description: "", category: "View", args: [], keybindings: ["cmd+shift+p"], available: true };
 
 function tf(path: string, lines: [number, string, [number, number][]][], o: Partial<TextFileView> = {}): TextFileView {
   return { projectId: "repo-cf", checkout: CF, path, ignored: false, lines: lines.map(([line, text, r]) => ({ line, text, ranges: r.map(([start, end]) => ({ start, end })), cutStart: false, cutEnd: false })), lineCount: lines.length, lineCountCapped: false, ...o };
@@ -97,7 +97,7 @@ async function openText(threadId = "s-1"): Promise<void> {
     useUiStore.getState().select({ kind: "thread", id: threadId });
   });
   act(() => {
-    presentCommand("file.find.text");
+    presentCommand("file.goto --text");
   });
   await settle(10);
 }
@@ -141,7 +141,7 @@ const key = (k: string, o: KeyboardEventInit = {}) => {
 };
 
 describe("opening Text mode", () => {
-  it("file.find.text opens the finder in Text mode, wide, the field focused", async () => {
+  it("file.goto --text opens the finder in Text mode, wide, the field focused", async () => {
     await openText();
     expect(mode()).toBe("text");
     expect(field().getAttribute("placeholder")).toBe("Search text in code-foundry…");
@@ -150,7 +150,7 @@ describe("opening Text mode", () => {
     expect(screen.getByTestId("text-hint").textContent).toContain("A capital letter matches case.");
   });
 
-  it("cmd+shift+p runs file.find.text through the keymap, not the command palette", async () => {
+  it("cmd+shift+p runs file.goto --text through the keymap, not the command palette", async () => {
     act(() => {
       useUiStore.getState().select({ kind: "thread", id: "s-1" });
     });

@@ -64,8 +64,8 @@ export type FocusRegion = "sidebar" | "content" | "palette";
  * What the palette dialog shows: the command list (and arg prompts), the project picker,
  * the member picker of "Run in…" (for `palette.threadId`), the previous prompts
  * (composer.history; components/palette/PromptsPicker.tsx), or the file finder over
- * `palette.threadId` (file.find; components/palette/FileFinder.tsx; its Text mode,
- * `palette.fileMode`, is file.find.text), the Find dialog over every thread (search.open;
+ * `palette.threadId` (file.goto; components/palette/FileFinder.tsx; its Text mode,
+ * `palette.fileMode`, is file.goto --text), the Find dialog over every thread (search.open;
  * components/search/SearchDialog.tsx), Go to Thread (thread.goto; components/palette/GotoThread.tsx),
  * or Go to Pull Request (pr.goto, or a number typed in the command list;
  * components/palette/GotoPullRequest.tsx).
@@ -188,8 +188,8 @@ interface UiState {
   openRunInPicker: (threadId: string, returnTo?: FocusRegion) => void;
   /** Opens the palette on the previous prompts (composer.history's presenter without a focused composer). */
   openPromptsPalette: () => void;
-  /** Opens the palette on the file finder over a thread, in a mode (file.find's and file.find.text's presenters). */
-  openFilesPalette: (threadId: string, mode?: FileFinderMode) => void;
+  /** Opens the palette on the file finder over a thread, in a mode (file.goto's presenters). */
+  openFilesPalette: (threadId: string, mode?: FileFinderMode, query?: string) => void;
   /** Switches the open file finder's mode (Tab, its Files / Text switch). */
   setFileFinderMode: (mode: FileFinderMode) => void;
   /** Opens the palette on the Find dialog over every thread (search.open's presenter). */
@@ -437,9 +437,9 @@ export const useUiStore = create<UiState>()(
         noteReturn(get().palette.open);
         set((s) => ({ palette: { open: true, query: "", commandName: null, page: "prompts", returnTo: returnRegion(s) } }));
       },
-      openFilesPalette: (threadId, mode = "files") => {
+      openFilesPalette: (threadId, mode = "files", query = "") => {
         noteReturn(get().palette.open);
-        set((s) => ({ palette: { open: true, query: "", commandName: null, page: "files", threadId, fileMode: mode, returnTo: returnRegion(s) } }));
+        set((s) => ({ palette: { open: true, query, commandName: null, page: "files", threadId, fileMode: mode, returnTo: returnRegion(s) } }));
       },
       setFileFinderMode: (mode) => {
         set((s) => (s.palette.page === "files" && s.palette.fileMode !== mode ? { palette: { ...s.palette, fileMode: mode } } : s));

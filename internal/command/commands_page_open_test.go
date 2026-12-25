@@ -16,7 +16,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
 )
 
-// page.open: view.open.file's tab for an .html or .htm file, marked as the
+// page.open: file.open's tab for an .html or .htm file, marked as the
 // thread's page (page=1, the title when given), with the page's warnings but the card's
 // height one; nothing is sent when the check fails.
 func TestPageOpen(t *testing.T) {

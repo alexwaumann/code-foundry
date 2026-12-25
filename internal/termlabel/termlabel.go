@@ -23,7 +23,7 @@
 //     (the command line, the tab's title). No shell the user types in is around it, so all of
 //     its text is that command's output. It stays when it exits, too.
 //
-// A free shell (terminal.new-free) has Kind = KindShell and no owner labels at all: no
+// A free shell (terminal.new --no-thread) has Kind = KindShell and no owner labels at all: no
 // Thread, Project or Worktree. It starts in the home directory and belongs to the window's
 // tab that shows it, not to a thread or a project: the reaper removes it when it exits, and
 // never because a thread, worktree or project went away. IsFree tells it apart; it is an
@@ -33,14 +33,14 @@
 // thread's conversation. A thread has at most one running quick shell; terminal.new
 // --quick returns it when it exists.
 //
-// terminal.reset starts a fresh shell for an old one and labels it Replaces = the old
+// terminal.new --replace starts a fresh shell for an old one and labels it Replaces = the old
 // id, so whatever showed the old terminal (a tab) can move to the new one before the old
 // one is removed.
 //
 // A plugin's terminal (terminal/create) has Kind = KindPlugin, Plugin = the plugin's name
 // and Title = the title it gave. It belongs to the plugin, not to a thread or worktree:
 // the plugin's surfaces show it, and the bottom panel shows it only when the user opens
-// it there. It is closed when the plugin is disabled or uninstalled; terminal.close and
+// it there. It is closed when the plugin is disabled or uninstalled; terminal.remove and
 // the shell reaper leave it alone.
 //
 // Claude itself never runs in a terminal. A terminal without labels belongs
@@ -76,7 +76,7 @@ const (
 	// Slot is the place a thread's shell has in the window: SlotQuick for its quick
 	// terminal. Absent: an ordinary terminal tab.
 	Slot = "slot"
-	// Replaces is the id of the terminal a shell was started to replace (terminal.reset).
+	// Replaces is the id of the terminal a shell was started to replace (terminal.new --replace).
 	Replaces = "replaces"
 )
 
@@ -126,14 +126,14 @@ func IsSetup(labels map[string]string) bool { return labels[Kind] == KindSetup }
 func IsCommand(labels map[string]string) bool { return labels[Kind] == KindCommand }
 
 // IsPanel reports whether labels mark a terminal a terminal tab shows (a shell, an
-// action run, a skill's setup or an allowed command): one with an owner, closed with terminal.close, and
+// action run, a skill's setup or an allowed command): one with an owner, closed with terminal.remove, and
 // cleaned up when its owner goes away.
 func IsPanel(labels map[string]string) bool {
 	return IsShell(labels) || IsAction(labels) || IsSetup(labels) || IsCommand(labels)
 }
 
 // Free returns the labels of a free shell: one that belongs to no thread, project or
-// worktree (terminal.new-free).
+// worktree (terminal.new --no-thread).
 func Free() map[string]string { return map[string]string{Kind: KindShell} }
 
 // IsFree reports whether labels mark a free shell: KindShell without a Thread, Project

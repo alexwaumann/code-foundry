@@ -17,8 +17,8 @@ async function selectMainWorktree(page: Page): Promise<void> {
 // CLI); the worktree chord that is left stands in for them.
 test("cmd+shift+o runs worktree.open.editor in the selected thread's worktree", async ({ page }) => {
   await selectMainWorktree(page);
-  await page.keyboard.press("Meta+Shift+o"); // worktree.open.editor
-  await expect.poll(async () => (await invocations()).filter((i) => i.name === "worktree.open.editor").map((i) => i.context?.activeWorktreePath)).toEqual([CF]);
+  await page.keyboard.press("Meta+Shift+o"); // file.open-in
+  await expect.poll(async () => (await invocations()).filter((i) => i.name === "file.open-in").map((i) => i.context?.activeWorktreePath)).toEqual([CF]);
 });
 
 // A failure's output toggle and close button, CLI-started ops and a created PR's Open: unit-tested

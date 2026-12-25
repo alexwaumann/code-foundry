@@ -27,6 +27,8 @@ const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><
     if (!result.ok && result.reason !== "cancelled") $("failed").textContent += args[0] + ": " + result.error;
     return result.ok ? result.data : null;
   };
+  // A side as diff.get and diff.file name it.
+  const word = (s) => s && ({ "working-tree": "working", index: "staged" }[s.kind] || s.ref || s.kind);
   let last, stop = () => {};
   // What the page operations say of it: the files that differ, and the one that the tab is at.
   function compare({ projectId, worktreePath: worktree }, { base, head, path }) {
@@ -34,22 +36,23 @@ const PAGE = `<p id="of"></p><p id="now"></p><button id="sides">Staged</button><
     if (now === last) return;
     last = now;
     stop();
-    stop = cfView.watch("git.changes", { project: projectId, worktree }, async (changes) => {
+    const sides = { ...(base && { base: word(base) }), ...(head && { head: word(head) }) };
+    stop = cfView.watch("diff.get", { project: projectId, worktree }, async (changes) => {
       if (changes.ok) $("heard").textContent = changes.data.etag;
-      const list = await read("git.compare", { project: projectId, worktree, base, head });
+      const list = await read("diff.get", { project: projectId, worktree, ...sides });
       if (!list || now !== last) return;
       $("files").textContent = list.items.map((f) => f.status + " " + f.path).join(", ");
       const file = list.items.find((f) => f.path === path);
-      const version = file && await read("git.file", { project: projectId, worktree, source: head, path, etag: file.headEtag });
+      const version = file && await read("diff.file", { project: projectId, worktree, side: word(head) || "working", path, etag: file.headEtag });
       if (now === last) $("text").textContent = version ? version.text : "";
-    });
+    }, { select: ["etag"] });
   }
   async function patch({ repo, number }) {
     if (last) return;
     last = "read";
     const pr = await read("pr.get", { repo, number });
-    const diff = pr && await read("pr.diff", { repo, number, headSha: pr.commit.sha });
-    if (diff) $("files").textContent = diff.text.match(/^diff --git .*$/gm).join(", ");
+    const diff = pr && await read("diff.get", { repo, number, head: pr.commit.sha });
+    if (diff) $("files").textContent = diff.patch.text.match(/^diff --git .*$/gm).join(", ");
   }
   cfView.subscribe(({ model, location }) => {
     $("of").textContent = model.worktreePath || model.repo + "#" + model.number + (model.threadId ? " of " + model.threadId : "");
@@ -81,7 +84,7 @@ test("one document shows every comparison of a checkout, and what it set is ther
   const pages = await nativePages(page);
   await openApp(page);
   await row(page, "s:s-1").click();
-  await run("view.open.diff", { path: `${CF}/README.md` });
+  await run("diff.open", { path: `${CF}/README.md` });
   await expect(viewer(page).locator("#now")).toHaveText("merge-base, working-tree, README.md, opened at it");
   await expect(page.getByTestId("diff-surface")).toHaveCount(0);
   await expect(viewer(page).locator("#files")).toContainText("modified README.md, untracked");
@@ -141,7 +144,7 @@ test("a thread's words are in the app's band above the page, and stay while the 
   await nativePages(page);
   await openApp(page);
   await row(page, "s:s-1").click();
-  await run("view.open.diff", { path: `${CF}/README.md`, title: "Read me", note: "Only the first part", hide: "compare" });
+  await run("diff.open", { path: `${CF}/README.md`, title: "Read me", note: "Only the first part", hide: "compare" });
   await expect(viewer(page).locator("#now")).toContainText("without compare");
   const band = page.getByTestId("diff-model-band");
   await expect(band).toContainText("Only the first part");

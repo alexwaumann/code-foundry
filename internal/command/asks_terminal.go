@@ -16,11 +16,13 @@ import (
 // denyLabel is the word for a no on a request's card.
 const denyLabel = "Deny"
 
-// newTerminalAsk is terminal.new's question, for a call with a command line. The command does
-// not get a shell with the line typed into it, as the user's own does, but a terminal of its
-// own: everything there is that command's, so the thread can have all of it, and nothing else
-// can be typed into it. So --quick, --pane and --focus mean nothing to a request.
-func newTerminalAsk(d TerminalDeps, free bool) func(context.Context, Context, Args) (*request.Ask, error) {
+// newTerminalAsk is terminal.new's question, for a call with a command line: --run, --argv, or a
+// shell in place of another one whose own command line is given. The command does not get a
+// shell with the line typed into it, as the user's own does, but a terminal of its own:
+// everything there is that command's, so the thread can have all of it, and nothing else can be
+// typed into it. So --pane and --focus mean nothing to a request, and --replace only says where
+// it runs. A shell of no thread (--no-thread) runs it in the home folder.
+func newTerminalAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask, error) {
 	return func(ctx context.Context, c Context, a Args) (*request.Ask, error) {
 		argv, err := a.Words("argv")
 		if err != nil {
@@ -33,7 +35,7 @@ func newTerminalAsk(d TerminalDeps, free bool) func(context.Context, Context, Ar
 		arg := "run"
 		switch {
 		case len(argv) == 0 && line == "":
-			return nil, nil // a shell for the user, with nothing in it
+			return nil, nil // a shell for the user, with nothing in it, or the same shell again
 		case len(argv) > 0 && line != "":
 			return nil, InvalidArg("argv", "pass --run or --argv, not both: the command that the user allows runs by itself, without a program to type into")
 		case line != "":
@@ -44,44 +46,88 @@ func newTerminalAsk(d TerminalDeps, free bool) func(context.Context, Context, Ar
 		if err := shown(arg, line); err != nil {
 			return nil, err
 		}
-		o := owner{}
-		if free {
-			if o.cwd, err = os.UserHomeDir(); err != nil {
-				return nil, err
-			}
-		} else if o, err = shellOwner(ctx, d.Project, d.Thread, c, a.Path("cwd"), a.Path("here"),
-			"terminal.new needs a thread, a worktree, or --cwd inside a registered project"); err != nil {
-			return nil, err
-		}
-		o.cwd = realPath(o.cwd) // a link could lead somewhere else by the time the user reads it
-		if err := shown("cwd", o.cwd); err != nil {
-			return nil, err
-		}
-		return &request.Ask{
-			Title: "Run this command outside the sandbox?", Summary: "Run " + line, Command: line,
-			Note:  "Runs in " + tildePath(o.cwd) + ", in a terminal of its own.",
-			Allow: "Run once", Deny: denyLabel, InThread: true,
-			Run: &request.Run{Argv: argv, Cwd: o.cwd, Project: o.project, Worktree: o.worktree},
-		}, nil
-	}
-}
-
-// rerunAsk is terminal.rerun's question: the line goes into a shell of the user's, as if they
-// had typed it.
-func rerunAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask, error) {
-	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
-		t, text, err := rerunLine(ctx, d.Terminal, a)
+		o, err := askOwner(ctx, d, c, a)
 		if err != nil {
 			return nil, err
 		}
-		if err := shown("command", text); err != nil {
+		return runAsk(argv, line, o)
+	}
+}
+
+// askOwner is who a command line that a thread asks to run belongs to, and where it runs: where
+// terminal.new would start the shell.
+func askOwner(ctx context.Context, d TerminalDeps, c Context, a Args) (owner, error) {
+	switch {
+	case a.String("replace") != "":
+		prev, err := findShell(ctx, d.Terminal, a.String("replace"), "new --replace")
+		if err != nil {
+			return owner{}, err
+		}
+		cwd, labels, err := resetPlace(ctx, d.Thread, prev)
+		if err != nil {
+			return owner{}, err
+		}
+		return owner{thread: labels[termlabel.Thread], project: labels[termlabel.Project], worktree: labels[termlabel.Worktree], cwd: cwd}, nil
+	case a.Bool("no-thread"):
+		home, err := os.UserHomeDir()
+		return owner{cwd: home}, err
+	}
+	return shellOwner(ctx, d.Project, d.Thread, c, a.Path("cwd"), a.Path("here"),
+		"terminal.new needs a thread, a worktree, or --cwd inside a registered project")
+}
+
+// runAsk is the question before argv runs for o: line is what the user reads.
+func runAsk(argv []string, line string, o owner) (*request.Ask, error) {
+	o.cwd = realPath(o.cwd) // a link could lead somewhere else by the time the user reads it
+	if err := shown("cwd", o.cwd); err != nil {
+		return nil, err
+	}
+	return &request.Ask{
+		Title: "Run this command outside the sandbox?", Summary: "Run " + line, Command: line,
+		Note:  "Runs in " + tildePath(o.cwd) + ", in a terminal of its own.",
+		Allow: "Run once", Deny: denyLabel, InThread: true,
+		Run: &request.Run{Argv: argv, Cwd: o.cwd, Project: o.project, Worktree: o.worktree},
+	}, nil
+}
+
+// quickRunAsk is terminal.quick's question, for --run: the line runs as terminal.new --run would
+// run it for the thread.
+func quickRunAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask, error) {
+	return func(ctx context.Context, c Context, a Args) (*request.Ask, error) {
+		line, err := runInput(a.String("run"))
+		if err != nil || line == "" {
+			return nil, err
+		}
+		if err := shown("run", line); err != nil {
+			return nil, err
+		}
+		if t := a.String("thread"); t != "" {
+			c = c.With(ContextThread, t)
+		}
+		o, err := shellOwner(ctx, d.Project, d.Thread, c, "", "", "the quick terminal belongs to a thread: name one")
+		if err != nil {
+			return nil, err
+		}
+		return runAsk([]string{defaultShell()[0], "-lc", line}, line, o)
+	}
+}
+
+// sendAsk is terminal.send's question: the line goes into a shell of the user's, as if they had
+// typed it.
+func sendAsk(d TerminalDeps) func(context.Context, Context, Args) (*request.Ask, error) {
+	return func(ctx context.Context, _ Context, a Args) (*request.Ask, error) {
+		t, text, err := sendLine(ctx, d.Terminal, a)
+		if err != nil {
+			return nil, err
+		}
+		if err := shown("run", text); err != nil {
 			return nil, err
 		}
 		return &request.Ask{
 			Title: "Type this command into your terminal?", Summary: "Type " + text + " into a terminal", Command: text,
 			Note:  "It runs outside the sandbox, in " + terminalPlace(t) + ". The thread does not get its output.",
 			Allow: "Run once", Deny: denyLabel, InThread: true,
-			Call: &request.Call{Command: "terminal.rerun", Args: map[string]string{"id": t.GetId(), "command": text}},
+			Call: &request.Call{Command: "terminal.send", Args: map[string]string{"terminal": t.GetId(), "run": text}},
 		}, nil
 	}
 }

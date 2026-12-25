@@ -3,10 +3,10 @@ import { FindBarView, type FindBarCommands } from "@/components/find/FindBarView
 import { fileCountLabel } from "@/lib/fileFind";
 import { fileFindFocused, finishFileFind, setFileFindQuery, stepFileFind, useFileFindCount, useFileFindFocusSeq, useFileFindQuery, useFileFindStore } from "@/stores/fileFind";
 
-const COMMANDS: FindBarCommands = { find: "file.search", next: "file.search.next", previous: "file.search.previous" };
+const COMMANDS: FindBarCommands = { find: "view.find file", next: "view.find file next", previous: "view.find file previous" };
 
 /**
- * The File tab's find bar (file.search): a band under the tab's two header rows, the same
+ * The File tab's find bar (view.find file): a band under the tab's two header rows, the same
  * in view and edit mode. What is in it is FindBarView's; Escape closes, clears and puts
  * the keyboard back on the code with the current match selected (in the editor, its
  * selection).

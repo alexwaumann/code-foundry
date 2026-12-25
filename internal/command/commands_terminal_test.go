@@ -110,9 +110,10 @@ func TestTerminalNewOwner(t *testing.T) {
 		{name: "outside every project", ctx: cli, args: map[string]string{"cwd": "/cf-test/elsewhere"},
 			wantErr: command.ErrInvalidArgs, wantMsg: "/cf-test/elsewhere is not inside a registered project"},
 		{name: "CLI without any path", ctx: cli, wantErr: command.ErrInvalidArgs, wantMsg: "needs a thread, a worktree, or --cwd"},
-		// The GUI offers it only with a thread or a worktree.
-		{name: "pull requests page", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrUnavailable},
-		{name: "a project alone is not enough", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "compose"}, wantErr: command.ErrUnavailable},
+		// The GUI offers it only with a thread or a worktree (CallWhen), and refuses it without.
+		{name: "pull requests page", ctx: command.Context{Window: true, ActiveView: "pullrequests"}, wantErr: command.ErrInvalidArgs, wantMsg: "needs a thread, a worktree"},
+		{name: "a project alone is not enough", ctx: command.Context{ActiveProjectID: "r1", Window: true, ActiveView: "compose"}, wantErr: command.ErrInvalidArgs,
+			wantMsg: "needs a thread, a worktree"},
 		{name: "bad argv", ctx: cli, args: map[string]string{"here": app, "argv": `"oops`}, wantErr: command.ErrInvalidArgs},
 	}
 	for _, tt := range tests {
@@ -161,84 +162,90 @@ func TestTerminalNewOwner(t *testing.T) {
 	}
 }
 
-func TestTerminalClose(t *testing.T) {
+// ended is what term was asked to close, kill or remove.
+func ended(term *commandtest.Terminal) []any {
+	var out []any
+	for _, r := range term.Requests() {
+		switch r.(type) {
+		case commandtest.CloseTerminal, commandtest.KillTerminal, commandtest.RemoveTerminal:
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// terminal.remove closes a shell or an action's run as its tab does, removes one that has
+// exited, and kills any other that runs, which asks first (Kill Terminal before).
+func TestTerminalRemove(t *testing.T) {
+	running, exited := v1.TerminalState_TERMINAL_STATE_RUNNING, v1.TerminalState_TERMINAL_STATE_EXITED
+	terminals := func() []*v1.Terminal {
+		return []*v1.Terminal{
+			{Id: "t-shell1234567", State: running, Labels: termlabel.Shell("s1", "r1", "/w")},
+			{Id: "t-plugin", State: running, Labels: termlabel.PluginTerminal("p", "x")},
+			{Id: "t-done", State: exited, Labels: termlabel.PluginTerminal("p", "y")},
+		}
+	}
 	tests := []struct {
-		name    string
-		ctx     command.Context
-		args    map[string]string
-		backend error
-		wantErr error
-		wantID  string
+		name     string
+		ctx      command.Context
+		args     map[string]string
+		asks     bool
+		wantMsg  string
+		wantReqs []any
+		wantErr  error
+		wantCode connect.Code
 	}{
-		{name: "from context", ctx: command.Context{ActiveTerminalID: "t4"}, wantID: "t4"},
-		{name: "explicit id", args: map[string]string{"id": "t5"}, wantID: "t5"},
+		{name: "a shell from context", ctx: command.Context{ActiveTerminalID: "t-shell1234567"}, wantMsg: "closed terminal t-shell1234567",
+			wantReqs: []any{commandtest.CloseTerminal{ID: "t-shell1234567"}}},
+		{name: "a shell by suffix", args: map[string]string{"terminal": "4567"}, wantMsg: "closed terminal t-shell1234567",
+			wantReqs: []any{commandtest.CloseTerminal{ID: "t-shell1234567"}}},
+		{name: "another terminal that runs asks first", args: map[string]string{"terminal": "t-plugin"}, asks: true, wantMsg: "killed and removed terminal t-plugin",
+			wantReqs: []any{commandtest.KillTerminal{ID: "t-plugin"}, commandtest.RemoveTerminal{ID: "t-plugin"}}},
+		{name: "one that has exited", args: map[string]string{"terminal": "t-done"}, wantMsg: "removed terminal t-done",
+			wantReqs: []any{commandtest.RemoveTerminal{ID: "t-done"}}},
 		{name: "no terminal", wantErr: command.ErrInvalidArgs},
-		{name: "backend error passes through", args: map[string]string{"id": "t6"},
-			backend: connect.NewError(connect.CodeNotFound, errors.New("no such terminal")), wantID: "t6"},
+		{name: "an unknown terminal", args: map[string]string{"terminal": "t-gone"}, wantCode: connect.CodeNotFound},
+		{name: "an unknown suffix", args: map[string]string{"terminal": "zzzz"}, wantCode: connect.CodeNotFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			term := &commandtest.Terminal{Err: tt.backend}
+			term := &commandtest.Terminal{Terminals: terminals()}
 			reg := newRegistry()
 			if err := command.RegisterTerminal(reg, command.TerminalDeps{Terminal: term}); err != nil {
 				t.Fatal(err)
 			}
-			res, err := reg.Invoke(context.Background(), tt.ctx, "terminal.close", tt.args)
+			res, err := reg.Invoke(context.Background(), tt.ctx, "terminal.remove", tt.args)
+			if tt.asks {
+				var ce *command.ConfirmError
+				if !errors.As(err, &ce) || ce.Label != "Kill" || len(ended(term)) != 0 {
+					t.Fatalf("err = %v, requests %v; want the question first", err, ended(term))
+				}
+				res, err = reg.Invoke(context.Background(), tt.ctx, "terminal.remove", tt.args, command.Confirmed(true))
+			}
 			switch {
 			case tt.wantErr != nil:
 				if !errors.Is(err, tt.wantErr) {
 					t.Fatalf("err = %v, want %v", err, tt.wantErr)
 				}
 				return
-			case tt.backend != nil:
-				if !errors.Is(err, tt.backend) {
-					t.Fatalf("err = %v, want %v", err, tt.backend)
+			case tt.wantCode != 0:
+				if connect.CodeOf(err) != tt.wantCode {
+					t.Fatalf("err = %v, want %v", err, tt.wantCode)
 				}
+				return
 			case err != nil:
 				t.Fatal(err)
-			case res.Message != "closed terminal "+tt.wantID:
-				t.Errorf("message = %q", res.Message)
+			case res.Message != tt.wantMsg:
+				t.Errorf("message = %q, want %q", res.Message, tt.wantMsg)
 			}
-			reqs := term.Requests()
-			if len(reqs) != 1 || reqs[0].(commandtest.CloseTerminal).ID != tt.wantID {
-				t.Errorf("requests = %v, want Close %s", reqs, tt.wantID)
+			if reqs := ended(term); !slices.EqualFunc(reqs, tt.wantReqs, func(a, b any) bool { return commandtest.Equal(a, b) }) {
+				t.Errorf("requests = %v, want %v", reqs, tt.wantReqs)
 			}
 		})
 	}
-	reg := newRegistry()
-	shells := map[string]bool{"t-shell1234567": true}
-	listed := &commandtest.Terminal{Terminals: []*v1.Terminal{{Id: "t-shell1234567"}, {Id: "t-other"}}}
-	if err := command.RegisterTerminal(reg, command.TerminalDeps{
-		Terminal: listed, IsShell: func(id string) bool { return shells[id] },
-	}); err != nil {
-		t.Fatal(err)
-	}
-	c, _ := reg.Get("terminal.close")
-	if c.Confirm != "" || c.Title != "Close Terminal" || c.Category != "Terminal" {
-		t.Errorf("terminal.close = %+v, want title Close Terminal, category Terminal, no confirmation", c)
-	}
-	// A terminal that is not a shell (one without labels).
-	if c.Available(command.Context{ActiveTerminalID: "t-other", ActiveThreadID: "s1"}) {
-		t.Error("terminal.close offered on a terminal that is not a shell")
-	}
-	if !c.Available(command.Context{ActiveTerminalID: "t-shell1234567", ActiveThreadID: "s1"}) {
-		t.Error("terminal.close not offered on a shell")
-	}
-	_, err := reg.Invoke(context.Background(), command.Context{ActiveTerminalID: "t-other"}, "terminal.close", nil)
-	if !errors.Is(err, command.ErrUnavailable) || !strings.Contains(err.Error(), "use terminal.kill") {
-		t.Errorf("terminal.close on a terminal that is not a shell = %v, want unavailable, use terminal.kill", err)
-	}
-	// A suffix resolves before availability looks the terminal up.
-	if res, err := reg.Invoke(context.Background(), command.Context{}, "terminal.close", map[string]string{"id": "4567"}); err != nil || res.Message != "closed terminal t-shell1234567" {
-		t.Errorf("terminal.close by suffix = %v, %q", err, res.Message)
-	}
-	_, err = reg.Invoke(context.Background(), command.Context{}, "terminal.close", map[string]string{"id": "t-gone"})
-	if !errors.Is(err, command.ErrUnavailable) || !strings.HasSuffix(err.Error(), "no terminal t-gone") {
-		t.Errorf("terminal.close on an unknown terminal = %v, want no terminal t-gone", err)
-	}
-	_, err = reg.Invoke(context.Background(), command.Context{}, "terminal.close", map[string]string{"id": "zzzz"})
-	if connect.CodeOf(err) != connect.CodeNotFound {
-		t.Errorf("terminal.close on an unknown suffix = %v, want not found", err)
+	c, _ := newTerminalRegistry(t, &commandtest.Terminal{}, nil).Get("terminal.remove")
+	if c.Title != "Close Terminal" || c.Category != "Terminal" || c.Available(command.Context{}) || !c.Available(command.Context{ActiveTerminalID: "t1"}) {
+		t.Errorf("terminal.remove = %q in %q; want Close Terminal in Terminal, offered on a terminal", c.Title, c.Category)
 	}
 }
 

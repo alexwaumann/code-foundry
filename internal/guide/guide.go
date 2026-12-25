@@ -41,7 +41,7 @@ func Write(w io.Writer, cmds []*v1.Command, self string) {
 	p("- Ids (threads `s-...`, action runs `r-...`, subscriptions `sub-...`, terminals `t-...`) may be given as a unique")
 	p("  suffix of at least 4 characters: `code-foundry thread get 8f3a`.")
 	p("- Exit code: 0 done; 1 failed, not found or refused; 2 bad usage; 3 it asks first and did nothing (`--yes`")
-	p("  answers it); 124 timed out. `action run --wait` and `action wait`: the action's own, or 125.")
+	p("  answers it); 124 timed out. `action run --wait` and `action output --watch`: the action's own, or 125.")
 	p("  A failed `--json` prints `{\"error\", \"code\", \"data\"?}`: why, and what was done or found all the same.")
 	p("  \"daemon connection lost\" (1) means the daemon restarted mid-call: `thread wait` and `send --wait` wait again")
 	p("  once by themselves; after anything else, check what it did before running it again.")

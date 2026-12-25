@@ -44,6 +44,9 @@ To update one: load `/cf/v1/bridge.js` (a self-contained page: first line
 | `thread.transcript`'s `agent`: a subagent's `toolUseId` | its `id` in `thread.agents`, as `thread.usage` takes it |
 | `thread.item`'s `itemId`, `projectIds` of `thread.search` and `thread.prompts`, `thread.attachment`'s `mimeType`, `part` and `more` | `item`, `projects`, `mime`, `offset` and `next` (a byte offset, as `backdrop.read` has) |
 | `pr.diff`'s `part` and `more` | `offset` and `next`, with the `etag` of the first part |
+| The reads `git.changes`, `git.compare`, `git.file`, `pr.diff`, `pr.file` | `diff.get` (watch it with `select: ["etag"]` to hear of a change), `diff.file`. A side is a word, `working`, `staged`, `merge-base` or `empty`, or a ref, in place of `{kind, ref}`; `git.file`'s `source` is `side`. A pull request's are the same reads with `repo`, `number` and `head`; its patch is `diff.get`'s `patch` |
+| The reads `thread.attachment`, `terminal.get`, `action.run.get`, `action.run.output`, `action.last`, `companion.status`, `editor.list`, `file.match.text` | `file.read` with the attachment's `path`, `terminal.list` with `terminal`, `action.runs` with `run`, `action.output`, `action.runs`, `terminal.list` with `key`, `file.apps`, `file.search` |
+| The actions `editor.open`, `file.reveal`, `diff.show`, `pr.diff.show`, `view.open.gallery`, `companion.open`, `companion.focus`, `terminal.reset` | `file.open-in` (with `app: "com.apple.finder"` to show it in Finder), `diff.open` (with `repo` and `number` for a pull request), `file.open` with `images`, `terminal.new` with `key`, or with `replace` |
 | `action.run.output`'s `first`, and `before: data.start` there and in `terminal.text` | `before`, there when there is something earlier: give it back as `before` |
 | `skill.search`'s and `file.infer`'s `offset`; `ember.archive.read`'s `next`, a number | `after`: `next` of the page before, a text |
 | `file.match.text`'s `lines`, `lineCount`, `lineCountCapped` | `lines`: `{items, more, total}`, without `total` above 999 |
@@ -82,7 +85,7 @@ What a `cf.on` source gave has other names too:
 | `ui` | Nothing. It was removed without a replacement. | |
 
 `cfView.on` and `useEvent` had a plugin's event sources: `threads` is `thread.list`, `gitops` is
-the `operations` of `worktree.list`, a project's `git_status` is `worktree.list` and `git.changes`, and the others are
+the `operations` of `worktree.list`, a project's `git_status` is `worktree.list` and `diff.get`, and the others are
 as above. `event` and `snapshot` are gone: a watch gives the whole value each time. A plugin's
 program watches the same resources with `pluginsdk.Watch`.
 
@@ -106,17 +109,17 @@ these changes. It gets no message above it: `code-foundry page.check <path>` nam
 | `cfView.open("thread")`, `cfView.open("terminal")`, and `open-thread`, `open-terminal` in `actions` | `cfView.invoke("thread.open", {id})`, `cfView.invoke("terminal.new", {thread})` |
 | `useResource(name, args, [paths])` | `useResource(name, args, {select: [paths]})` |
 | `useThreads()`, `useThread(id)` | `useResource("thread.list", args, {select})`, `useResource("thread.get", {id}, {select})` |
-| `readPullRequestDiff`, `readPullRequestFile`, `parsePatch` | `usePullRequestDiff` and `Diff`; `cfView.read("pr.diff", …)`, `cfView.read("pr.file", …)` |
+| `readPullRequestDiff`, `readPullRequestFile`, `parsePatch` | `usePullRequestDiff` and `Diff`; `cfView.read("diff.get", …)`, `cfView.read("diff.file", …)` |
 | `phraseAtCaret(text, before, after)` | A line of your own: a space where the text around the caret has none |
 | `ember.task`, `thread.snooze-events` | `ember.task.list` with its `task`, `thread.snooze.events` |
 | `cf.run` of `theme.show`, `memory.show`, `layout.show`, `ember.task.show`, `ember.request.show` | `cf.read` of `theme.list` (its `theme`), `memory.list` and `ember.task.list` (its `task`); `cf.run` of `layout.get`. Ember's requests are for the user and Ember alone |
-| `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.list`, `editor.list`, `skill.search`, `settings.get` |
+| `cf.run` of `usage.show`, `thread.placement.check`, `plugin.env`, `worktree.editors`, `skill.browse`, `settings.path` | `cf.read` of `thread.usage`, `thread.placement`, `plugin.list`, `file.apps`, `skill.search`, `settings.get` |
 | `cf.run` of `thread.items`, `plugin.threads`, `plugin.terminals` | `cf.read` of `thread.transcript`, of `thread.list` and `terminal.list` with a `plugin` |
 | `pr.github.open`, `pr.link.open`, `pr.search.open` | `cf.invoke("url.open", {url})`: a pull request's `url`, the link, the `searchUrl` of a project list of `pr.list` |
 | `pr.link.copy`, `pr.branch.copy` | `cf.copyText(text)`: the pull request's `url`, its `head.branch` |
 | `search.activity` | `search.list`: the `state` and `unseen` of its `items` |
 | `ember.reset.review`, `thread.pull-request-owner` | Nothing: only the app has a use for them |
-| `bundle` of `editor.icon` | `app` |
+| `bundle` of `editor.icon` | `icon` of each app in `file.apps` |
 | `status` of a search, a subagent (`thread.agents`), a tool call, an MCP server, a step of a thread's `setup` and a notification; `unseenStatus` | `state`, `unseenState`. A thread, its report, a changed file and a check keep `status` |
 | `at` of a report, of Ember's messages and records and of a plugin's log line; `sentAt` of a prompt, `itemCreatedAt` of a search's hit | `createdAt`. An archive of Ember's has `archivedAt`, its use `lastUsedAt` |
 | `reportStatus`, `reportSummary`, `reportAt` of a thread on Ember's board | `report`, as `thread.get` has it |

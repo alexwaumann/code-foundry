@@ -49,7 +49,7 @@ async function pickThread(question: PageQuestion, signal: AbortSignal, agree: ()
 }
 
 /** Actions that show the tab of what they made. */
-const showTheirTab: ReadonlySet<string> = new Set(["terminal.new", "companion.open"]);
+const showTheirTab: ReadonlySet<string> = new Set(["terminal.new"]);
 /** The tab that an operation opens often covers its page, which then still hears how it went. */
 export const opensTab = (command: string) => pageOperations.get(command)?.kind === "navigation" || showTheirTab.has(command);
 

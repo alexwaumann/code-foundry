@@ -38,7 +38,7 @@ import (
 //   - A removed thread: archive_thread, which drops whatever the layout still has of it.
 //   - A terminal removed (a shell is removed as soon as it exits): its tab closes and a thread
 //     forgets it (drop_terminal). A thread's quick terminal removed: the quick terminal is
-//     drawn closed (set_quick). A shell labelled replaces=<old> (terminal.reset): the old
+//     drawn closed (set_quick). A shell labelled replaces=<old> (terminal.new --replace): the old
 //     terminal's tab follows it (replace_terminal).
 //   - A commit that closed terminal tabs by themselves (Result.Closed) or ended a thread's
 //     terminals (Result.Ended): those terminals end. Tabs closed with their thread
@@ -658,7 +658,7 @@ func (g *layoutGlue) layoutEvent(ev layoutstore.Event) {
 }
 
 // end kills and removes terminal id in the background: a shell or an action run (what
-// terminal.close ends), never a plugin's terminal or an unlabelled one, which their owners
+// terminal.remove ends), never a plugin's terminal or an unlabelled one, which their owners
 // end.
 func (g *layoutGlue) end(id string) {
 	t, err := g.opts.Terminals.Get(g.ctx, id)

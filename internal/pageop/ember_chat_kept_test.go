@@ -140,7 +140,7 @@ func TestEmberWordsKept(t *testing.T) {
 		for _, op := range []struct{ name, args string }{
 			{"thread.pending", `{"id":"` + emberThread + `"}`},
 			{"thread.agents", `{"id":"` + emberThread + `"}`},
-			{"thread.attachment", `{"path":"/attachments/0123abcd.png"}`},
+			{"file.read", `{"path":"/attachments/0123abcd.png"}`},
 		} {
 			if got := read(op.name, op.args); strings.Contains(got, "Ember's chat") == tc.reads {
 				t.Errorf("%s by %+v: %s", op.name, tc.by, got)

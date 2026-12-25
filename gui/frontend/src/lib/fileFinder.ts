@@ -1,5 +1,5 @@
 /**
- * The file finder's rows (file.find, cmd+P). Pure: what the query asks for, how a
+ * The file finder's rows (file.goto, cmd+P). Pure: what the query asks for, how a
  * match's name and project name split into bold and plain runs from the daemon's
  * positions, and the empty query's two groups (Changed in this thread, Recently opened).
  * components/palette/FileFinder.tsx renders them.

@@ -31,12 +31,12 @@ func TestTerminalsAreFollowed(t *testing.T) {
 		}
 		one, other := create(termlabel.QuickShell("t-1", "p", "/w")), create(map[string]string{"mine": "x"})
 		f := follow(t, d, map[string]string{
-			"terminal.list": `{}`, "terminal.get": `{"id":"` + one.ID + `"}`, "terminal.text": `{"id":"` + one.ID + `"}`,
+			"terminal.list": `{}`, "terminal.list#one": `{"terminal":"` + one.ID + `"}`, "terminal.text": `{"terminal":"` + one.ID + `"}`,
 		})
 		f.want("at first", map[string][]string{
-			"terminal.list": {`"id":"` + one.ID + `"`, `"kind":"other"`, `"labels":[{"name":"mine","value":"x"}]`},
-			"terminal.get":  {`"kind":"shell","threadId":"t-1","projectId":"p","worktreePath":"/w","quick":true`, `"state":"running"`, `"argv":["/bin/zsh","-l"]`},
-			"terminal.text": {`{"text":"","start":0,"end":1,"total":1}`},
+			"terminal.list":     {`"id":"` + one.ID + `"`, `"kind":"other"`, `"labels":[{"name":"mine","value":"x"}]`},
+			"terminal.list#one": {`"kind":"shell","threadId":"t-1","projectId":"p","worktreePath":"/w","quick":true`, `"state":"running"`, `"argv":["/bin/zsh","-l"]`},
+			"terminal.text":     {`{"text":"","start":0,"end":1,"total":1}`},
 		})
 
 		_ = terms.Emit(one.ID, []byte("a\r\nb\r\nc"))
@@ -44,7 +44,7 @@ func TestTerminalsAreFollowed(t *testing.T) {
 		_ = terms.Emit(other.ID, []byte("x"))
 		f.want("another one's output", nil)
 		_ = terms.SetFacts(one.ID, "/w/sub", "curl -H token=s3cret", "login --password s3cret")
-		got := f.want("a command runs", map[string][]string{"terminal.list": {`"busy":true`}, "terminal.get": {`"liveCwd":"/w/sub"`, `"busy":true`}})
+		got := f.want("a command runs", map[string][]string{"terminal.list": {`"busy":true`}, "terminal.list#one": {`"liveCwd":"/w/sub"`, `"busy":true`}})
 		if all := fmt.Sprint(got); strings.Contains(all, "s3cret") || strings.Contains(all, "curl") {
 			t.Errorf("a command line got out: %s", all)
 		}
@@ -59,17 +59,17 @@ func TestTerminalsAreFollowed(t *testing.T) {
 			_ = terms.SetTitle(one.ID, fmt.Sprint("step ", i))
 			time.Sleep(time.Millisecond)
 		}
-		f.want("titles", map[string][]string{"terminal.list": {`"title":"step 49"`}, "terminal.get": {`"title":"step 49"`}})
+		f.want("titles", map[string][]string{"terminal.list": {`"title":"step 49"`}, "terminal.list#one": {`"title":"step 49"`}})
 
 		_ = terms.Exit(one.ID, 3)
-		f.want("it exited", map[string][]string{"terminal.list": {`"exitCode":3`}, "terminal.get": {`"state":"exited","exitCode":3`, `"endedAt":"`}})
+		f.want("it exited", map[string][]string{"terminal.list": {`"exitCode":3`}, "terminal.list#one": {`"state":"exited","exitCode":3`, `"endedAt":"`}})
 		late, err := terms.Get(t.Context(), one.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
 		_ = terms.Remove(t.Context(), one.ID)
 		gone := f.want("it is removed", map[string][]string{
-			"terminal.list": {other.ID}, "terminal.get": {"not-found: "}, "terminal.text": {"not-found: "},
+			"terminal.list": {other.ID}, "terminal.list#one": {"not-found: "}, "terminal.text": {"not-found: "},
 		})
 		if strings.Contains(gone["terminal.list"], one.ID) {
 			t.Errorf("still listed: %s", gone["terminal.list"])
@@ -102,7 +102,7 @@ func TestTerminalTextWindow(t *testing.T) {
 		`"rows":1,"unwrap":true`:    `"text":"end"`,
 		`"rows":100000,"before":10`: `"start":0,"end":10,"total"`,
 	} {
-		if got := told(m.ReadArtifactResource(t.Context(), "terminal.text", `{"id":"`+term.ID+`",`+args+`}`)); !strings.Contains(got, want) {
+		if got := told(m.ReadArtifactResource(t.Context(), "terminal.text", `{"terminal":"`+term.ID+`",`+args+`}`)); !strings.Contains(got, want) {
 			t.Errorf("%s: %.200s, want %s", args, got, want)
 		}
 	}
@@ -126,7 +126,7 @@ func TestTerminalTextReaders(t *testing.T) {
 	users, own := create(termlabel.Shell("s-1", "p", "/w")), create(termlabel.CommandTerminal("s-1", "p", "/w", "rq-1", "make"))
 	d.Requests = &queue{free: map[string]bool{"s-1 " + own.ID: true}}
 	m := manager(t, d)
-	args := func(term terminal.Terminal) string { return `{"id":"` + term.ID + `"}` }
+	args := func(term terminal.Terminal) string { return `{"terminal":"` + term.ID + `"}` }
 	refused := func(err error) bool { return err != nil && strings.Contains(err.Error(), "may read by itself") }
 	agent := command.Asker{Agent: true, Thread: "s-1"}
 	for _, tt := range []struct {

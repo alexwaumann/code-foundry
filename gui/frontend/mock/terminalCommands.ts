@@ -58,9 +58,10 @@ function quickLabels(thread: string, project: string, worktree: string): Record<
 }
 
 /** A terminal as a command's JSON gives it (protojson of the Terminal). */
-/** The terminal as terminal.get has it now: the --json of a verb that starts one. */
+/** The terminal as terminal.list has it now: the --json of a verb that starts one (terminalResult). */
 async function terminalJson(world: World, id: string): Promise<string> {
-  return JSON.stringify(await world.operationResult("terminal.get", { id }));
+  const list = (await world.operationResult("terminal.list", { terminal: id })) as { items: unknown[] };
+  return JSON.stringify(list.items[0] ?? {});
 }
 
 /** InvalidArg's refusal (an *ArgError: InvalidArgument, its words alone). */
@@ -332,12 +333,12 @@ function table(rows: string[][]): string {
   return rows.map((r) => r.map((c, i) => (i === r.length - 1 ? c : c + " ".repeat((widths[i] ?? 0) - Array.from(c).length + 2))).join("")).join("\n");
 }
 
-/** rerunLine: the shell that terminal.rerun types into, and the line. */
-function rerunLine(world: World, a: Record<string, string>) {
-  const t = findShell(world, a.id ?? "", "rerun");
+/** sendLine: the shell that terminal.send types into, and the line. */
+function sendLine(world: World, a: Record<string, string>) {
+  const t = findShell(world, a.terminal ?? "", "send");
   if (t.state === TerminalState.EXITED) failedPrecondition(`terminal ${t.id} has exited`);
   if (t.foreground) failedPrecondition(`terminal ${t.id} is running ${t.foreground}; run it again once that has ended`);
-  const line = a.command || t.lastCommand;
+  const line = a.run || t.lastCommand;
   if (line.trim() === "") failedPrecondition(`terminal ${t.id} has no last command`);
   if (line.endsWith(COMMAND_CUT)) failedPrecondition(`terminal ${t.id}'s last command is too long to run again`);
   return { t, text: runInput(line) };
@@ -352,9 +353,10 @@ function terminalPlace(t: { labels: Record<string, string>; cwd: string; liveCwd
 /**
  * newTerminalAsk (asks_terminal.go): terminal.new's question for a call with a command line. The
  * command gets a terminal of its own rather than a shell with the line typed in, so that all of
- * its text is that command's.
+ * its text is that command's. --replace only says where it runs, and --no-thread runs it in the
+ * home folder.
  */
-function newTerminalAsk(world: World, ctx: UiContext | undefined, a: Record<string, string>, free: boolean): MockAsk | null {
+function newTerminalAsk(world: World, ctx: UiContext | undefined, a: Record<string, string>): MockAsk | null {
   let argv = words(a, "argv");
   let line = runInput(a.run ?? "");
   let arg = "run";
@@ -363,13 +365,73 @@ function newTerminalAsk(world: World, ctx: UiContext | undefined, a: Record<stri
   if (line !== "") argv = [DEFAULT_SHELL[0] ?? "/bin/zsh", "-lc", line];
   else [arg, line] = ["argv", quoteArgs(argv)];
   shown(arg, line);
-  const o = free ? { cwd: HOME, project: "", worktree: "" } : shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
+  return runAsk(argv, line, askOwner(world, ctx, a));
+}
+
+/** askOwner: where terminal.new would start the shell. */
+function askOwner(world: World, ctx: UiContext | undefined, a: Record<string, string>): { cwd: string; project: string; worktree: string } {
+  if (a.replace) {
+    const { cwd, labels } = resetPlace(world, findShell(world, a.replace, "new --replace"));
+    return { cwd, project: labels[PROJECT] ?? "", worktree: labels[WORKTREE] ?? "" };
+  }
+  if (a["no-thread"] === "true") return { cwd: HOME, project: "", worktree: "" };
+  return shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
+}
+
+/** runAsk: the question before argv runs for o. */
+function runAsk(argv: string[], line: string, o: { cwd: string; project: string; worktree: string }): MockAsk {
   shown("cwd", o.cwd);
   return {
     title: "Run this command outside the sandbox?", summary: `Run ${line}`, command: line,
     note: `Runs in ${tildePath(o.cwd)}, in a terminal of its own.`, allow: "Run once", deny: DENY_LABEL, inThread: true,
     run: { argv, cwd: o.cwd, project: o.project, worktree: o.worktree },
   };
+}
+
+/** replaceShell: terminal.new --replace, a fresh shell in place of shell old, in its owner's folder now, with its labels. */
+async function replaceShell(world: World, a: Record<string, string>, argv: string[], run: string): Promise<InvokeOut> {
+  if (a["no-thread"] === "true" || a.cwd) invalidArg("a shell in place of another starts where its owner works: leave out --no-thread and --cwd");
+  const old = findShell(world, a.replace ?? "", "new --replace");
+  const { cwd, labels } = resetPlace(world, old);
+  labels[REPLACES] = old.id;
+  const t = world.create(argv.length ? argv : old.argv, cwd, labels, "shell", { cols: old.cols, rows: old.rows });
+  // The daemon's glue: the old terminal's tab follows the new one (replace_terminal).
+  world.followReset(old.id, t.id);
+  try {
+    await world.close(old.id);
+  } catch (err) {
+    if (!(err instanceof CommandError && err.kind === "notfound")) throw new CommandError("unavailable", `started terminal ${t.id} in ${cwd}, but could not close ${old.id}: ${(err as Error).message}`);
+  }
+  let msg = `replaced terminal ${old.id}: ${t.id} starts in ${cwd}`;
+  if (run) {
+    await typeRun(world, t.id, run);
+    msg += " and ran the command in it";
+  }
+  return { message: msg, resultJson: await terminalJson(world, t.id) };
+}
+
+/** quickRun: terminal.quick --run, typed into the thread's quick terminal at its prompt, else a new terminal of the thread runs it. */
+async function quickRun(world: World, ctx: UiContext | undefined, a: Record<string, string>): Promise<InvokeOut> {
+  if (a.open === "false") invalidArg("--run types into the quick terminal, so it does not close it");
+  const run = runInput(a.run ?? "");
+  const thread = a.thread || ctx?.activeThreadId || "";
+  if (!thread) invalidArg("the quick terminal belongs to a thread: run it with a thread (--thread)");
+  const result = (terminalId: string, message: string) => ({ message, resultJson: JSON.stringify({ revision: 0, threadId: thread, open: false, terminalId }) });
+  const running = quickTerminal(world, thread);
+  // AtPrompt: no foreground job (POST /__mock/terminal/facts sets one).
+  if (running && !world.term(running).foreground) {
+    await typeRun(world, running, run);
+    return result(running, `thread ${thread}'s quick terminal is ${running}; ran the command in it`);
+  }
+  const c = { ...(ctx ?? {}), activeThreadId: thread } as UiContext;
+  const owner = shellOwner(world, c, "", "", "the quick terminal belongs to a thread");
+  const labels = running ? shellLabels(owner.thread, owner.project, owner.worktree) : quickLabels(owner.thread, owner.project, owner.worktree);
+  const t = world.create([...DEFAULT_SHELL], owner.cwd, labels, "shell");
+  let msg = running ? `thread ${thread}'s quick terminal ${running} is busy; created terminal ${t.id}` : `created thread ${thread}'s quick terminal ${t.id}`;
+  // Busy: never typed into a command that is running; a new shell of the thread runs it.
+  if (running) msg += openTerminalTab(world, c, owner.thread, t.id, "", wantsFocus(c, a));
+  await typeRun(world, t.id, run);
+  return result(t.id, `${msg} and ran the command in it`);
 }
 
 export function terminalCommands(world: World): CommandEntry[] {
@@ -385,62 +447,39 @@ export function terminalCommands(world: World): CommandEntry[] {
   };
   return [
     verb("terminal.new", {
-      when: (ctx) => Boolean(ctx?.activeThreadId || ctx?.activeWorktreePath || !ctx?.activeView),
-      whyUnavailable: () => "a terminal belongs to a thread or a worktree: select one, or from the CLI run inside a registered project (or pass --cwd)",
-      asks: (ctx, a) => newTerminalAsk(world, ctx, a, false),
+      // No When: only the call without arguments needs a thread or a worktree to own the shell,
+      // and the daemon's CallWhen for that reaches no list the window reads. Run says what it lacks.
+      callDetail: (_ctx, a) => (a.replace ? resetDetail(findShell(world, a.replace, "new --replace")) : ""),
+      asks: (ctx, a) => newTerminalAsk(world, ctx, a),
       run: async (ctx, a) => {
+        if (a.key) invalidArg("a key names a plugin's own terminal: only that plugin's page opens one by it");
         // The mock's hooks for a slow or failing start (POST /__mock/terminal/new).
         const fail = world.terminalNewFail;
         world.terminalNewFail = null;
         if (world.terminalNewDelayMs > 0) await new Promise((r) => setTimeout(r, world.terminalNewDelayMs));
         if (fail !== null) throw new CommandError("unavailable", fail);
         let argv = words(a, "argv");
-        if (argv.length === 0) argv = [...DEFAULT_SHELL];
         const run = runInput(a.run ?? "");
-        const thread = ctx?.activeThreadId ?? "";
-        let quick = a.quick === "true";
-        let busy = "";
-        if (quick) {
-          if (!thread) invalidArg("the quick terminal belongs to a thread: run it with a thread (--context-thread)");
-          const running = quickTerminal(world, thread);
-          // AtPrompt: no foreground job (POST /__mock/terminal/facts sets one).
-          if (running && run && world.term(running).foreground) {
-            // Busy: never typed into a command that is running; a new shell of the thread runs it.
-            quick = false;
-            busy = `thread ${thread}'s quick terminal ${running} is busy; `;
-          } else if (running) {
-            let msg = `thread ${thread}'s quick terminal is ${running}`;
-            if (run) {
-              await typeRun(world, running, run);
-              msg += "; ran the command in it";
-            }
-            return { message: msg, resultJson: await terminalJson(world, running) };
+        if (a.replace) return replaceShell(world, a, argv, run);
+        if (argv.length === 0) argv = [...DEFAULT_SHELL];
+        if (a["no-thread"] === "true") {
+          // Given, not filled in from the active thread (Args.Given).
+          if (givenArg(ctx, "thread") || a.cwd) invalidArg("a shell of no thread starts in the home folder: leave out --thread and --cwd");
+          const t = world.create(argv, HOME, { [KIND]: "shell" }, "shell");
+          let msg = `created terminal ${t.id} in ${HOME}`;
+          msg += openTerminalTab(world, ctx, "", t.id, a.pane ?? "", wantsFocus(ctx, a));
+          if (run) {
+            await typeRun(world, t.id, run);
+            msg += " and ran the command in it";
           }
+          return { message: msg, resultJson: await terminalJson(world, t.id) };
         }
         const owner = shellOwner(world, ctx, a.cwd ?? "", a.here ?? "", "terminal.new needs a thread, a worktree, or --cwd inside a registered project");
-        const labels = quick ? quickLabels(owner.thread, owner.project, owner.worktree) : shellLabels(owner.thread, owner.project, owner.worktree);
         // Manager.Create: the shell starts only in a folder.
         if (!folderOnDisk(world, owner.cwd)) throw new CommandError("invalid", `invalid terminal spec: cwd ${goQuote(owner.cwd)} is not a directory`);
-        const t = world.create(argv, owner.cwd, labels, "shell");
-        let msg = `${busy}created terminal ${t.id}`;
-        if (quick) msg = `created thread ${owner.thread}'s quick terminal ${t.id}`;
-        else msg += openTerminalTab(world, ctx, owner.thread, t.id, a.pane ?? "", wantsFocus(ctx, a));
-        if (run) {
-          await typeRun(world, t.id, run);
-          msg += " and ran the command in it";
-        }
-        return { message: msg, resultJson: await terminalJson(world, t.id) };
-      },
-    }),
-    verb("terminal.new-free", {
-      asks: (ctx, a) => newTerminalAsk(world, ctx, a, true),
-      run: async (ctx, a) => {
-        let argv = words(a, "argv");
-        if (argv.length === 0) argv = [...DEFAULT_SHELL];
-        const run = runInput(a.run ?? "");
-        const t = world.create(argv, HOME, { [KIND]: "shell" }, "shell");
-        let msg = `created terminal ${t.id} in ${HOME}`;
-        msg += openTerminalTab(world, ctx, "", t.id, a.pane ?? "");
+        const t = world.create(argv, owner.cwd, shellLabels(owner.thread, owner.project, owner.worktree), "shell");
+        let msg = `created terminal ${t.id}`;
+        msg += openTerminalTab(world, ctx, owner.thread, t.id, a.pane ?? "", wantsFocus(ctx, a));
         if (run) {
           await typeRun(world, t.id, run);
           msg += " and ran the command in it";
@@ -451,7 +490,8 @@ export function terminalCommands(world: World): CommandEntry[] {
     verb("terminal.list", {
       run: async (_ctx, a) => {
         // One read, which the text shows and the JSON is. It has no command lines, so the text says only whether something runs.
-        const list = (await world.operationResult("terminal.list", a.plugin ? { plugin: a.plugin } : {})) as TerminalListResult;
+        const args = Object.fromEntries(["terminal", "key", "thread", "plugin"].filter((k) => a[k]).map((k) => [k, a[k]]));
+        const list = (await world.operationResult("terminal.list", args)) as TerminalListResult;
         const rows = [["ID", "STATE", "CWD", "BUSY", "LABELS"]];
         for (const t of list.items) {
           const state = t.state === "exited" && t.exitCode !== undefined ? `exited ${String(t.exitCode)}` : t.state;
@@ -461,76 +501,66 @@ export function terminalCommands(world: World): CommandEntry[] {
         return { message: table(rows), resultJson: JSON.stringify(list) };
       },
     }),
-    verb("terminal.close", {
-      // Only shells and action runs: an unlabelled one ends with terminal.kill and terminal.remove.
-      when: (ctx) => hasTerminal(ctx) && isPanelTerminal(ctx),
-      whyUnavailable: (ctx) => {
-        const why = notShell(ctx);
-        return why.endsWith("is not a shell") ? `${why}; use terminal.kill` : why;
-      },
-      run: async (_ctx, a) => {
-        const id = a.id ?? "";
-        await world.close(id);
-        return { message: `closed terminal ${id}`, resultJson: "" };
-      },
-    }),
-    verb("terminal.kill", {
-      when: hasTerminal,
-      confirm: (_ctx, a) => `Kill terminal ${killTerminalName(world, a.id ?? "")}? Its process is terminated.`,
-      run: (_ctx, a) => {
-        const id = a.id ?? "";
-        void world.hangup(id);
-        return `killed terminal ${id}`;
-      },
-    }),
     verb("terminal.remove", {
       when: hasTerminal,
-      run: (_ctx, a) => {
-        const id = a.id ?? "";
-        world.remove(id);
-        return `removed terminal ${id}`;
+      // A terminal that is neither a shell nor an action's run asks first while it runs (ConfirmIf).
+      confirmIf: (_ctx, a) => {
+        const t = world.terms.get(a.terminal ?? "");
+        return t !== undefined && t.state !== TerminalState.EXITED && !isPanel(t.labels);
       },
-    }),
-    verb("terminal.reset", {
-      when: (ctx) => hasTerminal(ctx) && isPanelTerminal(ctx),
-      whyUnavailable: notShell,
-      callDetail: (_ctx, a) => resetDetail(findShell(world, a.id ?? "", "reset")),
+      confirm: (_ctx, a) => `Kill terminal ${killTerminalName(world, a.terminal ?? "")}? Its process is terminated.`,
+      confirmLabel: "Kill",
       run: async (_ctx, a) => {
-        const old = findShell(world, a.id ?? "", "reset");
-        const { cwd, labels } = resetPlace(world, old);
-        labels[REPLACES] = old.id;
-        const t = world.create(old.argv, cwd, labels, "shell", { cols: old.cols, rows: old.rows });
-        // The daemon's glue: the old terminal's tab follows the new one (replace_terminal).
-        world.followReset(old.id, t.id);
-        try {
-          await world.close(old.id);
-        } catch (err) {
-          if (!(err instanceof CommandError && err.kind === "notfound")) throw new CommandError("unavailable", `started terminal ${t.id} in ${cwd}, but could not close ${old.id}: ${(err as Error).message}`);
+        const id = a.terminal ?? "";
+        const t = world.terms.get(id);
+        if (!t) throw new CommandError("notfound", `no terminal ${id}`);
+        if (t.state === TerminalState.EXITED) {
+          world.remove(id);
+          return { message: `removed terminal ${id}`, resultJson: "" };
         }
-        return { message: `reset terminal ${old.id}: ${t.id} starts in ${cwd}`, resultJson: await terminalJson(world, t.id) };
+        if (isPanel(t.labels)) {
+          await world.close(id);
+          return { message: `closed terminal ${id}`, resultJson: "" };
+        }
+        await world.hangup(id);
+        try {
+          world.remove(id);
+        } catch (err) {
+          if (!(err instanceof CommandError && err.kind === "notfound")) throw err;
+        }
+        return { message: `killed and removed terminal ${id}`, resultJson: "" };
       },
     }),
-    verb("terminal.rerun", {
+    verb("terminal.send", {
       when: (ctx) => hasTerminal(ctx) && isPanelTerminal(ctx),
       whyUnavailable: notShell,
-      // rerunAsk: the line goes into a shell of the user's, as if they had typed it.
+      // sendAsk: the line goes into a shell of the user's, as if they had typed it.
       asks: (_ctx, a) => {
-        const { t, text } = rerunLine(world, a);
-        shown("command", text);
+        const { t, text } = sendLine(world, a);
+        shown("run", text);
         return {
           title: "Type this command into your terminal?", summary: `Type ${text} into a terminal`, command: text,
           note: `It runs outside the sandbox, in ${terminalPlace(t)}. The thread does not get its output.`,
-          allow: "Run once", deny: DENY_LABEL, inThread: true, call: { command: "terminal.rerun", args: { id: t.id, command: text } },
+          allow: "Run once", deny: DENY_LABEL, inThread: true, call: { command: "terminal.send", args: { terminal: t.id, run: text } },
         };
       },
       run: async (_ctx, a) => {
-        const { t, text } = rerunLine(world, a);
+        const { t, text } = sendLine(world, a);
         await typeRun(world, t.id, text);
         return { message: `ran ${text} in terminal ${t.id}`, resultJson: "" };
       },
     }),
     verb("terminal.quick", {
-      run: (ctx, a) => {
+      // quickRunAsk: --run runs as terminal.new --run would run it for the thread.
+      asks: (ctx, a) => {
+        const line = runInput(a.run ?? "");
+        if (!line) return null;
+        shown("run", line);
+        const at = a.thread ? { ...ctx, activeThreadId: a.thread } as UiContext : ctx;
+        return runAsk([DEFAULT_SHELL[0] ?? "/bin/zsh", "-lc", line], line, shellOwner(world, at, "", "", "the quick terminal belongs to a thread: name one"));
+      },
+      run: async (ctx, a) => {
+        if (a.run) return quickRun(world, ctx, a);
         const st = world.layout.state();
         let thread = a.thread ?? "";
         if (!thread) {
@@ -549,7 +579,7 @@ export function terminalCommands(world: World): CommandEntry[] {
         if (givenArg(ctx, "height") && a.open === undefined) {
           // A height drag: the open state stays as it is.
           const c = apply(world, { op: "set_quick", thread, open, height }, !callerIsUser(ctx));
-          return Promise.resolve(layoutResult(ctx, c, `thread ${thread}'s quick terminal is ${String(height)} px high`, { revision: c.rev, threadId: thread, open }));
+          return layoutResult(ctx, c, `thread ${thread}'s quick terminal is ${String(height)} px high`, { revision: c.rev, threadId: thread, open });
         }
         const focus = wantsFocus(ctx, a);
         const res: { revision: number; threadId: string; open: boolean; terminalId?: string } = { revision: 0, threadId: thread, open: want };
@@ -562,7 +592,7 @@ export function terminalCommands(world: World): CommandEntry[] {
         }
         const c = apply(world, { op: "set_quick", thread, open: want, height }, !focus);
         res.revision = c.rev;
-        return Promise.resolve(layoutResult(ctx, c, msg, res));
+        return layoutResult(ctx, c, msg, res);
       },
     }),
     verb("terminal.detach-companion", {
@@ -603,7 +633,7 @@ export function terminalCommands(world: World): CommandEntry[] {
     }),
     verb("terminal.open", {
       run: (ctx, a) => {
-        const id = a.id ?? "";
+        const id = a.terminal ?? "";
         const focus = wantsFocus(ctx, a);
         const t = world.terms.get(id);
         if (!t) throw new CommandError("notfound", `no terminal ${id}`);

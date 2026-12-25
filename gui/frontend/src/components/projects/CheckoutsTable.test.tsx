@@ -125,8 +125,8 @@ describe("the right-click menu's parts", () => {
     fireEvent.click(split);
     await settle();
     expect(screen.queryByTestId("checkout-menu")).toBeNull();
-    expect(lastInvocation("worktree.reveal")?.args).toEqual({ worktree: FIX });
-    expect(lastInvocation("worktree.reveal")?.context).toMatchObject({ activeProjectId: "repo-cf", activeWorktreePath: FIX });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ base: FIX, app: "com.apple.finder" });
+    expect(lastInvocation("file.open-in")?.context).toMatchObject({ activeProjectId: "repo-cf", activeWorktreePath: FIX });
   });
 
   it("Enter on it reveals too; ArrowRight opens the apps: Finder, the editors, then Terminal", async () => {
@@ -139,7 +139,7 @@ describe("the right-click menu's parts", () => {
     fireEvent.keyDown(split, { key: "Enter" });
     await settle();
     expect(screen.queryByTestId("checkout-menu")).toBeNull();
-    expect(lastInvocation("worktree.reveal")?.args).toEqual({ worktree: FIX });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ base: FIX, app: "com.apple.finder" });
 
     split = within(openMenu(FIX)).getByTestId("checkout-menu-open-in");
     const apps = openSub(split, "checkout-menu-open-in-menu");
@@ -147,7 +147,7 @@ describe("the right-click menu's parts", () => {
     fireEvent.click(within(apps).getByTestId("open-in-editor"));
     await settle();
     expect(screen.queryByTestId("checkout-menu")).toBeNull();
-    expect(lastInvocation("worktree.open.editor")?.args).toEqual({ worktree: FIX, app: "com.microsoft.VSCode" });
+    expect(lastInvocation("file.open-in")?.args).toEqual({ base: FIX, app: "com.microsoft.VSCode" });
 
     split = within(openMenu(FIX)).getByTestId("checkout-menu-open-in");
     fireEvent.click(within(openSub(split, "checkout-menu-open-in-menu")).getByTestId("open-in-terminal"));
@@ -161,6 +161,6 @@ describe("the right-click menu's parts", () => {
     const split = within(openMenu(FIX)).getByTestId("checkout-menu-open-in");
     fireEvent.click(within(split).getByTestId("checkout-menu-open-in-more"));
     expect(screen.getByTestId("checkout-menu-open-in-menu")).toBeTruthy();
-    expect(lastInvocation("worktree.reveal")).toBeUndefined();
+    expect(lastInvocation("file.open-in")).toBeUndefined();
   });
 });

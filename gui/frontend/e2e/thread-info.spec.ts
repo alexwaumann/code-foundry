@@ -202,7 +202,7 @@ test("split rows: a click runs the row, the ellipsis opens its menu under the ro
   await prMore.hover();
   await expect.poll(() => lit(pr, prMore)).toEqual([blocks.half, blocks.full, blocks.none]);
 
-  const reveals = async () => (await invocations()).filter((i) => i.name === "worktree.reveal").length;
+  const reveals = async () => (await invocations()).filter((i) => i.name === "file.open-in" && i.args.app === "com.apple.finder").length;
   // Open in: the ellipsis opens the menu under the row, at its width, and reveals nothing.
   // While it is up only the ellipsis block is lit, wherever the pointer is.
   await openInMore.click();

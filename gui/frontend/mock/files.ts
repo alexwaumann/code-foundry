@@ -1084,7 +1084,7 @@ export class MockFiles {
   }
 
   /**
-   * fsx.Writer.Editable (Filesystem.CheckEdit, view.open.file --edit's check): the path the
+   * fsx.Writer.Editable (Filesystem.CheckEdit, file.open --edit's check): the path the
    * File tab could edit and save, or make, or why not. The mock's files are all writable.
    */
   editable(baseDir: string, path: string): string {

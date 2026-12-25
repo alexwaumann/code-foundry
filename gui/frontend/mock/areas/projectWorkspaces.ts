@@ -8,7 +8,6 @@ import { verb, type CommandEntry } from "../command";
 import { CommandError } from "../errors";
 import type { InvokeOut } from "../gitops";
 import type { MockWorkspace, World } from "../world";
-import { gitOpResult, editorApp, openEditorOp } from "./projectGitOps";
 import { describeWorkspace } from "./projectRules";
 
 /** Registry.projectNamer: a project id's name, else the ref as given. */
@@ -28,8 +27,8 @@ export async function workspaceOut(world: World, message: string, w: MockWorkspa
   return { message, resultJson: JSON.stringify(items[0]) };
 }
 
-/** findWorkspace (the reveal and open commands' lookup): id, or name in any case. */
-function findWorkspace(world: World, ref: string): MockWorkspace {
+/** findWorkspace (file.open-in's lookup and others): id, or name in any case. */
+export function findWorkspace(world: World, ref: string): MockWorkspace {
   const w = [...world.workspaces.values()].find((x) => x.id === ref || x.name.toLowerCase() === ref.toLowerCase());
   if (!w) throw new ConnectError(`workspace ${ref} not found (code-foundry workspace list)`, Code.NotFound);
   return w;
@@ -55,7 +54,6 @@ const splitList = (s: string) =>
  */
 export function workspaceCommands(world: World, addFolder: (root: string, name: string, primary: string) => Promise<InvokeOut>): CommandEntry[] {
   const name = projectNamer(world);
-  const inWorkspaceView = (ctx: UiContext | undefined) => Boolean(ctx?.activeWorkspaceId) || !ctx?.activeView || ctx.activeView === "projects";
   return [
     verb("workspace.new", {
       run: (_ctx, a) => {
@@ -124,33 +122,6 @@ export function workspaceCommands(world: World, addFolder: (root: string, name: 
       run: (_ctx, a) => {
         world.removeWorkspace(a.workspace ?? "");
         return `removed workspace ${a.workspace ?? ""}`;
-      },
-    }),
-    verb("workspace.reveal", {
-      when: inWorkspaceView,
-      run: (ctx, a) => {
-        const dir = world.workspaceDirOf(findWorkspace(world, wsRef(ctx, a)));
-        return Promise.resolve({ message: `revealed ${dir}`, resultJson: JSON.stringify({ path: dir }) });
-      },
-    }),
-    verb("workspace.open.editor", {
-      when: inWorkspaceView,
-      run: async (ctx, a) => {
-        const ref = wsRef(ctx, a);
-        const bundle = (a.app ?? "").trim();
-        if (!bundle) throw new CommandError("invalid", "name the editor app by its bundle id (editor list lists them)");
-        const w = findWorkspace(world, ref);
-        let app: ReturnType<typeof editorApp>;
-        try {
-          app = editorApp(bundle);
-        } catch (err) {
-          // installedEditor's refusal is the command's ArgError, without the store's prefix.
-          throw err instanceof CommandError ? new CommandError("invalid", err.message.replace(/^invalid argument: /, "")) : err;
-        }
-        const dir = world.workspaceDirOf(w);
-        const op = await openEditorOp(world, dir, "", 0, app.bundleId);
-        gitOpResult(op);
-        return { message: `opened ${dir} in ${app.name}`, resultJson: JSON.stringify({ path: dir, app: app.bundleId }) };
       },
     }),
   ];

@@ -1,3 +1,4 @@
+import { FINDER_BUNDLE_ID } from "@/api/gitops";
 import { useMemo, useState, type ReactElement } from "react";
 import { useShallow } from "zustand/react/shallow";
 import {
@@ -461,7 +462,7 @@ function OpenInRow({ threadId }: { threadId: string }) {
   if (!cwd) return null;
   const ctx = () => threadContext(threadId);
   const reveal = () =>
-    void runCommand("worktree.reveal", { worktree: cwd }, ctx());
+    void runCommand("file.open-in", { base: cwd, app: FINDER_BUNDLE_ID }, ctx());
   const more = (
     <RowMore
       label="Open in options"
@@ -479,8 +480,8 @@ function OpenInRow({ threadId }: { threadId: string }) {
           data-app={a.bundleId}
           onSelect={() =>
             void runCommand(
-              "worktree.open.editor",
-              { worktree: cwd, app: a.bundleId },
+              "file.open-in",
+              { base: cwd, app: a.bundleId },
               ctx(),
             )
           }

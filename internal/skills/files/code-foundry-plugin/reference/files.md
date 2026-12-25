@@ -11,7 +11,7 @@ is no default `base`.
 | Read | Arguments | Data |
 | --- | --- | --- |
 | "file.stat" (also a watch) | `{ path, base? }` | `path`, `realPath`, `exists`, `dir`, `size`, `modifiedAt`, `etag`, `mime`, `media` ("image", "pdf", "audio" or "video"), `viewable` (the File tab can show it), `outsideHome`, `editable`. |
-| "file.read" | `{ path, base?, offset?, length?, tail?, etag?, after? }` | `etag`, `size`, `offset`, `next`, `mark`, `binary`, `mime`, and `text` or `contents` (base64). |
+| "file.read" | `{ path, base?, offset?, length?, tail?, etag?, after? }` | `etag`, `size`, `offset`, `next`, `mark`, `binary`, `mime`, and `text` or `contents` (base64). Also an image or a PDF sent to a thread, by the path in its message, in parts of 1 MiB. |
 | "file.url" | `{ path, base? }` | `url`, `mime`, `size`, `etag`. |
 
 In React, use [the hooks](#a-file-in-react), which do all that follows.
@@ -52,7 +52,7 @@ const stop = cfView.watch("file.stat", { path }, (stat) => {
 - A text file comes as `text`, cut between characters. A part of it that is not valid
   UTF-8 comes as `contents`, so check which one is there. A file with `binary: true` always
   has `contents`. An empty file has `text: ""`. Every read that gives a file's contents
-  ("file.read", "git.file", "backdrop.read") has them in these same fields, with `mime`.
+  ("file.read", "diff.file", "backdrop.read") has them in these same fields, with `mime`.
 - For a log, pass `tail: true` and a `length`: the last whole lines. After a change read on
   with `after: mark` of the last part and no `etag`, until there is no `next`. If the file
   was cut or written anew, the code is `changed`: read the tail again. An etag cannot tell
@@ -74,7 +74,7 @@ is left out, and nothing says that it was.
 | Read | Arguments | Data |
 | --- | --- | --- |
 | "file.match" | `{ checkouts, query?, filesOnly?, limit? }` | `items`, best first: `projectId`, `checkout`, `path`, `dir`, `ignored`, and `pathPositions` to mark; `more`. |
-| "file.match.text" | `{ checkouts, query, matchCase?, wholeWord?, regex?, limit? }` | `items`, a file each, with `path` and `lines`: `items` (`line`, `text`, `ranges`), `more` and `total`; `more`, `timedOut`, `caseSensitive`. |
+| "file.search" | `{ checkouts, query, matchCase?, wholeWord?, regex?, limit? }` | `items`, a file each, with `path` and `lines`: `items` (`line`, `text`, `ranges`), `more` and `total`; `more`, `timedOut`, `caseSensitive`. |
 | "file.infer" | `{ checkouts, path, after? }` | The files that a path in a text may mean: `items`, `more`, and `next` to give as `after`. Open the only one, or ask. |
 | "file.directories" | `{ prefix }` | Folders that complete a path as it is typed: `items` (`path`, `name`, `git`), `more`, `completion`. |
 | "file.ignored" | `{ project, text?, limit? }` | What Git ignores in a project, and what `text` as a pattern would include in searches. |
@@ -83,7 +83,7 @@ is left out, and nothing says that it was.
 A path in a result is relative to its `checkout`, so `{ base: checkout, path }` reads or opens
 it. Positions and ranges count characters as `Array.from(text)` has them.
 
-"file.match" is quick enough for each key press. "file.match.text" comes in one answer, after
+"file.match" is quick enough for each key press. "file.search" comes in one answer, after
 up to 12 seconds in a large checkout. Abort the one before when the user types on: that stops
 the work too.
 
@@ -93,7 +93,7 @@ async function search(query) {
   searching?.abort()
   searching = new AbortController()
   const { signal } = searching
-  const found = await cfView.read("file.match.text", { checkouts, query }, { signal })
+  const found = await cfView.read("file.search", { checkouts, query }, { signal })
   if (!signal.aborted) found.ok ? render(found.data.items) : showError(found.error)
 }
 ```
@@ -158,8 +158,7 @@ as the reads and return no data. `ok: false` comes with the reason in `error`.
 | Operation | Arguments | Effect |
 | --- | --- | --- |
 | "file.open" | `{ path, base?, line?, endLine?, edit? }` | A tab of the app, in the viewer the user has chosen. A file that is open already gets its tab shown, at the line. |
-| "editor.open" | `{ path, base?, line?, app? }` | The user's own editor, or `app`, an editor's id from "editor.list", at no line. Takes a folder too. |
-| "file.reveal" | `{ path, base? }` | Selected in Finder, never opened or run. Takes a folder too. |
+| "file.open-in" | `{ path, base?, line?, app? }` | The user's own editor, or `app`, an editor's id from "file.apps", at no line; `app: "com.apple.finder"` selects it in Finder, never opened or run. Takes a folder too. |
 
 ```js
 row.onclick = () => cfView.invoke("file.open", { path: "src/queue.ts", base: checkout, line: 28, endLine: 35 })

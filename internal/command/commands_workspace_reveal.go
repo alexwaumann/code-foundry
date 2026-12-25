@@ -3,55 +3,12 @@ package command
 import (
 	"context"
 	"fmt"
-	"reflect"
 	"strings"
 
 	"connectrpc.com/connect"
 
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 )
-
-// RegisterWorkspaceReveal registers workspace.reveal: the Projects view's workspace pages
-// show the workspace's folder in Finder. worktree.reveal cannot: it only reveals registered
-// worktrees, and a workspace's folder is its root or its managed dir under the config home.
-// reveal may be nil (RevealInFinder), as for RegisterSettings: the daemon passes none.
-func RegisterWorkspaceReveal(r *Registry, b WorkspaceBackend, reveal RevealFunc) error {
-	if reveal == nil {
-		reveal = RevealInFinder
-	}
-	return r.RegisterAll(Command{
-		Name:  "workspace.reveal",
-		JSON:  reflect.TypeFor[OpenedFolder](),
-		Title: "Open Workspace in Finder",
-		Description: "Show a workspace's folder in Finder: its root when it has one, else its own folder " +
-			"(where its CLAUDE.md, AGENTS.md and .claude/skills live).",
-		Category: "Workspace",
-		Args: []ArgSpec{
-			{Name: "workspace", Type: String, Positional: true, Description: "Workspace id or name (default: the active workspace)"},
-		},
-		When: func(c Context) bool {
-			return c.ActiveWorkspaceID != "" || c.ActiveView == "" || c.ActiveView == "projects"
-		},
-		Run: func(ctx context.Context, c Context, a Args) (Result, error) {
-			ref := strings.TrimSpace(a.String("workspace"))
-			if ref == "" {
-				ref = c.ActiveWorkspaceID
-			}
-			if ref == "" {
-				return Result{}, InvalidArg("workspace", "name the workspace (an id or a name)")
-			}
-			w, err := findWorkspace(ctx, b, ref)
-			if err != nil {
-				return Result{}, err
-			}
-			dir := workspaceFolder(w)
-			if err := reveal(ctx, dir); err != nil {
-				return Result{}, err
-			}
-			return Result{Message: "revealed " + dir, JSON: OpenedFolder{Path: dir}}, nil
-		},
-	})
-}
 
 // findWorkspace is the workspace ref names: its id, or its name in any case.
 func findWorkspace(ctx context.Context, b WorkspaceLister, ref string) (*v1.Workspace, error) {

@@ -34,7 +34,8 @@ func askOf(t *testing.T, reg *command.Registry, uctx command.Context, name strin
 	return ce
 }
 
-// terminal.kill names the terminal by what a user sees of it, else its id.
+// terminal.remove of a terminal that runs and is no shell names it by what a user sees of it,
+// else its id.
 func TestTerminalKillConfirmNamesTheTerminal(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -53,8 +54,9 @@ func TestTerminalKillConfirmNamesTheTerminal(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFixture(t)
+			tt.terminal.State = v1.TerminalState_TERMINAL_STATE_RUNNING
 			f.term.Terminals = []*v1.Terminal{tt.terminal}
-			ce := askOf(t, f.reg, command.Context{}, "terminal.kill", map[string]string{"id": "t9"})
+			ce := askOf(t, f.reg, command.Context{}, "terminal.remove", map[string]string{"terminal": "t9"})
 			if ce.Message != tt.want || ce.Label != "Kill" {
 				t.Errorf("asked %q (%q), want %q (Kill)", ce.Message, ce.Label, tt.want)
 			}

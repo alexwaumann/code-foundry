@@ -235,7 +235,7 @@
  *   GET  /__mock/gh/calls                         (GhService/GetWorktreeDetail call counts;
  *        "ListReviewerCandidates query" counts the searches)
  *   POST /__mock/gitops/fail?command=git.push   (that kind of git operation's next run finishes FAILED;
- *        also git.fetch, git.pull, pr.create, pr.open (--browser, the branch's), worktree.open.editor, worktree.reveal, url.open)
+ *        also git.fetch, git.pull, pr.create, pr.open (--browser, the branch's), file.open-in, url.open)
  *   POST /__mock/gh/pr-fail?command=pr.get             (that command's next run fails: pr.get --fresh
  *        as GitHub refusing the refresh; also pr.task (the fork refusal; ask and explain
  *        as GitHub failing the read), pr.merge as a moved head, and pr.review as unconfirmed)

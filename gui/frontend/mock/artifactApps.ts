@@ -56,7 +56,8 @@ async function launched(launch: Promise<GitOp>): Promise<void> {
 
 /** The actions that open another app. */
 export const launches: Readonly<Record<string, (world: World, args: Args) => Promise<void>>> = {
-  "editor.open": (world, a) => launched(openEditorOp(world, ...target(world, a), Number(a.line ?? 0), String(a.app ?? ""))),
-  "file.reveal": (world, a) => launched(revealOp(world, ...target(world, a))),
+  "file.open-in": (world, a) => a.app === "com.apple.finder"
+    ? launched(revealOp(world, ...target(world, a)))
+    : launched(openEditorOp(world, ...target(world, a), Number(a.line ?? 0), String(a.app ?? ""))),
   "url.open": (world, a) => launched(openUrlOp(world, new URL(String(a.url)).href)),
 };

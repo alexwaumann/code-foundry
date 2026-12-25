@@ -5,20 +5,21 @@ import "time"
 // Terminals.
 var (
 	// TerminalList is terminal.list.
-	TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage, "The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret.")
-	// TerminalGet is terminal.get.
-	TerminalGet = watch[TerminalTarget, Terminal]("terminal.get", AnyPage, "One terminal.")
+	TerminalList = watch[TerminalListArgs, TerminalListResult]("terminal.list", AnyPage, "The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. The command that runs in a shell is not among what it tells, since its arguments can hold a secret. With terminal, that one: an unknown one is an error. With key, the shell that the plugin's page opened by it, or none: that is read, not followed.")
 	// TerminalText is terminal.text.
 	TerminalText = watch[TerminalTextArgs, TerminalRows]("terminal.text", AnyPage, "What a terminal shows, as plain text: its screen, or more rows of what scrolled off it. A watch has it at most about ten times a second. Reading and watching leave the terminal as it is: neither resizes it, wakes it or keeps it open.")
 	// TerminalNew is terminal.new.
-	TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage, changes("terminal.get", "terminal.list"), "Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard.")
+	TerminalNew = action[TerminalNewArgs, *Terminal]("terminal.new", AnyPage, changes("terminal.list", "terminal.text"), "Starts the user's shell in a new terminal and takes them to its tab. It belongs to the thread, or without one to the checkout that cwd is in; with noThread to nobody, in the home folder. A plugin's page types nothing into it: a command that the user is to run goes in their composer (composer.stage) or on their clipboard. With key, a plugin's page gets its own shell for that key: the one it opened before, where the user left it, else a new one beside the page.")
 	// TerminalOpen is terminal.open.
 	TerminalOpen = navigation[TerminalOpenArgs, NavigationResult]("terminal.open", AnyPage, changes(), "Opens a terminal's tab, or shows the one it has. A thread's quick terminal opens under its thread.")
 )
 
 // TerminalListArgs narrow terminal.list.
 type TerminalListArgs struct {
-	Plugin string `json:"plugin,omitempty" doc:"Only the terminals that this plugin owns."`
+	Terminal string `json:"terminal,omitempty" doc:"Only this terminal, by its id."`
+	Key      string `json:"key,omitempty" doc:"A plugin's page: only the shell that it opened with terminal.new by this key, if that is open. Read once, not followed."`
+	Thread   string `json:"thread,omitempty" doc:"Only the terminals of this thread."`
+	Plugin   string `json:"plugin,omitempty" doc:"Only the terminals that this plugin owns."`
 }
 
 // TerminalListResult is terminal.list's result.
@@ -28,21 +29,23 @@ type TerminalListResult struct {
 
 // TerminalTarget names one terminal.
 type TerminalTarget struct {
-	ID string `json:"id" doc:"The terminal's id, as terminal.list gives it."`
+	Terminal string `json:"terminal" doc:"The terminal's id, as terminal.list gives it."`
 }
 
 // TerminalOpenArgs are terminal.open's.
 type TerminalOpenArgs struct {
-	ID    string `json:"id" doc:"The terminal's id, as terminal.list gives it."`
-	Focus *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
+	Terminal string `json:"terminal" doc:"The terminal's id, as terminal.list gives it."`
+	Focus    *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
 }
 
 // TerminalNewArgs are terminal.new's. A page of a thread or of a checkout needs none of them.
 type TerminalNewArgs struct {
-	Thread string `json:"thread,omitempty" doc:"The id of the thread that it belongs to. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one, or a cwd."`
-	Cwd    string `json:"cwd,omitempty" doc:"The folder it starts in, an absolute path. The thread's checkout if left out. Without a thread it has to be in a checkout of one of the user's projects."`
-	Run    string `json:"run,omitempty" doc:"A command line that is typed into the shell once it has printed its prompt, then Return. The shell stays open after it. Only an HTML page may give it. A plugin runs a command with its own program."`
-	Focus  *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
+	Key      string `json:"key,omitempty" doc:"A plugin's page only: its own name for the shell, 1 to 64 letters, digits, dots, underscores or hyphens. The page's thread owns the shell, or nobody on a page of no thread. Nothing else is given with it."`
+	Thread   string `json:"thread,omitempty" doc:"The id of the thread that it belongs to. A plugin's page in a thread's tab may leave it out, and it is then the tab's thread. Any other page names one, or a cwd."`
+	NoThread bool   `json:"noThread,omitempty" doc:"It belongs to nobody and starts in the home folder."`
+	Cwd      string `json:"cwd,omitempty" doc:"The folder it starts in, an absolute path. The thread's checkout if left out. Without a thread it has to be in a checkout of one of the user's projects."`
+	Run      string `json:"run,omitempty" doc:"A command line that is typed into the shell once it has printed its prompt, then Return. The shell stays open after it. Only an HTML page may give it. A plugin runs a command with its own program."`
+	Focus    *bool  `json:"focus,omitempty" doc:"false: open its tab and leave the user where they are. If left out, they are taken there if they clicked."`
 }
 
 // Terminal is a terminal and what it belongs to.
@@ -67,7 +70,7 @@ type Terminal struct {
 	ProjectID    string          `json:"projectId,omitempty" doc:"The project whose checkout it belongs to."`
 	WorktreePath string          `json:"worktreePath,omitempty" doc:"That checkout, or the folder of a thread without a project."`
 	ActionID     string          `json:"actionId,omitempty"`
-	ActionRunID  string          `json:"actionRunId,omitempty" doc:"The run that it shows, for action.run.get."`
+	ActionRunID  string          `json:"actionRunId,omitempty" doc:"The run that it shows, for action.runs."`
 	Plugin       string          `json:"plugin,omitempty" doc:"The name of the plugin that has it."`
 	Skill        string          `json:"skill,omitempty"`
 	Quick        bool            `json:"quick" doc:"It is the one under its thread's conversation, not a tab."`

@@ -1,4 +1,4 @@
-# Plugin tabs and companion terminals
+# Plugin tabs and a page's own shell
 
 {{cf.provenance}}
 
@@ -60,10 +60,10 @@ review.onclick = () => cfView.invoke("plugin.open", { view: "detail", ...pr })
 build.onclick = () => cfView.invoke("plugin.open", { view: "build", item: "build-7" })
 back.onclick = () => cfView.invoke("plugin.open", { view: "queue" })
 inApp.onclick = () => cfView.invoke("pr.open", pr)
-diff.onclick = () => cfView.invoke("pr.diff.show", { ...pr, path: "src/app.ts" })
+diff.onclick = () => cfView.invoke("diff.open", { ...pr, path: ["src/app.ts"] })
 ```
 
-For the diff of a checkout use ["diff.show"](git.md#open-the-apps-diff), and for a file
+For the diff of a checkout use ["diff.open"](git.md#open-the-apps-diff) too, and for a file
 ["file.open"](files.md#opening-a-file-in-the-app-or-beside-it). Each opens in the viewer that the
 user has chosen.
 
@@ -94,7 +94,7 @@ row.onpointerenter = () => { end = cfView.prefetch("pr.get", pr) }
 row.onpointerleave = () => end()
 ```
 
-In React it is an effect: `useEffect(() => view.prefetch("pr.diff", { ...pr, headSha, baseSha }), [headSha, baseSha])`.
+In React it is an effect: `useEffect(() => view.prefetch("diff.get", { ...pr, head: headSha, base: baseSha }), [headSha, baseSha])`.
 For a list, end it on leave, blur and scroll.
 
 The app reads the value after 150 ms and keeps it for 30 seconds. The next `read`, `watch` or
@@ -103,11 +103,11 @@ A value from before a change is never used, nor is a failure: that call reads fo
 
 | You can prefetch | |
 | --- | --- |
-| Every read that can be watched | "pr.get", "pr.list", "pr.reviewers", "project.list", "workspace.list", "worktree.list", "git.changes", "git.branch.list", "file.stat" |
-| Reads of one commit | "pr.diff", "pr.file", "git.log" with `commit` |
+| Every read that can be watched | "pr.get", "pr.list", "pr.reviewers", "project.list", "workspace.list", "worktree.list", "diff.get", "git.branch.list", "file.stat" |
+| Reads of one commit | "diff.get" and "diff.file" of a pull request, "git.log" with `commit` |
 
-For "pr.diff" give the `sha` of `commit` of "pr.get" as `headSha`, and its `baseSha`, here and in the read. The
-same head has another patch when its base moves, so with `headSha` alone the app keeps no patch
+For "diff.get" of a pull request give the `sha` of `commit` of "pr.get" as `head`, and its `baseSha` as `base`, here and in the read. The
+same head has another patch when its base moves, so with `head` alone the app keeps no patch
 and the read asks again.
 
 Any other name, or wrong arguments, is an error in the page's error list. Nothing else is
@@ -124,8 +124,8 @@ shell.onclick = () => cfView.invoke("terminal.new", { thread: id })
 
 "terminal.new" starts the user's shell in a new terminal and shows its tab. In a tab of a thread it needs
 no arguments. Else name a `thread`, or a `cwd`: an absolute path, without a thread in a checkout of one of the user's projects.
-`result.data` is the terminal as `terminal.get` has it. A plugin's page types nothing there: put
-a command in the composer. "terminal.open" with an `id` shows one that there is. With `focus: false` each of the three opens the tab and
+`result.data` is the terminal as `terminal.list` has it. A plugin's page types nothing there: put
+a command in the composer. "terminal.open" with a `terminal` shows one that there is. With `focus: false` each of the three opens the tab and
 leaves the user where they are.
 
 ### Files and web addresses
@@ -271,44 +271,34 @@ app's dialog says what is about to happen. Pass a signal too as `{ yes: true, si
 - The other questions stay: which thread gets the work (`pr.task`, `thread.pr.link`), a link that
   leads off GitHub, and a second question about uncommitted work.
 
-## Reusing a terminal for a task
+## A shell of the page's own
 
-Use a companion for **Open review terminal** or **Return to build shell**.
-One task key identifies one terminal in this surface instance. A standalone
-board and each thread's detail view have independent keys. Pick a stable key
-such as `review.42` with 1–64 ASCII letters, digits, dots, underscores or hyphens.
-Start with a letter or digit. Avoid timestamps and random IDs on each click.
+For **Open review terminal** or **Return to build shell**, call "terminal.new" with a `key` and
+nothing else. One key names one shell of this surface instance: a standalone board and each
+thread's detail view have keys of their own. Pick a stable key such as `review.42`, with 1–64
+ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit. Avoid
+timestamps and random IDs on each click.
 
-Invoke from a click or key press in the page.
+Invoke it from a click or key press in the page.
 
 ```js
 import { view } from '@cf/view'
 
 button.onclick = async () => {
-  const result = await view.invoke("companion.open", { task: "review.42" })
+  const result = await view.invoke("terminal.new", { key: "review.42" })
   errorLine.textContent = result.ok ? "" : result.error
 }
 ```
 
-All of them take the same task argument.
+It shows the shell that the page opened before with that key, where the user left it, or else
+starts a new one beside the page. Its `data` is the terminal as "terminal.list" has it.
+`view.read("terminal.list", { key: "review.42" })` reads which one that is without opening it:
+`items` is empty when there is none. It is read once, never followed.
 
-| Operation | Call | Effect |
-| --- | --- | --- |
-| "companion.open" | `view.invoke(name, args)` | Focus the existing tab where the user placed it, or open a new shell. |
-| "companion.focus" | `view.invoke(name, args)` | Focus an existing tab. Fail if it is missing. |
-| "companion.detach" | `view.invoke(name, args)` | Remove this task's link and keep the user's shell running. |
-| "companion.status" | `view.read(name, args, options?)` | Read `data.state` and `data.retained` without changing focus. |
-
-The state describes the **tab**. It can be `open`, `hidden` (put away with
-the thread) or `missing`. Open and focus can bring a hidden tab back. Wake
-a snoozed thread first. A retained tab stays open when the thread closes.
-A standalone terminal is always retained.
-
-On a thread surface the shell starts in the linked checkout. Other surfaces
-use the user's home directory. The user can move the tab, change **Closes
-with thread** or choose **Detach**. Closing the plugin leaves the terminal
-alone. Opening the same task after detach starts a separate shell. These
-operations expose no terminal ID, shell input or output.
+On a thread surface the shell starts in the linked checkout, and the thread owns it. Other
+surfaces use the user's home directory. The user can move the tab, change **Closes with thread**
+or choose **Detach**. Closing the plugin leaves the terminal alone. The same key after a detach
+starts a separate shell. A page never types into it nor reads what it shows.
 
 These are operations of the page, from a click in it. To run a tool in a plugin-owned terminal, see
 `owned.md`.

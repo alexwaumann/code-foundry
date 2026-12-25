@@ -1,3 +1,4 @@
+import { FINDER_BUNDLE_ID } from "@/api/gitops";
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import { Bell, GitBranch, Keyboard, Mic, Palette, PanelsTopLeft, Search, Settings2, SlidersHorizontal, TriangleAlert, Wrench, X, type LucideIcon } from "lucide-react";
 import { FinderIcon } from "@/components/icons/AppIcon";
@@ -246,7 +247,7 @@ export function SettingsPage() {
             {tildify(path)}
           </span>
         </Tip>
-        <Button variant="outline" size="xs" onClick={() => void runCommand("settings.reveal")} data-testid="reveal-settings">
+        <Button variant="outline" size="xs" onClick={() => void runCommand("file.open-in", { settings: "true", app: FINDER_BUNDLE_ID })} data-testid="reveal-settings">
           <FinderIcon /> Open settings file in Finder
         </Button>
         <Button variant="ghost" size="icon-xs" aria-label="Close settings" onClick={closeSettings}>

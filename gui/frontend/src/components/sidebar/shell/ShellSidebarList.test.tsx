@@ -327,7 +327,7 @@ describe("the shell sidebar list", () => {
     fireEvent.click(within(sub).getByText("Diff"));
     await settle();
     // With the row's thread as the context, whatever the window shows.
-    expect(runs).toEqual([{ name: "view.open.diff", args: { thread: "s-5" }, thread: "s-5" }]);
+    expect(runs).toEqual([{ name: "diff.open", args: { thread: "s-5" }, thread: "s-5" }]);
   });
 
   it.each([

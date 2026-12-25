@@ -51,7 +51,7 @@ type Command struct {
 	NoKeybinding bool
 	// NoPalette marks a command the GUI palette does not list: a query whose only output
 	// is a text toast (listings, thread.get, settings.get), a verb for the model or the
-	// CLI to drive the app (notification.post --toast, thread.respond, view.open.file), or one whose
+	// CLI to drive the app (notification.post --toast, thread.respond, file.open), or one whose
 	// required arg is an opaque id the palette can only take as typed text (a plugin
 	// name, a repo slug and PR number) where a page offers the action on the right row.
 	// The CLI, pages and chords still have it (palette_test.go keeps the list).
@@ -86,6 +86,11 @@ type Command struct {
 	// WhyUnavailable, when set, explains a false When in the error Invoke returns, e.g.
 	// "repository has no remote". It sees the same context as When; "" adds nothing.
 	WhyUnavailable func(Context) string
+	// CallWhen, when set, is whether the command's own call, without arguments, is offered (a
+	// key, the palette) where the command is available: a command whose rows need less than it
+	// does (terminal.new --no-thread needs no thread). The call runs either way, and its Run
+	// says what it lacks.
+	CallWhen func(Context) bool
 	// JSON is the type of Result.JSON, what the CLI prints with --json: reflect.TypeFor of it, or
 	// NoJSON for a command that has none. A page operation of the command's name has the same one
 	// as its result (cmd/contractlint). Invoke checks that Run keeps to it.
@@ -353,6 +358,8 @@ type Result struct {
 	// LayoutRevision is the layout's revision with the change that the command made in it, 0
 	// for none. Only the app's window reads it: it waits for the change to arrive.
 	LayoutRevision int64
+	// panel is where a command that gives a page's NavigationResult placed its tab, for tests.
+	panel *PanelResult
 }
 
 // NamePattern is the required shape of command names: lowercase dotted segments, at

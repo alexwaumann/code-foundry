@@ -121,7 +121,7 @@ function Hints({ note }: { note?: string }) {
 }
 
 /**
- * The file finder (file.find, cmd+P, and file.find.text, cmd+shift+P): the palette's chrome
+ * The file finder (file.goto, cmd+P, and file.goto --text, cmd+shift+P): the palette's chrome
  * over a thread's checkouts, in two modes. Files finds a file by name; Text (TextFinder)
  * finds lines of the files' text, in the thread search dialog's wider shape. Tab or the
  * switch in the header changes the mode and keeps the typed query; the Text mode's toggles
@@ -129,7 +129,8 @@ function Hints({ note }: { note?: string }) {
  */
 export function FileFinder({ threadId, search, searchText, readFile }: { threadId: string; search?: FindFilesFn; searchText?: SearchTextFn; readFile?: ReadFileFn }) {
   const mode = useUiStore((s) => s.palette.fileMode ?? "files");
-  const [input, setInput] = useState("");
+  // What file.goto --query starts it with.
+  const [input, setInput] = useState(() => useUiStore.getState().palette.query);
   const [options, setOptions] = useState<TextOptions>({ matchCase: false, wholeWord: false, regex: false });
   const [cache] = useState(() => new PreviewCache());
   const { checkouts, names, git } = useFinderCheckouts(threadId);

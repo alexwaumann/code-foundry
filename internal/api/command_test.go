@@ -88,7 +88,7 @@ func newTestRegistry(t *testing.T) *command.Registry {
 	r := command.NewRegistry()
 	err := r.RegisterAll(
 		command.Command{
-			Name: "terminal.kill", Title: "Kill Terminal", Category: "Terminal", Keybindings: []string{"cmd+shift+w"},
+			Name: "demo.kill", Title: "Kill Terminal", Category: "Terminal", Keybindings: []string{"cmd+shift+w"},
 			Args: []command.ArgSpec{
 				{Name: "id", Type: command.String, Required: true, Context: command.ContextTerminal, Description: "Terminal id"},
 				{Name: "signal", Type: command.Enum, Enum: []string{"hup", "kill"}, Default: "hup"},
@@ -133,15 +133,15 @@ func TestCommandList(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmds := res.Msg.GetCommands()
-	if len(cmds) != 2 || cmds[0].GetName() != "fake.register" || cmds[1].GetName() != "terminal.kill" {
-		t.Fatalf("commands = %v, want fake.register, terminal.kill", cmds)
+	if len(cmds) != 2 || cmds[0].GetName() != "fake.register" || cmds[1].GetName() != "demo.kill" {
+		t.Fatalf("commands = %v, want fake.register, demo.kill", cmds)
 	}
 	kill := cmds[1]
 	if !cmds[0].GetReadOnly() || kill.GetReadOnly() {
-		t.Errorf("read_only: fake.register %v, terminal.kill %v; want true, false", cmds[0].GetReadOnly(), kill.GetReadOnly())
+		t.Errorf("read_only: fake.register %v, demo.kill %v; want true, false", cmds[0].GetReadOnly(), kill.GetReadOnly())
 	}
 	if !kill.GetAvailable() || kill.GetCategory() != "Terminal" || kill.GetKeybindings()[0] != "cmd+shift+w" {
-		t.Fatalf("terminal.kill = %v", kill)
+		t.Fatalf("demo.kill = %v", kill)
 	}
 	id, sig := kill.GetArgs()[0], kill.GetArgs()[1]
 	if id.GetRequired() || id.GetDescription() != "Terminal id (default: the active terminal)" || id.GetType() != v1.ArgType_ARG_TYPE_STRING || !id.GetContextBound() {
@@ -191,14 +191,14 @@ func TestCommandInvoke(t *testing.T) {
 		wantMsg  string
 		wantJSON string
 	}{
-		{"ok", &v1.InvokeCommandRequest{Name: "terminal.kill", Context: &v1.UiContext{ActiveTerminalId: "t1", Origin: v1.CallOrigin_CALL_ORIGIN_CLI}},
+		{"ok", &v1.InvokeCommandRequest{Name: "demo.kill", Context: &v1.UiContext{ActiveTerminalId: "t1", Origin: v1.CallOrigin_CALL_ORIGIN_CLI}},
 			0, "killed t1", `{"id":"t1"}`},
-		{"explicit arg", &v1.InvokeCommandRequest{Name: "terminal.kill", Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, Args: map[string]string{"id": "t2"}},
+		{"explicit arg", &v1.InvokeCommandRequest{Name: "demo.kill", Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, Args: map[string]string{"id": "t2"}},
 			0, "killed t2", `{"id":"t2"}`},
 		{"no json", &v1.InvokeCommandRequest{Name: "fake.register", Context: &v1.UiContext{Origin: v1.CallOrigin_CALL_ORIGIN_CLI}, Args: map[string]string{"path": "/r"}}, 0, "", ""},
 		{"unknown", &v1.InvokeCommandRequest{Name: "nope.nope"}, connect.CodeNotFound, "", ""},
-		{"unavailable", &v1.InvokeCommandRequest{Name: "terminal.kill", Context: &v1.UiContext{ActiveView: "pullrequests"}}, connect.CodeFailedPrecondition, "", ""},
-		{"missing context arg from the CLI", &v1.InvokeCommandRequest{Name: "terminal.kill"}, connect.CodeInvalidArgument, "", ""},
+		{"unavailable", &v1.InvokeCommandRequest{Name: "demo.kill", Context: &v1.UiContext{ActiveView: "pullrequests"}}, connect.CodeFailedPrecondition, "", ""},
+		{"missing context arg from the CLI", &v1.InvokeCommandRequest{Name: "demo.kill"}, connect.CodeInvalidArgument, "", ""},
 		{"missing arg", &v1.InvokeCommandRequest{Name: "fake.register"}, connect.CodeInvalidArgument, "", ""},
 		{"bad arg", &v1.InvokeCommandRequest{Name: "fake.register", Args: map[string]string{"path": "rel"}}, connect.CodeInvalidArgument, "", ""},
 	}

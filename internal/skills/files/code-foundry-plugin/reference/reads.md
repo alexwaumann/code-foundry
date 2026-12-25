@@ -149,13 +149,12 @@ a thread in it next ends a turn. A read always looks.
 
 | Read | Arguments | Data |
 | --- | --- | --- |
-| "action.list", "action.get" | `{ project? }`, `{ id }` | A project's actions, or every project's without `project`, each with its `lastRun`. |
-| "action.last" | `{ project, thread? }` | The action a thread's card offers to run again, and why it is that one. |
-| "action.runs", "action.run.get" | `{ project? }`, `{ id }` | The runs since the app started, of every project without `project`: `state` (running, done or failed), `exitCode`, `startedAt`, `endedAt`, `ports`, `terminalId`. |
-| "action.run.output" | `{ id, limit?, before? }` | What a run in the background printed. One that ran in a terminal is `invalid`: its terminal has it. |
-| "terminal.list", "terminal.get" | `{}`, `{ id }` | What each terminal belongs to, its folder, size and `state`, and whether a command runs (`busy`). Which command is left out: it can hold a secret. |
-| "terminal.text" | `{ id, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |
-| "editor.list", "editor.icon" | `{}`, `{ app }` | The installed editors, and the icon of one by its `bundleId`. "editor.open" opens a file or a folder in it. These two cannot be watched. |
+| "action.list" | `{ project?, action? }` | A project's actions, or every project's without `project`, each with its `lastRun`; with `action` the one. |
+| "action.runs" | `{ project?, thread?, worktree?, run? }` | The runs since the app started, of every project without `project`: `state` (running, done or failed), `exitCode`, `startedAt`, `endedAt`, `ports`, `terminalId`; with `run` the one. |
+| "action.output" | `{ run, limit?, before? }` | What a run in the background printed, and its `exitCode` once it ended. One that ran in a terminal is `invalid`: its terminal has it. |
+| "terminal.list" | `{ terminal?, thread?, plugin? }` | What each terminal belongs to, its folder, size and `state`, and whether a command runs (`busy`); with `terminal` the one. Which command is left out: it can hold a secret. |
+| "terminal.text" | `{ terminal, rows?, before?, unwrap? }` | What a terminal shows, as plain text. |
+| "file.apps" | `{ refresh? }` | The installed editors with their icons, and Finder last. "file.open-in" opens a file or a folder in one by its `bundleId`. It cannot be watched. |
 
 A list never has output, but for the Git operations of "worktree.list" when you select
 `items.operations.output` (`git.md`). The two texts come with their newest part, at most about ten times a
@@ -163,8 +162,8 @@ second while something prints. `before` is there while there is something
 earlier: give it back to read that.
 
 ```js
-const stop = cfView.watch("terminal.text", { id, rows: 200, unwrap: true }, r => r.ok && show(r.data))
-const older = await cfView.read("terminal.text", { id, rows: 200, before: data.before, unwrap: true })
+const stop = cfView.watch("terminal.text", { terminal, rows: 200, unwrap: true }, r => r.ok && show(r.data))
+const older = await cfView.read("terminal.text", { terminal, rows: 200, before: data.before, unwrap: true })
 ```
 
 Watching a terminal never resizes it or keeps it open. Its `start` is a row number and moves once
@@ -267,7 +266,7 @@ app may have more: treat one you do not know as `failed`.
 | `not-found` | Nothing is there, or the account may not see it. | Show that. |
 | `changed` | A pinned value, such as a head commit, is no longer current. | Read it again and start over. |
 | `unavailable` | It cannot be read now: offline, signed out, rate limited, too slow, or too many calls in a second. | Show `error`, and a watch's `data` with it. A watch tries again by itself, within about a minute. Make a single read again later. |
-| `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("pr.diff"). | Ask for less: only what you `select` counts. For the patch, link to the pull request on GitHub. |
+| `too-large` | The result is over the host's limit, or GitHub does not write a patch this large ("diff.get"). | Ask for less: only what you `select` counts. For the patch, link to the pull request on GitHub. |
 | `too-many` | The page has 1000 watches already, and this one did not start. (A backend may have 128, a thread in a terminal 64.) | Watch only what is in view. It starts when the component mounts again, or with another `watch`. |
 | `timeout` | No answer in time. What an action started may still happen. | Show `error`. A watch tries again by itself. Never repeat an action by yourself. |
 | `cancelled` | The page ended the call (its `signal`). | Nothing. |
@@ -333,7 +332,7 @@ Init: func(_ context.Context, h *pluginsdk.Host) error {
   again in the next process. `Init` may wait for the first update.
 - `pageapi.CodeOf(err)` is the code of the table above.
 - Name the thread (`pageapi.OnThread{ID: …}`): a backend has none of its own. What only an open
-  page can use is refused: "file.url", "companion.status".
+  page can use is refused: "file.url", and "terminal.list" by `key`.
 
 Prefer `Watch` to a timer that reads: it is the one way to follow the app. It shares the app's work with every page
 and plugin that wants the same, also where they select other fields. In tests, `testing.md`.

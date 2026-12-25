@@ -40,7 +40,7 @@ func TestTerminalReadAsks(t *testing.T) {
 				t.Fatal(err)
 			}
 			res, err := f.reg.Invoke(t.Context(), byThread(tt.thread), "data.read",
-				map[string]string{"resource": tt.resource, "args": `{"id":"t-shell"}`, "reason": "to see why it failed"})
+				map[string]string{"resource": tt.resource, "args": `{"terminal":"t-shell"}`, "reason": "to see why it failed"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -74,7 +74,7 @@ func TestTerminalReadAsksForAPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	page := command.Context{ActiveThreadID: "s-1", Window: true, Origin: command.OriginPage}
-	_, err := f.reg.Invoke(t.Context(), page, "data.read", map[string]string{"resource": "terminal.text", "args": `{"id":"t-shell"}`})
+	_, err := f.reg.Invoke(t.Context(), page, "data.read", map[string]string{"resource": "terminal.text", "args": `{"terminal":"t-shell"}`})
 	ce := asked(err)
 	if ce == nil || b.n != 0 {
 		t.Fatalf("err %v, %d reads", err, b.n)

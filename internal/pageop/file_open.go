@@ -30,7 +30,7 @@ func (p fileOpen) Normalize(a *pageapi.FileOpenArgs) error {
 }
 
 // openedNow is a tab's seq, which makes the same place asked for again another request
-// (view.open.file and view.open.diff do so too).
+// (the commands file.open and diff.open do so too).
 func openedNow() string { return strconv.FormatInt(time.Now().UnixMilli(), 10) }
 
 func (p fileOpen) Find(_ context.Context, a pageapi.FileOpenArgs) (*layout.Tab, error) {

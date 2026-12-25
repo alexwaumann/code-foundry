@@ -300,7 +300,7 @@ async function step(page: Page, r: Rng): Promise<string> {
     return `open thread ${key}`;
   }
   if (roll < 74) {
-    await run(page, "terminal.new-free", {});
+    await run(page, "terminal.new", { "no-thread": "true" });
     return "new free terminal";
   }
   if (roll < 80) {

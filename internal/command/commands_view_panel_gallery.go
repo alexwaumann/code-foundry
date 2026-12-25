@@ -17,7 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/fsx"
 )
 
-// view.open.gallery (view.open.gallery): a set of images in a tab beside a thread, as a grid
+// file.open --images: a set of images in a tab beside a thread, as a grid
 // that opens one image over a filmstrip. The verb is the only way in: no palette entry, no
 // button. The tab is keyed by its title, so opening a title again updates that tab.
 //
@@ -59,32 +59,6 @@ type galleryImage struct {
 	Stamp int64 `json:"stamp,omitempty"`
 }
 
-// panelGalleryCommand is view.open.gallery.
-func (d ViewDeps) panelGalleryCommand() Command {
-	return Command{
-		Name:      "view.open.gallery",
-		JSON:      panelJSON,
-		NoPalette: true,
-		Title:     "Open Images Tab",
-		Description: "Open a set of images in a Gallery tab " + openLead +
-			"a grid of captioned images, each opening large over a filmstrip. Opening the same --title again updates that tab. " +
-			"An image that cannot be shown warns and stays as a failed tile; refused when none can.",
-		Category:     "View",
-		NoKeybinding: true,
-		When:         hasThread,
-		Args: []ArgSpec{
-			{Name: "title", Type: String, Required: true,
-				Description: fmt.Sprintf("The tab's title, at most %d characters; the same title updates the same tab", maxGalleryTitle)},
-			{Name: "images", Type: String, Required: true, FileOrStdin: true,
-				Description: fmt.Sprintf(`The images in order, a JSON array: [{"path":"/tmp/a.png","caption":"Before"},{"path":"b.png"}]`+FileInput+". "+
-					"Each path is absolute, ~/…, or relative to the thread's checkout, under the home directory or in a temp folder (/tmp, $TMPDIR). "+
-					"At most %d images; a caption is optional, at most %d characters", maxGalleryImages, maxGalleryCaption)},
-			openThreadArg, openFocusArg, openPaneArg,
-		},
-		Run: d.runPanelGallery,
-	}
-}
-
 func (d ViewDeps) runPanelGallery(ctx context.Context, uctx Context, a Args) (Result, error) {
 	id := a.String("thread")
 	if id == "" {
@@ -103,7 +77,7 @@ func (d ViewDeps) runPanelGallery(ctx context.Context, uctx Context, a Args) (Re
 	return res, nil
 }
 
-// galleryCheck is view.open.gallery's check: the arguments are good and at least one image
+// galleryCheck is file.open --images' check: the arguments are good and at least one image
 // can show. The rest are warnings, not a refusal: their tiles say what went wrong, and a
 // thread can fix one path without losing the others.
 func (d ViewDeps) galleryCheck(ctx context.Context, t *v1.Thread, a Args) (map[string]string, []string, error) {

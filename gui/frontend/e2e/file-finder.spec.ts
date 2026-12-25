@@ -3,7 +3,7 @@ import { mockPost, openApp, resetMock, row, threadPrompt } from "./fixtures";
 import { keyboardPane, paneWith } from "./shell-surfaces";
 
 /**
- * The file finder (file.find, cmd+P) for what only the whole app shows: the chord through the
+ * The file finder (file.goto, cmd+P) for what only the whole app shows: the chord through the
  * keymap from a thread's prompt, the dialog taking the keyboard, Enter landing a File tab
  * beside the thread (the keyboard moving into it), ⌘⏎ landing an @ file tag in the real
  * ProseMirror prompt. Its rows, groups, search and actions are

@@ -119,11 +119,11 @@ var openVerbs = []struct {
 	args map[string]string
 	kind string
 }{
-	{"view.open.file", map[string]string{"path": "/wt/a.go"}, "file"},
+	{"file.open", map[string]string{"path": "/wt/a.go"}, "file"},
 	{"page.open", map[string]string{"path": "/wt/p.html"}, "file"},
-	{"view.open.diff", map[string]string{}, "diff"},
+	{"diff.open", map[string]string{}, "diff"},
 	{"pr.open", map[string]string{"number": "7"}, "pullrequest"},
-	{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}, "gallery"},
+	{"file.open", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}, "gallery"},
 	{"mcp.open", map[string]string{}, "mcp"},
 }
 
@@ -200,7 +200,7 @@ func TestViewOpenFocus(t *testing.T) {
 			for k, v := range tt.args {
 				args[k] = v
 			}
-			res := f.run(t, tt.ctx, "view.open.file", args)
+			res := f.run(t, tt.ctx, "file.open", args)
 			tb := f.tabsOf("file")[0]
 			_, p, _ := f.state().FindTab(tb.ID)
 			want := "sp-main/p-main/t-a"
@@ -232,18 +232,18 @@ func TestViewOpenIdentity(t *testing.T) {
 		kind  string
 		tabs  int
 	}{
-		{name: "the same diff twice", kind: "diff", tabs: 1, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"path": "/wt/a.go"}}}},
-		{name: "a diff of another checkout", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"path": "/api/x.go"}}}},
-		{name: "a titled diff", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"title": "The fix"}}}},
-		{name: "a diff a thread framed with a side", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"base": "main"}}}},
-		{name: "a diff a thread framed with a note", kind: "diff", tabs: 2, calls: []call{{"view.open.diff", nil}, {"view.open.diff", map[string]string{"path": "/wt/a.go", "note": "Why"}}}},
+		{name: "the same diff twice", kind: "diff", tabs: 1, calls: []call{{"diff.open", nil}, {"diff.open", map[string]string{"path": "/wt/a.go"}}}},
+		{name: "a diff of another checkout", kind: "diff", tabs: 2, calls: []call{{"diff.open", nil}, {"diff.open", map[string]string{"path": "/api/x.go"}}}},
+		{name: "a titled diff", kind: "diff", tabs: 2, calls: []call{{"diff.open", nil}, {"diff.open", map[string]string{"title": "The fix"}}}},
+		{name: "a diff a thread framed with a side", kind: "diff", tabs: 2, calls: []call{{"diff.open", nil}, {"diff.open", map[string]string{"base": "main"}}}},
+		{name: "a diff a thread framed with a note", kind: "diff", tabs: 2, calls: []call{{"diff.open", nil}, {"diff.open", map[string]string{"path": "/wt/a.go", "note": "Why"}}}},
 		{name: "the same pull request twice", kind: "pullrequest", tabs: 1, calls: []call{{"pr.open", map[string]string{"number": "7"}}, {"pr.open", map[string]string{"number": "7"}}}},
 		{name: "another pull request", kind: "pullrequest", tabs: 2, calls: []call{{"pr.open", map[string]string{"number": "7"}}, {"pr.open", map[string]string{"number": "12"}}}},
-		{name: "the same file twice", kind: "file", tabs: 1, calls: []call{{"view.open.file", map[string]string{"path": "/wt/a.go"}}, {"view.open.file", map[string]string{"path": "/wt/a.go", "line": "3"}}}},
-		{name: "another file", kind: "file", tabs: 2, calls: []call{{"view.open.file", map[string]string{"path": "/wt/a.go"}}, {"view.open.file", map[string]string{"path": "/wt/b.go"}}}},
+		{name: "the same file twice", kind: "file", tabs: 1, calls: []call{{"file.open", map[string]string{"path": "/wt/a.go"}}, {"file.open", map[string]string{"path": "/wt/a.go", "line": "3"}}}},
+		{name: "another file", kind: "file", tabs: 2, calls: []call{{"file.open", map[string]string{"path": "/wt/a.go"}}, {"file.open", map[string]string{"path": "/wt/b.go"}}}},
 		{name: "the same gallery title twice", kind: "gallery", tabs: 1, calls: []call{
-			{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}},
-			{"view.open.gallery", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png","caption":"Now"}]`}}}},
+			{"file.open", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png"}]`}},
+			{"file.open", map[string]string{"title": "Shots", "images": `[{"path":"/wt/shot.png","caption":"Now"}]`}}}},
 		{name: "mcp twice", kind: "mcp", tabs: 1, calls: []call{{"mcp.open", nil}, {"mcp.open", nil}}},
 	}
 	for _, tt := range tests {
@@ -332,7 +332,7 @@ func TestViewOpenDiffPicksInTheUsersTab(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newOpenFixture(t)
-			f.run(t, selfCLI, "view.open.diff", nil)
+			f.run(t, selfCLI, "diff.open", nil)
 			tabs := f.tabsOf("diff")
 			if len(tabs) != 1 {
 				t.Fatalf("diff tabs = %+v", tabs)
@@ -345,7 +345,7 @@ func TestViewOpenDiffPicksInTheUsersTab(t *testing.T) {
 			if tt.unlisted {
 				diffs.Unlisted = func(base, path string) bool { return base == "v1" && path == "a.go" }
 			}
-			out := must(panelOf(f.run(t, selfCLI, "view.open.diff", tt.args)))
+			out := must(panelOf(f.run(t, selfCLI, "diff.open", tt.args)))
 			numbered := func(tb *core.Tab) map[string]string { return openedAtFile(t, tb, tt.mine) }
 			// The call's own check compares once; the pick asks again only for other sides.
 			if n := len(diffs.Requests()) - before - 1; n != tt.compares {
@@ -397,7 +397,7 @@ func TestViewOpenDiffPickKeepsAChangeMadeWhileItCompares(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newOpenFixture(t)
-			f.run(t, selfCLI, "view.open.diff", nil)
+			f.run(t, selfCLI, "diff.open", nil)
 			tab := f.tabsOf("diff")[0].ID
 			set := func(params map[string]string) {
 				if _, err := f.store.Apply(context.Background(), &core.SetTabParams{Tab: tab, Params: params}, layoutstore.ApplyOptions{}); err != nil {
@@ -416,7 +416,7 @@ func TestViewOpenDiffPickKeepsAChangeMadeWhileItCompares(t *testing.T) {
 					set(tt.changed)
 				}
 			}
-			f.run(t, selfCLI, "view.open.diff", map[string]string{"path": "/wt/a.go"})
+			f.run(t, selfCLI, "diff.open", map[string]string{"path": "/wt/a.go"})
 			if !once {
 				t.Fatal("the pick never compared the user's sides")
 			}
@@ -437,7 +437,7 @@ func TestViewOpenDiffPickKeepsAChangeMadeWhileItCompares(t *testing.T) {
 // A refused item opens no tab and shows nothing in the classic window.
 func TestViewOpenRefusedOpensNothing(t *testing.T) {
 	f := newOpenFixture(t)
-	if _, err := f.reg.Invoke(context.Background(), selfCLI, "view.open.file", map[string]string{"path": "/wt/missing.go"}); connect.CodeOf(err) != connect.CodeNotFound {
+	if _, err := f.reg.Invoke(context.Background(), selfCLI, "file.open", map[string]string{"path": "/wt/missing.go"}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("err = %v, want not found", err)
 	}
 	if ops := f.store.Ops(); len(ops) != 0 {
@@ -481,23 +481,23 @@ func TestFocusTerminalOpensItsTab(t *testing.T) {
 	free := &v1.Terminal{Id: "t-fr1", Labels: termlabel.Free()}
 
 	f := newOpenFixture(t, shell, quick, free)
-	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-sh1"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"terminal": "t-sh1"})
 	tabs := f.tabsOf("terminal")
 	if len(tabs) != 1 || tabs[0].Thread != self || tabs[0].Params[core.TerminalParam] != "t-sh1" || !strings.HasSuffix(f.focus(), "/"+tabs[0].ID) {
 		t.Fatalf("terminal tabs %+v, focus %s: want t-sh1's, linked to the thread and focused", tabs, f.focus())
 	}
 	// Again: the same tab.
-	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-sh1"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"terminal": "t-sh1"})
 	if n := len(f.tabsOf("terminal")); n != 1 {
 		t.Errorf("%d terminal tabs after a second focus, want 1", n)
 	}
 
-	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-fr1"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"terminal": "t-fr1"})
 	if tabs := f.tabsOf("terminal"); len(tabs) != 2 || tabs[1].Thread != "" {
 		t.Errorf("terminal tabs %+v, want the free shell's, unlinked", tabs)
 	}
 
-	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-qk1"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"terminal": "t-qk1"})
 	if ts := f.state().Threads[self]; ts == nil || ts.Quick == nil || !ts.Quick.Open {
 		t.Errorf("thread state %+v, want the quick terminal open", ts)
 	}
@@ -605,22 +605,23 @@ func TestFocusTerminalInAPane(t *testing.T) {
 		}
 		return ""
 	}
-	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-fr1", "pane": "p-two"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"terminal": "t-fr1", "pane": "p-two"})
 	if got := paneOf("t-fr1"); got != "p-two" {
 		t.Fatalf("the free shell's tab is in %q, want p-two", got)
 	}
-	f.run(t, fromCLI, "terminal.open", map[string]string{"id": "t-fr1", "pane": "p-main"})
+	f.run(t, fromCLI, "terminal.open", map[string]string{"terminal": "t-fr1", "pane": "p-main"})
 	if got, n := paneOf("t-fr1"), len(f.tabsOf("terminal")); got != "p-two" || n != 1 {
 		t.Errorf("after a second call: in %q with %d terminal tabs, want the one tab still in p-two", got, n)
 	}
 }
 
-// panelOf is the tab a view.open.* result names. pr.open gives what a page's does
+// panelOf is the tab a result names: file.open and diff.open give the whole of it to tests. pr.open gives what a page's does
 // (pageapi.NavigationResult): whether the tab was open and took the focus, and no more.
 func panelOf(res command.Result) (command.PanelResult, bool) {
+	if p, ok := command.PanelOf(res); ok {
+		return p, true
+	}
 	switch out := res.JSON.(type) {
-	case command.PanelResult:
-		return out, true
 	case pageapi.NavigationResult:
 		return command.PanelResult{Existing: out.Existing, TabFocused: out.Focused}, true
 	}

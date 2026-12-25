@@ -11,12 +11,12 @@ import (
 func TestArtifactReads(t *testing.T) {
 	e := newEnv(t, nil)
 	m := e.start()
-	for _, name := range []string{"pr.close", "pr.open", "thread.send", "thread.open", "page.get", "companion.status", "pr.unknown"} {
+	for _, name := range []string{"pr.close", "pr.open", "thread.send", "thread.open", "page.get", "pr.unknown"} {
 		if got := m.ReadArtifactResource(t.Context(), name, "{}"); !errors.Is(got.Err, plugin.ErrInvalidArgument) || got.Data != nil {
 			t.Errorf("read %s: %+v", name, got)
 		}
 	}
-	for _, name := range []string{"pr.file", "pr.diff", "repo.get", "thread.item", "thread.search", "project.inspect", "pr.merge"} {
+	for _, name := range []string{"diff.file", "repo.get", "thread.item", "thread.search", "project.inspect", "pr.merge"} {
 		if _, err := e.fileWatch(t.Context(), name, "{}"); !errors.Is(err, plugin.ErrInvalidArgument) {
 			t.Errorf("watched %s: %v", name, err)
 		}

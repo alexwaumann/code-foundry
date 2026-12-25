@@ -1327,7 +1327,7 @@ describe("custom plugin pages", () => {
     vi.mocked(credentialFetch).mockClear();
     vi.mocked(pageCredential).mockClear();
     const page = { key: "custom", title: "Review", html, preferencesId: "key",
-      bundle: { entry: "ui/index.html", assets: {}, reads: ["git.compare", "git.file"], commands: ["thread.pin"] } };
+      bundle: { entry: "ui/index.html", assets: {}, reads: ["diff.get", "diff.file"], commands: ["thread.pin"] } };
     await send(
       { kind: "state", instance: INSTANCE, phase: "live", message: "", pluginState: "running" },
       pageAt(2, page),
@@ -1338,12 +1338,12 @@ describe("custom plugin pages", () => {
     const since = messages.length;
     const told = () => messages.slice(since).filter(m => m.id === id && m.type === "post").map(m => m.data as { type: string; id?: number }).map(m => [m.type.slice("cf:view:".length), m.id]);
     const ask = (seq: number, type: string, command: string, args = {}) => { receive(id, { type: "cf:view:" + type, id: seq, command, version: 2, args }, type === "invoke"); };
-    ask(1, "read", "git.compare");
+    ask(1, "read", "diff.get");
     view.rerender(show(true));
     // What was on its way goes on.
     answer({ ok: true, exitCode: 0, asked: false, message: "", data: null });
     await tick();
-    ask(2, "read", "git.file");
+    ask(2, "read", "diff.file");
     ask(3, "credentialStatus", "tracker");
     ask(4, "credentialFetch", "tracker", { url: "https://api.test/" });
     ask(5, "invoke", "thread.pin");
@@ -1356,7 +1356,7 @@ describe("custom plugin pages", () => {
     view.rerender(show(false));
     await tick();
     expect(told().slice(5)).toEqual([["resume", undefined]]);
-    ask(6, "read", "git.file");
+    ask(6, "read", "diff.file");
     expect(api).toHaveBeenCalledTimes(2);
     // A page that had nothing to wait for hears nothing.
     view.rerender(show(true));

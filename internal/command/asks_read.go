@@ -25,10 +25,10 @@ func (r *Registry) terminalReadAsk(ctx context.Context, c Context, a Args) (*req
 	r.mu.RLock()
 	queue := r.queue
 	r.mu.RUnlock()
-	if target.ID == "" || queue == nil {
+	if target.Terminal == "" || queue == nil {
 		return nil, nil // the read refuses it
 	}
-	q, err := queue.ReadAsk(ctx, c.CallerThreadID, target.ID)
+	q, err := queue.ReadAsk(ctx, c.CallerThreadID, target.Terminal)
 	if q != nil && !c.Agent && c.Origin == OriginPage {
 		// The app's dialog shows the title and the note alone.
 		q.Title, q.Note = "Let this page read your terminal?", q.Summary+".\n\n"+q.Note

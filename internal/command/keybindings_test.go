@@ -18,7 +18,7 @@ func TestNoKeybindingCommands(t *testing.T) {
 	f := newFixture(t)
 	want := []string{
 		"app.open", "app.status", "daemon.start", "dictation.hold-key", "dictation.vocabulary.list", "notification.dismiss --all", "palette.open",
-		"action.last", "action.list", "action.runs", "action.stop", "action.wait",
+		"action.list", "action.output", "action.runs", "action.stop",
 		"artifact.attach", "artifact.delete", "artifact.edit", "artifact.list", "artifact.open", "artifact.save", "composer.stage", "daemon.capabilities", "data.list", "data.read", "data.watch",
 		"dictation.status", "dictation.vocabulary.remove",
 		"ember.status", "ember.archive.list", "ember.archive.read", "ember.reset.apply", "ember.reset.prepare",
@@ -34,8 +34,8 @@ func TestNoKeybindingCommands(t *testing.T) {
 		"skill.list", "skill.search",
 		"terminal.detach-companion", "terminal.list", "terminal.open", "theme.list", "theme.restore", "theme.save", "thread.agent.open", "thread.agents", "thread.ask", "thread.pass-up", "thread.commands", "thread.focus", "thread.get", "thread.info", "thread.list", "thread.message.cancel", "thread.message.resend", "thread.move.open", "thread.new-like", "thread.prompts", "thread.search", "thread.read", "thread.report", "thread.reports", "thread.reseed", "thread.respond", "thread.setup.cancel", "thread.setup.discard", "thread.setup.retry", "thread.shell.stop", "thread.snooze.events", "thread.stop-waiting", "thread.unsnooze",
 		"thread.subscribe", "thread.subscriptions", "thread.unsubscribe", "thread.wait",
-		"thread.usage", "view.visual", "view.open.diff", "view.open.file", "view.open.gallery", "url.open",
-		"workspace.edit", "workspace.list", "worktree.list", "editor.list",
+		"thread.usage", "view.visual", "diff.open", "file.open", "url.open", "view.find",
+		"workspace.edit", "workspace.list", "worktree.list", "file.apps",
 		"layout.get", "pane.focus", "pane.move", "pane.resize", "space.move", "space.rename", "space.focus", "tab.focus", "tab.move", "thread.open", "thread.space.move",
 		"composer.draft.clear", "composer.draft.discard", "composer.draft.label", "composer.draft.open", "composer.draft.start",
 	}
@@ -92,13 +92,17 @@ func TestKeybindingsAreUniqueAndNotReserved(t *testing.T) {
 	}
 }
 
-// A shared chord is the same chord on both commands: the GUI resolves it by where the
+// A shared chord is the same chord on both calls: the GUI resolves it by where the
 // keyboard is, and a command it names must exist.
 func TestSharedChordsMatch(t *testing.T) {
 	f := newFixture(t)
+	byCall := map[string]command.Call{}
+	for _, c := range calls(f) {
+		byCall[c.Call] = c
+	}
 	for name, other := range command.SharedChords {
-		a, ok := f.reg.Get(name)
-		b, okOther := f.reg.Get(other)
+		a, ok := byCall[name]
+		b, okOther := byCall[other]
 		if !ok || !okOther {
 			t.Fatalf("%s or %s is not registered", name, other)
 		}
@@ -168,7 +172,7 @@ func TestShellKeyTable(t *testing.T) {
 		"cmd+shift+j":                       {"terminal.cycle"},
 		"cmd+shift+d":                       {"view.thread-diff"},
 		"cmd+shift+i":                       {"view.thread-info"},
-		"cmd+p":                             {"file.find"},
+		"cmd+p":                             {"file.goto"},
 		"cmd+k":                             {view},
 		"cmd+w":                             {"tab.close"},
 		"cmd+shift+w":                       {"pane.close"},

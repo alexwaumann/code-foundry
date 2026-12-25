@@ -110,7 +110,7 @@ export type RouteAction =
   | { kind: "focus"; tab: string; params?: Record<string, string> }
   /** Set the focused tab's params (the Projects tab moving between its pages). */
   | { kind: "params"; tab: string; params: Record<string, string> }
-  /** Open a page's tab in the focused pane (view.open.* arrives with PR 7). */
+  /** Open a page's tab in the focused pane (file.open, diff.open and the like). */
   | { kind: "open"; tabKind: string; params: Record<string, string> }
   /** Not the shell's: leave the selection to the store. */
   | { kind: "none" };

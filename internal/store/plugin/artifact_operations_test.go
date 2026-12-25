@@ -28,7 +28,7 @@ func TestArtifactOperations(t *testing.T) {
 			t.Errorf("%s can be followed and not read", name)
 		}
 	}
-	if want := []string{"companion.detach", "companion.focus", "companion.open", "companion.status", "plugin.open"}; !slices.Equal(plugins, want) {
+	if want := []string{"plugin.open"}; !slices.Equal(plugins, want) {
 		t.Errorf("only for plugins: %v, want %v", plugins, want)
 	}
 	for _, name := range []string{"", "terminal.quick", "plugin.enable", "pr.merge "} {
@@ -51,12 +51,10 @@ func TestPrefetchable(t *testing.T) {
 		}
 	}
 	want := []string{
-		"companion.status", "editor.icon", "editor.list",
 		"ember.archive.read", "ember.recall", "ember.task.version", "ember.task.version.file",
-		"file.directories", "file.ignored", "file.infer", "file.match", "file.match.text", "file.read", "file.url",
-		"git.compare", "git.file",
+		"file.apps", "file.directories", "file.ignored", "file.infer", "file.match", "file.read", "file.search", "file.url",
 		"pr.image", "project.inspect", "project.publish-owners", "repo.get", "repo.search",
-		"thread.attachment", "thread.commands.builtin", "thread.item", "thread.placement", "thread.prompts", "thread.search", "thread.snooze.events",
+		"thread.commands.builtin", "thread.item", "thread.placement", "thread.prompts", "thread.search", "thread.snooze.events",
 	}
 	if !slices.Equal(not, want) {
 		t.Errorf("not prefetched: %v, want %v", not, want)

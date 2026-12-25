@@ -95,7 +95,7 @@ type Terminal struct {
 	//	          on a skill's setup script (skill.setup), which stays EXITED like an
 	//	          action run. A terminal without a kind is not a panel terminal. The daemon removes a
 	//	          "shell" terminal as soon as it exits; an "action" terminal stays EXITED until
-	//	          it is closed (terminal.close), so its output can be read. Both are
+	//	          it is closed (terminal.remove), so its output can be read. Both are
 	//	          killed and removed when their thread is removed, their project is
 	//	          unregistered, or their worktree directory is removed.
 	//	thread    the thread (thread id) the terminal belongs to: on a shell or action
@@ -117,10 +117,10 @@ type Terminal struct {
 	//
 	//	slot      "quick" on a thread's quick terminal (one per thread; terminal.new
 	//	          --quick). A shell without it is an ordinary terminal tab.
-	//	replaces  on a shell terminal.reset started: the id of the terminal it replaces
+	//	replaces  on a shell terminal.new --replace started: the id of the terminal it replaces
 	//	          (closed right after), so a tab can move to the new one.
 	//
-	// A free shell (terminal.new-free) is kind "shell" with no thread, project or
+	// A free shell (terminal.new --no-thread) is kind "shell" with no thread, project or
 	// worktree: it starts in the home directory, belongs to the tab that shows it, and
 	// is removed when it exits, never because a thread or project went away.
 	Labels map[string]string `protobuf:"bytes,12,rep,name=labels,proto3" json:"labels,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`

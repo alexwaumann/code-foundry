@@ -1,7 +1,6 @@
 /**
  * Git operations (part of the projects area, mock/areas/projects.ts): GitOpsService and
- * git.fetch, git.pull, git.push, pr.create, pr.open, worktree.open.editor, editor.list,
- * worktree.reveal and url.open, as internal/api/gitops.go, internal/store/gitops and
+ * git.fetch, git.pull, git.push, pr.create, pr.open and url.open, and the ops of file.open-in, as internal/api/gitops.go, internal/store/gitops and
  * internal/command/commands_gitops.go. Ops run on the mock's op engine (mock/gitops.ts).
  */
 import { statSync } from "node:fs";
@@ -240,7 +239,7 @@ export function editorApp(bundleId: string): (typeof EDITOR_APPS)[number] {
   return app;
 }
 
-/** worktree.open.editor (and workspace.open.editor's op). */
+/** file.open-in's op in an editor. */
 export function openEditorOp(world: World, path: string, file: string, line: number, appId: string): Promise<GitOp> {
   const t = resolvePath(world, path);
   const f = resolveFile(t, file);
@@ -467,8 +466,8 @@ function tailLines(s: string, n: number): string {
   return ls.join("\n").trim();
 }
 
-/** editor.list's table (formatEditorApps): tab-aligned columns two spaces apart. */
-function editorTable(apps: readonly { name: string; bundleId: string; path: string }[]): string {
+/** file.apps' table (formatEditorApps): tab-aligned columns two spaces apart. */
+export function editorTable(apps: readonly { name: string; bundleId: string; path: string }[]): string {
   if (apps.length === 0) return "no known editor app found in /Applications or ~/Applications";
   const rows = [["NAME", "BUNDLE ID", "PATH"], ...apps.map((a) => [a.name, a.bundleId, a.path])];
   const width = [0, 1].map((i) => Math.max(...rows.map((r) => (r[i] ?? "").length)) + 2);
@@ -524,7 +523,7 @@ export async function openBranchPullRequest(world: World, worktree: string): Pro
  * where there is nothing to fetch: the project store's (areas/projects.ts).
  */
 export function gitOpsCommands(world: World, fetchProject: (id: string) => Promise<InvokeOut>): CommandEntry[] {
-  const { hasWorktree, hasRemote, hasGitHub, whyNoRemote, whyNoGitHub } = remoteRules(world);
+  const { hasRemote, hasGitHub, whyNoRemote, whyNoGitHub } = remoteRules(world);
   const hasProject = (ctx: UiContext | undefined) => (ctx?.activeProjectId ?? "") !== "";
   // guard: a git.* or pr.* command's worktree must be in a project.
   const guarded =
@@ -561,18 +560,6 @@ export function gitOpsCommands(world: World, fetchProject: (id: string) => Promi
         return { message: `${out.message}\n${linked.line}`, resultJson: JSON.stringify(json) };
       }),
     }),
-    verb("worktree.open.editor", {
-      when: hasWorktree,
-      run: async (_ctx, a) => {
-        const line = Number(a.line ?? "0");
-        if (line < 0) throw new CommandError("invalid", `line ${String(line)} is negative`);
-        return gitOpResult(await openEditorOp(world, a.worktree ?? "", a.file ?? "", line, (a.app ?? "").trim()));
-      },
-    }),
-    verb("editor.list", {
-      run: async () => ({ message: editorTable(EDITOR_APPS), resultJson: JSON.stringify(await world.operationResult("editor.list")) }),
-    }),
-    verb("worktree.reveal", { when: hasWorktree, run: async (_ctx, a) => gitOpResult(await revealOp(world, a.worktree ?? "", a.file ?? "")) }),
     verb("url.open", { run: async (_ctx, a) => ({ message: gitOpResult(await openUrlOp(world, a.url ?? "")).message, resultJson: "" }) }),
   ];
 }

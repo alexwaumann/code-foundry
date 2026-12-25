@@ -6,11 +6,10 @@ package pageapi
 // project's own list), or in a project without Git at all its files. What file.stat refuses is
 // not there, and no count and no "more" tells of it.
 var (
-	// MatchFiles is file.match. Not file.search, the command Find in File, nor file.find, the
-	// command Go to File: a command and an operation that share a name are the same thing.
+	// MatchFiles is file.match. Not file.goto, the command Go to File, which lets the user pick.
 	MatchFiles = read[FileMatchArgs, FileMatches]("file.match", AnyPage, "The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. Cheap enough to ask at each key press. Without a query it is what is at the top.")
-	// MatchText is file.match.text. Not file.find.text, the command Search in Files.
-	MatchText = read[FileMatchTextArgs, TextMatches]("file.match.text", AnyPage, "The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.")
+	// MatchText is file.search. Not file.goto --text, the command Search in Files.
+	MatchText = read[FileMatchTextArgs, TextMatches]("file.search", AnyPage, "The lines of some checkouts' files that contain a text, file by file. It comes in one answer, after up to 12 seconds in a large checkout: an abort stops the search, so give up on the one before when the user types on.")
 	// FileInfer is file.infer.
 	FileInfer = read[FileInferArgs, InferredFiles]("file.infer", AnyPage, "The files that a relative path in a text may mean: those whose path is that one or ends in it, and that file.stat calls viewable. Only if the first checkout has none are the others looked in.")
 	// FileDirectories is file.directories.
@@ -45,7 +44,7 @@ type FileMatch struct {
 	ProjectPositions []int  `json:"projectPositions" doc:"The same for the project's name."`
 }
 
-// FileMatchTextArgs are file.match.text's.
+// FileMatchTextArgs are file.search's.
 type FileMatchTextArgs struct {
 	Checkouts []string `json:"checkouts" doc:"As for file.match. The files of the first one come first."`
 	Query     string   `json:"query" doc:"One line of up to 500 characters. Without matchCase an upper-case letter in it makes the case matter."`
@@ -55,7 +54,7 @@ type FileMatchTextArgs struct {
 	Limit     int      `json:"limit,omitempty" min:"1" doc:"At most this many lines, up to 2000. 500 if left out."`
 }
 
-// TextMatches is file.match.text's result.
+// TextMatches is file.search's result.
 type TextMatches struct {
 	Items          []TextFileMatch `json:"items" doc:"The files, by checkout, then by path. Binary files are not looked at."`
 	More           bool            `json:"more" doc:"The search stopped at the limit, at the size of an answer or at its time, so later files may match too."`

@@ -36,7 +36,7 @@ const ViewThreadPrevious = "thread.previous"
 // window's sidebar order, wrapping at the bottom; from a page it selects the first row.
 const ViewThreadNext = "thread.next"
 
-// hasWorktreeThreadContext is view.open.diff's availability: a thread is active and
+// hasWorktreeThreadContext is diff.open's availability: a thread is active and
 // it sits in a registered worktree (the GUI passes the placement as ActiveProjectID and
 // ActiveWorktreePath; the CLI with --context-thread plus --context-project and
 // --context-worktree). A terminal alone does not count: the GUI never selects one (a
@@ -55,11 +55,11 @@ type ViewDeps struct {
 	// verb from the CLI in a thread no window shows refuses without --focus. Nil: page
 	// verbs never refuse.
 	Viewed func(threadID string) bool
-	// Files backs view.open.file's check (FilesystemService.ReadFile).
+	// Files backs file.open's check (FilesystemService.ReadFile).
 	Files FileReader
-	// FileEdits backs view.open.file --edit's check (Filesystem.CheckEdit).
+	// FileEdits backs file.open --edit's check (Filesystem.CheckEdit).
 	FileEdits FileEditChecker
-	// Diffs backs view.open.diff's check (ProjectService.CompareWorktree).
+	// Diffs backs diff.open's check (ProjectService.CompareWorktree).
 	Diffs WorktreeComparer
 	// Projects finds a thread's project's GitHub repository for pr.open
 	// (internal/api's Project).
@@ -158,19 +158,19 @@ func (d ViewDeps) refusePage(uctx Context, a Args) error {
 //     layout (showPageTab);
 //   - actions on each window's state (ShowView): view.back, view.forward, thread.previous
 //     and thread.next, and thread.needs.next (commands_view_needs.go);
-//   - the item verbs (commands_view_items.go): view.open.file, view.open.diff and
+//   - the item verbs (commands_view_items.go): file.open, diff.open and
 //     pr.open (commands_pr_open.go), each a tab of the layout (commands_view_open.go) (mcp.open lives
 //     with its domain);
 //   - artifact.attach (commands_artifact_attach.go), which adds an artifact's card to a
 //     thread's conversation, artifact.open (commands_artifact_open.go) and page.open
-//     (commands_page_open.go), which show one in a tab, and view.open.gallery
+//     (commands_page_open.go), which show one in a tab, and file.open --images
 //     (commands_view_panel_gallery.go), which shows a set of images there;
 //   - view.thread-diff (commands_view_open.go), the key between a thread and its diff;
 //   - composer.history (commands_view_composer.go), the Previous prompts picker, and
 //     composer.stage (commands_composer_stage.go), text in a thread's composer;
 //   - view.thread-info (commands_view_thread_info.go), the thread info card's toggle.
-//   - file.find (commands_view_file_find.go), the file finder over the thread on screen,
-//     file.find.text (commands_view_file_find_text.go), the same finder in its Text mode,
+//   - file.goto (commands_view_file_find.go), the file finder over the thread on screen,
+//     file.goto --text (commands_view_file_find_text.go), the same finder in its Text mode,
 //     and file.save (commands_view_file_save.go), the window's own save of a File tab.
 //
 // Links open through url.open (RegisterGitOps).
@@ -281,7 +281,7 @@ func RegisterView(r *Registry, d ViewDeps) error {
 			Run: show(ViewThreadNext),
 		},
 	}
-	cmds = append(append(cmds, d.itemCommands()...), d.pageOpenCommand(), d.artifactOpenCommand(), d.panelGalleryCommand())
-	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadInfoCommand(), d.needsNextCommand(), d.finishedNextCommand(), d.paneFullscreenCommand(), d.fileFindCommand(), d.fileFindTextCommand(), d.fileSaveCommand(), d.searchOpenCommand(), d.threadGotoCommand(), d.prGotoCommand())
-	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.terminalFindCommands()...), append(d.fileSearchCommands(), d.pageFindCommands()...)...)...)
+	cmds = append(append(cmds, d.itemCommands()...), d.pageOpenCommand(), d.artifactOpenCommand())
+	cmds = append(cmds, d.threadDiffCommand(), d.attachCommand(), d.visualCommand(), d.composerHistoryCommand(), d.composerStageCommand(), d.threadInfoCommand(), d.needsNextCommand(), d.finishedNextCommand(), d.paneFullscreenCommand(), d.fileGotoCommand(), d.fileSaveCommand(), d.searchOpenCommand(), d.threadGotoCommand(), d.prGotoCommand())
+	return r.RegisterAll(append(append(append(cmds, d.threadFindCommands()...), d.findCommand()), d.pageFindCommands()...)...)
 }

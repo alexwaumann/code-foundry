@@ -132,7 +132,7 @@ test("a range is marked whole, and an editor opens where the reader is or at the
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await page.locator('[data-column-number="305"]').click();
   await page.getByRole("button", { name: "Open in editor" }).click();
-  expect(await invoked(page)).toEqual([["file.open", { path: "/r/a.ts", edit: true, line: 299 }], ["editor.open", { path: "/r/a.ts", line: 305 }]]);
+  expect(await invoked(page)).toEqual([["file.open", { path: "/r/a.ts", edit: true, line: 299 }], ["file.open-in", { path: "/r/a.ts", line: 305 }]]);
 });
 
 test("a comment on selected lines goes to the message with the place and the lines", async ({ page }) => {

@@ -48,7 +48,7 @@ func placed(ok func(*v1.Thread) bool, why string) panelCheck {
 	}
 }
 
-// inWorktree is the first step of view.open.diff's check: the thread runs in a project worktree.
+// inWorktree is the first step of diff.open's check: the thread runs in a project worktree.
 var inWorktree = placed(func(t *v1.Thread) bool { return t.GetProjectId() != "" && t.GetWorktreePath() != "" }, "runs in no project worktree")
 
 // PanelResult is the JSON result of an item verb: where the layout has its tab.

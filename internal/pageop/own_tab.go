@@ -17,13 +17,17 @@ func init() {
 		return plugin.ToOwnTab(pageapi.ThreadOpen, func(a *pageapi.ThreadOpenArgs) error { return needID(&a.ID) })
 	})
 	provide(func(Deps) plugin.Provider {
-		return plugin.ToOwnTab(pageapi.TerminalOpen, func(a *pageapi.TerminalOpenArgs) error { return wantID(a.ID, "a terminal's") })
+		return plugin.ToOwnTab(pageapi.TerminalOpen, func(a *pageapi.TerminalOpenArgs) error { return wantID(a.Terminal, "a terminal's") })
 	})
 	// No plugin's page gives the line for its shell (run): one without a program of its own would
 	// run any by that, which nobody was asked about when they installed it. An HTML page's own
 	// question says that it can run programs.
 	provide(func(Deps) plugin.Provider {
 		return plugin.InNewTab(pageapi.TerminalNew, func(a *pageapi.TerminalNewArgs) error {
+			if a.Key != "" {
+				// A plugin's page has its shell by key from the plugin store (companion.go).
+				return errors.New("key names a plugin page's own shell: only a plugin's page opens one by it")
+			}
 			if a.Cwd != "" && !filepath.IsAbs(a.Cwd) {
 				return errors.New("cwd is an absolute path")
 			}

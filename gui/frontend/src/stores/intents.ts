@@ -39,7 +39,7 @@ useUiStore.subscribe((s, prev) => {
  * Shows a thread the daemon asked to focus (thread.new, thread.fork, pr.*, thread.focus),
  * unless a non-explicit intent names a thread hidden from the sidebar (lib/inSidebar.ts
  * threadFocus): an agent creating its children must not take the user's view. An
- * `explicit` one (thread.focus, a view.open.* verb's --focus) selects it anyway. One not
+ * `explicit` one (thread.focus, an open verb's --focus) selects it anyway. One not
  * in the list yet is decided when it arrives.
  */
 function focusThread(id: string, explicit: boolean): void {
@@ -110,7 +110,7 @@ export function applyIntent(intent: UiIntentView): void {
       break;
     }
     case "showView":
-      // The item verbs (view.open.*) send none: their tab in the layout is the whole
+      // The item verbs (file.open, diff.open, mcp.open) send none: their tab in the layout is the whole
       // effect.
       clearPendingFocus();
       showView(intent.name, intent.params);

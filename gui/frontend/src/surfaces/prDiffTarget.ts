@@ -13,7 +13,7 @@ export const PR_DIFF_TITLE = "Pull request diff";
 export interface PrDiffTarget extends PrRef {
   /** The file shown, as the diff names it; "" until the tab has shown one, when it takes the first and keeps it. */
   file: string;
-  /** The number of the last opening at a file (pr.diff.show); absent before one. Only a page that draws the tab reads it. */
+  /** The number of the last opening at a file (diff.open of a pull request); absent before one. Only a page that draws the tab reads it. */
   seq?: number;
 }
 

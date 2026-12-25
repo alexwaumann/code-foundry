@@ -307,7 +307,7 @@ func definitionOf(text, name string) string {
 	return text[loc[0]:]
 }
 
-// pageWarnings reads the page shown (through Files, as view.open.file's check does) and
+// pageWarnings reads the page shown (through Files, as file.open's check does) and
 // says what it misses or gets wrong (pageChecks). Nothing when the page cannot be read
 // (it was shown; the GUI says what is wrong).
 func (d ViewDeps) pageWarnings(ctx context.Context, base, path string) []string {

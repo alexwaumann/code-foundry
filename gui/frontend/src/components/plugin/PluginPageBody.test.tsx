@@ -27,7 +27,7 @@ vi.mock("@/shell/host", async (orig) => ({ ...(await orig<typeof import("@/shell
 
 const A = "reader/file/file:1:/w/a.ts";
 const B = "reader/file/file:1:/w/b.ts";
-const bundle = { entry: "ui/index.html", packageSession: "s", assets: {}, reads: ["git.file"], commands: ["thread.pin"] };
+const bundle = { entry: "ui/index.html", packageSession: "s", assets: {}, reads: ["diff.file"], commands: ["thread.pin"] };
 const messages: Record<string, unknown>[] = [];
 const mounts = () => messages.filter((m) => m.type === "mount").map((m) => m.id as string);
 const posts = (type?: string) => messages.filter((m) => m.type === "post").map((m) => m.data as Record<string, unknown>).filter((m) => !type || m.type === "cf:view:" + type);
@@ -220,10 +220,10 @@ it("runs no late call for the new target, whose version is the same, and answers
   await tick();
   const sent = posts().length;
   const call = { version: 1, args: {} };
-  receive(A, { ...call, type: "cf:view:read", id: 1, command: "git.file" });
+  receive(A, { ...call, type: "cf:view:read", id: 1, command: "diff.file" });
   receive(A, { ...call, type: "cf:view:invoke", id: 2, command: "thread.pin" });
   receive(A, { type: "cf:view:fetch", id: 3, args: { url: "https://api.test/", method: "GET", headers: {}, body: "", timeout: 1000 } });
-  receive(A, { ...call, type: "cf:view:watchResource", id: 4, command: "git.file" });
+  receive(A, { ...call, type: "cf:view:watchResource", id: 4, command: "diff.file" });
   receive(A, { type: "cf:view:act", id: 5, command: "click", version: 1 });
   receive(A, { type: "cf:view:watch", source: "thread" });
   // One that has said yes to the question already runs no more than the others.
@@ -239,7 +239,7 @@ it("runs no late call for the new target, whose version is the same, and answers
   for (const api of [callFrontend, documentFetch]) expect(api).not.toHaveBeenCalled();
   expect(watchDaemon.streams).toEqual([]);
   vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, data: "B" } as never);
-  receive(B, { ...call, type: "cf:view:read", id: 6, command: "git.file" });
+  receive(B, { ...call, type: "cf:view:read", id: 6, command: "diff.file" });
   await tick();
   expect(callFrontend).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instance: B, binding: id(B) }), expect.any(AbortSignal));
 });
@@ -248,7 +248,7 @@ it("hands a page the result of an action, a request or an element after what the
   const tab = await opened();
   const call = { version: 1, args: {} };
   watchDaemon.answer = () => ({ refused: false, result: { ok: true, data: "old" } });
-  receive(A, { ...call, type: "cf:view:watchResource", id: 1, command: "git.file" });
+  receive(A, { ...call, type: "cf:view:watchResource", id: 1, command: "diff.file" });
   await vi.waitFor(() => { expect(posts("resource")).toHaveLength(1); });
   vi.mocked(callFrontend).mockResolvedValue({ ok: true, asked: false, exitCode: 0, message: "", data: null });
   vi.mocked(requestPageBackend).mockResolvedValue({ ok: true, data: 1 });
@@ -318,7 +318,7 @@ it.each(["another target", "nothing"])("tells the user that the plugin's backend
 it("ends what the old target has running", async () => {
   const tab = await opened();
   vi.mocked(callFrontend).mockReturnValue(new Promise(() => {}));
-  receive(A, { type: "cf:view:read", id: 1, version: 1, command: "git.file", args: {} });
+  receive(A, { type: "cf:view:read", id: 1, version: 1, command: "diff.file", args: {} });
   await tick();
   const signal = vi.mocked(callFrontend).mock.calls[0]?.[1];
   expect(signal?.aborted).toBe(false);

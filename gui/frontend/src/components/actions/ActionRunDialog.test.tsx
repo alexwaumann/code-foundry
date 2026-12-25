@@ -116,7 +116,7 @@ describe("a failed worktree-create run", () => {
     fireEvent.click(within(out).getByTestId("action-run-again"));
     await settle();
     expect(screen.queryByTestId("action-run-dialog")).toBeNull();
-    expect(invocationsOf("action.run").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ action: ACTION_IDS.install, terminal: "true" }, "s-1"]]);
+    expect(invocationsOf("action.run").map((i) => [i.args, i.context.activeThreadId])).toEqual([[{ action: ACTION_IDS.install, mode: "terminal" }, "s-1"]]);
     expect(useShellViewStore.getState().focusRequest).toEqual({ paneId: "p-2", seq: seq + 1 });
   });
 

@@ -1,18 +1,9 @@
 {
   "operations": {
-    "action.get": {
-      "result": "ProjectAction"
-    },
-    "action.last": {
-      "result": "OfferedAction"
-    },
     "action.list": {
       "result": "ActionListResult"
     },
-    "action.run.get": {
-      "result": "ActionRun"
-    },
-    "action.run.output": {
+    "action.output": {
       "result": "ActionRunText"
     },
     "action.runs": {
@@ -42,9 +33,6 @@
     "backdrop.read": {
       "result": "BackdropPart"
     },
-    "companion.status": {
-      "result": "CompanionState"
-    },
     "composer.stage": {
       "result": "ComposerStaged"
     },
@@ -57,14 +45,14 @@
     "dictation.vocabulary.list": {
       "result": "DictationVocabulary"
     },
-    "diff.show": {
+    "diff.file": {
+      "result": "GitFileVersion"
+    },
+    "diff.get": {
+      "result": "Differences"
+    },
+    "diff.open": {
       "result": "NavigationResult"
-    },
-    "editor.icon": {
-      "result": "AppIcon"
-    },
-    "editor.list": {
-      "result": "EditorListResult"
     },
     "ember.archive.list": {
       "result": "EmberArchiveListResult"
@@ -102,6 +90,9 @@
     "ember.task.versions": {
       "result": "EmberVersionListResult"
     },
+    "file.apps": {
+      "result": "FileAppsResult"
+    },
     "file.directories": {
       "result": "DirectoryMatches"
     },
@@ -114,11 +105,14 @@
     "file.match": {
       "result": "FileMatches"
     },
-    "file.match.text": {
-      "result": "TextMatches"
+    "file.open": {
+      "result": "NavigationResult"
     },
     "file.read": {
       "result": "FilePart"
+    },
+    "file.search": {
+      "result": "TextMatches"
     },
     "file.stat": {
       "result": "FileInfo"
@@ -128,15 +122,6 @@
     },
     "git.branch.list": {
       "result": "ProjectRefs"
-    },
-    "git.changes": {
-      "result": "CheckoutChanges"
-    },
-    "git.compare": {
-      "result": "GitComparison"
-    },
-    "git.file": {
-      "result": "GitFileVersion"
     },
     "git.log": {
       "result": "GitHistory"
@@ -164,15 +149,6 @@
     },
     "plugin.search": {
       "result": "PluginCatalog"
-    },
-    "pr.diff": {
-      "result": "DiffPart"
-    },
-    "pr.diff.show": {
-      "result": "NavigationResult"
-    },
-    "pr.file": {
-      "result": "PullRequestFile"
     },
     "pr.get": {
       "result": "PullRequestDetail"
@@ -228,9 +204,6 @@
     "skill.search": {
       "result": "SkillSearchResult"
     },
-    "terminal.get": {
-      "result": "Terminal"
-    },
     "terminal.list": {
       "result": "TerminalListResult"
     },
@@ -254,9 +227,6 @@
     },
     "thread.artifact.link": {
       "result": "ThreadArtifactLinked"
-    },
-    "thread.attachment": {
-      "result": "AttachmentPart"
     },
     "thread.commands": {
       "result": "SlashCommandList"
@@ -487,6 +457,12 @@
           "name": "before",
           "type": "number",
           "optional": true
+        },
+        {
+          "name": "exitCode",
+          "type": "number",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -853,36 +829,6 @@
         }
       ]
     },
-    "AttachmentPart": {
-      "fields": [
-        {
-          "name": "size",
-          "type": "number"
-        },
-        {
-          "name": "next",
-          "type": "number",
-          "optional": true
-        },
-        {
-          "name": "mime",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "text",
-          "type": "string",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "contents",
-          "type": "string",
-          "optional": true,
-          "empty": true
-        }
-      ]
-    },
     "AutoMerge": {
       "fields": [
         {
@@ -1089,23 +1035,6 @@
         }
       ]
     },
-    "ChangedFile": {
-      "fields": [
-        {
-          "name": "path",
-          "type": "string"
-        },
-        {
-          "name": "oldPath",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "status",
-          "type": "FileChange"
-        }
-      ]
-    },
     "Check": {
       "fields": [
         {
@@ -1231,32 +1160,6 @@
         "waiting",
         "pending",
         "requested"
-      ]
-    },
-    "CheckoutChanges": {
-      "fields": [
-        {
-          "name": "items",
-          "type": "ChangedFile[]"
-        },
-        {
-          "name": "more",
-          "type": "boolean"
-        },
-        {
-          "name": "error",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "readAt",
-          "type": "time",
-          "optional": true
-        },
-        {
-          "name": "etag",
-          "type": "string"
-        }
       ]
     },
     "CheckoutCommit": {
@@ -1475,25 +1378,6 @@
       "values": [
         "manual",
         "auto"
-      ]
-    },
-    "CompanionPlace": {
-      "values": [
-        "missing",
-        "open",
-        "hidden"
-      ]
-    },
-    "CompanionState": {
-      "fields": [
-        {
-          "name": "state",
-          "type": "CompanionPlace"
-        },
-        {
-          "name": "retained",
-          "type": "boolean"
-        }
       ]
     },
     "CompareTotals": {
@@ -1733,52 +1617,6 @@
         }
       ]
     },
-    "DiffPart": {
-      "fields": [
-        {
-          "name": "etag",
-          "type": "string"
-        },
-        {
-          "name": "headSha",
-          "type": "string"
-        },
-        {
-          "name": "baseSha",
-          "type": "string"
-        },
-        {
-          "name": "truncated",
-          "type": "boolean"
-        },
-        {
-          "name": "size",
-          "type": "number"
-        },
-        {
-          "name": "next",
-          "type": "number",
-          "optional": true
-        },
-        {
-          "name": "mime",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "text",
-          "type": "string",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "contents",
-          "type": "string",
-          "optional": true,
-          "empty": true
-        }
-      ]
-    },
     "DiffSide": {
       "values": [
         "base",
@@ -1792,6 +1630,57 @@
         "index",
         "ref",
         "empty"
+      ]
+    },
+    "Differences": {
+      "fields": [
+        {
+          "name": "base",
+          "type": "ResolvedSource"
+        },
+        {
+          "name": "head",
+          "type": "ResolvedSource"
+        },
+        {
+          "name": "items",
+          "type": "ComparedFile[]"
+        },
+        {
+          "name": "more",
+          "type": "boolean"
+        },
+        {
+          "name": "next",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "totals",
+          "type": "CompareTotals"
+        },
+        {
+          "name": "skippedNames",
+          "type": "number"
+        },
+        {
+          "name": "refusedFiles",
+          "type": "number"
+        },
+        {
+          "name": "unmatchedPaths",
+          "type": "string[]"
+        },
+        {
+          "name": "etag",
+          "type": "string"
+        },
+        {
+          "name": "patch",
+          "type": "Patch",
+          "optional": true,
+          "empty": true
+        }
       ]
     },
     "DirectoryMatch": {
@@ -1857,14 +1746,12 @@
         {
           "name": "path",
           "type": "string"
-        }
-      ]
-    },
-    "EditorListResult": {
-      "fields": [
+        },
         {
-          "name": "items",
-          "type": "EditorApp[]"
+          "name": "icon",
+          "type": "AppIcon",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -2923,6 +2810,14 @@
         }
       ]
     },
+    "FileAppsResult": {
+      "fields": [
+        {
+          "name": "items",
+          "type": "EditorApp[]"
+        }
+      ]
+    },
     "FileChange": {
       "values": [
         "added",
@@ -3095,47 +2990,6 @@
         {
           "name": "name",
           "type": "string"
-        }
-      ]
-    },
-    "GitComparison": {
-      "fields": [
-        {
-          "name": "base",
-          "type": "ResolvedSource"
-        },
-        {
-          "name": "head",
-          "type": "ResolvedSource"
-        },
-        {
-          "name": "items",
-          "type": "ComparedFile[]"
-        },
-        {
-          "name": "more",
-          "type": "boolean"
-        },
-        {
-          "name": "next",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "totals",
-          "type": "CompareTotals"
-        },
-        {
-          "name": "skippedNames",
-          "type": "number"
-        },
-        {
-          "name": "refusedFiles",
-          "type": "number"
-        },
-        {
-          "name": "unmatchedPaths",
-          "type": "string[]"
         }
       ]
     },
@@ -4138,34 +3992,6 @@
         }
       ]
     },
-    "OfferedAction": {
-      "fields": [
-        {
-          "name": "source",
-          "type": "OfferedActionSource"
-        },
-        {
-          "name": "action",
-          "type": "ProjectAction",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "lastRun",
-          "type": "ActionRunRecord",
-          "optional": true,
-          "empty": true
-        }
-      ]
-    },
-    "OfferedActionSource": {
-      "values": [
-        "none",
-        "thread",
-        "project",
-        "first"
-      ]
-    },
     "PassedUpRequest": {
       "fields": [
         {
@@ -4191,6 +4017,39 @@
           "name": "byApp",
           "type": "boolean",
           "optional": true
+        }
+      ]
+    },
+    "Patch": {
+      "fields": [
+        {
+          "name": "size",
+          "type": "number"
+        },
+        {
+          "name": "offset",
+          "type": "number"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean"
+        },
+        {
+          "name": "mime",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "empty": true
+        },
+        {
+          "name": "contents",
+          "type": "string",
+          "optional": true,
+          "empty": true
         }
       ]
     },
@@ -5192,8 +5051,8 @@
           "type": "ActionIcon"
         },
         {
-          "name": "inTerminal",
-          "type": "boolean"
+          "name": "mode",
+          "type": "ActionRunMode"
         },
         {
           "name": "onWorktreeCreate",
@@ -5701,39 +5560,6 @@
           "name": "error",
           "type": "string",
           "optional": true
-        }
-      ]
-    },
-    "PullRequestFile": {
-      "fields": [
-        {
-          "name": "exists",
-          "type": "boolean"
-        },
-        {
-          "name": "binary",
-          "type": "boolean"
-        },
-        {
-          "name": "truncated",
-          "type": "boolean"
-        },
-        {
-          "name": "mime",
-          "type": "string",
-          "optional": true
-        },
-        {
-          "name": "text",
-          "type": "string",
-          "optional": true,
-          "empty": true
-        },
-        {
-          "name": "contents",
-          "type": "string",
-          "optional": true,
-          "empty": true
         }
       ]
     },

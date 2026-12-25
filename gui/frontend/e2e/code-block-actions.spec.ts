@@ -63,10 +63,10 @@ test("Run: the header is there while the block streams (no Run yet), then Run ty
   await expect(quickHost(page)).toHaveCount(0);
   await expect(page.getByTestId("thread-timeline")).toHaveAttribute("data-at-bottom", "true");
   await run.click();
-  // terminal.new --quick --run in the thread's context, nothing typed by the GUI.
+  // terminal.quick --run in the thread's context, nothing typed by the GUI.
   await expect
-    .poll(async () => (await invocations()).filter((i) => i.name === "terminal.new").map((i) => ({ quick: i.args.quick, run: i.args.run, thread: i.context?.activeThreadId })))
-    .toEqual([{ quick: "true", run: BASH_CMD, thread: "s-r1" }]);
+    .poll(async () => (await invocations()).filter((i) => i.name === "terminal.quick" && i.args.run).map((i) => ({ thread: i.args.thread, run: i.args.run, context: i.context?.activeThreadId })))
+    .toEqual([{ thread: "s-r1", run: BASH_CMD, context: "s-r1" }]);
   // The quick terminal opens under the conversation, live, with the keyboard; no tab.
   await expect(quickHost(page)).toHaveAttribute("data-attach-phase", "live");
   await expect.poll(() => keyboardIn(page, "quick-terminal-host")).toBe(true);

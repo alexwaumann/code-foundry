@@ -22,7 +22,7 @@ const b = fileTab({ project: "web", base: WT, path: ENV });
 const KEY = "thread:b";
 const thread = (id: string) => ({ id, projectId: "web", worktreePath: WT, workspaceId: "", pendingWorktreePath: "", state: "connected", linkedPullRequests: [], agentRuns: [] }) as unknown as ThreadView;
 
-/** What the daemon's view.open.file --edit sends: thread b's tab, the request in its params. */
+/** What the daemon's file.open --edit sends: thread b's tab, the request in its params. */
 const request = (over: Record<string, string> = {}, pane?: string) =>
   applyLayoutOp({
     op: "open_surface",

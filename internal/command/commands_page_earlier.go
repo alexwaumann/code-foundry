@@ -26,7 +26,7 @@ var removedCalls = []removedCall{
 	{regexp.MustCompile(`\bdialogs\??\.register\s*\(`), "dialogs.register", `dialogs.open(spec, initial) takes the dialog itself, with an id for its draft`},
 	{regexp.MustCompile(`\buseThreads?\b`), "useThreads", `useResource("thread.list", {}, { select }) and useResource("thread.get", { id }, { select })`},
 	{regexp.MustCompile(`\bparsePatch\b`), "parsePatch", `Diff draws a patch, and usePullRequestDiff gives a pull request's files`},
-	{regexp.MustCompile(`\breadPullRequest(?:Diff|File)\b`), "readPullRequestDiff", `usePullRequestDiff in React; cfView.read("pr.diff", …) and cfView.read("pr.file", …) elsewhere`},
+	{regexp.MustCompile(`\breadPullRequest(?:Diff|File)\b`), "readPullRequestDiff", `usePullRequestDiff in React; cfView.read("diff.get", …) and cfView.read("diff.file", …) elsewhere`},
 }
 
 func init() {

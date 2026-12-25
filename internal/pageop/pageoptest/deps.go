@@ -5,6 +5,8 @@ import (
 	"context"
 	"errors"
 
+	"connectrpc.com/connect"
+
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
 	"github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1/codefoundryv1connect"
 	"github.com/alexwaumann/code-foundry/internal/bus"
@@ -99,6 +101,11 @@ func (noThreads) ListSubscriptions(context.Context, string) ([]*v1.ThreadSubscri
 
 func (noThreads) SnoozeEvents(context.Context, string) (*v1.SnoozeEventsResponse, error) {
 	return nil, errors.New("no thread")
+}
+
+// ReadAttachment has none, as the thread store says of a path that is no attachment.
+func (noThreads) ReadAttachment(context.Context, *connect.Request[v1.ReadAttachmentRequest]) (*connect.Response[v1.ReadAttachmentResponse], error) {
+	return nil, connect.NewError(connect.CodeNotFound, errors.New("no attachment"))
 }
 
 type noWorkspaces struct{}

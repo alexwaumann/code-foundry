@@ -5242,7 +5242,7 @@ export class World {
   }
 
   /**
-   * CloseShell (terminal.close): a shell's or an action run's terminal
+   * CloseShell (terminal.remove): a shell's or an action run's terminal
    * killed as Store.Kill does, then removed once it has exited. Any other terminal is refused.
    */
   async close(id: string): Promise<void> {
@@ -6449,14 +6449,6 @@ export class World {
         },
         threadInfoDefault: () => this.settings.value("layout.thread_info") !== "false",
       }),
-      // internal/command canFindInTerminal: a terminal with the keyboard; the CLI always.
-      ...(["terminal.find", "terminal.find.next", "terminal.find.previous"] as const).map((name) =>
-        verb(name, {
-          when: (ctx) => !ctx?.activeView || Boolean(ctx.activeTerminalId),
-          whyUnavailable: () => "no terminal has the keyboard",
-          run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name } } }).cliResult(ctx),
-        }),
-      ),
       verb("composer.history", { run: (ctx) => this.emitTo({ intent: { case: "showView", value: { name: "composer.history" } } }).cliResult(ctx) }),
       // Like internal/command/commands_theme_pick.go: the Themes page, optionally on a slot.
       ...this.update.commands(this),

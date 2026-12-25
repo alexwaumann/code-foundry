@@ -1,13 +1,13 @@
 /**
- * git.changes, git.compare and git.file, the pages' reads of what differs in a checkout
- * (internal/pageop/git_changes.go, git_compare.go, git_file.go), over the fixtures that the
- * Diff tab has (MockFiles.compare and compareFile).
+ * What differs in a checkout, as diff.get and diff.file have it (internal/pageop/diff_get.go,
+ * git_changes.go, git_compare.go, git_file.go), over the fixtures that the Diff tab has
+ * (MockFiles.compare and compareFile). pageReads.ts hands a pull request's to its patch.
  */
 import { createHash } from "node:crypto";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { CompareWorktreeResponseSchema, DiffSourceKind as Kind, DiffSourceSchema } from "../src/gen/codefoundry/v1/project_pb";
-import type { CheckoutChanges, CheckoutTarget, DiffSource, FileChange, GitComparison, GitFileVersion, ReadTypes, ResolvedSource } from "../src/pagelib/operations";
+import type { DiffSource, Differences, FileChange, GitFileVersion, ReadTypes, ResolvedSource } from "../src/pagelib/operations";
 import { detectMime, type MockFiles } from "./files";
 import { checkPageRead, cleanAbs, pageRefused } from "./fsRules";
 import { goQuote } from "./invoke";
@@ -25,6 +25,12 @@ const KINDS = { "merge-base": Kind.MERGE_BASE, "working-tree": Kind.WORKING_TREE
 type Version = { present?: boolean; contents?: Uint8Array; binary?: boolean };
 
 export const digest = (v: string | Uint8Array) => createHash("sha256").update(v).digest("hex");
+
+/** One checkout of a project, as the daemon's pageapi.CheckoutTarget names it. */
+export interface CheckoutTarget {
+  project: string;
+  worktree: string;
+}
 
 /** findCheckout: the checkout, and the mock's files. */
 export function checkout(world: World, { project: projectId, worktree }: CheckoutTarget): MockFiles {
@@ -88,24 +94,40 @@ function version(files: MockFiles, t: CheckoutTarget, s: DiffSource, path: strin
 
 const etag = (v: Version) => (v.present ? digest(v.contents ?? new Uint8Array()).slice(0, 40) : "none");
 
-export function gitChanges(world: World, a: CheckoutTarget): CheckoutChanges {
+/** A side as diff.get names it, "" for def (pageop side). */
+export function sideOf(name: string | undefined, def: DiffSource["kind"]): DiffSource {
+  const words: Record<string, DiffSource> = { working: { kind: "working-tree" }, staged: { kind: "index" }, "merge-base": { kind: "merge-base" }, empty: { kind: "empty" } };
+  const out = !name ? { kind: def } : words[name] ?? { kind: "ref" as const, ref: name };
+  source(out);
+  return out;
+}
+
+/** What moves whenever a comparison in the checkout could have another result (checkoutEtag). */
+export function checkoutEtag(world: World, a: CheckoutTarget): string {
   const files = checkout(world, a);
   const w = [...world.projects.values()].flatMap((p) => p.worktrees).find((x) => x.path === a.worktree);
   const c = asked(() => files.compare(a.project, a.worktree, undefined, undefined));
   const versions = (c.files ?? []).map((f) => [f, etag(version(files, a, { kind: "working-tree" }, f.path ?? ""))]);
-  // The mock has nothing staged, so what is not committed differs from the index.
-  const at = (path: string) => cleanAbs(`${a.worktree}/${path}`);
-  const all = (asked(() => files.compare(a.project, a.worktree, source({ kind: "index" }), undefined)).files ?? [])
-    .map(({ path = "", oldPath, status = "" }) => ({ path, ...(oldPath && { oldPath }), status: CHANGES[status] ?? "modified" }))
-    .filter((f) => !pageRefused(at(f.path)) && !(f.oldPath && pageRefused(at(f.oldPath)))).sort((x, y) => (x.path < y.path ? -1 : 1));
-  const error = w?.status.error;
-  return {
-    items: all.slice(0, PAGE_FILES), more: all.length > PAGE_FILES, ...(error && { error, readAt: new Date(world.startedAt).toISOString() }),
-    etag: digest(JSON.stringify([w?.branch, w?.head, w?.status, c.baseRef, versions])).slice(0, 32),
-  };
+  return digest(JSON.stringify([w?.branch, w?.head, w?.status, c.baseRef, versions])).slice(0, 32);
 }
 
-export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitComparison {
+type CompareArgs = CheckoutTarget & { base?: DiffSource; head?: DiffSource; paths?: string[]; after?: string };
+
+/** A checkout's diff.get: its comparison, with the checkout's etag. */
+export function diffGet(world: World, a: ReadTypes["diff.get"][0]): Differences {
+  const target = { project: a.project ?? "", worktree: a.worktree ?? "" };
+  const base = sideOf(a.base, "merge-base"), head = sideOf(a.head, "working-tree");
+  const tag = checkoutEtag(world, target);
+  return { ...gitCompare(world, { ...target, base, head, ...(a.paths && { paths: a.paths }), ...(a.after && { after: a.after }) }), etag: tag };
+}
+
+/** A checkout's diff.file. */
+export function diffFile(world: World, a: ReadTypes["diff.file"][0]): GitFileVersion {
+  if (!a.side) throw pageReadRefused("expected the side to read");
+  return gitFile(world, { project: a.project ?? "", worktree: a.worktree ?? "", source: sideOf(a.side, "working-tree"), path: a.path, ...(a.etag && { etag: a.etag }) });
+}
+
+function gitCompare(world: World, a: CompareArgs): Omit<Differences, "etag"> {
   const base = a.base ?? { kind: "merge-base" }, head = a.head ?? { kind: "working-tree" };
   const [from, to] = [source(base), source(head)];
   if (a.paths?.length === 0) throw pageReadRefused("paths is empty: leave it out to compare every file");
@@ -134,19 +156,19 @@ export function gitCompare(world: World, a: ReadTypes["git.compare"][0]): GitCom
   return { ...whole, items: all.slice(start, end), more: end < all.length, ...(end < all.length && { next: `${String(end)}.${id}` }) };
 }
 
-export function gitFile(world: World, a: ReadTypes["git.file"][0]): GitFileVersion {
+function gitFile(world: World, a: CheckoutTarget & { source: DiffSource; path: string; etag?: string }): GitFileVersion {
   if (!a.path) throw pageReadRefused("expected a file's path in the checkout");
   source(a.source);
   const files = checkout(world, a);
   checkPageRead(cleanAbs(`${a.worktree}/${a.path}`));
   const v = asked(() => version(files, a, a.source, a.path));
-  const out = sideOf(v, 1 << 20, a.path);
+  const out = versionOf(v, 1 << 20, a.path);
   if (a.etag && a.etag !== out.etag) throw pageReadFailed(`${a.path} has changed since the comparison`, "changed");
   return out;
 }
 
 /** One side of a file as a page gets it, with at most so many bytes of it, and with its mime if its path is given. */
-export function sideOf(v: Version, most = 1 << 20, path?: string): GitFileVersion {
+export function versionOf(v: Version, most = 1 << 20, path?: string): GitFileVersion {
   const bytes = v.contents ?? new Uint8Array();
   const out = { exists: !!v.present, etag: etag(v), size: v.present ? bytes.length : 0, binary: !!v.binary, submodule: false, truncated: bytes.length > most };
   if (!v.present) return out;

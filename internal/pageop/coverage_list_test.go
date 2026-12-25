@@ -32,17 +32,17 @@ var covered = map[string][]string{
 	"rpc Gh.GetBranchesPullRequests":       {"pr.list"},
 	"rpc Gh.GetDashboard":                  {"pr.list"},
 	"rpc Gh.GetPullRequestDetail":          {"pr.get"},
-	"rpc Gh.GetPullRequestDiff":            {"pr.diff"}, // the patch between two commits is always the same
-	"rpc Gh.GetPullRequestFile":            {"pr.file", "pr.image"},
+	"rpc Gh.GetPullRequestDiff":            {"diff.get"}, // the patch between two commits is always the same
+	"rpc Gh.GetPullRequestFile":            {"diff.file", "pr.image"},
 	"rpc Gh.GetRepoActivity":               {"project.list"},
 	"rpc Gh.GetViewer":                     {"pr.list"},
 	"rpc Gh.ListReviewerCandidates":        {"pr.reviewers"},
 	"rpc Filesystem.ReadFile":              {"file.read", "file.stat"},
-	"rpc Project.CompareWorktree":          {"git.compare"},
+	"rpc Project.CompareWorktree":          {"diff.get"},
 	"rpc Project.GetCompareCommit":         {"git.log"},
-	"rpc Project.GetWorktreeCompareFile":   {"git.file"},
+	"rpc Project.GetWorktreeCompareFile":   {"diff.file"},
 	"rpc Project.ListCompareCommits":       {"git.log"},
-	"rpc Project.GetWorktreeDetail":        {"git.changes", "git.compare"}, // the branch's files with their lines are a comparison
+	"rpc Project.GetWorktreeDetail":        {"diff.get"}, // the branch's files with their lines are a comparison
 	"rpc Project.InspectFolder":            {"project.inspect"},
 	"rpc Project.ListPublishOwners":        {"project.publish-owners"},
 	"rpc Project.ListRefs":                 {"git.branch.list"},
@@ -58,7 +58,7 @@ var covered = map[string][]string{
 	"rpc Filesystem.ListDirectories":       {"file.directories"},
 	"rpc Filesystem.ListSkills":            {"skill.list"},
 	"rpc Filesystem.SearchFiles":           {"file.match"},
-	"rpc Filesystem.SearchText":            {"file.match.text"},
+	"rpc Filesystem.SearchText":            {"file.search"},
 	"rpc Filesystem.SuggestIncludeIgnored": {"file.ignored"},
 	"rpc Filesystem.ViewableFiles":         {"file.stat"},
 	"rpc Memory.Get":                       {"memory.list"},
@@ -71,14 +71,14 @@ var covered = map[string][]string{
 	"rpc Thread.ListItems":                 {"thread.transcript", "thread.item", "thread.pending"},
 	"rpc Thread.ListPrompts":               {"thread.prompts"},
 	"rpc Thread.McpStatus":                 {"mcp.list"},
-	"rpc Thread.ReadAttachment":            {"thread.attachment"},
+	"rpc Thread.ReadAttachment":            {"file.read"},
 	"rpc Thread.Search":                    {"thread.search"},
 	"rpc Thread.WatchThread":               {"thread.transcript", "thread.agents", "mcp.list", "thread.commands", "thread.subscriptions"},
-	"rpc Action.GetRun":                    {"action.run.get", "action.run.output"},
-	"rpc Action.LastRun":                   {"action.last"},
-	"rpc GitOps.ListAppIcons":              {"editor.icon"},
-	"rpc GitOps.ListEditorApps":            {"editor.list"},
-	"rpc Terminal.Attach":                  {"terminal.text", "terminal.get"}, // the escape codes are for an emulator: these say what they show
+	"rpc Action.GetRun":                    {"action.runs", "action.output"},
+	"rpc Action.LastRun":                   {"action.list"},
+	"rpc GitOps.ListAppIcons":              {"file.apps"},
+	"rpc GitOps.ListEditorApps":            {"file.apps"},
+	"rpc Terminal.Attach":                  {"terminal.text", "terminal.list"}, // the escape codes are for an emulator: these say what they show
 	"rpc Health.Version":                   {"app.status"},
 	"rpc Plugin.Browse":                    {"plugin.search"},
 	"rpc Plugin.Environment":               {"plugin.list"},
@@ -94,10 +94,10 @@ var covered = map[string][]string{
 	"rpc Update.Get":                       {"app.status"},
 	"rpc Update.Watch":                     {"app.status"},
 
-	"topic action.Event":                 {"action.list", "action.last", "action.runs"},
+	"topic action.Event":                 {"action.list", "action.runs"},
 	"topic artifact.Changed":             {"artifact.list"},
 	"verb artifact.list":                 {"artifact.list"},
-	"topic action.RunOutput":             {"action.run.output"},
+	"topic action.RunOutput":             {"action.output"},
 	"topic gh.BranchPullRequestsUpdated": {"pr.list"},
 	"topic gh.DashboardUpdated":          {"pr.list"},
 	"topic gh.Polled":                    {"pr.list"},
@@ -110,10 +110,10 @@ var covered = map[string][]string{
 	"topic gh.PullRequestLanded":        {"pr.get"},
 	"topic gh.RepoActivityUpdated":      {"project.list"},
 	"topic gh.ViewerUpdated":            {"pr.list"},
-	"topic project.CheckoutChanged":     {"git.changes", "git.branch.list"},
+	"topic project.CheckoutChanged":     {"diff.get", "git.branch.list"},
 	"topic project.GitStatusChanged":    {"worktree.list"},
 	"topic project.FileWritten":         {"file.stat"},
-	"topic project.Event":               {"project.list", "worktree.list", "git.changes"},
+	"topic project.Event":               {"project.list", "worktree.list", "diff.get"},
 	"topic workspace.Event":             {"workspace.list"},
 	"topic operation.Event":             {"worktree.list"}, // it also says what the app opened in an editor, Finder or the browser, of which nothing is left to tell
 	"topic operation.Forgotten":         {"worktree.list"},
@@ -127,8 +127,8 @@ var covered = map[string][]string{
 	"topic thread.Event":                {"thread.list", "thread.get", "thread.agents", "thread.usage", "thread.removed"},
 	"topic thread.SubscriptionsChanged": {"thread.subscriptions"},
 	"topic thread.ThreadEvent":          {"thread.transcript", "thread.pending", "mcp.list", "thread.commands"},
-	"topic terminal.TerminalRemoved":    {"terminal.list", "terminal.get"},
-	"topic terminal.TerminalUpdated":    {"terminal.list", "terminal.get"},
+	"topic terminal.TerminalRemoved":    {"terminal.list"},
+	"topic terminal.TerminalUpdated":    {"terminal.list"},
 	"topic terminal.TextChanged":        {"terminal.text"},
 	"topic backdrop.Changed":            {"backdrop.list"},
 	"topic notification.Event":          {"notification.list"},
@@ -156,7 +156,8 @@ var covered = map[string][]string{
 	"verb workspace.list":         {"workspace.list"},
 	"verb action.list":            {"action.list", "action.runs"},
 	"verb action.runs":            {"action.list", "action.runs"},
-	"verb action.wait":            {"action.run.get", "action.run.output"},
+	"verb action.output":          {"action.output"},
+	"verb file.apps":              {"file.apps"},
 	"verb pr.get":                 {"pr.get"},
 	"verb pr.list":                {"pr.list"},
 	"verb project.list":           {"project.list"},
@@ -173,15 +174,15 @@ var covered = map[string][]string{
 // daemon tells and the resource does not cannot go unnoticed (TestEveryFieldIsPublic). A field
 // that is not here has its own name in the resource.
 var records = map[string]record{
-	"Action":          {resource: "action.list", at: "items"},
+	"Action":          {resource: "action.list", at: "items", as: map[string]string{"inTerminal": "mode"}},
 	"ActionRunRecord": {resource: "action.list", at: "items.lastRun"},
 	"ActionRun": {
-		resource: "action.run.get",
-		as:       map[string]string{"output": "action.run.output text", "outputTruncated": "action.run.output before", "finishedAt": "endedAt"},
+		resource: "action.runs", at: "items",
+		as: map[string]string{"output": "action.output text", "outputTruncated": "action.output before", "finishedAt": "endedAt"},
 	},
 	"Terminal": {
-		resource: "terminal.get",
-		as:       map[string]string{"exitedAt": "endedAt"},
+		resource: "terminal.list", at: "items",
+		as: map[string]string{"exitedAt": "endedAt"},
 		without: map[string]string{
 			"foreground":  "a command line, whose arguments can hold a secret. busy says that there is one",
 			"lastCommand": "as foreground",
@@ -192,11 +193,11 @@ var records = map[string]record{
 		as:      map[string]string{"output": "output.text", "finishedAt": "endedAt"},
 		without: map[string]string{"durationMs": "from startedAt to endedAt"},
 	},
-	"EditorApp": {resource: "editor.list", at: "items"},
+	"EditorApp": {resource: "file.apps", at: "items"},
 	"AppIcon": {
-		resource: "editor.icon",
-		as:       map[string]string{"png": "contents"},
-		without:  map[string]string{"bundleId": "the app that was asked for"},
+		resource: "file.apps", at: "items.icon",
+		as:      map[string]string{"png": "contents"},
+		without: map[string]string{"bundleId": "the app that was asked for"},
 	},
 	"PullRequest": {
 		resource: "pr.get", at: "pullRequest",
@@ -293,8 +294,8 @@ var records = map[string]record{
 		as: map[string]string{"reportStatus": "report.status", "reportSummary": "report.summary", "reportData": "report.data", "reportAt": "report.createdAt", "createdBy": "createdByThreadId"},
 	},
 	"FileMatch":     {resource: "file.match", at: "items", as: map[string]string{"isDir": "dir"}},
-	"TextFileMatch": {resource: "file.match.text", at: "items", as: map[string]string{"lineCount": "lines.total", "lineCountCapped": "lines.more"}},
-	"TextLineMatch": {resource: "file.match.text", at: "items.lines.items", as: map[string]string{"cutStart": "truncatedStart", "cutEnd": "truncatedEnd"}},
+	"TextFileMatch": {resource: "file.search", at: "items", as: map[string]string{"lineCount": "lines.total", "lineCountCapped": "lines.more"}},
+	"TextLineMatch": {resource: "file.search", at: "items.lines.items", as: map[string]string{"cutStart": "truncatedStart", "cutEnd": "truncatedEnd"}},
 	"EmberStatus":   {resource: "ember.status"},
 	"EmberTask":     {resource: "ember.task.list", at: "items", as: map[string]string{"doneAt": "endedAt"}},
 	"EmberTaskThread": {resource: "ember.task.list", at: "items.thread", as: map[string]string{
@@ -500,7 +501,6 @@ var private = map[reason]map[string]string{
 
 // same is the verbs that print what an rpc answers, whose entry then stands for both.
 var same = map[string]string{
-	"verb action.last":               "rpc Action.LastRun",
 	"verb app.status":                "rpc Health.Version",
 	"verb dictation.status":          "rpc Dictation.Watch",
 	"verb dictation.vocabulary.list": "rpc Dictation.WatchVocabulary",
@@ -518,7 +518,6 @@ var same = map[string]string{
 	"verb thread.read":               "rpc Thread.ListItems",
 	"verb thread.reports":            "rpc Thread.List",
 	"verb thread.search":             "rpc Thread.Search",
-	"verb editor.list":               "rpc GitOps.ListEditorApps",
 }
 
 // changes are the rpcs that do something rather than tell something.

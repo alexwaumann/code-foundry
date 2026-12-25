@@ -40,7 +40,7 @@ func oneCheckout(t *testing.T) (pageop.Deps, *projecttest.GitStatuses) {
 // with is the arguments for that checkout and more members.
 func with(more string) string { return `{"project":"p","worktree":"/p"` + more + `}` }
 
-func TestGitCompareArguments(t *testing.T) {
+func TestDiffGetArguments(t *testing.T) {
 	d, git := oneCheckout(t)
 	var got project.CompareRequest
 	git.OnCompare = func(_ context.Context, req project.CompareRequest) (project.WorktreeCompare, error) {
@@ -51,35 +51,34 @@ func TestGitCompareArguments(t *testing.T) {
 	mergeBase, disk := project.DiffSource{Kind: project.SourceMergeBase}, project.DiffSource{Kind: project.SourceWorkingTree}
 	for args, want := range map[string]project.CompareRequest{
 		"": {Base: mergeBase, Head: disk},
-		`,"base":{"kind":"ref","ref":"index"},"head":{"kind":"index"}`: {
+		`,"base":"index","head":"staged"`: {
 			Base: project.DiffSource{Kind: project.SourceRef, Ref: "index"}, Head: project.DiffSource{Kind: project.SourceStaged}},
-		`,"base":{"kind":"empty"},"head":{"kind":"merge-base"},"paths":["b","a","b"]`: {
+		`,"base":"empty","head":"merge-base","paths":["b","a","b"]`: {
 			Base: project.DiffSource{Kind: project.SourceRef, Ref: project.EmptyTree}, Head: mergeBase, Paths: []string{"a", "b"}},
 	} {
 		want.ProjectID, want.Path = "p", "/p"
-		if res := m.ReadArtifactResource(t.Context(), "git.compare", with(args)); res.Err != nil || fmt.Sprint(got) != fmt.Sprint(want) {
+		if res := m.ReadArtifactResource(t.Context(), "diff.get", with(args)); res.Err != nil || fmt.Sprint(got) != fmt.Sprint(want) {
 			t.Errorf("%s asks for %+v (%v)", args, got, res.Err)
 		}
 	}
 	for args, want := range map[string]string{
-		with(`,"base":"main"`):                        `invalid git.compare argument "base"`,
-		with(`,"base":{"ref":"main"}`):                `git.compare argument "base" needs "kind"`,
-		with(`,"base":{"kind":"staged"}`):             `invalid git.compare argument "base.kind"`,
-		with(`,"base":{"kind":"ref"}`):                `a side of the kind "ref" needs a ref`,
-		with(`,"head":{"kind":"index","ref":"main"}`): `a side has a ref only with the kind "ref"`,
-		with(`,"head":{"kind":"index","sha":"a"}`):    `git.compare head does not accept "sha"`,
-		with(`,"paths":[]`):                           `paths is empty`,
-		with(`,"paths":["a",1]`):                      `invalid git.compare argument "paths`,
-		with(`,"after":"x"`):                          `after is not the next of an earlier page`,
-		`{"project":"p","worktree":""}`:               `expected a project's id and the path`,
+		with(`,"base":{"kind":"index"}`):                          `invalid diff.get argument "base"`,
+		with(`,"head":"staged","sha":"a"`):                        `diff.get does not accept "sha"`,
+		with(`,"paths":[]`):                                       `paths is empty`,
+		with(`,"paths":["a",1]`):                                  `invalid diff.get argument "paths`,
+		with(`,"after":"x"`):                                      `after is not the next of an earlier page`,
+		`{"project":"p","worktree":""}`:                           `expected a project's id and the path of one of its checkouts`,
+		`{"project":"p","worktree":"/p","repo":"o/r","number":1}`: `not both`,
+		`{"repo":"o/r","number":1,"head":"main"}`:                 `a pull request's head is the full SHA of its commit`,
+		`{"repo":"o/r","number":1,"head":"` + strings.Repeat("a", 40) + `","paths":["a"]}`: `paths is of a checkout`,
 	} {
-		if got := told(m.ReadArtifactResource(t.Context(), "git.compare", args)); !strings.HasPrefix(got, "invalid: ") || !strings.Contains(got, want) {
+		if got := told(m.ReadArtifactResource(t.Context(), "diff.get", args)); !strings.HasPrefix(got, "invalid: ") || !strings.Contains(got, want) {
 			t.Errorf("%s: %q, want %q", args, got, want)
 		}
 	}
 }
 
-func TestGitCompareResult(t *testing.T) {
+func TestDiffGetResult(t *testing.T) {
 	d, git := oneCheckout(t)
 	m := manager(t, d)
 	const base = "1111111111111111111111111111111111111111"
@@ -94,16 +93,16 @@ func TestGitCompareResult(t *testing.T) {
 			},
 		}, nil
 	}
-	res := m.ReadArtifactResource(t.Context(), "git.compare", with(""))
+	res := m.ReadArtifactResource(t.Context(), "diff.get", with(""))
 	want := `{"base":{"kind":"merge-base","ref":"origin/main","commit":"` + base + `"},"head":{"kind":"working-tree"},"items":[` +
 		`{"path":"b","oldPath":"a","status":"renamed","added":1,"deleted":1,"binary":false,"submodule":false,"baseMode":"100644","headMode":"100755","baseEtag":"1","headEtag":"2"},` +
 		`{"path":"lib","status":"added","added":0,"deleted":0,"binary":false,"submodule":true,"baseEtag":"none","headEtag":"3"},` +
 		`{"path":"new","status":"untracked","added":3,"deleted":0,"binary":true,"submodule":false,"baseEtag":"none","headEtag":"4"}],"more":false,` +
-		`"totals":{"files":3,"added":4,"deleted":1},"skippedNames":2,"refusedFiles":0,"unmatchedPaths":["z"]}`
+		`"totals":{"files":3,"added":4,"deleted":1},"skippedNames":2,"refusedFiles":0,"unmatchedPaths":["z"],"etag":"0"}`
 	if got := told(res); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
-	if err := plugintest.CheckResult(pageapi.GitCompare.Operation, res.Data, false); err != nil {
+	if err := plugintest.CheckResult(pageapi.DiffGet.Operation, res.Data, false); err != nil {
 		t.Error(err)
 	}
 	for _, tc := range []struct {
@@ -118,7 +117,7 @@ func TestGitCompareResult(t *testing.T) {
 		git.OnCompare = func(context.Context, project.CompareRequest) (project.WorktreeCompare, error) {
 			return project.WorktreeCompare{}, tc.err
 		}
-		if got := told(m.ReadArtifactResource(t.Context(), "git.compare", with(""))); got != tc.want {
+		if got := told(m.ReadArtifactResource(t.Context(), "diff.get", with(""))); got != tc.want {
 			t.Errorf("%v: the page is told %q, want %q", tc.err, got, tc.want)
 		}
 	}
@@ -126,17 +125,15 @@ func TestGitCompareResult(t *testing.T) {
 		`{"project":"q","worktree":"/p"}`: `not-found: no project with the id "q"`,
 		`{"project":"p","worktree":"/"}`:  `not-found: the project has no checkout at "/"`,
 	} {
-		for _, op := range []string{"git.compare", "git.changes"} {
-			if got := told(m.ReadArtifactResource(t.Context(), op, args)); got != want {
-				t.Errorf("%s %s: %q", op, args, got)
-			}
+		if got := told(m.ReadArtifactResource(t.Context(), "diff.get", args)); got != want {
+			t.Errorf("%s: %q", args, got)
 		}
 	}
 }
 
 // Two pages that ask for the same comparison at once share it, one that asks after a change
 // does not, and one that nobody waits for is stopped. The limit gives a text that says so.
-func TestGitCompareIsShared(t *testing.T) {
+func TestDiffGetIsShared(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, git := oneCheckout(t)
 		var started, stopped atomic.Int32
@@ -149,7 +146,7 @@ func TestGitCompareIsShared(t *testing.T) {
 		m := manager(t, d)
 		ask := func(ctx context.Context, args string) <-chan string {
 			out := make(chan string, 1)
-			go func() { out <- told(m.ReadArtifactResource(ctx, "git.compare", with(args))) }()
+			go func() { out <- told(m.ReadArtifactResource(ctx, "diff.get", with(args))) }()
 			synctest.Wait()
 			return out
 		}
@@ -163,9 +160,9 @@ func TestGitCompareIsShared(t *testing.T) {
 		one, leaveOne := context.WithCancel(t.Context())
 		two, leaveTwo := context.WithCancel(t.Context())
 		first := ask(one, "")
-		second := ask(two, `,"base":{"kind":"merge-base"}`) // the default, in full
+		second := ask(two, `,"base":"merge-base"`) // the default, in full
 		counts("the same twice", 1, 0)
-		third := ask(t.Context(), `,"base":{"kind":"index"}`)
+		third := ask(t.Context(), `,"base":"staged"`)
 		counts("another base", 2, 0)
 		git.SetRevision("p", "/p", "1")
 		fourth := ask(t.Context(), "")
@@ -186,7 +183,7 @@ func TestGitCompareIsShared(t *testing.T) {
 }
 
 // The pages of a long list are one comparison. One that changed meanwhile is never mixed in.
-func TestGitComparePages(t *testing.T) {
+func TestDiffGetPages(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, git := oneCheckout(t)
 		files := make([]project.CompareChange, 4500)
@@ -199,9 +196,9 @@ func TestGitComparePages(t *testing.T) {
 			return project.WorktreeCompare{TotalFiles: len(files), Files: slices.Clone(files)}, nil
 		}
 		m := manager(t, d)
-		ask := func(after string) (v pageapi.GitComparison, failed string) {
+		ask := func(after string) (v pageapi.Differences, failed string) {
 			t.Helper()
-			res := m.ReadArtifactResource(t.Context(), "git.compare", with(`,"after":"`+after+`"`))
+			res := m.ReadArtifactResource(t.Context(), "diff.get", with(`,"after":"`+after+`"`))
 			if res.Err != nil {
 				return v, told(res)
 			}
@@ -230,7 +227,7 @@ func TestGitComparePages(t *testing.T) {
 			t.Errorf("%d files from %d comparisons", len(got), ran)
 		}
 		first, _ := ask("")
-		if got := told(m.ReadArtifactResource(t.Context(), "git.compare", with(`,"base":{"kind":"index"},"after":"`+first.Next+`"`))); !strings.HasPrefix(got, "changed: ") {
+		if got := told(m.ReadArtifactResource(t.Context(), "diff.get", with(`,"base":"staged","after":"`+first.Next+`"`))); !strings.HasPrefix(got, "changed: ") {
 			t.Errorf("the second page of another comparison: %s", got)
 		}
 		files[0].HeadRevision = "r2"
@@ -260,10 +257,10 @@ func TestGitComparePages(t *testing.T) {
 	})
 }
 
-func TestGitFileResult(t *testing.T) {
+func TestDiffFileResult(t *testing.T) {
 	d, git := oneCheckout(t)
 	m := manager(t, d)
-	const file = `,"source":{"kind":"index"},"path":"a"`
+	const file = `,"side":"staged","path":"a"`
 	for _, tc := range []struct {
 		name, args string
 		v          project.FileVersion
@@ -293,12 +290,12 @@ func TestGitFileResult(t *testing.T) {
 			}
 			return tc.v, nil
 		}
-		res := m.ReadArtifactResource(t.Context(), "git.file", with(file+tc.args))
+		res := m.ReadArtifactResource(t.Context(), "diff.file", with(file+tc.args))
 		if got := told(res); got != tc.want {
 			t.Errorf("%s: got  %s\nwant %s", tc.name, got, tc.want)
 		}
 		if res.Err == nil {
-			if err := plugintest.CheckResult(pageapi.GitFile.Operation, res.Data, false); err != nil {
+			if err := plugintest.CheckResult(pageapi.DiffFile.Operation, res.Data, false); err != nil {
 				t.Errorf("%s: %v", tc.name, err)
 			}
 		}
@@ -308,16 +305,16 @@ func TestGitFileResult(t *testing.T) {
 		return project.FileVersion{Present: true, Contents: big, Size: 1 << 20, Revision: "r"}, nil
 	}
 	var v pageapi.GitFileVersion
-	if res := m.ReadArtifactResource(t.Context(), "git.file", with(file)); res.Err != nil || json.Unmarshal(res.Data, &v) != nil || !v.Truncated || len(*v.Text) < 1<<18 {
+	if res := m.ReadArtifactResource(t.Context(), "diff.file", with(file)); res.Err != nil || json.Unmarshal(res.Data, &v) != nil || !v.Truncated || len(*v.Text) < 1<<18 {
 		t.Errorf("a file full of escapes: %v, %d bytes", res.Err, len(res.Data))
 	}
 	for args, want := range map[string]string{
-		`,"path":"a"`:                          `git.file needs "source"`,
-		`,"source":{"kind":"index"}`:           `git.file needs "path"`,
-		`,"source":{"kind":"index"},"path":""`: `expected a file's path in the checkout`,
-		`,"source":{"kind":"ref"},"path":"a"`:  `a side of the kind "ref" needs a ref`,
+		`,"path":"a"`:                       `diff.file needs "side"`,
+		`,"side":"staged"`:                  `diff.file needs "path"`,
+		`,"side":"staged","path":""`:        `expected a file's path in the checkout`,
+		`,"side":{"kind":"ref"},"path":"a"`: `invalid diff.file argument "side"`,
 	} {
-		if got := told(m.ReadArtifactResource(t.Context(), "git.file", with(args))); !strings.HasPrefix(got, "invalid: ") || !strings.Contains(got, want) {
+		if got := told(m.ReadArtifactResource(t.Context(), "diff.file", with(args))); !strings.HasPrefix(got, "invalid: ") || !strings.Contains(got, want) {
 			t.Errorf("%s: %q", args, got)
 		}
 	}
@@ -397,17 +394,17 @@ func newRepository(t *testing.T) repository {
 }
 
 // Each kind of side reads what it says, also next to a branch called index.
-func TestGitFileSides(t *testing.T) {
+func TestDiffFileSides(t *testing.T) {
 	r := newRepository(t)
 	for source, want := range map[string]string{
-		`{"kind":"working-tree"}`:        `"text":"four\n"`,
-		`{"kind":"index"}`:               `"text":"three\n"`,
-		`{"kind":"ref","ref":"index"}`:   `"text":"two\n"`,
-		`{"kind":"merge-base"}`:          `"text":"one\n"`,
-		`{"kind":"ref","ref":"index~1"}`: `"text":"one\n"`,
-		`{"kind":"empty"}`:               `{"exists":false,"etag":"none"`,
+		`"working"`:    `"text":"four\n"`,
+		`"staged"`:     `"text":"three\n"`,
+		`"index"`:      `"text":"two\n"`,
+		`"merge-base"`: `"text":"one\n"`,
+		`"index~1"`:    `"text":"one\n"`,
+		`"empty"`:      `{"exists":false,"etag":"none"`,
 	} {
-		if got := r.ask(t, "git.file", `,"path":"a.txt","source":`+source); !strings.Contains(got, want) {
+		if got := r.ask(t, "diff.file", `,"path":"a.txt","side":`+source); !strings.Contains(got, want) {
 			t.Errorf("%s: %s, want %s", source, got, want)
 		}
 	}
@@ -429,34 +426,34 @@ func TestGitComparisonRefusesWhatLeadsOut(t *testing.T) {
 	quote := func(s string) string { b, _ := json.Marshal(s); return string(b) }
 	out := filepath.Join(r.base, "written")
 	for _, ref := range []string{"--output=" + out, "-O" + out, "--upload-pack=touch " + out, "HEAD:a.txt", ":a.txt", "main..index", "^main", "main\n--all", "HEAD@{upstream}x y", "../../x"} {
-		side := `{"kind":"ref","ref":` + quote(ref) + `}`
-		for _, ask := range [][2]string{{"git.compare", `,"base":` + side}, {"git.file", `,"path":"a.txt","source":` + side},
-			{"git.log", `,"base":` + side}, {"git.log", `,"head":` + side}, {"git.log", `,"commit":` + quote(ref)}} {
+		side, logSide := quote(ref), `{"kind":"ref","ref":`+quote(ref)+`}` // git.log still takes a side's kind
+		for _, ask := range [][2]string{{"diff.get", `,"base":` + side}, {"diff.file", `,"path":"a.txt","side":` + side},
+			{"git.log", `,"base":` + logSide}, {"git.log", `,"head":` + logSide}, {"git.log", `,"commit":` + quote(ref)}} {
 			if got := r.ask(t, ask[0], ask[1]); !strings.HasPrefix(got, "invalid: ") {
 				t.Errorf("%s with the ref %q: %s", ask[0], ref, got)
 			}
 		}
 	}
-	for _, side := range []string{`{"kind":"working-tree"}`, `{"kind":"index"}`, `{"kind":"ref","ref":"main"}`} {
+	for _, side := range []string{`"working"`, `"staged"`, `"main"`} {
 		for _, path := range []string{"../secret.txt", secret, "a/../../secret.txt", ".git/config", ".GIT/config", "x/.git/config", "a\x00b"} {
-			if got := r.ask(t, "git.file", `,"source":`+side+`,"path":`+quote(path)); !strings.HasPrefix(got, "invalid: ") {
+			if got := r.ask(t, "diff.file", `,"side":`+side+`,"path":`+quote(path)); !strings.HasPrefix(got, "invalid: ") {
 				t.Errorf("%q of %s: %s", path, side, got)
 			}
-			if got := r.ask(t, "git.compare", `,"base":`+side+`,"paths":[`+quote(path)+`]`); !strings.HasPrefix(got, "invalid: ") {
+			if got := r.ask(t, "diff.get", `,"base":`+side+`,"paths":[`+quote(path)+`]`); !strings.HasPrefix(got, "invalid: ") {
 				t.Errorf("comparing %q with %s: %s", path, side, got)
 			}
 		}
 		for _, path := range []string{"out/secret.txt", "dotgit/config", "--output=" + out, ":(top)a.txt", "*.txt"} {
-			if got := r.ask(t, "git.file", `,"source":`+side+`,"path":`+quote(path)); !strings.HasPrefix(got, `{"exists":false,`) && !strings.HasPrefix(got, `invalid: file "dotgit/config" is inside .git`) {
+			if got := r.ask(t, "diff.file", `,"side":`+side+`,"path":`+quote(path)); !strings.HasPrefix(got, `{"exists":false,`) && !strings.HasPrefix(got, `invalid: file "dotgit/config" is inside .git`) {
 				t.Errorf("%q of %s: %s", path, side, got)
 			}
-			if got := r.ask(t, "git.compare", `,"base":`+side+`,"paths":[`+quote(path)+`]`); !strings.Contains(got, `"items":[]`) {
+			if got := r.ask(t, "diff.get", `,"base":`+side+`,"paths":[`+quote(path)+`]`); !strings.Contains(got, `"items":[]`) {
 				t.Errorf("comparing %q with %s: %s", path, side, got)
 			}
 		}
 	}
 	// A symlink is its target's name, not what is there.
-	if got := r.ask(t, "git.file", `,"source":{"kind":"working-tree"},"path":"link"`); !strings.Contains(got, quote(secret)) || strings.Contains(got, "SECRET") {
+	if got := r.ask(t, "diff.file", `,"side":"working","path":"link"`); !strings.Contains(got, quote(secret)) || strings.Contains(got, "SECRET") {
 		t.Errorf("a symlink out: %s", got)
 	}
 	if _, err := os.Stat(out); err == nil {
@@ -495,21 +492,20 @@ func TestGitComparisonRunsAndWritesNothing(t *testing.T) {
 	}
 	_ = os.Remove(canary) // from what the test did
 	before := snapshot(t, r.repo)
-	sides := []string{`{"kind":"merge-base"}`, `{"kind":"working-tree"}`, `{"kind":"index"}`, `{"kind":"ref","ref":"HEAD"}`, `{"kind":"empty"}`}
-	for _, base := range sides {
-		for _, head := range sides {
-			for _, op := range []string{"git.compare", "git.log"} {
-				if got := r.ask(t, op, `,"base":`+base+`,"head":`+head); !strings.HasPrefix(got, "{") {
-					t.Errorf("%s of %s to %s: %s", op, base, head, got)
-				}
+	sides := []string{`"merge-base"`, `"working"`, `"staged"`, `"HEAD"`, `"empty"`}
+	logSides := []string{`{"kind":"merge-base"}`, `{"kind":"working-tree"}`, `{"kind":"index"}`, `{"kind":"ref","ref":"HEAD"}`, `{"kind":"empty"}`}
+	for i, base := range sides {
+		for j, head := range sides {
+			if got := r.ask(t, "diff.get", `,"base":`+base+`,"head":`+head); !strings.HasPrefix(got, "{") {
+				t.Errorf("diff.get of %s to %s: %s", base, head, got)
+			}
+			if got := r.ask(t, "git.log", `,"base":`+logSides[i]+`,"head":`+logSides[j]); !strings.HasPrefix(got, "{") {
+				t.Errorf("git.log of %s to %s: %s", base, head, got)
 			}
 		}
-		if got := r.ask(t, "git.file", `,"path":"a.txt","source":`+base); !strings.HasPrefix(got, "{") {
+		if got := r.ask(t, "diff.file", `,"path":"a.txt","side":`+base); !strings.HasPrefix(got, "{") {
 			t.Errorf("a.txt of %s: %s", base, got)
 		}
-	}
-	if got := r.ask(t, "git.changes", ""); !strings.HasPrefix(got, "{") {
-		t.Errorf("git.changes: %s", got)
 	}
 	var log pageapi.GitHistory
 	if err := json.Unmarshal([]byte(r.ask(t, "git.log", "")), &log); err != nil || len(log.Items) != 1 {
@@ -559,16 +555,16 @@ func snapshot(t *testing.T, dir string) map[string]string {
 // A page follows a checkout as it is told to: a new revision, the list, and the sides with
 // the list's revisions. What it holds from before a change is refused, and what did not
 // change stays good.
-func TestGitChangesFollowsACheckout(t *testing.T) {
+func TestDiffGetFollowsACheckout(t *testing.T) {
 	r := newRepository(t)
-	ch, err := r.m.WatchData(t.Context(), plugin.DataCall{Resource: "git.changes", Args: `{"project":"` + r.id + `","worktree":"` + r.repo + `"}`})
+	ch, err := r.m.WatchData(t.Context(), plugin.DataCall{Resource: "diff.get", Args: `{"project":"` + r.id + `","worktree":"` + r.repo + `","base":"staged"}`})
 	if err != nil {
 		t.Fatal(err)
 	}
 	compare := func() map[string]pageapi.ComparedFile {
 		t.Helper()
-		var v pageapi.GitComparison
-		if err := json.Unmarshal([]byte(r.ask(t, "git.compare", `,"base":{"kind":"index"}`)), &v); err != nil {
+		var v pageapi.Differences
+		if err := json.Unmarshal([]byte(r.ask(t, "diff.get", `,"base":"staged"`)), &v); err != nil {
 			t.Fatal(err)
 		}
 		out := map[string]pageapi.ComparedFile{}
@@ -598,7 +594,7 @@ func TestGitChangesFollowsACheckout(t *testing.T) {
 	settled := func(f pageapi.ComparedFile) bool { return f.Path != "" && !strings.HasSuffix(f.HeadEtag, "~") }
 	disk := func(name string, f pageapi.ComparedFile) string {
 		t.Helper()
-		return r.ask(t, "git.file", `,"source":{"kind":"working-tree"},"path":"`+name+`","etag":"`+f.HeadEtag+`"`)
+		return r.ask(t, "diff.file", `,"side":"working","path":"`+name+`","etag":"`+f.HeadEtag+`"`)
 	}
 	first := until("at first", func(f map[string]pageapi.ComparedFile) bool { return settled(f["a.txt"]) && settled(f["new.txt"]) })
 	if got := disk("a.txt", first["a.txt"]); !strings.Contains(got, `"text":"four\n"`) {
@@ -636,12 +632,27 @@ func TestGitChangesFollowsACheckout(t *testing.T) {
 	until("after staging", func(f map[string]pageapi.ComparedFile) bool { return f["a.txt"].Path == "" && settled(f["new.txt"]) })
 }
 
-// git.changes reads again for its own checkout and for its project, not for others.
-func TestGitChangesIsReadAgain(t *testing.T) {
+// A page that follows only the etag of a checkout's diff gets it, whatever sides it names.
+func TestDiffGetEtagAlone(t *testing.T) {
+	r := newRepository(t)
+	for _, sides := range []string{``, `,"base":"HEAD"`, `,"base":"staged","head":"working"`} {
+		args := `{"project":"` + r.id + `","worktree":"` + r.repo + `"` + sides + `}`
+		got := told(r.m.ReadData(t.Context(), plugin.DataCall{Resource: "diff.get", Args: args, Select: []string{"etag"}}))
+		if !strings.HasPrefix(got, `{"etag":"`) || strings.Contains(got, "items") {
+			t.Errorf("%s: %s, want the etag alone", sides, got)
+		}
+	}
+}
+
+// diff.get reads again for its own checkout and for its project, not for others.
+func TestDiffGetIsReadAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d, git := oneCheckout(t)
+		git.OnCompare = func(context.Context, project.CompareRequest) (project.WorktreeCompare, error) {
+			return project.WorktreeCompare{}, nil
+		}
 		m := manager(t, d)
-		ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "git.changes", Args: with("")})
+		ch, err := m.WatchData(t.Context(), plugin.DataCall{Resource: "diff.get", Args: with("")})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -649,7 +660,11 @@ func TestGitChangesIsReadAgain(t *testing.T) {
 			synctest.Wait()
 			select {
 			case res := <-ch:
-				return told(res)
+				var v pageapi.Differences
+				if res.Err != nil || json.Unmarshal(res.Data, &v) != nil {
+					return told(res)
+				}
+				return "etag " + v.Etag
 			default:
 				return ""
 			}
@@ -660,7 +675,7 @@ func TestGitChangesIsReadAgain(t *testing.T) {
 				t.Errorf("%s: the page got %q, want %q", when, got, value)
 			}
 		}
-		want("at first", `{"items":[],"more":false,"etag":"0"}`)
+		want("at first", "etag 0")
 		reads := git.Reads()
 		git.SetRevision("p", "/other", "9")
 		git.SetRevision("q", "/p", "9")
@@ -669,11 +684,9 @@ func TestGitChangesIsReadAgain(t *testing.T) {
 			t.Errorf("changes elsewhere cost %d reads", n)
 		}
 		git.SetRevision("p", "/p", "1")
-		want("a change", `{"items":[],"more":false,"etag":"1"}`)
+		want("a change", "etag 1")
 		bus.Publish(d.Bus, project.CheckoutChanged{ProjectID: "p"})
 		want("a ref moved and nothing else", "")
-		git.SetUncommitted("p", "/p", project.FileChange{Path: "b", OldPath: "a", Status: "R"}, project.FileChange{Path: "c", Status: "?"})
-		want("files changed", `{"items":[{"path":"b","oldPath":"a","status":"renamed"},{"path":"c","status":"untracked"}],"more":false,"etag":"1"}`)
 		git.Set("p", project.GitStatus{State: project.GitCurrent})
 		want("the checkout went", `not-found: the project has no checkout at "/p"`)
 		git.Set("p", project.GitStatus{State: project.GitLoading})

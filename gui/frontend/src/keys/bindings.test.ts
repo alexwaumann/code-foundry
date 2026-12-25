@@ -401,7 +401,7 @@ describe("handleKeyDown precedence", () => {
     const e = press(document.getElementById("pr") as HTMLElement, { key: "t", code: "KeyT", metaKey: true });
     expect(e.defaultPrevented).toBe(true);
     await vi.waitFor(() => {
-      expect(runCommandForResult).toHaveBeenCalledWith("terminal.new-free", {}, expect.objectContaining({ quiet: true }));
+      expect(runCommandForResult).toHaveBeenCalledWith("terminal.new", { "no-thread": "true" }, expect.objectContaining({ quiet: true }));
     });
   });
 
@@ -430,7 +430,7 @@ describe("handleKeyDown precedence", () => {
     const e = press(prompt, { key: "t", code: "KeyT", metaKey: true });
     expect(e.defaultPrevented).toBe(true);
     await vi.waitFor(() => {
-      expect(runCommandForResult).toHaveBeenCalledWith("terminal.new-free", {}, expect.objectContaining({ quiet: true }));
+      expect(runCommandForResult).toHaveBeenCalledWith("terminal.new", { "no-thread": "true" }, expect.objectContaining({ quiet: true }));
     });
   });
 
@@ -443,7 +443,7 @@ describe("handleKeyDown precedence", () => {
     const e = press(terminal, { key: "t", code: "KeyT", metaKey: true });
     expect(e.defaultPrevented).toBe(true);
     await vi.waitFor(() => {
-      expect(runCommandForResult).toHaveBeenCalledWith("terminal.new-free", {}, expect.objectContaining({ quiet: true }));
+      expect(runCommandForResult).toHaveBeenCalledWith("terminal.new", { "no-thread": "true" }, expect.objectContaining({ quiet: true }));
     });
   });
 
@@ -834,14 +834,14 @@ describe("handleKeyDown precedence", () => {
     const e = press(outside, { key: "t", code: "KeyT", metaKey: true });
     expect(e.defaultPrevented).toBe(true);
     // The key table's cmd+t (shell/keyPresenters.ts): with no thread, a free terminal. Quiet: the new tab is the feedback.
-    expect(runCommandForResult).toHaveBeenCalledWith("terminal.new-free", {}, expect.objectContaining({ quiet: true }));
+    expect(runCommandForResult).toHaveBeenCalledWith("terminal.new", { "no-thread": "true" }, expect.objectContaining({ quiet: true }));
   });
 
   it("cmd+t runs where the daemon lists terminal.new unavailable (no thread, no checkout): a free terminal", () => {
     useCommandsStore.setState((s) => ({ commands: s.commands.map((c) => (c.name === "terminal.new" ? { ...c, available: false } : c)) }));
     const e = press(outside, { key: "t", code: "KeyT", metaKey: true });
     expect(e.defaultPrevented).toBe(true);
-    expect(runCommandForResult).toHaveBeenCalledWith("terminal.new-free", {}, expect.objectContaining({ quiet: true }));
+    expect(runCommandForResult).toHaveBeenCalledWith("terminal.new", { "no-thread": "true" }, expect.objectContaining({ quiet: true }));
   });
 
   it("commands with required args open the palette prompt instead of running", () => {
@@ -1186,7 +1186,7 @@ describe("inPalette", () => {
 describe("the find chords, by where the keyboard is", () => {
   const FIND = [cmd({ name: "thread.find", keybindings: ["cmd+f"] }), cmd({ name: "thread.find.next", keybindings: ["cmd+g"] }), cmd({ name: "thread.find.previous", keybindings: ["cmd+shift+g"] })];
   // Unavailable, as the list says until the debounced re-list catches a focus change up.
-  const TERMINAL = [cmd({ name: "terminal.find", keybindings: ["cmd+f"], available: false }), cmd({ name: "terminal.find.next", keybindings: ["cmd+g"], available: false }), cmd({ name: "terminal.find.previous", keybindings: ["cmd+shift+g"], available: false })];
+  const TERMINAL = [cmd({ name: "view.find", call: "view.find terminal", keybindings: ["cmd+f"], available: false }), cmd({ name: "view.find", call: "view.find terminal next", keybindings: ["cmd+g"], available: false }), cmd({ name: "view.find", call: "view.find terminal previous", keybindings: ["cmd+shift+g"], available: false })];
   let installed: () => void;
   let release: () => void;
   let step: ReturnType<typeof vi.fn<(dir: 1 | -1) => void>>;
@@ -1275,8 +1275,8 @@ describe("the find chords, by where the keyboard is", () => {
     expect(commandBindings(useCommandsStore.getState().commands).get("cmd+f")?.name).toBe("thread.find");
   });
 
-  it("a rebound terminal.find moves with the user, and cmd+f in a terminal falls back to the thread's", () => {
-    list(...FIND, cmd({ name: "terminal.find", keybindings: ["cmd+shift+y"] }));
+  it("a rebound view.find terminal moves with the user, and cmd+f in a terminal falls back to the thread's", () => {
+    list(...FIND, cmd({ name: "view.find", call: "view.find terminal", keybindings: ["cmd+shift+y"] }));
     const textarea = shell();
     press(textarea, { key: "f", code: "KeyF", metaKey: true });
     expect(threadOpen()).toBe(true);
@@ -1295,7 +1295,7 @@ describe("the find chords, by where the keyboard is", () => {
   });
 
   it("a user's ctrl chord for it beats the program; a bare key never does", () => {
-    list(...FIND, cmd({ name: "terminal.find", keybindings: ["ctrl+f"] }), cmd({ name: "terminal.find.next", keybindings: ["n"] }));
+    list(...FIND, cmd({ name: "view.find", call: "view.find terminal", keybindings: ["ctrl+f"] }), cmd({ name: "view.find", call: "view.find terminal next", keybindings: ["n"] }));
     expect(isGlobalChord("ctrl+f")).toBe(true);
     expect(isGlobalChord("n")).toBe(false);
     const textarea = shell();
@@ -1315,7 +1315,7 @@ describe("the find chords, by where the keyboard is", () => {
 
 describe("the find chords in a File tab", () => {
   const FIND = [cmd({ name: "thread.find", keybindings: ["cmd+f"] }), cmd({ name: "thread.find.next", keybindings: ["cmd+g"] }), cmd({ name: "thread.find.previous", keybindings: ["cmd+shift+g"] })];
-  const FILE = [cmd({ name: "file.search", keybindings: ["cmd+f"] }), cmd({ name: "file.search.next", keybindings: ["cmd+g"] }), cmd({ name: "file.search.previous", keybindings: ["cmd+shift+g"] })];
+  const FILE = [cmd({ name: "view.find", call: "view.find file", keybindings: ["cmd+f"] }), cmd({ name: "view.find", call: "view.find file next", keybindings: ["cmd+g"] }), cmd({ name: "view.find", call: "view.find file previous", keybindings: ["cmd+shift+g"] })];
   let installed: () => void;
   let release: () => void;
   let step: ReturnType<typeof vi.fn<(dir: 1 | -1) => void>>;
@@ -1452,8 +1452,8 @@ describe("the find chords in a File tab", () => {
     expect(commandBindings(useCommandsStore.getState().commands).get("cmd+f")?.name).toBe("thread.find");
   });
 
-  it("a rebound file.search moves with the user: cmd+f in the tab is the thread's again", () => {
-    list(...FIND, cmd({ name: "file.search", keybindings: ["cmd+shift+y"] }));
+  it("a rebound view.find file moves with the user: cmd+f in the tab is the thread's again", () => {
+    list(...FIND, cmd({ name: "view.find", call: "view.find file", keybindings: ["cmd+shift+y"] }));
     const el = code();
     press(el, { key: "f", code: "KeyF", metaKey: true });
     expect(threadOpen()).toBe(true);

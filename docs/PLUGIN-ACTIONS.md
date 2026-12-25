@@ -193,12 +193,12 @@ Projects, their checkouts, and what is in them.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `file.read` ᴿ | **path**, base, offset, length, tail, etag, after | The contents of a file, or a part of it. | `thread.attachment` |
-| `file.stat` ᴿ | **path**, base | What is at a path, whether it has unsaved text, and an address to load it by. | `file.url` |
+| `file.stat` ᴿ | **path**, base | What is at a path, whether it has unsaved text, and an address to load it by. | `file.url`, which stays beside it until it merges in |
 | `file.match` ᴿ | **checkouts**, query, files-only, limit | The files and folders of some checkouts whose names match a query, best first, as the app's file finder ranks them. |  |
 | `file.search` ᴿ | **checkouts**, **query**, match-case, whole-word, regex, limit | The lines of some checkouts' files that contain a text, file by file. | `file.match.text` |
 | `file.apps` ᴿ | refresh | The editors on this Mac and Finder, with their icons. | `editor.list`, `editor.icon` |
 | `file.open` | **path** or images, base, line, end-line, edit, note, title, thread, *place* | Open a file in a tab, in the viewer the user chose. Several images open as one set. | `view.open.file`, `view.open.gallery` |
-| `file.open-in` | path, base, line, app | Open a file or folder in an editor or in Finder. | `workspace.open.editor`, `worktree.open.editor`, `editor.open`, `workspace.reveal`, `worktree.reveal`, `file.reveal`, `settings.reveal` |
+| `file.open-in` | path, base, workspace or settings, line, app | Open a file or folder in an editor or in Finder: a checkout's, with `workspace` a workspace's folder, with `settings` the settings file. A line is for an editor: Finder refuses it. | `workspace.open.editor`, `worktree.open.editor`, `editor.open`, `workspace.reveal`, `worktree.reveal`, `file.reveal`, `settings.reveal` |
 | `file.goto` | query, text | Let the user pick a file by name, or with `text` by what is in it. | `file.find`, `file.find.text` |
 | `file.edit` | **path**, base, **text**, etag | Hand the daemon unsaved text. It keeps it in memory only. | **new** |
 | `file.discard` | **path**, base | Drop the unsaved text of a file. | **new** |
@@ -208,9 +208,9 @@ Projects, their checkouts, and what is in them.
 
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
-| `diff.get` ᴿ | worktree or *pr*, base, head, paths, *list* | The files that differ between two sides, with their patches. The same for a checkout and a pull request. | `git.compare`, `git.changes`, `pr.diff` |
-| `diff.file` ᴿ | worktree or *pr*, side, **path**, etag | One side of one file. | `git.file`, `pr.file` |
-| `diff.open` | worktree or *pr*, base, head, commit, path, line, end-line, side, title, note, thread, *place* | Open a checkout's changes in a tab. | `view.open.diff`, `diff.show`, `pr.diff.show` |
+| `diff.get` ᴿ | worktree or *pr*, base, head, paths, after | The files that differ between two sides, with an etag to watch. A side is `working`, `staged`, `merge-base`, `empty` or a ref (a ref with one of those names takes `~0`). A pull request's is its patch, in parts that `after` goes on with. | `git.compare`, `git.changes`, `pr.diff` |
+| `diff.file` ᴿ | worktree or *pr*, **side**, **path**, etag | One side of one file. | `git.file`, `pr.file` |
+| `diff.open` | worktree or *pr*, base, head, path, scope, hide, title, note, thread, *place* | Open the changes of a checkout or a pull request in a tab. | `view.open.diff`, `diff.show`, `pr.diff.show` |
 
 ### action
 
@@ -230,12 +230,12 @@ Projects, their checkouts, and what is in them.
 | | Arguments | What it does | Replaces today's |
 | --- | --- | --- | --- |
 | `terminal.list` ᴿ | terminal, key, thread, plugin | The app's terminals, oldest first: shells, actions, plugins' and skills' own, also those that have exited and are still shown. | `terminal.get`, `companion.status` |
-| `terminal.text` ᴿ ⚿ | **terminal**, rows, before, unwrap, to-file | What a terminal shows, as plain text: its screen, or more rows, 4,000 characters at most. With `to-file`, all of it in a file of the thread, to search there. |  |
+| `terminal.text` ᴿ ⚿ | **terminal**, rows, before, unwrap | What a terminal shows, as plain text: its screen, or more rows. |  |
 | `terminal.new` ⚿ | key, thread or no-thread, cwd, argv, run, replace, *place* | Start a shell in a tab. With `replace`, in place of another one. | `companion.open`, `companion.focus`, `terminal.new-free`, `terminal.reset` |
 | `terminal.open` | **terminal**, *place* | Open a terminal's tab, or focus it when it is open: by the placement rules (--pane: in that pane). |  |
-| `terminal.quick` ⚿ | thread, open, run, focus | Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. |  |
-| `terminal.send` ⚿ | **terminal**, text, keys or run | Type into a terminal. `run` waits for the prompt, and is refused while something runs. | `terminal.rerun` |
-| `terminal.remove` | **terminal** | Remove a terminal, ending its process first if it runs. | `terminal.close` |
+| `terminal.quick` ⚿ | thread, open, run, height, focus | Open or close a thread's quick terminal, the shell drawn under its conversation in its pane. |  |
+| `terminal.send` ⚿ | **terminal**, **run** | Run a command line in a terminal: it waits for the prompt, and is refused while something runs. | `terminal.rerun` |
+| `terminal.remove` | **terminal** | Remove a terminal, ending its process first if it runs: that asks the user, unless a shell or an action's run. | `terminal.close`, `terminal.kill` |
 
 ## GitHub
 

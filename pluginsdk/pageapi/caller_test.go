@@ -23,7 +23,6 @@ func TestResource(t *testing.T) {
 		{"pr.merge", false, "is not a resource"},
 		{"pr.open", false, "is not a resource"},
 		{"file.url", false, "only for an open page"},
-		{"companion.status", false, "only for an open page of a plugin"},
 		{"plugin.enable", false, `there is no resource "plugin.enable"`},
 	}
 	for _, tc := range tests {

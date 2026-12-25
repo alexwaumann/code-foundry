@@ -8,10 +8,6 @@ var (
 	PRGet = watch[PRGetArgs, PullRequestDetail]("pr.get", AnyPage, "One pull request with its reviews, conversations, commits and checks: the one named, or else that of a thread. pullRequest is the pull request now, as pr.list has it. commit has the checks, the commits, the diff's size and the mergeability, all of the one commit that it names: after a push that is the one before, until GitHub has been asked again. What is read is what is selected: pullRequest alone costs no request for a pull request that the app knows, pullRequest with commit.sha, commit.current, commit.checks, fetchedAt and error asks GitHub only for the checks, and anything else for all of it.")
 	// PRReviewers is pr.reviewers.
 	PRReviewers = watch[PRReviewersArgs, ReviewerCandidates]("pr.reviewers", AnyPage, "Who can be asked to review a pull request, narrowed by a search.")
-	// PRDiff is pr.diff.
-	PRDiff = readFixed[PRDiffArgs, DiffPart]("pr.diff", AnyPage, "One part of a pull request's patch at a given head commit. Give baseSha too for the patch of exactly those two commits.")
-	// PRFile is pr.file.
-	PRFile = readFixed[PRFileArgs, PullRequestFile]("pr.file", AnyPage, "One file of the head repository at a pull request's head commit.")
 	// PRImage is pr.image.
 	PRImage = read[PRImageArgs, PullRequestImage]("pr.image", AnyPage, "A GitHub-hosted raster image from the current pull request.")
 
@@ -36,8 +32,6 @@ var (
 
 	// PROpen is pr.open.
 	PROpen = navigation[PullRequestTarget, NavigationResult]("pr.open", AnyPage, changes(), "Opens the pull request in a tab.")
-	// PRDiffShow is pr.diff.show.
-	PRDiffShow = navigation[PRDiffShowArgs, NavigationResult]("pr.diff.show", AnyPage, changes(), "Opens the pull request's diff in a tab, at a file.")
 	// PRTask is pr.task.
 	PRTask = navigation[PRTaskArgs, None]("pr.task", AnyPage, changes("thread.get", "thread.list", "mcp.list", "thread.transcript"), "Gives an agent something to do about the pull request, in a thread that the user picks or a new one.")
 	// ThreadPRLink is thread.pr.link.
@@ -48,12 +42,6 @@ var (
 type PullRequestTarget struct {
 	Repo   string `json:"repo" doc:"owner/name"`
 	Number int32  `json:"number" min:"1"`
-}
-
-// PullRequestRevision names a pull request at one head commit.
-type PullRequestRevision struct {
-	PullRequestTarget
-	HeadSHA string `json:"headSha" doc:"The full commit."`
 }
 
 // PRListArgs are pr.list's. A pull request has to match all that is given.
@@ -86,20 +74,6 @@ type PRGetArgs struct {
 type PRReviewersArgs struct {
 	PullRequestTarget
 	Query string `json:"query,omitempty"`
-}
-
-// PRDiffArgs are pr.diff's.
-type PRDiffArgs struct {
-	PullRequestRevision
-	BaseSHA string `json:"baseSha,omitempty" doc:"The full base commit, commit.baseSha of pr.get. The same head has another patch when its base moves, so without it the host keeps no prefetched patch."`
-	Offset  int    `json:"offset,omitempty" min:"0" doc:"The byte to begin at: the next of the part before. It needs that part's etag."`
-	Etag    string `json:"etag,omitempty" doc:"The etag of the part before, with offset. If the patch is another one by now, the error is changed: start again without the two."`
-}
-
-// PRFileArgs are pr.file's.
-type PRFileArgs struct {
-	PullRequestRevision
-	Path string `json:"path" doc:"Relative to the repository."`
 }
 
 // PRImageArgs are pr.image's.
@@ -166,12 +140,6 @@ type PRCheckboxArgs struct {
 	Checked bool   `json:"checked"`
 }
 
-// PRDiffShowArgs are pr.diff.show's.
-type PRDiffShowArgs struct {
-	PullRequestTarget
-	Path string `json:"path,omitempty"`
-}
-
 // PRTaskArgs are pr.task's. From a page the user picks the thread, or a new one.
 type PRTaskArgs struct {
 	PullRequestTarget
@@ -201,28 +169,6 @@ type PullRequestTaskKind string
 
 func (PullRequestTaskKind) Values() []string {
 	return []string{"ask", "explain", "review", "findings", "checks", "changes", "conversations", "conflicts", "behind"}
-}
-
-// DiffPart is pr.diff's result: a part of a patch, up to 1 MiB. The patch is in text, cut between
-// characters, so that the parts put together are the patch. A part that is not valid UTF-8, or
-// too long as text, has its bytes in contents.
-type DiffPart struct {
-	Etag      string `json:"etag" doc:"Names the one patch that this is a part of. The next part takes it."`
-	HeadSHA   string `json:"headSha"`
-	BaseSHA   string `json:"baseSha"`
-	Truncated bool   `json:"truncated" doc:"GitHub's patch was too long to be sent whole, so files at its end are missing."`
-	Size      int    `json:"size" doc:"The whole patch's, in bytes."`
-	Next      int    `json:"next,omitempty" doc:"The offset of the next part. Left out in the last one."`
-	FileContents
-}
-
-// PullRequestFile is pr.file's result: up to 1 MiB of the file, and nothing of it when the
-// commit does not have it.
-type PullRequestFile struct {
-	Exists    bool `json:"exists" doc:"False when the commit has no file at the path."`
-	Binary    bool `json:"binary" doc:"The file is not text. Its bytes are in contents."`
-	Truncated bool `json:"truncated" doc:"Only the beginning of the file is here."`
-	FileContents
 }
 
 // PullRequestImage is pr.image's result.

@@ -144,6 +144,6 @@ describe("a thread pane's + menu", () => {
     mode("panes");
     fireEvent.click(within(openPlus("p-1", true)).getByText("Diff"));
     await settle();
-    expect(runs).toEqual([{ name: "view.open.diff", args: { thread: "s-1", pane: "p-1" } }]);
+    expect(runs).toEqual([{ name: "diff.open", args: { thread: "s-1", pane: "p-1" } }]);
   });
 });

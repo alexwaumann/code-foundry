@@ -52,7 +52,7 @@ func TestDataList(t *testing.T) {
 			t.Errorf("%s is not listed", want)
 		}
 	}
-	for _, page := range []string{"file.url", "companion.status", "pr.merge"} {
+	for _, page := range []string{"file.url", "plugin.open", "pr.merge"} {
 		if strings.Contains(all.Message, "\n"+page+" ") {
 			t.Errorf("%s is listed, and only a page can call it", page)
 		}
@@ -74,7 +74,7 @@ func TestDataList(t *testing.T) {
 		t.Errorf("thread.search cannot be watched:\n%s", got)
 	}
 	// An object's own fields stand where it is declared, and a thread is the caller's if left out.
-	if got := list(map[string]string{"resource": "git.compare"}).Message; !strings.Contains(got, "[base]: {") {
+	if got := list(map[string]string{"resource": "git.log"}).Message; !strings.Contains(got, "[base]: {") {
 		t.Errorf("no members of base in\n%s", got)
 	}
 	if got := list(map[string]string{"resource": "pr.get"}).Message; !strings.Contains(got, "[thread]: string. The thread's id. Yours if left out.") {

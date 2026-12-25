@@ -10,13 +10,17 @@ import (
 
 // Data is the app's resources as the commands read them (command.DataBackend): what a test
 // gave for a resource. A read of one thing by its id that a test gave nothing for is that
-// thing with its id alone ({"id": …}), and any other read is JSON null, the zero value of
-// the resource's type. It keeps what it was asked.
+// thing with its id alone ({"id": …}), a list read for one item by its id (byID) is a list of
+// that item alone, and any other read is JSON null, the zero value of the resource's type. It
+// keeps what it was asked.
 type Data struct {
 	mu      sync.Mutex
 	answers map[string]func(args json.RawMessage) (any, error)
 	asked   []command.DataRequest
 }
+
+// byID is the argument of a list read that names one item of it.
+var byID = map[string]string{"terminal.list": "terminal", "action.list": "action", "action.runs": "run"}
 
 // NewData returns a Data that answers every resource with null.
 func NewData() *Data { return &Data{answers: map[string]func(json.RawMessage) (any, error){}} }
@@ -55,11 +59,13 @@ func (d *Data) ReadData(_ context.Context, q command.DataRequest) (json.RawMessa
 	f := d.answers[q.Resource]
 	d.mu.Unlock()
 	if f == nil {
-		var args struct {
-			ID string `json:"id"`
+		var args map[string]any
+		_ = json.Unmarshal([]byte(q.ArgsJSON), &args)
+		if id, ok := args[byID[q.Resource]].(string); ok && id != "" {
+			return json.Marshal(map[string]any{"items": []map[string]string{{"id": id}}})
 		}
-		if json.Unmarshal([]byte(q.ArgsJSON), &args) == nil && args.ID != "" {
-			return json.Marshal(args)
+		if id, ok := args["id"].(string); ok && id != "" {
+			return json.Marshal(map[string]string{"id": id})
 		}
 		return json.RawMessage("null"), nil
 	}

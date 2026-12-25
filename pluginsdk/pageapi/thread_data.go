@@ -11,8 +11,6 @@ var (
 	ThreadTranscript = watch[TranscriptArgs, TranscriptPage]("thread.transcript", AnyPage, "The conversation of a thread as the items the app shows, oldest first: its last ones, or those before or after another. Long texts and what tools were given and returned are cut, and thread.item has them whole. While Claude writes, a watch gives the page again at most 10 times a second.")
 	// ThreadItem is thread.item.
 	ThreadItem = read[ThreadItemArgs, TranscriptItem]("thread.item", AnyPage, "One item of a conversation, with nothing cut. Select the field you need of one that is large.")
-	// ThreadAttachment is thread.attachment.
-	ThreadAttachment = read[ThreadAttachmentArgs, AttachmentPart]("thread.attachment", AnyPage, "An image or a PDF that was sent to a thread, in parts of 1 MiB.")
 	// ThreadAgents is thread.agents.
 	ThreadAgents = watch[ThreadIDArgs, ThreadAgentList]("thread.agents", AnyPage, "The subagents a thread has started, those of its subagents among them, the oldest first. While one runs, its activity, contextTokens, toolUses and durationMs change up to once a second.")
 	// ThreadUsage is thread.usage.
@@ -203,7 +201,7 @@ type TranscriptItem struct {
 // TranscriptMessage is what a message to Claude has beside its text.
 type TranscriptMessage struct {
 	Origin         MessageOrigin   `json:"origin" doc:"wake: something that the thread waited for woke it."`
-	Attachments    []string        `json:"attachments" doc:"Images and PDFs, as paths that thread.attachment takes."`
+	Attachments    []string        `json:"attachments" doc:"Images and PDFs, as paths that file.read takes."`
 	ComposerText   string          `json:"composerText,omitempty" doc:"The text as the composer had it, with its tags."`
 	SentBy         string          `json:"sentByThreadId,omitempty" doc:"The thread that sent it. Left out for the user."`
 	SenderRelation ThreadRelation  `json:"senderRelation,omitempty" doc:"What that thread is to this one."`
@@ -364,20 +362,6 @@ func (ThreadRequestState) Values() []string {
 type ThreadItemArgs struct {
 	ID   string `json:"id" doc:"The thread's id."`
 	Item string `json:"item" doc:"The item's id, as thread.transcript gives it."`
-}
-
-// ThreadAttachmentArgs are thread.attachment's.
-type ThreadAttachmentArgs struct {
-	Path   string `json:"path" doc:"As a message of thread.transcript has it."`
-	Offset int32  `json:"offset,omitempty" min:"0" doc:"The byte to begin at: the next of the part before."`
-}
-
-// AttachmentPart is thread.attachment's result: a part of the file, always in contents. Decode
-// each part by itself and put the bytes together. An attachment never changes, so it has no etag.
-type AttachmentPart struct {
-	Size int32 `json:"size" doc:"Of the whole file, in bytes."`
-	Next int32 `json:"next,omitempty" doc:"The offset of the next part. Left out in the last one."`
-	FileContents
 }
 
 // ThreadAgentList is thread.agents's result.

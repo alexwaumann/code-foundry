@@ -1,8 +1,8 @@
 /**
  * What the GUI does with actions, always through the registry so the palette and the CLI
  * stay the one surface: action.run (a thread's header menu, a Projects row's menu, Rerun),
- * action.add / action.edit / action.remove (the editor), terminal.kill (Stop) and
- * terminal.close (closing a finished run's tab, Rerun). Plus the toast for a failed
+ * action.add / action.edit / action.remove (the editor), action.stop (Stop) and
+ * terminal.remove (closing a finished run's tab, Rerun). Plus the toast for a failed
  * worktree-create run.
  */
 import { notify } from "@/lib/notify";
@@ -10,7 +10,7 @@ import { runFromResult, type ActionRunFinishedView } from "@/api/actions";
 import { invokeCommand, type UiContextView } from "@/api/command";
 import { errorMessage } from "@/api/stream";
 import { addArgs, editArgs, type ActionDraft } from "@/lib/actions";
-import { ACTION_LABEL, PROJECT_LABEL, THREAD_LABEL, WORKTREE_LABEL } from "@/lib/termlabel";
+import { ACTION_LABEL, ACTION_RUN_LABEL, PROJECT_LABEL, THREAD_LABEL, WORKTREE_LABEL } from "@/lib/termlabel";
 import { useActionsStore } from "./actions";
 import { openActionRunOutput } from "./actionDialog";
 import { clearStopRequested, markStopRequested } from "./actionStops";
@@ -30,13 +30,13 @@ export function ownerContext(owner: ActionOwner): UiContextView {
 }
 
 /**
- * action.run for `owner`, always in a terminal (--terminal: the GUI shows every run as a
+ * action.run for `owner`, always in a terminal (--mode terminal: the GUI shows every run as a
  * tab; an action an agent made a background one still opens here). The daemon opens its tab,
  * and the keyboard goes into it. Quiet:
  * the tab is the feedback (a failure toasts). Resolves to the run's terminal id, or null.
  */
 export async function runAction(actionId: string, owner: ActionOwner): Promise<string | null> {
-  const res = await runCommandForResult("action.run", { action: actionId, terminal: "true" }, { ctx: ownerContext(owner), quiet: true });
+  const res = await runCommandForResult("action.run", { action: actionId, mode: "terminal" }, { ctx: ownerContext(owner), quiet: true });
   const run = res === null ? null : runFromResult(res.resultJson);
   if (!run?.terminalId) return null;
   void focusTerminalTab(run.terminalId);
@@ -53,22 +53,23 @@ export function ownerOfTerminal(labels: Readonly<Record<string, string>>): Actio
 }
 
 /**
- * Stop: terminal.kill for a running action's terminal. The tab reads "Stopping…" until the
+ * Stop: action.stop for the run in an action's terminal, which kills the terminal and keeps it. The tab reads "Stopping…" until the
  * run exits (SIGHUP, then SIGKILL after the daemon's grace period when the command ignores
- * it), then "Stopped" with Rerun; the tab stays. The button is the confirmation, so the
- * command runs confirmed. A kill that fails on a running terminal goes back to Running.
+ * it), then "Stopped" with Rerun; the tab stays. A stop that fails on a running terminal goes
+ * back to Running.
  * True when the kill went through.
  */
 export async function stopActionRun(terminalId: string): Promise<boolean> {
-  const ctx: UiContextView = { ...getUiContext(), activeTerminalId: terminalId };
+  const run = useTerminalsStore.getState().byId[terminalId]?.labels[ACTION_RUN_LABEL] ?? "";
+  if (!run) return false;
   markStopRequested(terminalId);
   try {
-    await invokeCommand("terminal.kill", ctx, { id: terminalId }, undefined, { confirmed: true });
+    await invokeCommand("action.stop", getUiContext(), { run });
     return true;
   } catch (err) {
     if (useTerminalsStore.getState().byId[terminalId]?.state === "exited") return false;
     clearStopRequested(terminalId);
-    const title = useCommandsStore.getState().commands.find((c) => c.name === "terminal.kill")?.title ?? "Kill Terminal";
+    const title = useCommandsStore.getState().commands.find((c) => c.name === "action.stop")?.title ?? "Stop Action Run";
     notify({ level: "error", title: `${title} failed`, description: errorMessage(err) });
     return false;
   } finally {

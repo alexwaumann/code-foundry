@@ -366,9 +366,9 @@ func capPages(_ context.Context, env capEnv) (capDetail, error) {
 
 // panelItems is how the item verbs (commands_view_items.go) and replies open one file or
 // pull request.
-const panelItems = "view.open.file (--path, --line), view.open.diff (--path, --base, --head, --title, --note, --hide) and pr.open (--number, --repo: any repository's, in a tab of no thread when run outside one) open one item " +
+const panelItems = "file.open (--path, --line), diff.open (--path, --base, --head, --title, --note, --hide) and pr.open (--number, --repo: any repository's, in a tab of no thread when run outside one) open one item " +
 	"(page.open (--path, --title) an .html page as your own, with its bridge and no card, artifact.open an artifact by its id) and refuse one that does not exist or has nothing to show. " +
-	"view.open.file --edit (--line, --note) asks the user to edit the file, a new one included, for a secret or a file you cannot read: end your turn, a message says when it is saved. " +
+	"file.open --edit (--line, --note) asks the user to edit the file, a new one included, for a secret or a file you cannot read: end your turn, a message says when it is saved. " +
 	"A file path written in a reply (prose or inline code) also renders as " +
 	"a chip the user clicks to open it in the File tab; .html files render there interactively (scripts on)."
 
@@ -415,17 +415,16 @@ type CapabilityPanel struct {
 	Rule   string `json:"rule"`
 }
 
-// panelCommands are the app's own panel surfaces: the view.open.<name> verbs, page.open and
-// artifact.open.
+// panelSurfaces are the things whose <thing>.open opens one of the app's own panel surfaces
+// beside a thread. pr.open is not one: it opens an item (panelItems).
+var panelSurfaces = map[string]bool{"artifact": true, "diff": true, "file": true, "mcp": true, "page": true}
+
+// panelCommands are the app's own panel surfaces: the open verbs of panelSurfaces.
 func panelCommands(r *Registry) []CapabilityView {
 	out := []CapabilityView{}
 	for _, c := range r.List(Context{}, true) {
-		name, isOpen := strings.CutPrefix(c.Name, "view.open.")
-		if of, ok := strings.CutSuffix(c.Name, ".open"); ok && (of == "page" || of == "artifact") {
-			name, isOpen = of, true
-		}
-		if isOpen {
-			out = append(out, CapabilityView{Name: name, Command: c.Name, Description: surfaceWhat(c.Description)})
+		if of, ok := strings.CutSuffix(c.Name, ".open"); ok && panelSurfaces[of] {
+			out = append(out, CapabilityView{Name: of, Command: c.Name, Description: surfaceWhat(c.Description)})
 		}
 	}
 	return out

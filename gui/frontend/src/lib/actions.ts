@@ -9,7 +9,7 @@ import type { DurationUnits } from "./duration";
 export type ActionTabStatus = "running" | "stopping" | "ok" | "stopped" | "failed";
 
 /**
- * Exit codes of a run the user stopped: terminal.kill sends SIGHUP (129), and SIGKILL (137)
+ * Exit codes of a run the user stopped: action.stop kills its terminal, SIGHUP (129), and SIGKILL (137)
  * after the daemon's grace period when the command ignores it.
  */
 const STOPPED_CODES: ReadonlySet<number> = new Set([129, 137]);

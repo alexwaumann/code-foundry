@@ -2,15 +2,14 @@
 
 /** Each built-in command's argument names, which api/commandCall.ts checks a call's against. */
 export interface CommandArgNames {
-  "action.add": "command" | "here" | "icon" | "in-terminal" | "name" | "on-worktree-create" | "project" | "reason";
-  "action.edit": "action" | "command" | "here" | "icon" | "in-terminal" | "name" | "on-worktree-create" | "position" | "project" | "reason";
-  "action.last": "here" | "project" | "thread";
-  "action.list": "project";
+  "action.add": "command" | "here" | "icon" | "mode" | "name" | "on-worktree-create" | "project" | "reason";
+  "action.edit": "action" | "command" | "here" | "icon" | "mode" | "name" | "on-worktree-create" | "position" | "project" | "reason";
+  "action.list": "action" | "project";
+  "action.output": "before" | "limit" | "run" | "watch";
   "action.remove": "action" | "here" | "project";
-  "action.run": "action" | "background" | "here" | "terminal" | "wait";
-  "action.runs": "project";
+  "action.run": "action" | "focus" | "here" | "mode" | "pane" | "thread" | "wait" | "worktree";
+  "action.runs": "project" | "run" | "thread" | "worktree";
   "action.stop": "run";
-  "action.wait": "run";
   "app.open": never;
   "app.restart": "window";
   "app.status": never;
@@ -46,7 +45,7 @@ export interface CommandArgNames {
   "dictation.vocabulary.add": "misheard" | "replaces" | "term";
   "dictation.vocabulary.list": never;
   "dictation.vocabulary.remove": "term";
-  "editor.list": "refresh";
+  "diff.open": "base" | "focus" | "head" | "hide" | "note" | "number" | "pane" | "path" | "project" | "repo" | "scope" | "thread" | "title" | "worktree";
   "ember.archive.list": never;
   "ember.archive.read": "after" | "id";
   "ember.followup.act": "action" | "at" | "choices" | "id" | "revision" | "text";
@@ -73,13 +72,12 @@ export interface CommandArgNames {
   "ember.task.list": "after" | "all" | "from" | "limit" | "state" | "task" | "to";
   "ember.task.start": "base" | "brief" | "budget" | "created-by" | "detail" | "labels" | "new-worktree" | "parent" | "project" | "prompt" | "request" | "task" | "title";
   "ember.task.versions": "id";
+  "file.apps": "refresh";
   "file.export": "base64" | "path" | "replaces" | "text" | "thread";
-  "file.find": never;
-  "file.find.text": never;
+  "file.goto": "query" | "text";
+  "file.open": "base" | "edit" | "end-line" | "focus" | "images" | "line" | "note" | "pane" | "path" | "thread" | "title";
+  "file.open-in": "app" | "base" | "line" | "path" | "settings" | "workspace";
   "file.save": never;
-  "file.search": never;
-  "file.search.next": never;
-  "file.search.previous": never;
   "git.branch.delete": "branch" | "force" | "project" | "remote";
   "git.fetch": "project" | "worktree";
   "git.init": "project";
@@ -170,7 +168,6 @@ export interface CommandArgNames {
   "settings.get": "keys";
   "settings.open": "focus" | "page" | "setting";
   "settings.reset": "key";
-  "settings.reveal": never;
   "settings.set": "key" | "value";
   "skill.enable": "enabled" | "kind" | "plugin" | "skill";
   "skill.install": "kind" | "reason" | "skill";
@@ -189,21 +186,14 @@ export interface CommandArgNames {
   "tab.move": "beside" | "edge" | "focus" | "index" | "outer" | "pane" | "size" | "space" | "tab";
   "tab.rename": "auto" | "name" | "tab";
   "tab.reopen": "focus" | "space";
-  "terminal.close": "id";
   "terminal.cycle": "focus" | "tab";
   "terminal.detach-companion": "tab";
-  "terminal.find": never;
-  "terminal.find.next": never;
-  "terminal.find.previous": never;
-  "terminal.kill": "id";
-  "terminal.list": "plugin";
-  "terminal.new": "argv" | "cwd" | "focus" | "here" | "pane" | "quick" | "reason" | "run" | "thread";
-  "terminal.new-free": "argv" | "pane" | "reason" | "run";
-  "terminal.open": "focus" | "id" | "pane";
-  "terminal.quick": "focus" | "height" | "open" | "thread";
-  "terminal.remove": "id";
-  "terminal.rerun": "command" | "id" | "reason";
-  "terminal.reset": "id";
+  "terminal.list": "key" | "plugin" | "terminal" | "thread";
+  "terminal.new": "argv" | "cwd" | "focus" | "here" | "key" | "no-thread" | "pane" | "reason" | "replace" | "run" | "thread";
+  "terminal.open": "focus" | "pane" | "terminal";
+  "terminal.quick": "focus" | "height" | "open" | "reason" | "run" | "thread";
+  "terminal.remove": "terminal";
+  "terminal.send": "reason" | "run" | "terminal";
   "theme.ask": "description" | "effort" | "focus" | "model" | "pair" | "permission";
   "theme.delete": "file" | "theme";
   "theme.list": "theme";
@@ -282,10 +272,8 @@ export interface CommandArgNames {
   "thread.workspace": "id" | "workspace";
   "url.open": "url";
   "view.back": never;
+  "view.find": "in" | "to";
   "view.forward": never;
-  "view.open.diff": "base" | "focus" | "head" | "hide" | "note" | "pane" | "path" | "scope" | "thread" | "title";
-  "view.open.file": "edit" | "focus" | "line" | "note" | "pane" | "path" | "thread";
-  "view.open.gallery": "focus" | "images" | "pane" | "thread" | "title";
   "view.thread-diff": "focus" | "tab";
   "view.thread-info": never;
   "view.usage": "focus";
@@ -293,14 +281,10 @@ export interface CommandArgNames {
   "workspace.edit": "add-project" | "primary" | "remove-project" | "root" | "workspace";
   "workspace.list": "workspace";
   "workspace.new": "name" | "primary" | "projects" | "root";
-  "workspace.open.editor": "app" | "workspace";
   "workspace.remove": "workspace";
   "workspace.rename": "name" | "workspace";
-  "workspace.reveal": "workspace";
   "worktree.cleanup": "project";
   "worktree.delete": "delete-branch" | "force" | "worktree";
   "worktree.list": "cwd" | "project" | "thread" | "worktree";
   "worktree.new": "base" | "base-from-origin" | "branch" | "project";
-  "worktree.open.editor": "app" | "file" | "line" | "worktree";
-  "worktree.reveal": "file" | "worktree";
 }

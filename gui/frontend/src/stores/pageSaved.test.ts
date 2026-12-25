@@ -56,8 +56,8 @@ describe("noticePageResult", () => {
     expect(opts.cancel.label).toBe("Show in Finder");
     opts.cancel.onClick();
     expect(runCommand).toHaveBeenCalledWith(
-      "worktree.reveal",
-      { worktree: "/Users/me/wt/fix", file: "/Users/me/wt/fix/out/rows.csv" },
+      "file.open-in",
+      { path: "/Users/me/wt/fix/out/rows.csv", base: "/Users/me/wt/fix", app: "com.apple.finder" },
       expect.objectContaining({ activeProjectId: "p-1", activeWorktreePath: "/Users/me/wt/fix" }),
     );
   });
@@ -66,7 +66,7 @@ describe("noticePageResult", () => {
     useThreadsStore.setState({ byId: {}, order: [] });
     noticePageResult("t-1", "file.export", exported("/Users/me/rows.csv"));
     shown().cancel.onClick();
-    expect(runCommand).toHaveBeenCalledWith("worktree.reveal", { worktree: "/Users/me", file: "/Users/me/rows.csv" }, expect.anything());
+    expect(runCommand).toHaveBeenCalledWith("file.open-in", { path: "/Users/me/rows.csv", base: "/Users/me", app: "com.apple.finder" }, expect.anything());
   });
 
   it("shows nothing for a run that wrote no file", () => {
