@@ -59,6 +59,20 @@ it("reads a request whole with its suggestions as records, and no other item", a
   await expect(read("thread.request", { thread: id, item: "gone" })).rejects.toThrow("no such item");
 });
 
+it("thread.search --role user takes thread, noProject and full as the window sends them, its defaults not given", async () => {
+  const { id, world } = reads();
+  const search = async (args: Record<string, string>) => {
+    const out = await world.invoke("thread.search", create(UiContextSchema), { role: "user", ...args });
+    return JSON.parse(typeof out === "string" ? "" : out.resultJson) as { prompts: { items: { threadId: string }[]; more: boolean } };
+  };
+  const one = await search({ thread: id, full: "true", limit: "50" });
+  expect(one.prompts.items.length).toBeGreaterThan(0);
+  expect(new Set(one.prompts.items.map((p) => p.threadId))).toEqual(new Set([id]));
+  await expect(search({ full: "true", limit: "51" })).rejects.toThrow("limit must be 1 to 50");
+  await expect(search({ "no-project": "true", projects: "repo-cf" })).rejects.toThrow("not with --projects");
+  await expect(world.invoke("thread.search", create(UiContextSchema), { query: "x", full: "true" })).rejects.toThrow("goes with --role user");
+});
+
 it("pages through thread.read back from its end and on from its start", async () => {
   const { id, world } = reads();
   type Page = Pick<TranscriptPage, "items" | "before" | "after"> & { mark?: string };

@@ -19,9 +19,13 @@ import { formatThreadItems, goTable, plural, type ItemInit } from "./format";
 import { orRemoved, plainResult } from "./rpc";
 import { readFor } from "../../readRegistry";
 import { ITEM_KINDS, transcriptItem } from "../../publicRecords";
-import { goQuote } from "../../invoke";
+import { goQuote, type CallContext } from "../../invoke";
+import type { UiContext } from "../../../src/gen/codefoundry/v1/command_pb";
 import { pluginOwner } from "../threadLifecycle";
 import { fields, trimSpace } from "../../goStrings";
+
+/** Args.Given: the caller passed the arg, not its default. */
+const givenArg = (ctx: UiContext | undefined, name: string) => (ctx as CallContext | undefined)?.given?.has(name) ?? false;
 
 const hasThread = (ctx: { activeThreadId?: string } | undefined) => Boolean(ctx?.activeThreadId);
 
@@ -56,16 +60,21 @@ function age(t: unknown, now = Date.now()): string {
 
 
 export function readCommands(world: World): CommandEntry[] {
-  /** thread.search --role user: the prompts the user sent, in the projects' threads or in all of them (searchPrompts). */
+  /** thread.search --role user: the prompts the user sent, in one thread, the projects' threads (none: those without a project) or all of them (searchPrompts). */
   const searchPrompts = async (ctx: Parameters<typeof askerOf>[0], a: Record<string, string>) => {
     for (const name of ["children", "subagents", "plugin", "all", "per-thread"]) {
-      if (a[name] !== undefined) throw new CommandError("invalid", `--role user lists your own prompts: ${name} does not go with it`);
+      if (givenArg(ctx, name)) throw new CommandError("invalid", `--role user lists your own prompts: ${name} does not go with it`);
     }
-    const limit = intArg(a, "limit", 50);
-    if (limit < 1 || limit > 200) throw new CommandError("invalid", `with --role user, limit must be 1 to 200, not ${String(limit)}`);
+    const full = a.full === "true", noProject = a["no-project"] === "true";
+    const limit = intArg(a, "limit", 50), most = full ? 50 : 200;
+    if (limit < 1 || limit > most) throw new CommandError("invalid", `with ${full ? "--full" : "--role user"}, limit must be 1 to ${String(most)}, not ${String(limit)}`);
     const projects = splitList(a.projects);
-    const query = trimSpace(a.query ?? "");
-    const req = create(ListPromptsRequestSchema, { scope: projects.length > 0 ? PromptScope.PROJECT : PromptScope.ALL, projectIds: projects, query, limit: limit + 1 });
+    if (noProject && projects.length > 0) throw new CommandError("invalid", "--no-project is the threads without one: not with --projects");
+    const thread = trimSpace(a.thread ?? ""), query = trimSpace(a.query ?? "");
+    let scope = PromptScope.ALL;
+    if (projects.length > 0 || noProject) scope = PromptScope.PROJECT;
+    else if (thread) scope = PromptScope.THREAD;
+    const req = create(ListPromptsRequestSchema, { scope, threadId: thread, projectIds: projects, query, limit: limit + 1 });
     const chat = keptFromChat(world, askerOf(ctx));
     const prompts = (listPrompts(world, req).prompts ?? []).filter((p) => !chat || p.threadId !== chat).slice(0, limit);
     const now = Date.now();
@@ -73,7 +82,8 @@ export function readCommands(world: World): CommandEntry[] {
       prompts.length === 0
         ? "no prompts"
         : goTable(prompts.map((p) => [age(p.sentAt, now), p.threadId ?? "", p.threadName || "(unnamed)", truncateRunes(oneLineText(p.text ?? ""), 100)]));
-    return plainResult(msg, dropChat(world, askerOf(ctx), "thread.search", await readFor(world, "thread.search", { role: "user", query, limit, ...(projects.length > 0 ? { projects } : {}) })));
+    const args = { role: "user", query, limit, ...(projects.length > 0 ? { projects } : {}), ...(thread ? { thread } : {}), ...(noProject ? { noProject } : {}), ...(full ? { full } : {}) };
+    return plainResult(msg, dropChat(world, askerOf(ctx), "thread.search", await readFor(world, "thread.search", args)));
   };
   return [
     verb("thread.read", {
@@ -108,6 +118,9 @@ export function readCommands(world: World): CommandEntry[] {
     verb("thread.search", {
       run: async (ctx, a) => {
         if (a.role === "user") return searchPrompts(ctx, a);
+        for (const name of ["thread", "no-project", "full"]) {
+          if (givenArg(ctx, name)) throw new CommandError("invalid", `${name} goes with --role user, which lists your prompts`);
+        }
         const limit = intArg(a, "limit", 50);
         const per = intArg(a, "per-thread", 5);
         if (limit < 1 || limit > 500) throw new CommandError("invalid", `limit must be 1 to 500, not ${String(limit)}`);
