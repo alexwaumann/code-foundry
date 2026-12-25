@@ -1016,6 +1016,19 @@ type FileContents struct
 FileContents.Contents []byte `json:"contents,omitzero"`
 FileContents.MIME string `json:"mime,omitempty"`
 FileContents.Text *string `json:"text,omitempty"`
+type FileDiscardArgs struct
+FileDiscardArgs embeds FileTarget
+FileDiscardArgs.Etag string `json:"etag,omitempty"`
+type FileDiscarded struct
+FileDiscarded.Discarded bool `json:"discarded"`
+FileDiscarded.Path string `json:"path"`
+type FileEditArgs struct
+FileEditArgs embeds FileTarget
+FileEditArgs.Etag string `json:"etag,omitempty"`
+FileEditArgs.Text string `json:"text"`
+type FileEdited struct
+FileEdited.Etag string `json:"etag"`
+FileEdited.Path string `json:"path"`
 type FileIgnoredArgs struct
 FileIgnoredArgs.Limit int `json:"limit,omitempty" min:"1"`
 FileIgnoredArgs.Project string `json:"project"`
@@ -3370,6 +3383,11 @@ TranscriptVisual.Markup string `json:"markup,omitempty"`
 TranscriptVisual.Title string `json:"title,omitempty"`
 type URLOpenArgs struct
 URLOpenArgs.URL string `json:"url"`
+type UnsavedText struct
+UnsavedText.Base string `json:"base,omitempty"`
+UnsavedText.Etag string `json:"etag"`
+UnsavedText.Path string `json:"path"`
+UnsavedText.Text string `json:"text"`
 type UnsubscribeResult struct
 UnsubscribeResult.Failed []SubscriptionFailure `json:"failed"`
 UnsubscribeResult.Removed []ThreadSubscription `json:"removed"`
@@ -3644,12 +3662,15 @@ var EmberTaskVersionFile = read[EmberVersionFileArgs, EmberVersionFile]("ember.t
 var EmberTaskVersions = watch[EmberTaskArgs, EmberVersionListResult]("ember.task.versions", AnyPage)
 var FileApps = read[FileAppsArgs, FileAppsResult]("file.apps", AnyPage)
 var FileDirectories = read[DirectoriesArgs, DirectoryMatches]("file.directories", AnyPage)
+var FileDiscard = action[FileDiscardArgs, *FileDiscarded]("file.discard", OwnFile)
+var FileEdit = carryingAction[FileEditArgs, *FileEdited]("file.edit", OwnFile)
 var FileIgnored = read[FileIgnoredArgs, IgnoredFiles]("file.ignored", AnyPage)
 var FileInfer = read[FileInferArgs, InferredFiles]("file.infer", AnyPage)
 var FileOpen = navigation[FileOpenArgs, NavigationResult]("file.open", AnyPage)
 var FileOpenIn = action[FileOpenInArgs, None]("file.open-in", AnyPage)
 var FileRead = read[FileReadArgs, FilePart]("file.read", AnyPage)
 var FileStat = watchForOpenPage[FileTarget, FileInfo]("file.stat", AnyPage)
+var FileUnsaved = read[FileTarget, UnsavedText]("file.unsaved", OwnFile)
 var FileWrite = carryingAction[FileWriteArgs, *FileWritten]("file.write", AnyPage)
 var GitBranchDelete = action[GitBranchDeleteArgs, *DeletedBranch]("git.branch.delete", AnyPage)
 var GitBranchList = watch[GitBranchListArgs, ProjectRefs]("git.branch.list", AnyPage)
@@ -3778,6 +3799,7 @@ NewRead
 NewWatch
 Operation
 Operations
+OwnFile
 Read
 Resource
 Resources

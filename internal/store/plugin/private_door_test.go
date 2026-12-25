@@ -69,13 +69,13 @@ func TestBundledPluginsHaveNoPrivateDoor(t *testing.T) {
 			if !slices.Equal(b, o) {
 				t.Errorf("%s %s: the page that ships with the app may use\n%v\nand the same page installed by a user\n%v", d.Name(), surface.ID, b, o)
 			}
-			if !slices.Equal(b, declared(surface.Scope == pluginsdk.ScopeThread)) {
+			if !slices.Equal(b, declared(surface.Scope)) {
 				t.Errorf("%s %s: the page may use %v, which is not what pageapi declares", d.Name(), surface.ID, b)
 			}
 			for _, name := range names {
 				for _, read := range []bool{true, false} {
 					now.Add(int64(time.Second))
-					if b, o := e.admits(bundled, name, read), e.admits(ordinary, name, read); b != o || b != slices.Contains(declared(surface.Scope == pluginsdk.ScopeThread), door(name, read)) {
+					if b, o := e.admits(bundled, name, read), e.admits(ordinary, name, read); b != o || b != slices.Contains(declared(surface.Scope), door(name, read)) {
 						t.Errorf("%s %s: %s (read %v) is open to the bundled page: %v, and to an installed one: %v", d.Name(), surface.ID, name, read, b, o)
 					}
 				}
@@ -114,10 +114,13 @@ func door(name string, read bool) string {
 }
 
 // declared is every operation that pageapi opens to the page of any plugin.
-func declared(linked bool) []string {
+func declared(scope pageapi.PluginScope) []string {
 	var out []string
 	for _, op := range pageapi.Operations() {
-		if linked || op.Needs != pageapi.LinkedThread {
+		switch {
+		case op.Needs == pageapi.LinkedThread && scope != pluginsdk.ScopeThread:
+		case op.Needs == pageapi.OwnFile && scope != pluginsdk.ScopeFile:
+		default:
 			out = append(out, door(op.Name, op.Kind == pageapi.Read))
 		}
 	}

@@ -9190,7 +9190,7 @@
     {
       "name": "file.discard",
       "title": "Drop Unsaved Text",
-      "description": "The app's window drops what the user typed in its editor and did not save, as they asked. Anybody else is refused.",
+      "description": "The app's window, or a plugin's view of a File tab for that tab's file, drops what the user typed in its editor and did not save, as they asked. Anybody else is refused.",
       "category": "View",
       "args": [
         {
@@ -9475,7 +9475,7 @@
     {
       "name": "file.edit",
       "title": "Hand In Unsaved Text",
-      "description": "The app's window hands Code Foundry what the user typed in its editor and has not saved, at most 1.0 MiB of a file and 64.0 MiB in all. It is held in memory only, until it is saved or dropped, or Code Foundry stops, and only the window reads it back: anybody else is refused, and file.stat tells only that a file has unsaved text.",
+      "description": "The app's window, or a plugin's view of a File tab for that tab's file, hands Code Foundry what the user typed in its editor and has not saved, at most 1.0 MiB of a file and 64.0 MiB in all. It is held in memory only, until it is saved or dropped, or Code Foundry stops, and only they read it back: anybody else is refused, and file.stat tells only that a file has unsaved text.",
       "category": "View",
       "args": [
         {
@@ -9493,6 +9493,7 @@
         {
           "name": "text",
           "type": "ARG_TYPE_STRING",
+          "required": true,
           "description": "The text, the whole file"
         },
         {
@@ -9891,7 +9892,7 @@
     {
       "name": "file.write",
       "title": "Save File",
-      "description": "Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most 1 MiB. A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. With --create, refused if anything is there. Asks nobody. Prints the path it wrote. Without text it saves what the user typed in the app's editor, which only the app's window does: cmd+S in a File tab.",
+      "description": "Write a file, anywhere you can but in Code Foundry's own data, as --text or as --contents in base64, at most 1 MiB. A file that is there is replaced only with --etag, its etag from file.stat or file.read: refused if it changed since, and without --etag the answer has the etag it has now. With --create, refused if anything is there. Asks nobody. Prints the path it wrote. Without text it saves what the user typed in the app's editor and did not save: only the app's window does that (cmd+S in a File tab), and a plugin's view of the file's own File tab.",
       "category": "View",
       "args": [
         {

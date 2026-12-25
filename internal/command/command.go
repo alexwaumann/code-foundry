@@ -232,6 +232,18 @@ type Context struct {
 	// page has the context of the CLI in its thread, and a plugin chooses its own. An agent's
 	// is always the CLI's (ByAgent).
 	Origin v1.CallOrigin
+	// ViewFile is the file of the File tab that the plugin's view that asks draws, where its links
+	// lead: what the user typed there and did not save is the view's to hand in, read, save and
+	// drop (mayHoldText). Only the plugin store sets it, from the tab and never from the call, and
+	// only for a file that pages may read. Nothing on the wire has it, so a window, the CLI, an HTML
+	// page and a plugin's own process never do.
+	ViewFile string
+}
+
+// ViewOf reports whether a plugin's view asks about the file of its own File tab: real, where
+// the file's links lead.
+func (c Context) ViewOf(real string) bool {
+	return !c.Agent && c.Origin == OriginPlugin && c.ViewFile != "" && c.ViewFile == real
 }
 
 // ByAgent is c for a call with an agent's credential, of thread ("" for none). What the call

@@ -111,6 +111,12 @@
     "file.directories": {
       "result": "DirectoryMatches"
     },
+    "file.discard": {
+      "result": "FileDiscarded"
+    },
+    "file.edit": {
+      "result": "FileEdited"
+    },
     "file.ignored": {
       "result": "IgnoredFiles"
     },
@@ -131,6 +137,9 @@
     },
     "file.stat": {
       "result": "FileInfo"
+    },
+    "file.unsaved": {
+      "result": "UnsavedText"
     },
     "file.write": {
       "result": "FileWritten"
@@ -3184,6 +3193,30 @@
         "type-changed",
         "conflicted",
         "untracked"
+      ]
+    },
+    "FileDiscarded": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "discarded",
+          "type": "boolean"
+        }
+      ]
+    },
+    "FileEdited": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "etag",
+          "type": "string"
+        }
       ]
     },
     "FileInfo": {
@@ -9939,6 +9972,27 @@
         },
         {
           "name": "markup",
+          "type": "string",
+          "optional": true
+        }
+      ]
+    },
+    "UnsavedText": {
+      "fields": [
+        {
+          "name": "path",
+          "type": "string"
+        },
+        {
+          "name": "text",
+          "type": "string"
+        },
+        {
+          "name": "etag",
+          "type": "string"
+        },
+        {
+          "name": "base",
           "type": "string",
           "optional": true
         }

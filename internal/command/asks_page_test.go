@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect"
 	v1 "github.com/alexwaumann/code-foundry/gen/go/codefoundry/v1"
+	"github.com/alexwaumann/code-foundry/internal/bus"
 	"github.com/alexwaumann/code-foundry/internal/command"
 	"github.com/alexwaumann/code-foundry/internal/command/all"
 	"github.com/alexwaumann/code-foundry/internal/command/commandtest"
@@ -16,6 +17,7 @@ import (
 	"github.com/alexwaumann/code-foundry/internal/store/layout"
 	"github.com/alexwaumann/code-foundry/internal/store/layout/layouttest"
 	"github.com/alexwaumann/code-foundry/internal/store/plugin"
+	"github.com/alexwaumann/code-foundry/internal/store/unsaved"
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 	"google.golang.org/protobuf/proto"
 )
@@ -28,6 +30,7 @@ import (
 // no thread's, which is held to a thread in the mode a new one gets. Every such action has a
 // call in pageCalls, so that a new one is held to it too, and a call that both refuse shows
 // nothing: it fails, unless the action is in refusedByRule, or the gap is named in notCompared.
+// What a plugin's view may do and a thread may not is a rule of moreForAView, held there.
 func TestAPageIsNoMoreThanAThread(t *testing.T) {
 	cases := []struct {
 		name string
@@ -86,6 +89,65 @@ func TestAPageIsNoMoreThanAThread(t *testing.T) {
 		if !plugin.ArtifactAction(name) {
 			t.Errorf("pageCalls: no page can call %s", name)
 		}
+	}
+	viewsDoMore(t)
+}
+
+// moreForAView are the calls that a plugin's view of a File tab makes, of that tab's file (the
+// path among the arguments), and that a thread may not, each with the rule that lets the view. A
+// thread, an HTML page, a view of another file and a view of none are refused each, and the view
+// does it unasked.
+var moreForAView = []struct {
+	name string
+	args map[string]string
+	rule string
+}{
+	{"file.edit", map[string]string{"path": actFeat + "/b.txt", "text": "typed"}, usersText},
+	{"file.discard", map[string]string{"path": pageFile}, usersText},
+	{"file.write", map[string]string{"path": pageFile}, usersText}, // without text: the save
+}
+
+// usersText is the rule of what the user typed in a File tab and did not save.
+const usersText = "it is the user's, typed in the editor of the tab, and often a secret: the window's own editor " +
+	"and the view that stands in for it hold it, for the tab's file alone (commands_file_unsaved.go)"
+
+// pageFile is a.txt in s-1's worktree, which the user typed in (heldText).
+const pageFile = actFeat + "/a.txt"
+
+// viewsDoMore holds what a view may do and a thread may not to moreForAView: every action that
+// needs a view's File tab is a rule of it. The thread is in auto, the most that it is let do.
+func viewsDoMore(t *testing.T) {
+	t.Helper()
+	ruled := map[string]bool{}
+	for _, c := range moreForAView {
+		ruled[c.name] = true
+	}
+	for _, op := range pageapi.Operations() {
+		if op.Needs == pageapi.OwnFile && op.Kind != pageapi.Read && !ruled[op.Name] {
+			t.Errorf("%s: a plugin's view of a File tab can call it and a thread cannot; add it to moreForAView with its rule", op.Name)
+		}
+	}
+	for _, c := range moreForAView {
+		t.Run("a view's "+c.name, func(t *testing.T) {
+			if c.rule == "" {
+				t.Fatal("moreForAView: it has no rule")
+			}
+			view := command.Context{Origin: command.OriginPlugin, ViewFile: c.args["path"]}
+			auto := v1.PermissionMode_PERMISSION_MODE_AUTO
+			if got := pageCallOutcome(t, auto, view, c.name, c.args, command.Yes("view")); got.rank != 2 {
+				t.Errorf("the view of the file %s", got)
+			}
+			for who, ctx := range map[string]command.Context{
+				"a thread in auto":       byThread("s-1"),
+				"an HTML page":           {Window: true, Origin: command.OriginPage},
+				"a view of another file": {Origin: command.OriginPlugin, ViewFile: actFeat + "/c.txt"},
+				"a view of no file":      {Origin: command.OriginPlugin},
+			} {
+				if got := pageCallOutcome(t, auto, ctx, c.name, c.args, command.Yes("x")); got.rank != 0 {
+					t.Errorf("%s %s", who, got)
+				}
+			}
+		})
 	}
 }
 
@@ -173,6 +235,7 @@ func pageCallRegistry(t *testing.T, q *userQueue, mode v1.PermissionMode) *comma
 		Workspace:  &pageWorkspaces{},
 		Files:      &commandtest.Files{Files: []string{actFeat + "/a.txt", page}},
 		FileWrites: pageWrites{},
+		Unsaved:    heldText(t),
 		FileDiffs:  &commandtest.FileDiffs{},
 		Artifacts: &commandtest.Artifacts{Recs: []*artifact.Artifact{{ID: "a-1", Kind: artifact.Page, Files: []string{page},
 			Links: []artifact.Link{{ThreadID: "s-2", Source: artifact.Attached}}, ProjectIDs: []string{"r1"}}}},
@@ -242,6 +305,16 @@ func (pageThreads) ListItems(context.Context, *connect.Request[v1.ListThreadItem
 	return connect.NewResponse(&v1.ListThreadItemsResponse{Snapshot: &v1.ThreadItemsSnapshot{
 		Pending: []*v1.ThreadPendingRequest{{RequestId: "r-1", ItemId: "i-1"}},
 	}}), nil
+}
+
+// heldText holds what the user typed in a.txt, over the version that pageWrites finds.
+func heldText(t *testing.T) *unsaved.Store {
+	t.Helper()
+	held := unsaved.New(bus.New())
+	if _, err := held.Edit(pageFile, pageFile, "typed before", ""); err != nil {
+		t.Fatal(err)
+	}
+	return held
 }
 
 // pageWrites writes every file, as it was.

@@ -175,6 +175,15 @@ type ReaderGuard[A any] interface {
 	CheckReaders(threads []string, args A) error
 }
 
+// FileGuard is for the Reader of an operation on the file of a view's File tab (pageapi.OwnFile),
+// such as the user's unsaved text of it. CheckFile is an error when args, normalized, name
+// another file than file: the tab's, where its links lead, which the host has from the tab and
+// never from the page. It is checked for each call before reads are shared, and a call of any
+// other caller is refused before.
+type FileGuard[A any] interface {
+	CheckFile(file string, args A) error
+}
+
 // OneShot provides a read that cannot be watched.
 func OneShot[A, R any](op pageapi.ReadOp[A, R], r Reader[A, R]) Provider {
 	return provide(op.Operation, r, nil, encodeResult[R](op.Operation))
@@ -239,6 +248,9 @@ type pageCall struct {
 	readers []string
 	// page ends with the open page that reads once (PageBound); nil for a watch and for no page.
 	page context.Context
+	// file is that of the File tab that a plugin's view draws, where its links lead, for an
+	// operation on it (pageapi.OwnFile, FileGuard); "" for anybody else.
+	file string
 }
 
 // pageRead is a read with its arguments, ready to run.
@@ -266,6 +278,15 @@ func provide[A, V any](op pageapi.Operation, r Reader[A, V], changes func(A) []C
 		}
 		if err := r.Normalize(&args); err != nil {
 			return pageRead{}, argumentError(err)
+		}
+		if op.Needs == pageapi.OwnFile {
+			g, ok := r.(FileGuard[A])
+			if !ok || call.file == "" {
+				return pageRead{}, fmt.Errorf("%w: %s is only for a plugin's view of a File tab, of a file that pages may read", ErrFailedPrecondition, op.Name)
+			}
+			if err := g.CheckFile(call.file, args); err != nil {
+				return pageRead{}, argumentError(err)
+			}
 		}
 		if g, ok := r.(ReaderGuard[A]); ok && len(call.readers) > 0 {
 			if err := g.CheckReaders(call.readers, args); err != nil {

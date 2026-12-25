@@ -786,6 +786,8 @@
           "required": true
         },
         "text": {
+          "required": true,
+          "allowEmpty": true,
           "showSize": true
         }
       }

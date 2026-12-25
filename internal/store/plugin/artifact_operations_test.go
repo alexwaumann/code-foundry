@@ -8,8 +8,8 @@ import (
 	"github.com/alexwaumann/code-foundry/pluginsdk/pageapi"
 )
 
-// What a trusted HTML page may call is every page operation that needs no installed plugin,
-// each of one kind.
+// What a trusted HTML page may call is every page operation that needs neither an installed
+// plugin nor a view's File tab, each of one kind.
 func TestArtifactOperations(t *testing.T) {
 	var plugins []string
 	for _, op := range pageapi.Operations() {
@@ -28,7 +28,7 @@ func TestArtifactOperations(t *testing.T) {
 			t.Errorf("%s can be followed and not read", name)
 		}
 	}
-	if want := []string{"plugin.open"}; !slices.Equal(plugins, want) {
+	if want := []string{"file.discard", "file.edit", "file.unsaved", "plugin.open"}; !slices.Equal(plugins, want) {
 		t.Errorf("only for plugins: %v, want %v", plugins, want)
 	}
 	for _, name := range []string{"", "terminal.quick", "plugin.enable", "pr.merge "} {
@@ -52,7 +52,7 @@ func TestPrefetchable(t *testing.T) {
 	}
 	want := []string{
 		"ember.archive.read", "ember.recall", "ember.task.version", "ember.task.version.file",
-		"file.apps", "file.directories", "file.ignored", "file.infer", "file.match", "file.read", "file.search",
+		"file.apps", "file.directories", "file.ignored", "file.infer", "file.match", "file.read", "file.search", "file.unsaved",
 		"pr.image", "project.inspect", "project.publish-owners", "repo.get", "repo.search",
 		"thread.commands.builtin", "thread.placement", "thread.search",
 	}
