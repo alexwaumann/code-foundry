@@ -186,6 +186,32 @@ describe("ThreadInfoCard: one project", () => {
     expect(within(sub("repo-api") as HTMLElement).getByTestId("ti-changes-project-meta").textContent).toBe("+42−9· 4");
   });
 
+  it("Changes keeps its place, empty, while the detail is read: the rows under it do not move when it comes", async () => {
+    let release = () => {};
+    daemon.detailGate = new Promise<void>((r) => {
+      release = r;
+    });
+    await renderCard(seedSingle());
+    const group = screen.getByTestId("ti-git-group");
+    const order = () => [...group.querySelectorAll("[data-testid='ti-git'], [data-testid^='ti-changes'], [data-testid='ti-pr']")].map((e) => e.getAttribute("data-testid"));
+    try {
+      await waitFor(() => {
+        expect(order()).toEqual(["ti-git", "ti-changes-pending", "ti-pr"]);
+      });
+      expect(screen.getByTestId("ti-changes-pending").className).toContain("h-7");
+      expect(screen.getByTestId("ti-changes-pending").textContent).toBe("");
+    } finally {
+      // A read left waiting would stay in the shared resource for the tests after.
+      await act(async () => {
+        release();
+        await Promise.resolve();
+      });
+    }
+    await waitFor(() => {
+      expect(order()).toEqual(["ti-git", "ti-changes", "ti-changes-meta", "ti-pr"]);
+    });
+  });
+
   it("the git group: the branch 3 ahead, #78, merged #63 unnamed under Merged and closed, the changes; a click copies the branch and opens the tabs", async () => {
     const id = seedSingle();
     await renderCard(id);

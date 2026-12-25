@@ -42,6 +42,11 @@ test("More events: the filter has the keyboard, typing narrows, Enter snoozes un
   await expect(page.getByTestId("snooze-event-row")).toHaveCount(1);
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("snooze-event-dialog")).toBeHidden();
+  // Every snooze's Undo toast sits in the bottom-left corner over the Snoozed header
+  // (stores/putAwayUndo.ts) and stays while the pointer is on it: closed first.
+  const undo = page.locator("[data-sonner-toast]").filter({ hasText: "Undo" });
+  await undo.locator("[data-close-button]").click();
+  await expect(undo).toHaveCount(0);
   await page.getByTestId("snoozed-header").click();
   await expect(row(page, `s:${THREAD}`)).toHaveAttribute("data-section", "snoozed");
   await expect(row(page, `s:${THREAD}`).getByTestId("row-snooze-event")).toHaveText("#1088 merged");
