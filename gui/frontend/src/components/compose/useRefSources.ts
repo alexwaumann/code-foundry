@@ -63,10 +63,11 @@ function useArtifactRows(query: string | null, currentId: string) {
 
 /**
  * `@`: other threads (lib/tagCandidates threadCandidates: active, not this one, at most
- * three) in a "Threads" group above the files, and artifacts in an "Artifacts" group after them, or below them when the best thread only
- * contains the query (lib/tagCandidates mentionGroups). The rows answer the query the files
- * answer, so both groups move together while the file search catches up; without files
- * (a composer without a project) the trigger's own.
+ * three) in a "Threads" group, above the files, or below them when the best thread only
+ * contains the query; and artifacts in an "Artifacts" group, always last (lib/tagCandidates
+ * mentionGroups). The rows answer the query the files answer, so the groups move together
+ * while the file search catches up; without files (a composer without a project) the
+ * trigger's own.
  * Once threads are listed the files get a "Files" heading (a draft with several projects
  * keeps its project headings).
  */

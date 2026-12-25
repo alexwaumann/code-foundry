@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { create } from "@bufbuild/protobuf";
+import { ConnectError } from "@connectrpc/connect";
 import { expect, it } from "vitest";
-import { CallOrigin, UiContextSchema } from "../src/gen/codefoundry/v1/command_pb";
+import { CallOrigin, UiContextSchema, WatchCommandRequestSchema } from "../src/gen/codefoundry/v1/command_pb";
 import type { Artifact, ArtifactListResult } from "../src/pagelib/operations";
+import { watchCommand } from "./commandWatch";
 import { EMBER_THREAD } from "./ember";
 import { MockFiles } from "./files";
 import { PAGES_ROOT } from "./pages";
@@ -143,4 +145,28 @@ it("links what a message tags to the thread, but not one of Ember's", async () =
   const tag = (a: Artifact) => `[${a.title}](cf-artifact://${a.id})`;
   await world.invoke("thread.send", create(UiContextSchema, { activeView: "thread" }), { thread: lead, text: "see", "composer-text": `see ${tag(artifact)} and ${tag(embers)}` });
   expect(await listed(lead)).toEqual([artifact.id]);
+});
+
+// internal/api command.go Watch: artifact.list's watch tells of an artifact made since, and a new title.
+it("follows artifact.list with CommandService.Watch, and refuses a command without one", async () => {
+  const { world, file, run, worker } = setup();
+  const stop = new AbortController();
+  const window = create(UiContextSchema, { activeView: "thread" });
+  const req = (name: string) => create(WatchCommandRequestSchema, { name, context: window, args: { limit: "200" } });
+  const asError = (err: unknown) => (err instanceof ConnectError ? err : ConnectError.from(err));
+  const values = watchCommand(world, req("artifact.list"), stop.signal, asError);
+  const next = async () => {
+    for (;;) {
+      const got = await values.next();
+      const value: { dataJson?: string } | undefined = got.done ? undefined : got.value;
+      if (value?.dataJson) return (JSON.parse(value.dataJson) as ArtifactListResult).items.map((a) => a.title);
+    }
+  };
+  const before = await next();
+  const { artifact } = await run<{ artifact: Artifact }>(worker, "artifact.attach", { path: file("watched.md", "# Watched\n"), thread: worker });
+  expect(await next()).toEqual(["Watched", ...before]);
+  await run(worker, "artifact.edit", { artifact: artifact.id, title: "Renamed" });
+  expect((await next())[0]).toBe("Renamed");
+  stop.abort();
+  await expect(watchCommand(world, req("artifact.attach"), new AbortController().signal, asError).next()).rejects.toThrow(/has no --watch/);
 });

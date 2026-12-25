@@ -48,6 +48,12 @@ test("@usage: the Artifacts group; the tag sent, drawn in the bubble, and linked
   await expect(page.getByTestId("thread-user").last().locator('[data-tag-kind="artifact"]')).toHaveText("Usage dashboard");
   const listed = await invokeAs("s-r1", "artifact.list", { thread: "s-r1" });
   expect(listed.resultJson).toContain(id);
+
+  // The bubble's tag holds the list's watch; an artifact made since is under "@" all the same.
+  const made = await invokeAs("s-3", "artifact.attach", { path: "/Users/dev/src/code-foundry/README.md", title: "Release notes" });
+  expect(made.ok).toBe(true);
+  await page.keyboard.type("@release");
+  await expect(labels(page).last()).toHaveText("Release notes");
 });
 
 /** SHOTS=<dir>: the `@` card and the sent bubble, in both schemes (WebKit, 1280x800 at 2x). */

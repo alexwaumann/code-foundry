@@ -144,7 +144,7 @@ const SOURCES: Record<string, readonly EventSource[]> = {
 };
 
 /** The reasons to read a watch's value, first at once (the provider's Changes). `outdated` hears of each later one when it comes, whenever it is read. */
-async function* changes(world: World, resource: string, signal: AbortSignal, outdated: () => void) {
+export async function* changes(world: World, resource: string, signal: AbortSignal, outdated: () => void = () => {}) {
   const own = ownSources(world, resource, signal), ofThreads = resource.startsWith("thread.");
   const area = resource.slice(0, resource.indexOf("."));
   const from = own?.events ?? appSources[resource] ?? SOURCES[resource] ?? SOURCES[area] ?? [];
